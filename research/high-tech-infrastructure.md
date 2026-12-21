@@ -2,26 +2,299 @@
 
 **Everything here is a PROPOSAL.** Nothing is ruled. Every list is examples, never a fixed set (owner, 21 Dec, decisions.md:212: "THESE SHOULD NOT BE CONSIDERED AS FIXED RULES"). Planning reviews; the owner picks.
 
-The ask (22 Dec): "have an agent brainstorm high tech infrastructure first. High tech cities don't necessarily have to be a repaint of mid-tech ones we have today." Earlier: "What about pre-collapse high tech infrastructure? ... Grav lifts, floating highways, a whole bunch of stuff!"
+**Reworked 22 Dec.** The owner, on the first pass: "Those are cool poi ideas, and can be largely decorative. Yes, rework based around the technology sleepers and factions have at their disposal. Keep the old ideas in a seperate list so we don't lose them". Then: "Cities *don't* have to be blueprints, but also can? With the ease of construction comes the ability to make bespoke structures with east [ease]". The main body (sections 0 to 10) now reasons from how sleepers and factions actually build. The first pass is kept, whole, at the end: **"Earlier ideas, kept: POI and decorative ideas"**.
 
-Read for this: `tools/maker.py town` and `tools/maker.py planet` packets; DESIGN.md 4 (338, 344, 368-376); world-layers.md 4.2 infra rows (346-367); world-themes.md (453, 1345-1355); sci-fi-inspirations.md (4, 5, 10, group 2, group 3); space-pois.md (71, 113, 290, 758-778, 2748-2833); research/poi-encounters.md 6; place-patterns.md 1.8 and 3; floorplan-refs/24-cyberpunk-cyborgs-lessons.md rules 7-9; 12-layout-digest.md city/colony; decisions.md (cited per line); `tools/components.py` (44 rows, read 22 Dec); code on origin/main.
-
-**Ground rule kept throughout** (decisions.md:367, DESIGN.md:372, poi-encounters 6): high tech is the player's own tech, built from the same blocks, devices and cores. Every piece below names devices from the component directory. Where an idea needs a device or system that does not exist, it says **new device** or **not built**, and that is an owner call.
+Read for this pass, besides the first pass's reading: `tools/maker.py base` and `tools/maker.py ship` packets; DESIGN.md 11 and 12 (888-1106), 13 (1107-1136), 8 food (700-711), 17 faction sites (505, 531, 566); craft-design-rules.md 6, 7, 9; decisions.md Cores, modes and vessels and Devices sections (cited per line); `tools/components.py` (44 rows).
 
 ---
 
-## 0. The make flow, at city scale (CLAUDE.md steps 1 to 6)
+## 0. The make flow (CLAUDE.md steps 1 to 6)
 
-1. **What is it?** Infrastructure (not a POI, DESIGN.md:374) and city forms (places). Rule sets: poi-kinds-spec.md, place-patterns.md; sealed-places-spec.md where the air is bad; craft-design-rules.md for any piece that is a core structure.
-2. **What was it for?** Moving people and goods without roads; carrying power; holding air, weather and gravity; reaching orbit.
-3. **Lessons.** place-patterns.md 3 (Rules T1, T2: high tech is chamfered, 6 m storeys, 2-4 m corridors, rooms median 88 m², shutters on every window, a core in 70-90% of held places). place-patterns.md 1.8 S6 (sealed city: arcology 60-200 m, atrium, bridges every third floor, lifts every ~40 m). 24-cyberpunk rules 7-9 (arcology is a megastructure; 0.2 g spans 2.5x; 2.2 g / 5 g: 4-6 / 3-5 storeys coreless; core-built places exempt). 12-layout-digest city/colony (Empyrion colonies 20-200 m, cover 30-40%, no stairs shown). cdda-mapgen 3 (networks first, places hang off them).
-4. **Who and where.** Pre-collapse high band (DESIGN.md:370-372). Abandoned (intact and powered to collapsed) or in use by factions (decisions.md:367). Gravity sets the form (decisions.md:231-233). Air sets sealing (place-patterns 1.8).
-5. **How big.** Under the 1,060 m crossing (decisions.md:331). Megastructures exempt from the gravity height cap (decisions.md:232). Coreless 30 storeys at 1 g (decisions.md:233). Colossal things are land (decisions.md:210, 283).
-6. **What it contains.** Per item in section 3, walked against `components.py`.
+1. **What is it?** The infrastructure and settlement forms of a people who build with core structures. Rule set: craft-design-rules.md for every structure in it (each is a core structure); poi-kinds-spec.md and place-patterns.md for how the places sit; sealed-places-spec.md where the air is bad.
+2. **What was it for?** Living, making, landing, holding air and power, defending, and leaving.
+3. **Lessons.** craft-design-rules.md 6 (systems sheet: power, cargo, gyros, lift, drives, air, crew needs, repair access), 7 (landing gear is the docking pad; grav lifts with ladders; force fields plug big openings), 9 (each craft carries only what its role needs). 12-layout-digest.md city/colony (Empyrion colonies: 20-200 m sites, 30-40% cover, plaza and pads). place-patterns.md 3 (high-tech places: a core in 70-90% of held places, turrets, shutters).
+4. **Who and where.** The pre-collapse high band, or a faction now (decisions.md:367). Same tech the sleepers use (DESIGN.md:39). Core-built places are exempt from the heavy-world height rule (decisions.md:231).
+5. **How big.** About 250 blocks per axis per structure (DESIGN.md:898). A settlement is many structures. Under the 1,060 m crossing (decisions.md:331).
+6. **What it contains.** Each structure's spec sheet walked against the component directory (craft-design-rules.md 9). Sections 3 and 4 name only devices that exist.
 
 ---
 
-## 1. What we have today
+## 1. The tech, as the rules give it
+
+What a sleeper or a faction actually has. Everything below reasons from this list.
+
+| Fact | Source |
+|---|---|
+| Every structure is blocks on one core. The core gives gravity while it has power. | DESIGN.md:908; decisions.md:214 |
+| One core, three modes: Base (fixed), Hover (a few metres up, planet only, 2D), Flight (air and space). Switch any time from the menu; nothing is rebuilt. | DESIGN.md:973-979, 983 |
+| Flight is a floating base that burns fuel to stay up. Hover lifts only near the ground. | DESIGN.md:979, 991 |
+| Landing a capital ship, running it as a base and lifting off clean is "the heart of building". | DESIGN.md:1004 |
+| A base settles on what holds it, standing on stilts over a slope. A keyed-in hull cuts its ground only when it lifts. | DESIGN.md:984, 986; decisions.md:55 |
+| About 250 blocks per axis per structure. | DESIGN.md:898 |
+| Two cored structures can't weld; a coreless piece welds onto a cored one. | DESIGN.md:1010 |
+| A craft's landing gear parks it on any structure; parking nests to any depth. | DESIGN.md:1014-1015 |
+| Building by hand, block by block, is the game. Blueprints are a nice-to-have. | DESIGN.md:961 |
+| Blueprint gun: point, pick storage, build. Pays in refined materials, not ore; short of plates, it builds bare blocks to plate later. | DESIGN.md:962 |
+| Every stock blueprint is open from the start. | decisions.md:125 |
+| What the player meets is generated in its faction's style, never a stock blueprint, from the same blocks and devices, sized by the same rules. | DESIGN.md:566 |
+| NPC craft meet the same rules as a player blueprint. | decisions.md:170 |
+| A repair template; the plating gun and repair mode restore it. No repair bays. | DESIGN.md:960, 1101-1104 |
+| No stress simulation. A section cut off from the core becomes an unowned wreck; on a world it falls. | DESIGN.md:955; decisions.md:88 |
+| A device breaks at a quarter health, stays in place dark, and is repaired with the components it lost. Wreck devices start broken. Cores, doors, containers, ladders, chairs and lights never break. | DESIGN.md:952 |
+| A coreless wreck is claimed by placing a core; any base can be hijacked. | DESIGN.md:1008, 488 |
+| Generators burn refined fuel kept in core storage; everything draws from capacitors; an empty bank browns out. | DESIGN.md:1113-1116; decisions.md:68, 74 |
+| Life Support airs a set volume per tier: T1 500, T2 3,750, T3 about 14,060 m³; one shared air level per structure; 10 minutes' grace when power fails. | decisions.md:285; DESIGN.md:1072-1073 |
+| No water devices. No farming: replicators turn organics and power into food. | DESIGN.md:1087, 700 |
+| Fabricators take and give through cargo containers. | decisions.md:246 |
+| Shields: T1 12 m, T2 30 m, T3 75 m reach; touching bubbles burst; recharge burns fold crystal. | craft-design-rules.md 6; decisions.md:135, 136 |
+| Force fields plug hangar mouths and big openings; fail without power. | craft-design-rules.md 7; decisions.md:220 |
+| Teleporters link owned structures with no range limit; only sending needs power. | DESIGN.md:1226, 1586 |
+| Grav lifts: zero-g volumes, off without power; ladders beside every one. Cheap. | decisions.md:132, 83 |
+| Faction sites are mostly working places; every one has defenders and a core. | DESIGN.md:531 |
+| Civilisation is built on self-contained faction bases. | DESIGN.md:39 |
+
+**Two corrections to the brief, from the docs.** The blueprint gun builds from refined materials, not ore (DESIGN.md:962). Faction and old-civilisation structures are generated in their own style, never from the stock library (DESIGN.md:566). So "a blueprint" in a faction or old town means that maker's own design used again, and only sleeper-built places reuse stock blueprints.
+
+---
+
+## 2. What a civilisation that builds like this makes
+
+Reasoned from section 1. Proposed.
+
+- **Every building is a core structure.** A town is a cluster of cores, each under about 250 m on a side. Not one city, but many bases standing near each other.
+- **Every building is self-contained.** Each carries its own generators, capacitors, Life Support, replicator and storage (craft-design-rules.md 6 asks this of every design). No rule shares power or air between cores. So: **no power grid, no water mains, no sewers, no pipes, no district plant.** The utilities a mid-tech city lays under its streets live inside each building.
+- **Much of it can move.** Any structure with thrusters, gyros and a chair can switch to Flight; with hover plates, to Hover (DESIGN.md:983). A town is where ships sat down. Some buildings are ships; some ships became buildings. Districts can arrive and leave.
+- **Building is easy, so it is both repeated and bespoke** (owner, 22 Dec: "Cities *don't* have to be blueprints, but also can?"). A blueprint gun prints a saved design quickly from refined materials (DESIGN.md:962), so the same design can stand many times. But building by hand is just as easy, and it is the game (DESIGN.md:961), so one-off buildings cost little more. A town is a mix: see "What decides the mix" below.
+- **Grows by adding, not by planning.** Print another copy, park another craft, or weld a coreless annex onto a core (DESIGN.md:1010). Towns grow lumpy, one structure at a time.
+- **Replace or restore, not patch.** A damaged building is restored to its repair template (DESIGN.md:960), or rebuilt. A working high-tech place looks new or looks wrecked; it doesn't look patched. Patching with scrap is what low-tech squatters do.
+- **Little need for roads.** Goods move in cargo holds of hover craft and flyers. People move by craft, grav lift and teleporter. The ground between buildings is pads, not streets.
+- **Little heavy industry and short supply lines.** A fabricator makes devices from refined materials in the same building (decisions.md:246). A replicator makes food from organics (DESIGN.md:700). What a town needs from outside is short: **fuel, ore or refined materials, organics, fold crystal for shields.** That is its whole supply chain.
+- **The real infrastructure is power, landing and air.** Fuel and sun for power. Pads for landing. Sealed volume against Life Support for air. Plus the places the four inputs come from.
+- **Ground is not levelled.** A base settles on stilts over a slope (DESIGN.md:984). A high-tech town on rough ground stands on legs at every height, not on terraces.
+- **Gravity is the core's, not the world's.** Inside, a powered core sets its own gravity (decisions.md:214). On a heavy world a powered core building can stand tall (decisions.md:231). Dark, it is a hard climb.
+- **Shields set the spacing.** Bubbles must not touch (decisions.md:135). A T3 bubble reaches 75 m, so two buildings shielded by T3 generators stand more than 150 m apart, generator to generator, or use smaller bubbles closer. A shielded town is a loose lattice with gaps.
+- **Air sets the size.** One T3 Life Support airs about 14,060 m³ (decisions.md:285). A 100 × 100 × 20 m sealed hall is 200,000 m³: about 15 T3 units. On bad-air worlds sealed volume is dear: halls stay small, many rooms stay unsealed (suits on), and big open spaces are yards under the sky.
+- **Leaving is easy.** A people who can fly their homes away do so when things go bad. The collapse leaves behind **what couldn't fly**: the coreless, the broken, the too-heavy, the out-of-fuel, and the dead.
+
+### What decides the mix of repeated and bespoke (examples only)
+
+| What | Leans to repeated designs | Leans to bespoke |
+|---|---|---|
+| Who built it | A company, a military, a hurried colony charter, sleepers printing stock blueprints | A rich family, a cult, a guild, a faction's seat, a lone builder |
+| Wealth | Poor or rationed: one design that works, many times | Rich: every building its own |
+| Era | Founding years, a rush, a rebuild after war | Settled centuries; old money; decline (one-offs added to a repeated core) |
+| Purpose | Housing, barracks, work camps, depots, refugee towns | Landmarks, halls, temples, homes, faction seats, a shipyard's showpiece |
+| Speed or cost mattered | Yes | No, or someone cared |
+
+What it looks like: a few repeated designs making up most of a town's housing and work, with bespoke pieces among them where someone cared: a hall, a tower, a home on a cliff. Some towns are all one design (a company town). Some are all bespoke (a rich enclave, a builders' colony). Neither is the rule.
+
+---
+
+## 3. City forms (Proposed; examples, not a fixed set)
+
+Each: plan, why, devices (from components.py), how it reads. Any form can be repeated designs, bespoke, or a mix.
+
+**A. Landed-fleet town.**
+- Plan: capital ships and freighters set down in Base mode, each a building. Coreless annexes welded on: halls, walls, yards. Smaller craft parked on the big ones.
+- Why: the capital-to-base loop is how this people build (DESIGN.md:1004). The town arrived.
+- Devices: whatever each ship carries; thrusters, gyros, drives idle.
+- Reads: hulls as buildings, engines still at the stern, landing gear on stilts, welded sheds between.
+
+**B. Printed town.**
+- Plan: one or a few designs printed many times on pads. Each copy self-contained. Copies extended with welded annexes; some unfinished in bare blocks. Bespoke buildings among them where someone cared.
+- Why: speed, low cost, a company or a charter.
+- Devices: each copy the same sheet: core, generator, capacitor, solar, Life Support, galley replicator, cargo, doors, lights, ladders.
+- Reads: the same building many times, in different states, broken by a few one-offs.
+
+**C. Bespoke enclave.**
+- Plan: every structure its own design, sited for the view or the rock: on spurs, over water, into cliffs, on stilts over slopes.
+- Why: wealth, time, pride; builders who build because it's easy.
+- Devices: as each owner chose; often more Life Support, healing booths, teleporters.
+- Reads: no two alike; strange shapes; few on the ground, many perched.
+
+**D. Pad tower.**
+- Plan: one tall base whose decks are landing pads. Smaller structures park on it at every level (parking nests, DESIGN.md:1014). Grav lifts with ladders up the middle; force fields at the deck mouths.
+- Why: a town in one stack. Parked homes and shops come and go.
+- Devices: core, landing gear (pads), grav lifts, ladders, force field emitters, generators T3-T4, capacitors, Life Support, lights.
+- Reads: a tower with craft stuck to its sides.
+
+**E. Hover camp.**
+- Plan: Hover-mode structures that move across plains, ice or marsh and set down in a ring in Base mode. Their pads and settle marks stay behind.
+- Why: following ore, organics or weather. Hover crosses water and marsh with no roads.
+- Devices: hover plates, thrusters, gyros, command chair, generators, solar, Life Support, replicator.
+- Reads: a ring of low hulls; tracks of flattened ground.
+
+**F. Teleporter homesteads.**
+- Plan: small cores spread over a region, each with a teleporter. No roads between them.
+- Why: teleporters link owned structures with no range limit (DESIGN.md:1226).
+- Devices: core, teleporter, generator, capacitor, solar, Life Support, replicator.
+- Reads: one dwelling on a peak, one on an island, one in a gorge, nothing joining them.
+
+**G. Faction compound.**
+- Plan: a central core structure, defended in rings; pads; landing and parked craft; civilian blocks round it (DESIGN.md:531). Working parts often repeated; the seat bespoke.
+- Devices: core, turrets, shield generators, scanners, comms array, fabricators, cargo, landing gear, healing booths, teleporters.
+- Reads: busy, lit, shielded.
+
+**H. Dug-in base.**
+- Plan: a base keyed into the ground or a cliff (airless, foul or heavy worlds). Mostly buried; pads and turrets on top.
+- Why: rock is free cover; less hull to build.
+- Reads: a hatch, a pad, a turret, little else.
+
+**I. Space-first settlement.**
+- Plan: the people live on stations; the ground holds only pads, mines and harvest grounds they drop to.
+- Why: a spacefaring civilisation round its compounds (decisions.md:367).
+- Reads: a world with almost no towns and many work sites.
+
+---
+
+## 4. The infrastructure that's real under this tech
+
+Format: **what** · **devices** · **working** · **abandoned** · **pays** · **plays**. Only devices that exist.
+
+**Landing fields and pads.**
+- What: cleared ground or decks for landing gear (the docking pad, craft-design-rules.md 7).
+- Devices: landing gear, spotlights (craft-design-rules.md 9), lights, force field emitters on hangar mouths.
+- Working: craft coming and going. Abandoned: empty pads; a craft left on one with broken devices.
+- Pays: a claimable craft; landing gear.
+- Plays: the way in from the air; what's parked tells you who's home.
+
+**Fuel depots.**
+- What: cargo containers holding refined fuel (no fuel tanks, DESIGN.md:1115).
+- Devices: cargo containers T2-T4, fabricators for refining.
+- Abandoned: containers that may blow when broken (decisions.md:368).
+- Pays: fuel. Plays: a fuel stop for the player's craft; a target that blows.
+
+**Refinery yards.**
+- What: fabricators and a deconstructor turning ore and scrap into refined materials for the blueprint gun and for hand building.
+- Devices: fabricators T1-T3, deconstructor, cargo containers, generators.
+- Abandoned: broken fabricators, half-filled containers.
+- Pays: fabricators to repair; refined materials.
+
+**Mines and ore fields.**
+- What: drill and mining-laser craft working an ore field; pads beside it.
+- Devices: drill T1, mining lasers T2-T3, cargo, hover plates or thrusters. (Auto-miner is not built.)
+- Abandoned: a mining craft parked with full holds and no fuel.
+- Pays: ore; a mining craft.
+
+**Harvest grounds.**
+- What: where organics are gathered for replicators: forests, kelp, fungus, herds.
+- Devices: harvesters T1-T3 on harvest craft.
+- Abandoned: overgrown; harvest craft left parked.
+- Pays: organics; a harvester craft.
+- Plays: high-tech towns sit near living land, because food comes from organics.
+
+**Solar fields.**
+- What: solar panels round a base that sits still in light (craft-design-rules.md 9).
+- Abandoned: still charging. **The reason a dead town still has some power.**
+- Pays: solar panels T1-T3.
+
+**Teleporter halls.**
+- Devices: teleporter, generator, capacitor, doors, wayfinding signs (decisions.md:115).
+- Abandoned: a dark hall can still receive (DESIGN.md:1586, Planning's reading for ruins).
+- Pays: teleporters. Plays: one-way trips in; find power to get out.
+
+**Shield lattice.**
+- What: shield generators placed so bubbles cover the town without touching.
+- Devices: shield generators T1-T3, capacitors, generators; fold crystal in storage.
+- Abandoned: bubbles down; generators fried at zero (craft-design-rules.md 6).
+- Pays: shield generators to repair; fold crystal.
+- Plays: the gaps between bubbles are the way in.
+
+**Scanner and comms masts.**
+- Devices: scanners T1-T3 (2.5, 6.25, 15.6 km), comms array, Weather Forecast block. No motion sensors (decisions.md:130).
+- Abandoned: still scanning on solar; turrets on the old alarm (decisions.md:368).
+
+**Air volume.**
+- What: Life Support units against the sealed volume.
+- Abandoned: sealed rooms hold only the air they had (DESIGN.md:1073). On a foul world a dark sealed building may still hold breathable old air, until a breach.
+- Pays: Life Support T1-T3.
+
+**Grav lift spines and ladders.**
+- In every tall structure; ladders beside each (craft-design-rules.md 7).
+- Abandoned: shafts with no zero g; climb the ladder.
+
+---
+
+## 5. What's left when it collapsed
+
+High-tech ruins under this tech differ from mid ruins because **the buildings could leave, and their cores never break.**
+
+- **Empty pads and settle marks.** Where structures flew off: flat pads, stilt marks, cleared ground. A printed town with half its copies gone.
+- **Lift-off holes.** A keyed-in base that lifted cut its ground (DESIGN.md:986): a hollow in the hillside the shape of a hull.
+- **What couldn't fly, stayed.** Coreless annexes left when their core flew (welded sheds, yard walls, open frames). Buildings with no thrusters. Ships too damaged or out of fuel. The bespoke landmark too big to move.
+- **Cored ruins.** Cores never break (DESIGN.md:952). Every standing building still has its core: hijack or claim it, power it, and it is yours (DESIGN.md:488).
+- **Coreless wrecks.** Severed sections and crashed craft: place a core and claim (DESIGN.md:1008).
+- **Dead and half-powered copies.** One design many times: one lit on solar, one browning out at night (decisions.md:74), most dark.
+- **Unfinished builds.** Structures standing in bare base blocks, never plated (DESIGN.md:962): a town stopped mid-build.
+- **Crashed flyers.** Structures held in Flight that ran out of fuel came down (DESIGN.md:979). Hover structures that lost power sat down where they were, often mid-journey.
+- **Devices broken, not gone.** Each at a quarter health or less (DESIGN.md:952), repairable with components.
+- **Weight inside.** A dark core gives no gravity (decisions.md:214); on a heavy world its insides are at 2.2 g or 5 g.
+- **Fields down.** Hangar mouths open to weather and creatures.
+- **No grid to follow.** Nothing joins the buildings: no roads, no wires, no pipes. You cross open ground or use a craft.
+
+Squatters (decisions.md:367): they live in a claimed-but-dark hull, cook on fires beside a dead replicator, and can't fly what they live in.
+
+---
+
+## 6. Faction compounds against abandoned places
+
+| | Faction compound (in use) | Abandoned high tech |
+|---|---|---|
+| Core | Held, defended (DESIGN.md:531) | Unowned or dead owner; hijack or claim |
+| Power | Full; generators fuelled | Solar only, browning out, or none |
+| Shields | Up; spaced lattice | Down or fried |
+| Devices | Working | Broken at a quarter (DESIGN.md:952) |
+| Damage | Restored to template or rebuilt | Stays |
+| Traffic | Craft landing and parked; teleporters open at Friendly (DESIGN.md:1474) | Empty pads; a craft or two left |
+| People | Guards, citizens, crews | Squatters, creatures, Husks, or nobody |
+| Way to get its goods | Trade, standing, service, or war at full cost (decisions.md:367) | Raid, repair, claim |
+| Look | Complete, lit, new; repeated work blocks and a bespoke seat | Gaps where structures left, bare blocks, dark |
+
+---
+
+## 7. What it pays and how it plays
+
+**Pays** (core devices and rare parts, decisions.md:367):
+- **Whole structures.** Claim or hijack a building and it's yours; fit thrusters and fly it away (DESIGN.md:983).
+- **Designs.** Any owned structure can be saved as a blueprint (DESIGN.md:962). Claim an old-civilisation or faction building and you have its design to print, with the devices you've unlocked. A bespoke landmark is a one-of-a-kind design to take.
+- **Broken devices** to repair, or take apart for one rare component and ordinary ones (DESIGN.md:952).
+- **Stores:** refined materials, fuel, fold crystal, organics in cargo.
+
+**Plays:**
+- Power a ruin to wake it: gravity, Life Support, grav lifts, force fields. Its old turrets may wake too.
+- Steal a building: claim a landed hull and lift it out.
+- Arrive by teleporter, then find power to leave.
+- Read a town by its gaps: empty pads show what left.
+- Cross open ground between self-contained buildings: no streets for cover.
+- On foul worlds, a dark sealed building still holding old air is a refuge until something breaches it.
+
+---
+
+## 8. What to build first (ranked, only devices that exist)
+
+1. **High-tech settlements as clusters of generated core structures in Base mode.** Each on pads, each self-contained (core, generator, capacitor, solar, Life Support, galley replicator, cargo, doors, lights, ladders, grav lifts where tall). A town rolls its mix of repeated designs and bespoke ones from who built it, wealth, era and purpose (section 2). Uses the faction generator rules already set (DESIGN.md:566, 1514) and craft-design-rules.md. It replaces "mid city in another material" at the root.
+2. **Empty pads, settle marks and lift-off holes.** Terrain stamps and flat pads. Cheap, and they show the leaving at a glance.
+3. **The abandoned-state roll for a core structure:** owner gone, devices broken at a quarter, fuel left (none, some), power (none, solar-only browning out). All existing rules.
+4. **Landed-fleet towns.** Generated ships set down in Base mode with welded coreless annexes. Reuses the ship generator.
+5. **Unfinished builds.** Structures left in bare base blocks. Cheap: a finish state.
+6. **Shield-spaced faction compounds.** Layout from bubble reach and the no-touch rule.
+7. **Teleporter halls and no roads between high-tech sites.** The network planner skips roads where both ends are high-tech core places.
+
+**Today's built pieces under this reading.** The maglev beam (InfraLayer.cs:863) and the pylon grid (PowerLines.cs:100) are networks this tech doesn't need. Proposed: keep them as an older layer a high-tech people built over, or as decorative POI pieces (see the kept section).
+
+---
+
+## 9. Owner calls found in this pass
+
+- **Power between structures.** No rule lets one core feed another (none found). This pass assumes none, so no grids. Owner call.
+- **Whose designs repeat.** Sleepers print stock blueprints; factions and the old civilisation reuse their own generated designs (DESIGN.md:566).
+- **Restoring damage in a faction compound** between visits is proposed; nothing spawns or appears on a trigger.
+- **Heavy-world insides at full pull** when a core goes dark is Planning's reading of decisions.md:214 and 231.
+- **The teleporter's receive-without-power rule in ruins** is Planning's reading (DESIGN.md:1586).
+
+---
+
+## 10. What we have today (from the first pass)
 
 ### Built (code on origin/main)
 
@@ -57,9 +330,22 @@ So: **one high-tech network is built (the maglev beam), and high-tech cities are
 
 ---
 
-## 2. How a high-tech city differs from a mid-tech one
+## Earlier ideas, kept: POI and decorative ideas
 
-### The organising ideas (Proposed)
+**Kept whole from the first pass (22 Dec).** The owner: "Those are cool poi ideas, and can be largely decorative." Everything below is POI and decorative material: city forms, infrastructure kinds, failure states, the first build-first list and its conflicts. It does not reason from the tech sleepers and factions have; the main body above does. Headings are one level down; the text is unchanged, except the four invented devices, now marked decorative.
+
+### The four invented devices as places to visit
+
+The owner (22 Dec): "weather control, condensers, vactrain capsules and beam receivers. <-- these can be decorative and are good ideas for interesting places to visit". So none is a device. Each is a place, dressed with deco for the invented machine, and it pays in real devices and materials (components.py) from the core structures that ran it. Encounters are examples only.
+
+- **Weather station** (the weather engine). Decorative mast field and control hall; a calm circle or a stuck storm round it is set dressing of the world's weather. You find: a control hall core structure, mast stumps, a camp sheltering in the calm. Pays: generators T3-T4, capacitors T3-T4, comms arrays, the Weather Forecast block, scanners. Encounters: survivors living in the calm who guard the hall; turrets on the old alarm; creatures sheltering from the storm in the mast yard.
+- **Condenser farm** (condensers). Decorative towers with dry or crusted reservoirs on a desert world. No water device exists (DESIGN.md:1087), so it never makes water. You find: rows of tower shells, a pump-house core structure, a dry basin. Pays: solar panels, capacitors, generators, cargo containers holding refined materials. Encounters: a gang holding the pump house as a fort; burrowers in the dry basin; a caravan's hover camp in the towers' shade.
+- **Vactrain line** (vactrain capsules). Decorative tube on pylons or buried; stations are core structures; capsules are decorative wrecks or small claimable hover craft. You find: a sealed tube with breaches, stations at 10-20 km, a capsule stuck mid-tube. Pays: hover plates, doors, Life Support at the stations, lights, cargo in stalled freight capsules. Encounters: creatures nesting in a breached stretch; squatters living in a station; a sealed stretch still holding old air on a foul world.
+- **Receiver field** (beam receivers). Decorative receiver frames over a field, a substation core structure at the edge; the beam itself is sky dressing. You find: glassy frames, a control house, a faint light column at night. Pays: solar panels T2-T3 (the frames' real panels), capacitors, generators. Encounters: a faction outpost holding the only power in the region; turrets on the old alarm; scavengers stripping panels at night.
+
+### 2. How a high-tech city differs from a mid-tech one
+
+#### The organising ideas (Proposed)
 
 - **Power is the spine, not the road.** A mid-tech city hangs off its streets. A high-tech city hangs off its power: generators, capacitor banks and solar. Every device draws from capacitors (decisions.md:68). Where the power ran is where the city was. Read the city by its power, and its ruin by where power is left.
 - **Movement is three-dimensional.** Grav lifts, hover craft and teleporters do the work of streets. The ground carries little traffic. Streets shrink to service lanes and plazas.
@@ -73,14 +359,14 @@ So: **one high-tech network is built (the maglev beam), and high-tech cities are
 - **Ladders are the emergency way** (decisions.md:132). Every grav shaft has a ladder well beside it. In ruins the ladders are the routes.
 - **Lights are in the walls.** Strips and panels (place-patterns.md 3). From far off a working city glows in lines, not points.
 
-### What it looks like
+#### What it looks like
 
 - **From orbit, working:** lit lines (maglev spines) joining bright knots (arcologies); shield bubbles as pale discs; a tether rising; a green ring of terraformed land round a dead plain.
 - **From orbit, fallen:** the lines go dark in stretches; a long dark scar where a floating highway or sky dock came down; a cable lying round the equator (space-pois.md:758); brownout flicker on the night side.
 - **Ground level, working:** shade under decks; quiet; few people on the ground; guideways and bridges overhead; plazas under force-field roofs; pads at every height.
 - **Ground level, fallen:** the ground deck is buried in what fell from above. Rubble ground cover (decisions.md:209). Hover cars stacked under the docks. A city that rots from the top down.
 
-### How gravity and air change it (Proposed, from the rulings)
+#### How gravity and air change it (Proposed, from the rulings)
 
 | World | Form |
 |---|---|
@@ -92,7 +378,7 @@ So: **one high-tech network is built (the maglev beam), and high-tech cities are
 | Thick air | Aerostat towns (space-pois.md:2776). Sky docks low. |
 | Sea worlds | Platform cities on hover plates or pylons; tide locks. |
 
-### City forms (Proposed; examples, not a fixed set)
+#### City forms (Proposed; examples, not a fixed set)
 
 Each: plan, why, where, how it reads, how it falls.
 
@@ -177,11 +463,11 @@ Each: plan, why, where, how it reads, how it falls.
 
 ---
 
-## 3. Infrastructure kinds
+### 3. Infrastructure kinds
 
 Format per item: **what** · **built from** (components.py) · **working** · **abandoned, still powered** · **fallen** · **pays** · **plays** · **scale**. All Proposed. "New device" means none exists.
 
-### 3.1 Movement
+#### 3.1 Movement
 
 **Maglev spine** (built today as a bare beam; build on it)
 - What: an elevated guideway with stations, cars and depots.
@@ -254,7 +540,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - Built from: same as maglev at small scale.
 - Plays: a loop round an arcology cluster; a car stuck between two towers.
 
-**Vactrain tube** (new; "vactrain" 0 hits)
+**Vactrain tube** (new; "vactrain" 0 hits) **[Decorative; good ideas for places to visit (owner, 22 Dec). Not a device we have.]**
 - What: a sealed, evacuated tube on pylons or buried, with capsules running inside.
 - Built from: blocks, doors, life support at the stations, hover plates in the capsules.
 - Working: capsules whisper past; no air inside.
@@ -280,7 +566,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - Fallen: lane lights dead; strips cracked; routes plunge into lakes with no bridge (they never had one).
 - Cheap: the planner lets hover lanes cross water with no bridge. A visible tell of a high-tech world.
 
-### 3.2 Space links
+#### 3.2 Space links
 
 **Space elevator** (named; poi-encounters 6 and space-pois.md 2833 have the base and node; build on)
 - What: a cable from an equatorial base to orbit; climber cars on it.
@@ -306,7 +592,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - Fallen: the platform and its grapple frame; the tether a moving point in the sky.
 - Plays: a landmark and a story; no live mechanics needed.
 
-**Beamed power receiver** (new; "rectenna" 0 hits)
+**Beamed power receiver** (new; "rectenna" 0 hits) **[Decorative; good ideas for places to visit (owner, 22 Dec). Not a device we have.]**
 - What: a field of receiver panels fed by a power satellite at sync height (space-pois.md:71 lists power satellites).
 - Built from: solar panels T3 in rows, capacitors, generators as backup, a substation.
 - Working: at night a faint column of light from the sky to the field.
@@ -322,7 +608,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 **Class A port in the high band** (spaceport type exists)
 - Add for high tech: force-field hangar doors (decisions.md:99 bay sealed by a force field), grav lift towers to the pads, no runways.
 
-### 3.3 Power
+#### 3.3 Power
 
 **Fusion district** (fusion plant in poi-encounters 6; build on)
 - What: the plant as a district's heart, its capacitor trunk running out to every core.
@@ -350,11 +636,11 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - What: a shaft down to heat, with a grav lift shaft for crews.
 - Fallen: a hot pit; steam; a dead lift.
 
-### 3.4 Climate, weather and terraforming
+#### 3.4 Climate, weather and terraforming
 
 **Weather engine** (named, world-themes.md:453, 1352; build on)
 - What: a field of tall masts round a control hall, holding the sky.
-- Built from: generators T4, capacitors T4, comms arrays, Weather Forecast block. The weather control itself is a **new device**.
+- Built from: generators T4, capacitors T4, comms arrays, Weather Forecast block. The weather control itself is a **new device**. **[Decorative; good ideas for places to visit (owner, 22 Dec). Not a device we have.]**
 - Working: a calm circle in a stormy region, or rain on a desert.
 - Powered, abandoned: still holding a calm circle in a permanent storm; a ruined town alive inside it.
 - Fallen: the storm returned; the masts snapped.
@@ -394,9 +680,9 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 **Sunshade ground station** (sci-fi group 2, Sunshade Dusk)
 - What: the station that held a shade over a band of the world. A twilight belt city.
 
-### 3.5 Water, air and food
+#### 3.5 Water, air and food
 
-**Atmospheric condensers** (new device)
+**Atmospheric condensers** (new device) **[Decorative; good ideas for places to visit (owner, 22 Dec). Not a device we have.]**
 - What: towers pulling water from air on dry worlds.
 - Fallen: dry reservoirs; mineral crust.
 
@@ -419,7 +705,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 **Air lock gates** (sealed-places-spec already)
 - High-tech version: force-field gates, so a city's gate is a sheet of light.
 
-### 3.6 Comms and sensing
+#### 3.6 Comms and sensing
 
 **Comms spire** (comms hub in poi-encounters 6; build on)
 - What: a needle mast with comms arrays T3 up its height, the city's link to orbit.
@@ -434,7 +720,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - What: light strips set in walkways leading to the teleporter hall, the healing booths, the pads. Wayfinding by light and signs (decisions.md:115).
 - Fallen: dead strips still point the way.
 
-### 3.7 Defence
+#### 3.7 Defence
 
 **Force-field fence** (emitters built)
 - What: emitters every 10-20 m across a valley or round a city, a wall of light.
@@ -448,7 +734,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 - What: each building or district a core structure. The city is many claimable bases.
 - Plays: hijack a district (DESIGN.md:488); hold it; power it.
 
-### 3.8 Production and logistics
+#### 3.8 Production and logistics
 
 **Fabricator halls** (poi-encounters 6; build on): one per district, fed by the freight glide line.
 
@@ -458,13 +744,13 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 
 **Container towers** (new): cargo containers stacked as a warehouse tower, grav lifts up the middle.
 
-### 3.9 Living
+#### 3.9 Living
 
 **Respawn and cryopod halls**, **clone farms** (poi-encounters 6). Build on: one per district, along the maglev.
 
 **Ladder wells** (ladders built): beside every grav shaft (decisions.md:132). In a ruin these are the routes. Squat-lander districts use ramps and lift platforms instead (24 rule 8).
 
-### 3.10 What's left on the land
+#### 3.10 What's left on the land
 
 **Anchor blocks** (new): huge ground anchors for floating things. After the fall, anchors with cables leading to nothing, or to a wreck a kilometre away.
 
@@ -476,7 +762,7 @@ Format per item: **what** · **built from** (components.py) · **working** · **
 
 ---
 
-## 4. Failure states: how high tech fails
+### 4. Failure states: how high tech fails
 
 Mid-tech ruins rot from the ground up: rust, cracks, weeds, floods. **High-tech ruins fail from the top down and from the inside out:** what was held up falls; what was sealed opens; what was light gets heavy. This is what makes them distinct.
 
@@ -516,7 +802,7 @@ Squatters in a high-tech ruin (decisions.md:367): they live on the ground deck u
 
 ---
 
-## 5. What to build first (ranked, Proposed)
+### 5. What to build first (ranked, Proposed)
 
 1. **Brownout cycle for infrastructure.** Each high-tech network and district carries a power state: full, solar-fed, dark. Solar-fed runs on the day cycle. Reuses capacitors and the brownout rule (decisions.md:74). It drives every failure state in section 4, so everything after this reads it. Biggest change to play: ruins that change with the time of day.
 2. **Maglev, finished.** Stations, cars (hover-plate core structures), one powered loop car, fallen spans. The beam is built (InfraLayer.cs:863); this turns a repaint into a network. Linear cities (form C) follow from it.
@@ -528,7 +814,7 @@ Squatters in a high-tech ruin (decisions.md:367): they live on the ground deck u
 
 ---
 
-## 6. Conflicts and owner calls found
+### 6. Conflicts and owner calls found
 
 - **Floating things vs "Nothing floats on a world"** (decisions.md:88). Kept: only powered hover-plate or thruster structures float, and they fall when power dies. Floating highways high up need a ride height Hover doesn't give (decisions.md:54; DESIGN.md:986). Owner call.
 - **Local gravity and air fields are not built** (sci-fi-inspirations.md group 3). Gravity plates, climate towers and gravity pockets wait on them.
