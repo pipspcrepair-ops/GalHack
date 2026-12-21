@@ -136,7 +136,7 @@ Sizes: owner, 12 Dec. Output follows volume, 25% more per cell each tier. Empyri
 
 #### Warp drive (in system)
 
-Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: small-ship warp drive 3×2×5 (1,490 kg, 15 AU); capital 3×2×5 (24 AU, then 48 AU at T2).
+Sizes: owner, 12 Dec. Reach is a range, not a sum, so it keeps the owner's ×2.5 a tier (7 Dec); mass and draw follow volume. Empyrion: small-ship warp drive 3×2×5 (1,490 kg, 15 AU); capital 3×2×5 (24 AU, then 48 AU at T2). Both our reaches are to be shortened, the ×2.5 kept (owner, 21 Dec; T7.34).
 
 | Tier | Size (cells) | Cells | Mass (t) | Draw | AU reach | Per cell | Today |
 |---|---|---|---|---|---|---|---|
@@ -270,7 +270,7 @@ One size each, no tiers (DESIGN.md 12). Anything a person sits, lies or stands i
 - **Cargo containers:** every tier grows. T1 holds 2,000 SU at 1×1×2; T4 holds 156,250 SU at 4×4×5.
 - **Fabricator:** T1 goes from 1 cell to 2×2×2, T2 is 3×3×3 and T3 4×4×4.
 - **Fold drive:** T1 shrinks to 3×3×3 and T2 is 6×6×6, its reach rising from 60 to 75 LY.
-- **Warp drive:** gets a reach (15 AU) and a T2 (3×3×6, 37.5 AU).
+- **Warp drive:** gets a reach (15 AU) and a T2 (3×3×6, 37.5 AU); both to be shortened, the ×2.5 kept (owner, 21 Dec; T7.34).
 - **Scanners:** take sizes 1×1×1, 3×2×1 and 3×3×1, and their ranges become 2.5, 6.25 and 15.6 km.
 - **Shield generators:** T1 grows from 1×1×2 to 2×1×2 at 8,000 hp; T3 is 4×3×4 at 150,000.
 - **Hover plates:** T2 stays 2×1×2 at 1,600 kN; T3 is 3×1×3 at 4,500 kN.
@@ -290,6 +290,6 @@ Planning set these from the first draft's proposals (11 Dec); Q numbers are that
 6. **Harvester:** the owner's tiers (12 Dec).
 7. **Deconstructor:** fixed at 2×2×2.
 8. **Tier counts:** thrusters 5, generators 4, cargo containers 4, capacitors 4, fabricators 3, shields 3, hover plates 3, gyros 3, scanners 3, solar 3, drills 3, harvesters 3, comms 3, warp drive 2, fold drive 2; landing gear one tier with styles.
-9. **Warp drive reach:** T1 15 AU, from Empyrion's small-ship warp drive; T2 37.5 AU.
+9. **Warp drive reach:** T1 15 AU, from Empyrion's small-ship warp drive; T2 37.5 AU. To be shortened, the ×2.5 kept (owner, 21 Dec; T7.34).
 
 The owner's rulings of 11 and 12 Dec settled the rest: flat parts stay flat (Q3), and on 12 Dec every ladder's sizes, output following volume, weapons shaped per weapon, landing gear as one tier of styles, seats and benches, and no cockpits.

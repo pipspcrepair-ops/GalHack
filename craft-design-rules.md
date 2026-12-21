@@ -5,7 +5,7 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
 ## 0. When design starts
 
 - **Not before every component is ready** (owner, 14 Dec: "Look, we can't start making ship designs until all the components for them are ready."). No craft is designed until every device it carries is built and working.
-  - **Still to build (20 Dec):** refrigeration that keeps food (F33, F36, after T3.3a) a live creature in a carcass being hit (T4.1), the bubbles as the owner settled them 21 Dec (F32) and the warp drives' shorter reaches (T7.34); shield bubbles (F32), the gunner's seat for one sleeper (F40), turrets that aim and fire (F58 slice 3), the galley and advanced replicators feeding you (F36) and the docking sign and sound (F70) merged 21 Dec. All left are the designer's, before the first blueprint (owner, 20 Dec: "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down.").
+  - **Still to build (20 Dec):** refrigeration that keeps food (F33, F36, after T3.3a), a live creature in a carcass being hit (T4.1), the bubbles as the owner settled them 21 Dec (F32) and the warp drives' shorter reaches (T7.34), all four the designer's. **Merged 21 Dec:** shield bubbles (F32), the gunner's seat for one sleeper (F40), turrets that aim and fire (F58 slice 3), the galley and advanced replicators feeding you (F36) and the docking sign and sound (F70). All of it comes before the first blueprint (owner, 20 Dec: "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down.").
   - **Who builds them:** the procgen designer (owner, 14 Dec: "Get designer working on them, since they're needed for it to do its fucking job.").
 - **One design at a time, the hardest first** (owner, 20 Dec: "This will be reviews on a case by case base. The first blueprint design should be the most complex - an armed and loaded frigate/carrier."). Each craft goes through the owner's two gates on its own before the next one starts.
 - **Hand-made** (owner, 12 Dec). The stock set is designed by hand in the Designer, not rolled by a generator. Each craft is still built from shared rules and parts.
@@ -114,8 +114,8 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 - **Nothing else:** there are no motion or proximity sensors (owner, 14 Dec: "I NEVER FUCKING ASKED FOR THEM!"), and switches aren't built.
 
 **Shields** (owner, 12 Nov and 14 Dec; DESIGN.md 15):
-- **The bubble:** a sphere centred on its generator, its radius the tier's reach (owner, 21 Dec: "they form a sphere, not an oval"). Parts outside every bubble are unprotected.
-- **Reach by tier** (the long half-length): T1 12 m, T2 30 m, T3 75 m.
+- **The bubble:** a sphere centred on its generator (owner, 21 Dec: "they form a sphere, not an oval"), its radius the tier's reach (Planning's reading). Parts outside every bubble are unprotected.
+- **Reach by tier** (the sphere's radius): T1 12 m, T2 30 m, T3 75 m.
 - **Switching on:** the bubble grows outward from the generator. If it meets another bubble on the way, that generator fries.
 - **Touching:** bubbles fry when their edges meet, on one craft or two. A bubble wholly inside another, such as a docked craft's inside its carrier's, lives (owner, 14 Dec: "Only when edges meet.").
 - **At zero:** a bubble at 0 fries its generator until it's repaired.
