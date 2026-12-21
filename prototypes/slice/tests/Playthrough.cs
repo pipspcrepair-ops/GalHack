@@ -1084,7 +1084,7 @@ public sealed class Playthrough
         var world = zone.Grounds.Of(near);
         float reach = Math.Max(world.Width, world.Height) / 2f; // (past that the rings wrap round onto ground looked at)
         float[] allows = { spread, spread * 2f, spread * 4f };
-        var rings = new (Vector3 Ground, float Worst)[96];
+        var rings = new (Vector3 Ground, float Worst, Vector3 Raw)[96];
         int looked = 0, wet = 0, rough = 0, taken = 0;
         float least = float.PositiveInfinity;
         for (int first = 0; first / 16 * 6f <= reach; first += rings.Length)
@@ -1093,8 +1093,8 @@ public sealed class Playthrough
             {
                 int i = first + k;
                 float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
-                Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
-                rings[k] = (g, float.PositiveInfinity);
+                Vector3 raw = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r), g = Held(raw);
+                rings[k] = (g, float.PositiveInfinity, raw);
                 looked++;
                 if (g.Y <= 1f || MathF.Abs(g.Y - near.Y) > within) { wet++; continue; } // under the water line, or not at about the height asked
                 float worst = 0f, rise = 0f;
@@ -1113,8 +1113,8 @@ public sealed class Playthrough
                 else rings[k].Worst = worst;
             }
             foreach (float allow in allows)
-                foreach (var (g, worst) in rings)
-                    if (worst < allow) return g;
+                foreach (var (g, worst, raw) in rings)
+                    if (worst < allow) return Found(g, raw);
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
             + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
@@ -1147,14 +1147,29 @@ public sealed class Playthrough
         for (int i = 0; i / 16 * 6f <= reach; i++)
         {
             float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
-            Vector3 g = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r);
+            Vector3 raw = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r), g = Held(raw);
             looked++;
             if (!Dry(g)) wet++;
             else if (!Open(g)) taken++;
-            else return g;
+            else return Found(g, raw);
         }
         throw new InvalidOperationException($"SET-UP MISS: no dry, open spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
             + $" (of {looked} looked at: {wet} with water in it, {taken} by a place, ruin, road, structure, device or the bunker)");
+    }
+
+    /// <summary>
+    /// A ground point in the copy of the world the game keeps things in: a point a ring took across a seam from where it started
+    /// (a whole planet off, on a wrapping world) goes round as the game takes anything set down there (<see cref="SurfaceZone.WrapOf"/>),
+    /// so what a scene sets down from a spot, and what it measures there, is where the game holds it. In orbit, as it is.
+    /// </summary>
+    public Vector3 Held(Vector3 g) => Game.Zone.Planet == null ? g : g + Game.Zone.WrapOf(g);
+
+    /// <summary>A spot found, said where it lay across a seam (where it was looked for a whole planet off the game's copy, <see cref="Held"/>).</summary>
+    static Vector3 Found(Vector3 g, Vector3 raw)
+    {
+        if (g.DistanceTo(raw) > 1f)
+            GD.Print($"  (set-up: the spot looked for at {raw.X:F0}, {raw.Z:F0} lies across a seam: taken at {g.X:F0}, {g.Z:F0}, in the copy of the world the game keeps things in)");
+        return g;
     }
 
     /// <summary>
