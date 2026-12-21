@@ -367,9 +367,11 @@ public sealed class DecoPlanner
                 if (members[b].Piece == piece) { same++; if (b < firstOf) firstOf = b; }
             if (firstOf == a && _count.GetValueOrDefault(piece.Id) + same > CapOf(piece, _room.Width * _room.Depth)) return false;
         }
+        if (Doomed(members, x, z, yaw, loose)) return false;
         List<DecoPlacement> added = _added;
         added.Clear();
         _addedBodies.Clear();
+        _addedShapes.Clear();
         List<int> of = _addedOf;
         of.Clear();
         foreach (Member mem in members)
@@ -388,23 +390,25 @@ public sealed class DecoPlanner
             if (mem.Support >= 0 && (under < 0 || !DecoLayout.SetOn(_forge, pl, added[under]))) { of.Add(-1); continue; }
             of.Add(added.Count);
             added.Add(pl);
+            _addedShapes.Add(ShapeOf(mem.Piece, pl));
         }
         for (int k = 0; k < added.Count; k++)
         {
             DecoPlacement pl = added[k];
-            DecoRect r = DecoLayout.Footprint(_forge, pl);
+            DecoLayout.Shape shape = _addedShapes[k];
+            var body = new DecoLayout.Body(_forge, pl, shape);
+            DecoRect r = body.Foot;
             if (!DecoLayout.Inside(_room, r)) return false;
             if (pl.Support < 0)
             {
                 DecoRect shrunk = r.Shrink(0.01f);
                 int from = loose ? _room.Doors.Count : 0, to = loose ? _aprons : _reserved.Count;
-                if (Reserved(shrunk, from, to) && DecoLayout.Blocks(_forge, pl)) return false;
+                if (Reserved(shrunk, from, to) && DecoLayout.Blocks(shape, pl)) return false;
                 // Nothing lies in a doorway either, not even a rug a person walks over.
                 DecoRect tight = r.Shrink(0.02f);
                 foreach (DecoDoor d in _room.Doors)
                     if (_room.Apron(d, 0.9f, 0).Overlaps(tight)) return false;
             }
-            var body = new DecoLayout.Body(_forge, pl);
             if (Clashes(body)) return false;
             for (int q = 0; q < k; q++)
                 if (DecoLayout.Clash(_addedBodies[q], body)) return false;
@@ -413,8 +417,8 @@ public sealed class DecoPlanner
             // is arranged round on a solid wall, a narrow room lined along its one wall.
             if (DecoRules.BeforeWindow(_forge, _room, pl) || DecoRules.OffFlue(_forge, _room, pl) || DecoRules.BeforeBreast(_forge, _room, pl)) return false;
             // (Alone, under a window's sill if it is low enough.)
-            bool behind = focal && DecoRules.OpeningBehind(_room, r, loose ? DecoLayout.Heights(_forge, pl).Hi : float.MaxValue);
-            if (pl.Support < 0 && DecoLayout.Blocks(_forge, pl) && (behind || _lining is DecoWall only && DecoRules.Off(_room, r, only) > 0.15f)) return false;
+            bool behind = focal && DecoRules.OpeningBehind(_room, r, loose ? body.Hi : float.MaxValue);
+            if (pl.Support < 0 && DecoLayout.Blocks(shape, pl) && (behind || _lining is DecoWall only && DecoRules.Off(_room, r, only) > 0.15f)) return false;
         }
         // No more than half the floor stood on, and a clear walk to every piece's use side.
         List<DecoPlacement> all = _all;
@@ -462,6 +466,54 @@ public sealed class DecoPlanner
     readonly List<DecoPlacement> _added = new(), _all = new();
     readonly List<int> _addedOf = new();
     readonly List<DecoLayout.Body> _addedBodies = new();
+    readonly List<DecoLayout.Shape> _addedShapes = new();
+
+    /// <summary>A try's piece on the floor or a wall, set down to be looked at before the rest (<see cref="Doomed"/>), never kept.</summary>
+    readonly DecoPlacement _probe = new() { State = DecoState.Intact };
+
+    /// <summary>
+    /// Whether a try fails before anything is set on anything: one of its pieces standing on the floor or hung on a wall (set on
+    /// nothing) is out of the room, on a walkway it would block, in a doorway or on another piece. Those tests read nothing of what
+    /// the try sets on its tops, so they say no the same as <see cref="TryPlace"/> would, without first finding where each thing set
+    /// on another rests on its top as drawn (a search of that one's mesh, most of a room's planning when it was done for every try:
+    /// nine tries in ten fail here on a city's rooms).
+    /// </summary>
+    bool Doomed(List<Member> members, float x, float z, float yaw, bool loose)
+    {
+        DecoPlacement pl = _probe;
+        foreach (Member mem in members)
+        {
+            if (mem.Support >= 0) continue;
+            Vector2 at = new Vector2(x, z) + DecoGeo.Yaw(mem.At, yaw);
+            (pl.Piece, pl.X, pl.Z, pl.Yaw) = (mem.Piece.Id, at.X, at.Y, Norm(yaw + mem.Yaw));
+            pl.Y = mem.Piece.Mount == DecoMount.Wall ? mem.Piece.MountY : mem.Piece.Mount == DecoMount.Ceiling ? _room.Height - mem.Piece.Height : 0;
+            (pl.Palette, pl.Age, pl.Exposed) = (mem.Piece.Palette, _room.AgeOrDefault, _room.Exposed);
+            DecoLayout.Shape shape = ShapeOf(mem.Piece, pl);
+            var body = new DecoLayout.Body(_forge, pl, shape);
+            DecoRect r = body.Foot;
+            if (!DecoLayout.Inside(_room, r)) return true;
+            int from = loose ? _room.Doors.Count : 0, to = loose ? _aprons : _reserved.Count;
+            if (Reserved(r.Shrink(0.01f), from, to) && DecoLayout.Blocks(shape, pl)) return true;
+            DecoRect tight = r.Shrink(0.02f);
+            foreach (DecoDoor d in _room.Doors)
+                if (_room.Apron(d, 0.9f, 0).Overlaps(tight)) return true;
+            if (Clashes(body)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Each piece's shape in the look a try sets it in (whole, upright, of the room's age and weather), looked up once a piece
+    /// (<see cref="DecoLayout.Shape"/>): the same for every try of it, so not the catalogue's and the forge's lookups thousands of times.
+    /// </summary>
+    readonly Dictionary<(DecoPiece, DecoAge, bool), DecoLayout.Shape> _shapes = new();
+
+    DecoLayout.Shape ShapeOf(DecoPiece piece, DecoPlacement pl)
+    {
+        var key = (piece, pl.Age, pl.Exposed);
+        if (!_shapes.TryGetValue(key, out DecoLayout.Shape s)) _shapes[key] = s = new DecoLayout.Shape(_forge, pl.Look);
+        return s;
+    }
 
     /// <summary>Whether a piece clashes with any set down (those set down without a try, supports and a ceiling's fitting, included).</summary>
     bool Clashes(in DecoLayout.Body body)

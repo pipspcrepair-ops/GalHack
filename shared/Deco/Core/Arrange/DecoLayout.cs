@@ -58,6 +58,36 @@ public static class DecoLayout
         return Heights(forge, pl).Lo < 2.0f;
     }
 
+    /// <summary>
+    /// A piece in one look before it is set anywhere: its box (<see cref="LocalBounds"/>) and what kind of body it makes. Wherever it
+    /// is set, its body, footprint, heights and whether it blocks come from this and the spot alone; a planner tries a piece at
+    /// thousands of spots in a room, so it looks this up once a piece, not the catalogue and the forge's shapes at every try.
+    /// </summary>
+    public readonly struct Shape
+    {
+        public readonly DecoPiece Piece;
+        public readonly Vector3 Min, Max;
+        public readonly bool Rug, Stands;
+
+        public Shape(DecoForge forge, DecoLook look)
+        {
+            Piece = forge.Catalogue.Piece(look.Piece);
+            (Min, Max) = LocalBounds(forge, look);
+            (Rug, Stands) = (Piece.WalkOver && Piece.Has("rug"), !Piece.WalkOver && Piece.Mount is DecoMount.Floor or DecoMount.Top);
+        }
+    }
+
+    /// <summary><see cref="Blocks(DecoForge, DecoPlacement)"/> from the piece's shape in the placement's look, already looked up.</summary>
+    public static bool Blocks(in Shape s, DecoPlacement pl)
+    {
+        if (pl.Support >= 0) return false;
+        DecoPiece p = s.Piece;
+        if (p.WalkOver && pl.Fall == DecoFall.None) return false;
+        if (p.WalkOver && p.Height <= 0.3f) return false;
+        if (p.Mount == DecoMount.Ceiling && pl.Fall == DecoFall.None) return false;
+        return pl.Y + s.Min.Y < 2.0f;
+    }
+
     /// <summary>What a placement clashes by (<see cref="Clash(in Body, in Body)"/>), worked out once: a planner tries each new piece against every one it has set down.</summary>
     public readonly struct Body
     {
@@ -72,13 +102,15 @@ public static class DecoLayout
         /// <summary>A rug's cloth as it is drawn (not its declared box).</summary>
         public readonly DecoRect Cloth;
 
-        public Body(DecoForge forge, DecoPlacement pl)
+        public Body(DecoForge forge, DecoPlacement pl) : this(forge, pl, new Shape(forge, pl.Look)) { }
+
+        /// <summary>The same, from its piece's shape in its look, already looked up (<see cref="Shape"/>).</summary>
+        public Body(DecoForge forge, DecoPlacement pl, in Shape s)
         {
-            DecoPiece p = forge.Catalogue.Piece(pl.Piece);
-            (Assembly, Support, WalkOver) = (pl.Assembly, pl.Support, p.WalkOver);
-            (Rug, Stands) = (p.WalkOver && p.Has("rug"), !p.WalkOver && p.Mount is DecoMount.Floor or DecoMount.Top);
-            (Lo, Hi) = Heights(forge, pl);
-            Foot = Footprint(forge, pl);
+            (Assembly, Support, WalkOver) = (pl.Assembly, pl.Support, s.Piece.WalkOver);
+            (Rug, Stands) = (s.Rug, s.Stands);
+            (Lo, Hi) = (pl.Y + s.Min.Y, pl.Y + s.Max.Y);
+            Foot = RectOf(s.Min, s.Max, pl.X, pl.Z, pl.Yaw);
             Rect = Foot.Shrink(0.01f);
             (Min, Max) = Rect.Bounds();
             Cloth = default;
