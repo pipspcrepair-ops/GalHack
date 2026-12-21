@@ -198,6 +198,7 @@ block 2 4 6 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -3 4 7 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 2 4 7 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -3 4 8 iron-plated paint=inner,hull,hull,hull,hull,hull
+block 0 4 8 life-support-t1
 block 2 4 8 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -3 4 9 iron-plated paint=hull
 block -2..1 4 9 iron-plated paint=hull,hull,hull,hull,hull,inner
@@ -216,6 +217,7 @@ block -3 5 7 iron-plated paint=hull
 block -2..1 5 7 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 2 5 7 iron-plated paint=hull
 block -3 5 8 iron-plated paint=hull
-block -2..1 5 8 iron-plated paint=hull,hull,hull,inner,hull,hull
+block -2..-1 5 8 iron-plated paint=hull,hull,hull,inner,hull,hull
+block 1 5 8 iron-plated paint=hull,hull,hull,inner,hull,hull
 block 2 5 8 iron-plated paint=hull
 block -3..2 5 9 iron-plated paint=hull
