@@ -56,7 +56,8 @@ public partial class Hulks : Node
     /// <summary>Ticks from a hulk's vessel asked for on a worker to the tick it is set down: on the world's tick, never when the worker is done (T1.11).</summary>
     const int BuildLead = 240;
 
-    int _tick;
+    /// <summary>Every how many of its world's ticks it looks for crash sites near to build (on <see cref="SurfaceZone.Tick"/>, never a count of its own).</summary>
+    const int LookEvery = 30;
 
     /// <summary>Wrecks set down still being dressed, a few pieces a tick.</summary>
     readonly Queue<IEnumerator<int>> _dressing = new();
@@ -85,7 +86,7 @@ public partial class Hulks : Node
             SetDown(site, job.Task.Result);
             return; // one a tick at most: each is tens of thousands of blocks
         }
-        if (++_tick % 30 != 0) return;
+        if (Zone.Tick % LookEvery != 0) return;
         foreach (PoiSite site in Zone.Planet.Pois)
         {
             if (site.Layout == null || Down.ContainsKey(site) || _building.ContainsKey(site) || _faulted.Contains(site) || CapitalHull.Of(site.Layout) == null) continue;
