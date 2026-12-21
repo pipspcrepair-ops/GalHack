@@ -710,6 +710,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Asked whether T2.7 should move ahead of T4.10's big city work, after the three small jobs (21 Dec): "Yes, move it ahead"
 - Asked whether to put "Life Support switched off may still draw power" (Planning's reading of the code) on the fix list (21 Dec): "Yes, put it on the list"
 - Told one T1 Life Support airs 3,000 m³ and one T2 a large frigate, asked whether to cut the figures (21 Dec): "I think all life support tiers need to have the area covered reduced."
+- Then (21 Dec): "Actually, ignore that. What do you think?"; told Planning's pick, a sixth (T1 500, T2 3,750, T3 about 14,060 m³): "Yes, go with a sixth"
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
