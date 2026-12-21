@@ -102,6 +102,7 @@ public sealed partial class Staging
             "remotebar" => RemoteBarView(),
             "shipbar" => ShipBarView(),
             "shield" => ShieldView(),
+            "bubbles" => BubblesView(),
             "decogallery" => DecoGalleryView(),
             "faces" => FacesView(),
             "cores" => CoresView(),
