@@ -23,6 +23,12 @@ public sealed class VesselRoles
     /// <summary>Who holds the pilot role, or null.</summary>
     public string Pilot { get; private set; }
 
+    /// <summary>
+    /// Who holds the gunner role, or null (DESIGN.md 12: the structure's turrets, by turret group, aimed from any seat). One player
+    /// may hold it and the pilot role both; alone, you hold both when you sit.
+    /// </summary>
+    public string Gunner { get; private set; }
+
     /// <summary>Everyone in a seat, and which.</summary>
     public IReadOnlyDictionary<string, Int3> Seated => _seated;
 
@@ -37,6 +43,7 @@ public sealed class VesselRoles
     {
         _seated[player] = seat;
         if (Pilot == null) Pilot = player;
+        Gunner ??= player;
         PilotChanged?.Invoke();
     }
 
@@ -45,6 +52,7 @@ public sealed class VesselRoles
     {
         _seated.Remove(player);
         if (Pilot == player) Pilot = _seated.Keys.OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+        if (Gunner == player) Gunner = _seated.Keys.OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
         PilotChanged?.Invoke();
     }
 

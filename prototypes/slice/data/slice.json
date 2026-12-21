@@ -212,6 +212,7 @@
       { "id": "spotlights", "label": "SPOT", "functions": ["spotlight"], "act": "toggle", "icon": "spotlight", "end": "left" },
       { "id": "guns", "functions": ["weapon"], "act": "select", "icon": "gun", "end": "left", "perType": true },
       { "id": "turrets", "label": "TURRET", "functions": ["turret"], "act": "toggle", "icon": "turret", "end": "left" },
+      { "id": "gunner", "functions": ["turret"], "act": "select", "icon": "turret", "end": "left", "perType": true },
       { "id": "scanner", "label": "SCAN", "functions": ["scanner"], "act": "run", "icon": "scanner", "end": "left" },
       { "id": "drills", "label": "DRILL", "functions": ["drill"], "act": "select", "icon": "drill", "end": "left" },
       { "id": "lasers", "label": "LASER", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },

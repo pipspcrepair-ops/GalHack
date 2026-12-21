@@ -22,6 +22,9 @@ namespace Slice.Vessels;
 /// at its own rate, never at once (owner, 14 Dec), leads it, and fires down the one shot path (<see cref="StructureBar.Shoot"/>), its
 /// shots no one's, so its kills earn nothing. It holds its fire while anything else stands first in its line, and for a round that bursts, while a sleeper
 /// or the structure itself is inside the burst. One killed or gone, it looks for the next at once.
+/// A seated gunner (F40) takes a turret group, a type of turret picked on the bar (<see cref="StructureBar.Holds"/>): its turrets
+/// turn at their own rate onto the gunner's mark and fire on their trigger, the shots the gunner's, so the kills are theirs (DESIGN.md
+/// 11); their AI stands down while the group is held, and takes over again once it isn't, or the gunner stands up.
 /// </summary>
 public sealed class Turrets
 {
@@ -61,11 +64,22 @@ public sealed class Turrets
 
     public Turrets(Vessel v) => _v = v;
 
+    /// <summary>The gunner's hand for the next tick: who, the point they aim at (world), and their trigger.</summary>
+    (Slice.Player.Sleeper By, Vector3 Mark, bool Held, bool Pressed)? _hand;
+
+    /// <summary>
+    /// A seated gunner's hand this tick (<see cref="Slice.Game.Game"/>, after the physics): what the next tick turns their groups onto
+    /// and fires. Given each tick they hold the role; once it isn't, their groups are the AI's again.
+    /// </summary>
+    public void Man(Slice.Player.Sleeper by, Vector3 mark, bool held, bool pressed) => _hand = (by, mark, held, pressed);
+
     /// <summary>What the turret anchored here is after, or null.</summary>
     public object TargetOf(Int3 at) => _gunners.GetValueOrDefault(at)?.Target;
 
     public void Tick(float dt, ArmsHost arms)
     {
+        var hand = _hand;
+        _hand = null;
         if (dt <= 0f || arms == null || !_v.IsPlayers || !_v.Powered) { _gunners.Clear(); return; }
         Structure s = _v.Structure;
         if (_version != s.Version)
@@ -82,6 +96,18 @@ public sealed class Turrets
             if (!s.TryGet(at, out Block b) || b.Off || b.Broken || Aiming.Of(s.LookOf(b)) is not Aiming aim) { _gunners.Remove(at); continue; }
             if (!_gunners.TryGetValue(at, out Gunner g)) _gunners[at] = g = new Gunner { LookIn = LookEvery * (_gunners.Count % 4) / 4f };
             Vector3 from = _v.ToWorld(s.PointOf(at, b, aim.Pitch.Pivot) * s.Grid.CellSize);
+            if (hand is { } h && _v.Bar.Holds(s.TypeOf(b)))
+            {
+                // The gunner's: onto their mark at its own rate, as far as it can point, and their trigger; its shots theirs. Along its
+                // barrels till it is on the mark (a shot goes where the gun points, not where it is wanted).
+                (g.Target, g.Moving, g.Rest) = (null, false, 0f);
+                var (wantYaw, wantPitch) = Arcs.Angles(s, b, aim, Local(h.Mark - from));
+                // A mark its own structure hides from it: it holds where it is (its barrels can't point there, and going round won't help).
+                float upTo = Math.Clamp(wantPitch, aim.Least, aim.Most);
+                bool on = Arcs.Clear(s, at, wantYaw, upTo) && Turn(g, at, aim, wantYaw, upTo, Mathf.DegToRad(def.Turn), dt) && upTo == wantPitch;
+                _v.Bar.Shoot(at, h.By, arms, dt, h.Held, h.Pressed, on ? h.Mark : null);
+                continue;
+            }
             bool there = g.Target != null && Stands(g.Target, arms, out _);
             if ((g.LookIn -= dt) <= 0f || g.Target != null && !there)
             {

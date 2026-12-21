@@ -60,7 +60,7 @@ public partial class BarTest : Node
 
 
     /// <summary>The bar's default order on the rig: equipment from the left, core systems from the right.</summary>
-    static readonly string[] Expected = { "spotlights", "guns.gun-gatling", "turrets", "scanner", null, null, "fabricators", "life-support", "gravity" };
+    static readonly string[] Expected = { "spotlights", "guns.gun-gatling", "turrets", "gunner.turret-minigun", "scanner", null, "fabricators", "life-support", "gravity" };
 
     /// <summary>The rig's chair, the cells its guns, spotlights and fabricator stand on.</summary>
     public static readonly Int3 Chair = new(0, 1, -1), Fabricator = new(2, 1, 2), Light = new(-2, 1, 2), Turret = new(1, 1, -3);
@@ -311,11 +311,11 @@ public partial class BarTest : Node
 
         // ---- Arranging, saving and loading ----------------------------------------------------------------
         foreach (int x in play.OpenMenu(MenuTab.Core)) yield return x;
-        foreach (int x in _drive.DragWidget($"core:bar:{Slot("spotlights")}", "core:bar:4")) yield return x;
+        foreach (int x in _drive.DragWidget($"core:bar:{Slot("spotlights")}", "core:bar:5")) yield return x;
         foreach (int x in play.CloseMenu()) yield return x;
         string[] moved = v.Bar.Arranged().Select(f => f?.Key).ToArray();
-        Check(moved[4] == "spotlights" && moved[0] == null && s.Bar != null && s.Bar[4] == "spotlights",
-            $"dragged on the Core tab, the spotlights move to slot 5 and the arrangement is kept with the structure: {Show(moved)}");
+        Check(moved[5] == "spotlights" && moved[0] == null && s.Bar != null && s.Bar[5] == "spotlights",
+            $"dragged on the Core tab, the spotlights move to slot 6 and the arrangement is kept with the structure: {Show(moved)}");
         v.SwitchBlocks(t => t.IsTurret, false);
         v.SetSystem(StructureBar.Fabricators, false);
         string text = Slice.Construction.BlueprintLibrary.Text(s, "Bar Trip");
