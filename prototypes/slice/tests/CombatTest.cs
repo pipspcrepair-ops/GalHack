@@ -377,10 +377,13 @@ public partial class CombatTest : Node
             Check(shots.All(s => s.Def == s.Who.Kit?.Def || s.Def == s.Who.Emptied?.Def), $"every round is the shooter's own weapon row ({string.Join(", ", shots.Select(s => s.Def.Id).Distinct())})");
             Check(shots.All(s => s.Def.Delivery == Delivery.Strike || s.Muzzle.DistanceTo(s.Chest) > 0.2f), $"never from the chest (nearest {shots.Min(s => s.Muzzle.DistanceTo(s.Chest)):F2} m from it)");
             Check(aimsBeforeFirst >= 1, $"the first was aimed where you could see it ({aimsBeforeFirst} aims before it)");
-            Check(dealt.Count == 0 || dealt.All(d => shots.Concat(blows).Any(s => MathF.Abs(s.Def.Damage - d) < 0.01f)), $"what hit you was their weapon's damage ({string.Join(", ", dealt.Take(6).Select(d => $"{d:F0}"))} of {string.Join("/", shots.Concat(blows).Select(s => $"{s.Def.Id} {s.Def.Damage}").Distinct())})");
+            // A round spent over its range loses harm with its speed (7h): from its weapon's damage down to its speed at the range's end.
+            static bool Theirs(WeaponDef w, float d) => d <= w.Damage + 0.01f && d >= w.Damage * (w.Spent?.SpeedAt(1f) ?? 1f) - 0.01f;
+            Check(dealt.Count == 0 || dealt.All(d => shots.Concat(blows).Any(s => Theirs(s.Def, d))), $"what hit you was their weapon's damage, less only what a round spent over its range loses ({string.Join(", ", dealt.Take(6).Select(d => $"{d:F2}"))} of {string.Join("/", shots.Concat(blows).Select(s => $"{s.Def.Id} {s.Def.Damage}").Distinct())})");
             int left = armed.Sum(p => p.Kit?.Rounds ?? 0) + armed.Sum(p => p.Emptied?.Rounds ?? 0);
             Check(left < rounds, $"rounds are used up ({rounds} carried, {left} left)");
         }
+        else Check(false, "what they fired, the rounds and their harm: SET-UP MISS, no rounds to judge (they never fired on you)");
         int fighting = armed.Count(p => p.Engaged && !p.Dead);
         Check(fighting >= Math.Min(2, armed.Count(p => !p.Dead && p.Figure.Stage is not (LifeStage.Child or LifeStage.Elder))), $"they go in together: {fighting} of {armed.Count} armed in the fight; parts {string.Join(", ", town.People.Where(p => p.Engaged).GroupBy(p => p.Part).Select(g => $"{g.Count()} {g.Key}"))}");
         if (armed.Count(p => p.Engaged && p.Kit is { Strike: false }) >= 3) Check(town.Flanks >= 1, $"one pins you while others go wide ({town.Flanks} flanking)");

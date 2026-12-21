@@ -29,6 +29,8 @@ namespace Slice.Tests;
 /// - The sleeper's own hits: a ring round the reticle and a thud heard at any distance, a kill
 ///   ringing differently; what is hit cries out (a person, an animal, a machine).
 /// - An arrow twangs, flies slow, sticks where it lands with a thud, then fades and goes.
+/// - A spent round slows and drops at its range's end, its harm with its speed, and lands; a rocket goes off where its burn ends;
+///   a beam keeps its reach (ShotFeelTest.Spent.cs; --spent runs that alone).
 /// - A swing whooshes, hit or miss; one that lands thuds.
 ///
 /// --shots=FOLDER (run windowed; --type=arid keeps the view open): a bolt in flight, the muzzle flash, the reticle ring and a kill's.
@@ -36,7 +38,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class ShotFeelTest : Node
 {
-    const int WatchdogMinutes = 8;
+    const int WatchdogMinutes = 10;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Random _rng = new();
@@ -142,6 +144,8 @@ public partial class ShotFeelTest : Node
         Harness.TimeOfDay(game.Zone, 0.4);
         Rows(game.Zone.Data.Arms, game.Zone.Data.Mounts);
         foreach (int x in OpenGround(game)) yield return x;
+        foreach (int x in Spent(game, drive)) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--spent")) { game.QueueFree(); yield break; }
         foreach (int x in Shot(game, drive)) yield return x;
         foreach (string prop in new[] { "rifle", "pistol", "bow" }) foreach (int x in Aimed(game, drive, prop)) yield return x;
         if (_shots != null) foreach (int x in Pictures(game, drive)) yield return x;
