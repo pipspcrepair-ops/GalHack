@@ -40,6 +40,13 @@ public partial class RespawnTest : FocusScene
     Driver _drive;
     Playthrough _play;
     Sleeper _b;
+    /// <summary>With --shots=, where the respawns by R are pictured, the view as they wake.</summary>
+    readonly string _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?.Substring(8);
+
+    void Pictured(string name)
+    {
+        if (_shots != null) GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
+    }
     Sleeper A => _game.Local;
 
     /// <summary>Each death met (<see cref="Game.Game.Died"/>): who, their corpse and their bag.</summary>
@@ -611,6 +618,7 @@ public partial class RespawnTest : FocusScene
         foreach (int x in _drive.Tap(Key.R)) yield return x;
         foreach (int x in Ticks(20)) yield return x;
         _game.Said -= Heard;
+        Pictured("respawn-passed-over.png");
         bool elsewhere = !A.Suit.Dead && next != null && A.Body.WorldFeet.DistanceTo(next.Stand) < 0.3f;
         Check(refused != null && elsewhere && heard != null && heard.Contains(pod.Vessel.Name.ToUpperInvariant()) && heard.Contains(next.Vessel.Name.ToUpperInvariant()),
             $"A, by R, the pod they built taken by B standing in it: awake in their next choice, and told which pod couldn't take them and why ({(A.Suit.Dead ? "still dead" : $"{(next == null ? "no next choice" : $"{A.Body.WorldFeet.DistanceTo(next.Stand):F2} m from {next.Vessel.Name}'s pod {next.Id}")}")}; the built pod: {refused ?? "takes them"}; heard: {heard ?? "nothing"})");
@@ -620,6 +628,8 @@ public partial class RespawnTest : FocusScene
         // A dies out here and wakes in the pod they built, the nearest of theirs (no home flagged).
         foreach (int x in Kill(A, _ => { })) yield return x;
         foreach (int x in Wake("A, by R, with a pod built", A, pod)) yield return x;
+        if (_shots != null) foreach (int x in Ticks(30)) yield return x;
+        Pictured("respawn-built-pod.png");
 
         // Home: flagged on the pod, its base is Home, and another base's auto-transmit sends its storage there.
         bool flagged = _game.SetHome(A, pod);
