@@ -33,6 +33,7 @@ public static partial class BlueprintSet
         d.Put("command-chair", P(-2, 1, -12));
         d.Put("command-chair", P(1, 1, -12));
         d.Put("life-support-pod", P(-1, 4, -12));
+        d.Put("life-support-pod", P(0, 4, -12)); // a pair in the bridge's ceiling: 1,000 m³ of air for its two sealed rooms
         d.Mount("light", P(-1, 4, -8), Dir.PosY);
         foreach (int z in new[] { -1, 5 })
         {
@@ -143,6 +144,7 @@ two lift jets, a down jet and three pads.");
         d.Put("factory", P(3, 1, -4)); // last in the row, a cell shallower than the lockers: no 1 m pocket between them
         foreach (int x in new[] { -4, 4 })
             foreach (int z in new[] { -2, 2 }) d.Mount("light", P(x, 4, z), Dir.PosY);
+        d.Put("life-support-pod", P(-1, 4, 0)); // in the hall's ceiling, its air for the sealed hall
         // Two turrets on the roof, a gatling and a rocket launcher behind them firing out over the back wall.
         d.Put("turret-minigun", P(-6, 6, -1));
         d.Put("turret-minigun", P(3, 6, -1));
@@ -194,6 +196,7 @@ for the deconstructor to break down.");
         d.Fill(P(-2, 1, 6), P(1, 1, 7), "iron-plated", hazard, "half");
         d.Door("door-1x2x1", P(-1, 1, 3), Dir.NegZ);
         d.Mount("light", P(-1, 4, 5), Dir.PosY);
+        d.Put("life-support-pod", P(0, 4, 8)); // in the deckhouse's ceiling at the back, its air for the deckhouse
         // A seat at the bow; the machinery in the deck; engines and jets all round.
         d.Put("command-chair", P(-1, 1, -6));
         d.Put("core", P(0, -1, 2));
@@ -309,6 +312,7 @@ the wind.");
         d.Stairs(P(-5, -1, -1), Dir.PosX, hull);
         d.Stairs(P(4, -1, -1), Dir.NegX, hull);
         d.Mount("light", P(-1, 2, -3), Dir.PosY);
+        d.Put("life-support-pod", P(-3, 0, 1)); // standing in the cabin's back corner, facing the nose: its air for the cabin (3 m clear, too low to hang one)
         d.Put("core", P(0, -1, -3));
         // Behind the cabin's back wall: cargo, power and the engine room, three mains in the tail.
         d.Fill(P(-3, -1, 3), P(2, 2, 6), "iron-plated", chev).Face(P(-3, -1, 6), P(2, 2, 6), Dir.PosZ, hazard);
