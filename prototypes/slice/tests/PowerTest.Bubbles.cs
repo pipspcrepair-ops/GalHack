@@ -367,8 +367,9 @@ public partial class PowerTest
         double P99(List<double> of) => of.Count == 0 ? double.NaN : of.OrderBy(x => x).ElementAt(Math.Min(of.Count - 1, (int)(of.Count * 0.99)));
         Check(rounds == Rounds && mostBursts == ShieldShards.Most && mostFlying == ShieldShards.Most * ShieldShards.PerBurst && ended && Shards.MeshesMade - made == rounds,
             $"{Count} bubbles bursting at once, {rounds} times: the latest {mostBursts} shown as shards, {mostFlying} at most in the air, from one mesh a time ({Shards.MeshesMade - made} made in {rounds}), each time all gone and the mesh freed soon after ({(ended ? "so" : "NOT SO")})");
-        // TIMING: a miss on a busy machine is rerun, not judged (the Director, 21 Dec). The limit, 0.5 ms, is the designer's: PLANNING's proof gave none.
+        // TIMING (PowerTest.quiet beside the scene): an unlisted miss is rerun alone in a quiet window, and that run is judged (the Director, 21 Dec).
+        // The limit, 0.5 ms, is the designer's: PLANNING's proof gave none.
         Check(own.Count >= 100 && P99(own) <= 0.5,
-            $"(timing) {Count} bubbles bursting at once: the shards' own update {P99(own):F3} ms at the 99th percentile over {own.Count} frames (limit 0.5 ms); the whole frame's process time {P99(whole):F1} ms there, beside the 16.7 ms budget (not judged)");
+            $"{Count} bubbles bursting at once: the shards' own update {P99(own):F3} ms at the 99th percentile over {own.Count} frames (limit 0.5 ms); the whole frame's process time {P99(whole):F1} ms there, beside the 16.7 ms budget (not judged)");
     }
 }
