@@ -182,15 +182,18 @@ public partial class PowerTest
         // Switched off it isn't burst: it fades, no white, no shattering.
         int heard = Shatters;
         bool white = false;
+        int sharded = 0;
         v.SetSystem(StructureBar.Shields, false);
         int frames = 0;
         for (; frames < 120 && GodotObject.IsInstanceValid(shell) && !shell.IsQueuedForDeletion(); frames++)
         {
             white |= shell.Flashing;
+            sharded = Math.Max(sharded, Shards.Flying);
             yield return 0;
         }
         Check(frames is > 10 and < 60 && !white && Shatters == heard && !s.Get(gen).Broken,
             $"switched off, it isn't burst: it fades out in {frames / 60f:F2} s, never white, no shattering heard ({Shatters - heard}), its generator whole");
+        Check(sharded == 0 && !Shards.Drawn, $"switched off, it never breaks into shards: {sharded} flew as it faded");
         v.SetSystem(StructureBar.Shields, true);
         foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
         fore = p.BubbleAt(gen);
@@ -220,10 +223,21 @@ public partial class PowerTest
         }
         bool flashed = flashFrames > 0;
         int shattered = Shatters - heard;
+        Vector3 mid = v.ToWorld(fore.Centre);
+        int flew = 0, faded = 0;
+        float far = 0f;
+        for (; faded < 120 && (Shards.Flying > 0 || flew == 0); faded++)
+        {
+            flew = Math.Max(flew, Shards.Flying);
+            far = MathF.Max(far, Shards.Farthest(mid));
+            yield return 0;
+        }
         Int3 first = fore.Cell, last = aft.Cell;
         Check(s.Get(first).Broken && !s.Get(last).Broken && p.Bubbles.Count == 1 && p.ShieldUp && s.Get(near).Hp == plate,
             $"one past what the first holds takes it to nothing and stops there: its generator breaks, the plate behind it untouched ({s.Get(near).Hp:F0} of {plate:F0}); the second bubble holds");
         Check(flashed && flashFrames <= 10 && gone && shattered == 1, $"shot down, it bursts: white for {flashFrames} frame(s), then gone ({(gone ? "gone" : "still drawn")}), and the shattering heard {shattered} time(s)");
+        Check(flew == ShieldShards.PerBurst && far > r * 1.2f && Shards.Flying == 0 && !Shards.Drawn && faded <= 60 * ShieldShards.Life + 20,
+            $"shot down, it breaks into shards: {flew} fly out from where it stood, the farthest {far:F1} m from its middle ({r:F0} m its radius), all gone {faded / 60f:F2} s on, their mesh freed ({(Shards.Drawn ? "STILL DRAWN" : "freed")})");
         foreach (var (id, n) in v.Hits.RepairBill(first)) v.Storage.Add(id, n);
         v.Hits.Repair(first);
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -234,14 +248,17 @@ public partial class PowerTest
         v = Keel(_game, site, 40, (T1, 4), (T1, 24));
         heard = Shatters;
         var whites = new HashSet<ShieldShell>();
+        int together = 0;
         for (int t = 0; t < 240; t++)
         {
             foreach (ShieldShell h in v.Node.GetChildren().OfType<ShieldShell>()) if (h.Flashing) whites.Add(h);
+            together = Math.Max(together, Shards.Flying);
             yield return 0;
         }
         Check(v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "shield" && b.block.Broken) == 2 && !v.Power.ShieldUp, "two generators 20 m apart on one keel: their bubbles' edges meet as they grow, and both generators fry");
         Check(whites.Count == 2 && Shatters - heard == 2 && v.Node.GetChildren().OfType<ShieldShell>().All(h => h.IsQueuedForDeletion()),
             $"touching, both burst where they are seen: {whites.Count} flashed white and are gone, the shattering heard {Shatters - heard} time(s)");
+        Check(together == 2 * ShieldShards.PerBurst, $"touching, both break into shards: {together} in the air at once, {ShieldShards.PerBurst} each");
         _game.Zone.Remove(v);
         v = Keel(_game, site, 40, ("shield-t2", 20));
         foreach (int x in _drive.Wait(240)) yield return x;
@@ -304,5 +321,54 @@ public partial class PowerTest
         _game.Suit.Vitals.Health = max;
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
+        foreach (int x in ManyBursts(site, T1)) yield return x;
+    }
+
+    ShieldShards Shards => _game.Zone.Shields.Shards;
+
+    /// <summary>
+    /// Twelve bubbles bursting at once, four times over: the shards show the latest <see cref="ShieldShards.Most"/> bursts, from one mesh, and are
+    /// gone, the mesh freed, soon after each; the shards' own update is timed over every frame they fly.
+    /// </summary>
+    IEnumerable<int> ManyBursts(Vector3 site, string T1)
+    {
+        const int Count = 12, Rounds = 4;
+        var keels = new List<Vessel>();
+        for (int i = 0; i < Count; i++) keels.Add(Keel(_game, site + new Vector3((i % 4 - 1.5f) * 34f, 0f, 50f + i / 4 * 34f), 8, (T1, 4)));
+        var own = new List<double>();
+        var whole = new List<double>();
+        int mostBursts = 0, mostFlying = 0, made = Shards.MeshesMade, rounds = 0;
+        bool ended = true;
+        for (int round = 0; round < Rounds; round++)
+        {
+            foreach (Vessel k in keels)
+            {
+                foreach (var (id, n) in k.Hits.RepairBill(new Int3(0, 1, 4))) k.Storage.Add(id, n);
+                k.Hits.Repair(new Int3(0, 1, 4));
+                k.Power.ChargeMJ = k.Power.CapacityMJ; // STAGING: charged again
+            }
+            foreach (int x in _drive.Wait(60 * 4)) yield return x;
+            if (!keels.All(k => k.Power.Bubbles.Count == 1 && k.Power.Bubbles[0].Up)) continue;
+            foreach (Vessel k in keels) k.Hits.Absorb(k.Power.Bubbles[0], (float)k.Power.Bubbles[0].Block.Hp + 10f, k.ToWorld(k.Power.Bubbles[0].Centre).ToNumerics() + N.Vector3.UnitY * 12f);
+            rounds++;
+            int t = 0;
+            for (; t < 120 && (Shards.Flying > 0 || t < 3); t++)
+            {
+                yield return 0;
+                if (Shards.Flying == 0) continue;
+                own.Add(Shards.LastUpdateMs);
+                whole.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0);
+                mostBursts = Math.Max(mostBursts, Shards.Bursts);
+                mostFlying = Math.Max(mostFlying, Shards.Flying);
+            }
+            ended &= Shards.Flying == 0 && !Shards.Drawn && t <= 60 * ShieldShards.Life + 20;
+        }
+        foreach (Vessel k in keels) _game.Zone.Remove(k);
+        double P99(List<double> of) => of.Count == 0 ? double.NaN : of.OrderBy(x => x).ElementAt(Math.Min(of.Count - 1, (int)(of.Count * 0.99)));
+        Check(rounds == Rounds && mostBursts == ShieldShards.Most && mostFlying == ShieldShards.Most * ShieldShards.PerBurst && ended && Shards.MeshesMade - made == rounds,
+            $"{Count} bubbles bursting at once, {rounds} times: the latest {mostBursts} shown as shards, {mostFlying} at most in the air, from one mesh a time ({Shards.MeshesMade - made} made in {rounds}), each time all gone and the mesh freed soon after ({(ended ? "so" : "NOT SO")})");
+        // TIMING: a miss on a busy machine is rerun, not judged (the Director, 21 Dec). The limit, 0.5 ms, is the designer's: PLANNING's proof gave none.
+        Check(own.Count >= 100 && P99(own) <= 0.5,
+            $"(timing) {Count} bubbles bursting at once: the shards' own update {P99(own):F3} ms at the 99th percentile over {own.Count} frames (limit 0.5 ms); the whole frame's process time {P99(whole):F1} ms there, beside the 16.7 ms budget (not judged)");
     }
 }
