@@ -41,7 +41,15 @@ public partial class CarcassShotTest : FocusScene
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
 
         // The rig: a landed skiff with two gatlings ahead and a turret on its front corner, a target wall 32 m on catching what misses.
-        Vector3 site = Play.FlatSpot(_game.Start, 40f, span: 44f);
+        // STAGING: the flattest ground that holds the rig, the carcass and the wall, as wide as the world allows (a barren world's
+        // craters leave little 44 m round level): then any open dry ground, the rig facing where the ground rises least ahead.
+        Vector3 site = default;
+        string ground = null;
+        foreach (float span in new[] { 44f, 32f, 24f, 16f })
+            try { site = Play.FlatSpot(_game.Start, 40f, span: span); ground = $"flat {span:F0} m round"; break; }
+            catch (InvalidOperationException) { }
+        if (ground == null) { site = Play.OpenSpot(_game.Start, 40f, 24f); ground = "open, as it lies"; }
+
         Vessel v = BarTest.Rig(_game, site, 32f, out Vessel wall);
         v.Structure.SetCore(new Int3(-3, 1, 3), v.Structure.Get(new Int3(-3, 1, 3)), GalHack.Claims.Claim.Sleepers); // STAGING: the sleeper's own, as a core set by hand is (its turret runs for its owner)
         v.Storage.Add("belt-12mm", 40);
@@ -61,6 +69,12 @@ public partial class CarcassShotTest : FocusScene
             baked = W.Baked;
             yield return 0;
         }
+        // STAGING: the spot as the game now holds the rig on it, the sleeper beside it. On a wrapping world the spot found may lie a
+        // whole planet off the copy the game keeps them in (barren 130135600310822735: 8000 m along its length, once the sleeper
+        // stood there); what is set down from here is set by it.
+        Vector3 found = site;
+        site = zone.NearestCopy(site, v.Body.Position.ToGodot());
+        GD.Print($"  (set-up: the rig's ground {ground}{(found.DistanceTo(site) > 1f ? $", found a whole planet off ({found.DistanceTo(site):F0} m) and taken in the rig's copy" : "")})");
 
         // The carcass: the biggest walker, down 20 m ahead (as far as the turret looks down to low ground) of the guns.
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
