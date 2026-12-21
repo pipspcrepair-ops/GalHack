@@ -335,8 +335,9 @@ public sealed class Harness
         if (!Flight.Route(body).Short)
         {
             // SETUP SHORTCUT (printed): a warp winds up pointed at where it goes, and a T1 held still (owner, 21 Dec). The pilot's
-            // seat is turned onto the target and the craft held still, its top kept as near as it goes: flying round onto it, and
-            // the wind-up stopping when it isn't, are WarpTest's (WindUp), proved with the pilot at the stick.
+            // seat is turned onto the target and the craft held still, its top kept as near as it goes. Flying round onto it at the
+            // stick is WarpTest's (WindUp: a T1 turned onto its target by the pilot, let go, warps), and so is the wind-up stopping when
+            // the hull is turned off or nudged.
             // Hands off first, the stick let back to the middle (it dies away over half a second): a turn cut short leaves it over,
             // and it would turn the craft straight off what it was set on.
             Game.Controls.ReleaseAll();

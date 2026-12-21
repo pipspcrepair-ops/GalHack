@@ -37,8 +37,16 @@ public partial class WarpTest
         foreach (int x in Spoilt(far, Nudged, "NOT STILL", "a T1 is nudged forward", () => said, s => said = s)) yield return x;
         foreach (int x in Spoilt(far, () => TurnAway(far), "NOT POINTED", "a T1 is turned off its target", () => said, s => said = s)) yield return x;
 
-        // A T1 held still and pointed: it winds up and goes, to the farthest world round the star.
-        foreach (int x in _drive.Harness.WarpSpeed(_ship, far)) yield return x;
+        // A T1 turned onto its target by the pilot at the stick, as a player does, then let go and held still: it winds up and goes, to
+        // the farthest world round the star. A turn, then a touch more once it has settled, as a pilot trims onto a mark.
+        Harness.Charge(_ship);
+        for (int k = 0; k < 2; k++)
+        {
+            foreach (int x in _pilot.TurnTo(_ship, Toward(far), TopFor(Toward(far)))) yield return x;
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(60)) yield return x;
+        }
+        float settled = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(far))), drift = _ship.Body.Velocity.Length();
         WarpRoute route = Flight.Route(far);
         int cells = _ship.Storage.Count("warp-cell"), riders = _ship.Zone.Physics.Bodies.Count(b => b.Frame == _ship.Body);
         string no = Flight.Warp(far);
@@ -49,7 +57,7 @@ public partial class WarpTest
         foreach (int x in _drive.Wait(90)) yield return x;
         foreach (int x in UntilParked()) yield return x;
         Check(no == null && j.Now == Jump.Stage.Done,
-            $"a T1 held still and pointed winds up in {t1 / 60f:F1} s and warps to {route.Name}, the farthest world round the star, {route.Au:F1} AU off ({no ?? j.Now.ToString()}{(j?.Trouble != null ? ", " + j.Trouble : "")})");
+            $"a T1 turned onto its target at the stick ({settled:F1}° off once let go, {drift:F2} m/s), held still, winds up in {t1 / 60f:F1} s and warps to {route.Name}, the farthest world round the star, {route.Au:F1} AU off ({no ?? j.Now.ToString()}{(j?.Trouble != null ? ", " + j.Trouble : "")})");
         if (no != null || j.Now != Jump.Stage.Done) { _ok = false; _game.Said -= Heard; yield break; }
         Arrived(j, route, cells, riders);
 
