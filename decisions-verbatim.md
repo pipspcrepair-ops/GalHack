@@ -722,6 +722,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then (21 Dec): "But also, losing a big ship is an opportunity for fun, with new goals to reclaim lost big ships"
 - Then (21 Dec): "Well, what's the objective of enemies when they attack your ship in space? What's the 'win' condition for them?"; told Planning's table by faction: "Yes, record that direction."
 - (21 Dec): "I propose two new terrain types: Pyramids and other unnatural shapes, and rubble." Asked whether each is a landform or a formation and ground cover: "Hell, both."
+- (21 Dec): "We have some themes and layers that have large defining objects, such as a gigantic frame of a colony ship, or colossal remains of fighting machines/crashed star ships. Instead of making those sort of things like a traditional POI, would it be more performant to treat them as landforms?" Told the mix: "Yes, record it and place it in F11." "Rubble can save us some trouble with cities, able to cut down half the towers or more with rubble piles, alongside half collapsed towers"
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
