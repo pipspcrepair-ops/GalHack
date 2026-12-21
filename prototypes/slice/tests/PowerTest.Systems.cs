@@ -201,14 +201,14 @@ public partial class PowerTest
             hold.Add(rules.Drives[drive].Item, 5);
             var d = new StructurePower(rules, one, hold) { ChargeMJ = 1 };
             d.Tick(1.0 / 60, true, false, (st, c, b) => 0);
-            double spool = d.SpoolMJ(drive), power = MwOf(one, drive);
+            double spool = d.SpoolMJ(drive), power = MwOf(one, drive), wants = rules.Drives[drive].Spools.GetValueOrDefault(id, rules.Drives[drive].Spool);
             d.ChargeMJ = spool - 0.01; // STAGING: a hair under
             string refused = d.Engage(drive, 1);
             d.Tick(1.0 / 60, true, false, (st, c, b) => Systems(d, one, st, b));
             double drew = d.DrawMW;
             d.ChargeMJ = spool;
-            Check(refused == "NO CHARGE" && drew == 0 && d.Spooling == null && Math.Abs(spool - power * rules.Drives[drive].Spool) < 1e-9 && d.Engage(drive, 1) == null,
-                $"{id}: its spool takes {power:F2} MW for {rules.Drives[drive].Spool:F0} s; a hair under {spool:F1} MJ it says {refused} and draws nothing, at it, it starts");
+            Check(refused == "NO CHARGE" && drew == 0 && d.Spooling == null && Math.Abs(spool - power * wants) < 1e-9 && d.Engage(drive, 1) == null,
+                $"{id}: its spool takes {power:F2} MW for {wants:F0} s (its own wind-up, power.json); a hair under {spool:F1} MJ it says {refused} and draws nothing, at it, it starts");
         }
     }
 

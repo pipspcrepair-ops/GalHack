@@ -40,8 +40,11 @@ public partial class SystemsTest : Node
     const int Systems = 4000, Mapped = 240;
     const double TimeLimitMinutes = 12;
 
-    /// <summary>Warp cells for one jump of the smallest warp drive, its longest: 15 AU at one cell an AU (docs/grid-figures.md section 4.4).</summary>
-    const int FirstJumpCells = 15;
+    /// <summary>
+    /// Warp cells for a first warp jump: 15, a cell a chart AU, past any world's distance from its star (GalaxyTest measures under 10 AU).
+    /// The warp drive has no reach of its own since 21 Dec (owner); 15 is what a wreck's warp drive hold carries (orbit.json).
+    /// </summary>
+    internal const int FirstJumpCells = 15;
 
 
     public override void _Ready()

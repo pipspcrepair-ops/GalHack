@@ -12,9 +12,10 @@ public enum PowerState { Lifting, Throttle, Turning, Hovering, Lit, Airing, Work
 
 /// <summary>
 /// A drive's jump fuel: the item it burns from core storage, how many per <see cref="Unit"/> (AU or LY), the seconds it
-/// spools before it jumps, and by block id the farthest one jump of it goes (none: as far as its fuel takes it).
+/// spools before it jumps, by block id the farthest one jump of it goes (none: as far as its fuel takes it), and by block id
+/// a spool of its own (none: <see cref="Spool"/>).
 /// </summary>
-public sealed record DriveFuel(string Item, double Per, string Unit, double Spool, IReadOnlyDictionary<string, double> Reach)
+public sealed record DriveFuel(string Item, double Per, string Unit, double Spool, IReadOnlyDictionary<string, double> Reach, IReadOnlyDictionary<string, double> Spools)
 {
     /// <summary>The fuel items a jump of so far (AU or LY) burns: whole items, rounded up.</summary>
     public int Burn(double distance) => (int)Math.Ceiling(distance * Per - 1e-9);
@@ -91,7 +92,10 @@ public sealed class PowerRules
             var reach = new Dictionary<string, double>(StringComparer.Ordinal);
             if (d.Value.TryGetProperty("reach", out JsonElement r))
                 foreach (JsonProperty b in r.EnumerateObject()) reach[b.Name] = b.Value.GetDouble();
-            drives[d.Name] = new DriveFuel(fuel, DataJson.Num(d.Value, "per"), DataJson.Str(d.Value, "unit"), DataJson.Num(d.Value, "spool"), reach);
+            var spools = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (d.Value.TryGetProperty("spools", out JsonElement sp))
+                foreach (JsonProperty b in sp.EnumerateObject()) spools[b.Name] = b.Value.GetDouble();
+            drives[d.Name] = new DriveFuel(fuel, DataJson.Num(d.Value, "per"), DataJson.Str(d.Value, "unit"), DataJson.Num(d.Value, "spool"), reach, spools);
         }
         JsonElement shield = root.GetProperty("shield");
         var shields = new Dictionary<string, ShieldBlock>(StringComparer.Ordinal);
@@ -276,6 +280,24 @@ public sealed partial class StructurePower
     }
 
     readonly HashSet<string> _blockIds = new(StringComparer.Ordinal);
+
+    /// <summary>A drive's spool, s: its quickest fitted block's (<see cref="DriveFuel.Spools"/>), else the drive's own.</summary>
+    public double SpoolSeconds(string function)
+    {
+        Refresh();
+        DriveFuel d = _rules.Drives[function];
+        double best = double.PositiveInfinity;
+        foreach (string id in _blockIds)
+            if (d.Spools.TryGetValue(id, out double s)) best = Math.Min(best, s);
+        return double.IsPositiveInfinity(best) ? d.Spool : best;
+    }
+
+    /// <summary>Is a working block of this id fitted?</summary>
+    public bool Fitted(string blockId)
+    {
+        Refresh();
+        return _blockIds.Contains(blockId);
+    }
 
     /// <summary>
     /// One tick. <paramref name="on"/>: the structure's power switch (off, nothing draws and nothing is made).

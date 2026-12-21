@@ -52,6 +52,9 @@ public interface IJumpDestination
 
     /// <summary>The jump was called off before it arrived: what was made for it alone may go.</summary>
     void Dropped(Spaceflight flight);
+
+    /// <summary>What stops its spool now, besides power (a warp's craft turned off its target, or moving at T1), or null.</summary>
+    string Holds(Spaceflight flight, Vessel carrier) => null;
 }
 
 /// <summary>
