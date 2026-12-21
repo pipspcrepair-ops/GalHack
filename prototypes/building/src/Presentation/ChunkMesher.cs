@@ -145,8 +145,11 @@ public sealed class MeshBuffers
     /// The faces a device was made with round its own anchor cell (<see cref="DeviceMesh"/>), added where one stands, and with them what tells
     /// it from another of its look: its pattern runs on from its neighbours', its wear has its own seed and its lamps their own time.
     /// </summary>
-    public void AddStanding(MeshBuffers made, Int3 at, float cellSize)
+    /// <param name="warmFrom">Set for a light just switched on: the lamp clock then, which its steady lamp faces carry so they warm up (<see cref="LightSettings.WarmUp"/>).</param>
+    public void AddStanding(MeshBuffers made, Int3 at, float cellSize, double? warmFrom = null)
     {
+        // (the moment in hundredths of the clock's hour, 19 bits, read back by the shader from the accent)
+        float warmStamp = warmFrom is double w ? (int)Math.Round(w * 100.0) % 360000 : 0;
         int start = VertexCount, count = made.VertexCount;
         Vector3 cell = ToGodot(at.ToVector3()), by = cell * cellSize;
         Span<Vector3> vertices = Grow(Vertices, count);
@@ -167,6 +170,8 @@ public sealed class MeshBuffers
             colors[i] = (flags >> BlockMaterials.DamageShift & 3) == 0 ? new Color(c, 1f)
                 : ChunkMesher.WithSeed(c, ChunkMesher.FaceSeed(at, (code & ChunkMesher.GlowSeed) != 0 ? Dir.PosX : slot));
             uv2s[i] = BlockMaterials.KeepsOwnTime(flags) ? uv2 with { X = uv2.X + ((ChunkMesher.FaceSeed(at, Dir.PosY) & 127) << 17) } : uv2;
+            if (warmFrom != null && BlockMaterials.IsSteadyLamp(flags))
+                uv2s[i] = new Vector2(warmStamp, flags | LightSettings.Warming << BlockMaterials.StencilShift);
         }
         if (made.Move1.Count > 0 || Move1.Count > 0)
         {
@@ -247,9 +252,9 @@ public sealed class ChunkMeshData
     public readonly List<Int3> Smoking = new();
 
     /// <summary>A device's faces (<see cref="DeviceMesh"/>), where it stands.</summary>
-    public void Add(DeviceMesh.Faces made, Int3 at, float cellSize)
+    public void Add(DeviceMesh.Faces made, Int3 at, float cellSize, double? warmFrom = null)
     {
-        Opaque.AddStanding(made.Still, at, cellSize);
+        Opaque.AddStanding(made.Still, at, cellSize, warmFrom);
         Glass.AddStanding(made.Glass, at, cellSize);
         if (made.Own != null) (Own[at] = new MeshBuffers()).AddStanding(made.Own, at, cellSize);
     }
@@ -942,7 +947,7 @@ public static partial class ChunkMesher
                 // Smashed badly enough, a light goes out.
                 bool lit = !dark && damage < 3;
                 if (lit && light is LightSettings ls)
-                    return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, 0, 0, false, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
+                    return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags(Pattern.None, ls.PackStep(), FaceTexture.Smooth, damage, true, 0, 0, false, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
                 return new FaceLook(Rgb(lit ? t.GlowColor : 0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, lit, 0, 0, false, wear, holed));
         }
 
@@ -951,7 +956,7 @@ public static partial class ChunkMesher
         if (p.IsLamp)
         {
             LightSettings ls = p.Lamp.Value;
-            return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, 0, FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
+            return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, ls.PackStep(), FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
         }
         int stencil = p.Stencil >= '0' && p.Stencil <= '9' ? p.Stencil - '0' + 1 : 0;
         return new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));

@@ -43,6 +43,10 @@ public static class BlockMaterials
         g.SetInstanceShaderParameter("readouts2", new Vector4(r.Warp, r.Fold, r.Low ? 1f : 0f, 0f));
     }
 
+    /// <summary>Whether a face is a steady lamp's light (not a status light, a symbol or a moving lamp): one that warms up when switched on (<see cref="LightSettings.WarmUp"/>).</summary>
+    public static bool IsSteadyLamp(int flags) =>
+        (flags >> GlowShift & 1) == 1 && (flags >> MetalShift & 3) != StatusMetal && (flags >> PatternShift & 7) != DetailPattern.Symbol && (flags >> LightSettings.AnimShift & 7) == 0;
+
     /// <summary>Whether a face's lamp moves in its device's own time, neighbours out of step: a status light with an animation (its place in the time is its accent's bits 17 to 23: <see cref="MeshBuffers.AddStanding"/>).</summary>
     public static bool KeepsOwnTime(int flags) =>
         (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
@@ -625,7 +629,18 @@ void fragment() {
     bool status = glow == 1 && painted == 0 && metal == 3;
     bool lampPaint = glow == 1 && painted == 1;
     int lampShape = pattern;
+    // A lamp's brightness step (LightSettings.PackStep) rides in its stencil bits, which a glowing face never draws: not a status light's, not a symbol's.
+    bool lampFace = glow == 1 && !status && pattern != 7;
+    int step = lampFace ? ((stencil & 7) >= 4 ? (stencil & 7) - 8 : (stencil & 7)) : 0;
+    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step >= 2 ? 2.0 : 1.0;
+    // A steady lamp just switched on (LightSettings.Warming): its accent says when, in hundredths of the lamp clock's hour, and it warms up.
+    if (lampFace && lamp == 0 && (stencil & 8) != 0) {
+        float since = mod(TIME - float(accent_rgb & 524287) / 100.0 + 3600.0, 3600.0);
+        float x = clamp(since / 0.15, 0.0, 1.0);
+        level *= 1.0 - (1.0 - x) * (1.0 - x);
+    }
     if (lampPaint) { pattern = 0; stencil = 0; }
+    else if (glow == 1 && !status && pattern != 7) stencil = 0;
     // A part's symbol: its place on the face and its size ride in the accent instead of a colour.
     bool symbolic = pattern == 7;
 
@@ -776,7 +791,7 @@ void fragment() {
         float on = status && !two_state ? clamp(powered, 0.0, 1.0) : 1.0;
         bool dark = ((flags >> 23) & 1) == 1;
         k *= dark ? on : mix(0.05, 1.0, on);
-        k *= filled;
+        k *= filled * level;
         float energy = symbolic ? 1.6 : (pattern == 6 && !lampPaint) ? 1.3 : 3.2;
         // Scorches, cracks and grime dim the glow under them, so the marks still show.
         float kept = clamp(luma(col) / max(luma(clean), 1e-4), 0.0, 1.0);

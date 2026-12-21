@@ -23,7 +23,8 @@ public partial class BuildTest
         foreach (Int3 c in cells) s.Set(c, Building.Make(s, lamp, null, 0));
         // Random settings every run: no pinned colour or seed.
         LightSettings Random1() => LightSettings.Make(LightSettings.Palette[rng.Next(LightSettings.Palette.Length)],
-            (LightAnim)rng.Next(5), LightSettings.Speeds[rng.Next(3)], rng.Next(128), LightSettings.Palette[rng.Next(LightSettings.Palette.Length)]);
+            (LightAnim)rng.Next(5), LightSettings.Speeds[rng.Next(3)], rng.Next(128), LightSettings.Palette[rng.Next(LightSettings.Palette.Length)],
+            rng.Next(LightSettings.Levels.Length) - LightSettings.Middle);
         var set = cells.Select(_ => Random1()).ToArray();
         for (int i = 0; i < cells.Length; i++) s.SetLight(cells[i], set[i]);
         Building.PaintFace(s, new Int3(0, 0, 0), Dir.PosY, Paint.Lit(LampShape.Border, Random1()));
@@ -31,7 +32,7 @@ public partial class BuildTest
 
         Structure back = Blueprint.Load(Blueprint.Save(s), cat, out var errors);
         bool lightsSame = back != null && cells.Select((c, i) => back.LightAt(c) == set[i] || set[i] == LightSettings.Steady(lamp.GlowColor)).All(b => b);
-        Check(errors.Count == 0 && lightsSame, "a light's colour, second colour, mode, speed and seed survive a blueprint save and load");
+        Check(errors.Count == 0 && lightsSame, $"a light's colour, second colour, mode, speed, seed and brightness survive a blueprint save and load ({string.Join(", ", set.Select(l => LightSettings.LevelNames[l.Step + LightSettings.Middle]))})");
         Check(back != null && Building.PaintOf(back, Int3.Zero, Dir.PosY) == lit && lit.IsLamp, "glowing paint (shape and settings) survives a blueprint save and load");
 
         const string Old = "schema galhack.blueprint\nversion 1\nname \"Old\"\ngrid large\nmode capital\ngravity on\nblock 0 0 0 core\nblock 1 0 0 steel\nblock 1 0 -1 light\n";

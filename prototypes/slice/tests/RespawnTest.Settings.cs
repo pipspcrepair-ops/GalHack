@@ -30,7 +30,8 @@ public partial class RespawnTest
         uint[] colours = S.LightSettings.Palette.OrderBy(_ => Rolled.Next()).ToArray();
         S.LightAnim[] anims = Enum.GetValues<S.LightAnim>().OrderBy(_ => Rolled.Next()).ToArray();
         int n = 0;
-        S.LightSettings Next() => S.LightSettings.Make(colours[n % colours.Length], anims[n % anims.Length], S.LightSettings.Speeds[Rolled.Next(3)], Rolled.Next(128), colours[(colours.Length - 1 - n++) % colours.Length]);
+        S.LightSettings Next() => S.LightSettings.Make(colours[n % colours.Length], anims[n % anims.Length], S.LightSettings.Speeds[Rolled.Next(3)], Rolled.Next(128), colours[(colours.Length - 1 - n++) % colours.Length],
+            Rolled.Next(S.LightSettings.Levels.Length) - S.LightSettings.Middle);
 
         // Cut away: lights on an island held by one spar and on the base it hangs off; the spar shot away, each part keeps its own.
         Vector3 at = _play.FlatSpot(_game.Start, 70f, Rolled.Next(6), span: 16f);
@@ -152,6 +153,7 @@ public partial class RespawnTest
         if (want.Anim != got.Anim) d.Add($"animation {want.Anim}/{got.Anim}");
         if (want.Speed != got.Speed) d.Add($"speed {want.Speed}/{got.Speed}");
         if (want.Seed != got.Seed) d.Add($"seed {want.Seed}/{got.Seed}");
+        if (want.Step != got.Step) d.Add($"brightness {want.Level}/{got.Level}");
         return d.Count == 0 ? null : string.Join(", ", d);
     }
 }

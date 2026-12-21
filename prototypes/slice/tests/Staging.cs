@@ -110,6 +110,7 @@ public sealed partial class Staging
             "podsigns" => PodSigns(),
             "lightpanel" => LightPanelView(),
             "lamps" => LampsView(),
+            "warmup" => WarmUpView(),
             "spots" => SpotsView(),
             "natural" => Natural(),
             "barren" => BarrenView(),
