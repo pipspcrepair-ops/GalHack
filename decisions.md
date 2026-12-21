@@ -466,6 +466,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 ### Docs
 
 - **Back to the core, and a shorter list** (19 Dec): after the trees and memory leak jobs the Director does T3.3a, then T2.7; fonts and the next living banks work wait behind them or fit in a gap; finished work moves to root-fix-history.md and the giant jobs are split, nothing open dropped. Offered by Planning: "Yes, go ahead" → root-fix-tasks.md "Working order now"
+- **T2.7 before the rest of the city work** (owner, 21 Dec, told T4.10 is written to follow T2.7 and the journey waits on it): "Yes, move it ahead". The Director finishes the three small jobs (the LoopTest stall guard with BodyTest's site, KeepDry, the door boxes), then T2.7, then T4.10's pieces 1 to 3 and "A loaded city", then T3.3c. [root-fix-tasks.md working order]
 - **The Claude Doc carries everything**: it gets a full catch-up from DESIGN.md, not a shorter version; DESIGN.md stays the working copy and changes are copied into the Doc. "Everything" (9 Dec)
 
 ## Open
