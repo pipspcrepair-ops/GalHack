@@ -497,13 +497,32 @@ public sealed class Playthrough
                 foreach (int x in Order(key, itemId, step)) yield return x;
     }
 
+    /// <summary>Why the last <see cref="MakeAll"/> stopped short of its bill (what is short and why), or null if it made it all.</summary>
+    public string Short { get; private set; }
+
     /// <summary>
-    /// Makes sure a bill's worth is on hand (in a storage and the bag together): orders what is
-    /// short at a constructor's panel and waits for it, again if something was used up on the way,
-    /// as a player re-orders what is still missing.
+    /// Waits on a constructor's player orders as a player watches its panel: until they are done, or until it says it lacks raw
+    /// material (<see cref="GalHack.Items.Production.Constructor.Missing"/>: what its standing orders still need beyond its storage
+    /// that nothing here can make, so it never comes by itself while its sub-parts are made), or the time runs out.
     /// </summary>
-    public IEnumerable<int> MakeAll(string key, GalHack.Items.Production.Constructor c, SharedStorage at, Bill bill, float seconds)
+    public IEnumerable<int> WaitOn(GalHack.Items.Production.Constructor c, float seconds) =>
+        WaitFor(() => c.Orders.Count + c.SubParts.Count == 0 || !c.Missing.IsEmpty, seconds);
+
+    /// <summary>The deposit an item is dug from, or null if it isn't dug from the ground.</summary>
+    public DepositKind? DugFrom(string itemId) =>
+        Enum.GetValues<DepositKind>().Cast<DepositKind?>().FirstOrDefault(k => Game.Tool.OreOf(k.Value)?.Id == itemId);
+
+    /// <summary>
+    /// Makes sure a bill's worth is on hand (in a storage and the bag together): orders what is short at a constructor's panel and
+    /// waits on it (<see cref="WaitOn"/>), again if something was used up on the way, as a player re-orders what is still missing.
+    /// When the constructor says it lacks raw material it digs that, goes back (<paramref name="back"/>: to the constructor, its
+    /// panel open) and stores it, and its orders go on. What it can't get (not dug from the ground, no deposit in reach, the dig
+    /// refused), or a wait that runs out, stops it at once, saying what is short and why in <see cref="Short"/>.
+    /// </summary>
+    public IEnumerable<int> MakeAll(string key, GalHack.Items.Production.Constructor c, SharedStorage at, Bill bill, float seconds, Func<IEnumerable<int>> back)
     {
+        Short = null;
+        var items = Game.Zone.Data.Items;
         for (int round = 0; round < 4; round++)
         {
             var shortfall = new Bill();
@@ -515,7 +534,46 @@ public sealed class Playthrough
             if (shortfall.IsEmpty) yield break;
             foreach (var (id, n) in shortfall)
                 foreach (int x in OrderMany(key, id, n)) yield return x;
-            foreach (int x in WaitFor(() => !c.Busy, seconds)) yield return x;
+            for (int topUp = 0; ; topUp++)
+            {
+                foreach (int x in WaitOn(c, seconds)) yield return x;
+                Bill missing = c.Missing;
+                if (missing.IsEmpty)
+                {
+                    if (c.Orders.Count + c.SubParts.Count == 0) break;
+                    Short = $"{c.Def.Name} still at its orders after {seconds:F0} s: {c.Status}";
+                    Log(Short);
+                    yield break;
+                }
+                if (topUp == 3 || missing.Ids.Any(id => DugFrom(id) == null))
+                {
+                    Short = $"{c.Def.Name} short of {string.Join("; ", c.Blockers)}{(topUp == 3 ? $", after {topUp} top-ups" : ", not dug from the ground")}";
+                    Log(Short);
+                    yield break;
+                }
+                Log($"({c.Def.Name} says it is short of {items.Describe(missing, 6)}: dug as a player tops up)");
+                foreach (int x in CloseMenu()) yield return x;
+                foreach (var (id, n) in missing)
+                {
+                    DepositKind kind = DugFrom(id).Value;
+                    int had = Pack[id];
+                    foreach (int x in Gather(kind, had + n, retry: true)) yield return x;
+                    if (Pack[id] < had + n)
+                    {
+                        Short = $"{c.Def.Name} short of {n} {items.Item(id).Name}: {Pack[id] - had} dug, no more from any {kind} deposit within reach{(Game.Suit.Dead ? " (the sleeper died)" : "")}";
+                        Log(Short);
+                        yield break;
+                    }
+                }
+                foreach (int x in back()) yield return x;
+                foreach (int x in Drive.ClickWidget("storage:store-raw")) yield return x;
+                if (missing.Ids.FirstOrDefault(id => Pack[id] > 0) is string kept)
+                {
+                    Short = $"{c.Def.Name} short of {items.Describe(missing, 6)}: dug, but {Pack[kept]} {items.Item(kept).Name} stayed in the bag on STORE ORE + MATS ({at.FreeSu:F0} SU free)";
+                    Log(Short);
+                    yield break;
+                }
+            }
         }
     }
 
