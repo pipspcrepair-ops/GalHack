@@ -284,6 +284,24 @@ public partial class Lootables : Node3D, ILookTargets
         }
     }
 
+    /// <summary>
+    /// The wildlife moved bodies (<see cref="Surface.WildlifePatch.BodiesMoved"/>): each body's container follows its creature, now the
+    /// one carried across (gone when that one is taken away, as <see cref="Game.Game.Corpse"/> has a creature's), or, with none (the
+    /// body let go to lie where no patch holds it), stays where it is, its body no one's to draw until it is brought back.
+    /// </summary>
+    public void Rebind(IReadOnlyDictionary<Creature, Creature> moved)
+    {
+        foreach (Lootable l in All)
+        {
+            Creature was = l.Creature ?? l.Owner as Creature;
+            if (was == null || !moved.TryGetValue(was, out Creature now)) continue;
+            l.Creature = now;
+            if (now == null) continue;
+            l.Owner = now;
+            l.Gone = () => now.Removed;
+        }
+    }
+
     /// <summary>Each loose thing past an edge of the map goes round it alone (<see cref="Surface.SurfaceZone.Wrap"/>).</summary>
     public void Wrap(Func<Vector3, Vector3> wrapOf)
     {

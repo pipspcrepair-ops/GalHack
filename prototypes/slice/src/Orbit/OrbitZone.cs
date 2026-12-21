@@ -179,6 +179,7 @@ public partial class OrbitZone : SurfaceZone
         Wildlife.SetSpace();
         Loot = new Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
+        Wildlife.BodiesMoved += Loot.Rebind; // a body's container follows it across a relay
         MakePlaces(); // its places stack, holding nothing: no ground
         // The globe and the moons stand in the globe's frame; the sky turns with it.
         Home.Sphere = new Node3D { Name = "Sphere" };
