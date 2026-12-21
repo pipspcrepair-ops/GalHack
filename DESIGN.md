@@ -1304,7 +1304,7 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 | Turrets and heavy turrets | Very poor | Poor | Fair | Very good |
 
 - **Weapon type adjusts it:** miniguns spray (lower accuracy, high rate of fire), rail guns and lasers are precise, rockets track slowly, and artillery only hits big, slow targets well.
-- **Slower projectiles:** shots travel at a visible speed, and heavy guns are the slowest (reference: about 250–350 m/s, against about 600 m/s for small-craft guns), so a fast ship can jink and dodge heavy fire.
+- **Slower projectiles:** shots travel at a visible speed, and heavy guns are the slowest (reference: about 250–350 m/s, against about 600 m/s for small-craft guns), so a fast ship can jink and dodge heavy fire. Rockets and artillery are slower still, about 145–185 m/s (owner, 22 Dec: "keep current speed").
 - **Creatures** follow the same idea: their first attack is a telegraphed lunge or charge that can be dodged.
 - The IMPACT warning shows only while piloting, as a cockpit warning. On foot, falling, jetpacking or flung, there is none (owner, 8 Nov).
 - All accuracy, ramp and projectile-speed values live in data, so the deadliness can be tuned.
