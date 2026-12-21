@@ -89,6 +89,13 @@ public abstract class Rig
     /// <summary>How fast the body really goes, from where it has been: what its gait keeps to, never what it means to do.</summary>
     public readonly Pace Pace = new();
 
+    /// <summary>A body put down dead (carried into another sim as it lay): posed lying at once, never falling again.</summary>
+    public void Lie(WildSim w, Creature c)
+    {
+        Dead = 1f;
+        Update(w, c, 0f);
+    }
+
     /// <summary>Poses the body for this step, then its jaws on its heads.</summary>
     public void Update(WildSim w, Creature c, float dt)
     {

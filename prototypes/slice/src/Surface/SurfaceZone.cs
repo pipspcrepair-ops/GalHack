@@ -397,6 +397,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Underwater);
         Loot = new Slice.Items.Lootables { Name = "Loot", Items = Data.Items, BagSize = Data.Rules.Containers.Bag, BodyAt = c => Wildlife.WorldOf(c), DrawnOf = DrawnOf };
         AddChild(Loot);
+        Wildlife.BodiesMoved += Loot.Rebind; // a body's container follows it across a relay
 
         // Places collide on the world layer: walkers, vessels, E and the tool meet them (planet-surface's own layer is its own).
         PlanetSurface.Poi.PoiLayer.PlaceLayer = GalHack.Physics.Layers.World;

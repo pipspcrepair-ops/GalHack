@@ -575,7 +575,36 @@ public partial class WildlifePatch : Node3D, ILookTargets
             _patches.Add(p);
             made.Add(p);
         }
+        // The bodies no new patch took lie on where they are; those a new patch now holds come back into it; those rotted away
+        // meanwhile are gone (their container's leftovers in a bag where they lay, as a body that rots in a patch).
+        var moved = new Dictionary<Creature, Creature>();
+        foreach (var (was, now) in across) if (was.Dead) moved[was] = now;
+        foreach (LifePatch o in dropped)
+            foreach (Creature c in o.Sim.Creatures)
+                if (c.Dead && Carried(c) && !across.ContainsKey(c))
+                {
+                    _lying.Add(new Lying(c, o.FromPatch(c.Position), time));
+                    moved[c] = null;
+                }
+        for (int i = _lying.Count - 1; i >= 0; i--)
+        {
+            Lying l = _lying[i];
+            float later = time - l.Since;
+            if (l.Was.DeadTime + later > WildSim.CorpseLasts)
+            {
+                l.Was.Removed = true;
+                _lying.RemoveAt(i);
+                moved.Remove(l.Was);
+                continue;
+            }
+            if (made.Find(p => p.Holds(Nearest(l.At, p))) is not LifePatch home) continue;
+            Vector3 local = home.PatchLocal(Nearest(l.At, home));
+            if (!home.Sim.Terrain.Inside(local, 12f)) continue;
+            moved[l.Was] = LayDown(home.Sim, l.Was, local, later);
+            _lying.RemoveAt(i);
+        }
         _rigsAhead.Clear();
+        if (moved.Count > 0) BodiesMoved?.Invoke(moved);
         RemapPatrols(herds);
         Assign();
         foreach (LifePatch p in made)
@@ -722,8 +751,25 @@ public partial class WildlifePatch : Node3D, ILookTargets
         return tops;
     }
 
-    /// <summary>What a patch let go will carry into a new one (<see cref="Carry"/>).</summary>
-    static bool Carried(Creature c) => !c.Removed && !c.Dead && c.Species.Domestic == DomesticKind.None; // (a town's own animals are its to bring across)
+    /// <summary>What a patch let go will carry into a new one (<see cref="Carry"/>): the living and the dead alike, a body lying on where it fell.</summary>
+    static bool Carried(Creature c) => !c.Removed && c.Species.Domestic == DomesticKind.None; // (a town's own animals are its to bring across)
+
+    /// <summary>
+    /// A body let go with its patch where no new one holds it: kept where it lies (zone frame) until a patch holds that spot again,
+    /// its rot going on meanwhile from the patches' time when it was let go (T4.1: a kill walked away from and come back to lies where it fell).
+    /// </summary>
+    sealed record Lying(Creature Was, Vector3 At, float Since);
+
+    readonly List<Lying> _lying = new();
+
+    /// <summary>Tests: the bodies no patch holds now, lying where they fell.</summary>
+    public int BodiesLying => _lying.Count;
+
+    /// <summary>
+    /// Bodies moved at a relay: each carried or brought back into a patch, the one it was to the one it is now; each let go to lie
+    /// where no patch holds it, to null. What follows a body (its container) follows it here.
+    /// </summary>
+    public event Action<IReadOnlyDictionary<Creature, Creature>> BodiesMoved;
 
     /// <summary>
     /// A layout's swap work done ahead, at most <paramref name="most"/> pieces a tick while it bakes, so the swap itself only puts
@@ -772,6 +818,11 @@ public partial class WildlifePatch : Node3D, ILookTargets
             if (!Carried(c) || across.ContainsKey(c)) continue;
             Vector3 local = c.Position + shift;
             if (!sim.Terrain.Inside(local, 12f)) continue;
+            if (c.Dead)
+            {
+                across[c] = LayDown(sim, c, local, 0f);
+                continue;
+            }
             Herd herd = null;
             if (c.Herd != null && !herds.TryGetValue(c.Herd, out herd))
             {
@@ -806,6 +857,25 @@ public partial class WildlifePatch : Node3D, ILookTargets
         foreach (Creature c in carried) sim.AssignRest(new List<Creature> { c });
         // A kept beast comes across with its band (or stays its place's people's).
         foreach (var (was, now) in mine) now.Keeper = was.Keeper is Herd band ? herds.GetValueOrDefault(band) : was.Keeper;
+    }
+
+    /// <summary>
+    /// A body put down in a patch's sim as the one it was (by its ID): dead where it lay (<paramref name="local"/>, the patch's frame),
+    /// facing as it lay, its rot <paramref name="later"/> seconds on, what was eaten or taken from it gone still, posed lying at once.
+    /// </summary>
+    Creature LayDown(WildSim sim, Creature c, Vector3 local, float later)
+    {
+        Creature next = sim.Spawn(c.Species, local, null, null, asIs: true, _rigsAhead.Remove(c, out Rig made) ? made : null, c.Born);
+        next.Position = local;
+        next.Yaw = c.Yaw;
+        next.Dead = true;
+        next.Health = 0f;
+        next.DeadTime = c.DeadTime + later;
+        next.MeatLeft = c.MeatLeft;
+        next.Harvested = c.Harvested;
+        next.Home = local;
+        next.Rig.Lie(sim, next);
+        return next;
     }
 
     /// <summary>
