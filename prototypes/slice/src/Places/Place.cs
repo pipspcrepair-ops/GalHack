@@ -885,21 +885,29 @@ public partial class Place
                 }
         var nav = new PoiGenerator.Gen.NavGrid(new Overlay(g, blocked, foot: true), m.Inst.Layout.Occupied, null, false);
         if (PlaceParts.Fixed(m) is not { } parts) return nav;
-        // A lift door is no way for the town's routes (nobody is sent where they would stand before it); the rest they open as they come.
-        var lifts = new HashSet<Int3>(DoorWays.Of(m).Where(d => d.Lift).SelectMany(d => d.Cells));
-        // A person stands in a cell where somewhere in it they fit clear of the furniture and clutter, and steps
-        // to the next where their body gets by all the way: past a monitor, beside a locker, round a chair.
+        (nav.Fits, nav.Passes) = PersonRule(nav, parts, LiftDoors(m));
+        return nav;
+    }
+
+    /// <summary>A lift's doors' cells: no way for the town's routes (nobody is sent where they would stand before one); the rest they open as they come.</summary>
+    public static HashSet<Int3> LiftDoors(PlaceMemory m) => new(DoorWays.Of(m).Where(d => d.Lift).SelectMany(d => d.Cells));
+
+    /// <summary>
+    /// A person's rule on a place's walking grid among its parts (<paramref name="parts"/>: the place's own without the doors' leaves, or a
+    /// search's frozen copy of them, <see cref="Wildlife.PartSet.Frozen"/>): they stand in a cell where somewhere in it they fit clear of the
+    /// furniture and clutter, and step to the next where their body gets by all the way: past a monitor, beside a locker, round a chair.
+    /// </summary>
+    public static (Func<Int3, bool> Fits, Func<Int3, Int3, bool> Passes) PersonRule(PoiGenerator.Gen.NavGrid nav, Wildlife.PartSet parts, HashSet<Int3> lifts)
+    {
         Func<int, int, int, bool> walls = WallsOf(nav);
-        nav.Fits = c => PersonSpot(parts, walls, c) != null;
-        nav.Passes = (a, b) =>
+        return (c => PersonSpot(parts, walls, c) != null, (a, b) =>
         {
             if (lifts.Contains(a) || lifts.Contains(b)) return false;
             if (nav.RampAt(a, out _) || nav.RampAt(b, out _)) return true;
             if (PersonSpot(parts, walls, a) is not { } pa || PersonSpot(parts, walls, b) is not { } pb) return false;
             if (!parts.Touches(pa, PlaceParts.PersonRadius, PlaceParts.PersonHeight) && !parts.Touches(pb, PlaceParts.PersonRadius, PlaceParts.PersonHeight)) return true;
             return parts.Step(new Vector3I(a.X, a.Y, a.Z), pa, new Vector3I(b.X, b.Y, b.Z), pb, PlaceParts.PersonRadius, PlaceParts.PersonHeight, walls, PlaceParts.PersonRadius);
-        };
-        return nav;
+        });
     }
 
     /// <summary>Where a person stands in a cell of the walking grid: its middle, or among the parts where they fit, never hard by a wall.</summary>

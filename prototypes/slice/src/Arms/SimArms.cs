@@ -171,6 +171,8 @@ public sealed class SimArms
     public void Tick(float dt)
     {
         _now += dt;
+        long fire = System.Diagnostics.Stopwatch.GetTimestamp();
+        int shots = Shots;
         for (int i = _firing.Count - 1; i >= 0; i--)
         {
             var (c, k) = _firing[i];
@@ -201,11 +203,22 @@ public sealed class SimArms
             _host.FireFrom(k.Clip.Def, muzzle, aim - muzzle, unsteady, c, model: k.Model, meant: MeantOf(k.Target));
             Shots++;
         }
+        LastFireMs = (System.Diagnostics.Stopwatch.GetTimestamp() - fire) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        LastFired = Shots - shots;
         if ((_drawIn -= dt) > 0f) return;
         _drawIn = 0.5f;
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
         DrawAll(Patch.Shown?.Sim, Patch.View, null);
         foreach (DeepSite site in Patch.Sites) DrawAll(site.Sim, null, site);
+        LastDrawMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
+
+    /// <summary>The last look for bodies to hang weapons on, main-thread ms (tests).</summary>
+    public double LastDrawMs { get; private set; }
+
+    /// <summary>The last tick's firing, main-thread ms, and the rounds fired in it (tests).</summary>
+    public double LastFireMs { get; private set; }
+    public int LastFired { get; private set; }
 
     /// <summary>Hangs each armed body's weapon model on its hand (or mount), once its view is built.</summary>
     void DrawAll(WildSim sim, WildlifeView patchView, DeepSite site)

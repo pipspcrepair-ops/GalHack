@@ -99,6 +99,31 @@ public sealed class Driver
     // ---- Walking ----------------------------------------------------------------------------
 
     /// <summary>
+    /// Where the walks are going (<see cref="WalkTo"/>): the last place walked to, kept while the walks after it ask for somewhere
+    /// within <see cref="SamePlace"/> of it (a deposit dug at, a block walked round), so asking again is never getting nearer.
+    /// </summary>
+    public Vector3? Heading { get; private set; }
+
+    /// <summary>The nearest on the flat the walks have got to <see cref="Heading"/>, m.</summary>
+    public float Nearest { get; private set; }
+
+    /// <summary>
+    /// How many times a walk has got <see cref="NearerBy"/> nearer to where it is going than it had ever been: a walk getting
+    /// somewhere, not merely moving (a stall guard reads it, LoopTest's).
+    /// </summary>
+    public int Nearer { get; private set; }
+
+    const float SamePlace = 8f, NearerBy = 2f;
+
+    /// <summary>The walks going to a point: a new place to go starts from how far off it is now; the same place again keeps how near they got.</summary>
+    void Heads(Vector3 target)
+    {
+        if (Heading is Vector3 h && new Vector2(h.X - target.X, h.Z - target.Z).Length() <= SamePlace) return;
+        Heading = target;
+        Nearest = new Vector2(target.X - Game.Survivor.WorldFeet.X, target.Z - Game.Survivor.WorldFeet.Z).Length();
+    }
+
+    /// <summary>
     /// Walks (sprinting when there is stamina) to within a distance of a point, jumping and using
     /// the jetpack over anything that stops it. Returns when there, or after the time limit.
     /// </summary>
@@ -142,6 +167,14 @@ public sealed class Driver
             }
             Vector3 to = target - feet;
             float flat = new Vector2(to.X, to.Z).Length();
+            // (Nearer than the walks to this place have ever been, by a step a stuck body's hops and slides don't make; a walk up
+            // the bunker's stairs on the way went somewhere else, so this place starts again from here.)
+            Heads(target);
+            if (flat < Nearest - NearerBy)
+            {
+                Nearest = flat;
+                Nearer++;
+            }
             if (flat <= within) break;
             Face(new Vector3(target.X, Game.Survivor.WorldEye().Y, target.Z));
             Controls.Hold(Key.W);

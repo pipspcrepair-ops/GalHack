@@ -31,9 +31,14 @@ public partial class PopRoute
         _frameSplit ??= new FrameSplit(GetTree().Root, GetViewport().GetViewportRid());
         if (_args.TryGetValue("hitch", out string hitch)) _frameSplit.HitchMs = double.Parse(hitch, CultureInfo.InvariantCulture);
         // --deeper=1: each place split into its children by class too (heavy: a marker a child).
-        _systemSplit ??= new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place };
+        // (The arms split into their own step and their looks, flashes and sounds: a body's weapon is hung in their step.)
+        _systemSplit ??= new SystemSplit(_game, _game.Zone, _game.Zone.Wildlife, _game.Zone.Places) { Deeper = n => _args.ContainsKey("deeper") && n is Slice.Places.Place || n is Slice.Arms.ArmsHost };
         _frameSplit.Systems = _systemSplit;
         _frameSplit.Doing = Doing;
+        _frameSplit.Events = Events;
+        _game.Zone.DryWorstMs = 0;
+        (_dryRedraws, _skyShown, _armsDrawn) = (_game.Zone.DryRedraws, _game.Zone.Light.Shown, _game.Zone.Arms.People.Drawn);
+        _dryRedraws0 = _dryRedraws;
         _frameSplit.Reset();
         // --allocs=1: the main thread's allocations by type; --allocs=all: every thread's (the main thread's marked).
         if (_args.TryGetValue("allocs", out string allocs))
@@ -96,6 +101,33 @@ public partial class PopRoute
         return string.Create(CultureInfo.InvariantCulture, $"building {_game.Zone.Places.Building ?? "nothing"}, slowest site step {site?.LastStepMs ?? 0:F1} ms ({site?.Name}, {site?.Sim.Creatures.Count} creatures), slowest town tick {town?.LastTickMs ?? 0:F1} ms, patches {w.Baked}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, streamer {_game.Zone.Streamer.LastFrameMs:F1} ms");
     }
 
+    int _dryRedraws, _dryRedraws0, _skyShown, _armsDrawn;
+
+    /// <summary>What happened in the frame just ended worth following through the frames after it: the sea's dry mask redrawn, the sky light's field sent to the shaders, weapons hung on bodies.</summary>
+    string Events()
+    {
+        var zone = _game.Zone;
+        var said = new List<string>();
+        if (zone.DryRedraws != _dryRedraws)
+        {
+            _dryRedraws = zone.DryRedraws;
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"the sea's dry mask taken and shown, {zone.DryLastMs:F2} ms (made in {zone.DryWorkerMs:F1} ms on a worker)"));
+        }
+        if (zone.Light.Shown != _skyShown)
+        {
+            _skyShown = zone.Light.Shown;
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"sky light's field shown, {zone.Light.LastUploadMs:F2} ms"));
+        }
+        if (zone.Arms.People.Drawn != _armsDrawn)
+        {
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"{zone.Arms.People.Drawn - _armsDrawn} weapons hung on bodies, the look for them {zone.Arms.People.LastDrawMs:F1} ms"));
+            _armsDrawn = zone.Arms.People.Drawn;
+        }
+        if (zone.Arms.People.LastFireMs > 4 || zone.Arms.LastStepMs > 4)
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"the arms' step: shots {zone.Arms.LastStepMs:F1} ms, firing {zone.Arms.People.LastFireMs:F1} ms ({zone.Arms.People.LastFired} rounds)"));
+        return string.Join("; ", said);
+    }
+
     AllocCensus _allocTypes;
     readonly System.Diagnostics.Stopwatch _allocClock = new();
 
@@ -148,6 +180,8 @@ public partial class PopRoute
         var places = _game.Zone.Places;
         GD.Print($"SPLIT {name} frames: {_frameSplit.Report()}");
         foreach (string h in _frameSplit.Hitches) GD.Print($"SPLIT {name} hitch {h}");
+        foreach (string e in _frameSplit.Followed) GD.Print($"SPLIT {name} followed {e}");
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"SPLIT {name} the sea's dry mask: taken {zone.DryRedraws - _dryRedraws0} times, the worst {zone.DryWorstMs:F2} ms on the main thread"));
         double frames = Math.Max(1, _frameSplit.Frames.Count);
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"SPLIT {name} the patch's creatures, ms a frame: sim {(w.StepMs - _stepMs0) / frames:F2} (brains {(w.Sim.ThinkMs - _think0) / frames:F2}, moving {(w.Sim.MoveMs - _move0) / frames:F2}, rigs {(w.Sim.RigMs - _rig0) / frames:F2}), bodies {(w.ViewMs - _viewMs0) / frames:F2}"));
         GD.Print($"SPLIT {name} by system (cpu ms a frame): {_systemSplit.Report(18)}");

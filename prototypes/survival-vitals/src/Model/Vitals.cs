@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace SurvivalVitals.Model;
 
@@ -68,6 +70,37 @@ public sealed class Vitals : Breather
 
     public DamageKind LastDamage { get; private set; }
 
+    /// <summary>
+    /// God mode, for tests only (U1; owner, 21 Dec: "God mod"): the body takes no harm and needs nothing. Every harm comes through
+    /// <see cref="Damage"/> and every need through <see cref="Tick"/> (food) and <see cref="Breather.Breathe"/> (the suit's oxygen),
+    /// so this one switch spares them all. What it spared is kept (<see cref="SparedHarm"/>, <see cref="SparedFood"/>,
+    /// <see cref="WouldHaveDied"/>), so a scene can still say what the world would have done to the body. Off unless a test scene's
+    /// set-up turns it on (Slice.Tests.Harness.Spare, which refuses a game being played); never saved.
+    /// </summary>
+    public bool Spared;
+
+    /// <summary>The harm god mode spared the body, by its kind.</summary>
+    public readonly Dictionary<DamageKind, double> SparedHarm = new();
+
+    /// <summary>The food god mode spared the body.</summary>
+    public double SparedFood;
+
+    /// <summary>Health less the harm spared: what the body would have had without god mode.</summary>
+    public double WouldBeHealth => Health - SparedHarm.Values.Sum();
+
+    /// <summary>The harm that, spared, would have killed the body (null: none yet), and when it would have.</summary>
+    public DamageKind? WouldHaveDied { get; private set; }
+    public event Action<DamageKind> WouldHaveDiedOf;
+
+    /// <summary>Harm god mode spares: kept, and the harm that would have killed the body told once.</summary>
+    void Spare(double amount, DamageKind kind)
+    {
+        SparedHarm[kind] = SparedHarm.GetValueOrDefault(kind) + amount;
+        if (WouldHaveDied != null || WouldBeHealth > 0) return;
+        WouldHaveDied = kind;
+        WouldHaveDiedOf?.Invoke(kind);
+    }
+
     bool _fallWarned;
 
     public Vitals(VitalsRules rules, double oxygenCapacity) : base(rules.Oxygen, oxygenCapacity)
@@ -95,8 +128,10 @@ public sealed class Vitals : Breather
         Pace pace = act.Pace >= Pace.Run && !CanRun ? Pace.Walk : act.Pace;
         report.Pace = pace;
 
-        // Food: always draining, faster when working hard.
-        Food = Math.Max(0, Food - FoodDrainPerSecond(pace, act.Mining, m) * dt);
+        // Food: always draining, faster when working hard (in god mode, kept as spared).
+        double eaten = FoodDrainPerSecond(pace, act.Mining, m) * dt;
+        if (Spared) SparedFood += eaten;
+        else Food = Math.Max(0, Food - eaten);
 
         // Body temperature settles toward a point set by how much felt cold or heat the suit
         // can't handle, slowly, faster the further past comfort, and recovers quickly once that is gone.
@@ -130,7 +165,7 @@ public sealed class Vitals : Breather
 
         // Oxygen: the suit's tank, spent with the helmet sealed in step with the shortness it spares you, topped up in any
         // breathable room or cockpit. With nothing to breathe you hold your breath first.
-        Breathing breath = Breathe(dt, env, hard, gear.OxygenCapacity, gear.HelmetOn, m.OxygenUse);
+        Breathing breath = Breathe(dt, env, hard, gear.OxygenCapacity, gear.HelmetOn, Spared ? 0 : m.OxygenUse);
 
         // Radiation: the body's dose follows the shielded ambient level at a capped rate.
         RadiationRules r = _r.Radiation;
@@ -199,6 +234,11 @@ public sealed class Vitals : Breather
         if (amount <= 0 || Dead) return 0;
         if (kind is DamageKind.Hit or DamageKind.Fall) amount *= 1 - mods.Armor;
         if (kind is DamageKind.Fall) amount *= mods.FallDamage;
+        if (Spared)
+        {
+            Spare(amount, kind);
+            return 0;
+        }
         amount = Math.Min(amount, Health);
         Health -= amount;
         LastDamage = kind;

@@ -77,7 +77,14 @@ public sealed partial class FrameSplit
     {
         Frames.Clear();
         Hitches.Clear();
+        Followed.Clear();
+        _tail = 0;
     }
+
+    /// <summary>What happened in a frame worth naming, said as the frame ends (empty: nothing): that frame and the two after it are written down whole (<see cref="Followed"/>).</summary>
+    public Func<string> Events;
+    public readonly List<string> Followed = new();
+    int _tail;
 
     void Mark(bool start, bool physics)
     {
@@ -116,6 +123,13 @@ public sealed partial class FrameSplit
                 (int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame), (int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame),
                 RenderingServer.ViewportGetRenderInfo(_viewport, RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.DrawCallsInFrame));
             Frames.Add(f);
+            string happened = Events?.Invoke() ?? "";
+            if (happened.Length > 0) _tail = 3;
+            if (_tail > 0)
+            {
+                _tail--;
+                Followed.Add(string.Create(CultureInfo.InvariantCulture, $"frame {Frames.Count}{(happened.Length > 0 ? $" ({happened})" : "")}: {f.Total:F1} ms ({Parts(f)}; systems: {Systems?.LastFrame(4) ?? "?"})"));
+            }
             if (f.Total > HitchMs)
             {
                 string pipes = string.Join("/", Pipes.Select((m, i) => Performance.GetMonitor(m) - _pipes[i]));

@@ -55,6 +55,44 @@ public partial class LoopTest : FocusScene
     {
         GD.Print($"  ({(ok ? "done" : "MISSED")}: {what})");
         if (!ok) _missed.Add(what);
+        else _stepsDone++;
+    }
+
+    /// <summary>The steps done so far: each one the leg getting somewhere (<see cref="Progress"/>).</summary>
+    int _stepsDone;
+
+    /// <summary>
+    /// How long a leg plays on with no progress on what it is for before it stops short, s of play: the same for every leg and every
+    /// world, well above the longest stretch without progress a passing leg shows (each leg prints its own as it ends). Twice it: the
+    /// longest is the vessel's leg waiting out its 300 s for the base's constructor when it is an ore or two short (Playthrough.MakeAll),
+    /// 301 to 302 s on twelve of the thirteen worlds whose loop got that far (U1's gate's five and eight more, 21 Dec); the next longest
+    /// seen, 219 s, a walk back to the bag.
+    /// </summary>
+    const double StallSeconds = 600;
+
+    /// <summary>
+    /// The leg's progress on what it is for, as one count that only goes up: ore dug, items made, blocks placed, a step done, and the
+    /// walk getting nearer than ever to where it is going (<see cref="Driver.Nearer"/>). Not merely moving: a walk stuck in a hole hops
+    /// and slides all the time, and digs soil, and none of that is in it. (And an item being made, <see cref="Making"/>.)
+    /// </summary>
+    long Progress() => _game.Tool.OreCells + _game.Stats.Crafted + _game.Builder.Placed + _stepsDone + Drive.Nearer;
+
+    /// <summary>
+    /// Whether a machine is making something this tick (the suit's fabricator, a device's, a structure's): a run under way is items
+    /// being made before the first is done. One short of what it needs makes nothing, and is not this.
+    /// </summary>
+    bool Making() => _game.Fabricator.Current is { Running: true }
+        || _game.Zone.Devices.Any(d => d.Constructor?.Current is { Running: true })
+        || _game.Zone.Vessels.Any(v => v.Machines.Values.Any(c => c.Current is { Running: true }));
+
+    /// <summary>Where a leg that got nowhere stopped: the spot, how far under the ground, and where it was going.</summary>
+    string Stalled(double seconds)
+    {
+        Vector3 feet = _game.Survivor.WorldFeet;
+        string going = Drive.Heading is Vector3 h
+            ? $"walking to {h} ({new Vector2(h.X - feet.X, h.Z - feet.Z).Length():F0} m off on the flat, {h.Y - feet.Y:F0} m up; the nearest it got {Drive.Nearest:F0} m)"
+            : "going nowhere";
+        return $"no progress on the leg's own subject (ore dug, items made or being made, blocks placed, a step done, a walk getting nearer) for {seconds:F0} s of play: at {feet}, {Drive.Below():F1} m under the ground, {going}";
     }
 
     /// <summary>A milestone: passed if no step on the way to it was missed.</summary>
@@ -68,6 +106,41 @@ public partial class LoopTest : FocusScene
 
     /// <summary>A milestone failed: the rest of the loop is not played.</summary>
     bool _stopped;
+
+    /// <summary>The harm god mode spared that would have killed the sleeper in the legs played with it: its cause, where and when (null: none).</summary>
+    string _wouldDie;
+
+    /// <summary>
+    /// The legs about mining and building (a core, a base, a vessel) are played in god mode and judged on their own subject: a body
+    /// that would have died on the way no longer stops them (U1). The body is judged after them by what god mode spared (<see cref="Body"/>),
+    /// so a world that would kill it (the volcanic overheat) still fails, on its own line. The rest are played with it off.
+    /// </summary>
+    static readonly string[] SparedLegs = { nameof(Core), nameof(Base), nameof(Craft) };
+
+    /// <summary>God mode off after the legs played in it, and the body judged by what it spared (<see cref="JudgeBody"/>).</summary>
+    void Body()
+    {
+        if (!_game.Suit.Vitals.Spared) return;
+        Harness.Spare(_game, "the loop's legs about the body (the flight home, the death and the bag) are played without it", false);
+        JudgeBody();
+    }
+
+    /// <summary>The body judged once: as soon as the harm spared would have killed it (so a leg that runs on to the watchdog still says so), or when god mode goes off.</summary>
+    bool _bodyJudged;
+
+    /// <summary>
+    /// The body judged by what god mode spared: it would have lived, above half health and fed, as "the sleeper comes through the
+    /// loop healthy" judges the rest. Once.
+    /// </summary>
+    void JudgeBody()
+    {
+        if (_bodyJudged) return;
+        _bodyJudged = true;
+        SurvivalVitals.Model.Vitals v = _game.Suit.Vitals;
+        double max = _game.Suit.Sim.Data.Vitals.Health.Max, food = v.Food - v.SparedFood, foodMax = _game.Suit.Sim.Data.Vitals.Food.Max;
+        Check(_wouldDie == null && v.WouldBeHealth > max * 0.5 && food > 0,
+            $"the sleeper's body would come through the loop's legs played in god mode: {(_wouldDie == null ? "alive" : $"dead ({_wouldDie})")}, {Math.Max(0, v.WouldBeHealth):F0} health and food {Math.Max(0, food) / foodMax * 100:F0}% without it; {v.SparedHarm.Values.Sum():F0} health of harm spared ({string.Join(", ", v.SparedHarm.Select(k => $"{k.Key} {k.Value:F0}"))}), after {_game.Stats.Seconds / 60:F0} min of play");
+    }
 
     protected override IEnumerable<int> Scenario()
     {
@@ -86,10 +159,21 @@ public partial class LoopTest : FocusScene
             _rescues.Add(r);
             GD.Print($"  (rescued the sleeper at {_game.Stats.Seconds:F0} s: {r.From} -> {r.To}, inside {r.Inside})");
         };
+        _game.Suit.Vitals.WouldHaveDiedOf += kind =>
+        {
+            _wouldDie ??= $"{SurvivalVitals.Model.SurvivalSim.CauseOfDeath(kind)} at {_game.Survivor.WorldFeet}, {_game.Stats.Seconds:F0} s in";
+            JudgeBody();
+        };
         foreach (Func<IEnumerable<int>> part in new Func<IEnumerable<int>>[] { Woke, Out, Core, Base, Craft, Fly, Death })
         {
-            // A step that throws (a widget that isn't there after a step missed) stops its milestone short, as a missed step.
+            if (SparedLegs.Contains(part.Method.Name) && !_game.Suit.Vitals.Spared)
+                Harness.Spare(_game, "the loop's legs about mining and building (a core, a base, a vessel) are judged on their own subject; the body after them, by what it spared");
+            else if (!SparedLegs.Contains(part.Method.Name)) Body();
+            // A step that throws (a widget that isn't there after a step missed) stops its milestone short, as a missed step; so does
+            // a leg that has got nowhere on what it is for for StallSeconds, saying where.
             using IEnumerator<int> steps = part().GetEnumerator();
+            long progress = Progress();
+            double since = _game.Stats.Seconds, longest = 0, longestFrom = since;
             while (true)
             {
                 bool more;
@@ -99,9 +183,24 @@ public partial class LoopTest : FocusScene
                     _missed.Add($"threw {e.GetBaseException().GetType().Name}: {e.GetBaseException().Message.Split('(')[0].Trim()}");
                     more = false;
                 }
+                double now = _game.Stats.Seconds;
+                if (Progress() is var p && (p != progress || Making()))
+                {
+                    if (now - since > longest) (longest, longestFrom) = (now - since, since);
+                    progress = p;
+                    since = now;
+                }
+                else if (now - since > StallSeconds)
+                {
+                    _missed.Add(Stalled(now - since));
+                    _game.Controls.ReleaseAll();
+                    more = false;
+                }
                 if (!more) break;
                 yield return steps.Current;
             }
+            if (_game.Stats.Seconds - since > longest) (longest, longestFrom) = (_game.Stats.Seconds - since, since);
+            GD.Print($"  ({part.Method.Name.ToLowerInvariant()}: its longest stretch without progress on its own subject {longest:F0} s of play, from {longestFrom:F0} s in; the guard's limit {StallSeconds:F0} s)");
             if (_game.Suit.Dead && part != Death) _missed.Add($"the sleeper died ({_game.Suit.Sim.Player.DeathCause} at {_game.Survivor.WorldFeet}, {_game.Stats.Seconds:F0} s in)");
             if (_missed.Count > 0) Milestone($"{part.Method.Name.ToLowerInvariant()}: stopped short");
             if (_stopped)
@@ -110,6 +209,7 @@ public partial class LoopTest : FocusScene
                 break;
             }
         }
+        Body();
         GD.Print($"  level {_game.Progress.Level}, {_game.Progress.Xp} XP; {_game.Stats.Crafted} items crafted, {_game.Builder.Placed} blocks placed, {_game.Tool.OreCells} ore cells dug; {_rescues.Count} rescues of the sleeper; {_game.Stats.Seconds / 60:F1} min of play");
         _game.QueueFree();
         yield return 0;

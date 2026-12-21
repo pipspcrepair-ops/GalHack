@@ -207,6 +207,7 @@ public sealed partial class Town : IKeeper
         var town = new Town(m, data, sleepers ?? throw new ArgumentNullException(nameof(sleepers)), seed) { _world = world };
         town._tech = m.Inst.Layout.Variant?.Tech is { Length: > 0 } t ? t : m.Inst.Family.Tags.Contains("settlement") ? "low" : "mid";
         town._nav = GalHack.Testing.AllocMeter.Measure("   town's walking grid", () => Place.FootNavOf(m, planet));
+        town._lifts = Place.LiftDoors(m);
         GalHack.Testing.AllocMeter.Measure("   town's parts and ways", () =>
         {
             town._parts = PlaceParts.Of(m);
@@ -224,34 +225,59 @@ public sealed partial class Town : IKeeper
         return town;
     }
 
-    /// <summary>A cell's walking point: the middle of its floor (among furniture, where a body fits nearest it), or halfway up the stair or ramp standing in it.</summary>
-    Vector3 Walk(PInt3 c)
+    /// <summary>
+    /// What a route is worked out over: the walking grid with its person's rule over the parts, the parts, and the same without the
+    /// doors' leaves. The town's own (<see cref="Live"/>), or for a search on a worker the parts as they stood when it was asked for
+    /// (<see cref="Searched"/>, <see cref="PartSet.Frozen"/>).
+    /// </summary>
+    readonly record struct RouteGround(PNav Nav, PartSet Parts, PartSet Fixed);
+
+    RouteGround Live => new(_nav, _parts, _fixed);
+
+    /// <summary>The ground a search on a worker reads: the parts frozen as they stand on this tick, the walking grid's rule over them.</summary>
+    RouteGround Frozen()
     {
-        if (_nav != null && _nav.RampAt(c, out _)) return new(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f);
-        return (_fixed != null ? Place.PersonSpot(_fixed, Place.WallsOf(_nav), c) : null) ?? new Vector3(c.X + 0.5f, c.Y, c.Z + 0.5f);
+        PartSet fix = _fixed?.Frozen();
+        if (fix == null) return new(_nav, _parts?.Frozen(), null);
+        var (fits, passes) = Place.PersonRule(_nav, fix, _lifts);
+        return new(_nav.With(fits, passes), _parts?.Frozen(), fix);
+    }
+
+    /// <summary>A lift's doors' cells, as the walking grid was made with them (<see cref="Place.LiftDoors"/>).</summary>
+    HashSet<PInt3> _lifts;
+
+    /// <summary>A cell's walking point: the middle of its floor (among furniture, where a body fits nearest it), or halfway up the stair or ramp standing in it.</summary>
+    Vector3 Walk(PInt3 c) => Walk(c, Live);
+
+    Vector3 Walk(PInt3 c, RouteGround on)
+    {
+        if (on.Nav != null && on.Nav.RampAt(c, out _)) return new(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f);
+        return (on.Fixed != null ? Place.PersonSpot(on.Fixed, Place.WallsOf(_nav), c) : null) ?? new Vector3(c.X + 0.5f, c.Y, c.Z + 0.5f);
     }
 
     /// <summary>
     /// A route's walking points: each cell's (<see cref="Walk"/>), and between two cells where furniture bars the
     /// straight way from one's point to the next's, the gap on the face between them it goes by.
     /// </summary>
-    List<Vector3> Points(List<PInt3> cells)
+    List<Vector3> Points(List<PInt3> cells) => Points(cells, Live);
+
+    List<Vector3> Points(List<PInt3> cells, RouteGround on)
     {
         if (cells == null) return null;
         var path = new List<Vector3>(cells.Count);
-        Func<int, int, int, bool> walls = _fixed != null ? Place.WallsOf(_nav) : null;
+        Func<int, int, int, bool> walls = on.Fixed != null ? Place.WallsOf(_nav) : null;
         for (int i = 0; i < cells.Count; i++)
         {
-            Vector3 here = Walk(cells[i]);
-            if (i > 0 && walls != null && !_nav.RampAt(cells[i], out _) && !_nav.RampAt(cells[i - 1], out _))
+            Vector3 here = Walk(cells[i], on);
+            if (i > 0 && walls != null && !on.Nav.RampAt(cells[i], out _) && !on.Nav.RampAt(cells[i - 1], out _))
             {
                 PInt3 a = cells[i - 1], b = cells[i];
-                if (_fixed.Link(new Vector3I(a.X, a.Y, a.Z), path[^1], new Vector3I(b.X, b.Y, b.Z), here, PlaceParts.PersonRadius, PlaceParts.PersonHeight, walls, PlaceParts.PersonRadius, out Vector3[] vias))
+                if (on.Fixed.Link(new Vector3I(a.X, a.Y, a.Z), path[^1], new Vector3I(b.X, b.Y, b.Z), here, PlaceParts.PersonRadius, PlaceParts.PersonHeight, walls, PlaceParts.PersonRadius, out Vector3[] vias))
                     path.AddRange(vias);
             }
             path.Add(here);
         }
-        return Pulled(path);
+        return Pulled(path, on);
     }
 
     /// <summary>
@@ -287,9 +313,9 @@ public sealed partial class Town : IKeeper
     /// straight line from each point kept to the farthest a few ahead a body gets to straight: on the one floor, clear of the
     /// walls and the furniture, and never through a doorway or onto a stair but at a point of its own.
     /// </summary>
-    List<Vector3> Pulled(List<Vector3> path)
+    List<Vector3> Pulled(List<Vector3> path, RouteGround on)
     {
-        if (path.Count < 3 || _nav == null) return path;
+        if (path.Count < 3 || on.Nav == null) return path;
         var kept = new List<Vector3>(path.Count) { path[0] };
         for (int i = 0; i < path.Count - 1;)
         {
@@ -297,7 +323,7 @@ public sealed partial class Town : IKeeper
             // (The first step and the last, out of a seat or a bed and into one, are walked as they lie.)
             if (i > 0)
                 for (int k = Math.Min(path.Count - 2, i + PullReach); k > i + 1; k--)
-                    if (Shortcut(path[i], path[k])) { j = k; break; }
+                    if (Shortcut(path[i], path[k], on)) { j = k; break; }
             kept.Add(path[j]);
             i = j;
         }
@@ -305,7 +331,9 @@ public sealed partial class Town : IKeeper
     }
 
     /// <summary>Whether a body walks straight from one point of a route to another (<see cref="Pulled"/>).</summary>
-    bool Shortcut(Vector3 a, Vector3 b)
+    bool Shortcut(Vector3 a, Vector3 b) => Shortcut(a, b, Live);
+
+    bool Shortcut(Vector3 a, Vector3 b, RouteGround on)
     {
         if (MathF.Abs(a.Y - b.Y) > 0.05f) return false;
         Vector3 d = (b - a) with { Y = 0f };
@@ -320,9 +348,9 @@ public sealed partial class Town : IKeeper
             if (Cell(q) is var c && c != ca && c != cb && _passages.Contains(c)) return false;
             // (The body's width on the floor all the way: no wall's corner clipped between two cells.)
             for (int k = 0; k < 4; k++)
-                if (Cell(q + new Vector3(k % 2 == 0 ? -R : R, 0f, k < 2 ? -R : R)) is var f && (!_nav.Standable(f) || _nav.RampAt(f, out _) || !OnePart(ca, f))) return false;
+                if (Cell(q + new Vector3(k % 2 == 0 ? -R : R, 0f, k < 2 ? -R : R)) is var f && (!on.Nav.Standable(f) || on.Nav.RampAt(f, out _) || !OnePart(ca, f))) return false;
         }
-        PartSet parts = _parts ?? _fixed; // (the clutter too: a way pulled straight never goes through what the body would be held off)
+        PartSet parts = on.Parts ?? on.Fixed; // (the clutter too: a way pulled straight never goes through what the body would be held off)
         return parts == null || parts.Sweep(a, b, PlaceParts.PersonRadius, PlaceParts.PersonHeight, walls: Place.WallsOf(_nav), wallRadius: PlaceParts.PersonRadius);
     }
 
@@ -350,11 +378,11 @@ public sealed partial class Town : IKeeper
     /// A route from a cell to a spot by the walking grid only (the dressing standing in, through the doors): where there is
     /// no way, nobody goes, never straight across through a wall, a floor or the furniture. Worker-safe.
     /// </summary>
-    List<Vector3> Route(PInt3 from, int spot)
+    List<Vector3> Route(PInt3 from, int spot, RouteGround on)
     {
         PInt3 to = Spots[spot].Cell;
-        List<PInt3> cells = _nav.Standable(from) && _nav.Standable(to) ? _nav.FindPath(from, to, 30000) : null;
-        List<Vector3> path = Points(cells);
+        List<PInt3> cells = on.Nav.Standable(from) && on.Nav.Standable(to) ? on.Nav.FindPath(from, to, 30000) : null;
+        List<Vector3> path = Points(cells, on);
         if (path != null && (At(spot) - path[^1]).LengthSquared() > 0.01f) path.Add(At(spot));
         return path;
     }
@@ -376,12 +404,14 @@ public sealed partial class Town : IKeeper
         path = null;
         if (!_searchAside)
         {
-            path = Route(from, spot);
+            path = Route(from, spot, Live);
             return true;
         }
         if (!_searches.TryGetValue((from, spot), out var search))
         {
-            _searches[(from, spot)] = _places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town routes", () => Route(from, spot)), RouteLead, "a town's route");
+            // (On the parts as they stand on this tick: a door moved or a block broken while it searches never reaches it.)
+            RouteGround on = Frozen();
+            _searches[(from, spot)] = _places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town routes", () => Route(from, spot, on)), RouteLead, "a town's route");
             return false;
         }
         if (!search.Taken(_places.Zone.Tick)) return false;
@@ -389,6 +419,25 @@ public sealed partial class Town : IKeeper
         if (search.Task.IsFaulted) _places.Zone.Fault($"a route in {Memory.Site.Name}", search.Task.Exception);
         else path = search.Task.Result;
         return true;
+    }
+
+    /// <summary>Up to <paramref name="most"/> routes between its spots not yet worked out, asked of a worker as play asks them (tests): how many.</summary>
+    public int AskRoutes(int most)
+    {
+        int asked = 0;
+        for (int a = 0; a < Spots.Count && asked < most; a++)
+            for (int b = 0; b < Spots.Count && asked < most; b++)
+                if (a != b && !_paths.ContainsKey((a, b)) && !_paths.ContainsKey((b, a)) && !_searches.ContainsKey((Spots[a].Cell, b)) && !Searched(Spots[a].Cell, b, out _)) asked++;
+        return asked;
+    }
+
+    /// <summary>The routes asked of a worker and not yet taken: how many, how many of them are done, and how many threw (tests).</summary>
+    public (int Out, int Done, int Threw) RoutesOut => (_searches.Count, _searches.Values.Count(s => s.Task.IsCompleted), _searches.Values.Count(s => s.Task.IsFaulted));
+
+    /// <summary>Each route asked of a worker whose tick has come taken, as play takes it, a fault reported (tests).</summary>
+    public void TakeRoutes()
+    {
+        foreach (var (from, spot) in _searches.Keys.ToList()) Searched(from, spot, out _);
     }
 
     /// <summary>Everyone, at their spots (once): each with a bed of their own for the night where the rooms have beds.</summary>

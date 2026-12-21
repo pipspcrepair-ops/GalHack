@@ -144,6 +144,7 @@ public partial class VehicleGroundTest
             _drive = new Driver(_game);
             foreach (int x in _drive.UntilPlaying()) yield return x;
             _game.Zone.Wildlife.Frozen = true;
+            Harness.Spare(_game, "VehicleGroundTest's subject is the vehicles, never the rider's body");
             _game.Mode = GalHack.Items.GameMode.Creative;
         }
     }

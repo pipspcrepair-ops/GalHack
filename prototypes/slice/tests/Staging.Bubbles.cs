@@ -12,8 +12,9 @@ namespace Slice.Tests;
 
 /// <summary>
 /// --view=bubbles: the shield bubbles as the owner settled them, 21 Dec (7e). A keel in the air with a T1 generator, seen from beside it:
-/// its bubble at full, half and near-empty health (1 to 3); then shot down, frame by frame (4-shot-NN); then a second keel brought up
-/// beside it, the two bubbles growing (from 60% of their size) until they touch, frame by frame (5-touch-NN); and one switched off, fading (6-off-NN).
+/// its bubble at full, half and near-empty health (1 to 3); then shot down, white and breaking into shards, every sixth frame till they
+/// are gone (4-shot-NN); then a second keel brought up beside it, the two bubbles growing (from 60% of their size) until they touch, frame
+/// by frame, and both shattering (5-touch-NN); and one switched off, fading with no shards (6-off-NN).
 /// --dir=DIR is the folder.
 /// </summary>
 public sealed partial class Staging
@@ -50,7 +51,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in Frames(dir, "4-shot", 0, 1)) yield return x;
         v.Hits.Absorb(b(), (float)b().Block.Hp + 10f, face);
-        foreach (int x in Frames(dir, "4-shot", 1, 10)) yield return x;
+        foreach (int x in Frames(dir, "4-shot", 1, 96, every: 6)) yield return x; // (the white, then its shards' flight till they are gone)
         foreach (var (id, n) in v.Hits.RepairBill(new Int3(0, 1, 4))) v.Storage.Add(id, n);
         v.Hits.Repair(new Int3(0, 1, 4));
         v.Power.ChargeMJ = v.Power.CapacityMJ;
@@ -70,7 +71,7 @@ public sealed partial class Staging
             if (b() is { Size: > 0.6 }) { foreach (int x in Frames(dir, "5-touch", n0, 1)) yield return x; n0++; }
             else yield return 0;
         }
-        foreach (int x in Frames(dir, "5-touch", n0, 16)) yield return x;
+        foreach (int x in Frames(dir, "5-touch", n0, 96, every: 6)) yield return x;
         _game.Zone.Remove(other);
 
         // Switched off: it fades, no white.
@@ -79,7 +80,7 @@ public sealed partial class Staging
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         foreach (int x in _drive.Wait(240)) yield return x;
         v.SetSystem(StructureBar.Shields, false);
-        foreach (int x in Frames(dir, "6-off", 0, 24, every: 4)) yield return x;
+        foreach (int x in Frames(dir, "6-off", 0, 120, every: 12)) yield return x; // (the whole fade)
         _game.Zone.Remove(v);
     }
 

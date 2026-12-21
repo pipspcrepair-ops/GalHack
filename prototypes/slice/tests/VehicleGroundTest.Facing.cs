@@ -227,7 +227,6 @@ public partial class VehicleGroundTest
         {
             // Thrown on their own, the rider walks back to it and gets on (here: set down beside it and on).
             for (int i = 0; i < 600 && !_game.Survivor.Body.OnFloor; i++) yield return 0;
-            _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max; // the throw's hurt is not what this checks
             Vector3 beside = bike.Position - bike.Right * 1.5f;
             _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(beside.X, beside.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in _drive.Wait(20)) yield return x;

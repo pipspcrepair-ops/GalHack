@@ -150,7 +150,8 @@ public partial class BodyTest : Node
             foreach (int x in drive.UntilPlaying()) yield return x;
             PoiSite site = null;
             List<(PlaceRoom Room, int Index)> picks = null;
-            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Zone.Places.DistanceTo(s, game.Start)).Take(150))
+            // (Only the places the game builds, by the rule its place loader starts them by: a buried one has nothing to dress.)
+            foreach (PoiSite s in game.Zone.Planet.Pois.Where(s => s.Laid).OrderBy(s => game.Zone.Places.DistanceTo(s, game.Start)).Take(150))
             {
                 var memory = new PlaceMemory(s);
                 memory.Rooms = Decor.Shared.Plan(memory);

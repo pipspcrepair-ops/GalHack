@@ -69,6 +69,7 @@ public partial class JetpackAlertTest : FocusScene
         foreach (int x in Rising()) yield return x;
         foreach (int x in EmptyPack()) yield return x;
         foreach (int x in Hunter()) yield return x;
+        foreach (int x in GodMode()) yield return x;
         Check(_unwarned.Count == 0, _unwarned.Count == 0
             ? $"every loss of health in the run came after its warning ({_game.Suit.TotalLost:F0} health lost in all)"
             : $"health was lost without a warning first: {string.Join("; ", _unwarned.Take(5))}");
@@ -169,6 +170,31 @@ public partial class JetpackAlertTest : FocusScene
         Check(legs.JetpackFuel < legs.JetpackMinRefill && legs.JetpackSpent && stillOff, $"a spent pack stays off until it has taken back {legs.JetpackMinRefill:0.0} s of fuel (has {legs.JetpackFuel:0.00})");
         foreach (int x in Play.WaitFor(() => legs.JetpackFuel >= legs.JetpackFuelMax, 12)) yield return x;
         Check(!legs.JetpackSpent && legs.JetpackFuel >= legs.JetpackFuelMax, "left alone on the ground it fills again and is ready");
+    }
+
+    /// <summary>
+    /// God mode (U1, for scenes whose subject is not the body), the one case here with it on: the same blow's way down, and the time
+    /// it takes, cost the sleeper no health, no food and no oxygen, and what it spared is kept for the scene to tell. Off again after.
+    /// </summary>
+    IEnumerable<int> GodMode()
+    {
+        foreach (int x in Play.WaitFor(() => _game.Survivor.Body.OnFloor, 10)) yield return x;
+        Vitals v = _game.Suit.Vitals;
+        bool offFirst = !v.Spared;
+        Harness.Spare(_game, "JetpackAlertTest's god-mode case only: the blow's way down again");
+        double health = v.Health, food = v.Food, o2 = v.Oxygen, lost = _game.Suit.TotalLost, spared = v.SparedHarm.Values.Sum();
+        _game.Survivor.Knock(Vector3.Up * Thrown);
+        int landed = 0;
+        for (int i = 0; i < 600 && landed < 10; i++)
+        {
+            yield return 0;
+            if (i > 30 && _game.Survivor.Body.OnFloor) landed++;
+        }
+        foreach (int x in Drive.Wait(120)) yield return x;
+        double sparedNow = v.SparedHarm.Values.Sum() - spared;
+        Check(offFirst && !_game.Suit.Dead && v.Health == health && v.Food == food && v.Oxygen >= o2 && _game.Suit.TotalLost == lost && sparedNow > 0,
+            $"with god mode on, a blow's way down takes nothing from the sleeper and they need nothing (off until the scene turned it on: {offFirst}): health {health:F0} to {v.Health:F0}, food {food:F2} to {v.Food:F2}, oxygen {o2:F1} to {v.Oxygen:F1}, {_game.Suit.TotalLost - lost:F1} lost; {sparedNow:F0} health of harm spared and kept ({string.Join(", ", v.SparedHarm.Select(k => $"{k.Key} {k.Value:F0}"))}), {v.SparedFood:F3} food");
+        Harness.Spare(_game, "JetpackAlertTest's god-mode case done", false);
     }
 
     /// <summary>A hunter of the world's own, provoked 8 m off (set down, printed): THREAT on the visor before its bite lands.</summary>

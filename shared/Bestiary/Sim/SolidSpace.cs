@@ -32,6 +32,12 @@ public interface ISolidSpace
 
     /// <summary>The space without its parts: its walls, floors and stairs only (what a walker stands on and is held off).</summary>
     ISolidSpace Bare => this;
+
+    /// <summary>
+    /// The space as a search on a worker reads it: its parts as they stand now (<see cref="PartSet.Frozen"/>), so a change made while it
+    /// searches never reaches it. Asked for on the thread that changes them, as the search is asked for; a space with no parts is itself.
+    /// </summary>
+    ISolidSpace Frozen() => this;
 }
 
 /// <summary>A space's walls, floors and stairs without its parts.</summary>
@@ -149,6 +155,24 @@ public sealed class BlockSpace : ISolidSpace
     BareSpace _bare;
     public ISolidSpace Bare => Parts == null ? this : _bare ??= new BareSpace(this);
 
+    /// <summary>The same cells with the parts' frozen copy, kept while it is the copy (what is worked out over the parts against its cells is remembered by it).</summary>
+    BlockSpace _frozen;
+
+    public ISolidSpace Frozen()
+    {
+        if (Parts == null) return this;
+        PartSet still = Parts.Frozen();
+        if (still == Parts) return this;
+        if (_frozen?.Parts != still) _frozen = new BlockSpace(this, still);
+        return _frozen;
+    }
+
+    BlockSpace(BlockSpace of, PartSet still)
+    {
+        (_solid, _min, _max, Fillet, PartFillet, Offset, Slope) = (of._solid, of._min, of._max, of.Fillet, of.PartFillet, of.Offset, of.Slope);
+        Parts = still;
+    }
+
     public float Density(Vector3 p)
     {
         float d = BareDensity(p);
@@ -255,6 +279,24 @@ public sealed class CombinedSpace : ISolidSpace
 
     CombinedSpace _bare;
     public ISolidSpace Bare => Parts == null ? this : _bare ??= new CombinedSpace(Array.ConvertAll(_parts, s => s.Bare));
+
+    /// <summary>Its spaces frozen (<see cref="ISolidSpace.Frozen"/>), kept while they are the same.</summary>
+    CombinedSpace _frozen;
+
+    public ISolidSpace Frozen()
+    {
+        ISolidSpace[] still = Array.ConvertAll(_parts, s => s.Frozen());
+        bool same = true;
+        for (int i = 0; i < still.Length; i++) same &= still[i] == _parts[i];
+        if (same) return this;
+        if (_frozen != null)
+        {
+            bool kept = true;
+            for (int i = 0; i < still.Length; i++) kept &= still[i] == _frozen._parts[i];
+            if (kept) return _frozen;
+        }
+        return _frozen = new CombinedSpace(still);
+    }
 }
 
 /// <summary>Geometry over a solid space: normals, distances, projecting onto surfaces, lines of sight.</summary>

@@ -59,6 +59,8 @@ public partial class SkyLight : Node
     public double LastUploadMs { get; private set; }
     public double WorstUploadMs { get; private set; }
     public int Floods { get; private set; }
+    /// <summary>Fields sent to the shaders (tests).</summary>
+    public int Shown { get; private set; }
 
     /// <summary>How open the eye is, followed gently: 1 outdoors, 0 in the dark.</summary>
     public float EyeOpen { get; private set; } = 1f;
@@ -378,33 +380,57 @@ public partial class SkyLight : Node
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
         Show(_toShow);
         _toShow = null;
+        Shown++;
         LastUploadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         WorstUploadMs = Math.Max(WorstUploadMs, LastUploadMs);
     }
 
     // ---- The shaders' copy ----------------------------------------------------------------------
 
+    /// <summary>The sky light whose two textures the shaders' "sky_field" and "sky_was" are bound to (the drawn world's).</summary>
+    static SkyLight _bound;
+
+    /// <summary>
+    /// A new field to the shaders. Its two textures stay bound where they are, and their texels change: the field shown before
+    /// goes into "sky_was" (the light turns from it), the new one into "sky_field". A texture parameter set anew makes the
+    /// renderer rebind every material that reads it, and every lit material reads these: swapping the two each time took a
+    /// frame of 25 to 31 ms in the draw and 35 to 45 ms in the next, every 6 m walked (T4.10).
+    /// </summary>
     void Show(SkyField f)
     {
         const int W = SkyField.SizeX, H = SkyField.SizeZ, Layer = W * H * 2;
+        bool first = _texture == null;
+        if (!first && !_nowhere) _was.Update(_layers); // (the layers still hold the field shown till now)
         for (int y = 0; y < SkyField.SizeY; y++)
         {
             Buffer.BlockCopy(f.Shown, y * Layer, _layer, 0, Layer);
             if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rg8, _layer));
             else _layers[y].SetData(W, H, false, Image.Format.Rg8, _layer);
         }
-        (_texture, _was, _wasAt, _at) = (_was, _texture, _at, new Vector3(f.MinX, f.MinY, f.MinZ));
-        if (_texture == null)
+        (_wasAt, _at) = (_at, new Vector3(f.MinX, f.MinY, f.MinZ));
+        if (first)
         {
             _texture = new ImageTexture3D();
             _texture.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
+            _was = new ImageTexture3D();
+            _was.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
         }
         else _texture.Update(_layers);
-        RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
-        if (_was != null) RenderingServer.GlobalShaderParameterSet("sky_was", _was.GetRid());
-        RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = _nowhere || _was == null ? 1f : 0f); // (drawn again, it stands as it is)
+        if (_bound != this)
+        {
+            // Bound once, and again only when another world's light had them (a texture parameter set is costly: above).
+            RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
+            RenderingServer.GlobalShaderParameterSet("sky_was", _was.GetRid());
+            _bound = this;
+        }
+        RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = _nowhere || first ? 1f : 0f); // (drawn again, it stands as it is)
         _nowhere = false;
         Place(_at, _groundRect);
+    }
+
+    public override void _ExitTree()
+    {
+        if (_bound == this) _bound = null; // (its textures go with it: the next world's light binds its own)
     }
 
     void Place(Vector3 field, Vector4 ground)

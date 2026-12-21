@@ -49,6 +49,9 @@ public partial class PopRoute : Node
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled); // after the move: set before it, a 60 Hz screen ran unsynced
         if (_args.TryGetValue("merge", out string mc) && mc == "0") Slice.Places.Place.MergeCubes = false; // --merge=0: places' cubes a mesh a chunk
         if (_args.TryGetValue("deco-shadows", out string ds) && ds == "0") GalHack.Deco.Engine.DecoShadows.On = false; // --deco-shadows=0: every piece casts
+        // The split's clock is set against the wall clock here, before any frame is timed: it spins 100 ms the first time it is
+        // read, and read first in a route's first frame it was that frame's 103 ms (T4.10).
+        if (_args.ContainsKey("split")) _ = PlanetSurface.FrameProbe.CyclesPerMs;
         ProcessPhysicsPriority = 100;
         _bare = MemoryCensus.Now(); // the memory check's floor (--only=worlds)
         // --only=city: the world is rolled crowded, as the city routes' own runs ask, and fresh worlds of its kind roll until the generator plans a city (or the run's set-up misses).
@@ -202,6 +205,7 @@ public partial class PopRoute : Node
             PopLog.On = true;
             foreach (var (name, from, speed, length, up) in cityRoutes)
             {
+                if (_args.TryGetValue("city", out string just) && !just.Split(',').Any(r => name == "city " + r)) continue; // --city=walk,bike: only those
                 _hold = Lift(from, up);
                 for (int i = 0; i < 60; i++) yield return 0;
                 foreach (int x in _drive.UntilSettled(40)) yield return x;
@@ -341,12 +345,20 @@ public partial class PopRoute : Node
         _streaming = 0;
         if (!pops)
         {
+            long setUp = Stopwatch.GetTimestamp();
             SplitStart();
             _pacing.Start();
+            if (_frameSplit != null)
+            {
+                StallWatch.Stamp("the route's set-up");
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"SPLIT {name} set up in {Stopwatch.GetElapsedTime(setUp).TotalMilliseconds:F1} ms"));
+            }
         }
         double solids0 = s.SolidsTotalMs, physics = 0, physicsWorst = 0;
         // The workers' time on the far ground: far chunks (flora and water) and the GPU rings' tiles.
         double[] buildMs0 = (double[])s.FarBuildMs.Clone();
+        var frozen0 = (Wildlife.PartSet.CopiesAsked, Wildlife.PartSet.Copies, Wildlife.PartSet.CopiesMs, Wildlife.PartSet.CopiesBytes);
+        Wildlife.PartSet.CopiesWorstMs = 0;
         int[] builds0 = (int[])s.FarBuilds.Clone();
         long tileTicks0 = ClipGround.FillTicks;
         int tiles0 = ClipGround.Filled;
@@ -469,6 +481,12 @@ public partial class PopRoute : Node
         string swaps = string.Join(", ", Enumerable.Range(0, 3).Select(l => { var d = farSwaps.Where(q => q.Lod == l).Select(q => (double)q.Away).ToList(); return $"level {l} {d.Count / minutes:F0}/min at m {Q(d, true)}"; }));
         string builds = string.Join(", ", Enumerable.Range(0, 3).Select(l => string.Create(CultureInfo.InvariantCulture, $"level {l} {(s.FarBuildMs[l] - buildMs0[l]) / Math.Max(1, s.FarBuilds[l] - builds0[l]):F1} ms (n {s.FarBuilds[l] - builds0[l]})")));
         GD.Print($"ROUTE {name} far chunks built on workers, each: {builds}");
+        {
+            // (T4.10: a search on a worker reads a frozen copy of its place's parts, taken on the tick it is asked on.)
+            long asked = Wildlife.PartSet.CopiesAsked - frozen0.CopiesAsked, made = Wildlife.PartSet.Copies - frozen0.Copies, bytes = Wildlife.PartSet.CopiesBytes - frozen0.CopiesBytes;
+            double ms = Wildlife.PartSet.CopiesMs - frozen0.CopiesMs;
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"ROUTE {name} parts frozen for searches on workers: {asked} copies asked ({asked / seconds:F1} a second; a town's route asks two, its parts with the doors' leaves and without, a creature's one), {made} made (the rest the same parts' copy again), {ms / Math.Max(1, made):F3} ms and {bytes / Math.Max(1, made) / 1024.0:F1} KiB a copy made, {ms / Math.Max(1, asked):F3} ms and {bytes / Math.Max(1, asked) / 1024.0:F1} KiB a copy asked, worst {Wildlife.PartSet.CopiesWorstMs:F2} ms, {ms / seconds:F2} ms a second on the tick"));
+        }
         GD.Print($"ROUTE {name} {speed:F0} m/s {length:F0} m: near ground complete to m {Q(complete.Select(c => (double)c).ToList(), true)}; " +
                  $"nearest far chunk short of its level (chunks) {Q(farShort.Where(f => f < int.MaxValue).Select(f => (double)f).ToList(), true)}, at 0 in {farShort.Count(f => f == 0) * 100 / Math.Max(1, farShort.Count)}% of samples; " +
                  $"queue {Q(pending.Select(c => (double)c).ToList())} (median over the first third {P(pending.Take(pending.Count / 3).Select(c => (double)c).Order().ToList(), 0.5):F0}, the last {P(pending.Skip(pending.Count * 2 / 3).Select(c => (double)c).Order().ToList(), 0.5):F0}; ground tiles {Q(clipPending.Select(c => (double)c).ToList())}; focus off the eye at most {focusOff:F0} m, wraps round the map {_game.Zone.Wraps - shifts0}); far chunks short of their level {Q(farBehind.Select(c => (double)c).ToList())}; column wait ms {Q(columnWait)}; level-0 far chunk wait ms {Q(farWait)}; " +

@@ -12,6 +12,7 @@ using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Player;
 using Slice.Worlds;
 using Slice.Surface;
 using Slice.Vessels;
@@ -75,6 +76,19 @@ public sealed class Harness
         if (key.Layer == Layer.Orbit && body != Flight.SystemHere.Home) throw new InvalidOperationException($"harness: no travel to another body's orbit ({key})");
         IEnumerable<int> trip = key.Layer == Layer.Orbit ? ToOrbit() : Arrive(body);
         foreach (int x in trip) yield return x;
+    }
+
+    /// <summary>
+    /// God mode for a test's sleepers (U1; owner, 21 Dec): they take no harm and need nothing (<see cref="SurvivalVitals.Model.Vitals.Spared"/>),
+    /// for a scene whose subject is not the body (mining, building, travel, vehicles); what it spares is kept for the scene to tell. Set
+    /// in a scene's set-up only, and printed with why; a game being played refuses it. Survival scenes never turn it on: the body
+    /// temperature, hunger, falls and death tests, and LoopTest's own survival checks.
+    /// </summary>
+    public static void Spare(Game.Game game, string why, bool on = true)
+    {
+        if (game.Interactive) throw new InvalidOperationException("god mode is for tests: never in a game being played");
+        foreach (Sleeper s in game.Sleepers) s.Suit.Vitals.Spared = on;
+        GD.Print(on ? $"  (TEST: god mode on: the sleeper takes no harm and needs nothing; {why})" : $"  (TEST: god mode off: {why})");
     }
 
     /// <summary>The catalogue star whose system holds a key's anchor: searched for, as a key never carries a catalogue index.</summary>
