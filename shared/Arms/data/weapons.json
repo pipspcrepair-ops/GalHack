@@ -9,7 +9,14 @@
 //   delivery   bolt, pellets, lob, cone, arc, swarm, placed
 //   class      kin, exp, en: the design's damage classes, for armour and resistance
 //   tags       fire, bio, shock, gas, rad, force (fire, gas and rad go past a personal shield)
-//   damage     per bolt, pellet, sting or cone tick. Never scaled down by range or target.
+//   damage     per bolt, pellet, sting or cone tick. Never scaled down by range or target, but a round spent
+//              at its range's end loses it with its speed (spent).
+//   spent      an unpropelled round (bullets, slugs, shells, arrows, bolts from a bow) is spent at its range's end, its
+//              speed times its life (owner, 21 Dec: "Slow and drop"): it eases to keep of its speed over the first
+//              hold of its range, slows to end over the last leg, falling more and more, and past its range falls
+//              under the full pull until it meets something; its harm goes with its speed. Rockets have none: they
+//              go off where their burn (life) ends ("Rockets explode once their burn ends."); bolts of energy and
+//              beams have none and keep their reach; flak has none, its fuse bursting it at its range.
 //   rpm, magazine, reload (seconds; reloadEach: one round per reload), speed (m/s: every shot
 //   travels at a speed you can see: a hand weapon's at most 120, so it takes a quarter of a second
 //   or more over 30 m; a structure's guns are in mounted.json, slower than real too),
@@ -50,7 +57,7 @@
     // ---- SA2: the first crafted gun. Proves hand weapons, magazine and reload. ----
     { "id": "tack-pistol", "code": "SA2", "name": "Tack Pistol",
       "trigger": "semi", "delivery": "bolt", "class": "kin",
-      "damage": 22, "rpm": 320, "magazine": 12, "reload": 1.2, "speed": 90, "life": 3.4,
+      "damage": 22, "rpm": 320, "magazine": 12, "reload": 1.2, "speed": 90, "life": 3.4, "spent": { "hold": 0.75, "keep": 0.9, "end": 0.25 },
       "spread": 0.35, "spreadMoving": 1.1, "shake": 0.9, "noise": 35, "blocks": 1.0,
       "ammo": { "item": "pistol-rounds" },
       "feel": "pistol", "tracer": { "colour": "ffd98a", "width": 0.011, "length": 1.0, "body": "tracer" },
@@ -59,7 +66,7 @@
     // ---- RF2: the yardstick. Fire modes. ----
     { "id": "line-rifle", "code": "RF2", "name": "Line Rifle",
       "trigger": "auto", "delivery": "bolt", "class": "kin",
-      "damage": 26, "rpm": 600, "magazine": 30, "reload": 1.8, "speed": 110, "life": 4.1,
+      "damage": 26, "rpm": 600, "magazine": 30, "reload": 1.8, "speed": 110, "life": 4.1, "spent": { "hold": 0.8, "keep": 0.92, "end": 0.3 },
       "spread": 0.25, "spreadMoving": 1.4, "shake": 0.6, "noise": 55, "blocks": 1.0,
       "ammo": { "item": "rifle-rounds" },
       "modes": [ { "name": "AUTO", "trigger": "auto" }, { "name": "BURST", "trigger": "burst", "burst": 3, "rpm": 780 }, { "name": "SINGLE", "trigger": "semi", "spread": 0.15 } ],
@@ -69,7 +76,7 @@
     // ---- SG2: the staple. Pellets, and shell types as data. ----
     { "id": "pump-scattergun", "code": "SG2", "name": "Pump Scattergun",
       "trigger": "pump", "pump": 0.55, "delivery": "pellets", "class": "kin",
-      "damage": 9, "rpm": 70, "magazine": 6, "reload": 0.45, "reloadEach": true, "speed": 80, "life": 1.25,
+      "damage": 9, "rpm": 70, "magazine": 6, "reload": 0.45, "reloadEach": true, "speed": 80, "life": 1.25, "spent": { "hold": 0.6, "keep": 0.85, "end": 0.2 },
       "spread": 0.5, "spreadMoving": 1.5, "shake": 3.2, "noise": 60, "blocks": 0.6,
       "ammo": { "item": "buck-shells" }, "pellets": { "count": 8, "spread": 4.5 },
       "modes": [
@@ -112,7 +119,7 @@
     // ---- AC3: the accelerator. Charge stages, each adding speed and pierce. ----
     { "id": "stage-rifle", "code": "AC3", "name": "Stage Rifle",
       "trigger": "charge", "delivery": "bolt", "class": "kin",
-      "damage": 20, "rpm": 90, "magazine": 8, "reload": 2.0, "speed": 70, "life": 4,
+      "damage": 20, "rpm": 90, "magazine": 8, "reload": 2.0, "speed": 70, "life": 4, "spent": { "hold": 0.85, "keep": 0.94, "end": 0.35 },
       "spread": 0.1, "spreadMoving": 0.8, "shake": 1.6, "noise": 45, "blocks": 1.4,
       "ammo": { "item": "rail-slugs" }, "pierce": { "count": 0 },
       "charge": { "stages": 4, "seconds": 0.35, "speed": 12, "pierce": 1, "damage": 16 },
@@ -144,7 +151,7 @@
     // ---- LV6: the owner's worms. Stick, then damage over time on a creature or a block. ----
     { "id": "wormspitter", "code": "LV6", "name": "Wormspitter",
       "trigger": "semi", "delivery": "bolt", "class": "kin", "tags": [ "bio" ],
-      "damage": 12, "rpm": 70, "magazine": 3, "reload": 2.2, "speed": 34, "life": 3, "gravity": 0.6,
+      "damage": 12, "rpm": 70, "magazine": 3, "reload": 2.2, "speed": 34, "life": 3, "spent": { "hold": 0.6, "keep": 0.85, "end": 0.2 }, "gravity": 0.6,
       "spread": 0.6, "spreadMoving": 1.4, "shake": 1.2, "noise": 20, "blocks": 1.0,
       "ammo": { "item": "biomass", "perItem": 1 },
       "stick": { "seconds": 6 }, "dot": { "perSecond": 12, "seconds": 6 },
@@ -154,7 +161,7 @@
     // ---- SK1: the owner's homing bullets. Homing on a plain gun. ----
     { "id": "bend-rounds", "code": "SK1", "name": "Bend Rounds",
       "trigger": "auto", "delivery": "bolt", "class": "kin",
-      "damage": 15, "rpm": 540, "magazine": 24, "reload": 1.7, "speed": 100, "life": 2.24,
+      "damage": 15, "rpm": 540, "magazine": 24, "reload": 1.7, "speed": 100, "life": 2.24, "spent": { "hold": 0.75, "keep": 0.9, "end": 0.25 },
       "spread": 0.6, "spreadMoving": 1.4, "shake": 0.5, "noise": 40, "blocks": 0.8,
       "ammo": { "item": "smart-rounds" },
       "homing": { "seek": "aim", "cone": 14, "turnPerMetre": 0.03, "range": 70 },
@@ -177,7 +184,7 @@
     // and dropped with its ammo where they fall. Found, never made. ----
     { "id": "ball-musket", "code": "PM1", "name": "Ball Musket",
       "trigger": "semi", "delivery": "bolt", "class": "kin",
-      "damage": 34, "rpm": 30, "magazine": 1, "reload": 3.2, "speed": 85, "life": 3.2, "gravity": 0.25,
+      "damage": 34, "rpm": 30, "magazine": 1, "reload": 3.2, "speed": 85, "life": 3.2, "spent": { "hold": 0.65, "keep": 0.85, "end": 0.2 }, "gravity": 0.25,
       "spread": 1.1, "spreadMoving": 3.0, "shake": 2.0, "noise": 60, "blocks": 0.8,
       "ammo": { "item": "musket-balls" },
       "feel": "shotgun", "tracer": { "colour": "d8d0c0", "width": 0.016, "length": 0.5, "body": "ball" },
@@ -185,7 +192,7 @@
 
     { "id": "crank-crossbow", "code": "PX1", "name": "Crank Crossbow",
       "trigger": "semi", "delivery": "bolt", "class": "kin",
-      "damage": 30, "rpm": 40, "magazine": 1, "reload": 2.2, "speed": 70, "life": 2.5, "gravity": 0.5,
+      "damage": 30, "rpm": 40, "magazine": 1, "reload": 2.2, "speed": 70, "life": 2.5, "spent": { "hold": 0.7, "keep": 0.88, "end": 0.3 }, "gravity": 0.5,
       "spread": 0.4, "spreadMoving": 1.6, "shake": 0.4, "noise": 12, "blocks": 0.3,
       "ammo": { "item": "crossbow-bolts" }, "stick": { "seconds": 8 },
       "feel": "throw", "tracer": { "colour": "8a6a44", "width": 0.012, "length": 0.45, "body": "slug" },
@@ -193,7 +200,7 @@
 
     { "id": "hunting-bow", "code": "PB1", "name": "Hunting Bow",
       "trigger": "semi", "delivery": "bolt", "class": "kin",
-      "damage": 20, "rpm": 50, "magazine": 1, "reload": 0.9, "speed": 55, "life": 3, "gravity": 0.6,
+      "damage": 20, "rpm": 50, "magazine": 1, "reload": 0.9, "speed": 55, "life": 3, "spent": { "hold": 0.7, "keep": 0.88, "end": 0.3 }, "gravity": 0.6,
       "spread": 0.7, "spreadMoving": 2.2, "shake": 0.2, "noise": 8, "blocks": 0.2,
       "ammo": { "item": "arrows" }, "stick": { "seconds": 8 },
       "feel": "throw", "tracer": { "colour": "8a6a44", "width": 0.01, "length": 0.7, "body": "slug" },

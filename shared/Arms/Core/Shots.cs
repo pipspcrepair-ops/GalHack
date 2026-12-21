@@ -54,6 +54,8 @@ public struct Shot
     public ShotState State;
     public Vector3 Pos, Vel;
     public float Age, Life, Damage, Speed;
+    /// <summary>Metres flown, for a round that is spent at its range's end (<see cref="SpentPart"/>).</summary>
+    public float Flown;
     public int PierceLeft, BouncesLeft, Bounces, Jumps;
     public object LastHit;
     public object Target;
@@ -228,7 +230,7 @@ public sealed class ShotPool
                 return;
         }
 
-        if (s.Age >= s.Life && d.Placed == null)
+        if (s.Age >= (d.Spent != null ? s.Life + d.Spent.Fall : s.Life) && d.Placed == null)
         {
             if (d.Blast != null && !s.Visual) Detonate(ref s, w);
             else Expire(ref s, w);
@@ -261,7 +263,18 @@ public sealed class ShotPool
             Vector3 v = s.Vel + wob * (d.Swarm.Wander * speed * dt);
             s.Vel = Vector3.Normalize(v) * speed;
         }
-        if (d.Gravity > 0f) s.Vel += w.Gravity(s.Pos) * (d.Gravity * dt);
+        float pull = d.Gravity;
+        if (d.Spent is { } spent && s.Speed > 0.01f)
+        {
+            // A round spent at its range: slowed by how far it has flown, its harm with it, falling more as its last leg goes on.
+            float reach = s.Speed * d.Life, step = s.Vel.Length() * dt;
+            float k = spent.SpeedAt((s.Flown + step) / reach) / spent.SpeedAt(s.Flown / reach);
+            s.Flown += step;
+            s.Vel *= k;
+            s.Damage *= k;
+            pull += (1f - pull) * spent.Leg(s.Flown / reach);
+        }
+        if (pull > 0f) s.Vel += w.Gravity(s.Pos) * (pull * dt);
 
         Vector3 from = s.Pos;
         Vector3 move = s.Vel * dt;
