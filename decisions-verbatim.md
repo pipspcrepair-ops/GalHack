@@ -728,6 +728,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - (21 Dec): "a ruined city has only a few towers worth entering, each with a purpose such as a sniper perch, a loot vault, a faction hideout, a Husk nest or a lookout <-- THESE SHOULD NOT BE CONSIDERED AS FIXED RULES FOR THE THINGS THAT MIGHT BE IN TOWER, it can be anything at all. NOT JUST LIMITED TO THOSE"
 - (21 Dec), on the encounters study: "and not just POI types, but buildings like houses, towers, any structure"; "Include space stations and derelict ships too. Might as well."; "In this regards, I think factions on the planet can act as a wild card to things we might encounter"
 - (21 Dec): "One thing for cities, we're missing parks and parking, in single and multistory lots. I don't believe shopping centre POI's have been belt yet"
+- (21 Dec): "we don't have city ports, or ports at all."
 - On the shield bubble's growth (21 Dec, during the pause): "Still on pause, but I think shields growth should start fast and end slow, on a curve."
 - Then, on the same (21 Dec): "it's be more natural. I think a lot of our animations, even this could benefit from animation principles"
 - Offered a study of every moving thing against the animation principles, once the agents resume (21 Dec): "yeah, do the animation study after resume"; then "we can resume btw"
