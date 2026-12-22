@@ -66,12 +66,13 @@ public partial class LiftOffTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in Turned()) yield return x;
+        foreach (int x in Lengthened()) yield return x;
         foreach (int x in Bunker()) yield return x;
         // Hover is a soft force: a base buried within its plates' ride height lifts off on them, one buried past it is trapped.
         foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 10f))) yield return x;
         foreach (int x in Hovering(5f, new Vector3(-30f, 0f, -20f))) yield return x;
         foreach (int x in StandUp()) yield return x;
-        foreach (int x in Turned()) yield return x;
     }
 
     /// <summary>The rotation that points a thruster's thrust straight up the structure.</summary>
@@ -496,6 +497,53 @@ public partial class LiftOffTest : Node
         float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.Rotation)))) * 180f / MathF.PI;
         Check(deepest < 0.05f && turned > 1f, $"a ship turned on open ground, its side rolling into it, stops against the ground and never goes into it (deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°)");
         _game.Zone.Remove(v);
+    }
+
+    /// <summary>
+    /// A hull turns by the shapes it has now. A bar in the air, near a post out of its reach, is turned past it; then made longer (one box
+    /// swapped for another, so it holds as many shapes as before) and turned the same way, it stops at the post.
+    /// </summary>
+    IEnumerable<int> Lengthened()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        N.Vector3 at = (_game.Start + new Vector3(0f, 0f, 30f)).ToNumerics();
+        at.Y = _game.Zone.Grounds.Top(at.X, at.Z) + 14f;
+        var post = new Structure(cat) { Name = "Turn Post" };
+        for (int y = -1; y <= 1; y++) post.Set(new Int3(0, y, 0), Building.Make(post, cat.Type("iron-plated")));
+        post.Set(new Int3(0, 2, 0), Building.Make(post, cat.CoreType));
+        post.DirtyChunks.Clear();
+        Vessel stands = Vessel.SpawnBase(_game.Zone, post, at - N.Vector3.UnitZ * 5f, 0f);
+        var bar = new Structure(cat) { Name = "Turn Bar", Mode = CoreMode.Flight };
+        bar.Set(new Int3(0, 0, 0), Building.Make(bar, cat.CoreType));
+        void Reach(int from, int to) { for (int x = from; x <= to; x++) bar.Set(new Int3(x, 0, 0), Building.Make(bar, cat.Type("iron-plated"))); }
+        Reach(1, 2);
+        bar.DirtyChunks.Clear();
+        Vessel v = Vessel.Spawn(_game.Zone, bar, at, 0f, landed: true);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        float deepest = 0f, turned = 0f;
+        IEnumerable<int> Turn()
+        {
+            v.Controller.PlaceLanded(v.Body, at, 0f);
+            v.Binding.Teleport();
+            deepest = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.03f));
+                yield return 0;
+                deepest = MathF.Max(deepest, Sunk(v));
+            }
+            turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(v.Body.Rotation.W))) * 180f / MathF.PI;
+        }
+        foreach (int x in Turn()) yield return x;
+        int shapes = v.HullShapes.ShapeCount;
+        Check(deepest < 0.05f && turned > 100f, $"set-up: a bar 3 m long turns past a post out of its reach (deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°)");
+        Reach(3, 6);
+        v.ApplyEdits();
+        foreach (int x in Turn()) yield return x;
+        Check(v.HullShapes.ShapeCount == shapes && deepest < 0.05f && turned is > 60f and < 90f,
+            $"a hull made longer by an edit that swaps one shape for another turns by the shape it has now: it stops at the post its new end meets (deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°; {shapes} shapes before, {v.HullShapes.ShapeCount} after)");
+        _game.Zone.Remove(v);
+        _game.Zone.Remove(stands);
     }
 
     /// <summary>How deep a hull's deepest shape lies in the ground or a place or another hull, m.</summary>

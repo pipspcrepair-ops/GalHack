@@ -52,12 +52,15 @@ public abstract class BodyBinding
 public sealed class HullBinding : BodyBinding
 {
     public readonly CharacterBody3D Hull;
+    readonly StructureShapes _shapes;
     readonly List<Contact> _contacts = new();
     readonly HashSet<(ulong, int)> _seen = new();
 
-    public HullBinding(CharacterBody3D hull)
+    /// <param name="shapes">the structure's shapes, on the hull now or about to be moved onto it: a turn goes by them as they stand</param>
+    public HullBinding(CharacterBody3D hull, StructureShapes shapes)
     {
         Hull = hull;
+        _shapes = shapes;
         hull.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
         hull.CollisionLayer = Layers.Hull;
         hull.CollisionMask = Layers.VesselMask;
@@ -187,7 +190,7 @@ public sealed class HullBinding : BodyBinding
     /// </summary>
     void BreakTrees(IFloraField flora)
     {
-        if (!Hull.IsInsideTree() || !Gather()) return;
+        if (!Hull.IsInsideTree() || !Bounds()) return;
         WorldQuery world = WorldQuery.Of(Hull);
         Rid self = Hull.GetRid();
         // Nothing near at all (in the air): one query of its bounds, and done.
@@ -195,9 +198,9 @@ public sealed class HullBinding : BodyBinding
         _near.Size = _local.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, Hull.GlobalTransform * new Transform3D(Basis.Identity, _local.GetCenter()), Mask.Trees, self)) return;
         Vector3 middle = Hull.GlobalTransform * _local.GetCenter();
-        foreach (CollisionShape3D cs in _shapes)
+        foreach (CollisionShape3D cs in _shapes.All)
         {
-            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
+            if (cs.Disabled) continue;
             foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, cs.GlobalTransform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
@@ -217,7 +220,7 @@ public sealed class HullBinding : BodyBinding
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
     {
-        if (!Hull.IsInsideTree() || !Gather()) return to;
+        if (!Hull.IsInsideTree() || !Bounds()) return to;
         WorldQuery world = WorldQuery.Of(Hull);
         Rid self = Hull.GetRid();
         Mask solid = Mask.Of(Hull).Without(Mask.Trees); // trees break when a hull meets them: they never hold a turn
@@ -253,41 +256,37 @@ public sealed class HullBinding : BodyBinding
     float Depth(WorldQuery world, Transform3D pose, Mask mask, Rid self)
     {
         float most = 0f;
-        foreach (CollisionShape3D cs in _shapes)
+        foreach (CollisionShape3D cs in _shapes.All)
         {
-            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
+            if (cs.Disabled) continue;
             Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, pose * cs.Transform, mask, 8, self);
             for (int i = 0; i + 1 < points.Count; i += 2) most = Mathf.Max(most, points[i].DistanceTo(points[i + 1]));
         }
         return most;
     }
 
-    /// <summary>Its shapes, and their bounds in its frame, gathered again only when they change (an edit swaps chunks). False if it has none.</summary>
-    bool Gather()
+    /// <summary>The bounds of its shapes in its frame, taken again only when they change (an edit swaps chunks). False if it has none.</summary>
+    bool Bounds()
     {
-        if (Hull.GetChildCount() != _childCount)
+        if (_shapes.Version != _boundsOf)
         {
-            _childCount = Hull.GetChildCount();
-            _shapes.Clear();
+            _boundsOf = _shapes.Version;
             bool first = true;
-            foreach (Node n in Hull.GetChildren())
-                if (n is CollisionShape3D cs && cs.Shape != null)
-                {
-                    _shapes.Add(cs);
-                    Aabb box = cs.Transform * BoundsOf(cs.Shape);
-                    _local = first ? box : _local.Merge(box);
-                    first = false;
-                }
+            foreach (CollisionShape3D cs in _shapes.All)
+            {
+                Aabb box = cs.Transform * BoundsOf(cs.Shape);
+                _local = first ? box : _local.Merge(box);
+                first = false;
+            }
         }
-        return _shapes.Count > 0;
+        return _shapes.ShapeCount > 0;
     }
 
     /// <summary>What it touched in its last move (for tests): a hull at rest still has what holds it.</summary>
     public int Contacts => _contacts.Count;
 
     BoxShape3D _near;
-    readonly List<CollisionShape3D> _shapes = new();
-    int _childCount = -1;
+    int _boundsOf = -1;
     Aabb _local;
     readonly Dictionary<Shape3D, Aabb> _bounds = new();
 

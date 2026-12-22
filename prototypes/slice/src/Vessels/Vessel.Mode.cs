@@ -152,7 +152,7 @@ public sealed partial class Vessel
         if (Binding is FreeBinding) return;
         if (Binding is FixedBinding anchored)
         {
-            SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }));
+            SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
             _liftedFrom = Body.Position;
         }
         Body.Kind = BodyKind.Vessel;
