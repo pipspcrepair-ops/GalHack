@@ -26,6 +26,12 @@ public sealed class ForceField
     /// <summary>What it can still take before it fizzles, seconds left until it starts growing back, and a hit's glow (1 fading to 0).</summary>
     public float Strength, Wait, Flash;
 
+    /// <summary>The strength of a field just made from a blueprint: its tier's whole strength, which the game holds it to as it first runs.</summary>
+    public const float Full = float.PositiveInfinity;
+
+    /// <summary>The same field as new, for a design and for what is built from one: at full strength, not up yet.</summary>
+    public ForceField Fresh() => new(Min, Max, Axis, Tier) { Strength = Full };
+
     /// <summary>The power it draws is there (the structure's to say). Unpowered, it is down and holds no air.</summary>
     public bool Powered = true;
 
