@@ -3,8 +3,8 @@
 
 Run: python stencils.py <the docs branch's signs folder> <a scratch folder>
 
-Reads which stencils there are from Stencils.cs, the one list. A sign's mask is its svg-stencil drawing; the counted marks and the deck
-markers are drawn by signs/README.md, "Deck and zone markers" (signs/tools/build_zones.py): a bar 1, a block 5, blocks first.
+Reads which stencils there are from Stencils.cs, the one list. A sign's mask is its svg-stencil drawing; the joins of a floor line are
+drawn as wide as its band; the counted marks and the deck markers are drawn by signs/README.md, "Deck and zone markers" (signs/tools/build_zones.py): a bar 1, a block 5, blocks first.
 """
 import re, subprocess, sys
 from pathlib import Path
@@ -19,10 +19,11 @@ BROWSERS = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 def names():
     text = (HERE / "../../prototypes/building/src/Structures/Stencils.cs").read_text(encoding="utf-8")
     signs = re.search(r'const string Signs = @"(.*?)"', text, re.S).group(1).split()
+    joins = re.search(r'const string Joins = "(.*?)"', text).group(1).split()
     wings = re.search(r'const string Wings = "(.*?)"', text).group(1).split()
     most = int(re.search(r"MostMarks = (\d+)", text).group(1))
     decks = [f"{w}_{d}" for w in wings for d in ["main"] + [f"up{n}" for n in range(1, most + 1)] + [f"down{n}" for n in range(1, most + 1)]]
-    return signs, [f"count_{n}" for n in range(1, most + 1)], decks
+    return signs, [f"count_{n}" for n in range(1, most + 1)], joins, decks
 
 
 def drawn(paint):
@@ -51,6 +52,16 @@ def count(n):
     # As big as the face takes: at most the bar's own height over twice its width, all within the signs' margin.
     size = min(230 / wide(n), 2.0)
     return drawn(lambda rect, poly: marks(rect, n, (T - TALL * size) / 2, TALL * size, size))
+
+
+def join(name):
+    low, rest = BAND + HIGH, T - BAND
+
+    def paint(rect, poly):
+        rect(BAND, BAND, HIGH, rest)                                                          # from the middle down
+        rect(BAND if name == "line_corner" else 0, BAND, rest if name == "line_corner" else T, HIGH)  # to its right, or side to side
+        if name == "line_cross": rect(BAND, 0, HIGH, low)
+    return drawn(paint)
 
 
 def deck(name):
@@ -87,15 +98,15 @@ def symbols(signs, art, scratch):
 
 def main():
     art, scratch = Path(sys.argv[1]) / "svg-stencil", Path(sys.argv[2]).resolve()
-    signs, counts, decks = names()
+    signs, counts, joins, decks = names()
     drawnOnDocs = {f.stem for f in art.glob("*.svg")}
     if drawnOnDocs != set(signs):
         sys.exit(f"Stencils.cs and {art} differ: {sorted(drawnOnDocs ^ set(signs))}")
-    cells = symbols(signs, art, scratch) + [count(int(n[6:])) for n in counts] + [deck(d) for d in decks]
+    cells = symbols(signs, art, scratch) + [count(int(n[6:])) for n in counts] + [join(j) for j in joins] + [deck(d) for d in decks]
     sheet = Image.new("L", (COLS * CELL, -(-len(cells) // COLS) * CELL))
     for i, c in enumerate(cells):
         if c.getextrema()[1] < 250:
-            sys.exit(f"nothing drawn for {(signs + counts + decks)[i]}")
+            sys.exit(f"nothing drawn for {(signs + counts + joins + decks)[i]}")
         sheet.paste(c, (i % COLS * CELL, i // COLS * CELL))
     out = HERE / "stencils.png"
     sheet.save(out, optimize=True)
