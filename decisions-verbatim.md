@@ -776,4 +776,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the frigate (22 Dec): "Need the designer wait on these being functional?", then "And the fridge I'm the galley. I don't see why any of this would block designing a blueprint frigate.", then "They can still have a sub agent working on getting devices working and such if it's chipping away at tha this is something that can happen in parrelel"
 - On the frigate's design (22 Dec): "Perhaps it should send me 2d floorplan first, before trying to build them in 3d"
 - On looks, to the Director (22 Dec): "The command chair and the Hove bike both need a visual upgrade."
-- On the frigate's floor plans (22 Dec), drawn with stairs only: "I looked. Now grav shaft???"
+- On the frigate's floor plans (22 Dec), drawn with stairs only: "I looked. Now grav shaft???", then, to the designer: "Look, in core structures we use grav lifts for going between levels, and emergency ladders as a backup"

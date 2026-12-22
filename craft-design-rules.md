@@ -132,7 +132,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
   - **Look:** each block is an open 2×2×2 wireframe with LED lights along its struts, lit while active. Blocks are 0.08 t and 1 kW each.
   - **Power:** when the power goes out, the zero g stops and anyone inside falls ("Actually, yeah disable grave lifts when the power go out. This means something like ladders have emergency importance").
   - **Ladders:** every grav lift has ladders beside it as the way out.
-- **A way between every deck** a person uses: ladders, or grav lifts with ladders.
+- **A way between every deck** a person uses: a grav lift, with a ladder beside it as the emergency backup, in every core structure, ship, hovercraft or base (owner, 22 Dec: "Look, in core structures we use grav lifts for going between levels, and emergency ladders as a backup"). No stairs in their place. A craft with one level needs neither, so a small scout still carries none (14 Dec); a small craft with two levels gets both (Planning's reading).
 - **A walkable way in from outside to every command chair.** You can't sit in a chair through a window or any other barrier (owner, 13 Dec).
 - **Force fields plug big openings** (owner, 14 Dec: "Another thing for core structure designs - force fields. We can use them for plugging big openings into a hangar and similar."): a hangar mouth, a cargo bay or any opening too big for a door gets a force field. People, vessels and objects pass through and the air stays in (DESIGN.md "Force fields hold the air at open doors"). Like every field, it fails when the power goes out.
 - **Docking shows and sounds** (owner, 14 Dec; F70): a HUD indicator while docked, a clunk on docking and a release sound on undocking.
