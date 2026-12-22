@@ -819,3 +819,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), picking from the interiors study's four directions for the wide frigate (A the working ship, after Ron Cobb; B the good posting; C the warship; D the home with engines): "A with D's warmth"
 - To Planning (23 Dec), on the wide frigate's flat plans (A, a hangar 25 m deep; B, 22 m): "A, but the grav shaft should be accessible from the dock. The emergency ladder doesn't have to be beside the grav lift."
 - To Planning (23 Dec), on the grav shaft effect: "Did you get my note about grav lift have partle effects or post processing while on?"
+- To Planning (23 Dec), on the frigate's lift opening on the bay: "You can put a door in front of the grav shaft, just make it quick and easy to get to"
