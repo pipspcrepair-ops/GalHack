@@ -54,8 +54,12 @@ public sealed partial class Vessel
         _made = m with { By = to, At = N.Vector3.Transform(a.Shift + N.Vector3.Transform(m.At, a.Turn) - b.Shift, back), Turn = N.Quaternion.Normalize(back * a.Turn * m.Turn) };
     }
 
-    /// <summary>Shoved or turned further than this, m and degrees, it isn't where its plan sets it: less than either is only how its place rounds.</summary>
-    const float Shove = 0.03f, Turn = 0.5f;
+    /// <summary>
+    /// Shoved or turned further than this, m and degrees, it isn't where its plan sets it. Nothing but a shove moves one: beside them for hours
+    /// of the galaxy's clock, a moon passing or not, they read 0.00000 m and 0.000° on every world tried. This is two steps of a place's own
+    /// rounding 40 km out (4 mm each), for one shoved and set back.
+    /// </summary>
+    const float Shove = 0.01f, Turn = 0.05f;
 
     /// <summary>Just made by its world's plan, its cargo in it: what differs from now on is a change to it (<see cref="AsPlanned"/>).</summary>
     internal void MadeBy(Slice.Orbit.DerelictPlan plan)
@@ -150,8 +154,8 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// A structure put back as its record has it: with a core, one that flies (<see cref="Spawn"/>) or a claimed hulk where it lies; with none, a wreck
-    /// as it was, adrift, lying on the ground, or a loose piece; a base whose core is gone stands fixed on its ground. What stood stands: the placement check is for what is built, and a ship shot
+    /// A structure put back as its record has it: a hulk where it lies, claimed or not; a base standing fixed on its ground, its core there or
+    /// gone; with a core, one that flies (<see cref="Spawn"/>); with none, a wreck adrift as it was, or a loose piece. What stood stands: the placement check is for what is built, and a ship shot
     /// half away is put back as it was left.
     /// </summary>
     internal static Vessel PutBack(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Slice.Orbit.ZoneLedger.Placing kept, bool drawLater = false)
@@ -162,15 +166,15 @@ public sealed partial class Vessel
             v = SpawnGroundWreck(zone, s, at, rotation, id: kept.Id);
             if (s.Core != null) v.CorePulls();
         }
-        else if (s.Core != null)
-        {
-            v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true);
-            v.Body.Rotation = rotation;
-            v.Binding.Teleport();
-        }
         else if (kept.Base)
         {
             v = SpawnBase(zone, s, at, 0f, drawLater, kept.Id, stood: true);
+            v.Body.Rotation = rotation;
+            v.Binding.Teleport();
+        }
+        else if (s.Core != null)
+        {
+            v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true);
             v.Body.Rotation = rotation;
             v.Binding.Teleport();
         }
