@@ -639,36 +639,85 @@ public sealed class Driver
         foreach (int x in WalkTo(seat, 1.6f, 30f, dig: false)) yield return x;
         // The hull or a slope can keep the seat out of reach from the ground: up on the jetpack, as a player would.
         float Reach() => v.NearestChair(Game.Survivor.WorldEye(), out _);
-        IEnumerable<int> Up()
+        IEnumerable<int> Up(float eye)
         {
             for (int i = 0; i < 240 && Reach() > 2.8f; i++)
             {
                 Face(seat);
                 Controls.Hold(Key.W);
-                Controls.Hold(Key.Space, Game.Survivor.WorldEye().Y < seat.Y + 0.8f);
+                Controls.Hold(Key.Space, Game.Survivor.WorldEye().Y < eye);
                 yield return 0;
             }
             Controls.Hold(Key.W, false);
             Controls.Hold(Key.Space, false);
             foreach (int x in LookAt(seat, 4)) yield return x;
         }
-        foreach (int x in Up()) yield return x;
+        foreach (int x in Up(seat.Y + 0.8f)) yield return x;
         if (Reach() > 3.2f) GD.Print($"  (boarding the {v.Name}: the eye at {Game.Survivor.WorldEye()} is {Reach():F1} m from its chair at {seat}; feet {Game.Survivor.WorldFeet}, ground {Game.Zone.Grounds.Natural(Game.Survivor.WorldFeet.X, Game.Survivor.WorldFeet.Z):F2}, on the floor {Game.Survivor.Body.OnFloor}, bike {Game.Survivor.OnBike != null}, seated {Game.Survivor.Seated?.Name}, menu {Game.Menu.IsOpen}, dead {Game.Suit.Dead}, hit {string.Join(" / ", Blockers())})");
         foreach (int x in Tap(Key.F)) yield return x;
         for (int i = 0; i < 5; i++) yield return 0;
-        // The walk ended out of reach (on a hull or a ruin, or walled off from the seat): back down beside
-        // the seat on one side or the other, over what's in the way on the jetpack, and again.
-        for (int attempt = 0; attempt < 3 && Game.Survivor.Seated != v; attempt++)
+        // The walk ended out of reach (on a hull or a ruin, or walled off from the seat): round the craft to open ground beside the seat, on the
+        // side nearer first, straight up there clear of the hull, and in to the seat from over what is in the way: at the seat's own height on
+        // each side, then over the top of the whole craft. (Held forward from the ground they go in under a hull, and it stops them there.)
+        var (lo, hi) = v.Structure.Bounds();
+        float cell = v.Structure.Grid.CellSize;
+        var hull = new Rect2((lo.X - 0.5f) * cell, (lo.Z - 0.5f) * cell, (hi.X - lo.X + 1) * cell, (hi.Z - lo.Z + 1) * cell);
+        for (int attempt = 0; attempt < 4 && Game.Survivor.Seated != v; attempt++)
         {
             seat = v.ToWorld(v.Seat.Value);
-            Vector3 side = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * (attempt % 2 == 0 ? 1f : -1f);
-            Vector3 beside = seat + side * 2.2f;
-            beside.Y = Game.Zone.Grounds.Natural(beside.X, beside.Z);
-            foreach (int x in WalkTo(beside, 0.5f, 20f, sprint: false, dig: false)) yield return x;
-            foreach (int x in Up()) yield return x;
+            N.Vector3 from = v.Body.ToLocal(Game.Survivor.WorldFeet.ToNumerics());
+            bool right = from.X > hull.GetCenter().X != (attempt % 2 == 1);
+            var beside = new Vector2(right ? hull.End.X + 1.2f : hull.Position.X - 1.2f, v.Seat.Value.Z);
+            Vector3 On(Vector2 p)
+            {
+                Vector3 at = v.ToWorld(new N.Vector3(p.X, 0f, p.Y));
+                return at with { Y = Game.Zone.Grounds.Natural(at.X, at.Z) };
+            }
+            foreach (Vector2 p in Round(new Vector2(from.X, from.Z), beside, hull))
+                foreach (int x in WalkTo(On(p), 0.6f, 15f, sprint: false, dig: false)) yield return x;
+            Vector3 walked = Game.Survivor.WorldFeet;
+            float eye = attempt < 2 ? seat.Y + 0.8f : v.ToWorld(new N.Vector3(0f, (hi.Y + 0.5f) * cell, 0f)).Y + 2f;
+            for (int i = 0; i < 180 && Game.Survivor.WorldEye().Y < eye; i++)
+            {
+                Face(seat);
+                Controls.Hold(Key.Space);
+                yield return 0;
+            }
+            foreach (int x in Up(eye)) yield return x;
+            float reach = Reach();
+            string met = string.Join(" / ", Blockers()), over = Over();
             foreach (int x in Tap(Key.F)) yield return x;
             for (int i = 0; i < 5; i++) yield return 0;
+            // Which side was tried, where the walk to it ended, and where the jetpack then took them: a miss says why.
+            if (Game.Survivor.Seated != v)
+                GD.Print($"  (boarding the {v.Name}, try {attempt + 1}: {On(beside).DistanceTo(walked):F1} m short of {On(beside)} on its {(right ? "right" : "left")} at {walked}, then to {Game.Survivor.WorldFeet}, {reach:F1} m from the chair, "
+                    + $"under {over}, hit {met})");
         }
+    }
+
+    /// <summary>
+    /// The points to walk through to get from one place to another round a craft standing between them (its outline on the ground, in its own
+    /// frame): straight there where that misses it, else by one or two of its corners, a body's width off them, the shortest way. Straight there
+    /// too from under it, where there is no way round yet.
+    /// </summary>
+    static List<Vector2> Round(Vector2 from, Vector2 to, Rect2 hull)
+    {
+        Rect2 near = hull.Grow(0.5f), off = hull.Grow(1.2f);
+        bool Misses(Vector2 a, Vector2 b) => Enumerable.Range(0, 41).All(k => !near.HasPoint(a.Lerp(b, k / 40f)));
+        Vector2[] corners = { off.Position, new(off.End.X, off.Position.Y), off.End, new(off.Position.X, off.End.Y) };
+        var ways = new List<List<Vector2>> { new() { to } };
+        ways.AddRange(corners.Select(c => new List<Vector2> { c, to }));
+        ways.AddRange(corners.SelectMany(c => corners.Where(d => d != c).Select(d => new List<Vector2> { c, d, to })));
+        float Length(List<Vector2> way) => way.Select((p, i) => p.DistanceTo(i == 0 ? from : way[i - 1])).Sum();
+        return ways.Where(way => way.Select((p, i) => Misses(i == 0 ? from : way[i - 1], p)).All(ok => ok)).MinBy(Length) ?? ways[0];
+    }
+
+    /// <summary>What is straight over the eye, and how far up; "open sky" when nothing is.</summary>
+    string Over()
+    {
+        Vector3 eye = Game.Survivor.WorldEye();
+        var hit = Game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, eye + Vector3.Up * 20f, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Props));
+        return hit.Count == 0 ? "open sky" : $"{(hit["collider"].AsGodotObject() as Node)?.Name} {((Vector3)hit["position"]).Y - eye.Y:F1} m up";
     }
 
     public void ReleaseAll() => Controls.ReleaseAll();
