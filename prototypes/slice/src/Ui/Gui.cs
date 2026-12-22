@@ -129,6 +129,9 @@ public sealed class Gui
     public void Fill(Rect2 r, Color c) { if (Drawing) Canvas.Block(r, c); else if (Measure) _fills.Add(r); }
     public void Outline(Rect2 r, Color c, float w = 2f) { if (Drawing) Canvas.Frame(r, c, w); }
 
+    /// <summary>A convex shape filled (a paint pattern's band).</summary>
+    public void Poly(Vector2[] at, Color c) { if (Drawing) Canvas.DrawColoredPolygon(at, c); }
+
     /// <summary>A texture (an item's icon) in a box, measured as a panel (tests: nothing may sit on the alerts' row).</summary>
     public void Image(Texture2D texture, Rect2 r, Color modulate)
     {

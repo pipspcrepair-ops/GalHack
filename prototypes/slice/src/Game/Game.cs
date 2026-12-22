@@ -643,6 +643,11 @@ public partial class Game : Node3D
         if (hand == HandKind.Tool && c.WasPressed(Key.Q)) Tool.Mode = Tool.Mode == ToolMode.Gather ? ToolMode.Repair : ToolMode.Gather;
         bool plating = hand == HandKind.Plater;
         if (plating && c.Wheel != 0) Builder.NextPlating(c.Wheel);
+        if (hand == HandKind.Painter && !Menu.IsOpen)
+        {
+            if (c.WasPressed(Key.Q)) Builder.PickCoat();
+            if (c.WasPressed(Key.R)) Builder.TurnStencil();
+        }
         if (hand is HandKind.Block or HandKind.Core or HandKind.Blueprint)
         {
             bool decoInHand = hand == HandKind.Block && Local.Pack.HandItem == GalHack.Items.DecoCatalogue.UniversalItem;
@@ -672,10 +677,14 @@ public partial class Game : Node3D
     public void ToggleTiles()
     {
         if (Menu.Tiles.Visible) { Menu.Close(); return; }
+        if (!Menu.IsOpen && Local?.Pack.Hand == HandKind.Painter) { ShowPaint(); return; }
         if (Menu.IsOpen || Local == null || Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
         var pages = Builder.Pages(t);
         if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }
+
+    /// <summary>The paint gun's table: it stays up while the coat is put together, till the shape key or Escape shuts it.</summary>
+    void ShowPaint() => Menu.OpenTiles(Slice.Construction.BuildTool.PaintTable, Builder.PaintPages(), null, id => { Builder.PickPaint(id); ShowPaint(); });
 
     /// <summary>How soon a number pressed again counts as a double tap, seconds.</summary>
     const double DoubleTap = 0.4;
@@ -820,7 +829,7 @@ public partial class Game : Node3D
         if (hands && MachineScreens.Use(Controls)) hands = false;
         bool primary = hands && Controls.Primary, pressed = hands && Controls.PrimaryPressed;
         if (hand == HandKind.Tool) ToolEquipped = true;
-        bool plating = hand == HandKind.Plater;
+        bool plating = hand == HandKind.Plater, painting = hand == HandKind.Painter;
         bool building = Builder.Projecting || hand is HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint;
         if (hands && Builder.Projecting) Builder.Tick(dt, HandKind.Blueprint, Local.Pack.InHand, Local.Pack.Selected, primary, pressed, Controls.SecondaryPressed);
         else if (hands && plating)
@@ -829,6 +838,7 @@ public partial class Game : Node3D
             if (primary && Builder.HasTarget && Builder.TargetVessel is Vessel pv)
                 Tool.ShowBeam(pv.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(pv.Structure, Builder.TargetCell)));
         }
+        else if (hands && painting) Builder.TickPaint(primary, Controls.Secondary);
         else if (hands && hand == HandKind.Tool) { Tool.ItemId = Local.Pack.HandItem; Tool.Tick(dt, primary); }
         else if (hands && hand == HandKind.Weapon) Local.Guns.Hold(dt, Local.Pack.HandItem, primary, pressed);
         else if (hands && building)
@@ -837,7 +847,7 @@ public partial class Game : Node3D
         else if (hands && hand == HandKind.Vehicle && pressed) PlaceBike();
         else if (hands && hand == HandKind.Scanner && pressed) Scan();
         TickPings();
-        if (!hands || !(building || plating || hand == HandKind.Tool && Tool.OnStructure)) Builder.Hide();
+        if (!hands || !(building || plating || painting || hand == HandKind.Tool && Tool.OnStructure)) Builder.Hide();
         if (!hands || hand != HandKind.Weapon) Local.Guns.Idle(dt);
         FireBar(dt);
         TickMachines(dt);

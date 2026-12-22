@@ -619,6 +619,14 @@ public sealed class Playthrough
         foreach (int x in Drive.Wait(1)) yield return x;
     }
 
+    /// <summary>The paint gun in hand, onto a toolbar slot and selected.</summary>
+    public IEnumerable<int> PaintGun()
+    {
+        if (!Pack.Has(PlayerInventory.PaintGun)) Pack.Add(PlayerInventory.PaintGun, 1);
+        foreach (int x in CoreScanStage.Hold(this, PlayerInventory.PaintGun, _ => { })) yield return x;
+        foreach (int x in Drive.Wait(1)) yield return x;
+    }
+
     /// <summary>Fires the tool at a point: look, click, let the blast go.</summary>
     public IEnumerable<int> ShootAt(Func<Vector3> at, int shots = 1)
     {

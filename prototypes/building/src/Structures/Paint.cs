@@ -12,11 +12,14 @@ public enum FaceTexture : byte { Panel, Smooth, Plates, Ribbed }
 /// <summary>
 /// A coat over a face's plating: a base colour, an accent colour for the pattern and stencil
 /// and a grime level (0 clean to 3 filthy). The plating keeps the surface (its plates, seams and
-/// bevels shade the coat). Colours are 0xRRGGBB. A stencil is a character ('0'..'9') or 0 for
-/// none. Paint is a value: identical paints share one palette slot.
+/// bevels shade the coat). Colours are 0xRRGGBB. A stencil is a digit ('0'..'9'), one of <see cref="Stencils"/>, or 0 for
+/// none, upright as its face is seen or turned (<see cref="StencilTurn"/>). Paint is a value: identical paints share one palette slot.
 /// </summary>
-public readonly record struct Paint(uint Base, uint Accent, Pattern Pattern, byte Stencil, byte Grime)
+public readonly record struct Paint(uint Base, uint Accent, Pattern Pattern, ushort Stencil, byte Grime)
 {
+    /// <summary>Quarter turns the stencil lies clockwise from upright, 0 to 3: the set's one arrow points any way. A digit always stands.</summary>
+    public byte StencilTurn { get; init; }
+
     /// <summary>Set for glowing paint: the colour, second colour, mode, speed and offset it lights with (the paint's Base is ignored for the glow). A lit paint has no pattern or stencil.</summary>
     public LightSettings? Lamp { get; init; }
     public LampShape Shape { get; init; }
@@ -31,7 +34,11 @@ public readonly record struct Paint(uint Base, uint Accent, Pattern Pattern, byt
     public static Paint Solid(uint color) => new(color, DefaultAccent, Pattern.None, 0, 0);
 
     public Paint WithPattern(Pattern p, uint accent) => this with { Pattern = p, Accent = accent };
-    public Paint WithStencil(char c, uint accent) => this with { Stencil = (byte)c, Accent = accent };
+    public Paint WithStencil(char c, uint accent) => this with { Stencil = c, StencilTurn = 0, Accent = accent };
+
+    /// <summary>With one of <see cref="Stencils"/>, by its name.</summary>
+    public Paint WithStencil(string name, uint accent, int turn = 0) =>
+        this with { Stencil = Stencils.Named(name), StencilTurn = (byte)(Stencils.Named(name) < Stencils.First ? 0 : turn & 3), Accent = accent };
 
     public static string Hex(uint c) => c.ToString("x6", CultureInfo.InvariantCulture);
 
