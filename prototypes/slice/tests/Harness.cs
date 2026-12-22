@@ -526,17 +526,24 @@ public sealed class Harness
     // ---- What a structure's body holds ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// What hangs on the body of every structure of every world in play: its collision shapes, its cabin and its
-    /// <see cref="Drawn"/>, lying on it just as it stands. Whatever it draws hangs under that, and nothing on the body by itself.
+    /// What hangs on the body of every structure of every world in play, its collision shapes and its cabin, and what each draws: one
+    /// <see cref="Drawn"/>, in the drawn world, by whatever holds the structure now (another's, or the world's one root), where its body is.
+    /// And one for one: nothing hangs in the drawn world whose structure is gone, and none is gone whose structure stands.
     /// </summary>
     public static void Gathered(Game.Game game)
     {
         List<Vessel> all = game.Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
-        List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin && n != v.Drawn).Select(n => $"{v.Name}'s {n.Name} ({n.GetType().Name})"))
-            .Concat(all.Where(v => v.Drawn.GetParent() != v.Node || v.Drawn.Transform != Transform3D.Identity).Select(v => $"{v.Name}'s Drawn, off its body")).ToList();
+        IEnumerable<Node> Hung(Node by) => by.GetChildren().Where(n => !n.IsQueuedForDeletion()).SelectMany(n => n is Drawn ? Hung(n).Prepend(n) : by is Drawn ? Enumerable.Empty<Node>() : new[] { n });
+        static float Off(Transform3D a, Transform3D b) => a.Origin.DistanceTo(b.Origin) + a.Basis.X.DistanceTo(b.Basis.X) + a.Basis.Y.DistanceTo(b.Basis.Y);
+        List<Drawn> drawn = all.Select(v => v.Drawn).Append(game.Console).ToList();
+        List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin).Select(n => $"{n.Name} ({n.GetType().Name}) on {v.Name}'s body"))
+            .Concat(all.Where(v => !GodotObject.IsInstanceValid(v.Drawn) || v.Drawn.IsQueuedForDeletion()).Select(v => $"{v.Name} stands, but what it draws is gone"))
+            .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && v.Drawn.GetParent() != (v.Body.Frame == null ? v.Zone.DrawnRoot : v.Zone.VesselOf(v.Body.Frame).Drawn)).Select(v => $"what {v.Name} draws, not by what holds it"))
+            .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && Off(v.Drawn.Transform, v.Node.GlobalTransform) > 0.01f).Select(v => $"what {v.Name} draws, {Off(v.Drawn.Transform, v.Node.GlobalTransform):F2} off its body"))
+            .Concat(game.Worlds.AllZones().Where(z => z.IsNodeReady()).SelectMany(z => Hung(z.DrawnRoot)).Where(n => !drawn.Contains(n)).Select(n => $"{n.Name} ({n.GetType().Name}), hung in the drawn world for nothing that stands")).ToList();
         int wrecks = all.Count(v => v.IsWreck), bases = all.Count(v => v.IsBase && !v.IsWreck);
         Check(all.Count > 0 && loose.Count == 0,
-            $"a structure's body holds only its shapes, its cabin and its Drawn ({bases} bases, {wrecks} wrecks and {all.Count - bases - wrecks} craft looked at; {(loose.Count == 0 ? "nothing else on any" : $"{loose.Count} more: {string.Join(", ", loose.Take(6))}")})");
+            $"a structure's body holds only its shapes and its cabin, and what it draws hangs in the drawn world by what holds it, one for one ({bases} bases, {wrecks} wrecks and {all.Count - bases - wrecks} craft looked at; {(loose.Count == 0 ? "nothing amiss" : $"{loose.Count} amiss: {string.Join(", ", loose.Take(6))}")})");
     }
 
     // ---- The world probe ------------------------------------------------------------------------------------------------------

@@ -47,8 +47,8 @@ public sealed partial class Vessel
     public BodyBinding Binding { get; private set; }
     public Node3D Node => Binding.Node;
     public StructureShapes HullShapes { get; private set; }
-    /// <summary>Everything it draws: its look, its effects, its pods and lockers, its decorations and the marks on it. Its body holds only this, its shapes and its cabin.</summary>
-    public Drawn Drawn { get; private set; }
+    /// <summary>Everything it draws: its look, its effects, its pods and lockers, its decorations and the marks on it. It hangs in the drawn world, apart from its body, which holds only its shapes and its cabin.</summary>
+    public Drawn Drawn => Binding.Drawn;
     public StructureMesh View { get; private set; }
     public CabinWorld Cabin { get; private set; }
     public VesselFx Fx { get; private set; }
@@ -471,9 +471,9 @@ public sealed partial class Vessel
         var wreck = new Vessel(zone, s, body, 0); // a structure of its own: its world's next count
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.AddChild(rigid);
+        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
-        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.Binding.Teleport();
         wreck.Attach(zone);
         return wreck;
@@ -492,8 +492,7 @@ public sealed partial class Vessel
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(hull);
-        Drawn = new Drawn { Name = Structure.Name.Replace(" ", "") };
-        owner.AddChild(Drawn);
+        Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
@@ -961,7 +960,7 @@ public sealed partial class Vessel
 
     /// <summary>
     /// The one way its body changes for another (its mode switched, a wreck made): the new node takes its place in the world, its
-    /// shapes, its cabin (with anyone in it) and what it draws, and the old one goes. Nothing is rebuilt.
+    /// shapes and its cabin (with anyone in it), and the old one goes. Nothing is rebuilt, and what it draws isn't touched.
     /// </summary>
     void SwapBody(BodyBinding to)
     {
@@ -969,7 +968,6 @@ public sealed partial class Vessel
         Zone.AddChild(onto);
         onto.GlobalTransform = from.GlobalTransform;
         HullShapes.MoveTo(onto);
-        Drawn.Reparent(onto, false);
         Cabin.Reparent(onto, false);
         Binding = Zone.Host.Rebind(Body, to);
         from.GetParent().RemoveChild(from);
@@ -1021,7 +1019,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>The structure's frame in the world, interpolated for drawing.</summary>
-    public Transform3D DrawTransform => Node.GetGlobalTransformInterpolated();
+    public Transform3D DrawTransform => Drawn.GetGlobalTransformInterpolated();
 
     /// <summary>The structure's stats now (mass, power, CPU, storage), building's own numbers.</summary>
     public StructureStats StructureStats => StructureStats.Compute(Structure);

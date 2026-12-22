@@ -19,6 +19,12 @@ public abstract class BodyBinding
     /// <summary>The collision object the engine sees (for ray exclusion and collider lookups).</summary>
     public abstract CollisionObject3D Collider { get; }
 
+    /// <summary>What the body draws, given to its host (<see cref="PhysicsHost.Draws"/>), or null: a body whose look its view places itself.</summary>
+    public Drawn Drawn { get; internal set; }
+
+    /// <summary>The host it is bound in, null in none.</summary>
+    internal PhysicsHost Host;
+
     /// <summary>Kinematic bodies move in this order: hulls first, then creatures, then characters (riders need their hull moved first).</summary>
     public virtual int MoveOrder => 0;
 
@@ -31,8 +37,15 @@ public abstract class BodyBinding
     /// <summary>After the tick: free bodies hand their summed force and impulse to the engine.</summary>
     public virtual void Flush(PhysicsHost host, float dt) { }
 
-    /// <summary>The body was moved by the rules (a rescue, a placement): put the node there, at rest.</summary>
-    public abstract void Teleport();
+    /// <summary>The body was moved by the rules (a rescue, a placement): its node is put there, at rest, and what it draws with it, at once.</summary>
+    public void Teleport()
+    {
+        Put();
+        Host?.Put(this);
+    }
+
+    /// <summary>Puts the node where the body is, at rest.</summary>
+    protected abstract void Put();
 
     /// <summary>
     /// The body was carried this tick (a landed vessel riding its host): put the node there,
@@ -176,7 +189,7 @@ public sealed class HullBinding : BodyBinding
             collider == null ? GodotQuery.PartOf(surface, hit.GetColliderRid(k), hit.GetColliderShapeIndex(k)) : null));
     }
 
-    public override void Teleport()
+    protected override void Put()
     {
         _turned = Body.Rotation; // set, not turned: nothing to sweep
         Hull.GlobalTransform = GodotMath.TransformOf(Body);
@@ -326,7 +339,7 @@ public sealed class FixedBinding : BodyBinding
     public override Node3D Node => Static;
     public override CollisionObject3D Collider => Static;
 
-    public override void Teleport()
+    protected override void Put()
     {
         Static.GlobalTransform = GodotMath.TransformOf(Body);
         Static.ResetPhysicsInterpolation();
@@ -442,7 +455,7 @@ public sealed class FreeBinding : BodyBinding
         _hasExpected = true;
     }
 
-    public override void Teleport()
+    protected override void Put()
     {
         Body b = Body;
         Rigid.GlobalTransform = GodotMath.TransformOf(b);

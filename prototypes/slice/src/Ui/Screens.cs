@@ -36,9 +36,10 @@ public abstract partial class SlicePage : Control, IScreenPage
 /// <summary>
 /// The cockpit console: a screen in front of the pilot's seat (the diegetic UI's in-world
 /// screen) with the vessel's four readable numbers (acceleration per direction, turn rate, top
-/// speed, lift margin) and what it is doing right now. It follows whichever seat you are in.
+/// speed, lift margin) and what it is doing right now. It follows whichever seat you are in: it hangs by the
+/// hull, and is handed on when the hull goes.
 /// </summary>
-public partial class CockpitConsole : Node3D
+public partial class CockpitConsole : GalHack.Physics.Engine.Drawn
 {
     public Game.Game Game;
     public WorldScreen Screen { get; private set; }
@@ -47,7 +48,6 @@ public partial class CockpitConsole : Node3D
 
     public override void _Ready()
     {
-        AddToGroup(SurfaceZone.Riders); // (riding a hull, never freed with it)
         Screen = new WorldScreen { Name = "Screen", Pixels = new Vector2I(960, 600), SizeMeters = new Vector2(0.48f, 0.30f), Pickable = false, MovesCamera = false, Bezel = 0.02f };
         AddChild(Screen);
         _page = new ConsolePage { Game = Game };
@@ -64,14 +64,13 @@ public partial class CockpitConsole : Node3D
             _page.Vessel = seated;
             if (seated != null)
             {
-                Reparent(seated.Drawn, false);
                 // Standing on the chair's console, its bezel's back foot on the edge nearest the pilot,
                 // turned to face the pilot's eye.
                 Vector3 edge = seated.ConsoleEdge.ToGodot();
                 Basis face = Basis.LookingAt(seated.Eye.ToGodot() - edge, seated.ChairBasis.Y, useModelFront: true);
-                Transform = new Transform3D(face, edge + face.Y * (Screen.SizeMeters.Y / 2f + Screen.Bezel) + face.Z * 0.052f);
+                Hang(seated.Drawn, new Transform3D(face, edge + face.Y * (Screen.SizeMeters.Y / 2f + Screen.Bezel) + face.Z * 0.052f));
             }
-            else if (Game.Zone != null) Reparent(Game.Zone, false); // out of the seat: off the hull, in the sleeper's world (the hull may be freed with its own)
+            else if (Game.Zone != null) Hang(Game.Zone.DrawnRoot, Transform3D.Identity); // out of the seat: off the hull, in the sleeper's world
             Visible = seated != null;
             Screen.MarkDirty();
         }

@@ -359,15 +359,15 @@ public partial class Spaceflight
                 ((Node3D)n).Visible = true;
                 break;
             case Step.Hide:
-                // A big branch goes a twig at a time (two levels down, a body's Drawn not counted as one), each before the branch it hangs on.
+                // A big branch goes a twig at a time (two levels down, the drawn world's root not counted as one), each before the branch it hangs on.
                 work.Push(p with { Step = Step.Hidden });
-                bool drawn = n is Drawn;
-                if (drawn || p.Depth < 2 && n.GetChildCount() > ManyKids)
+                bool root = n.GetParent() is SurfaceZone z && n == z.DrawnRoot;
+                if (root || n is Drawn || p.Depth < 2 && n.GetChildCount() > ManyKids)
                     foreach (Node k in n.GetChildren())
                         if (k is Node3D kid && kid.Visible)
                         {
                             p.Noted.Add(kid);
-                            work.Push(new Piece(kid, Step.Hide, drawn ? p.Depth : p.Depth + 1, p.Noted));
+                            work.Push(new Piece(kid, Step.Hide, root ? p.Depth : p.Depth + 1, p.Noted));
                         }
                 break;
             case Step.Hidden:

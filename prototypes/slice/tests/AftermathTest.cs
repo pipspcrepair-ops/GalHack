@@ -102,6 +102,7 @@ public partial class AftermathTest : Node
         foreach (int x in Toss()) yield return x;
         foreach (int x in Husk()) yield return x;
         Rests();
+        Harness.Gathered(_game);
         _game.QueueFree();
         yield return 0;
     }

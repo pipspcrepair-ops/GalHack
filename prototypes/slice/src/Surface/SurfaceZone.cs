@@ -89,7 +89,10 @@ public partial class SurfaceZone : Node3D
     /// <summary>The pieces and the ash of the bodies that end in it.</summary>
     public global::Wildlife.Gibs Gibs { get => Has(_gibs, "gibs"); protected set => _gibs = value; }
     public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
-    public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
+    public PhysicsHost Host { get => Has(_host, "physics host"); private set => _host = value; }
+
+    /// <summary>The root of what its things draw (<see cref="GalHack.Physics.Engine.Drawn"/>): it stands still, as the world does.</summary>
+    public Node3D DrawnRoot => Host.DrawnRoot;
 
     /// <summary>Its path searches through caves and places (every sim on it searches through these, its count and its slowest its own); space's search nothing.</summary>
     public readonly Wildlife.SpaceNav Paths = new();
@@ -128,6 +131,16 @@ public partial class SurfaceZone : Node3D
     }
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>What steps its physics and hangs what its bodies draw, the same on the ground and in space.</summary>
+    protected void MakeHost()
+    {
+        var root = new Node3D { Name = "Drawn" };
+        AddChild(root);
+        Host = new PhysicsHost(Physics) { DrawnRoot = root };
+        AddChild(Host);
+        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+    }
 
     /// <summary>
     /// Its weapons and what they leave (ARCHITECTURE.md 8), the same on the ground and in space: its arms (made before its wildlife,
@@ -382,9 +395,7 @@ public partial class SurfaceZone : Node3D
         HoldLifts();
         Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
-        Host = new PhysicsHost(Physics);
-        AddChild(Host);
-        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+        MakeHost();
         Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); };
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
@@ -785,11 +796,8 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
-    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body and node go.
+    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body, its node and what it draws go.
     /// </summary>
-    /// <summary>The group of nodes that ride a hull without being its own (the cockpit console): a hull taken away leaves them in its zone.</summary>
-    public const string Riders = "riders";
-
     public void Remove(Vessel vessel)
     {
         if (!Vessels.Contains(vessel)) return;
@@ -797,8 +805,7 @@ public partial class SurfaceZone : Node3D
         HolderGone?.Invoke(vessel.Id);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
-        foreach (Node n in vessel.Drawn.GetChildren())
-            if (n.IsInGroup(Riders)) n.Reparent(this, false); // what only rides it stays
+        vessel.Drawn.Leave();
         vessel.Node.QueueFree();
     }
 
