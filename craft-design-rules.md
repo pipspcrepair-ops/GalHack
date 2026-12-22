@@ -197,8 +197,9 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The core stood in the bridge's back corner, near the bow | Place the core first, deep inside, then the rooms round it |
 | The side hulls, about 50 m long, held only guns and thrusters; the mess and boarding hall were bare | Give every long stretch of hull a room with a job, or make it thinner |
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
-| Cargo came to more than the 320,000 SU a structure can hold | The bay was 8 m high, 3 m over the tallest craft parked in it, and the owner found it tight | Leave a parked craft about its own height again overhead (10 m for a 5 m fighter), and say the headroom on the plans |
-| Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
+| Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
+| The bay was 8 m high, 3 m over the tallest craft parked in it, and the owner found it tight | Leave a parked craft about its own height again overhead (10 m for a 5 m fighter), and say the headroom on the plans |
+| The bay's roof went up past what the brightest ceiling lamp reaches | Check the lamps' reach before raising a ceiling |
 | **Weight and flight** | |
 | Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
 | Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
@@ -209,6 +210,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | Fixed guns set back in the hull could be blocked by it | A clear line, with spread and 1 m round it (section 5) |
 | Turrets were checked with the middle of their aim only; a stray shot could still pass through another gun, which will do harm once T7.55 makes our own blocks stop shots (owner asked for no gun in another's line of fire from any angle) | Sweep every turret through its whole turn and tilt, spread included, against every gun and turret. The game holds fire for spread once T7.55 is built |
 | Three turrets lost too much of their view to the ship's own shape | Map each turret's cover while the outline can still change |
+| Two searchlights moved to within 1 m of the fixed guns' line of fire, as the gun check had been run before the lamps moved | Run every check again after any device moves, not only the one the move was for |
 | **Plating** | |
 | Decoration was going to be plated like the hull (owner) | Leave what only decorates as bare base block |
 | Raised parts holding turrets were counted as decoration and left bare (owner) | Before leaving a part bare, ask what it holds up or guards. Plated blocks go under each turret, joined to the plated hull |
