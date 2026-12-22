@@ -220,10 +220,105 @@ public partial class FrigateTest : FocusScene
         _game.ClockScale = 1;
         _game.Mode = GameMode.Survival;
         Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
-        string only = Arg("only"); // one of them alone, quickly: a craft's name, or laser
+        string only = Arg("only"); // one of them alone, quickly: a craft's name, laser, or stick
+        if (only == "stick")
+        {
+            foreach (int x in Stick()) yield return x;
+            yield break;
+        }
         if (only != "laser") foreach (int x in Bay(only)) yield return x;
         if (only is null or "laser") foreach (int x in Laser()) yield return x;
         if (only == null) foreach (int x in Crew()) yield return x;
+        if (only == null) foreach (int x in Stick()) yield return x; // last: until T4.5 it drags the ship into the ground
+    }
+
+    /// <summary>A craft on its stand in the bay, fuelled, a sleeper in its pilot's chair.</summary>
+    IEnumerable<int> Parked(string name, string file, Action<Vessel> got)
+    {
+        Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
+        var (lo, _) = s.Bounds();
+        int[] box = _drawn.Craft.FirstOrDefault(o => o.Name == name)?.Box; // (the Shuttle takes the middle, where the fighter's outline is)
+        Vector3 at = box != null ? At(box[0] - lo.X, box[2] - 0.5f, box[4] - lo.Z) : At(0f, 1.5f, -32f - lo.Z);
+        Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 1.5f, MathX.Heading(_v.Body.Rotation), landed: true); // STAGING: parked, fuelled, its pilot in the chair
+        float feet = c.Body.Shape.FeetBelowOrigin;
+        if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
+        c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
+        c.Storage.Add(c.Power.Rules.Fuels[^1].Id, 40);
+        c.Power.ChargeMJ = c.Power.CapacityMJ;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        bool sat = Check(_game.Survivor.Sit(c), $"a sleeper sits in the {name}, parked in the bay");
+        foreach (int x in _drive.Wait(60)) yield return x;
+        if (sat) got(c); else _game.Zone.Remove(c);
+    }
+
+    /// <summary>
+    /// A craft that touches the bay's ceiling comes free again when its pilot flies on, and the ship is never parked on it nor moved by it: the Shuttle lifted
+    /// into the ceiling, let go of, then flown on, once with the ship as PLACE left it and once with it stood on its legs. Each half second it prints what holds
+    /// the two: the gear leg by leg, the controllers, who is parked on whom, the lift left, and what each hull is on.
+    /// Waits for T4.5: the ceiling coming down on the Shuttle counts as the ship standing on it, so the whole ship is parked on the Shuttle.
+    /// </summary>
+    IEnumerable<int> Stick()
+    {
+        N.Vector3 placed = _v.Body.Position;
+        float heading = MathX.Heading(_v.Body.Rotation), gap = 0f;
+        foreach (int x in Knock("the ship as PLACE left it", false, g => gap = g)) yield return x;
+        _v.Controller.PlaceLanded(_v.Body, placed - N.Vector3.UnitY * gap, heading); // STAGING: put back where it stood and let down till its nearest foot is on the ground, which is all the game asks of a landed ship
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in Knock("the ship on its legs", true, _ => { })) yield return x;
+    }
+
+    IEnumerable<int> Knock(string how, bool legs, Action<float> nearest)
+    {
+        Vessel c = null;
+        foreach (int x in Parked("Shuttle", "shuttle", v => c = v)) yield return x;
+        if (c == null) yield break;
+        new Pilot(_game, _drive).Seated();
+        LandingGear gear = _v.Controller.Gear;
+        bool Ground() { gear.Probe(_game.Zone.Physics, _v.Body); return gear.FootFound.All(f => f); }
+        for (int i = 0; i < 60 * 20 && !Ground(); i++) yield return 0; // (the ground under its far legs is there to stand on once somebody is near)
+        nearest(gear.FootAltitude);
+        GD.Print($"  (measured: {how}, ground found under {gear.FootFound.Count(f => f)} of its {gear.Count} feet, the nearest {gear.FootAltitude:F2} m over it, its gear holding {gear.Attached})");
+        if (legs) Check(gear.Attached && MathF.Abs(gear.FootAltitude) < LandingGear.Touch, $"staged: the ship stands on its legs (its nearest foot {gear.FootAltitude:F2} m over the ground)");
+        N.Vector3 from = c.Body.Position, ship = _v.Body.Position;
+        string Who(GalHack.Physics.Body b) => b == null ? "nothing" : b == c.Body ? "the Shuttle" : b == _v.Body ? "the frigate" : b.Kind.ToString();
+        string Legs(Vessel v) => v.Controller.Gear is not LandingGear g ? "no gear" : $"gear holding {g.Attached} (out {g.Extension:F1}): " + string.Join(", ", Enumerable.Range(0, g.Count).Select(i => $"leg {i} {(g.Touching(i) ? "on" : "off")} {(g.FootFound[i] ? g.FootBody[i] == null ? "the ground" : Who(g.FootBody[i]) : "nothing")}{(g.FootFound[i] ? $" {v.Body.ToParent(g.Leg(i).Hip).Y - g.FootGround[i].Y - g.Leg(i).Length:F2} m under its foot" : "")}"));
+        string How(Vessel v, N.Vector3 was) => $"moved {v.Body.Position - was:F2}, at {v.Body.Velocity:F1} m/s, landed {v.Controller.Parked}, frozen {v.Controller.Frozen}, settling {v.Controller.Settling}, held {v.Controller.Held}, asleep {v.Body.Asleep}, on a floor {v.Body.OnFloor}, underfoot {Who(v.Body.Underfoot)}, hull rests on {Who(v.Controller.RestsOn)}, parked on {Who(v.Body.ParkedOn)}, carries {v.Body.Carried / 1000f:F0} t over its own {v.Body.Mass / 1000f:F0} t, can lift off {v.Controller.Stats.CanLiftOff}";
+        bool knocked = false, free = false;
+        string parked = null;
+        float moved = 0f, load = 0f;
+        void Hit(ImpactInfo hit) => knocked |= hit.Body == c.Body && hit.Other == _v.Body || hit.Body == _v.Body && hit.Other == c.Body;
+        N.Vector3 Aboard() => MathX.Unrotate(_v.Body.Rotation, c.Body.Position - _v.Body.Position);
+        _game.Zone.Physics.Impact += Hit;
+        foreach (var (what, key, ticks) in new (string, Key?, int)[] { ("standing", null, 30), ("SPACE", Key.Space, 180), ("nothing", null, 180), ("W", Key.W, 300), ("CTRL, down", Key.Ctrl, 300), ("nothing again", null, 120), ("SPACE again", Key.Space, 120) })
+        {
+            if (free) break;
+            _game.Controls.ReleaseAll();
+            if (key is Key k) _game.Controls.Hold(k);
+            N.Vector3 was = Aboard();
+            for (int t = 0; t < ticks && !free; t++)
+            {
+                if (t % (what == "SPACE" ? 10 : 30) == 0)
+                {
+                    GD.Print($"  (stick, {how}: {what} {t / 60f:F1} s: SHUTTLE {How(c, from)}; asked {c.Flight.Input.Move:F1}, thrust {((IFlightRules)c.Flight).AnyThrust}, lift {c.Stats.Accel(ShipHandling.Handling.Direction.Up):F1} m/s², says {c.Controller.ConsoleMessage ?? "nothing"}; {Legs(c)})");
+                    GD.Print($"  (stick, {how}: {what} {t / 60f:F1} s: FRIGATE {How(_v, ship)}; {Legs(_v)})");
+                }
+                yield return 0;
+                if (_v.Body.ParkedOn == c.Body) parked ??= $"{what} {t / 60f:F1} s";
+                moved = MathF.Max(moved, (_v.Body.Position - ship).Length());
+                load = MathF.Max(load, c.Body.Carried);
+                free = what == "W" && (Aboard() - was).Length() > 3f;
+            }
+        }
+        _game.Controls.ReleaseAll();
+        _game.Zone.Physics.Impact -= Hit;
+        string whom = $"at the end the ship is parked on {Who(_v.Body.ParkedOn)}, the Shuttle on {Who(c.Body.ParkedOn)}";
+        Check(knocked && free && parked == null,
+            $"{how}: a craft that touches the bay's ceiling comes free again when its pilot flies on, and the ship is never parked on it (touched {knocked}, W {(free ? "flew it on" : "did nothing")}, the ship {(parked == null ? "never parked on it" : $"parked on it from {parked}")}, {load / 1000f:F0} t counted on it at most, it says {c.Controller.ConsoleMessage ?? "nothing"}; {whom})");
+        Check(knocked && moved < 0.01f, $"{how}: the ship isn't moved by a craft that touches its bay's ceiling (moved {moved:F3} m at most; {whom})");
+        _game.Survivor.StandUp();
+        _game.Survivor.PlaceAboard(_v, new N.Vector3(0f, 1.55f, -12f));
+        _game.Zone.Remove(c); // STAGING: the Shuttle gone, for what comes next
+        foreach (int x in _drive.Wait(30)) yield return x;
     }
 
     /// <summary>How far a craft is lifted off the bay's floor to leave it, m.</summary>
@@ -263,19 +358,9 @@ public partial class FrigateTest : FocusScene
         foreach (var (name, file) in new[] { ("Rover", "rover"), ("Skiff", "starter"), ("Shuttle", "shuttle") })
         {
             if (only != null && only != name) continue;
-            Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
-            var (lo, _) = s.Bounds();
-            int[] box = _drawn.Craft.FirstOrDefault(o => o.Name == name)?.Box; // (the Shuttle takes the middle, where the fighter's outline is)
-            Vector3 at = box != null ? At(box[0] - lo.X, box[2] - 0.5f, box[4] - lo.Z) : At(0f, 1.5f, -32f - lo.Z);
-            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 1.5f, MathX.Heading(_v.Body.Rotation), landed: true); // STAGING: parked, fuelled, its pilot in the chair
-            float feet = c.Body.Shape.FeetBelowOrigin;
-            if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
-            c.Storage.Add(c.Power.Rules.Fuels[^1].Id, 40);
-            c.Power.ChargeMJ = c.Power.CapacityMJ;
-            foreach (int x in _drive.Wait(60)) yield return x;
-            if (!Check(_game.Survivor.Sit(c), $"a sleeper sits in the {name}, parked in the bay")) { _game.Zone.Remove(c); continue; }
-            foreach (int x in _drive.Wait(60)) yield return x;
+            Vessel c = null;
+            foreach (int x in Parked(name, file, v => c = v)) yield return x;
+            if (c == null) continue;
             int blocks = c.Structure.BlockCount, t = 0;
             float hull = c.Body.Integrity;
             N.Vector3 stood = In(c);
