@@ -197,7 +197,8 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The core stood in the bridge's back corner, near the bow | Place the core first, deep inside, then the rooms round it |
 | The side hulls, about 50 m long, held only guns and thrusters; the mess and boarding hall were bare | Give every long stretch of hull a room with a job, or make it thinner |
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
-| Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
+| Cargo came to more than the 320,000 SU a structure can hold | The bay was 8 m high, 3 m over the tallest craft parked in it, and the owner found it tight | Leave a parked craft about its own height again overhead (10 m for a 5 m fighter), and say the headroom on the plans |
+| Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
 | **Weight and flight** | |
 | Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
 | Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
