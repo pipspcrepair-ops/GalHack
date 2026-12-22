@@ -5,7 +5,8 @@
 #   .\tools\gate.ps1 -Full          steps 1 to 4 with every scene. Only when the owner asks; nothing calls it.
 #   1. Diff scan: the lines this branch adds against main (origin/main: the local main moves only when the main checkout is updated), for ARCHITECTURE.md section 10's patterns (below). Every hit is
 #      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed. Then the test bar
-#      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way. Then start-identity.ps1 (F66): no code
+#      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way. Then test-dice.ps1 (U1): every roll in every
+#      project's tests comes from the run's seed. Then start-identity.ps1 (F66): no code
 #      outside the tests asks whether a world or system is the start, but for its allow-list.
 #   2. Rebuild every project's csproj, so a stale DLL can't fake a result.
 #   3. test-all.ps1 (up to 4 scenes at once through the queue, each on the batch's next kind, a .quiet scene that fails there rerun
@@ -101,6 +102,8 @@ Say "PASS  diff scan against main ($($hits.Count) hit(s), all accepted)"
 & (Join-Path $PSScriptRoot "test-bar.ps1") -Base $base -Accept $Accept *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "the test bar refuses the branch's test diff (a reviewer accepts a false hit by id: -Accept <id>)" }
 Say "PASS  test bar"
+& (Join-Path $PSScriptRoot "test-dice.ps1") *>&1 | ForEach-Object { Say "$_" }
+if ($LASTEXITCODE) { Stop-Gate "a test rolls dice of its own, so its seed can't replay it (Rolls.Of, shared\Testing\Rolls.cs; tools\test-dice.ps1)" }
 & (Join-Path $PSScriptRoot "start-identity.ps1") *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "code outside the tests asks whether a world or system is the start (F66: tools\start-identity.ps1 -List shows every read)" }
 $layers = Join-Path $root "prototypes\poi-generator\tools\layers_from_doc.py"
