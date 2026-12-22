@@ -506,6 +506,18 @@ public sealed partial class Catalogue
         return TryGetType(parts[0], out type) && (parts.Length == 1 || TryGetStyle(type, parts[1], out style));
     }
 
+    /// <summary>A window block's key in a frame style: its id, and "/slim" or "/splayed" past the default (a tile's, an icon's).</summary>
+    public static string FramedKey(BlockType t, WindowFrame frame) => frame == default ? t.Id : $"{t.Id}/{frame.ToString().ToLowerInvariant()}";
+
+    /// <summary>A window block and its frame from a <see cref="FramedKey"/>; false for anything else.</summary>
+    public bool TryGetFramed(string key, out BlockType type, out WindowFrame frame)
+    {
+        string[] parts = key.Split('/', 2);
+        frame = default;
+        return TryGetType(parts[0], out type) && type.IsArmor && type.Transparent
+            && (parts.Length == 1 || Enum.TryParse(parts[1], true, out frame) && FramedKey(type, frame) == key);
+    }
+
     /// <summary>A type's key for one of its styles: its id, and "/style" past A.</summary>
     public static string StyledKey(BlockType t, int style) => style == 0 ? t.Id : $"{t.Id}/{t.Styles[style].StyleId}";
 

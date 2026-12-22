@@ -39,7 +39,12 @@ public enum BlockFlags : byte
     Alt = 4,
     /// <summary>A device broken (<see cref="Structure.Break"/>): it does nothing and draws nothing until it is repaired to full.</summary>
     Broken = 8,
+    /// <summary>A window's frame (<see cref="Block.Frame"/>), in two bits: neither is the default.</summary>
+    FrameSlim = 16, FrameSplayed = 32,
 }
+
+/// <summary>The frame round a window, a style its glass blocks carry (owner, 22 Dec: "Keep them all as styles with rounded as default").</summary>
+public enum WindowFrame : byte { Rounded, Slim, Splayed }
 
 /// <summary>
 /// A block's own record, kept by its structure at the block's anchor (<see cref="Structure.RecordAt"/>): what is that block's alone
@@ -153,6 +158,13 @@ public struct Block
     public readonly bool Off => (Flags & BlockFlags.Off) != 0;
     public readonly bool Alt => (Flags & BlockFlags.Alt) != 0;
     public readonly bool Broken => (Flags & BlockFlags.Broken) != 0;
+
+    /// <summary>A window block's frame style; a block that names none, as every one built before there were styles, has the default.</summary>
+    public WindowFrame Frame
+    {
+        readonly get => (Flags & BlockFlags.FrameSlim) != 0 ? WindowFrame.Slim : (Flags & BlockFlags.FrameSplayed) != 0 ? WindowFrame.Splayed : WindowFrame.Rounded;
+        set => Flags = Flags & ~(BlockFlags.FrameSlim | BlockFlags.FrameSplayed) | value switch { WindowFrame.Slim => BlockFlags.FrameSlim, WindowFrame.Splayed => BlockFlags.FrameSplayed, _ => BlockFlags.None };
+    }
 
     /// <summary>One cell of a block that spans several, other than its anchor: it only points back.</summary>
     public readonly bool IsFiller => Ox != 0 || Oy != 0 || Oz != 0;
@@ -440,6 +452,8 @@ public sealed class Structure
     public int MultiCellBlocks { get; private set; }
 
     int _fillers;
+    /// <summary>Cells aboard that can be seen through (window blocks).</summary>
+    int _panes;
     public Int3? Core { get; private set; }
     public bool IsWreck => Core == null;
 
@@ -570,6 +584,8 @@ public sealed class Structure
             Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
+        if (was && Catalogue.Types[cell.Type].Transparent) _panes--;
+        if (now && Catalogue.Types[block.Type].Transparent) _panes++;
         if (was && cell.IsFiller) _fillers--;
         else if (was && Catalogue.Types[cell.Type].Multi) MultiCellBlocks--;
         Changes.Add(new CellChange(p, cell, block));
@@ -739,7 +755,14 @@ public sealed class Structure
                     if (n != c) DirtyChunks.Add(n);
                     // A block spanning several cells is drawn from its anchor's chunk: a change beside any
                     // of its cells can hide or show its faces there.
-                    if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
+                    if ((_fillers > 0 || _panes > 0) && at != p && TryGet(at, out Block nb))
+                    {
+                        if (nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
+                        // A window's sheet and frame go by which faces of the glass beside it are bare (ChunkMesher.Windows): a change beside
+                        // glass redraws the glass round that too, a cell further.
+                        if (_panes > 0 && Catalogue.Types[nb.Type].Transparent)
+                            for (int i = 0; i < 27; i++) DirtyChunks.Add(ChunkOf(at + new Int3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1)));
+                    }
                 }
     }
 

@@ -824,20 +824,18 @@ void vertex() {
 
 void fragment() {
     vec2 f = fract(UV);
-    // A pane's surface: panel or smooth, a pane framed a metre at a time; plates, one clear sheet with no frame (a cryopod's lid);
-    // ribbed, a frosted sheet (a dead cryopod's lid), its own pale colour, nearly opaque, matt.
+    // A pane's surface: panel or smooth, a window's glass; plates, a clear lid (a cryopod's); ribbed, a frosted sheet (a dead
+    // cryopod's lid), its own pale colour, nearly opaque, matt. Every one is one sheet: what frames it is geometry of its own.
     int surface = (int(v_flags + 0.5) >> " + TextureShift + @") & 3;
-    bool sheet = surface >= " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
-    float edge = sheet ? 0.5 : min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    // A frame round each pane: a dark gasketed seam where panes meet, the frame, a bright bevelled lip
-    // inside it and a bolt in each corner; the small parts fade as the pane shrinks on screen.
-    float px = max(length(fwidth(UV)), 1e-5);
-    float fine = 1.0 - smoothstep(0.007, 0.02, px);
-    float frame = 1.0 - aastep(0.05, edge);
-    float lip = (1.0 - aastep(0.064, edge)) * aastep(0.05, edge);
-    float gasket = 1.0 - aastep(0.008, edge);
-    vec2 cq = vec2(f.x < 0.5 ? 0.026 : 0.974, f.y < 0.5 ? 0.026 : 0.974);
-    float bolt = sheet ? 0.0 : (1.0 - aastep(0.012, length(f - cq))) * fine;
+    bool window = surface < " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
+    // A window shows it is there (owner, 22 Dec) by a cool tint, a stronger rim at a slant, soft diagonal streaks and faint smudges in
+    // its shine, laid in the face's own plane, so they run on unbroken from one block to the next.
+    float streak = 0.0, smudge = 0.0;
+    if (window) {
+        float across = (UV.x * 0.6 + UV.y) / 3.1;
+        streak = (1.0 - smoothstep(0.0, 0.08, abs(fract(across) - 0.5))) * 0.55 + (1.0 - smoothstep(0.0, 0.025, abs(fract(across + 0.37) - 0.5)));
+        smudge = smoothstep(0.55, 0.85, noise3(vec3(UV * 1.3, v_plane * 0.37)));
+    }
     float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
     vec3 tint = to_linear(COLOR.rgb);
 
@@ -859,12 +857,11 @@ void fragment() {
         if (damage == 3) {
             // Shards: sectors between the spokes and rings, about half of them fallen out.
             float shard = hash3(vec3(floor(a), floor(r * 4.0 + wobble), seed * 31.0));
-            if (shard < 0.5 && edge > 0.065 && crazed < 0.5) discard;
+            if (shard < 0.5 && crazed < 0.5) discard;
         }
     }
 
-    vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
-    vec3 pane = mix(mix(frosted ? tint : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
+    vec3 pane = window ? mix(mix(tint * 0.3, vec3(0.16, 0.24, 0.27), 0.5), vec3(0.8, 0.88, 0.95), streak * 0.5) : frosted ? tint : tint * 0.25;
     // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, under its cracks. A print on glass is a filter,
     // as stained glass is: what is seen through it is the light behind it in the print's own colour, never mixed with the pane's tint
     // or the room's, so its red stays red, lit or dark (decisions.md, 14 Dec: no pink on signs), and what lies behind shows through.
@@ -872,8 +869,9 @@ void fragment() {
     vec3 through = ink.a > 0.0 ? textureLod(behind, SCREEN_UV, 0.0).rgb * ink.rgb : vec3(0.0);
     ALBEDO = mix(mix(pane, ink.rgb * 0.45, ink.a), vec3(0.8, 0.86, 0.9), crazed);
     EMISSION = through * ink.a * (1.0 - crazed);
-    ALPHA = max(mix(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), 1.0, ink.a), crazed * 0.92);
-    ROUGHNESS = mix(mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.5, ink.a), 0.6, crazed);
+    float body = window ? 0.17 + fres * 0.65 + streak * 0.1 + smudge * 0.05 : frosted ? 0.7 : 0.22 + fres * 0.55;
+    ALPHA = max(mix(body, 1.0, ink.a), crazed * 0.92);
+    ROUGHNESS = mix(mix(window ? 0.03 + smudge * 0.15 : frosted ? 0.8 : 0.04, 0.5, ink.a), 0.6, crazed);
     METALLIC = mix(frosted ? 0.0 : 0.3, 0.0, ink.a);
     SPECULAR = mix(frosted ? 0.5 : 0.9, 0.3, ink.a);
 }

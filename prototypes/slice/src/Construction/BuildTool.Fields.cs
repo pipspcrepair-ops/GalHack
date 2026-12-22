@@ -10,6 +10,7 @@ using GalHack.Structures.Presentation;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
+using Slice.Items;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;

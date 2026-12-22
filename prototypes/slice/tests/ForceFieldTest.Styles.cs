@@ -23,7 +23,7 @@ public partial class ForceFieldTest
         var dark = emitter.Styles.Where(l => !Unbroken(ForceFields.Lit(l))).Select(l => l.StyleName).ToList();
         Check(dark.Count == 0, $"each emitter style is lit along its sides to the field from one arm's end to the other's, unbroken ({string.Join(", ", emitter.Styles.Select(l => $"{l.StyleName} {ForceFields.Lit(l).Count}"))}; broken: {string.Join(", ", dark)})");
 
-        if (pack[component] < 1) pack.Add(component, 1);
+        pack.Add(component, 2 * emitter.StyleCount + 1); // (all it takes at once: a stack used up and added again lands in another slot)
         int slot = Enumerable.Range(0, PlayerInventory.ToolbarSlots).FirstOrDefault(i => pack.Grid[i].Item == component, -1);
         if (slot < 0)
         {
@@ -38,6 +38,7 @@ public partial class ForceFieldTest
 
         var placed = new List<string>();
         var held = new List<string>();
+        int tried = 0;
         foreach (bool ship in new[] { false, true })
         {
             FieldRig rig = FieldRig.Build(_game, play.FlatSpot(_game.Start, ship ? 60f : 45f, span: 12f), ship);
@@ -49,7 +50,6 @@ public partial class ForceFieldTest
             {
                 string what = $"{emitter.Styles[style].StyleName} on a {(ship ? "ship" : "base")}";
                 builder.Pick(emitter, Catalogue.StyledKey(emitter, style));
-                if (pack[component] < 1) pack.Add(component, 1);
                 StandOutside(rig);
                 foreach (int x in _drive.Wait(20)) yield return x;
                 Vector3 from = rig.World(1.5f, 1f, 0f), to = rig.World(5f, 3f, 0f);
@@ -73,6 +73,7 @@ public partial class ForceFieldTest
                     placed.Add($"{what}: {f?.Tiles ?? 0} tiles, {string.Join("/", stand.Select(l => l?.StyleName ?? "none"))}, \"{said}\"");
                     if (f == null) continue;
                 }
+                tried++;
                 bool up = f.Holding && rig.Sealed();
                 ForceFields.Hit(v, f, f.Strength + 100f);
                 foreach (int x in _drive.Wait(3)) yield return x;
@@ -88,7 +89,7 @@ public partial class ForceFieldTest
         }
         builder.Pick(emitter, emitter.Id);
         Check(placed.Count == 0, $"every emitter style, picked and drawn by hand, stands in all four corners of its field, on a base and on a ship ({emitter.StyleCount} styles; {string.Join("; ", placed)})");
-        Check(held.Count == 0, $"with every style the field holds the room's air while it is up and lets it out while it is down, on a base and on a ship ({string.Join("; ", held)})");
+        Check(held.Count == 0 && tried == 2 * emitter.StyleCount, $"with every style the field holds the room's air while it is up and lets it out while it is down, on a base and on a ship ({tried} tried; {string.Join("; ", held)})");
     }
 
     /// <summary>Whether a style's lit sides follow on from the end of one arm, at the cell's far x edge, to the end of the other, at its far y edge.</summary>

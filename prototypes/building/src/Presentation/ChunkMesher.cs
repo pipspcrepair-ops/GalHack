@@ -342,6 +342,7 @@ public static partial class ChunkMesher
         Border(s, origin, own);
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
+        Windows(s, origin, size, data);
         Plugs(s, origin, size, data);
         if (colliders) Colliders(s, origin, size, data);
         return data;
@@ -440,10 +441,10 @@ public static partial class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (_cube[c] && !Covered(c, d, c + toNeighbour))
+                        if (_cube[c] && _glass[c] == 0 && !Covered(c, d, c + toNeighbour)) // (glass is drawn as whole windows: Windows)
                         {
                             ref Block b = ref _pad[c];
-                            if (_damage[c] >= 2 && _glass[c] == 0)
+                            if (_damage[c] >= 2)
                             {
                                 DamagedFace(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
                                 _mask[i + j * S] = 0;
@@ -482,8 +483,7 @@ public static partial class ChunkMesher
                         quad[1] = Corner(a, u, v, plane, u1, v0) * size;
                         quad[2] = Corner(a, u, v, plane, u1, v1) * size;
                         quad[3] = Corner(a, u, v, plane, u0, v1) * size;
-                        (_glass[c] != 0 ? data.Glass : data.Opaque)
-                            .AddPolygon(quad, normal, d, size, Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
+                        data.Opaque.AddPolygon(quad, normal, d, size, Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
                         i += w;
                     }
             }
@@ -653,7 +653,7 @@ public static partial class ChunkMesher
                     Int3 at = origin + new Int3(x, y, z);
                     if (t.IsArmor)
                     {
-                        AddShaped(s, b, c, MeshBuffers.ToGodot(at.ToVector3()), size, cat.Shapes[b.Shape], t.Transparent ? data.Glass : data.Opaque);
+                        if (!t.Transparent) AddShaped(s, b, c, MeshBuffers.ToGodot(at.ToVector3()), size, cat.Shapes[b.Shape], data.Opaque); // (glass: Windows)
                         continue;
                     }
                     if (_damage[c] == 3) data.Smoking.Add(at);

@@ -260,6 +260,11 @@ public static class Blueprint
                     (proto.Flags, proto.Broke) = (proto.Flags | BlockFlags.Broken, new Breakage(lot, broke.Length == 1 ? null : charge));
                 else error($"bad broken '{v}' (its draw, below {Breakage.Lots}, and the charge locked in it, MJ, if any)");
             }
+            else if (key == "frame")
+            {
+                if (Enum.TryParse(v, true, out WindowFrame frame) && Enum.IsDefined(frame) && !int.TryParse(v, out _)) proto.Flags |= new Block { Frame = frame }.Flags;
+                else error($"bad frame '{v}' (a window's: rounded, slim or splayed)");
+            }
             else if (key == "light")
             {
                 if (LightSettings.TryParse(v, out LightSettings ls)) proto.Light = ls;
@@ -330,6 +335,7 @@ public static class Blueprint
                 foreach (string name in b.Paint.Where(n => n != "-" && !paintNames.Contains(n)).Distinct())
                     Error($"unknown paint '{name}'");
             if ((b.Flags & BlockFlags.Open) != 0 && !type.Opens) Error($"only doors and cryopods can be open, not '{b.Type}'");
+            if ((b.Flags & (BlockFlags.FrameSlim | BlockFlags.FrameSplayed)) != 0 && !(type.IsArmor && type.Transparent)) Error($"only windows have frames, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Off) != 0 && !type.Switches) Error($"only lights and turrets can be off, not '{b.Type}'");
             if ((b.Flags & BlockFlags.Broken) != 0 && !type.Breaks) Error($"only a device that does a job breaks, not '{b.Type}'");
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
@@ -487,7 +493,7 @@ public static class Blueprint
         void Line(string text) => sb.Append(text).Append('\n');
 
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
-        Line("# block <x> <y> <z> <type> [shape | style] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken=<draw>[:<MJ>]] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
+        Line("# block <x> <y> <z> <type> [shape | style] [frame=slim | splayed] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken=<draw>[:<MJ>]] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
@@ -541,6 +547,7 @@ public static class Blueprint
         BlockType t = s.TypeOf(b);
         var sb = new StringBuilder(t.Id);
         if (b.Shape != 0) sb.Append(' ').Append(t.IsArmor ? s.ShapeOf(b).Id : s.LookOf(b).StyleId);
+        if (b.Frame != default) sb.Append(" frame=").Append(b.Frame.ToString().ToLowerInvariant());
         if (b.Rot != Orientations.Identity) sb.Append(" rot=").Append(Orientations.Name(b.Rot));
         if (b.Paint.Uniform)
         {
