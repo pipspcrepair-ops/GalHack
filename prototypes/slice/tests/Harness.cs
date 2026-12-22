@@ -102,18 +102,27 @@ public sealed class Harness
     /// </summary>
     public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
 
-    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour, tried a tick an hour (pictures in daylight).</summary>
-    public static IEnumerable<int> Noon(SurfaceZone world)
+    /// <summary>
+    /// The hour of this day a world's sun stands highest, or lowest, as a share of the day: worked out from where its star will be, with no
+    /// clock moved and no tick waited for (the sky drawn follows the clock only by the next frame). The one search for noon or midnight
+    /// there is: every scene asks here. Over <paramref name="at"/>, or, with none given, over where its sky is seen from now: a scene that
+    /// then goes far east or west names the place it goes to, whose hour is another.
+    /// </summary>
+    public static double SunHour(SurfaceZone world, bool highest = true, Vector3? at = null)
+    {
+        const int Steps = 480;
+        double day = Math.Floor(world.Days);
+        float Up(double t) => at is { } p ? world.ToSunAt(p, day + t).Y : world.Sky.SunAt(t).Y;
+        var hours = Enumerable.Range(0, Steps).Select(k => k / (double)Steps);
+        return highest ? hours.MaxBy(Up) : hours.MinBy(Up);
+    }
+
+    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour (<see cref="SunHour"/>), for pictures in daylight.</summary>
+    public static IEnumerable<int> Noon(SurfaceZone world, Vector3? at = null)
     {
         world.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        double noon = 0.5, brightest = -1;
-        for (int k = 0; k < 24; k++)
-        {
-            TimeOfDay(world, k / 24.0);
-            yield return 0;
-            if (world.Sky.ToSun.Y > brightest) { brightest = world.Sky.ToSun.Y; noon = k / 24.0; }
-        }
-        TimeOfDay(world, noon - 0.04);
+        TimeOfDay(world, SunHour(world, at: at) - 0.04);
+        yield return 0;
     }
 
     /// <summary>The same shortcut to a moment in days on its system's clock (printed).</summary>
