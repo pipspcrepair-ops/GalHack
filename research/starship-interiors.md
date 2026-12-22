@@ -1,4 +1,4 @@
-**Research, 22 Dec 2026. Proposed, not decided. Nothing here is a ruling or changes one; decisions.md wins over all of it.**
+**Research, 22 Dec 2026. Proposed, not decided. Nothing here is a ruling or changes one; decisions.md wins over all of it.** Since then the owner has picked one of its directions for the wide frigate: "A with D's warmth" (23 Dec, decisions.md). The rest stays proposed.
 
 # Starship interiors in fiction, and what they teach our frigate
 
@@ -19,7 +19,7 @@ Asked for by the owner, 22 Dec: "Wouldn't better interior inspirations be from A
 - **Is Foss known for ship interiors?** Not mainly. On Alien the work was split: Cobb was given the interiors and Foss the exterior ([Cobb's own account](https://roncobb.net/05-Alien_Nostromo.html)). So "Foss outside, Cobb inside" is how that film began. The ruling for Foss paint inside and out still stands, and fits: **Cobb's approach can shape the rooms while Foss's colour paints them.** [Mine]
 - **Why our rooms feel empty.** It is size, and also what is missing. The built frigate's file has no console, wall screen, holo table, medical bed, cabinet, chest, rug, planter, bin or curtain in it. All of these exist as pieces. Its bridge is about 92% bare floor, counted from the plan (section 5).
 - **One size to remember.** The Enterprise-D's bridge set was 38 feet (11.6 m) wide ([search extract from Wikipedia](https://en.wikipedia.org/wiki/USS_Enterprise_(NCC-1701-D))). Ours is 12 m wide, for four seats and two desks.
-- **My pick:** the working ship, built on Cobb's approach, with warmer mess and cabins (section 8). The owner decides.
+- **My pick:** the working ship, built on Cobb's approach, with warmer mess and cabins (section 8). The owner picked it for the wide frigate, 23 Dec.
 
 ## 2. The three in most depth
 
@@ -127,7 +127,7 @@ American Cinematographer confirms padded, lit corridors, and a mess and infirmar
 
 ## 3. Eleven more, each for one lesson
 
-**1. Serenity, Firefly. About our size and crew (nine).** The best match for size.
+**1. Serenity, Firefly. Nearest to ours in size, with a crew of nine to our four.**
 - 82 m long by the official blueprints. Two decks, each one continuous set ([Wikipedia](https://en.wikipedia.org/wiki/Serenity_(Firefly_vessel))).
 - Colour runs from warm at the engine to cool at the bridge. The dining room has yellow walls with painted flowers and a large wooden table. The infirmary is white and blue (same page).
 - The ceilings were real and the lamps built in ([search extract, American Cinematographer](https://theasc.com/magazine/feb03/firefly/page2.html)).
@@ -323,7 +323,7 @@ Not designed here. Checked against components.py, living.json, styles.json and d
 - helm console styles
 - hatch-like or framed corridor doors, if the three door styles do not serve
 
-**Exists, but a blueprint cannot keep it yet.** Catalogue decorations are lost when a ship is saved as a blueprint (root-fix-tasks.md, "A blueprint keeps its decos", open). That blocks pipe runs, valves, junction boxes, tool racks, suit racks, weapon racks, crash couches, helm consoles, netted cargo and bulkhead lamps. **This may be the most useful single fix for interiors.** [Mine]
+**Exists, and a blueprint keeps it since 23 Dec** (root-fix-tasks.md, "A blueprint keeps its decos", merged, main 458d55071). When this was written, catalogue decorations were lost on saving, which blocked pipe runs, valves, junction boxes, tool racks, suit racks, weapon racks, crash couches, helm consoles, netted cargo and bulkhead lamps. **This may be the most useful single fix for interiors.** [Mine]
 
 **Not found:**
 - soft wall and ceiling padding
@@ -386,14 +386,14 @@ All four keep what is ruled: Foss paint inside and out, floor lines, our signs, 
 
 **A cheap test before choosing:** build one cabin and 8 m of corridor in A and in one other direction, and picture both from the doorway.
 
-**The owner decides.**
+**Picked by the owner for the wide frigate, 23 Dec:** "A with D's warmth".
 
 ### The rulings this leans on
 - Interior care, the drive for smaller rooms, Cobb as a lead, Foss paint inside and out: decisions.md 104 to 114.
 - Rooms have a purpose, corridors and rooms dressed: decisions.md 51 to 53; craft-design-rules.md section 4 (line 61) and section 11 (line 186).
 - Ceilings and doors: DESIGN.md 905. Interiors that work: ship-forms.md 71. Cabin and corridor sizes: place-patterns.md 755.
 - Faction bodies: ship-forms.md 36. Fitting styles by tech and maker: living-fittings-list.md 123.
-- Open faults: root-fix-tasks.md 1449 (lamps) and 1590 (decorations in blueprints).
+- Open fault: root-fix-tasks.md, "A big ship's lights are all lit". Decorations in blueprints have been mended since.
 - **A pull the other way:** the Empyrion study suggests corridors of 3 to 4 cells and rooms of 6 or more (grid-figures.md section 6). The owner's words on empty rooms outrank it.
 
 ## 9. How interiors could differ by faction, era and role
