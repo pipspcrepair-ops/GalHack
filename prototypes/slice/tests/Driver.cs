@@ -86,10 +86,14 @@ public sealed class Driver
         for (int i = 0; i < ticks; i++) yield return 0;
     }
 
-    /// <summary>Waits until the streamer has everything around the focus (screenshots: no half-loaded ground).</summary>
+    /// <summary>
+    /// Waits until the streamer has everything around the focus (screenshots: no half-loaded ground). Two ticks go by first: moved this tick, the
+    /// sleeper is followed on the next, and until the streamer has read where they are now, what it says is of the place they left.
+    /// </summary>
     public IEnumerable<int> UntilSettled(double timeout = 60)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (int x in Wait(2)) yield return x;
         while (!Game.Zone.Streamer.Settled && watch.Elapsed.TotalSeconds < timeout) yield return 0;
     }
 

@@ -149,6 +149,8 @@ public partial class ClimateTest : Node
         sky.ClearCells();
         sky.Snap(WeatherKind.Thunderstorm);
         foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (StormCell c in sky.Cells)
+            GD.Print($"  (a storm cell {Zone.Planet.NearestCopy(c.Position, Me.WorldFeet).DistanceTo(Me.WorldFeet with { Y = c.Position.Y }):F0} m from the sleeper, {c.Radius:F0} m its radius, {c.Strength:F2} strong)");
         Check(sky.Cells.Count > 0 && sky.CellCover(Me.WorldFeet) > 0.2f, $"a storm that arrives at once has its first cell overhead ({sky.Cells.Count} in the sky)");
         StormCell over = sky.Cells[0];
         Vector3 outside = over.Position + Vector3.Right * (over.Radius + 1500f);
