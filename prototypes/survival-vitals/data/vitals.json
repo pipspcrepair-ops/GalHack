@@ -33,8 +33,9 @@
     "max": 500,                       // suit oxygen; boosters can add capacity
     "drainPerSecond": 1.0,            // helmet on in no air at all; thin air drains less
     "breathablePercent": 16,          // ambient oxygen at or above this is breathed freely
+    "fullPercent": 21,                // at or above this freely breathed air refills the suit at full speed, falling evenly to none at breathablePercent (Planning's reading, 22 Dec)
     "floorPercent": 7,                // at or below this there is no breath at all; in between, short of breath
-    "refillPerSecond": 80,            // inside any breathable room or cockpit
+    "refillPerSecond": 80,            // at fullPercent, in any air breathed freely, indoors or out (owner, 22 Dec: "it should replenish based on air quality")
     "warnBelow": 0.2,
     "holdBreathSeconds": 12,          // with nothing to breathe: the visor flashes, then suffocation starts
     "suffocationDamagePerSecond": 6,
