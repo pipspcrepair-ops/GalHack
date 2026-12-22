@@ -709,6 +709,7 @@ There's no farming. Replicators turn **organics** (plant matter, creature meat a
 
 - Feeding to full costs energy and organics in proportion to how hungry the player is. Higher tiers get more nourishment from each unit of organics.
 - The survival replicator runs on its own fuel and draws organics from the player's inventory; installed replicators use the structure's power and shared storage.
+- A tree gives biomass by its real size, height and trunk (owner, 22 Dec).
 - The survival replicator has no key of its own (owner, 9 Nov): it's set down from a toolbar slot like any placeable, E feeds from it, and the tool's take-down mode packs it up.
 - Each food stack shows its freshness, 100 when made and falling as it ages; at 0 each item becomes 1 biomass, which feeds a replicator but can't be eaten. A fridge slows the fall, and so does cold where the food is (owner, 21 Dec), stopping it at freezing (Planning's reading).
 - Food items lose nourishment as they age, so players carry paste for short trips and higher-tier rations for long voyages.
