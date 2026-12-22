@@ -54,6 +54,7 @@ public partial class BuildTest : Node
         Run("Old ids and old grids", TestOldBlueprints);
         Run("Shared storage", TestStorage);
         Run("Blueprints", TestBlueprints);
+        Run("Blueprints' force fields", TestFieldBlueprints);
         Run("Validator", TestValidator);
         Run("Core mode", TestCoreMode);
         Run("Core mode never touches blocks", TestModeKeepsEveryBlock);
@@ -67,7 +68,7 @@ public partial class BuildTest : Node
         DeviceTests();
 
         GD.Print($"\n{Checks.Passes} passed, {Checks.Failures} failed");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- Device detail --------------------------------------------------------------------
@@ -654,6 +655,26 @@ public partial class BuildTest : Node
         Check(design != null && design.Core != null && design.Claim == Claim.None, $"a design's core says no claim, and it is nobody's ({design?.Claim})");
     }
 
+    /// <summary>A core in a sill, two jambs and a lintel round an opening four cells by three; and an emitter in each corner of it.</summary>
+    const string FieldFrame = "block 0 0 0 core\nblock 1..5 0 0 iron-plated\nblock 0 1..4 0 iron-plated\nblock 5 1..4 0 iron-plated\nblock 1..4 4 0 iron-plated\n",
+        FieldEmitters = "block 1 1 0 forcefield-emitter\nblock 4 1 0 forcefield-emitter rot=+y+z\nblock 4 3 0 forcefield-emitter rot=-y-z\nblock 1 3 0 forcefield-emitter rot=-y+z\n";
+
+    /// <summary>A blueprint keeps its force fields: read, built and saved the same; a design's starts full and down, a record's as it was left.</summary>
+    void TestFieldBlueprints()
+    {
+        const string head = "schema galhack.blueprint\nversion 1\nname \"t\"\ngrid 1m\n";
+        foreach (var (line, strength, wait, up) in new[] { ("field 1..4 1..3 0 force-field-t2", ForceField.Full, 0f, false), ("field 1..4 1..3 0 force-field-t2 strength=480.5 wait=12.25 up", 480.5f, 12.25f, true) })
+        {
+            Structure s = Blueprint.Load(head + FieldFrame + FieldEmitters + line + "\n", _cat, out List<string> errors);
+            ForceField f = s?.Fields.SingleOrDefault();
+            string text = s == null ? "" : Blueprint.Save(s);
+            bool turned = f != null && Enumerable.Range(0, 4).All(i => s.Get(f.Corner(i)).Rot == f.CornerRot(i));
+            Check(f != null && turned && (f.Min, f.Max, f.Axis, f.Tier) == (new Int3(1, 1, 0), new Int3(4, 3, 0), 2, "force-field-t2") && (f.Strength, f.Wait, f.Holding) == (strength, wait, up)
+                    && text.Contains($"\n{line}\n") && Blueprint.Save(Blueprint.Load(text, _cat, out _)) == text,
+                $"a blueprint keeps its force field, {(up ? "a record's as it was left" : "a design's whole and not up yet")} (\"{line}\": {(f == null ? $"no field; {string.Join("; ", errors)}" : $"{f.Min} to {f.Max}, {f.Tier}, strength {f.Strength}")})");
+        }
+    }
+
     void TestValidator()
     {
         const string head = "schema galhack.blueprint\nversion 1\nname \"t\"\ngrid 1m\n";
@@ -681,6 +702,10 @@ public partial class BuildTest : Node
             (head + "block 0 0 0 core\nwibble\n", "unknown statement", "a junk line"),
             (head + "block 0 0 0 core\nblock 1 0 0 iron-plated claim=sleepers\n", "only a core takes a claim", "a claim on a block that isn't a core"),
             (head + "block 0 0 0 core claim=nobody\n", "bad claim", "a claim naming no faction"),
+            (head + FieldFrame + "field 1..4 1..3 0 force-field-t1\nblock 4 3 0 iron-plated\n", "no emitter in its corner", "a force field short of an emitter"),
+            (head + FieldFrame + FieldEmitters + "block 2 1 0 iron-plated\nfield 1..4 1..3 0 force-field-t1\n", "runs through the block", "a force field through a block"),
+            (head + FieldFrame + FieldEmitters + "field 1..4 1..3 0 force-field-t1\nfield 1..4 1..3 0 force-field-t1\n", "runs through the one", "two force fields in the same cells"),
+            (head + FieldFrame + FieldEmitters + "field 1..4 1..3 0..1 force-field-t1\n", "a field is flat", "a force field two cells deep"),
         };
         foreach (var (text, expect, what) in cases)
         {

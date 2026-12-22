@@ -68,7 +68,7 @@ public partial class ReplicatorTest : FocusScene
         }
         Check(own, $"each replicator is built from an item of its own at its bill, unlocked after life support, and not from the deco block ({string.Join("; ", seen)})");
 
-        Vector3 open = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f));
+        Vector3 open = new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f);
         foreach (CoreMode mode in new[] { CoreMode.Base, CoreMode.Flight })
         {
             Vessel v = Galley(mode, open);

@@ -78,7 +78,7 @@ public partial class FridgeTest : FocusScene
         }
         Check(own, $"refrigeration and the counter fridge are built from items of their own at their bills, unlocked after the galley replicator, each holding its own things and keeping them cold ({string.Join("; ", seen)})");
 
-        Vector3 open = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f));
+        Vector3 open = new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f);
         Func<SurvivalVitals.Model.Pos, double, SurvivalVitals.Model.Exposure> roomWarm = (_, _) => new(RoomC, 21, 0, null, "Room temperature", double.PositiveInfinity);
         _game.Zone.SpaceStandIn = roomWarm;
         GD.Print($"  (set-up: the outside held at {RoomC} °C round the open decks)");
@@ -311,8 +311,9 @@ public partial class FridgeTest : FocusScene
     IEnumerable<int> Cold(Vector3 open)
     {
         double shelf = _game.Zone.Data.Items.Item(Meat).ShelfSeconds;
-        Vector3 there = ClimateTest.OpenGround(_game, open + new Vector3(0f, 0f, 40f));
-        Vessel warm = Larder("Heated", open, true), cold = Larder("Cold", there, false);
+        Vessel warm = Larder("Heated", open, true);
+        Vector3 there = new Playthrough(_game).FlatSpot(open + new Vector3(0f, 0f, 40f), 0f, span: 8f); // (clear of the one just set down)
+        Vessel cold = Larder("Cold", there, false);
         Vector3 ground = ClimateTest.OpenGround(_game, open + new Vector3(-20f, 0f, 20f));
         // STAGING: the world's field pinned low enough that this ground is frozen whatever its light and weather.
         double field = 0;
