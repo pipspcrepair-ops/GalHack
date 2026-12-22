@@ -82,6 +82,7 @@ public partial class ReplicatorTest : FocusScene
             foreach (int x in _drive.Wait(5)) yield return x;
         }
         foreach (int x in Survival(open)) yield return x;
+        foreach (int x in InSuit()) yield return x;
         _game.QueueFree();
         yield return 0;
     }
@@ -113,6 +114,23 @@ public partial class ReplicatorTest : FocusScene
         _game.Zone.Devices.Remove(set);
         set.QueueFree();
         A.Pack.Remove(Organic, A.Pack[Organic]);
+    }
+
+    /// <summary>The trail ration, the food the suit makes with no replicator: 8 biomass out of the pack for one, and more biomass for what it feeds than any replicator's food.</summary>
+    IEnumerable<int> InSuit()
+    {
+        const string ration = "trail-ration";
+        GameData data = _game.Zone.Data;
+        A.Pack.Remove(Organic, A.Pack[Organic]);
+        A.Pack.Add(Organic, 8);
+        int had = A.Pack[ration];
+        bool taken = _game.Fabricator.Order(ration, 1).Ok;
+        for (int i = 0; i < 1800 && _game.Fabricator.Busy; i++) yield return 0;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        double kg = data.Items.Item(Organic).MassKg, full = A.Suit.Sim.Data.Vitals.Food.Max, suit = data.Consumables[ration].Food / 8;
+        double least = data.Food.Replicators.Min(t => data.Consumables[t.Makes].Food / Math.Ceiling(data.Consumables[t.Makes].Food * full / t.NourishmentPerOrganic / kg));
+        Check(taken && A.Pack[ration] == had + 1 && A.Pack[Organic] == 0 && suit < least,
+            $"the suit makes a trail ration out of 8 biomass, less food for it than any replicator's own: {A.Pack[ration] - had} made, {8 - A.Pack[Organic]} biomass taken, {suit:F4} of a full belly a biomass against {least:F4} or more");
     }
 
     void Save(string name)
