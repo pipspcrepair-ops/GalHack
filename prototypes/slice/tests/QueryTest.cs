@@ -412,16 +412,14 @@ public partial class QueryTest : Node
             Vector3 up = Up(), at = Door() + Out() * 1.2f - up * 0.6f;
             Lootable bag = _game.Zone.Loot.Bag(items, at, "Bag", Lootables.HideColour, Claim.None, null);
             bag.Flying = null;
-            bag.Position = at;
-            bag.Up = up;
             Vector3 x0 = up.Cross(Out()).Normalized();
-            bag.Node.GlobalTransform = new Transform3D(new Basis(x0, up, x0.Cross(up)), at);
+            bag.At = new Transform3D(new Basis(x0, up, x0.Cross(up)), at);
+            _game.Zone.Put(bag);
             GD.Print($"  (staged, door {(shut ? "shut" : "open")}: {ship.Name}'s door {cell} at {Door()}, the bag at {at}, the eye at {_game.Survivor.WorldEye()})");
             foreach (int x in _drive.LookAt(Door() + Out() * 1.2f, 6)) yield return x;
             bool was = Shut();
             foreach (int x in E($"a bag in front of a {(shut ? "shut" : "open")} wreck door", "E  Open bag", () => _game.Opened?.Loot == bag && Shut() == was, "opens the bag and leaves the door")) yield return x;
-            _game.Zone.Loot.All.Remove(bag);
-            bag.Node.QueueFree();
+            bag.Storage.Remove("stone", 1); // emptied, it goes
         }
         foreach (bool blueprint in new[] { false, true })
         {

@@ -5,6 +5,7 @@ using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using Godot;
+using Slice.Surface;
 using Wildlife;
 using Layers = GalHack.Physics.Layers;
 
@@ -32,8 +33,11 @@ public enum LootKind
     Cache,
 }
 
-/// <summary>A container on the ground: a grid of slots over its own storage, at a place in the zone.</summary>
-public sealed class Lootable
+/// <summary>
+/// A container on the ground: a grid of slots over its own storage, at a place in the zone. Only a bag has a body and a look of its
+/// own (<see cref="IPlaced"/>): a corpse is its creature's, a cache its place's.
+/// </summary>
+public sealed class Lootable : IPlaced
 {
     /// <summary>Its ID (ARCHITECTURE.md 4): a cache's from its place and cell, one made in play its world's next count.</summary>
     public ulong Id { get; init; }
@@ -50,7 +54,6 @@ public sealed class Lootable
     public Func<bool> Gone;
     /// <summary>A bag's colour, as it is drawn; a body's, that of the bag what's left of it ends up in.</summary>
     public Color Colour = Lootables.HideColour;
-    public Node3D Node;
     public bool IsEmpty => Storage.IsEmpty;
 
     /// <summary>Who claims it (ARCHITECTURE.md 3): the Sleepers' bags and lockers are ours, marked on the compass and the map; a body, and what's left of one, is no one's.</summary>
@@ -59,8 +62,17 @@ public sealed class Lootable
     public object Owner;
     /// <summary>A bag in the air (tossed, or falling onto what is under it): how fast it goes; null once it rests.</summary>
     public Vector3? Flying;
-    /// <summary>The up of the face it rests on.</summary>
-    public Vector3 Up = Vector3.Up;
+    /// <summary>How it lies: turned its own way round, its up that of the face it rests on.</summary>
+    public Basis Turn = Basis.Identity;
+    public Vector3 Up => Turn.Y;
+
+    /// <summary>A bag's (<see cref="IPlaced"/>); a corpse and a cache have none.</summary>
+    public StaticBody3D Collider { get; init; }
+    public Drawn Drawn { get; init; }
+    public Slice.Vessels.Vessel HeldBy { get; set; }
+    public Transform3D At { get => new(Turn, Position); set => (Turn, Position) = (value.Basis, value.Origin); }
+    public bool Solid => Flying == null;
+
     /// <summary>The Husk its owner's body rose as, to be met about it (the game keeps one walking near while the bag lies), and the one walking now.</summary>
     public Species Risen;
     public Creature RisenNow;
@@ -72,7 +84,8 @@ public sealed class Lootable
 /// a container goes only once it is empty (and closed).
 ///
 /// A bag is a sack drawn by code (its profile turned about its axis, tied at the neck, in its owner's
-/// colour), with a collision shape of the same hull. It comes down on a real arc and rests on the first
+/// colour), with a collision shape of the same hull; where it is and how it lies are its own, and its world puts both there
+/// (<see cref="SurfaceZone.Put"/>). It comes down on a real arc and rests on the first
 /// face it meets under it, its bottom flat on that face: never in the air, never in the ground.
 /// </summary>
 public partial class Lootables : Node3D, ILookTargets
@@ -101,25 +114,25 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>A bag of hide: what's left of an animal once its body is gone.</summary>
     public static readonly Color HideColour = new("7f5539");
 
+    /// <summary>The world these lie in.</summary>
+    SurfaceZone Zone => (SurfaceZone)GetParent();
 
-    /// <summary>How fast things fall here, m/s²: the zone's own gravity (none in orbit; a bag made outside any zone, a test's, a start world's).</summary>
-    float Fall => GetParent() is Slice.Surface.SurfaceZone zone ? zone.Physics.Zone.Strength : GalHack.Physics.Units.StandardGravity;
+    /// <summary>How fast things fall here, m/s²: the zone's own gravity (none in orbit).</summary>
+    float Fall => Zone.Physics.Zone.Strength;
 
     /// <param name="id">its generated ID (a cache's) or the one it had (put back from its record); 0 for one made in play, which takes its world's next count</param>
     public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Claim claim, Bill contents = null, ulong id = 0)
     {
         var storage = SharedStorage.Unbounded(Items, name);
-        var zone = (Slice.Surface.SurfaceZone)GetParent();
+        bool bag = kind == LootKind.Bag;
         var loot = new Lootable
         {
-            Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Kind = kind, Name = name, Position = at, Claim = claim,
+            Id = id != 0 ? id : Zone.Game.Worlds.Made(Zone), Kind = kind, Name = name, Position = at, Claim = claim,
             Grid = new ItemGrid(storage, columns, rows, growable: true),
+            Collider = bag ? new StaticBody3D { Name = "Bag", CollisionMask = 0 } : null, Drawn = bag ? new Drawn { Name = "Bag" } : null,
         };
         if (contents != null) storage.AddAll(contents);
         loot.Grid.Reconcile();
-        loot.Node = new Node3D { Name = $"Loot{kind}" };
-        AddChild(loot.Node);
-        loot.Node.GlobalPosition = at;
         All.Add(loot);
         return loot;
     }
@@ -143,6 +156,7 @@ public partial class Lootables : Node3D, ILookTargets
         Vector3 flat = new(to.X - start.X, 0f, to.Z - start.Z);
         float time = Math.Clamp(0.35f + flat.Length() * 0.06f, 0.4f, 1f);
         bag.Flying = new Vector3(flat.X / time, (to.Y - start.Y) / time + 0.5f * Fall * time, flat.Z / time);
+        Zone.Put(bag);
         return bag;
     }
 
@@ -168,14 +182,16 @@ public partial class Lootables : Node3D, ILookTargets
     public Lootable Kept(Bill items, Vector3 at, Claim claim, object owner, ulong id) =>
         claim.Ours ? Bag(items, at, "Your bag", YourColour, claim, owner, id) : Bag(items, at, "Bag", HideColour, claim, owner, id);
 
+    /// <summary>A bag with its look and its hull, not yet put anywhere.</summary>
     Lootable NewBag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner, ulong id = 0)
     {
         Lootable bag = Create(LootKind.Bag, name, at, BagSize[0], BagSize[1], claim, items, id);
         bag.Owner = owner;
         bag.Colour = colour;
         bag.Radius = BagRadius;
-        bag.Node.GlobalBasis = new Basis(Vector3.Up, bag.Id % 64 * 2.4f); // (each lies its own way round)
-        BagLook(bag.Node, colour);
+        bag.Turn = new Basis(Vector3.Up, bag.Id % 64 * 2.4f); // (each lies its own way round)
+        bag.Collider.AddChild(new CollisionShape3D { Shape = Hull() });
+        BagLook(bag.Drawn, colour);
         return bag;
     }
 
@@ -261,7 +277,7 @@ public partial class Lootables : Node3D, ILookTargets
             if (l.IsEmpty && l.Kind != LootKind.Cache)
             {
                 Open.Remove(l); // its panel closes with it (the game sees it gone)
-                l.Node.QueueFree();
+                if (l.Kind == LootKind.Bag) SurfaceZone.TakeAway(l);
                 All.RemoveAt(i);
                 if (l.Creature != null) l.Creature.MeatLeft = 0f; // the wildlife clears the body away
                 Removed?.Invoke(l);
@@ -271,16 +287,11 @@ public partial class Lootables : Node3D, ILookTargets
             if (l.Gone?.Invoke() == true && !Open.Contains(l))
             {
                 Leftovers(l.Storage.Contents, l.Position, l.Colour, l.Claim, l.Owner);
-                l.Node.QueueFree();
                 All.RemoveAt(i);
                 Removed?.Invoke(l);
                 continue;
             }
-            if (l.Creature != null && !l.Creature.Removed && BodyAt != null && BodyAt(l.Creature) is var at && at.DistanceSquaredTo(l.Position) > 1e-4f)
-            {
-                l.Position = at;
-                l.Node.GlobalPosition = at;
-            }
+            if (l.Creature != null && !l.Creature.Removed && BodyAt != null && BodyAt(l.Creature) is var at && at.DistanceSquaredTo(l.Position) > 1e-4f) l.Position = at;
         }
     }
 
@@ -302,15 +313,16 @@ public partial class Lootables : Node3D, ILookTargets
         }
     }
 
-    /// <summary>Each loose thing past an edge of the map goes round it alone (<see cref="Surface.SurfaceZone.Wrap"/>).</summary>
+    /// <summary>Each loose thing past an edge of the map goes round it alone (<see cref="Surface.SurfaceZone.Wrap"/>), one in a structure's cabin with the structure.</summary>
     public void Wrap(Func<Vector3, Vector3> wrapOf)
     {
         foreach (Lootable l in All)
         {
+            if (l.HeldBy != null) continue;
             Vector3 by = wrapOf(l.Position);
             if (by == Vector3.Zero) continue;
             l.Position += by;
-            l.Node.GlobalPosition = l.Position;
+            if (l.Kind == LootKind.Bag) Zone.Put(l);
         }
     }
 
@@ -332,9 +344,9 @@ public partial class Lootables : Node3D, ILookTargets
         v += Vector3.Down * Fall * dt;
         l.Flying = v;
         l.Position = to;
-        l.Node.GlobalPosition = to;
         // Falling a long way with nothing met (no collision there yet): down on what's there.
         if (v.Y < -30f) Rest(l, to);
+        else Zone.Put(l, going: true);
     }
 
     /// <summary>
@@ -344,6 +356,7 @@ public partial class Lootables : Node3D, ILookTargets
     /// </summary>
     void Rest(Lootable l, Vector3 at)
     {
+        bool falling = l.Flying != null;
         l.Flying = null;
         // Where it lies: the world's placement query's spot (clear of every shape, on what is under it, seed and edits, collision or none);
         // tilted to the faces that collide right under it, where they do (with none, in space or far off, it lies level).
@@ -360,23 +373,18 @@ public partial class Lootables : Node3D, ILookTargets
             else p.Y = MathF.Max(p.Y, MathF.Max((x0 + x1) * 0.5f, (z0 + z1) * 0.5f));
         }
         l.Position = p;
-        l.Up = up;
-        Vector3 back = l.Node.GlobalBasis.Z;
+        Vector3 back = l.Turn.Z;
         Vector3 x = up.Cross(back).LengthSquared() > 1e-4f ? up.Cross(back).Normalized() : up.Cross(Vector3.Back).Normalized();
-        l.Node.GlobalTransform = new Transform3D(new Basis(x, up, x.Cross(up)), p);
-        if (l.Node.GetNodeOrNull<StaticBody3D>("Body") is { } body)
-        {
-            body.CollisionLayer = Layers.Props;
-            body.ForceUpdateTransform(); // it collides where it lies at once, not from the scene's next flush: a query this tick sees it there
-        }
+        l.Turn = new Basis(x, up, x.Cross(up));
+        Zone.Put(l, falling);
         Landed?.Invoke(l);
     }
 
     /// <summary>A bag as the placement query reads it: an upright capsule, its sack's height and widest.</summary>
     public static readonly GalHack.Physics.StuckShape BagShape = new(BagHeight, BagRadius);
 
-    /// <summary>Where a bag let go at a point lies: the placement query's spot in the world holding it (a bag held by no world, a test's, where it was let go).</summary>
-    Vector3 Spot(Vector3 at) => GetParent() is Slice.Surface.SurfaceZone world ? world.Placement.Spot(at, null, BagShape) : at;
+    /// <summary>Where a bag let go at a point lies: its world's placement query's spot.</summary>
+    Vector3 Spot(Vector3 at) => Zone.Placement.Spot(at, null, BagShape);
 
     /// <summary>The first face a bag would rest on straight under a point (from a little above it), or null.</summary>
     Vector3? Under(Vector3 at) => WorldQuery.Of(this).Ray(at + Vector3.Up * 0.35f, at + Vector3.Down * 60f, Mask.Rest, out QueryHit hit) ? hit.Point : null;
@@ -431,7 +439,7 @@ public partial class Lootables : Node3D, ILookTargets
         return Cloths[c] = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f };
     }
 
-    /// <summary>A bag's look and its body (off the collision layer until it rests): the sack in its owner's colour, and the cord round its neck.</summary>
+    /// <summary>A bag's look: the sack in its owner's colour, and the cord round its neck.</summary>
     static void BagLook(Node3D root, Color colour)
     {
         root.AddChild(new MeshInstance3D { Name = "Sack", Mesh = Sack(), MaterialOverride = Cloth(colour) });
@@ -440,8 +448,5 @@ public partial class Lootables : Node3D, ILookTargets
             Name = "Tie", Mesh = new TorusMesh { InnerRadius = 0.045f, OuterRadius = 0.068f, Rings = 12, RingSegments = 6 },
             MaterialOverride = Cloth(colour.Darkened(0.5f)), Position = Vector3.Up * 0.405f, Scale = new Vector3(1.1f, 1f, 0.9f),
         });
-        var body = new StaticBody3D { Name = "Body", CollisionLayer = 0, CollisionMask = 0 };
-        body.AddChild(new CollisionShape3D { Shape = Hull() });
-        root.AddChild(body);
     }
 }

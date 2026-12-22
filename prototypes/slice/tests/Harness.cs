@@ -11,6 +11,7 @@ using GalHack.Testing;
 using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
+using Slice.Items;
 using Slice.Orbit;
 using Slice.Player;
 using Slice.Worlds;
@@ -541,22 +542,33 @@ public sealed class Harness
     /// <summary>
     /// What hangs on the body of every structure of every world in play, its collision shapes and its cabin, and what each draws: one
     /// <see cref="Drawn"/>, in the drawn world, by whatever holds the structure now (another's, or the world's one root), where its body is.
-    /// And one for one: nothing hangs in the drawn world whose structure is gone, and none is gone whose structure stands.
+    /// And one for one: nothing hangs in the drawn world whose structure is gone, and none is gone whose structure stands. The same of every
+    /// bag: its one body in the space of what holds it, and its one look by what holds it, both where it lies.
     /// </summary>
     public static void Gathered(Game.Game game)
     {
-        List<Vessel> all = game.Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
+        List<SurfaceZone> worlds = game.Worlds.AllZones().Where(z => z.IsNodeReady()).ToList();
+        List<Vessel> all = worlds.SelectMany(z => z.Vessels).ToList();
+        List<(SurfaceZone World, IPlaced Thing, string Name)> placed = worlds.SelectMany(z => z.Loot.All.Where(l => l.Kind == LootKind.Bag).Select(l => (z, (IPlaced)l, l.Name))).ToList();
         IEnumerable<Node> Hung(Node by) => by.GetChildren().Where(n => !n.IsQueuedForDeletion()).SelectMany(n => n is Drawn ? Hung(n).Prepend(n) : by is Drawn ? Enumerable.Empty<Node>() : new[] { n });
         static float Off(Transform3D a, Transform3D b) => a.Origin.DistanceTo(b.Origin) + a.Basis.X.DistanceTo(b.Basis.X) + a.Basis.Y.DistanceTo(b.Basis.Y);
-        List<Drawn> drawn = all.Select(v => v.Drawn).Append(game.Console).ToList();
+        static bool Stands(Node n) => GodotObject.IsInstanceValid(n) && !n.IsQueuedForDeletion();
+        HashSet<Node> drawn = all.Select(v => v.Drawn).Append(game.Console).Concat(placed.Select(p => p.Thing.Drawn)).ToHashSet<Node>();
         List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin).Select(n => $"{n.Name} ({n.GetType().Name}) on {v.Name}'s body"))
-            .Concat(all.Where(v => !GodotObject.IsInstanceValid(v.Drawn) || v.Drawn.IsQueuedForDeletion()).Select(v => $"{v.Name} stands, but what it draws is gone"))
+            .Concat(all.Where(v => !Stands(v.Drawn)).Select(v => $"{v.Name} stands, but what it draws is gone"))
             .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && v.Drawn.GetParent() != (v.Body.Frame == null ? v.Zone.DrawnRoot : v.Zone.VesselOf(v.Body.Frame).Drawn)).Select(v => $"what {v.Name} draws, not by what holds it"))
             .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && Off(v.Drawn.Transform, v.Node.GlobalTransform) > 0.01f).Select(v => $"what {v.Name} draws, {Off(v.Drawn.Transform, v.Node.GlobalTransform):F2} off its body"))
-            .Concat(game.Worlds.AllZones().Where(z => z.IsNodeReady()).SelectMany(z => Hung(z.DrawnRoot)).Where(n => !drawn.Contains(n)).Select(n => $"{n.Name} ({n.GetType().Name}), hung in the drawn world for nothing that stands")).ToList();
+            .Concat(worlds.SelectMany(z => Hung(z.DrawnRoot)).Where(n => !drawn.Contains(n)).Select(n => $"{n.Name} ({n.GetType().Name}), hung in the drawn world for nothing that stands")).ToList();
         int wrecks = all.Count(v => v.IsWreck), bases = all.Count(v => v.IsBase && !v.IsWreck);
         Check(all.Count > 0 && loose.Count == 0,
             $"a structure's body holds only its shapes and its cabin, and what it draws hangs in the drawn world by what holds it, one for one ({bases} bases, {wrecks} wrecks and {all.Count - bases - wrecks} craft looked at; {(loose.Count == 0 ? "nothing amiss" : $"{loose.Count} amiss: {string.Join(", ", loose.Take(6))}")})");
+        HashSet<Node> bodies = all.Select(v => (Node)v.Node).Concat(placed.Select(p => p.Thing.Collider)).ToHashSet();
+        List<string> amiss = placed.Where(p => !Stands(p.Thing.Collider) || !Stands(p.Thing.Drawn)).Select(p => $"{p.Name}'s {(Stands(p.Thing.Drawn) ? "body" : "look")} is gone")
+            .Concat(placed.Where(p => Stands(p.Thing.Collider) && Stands(p.Thing.Drawn)).Where(p => p.Thing.Collider.GetParent() != (Node)(p.Thing.HeldBy == null ? p.World : p.Thing.HeldBy.Cabin)
+                || p.Thing.Drawn.GetParent() != (p.Thing.HeldBy == null ? p.World.DrawnRoot : p.Thing.HeldBy.Drawn)
+                || Off(p.Thing.Drawn.Transform, p.Thing.At) + Off(p.Thing.Collider.Transform, p.Thing.At) > 0.01f).Select(p => $"{p.Name} at {p.Thing.At.Origin}, its body or its look not there by what holds it"))
+            .Concat(worlds.SelectMany(z => z.GetChildren().OfType<StaticBody3D>()).Where(b => Stands(b) && b.CollisionLayer is 0 or Layers.Props && !bodies.Contains(b)).Select(b => $"{b.Name}, a body of nothing that stands")).ToList();
+        Check(amiss.Count == 0, $"a thing set down has one body, in the space of what holds it, and one look, by what holds it, both where it lies ({placed.Count} looked at; {(amiss.Count == 0 ? "nothing amiss" : $"{amiss.Count} amiss: {string.Join(", ", amiss.Take(6))}")})");
     }
 
     // ---- The world probe ------------------------------------------------------------------------------------------------------

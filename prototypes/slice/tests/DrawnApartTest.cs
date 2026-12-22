@@ -24,7 +24,8 @@ namespace Slice.Tests;
 /// What is drawn stands apart from what collides (T2.7 Job B1): a landed craft's body and a bag's, standing on a base's deck, are put
 /// into the deck's cabin space at the same true place, as T2.7 slice 2 puts whatever a structure holds there. Both must stay on
 /// screen where they were, and the craft must say it is drawn where it is; put back, nothing has changed. In a window the screen is
-/// read: the pixels each one covers are those that differ from the same picture with both hidden, and it is still on screen while it covers them.
+/// read: the pixels each one covers are those that differ from the same picture without it, and it is still on screen while they do.
+/// Then a bag is thrown over the map's edge: it goes round in the air, drawn on its way in every frame, and lies as it came down.
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrawnApartTest.tscn -Window
 /// (-Extra '--shots=DIR' saves the pictures there.)
@@ -42,6 +43,12 @@ public partial class DrawnApartTest : FocusScene
     Game.Game _game;
     Vessel _deck, _craft;
     Lootable _bag;
+
+    // The bag in the air: its place at the last two ticks, and how far off the way between them it was drawn in any frame, m.
+    Lootable _thrown;
+    Vector3 _tickWas, _tickNow;
+    float _off;
+    int _drawn;
 
     protected override IEnumerable<int> Scenario()
     {
@@ -78,55 +85,50 @@ public partial class DrawnApartTest : FocusScene
         foreach (int x in Play.Drive.Wait(30)) yield return x;
 
         N.Vector3 craftAt = _craft.Body.WorldPosition;
-        Vector3 bagAt = _bag.Node.GlobalPosition;
+        Vector3 bagAt = _bag.Position;
         if (!_craft.Controller.Frozen || _craft.Body.ParkedOn != _deck.Body || MathF.Abs(_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top) > 0.05f)
             Fail($"set-up: the craft {_craft.Name} hasn't landed on the deck (parked {_craft.Body.ParkedOn?.Label ?? "on nothing"}) or no bag lies on it ({_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top:F3} m over its top)");
 
-        // The same picture with both hidden: what is behind them.
-        Image before = Picture("1-before");
-        (_craft.Drawn.Visible, _bag.Node.Visible) = (false, false);
-        foreach (int x in Play.Drive.Wait(5)) yield return x;
-        Image empty = Picture("2-both-hidden");
-        (_craft.Drawn.Visible, _bag.Node.Visible) = (true, true);
-        foreach (int x in Play.Drive.Wait(5)) yield return x;
+        // The same picture without each one, the other there: what is behind it, in the light it has with the other's shadow.
+        Image before = Picture("1-before"), noCraft = null, noBag = null;
+        foreach (int x in Without(_craft.Drawn, "2-no-craft", i => noCraft = i)) yield return x;
+        foreach (int x in Without(_bag.Drawn, "2-no-bag", i => noBag = i)) yield return x;
         Rect2I craftIn = PartOf(Corners(_craft)), bagIn = PartOf(new[] { -1f, 1f }.SelectMany(s => new[] { bagAt + new Vector3(s, 0f, s) * 0.27f, bagAt + new Vector3(s, 0f, -s) * 0.27f + Vector3.Up * Lootables.BagHeight }));
-        List<Vector2I> craftOn = window ? Covered(before, empty, craftIn) : null, bagOn = window ? Covered(before, empty, bagIn) : null;
+        List<Vector2I> craftOn = window ? Covered(before, noCraft, craftIn) : null, bagOn = window ? Covered(before, noBag, bagIn) : null;
         if (window && (craftOn.Count < Enough || bagOn.Count < Enough)) Fail($"set-up: not both on screen (the craft covers {craftOn.Count} pixels within {craftIn}, the bag {bagOn.Count} within {bagIn})");
 
         // Into the deck's cabin space, as the sleeper goes into one (Survivor.Join): the same true place, in the deck's frame.
-        Node craftFrom = _craft.Node.GetParent(), bagFrom = _bag.Node.GetParent();
+        Node craftFrom = _craft.Node.GetParent();
         Riding.EnterCabin(_craft.Body, _deck.Body);
         _craft.Node.Reparent(_deck.Cabin, false);
         _craft.Binding.Teleport();
-        Transform3D bagWas = _bag.Node.GlobalTransform, frame = _deck.Node.GlobalTransform;
-        _bag.Node.Reparent(_deck.Cabin, false);
-        _bag.Node.GlobalTransform = frame.AffineInverse() * bagWas;
+        zone.Hold(_bag, _deck);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
 
-        float craftOff = N.Vector3.Distance(_craft.Body.WorldPosition, craftAt), bagOff = (frame * _bag.Node.GlobalPosition).DistanceTo(bagAt);
-        if (_craft.Node.GetParent() != _deck.Cabin || _bag.Node.GetParent() != _deck.Cabin || craftOff > 0.01f || bagOff > 0.01f)
+        float craftOff = N.Vector3.Distance(_craft.Body.WorldPosition, craftAt), bagOff = (_deck.Node.GlobalTransform * _bag.Collider.GlobalPosition).DistanceTo(bagAt);
+        if (_craft.Node.GetParent() != _deck.Cabin || _bag.Collider.GetParent() != _deck.Cabin || craftOff > 0.01f || bagOff > 0.01f)
             Fail($"set-up: not both bodies in the deck's cabin space at the same true place (the craft {craftOff * 1000f:F1} mm off it, the bag {bagOff * 1000f:F1} mm)");
         Check(Driver.InDrawnWorld(_craft.View), "the craft's hull is in the world drawn");
-        Check(Driver.InDrawnWorld(_bag.Node.GetNode<Node3D>("Sack")), "the bag is in the world drawn");
+        Check(Driver.InDrawnWorld(_bag.Drawn.GetNode<Node3D>("Sack")), "the bag is in the world drawn");
+        Check(MetAboard(_bag), "a look aboard the deck meets the bag's body where it lies");
         float says = _craft.DrawTransform.Origin.DistanceTo(craftAt.ToGodot());
         Check(says < 0.01f, $"the craft says it is drawn where it is ({says:F2} m from its true place)");
         Image after = Picture("3-in-the-cabin");
         if (window)
         {
-            Check(Still(after, empty, craftOn) > Shown, $"the craft is still on screen where it was (on {Still(after, empty, craftOn):P0} of the pixels it covered)");
-            Check(Still(after, empty, bagOn) > Shown, $"the bag is still on screen where it was (on {Still(after, empty, bagOn):P0} of the pixels it covered)");
+            Check(Still(after, noCraft, craftOn) > Shown, $"the craft is still on screen where it was (on {Still(after, noCraft, craftOn):P0} of the pixels it covered)");
+            Check(Still(after, noBag, bagOn) > Shown, $"the bag is still on screen where it was (on {Still(after, noBag, bagOn):P0} of the pixels it covered)");
         }
 
-        // Back out: the control. The same nodes, back in the world's own space, are on screen again.
+        // Back out: the control. The same things, back in the world's own space, are on screen again.
         Riding.LeaveCabin(_craft.Body);
         _craft.Node.Reparent(craftFrom, false);
         _craft.Binding.Teleport();
-        _bag.Node.Reparent(bagFrom, false);
-        _bag.Node.GlobalTransform = bagWas;
+        zone.Hold(_bag, null);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
         Image back = Picture("4-back");
-        if (window && (Still(back, empty, craftOn) <= Shown || Still(back, empty, bagOn) <= Shown))
-            Fail($"the control: put back in the world's space, not both on screen where they were (the craft on {Still(back, empty, craftOn):P0} of its pixels, the bag on {Still(back, empty, bagOn):P0})");
+        if (window && (Still(back, noCraft, craftOn) <= Shown || Still(back, noBag, bagOn) <= Shown))
+            Fail($"the control: put back in the world's space, not both on screen where they were (the craft on {Still(back, noCraft, craftOn):P0} of its pixels, the bag on {Still(back, noBag, bagOn):P0})");
 
         // The deck taken away as the craft in its cabin space comes out into the world: the craft stands, with all it draws, and the deck is gone with its own.
         Riding.EnterCabin(_craft.Body, _deck.Body);
@@ -141,8 +143,19 @@ public partial class DrawnApartTest : FocusScene
         Harness.Gathered(_game);
 
         _game.FixedCamera = null;
+        foreach (int x in OverTheEdge(zone)) yield return x;
+        Harness.Gathered(_game);
         _game.QueueFree();
         yield return 0;
+
+        IEnumerable<int> Without(Node3D thing, string name, Action<Image> picture)
+        {
+            thing.Visible = false;
+            foreach (int x in Play.Drive.Wait(5)) yield return x;
+            picture(Picture(name));
+            thing.Visible = true;
+            foreach (int x in Play.Drive.Wait(5)) yield return x;
+        }
 
         Image Picture(string name)
         {
@@ -151,6 +164,61 @@ public partial class DrawnApartTest : FocusScene
             if (shots != null) GD.Print(image.SavePng(Path.Combine(shots, $"{name}.png")) == Error.Ok ? $"  saved {shots}/{name}.png" : $"  could not save {name}.png");
             return image;
         }
+    }
+
+    /// <summary>
+    /// A bag thrown from past the map's east edge, further out: it goes round in the air (<see cref="Surface.SurfaceZone.Wrap"/>) and comes down
+    /// by the sleeper on the west side, where the ground's collision is. In every frame it is drawn between its places at the last two ticks,
+    /// both on the side it is on now.
+    /// </summary>
+    IEnumerable<int> OverTheEdge(Surface.SurfaceZone zone)
+    {
+        float wide = zone.Planet.Terrain.Width;
+        float Natural(float past, float z) => zone.Grounds.Natural((float)Planets.Gen.Mathx.WrapX(past, wide), z);
+        // The driest, most level of 64 rows over the edge.
+        float row = Enumerable.Range(0, 64).Select(k => zone.Planet.Terrain.Height * (k + 0.5f) / 64f).OrderBy(z =>
+        {
+            float[] over = new[] { 6f, 10f, 14f, 18f }.Select(past => Natural(past, z)).ToArray();
+            bool wet = zone.Planet.Source.WaterSurfaceAt(14f, z, out float sea) && sea > over[2];
+            return (wet ? 1000f : 0f) + over.Max() - over.Min();
+        }).First();
+        foreach (int x in StandAt(_game, new Vector3(18f, 0f, row))) yield return x;
+        Vector3 from = new(wide + 6.5f, Natural(6.5f, row) + 1.6f, row), to = new(wide + 14f, Natural(14f, row), row);
+        _thrown = zone.Loot.Toss(Bill.Of(("stone", 5)), from, to, "Bag", Lootables.HideColour, Claim.None, null);
+        Vector3 heading = _thrown.Drawn.GlobalBasis.Z;
+        (_tickWas, _tickNow, _off, _drawn) = (_thrown.Position, _thrown.Position, 0f, 0);
+        int round = 0, ticks = 0;
+        for (; ticks < 600 && _thrown.Flying != null; ticks++)
+        {
+            yield return 0;
+            _tickWas = _thrown.Position.DistanceTo(_tickNow) > wide * 0.5f ? _thrown.Position : _tickNow;
+            if (_tickWas == _thrown.Position) round++;
+            _tickNow = _thrown.Position;
+        }
+        foreach (int x in Play.Drive.Wait(3)) yield return x;
+        _tickWas = _tickNow;
+        Lootable bag = _thrown;
+        _thrown = null;
+        Check(round == 1 && _drawn > 10 && _off < 0.02f, $"a bag thrown over the map's edge goes round in the air, drawn on its way in every frame (round {round} times, {_off:F2} m off it at most in {_drawn} frames, {ticks} ticks)");
+        Transform3D lies = bag.Drawn.GlobalTransform;
+        bool met = zone.Query.Ray(lies * new Vector3(0f, 1f, 0f), lies.Origin, Mask.Use, out QueryHit on) && on.Collider == bag.Collider;
+        Check(bag.Flying == null && lies.Origin.DistanceTo(bag.Position) < 0.001f && bag.Position.X is > 0f and < 40f && met && MathF.Abs(lies.Basis.X.Dot(heading)) < 0.001f && lies.Basis.Y.DistanceTo(bag.Up) < 0.001f,
+            $"it lies where it came down, its look and its body as one, turned as it was thrown and laid to what is under it (at {bag.Position}, leaning {Mathf.RadToDeg(bag.Up.AngleTo(Vector3.Up)):F0}°, {(met ? "met by a look down on it" : "not met by a look down on it")})");
+        bag.Storage.Remove("stone", 5); // emptied, it goes, and all of it (Harness.Gathered)
+        foreach (int x in Play.Drive.Wait(3)) yield return x;
+    }
+
+    /// <summary>A look down on a thing in the deck's cabin, as one aboard has it, in the deck's frame: its body is the first thing met.</summary>
+    bool MetAboard(Surface.IPlaced thing) =>
+        WorldQuery.Of(_deck.Cabin).Ray(thing.At * new Vector3(0f, 1.6f, 0f), thing.At.Origin, Mask.Cabin, out QueryHit on) && on.Collider == thing.Collider;
+
+    public override void _Process(double delta)
+    {
+        if (_thrown == null) return;
+        Vector3 at = _thrown.Drawn.GetGlobalTransformInterpolated().Origin, way = _tickNow - _tickWas;
+        float along = way.LengthSquared() < 1e-9f ? 0f : Mathf.Clamp((at - _tickWas).Dot(way) / way.LengthSquared(), 0f, 1f);
+        _off = MathF.Max(_off, at.DistanceTo(_tickWas + way * along));
+        _drawn++;
     }
 
     /// <summary>The part of the picture some points of the world take up, in its pixels, cut to the screen.</summary>
