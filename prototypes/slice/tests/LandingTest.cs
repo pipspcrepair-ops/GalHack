@@ -46,6 +46,7 @@ public partial class LandingTest : FocusScene
         World = world;
         foreach (int x in Begin()) yield return x;
         Game.Game game = Play.Game;
+        Harness.Spare(game, "LandingTest's subject is the craft's landing, never its pilot's body on whatever world they reach");
         Harness harness = Play.Drive.Harness;
         StartPlace start = game.Place;
         ulong seed = game.World.Seed;
