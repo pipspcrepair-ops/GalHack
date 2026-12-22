@@ -134,7 +134,7 @@ public sealed partial class BuildTool
         }
         if (found != null) return found;
         if (!HasTarget || TargetVessel == null || !TargetVessel.Structure.TryGetBlock(TargetCell, out _, out Block b)) return null;
-        return (TargetVessel, null, TargetCell, Building.SideOf(TargetVessel.Structure, TargetCell, _aimNormal), TargetVessel.Structure.TypeOf(b).Name);
+        return (TargetVessel, null, TargetCell, Dirs.Closest(_aimNormal), TargetVessel.Structure.TypeOf(b).Name);
     }
 
     // ---- The tile table ---------------------------------------------------------------------
@@ -213,7 +213,7 @@ public sealed partial class BuildTool
             List<string[]> split = names.Chunk(Page).ToList();
             for (int i = 0; i < split.Count; i++) pages.Add(new TilePage(split.Count == 1 ? title : $"{title} {i + 1}", split[i].Select(Stencil).ToList()));
         }
-        bool Deck(string n) => n.EndsWith("_main") || n.Contains("_up") || n.Contains("_down");
+        bool Deck(string n) => n.StartsWith("line_") || n.EndsWith("_main") || n.Contains("_up") || n.Contains("_down");
         Paged("Signs", Stencils.Names.Where(n => !Deck(n) && !n.StartsWith("count_")));
         Paged("Marks", Enumerable.Range(0, 10).Select(i => i.ToString()).Concat(Stencils.Names.Where(n => n.StartsWith("count_"))));
         Paged("Decks", Stencils.Names.Where(Deck));

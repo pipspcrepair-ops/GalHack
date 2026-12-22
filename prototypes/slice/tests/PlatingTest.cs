@@ -174,7 +174,9 @@ public partial class PlatingTest : Node
         hull.Set(S.Int3.Zero, S.Building.Make(hull, cat.CoreType));
         for (int x = 1; x <= 3; x++) hull.Set(new S.Int3(x, 0, 0), S.Building.Make(hull, cat.Type("iron-plated")));
         hull.DirtyChunks.Clear();
-        Vessel ship = Vessel.Spawn(_game.Zone, hull, (site + new Vector3(0f, 2f, -9f)).ToNumerics(), 0f, landed: true);
+        // (On flat ground of its own: nine metres off the base's, a crystal world's ground stood too steep to stand by it.)
+        Vector3 berth = play.FlatSpot(site, 18f, span: 6f);
+        Vessel ship = Vessel.Spawn(_game.Zone, hull, (berth + new Vector3(0f, 2f, 0f)).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(120)) yield return x;
 
         foreach (int x in play.PaintGun()) yield return x;
