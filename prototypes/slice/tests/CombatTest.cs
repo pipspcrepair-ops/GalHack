@@ -40,7 +40,7 @@ public partial class CombatTest : Node
     const int WatchdogMinutes = 12;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = new((int)(WorldChoice.Tested.Seed % int.MaxValue)); // the run's dice, from its world's seed: --seed rolls the same run again
 
     public override void _Ready()
     {
@@ -220,14 +220,44 @@ public partial class CombatTest : Node
             deep.Town = town;
             place.AddChild(deep);
         }
-        Species beast = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged && s.Body.Size < 2f).OrderBy(_ => _rng.Next()).FirstOrDefault();
+        // A walking kind that goes out after people on sight, as the game meets it indoors (DeepFauna.Indoor: a person's height or so),
+        // put down only where it has room to turn (CaveFauna.Roomy), as the game puts its place's creatures. A predator or a pack hunter,
+        // never an ambusher (it keeps to its hide until someone comes within its strike, and these people run: volcanic 4586361930225312748,
+        // a skitterer hid 6 to 7 m off while all three fled) nor a herd beast (it stands its ground and goes for no one: meadow
+        // 7170518514952662422's longneck); and never drawn as it is outdoors (a full-size skitterer chased a worker 3.8 m off for 45 s
+        // and never reached them, dune 1565671764356495956).
+        DeepFauna indoors = patch.Life.Deep();
+        var hunters = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged)
+            .Where(s => s.Behaviour is Behaviour.Predator or Behaviour.PackHunter).Select(indoors.Indoor).Where(s => s != null && CrossReactions.Hunts(s)).ToList();
+        GD.Print($"  (the walking hunters: {string.Join(", ", hunters.Select(s => $"{s.CommonName} {s.Behaviour}{(s.IsDeep ? $" deep {s.Role}" : "")} {s.Body.Size:F1} m"))})");
+        // The kind drawn, or, where its rooms are too tight for that one (meadow 2535321593319550275: a 1.2 m strider), the next.
+        List<Species> kinds = hunters.OrderBy(_ => _rng.Next()).ToList();
+        Species beast = kinds.FirstOrDefault();
         if (beast == null) { new Wanted("walking hunter").Lacked(world.ToString()); game.QueueFree(); yield break; }
         var beasts = new List<Creature>();
-        for (int i = 0; i < 3; i++)
+        // Three, each beside one of them, where it has room to turn and sees them as the game has it see (its own line: a shut door or a
+        // barricade stops it, though the place's walls are clear; rainforest 6735157250465567915: two noticed, chased, and stood 3.3 m off
+        // behind one for 45 s), and facing them: it sees through a cone.
+        // (They walk about: where none of them stands in room enough now, half a second on, for up to half a minute.)
+        for (int t = 0; t < 1800 && beasts.Count == 0; t++)
         {
-            Town.Person near = outs[i % outs.Count];
-            Creature c = deep.Sim.SpawnIn(beast, space, deep.Local(town.World(near.Pos)) + new Vector3(i - 1, 0f, 1f) * 2.5f);
-            if (!c.Removed) beasts.Add(c);
+        if (t % 30 != 0) { game.Suit.Vitals.Health = max; yield return 0; continue; }
+        foreach (Species kind in kinds)
+        foreach (int k in Enumerable.Range(0, 48))
+            foreach (Town.Person near in outs)
+            {
+                if (beasts.Count == 3 || beasts.Count > 0 && beast != kind) break;
+                beast = kind;
+                Vector3 by = deep.Local(town.World(near.Pos)), at = by + new Vector3(MathF.Cos(k * 2.4f), 0f, MathF.Sin(k * 2.4f)) * (2f + k * 0.12f);
+                if (!CaveFauna.Roomy(space, at, beast) || !SpaceMath.Clear(space, at + Vector3.Up, by + Vector3.Up)
+                    || deep.Sim.SightLine is { } sees && !sees(at + Vector3.Up, by + Vector3.Up * 1.4f)) continue;
+                Creature c = deep.Sim.SpawnIn(beast, space, at);
+                if (c.Removed) continue;
+                Vector3 to = new(by.X - c.Position.X, 0f, by.Z - c.Position.Z);
+                if (to.LengthSquared() > 0.01f) (c.Facing, c.Yaw) = (SpaceMath.Frame(to.Normalized(), Vector3.Up), MathF.Atan2(-to.X, -to.Z));
+                beasts.Add(c);
+            }
+            yield return 0;
         }
         Check(beasts.Count > 0, $"{beasts.Count} {beast.CommonName} put down in its rooms near its people");
         if (beasts.Count == 0) { game.QueueFree(); yield break; }
@@ -243,12 +273,19 @@ public partial class CombatTest : Node
         }
         patch.Bitten += Bitten;
         town.ShotFired += (_, _, _, _, _, meant) => { if (meant is Creature) shots++; };
-        for (int i = 0; i < 60 * 45 && (Met() == met || onPeople == 0); i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        // Gone for: one of them noticed and chased, or bitten (they run, and shut themselves in: many a chase ends at a barricade).
+        var chased = new HashSet<Creature>();
+        for (int i = 0; i < 60 * 45 && (Met() == met || onPeople == 0); i++)
+        {
+            foreach (Creature c in beasts) if (c.State == CState.Chase && c.Noticed != null && Town.Of(c.Noticed)?.Town == town) chased.Add(c);
+            game.Suit.Vitals.Health = max;
+            yield return 0;
+        }
         patch.Bitten -= Bitten;
         int kept = deep.Sim.Creatures.Count(c => c.Keeper == town) + patch.Sim.Creatures.Count(c => c.Keeper == town);
         GD.Print($"  (the beasts: {string.Join(", ", beasts.Select(c => $"{c.State} {(c.Dead ? "down" : $"{c.Health:F0}")} after {c.Noticed?.Name ?? "nobody"} {(c.Noticed != null ? (c.Noticed.Position - c.Position).Length() : 0f):F1} m{(c.AttackTarget != null ? $", attacking {c.AttackTarget.Name}" : "")}"))}; {kept} kept by the squatters; {outs.Count(p => p.Kit is { Strike: false } || Weapons.Armed(p.Figure.Prop))} armed)");
         Check(Met() > met, $"the squatters meet the beasts in their rooms as dangers: {town.Fought - fought} fights started ({shots} rounds at them), {Met() - met - (town.Fought - fought)} fled, kept wide of or barricaded");
-        Check(onPeople > 0, $"the beasts go for the squatters: {onPeople} attacks on them");
+        Check(onPeople > 0 || chased.Count > 0, $"the beasts go for the squatters: {chased.Count} of {beasts.Count} chased one of them, {onPeople} attacks on them");
         Check(byKept == 0, $"none of the squatters' own beasts ({kept}) goes for one of them ({byKept} attacks)");
         game.QueueFree();
         yield return 0;

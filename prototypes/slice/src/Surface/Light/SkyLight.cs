@@ -164,7 +164,7 @@ public partial class SkyLight : Node
         if (!Zone.Arrived) return; // its world not yet arrived (its one readiness signal)
         if (_nowhere && _toShow == null) _toShow = Field; // drawn again: its sleeper's field as it stands
         Finish();
-        if (_turn < 1f) RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
+        if (_turn < 1f) GalHack.View.Render.Global(this, "sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
         if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
         EyeOpen += (Openness(eye) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
@@ -387,9 +387,6 @@ public partial class SkyLight : Node
 
     // ---- The shaders' copy ----------------------------------------------------------------------
 
-    /// <summary>The sky light whose two textures the shaders' "sky_field" and "sky_was" are bound to (the drawn world's).</summary>
-    static SkyLight _bound;
-
     /// <summary>
     /// A new field to the shaders. Its two textures stay bound where they are, and their texels change: the field shown before
     /// goes into "sky_was" (the light turns from it), the new one into "sky_field". A texture parameter set anew makes the
@@ -416,28 +413,20 @@ public partial class SkyLight : Node
             _was.Create(Image.Format.Rg8, W, H, SkyField.SizeY, false, _layers);
         }
         else _texture.Update(_layers);
-        if (_bound != this)
-        {
-            // Bound once, and again only when another world's light had them (a texture parameter set is costly: above).
-            RenderingServer.GlobalShaderParameterSet("sky_field", _texture.GetRid());
-            RenderingServer.GlobalShaderParameterSet("sky_was", _was.GetRid());
-            _bound = this;
-        }
-        RenderingServer.GlobalShaderParameterSet("sky_turn", _turn = _nowhere || first ? 1f : 0f); // (drawn again, it stands as it is)
+        // Offered as its world's: the view binds them while it is the world drawn, and again only when another world's were bound
+        // (a texture parameter set is costly: above).
+        GalHack.View.Render.Global(this, "sky_field", _texture.GetRid());
+        GalHack.View.Render.Global(this, "sky_was", _was.GetRid());
+        GalHack.View.Render.Global(this, "sky_turn", _turn = _nowhere || first ? 1f : 0f); // (drawn again, it stands as it is)
         _nowhere = false;
         Place(_at, _groundRect);
     }
 
-    public override void _ExitTree()
-    {
-        if (_bound == this) _bound = null; // (its textures go with it: the next world's light binds its own)
-    }
-
     void Place(Vector3 field, Vector4 ground)
     {
-        RenderingServer.GlobalShaderParameterSet("sky_field_min", field);
-        RenderingServer.GlobalShaderParameterSet("sky_was_min", _wasAt);
-        RenderingServer.GlobalShaderParameterSet("sky_ground_rect", ground);
+        GalHack.View.Render.Global(this, "sky_field_min", field);
+        GalHack.View.Render.Global(this, "sky_was_min", _wasAt);
+        GalHack.View.Render.Global(this, "sky_ground_rect", ground);
     }
 
     /// <summary>The land under the wider view, low-biased: only what is well under the ground reads as buried.</summary>
@@ -474,7 +463,7 @@ public partial class SkyLight : Node
         {
             _groundImage = Image.CreateFromData(GroundTexels, GroundTexels, false, Image.Format.Rf, bytes);
             _groundTexture = ImageTexture.CreateFromImage(_groundImage);
-            RenderingServer.GlobalShaderParameterSet("sky_ground", _groundTexture.GetRid());
+            GalHack.View.Render.Global(this, "sky_ground", _groundTexture.GetRid());
         }
         else
         {
@@ -482,7 +471,7 @@ public partial class SkyLight : Node
             _groundTexture.Update(_groundImage);
         }
         _groundRect = new Vector4(x0, z0, GroundTexels * GroundCell, GroundTexels * GroundCell);
-        if (!_nowhere) RenderingServer.GlobalShaderParameterSet("sky_ground_rect", _groundRect);
+        if (!_nowhere) GalHack.View.Render.Global(this, "sky_ground_rect", _groundRect);
     }
 
     // ---- Questions ------------------------------------------------------------------------------

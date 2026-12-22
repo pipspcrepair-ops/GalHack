@@ -385,7 +385,6 @@ public partial class Spaceflight : Node
         if (down) ReleaseSurface();
         string laid = Ms(watch);
         to.Visible = true;
-        if (down) to.Use();
         move();
         string moved = Ms(watch);
         Worlds.Settle(); // the world entered runs and the one left parks, as it was (the surface's sky still on screen: the seam lends it), unless a point stays on it
