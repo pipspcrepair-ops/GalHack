@@ -114,6 +114,8 @@ public sealed class OxygenRules
     public double BreathablePercent { get; set; }
     /// <summary>At or below this much oxygen, %, there is no breath at all (owner, 30 Nov: people survive on Everest; "Yes, gradual").</summary>
     public double FloorPercent { get; set; }
+    /// <summary>At or above this much oxygen, %, air breathed freely refills the suit at its full <see cref="RefillPerSecond"/>.</summary>
+    public double FullPercent { get; set; }
     public double RefillPerSecond { get; set; }
     public double WarnBelow { get; set; }
     public double HoldBreathSeconds { get; set; }
@@ -138,6 +140,14 @@ public sealed class OxygenRules
 
     /// <summary>The air is breathed freely: not short of breath at all.</summary>
     public bool FreelyBreathable(double oxygenPercent, bool toxic, double hardAir) => Shortness(oxygenPercent, toxic, hardAir) == 0;
+
+    /// <summary>
+    /// How fast the air around a suit refills it, 0 to 1 of <see cref="RefillPerSecond"/> (owner, 22 Dec: "it should replenish based on
+    /// air quality"): all of it at <see cref="FullPercent"/> and richer, falling evenly to none at <see cref="BreathablePercent"/>; none in
+    /// air that isn't breathed freely (thin, toxic, too hot or cold). One rule for a room's air and the world's.
+    /// </summary>
+    public double RefillShare(double oxygenPercent, bool toxic, double hardAir) =>
+        FreelyBreathable(oxygenPercent, toxic, hardAir) ? System.Math.Clamp((oxygenPercent - BreathablePercent) / (FullPercent - BreathablePercent), 0, 1) : 0;
 }
 
 public sealed class TemperatureRules
