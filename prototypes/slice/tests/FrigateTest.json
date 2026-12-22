@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3765.6, "craft": 45, "full": 4121.9, "liftEmpty": 2.855, "liftFull": 2.608, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3770.9, "craft": 45, "full": 4127.2, "liftEmpty": 2.851, "liftFull": 2.605, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},

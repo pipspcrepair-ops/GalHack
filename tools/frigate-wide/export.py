@@ -571,13 +571,15 @@ class Ship:
         for w in S.shows:
             if any(a % 90 for a, _ in w['groups']): gone.append(f"direction sign {w['key']}, {w['txt'].lower()}, deck {w['deck']}: the paint gun's arrow turns only by quarters: " + '; '.join(f"{a:+.0f} degrees to {', '.join(q)}" for a, q in w['groups'])); continue
             wide, n = max(1 + len(q) for _, q in w['groups']), len(w['groups'])
-            at = [(low, abs(2 * s + wide - 1), s) for low in (1, 2, 3) for s in range(1 - wide, 1)
-                  if all(self.free(spot(w, s + i, low + n - 1 - g), w['n']) for g, (_, q) in enumerate(w['groups']) for i in range(1 + len(q)))]
+            def rows(low, s):                                                      # where each row starts: in line, or as far in as a tile already on the wall pushes a shorter one
+                out = [next((o for o in range(wide - len(q)) if all(self.free(spot(w, s + o + i, low + n - 1 - g), w['n']) for i in range(1 + len(q)))), None) for g, (_, q) in enumerate(w['groups'])]
+                return None if None in out else out
+            at = [(sum(o > 0 for o in rows(low, s)), low, abs(2 * s + wide - 1), s) for low in (1, 2, 3) for s in range(1 - wide, 1) if rows(low, s)]
             if not at: gone.append(f"direction sign {w['key']}: no clear wall {wide} by {n} m"); continue
-            low, _, s = min(at)
+            _, low, _, s = min(at); inn = rows(low, s)
             for g, (a, q) in enumerate(w['groups']):
-                put(w, s, low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
-                for i, k in enumerate(q): put(w, s + 1 + i, low + n - 1 - g, k)
+                put(w, s + inn[g], low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
+                for i, k in enumerate(q): put(w, s + inn[g] + 1 + i, low + n - 1 - g, k)
         CHOICES.append(('signs and symbols painted on the walls the drawing gives them, in black (white on a dark wall): a stencil has one colour and is a metre across; drawn in their own colours, 0.6 to 0.8 m', 'sign', len(self.signed)))
         if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
         for g in gone: NOTES.append('NOT BUILT, sign: ' + g)
