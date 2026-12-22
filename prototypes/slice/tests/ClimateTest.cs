@@ -338,7 +338,10 @@ public partial class ClimateTest : Node
         _game.Suit.Vitals.Normalise();
     }
 
-    /// <summary>Dry open ground out of every place, the nearest of a spiral round a point within 400 m (or the ground at the point).</summary>
+    /// <summary>
+    /// Dry open ground out of every place, the nearest of a spiral round a point within 400 m (or the ground at the point), however it
+    /// slopes: a spot to stand a sleeper on. A structure goes on <see cref="Playthrough.FlatSpot"/>, or a hillside runs through it.
+    /// </summary>
     public static Vector3 OpenGround(Game.Game game, Vector3 near)
     {
         SurfaceZone zone = game.Zone;
