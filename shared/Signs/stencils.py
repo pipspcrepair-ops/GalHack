@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 CELL, COLS, T, K = 128, 16, 256, 4      # a cell's pixels, cells a row, the drawings' own size, how much finer they are drawn first
-BAND, HIGH, BAR, BLOCK, GAP, TALL = 92, 72, 24, 64, 16, 66
+BAND, HIGH, BAR, BLOCK, GAP, TALL, ROOM = 92, 72, 24, 64, 16, 66, 240
 BROWSERS = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")]
 
 
@@ -34,12 +34,13 @@ def drawn(paint):
     return im.resize((CELL, CELL), Image.BOX)
 
 
-def marks(rect, n, top, tall, size=1.0):
-    widths = [BLOCK * size] * (n // 5) + [BAR * size] * (n % 5)
-    x = (T - sum(widths) - GAP * size * (len(widths) - 1)) / 2
+def marks(rect, n, top, tall, size=1.0, whole=False):
+    fit = (lambda w: round(w * size)) if whole else (lambda w: w * size)  # (whole units, as build_zones.py draws its tiles)
+    widths, gap = [fit(BLOCK)] * (n // 5) + [fit(BAR)] * (n % 5), fit(GAP)
+    x = (T - sum(widths) - gap * (len(widths) - 1)) / 2
     for w in widths:
         rect(x, top, w, tall)
-        x += w + GAP * size
+        x += w + gap
 
 
 def wide(n):
@@ -66,7 +67,7 @@ def deck(name):
             if wing == "white": rect(x + 16, low - 24, 32, 24, 0)
         if level != "main":
             up, n = level.startswith("up"), int(level.lstrip("updown"))
-            marks(rect, n, 14 if up else 176, TALL, min(1.0, 232 / wide(n)))  # (13 and 14 are wider than a tile: closed up)
+            marks(rect, n, 14 if up else 176, TALL, min(1.0, ROOM / wide(n)), whole=True)  # (13 and 14 are wider than a tile: drawn narrower)
     return drawn(paint)
 
 
