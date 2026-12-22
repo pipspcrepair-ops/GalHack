@@ -101,6 +101,8 @@ public sealed class DeviceDraws
     }
 
     readonly Dictionary<Int3, DeviceLook> _stand = new();
+    /// <summary>Lights switched on and still warming up, by anchor: the lamp clock when each came on (<see cref="LightSettings.WarmUp"/>).</summary>
+    readonly Dictionary<Int3, double> _warm = new();
     readonly Dictionary<Int3, Moving> _own = new();
     readonly Pages _solid, _glass;
     readonly Node3D _under;
@@ -124,6 +126,12 @@ public sealed class DeviceDraws
     public IReadOnlyDictionary<Int3, Moving> Own => _own;
     public IEnumerable<GeometryInstance3D> Nodes => _solid.Nodes.Concat(_glass.Nodes).Concat(_own.Values.SelectMany(m => m.Nodes));
 
+    /// <summary>The lights here switched on and warming up: when each came on (the lamp clock). Drawn again once it is over, without it.</summary>
+    public IReadOnlyDictionary<Int3, double> Warm => _warm;
+
+    /// <summary>A moment of the lamp clock this long ago, whichever side of the hour it fell.</summary>
+    public static double Since(double then) => (BlockMaterials.LampClock - then + 3600.0) % 3600.0;
+
     /// <summary>
     /// Works out what changes for these devices to be the ones that stand here (any thread; <see cref="Show"/> then draws it): the faces of
     /// each that is new or looks otherwise than it did.
@@ -133,16 +141,26 @@ public sealed class DeviceDraws
     {
         var now = new HashSet<Int3>(devices.Count);
         var come = new List<(DeviceLook Look, Int3 At)>();
+        double clock = BlockMaterials.LampClock;
         foreach (var (look, at) in devices)
         {
             now.Add(at);
-            if (!_stand.TryGetValue(at, out DeviceLook was) || was != look) come.Add((look, at));
+            bool had = _stand.TryGetValue(at, out DeviceLook was);
+            // A light that was out and is on again warms up; one whose warm-up is over is drawn again without it.
+            if (had && was.Dark && !look.Dark && look.Type.IsLight) _warm[at] = clock;
+            else if (_warm.TryGetValue(at, out double from) && (look.Dark || was != look || Since(from) > LightSettings.WarmUp))
+            {
+                _warm.Remove(at);
+                if (was == look) { come.Add((look, at)); continue; }
+            }
+            if (!had || was != look) come.Add((look, at));
         }
+        foreach (Int3 at in _warm.Keys.Where(at => !now.Contains(at)).ToList()) _warm.Remove(at);
         List<Int3> gone = _stand.Keys.Where(at => !now.Contains(at)).Concat(come.Where(c => _stand.ContainsKey(c.At)).Select(c => c.At)).ToList();
         if (gone.Count == 0 && come.Count == 0) return;
 
         var stood = new ChunkMeshData[come.Count];
-        void Stand(int i) => (stood[i] = new ChunkMeshData()).Add(DeviceMesh.Of(come[i].Look), come[i].At, _cell);
+        void Stand(int i) => (stood[i] = new ChunkMeshData()).Add(DeviceMesh.Of(come[i].Look), come[i].At, _cell, _warm.TryGetValue(come[i].At, out double from) ? from : null);
         if (each != null) each(come.Count, Stand);
         else for (int i = 0; i < come.Count; i++) Stand(i);
 

@@ -10,7 +10,7 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// The force field check's and views' room: a hollow iron plated box on a base (8 x 6 x 6 cells),
+/// The force field check's and views' room: a hollow iron plated box on a base, or as a landed ship's hull (8 x 6 x 6 cells),
 /// a 4 x 3 opening in its front wall (-z), a 1 x 2 door in its east wall (+x), its core, a
 /// generator and a container with its fuel inside. Its floor sits a little proud of the ground, so the sleeper walks in.
 /// </summary>
@@ -28,10 +28,10 @@ public sealed class FieldRig
     /// <summary>The same, structure frame, metres.</summary>
     public N.Vector3 Local(float x, float y, float z) => new N.Vector3(x, y, z) * Cell;
 
-    public static FieldRig Build(Game.Game game, Vector3 ground)
+    public static FieldRig Build(Game.Game game, Vector3 ground, bool ship = false)
     {
         Catalogue cat = game.Zone.Data.Catalogue;
-        var s = new Structure(cat) { Name = "Field room", Mode = CoreMode.Base };
+        var s = new Structure(cat) { Name = ship ? "Field ship" : "Field room", Mode = ship ? CoreMode.Flight : CoreMode.Base };
         Block wall = Building.Make(s, cat.Type("iron-plated"));
         for (int x = 0; x <= 7; x++)
             for (int y = 0; y <= 5; y++)
@@ -52,8 +52,10 @@ public sealed class FieldRig
         s.Set(new Int3(5, 1, 3), Building.Make(s, cat.Type("container-t1"))); // core storage, for the generator's fuel
         s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.SpawnBase(game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
-        foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
+        Vessel v = ship ? Vessel.Spawn(game.Zone, s, (ground + Vector3.Up * 0.6f * s.Grid.CellSize).ToNumerics(), 0f, landed: true) : Vessel.SpawnBase(game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
+        // Its blocks' ground, and the room's own and the step before its opening: a hillside came up through the floor (canyon 7436752002688525889). The step keeps the ground under it, or it is a trench nobody climbs out of.
+        if (!ship)
+            for (int x = 0; x <= 7; x++) for (int z = -1; z <= 5; z++) for (int y = z < 0 ? 1 : 0; y <= 5; y++) v.ClearGround(new Int3(x, y, z));
         v.Storage.Add("biofuel", 40);
         return new FieldRig { Room = v };
     }

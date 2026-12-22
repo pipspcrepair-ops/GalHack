@@ -9,7 +9,7 @@ using SInt3 = GalHack.Structures.Int3;
 namespace Slice.Surface;
 
 /// <summary>
-/// The same flood as <see cref="SkyField"/>, in a structure's own grid, read by its blocks' shader (<see cref="Light"/>): a
+/// The same daylight as <see cref="SkyField"/> (<see cref="DayFlood"/>), in a structure's own grid, read by its blocks' shader (<see cref="Light"/>): a
 /// vessel moves, and carries its dark inside with it, on the ground or in orbit. Light enters from
 /// the box round the structure, from the top and the sides, never from under it: a room whose
 /// floor is the ground (walls set straight on the dirt) mustn't fill from below. An open door lets it in, till it starts to shut;
@@ -20,9 +20,10 @@ public sealed class StructureSky
     const int MaxCells = 1 << 23;
 
     SInt3 _min, _size;
-    byte[] _open = Array.Empty<byte>();
+    /// <summary>The most daylight through each cell (<see cref="DayFlood.Most"/>), what the shader gets of it (<see cref="DayFlood.Shown"/>, four bytes a cell), and 255 in its air, 0 in what stops light.</summary>
+    byte[] _open = Array.Empty<byte>(), _shown = Array.Empty<byte>(), _air = Array.Empty<byte>();
     float _cell = 1f;
-    Godot.Collections.Array<Image> _layers;
+    Godot.Collections.Array<Image> _now, _was, _airs;
 
     static int Index(int x, int y, int z, SInt3 size) => (y * size.Z + z) * size.X + x;
 
@@ -54,77 +55,82 @@ public sealed class StructureSky
         var size = new SInt3(hi.X - lo.X + 3, hi.Y - lo.Y + 2, hi.Z - lo.Z + 3);
         if ((long)size.X * size.Y * size.Z > MaxCells) return this;
         var sky = new StructureSky { _min = min, _size = size, _cell = s.CellSize };
-        var open = new byte[size.X * size.Y * size.Z];
-        var solid = new bool[open.Length];
-        foreach (SInt3 p in Stopping(s)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z, size)] = true;
-        var queue = new Queue<int>();
+        int count = size.X * size.Y * size.Z, layer = size.X * size.Z;
+        var solid = new byte[count];
+        var sky0 = new byte[count];
+        foreach (SInt3 p in Stopping(s)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z, size)] = 1;
         for (int y = 0; y < size.Y; y++)
         for (int z = 0; z < size.Z; z++)
         for (int x = 0; x < size.X; x++)
+            if (y == size.Y - 1 || x == 0 || z == 0 || x == size.X - 1 || z == size.Z - 1) sky0[Index(x, y, z, size)] = 1;
+        var day = new DayFlood();
+        day.Run(size.X, size.Y, size.Z, s.CellSize, solid, sky0);
+        var open = new byte[count];
+        var shown = new byte[count * 4];
+        var air = new byte[count];
+        for (int i = 0; i < count; i++)
         {
-            if (y != size.Y - 1 && x != 0 && z != 0 && x != size.X - 1 && z != size.Z - 1) continue;
-            int i = Index(x, y, z, size);
-            open[i] = 255;
-            queue.Enqueue(i);
+            open[i] = day.Most(i);
+            day.Shown(i, shown, i * 4);
+            air[i] = (byte)(solid[i] != 0 ? 0 : 255);
         }
-        int step = Math.Max(1, (int)(255f * s.CellSize / SkyField.Reach)), layer = size.X * size.Z;
-        while (queue.Count > 0)
-        {
-            int i = queue.Dequeue(), left = open[i] - step;
-            if (left <= 0) continue;
-            int x = i % size.X, z = i / size.X % size.Z, y = i / layer;
-            if (x > 0) Spread(i - 1, left);
-            if (x < size.X - 1) Spread(i + 1, left);
-            if (z > 0) Spread(i - size.X, left);
-            if (z < size.Z - 1) Spread(i + size.X, left);
-            if (y > 0) Spread(i - layer, left);
-            if (y < size.Y - 1) Spread(i + layer, left);
-        }
-        void Spread(int n, int level)
-        {
-            if (solid[n] || open[n] >= level) return;
-            open[n] = (byte)level;
-            queue.Enqueue(n);
-        }
-        if (min == _min && size == _size && open.AsSpan().SequenceEqual(_open)) return this;
-        sky._open = open;
-        // As the shader reads it: a layer a level up, the first one open (no light is stopped under the structure, so none is missing there).
-        // Beside each cell's light, what it was in the one before (past its box, the open sky), to turn from.
-        sky._layers = new();
-        var level = new byte[layer * 4];
-        Array.Fill(level, (byte)255);
+        if (min == _min && size == _size && shown.AsSpan().SequenceEqual(_shown) && air.AsSpan().SequenceEqual(_air)) return this;
+        (sky._open, sky._shown, sky._air) = (open, shown, air);
+        // As the shader reads it: a layer a level up, the first one open (no light is stopped under the structure, so none is
+        // missing there). Beside it what it was before (past its box, the open sky), to turn from, and the air now and then.
+        (sky._now, sky._was, sky._airs) = (new(), new(), new());
+        var now = new byte[layer * 4];
+        var was = new byte[layer * 4];
+        var airs = new byte[layer * 2];
         for (int y = -1; y < size.Y; y++)
         {
-            for (int i = 0; y >= 0 && i < layer; i++)
+            for (int i = 0; i < layer; i++)
             {
-                byte now = open[y * layer + i], was = _open.Length == 0 ? now : Was(min.X + i % size.X, min.Y + y, min.Z + i / size.X);
-                level[i * 4] = now;
-                level[i * 4 + 1] = (byte)(now == 0 ? 0 : 255); // a solid cell says nothing about the air beside it
-                level[i * 4 + 2] = was;
-                level[i * 4 + 3] = (byte)(was == 0 ? 0 : 255);
+                int cell = y * layer + i;
+                if (y < 0) { Open(now, i); Open(was, i); airs[i * 2] = airs[i * 2 + 1] = 255; continue; }
+                Buffer.BlockCopy(shown, cell * 4, now, i * 4, 4);
+                airs[i * 2] = air[cell];
+                if (_shown.Length == 0) { Buffer.BlockCopy(shown, cell * 4, was, i * 4, 4); airs[i * 2 + 1] = air[cell]; }
+                else airs[i * 2 + 1] = Was(min.X + i % size.X, min.Y + y, min.Z + i / size.X, was, i * 4);
             }
-            sky._layers.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rgba8, level));
+            sky._now.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rgba8, now));
+            sky._was.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rgba8, was));
+            sky._airs.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rg8, airs));
         }
         return sky;
     }
 
-    byte Was(int x, int y, int z)
+    /// <summary>Open sky, as the shader reads it: lit full from every way.</summary>
+    static void Open(byte[] to, int at) => (to[at], to[at + 1], to[at + 2], to[at + 3]) = (255, 128, 128, 128);
+
+    /// <summary>What this one showed at a cell (open sky past its box) into <paramref name="to"/>, and whether it was air there.</summary>
+    byte Was(int x, int y, int z, byte[] to, int at)
     {
         (x, y, z) = (x - _min.X, y - _min.Y, z - _min.Z);
-        return (uint)x < (uint)_size.X && (uint)y < (uint)_size.Y && (uint)z < (uint)_size.Z ? _open[Index(x, y, z, _size)] : (byte)255;
+        if ((uint)x >= (uint)_size.X || (uint)y >= (uint)_size.Y || (uint)z >= (uint)_size.Z) { Open(to, at); return 255; }
+        int i = Index(x, y, z, _size);
+        Buffer.BlockCopy(_shown, i * 4, to, at, 4);
+        return _air[i];
     }
 
     /// <summary>The light in it, given to its blocks' material (<see cref="BlockMaterials.OwnOpaque"/>): how dark a face is there is what <see cref="DarkAt"/> says half a cell out from it. False if it had it already.</summary>
     public bool Light(ShaderMaterial blocks)
     {
-        if (_layers == null) return false;
+        if (_now == null) return false;
         var field = new ImageTexture3D();
-        field.Create(Image.Format.Rgba8, _size.X, _size.Z, _size.Y + 1, false, _layers);
+        field.Create(Image.Format.Rgba8, _size.X, _size.Z, _size.Y + 1, false, _now);
+        var was = new ImageTexture3D();
+        was.Create(Image.Format.Rgba8, _size.X, _size.Z, _size.Y + 1, false, _was);
+        var air = new ImageTexture3D();
+        air.Create(Image.Format.Rg8, _size.X, _size.Z, _size.Y + 1, false, _airs);
         blocks.SetShaderParameter("dark_field", field);
+        blocks.SetShaderParameter("dark_was", was);
+        blocks.SetShaderParameter("dark_air", air);
+        blocks.SetShaderParameter("dark_on", 1f);
         blocks.SetShaderParameter("dark_min", new Vector3(_min.X, _min.Y - 1, _min.Z));
         blocks.SetShaderParameter("dark_size", new Vector3(_size.X, _size.Y + 1, _size.Z));
         blocks.SetShaderParameter("dark_cell", _cell);
-        _layers = null;
+        (_now, _was, _airs) = (null, null, null);
         return true;
     }
 

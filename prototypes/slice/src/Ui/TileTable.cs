@@ -8,8 +8,11 @@ using Palette = DiegeticUi.Theme.Palette;
 
 namespace Slice.Ui;
 
-/// <summary>One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals.</summary>
-public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal);
+/// <summary>
+/// One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals; and whether it is picked
+/// beside the table's own pick (a window's frame beside its shape).
+/// </summary>
+public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal, bool Also = false);
 
 /// <summary>A page of tiles: one family (a shape family, a door's sizes).</summary>
 public sealed record TilePage(string Name, IReadOnlyList<Tile> Tiles);
@@ -123,7 +126,7 @@ public partial class TileTable : MenuPanel
         {
             Tile t = tiles[i];
             var r = new Rect2(left + i % cols * (Side + Gap), area.Position.Y + TilesY + i / cols * (Side + Gap), Side, Side);
-            bool lit = t.Id == _picked;
+            bool lit = t.Id == _picked || t.Also;
             if (g.Button($"tile:{t.Id}", r, "", C.Accent2, lit: lit))
             {
                 _picked = t.Id;

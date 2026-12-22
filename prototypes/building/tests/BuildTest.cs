@@ -60,6 +60,7 @@ public partial class BuildTest : Node
         Run("Navigation", TestNav);
         Run("Navigation on shapes", TestNavShapes);
         Run("Meshing performance", TestMeshing);
+        Run("Windows", TestWindows);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
         DeviceTests();

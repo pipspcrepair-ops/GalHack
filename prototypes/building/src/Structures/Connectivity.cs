@@ -225,6 +225,10 @@ public static class Connectivity
             s.SetRecord(p, default); // moved, not lost: what it holds goes with it, never let go here
             s.Clear(p);
         }
+        // The holes shot in what glass went, or was beside it, go with it; those of what stays, stay.
+        foreach (var (p, was) in s.ShatteredCells) wreck.Remember(p, was);
+        wreck.ForgetLone();
+        s.ForgetLone();
         return wreck;
     }
 

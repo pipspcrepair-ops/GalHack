@@ -34,7 +34,9 @@ namespace Slice.Tests;
 /// door holds the air while the room is powered; power off, neither field holds. Taking an emitter
 /// down takes the field down, the component coming back. The sheet meets its emitters' outer edges
 /// (and a door's sheet its frame) within a millimetre. The sleeper walks through an emitter; a shot
-/// meets it, and one shot until it breaks destroys all four and the field for good.
+/// meets it, and one shot until it breaks destroys all four and the field for good. Every emitter style, picked on the tile
+/// table and drawn by hand on a base and on a ship, stands in all four corners and holds the air while its field is up, and
+/// lets it out while it is down; its light runs along its own sides to the field.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/ForceFieldTest.tscn
 /// </summary>
@@ -301,6 +303,7 @@ public partial class ForceFieldTest : Node
         _game.Fields.TimeScale = 1f;
         Check(s.Fields.Count == 0 && Enumerable.Range(0, 4).All(i => !s.Has(f.Corner(i))) && !rig.Sealed(), "nothing grows back after its timer: it takes a new component");
 
+        foreach (int x in Styles(play, T1, rules, v)) yield return x;
         foreach (int x in Swings(play.FlatSpot(_game.Start, 90f, span: 24f))) yield return x;
     }
 
@@ -340,6 +343,7 @@ public partial class ForceFieldTest : Node
         void Gap(float g, string what) { if (MathF.Abs(g) > MathF.Abs(worst.gap)) worst = (g, what); }
 
         int sizes = 0;
+        foreach (BlockType look in emitter.Styles)
         foreach (int axis in new[] { 2, 0, 1 })
         foreach (var (w, h) in new[] { (rules.MinSide, rules.MinSide), (4, 3), (7, 2), (2, 9), (rules.MaxSide, rules.MaxSide) })
         {
@@ -351,13 +355,13 @@ public partial class ForceFieldTest : Node
             for (int i = 0; i < 4; i++)
             {
                 Block b = Building.Make(s, emitter, null, f.CornerRot(i));
-                foreach (Part p in emitter.Parts)
+                foreach (Part p in look.Parts)
                 {
                     var (a, z) = Box(f.Corner(i), b, p.Min, p.Max);
                     (eLo, eHi) = (N.Vector3.Min(eLo, a), N.Vector3.Max(eHi, z));
                 }
             }
-            string at = $"{w} x {h} across {"xyz"[axis]}";
+            string at = $"{look.StyleName} emitters, {w} x {h} across {"xyz"[axis]}";
             foreach (int k in new[] { f.U, f.V })
             {
                 Gap(Geometry.Get(sheet.Lo, k) - Geometry.Get(eLo, k), $"{at}, {"xyz"[k]} low edge");
@@ -394,7 +398,7 @@ public partial class ForceFieldTest : Node
             }
             doors++;
         }
-        Check(sizes == 15 && doors >= 5 && MathF.Abs(worst.gap) <= Mm,
+        Check(sizes == 15 * emitter.StyleCount && doors >= 5 && MathF.Abs(worst.gap) <= Mm,
             $"flush: {sizes} field sizes and facings meet their emitters' outer edges, {doors} doors x 24 turns meet their frames, the worst {worst.gap * 1000f:F2} mm ({worst.what})");
         Check(rules.MinSide >= 2, $"a field is at least {rules.MinSide} x {rules.MinSide} (no 1 x 1: its four emitters would share one cell)");
     }
