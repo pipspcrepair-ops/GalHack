@@ -114,9 +114,7 @@ def rooms(LV, box):
     for i, (colour, own, over) in enumerate(((LV.BLUE, 'planter', 'shelf'), (LV.ORANGE, 'chest', 'screen'), (LV.YELLOW, 'armchair', 'shelf'), (LV.RED, 'shelf', 'screen'))):
         r = Room(f'Cabin {i + 1}'); out.append(r); z = box(r.name)[4]; mine = plain(colour); desk, head = (z, z + 2) if i == 1 else (z + 3, z)
         if i == 1:                                                                                                                    # cabin 2 sleeps at the other end
-            r.swap('bed', 26, 7, z); r.swap('seat', 26, 7, z + 2); r.swap('desk-1x1x1', 26, 7, z + 3); r.F('desk-1x1x1', 26, 7, z); r.F('bed', 26, 7, z + 2)
-        else: r.swap('seat', 26, 7, z + 2)
-        r.D('office-chair', 26, 7, z + 1 if i == 1 else z + 2, front='z-' if i == 1 else 'z+')                                            # (its front to the desk)
+            r.swap('bed', 26, 7, z); r.swap('seat', 26, 7, z + 2); r.swap('desk-1x1x1', 26, 7, z + 3); r.F('desk-1x1x1', 26, 7, z); r.F('seat', 26, 7, z + 1); r.F('bed', 26, 7, z + 2)
         r.F(over, 26, 8, desk, 'z-' if i == 3 else 'x-', mine if over == 'shelf' else None)                                               # (cabin 4's long wall is its window: its screen hangs on the bow wall)
         r.lamp((25, 8, desk), WARM, 'LOW', new=True, on='z+' if i == 1 else 'z-'); r.lamp((26, 9, head), WARM, 'LOW', new=True, on='x-')      # the desk's, and the bed's over its pillow
         r.eave([(26, 9, z + k) for k in range(4) if z + k != head and (i == 3 or z + k != desk)][:3 if i != 3 else 2], 'x+', mine); r.eave([(24, 9, z + k) for k in range(4)], 'x-', plain(LV.BONE))
@@ -126,6 +124,13 @@ def rooms(LV, box):
         else: r.F(own, 25, 7, z + 3 if i == 1 else z, 'z+' if own == 'shelf' else None, mine)
         for k in (1, 2): r.lamp((25, 9, z + k), WARM, 'LOW')
         r.see(24, 7, z + 1, (27, 7.8, z + 2.2))
+
+    # The observation lounge. Focus: the window, and the bench before it. Two armchairs are for looks (nobody can sit in a decoration); the bench's five places are the seats.
+    r = Room('Observation lounge'); out.append(r); teal = plain(LV.TEAL)
+    for z in (22, 24): r.swap('seat', -25, 7, z); r.D('armchair', -25, 7, z, front='x-', coat=teal)
+    r.D('floor-rug', -27, 7, 22, front='x-', coat=teal)
+    for x in (-26, -23): r.lamp((x, 9, 22), WARM)
+    r.see(-21, 7, 19, (-27, 8.0, 23))
 
     # The open bay. Focus: the craft on its outline, before the lit gallery. Work stands in one strip a metre deep along the back wall; the floor and every line stay clear.
     r = Room('Open bay'); out.append(r)

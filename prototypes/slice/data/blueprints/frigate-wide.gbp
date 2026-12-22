@@ -4623,6 +4623,7 @@ block -27..-22 7 -22 iron-plated paint=-,-,-,white,-,-
 block -21 7 -22 iron-plated paint=white,-,-,-,-,-
 block 20 7 -22 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -22 iron-plated paint=teal,orange,-,-,orange,-
+block 26 7 -22 seat
 block 27 7 -22 hardened-plated paint=yellow,teal,-,-,-,-
 block 28 7 -22 spotlight b rot=+y+x
 block -30 7 -21 hardened-plated paint=-,black,-,-,-,-
@@ -4681,6 +4682,7 @@ block -27..-22 7 -16 iron-plated paint=-,-,-,white,-,-
 block -21 7 -16 iron-plated paint=white,-,-,-,-,-
 block 20 7 -16 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -16 iron-plated paint=teal,orange,-,-,orange,-
+block 26 7 -16 seat
 block 27 7 -16 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -15 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 7 -15 iron-plated paint=-,-,-,white,-,-
@@ -4721,7 +4723,6 @@ block 25 7 -12 chest rot=+y+z paint=orange
 block 26 7 -12 bed
 block 27 7 -12 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -11 glass-plated
-block -25 7 -11 seat rot=+y-x
 block -23 7 -11 bench rot=+y-x
 block -22 7 -11 iron-plated paint=-,teal,7a4a2a,-,-,-
 block -21 7 -11 iron-plated paint=white,-,-,-,-,-
@@ -4740,9 +4741,9 @@ block 8 7 -10 ladder rot=+y-x
 block 9 7 -10 iron-plated paint=white,yellow,-,-,-,-
 block 20 7 -10 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -10 door-plain-1x2x1 rot=+y+x
+block 26 7 -10 seat rot=+y+z
 block 27 7 -10 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -9 hardened-plated paint=teal,yellow,-,-,-,-
-block -25 7 -9 seat rot=+y-x
 block -23 7 -9 bench rot=+y-x
 block -22 7 -9 iron-plated paint=-,teal,7a4a2a,-,-,-
 block -21 7 -9 iron-plated paint=white,-,-,-,-,-
@@ -4790,6 +4791,7 @@ block -26 7 -6 shelf
 block -25 7 -6 counter-2x1x1
 block -21 7 -6 door-plain-1x2x1 rot=+y+x
 block 23 7 -6 iron-plated paint=teal,orange,-,-,orange,-
+block 26 7 -6 seat
 block 27 7 -6 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -5 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 7 -5 iron-plated paint=-,-,-,-,-,teal
@@ -6080,8 +6082,8 @@ block 25 9 -10 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
 block 26 9 -10 base-block slope-2-low rot=-y-x paint=orange
 block 27 9 -10 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 9 -9 hardened-plated paint=bone,yellow,-,-,-,-
-block -26 9 -9 light rot=+z-y
-block -23 9 -9 light rot=+z-y
+block -26 9 -9 light rot=+z-y light=ffcf8f:steady:0.5:0
+block -23 9 -9 light rot=+z-y light=ffcf8f:steady:0.5:0
 block -21 9 -9 iron-plated paint=white,bone,-,-,-,-
 block 5 9 -9 iron-plated paint=orange,white,-,-,-,-
 block 9 9 -9 iron-plated paint=white,orange,-,-,-,-
@@ -9957,14 +9959,13 @@ deco canister-cart 12 2 -9
 deco tool-rack -19 3 -9 on=-z
 deco tool-rack -17 3 -9 on=-z
 deco floor-rug 24 7 -22 turn=90 paint=red
-deco office-chair 26 7 -22
 deco floor-rug 24 7 -16 turn=90 paint=yellow
-deco office-chair 26 7 -16
 deco armchair 25 7 -14 paint=yellow
+deco armchair -25 7 -11 turn=90 paint=teal
 deco floor-rug 24 7 -11 turn=90 paint=orange
-deco office-chair 26 7 -10 turn=180
+deco floor-rug -27 7 -10 turn=90 paint=teal
+deco armchair -25 7 -9 turn=90 paint=teal
 deco floor-rug 24 7 -6 turn=90 paint=blue
-deco office-chair 26 7 -6
 deco notice-board 7 7 0
 deco junction-box 6 14 -19 on=+x
 deco junction-box 4 15 -35 on=+z

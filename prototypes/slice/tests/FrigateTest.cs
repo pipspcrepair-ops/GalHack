@@ -245,6 +245,14 @@ public partial class FrigateTest : FocusScene
             _game.FixedCamera = new Transform3D(Basis.LookingAt(way, Vector3.Up), From() + way * 6f); // STAGING: the view, turned where the turret can see
             for (int t = 0; t < 60 * 8 && Off(way) > 0.03f; t++) yield return 0;
             Check(Off(way) < 0.06f, $"and from it the {s.TypeOf(s.Get(gun)).Id} at {gun} turns onto what they look at ({before:F2} rad off, {Off(way):F2} after)");
+            int was = _game.Arms.MountedFired;
+            for (int t = 0; t < 60; t++)
+            {
+                (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (true, t == 0);
+                yield return 0;
+            }
+            _game.Controls.Primary = false;
+            Check(_game.Arms.MountedFired > was, $"and fires on their trigger ({_game.Arms.MountedFired - was} rounds in a second)");
             _game.FixedCamera = null;
             _v.Bar.Picked.Clear();
             _game.Survivor.StandUp();
@@ -262,7 +270,7 @@ public partial class FrigateTest : FocusScene
             _game.Controls.Hold(Key.Space);
             for (int t = 0; t < 60 * 20 && Height() < ground + 5f; t++) yield return 0;
             _game.Controls.Hold(Key.Space, false);
-            string said = $"in the pilot's chair, {(first ? "taken before" : "taken after")} the gunners sat in theirs, a sleeper {(Height() >= ground + 5f ? "lifts the ship 5 m" : $"doesn't fly it ({Height() - ground:F2} m up in 20 s)")} ({holds})";
+            string said = $"{(first ? "the pilot sits down first, then the gunners: in the pilot's chair" : "the gunners sit down first, then the pilot: in the pilot's chair")} a sleeper {(Height() >= ground + 5f ? "lifts the ship 5 m" : $"doesn't fly it ({Height() - ground:F2} m up in 20 s)")} ({holds})";
             if (first) Check(sat && Height() >= ground + 5f, said);
             else GD.Print($"  (measured: {said})");
             foreach (int x in _drive.Wait(120)) yield return x;
