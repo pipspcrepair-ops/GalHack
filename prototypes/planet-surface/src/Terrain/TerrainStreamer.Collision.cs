@@ -393,6 +393,7 @@ public partial class TerrainStreamer
         (c.Cx, c.Cz) = to;
         _live[to] = c;
         PlaceColumn(c);
+        c.Ground.ForceUpdateTransform(); // it collides there at once, not from the scene's next flush: what moves on this tick has it underfoot
         PlaceSolids(c);
     }
 
