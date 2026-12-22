@@ -5,9 +5,10 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
 ## 0. When design starts
 
 - **Not before every component is ready** (owner, 14 Dec: "Look, we can't start making ship designs until all the components for them are ready."). No craft is designed until every device it carries is built and working.
+  - **The frigate's design has started** (owner, 22 Dec: "I don't see why any of this would block designing a blueprint frigate."): the work below runs beside it and holds nothing up.
   - **Still to build (22 Dec):** the three window frame styles, daylight cast into rooms, and the wedge and outward-curving force field emitters (T7.34, queue item 5), the designer's. **Merged 21 Dec:** shield bubbles (F32), the gunner's seat for one sleeper (F40), turrets that aim and fire (F58 slice 3), the galley and advanced replicators feeding you (F36), the docking sign and sound (F70), refrigeration that keeps food (F33, F36), a live creature in a carcass being hit (T4.1), and the bubbles as the owner settled them (F32). **Merged 22 Dec:** the warp drives told apart by their wind-up, with no in-system reach (T7.34), each ship weapon's rhythm and spread and spent rounds (F58), and Life Support at a sixth (T7.34). All of it comes before the first blueprint (owner, 20 Dec: "Before we can build a frigate, all the components that going into one should be complete and functional. That's the road we've been going down.").
   - **Who builds them:** the procgen designer (owner, 14 Dec: "Get designer working on them, since they're needed for it to do its fucking job.").
-- **One design at a time, the hardest first** (owner, 20 Dec: "This will be reviews on a case by case base. The first blueprint design should be the most complex - an armed and loaded frigate/carrier."). Each craft goes through the owner's two gates on its own before the next one starts.
+- **One design at a time, the hardest first** (owner, 20 Dec: "This will be reviews on a case by case base. The first blueprint design should be the most complex - an armed and loaded frigate/carrier."). Each craft goes through the owner's three gates on its own before the next one starts.
 - **Hand-made** (owner, 12 Dec). The stock set is designed by hand in the Designer, not rolled by a generator. Each craft is still built from shared rules and parts.
 - **All open to the player** (owner, 14 Dec: "Just have all the blueprints available to the player, dude. If they can build them, they'd have the things required to do so."). There is no tech-stage gate; the only gate is having the devices and materials.
 
@@ -21,7 +22,7 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
   - **Sources:** floorplan-refs/09-empyrion-ship-plans.md, the asset viewer, empyrion-refs and ship-forms.md.
   - **Style:** DESIGN's chunky, asymmetric Foss-style hulls, heavy industrial detail, oversized engines and bold livery.
   - **Form first:** shaped blocks, never a plain box.
-- **Two owner gates:**
+- **Three owner gates:**
   - 2D floor plans, every deck and a side cut, before anything in 3D (owner, 22 Dec);
   - greyed silhouettes, before any detail;
   - a detail and livery sheet, before the merge.
