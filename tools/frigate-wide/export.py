@@ -307,8 +307,8 @@ class Ship:
         self.blocks, self.fields, self.paints = {}, [], {}
         self.levels = levels
         self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.coats()
-        if signs: raise SystemExit('signs and floor lines: the named stencils are not on this tree yet (proto/painted-signs)')
-        CHOICES.append(('signs, direction signs and floor lines are off until the named stencils merge (proto/painted-signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
+        if signs: self.lines(); self.signs()
+        else: CHOICES.append(('signs, direction signs and floor lines are off (--signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
         if not levels: CHOICES.append(('lamp brightness is off until its setting merges (proto/daylit); every lamp is at today\'s one level', 'off', len(m.lamps)))
 
     def game(self, c): return int(c[0]), int(c[1]), int(self.core[4] - c[2])
@@ -524,13 +524,78 @@ class Ship:
                 for f, w in (('+x', (1, 0, 0)), ('-x', (-1, 0, 0))):
                     if tuple(np.array(b['cell']) + w) not in self.by: out[(b['cell'], f)] = plain
 
+    # ---- signs and floor lines: a stencil on a block's face, a metre across and one flat colour, over the coat that face has
+    def stencil(self, c, face, name, colour, turn=0):
+        b = self.by[c]; base, ac, pat = b['paint'][face][:3]
+        if pat != self.m.LV.NONE: raise SystemExit(f'{name} at {c}: a face has one second colour, and its pattern has it')
+        b['paint'][face] = (base, tuple(colour), pat, name, turn % 4)
+
+    def lines(self):
+        """The joined floor lines. On a floor the picture's right is starboard and its top is the bow, so a quarter turn clockwise runs starboard, stern, port, bow."""
+        m, LN = self.m, self.m.LN; ROUND = [(1, 0), (0, -1), (-1, 0), (0, 1)]
+        SHAPE = {frozenset((0, 2)): ('cobalt_main', 0), frozenset((1, 3)): ('cobalt_main', 1), frozenset(range(4)): ('line_cross', 0)}
+        for k in range(4):
+            SHAPE[frozenset((k, (k + 1) % 4))] = ('line_corner', k); SHAPE[frozenset((k, (k + 1) % 4, (k + 2) % 4))] = ('line_t', k); SHAPE[frozenset((k,))] = ('cobalt_main', k % 2)
+        self.laid = {}; hazard = []; ends = 0
+        for deck in sorted(m.sig.fy):
+            for (x, z), (col, e) in LN.ways(deck).items():
+                c = (x, m.sig.fy[deck] - 1, z); arrow = isinstance(e, tuple)
+                name, turn = ('arrow', ROUND.index(e)) if arrow else SHAPE[frozenset(ROUND.index(w) for w in e)]
+                if self.by[c]['paint']['+y'][2] != m.LV.NONE: hazard.append((c, 'arrow' if arrow else 'line', '%02x%02x%02x' % tuple(col))); continue
+                ends += not arrow and len(e) == 1; self.stencil(c, '+y', name, col, turn); self.laid[c] = name
+        CHOICES.append(('floor lines, each block\'s mark a stencil in its department\'s colour', 'line', len(self.laid)))
+        if ends: CHOICES.append(('a line\'s loose end runs to its block\'s edge (drawn to its middle)', 'line', ends))
+        if hazard: CHOICES.append(('NOT BUILT, a floor mark on hazard paint: a face has one second colour, so it keeps the drawn hazard paint and the line stops a block short', 'line', hazard))
+
+    def free(self, c, n):
+        """A wall's face a sign can go on: whole, painted and unpatterned, not glass, with open air before it."""
+        b = self.by.get(c); face = closest(np.array((n[0], 0, n[1])) * FLIP); front = (c[0] + n[0], c[1], c[2] + n[1])
+        full = b and not b['form'] and b['type'] != PLATING[5] and (c, face) not in self.signed
+        if not full or self.m.has(self.m.body, front) or front in self.stood: return None
+        q = b['paint'].get(face); return face if q and q[2] == self.m.LV.NONE else None
+
+    def signs(self):
+        """Each sign on the wall and the spot signs.py gives it, a face a symbol, side by side as drawn or one over another where the wall is too narrow."""
+        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] for c in cells(d['b'])}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
+        along = lambda n: (-n[1], n[0])                                       # to the right of whoever reads it
+        def spot(w, i, row): a = along(w['n']); return (w['c'][0] + a[0] * i, S.fy[w['deck']] + row, w['c'][1] + a[1] * i)
+        def put(w, i, row, name, turn=0):
+            c = spot(w, i, row); face = self.free(c, w['n']); ink = LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE
+            self.stencil(c, face, name, ink, turn); self.signed[(c, face)] = name
+        for t in S.tiles:
+            sym = t['sym'] or ([f"count_{t['num']}"] if t['num'] else [f"{WING[t['deck']]}_" + (f"up{t['mark']}" if t['mark'] else 'main')]); n = len(sym)
+            rows = (2, 3) if t['over'] else (1, 2); say = f"{t['of']}, deck {t['deck']}, {'+'.join(sym)} at {t['c']}"
+            runs = sorted((abs(2 * s + n - 1), -s, r, s) for r in rows for s in range(1 - n, 1) if all(self.free(spot(t, s + i, r), t['n']) for i in range(n)))
+            runs.sort(key=lambda q: (q[2], q[:2]))
+            if runs: _, _, r, s = runs[0]; [put(t, s + i, r, q) for i, q in enumerate(sym)]; continue
+            high = next((k for k in range(n, 0, -1) if all(self.free(spot(t, 0, 1 + i), t['n']) for i in range(k))), 0) if not t['over'] else 0
+            for i, q in enumerate(sym[:high]): put(t, 0, high - i, q)
+            if high: up.append(say)
+            if high < n: gone.append(say + (f": no room for {'+'.join(sym[high:])}" if high else ': ' + ('nothing over the doorway to paint' if t['over'] else 'a door stands against that face')))
+        for w in S.shows:
+            if any(a % 90 for a, _ in w['groups']): gone.append(f"direction sign {w['key']}, {w['txt'].lower()}, deck {w['deck']}: the paint gun's arrow turns only by quarters: " + '; '.join(f"{a:+.0f} degrees to {', '.join(q)}" for a, q in w['groups'])); continue
+            wide, n = max(1 + len(q) for _, q in w['groups']), len(w['groups'])
+            at = [(low, abs(2 * s + wide - 1), s) for low in (1, 2, 3) for s in range(1 - wide, 1)
+                  if all(self.free(spot(w, s + i, low + n - 1 - g), w['n']) for g, (_, q) in enumerate(w['groups']) for i in range(1 + len(q)))]
+            if not at: gone.append(f"direction sign {w['key']}: no clear wall {wide} by {n} m"); continue
+            low, _, s = min(at)
+            for g, (a, q) in enumerate(w['groups']):
+                put(w, s, low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
+                for i, k in enumerate(q): put(w, s + 1 + i, low + n - 1 - g, k)
+        CHOICES.append(('signs and symbols painted on the walls the drawing gives them, in black (white on a dark wall): a stencil has one colour and is a metre across; drawn in their own colours, 0.6 to 0.8 m', 'sign', len(self.signed)))
+        if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
+        for g in gone: NOTES.append('NOT BUILT, sign: ' + g)
+
     # ---- the text
     def paint_name(self, coat):
-        base, accent, pat = coat; LV = self.m.LV
+        base, accent, pat, sign, turn = (*coat, None, 0)[:5] if len(coat) == 3 else coat; LV = self.m.LV
         kinds = {LV.NONE: '', LV.STRIPE: 'stripes', LV.CHEV: 'chevrons', LV.CHECK: 'checker', LV.HAZ: 'hazard'}
         hx = lambda c: '%02x%02x%02x' % tuple(int(v) for v in c)
         nm = lambda c: self.names.get(tuple(c), hx(c))
         key = nm(base) if not kinds[pat] else f'{nm(base)}-{nm(accent)}-{kinds[pat]}'
+        if sign:                                                              # (its colour is the second one: a face with a sign has no pattern)
+            key += f'-{sign}' + (f'-{turn}' if turn else '') + f'-{nm(accent)}'
+            if key not in self.paints: self.paints[key] = f'paint {key} base={hx(base)}' + ('' if hx(accent) == '2b2d42' else f' accent={hx(accent)}') + f' stencil={sign}' + (f':{turn * 90}' if turn else '')
         if key not in self.paints: self.paints[key] = f'paint {key} base={hx(base)}' + ('' if not kinds[pat] or hx(accent) == '2b2d42' else f' accent={hx(accent)}') + (f' pattern={kinds[pat]}' if kinds[pat] else '')
         return key
 
@@ -559,6 +624,22 @@ class Ship:
         return '\n'.join(out) + '\n'
 
 
+def told(s):
+    """What the game's own test holds the built ship against (FrigateTest.json): the drawn rooms in the blueprint's cells, and the drawing's sums."""
+    import json, plan
+    m, cat = s.m, s.cat; PL = m.PL; V = np.zeros(m.best.shape)
+    for k in set(m.best[m.body].tolist()): V[m.best == k] = PL.vol(k)
+    blocks = float((np.array(PL.W)[m.P] * V * m.body).sum()); dev = sum(cat[d['id']].get('mass', 0) for d in m.s.dev)
+    # the ramp and the doors, which its sums leave out: half a block for each column's slope pair
+    more = sum(cat[b['type']].get('mass', 0) for b in s.blocks.values() if b['src'] == 'door') + sum(np.array(PL.W)[OUTER] * {'slope-2-high': .75, 'slope-2-low': .25}.get(b['form'], 1) for b in s.blocks.values() if b['src'] == 'ramp')
+    empty = blocks + dev + more; hold = sum(cat[d['id']].get('storage', 0) for d in m.s.dev if d['id'].startswith('container')); craft = 45
+    up = sum(cat[d['id']]['thrust'] for d in m.s.dev if d['id'].startswith('thruster') and d['face'] == 'y-'); q = plan.sheet(m.s, 0); full = empty + craft + hold * .001
+    fig = dict(empty=round(empty, 1), craft=craft, full=round(full, 1), liftEmpty=round(up / empty / 9.81, 3), liftFull=round(up / full / 9.81, 3), cargo=hold, powerMW=round(q['genMW'], 2), bankMW=round(q['bank'], 2))
+    box = lambda b: [b[0], b[1] - 1, b[2], b[3] - 1, s.core[4] - b[5] + 1, s.core[4] - b[4]]
+    rooms = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "rooms": [\n' + rooms + '\n  ]\n}\n'
+
+
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.
 # Written by tools/frigate-wide/export.py from the designer's drawn model; run it again rather than edit this. check.py proves it.
 '''
@@ -568,12 +649,16 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('--model', default='F:/Galhack test/frigate/scripts-10m')
     a.add_argument('--out', default=os.path.join(REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp'))
-    a.add_argument('--signs', action='store_true', help='the signs and floor lines (proto/painted-signs)')
-    a.add_argument('--levels', action='store_true', help='each lamp at its drawn brightness (proto/daylit)')
+    a.add_argument('--signs', action='store_true', help='the signs and floor lines')
+    a.add_argument('--levels', action='store_true', help='each lamp at its drawn brightness')
+    a.add_argument('--test', help='where to write what the game\'s test holds it against (prototypes/slice/tests/FrigateTest.json)')
     a = a.parse_args()
+    if a.test: a.test = os.path.abspath(a.test)
     out = os.path.abspath(a.out)
     m = Model(a.model); s = Ship(m, a.signs, a.levels); t = ABOUT + s.text()
     with open(out, 'w', encoding='utf-8', newline='\n') as f: f.write(t)
+    if a.test:
+        with open(os.path.abspath(a.test), 'w', encoding='utf-8', newline='\n') as f: f.write(told(s))
     from collections import Counter
     n = Counter(b['src'] for b in s.blocks.values())
     print(f'{out}\n{len(s.blocks)} blocks: ' + ', '.join(f'{v} {k}' for k, v in n.items()) + f'; {len(s.paints)} paints, {len(t.splitlines())} lines')

@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using Godot;
+using PhysicsSandbox.Bridges;
+using Slice.Construction;
+using Slice.Game;
+using Slice.Vessels;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The open bay frigate (T7.39) out of its blueprint and set down whole on flat ground by Creative's PLACE: no block refused, its field over the
+/// bay's mouth, every drawn room airtight, its weight, lift, power and cargo beside the drawing's, and flown empty and with every hold full.
+///
+/// The drawn rooms and figures are FrigateTest.json, written by tools/frigate-wide/export.py with the blueprint.
+/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/FrigateTest.tscn
+/// (-Window -Extra '--shots=dir': pictures from every side and in every room, in daylight, and no flight)
+/// </summary>
+public partial class FrigateTest : FocusScene
+{
+    protected override double WatchdogMinutes => 25;
+
+    sealed record Drawn(string Name, int Deck, int[] Box);
+    sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
+    sealed record Drawing(Figures Figures, List<Drawn> Rooms);
+
+    const float G = 9.81f;
+    readonly string _shots = Arg("shots");
+    Game.Game _game;
+    Driver _drive;
+    Drawing _drawn;
+    Vessel _v;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        _drawn = JsonSerializer.Deserialize<Drawing>(File.ReadAllText(ProjectSettings.GlobalizePath("res://tests/FrigateTest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var cat = GameData.Shared.Catalogue;
+        string text = File.ReadAllText(GameData.Own("data/blueprints/frigate-wide.gbp"));
+        Structure plan = Blueprint.Load(text, cat, out List<string> errors);
+        if (!Check(plan != null && errors.Count == 0, $"the blueprint loads, no block refused{(errors.Count > 0 ? $": {errors.Count}, {string.Join("; ", errors.Take(6))}" : $" ({plan?.BlockCount} blocks)")}")) yield break;
+        string saved = Blueprint.Save(plan), again = Blueprint.Save(Blueprint.Load(saved, cat, out _));
+        Check(saved == again && saved.Contains("\nfield "), "saved, loaded and saved again it is the same file, its field in it");
+        plan.DirtyChunks.Clear();
+
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        Harness.Spare(_game, "the subject is the ship");
+        Quiet(_game);
+        _game.Mode = GameMode.Creative;
+        string why = null;
+        foreach (int x in new Playthrough(_game).PlaceWhole(TestRows.Ours(plan), (v, refused) => (_v, why) = (v, refused))) yield return x;
+        if (!Check(_v != null, $"set down whole by Creative's PLACE{(_v == null ? $": {why}" : "")}")) yield break;
+        float placed = _v.Body.Position.Y;
+        _v.Controller?.Wake(_v.Body);
+        foreach (int x in _drive.Wait(300)) yield return x;
+        float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.Rotation).Y, -1f, 1f)));
+        Check(_v.Structure.BlockCount == plan.BlockCount && placed - _v.Body.Position.Y < 0.5f && tilt < 3f,
+            $"it stands where it was set down, whole ({_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+        float keel = At(0, _v.Structure.Bounds().Item1.Y, 0).Y - 0.5f;
+        var feet = Enumerable.Range(-20, 40).Select(x => At(x, -1.5f, -31)).Select(p => p.Y - _game.Zone.Grounds.Top(p.X, p.Z)).ToList();
+        GD.Print($"  (measured: the ramp's foot {feet.Min():F2} to {feet.Max():F2} m over the ground before it, drawn 0.4; its lowest block {keel:F2})");
+
+        _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
+        _v.Power.ChargeMJ = _v.Power.CapacityMJ;
+        foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (int x in Air()) yield return x;
+        Weigh("empty", _drawn.Figures.Empty, _drawn.Figures.LiftEmpty);
+        if (_shots != null) { foreach (int x in Pictures()) yield return x; yield break; }
+
+        _game.Mode = GameMode.Survival;
+        foreach (int x in Flight("empty")) yield return x;
+        // STAGING: every hold filled to the brim, with the densest thing told as a storage unit is weighed (a kilogram each).
+        var steel = _game.Zone.Data.Items.Item("iron-plate");
+        int n = _v.Storage.Add(steel.Id, (int)(_v.Storage.FreeSu / steel.VolumeSu));
+        foreach (int x in _drive.Wait(30)) yield return x;
+        GD.Print($"  (set-up: {n} {steel.Id} put in its holds: {_v.Storage.UsedSu:F0} of {_v.Storage.CapacitySu:F0} SU)");
+        Weigh("with every hold full", _drawn.Figures.Full - _drawn.Figures.Craft, _drawn.Figures.LiftFull * _drawn.Figures.Full / (_drawn.Figures.Full - _drawn.Figures.Craft));
+        foreach (int x in Flight("with every hold full")) yield return x;
+    }
+
+    /// <summary>A point given in the blueprint's cells (cell middles on whole numbers), in the world.</summary>
+    Vector3 At(float x, float y, float z) => _v.ToWorld(new N.Vector3(x, y, z) * _v.Structure.Grid.CellSize);
+
+    // ---- Air -----------------------------------------------------------------------------------------
+
+    static IEnumerable<Int3> Cells(int[] b)
+    {
+        for (int x = b[0]; x <= b[1]; x++) for (int y = b[2]; y <= b[3]; y++) for (int z = b[4]; z <= b[5]; z++) yield return new Int3(x, y, z);
+    }
+
+    /// <summary>The drawn rooms with any of their open cells in no sealed room.</summary>
+    List<string> Leaking()
+    {
+        RoomReport r = _v.Rooms;
+        return _drawn.Rooms.Where(d => Cells(d.Box).Any(c => !_v.Structure.TryGetBlock(c, out _, out _) && r.At(c) is not { Sealed: true })).Select(d => d.Name).ToList();
+    }
+
+    IEnumerable<int> Air()
+    {
+        ForceField f = _v.Structure.Fields.SingleOrDefault();
+        for (int i = 0; i < 600 && f is { Holding: false }; i++) yield return 0;
+        int emitters = f == null ? 0 : Enumerable.Range(0, 4).Count(i => _v.Structure.TryGetBlock(f.Corner(i), out _, out Block b) && _v.Structure.TypeOf(b).Function == "field-emitter");
+        if (!Check(f is { Holding: true } && f.Width * f.Height == 400 && emitters == 4, $"its field stands over the bay's mouth ({f?.Width} by {f?.Height}, {f?.Tier}, strength {f?.Strength:F0}, holding {f?.Holding}, {emitters} emitters in its corners)")) yield break;
+        var leak = Leaking();
+        Check(leak.Count == 0, $"with the field on all {_drawn.Rooms.Count} rooms hold their air{Said(leak)}");
+        int inside = _v.Rooms.Sealed.Sum(r => r.Cells.Count);
+        Check(_v.AirLevel >= 1 - 1e-9, $"its life support airs them in full ({_v.LifeSupportAir:F0} m³ for {inside} m³ sealed, air {_v.AirLevel:P0})");
+        _game.Fields.TimeScale = 0f; // STAGING: no regrowth while it is looked at
+        ForceFields.Hit(_v, f, 1e9f);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        leak = Leaking();
+        Check(!f.Holding && leak.SequenceEqual(new[] { "Open bay" }), $"with the field down only the bay loses its air{Said(leak)}");
+        _game.Fields.TimeScale = 1f;
+        for (int i = 0; i < 60 * 90 && !f.Holding; i++) yield return 0;
+        Check(f.Holding && Leaking().Count == 0, $"the field grows back and the bay holds its air again ({f.Strength:F0})");
+    }
+
+    static string Said(List<string> l) => l.Count == 0 ? "" : $" (leaking: {string.Join(", ", l)})";
+
+    // ---- Figures -------------------------------------------------------------------------------------
+
+    void Weigh(string how, double mass, double lift)
+    {
+        Figures d = _drawn.Figures;
+        StructureStats st = StructureStats.Compute(_v.Structure);
+        double g = _v.Stats.UpwardThrust / (_v.Stats.Mass * G);
+        double cargo = _v.Storage.UsedSu * _v.Structure.Catalogue.CargoMassPerSu;
+        GD.Print($"FIGURES {how}: {_v.Stats.Mass:F1} t ({cargo:F1} t of it in its holds), drawn {mass:F1}; lift {g:F2} g, drawn {lift:F2}; body {_v.Body.Mass / 1000f:F1} t; "
+            + $"holds {_v.Storage.CapacitySu:F0} SU, drawn {d.Cargo:F0}; generators {st.PowerOut:F1} MW, drawn {d.PowerMW:F1}; bank {st.BankMW:F1} MW, drawn {d.BankMW:F1}; hover at 1 g {st.HoverMW(CoreMode.Flight, G):F1} MW; "
+            + $"forward {_v.Stats.Accel(ShipHandling.Handling.Direction.Forward):F1} m/s², brakes {_v.Stats.Accel(ShipHandling.Handling.Direction.Back):F1}, turns {_v.Stats.TurnRate:F1}°/s; here {_v.Stats.PlanetGravity:F2} m/s²");
+        bool near(double a, double b, double by) => Math.Abs(a - b) <= by;
+        Check(near(_v.Stats.Mass - (how == "empty" ? cargo : 0), mass, 2) && near(g * (how == "empty" ? _v.Stats.Mass / (_v.Stats.Mass - cargo) : 1), lift, 0.015) && near(_v.Storage.CapacitySu, d.Cargo, 1) && near(st.PowerOut, d.PowerMW, 0.5) && near(st.BankMW, d.BankMW, 0.5),
+            $"{how} it weighs, lifts, powers and carries what the drawing says");
+    }
+
+    // ---- Flight --------------------------------------------------------------------------------------
+
+    float Height() => _v.Body.Position.Y - _game.Zone.Grounds.Natural(_v.Body.Position.X, _v.Body.Position.Z);
+
+    /// <summary>Under the game's own keys: up 60 m (over the trees), hands off, a second of W and a stop, back over its spot and down.</summary>
+    IEnumerable<int> Flight(string how)
+    {
+        Controls c = _game.Controls;
+        _v.Power.ChargeMJ = _v.Power.CapacityMJ;
+        if (!Check(_game.Survivor.Sit(_v), $"{how}: a sleeper sits in its command chair")) yield break;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        int blocks = _v.Structure.BlockCount;
+        float hull = _v.Body.Integrity, ground = Height(), was = 0f, best = 0f;
+        Vector3 start = _v.Body.Position.ToGodot();
+        double charge = _v.Power.ChargeMJ;
+        c.Hold(Key.Space);
+        int t = 0;
+        for (; t < 1800 && Height() < ground + 60f; t++)
+        {
+            if (t % 15 == 0) (best, was) = (MathF.Max(best, (_v.Body.Velocity.Y - was) * 4f), _v.Body.Velocity.Y);
+            yield return 0;
+        }
+        c.Hold(Key.Space, false);
+        Check(Height() >= ground + 60f, $"{how}: it lifts off and climbs 60 m in {t / 60f:F1} s (at most {best:F1} m/s², so {(best + _v.Stats.PlanetGravity) / G:F2} g of lift used; {_v.Controller?.ConsoleMessage})");
+        for (t = 0; t < 900 && MathF.Abs(_v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
+        float held = Height();
+        foreach (int x in _drive.Wait(300)) yield return x;
+        Check(MathF.Abs(Height() - held) < 1f && _v.GravityHolds, $"{how}: hands off it hovers ({Height() - held:+0.00;-0.00} m in 5 s), its gravity on; bank {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ, from {charge:F0}, supply {_v.Power.Supply:P0}");
+        c.Hold(Key.W);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        c.Hold(Key.W, false);
+        float fast = _v.Body.Velocity.Length();
+        for (t = 0; t < 1800 && _v.Body.Velocity.Length() > 1f; t++) yield return 0;
+        Check(fast > 5f && t < 1800 && _v.Structure.BlockCount == blocks, $"{how}: it flies forward to {fast:F0} m/s in a second and stops {t / 60f:F1} s after letting go, whole");
+        var pilot = new Pilot(_game, _drive);
+        for (t = 0; t < 60 * 90; t++)
+        {
+            Vector3 p = _v.Body.Position.ToGodot();
+            if (new Vector2(p.X - start.X, p.Z - start.Z).Length() < 1.5f && _v.Body.Velocity.Length() < 0.5f) break;
+            pilot.Creep(_v, start, true);
+            yield return 0;
+        }
+        c.ReleaseAll();
+        var heights = new Queue<float>();
+        for (t = 0; t < 150 * 60 && !_v.Controller.Frozen; t++)
+        {
+            float agl = Height() - ground;
+            heights.Enqueue(agl);
+            float wanted = agl > 25f ? -6f : agl > 6f ? -2.5f : -1f, vy = heights.Count > 30 ? (agl - heights.Dequeue()) * 2f : wanted;
+            bool down = heights.Count >= 30 && MathF.Abs(vy) < 0.2f;
+            c.Hold(Key.Ctrl, !down && _v.Body.Velocity.Y > wanted + 0.5f);
+            c.Hold(Key.Space, !down && _v.Body.Velocity.Y < 2f * wanted - 1f);
+            yield return 0;
+        }
+        c.ReleaseAll();
+        Check(_v.Controller.Frozen && MathX.Up(_v.Body.Rotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
+            $"{how}: it lands on its legs and settles upright, whole (up {MathX.Up(_v.Body.Rotation).Y:F3}, {Height() - ground:+0.00;-0.00} m against where it stood, {_v.Structure.BlockCount} of {blocks} blocks, hull {_v.Body.Integrity:F0} of {hull:F0})");
+        _game.Survivor.StandUp();
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    // ---- Pictures ------------------------------------------------------------------------------------
+
+    IEnumerable<int> Pictures()
+    {
+        Directory.CreateDirectory(_shots);
+        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        _game.ClockScale = 0;
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        _game.Visor.Visible = false;
+        var (lo, hi) = _v.Structure.Bounds();
+        Vector3 mid = At((lo.X + hi.X) / 2f, 8f, (lo.Z + hi.Z) / 2f);
+        Vector3 Way(float x, float y, float z) => (_v.Body.Rotation.ToBasis() * new Vector3(x, y, z)).Normalized();
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(mid.X + 55f, mid.Z + 55f) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(180)) yield return x;
+        // The bow is -z: named for where the camera is.
+        foreach (var (name, way, off) in new[] {
+            ("01-front", Way(0f, 0.16f, -1f), 78f), ("02-front-starboard", Way(0.75f, 0.42f, -1f), 84f), ("03-starboard", Way(1f, 0.16f, 0f), 80f), ("04-back-starboard", Way(0.75f, 0.42f, 1f), 84f),
+            ("05-back", Way(0f, 0.16f, 1f), 78f), ("06-back-port", Way(-0.75f, 0.42f, 1f), 84f), ("07-port", Way(-1f, 0.16f, 0f), 80f), ("08-front-port", Way(-0.75f, 0.42f, -1f), 84f), ("09-above", Way(0f, 1f, 0.001f), 92f) })
+        {
+            Vector3 eye = mid + way * off, up = way.Y > 0.98f ? Way(0f, 0f, -1f) : Vector3.Up;
+            if (up == Vector3.Up) eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.7f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, up), eye);
+            foreach (int x in _drive.Wait(40)) yield return x;
+            Save(name);
+        }
+        _game.FixedCamera = null;
+        // Inside: a sleeper stands in the corner of each room that sees the most of it, and looks across it.
+        int k = 10;
+        foreach (Drawn d in _drawn.Rooms)
+        {
+            var (stand, look) = Corner(d.Box);
+            _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, d.Box[2] - 0.45f, stand.Z));
+            foreach (int x in _drive.Wait(20)) yield return x;
+            foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 60)) yield return x;
+            Save($"{k++}-deck{d.Deck}-{d.Name.ToLowerInvariant().Replace(' ', '-')}");
+        }
+        Check(k == 10 + _drawn.Rooms.Count, $"pictures of {k - 10} rooms and 9 sides in {_shots}");
+    }
+
+    /// <summary>The open floor cell of a room a standing sleeper sees most of its open cells from, and the middle of what they see there.</summary>
+    (Vector3 Stand, Vector3 Look) Corner(int[] b)
+    {
+        Structure s = _v.Structure;
+        bool Free(Int3 c) => !s.TryGetBlock(c, out _, out _);
+        bool Sees(Vector3 a, Vector3 z)
+        {
+            int n = (int)MathF.Ceiling(a.DistanceTo(z) * 3f);
+            for (int i = 1; i < n; i++) { Vector3 p = a.Lerp(z, i / (float)n); if (!Free(new Int3(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y), Mathf.RoundToInt(p.Z)))) return false; }
+            return true;
+        }
+        var open = Cells(b).Where(Free).ToList();
+        var marks = open.Where((_, i) => i % Math.Max(1, open.Count / 400) == 0).Select(c => new Vector3(c.X, c.Y, c.Z)).ToList();
+        (Vector3, Vector3) best = default;
+        float most = -1f;
+        foreach (Int3 c in open.Where(c => c.Y == b[2] && Free(new Int3(c.X, c.Y + 1, c.Z))))
+        {
+            Vector3 eye = new(c.X, c.Y + 1.15f, c.Z);
+            var seen = marks.Where(m => m.DistanceTo(eye) > 1f && Sees(eye, m)).ToList();
+            if (seen.Count == 0) continue;
+            Vector3 look = seen.Aggregate(Vector3.Zero, (a, m) => a + m) / seen.Count;
+            look.Y = MathF.Min(look.Y, eye.Y - 0.1f);
+            float score = seen.Count(m => (m - eye).AngleTo(look - eye) < 0.75f) + 0.02f * eye.DistanceTo(look);
+            if (score > most) (most, best) = (score, (new Vector3(c.X, c.Y, c.Z), look));
+        }
+        return best;
+    }
+
+    void Save(string name)
+    {
+        string file = Path.Combine(_shots, name + ".png");
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(file) == Error.Ok ? $"SHOT {file}" : $"could not save {file}");
+    }
+}

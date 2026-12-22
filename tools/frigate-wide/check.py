@@ -181,7 +181,7 @@ def main():
     def coat(c, face):
         n = hull[c]['paint'][X.FACES.index(face)]
         if n == '-': return None
-        p = paints[n]; k = pat[p.get('pattern')]; return rgb(p['base']), (rgb(p.get('accent', '2b2d42')) if k else None), k
+        p = paints[n]; k = pat[p.get('pattern')] if 'stencil' not in p else m.LV.NONE; return rgb(p['base']), (rgb(p.get('accent', '2b2d42')) if k else None), k
     skip = {m.LI.CA.WALL, m.LI.CA.CUT, m.LI.CA.FLOOR, (150, 156, 163)}
     def sides(D, deck):
         for i, c in enumerate(D['at']):
@@ -203,6 +203,48 @@ def main():
     lone = [k for k in known if k[0] not in {(p[-1][0], next(r['b'][2] for r in s.rooms if r['deck'] == d) - 1, p[-1][1]) for d, _, w, p in m.LN.R if w.startswith('main hold')}]
     split = [k for k in lone if m.scene and int(m.best[m.idx(k[0])]) != 255]
     row('every painted side of both drawings has its colour and pattern', len(lone) == len(split) and len(split) <= 8, f"outside {tot['outside'] - wrong['outside']} of {tot['outside']} triangles, inside {tot['inside'] - wrong['inside']} of {tot['inside']}; the arrow's block, and {len(split)} bevels two drawn colours meet on: {sorted(split)}")
+    # signs and floor lines: every stencil in the file against the drawing, by what the game's own mask of it looks like where it lies
+    marks = {(c, X.FACES[i]): paints[n]['stencil'] for c, b in hull.items() for i, n in enumerate(b['paint']) if n != '-' and 'stencil' in paints[n]}
+    if marks:
+        from PIL import Image
+        src = open(os.path.join(X.REPO, 'prototypes/building/src/Structures/Stencils.cs'), encoding='utf-8-sig').read(); import re
+        known = re.search(r'Signs = @"(.*?)"', src, re.S).group(1).split(); known += [f'count_{i}' for i in range(1, 15)] + re.search(r'Joins = "(.*?)"', src).group(1).split()
+        for w in re.search(r'Wings = "(.*?)"', src).group(1).split(): known += [f'{w}_main'] + [f'{w}_{v}{i}' for v in ('up', 'down') for i in range(1, 15)]
+        sheet = np.array(Image.open(os.path.join(X.REPO, 'shared/Signs/stencils.png')).convert('L')); px = sheet.shape[1] // 16
+        def mask(s): n, q = (s.split(':') + ['0'])[:2]; i = known.index(n); return np.rot90(sheet[i // 16 * px:i // 16 * px + px, i % 16 * px:i % 16 * px + px] > 127, -int(q) // 90)       # clockwise
+        poor, none, near, drawn = [], [], [], set()
+        for k, fy in m.sig.fy.items():
+            for org, du, dv, tex, _ in m.LN.joined(k):                         # du: which way the picture's right lies; the floor's own picture has its right to starboard, its top to the bow
+                mid = org + du / 2 + dv / 2; c = (int(np.floor(mid[0])), fy - 1, int(np.floor(mid[2]))); drawn.add((c, '+y'))
+                got = marks.get((c, '+y')); q = coat(c, '+y')
+                if got is None: (none if q[2] == m.LV.HAZ else poor).append((c, 'no mark')); continue
+                a_ = tex[..., 3] > 127; a_ = np.rot90(a_, {(1, 0): 0, (0, -1): -1, (-1, 0): 2, (0, 1): 1}[(int(round(du[0])), int(round(du[2])))]); b_ = mask(got)
+                a_ = np.array(Image.fromarray(a_).resize((px, px))); miss_ = (a_ & ~b_).sum() / a_.sum(); more = (b_ & ~a_).sum() / a_.sum()
+                n = paints[hull[c]['paint'][2]]
+                if miss_ > .08 or more > .08 and not (more < 1 and got.startswith('cobalt_main')) or rgb(n.get('accent', '2b2d42')) != tuple(int(v) for v in tex[0, 0, :3]): poor.append((c, got, round(float(miss_), 2), round(float(more), 2)))
+                near += [c] if more > .08 else []
+        floor_ = [k for k in marks if k[1] == '+y']
+        row('every floor mark where the joined lines are drawn, its picture, way and colour', not poor and set(floor_) <= drawn, f'{len(floor_)} of {len(drawn)}; {len(near)} loose ends run on to the edge; on hazard paint, none: {[c for c, _ in none]} {poor[:4]}')
+        # the walls: read each row from the left, as whoever stands before it does
+        wall = {k: v for k, v in marks.items() if k[1] != '+y'}; left_ = dict(wall); seen_, lost = 0, []
+        def at(w, i, y): n = w['n']; return (w['c'][0] - n[1] * i, y, w['c'][1] + n[0] * i), X.closest(np.array((n[0], 0, n[1])) * X.FLIP)
+        def find(w, want, rows):
+            for y in rows:
+                for i in range(-len(want), len(want)):
+                    ks = [at(w, i + j, y) for j in range(len(want))]
+                    if all(left_.get(k) == v for k, v in zip(ks, want)) and any(k[0][::2] == tuple(w['c']) for k in ks): return ks
+        for t in m.sig.tiles:
+            fy = m.sig.fy[t['deck']]; want = t['sym'] or [f"count_{t['num']}"] if t['sym'] or t['num'] else [{1: 'cobalt', 2: 'yellow', 3: 'white'}[t['deck']] + (f"_up{t['mark']}" if t['mark'] else '_main')]
+            ks = find(t, want, range(fy + 1, fy + 4)) or [k for j in range(3) for k in (find(t, [v], [fy + j + 1]) for v in want) if k for k in k]
+            for k in ks: left_.pop(k, None)
+            seen_ += len(ks) == len(want); lost += [] if len(ks) == len(want) else [(t['of'], t['deck'], len(want) - len(ks))]
+        WAY_ = {0: 'arrow:270', 90: 'arrow', -90: 'arrow:180', 180: 'arrow:90'}; shown = []
+        for w in m.sig.shows:
+            fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + list(q), range(fy + 1, fy + 6)) for a, q in w['groups']]
+            if all(got) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
+        blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
+        row('every wall sign one of the drawing\'s, on its wall, none behind a door or a device', not left_ and not blind, f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
+        stores = {t['of'] for t in m.sig.tiles} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', len(stores) == 4 and 'ready_room' in wall.values(), str(sorted(stores)))
     # the ramp's top: each drawn mark on the blocks under it, the plain grey on the rest
     n0 = len(m.scene['at']); marks, plain = {}, set()
     for x0, x1, z0, z1, _ in s.ramps:
