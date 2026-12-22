@@ -153,9 +153,12 @@ public sealed partial class Vessel
     /// One of ours with nobody flying it (owner, 22 Dec): while a living sleeper is aboard it does what its flight mode does with the
     /// controls let go (assist off, it drifts on; on, it slows to a stop and holds; cruise keeps its speed); with none it slows to a stop
     /// and holds whatever its mode, for as long as it has power. A base still falling is brought to rest. Others' craft fly by their own pilots.
+    /// Its power gone in space, one of ours drifts on in any mode, flown or not, while a living sleeper is aboard and it has a chair left; its
+    /// last chair lost, or with none aboard, it slows gradually to a stop (owner, 4 Dec: else "a ship drifting off into deep space, forever").
     /// </summary>
     void LeftAlone()
     {
+        if (Flight != null) Flight.Drifts = !IsPlayers || Seat != null && SleeperAboard;
         if (Flight == null || Roles.Pilot != null || !IsPlayers) return;
         Flight.Input = !Unanchored && SleeperAboard ? ShipHandling.Handling.PilotInput.LetGo : ShipHandling.Handling.PilotInput.Station;
     }

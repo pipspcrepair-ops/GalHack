@@ -33,7 +33,7 @@
     "stopBelow": 0.05,
     "cruiseRate": 20,
     "deadBrake": 2,
-    "_note": "Flight assist brakes with the thrusters facing the right way, never weaker than minBrake (m/s²). The last part of every change eases out at easeRate (1/s), so stops are smooth. cruiseRate is how fast W/S change the cruise speed (m/s per s). deadBrake is how a ship with no power slows to a stop in space (m/s²). Assist only ever brakes: it never turns the ship, so a flying vessel keeps whatever attitude the pilot leaves it in."
+    "_note": "Flight assist brakes with the thrusters facing the right way, never weaker than minBrake (m/s²). The last part of every change eases out at easeRate (1/s), so stops are smooth. cruiseRate is how fast W/S change the cruise speed (m/s per s). deadBrake is how a ship with no power slows to a stop in space, its last chair lost or no living sleeper aboard (m/s²; with one aboard it drifts on). Assist only ever brakes: it never turns the ship, so a flying vessel keeps whatever attitude the pilot leaves it in."
   },
 
   "boost": {

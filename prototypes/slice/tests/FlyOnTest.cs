@@ -86,6 +86,7 @@ public partial class FlyOnTest : Node
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         foreach (int x in Modes("in space")) yield return x;
         foreach (int x in SteppedOff("in space")) yield return x;
+        foreach (int x in OutOfPower()) yield return x;
         foreach (int x in ChairShot("in space")) yield return x;
         foreach (int x in Dies("in space")) yield return x;
     }
@@ -124,6 +125,8 @@ public partial class FlyOnTest : Node
         _game.Controls.ReleaseAll();
         Vector3 at = _game.Survivor.WorldFeet;
         at = _game.InOrbit ? at + new Vector3(0f, 80f, 0f) : Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * High;
+        // Trees reach past where it flies (48 m, volcanic 4159202885477736902), and each craft starts where the last one ended.
+        if (!_game.InOrbit) GD.Print($"  (set-up: {Playthrough.Clearing(Zone, at, 150f)} trees and boulders felled round {at})");
         Vessel v = Craft(file, at, landed: false, fit);
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
         if (!_game.Survivor.Sit(v, chair?.Invoke(v))) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name}");
@@ -250,6 +253,51 @@ public partial class FlyOnTest : Node
                 $"{where}, {mode}: its power gone it holds no more: it {(_game.InOrbit ? "slows only gradually" : "falls")} ({v.Body.Velocity:F1} m/s 1.5 s after a push of 10 m/s)");
             foreach (int x in Done(v)) yield return x;
         }
+    }
+
+    /// <summary>Its power runs out in space with its sleeper aboard, up out of the chair: it drifts on in either mode; its power back, it does what its mode does again.</summary>
+    IEnumerable<int> OutOfPower()
+    {
+        GD.Print("-- in space: its power runs out, its sleeper aboard --");
+        foreach (string mode in Pilots.Take(2))
+        {
+            Vessel v = null;
+            foreach (int x in Flown("starter", s => v = s)) yield return x;
+            foreach (int x in Go(v, mode)) yield return x;
+            _game.Press(Key.F);
+            Dry(v);
+            foreach (int x in _drive.Wait(5)) yield return x;
+            if (v.Powered || _game.Survivor.Seated != null || !v.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: {mode}: it isn't out of power with its sleeper up out of the chair and aboard ({State(v)})");
+            N.Vector3 was = v.Body.Velocity;
+            foreach (int x in _drive.Wait(300)) yield return x;
+            Check(!v.Powered && was.Length() > 15f && N.Vector3.Distance(v.Body.Velocity, was) < 0.05f,
+                $"in space, {mode}: its power gone with its sleeper aboard, it drifts on ({was:F1} to {v.Body.Velocity:F1} m/s in 5 s; {State(v)})");
+            v.Storage.Add(v.Power.Rules.Fuels[^1].Id, 40); // STAGING: fuel put in its storage
+            int back = 0;
+            for (; back < 60 * 60 && !v.Powered; back++) yield return 0;
+            float then = N.Vector3.Distance(v.Body.Velocity, was);
+            foreach (int x in _drive.Wait(300)) yield return x;
+            Check(v.Powered && then < 1f && (mode == "assist off" ? N.Vector3.Distance(v.Body.Velocity, was) < 0.05f : v.Body.Velocity.Length() < 0.05f),
+                $"in space, {mode}: it drifts through the brownout, and its power back it {(mode == "assist off" ? "still drifts" : "slows to a stop and holds")} (back after {back / 60f:F1} s, {then:F2} m/s changed by then; {State(v)})");
+            foreach (int x in Done(v)) yield return x;
+        }
+        // The same with nobody left aboard: left drifting, its assist off, its sleeper stepped out beside it.
+        Vessel alone = null;
+        foreach (int x in Flown("starter", s => alone = s)) yield return x;
+        foreach (int x in Go(alone, "assist off")) yield return x;
+        Vector3 off = alone.Body.Position.ToGodot() + new Vector3(0f, 30f, 0f);
+        Dry(alone);
+        _game.Survivor.StandUp();
+        _game.Survivor.PlaceOutside(off.ToNumerics());
+        foreach (int x in _drive.Wait(5)) yield return x;
+        if (alone.Powered || alone.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: it isn't out of power with nobody aboard ({State(alone)})");
+        float went = alone.Body.Velocity.Length(), brake = alone.Flight.Tunables.Assist.DeadBrake;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        float after = alone.Body.Velocity.Length();
+        foreach (int x in _drive.Wait((int)(after / brake * 60f) + 60)) yield return x;
+        Check(went > 15f && after > went * 0.5f && after < went && alone.Body.Velocity.Length() < 0.05f && !alone.Powered,
+            $"in space, its power gone with nobody aboard, it slows gradually to a stop ({went:F1} m/s, {after:F1} a second on, {alone.Body.Velocity.Length():F2} after {went / brake + 1f:F0} s; {State(alone)})");
+        foreach (int x in Done(alone)) yield return x;
     }
 
     /// <summary>STAGING: no fuel left and its bank empty.</summary>
