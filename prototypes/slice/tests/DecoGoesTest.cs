@@ -23,7 +23,8 @@ namespace Slice.Tests;
 /// <summary>
 /// A deco goes with the block it stands on. A base's room high on a neck, a piece on its floor, its wall and its ceiling, is cut off by one
 /// shot through the neck: it falls with its pieces. The blocks such pieces stand on are shot out of another room: the pieces go with them,
-/// one beside them stays. And a block is taken away by hand with a piece on it. On a fresh random world.
+/// one beside them stays. A room with a force field over its open side is cut off the same way, whole, then again with the cut across the
+/// field: the field goes with the part that has all four of its corners, or is gone. And a block is taken away by hand with a piece on it. On a fresh random world.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/DecoGoesTest.tscn   (-Window -Extra '--shots=dir': before and after each)
 /// </summary>
@@ -45,6 +46,8 @@ public partial class DecoGoesTest : FocusScene
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in CutOff(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 20f))) yield return x;
+        foreach (bool whole in new[] { true, false })
+            foreach (int x in FieldCut(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 20f), whole)) yield return x;
         foreach (int x in ShotOut(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
     }
 
@@ -70,7 +73,7 @@ public partial class DecoGoesTest : FocusScene
         foreach (DecoPiece piece in Decor.Shared.Catalogue.Pieces.Where(p => p.Mount == mount && p.Cells is { X: 1, Z: 1, Y: <= 2 }).OrderBy(_ => Rolled.Next()))
         {
             var plan = _game.Builder.PlanDeco(v, piece, target, place, 0);
-            if (plan.Why != null || v.AddDeco(piece.Id, place, plan.Yaw, plan.Cells, plan.Local) is not { } d) continue;
+            if (plan.Why != null || v.AddDeco(piece.Id, place, plan.Yaw, plan.Cells, plan.Local, on: Dirs.Closest((place - target).ToVector3())) is not { } d) continue;
             v.PaintDeco(d, Dir.PosY, Paint.Solid(0xc1121f));
             v.PaintDeco(d, Dir.PosX, Paint.Solid(0x2a6f97) with { Pattern = Pattern.Hazard });
             GD.Print($"  (set-up: {what}: {piece.Id} at {place})");
@@ -138,6 +141,63 @@ public partial class DecoGoesTest : FocusScene
             $"a section cut off takes its deco pieces with it, on its floor, its wall and its ceiling, each where it stood on it and painted as it was ({now.Count(was.Contains)} of {was.Count} went, {moved} out of place)");
         Check(Floating(v).Count == 0 && v.Decos.Count == 1 && v.Decos[0] == stays, $"and none is left floating where it was, the one on the part that stays still there ({Floating(v).Count} floating, {v.Decos.Count} on what stays)");
         foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), "cut-2-after")) yield return x;
+        _game.Zone.Remove(piece);
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
+    }
+
+    // ---- A force field on a section cut off ------------------------------------------------------------
+
+    /// <summary>
+    /// A room on a neck, a force field over the open side of it: one shot through the neck cuts it off with the field's four corners
+    /// (<paramref name="whole"/>), or the room stands in two halves, a neck to the upper one, and the cut leaves two corners on each.
+    /// </summary>
+    IEnumerable<int> FieldCut(Vector3 spot, bool whole)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = whole ? "Fielded" : "Fielded in two", Mode = CoreMode.Base };
+        Block Iron() => Building.Make(s, cat.Type("iron-plated"));
+        for (int x = -2; x <= 2; x++) for (int z = 0; z < 5; z++) s.Set(new Int3(x, 0, z), Iron());
+        for (int y = 1; y <= 5; y++) s.Set(new Int3(0, y, 2), Iron());
+        s.SetCore(new Int3(-1, 1, 2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.Set(new Int3(1, 1, 4), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(-2, 1, 4), Building.Make(s, cat.Type("capacitor-t1")));
+        s.Set(new Int3(-2, 1, 0), Building.Make(s, cat.Type("container-t1")));
+        Int3 neck = new(1, 5, 2), room = new(2, 5, 0);
+        s.Set(neck, Iron());
+        Room(s, room);
+        // In two halves: every block of the room's own at one height taken out but one, which the shot takes.
+        Int3 cut = whole ? neck : room + new Int3(0, 2, 2);
+        if (!whole)
+            for (int x = 0; x < 7; x++) for (int z = 0; z < 6; z++)
+                if (room + new Int3(x, 2, z) is var p && p != cut && s.Has(p)) s.Clear(p);
+        Vessel v = Base(s, spot);
+        v.Storage.Add(v.Power.Rules.Fuels[^1].Id, 20);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        // Over its open side, a corner in each of the opening's own.
+        var f = new ForceField(room + new Int3(1, 1, 0), room + new Int3(5, 3, 0), 2, "force-field-t1") { Strength = 900f };
+        for (int i = 0; i < 4; i++) Building.Place(v.Structure, f.Corner(i), Building.Make(v.Structure, ForceFields.Emitter(cat), null, f.CornerRot(i)), Claim.None);
+        v.Structure.Fields.Add(f);
+        v.ApplyEdits();
+        foreach (int x in _drive.Wait(60)) yield return x;
+        int Corners(Vessel on) => Enumerable.Range(0, 4).Count(i => on.Structure.TryGet(f.Corner(i), out Block b) && on.Structure.TypeOf(b).IsFieldEmitter);
+        if (!f.Holding || Corners(v) != 4) throw new InvalidOperationException($"SET-UP MISS: the field isn't up ({Corners(v)} of its 4 corners, holding {f.Holding})");
+        string name = whole ? "field-whole" : "field-in-two";
+        foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), name + "-1-before")) yield return x;
+
+        var before = _game.Zone.Vessels.ToList();
+        float strength = f.Strength;
+        foreach (int x in Shoot(v, cut)) yield return x;
+        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o)) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
+        foreach (int x in _drive.Wait(240)) yield return x;
+        int fields = piece.Structure.Fields.Count, left = v.Structure.Fields.Count;
+        string Told() => $"the section has {fields} fields and {Corners(piece)} corners, what stays {left} and {Corners(v)}";
+        if (whole)
+            Check(fields == 1 && left == 0 && Corners(piece) == 4 && piece.Structure.Fields[0] is var g && g.Min == f.Min && g.Max == f.Max && g.Axis == f.Axis && g.Tier == f.Tier && MathF.Abs(g.Strength - strength) < 1f && !g.Holding,
+                $"a section cut off with a force field's four corners takes the field with it, its strength as it was, down with no power there ({Told()})");
+        else
+            Check(fields == 0 && left == 0 && Corners(piece) == 0 && Corners(v) == 0, $"a cut that leaves its corners on two pieces ends the field, its emitters gone from both ({Told()})");
+        foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), name + "-2-after")) yield return x;
         _game.Zone.Remove(piece);
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(10)) yield return x;
