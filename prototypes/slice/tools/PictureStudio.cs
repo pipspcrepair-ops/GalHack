@@ -61,6 +61,8 @@ public sealed class PictureStudio
         foreach (ShapeDef s in _blocks.Shapes) Model(IconModelKind.Shape, s.Id);
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => !t.IsArmor))
             for (int style = 0; style < t.StyleCount; style++) Model(IconModelKind.Block, Catalogue.StyledKey(t, style));
+        foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.IsArmor && t.Transparent))
+            foreach (WindowFrame frame in Enum.GetValues<WindowFrame>()) Model(IconModelKind.Block, Catalogue.FramedKey(t, frame));
         return all.DistinctBy(p => p.File).ToList();
     }
 
@@ -343,14 +345,16 @@ public sealed class PictureStudio
     {
         IconModelKind.Piece => PieceModel(model.Id),
         IconModelKind.Shape => BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(model.Id)),
+        _ when _blocks.TryGetFramed(model.Id, out BlockType window, out WindowFrame frame) => BlockModel(window, null, frame: frame),
         _ => _blocks.TryGetStyled(model.Id, out BlockType styled, out int style) ? BlockModel(styled, null, style) : throw new KeyNotFoundException($"no block '{model.Id}'"),
     };
 
-    /// <summary>A block's own mesh: a type in a shape (armour), or a component in a style.</summary>
-    Node3D BlockModel(BlockType type, ShapeDef shape, int style = 0)
+    /// <summary>A block's own mesh: a type in a shape (armour), a window in a frame, or a component in a style.</summary>
+    Node3D BlockModel(BlockType type, ShapeDef shape, int style = 0, WindowFrame frame = default)
     {
         var s = new Structure(_blocks);
         Block b = Building.Make(s, type, shape, 0, style);
+        b.Frame = frame;
         s.Set(Int3.Zero, b);
         var data = new ChunkMeshData();
         var root = new Node3D();

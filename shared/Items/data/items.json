@@ -157,7 +157,6 @@
     { "id": "fuel-pack", "name": "Burnstone pack", "short": "FUEL", "category": "consumable", "rarity": "common", "mass": 2.0, "volume": 1, "fuel": 30, "uses": "Generator fuel · 30", "unlock": { "level": 3, "cost": 1, "parent": "energy-cell", "tab": "misc" } },
     { "id": "large-fuel-pack", "name": "Large burnstone pack", "short": "FUEL L", "category": "consumable", "rarity": "common", "mass": 9.0, "volume": 4, "fuel": 150, "uses": "Generator fuel · 150", "unlock": { "level": 8, "cost": 2, "parent": "fuel-pack", "tab": "misc" } },
     { "id": "fusion-cell", "name": "Fusion cell", "short": "FUSCELL", "category": "consumable", "rarity": "rare", "mass": 6.0, "volume": 2, "fuel": 300, "uses": "Generator fuel · 300", "unlock": { "level": 14, "cost": 4, "parent": "large-fuel-pack", "tab": "misc" } },
-    { "id": "paint-cartridge", "name": "Paint cartridge", "short": "PAINT", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.3, "unlock": { "level": 1, "cost": 0, "tab": "tools" } },
 
     // ---- Ammo: counted in boxes, belts and racks ------------------------------------------
     { "id": "pistol-rounds", "name": "Pistol rounds", "short": "PISTOL", "category": "ammo", "rarity": "common", "mass": 0.6, "volume": 0.4, "rounds": 30, "restock": 4, "unlock": { "level": 2, "cost": 1, "tab": "weapons" } },

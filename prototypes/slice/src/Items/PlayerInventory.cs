@@ -6,7 +6,7 @@ using GalHack.Items;
 namespace Slice.Items;
 
 /// <summary>What the selected toolbar slot puts in your hands.</summary>
-public enum HandKind { Empty, Tool, Block, Core, Device, Consumable, Blueprint, Vehicle, Scanner, Other, Weapon, Plater }
+public enum HandKind { Empty, Tool, Block, Core, Device, Consumable, Blueprint, Vehicle, Scanner, Other, Weapon, Plater, Painter }
 
 /// <summary>Which toolbar the number keys use: your own, or the remote one (items left in cores' storage).</summary>
 public enum BarSource { Personal, Remote }
@@ -87,6 +87,7 @@ public sealed class PlayerInventory
 
     /// <summary>The plating gun: sprays plates onto blocks, strips them, tops them up.</summary>
     public const string PlatingGun = "plating-gun";
+    public const string PaintGun = "paint-gun";
 
     /// <summary>The Sleeper tool, which is never dropped, wherever it sits.</summary>
     public const string SleeperTool = "sleeper-tool";
@@ -260,6 +261,7 @@ public sealed class PlayerInventory
             if (id == "hover-bike") return HandKind.Vehicle;
             if (id == "scanner") return HandKind.Scanner;
             if (id == PlatingGun) return HandKind.Plater;
+            if (id == PaintGun) return HandKind.Painter;
             if (id == Core) return HandKind.Core;
             if (item.IsBlock) return HandKind.Block;
             if (item.Kit != DeviceKit.None || _items.Machines.All.Any(m => m.ItemId == id)) return HandKind.Device;

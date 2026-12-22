@@ -506,6 +506,18 @@ public sealed partial class Catalogue
         return TryGetType(parts[0], out type) && (parts.Length == 1 || TryGetStyle(type, parts[1], out style));
     }
 
+    /// <summary>A window block's key in a frame style: its id, and "/slim" or "/splayed" past the default (a tile's, an icon's).</summary>
+    public static string FramedKey(BlockType t, WindowFrame frame) => frame == default ? t.Id : $"{t.Id}/{frame.ToString().ToLowerInvariant()}";
+
+    /// <summary>A window block and its frame from a <see cref="FramedKey"/>; false for anything else.</summary>
+    public bool TryGetFramed(string key, out BlockType type, out WindowFrame frame)
+    {
+        string[] parts = key.Split('/', 2);
+        frame = default;
+        return TryGetType(parts[0], out type) && type.IsArmor && type.Transparent
+            && (parts.Length == 1 || Enum.TryParse(parts[1], true, out frame) && FramedKey(type, frame) == key);
+    }
+
     /// <summary>A type's key for one of its styles: its id, and "/style" past A.</summary>
     public static string StyledKey(BlockType t, int style) => style == 0 ? t.Id : $"{t.Id}/{t.Styles[style].StyleId}";
 
@@ -947,7 +959,8 @@ public sealed partial class Catalogue
 
     static Part LoadPart(JsonElement p)
     {
-        var (min, max) = Box(p.GetProperty("box"));
+        ShapePoint[] prism = p.TryGetProperty("prism", out JsonElement pr) ? PartPrism(pr) : null;
+        var (min, max) = prism != null ? (prism.Select(q => q.P).Aggregate(Vector3.Min), prism.Select(q => q.P).Aggregate(Vector3.Max)) : Box(p.GetProperty("box"));
         var part = new Part
         {
             Min = min,
@@ -959,10 +972,22 @@ public sealed partial class Catalogue
             OffOnly = Str(p, "shown", "always") == "off",
             Finish = LoadFinish(p),
         };
-        part.Polygons = p.TryGetProperty("cylinder", out JsonElement axis)
-            ? Geometry.Cylinder(AxisIndex(axis.GetString()), min, max, Int(p, "segments", 12))
+        part.Polygons = prism != null ? Geometry.ConvexHull(prism.Select(q => q.P).ToList())
+            : p.TryGetProperty("cylinder", out JsonElement axis) ? Geometry.Cylinder(AxisIndex(axis.GetString()), min, max, Int(p, "segments", 12))
             : Geometry.ConvexHull(Geometry.BoxPoints(min, max).ToList());
+        if (prism != null) Geometry.Smooth(part.Polygons, prism); // (an arc of its profile shades round)
         return part;
+    }
+
+    /// <summary>
+    /// A prism part's corners, in the shapes' prism format ({"prism": {"along": "z", "from": -0.07, "to": 0.07, "profile": [[x, y], ...]}},
+    /// see <see cref="Prism"/>); a part is one convex piece, so its profile must be convex.
+    /// </summary>
+    static ShapePoint[] PartPrism(JsonElement e)
+    {
+        var pieces = Prism(e).ToList();
+        if (pieces.Count != 1) throw new InvalidDataException($"a part's prism is one convex piece, not {pieces.Count}");
+        return pieces[0];
     }
 
     /// <summary>A part's finish from its optional fields: color, accent, pattern, texture, metal, symbol, anim, speed, dark.</summary>

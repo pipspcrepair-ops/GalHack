@@ -53,7 +53,7 @@ public sealed partial class Vessel
         BlockRecord r = Structure.RecordAt(anchor);
         if (r.Held is LockerHold hold) return hold;
         hold = new LockerHold(Zone.Data.Items, Structure.TypeOf(b).Storage, Zone.Data.Rules.Containers.Corpse, Zone.Game?.ClockNow);
-        Bill was = r.Held != null ? new Bill(r.Held) : new Bill();
+        Bill was = r.Held != null ? Zone.Data.Items.Still(new Bill(r.Held)) : new Bill();
         Bill refused = hold.Storage.AddAll(was);
         hold.Grid.Reconcile();
         Structure.SetRecord(anchor, r with { Held = hold });

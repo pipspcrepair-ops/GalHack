@@ -37,6 +37,15 @@ public sealed class ItemCatalogue
     readonly Dictionary<string, string> _was = new(StringComparer.Ordinal);
     public bool Has(string id) => _byId.ContainsKey(id);
 
+    /// <summary>What was kept, less any item the game no longer has (one taken out of it, that an old blueprint or a kept world may still name), with its ages.</summary>
+    public Bill Still(Bill kept)
+    {
+        var has = new Bill();
+        foreach (var (id, n) in kept)
+            if (TryGet(id, out _)) has.Add(id, n, kept.SpentOf(id));
+        return has;
+    }
+
     public IEnumerable<ItemDef> InCategory(ItemCategory c) => _items.Where(i => i.Category == c);
 
     /// <summary>Loads the four data files from a folder on disk.</summary>

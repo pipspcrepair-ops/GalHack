@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Godot;
 
@@ -43,6 +44,10 @@ public static class BlockMaterials
         g.SetInstanceShaderParameter("readouts2", new Vector4(r.Warp, r.Fold, r.Low ? 1f : 0f, 0f));
     }
 
+    /// <summary>Whether a face is a steady lamp's light (not a status light, a symbol or a moving lamp): one that warms up when switched on (<see cref="LightSettings.WarmUp"/>).</summary>
+    public static bool IsSteadyLamp(int flags) =>
+        (flags >> GlowShift & 1) == 1 && (flags >> MetalShift & 3) != StatusMetal && (flags >> PatternShift & 7) != DetailPattern.Symbol && (flags >> LightSettings.AnimShift & 7) == 0;
+
     /// <summary>Whether a face's lamp moves in its device's own time, neighbours out of step: a status light with an animation (its place in the time is its accent's bits 17 to 23: <see cref="MeshBuffers.AddStanding"/>).</summary>
     public static bool KeepsOwnTime(int flags) =>
         (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
@@ -52,6 +57,37 @@ public static class BlockMaterials
     /// place on the picture and its accent the picture's layer in the material's <c>signs</c>.
     /// </summary>
     public const int SignMark = DetailPattern.Symbol << PatternShift | 15 << StencilShift;
+
+    /// <summary>
+    /// A painted face's look with one of <see cref="Stencils"/> on it, by its place in the sheet and its quarter turns. The stencil bits hold
+    /// a digit or, from this on, two bits of that number; the three an unlit face leaves of its lamp's (<see cref="LightSettings.AnimShift"/>)
+    /// and the two lowest of each of the accent's colours, too fine to see, hold the rest.
+    /// </summary>
+    const int SetStencil = 12;
+    const uint AccentLows = 0x030303;
+
+    public static FaceLook Stencilled(FaceLook look, int place, int turn)
+    {
+        int code = place | turn << 9;
+        uint rest = (uint)(code >> 5);
+        return look with
+        {
+            Flags = look.Flags & ~(15 << StencilShift | 7 << LightSettings.AnimShift) | SetStencil + (code & 3) << StencilShift | (code >> 2 & 7) << LightSettings.AnimShift,
+            Accent = look.Accent & ~AccentLows | (rest >> 4 & 3) << 16 | (rest >> 2 & 3) << 8 | rest & 3,
+        };
+    }
+
+    /// <summary>Which of <see cref="Stencils"/> a face shows, by its place in the sheet and its quarter turns, or −1: as the shader reads it.</summary>
+    public static (int Place, int Turn) StencilOf(int flags, uint accent)
+    {
+        if ((flags >> PaintedShift & 1) == 0 || (flags >> GlowShift & 1) == 1 || (flags & 7) == DetailPattern.Symbol || (flags >> StencilShift & 15) < SetStencil) return (-1, 0);
+        int code = (flags >> StencilShift & 3) | (flags >> LightSettings.AnimShift & 7) << 2 | (int)(accent & 3 | (accent >> 8 & 3) << 2 | (accent >> 16 & 3) << 4) << 5;
+        return (code & 511, code >> 9);
+    }
+
+    /// <summary>Another accent for a look, what its accent holds of a stencil kept.</summary>
+    public static uint Recoloured(FaceLook look, uint accent) =>
+        StencilOf(look.Flags, look.Accent).Place < 0 ? accent : accent & ~AccentLows | look.Accent & AccentLows;
 
     static ShaderMaterial _opaque, _glass;
     static readonly object Painting = new();
@@ -64,7 +100,11 @@ public static class BlockMaterials
         {
             lock (Painting)
             {
-                _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+                if (_opaque == null)
+                {
+                    _opaque = new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+                    _opaque.SetShaderParameter("stencils", StencilSheet);
+                }
                 string[] named = Sign.Named;
                 if (named.Length == _signs) return _opaque;
                 _signs = named.Length;
@@ -156,6 +196,55 @@ public static class BlockMaterials
         }
         return (string.Join(", ", a), string.Join(", ", b));
     }
+
+    /// <summary>
+    /// What a coat of paint draws on a face, for every shader that shows one (a block's, a deco piece's): the livery patterns, the numerals
+    /// and the stencils. Its shader brings <c>aastep</c>.
+    /// </summary>
+    public static readonly string Livery = LiveryCode();
+
+    static string LiveryCode()
+    {
+        var (a, b) = GlyphTables();
+        return @"
+// The masks of what can be stencilled on a face (Stencils), a layer each.
+uniform sampler2DArray stencils : filter_linear_mipmap_anisotropic, repeat_disable;
+const int GLYPH_A[10] = { " + a + @" };
+const int GLYPH_B[10] = { " + b + @" };
+float glyph(int digit, vec2 g) {
+    if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
+    int col = int(g.x * 5.0);
+    int row = 6 - int(g.y * 7.0);
+    int bits = row < 4 ? (GLYPH_A[digit] >> ((3 - row) * 5)) : (GLYPH_B[digit] >> ((6 - row) * 5));
+    return float((bits >> (4 - col)) & 1);
+}
+
+// A numeral on a face (f: 0 to 1 across it and up it).
+float digit(int d, vec2 f) { return glyph(d, (f - vec2(0.2, 0.14)) / vec2(0.6, 0.72)); }
+// How much of the second colour a livery pattern puts here.
+float livery(int pattern, vec2 uv) {
+    vec2 f = fract(uv);
+    if (pattern == 1) return aastep(0.16, f.y) * (1.0 - aastep(0.56, f.y)) + aastep(0.68, f.y) * (1.0 - aastep(0.8, f.y)); // stripes: a bold band and a pinstripe per block
+    if (pattern == 2) return aastep(0.5, fract(uv.x - abs(f.y - 0.5) * 1.1)); // chevrons pointing along the face
+    if (pattern == 3) return abs(aastep(0.5, f.x) - aastep(0.5, f.y));        // checkerboard, 2×2 per block
+    if (pattern == 4) return aastep(0.5, fract((uv.x + uv.y) * 1.5));         // hazard stripes
+    return 0.0;
+}
+// One of the set's stencils: its place in the sheet, and its quarter turns from bit 9. (across, down: how f runs over the screen; px: faces a pixel.)
+float stencilled(int code, vec2 f, vec2 across, vec2 down, float px) {
+    vec2 sf = vec2(f.x, 1.0 - f.y), sx = across * vec2(1.0, -1.0), sy = down * vec2(1.0, -1.0);
+    for (int i = 0; i < code >> 9; i++) { sf = vec2(sf.y, 1.0 - sf.x); sx = vec2(sx.y, -sx.x); sy = vec2(sy.y, -sy.x); }
+    float cover = textureGrad(stencils, vec3(sf, float(code & 511)), sx, sy).r;
+    // Close by, where a texel is wider than a pixel, its edge is as crisp as a mask's.
+    return clamp((cover - 0.5) * max(1.0, 0.008 / px) + 0.5, 0.0, 1.0);
+}
+";
+    }
+
+    static readonly Lazy<Texture2DArray> Sheet = new(() => SignSet.Masks(Stencils.Names.Count));
+
+    /// <summary>The stencils' masks, as every shader that draws a coat takes them.</summary>
+    public static Texture2DArray StencilSheet => Sheet.Value;
 
     /// <summary>Rows 0-3 of each digit packed 5 bits per row into one int, rows 4-6 into another.</summary>
     static (string a, string b) GlyphTables()
@@ -307,9 +396,13 @@ instance uniform float in_sky = 0.0;
 instance uniform vec4 readouts = vec4(1.0);
 instance uniform vec4 readouts2 = vec4(1.0, 1.0, 0.0, 0.0);
 bool is_gauge(int flags) { return ((flags >> 11) & 1) == 1 && ((flags >> 16) & 1) == 0 && ((flags >> 12) & 3) == 3 && ((flags >> 20) & 7) == " + GaugeLamp + @"; }
-// The light in the structure's cells (the game's StructureSky): how open each is to the sky, and (green) whether it is air; the same before it last
-// changed (blue, alpha), and how far it has turned from that to this. All open till it is set.
+// The daylight in the structure's cells (the game's StructureSky, DayFlood.Shown): how lit each is and from which way; the same
+// before it last changed (dark_was); whether each is air, now and then (dark_air); and how far it has turned from then to now.
+// All open till it is set (dark_on).
 uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
+uniform sampler3D dark_was : hint_default_white, filter_linear, repeat_disable;
+uniform sampler3D dark_air : hint_default_white, filter_linear, repeat_disable;
+uniform float dark_on = 0.0;
 uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
@@ -324,30 +417,29 @@ varying flat vec2 v_paint;
 varying vec2 v_sign;
 varying vec3 v_local;
 varying float v_plane;
-varying float v_dark;
+// Where a face's daylight is read, half a cell out from it in the structure's own grid, and which way it faces (dark_at, in the fragment: a
+// big face drawn as one piece reads it all across, not only at its corners).
+varying vec3 v_dark_at;
+varying vec3 v_dark_n;
 varying float v_wall;
 varying vec3 v_right;
 varying vec3 v_up;
 
-const int GLYPH_A[10] = { " + a + @" };
-const int GLYPH_B[10] = { " + b + @" };
 const int SYMBOL_A[" + Symbols.Length + @"] = { " + sa + @" };
 const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
-// How dark a spot in the structure is, 0 open to 1 cut off: the air round it, solid cells left out.
-float dark_at(vec3 p) {
-    vec4 open = textureLod(dark_field, ((p / dark_cell - dark_min + 0.5) / dark_size).xzy, 0.0);
-    vec2 air = vec2(open.g > 0.002 ? min(open.r / open.g, 1.0) : 0.0, open.a > 0.002 ? min(open.b / open.a, 1.0) : 0.0);
-    return 1.0 - mix(air.y * air.y, air.x * air.x, dark_turn);
+// How dark a surface facing n is at a spot in the structure, 0 open to 1 cut off: by the daylight coming at it in the air round
+// the spot, solid cells left out (they hold none, from no way).
+float dark_at(vec3 p, vec3 n) {
+    if (dark_on < 0.5) return 0.0;
+    vec3 at = ((p / dark_cell - dark_min + 0.5) / dark_size).xzy;
+    vec2 air = textureLod(dark_air, at, 0.0).rg;
+    vec4 now = textureLod(dark_field, at, 0.0), was = textureLod(dark_was, at, 0.0);
+    float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
+    float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
+    return 1.0 - mix(b * b, a * a, dark_turn);
 }
-float glyph(int digit, vec2 g) {
-    if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
-    int col = int(g.x * 5.0);
-    int row = 6 - int(g.y * 7.0);
-    int bits = row < 4 ? (GLYPH_A[digit] >> ((3 - row) * 5)) : (GLYPH_B[digit] >> ((6 - row) * 5));
-    return float((bits >> (4 - col)) & 1);
-}
-
+" + Livery + @"
 float symbol(int s, vec2 g) {
     if (s <= 0 || s >= " + Symbols.Length + @" || g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
     int col = int(g.x * 7.0);
@@ -366,10 +458,11 @@ void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
     v_plane = dot(VERTEX, NORMAL);
-    v_dark = dark_at(VERTEX + NORMAL * dark_cell * 0.5);
+    v_dark_at = VERTEX + NORMAL * dark_cell * 0.5;
+    v_dark_n = NORMAL;
     // A sign's polygon brings its place on its picture, a gauge's the share of its reading: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
     v_sign = UV;
-    if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(UV2.y + 0.5))) {
+    if ((int(round(UV2.y)) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(round(UV2.y)))) {
         vec3 rise = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
         UV = vec2(dot(VERTEX + 0.5, cross(rise, NORMAL)), dot(VERTEX + 0.5, rise));
     }
@@ -596,8 +689,9 @@ void wear_alien(int damage, vec2 uv, float seed, float n, inout vec3 col, inout 
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 
 void fragment() {
-    int accent_rgb = int(v_paint.x + 0.5);
-    int flags = int(v_paint.y + 0.5);
+    // (Rounded, never + 0.5: past 8388608 a float holds no halves, and an odd number would go up by one.)
+    int accent_rgb = int(round(v_paint.x));
+    int flags = int(round(v_paint.y));
     int pattern = flags & 7;
     int stencil = (flags >> 3) & 15;
     int tex = (flags >> 7) & 3;
@@ -612,7 +706,18 @@ void fragment() {
     bool status = glow == 1 && painted == 0 && metal == 3;
     bool lampPaint = glow == 1 && painted == 1;
     int lampShape = pattern;
+    // A lamp's brightness step (LightSettings.PackStep) rides in its stencil bits, which a glowing face never draws: not a status light's, not a symbol's.
+    bool lampFace = glow == 1 && !status && pattern != 7;
+    int step = lampFace ? ((stencil & 7) >= 4 ? (stencil & 7) - 8 : (stencil & 7)) : 0;
+    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step >= 2 ? 2.0 : 1.0;
+    // A steady lamp just switched on (LightSettings.Warming): its accent says when, in hundredths of the lamp clock's hour, and it warms up.
+    if (lampFace && lamp == 0 && (stencil & 8) != 0) {
+        float since = mod(TIME - float(accent_rgb & 524287) / 100.0 + 3600.0, 3600.0);
+        float x = clamp(since / 0.15, 0.0, 1.0);
+        level *= 1.0 - (1.0 - x) * (1.0 - x);
+    }
     if (lampPaint) { pattern = 0; stencil = 0; }
+    else if (glow == 1 && !status && pattern != 7) stencil = 0;
     // A part's symbol: its place on the face and its size ride in the accent instead of a colour.
     bool symbolic = pattern == 7;
 
@@ -637,16 +742,8 @@ void fragment() {
     float coarse = 1.0 - smoothstep(0.03, 0.08, px);
 
     // Livery patterns, continuous across neighbouring blocks; then the parts' own.
-    float m = 0.0;
-    if (pattern == 1) {        // stripes: a bold band and a pinstripe per block
-        m = aastep(0.16, f.y) * (1.0 - aastep(0.56, f.y)) + aastep(0.68, f.y) * (1.0 - aastep(0.8, f.y));
-    } else if (pattern == 2) { // chevrons pointing along the face
-        m = aastep(0.5, fract(uv.x - abs(f.y - 0.5) * 1.1));
-    } else if (pattern == 3) { // checkerboard, 2×2 per block
-        m = abs(aastep(0.5, f.x) - aastep(0.5, f.y));
-    } else if (pattern == 4) { // hazard stripes
-        m = aastep(0.5, fract((uv.x + uv.y) * 1.5));
-    } else if (pattern == 5) { // fine hazard trim, for a part's narrow bands
+    float m = livery(pattern, uv);
+    if (pattern == 5) {        // fine hazard trim, for a part's narrow bands
         m = aastep(0.5, fract((uv.x + uv.y) * 6.0));
     } else if (pattern == 6) { // a grille's slots
         m = 1.0 - aastep(0.5, abs(fract(uv.y * 14.0) - 0.5) * 2.0);
@@ -658,9 +755,12 @@ void fragment() {
         float ss = max(float(accent_rgb & 255) / 255.0 * 0.8, 1e-3);
         mark = symbol(stencil, (f - sc) / ss + 0.5);
         col = mix(base, base * (glow == 1 ? 0.04 : 0.14), mark);
+    } else if (stencil >= " + SetStencil + @" && painted == 1) {
+        // One of the set's (BlockMaterials.Stencilled): its number, its turn, and its mask in the accent's colour.
+        int code = (stencil & 3) | (lamp << 2) | (((accent_rgb & 3) | ((accent_rgb >> 6) & 12) | ((accent_rgb >> 12) & 48)) << 5);
+        col = mix(col, accent, stencilled(code, f, dFdx(uv), dFdy(uv), px));
     } else if (stencil > 0) {
-        vec2 g = (f - vec2(0.2, 0.14)) / vec2(0.6, 0.72);
-        col = mix(col, accent, glyph(stencil - 1, g));
+        col = mix(col, accent, digit(stencil - 1, f));
     }
     col = to_linear(col);
     // A sign: its picture painted on the face, under everything the face's own surface does to it.
@@ -763,7 +863,7 @@ void fragment() {
         float on = status && !two_state ? clamp(powered, 0.0, 1.0) : 1.0;
         bool dark = ((flags >> 23) & 1) == 1;
         k *= dark ? on : mix(0.05, 1.0, on);
-        k *= filled;
+        k *= filled * level;
         float energy = symbolic ? 1.6 : (pattern == 6 && !lampPaint) ? 1.3 : 3.2;
         // Scorches, cracks and grime dim the glow under them, so the marks still show.
         float kept = clamp(luma(col) / max(luma(clean), 1e-4), 0.0, 1.0);
@@ -771,7 +871,7 @@ void fragment() {
         ALBEDO = lampPaint ? col : dark ? mix(vec3(luma(col) * 0.15), col * 0.4, on) : col * 0.4;
     }
     EMISSION = emission;
-    AO = 1.0 - v_dark;
+    AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
 }
 ";
     }
@@ -796,25 +896,23 @@ void vertex() {
 
 void fragment() {
     vec2 f = fract(UV);
-    // A pane's surface: panel or smooth, a pane framed a metre at a time; plates, one clear sheet with no frame (a cryopod's lid);
-    // ribbed, a frosted sheet (a dead cryopod's lid), its own pale colour, nearly opaque, matt.
-    int surface = (int(v_flags + 0.5) >> " + TextureShift + @") & 3;
-    bool sheet = surface >= " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
-    float edge = sheet ? 0.5 : min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    // A frame round each pane: a dark gasketed seam where panes meet, the frame, a bright bevelled lip
-    // inside it and a bolt in each corner; the small parts fade as the pane shrinks on screen.
-    float px = max(length(fwidth(UV)), 1e-5);
-    float fine = 1.0 - smoothstep(0.007, 0.02, px);
-    float frame = 1.0 - aastep(0.05, edge);
-    float lip = (1.0 - aastep(0.064, edge)) * aastep(0.05, edge);
-    float gasket = 1.0 - aastep(0.008, edge);
-    vec2 cq = vec2(f.x < 0.5 ? 0.026 : 0.974, f.y < 0.5 ? 0.026 : 0.974);
-    float bolt = sheet ? 0.0 : (1.0 - aastep(0.012, length(f - cq))) * fine;
+    // A pane's surface: panel or smooth, a window's glass; plates, a clear lid (a cryopod's); ribbed, a frosted sheet (a dead
+    // cryopod's lid), its own pale colour, nearly opaque, matt. Every one is one sheet: what frames it is geometry of its own.
+    int surface = (int(round(v_flags)) >> " + TextureShift + @") & 3;
+    bool window = surface < " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
+    // A window shows it is there (owner, 22 Dec) by a cool tint, a stronger rim at a slant, soft diagonal streaks and faint smudges in
+    // its shine, laid in the face's own plane, so they run on unbroken from one block to the next.
+    float streak = 0.0, smudge = 0.0;
+    if (window) {
+        float across = (UV.x * 0.6 + UV.y) / 3.1;
+        streak = (1.0 - smoothstep(0.0, 0.08, abs(fract(across) - 0.5))) * 0.55 + (1.0 - smoothstep(0.0, 0.025, abs(fract(across + 0.37) - 0.5)));
+        smudge = smoothstep(0.55, 0.85, noise3(vec3(UV * 1.3, v_plane * 0.37)));
+    }
     float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
     vec3 tint = to_linear(COLOR.rgb);
 
     // Glass cracks from a strike point, more spokes and rings as it weakens, then whole shards are gone.
-    int damage = (int(v_flags + 0.5) >> 9) & 3;
+    int damage = (int(round(v_flags)) >> 9) & 3;
     float crazed = 0.0;
     if (damage > 0) {
         float seed = block_seed(COLOR.a, UV, v_plane);
@@ -831,21 +929,21 @@ void fragment() {
         if (damage == 3) {
             // Shards: sectors between the spokes and rings, about half of them fallen out.
             float shard = hash3(vec3(floor(a), floor(r * 4.0 + wobble), seed * 31.0));
-            if (shard < 0.5 && edge > 0.065 && crazed < 0.5) discard;
+            if (shard < 0.5 && crazed < 0.5) discard;
         }
     }
 
-    vec3 frameCol = mix(mix(vec3(0.06, 0.065, 0.075), vec3(0.015), gasket), vec3(0.32, 0.34, 0.37), bolt);
-    vec3 pane = mix(mix(frosted ? tint : tint * 0.25, frameCol, frame), vec3(0.42, 0.45, 0.5), lip * 0.8);
+    vec3 pane = window ? mix(mix(tint * 0.3, vec3(0.16, 0.24, 0.27), 0.5), vec3(0.8, 0.88, 0.95), streak * 0.5) : frosted ? tint : tint * 0.25;
     // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, under its cracks. A print on glass is a filter,
     // as stained glass is: what is seen through it is the light behind it in the print's own colour, never mixed with the pane's tint
     // or the room's, so its red stays red, lit or dark (decisions.md, 14 Dec: no pink on signs), and what lies behind shows through.
-    vec4 ink = (int(v_flags + 0.5) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
+    vec4 ink = (int(round(v_flags)) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
     vec3 through = ink.a > 0.0 ? textureLod(behind, SCREEN_UV, 0.0).rgb * ink.rgb : vec3(0.0);
     ALBEDO = mix(mix(pane, ink.rgb * 0.45, ink.a), vec3(0.8, 0.86, 0.9), crazed);
     EMISSION = through * ink.a * (1.0 - crazed);
-    ALPHA = max(mix(mix(frosted ? 0.7 : 0.22 + fres * 0.55, 1.0, max(frame, lip)), 1.0, ink.a), crazed * 0.92);
-    ROUGHNESS = mix(mix(mix(frosted ? 0.8 : 0.04, 0.45, max(frame, lip)), 0.5, ink.a), 0.6, crazed);
+    float body = window ? 0.17 + fres * 0.65 + streak * 0.1 + smudge * 0.05 : frosted ? 0.7 : 0.22 + fres * 0.55;
+    ALPHA = max(mix(body, 1.0, ink.a), crazed * 0.92);
+    ROUGHNESS = mix(mix(window ? 0.03 + smudge * 0.15 : frosted ? 0.8 : 0.04, 0.5, ink.a), 0.6, crazed);
     METALLIC = mix(frosted ? 0.0 : 0.3, 0.0, ink.a);
     SPECULAR = mix(frosted ? 0.5 : 0.9, 0.3, ink.a);
 }
