@@ -128,8 +128,11 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
 
     float _idle, _settleLeft, _restFor, _tossedFor;
 
-    // Settling, it still comes down onto the feet that hang (LandingGear.Short), until its hull meets something.
+    // Settling, it still comes down onto the feet that hang (LandingGear.Short), until something is in its way: where it touched down, and this tick's
+    // height and how far it is let down.
     bool _lowering;
+    Vector3 _downAt;
+    float _lowerFrom, _lowerBy;
 
     /// <summary>A settling craft comes down onto its last feet at most this fast, m/s, slowing as they near the ground; within <see cref="Flush"/>, m, they stand on it.</summary>
     public const float LowerSpeed = 0.8f, Flush = 0.02f;
@@ -326,8 +329,11 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     public void AfterMove(PhysicsWorld world, Body body, float dt)
     {
         if (body.Asleep || body.Motion != Motion.Kinematic) return;
-        // Coming down onto its last feet, its hull met something: there it stands.
-        if (Settling) _lowering &= !body.OnFloor && body.Underfoot == null && body.Velocity.Y < 0f;
+        // Coming down onto its last feet, it came less than half as far as it was let, or was turned aside (a steep slope under its hull is no
+        // floor, and holds it as well as one): there it stands.
+        if (Settling)
+            _lowering &= _lowerFrom - body.Position.Y > 0.5f * _lowerBy
+                && MathF.Max(MathF.Abs(body.Position.X - _downAt.X), MathF.Abs(body.Position.Z - _downAt.Z)) < 0.02f;
         else CheckLanding(world, body, dt);
 
         // Attached to another structure by its gear (or resting on it on its hull), with nobody
@@ -501,6 +507,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         {
             _settleLeft = t.SettleTime;
             _lowering = Gear is { Attached: true, StandingOn: null }; // (a deck is level, and may be moving)
+            _downAt = body.Position;
             Flight.Halt();
         }
     }
@@ -526,6 +533,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             _lowering = left > Flush;
             // Its lift lets it down at this speed: what the world adds on top (gravity, buoyancy) is held.
             var down = new Vector3(0f, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), 0f);
+            (_lowerFrom, _lowerBy) = (body.Position.Y, -down.Y * dt);
             if (_lowering) world.AddForce(body, body.Mass * (down / dt - world.GravityAt(body)) - world.BuoyancyOn(body), ForceKind.Thrust);
         }
         _settleLeft = MathF.Max(_settleLeft - dt, _lowering ? dt : 0f); // (still settling while it comes down)
