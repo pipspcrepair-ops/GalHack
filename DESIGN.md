@@ -1141,7 +1141,7 @@ There is no CPU (owner, 12 Nov): no CPU costs, CPU tiers or CPU extenders. Power
 
 - Every item has mass and volume. Volume is measured in storage units (SU): a T1 container holds 1,000 SU per 1 m cell it fills, and each tier holds a quarter more per cell than the one below (bigger tiers win on space, 11 Dec): 2,000 SU at T1 (1×1×2), 15,000 at T2 (2×2×3), 56,250 at T3 (3×3×4) and 156,250 at T4 (4×4×5).
 - A **structure's storage** is the total of all its containers, capped at 320,000 SU (owner, 12 Nov).
-- Structure mass is blocks, devices, cargo and docked craft. Acceleration is thrust over mass; on a planet, vertical thrust must beat mass times local gravity, so a ship that flies on a moon may not lift off a heavy world.
+- Structure mass is blocks, devices, cargo and docked craft. Cargo weighs what its items weigh, never by the space they fill (owner, 22 Dec: "I agree with your pick. Things have weight, it's like a truckload of bricks vs a truckload of feathers"). Acceleration is thrust over mass; on a planet, vertical thrust must beat mass times local gravity, so a ship that flies on a moon may not lift off a heavy world.
 
 **Remote storage and the remote toolbar**
 
