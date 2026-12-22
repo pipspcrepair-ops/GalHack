@@ -121,13 +121,42 @@ public sealed partial class Vessel
     /// <summary>The way the chair in use faces in the hull, for the view from it.</summary>
     public Basis ChairBasis => _chair is Int3 c && Structure.Has(c) ? VesselRoles.BasisOf(Structure, c) : Basis.Identity;
 
-    /// <summary>The pilot's frame in the hull: its forward is the way the ship flies (the pilot seat's facing; the hull's own with none).</summary>
+    /// <summary>The pilot's frame in the hull: its forward is the way the ship flies (the pilot seat's facing, or the last pilot's; the hull's own before any).</summary>
     public Basis PilotBasis => Flight?.State.Seat ?? Basis.Identity;
 
-    /// <summary>The control frame follows the pilot's seat at once: the ship doesn't turn, only what counts as forward.</summary>
+    /// <summary>
+    /// The control frame follows the pilot's seat at once: the ship doesn't turn, only what counts as forward. With nobody in it, it stays
+    /// as the last pilot had it, so a cruise carries on the way they set it.
+    /// </summary>
     void FollowPilot()
     {
-        if (Flight == null) return;
-        Flight.State.Seat = Roles.PilotSeat is Int3 c && Structure.Has(c) ? VesselRoles.BasisOf(Structure, c) : Basis.Identity;
+        if (Flight != null && Roles.PilotSeat is Int3 c && Structure.Has(c)) Flight.State.Seat = VesselRoles.BasisOf(Structure, c);
+    }
+
+    /// <summary>
+    /// A living sleeper is in its cabin space (<see cref="GalHack.Physics.Body.Frame"/>): seated, on foot, in a pod of it or out on its
+    /// hull, or aboard a craft parked on it. A dead one never counts.
+    /// </summary>
+    public bool SleeperAboard
+    {
+        get
+        {
+            foreach (Slice.Player.Sleeper s in Zone.Sleepers)
+                if (!s.Suit.Dead)
+                    for (GalHack.Physics.Body b = s.Body.Body; b != null; b = b.Frame ?? b.ParkedOn)
+                        if (b == Body) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// One of ours with nobody flying it (owner, 22 Dec): while a living sleeper is aboard it does what its flight mode does with the
+    /// controls let go (assist off, it drifts on; on, it slows to a stop and holds; cruise keeps its speed); with none it slows to a stop
+    /// and holds whatever its mode, for as long as it has power. A base still falling is brought to rest. Others' craft fly by their own pilots.
+    /// </summary>
+    void LeftAlone()
+    {
+        if (Flight == null || Roles.Pilot != null || !IsPlayers) return;
+        Flight.Input = !Unanchored && SleeperAboard ? ShipHandling.Handling.PilotInput.LetGo : ShipHandling.Handling.PilotInput.Station;
     }
 }

@@ -130,11 +130,14 @@ public sealed class HandlingFlight : IFlightRules
         if (!input.Seated && (Base || motion.Parked || motion.Velocity.Length() < ParkingSpeed)) input = PilotInput.Station;
         if (Dead)
         {
-            // Dead: nothing pushes, brakes, holds or turns. It falls (hover plates let it down themselves), holding its attitude.
+            // Dead: nothing pushes, brakes, holds or turns. It falls (hover plates let it down themselves), holding its attitude; with
+            // no pull on it, it slows gradually to a stop, so nothing drifts off for good (owner, 4 Dec).
             Rest();
             State.ThrustLocal = Godot.Vector3.Zero;
             motion.Coasting = true;
-            if (!Stats.IsHover) motion.Velocity -= N.Vector3.UnitY * (zone.Gravity * dt);
+            float speed = motion.Velocity.Length();
+            if (zone.Gravity <= 0f && speed > 0f) motion.Velocity *= System.MathF.Max(0f, 1f - Tunables.Assist.DeadBrake * dt / speed);
+            else if (!Stats.IsHover) motion.Velocity -= N.Vector3.UnitY * (zone.Gravity * dt);
             motion.LocalSpin = N.Vector3.Zero;
             return;
         }

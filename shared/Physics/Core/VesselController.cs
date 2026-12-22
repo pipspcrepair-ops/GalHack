@@ -352,14 +352,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         {
             // Come to rest: it lies where and as it landed. Its engines stay off until a pilot asks.
             body.Tossed = 0f;
-            body.Velocity = Vector3.Zero;
-            body.AngularVelocity = Vector3.Zero;
-            LocalSpin = Vector3.Zero;
             _tossedFor = _restFor = 0f;
-            Frozen = true;
-            Parked = true;
-            Flight.Halt();
-            world.RaiseLanded(body);
+            Rest(world, body);
             return true;
         }
         body.Tossed = MathF.Max(body.Tossed - dt, resting ? 0f : 0.5f); // airborne or rolling, it stays the weather's
@@ -468,6 +462,21 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     // ---- Landing ----------------------------------------------------------------------
+
+    /// <summary>Lies landed where and as it is now, not simulated, until a pilot lifts it off or something knocks it loose.</summary>
+    public void Rest(PhysicsWorld world, Body body)
+    {
+        body.Velocity = Vector3.Zero;
+        body.AngularVelocity = Vector3.Zero;
+        LocalSpin = Vector3.Zero;
+        _settleLeft = _idle = 0f;
+        _footingGone = false;
+        Frozen = true;
+        Parked = true;
+        body.Asleep = true;
+        Flight.Halt();
+        world.RaiseLanded(body);
+    }
 
     void CheckLanding(PhysicsWorld world, Body body, float dt)
     {

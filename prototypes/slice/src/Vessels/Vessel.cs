@@ -57,7 +57,7 @@ public sealed partial class Vessel
     /// <summary>Its shield bubbles as drawn (<see cref="Shields.ShellOf"/>).</summary>
     public System.Collections.Generic.Dictionary<GalHack.Items.Bridge.ShieldBubble, ShieldShell> Shells { get; } = new();
 
-    /// <summary>The cockpit is gone: whoever sat in it gets up, while <see cref="Seat"/> still says where it was.</summary>
+    /// <summary>The chair in use is gone: whoever sat in it gets up, while <see cref="Seat"/> still says where it was.</summary>
     public event Action SeatLost;
 
     /// <summary>
@@ -884,21 +884,29 @@ public sealed partial class Vessel
 
     string LegsKey() => Spec == null ? "" : string.Join(";", Spec.Legs.Select(l => l.Hip.ToString())) + "|" + string.Join(";", Spec.HoverPoints);
 
+    /// <summary>The chair in use stands there no longer (destroyed, or cut away with its piece).</summary>
+    public bool ChairGone => _chair is not Int3 c || !ChairAt(c);
+
+    bool ChairAt(Int3 cell) => Structure.TryGetBlock(cell, out _, out Block b) && IsChair(Structure.TypeOf(b));
+
+    /// <summary>
+    /// Its chairs as built now. Whoever sat in one that is gone (destroyed, or cut away with its piece) gets up where it was, never moved to
+    /// another. One of ours whose pilot lost their chair with nobody else seated to fly it, or a ship left with no chair at all, powers its
+    /// core off as the console's switch does (owner, 30 Nov and 4 Dec): it falls, or in space slows to a stop.
+    /// </summary>
     void RefreshSeat()
     {
-        if (_chair is Int3 taken && Structure.TryGetBlock(taken, out Int3 anchor, out Block held) && IsChair(Structure.TypeOf(held)))
+        bool had = Seat != null, pilotLost = Roles.PilotSeat is Int3 seat && !ChairAt(seat);
+        if (_chair is Int3 taken && !ChairAt(taken))
         {
-            SitAt(anchor, held);
-            return;
+            SeatLost?.Invoke();
+            _chair = null;
         }
-        foreach (var (p, b) in Structure.Devices())
-            if (IsChair(Structure.TypeOf(b)))
-            {
-                SitAt(p, b);
-                return;
-            }
-        if (Seat != null) SeatLost?.Invoke();
-        (Seat, _sitsBy) = (null, default);
+        if (IsPlayers)
+            foreach (string who in Roles.Seated.Where(s => !ChairAt(s.Value)).Select(s => s.Key).ToList()) Roles.Stood(who);
+        if ((_chair ?? Chairs.Cast<Int3?>().FirstOrDefault()) is Int3 at && Structure.TryGetBlock(at, out Int3 anchor, out Block chair)) SitAt(anchor, chair);
+        else (Seat, _sitsBy) = (null, default);
+        if (IsPlayers && (pilotLost && Roles.Pilot == null || had && Seat == null && Flight != null)) PowerOn = false;
     }
 
     /// <summary>The world-space box around some of the structure's chunks.</summary>
