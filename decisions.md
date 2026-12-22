@@ -59,6 +59,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Mode switch any time**: a ship switched to base falls under gravity, or is pinned in place in space (4 Dec) → §12 "Ship to base"
 - **Flight vs Hover**: Flight holds altitude near the ground; Hover hovers, costs less power and is the steadier weapons platform (4 Dec) → §12, §14
 - **Unpowered ships stop**: a ship that loses its last pilot's chair powers off and, in space, gradually comes to a stop so nothing drifts forever (4 Dec) → §12
+- **A ship flies on while a sleeper is aboard** (22 Dec, on a craft that seemed to fly on after its pilot died): "How I would like it is to have sleeper ships keep moving with its current thruster mode, while a sleeper is inside it's cabin space." Planning's readings: the thruster mode is what the pilot left set (thrusters holding, thrusters let go with nothing braking, or cruise); a dead sleeper doesn't count, and their held keys let go at once; one walking the outer hull counts, as they are in its cabin world (DESIGN.md 14). What a ship does once no living sleeper is aboard is asked of the owner. → T7.54, DESIGN.md 14
 - **Two crew roles**: Pilot and Gunner; no navigation role (4 Dec) → §12, root-fix-tasks.md
 - **Core a coreless place**: a core put on any coreless POI makes it yours to build onto. "It's a fundamental feature" (6 Dec) → root-fix-tasks.md F34, DESIGN "Welding"
 - **No chairs on others' cores**: replace the core with ours or hack it to the Sleepers (17 Nov, 4 Dec) → §16
