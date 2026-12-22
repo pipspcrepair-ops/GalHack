@@ -769,3 +769,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the shards sheet (21 Dec, shot down, touching and switched off, asked whether they look right to merge): "Merge them"
 - **The daylight look** (22 Dec, shown main, the version with lanes and the adjusted one): "Yes, use the new daylight"
 - On placing force fields (22 Dec): "I assume how field emitters are placed, is by clicking a location for one corner, and holding and dragging to place another, which establishes the area of the field" (as built), then "When placing field emitters, we shouldn't be able to overlap fields."
+- On Planning's two picks (22 Dec: the surface's positions stay counted from the map's corner, not its middle; a glass box keeps its outer and its inner frame): "I agree with your picks on both counts."
