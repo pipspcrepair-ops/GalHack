@@ -752,7 +752,7 @@ public partial class Game
             var (store, holder, world, anchor) = _turns[_nextTurn];
             // (Listed some ticks ago: emptied since, its world parked or freed, or itself taken away.)
             if (!store.Spoils || world != null && !(IsInstanceValid(world) && Runs(world)) || holder is GodotObject node && !IsInstanceValid(node)) continue;
-            int floods = world?.Places?.Floods ?? 0; // (a world in orbit has no places)
+            int floods = world == null ? 0 : world.Places.Floods; // (a pack's turn has no world: it is as cold as its sleeper feels)
             store.Rate = holder switch
             {
                 Sleeper s => s.Body.Zone.Data.Rules.Food.RateAt(s.Suit.FeltC),
@@ -762,7 +762,7 @@ public partial class Game
                 _ => store.Rate,
             };
             StoresAsked++;
-            n = (world?.Places?.Floods ?? 0) != floods ? few : n + 1;
+            n = world != null && world.Places.Floods != floods ? few : n + 1;
         }
     }
 
