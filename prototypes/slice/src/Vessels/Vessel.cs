@@ -505,6 +505,7 @@ public sealed partial class Vessel
         Structure.DirtyChunks.Clear();
         RefreshPods(owner);
         RefreshLockers(owner);
+        foreach (DecoRecord d in Structure.Decos) _toStand.Enqueue(d);
     }
 
     /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
