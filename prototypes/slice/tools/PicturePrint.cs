@@ -16,7 +16,8 @@ namespace Slice.Tools;
 /// its materials' shaders, settings and images), read back from the scene itself, so whatever the drawing sets is in it. Three parts: a
 /// hash of all that is exact (names, code, whole numbers, how many corners), and two weighted sums of every fraction, colours and settings
 /// in one and the meshes' forms in the other, since another machine's sine may differ in its last bit: sums this near each other are one
-/// look. The same headless and in a window.
+/// look. The same headless and in a window. A face with a sign on it is read by the sign's name and picture, never by its number, so a sign
+/// that joins the set makes no other's picture stale (root-fix-tasks.md, U1).
 /// </summary>
 public readonly record struct PicturePrint(string Exact, double Colours, double Forms)
 {
@@ -34,9 +35,16 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
     public static PicturePrint Parse(string s) => s.Split(' ') is [var exact, var colours, var forms]
         ? new(exact, double.Parse(colours, CultureInfo.InvariantCulture), double.Parse(forms, CultureInfo.InvariantCulture)) : throw new FormatException($"no fingerprint: '{s}'");
 
-    /// <summary>Reads looks. One reader for a run: what many pictures share (a material, its shader) is read once.</summary>
-    public sealed class Reader
+    /// <summary>The signs a face can show, by their numbers: the stencils' names and masks, and the names of the pictures the blocks' material holds.</summary>
+    public sealed record SignLists(IReadOnlyList<string> Stencils, IReadOnlyList<Image> Masks, IReadOnlyList<string> Pictures)
     {
+        public static SignLists OfTheGame() => new(GalHack.Structures.Stencils.Names, SignSet.MaskPictures(GalHack.Structures.Stencils.Names.Count), Sign.Named);
+    }
+
+    /// <summary>Reads looks. One reader for a run: what many pictures share (a material, its shader) is read once. <paramref name="lists"/>: the game's, unless a test tries others.</summary>
+    public sealed class Reader(SignLists lists = null)
+    {
+        readonly SignLists _lists = lists ?? SignLists.OfTheGame();
         readonly Dictionary<ulong, PicturePrint> _shared = new();
         readonly List<Resource> _held = new(); // (an id is another's once its resource is gone)
         readonly Dictionary<string, string[]> _settings = new();
@@ -175,9 +183,15 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
             foreach (Match u in Uniform.Matches(m.Shader.Code))
             {
                 into.Add(u.Groups[1].Value);
-                Read(m.GetShaderParameter(u.Groups[1].Value), into);
+                Variant set = m.GetShaderParameter(u.Groups[1].Value);
+                if (!OfFaces(m, set)) Read(set, into);
             }
         }
+
+        /// <summary>Whether this is the blocks' own material holding a whole set of signs: a look has those its faces show (<see cref="Shown"/>), and no other.</summary>
+        bool OfFaces(ShaderMaterial m, Variant set) =>
+            (m.Shader == BlockMaterials.Opaque.Shader || m.Shader == BlockMaterials.Glass.Shader) && set.VariantType == Variant.Type.Object
+            && set.AsGodotObject() is Texture2DArray sheet && (sheet == _signs || sheet == BlockMaterials.StencilSheet);
 
         void Faces(Mesh mesh, Sink into)
         {
@@ -189,9 +203,51 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 for (int k = 0; k < a.Count; k++)
                     if ((Mesh.ArrayType)k is Mesh.ArrayType.Tangent) continue; // (from the normals and the picture places, in coarser steps)
                     else if ((Mesh.ArrayType)k is Mesh.ArrayType.Color or Mesh.ArrayType.Index) Read(a[k], into);
+                    else if ((Mesh.ArrayType)k is Mesh.ArrayType.TexUV2 && a[k].VariantType == Variant.Type.PackedVector2Array) Form(Shown(a[k].AsVector2Array(), into), into);
                     else Form(a[k], into);
                 Read(mesh.SurfaceGetMaterial(s), into);
             }
+        }
+
+        readonly Dictionary<string, string> _pictures = new();
+
+        /// <summary>
+        /// The corners' paint with each sign's number taken out, and what it stood for put in once a run of corners: its name and its picture.
+        /// The number is only its place in a list, which moves when another sign joins.
+        /// </summary>
+        Vector2[] Shown(Vector2[] paint, Sink into)
+        {
+            string last = null;
+            for (int i = 0; i < paint.Length; i++)
+            {
+                (uint accent, int flags) = ((uint)paint[i].X, (int)paint[i].Y);
+                string shown = null;
+                if (BlockMaterials.StencilOf(flags, accent) is (>= 0, var turn) mark && mark.Place < _lists.Stencils.Count)
+                {
+                    FaceLook bare = BlockMaterials.Stencilled(new FaceLook(default, accent, flags), 0, turn);
+                    paint[i] = new Vector2(bare.Accent, bare.Flags);
+                    shown = PictureOf("stencil " + _lists.Stencils[mark.Place], () => _lists.Masks[mark.Place]);
+                }
+                else if ((flags & BlockMaterials.SignMark) == BlockMaterials.SignMark && accent < _lists.Pictures.Count)
+                {
+                    paint[i] = new Vector2(0f, flags);
+                    shown = PictureOf("sign " + _lists.Pictures[(int)accent], () => SignSet.Picture(_lists.Pictures[(int)accent]));
+                }
+                if (shown == last) continue;
+                into.Add((long)i);
+                into.Add(shown ?? "none");
+                last = shown;
+            }
+            return paint;
+        }
+
+        /// <summary>A sign's name and its picture's own print, the picture read once.</summary>
+        string PictureOf(string name, Func<Image> picture)
+        {
+            if (_pictures.TryGetValue(name, out string known)) return known;
+            var own = new Sink();
+            Pixels(picture(), name, own);
+            return _pictures[name] = $"{name} {own.Print().Exact}";
         }
 
         static void Form(Variant a, Sink into)
@@ -221,13 +277,15 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 Texture2D flat => new[] { flat.GetImage() },
                 _ => throw new NotSupportedException($"a picture's look holds a {t.GetClass()}, which its fingerprint can't read"),
             };
-            foreach (Image i in images)
-            {
-                if (i == null || i.IsEmpty()) throw new InvalidOperationException($"a {t.GetClass()}'s pixels can't be read back");
-                into.Add((long)i.GetWidth());
-                into.Add((long)i.GetFormat());
-                into.Add(i.GetData());
-            }
+            foreach (Image i in images) Pixels(i, $"a {t.GetClass()}", into);
+        }
+
+        static void Pixels(Image i, string whose, Sink into)
+        {
+            if (i == null || i.IsEmpty()) throw new InvalidOperationException($"{whose}'s pixels can't be read back");
+            into.Add((long)i.GetWidth());
+            into.Add((long)i.GetFormat());
+            into.Add(i.GetData());
         }
     }
 }
