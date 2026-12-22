@@ -117,7 +117,8 @@ public partial class ClimateTest
             $"power off, the room holds its air: {held:F1} Â°C and {heldO2:F0}% after {Since():F0} s ({suit.Room})");
         // The outside is the world's own and may swing as the room cools (a fire storm coming over adds 38 °C), so the room is judged by
         // the outside as it goes: past its hold, its gap to the air outside shrinks by e every roomDriftSeconds.
-        var skies = new SortedSet<string>();
+        var skies = new List<string>();
+        WeatherKind? over = null;
         double follows = held, coldest = double.PositiveInfinity, warmest = double.NegativeInfinity, last = Since();
         while (Since() < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 2)
         {
@@ -125,7 +126,7 @@ public partial class ClimateTest
             yield return 0;
             double now = Since(), there = OutsideC;
             (coldest, warmest) = (Math.Min(coldest, there), Math.Max(warmest, there));
-            if (Zone.Weather.Sim is { } sky) skies.Add(sky.Current.Kind.ToString());
+            if (Zone.Weather.Sim is { } sky && over != sky.Dominant) skies.Add($"{over = sky.Dominant} from {now:F0} s at {there:F0} °C");
             follows += (there - follows) * (1 - Math.Exp(-Math.Max(0, now - Math.Max(last, climate.RoomHoldSeconds)) / climate.RoomDriftSeconds));
             last = now;
         }
