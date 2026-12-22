@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GalHack.Claims;
+using GalHack.Deco;
+using GalHack.Deco.Engine;
+using GalHack.Items;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using Godot;
+using PhysicsSandbox.Bridges;
+using Slice.Places;
+using Slice.Player;
+using Slice.Vessels;
+using GalHack.Testing;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// A deco goes with the block it stands on. A base's room high on a neck, a piece on its floor, its wall and its ceiling, is cut off by one
+/// shot through the neck: it falls with its pieces. The blocks such pieces stand on are shot out of another room: the pieces go with them,
+/// one beside them stays. And a block is taken away by hand with a piece on it. On a fresh random world.
+///
+/// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/DecoGoesTest.tscn   (-Window -Extra '--shots=dir': before and after each)
+/// </summary>
+public partial class DecoGoesTest : FocusScene
+{
+    Game.Game _game;
+    Driver _drive;
+
+    protected override double WatchdogMinutes => 8;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        var play = new Playthrough(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        Harness.Spare(_game, "the subject is the deco pieces");
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in CutOff(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 20f))) yield return x;
+        foreach (int x in ShotOut(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
+    }
+
+    // ---- Staging ------------------------------------------------------------------------------------
+
+    /// <summary>A room of iron 7 by 5 by 6, open on its near side (z = 0), its corner at <paramref name="at"/>.</summary>
+    static void Room(Structure s, Int3 at)
+    {
+        for (int x = 0; x < 7; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 6; z++)
+            if (y is 0 or 4 || x is 0 or 6 || z == 5) s.Set(at + new Int3(x, y, z), Building.Make(s, s.Catalogue.Type("iron-plated")));
+    }
+
+    Vessel Base(Structure s, Vector3 spot)
+    {
+        s.DirtyChunks.Clear();
+        return Vessel.SpawnBase(_game.Zone, s, spot.ToNumerics() + new N.Vector3(0f, 0.6f, 0f), 0f);
+    }
+
+    /// <summary>Sets any of the catalogue's pieces that fits in one column of cells against a block's face, two of its sides painted.</summary>
+    DecoPlaced Set(Vessel v, Int3 target, Int3 place, string what)
+    {
+        DecoMount mount = place.Y > target.Y ? DecoMount.Floor : place.Y < target.Y ? DecoMount.Ceiling : DecoMount.Wall;
+        foreach (DecoPiece piece in Decor.Shared.Catalogue.Pieces.Where(p => p.Mount == mount && p.Cells is { X: 1, Z: 1, Y: <= 2 }).OrderBy(_ => Rolled.Next()))
+        {
+            var plan = _game.Builder.PlanDeco(v, piece, target, place, 0);
+            if (plan.Why != null || v.AddDeco(piece.Id, place, plan.Yaw, plan.Cells, plan.Local) is not { } d) continue;
+            v.PaintDeco(d, Dir.PosY, Paint.Solid(0xc1121f));
+            v.PaintDeco(d, Dir.PosX, Paint.Solid(0x2a6f97) with { Pattern = Pattern.Hazard });
+            GD.Print($"  (set-up: {what}: {piece.Id} at {place})");
+            return d;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no piece goes {what} at {place}");
+    }
+
+    /// <summary>The pieces of a structure's with no block of it against any of their cells.</summary>
+    static List<DecoPlaced> Floating(Vessel v) =>
+        v.Decos.Where(d => !d.Cells.Any(c => Dirs.All.Any(w => v.Structure.Has(c + w.Vec())))).ToList();
+
+    IEnumerable<int> Shoot(Vessel v, Int3 cell)
+    {
+        v.Hits.Shot(cell, v.ToWorld(StructureBridge.CellCenter(v.Structure, cell)).ToNumerics(), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        if (v.Structure.Has(cell)) throw new InvalidOperationException($"SET-UP MISS: the block at {cell} still stands");
+    }
+
+    IEnumerable<int> Snap(Vessel v, N.Vector3 from, N.Vector3 at, string name)
+    {
+        if (DisplayServer.GetName() == "headless" || Arg("shots") is not { } dir) yield break;
+        Vector3 eye = v.ToWorld(from), on = v.ToWorld(at);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(on - eye, Vector3.Up), eye);
+        foreach (int x in _drive.Wait(40)) yield return x;
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, name + ".png");
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
+        _game.FixedCamera = null;
+    }
+
+    // ---- A section cut off ----------------------------------------------------------------------------
+
+    IEnumerable<int> CutOff(Vector3 spot)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Dressed", Mode = CoreMode.Base };
+        Block Iron() => Building.Make(s, cat.Type("iron-plated"));
+        for (int x = -2; x <= 2; x++) for (int z = 0; z < 5; z++) s.Set(new Int3(x, 0, z), Iron());
+        for (int y = 1; y <= 5; y++) s.Set(new Int3(0, y, 2), Iron());
+        s.SetCore(new Int3(-1, 1, 2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        Int3 neck = new(1, 5, 2), room = new(2, 5, 0);
+        s.Set(neck, Iron());
+        Room(s, room);
+        Vessel v = Base(s, spot);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        DecoPlaced stays = Set(v, new Int3(-2, 0, 0), new Int3(-2, 1, 0), "on the part that stays");
+        var goes = new[]
+        {
+            Set(v, room + new Int3(2, 0, 2), room + new Int3(2, 1, 2), "on the room's floor"), Set(v, room + new Int3(4, 2, 5), room + new Int3(4, 2, 4), "on its wall"),
+            Set(v, room + new Int3(3, 4, 2), room + new Int3(3, 3, 2), "under its ceiling"),
+        };
+        string Of(DecoPlaced d) => $"{d.Piece} at {d.Anchor} {string.Join(" ", d.Coats.Select(c => c?.Base.ToString("x6") ?? "-"))}";
+        var was = goes.Select(Of).ToList();
+        var places = goes.Select(d => d.Node.Transform).ToList();
+        foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), "cut-1-before")) yield return x;
+
+        var before = _game.Zone.Vessels.ToList();
+        foreach (int x in Shoot(v, neck)) yield return x;
+        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o)) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
+        foreach (int x in _drive.Wait(240)) yield return x;
+        var now = piece.Decos.Select(Of).ToList();
+        int moved = piece.Decos.Count(d => was.IndexOf(Of(d)) is var i && (i < 0 || !d.Node.IsInsideTree() || !d.Node.Transform.IsEqualApprox(places[i])));
+        Check(was.All(now.Contains) && now.Count == was.Count && moved == 0,
+            $"a section cut off takes its deco pieces with it, on its floor, its wall and its ceiling, each where it stood on it and painted as it was ({now.Count(was.Contains)} of {was.Count} went, {moved} out of place)");
+        Check(Floating(v).Count == 0 && v.Decos.Count == 1 && v.Decos[0] == stays, $"and none is left floating where it was, the one on the part that stays still there ({Floating(v).Count} floating, {v.Decos.Count} on what stays)");
+        foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), "cut-2-after")) yield return x;
+        _game.Zone.Remove(piece);
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
+    }
+
+    // ---- The block itself gone --------------------------------------------------------------------------
+
+    IEnumerable<int> ShotOut(Vector3 spot)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Dressed too", Mode = CoreMode.Base };
+        Room(s, default);
+        s.SetCore(new Int3(1, 1, 4), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        Vessel v = Base(s, spot);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        var on = new (Int3 Block, Int3 At, string What)[] { (new Int3(2, 0, 1), new Int3(2, 1, 1), "on the floor"), (new Int3(4, 2, 5), new Int3(4, 2, 4), "on the wall"), (new Int3(3, 4, 2), new Int3(3, 3, 2), "under the ceiling") };
+        var gone = on.Select(o => Set(v, o.Block, o.At, o.What)).ToList();
+        DecoPlaced beside = Set(v, new Int3(4, 0, 1), new Int3(4, 1, 1), "on the floor beside"), byHand = Set(v, new Int3(3, 0, 0), new Int3(3, 1, 0), "on the block taken by hand");
+        foreach (int x in Snap(v, new(3f, 3f, -6f), new(3f, 1.6f, 3f), "shot-1-before")) yield return x;
+        for (int i = 0; i < on.Length; i++)
+        {
+            foreach (int x in Shoot(v, on[i].Block)) yield return x;
+            Check(!v.Decos.Contains(gone[i]) && !v.DecoAt(on[i].At, out _) && (!IsInstanceValid(gone[i].Node) || gone[i].Node.IsQueuedForDeletion()), $"the block a deco piece stands on shot out, {on[i].What}: the piece goes with it ({gone[i].Piece})");
+        }
+        Check(v.Decos.Contains(beside), $"and one on a block still there stays ({beside.Piece})");
+        foreach (int x in Snap(v, new(3f, 3f, -6f), new(3f, 1.6f, 3f), "shot-2-after")) yield return x;
+
+        Bill had = _game.Pack.Storage.Contents;
+        _game.Builder.Remove(v, new Int3(3, 0, 0));
+        foreach (int x in _drive.Wait(10)) yield return x;
+        Bill got = _game.Pack.Storage.Contents.Without(had);
+        Check(!v.Structure.Has(new Int3(3, 0, 0)) && !v.Decos.Contains(byHand) && got[DecoCatalogue.UniversalItem] == 1,
+            $"a block taken away by hand with a piece on it: the piece comes down too, its deco block in the bag as if it were taken down ({byHand.Piece}; got {_game.Zone.Data.Items.Describe(got, 4)})");
+        foreach (int x in Snap(v, new(3f, 3f, -6f), new(3f, 1.6f, 3f), "shot-3-by-hand")) yield return x;
+    }
+}
