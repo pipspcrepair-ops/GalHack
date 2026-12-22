@@ -432,6 +432,10 @@ public sealed partial class BuildTool
     /// <summary>Uses one of the item in hand: from your stack, or from the remote slot's storage.</summary>
     bool TakeHand(string itemId, int slotIndex) => FromStructure ? _pack.HandUsable && _pack.HandSource.Remove(itemId, 1) == 1 : _pack.Grid.TakeOne(slotIndex);
 
+    /// <summary>Which way the block face aimed at looks, in its structure's frame, and how far off whatever is aimed at is (the reach, for nothing).</summary>
+    N.Vector3 _aimNormal;
+    float _aimDistance;
+
     /// <summary>
     /// What the crosshair is on, in the world its sleeper is in: a structure's block face, or open ground. In a world with no ground
     /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
@@ -442,6 +446,7 @@ public sealed partial class BuildTool
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
+        _aimDistance = _rules.Reach;
         if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
         {
             if (Zone.HasGround) return;
@@ -449,12 +454,14 @@ public sealed partial class BuildTool
             _onGround = HasTarget = true;
             return;
         }
+        _aimDistance = hit.Distance;
         if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
             TargetCell = hit.Cell;
             N.Vector3 n = MathX.Unrotate(v.Body.Rotation, hit.Normal.ToNumerics());
             PlaceCell = TargetCell + Dirs.Closest(n).Vec();
+            _aimNormal = n;
             TargetVessel = v;
             HasTarget = true;
             return;
@@ -776,7 +783,7 @@ public sealed partial class BuildTool
         ShowPlanMesh();
     }
 
-    /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill; the rest is built from there.</summary>
+    /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill, and what grows where the whole of it will stand is felled, as PLACE fells it; the rest is built from there.</summary>
     void StartFromPlan(Transform3D frame)
     {
         Structure s = Like(Plan);
@@ -790,6 +797,7 @@ public sealed partial class BuildTool
         }
         _pack.Grid.Reconcile();
         Count(bill);
+        FellUnder(Plan, frame); // all of it, now it is paid for: a limb over what is still to be built would hold it down
         Building.Place(s, coreCell, core, Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
@@ -799,6 +807,29 @@ public sealed partial class BuildTool
         Started?.Invoke(v);
         Underway = v;
         _planDirty = true;
+        Stand(v);
+    }
+
+    /// <summary>Where the craft under way was last stood on the ground.</summary>
+    Vector3 _stoodAt;
+
+    /// <summary>The craft under way stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
+    void Stand(Vessel v)
+    {
+        v.Settle();
+        _stoodAt = v.Body.Position.ToGodot();
+    }
+
+    /// <summary>
+    /// Blocks went on or came off a structure. An edit wakes everything near it, the craft it is on too, and a blueprint's craft stands on
+    /// the ground as it grows: still where it was stood, it is stood there again, or it would drop from under its finished legs' height and
+    /// slide off its place. One moved since (flown off, knocked away) is left to itself.
+    /// </summary>
+    void Changed(Vessel v)
+    {
+        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.Position.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
+        v.ApplyEdits();
+        if (stands) Stand(v);
     }
 
     /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
@@ -886,8 +917,7 @@ public sealed partial class BuildTool
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
-        v.ApplyEdits();
-        if (v == Underway) v.Settle(); // a blueprint's vessel stands on the ground as it grows
+        Changed(v);
         Placed++;
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
@@ -939,8 +969,7 @@ public sealed partial class BuildTool
         // A container gone shrinks storage: what no longer fits is set down, never lost.
         Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
         if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);
-        v.ApplyEdits();
-        if (v == Underway) v.Settle();
+        Changed(v);
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
