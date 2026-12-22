@@ -1,3 +1,4 @@
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -447,6 +448,17 @@ public static class Building
         b.Paint[face] = slot;
         s.Set(p, b);
         return true;
+    }
+
+    /// <summary>Which of a block's painted sides a surface of it with this normal is: a cut face of a shaped block has the side it was cut from.</summary>
+    public static Dir SideOf(Structure s, Int3 p, Vector3 normal)
+    {
+        Dir best = Dirs.Closest(normal);
+        if (!s.TryGetBlock(p, out _, out Block b) || !s.TypeOf(b).IsArmor) return best;
+        float most = float.MinValue;
+        foreach (ShapeDef.Turned q in s.Catalogue.Shapes[b.Shape].TurnedTo(b.Rot))
+            if (Vector3.Dot(q.Normal, normal) is float along && along > most + 1e-3f) (most, best) = (along, q.Slot);
+        return best;
     }
 
     public static Paint? PaintOf(Structure s, Int3 p, Dir face)

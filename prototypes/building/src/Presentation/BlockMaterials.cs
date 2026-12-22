@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Godot;
 
@@ -102,7 +103,7 @@ public static class BlockMaterials
                 if (_opaque == null)
                 {
                     _opaque = new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
-                    _opaque.SetShaderParameter("stencils", SignSet.Masks(Stencils.Names.Count));
+                    _opaque.SetShaderParameter("stencils", StencilSheet);
                 }
                 string[] named = Sign.Named;
                 if (named.Length == _signs) return _opaque;
@@ -195,6 +196,55 @@ public static class BlockMaterials
         }
         return (string.Join(", ", a), string.Join(", ", b));
     }
+
+    /// <summary>
+    /// What a coat of paint draws on a face, for every shader that shows one (a block's, a deco piece's): the livery patterns, the numerals
+    /// and the stencils. Its shader brings <c>aastep</c>.
+    /// </summary>
+    public static readonly string Livery = LiveryCode();
+
+    static string LiveryCode()
+    {
+        var (a, b) = GlyphTables();
+        return @"
+// The masks of what can be stencilled on a face (Stencils), a layer each.
+uniform sampler2DArray stencils : filter_linear_mipmap_anisotropic, repeat_disable;
+const int GLYPH_A[10] = { " + a + @" };
+const int GLYPH_B[10] = { " + b + @" };
+float glyph(int digit, vec2 g) {
+    if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
+    int col = int(g.x * 5.0);
+    int row = 6 - int(g.y * 7.0);
+    int bits = row < 4 ? (GLYPH_A[digit] >> ((3 - row) * 5)) : (GLYPH_B[digit] >> ((6 - row) * 5));
+    return float((bits >> (4 - col)) & 1);
+}
+
+// A numeral on a face (f: 0 to 1 across it and up it).
+float digit(int d, vec2 f) { return glyph(d, (f - vec2(0.2, 0.14)) / vec2(0.6, 0.72)); }
+// How much of the second colour a livery pattern puts here.
+float livery(int pattern, vec2 uv) {
+    vec2 f = fract(uv);
+    if (pattern == 1) return aastep(0.16, f.y) * (1.0 - aastep(0.56, f.y)) + aastep(0.68, f.y) * (1.0 - aastep(0.8, f.y)); // stripes: a bold band and a pinstripe per block
+    if (pattern == 2) return aastep(0.5, fract(uv.x - abs(f.y - 0.5) * 1.1)); // chevrons pointing along the face
+    if (pattern == 3) return abs(aastep(0.5, f.x) - aastep(0.5, f.y));        // checkerboard, 2×2 per block
+    if (pattern == 4) return aastep(0.5, fract((uv.x + uv.y) * 1.5));         // hazard stripes
+    return 0.0;
+}
+// One of the set's stencils: its place in the sheet, and its quarter turns from bit 9. (across, down: how f runs over the screen; px: faces a pixel.)
+float stencilled(int code, vec2 f, vec2 across, vec2 down, float px) {
+    vec2 sf = vec2(f.x, 1.0 - f.y), sx = across * vec2(1.0, -1.0), sy = down * vec2(1.0, -1.0);
+    for (int i = 0; i < code >> 9; i++) { sf = vec2(sf.y, 1.0 - sf.x); sx = vec2(sx.y, -sx.x); sy = vec2(sy.y, -sy.x); }
+    float cover = textureGrad(stencils, vec3(sf, float(code & 511)), sx, sy).r;
+    // Close by, where a texel is wider than a pixel, its edge is as crisp as a mask's.
+    return clamp((cover - 0.5) * max(1.0, 0.008 / px) + 0.5, 0.0, 1.0);
+}
+";
+    }
+
+    static readonly Lazy<Texture2DArray> Sheet = new(() => SignSet.Masks(Stencils.Names.Count));
+
+    /// <summary>The stencils' masks, as every shader that draws a coat takes them.</summary>
+    public static Texture2DArray StencilSheet => Sheet.Value;
 
     /// <summary>Rows 0-3 of each digit packed 5 bits per row into one int, rows 4-6 into another.</summary>
     static (string a, string b) GlyphTables()
@@ -360,8 +410,6 @@ uniform float dark_cell = 1.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
-// The masks of what can be stencilled on a face (Stencils), a layer each.
-uniform sampler2DArray stencils : filter_linear_mipmap_anisotropic, repeat_disable;
 // The pictures of the signs the looks name, a layer each.
 uniform sampler2DArray signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
@@ -377,8 +425,6 @@ varying float v_wall;
 varying vec3 v_right;
 varying vec3 v_up;
 
-const int GLYPH_A[10] = { " + a + @" };
-const int GLYPH_B[10] = { " + b + @" };
 const int SYMBOL_A[" + Symbols.Length + @"] = { " + sa + @" };
 const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
@@ -393,14 +439,7 @@ float dark_at(vec3 p, vec3 n) {
     float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
     return 1.0 - mix(b * b, a * a, dark_turn);
 }
-float glyph(int digit, vec2 g) {
-    if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
-    int col = int(g.x * 5.0);
-    int row = 6 - int(g.y * 7.0);
-    int bits = row < 4 ? (GLYPH_A[digit] >> ((3 - row) * 5)) : (GLYPH_B[digit] >> ((6 - row) * 5));
-    return float((bits >> (4 - col)) & 1);
-}
-
+" + Livery + @"
 float symbol(int s, vec2 g) {
     if (s <= 0 || s >= " + Symbols.Length + @" || g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) return 0.0;
     int col = int(g.x * 7.0);
@@ -703,16 +742,8 @@ void fragment() {
     float coarse = 1.0 - smoothstep(0.03, 0.08, px);
 
     // Livery patterns, continuous across neighbouring blocks; then the parts' own.
-    float m = 0.0;
-    if (pattern == 1) {        // stripes: a bold band and a pinstripe per block
-        m = aastep(0.16, f.y) * (1.0 - aastep(0.56, f.y)) + aastep(0.68, f.y) * (1.0 - aastep(0.8, f.y));
-    } else if (pattern == 2) { // chevrons pointing along the face
-        m = aastep(0.5, fract(uv.x - abs(f.y - 0.5) * 1.1));
-    } else if (pattern == 3) { // checkerboard, 2×2 per block
-        m = abs(aastep(0.5, f.x) - aastep(0.5, f.y));
-    } else if (pattern == 4) { // hazard stripes
-        m = aastep(0.5, fract((uv.x + uv.y) * 1.5));
-    } else if (pattern == 5) { // fine hazard trim, for a part's narrow bands
+    float m = livery(pattern, uv);
+    if (pattern == 5) {        // fine hazard trim, for a part's narrow bands
         m = aastep(0.5, fract((uv.x + uv.y) * 6.0));
     } else if (pattern == 6) { // a grille's slots
         m = 1.0 - aastep(0.5, abs(fract(uv.y * 14.0) - 0.5) * 2.0);
@@ -727,15 +758,9 @@ void fragment() {
     } else if (stencil >= " + SetStencil + @" && painted == 1) {
         // One of the set's (BlockMaterials.Stencilled): its number, its turn, and its mask in the accent's colour.
         int code = (stencil & 3) | (lamp << 2) | (((accent_rgb & 3) | ((accent_rgb >> 6) & 12) | ((accent_rgb >> 12) & 48)) << 5);
-        vec2 sf = vec2(f.x, 1.0 - f.y), sx = dFdx(uv) * vec2(1.0, -1.0), sy = dFdy(uv) * vec2(1.0, -1.0);
-        for (int i = 0; i < code >> 9; i++) { sf = vec2(sf.y, 1.0 - sf.x); sx = vec2(sx.y, -sx.x); sy = vec2(sy.y, -sy.x); }
-        float cover = textureGrad(stencils, vec3(sf, float(code & 511)), sx, sy).r;
-        // Close by, where a texel is wider than a pixel, its edge is as crisp as a mask's.
-        cover = clamp((cover - 0.5) * max(1.0, 0.008 / px) + 0.5, 0.0, 1.0);
-        col = mix(col, accent, cover);
+        col = mix(col, accent, stencilled(code, f, dFdx(uv), dFdy(uv), px));
     } else if (stencil > 0) {
-        vec2 g = (f - vec2(0.2, 0.14)) / vec2(0.6, 0.72);
-        col = mix(col, accent, glyph(stencil - 1, g));
+        col = mix(col, accent, digit(stencil - 1, f));
     }
     col = to_linear(col);
     // A sign: its picture painted on the face, under everything the face's own surface does to it.

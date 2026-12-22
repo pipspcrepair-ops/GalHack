@@ -95,6 +95,22 @@ public partial class BuildTest
         }
         Check(wrong.Count == 0, $"the sheet holds a drawing for each stencil, no two alike, and every row of marks reads whole as its count{Amiss(wrong)}");
 
+        // The side a paint gun's look lands on: every side of every shape that shows, turned every way, is the one its own surface gives.
+        wrong.Clear();
+        int sides = 0;
+        foreach (ShapeDef shape in _cat.Shapes)
+            for (int rot = 0; rot < Orientations.Count; rot++)
+            {
+                var one = new Structure(_cat);
+                one.Set(Int3.Zero, Block(one, _steel) with { Shape = (byte)shape.Index, Rot = (byte)rot });
+                foreach (var side in shape.TurnedTo(rot).GroupBy(q => q.Slot))
+                {
+                    sides++;
+                    if (!side.Any(q => Building.SideOf(one, Int3.Zero, q.Normal) == side.Key)) wrong.Add($"{shape.Id} turned {rot}, {side.Key}");
+                }
+            }
+        Check(wrong.Count == 0, $"every side of every shape, turned every way, can be aimed at and painted ({sides} sides){Amiss(wrong)}");
+
         // What a blueprint can't mean is said, not guessed.
         string text = Blueprint.Save(loaded);
         foreach (string bad in new[] { "stencil=nosuch", "stencil=arrow:45", "stencil=7:90", "stencil=" })

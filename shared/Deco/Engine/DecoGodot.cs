@@ -19,18 +19,20 @@ public sealed class DecoMaterials
 
     static Shader _surface, _glow, _glass, _flesh;
 
+    /// <summary>The shader every opaque deco surface is drawn with.</summary>
+    public static Shader SurfaceShader => _surface ??= new Shader { Code = DecoShaders.Surface };
+
     static DecoMaterials _shared;
     public static DecoMaterials Shared => _shared ??= new DecoMaterials();
 
     public DecoMaterials(float glowEnergy = 2.0f)
     {
-        _surface ??= new Shader { Code = DecoShaders.Surface };
         _glow ??= new Shader { Code = DecoShaders.Glow };
         _glass ??= new Shader { Code = DecoShaders.Glass };
         _flesh ??= new Shader { Code = DecoShaders.Flesh };
         ShaderMaterial Surface(float metalScale, float flatRough, float flatMetal)
         {
-            var m = new ShaderMaterial { Shader = _surface };
+            var m = new ShaderMaterial { Shader = SurfaceShader };
             m.SetShaderParameter("metal_scale", metalScale);
             m.SetShaderParameter("flat_rough", flatRough);
             m.SetShaderParameter("flat_metal", flatMetal);
