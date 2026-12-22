@@ -78,7 +78,7 @@ def dressing(m, a, trim, turn, cat, full):
     row('every decoration in its drawn cells, turned as drawn, none in a block', not lost and len(got) == len(decos) and not any(c in full for _, cs, _ in got for c in cs), f'{len(got)} pieces {lost[:3]}')
     # on foot: with every piece in, each room is still reached, nothing is cut off, and each piece can be stood at
     keep, err = list(s.dev), s.err; s.err = []
-    sat = {(c[0], c[2]) for d in keep if d['id'] in ('seat', 'command-chair') for c in X.cells(d['b'])}
+    sat = {(c[0], c[2]) for d in keep + decos if d['id'] in ('seat', 'command-chair', 'office-chair') for c in X.cells(d['b'])}
     used = {(d['id'], tuple(d['b'])) for d in keep if d['id'].startswith(('console', 'screen', 'shelf', 'desk')) and d['face'] and any((c[0] + X.WAYS[d['face']][0], c[2] + X.WAYS[d['face']][2]) in sat for c in X.cells(d['b']))}      # a console or desk, or a screen over one, before a seat: used sitting down
     s.dev = keep + [dict(id='rug' if D.pieces[d['id']].get('walk') else 'table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
     plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e and not any(e.startswith(f'{i} at {b} ') for i, b in used)]; s.dev, s.err = keep, err

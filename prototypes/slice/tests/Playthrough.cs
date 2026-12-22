@@ -1283,7 +1283,7 @@ public sealed class Playthrough
     /// searches ahead of the sleeper): up to five flat spots out from where the sleeper stands, each farther, rougher and
     /// turned on from the last. Reports the vessel, its shapes made, or null and the last refusal.
     /// </summary>
-    public IEnumerable<int> PlaceWhole(GalHack.Structures.Structure plan, Action<Vessel, string> placed)
+    public IEnumerable<int> PlaceWhole(GalHack.Structures.Structure plan, Action<Vessel, string> placed, float spread = 0.5f)
     {
         var (lo, hi) = plan.Bounds();
         float radius = 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length();
@@ -1291,7 +1291,7 @@ public sealed class Playthrough
         string why = null;
         for (int attempt = 0; attempt < 5 && v == null; attempt++)
         {
-            Vector3 spot = FlatSpot(Game.Survivor.WorldFeet, 60f + 40f * attempt, attempt * 1.3f, 0.5f + attempt * 0.5f, span: MathF.Max(14f, radius));
+            Vector3 spot = FlatSpot(Game.Survivor.WorldFeet, 60f + 40f * attempt, attempt * 1.3f, spread + attempt * 0.5f, span: MathF.Max(14f, radius));
             Vector3 stand = spot - Vector3.Forward * (radius + 4f);
             Game.Survivor.PlaceOutside((Game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.2f).ToNumerics());
             foreach (int x in Drive.UntilSettled(20)) yield return x;

@@ -38,6 +38,11 @@ PARTS = ('prototypes/building/data/components.json', 'shared/Items/data/building
          'prototypes/physics-sandbox/data/vessel-parts.json', 'prototypes/building/data/living.json')
 
 
+def styles(id_):
+    """The looks this tree's game has for a device, by their letters."""
+    return [q['id'] for v in load('prototypes/building/data/styles.json').values() if isinstance(v, dict) for q in v.get(id_, []) if isinstance(q, dict)]
+
+
 def catalogue():
     """Every device of this tree's own data by its id."""
     d = {}
@@ -381,6 +386,9 @@ class Ship:
             turn = t.turn(d)
             if i == 'spotlight': form = {'A': '', 'B': 'b', 'C': 'c', 'D': 'd'}[t.beam[c][0]]
             if c in nav and i == 'light': tail = f"light={nav[c].lstrip('#')}:steady:0.5:0"
+            if d.get('style'):                                               # a look the game may not have yet: its first one till then
+                if d['style'] in styles(i): form = d['style']
+                else: CHOICES.append((f"{i} in style {d['style'].upper()}: this tree's game has only one look for it", 'device', [c]))
             at = anchor(self.cat[i], turn, self.low(d['b'])); self.put(at, i, form, turn, 'device', tail, cell=c)
             if d.get('coat'): self.blocks[at]['paint'] = {f: d['coat'] for f in FACES}
 
@@ -558,7 +566,7 @@ class Ship:
 
     def signs(self):
         """Each sign on the wall and the spot signs.py gives it, a face a symbol, side by side as drawn or one over another where the wall is too narrow."""
-        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] for c in cells(d['b'])}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
+        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d['b'])}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
         along = lambda n: (-n[1], n[0])                                       # to the right of whoever reads it
         def spot(w, i, row): a = along(w['n']); return (w['c'][0] + a[0] * i, S.fy[w['deck']] + row, w['c'][1] + a[1] * i)
         def put(w, i, row, name, turn=0):

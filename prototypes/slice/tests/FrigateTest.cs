@@ -65,7 +65,7 @@ public partial class FrigateTest : FocusScene
         Quiet(_game);
         _game.Mode = GameMode.Creative;
         string why = null;
-        foreach (int x in new Playthrough(_game).PlaceWhole(TestRows.Ours(plan), (v, refused) => (_v, why) = (v, refused))) yield return x;
+        foreach (int x in new Playthrough(_game).PlaceWhole(TestRows.Ours(plan), (v, refused) => (_v, why) = (v, refused), Arg("rooms") != null || _shots != null ? 0.1f : 0.5f)) yield return x; // (pictures ask for flatter ground)
         if (!Check(_v != null, $"set down whole by Creative's PLACE{(_v == null ? $": {why}" : "")}")) yield break;
         float placed = _v.Body.Position.Y;
         _v.Controller?.Wake(_v.Body);
@@ -102,6 +102,7 @@ public partial class FrigateTest : FocusScene
             if (Arg("part") == "proof") foreach (int x in Decos()) yield return x; // (what is built after it is the ship that came back out of its file)
             if (Arg("rooms") is string rooms) foreach (int x in Rooms(rooms)) yield return x;
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
+            if (Arg("part") == "proof") foreach (int x in Crew()) yield return x;
             yield break;
         }
         foreach (int x in Air()) yield return x;
@@ -197,6 +198,69 @@ public partial class FrigateTest : FocusScene
 
     // ---- Decos ---------------------------------------------------------------------------------------
 
+    /// <summary>The pilot's chair: the middle one of the bridge's three.</summary>
+    Int3 Pilots => _v.Chairs.OrderBy(c => c.X).ElementAt(_v.Chairs.Count() / 2);
+
+    /// <summary>
+    /// Three command chairs on one core (PLANNING, 23 Dec): a sleeper sits in each gunner's and a turret turns onto what they look at; the pilot's flies it with
+    /// the other two taken. The slice has one player, so the other two sit in the crew's roles only.
+    /// </summary>
+    IEnumerable<int> Crew()
+    {
+        Structure s = _v.Structure;
+        _game.Mode = GameMode.Survival;
+        Int3 pilots = Pilots;
+        var gunners = _v.Chairs.Where(c => c != pilots).OrderBy(c => c.X).ToList();
+        if (!Check(gunners.Count == 2, $"two gunners' command chairs stand beside the pilot's ({_v.Chairs.Count()} chairs)")) yield break;
+        foreach (Int3 chair in gunners)
+        {
+            bool sat = _game.Survivor.Sit(_v, chair);
+            foreach (int x in _drive.Wait(20)) yield return x;
+            Check(sat && _game.Survivor.Seated == _v && _v.Chair == chair && _v.Roles.Gunner == Vessel.Player, $"a sleeper sits in the gunner's chair at {chair} and holds the turrets (gunner {_v.Roles.Gunner}, chair {_v.Chair})");
+            string[] keys = _v.Bar.Arranged().Select(f => f?.Key).ToArray();
+            int slot = Array.FindIndex(keys, k => k?.StartsWith("gunner.") == true);
+            if (!Check(slot >= 0, $"a turret group is on the bar ({string.Join(", ", keys)})")) yield break;
+            _v.Bar.Picked.Clear();
+            _v.Bar.Press(_game, slot);
+            Int3 gun = s.Devices().First(d => "gunner." + s.TypeOf(d.block).Id == keys[slot]).pos;
+            Aiming aim = Aiming.Of(s.LookOf(s.Get(gun))).Value;
+            Vector3 From() => _v.ToWorld(s.PointOf(gun, s.Get(gun), aim.Pitch.Pivot) * s.Grid.CellSize);
+            (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.Rotation, to.ToNumerics())); return (y, q); }
+            float Off(Vector3 to) { var (y, q) = Want(to); var (ay, aq) = s.AimOf(gun) ?? (0f, 0f); return MathF.Max(MathF.Abs(MathF.IEEERemainder(y - ay, MathF.Tau)), MathF.Abs(q - aq)); }
+            Vector3 way = Enumerable.Range(0, 72).Select(i => (_v.Body.Rotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
+                .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q));
+            if (!Check(way != default, $"{s.TypeOf(s.Get(gun)).Id} at {gun} has somewhere clear to turn to")) yield break;
+            float before = Off(way);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(way, Vector3.Up), From() + way * 6f); // STAGING: the view, turned where the turret can see
+            for (int t = 0; t < 60 * 8 && Off(way) > 0.03f; t++) yield return 0;
+            Check(Off(way) < 0.06f, $"and from it the {s.TypeOf(s.Get(gun)).Id} at {gun} turns onto what they look at ({before:F2} rad off, {Off(way):F2} after)");
+            _game.FixedCamera = null;
+            _v.Bar.Picked.Clear();
+            _game.Survivor.StandUp();
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+        foreach (bool first in new[] { true, false })
+        {
+            void Others() { for (int i = 0; i < 2; i++) _v.Roles.Sat($"crew {i + 1}", gunners[i]); }
+            if (!first) Others(); // STAGING: the crew's two others, in the roles only
+            bool sat = _game.Survivor.Sit(_v, pilots);
+            if (first) Others();
+            foreach (int x in _drive.Wait(60)) yield return x;
+            string holds = $"pilot {_v.Roles.Pilot}, gunner {_v.Roles.Gunner}";
+            float ground = Height();
+            _game.Controls.Hold(Key.Space);
+            for (int t = 0; t < 60 * 20 && Height() < ground + 5f; t++) yield return 0;
+            _game.Controls.Hold(Key.Space, false);
+            string said = $"in the pilot's chair, {(first ? "taken before" : "taken after")} the gunners sat in theirs, a sleeper {(Height() >= ground + 5f ? "lifts the ship 5 m" : $"doesn't fly it ({Height() - ground:F2} m up in 20 s)")} ({holds})";
+            if (first) Check(sat && Height() >= ground + 5f, said);
+            else GD.Print($"  (measured: {said})");
+            foreach (int x in _drive.Wait(120)) yield return x;
+            _game.Survivor.StandUp();
+            for (int i = 0; i < 2; i++) _v.Roles.Stood($"crew {i + 1}");
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+    }
+
     /// <summary>
     /// The ship as it stands, for the figures set beside the plan's (its lines are traced on the file --save writes): every turret's clear share by the
     /// game's own rule, its air, its weight empty and with every hold full of iron ore, and the drawings' four views when pictures are asked for.
@@ -249,6 +313,15 @@ public partial class FrigateTest : FocusScene
                 }
                 Save($"{name}{(flat ? "" : "-as-seen")}");
                 cam.Projection = Camera3D.ProjectionType.Perspective;
+            }
+        // The mining laser in the port bow, close, from outside its nose: where its body meets the hull.
+        foreach (var (at, b) in _v.Structure.Devices().Where(d => _v.Structure.TypeOf(d.block).Id.StartsWith("mining-laser")).ToList())
+            foreach (var (name, off) in new[] { ("laser-close", new Vector3(-4f, 1.5f, -8f)), ("laser-close-other-side", new Vector3(5f, 2.5f, -7f)) })
+            {
+                Vector3 mid = _v.ToWorld(StructureBridge.BlockCenter(_v.Structure, at, b)), eye = mid + _v.Body.Rotation.ToBasis() * off;
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+                foreach (int x in _drive.Wait(60)) yield return x;
+                Save(name);
             }
         _game.FixedCamera = null;
     }
@@ -396,7 +469,7 @@ public partial class FrigateTest : FocusScene
     {
         Controls c = _game.Controls;
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
-        if (!Check(_game.Survivor.Sit(_v), $"{how}: a sleeper sits in its command chair")) yield break;
+        if (!Check(_game.Survivor.Sit(_v, Pilots), $"{how}: a sleeper sits in its command chair")) yield break;
         foreach (int x in _drive.Wait(60)) yield return x;
         int blocks = _v.Structure.BlockCount;
         float hull = _v.Body.Integrity, ground = Height(), was = 0f, best = 0f;
@@ -588,7 +661,7 @@ public partial class FrigateTest : FocusScene
 
         foreach (int x in Harness.Noon(_game.Zone)) yield return x;
         _game.FixedCamera = null;
-        if (!Check(_game.Survivor.Sit(_v), "a sleeper sits in its command chair for the climb")) yield break;
+        if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the climb")) yield break;
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
         foreach (int x in _drive.Wait(60)) yield return x;
         _game.Controls.Hold(Key.Space);
@@ -700,7 +773,7 @@ public partial class FrigateTest : FocusScene
             }
         }
         foreach (int x in Harness.Noon(_game.Zone)) yield return x;
-        if (!Check(_game.Survivor.Sit(_v), "a sleeper sits in its command chair for the pilot's own view")) yield break;
+        if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the pilot's own view")) yield break;
         foreach (int x in _drive.Wait(90)) yield return x;
         Directory.CreateDirectory(Path.Combine(into, "bridge"));
         GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, "bridge", "pilots-view.png")) == Error.Ok ? "SHOT the pilot's view" : "could not save the pilot's view");

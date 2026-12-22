@@ -77,15 +77,15 @@ paint white-cobalt_main-black base=f4f1e8 accent=1b1b1b stencil=cobalt_main
 paint white-ladder-black base=f4f1e8 accent=1b1b1b stencil=ladder
 paint white-lift-black base=f4f1e8 accent=1b1b1b stencil=lift
 paint white-command-black base=f4f1e8 accent=1b1b1b stencil=command
+paint white-medical-black base=f4f1e8 accent=1b1b1b stencil=medical
 paint white-teleporter-black base=f4f1e8 accent=1b1b1b stencil=teleporter
-paint orange-medical-black base=e85d04 accent=1b1b1b stencil=medical
 paint white-storage-black base=f4f1e8 accent=1b1b1b stencil=storage
 paint white-fuel-black base=f4f1e8 accent=1b1b1b stencil=fuel
 paint b9b4a6 base=b9b4a6
 paint b9b4a6-storage-black base=b9b4a6 accent=1b1b1b stencil=storage
 paint white-workshop-black base=f4f1e8 accent=1b1b1b stencil=workshop
-paint white-armoury-black base=f4f1e8 accent=1b1b1b stencil=armoury
 paint white-arrow-black base=f4f1e8 accent=1b1b1b stencil=arrow
+paint white-armoury-black base=f4f1e8 accent=1b1b1b stencil=armoury
 paint white-suit-black base=f4f1e8 accent=1b1b1b stencil=suit
 paint white-arrow-3-black base=f4f1e8 accent=1b1b1b stencil=arrow:270
 paint white-airlock-black base=f4f1e8 accent=1b1b1b stencil=airlock
@@ -94,7 +94,6 @@ paint white-radiation-black base=f4f1e8 accent=1b1b1b stencil=radiation
 paint white-generator-black base=f4f1e8 accent=1b1b1b stencil=generator
 paint white-high_voltage-black base=f4f1e8 accent=1b1b1b stencil=high_voltage
 paint black-yellow-chevrons base=1b1b1b accent=f4a100 pattern=chevrons
-paint white-medical-black base=f4f1e8 accent=1b1b1b stencil=medical
 paint 7a4a2a base=7a4a2a
 paint 747a82-line_corner-teal base=747a82 accent=0a9396 stencil=line_corner
 paint 747a82-cobalt_main-teal base=747a82 accent=0a9396 stencil=cobalt_main
@@ -129,6 +128,7 @@ paint white-count_4-black base=f4f1e8 accent=1b1b1b stencil=count_4
 paint white-count_3-black base=f4f1e8 accent=1b1b1b stencil=count_3
 paint white-count_2-black base=f4f1e8 accent=1b1b1b stencil=count_2
 paint white-yellow_up1-black base=f4f1e8 accent=1b1b1b stencil=yellow_up1
+paint white-lounge-black base=f4f1e8 accent=1b1b1b stencil=lounge
 paint white-cryo-black base=f4f1e8 accent=1b1b1b stencil=cryo
 paint dfe3e6 base=dfe3e6
 paint white-galley-black base=f4f1e8 accent=1b1b1b stencil=galley
@@ -144,6 +144,7 @@ paint 747a82-line_t-3-blue base=747a82 accent=1d5fa8 stencil=line_t:270
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
 paint white-comms-black base=f4f1e8 accent=1b1b1b stencil=comms
 paint white-ready_room-black base=f4f1e8 accent=1b1b1b stencil=ready_room
+paint white-white_up2-black base=f4f1e8 accent=1b1b1b stencil=white_up2
 
 block -20 -1 -40 hardened-plated slope-2-low paint=-,5b6068,white-black-hazard,-,-,-
 block -19 -1 -40 hardened-plated slope-2-low paint=-,-,white-black-hazard,-,-,-
@@ -1915,7 +1916,7 @@ block 27 3 -15 combat-plated paint=black,white,-,-,-,-
 block -28 3 -14 combat-plated paint=-,black,-,-,-,-
 block -27..-26 3 -14 combat-plated paint=-,-,-,-,white,white
 block -25 3 -14 combat-plated paint=orange,-,-,-,white,white
-block -21 3 -14 combat-plated paint=orange-white-chevrons,orange-hangar-black,-,-,orange,-
+block -21 3 -14 combat-plated paint=orange-white-chevrons,orange,-,-,orange,-
 block 27 3 -14 combat-plated paint=black,white,-,-,-,-
 block -28 3 -13 combat-plated paint=white,black,-,-,-,-
 block 20 3 -13 combat-plated paint=white,orange-white-chevrons,-,-,-,orange
@@ -1929,7 +1930,7 @@ block 21..25 3 -12 combat-plated paint=-,-,-,-,white,white
 block 26 3 -12 combat-plated paint=-,-,-,-,-,white
 block 27 3 -12 combat-plated paint=black,-,-,-,-,-
 block -28 3 -11 combat-plated paint=white,black,-,-,-,-
-block -21 3 -11 combat-plated paint=orange-white-chevrons,white,-,-,-,orange
+block -21 3 -11 combat-plated paint=orange-white-chevrons,white-hangar-black,-,-,-,orange
 block 9 3 -11 iron-plated paint=orange-white-chevrons,white,-,-,-,-
 block 20 3 -11 iron-plated paint=white-hangar-black,orange-white-chevrons,-,-,orange,-
 block 26 3 -11 iron-plated paint=-,white,-,-,-,-
@@ -1967,12 +1968,12 @@ block 5 3 -8 iron-plated paint=orange,-,-,-,white-cobalt_main-black,-
 block 9 3 -8 iron-plated paint=-,orange,-,-,white-ladder-black,-
 block 10 3 -8 iron-plated paint=-,-,-,-,orange,orange-white-chevrons
 block 11..12 3 -8 iron-plated paint=-,-,-,-,white,orange-white-chevrons
-block 13 3 -8 iron-plated paint=orange,-,-,-,white,orange-white-chevrons
-block 16 3 -8 iron-plated paint=-,orange,-,-,white-hangar-black,orange-white-chevrons
-block 17 3 -8 iron-plated paint=-,-,-,-,white-arrow-2-black,orange-white-chevrons
-block 18 3 -8 iron-plated paint=-,-,-,-,white-lift-black,orange-white-chevrons
-block 19 3 -8 iron-plated paint=-,-,-,-,white-command-black,orange-white-chevrons
-block 20 3 -8 iron-plated paint=white-teleporter-black,-,-,-,orange-medical-black,orange
+block 13 3 -8 iron-plated paint=orange,-,-,-,white-hangar-black,orange-white-chevrons
+block 16 3 -8 iron-plated paint=-,orange,-,-,white-arrow-2-black,orange-white-chevrons
+block 17 3 -8 iron-plated paint=-,-,-,-,white-lift-black,orange-white-chevrons
+block 18 3 -8 iron-plated paint=-,-,-,-,white-command-black,orange-white-chevrons
+block 19 3 -8 iron-plated paint=-,-,-,-,white-medical-black,orange-white-chevrons
+block 20 3 -8 iron-plated paint=white-teleporter-black,-,-,-,orange,orange
 block 26 3 -8 iron-plated paint=-,white,-,-,-,-
 block 27 3 -8 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -7 combat-plated paint=white,black,-,-,-,-
@@ -2528,11 +2529,11 @@ block 20 4 -17 combat-plated paint=white,white,-,-,-,-
 block 27 4 -17 combat-plated paint=black,white,-,-,-,-
 block -29 4 -16 hardened-plated slope rot=-x+z paint=-,-,yellow,slate,yellow,-
 block -28 4 -16 iron-plated paint=white,-,-,-,-,-
-block -21 4 -16 iron-plated paint=white,white,-,-,-,orange
+block -21 4 -16 iron-plated paint=white,white-arrow-black,-,-,-,orange
 block 20 4 -16 combat-plated paint=white,white-armoury-black,-,-,-,-
 block 27 4 -16 combat-plated paint=black,white,-,-,-,-
 block -28 4 -15 hardened-plated paint=white,black,-,-,-,-
-block -21 4 -15 iron-plated paint=white,white,-,-,-,-
+block -21 4 -15 iron-plated paint=white,white-storage-black,-,-,-,-
 block 20 4 -15 combat-plated paint=white,white,-,yellow-black-hazard,-,-
 block 27 4 -15 combat-plated paint=black,white,-,-,-,-
 block -28 4 -14 combat-plated paint=-,black,-,-,-,-
@@ -2542,11 +2543,11 @@ block -21 4 -14 combat-plated paint=white-storage-black,orange,-,-,-,-
 block 20 4 -14 combat-plated paint=white,white,-,yellow-black-hazard,-,-
 block 27 4 -14 combat-plated paint=black,white,-,-,-,-
 block -28 4 -13 combat-plated paint=white,black,-,-,-,-
-block -21 4 -13 combat-plated paint=white,white,-,yellow-black-hazard,-,-
+block -21 4 -13 combat-plated paint=white,white-arrow-2-black,-,yellow-black-hazard,-,-
 block 20 4 -13 combat-plated paint=white,white,-,-,-,-
 block 27 4 -13 combat-plated paint=black,white,-,-,-,-
 block -28 4 -12 combat-plated paint=white,black,-,-,-,-
-block -21 4 -12 combat-plated paint=white,white,-,yellow-black-hazard,-,-
+block -21 4 -12 combat-plated paint=white,white-workshop-black,-,yellow-black-hazard,-,-
 block 5 4 -12 iron-plated paint=-,white-lift-black,-,-,-,white
 block 6 4 -12 iron-plated paint=-,-,-,-,white,white-ladder-black
 block 7 4 -12 iron-plated paint=-,-,-,-,white,white-lift-black
@@ -2602,10 +2603,10 @@ block 9 4 -8 iron-plated paint=-,orange,-,-,white-lift-black,-
 block 10 4 -8 iron-plated paint=-,-,-,-,-,white
 block 11..13 4 -8 iron-plated paint=-,-,-,-,white,white
 block 14..15 4 -8 iron-plated paint=-,-,-,yellow-black-hazard,white,white
-block 16 4 -8 iron-plated paint=-,-,-,-,white,white-teleporter-black
-block 17 4 -8 iron-plated paint=-,-,-,-,white-arrow-3-black,white
-block 18 4 -8 iron-plated paint=-,-,-,-,white-hangar-black,white
-block 19 4 -8 iron-plated paint=-,-,-,-,white-armoury-black,white
+block 16 4 -8 iron-plated paint=-,-,-,-,white-arrow-3-black,white-teleporter-black
+block 17 4 -8 iron-plated paint=-,-,-,-,white-hangar-black,white
+block 18 4 -8 iron-plated paint=-,-,-,-,white-armoury-black,white
+block 19 4 -8 iron-plated paint=-,-,-,-,white,white
 block 20 4 -8 iron-plated paint=white,-,-,-,-,-
 block 26 4 -8 iron-plated paint=-,white,-,-,-,-
 block 27 4 -8 hardened-plated paint=black,-,-,-,-,-
@@ -3263,10 +3264,10 @@ block 2..4 5 -8 iron-plated paint=-,-,-,-,white,white
 block 5 5 -8 iron-plated paint=orange,-,-,-,white,-
 block 9 5 -8 iron-plated paint=-,orange,-,-,white,-
 block 10 5 -8 iron-plated paint=-,-,-,-,-,white
-block 11..16 5 -8 iron-plated paint=-,-,-,-,white,white
-block 17 5 -8 iron-plated paint=-,-,-,-,white-arrow-2-black,white
-block 18 5 -8 iron-plated paint=-,-,-,-,white-workshop-black,white
-block 19 5 -8 iron-plated paint=-,-,-,-,white,white
+block 11..15 5 -8 iron-plated paint=-,-,-,-,white,white
+block 16 5 -8 iron-plated paint=-,-,-,-,white-arrow-2-black,white
+block 17 5 -8 iron-plated paint=-,-,-,-,white-workshop-black,white
+block 18..19 5 -8 iron-plated paint=-,-,-,-,white,white
 block 20 5 -8 iron-plated paint=white,-,-,-,-,-
 block 26 5 -8 iron-plated paint=-,white,-,-,-,-
 block 27 5 -8 hardened-plated paint=yellow,-,-,-,-,-
@@ -4622,7 +4623,6 @@ block -27..-22 7 -22 iron-plated paint=-,-,-,white,-,-
 block -21 7 -22 iron-plated paint=white,-,-,-,-,-
 block 20 7 -22 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -22 iron-plated paint=teal,orange,-,-,orange,-
-block 26 7 -22 seat
 block 27 7 -22 hardened-plated paint=yellow,teal,-,-,-,-
 block 28 7 -22 spotlight b rot=+y+x
 block -30 7 -21 hardened-plated paint=-,black,-,-,-,-
@@ -4681,7 +4681,6 @@ block -27..-22 7 -16 iron-plated paint=-,-,-,white,-,-
 block -21 7 -16 iron-plated paint=white,-,-,-,-,-
 block 20 7 -16 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -16 iron-plated paint=teal,orange,-,-,orange,-
-block 26 7 -16 seat
 block 27 7 -16 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -15 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 7 -15 iron-plated paint=-,-,-,white,-,-
@@ -4741,7 +4740,6 @@ block 8 7 -10 ladder rot=+y-x
 block 9 7 -10 iron-plated paint=white,yellow,-,-,-,-
 block 20 7 -10 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -10 door-plain-1x2x1 rot=+y+x
-block 26 7 -10 seat rot=+y+z
 block 27 7 -10 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -9 hardened-plated paint=teal,yellow,-,-,-,-
 block -25 7 -9 seat rot=+y-x
@@ -4792,7 +4790,6 @@ block -26 7 -6 shelf
 block -25 7 -6 counter-2x1x1
 block -21 7 -6 door-plain-1x2x1 rot=+y+x
 block 23 7 -6 iron-plated paint=teal,orange,-,-,orange,-
-block 26 7 -6 seat
 block 27 7 -6 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -5 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 7 -5 iron-plated paint=-,-,-,-,-,teal
@@ -5439,7 +5436,7 @@ block 24 8 -8 hardened-plated paint=-,-,-,-,bone,bone
 block 25..26 8 -8 iron-plated paint=-,-,-,-,bone,bone
 block 27 8 -8 hardened-plated paint=yellow,-,-,-,-,-
 block -28 8 -7 glass-plated
-block -21 8 -7 iron-plated paint=white,bone,-,-,orange,-
+block -21 8 -7 iron-plated paint=white-lounge-black,bone,-,-,orange,-
 block 23 8 -7 hardened-plated paint=bone,white,-,-,-,-
 block 25 8 -7 light b rot=+y+z light=ffcf8f:steady:0.5:0:-1
 block 26 8 -7 shelf rot=+y-x paint=blue
@@ -6104,7 +6101,7 @@ block -5 9 -8 iron-plated paint=-,-,-,-,white,white
 block -4..-1 9 -8 glass-plated
 block 0 9 -8 iron-plated paint=-,-,-,-,white,white
 block 1..4 9 -8 glass-plated
-block 5 9 -8 iron-plated paint=orange,-,-,-,white,-
+block 5 9 -8 iron-plated paint=orange,-,-,-,white-exit-black,-
 block 9 9 -8 iron-plated paint=-,orange,-,-,white-lift-black,-
 block 10..13 9 -8 glass-plated
 block 14 9 -8 iron-plated paint=-,-,-,-,white,white
@@ -8212,7 +8209,7 @@ block 1 13 -36 hardened-plated paint=-,black,black,-,-,-
 block 2 13 -36 hardened-plated
 block 3 13 -36 iron-plated paint=blue,-,3a4150,-,-,-
 block 4 13 -36 planter
-block 6..10 13 -36 console rot=+y+z
+block 11..12 13 -36 console rot=+y+z
 block 13 13 -36 iron-plated paint=-,blue,3a4150,-,-,-
 block 14 13 -36 iron-plated paint=-,-,3a4150,-,-,-
 block 15 13 -36 hardened-plated
@@ -8222,9 +8219,7 @@ block 0 13 -35 hardened-plated slope paint=-,yellow,yellow-black-chevrons,-,-,-
 block 1 13 -35 hardened-plated paint=-,black,black,-,-,-
 block 2 13 -35 hardened-plated
 block 3 13 -35 iron-plated paint=blue,-,3a4150,-,-,-
-block 7 13 -35 seat
-block 8 13 -35 command-chair
-block 9 13 -35 seat
+block 7..9 13 -35 command-chair
 block 13 13 -35 iron-plated paint=-,blue,3a4150,-,-,-
 block 14 13 -35 iron-plated paint=-,-,3a4150,-,-,-
 block 15 13 -35 hardened-plated
@@ -8915,7 +8910,7 @@ block -8..-7 14 -17 base-block paint=-,-,black,-,-,-
 block -6 14 -17 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -17 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -17 base-block
-block 5 14 -17 iron-plated paint=white,-,-,-,-,-
+block 5 14 -17 iron-plated paint=white-exit-black,-,-,-,-,-
 block 9 14 -17 iron-plated paint=bone,white-arrow-2-black,-,-,-,-
 block 17 14 -17 iron-plated paint=-,bone,-,-,-,-
 block 18 14 -17 hardened-plated paint=red,-,-,-,-,-
@@ -8926,7 +8921,7 @@ block -8..-7 14 -16 base-block paint=-,-,black,-,-,-
 block -6 14 -16 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -16 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -16 base-block
-block 5 14 -16 iron-plated paint=white,-,-,-,-,-
+block 5 14 -16 iron-plated paint=white-ladder-black,-,-,-,-,-
 block 9 14 -16 iron-plated paint=-,white-radiation-black,-,-,-,-
 block 10..16 14 -16 iron-plated paint=-,-,-,-,-,bone
 block 17 14 -16 iron-plated
@@ -8938,7 +8933,7 @@ block -8..-7 14 -15 base-block paint=-,-,black,-,-,-
 block -6 14 -15 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -15 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -15 base-block
-block 5 14 -15 iron-plated paint=white,-,-,-,-,-
+block 5 14 -15 iron-plated paint=white-lift-black,-,-,-,-,-
 block 9 14 -15 iron-plated paint=-,white-comms-black,-,-,-,-
 block 10..16 14 -15 base-block
 block 17 14 -15 hardened-plated slope rot=+x+z paint=-,-,red,-,red,-
@@ -8949,7 +8944,7 @@ block -8..-7 14 -14 base-block paint=-,-,black,-,-,-
 block -6 14 -14 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -14 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 14 -14 base-block
-block 5 14 -14 iron-plated paint=white,-,-,-,-,-
+block 5 14 -14 iron-plated paint=white-arrow-2-black,-,-,-,-,-
 block 9 14 -14 iron-plated paint=-,white-command-black,-,-,-,-
 block 10 14 -14 base-block
 block 11..16 14 -14 hardened-plated paint=-,-,yellow,-,-,-
@@ -8961,7 +8956,7 @@ block -8..-7 14 -13 base-block paint=-,-,black,-,-,-
 block -6 14 -13 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -13 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -13 base-block
-block 5 14 -13 iron-plated paint=white,-,-,-,-,-
+block 5 14 -13 iron-plated paint=white-white_up2-black,-,-,-,-,-
 block 9 14 -13 iron-plated paint=-,white,-,-,-,-
 block 10 14 -13 base-block
 block 11..16 14 -13 hardened-plated paint=-,-,red,-,-,-
@@ -9962,10 +9957,14 @@ deco canister-cart 12 2 -9
 deco tool-rack -19 3 -9 on=-z
 deco tool-rack -17 3 -9 on=-z
 deco floor-rug 24 7 -22 turn=90 paint=red
+deco office-chair 26 7 -22
 deco floor-rug 24 7 -16 turn=90 paint=yellow
+deco office-chair 26 7 -16
 deco armchair 25 7 -14 paint=yellow
 deco floor-rug 24 7 -11 turn=90 paint=orange
+deco office-chair 26 7 -10 turn=180
 deco floor-rug 24 7 -6 turn=90 paint=blue
+deco office-chair 26 7 -6
 deco notice-board 7 7 0
 deco junction-box 6 14 -19 on=+x
 deco junction-box 4 15 -35 on=+z

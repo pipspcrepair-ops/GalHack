@@ -21,7 +21,7 @@ class Room:
     def __init__(self, name): self.name, self.fit, self.shape, self.deco, self.light, self.gone, self.view = name, [], [], [], [], [], []
 
     # ---- pieces
-    def F(self, id_, x, y, z, face=None, coat=None): self.fit.append(dict(id=id_, at=(x, y, z), face=face, coat=coat))
+    def F(self, id_, x, y, z, face=None, coat=None, style=''): self.fit.append(dict(id=id_, at=(x, y, z), face=face, coat=coat, style=style))
     def D(self, id_, x, y, z, on='y+', front='z+', coat=None): self.deco.append(dict(id=id_, at=(x, y, z), on=on, front=front, coat=coat))
     def S(self, shape, c, coat, fills=None, ends=None): self.shape.append(dict(form=shape, c=tuple(c), coat=coat, fills=fills, ends=ends))
     def lamp(self, c, glow=None, level=None, new=False, on=None): self.light.append(dict(c=tuple(c), glow=glow, level=level, new=new, on=on))      # on: a small caged one on a wall, by the way it faces
@@ -83,8 +83,8 @@ def rooms(LV, box):
     r = Room('Bridge'); out.append(r)
     r.beam('x', 3, 15, 45, 15, 1, RIB); r.beam('x', 3, 15, 49, 15, -1, RIB)
     for x in (4, 5, 6, 10, 11, 12): r.D('junction-box', x, 15, 48, 'z-')                                                               # breaker panels on the window beam, behind the pilot's eye
-    for old, x in ((6, 7), (10, 9)): r.swap('seat', old, 13, 48); r.F('seat', x, 13, 48)                                               # the gunners at the pilot's shoulders
-    for x in range(6, 11): r.F('console', x, 13, 49, 'z-')                                                                              # one bank before all three
+    for old, x in ((6, 7), (10, 9)): r.swap('seat', old, 13, 48); r.F('command-chair', x, 13, 46, style='b')                        # the gunners at the pilot's shoulders: they aim the turrets from command chairs (DESIGN.md 12); floor behind each
+    for x in (11, 12): r.F('console', x, 13, 49, 'z-')                                                                                 # the ship's own controls to starboard; each chair has its console, and one walks round before them
     r.swap('desk-2x1x1', 4, 13, 45); r.F('holo-table', 4, 13, 44)                                              # the chart table, clear of the way in from the door
     for x in range(9, 13): r.F('screen', x, 14, 44, 'z+')                                                                              # a bank across the door from the chart, the fourth seat and its desk a step forward to leave it room
     r.swap('desk-2x1x1', 12, 13, 45); r.swap('seat', 11, 13, 45); r.F('desk-2x1x1', 12, 13, 46, 'x-'); r.F('seat', 11, 13, 47)
@@ -114,7 +114,9 @@ def rooms(LV, box):
     for i, (colour, own, over) in enumerate(((LV.BLUE, 'planter', 'shelf'), (LV.ORANGE, 'chest', 'screen'), (LV.YELLOW, 'armchair', 'shelf'), (LV.RED, 'shelf', 'screen'))):
         r = Room(f'Cabin {i + 1}'); out.append(r); z = box(r.name)[4]; mine = plain(colour); desk, head = (z, z + 2) if i == 1 else (z + 3, z)
         if i == 1:                                                                                                                    # cabin 2 sleeps at the other end
-            r.swap('bed', 26, 7, z); r.swap('seat', 26, 7, z + 2); r.swap('desk-1x1x1', 26, 7, z + 3); r.F('desk-1x1x1', 26, 7, z); r.F('seat', 26, 7, z + 1); r.F('bed', 26, 7, z + 2)
+            r.swap('bed', 26, 7, z); r.swap('seat', 26, 7, z + 2); r.swap('desk-1x1x1', 26, 7, z + 3); r.F('desk-1x1x1', 26, 7, z); r.F('bed', 26, 7, z + 2)
+        else: r.swap('seat', 26, 7, z + 2)
+        r.D('office-chair', 26, 7, z + 1 if i == 1 else z + 2, front='z-' if i == 1 else 'z+')                                            # (its front to the desk)
         r.F(over, 26, 8, desk, 'z-' if i == 3 else 'x-', mine if over == 'shelf' else None)                                               # (cabin 4's long wall is its window: its screen hangs on the bow wall)
         r.lamp((25, 8, desk), WARM, 'LOW', new=True, on='z+' if i == 1 else 'z-'); r.lamp((26, 9, head), WARM, 'LOW', new=True, on='x-')      # the desk's, and the bed's over its pillow
         r.eave([(26, 9, z + k) for k in range(4) if z + k != head and (i == 3 or z + k != desk)][:3 if i != 3 else 2], 'x+', mine); r.eave([(24, 9, z + k) for k in range(4)], 'x-', plain(LV.BONE))
@@ -156,7 +158,7 @@ class Dress:
         for r in self.rooms:                                                  # the fittings stand in the plan with the rest: turned, weighed and checked as it is
             for f in r.fit:
                 w, h, d = cat[f['id']].get('size', (1, 1, 1)); (w, d) = (d, w) if f['face'] and f['face'][0] == 'x' else (w, d); x, y, z = f['at']
-                f['b'] = (x, x + w, y, y + h, z, z + d); s.dev.append(dict(id=f['id'], b=f['b'], face=f['face'], label=None, dress=r.name, coat=f['coat']))
+                f['b'] = (x, x + w, y, y + h, z, z + d); s.dev.append(dict(id=f['id'], b=f['b'], face=f['face'], label=None, dress=r.name, coat=f['coat'], style=f['style']))
             for d in r.deco:                                                  # a decoration takes its size in whole blocks: its box, and its quarter turns from the bow
                 p = self.pieces[d['id']]; w, h, k = (-(-v // 2) for v in p['size']); mount = p.get('mount', 'floor'); x, y, z = d['at']; side = d['on'][0] != 'y'
                 if (mount == 'wall') != side or (mount == 'ceiling') != (d['on'] == 'y-'): raise SystemExit(f"{r.name}: {d['id']} is a {mount} piece")
