@@ -230,18 +230,34 @@ public partial class CombatTest : Node
         var hunters = patch.Life.Fauna.Species.Where(s => CrossReactions.Hunts(s) && !s.Husk && !s.Mechanical && !s.Flies && s.Rig == RigKind.Legged)
             .Where(s => s.Behaviour is Behaviour.Predator or Behaviour.PackHunter).Select(indoors.Indoor).Where(s => s != null && CrossReactions.Hunts(s)).ToList();
         GD.Print($"  (the walking hunters: {string.Join(", ", hunters.Select(s => $"{s.CommonName} {s.Behaviour}{(s.IsDeep ? $" deep {s.Role}" : "")} {s.Body.Size:F1} m"))})");
-        Species beast = hunters.OrderBy(_ => _rng.Next()).FirstOrDefault();
+        // The kind drawn, or, where its rooms are too tight for that one (meadow 2535321593319550275: a 1.2 m strider), the next.
+        List<Species> kinds = hunters.OrderBy(_ => _rng.Next()).ToList();
+        Species beast = kinds.FirstOrDefault();
         if (beast == null) { new Wanted("walking hunter").Lacked(world.ToString()); game.QueueFree(); yield break; }
         var beasts = new List<Creature>();
-        for (int i = 0; i < 3; i++)
+        // Three, each beside one of them, where it has room to turn and sees them as the game has it see (its own line: a shut door or a
+        // barricade stops it, though the place's walls are clear; rainforest 6735157250465567915: two noticed, chased, and stood 3.3 m off
+        // behind one for 45 s), and facing them: it sees through a cone.
+        // (They walk about: where none of them stands in room enough now, half a second on, for up to half a minute.)
+        for (int t = 0; t < 1800 && beasts.Count == 0; t++)
         {
-            Town.Person near = outs[i % outs.Count];
-            Vector3 by = deep.Local(town.World(near.Pos));
-            Vector3? room = Enumerable.Range(0, 24).Select(k => by + new Vector3(MathF.Cos(k * 2.4f + i), 0f, MathF.Sin(k * 2.4f + i)) * (2f + k * 0.25f))
-                .Cast<Vector3?>().FirstOrDefault(p => CaveFauna.Roomy(space, p.Value, beast) && SpaceMath.Clear(space, p.Value + Vector3.Up, by + Vector3.Up)); // (in their sight: in rainforest 6735157250465567915 three put down near them out of sight wandered 45 s and noticed nobody)
-            if (room == null) continue;
-            Creature c = deep.Sim.SpawnIn(beast, space, room.Value);
-            if (!c.Removed) beasts.Add(c);
+        if (t % 30 != 0) { game.Suit.Vitals.Health = max; yield return 0; continue; }
+        foreach (Species kind in kinds)
+        foreach (int k in Enumerable.Range(0, 48))
+            foreach (Town.Person near in outs)
+            {
+                if (beasts.Count == 3 || beasts.Count > 0 && beast != kind) break;
+                beast = kind;
+                Vector3 by = deep.Local(town.World(near.Pos)), at = by + new Vector3(MathF.Cos(k * 2.4f), 0f, MathF.Sin(k * 2.4f)) * (2f + k * 0.12f);
+                if (!CaveFauna.Roomy(space, at, beast) || !SpaceMath.Clear(space, at + Vector3.Up, by + Vector3.Up)
+                    || deep.Sim.SightLine is { } sees && !sees(at + Vector3.Up, by + Vector3.Up * 1.4f)) continue;
+                Creature c = deep.Sim.SpawnIn(beast, space, at);
+                if (c.Removed) continue;
+                Vector3 to = new(by.X - c.Position.X, 0f, by.Z - c.Position.Z);
+                if (to.LengthSquared() > 0.01f) (c.Facing, c.Yaw) = (SpaceMath.Frame(to.Normalized(), Vector3.Up), MathF.Atan2(-to.X, -to.Z));
+                beasts.Add(c);
+            }
+            yield return 0;
         }
         Check(beasts.Count > 0, $"{beasts.Count} {beast.CommonName} put down in its rooms near its people");
         if (beasts.Count == 0) { game.QueueFree(); yield break; }
