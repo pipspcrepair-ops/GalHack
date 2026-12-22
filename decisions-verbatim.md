@@ -768,3 +768,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the fried bubble's flash (21 Dec, sent the built sheet and asked whether the solid white should be see-through with a rim, or break into shards): "It would be good if it broke into shards"
 - On the shards sheet (21 Dec, shot down, touching and switched off, asked whether they look right to merge): "Merge them"
 - **The daylight look** (22 Dec, shown main, the version with lanes and the adjusted one): "Yes, use the new daylight"
+- On placing force fields (22 Dec): "I assume how field emitters are placed, is by clicking a location for one corner, and holding and dragging to place another, which establishes the area of the field" (as built), then "When placing field emitters, we shouldn't be able to overlap fields."
