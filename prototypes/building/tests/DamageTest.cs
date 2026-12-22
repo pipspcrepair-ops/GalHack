@@ -112,11 +112,15 @@ public partial class DamageTest : Node
         ChunkMeshData clean = ChunkMesher.Build(pane, Int3.Zero);
         Wear(pane, new Int3(1, 0, 0), 0.1f);
         ChunkMeshData cracked = ChunkMesher.Build(pane, Int3.Zero);
-        Check(cracked.Glass.VertexCount > clean.Glass.VertexCount && Worst(clean.Glass) == 0 && Worst(cracked.Glass) == 3, "glass stays in the glass surface, its block's damage in its own faces (the shader shatters it)");
+        // All that is solid of a window is its frame, by its colour and within its breadth of the window's edges; the rest is glass.
+        var solid = Solids(clean.Opaque).Concat(Solids(cracked.Opaque)).ToList();
+        int stray = solid.Count(t => t.Colour.ToHtml(false) != $"{ChunkMesher.WindowFrameColor:x6}" || t.Off > 0.2f), shattered = cracked.Glass.UV2s.Count(uv => DamageOf(uv) == 3);
+        Check(solid.Count > 0 && stray == 0 && Worst(clean.Glass) == 0 && shattered > 0 && shattered < cracked.Glass.VertexCount,
+            $"glass stays in the glass surface, its block's damage in its own faces (the shader shatters it; {stray} of {solid.Count} solid triangles not the frame's, {shattered} of {cracked.Glass.VertexCount} glass vertices hurt)");
         // The solid part of a window is its frame alone: never dented or holed, as its pane is what breaks, but worn along the hurt pane's own length.
         List<Vector3> frame = cracked.Opaque.Vertices;
         int hurt = Enumerable.Range(0, frame.Count).Count(i => DamageOf(cracked.Opaque.UV2s[i]) == 3);
-        Check(frame.Count > 0 && frame.SequenceEqual(clean.Opaque.Vertices) && Worst(clean.Opaque) == 0 && hurt > 0 && hurt < frame.Count && cracked.Opaque.UV2s.All(uv => WearOf(uv) == (int)DamageLook.Glass),
+        Check(frame.Count > 0 && frame.SequenceEqual(clean.Opaque.Vertices) && Worst(clean.Opaque) == 0 && hurt > 0 && hurt < frame.Count && cracked.Opaque.UV2s.All(uv => WearOf(uv) == 0),
             $"a window's frame keeps its shape as its pane breaks, and shows the damage along that pane only ({clean.Opaque.VertexCount} to {frame.Count} vertices, {hurt} of them worn)");
 
         BlockType steel = _cat.Type("iron-plated");
@@ -126,6 +130,21 @@ public partial class DamageTest : Node
         Wear(alloy, Int3.Zero, 0.4f);
         Check(ChunkMesher.Build(alloy, Int3.Zero).Opaque.UV2s.All(uv => WearOf(uv) == (int)DamageLook.Alien), "alien alloy wears its own way");
         steel.DamageLook = kept;
+    }
+
+    /// <summary>Each triangle of a mesh: its colour, its area, and how far its middle lies from the nearest edge of the box the mesh fills (a window's frame runs along those).</summary>
+    static List<(Color Colour, float Area, float Off)> Solids(MeshBuffers m)
+    {
+        var list = new List<(Color, float, float)>();
+        if (m.VertexCount == 0) return list;
+        Vector3 low = m.Vertices.Aggregate((a, b) => a.Min(b)), high = m.Vertices.Aggregate((a, b) => a.Max(b));
+        for (int i = 0; i < m.Indices.Count; i += 3)
+        {
+            Vector3 a = m.Vertices[m.Indices[i]], b = m.Vertices[m.Indices[i + 1]], c = m.Vertices[m.Indices[i + 2]], mid = (a + b + c) / 3f, off = (mid - low).Min(high - mid);
+            // On an edge two of the three are nought: the middle one of the three is how far off it.
+            list.Add((m.Colors[m.Indices[i]], (b - a).Cross(c - a).Length() / 2f, off.X + off.Y + off.Z - MathF.Min(off.X, MathF.Min(off.Y, off.Z)) - MathF.Max(off.X, MathF.Max(off.Y, off.Z))));
+        }
+        return list;
     }
 
     void FacesStayInTheirCell()
