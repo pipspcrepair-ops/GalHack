@@ -115,11 +115,23 @@ public partial class ClimateTest
         double held = RoomC, heldO2 = suit.Last.Exposure.OxygenPercent;
         Check(suit.Room == RoomKind.Unpowered && Math.Abs(held - climate.SealedRoomC) < 1 && heldO2 > 20,
             $"power off, the room holds its air: {held:F1} Â°C and {heldO2:F0}% after {Since():F0} s ({suit.Room})");
-        while (Since() < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 2) { Keep(); yield return 0; }
-        double outsideNow = OutsideC, drifted = RoomC, driftedO2 = suit.Last.Exposure.OxygenPercent;
-        double share = (climate.SealedRoomC - drifted) / (climate.SealedRoomC - outsideNow);
-        Check(share > 0.7 && share < 1 && driftedO2 < 8,
-            $"then drifts toward the outside: {drifted:F1} Â°C ({outsideNow:F0} outside, {share:P0} of the way) and {driftedO2:F1}% oxygen after {Since():F0} s");
+        // The outside is the world's own and may swing as the room cools (a fire storm coming over adds 38 °C), so the room is judged by
+        // the outside as it goes: past its hold, its gap to the air outside shrinks by e every roomDriftSeconds.
+        var skies = new SortedSet<string>();
+        double follows = held, coldest = double.PositiveInfinity, warmest = double.NegativeInfinity, last = Since();
+        while (Since() < climate.RoomHoldSeconds + climate.RoomDriftSeconds * 2)
+        {
+            Keep();
+            yield return 0;
+            double now = Since(), there = OutsideC;
+            (coldest, warmest) = (Math.Min(coldest, there), Math.Max(warmest, there));
+            if (Zone.Weather.Sim is { } sky) skies.Add(sky.Current.Kind.ToString());
+            follows += (there - follows) * (1 - Math.Exp(-Math.Max(0, now - Math.Max(last, climate.RoomHoldSeconds)) / climate.RoomDriftSeconds));
+            last = now;
+        }
+        double drifted = RoomC, driftedO2 = suit.Last.Exposure.OxygenPercent;
+        Check(Math.Abs(drifted - follows) < 1.5 && held - drifted > 8 && driftedO2 < 8,
+            $"then drifts toward the outside, as it goes: {drifted:F1} °C, {follows:F1} by the outside's own course ({coldest:F0} to {warmest:F0}; {string.Join(", ", skies)}), and its air down to {driftedO2:F1}% after {Since():F0} s");
         climate.OxygenByAir[air] = o2;
 
         // Power back on, then the door held open: its force field holds the air while the room is
