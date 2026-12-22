@@ -11,6 +11,7 @@ name "Frigate, open bay"
 grid 1m
 mode flight
 gravity on
+bar spotlights guns.gun-cannon guns.gun-rocket guns.gun-laser turrets gunner.turret-minigun gunner.turret-flak lasers gunner.turret-plasma
 
 paint 5b6068 base=5b6068
 paint white-black-hazard base=f4f1e8 accent=1b1b1b pattern=hazard
@@ -1262,6 +1263,7 @@ block 20 2 -17 combat-plated paint=yellow,orange,-,-,-,-
 block 27 2 -17 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -16 hardened-plated paint=blue,slate,-,-,-,-
 block -21 2 -16 iron-plated paint=orange,blue,-,-,-,orange
+block -20 2 -16 base-block quarter-post rot=+y+x paint=slate
 block 20 2 -16 combat-plated paint=yellow,orange,-,-,orange,-
 block 27 2 -16 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -15 hardened-plated paint=blue,slate,-,-,-,-
@@ -1277,6 +1279,7 @@ block 27 2 -14 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -13 combat-plated paint=yellow,slate,-,-,-,-
 block -27 2 -13 container-t3
 block -21 2 -13 door-plain-2x2x1 rot=+y+x
+block 19 2 -13 base-block quarter-post rot=+y+z paint=slate
 block 20 2 -13 combat-plated paint=yellow,orange,-,-,-,orange
 block 27 2 -13 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -12 combat-plated paint=yellow,slate,-,-,-,-
@@ -1909,6 +1912,7 @@ block 27 3 -17 combat-plated paint=black,white,-,-,-,-
 block -29 3 -16 hardened-plated hip-45 rot=-x-y paint=-,-,yellow,slate,yellow,yellow
 block -28 3 -16 iron-plated paint=white,-,-,-,-,-
 block -21 3 -16 iron-plated paint=orange-white-chevrons,white-hangar-black,-,-,-,orange
+block -20 3 -16 base-block quarter-post rot=+y+x paint=slate
 block 20 3 -16 combat-plated paint=white-hangar-black,orange-white-chevrons,-,-,orange,-
 block 27 3 -16 combat-plated paint=black,white,-,-,-,-
 block -28 3 -15 hardened-plated paint=white,black,-,-,-,-
@@ -1920,6 +1924,7 @@ block -25 3 -14 combat-plated paint=orange,-,-,-,white,white
 block -21 3 -14 combat-plated paint=orange-white-chevrons,orange,-,-,orange,-
 block 27 3 -14 combat-plated paint=black,white,-,-,-,-
 block -28 3 -13 combat-plated paint=white,black,-,-,-,-
+block 19 3 -13 base-block quarter-post rot=+y+z paint=slate
 block 20 3 -13 combat-plated paint=white,orange-white-chevrons,-,-,-,orange
 block 27 3 -13 combat-plated paint=black,white,-,-,-,-
 block -28 3 -12 combat-plated paint=white,black,-,-,-,-
@@ -2531,6 +2536,7 @@ block 27 4 -17 combat-plated paint=black,white,-,-,-,-
 block -29 4 -16 hardened-plated slope rot=-x+z paint=-,-,yellow,slate,yellow,-
 block -28 4 -16 iron-plated paint=white,-,-,-,-,-
 block -21 4 -16 iron-plated paint=white,white-arrow-black,-,-,-,orange
+block -20 4 -16 base-block quarter-post rot=+y+x paint=slate
 block 20 4 -16 combat-plated paint=white,white-armoury-black,-,-,-,-
 block 27 4 -16 combat-plated paint=black,white,-,-,-,-
 block -28 4 -15 hardened-plated paint=white,black,-,-,-,-
@@ -2545,6 +2551,7 @@ block 20 4 -14 combat-plated paint=white,white,-,yellow-black-hazard,-,-
 block 27 4 -14 combat-plated paint=black,white,-,-,-,-
 block -28 4 -13 combat-plated paint=white,black,-,-,-,-
 block -21 4 -13 combat-plated paint=white,white-arrow-2-black,-,yellow-black-hazard,-,-
+block 19 4 -13 base-block quarter-post rot=+y+z paint=slate
 block 20 4 -13 combat-plated paint=white,white,-,-,-,-
 block 27 4 -13 combat-plated paint=black,white,-,-,-,-
 block -28 4 -12 combat-plated paint=white,black,-,-,-,-
@@ -3037,6 +3044,8 @@ block -24 5 -33 hardened-plated paint=-,-,-,-,black,-
 block -23 5 -33 hardened-plated
 block -22 5 -33 base-block
 block -21 5 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 5 -33 base-block half-wall rot=+y+x paint=slate
+block 19 5 -33 base-block half-wall rot=+y-x paint=slate
 block 20 5 -33 hardened-plated paint=-,white,-,-,-,-
 block 21 5 -33 hardened-plated paint=-,-,yellow,-,-,-
 block 22 5 -33 hardened-plated paint=-,-,white-black-hazard,-,-,-
@@ -3049,6 +3058,8 @@ block -26 5 -32 thruster-t3 rot=+z+y
 block -23 5 -32 hardened-plated paint=-,black,-,-,-,-
 block -22 5 -32 base-block
 block -21 5 -32 iron-plated paint=white,-,-,-,-,-
+block -20 5 -32 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -32 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -32 hardened-plated paint=-,white,-,-,-,-
 block 21 5 -32 hardened-plated paint=-,-,black,-,-,-
 block 22 5 -32 hardened-plated paint=black,-,-,-,-,-
@@ -3060,6 +3071,8 @@ block -27 5 -31 hardened-plated paint=black,-,-,-,-,-
 block -23 5 -31 hardened-plated paint=-,black,-,-,-,-
 block -22 5 -31 base-block
 block -21 5 -31 iron-plated paint=white,-,-,-,-,-
+block -20 5 -31 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -31 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -31 hardened-plated paint=-,white,-,-,-,-
 block 21 5 -31 hardened-plated
 block 22 5 -31 hardened-plated paint=black,-,-,-,-,-
@@ -3070,6 +3083,8 @@ block -27 5 -30 hardened-plated paint=black,-,white-black-hazard,-,-,-
 block -23 5 -30 hardened-plated paint=-,black,-,-,-,-
 block -22 5 -30 base-block
 block -21 5 -30 iron-plated paint=white,-,-,-,-,-
+block -20 5 -30 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -30 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -30 iron-plated paint=-,white,-,-,-,-
 block 21 5 -30 base-block
 block 22 5 -30 hardened-plated paint=yellow,-,-,-,-,-
@@ -3081,8 +3096,8 @@ block -26 5 -29 thruster-t3 rot=+z+y
 block -23 5 -29 hardened-plated paint=-,yellow,-,-,-,-
 block -22 5 -29 base-block
 block -21 5 -29 iron-plated paint=white,-,-,-,-,-
-block -20 5 -29 base-block quarter-post rot=+y+x paint=slate
-block 19 5 -29 base-block quarter-post rot=+y+z paint=slate
+block -20 5 -29 base-block half-wall rot=+y+x paint=slate
+block 19 5 -29 base-block half-wall rot=+y-x paint=slate
 block 20 5 -29 iron-plated paint=-,white,-,-,-,-
 block 21 5 -29 base-block
 block 22 5 -29 hardened-plated paint=yellow,-,-,-,-,-
@@ -3094,6 +3109,8 @@ block -27 5 -28 hardened-plated paint=yellow,-,white-black-hazard,-,-,-
 block -23 5 -28 hardened-plated paint=-,yellow,-,-,-,-
 block -22 5 -28 base-block
 block -21 5 -28 iron-plated paint=white,-,-,-,-,-
+block -20 5 -28 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -28 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -28 iron-plated paint=-,white,-,-,-,-
 block 21 5 -28 base-block
 block 22 5 -28 hardened-plated paint=yellow,-,-,-,-,-
@@ -3104,6 +3121,8 @@ block -27 5 -27 hardened-plated paint=black,-,-,-,-,-
 block -23 5 -27 hardened-plated paint=-,black,-,-,-,-
 block -22 5 -27 base-block
 block -21 5 -27 iron-plated paint=white,-,-,-,-,-
+block -20 5 -27 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -27 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -27 iron-plated paint=-,white,-,-,-,-
 block 21 5 -27 base-block
 block 22 5 -27 hardened-plated paint=yellow,-,-,-,-,-
@@ -3115,6 +3134,8 @@ block -26..-24 5 -26 hardened-plated paint=-,-,-,-,-,yellow
 block -23 5 -26 hardened-plated
 block -22 5 -26 base-block
 block -21 5 -26 iron-plated paint=white,-,-,-,-,-
+block -20 5 -26 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -26 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -26 iron-plated paint=-,white,-,-,-,-
 block 21 5 -26 base-block
 block 22 5 -26 hardened-plated
@@ -3124,8 +3145,8 @@ block 27 5 -26 hardened-plated paint=yellow,-,-,-,-,-
 block -29 5 -25 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28..-22 5 -25 base-block
 block -21 5 -25 iron-plated paint=white,-,-,-,-,-
-block -20 5 -25 base-block quarter-post rot=+y+x paint=slate
-block 19 5 -25 base-block quarter-post rot=+y+z paint=slate
+block -20 5 -25 base-block half-wall rot=+y+x paint=slate
+block 19 5 -25 base-block half-wall rot=+y-x paint=slate
 block 20 5 -25 iron-plated paint=-,white,-,-,-,-
 block 21 5 -25 base-block
 block 22..23 5 -25 hardened-plated
@@ -3134,6 +3155,8 @@ block 27 5 -25 hardened-plated paint=yellow,-,-,-,-,-
 block -30 5 -24 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -29..-22 5 -24 base-block
 block -21 5 -24 iron-plated paint=white,-,-,-,-,-
+block -20 5 -24 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -24 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -24 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -24 base-block
 block 27 5 -24 hardened-plated paint=yellow,-,-,-,-,-
@@ -3142,6 +3165,8 @@ block -29 5 -23 base-block
 block -28 5 -23 iron-plated
 block -27..-22 5 -23 iron-plated paint=-,-,-,-,white,-
 block -21 5 -23 iron-plated paint=white,-,-,-,-,-
+block -20 5 -23 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -23 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -23 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -23 base-block
 block 27 5 -23 hardened-plated paint=yellow,-,-,-,-,-
@@ -3149,6 +3174,8 @@ block -30 5 -22 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -22 base-block
 block -28 5 -22 iron-plated paint=white,-,-,-,-,-
 block -21 5 -22 iron-plated paint=white,white,-,-,orange,-
+block -20 5 -22 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -22 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -22 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -22 base-block
 block 27 5 -22 hardened-plated paint=yellow,-,-,-,-,-
@@ -3156,31 +3183,34 @@ block -31 5 -21 turret-minigun rot=-x-z paint=yellow
 block -30 5 -21 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -21 base-block
 block -28 5 -21 iron-plated paint=white,-,-,-,-,-
-block 19 5 -21 base-block quarter-post rot=+y+z paint=slate
+block 19 5 -21 base-block half-wall rot=+y-x paint=slate
 block 20 5 -21 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -21 base-block
 block 27 5 -21 hardened-plated paint=yellow,-,-,-,-,-
 block -30 5 -20 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -20 base-block
 block -28 5 -20 iron-plated paint=white,-,-,-,-,-
+block 19 5 -20 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -20 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -20 base-block
 block 27 5 -20 hardened-plated paint=yellow,-,-,-,-,-
 block -30 5 -19 hardened-plated paint=-,black,-,-,-,-
 block -29 5 -19 base-block
 block -28 5 -19 iron-plated paint=white,-,-,-,-,-
+block 19 5 -19 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -19 combat-plated paint=-,white,-,-,-,-
 block 21..26 5 -19 combat-plated paint=-,-,-,-,white,-
 block 27 5 -19 combat-plated paint=yellow,-,-,-,-,-
 block -30 5 -18 hardened-plated paint=-,black,-,-,-,-
 block -29 5 -18 base-block
 block -28 5 -18 iron-plated paint=white,-,-,-,-,-
+block 19 5 -18 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -18 combat-plated paint=white,white,-,-,-,-
 block 27 5 -18 combat-plated paint=yellow,white,-,-,-,-
 block -30 5 -17 hardened-plated slope rot=-x+z paint=-,-,black,slate,black,-
 block -29 5 -17 base-block
 block -28 5 -17 iron-plated paint=white,-,-,-,-,-
-block 19 5 -17 base-block quarter-post rot=+y+z paint=slate
+block 19 5 -17 base-block half-wall rot=+y-x paint=slate
 block 20 5 -17 combat-plated paint=white,white,-,-,-,-
 block 22 5 -17 light rot=+z-y
 block 25 5 -17 light rot=+z-y
@@ -3188,32 +3218,40 @@ block 27 5 -17 combat-plated paint=yellow,white,-,-,-,-
 block -29 5 -16 hardened-plated slope rot=-x+z paint=-,-,yellow,slate,yellow,-
 block -28 5 -16 iron-plated paint=white,-,-,-,-,-
 block -21 5 -16 iron-plated paint=white,white,-,-,-,orange
+block -20 5 -16 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -16 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -16 combat-plated paint=white,white,-,-,-,-
 block 27 5 -16 combat-plated paint=yellow,white,-,-,-,-
 block -28 5 -15 hardened-plated paint=white,yellow,-,-,-,-
 block -21 5 -15 iron-plated paint=white,white,-,-,-,-
+block -20 5 -15 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -15 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -15 combat-plated paint=white,white,-,-,-,-
 block 27 5 -15 combat-plated paint=yellow,white,-,-,-,-
 block -28 5 -14 combat-plated paint=-,yellow,-,-,-,-
 block -27..-26 5 -14 combat-plated paint=-,-,-,-,white,white
 block -25 5 -14 combat-plated paint=orange,-,-,-,white,white
 block -21 5 -14 combat-plated paint=white,orange,-,-,-,-
+block -20 5 -14 base-block quarter-post rot=+z+y paint=slate
+block 19 5 -14 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -14 combat-plated paint=white,white,-,-,-,-
 block 22 5 -14 light rot=+z-y
 block 25 5 -14 light rot=+z-y
 block 27 5 -14 combat-plated paint=yellow,white,-,-,-,-
 block -28 5 -13 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -13 combat-plated paint=white,white,-,-,-,-
-block -20 5 -13 base-block quarter-post rot=+y+x paint=slate
-block 19 5 -13 base-block quarter-post rot=+y+z paint=slate
+block -20 5 -13 base-block half-wall rot=+y+x paint=slate
+block 19 5 -13 base-block half-wall rot=+y-x paint=slate
 block 20 5 -13 combat-plated paint=white,white,-,-,-,-
 block 27 5 -13 combat-plated paint=yellow,white,-,-,-,-
 block 28 5 -13 light rot=+y+x light=20e050:steady:0.5:0
 block -28 5 -12 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -12 combat-plated paint=white,white,-,-,-,-
+block -20 5 -12 base-block quarter-post rot=+z+y paint=slate
 block 5 5 -12 iron-plated paint=-,white,-,-,-,white
 block 6..8 5 -12 iron-plated paint=-,-,-,-,white,white
 block 9 5 -12 iron-plated paint=white,-,-,-,-,white
+block 19 5 -12 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -12 combat-plated paint=-,white,-,-,-,-
 block 21..25 5 -12 combat-plated paint=-,-,-,-,white,white
 block 26 5 -12 combat-plated paint=-,-,-,-,-,white
@@ -3222,26 +3260,31 @@ block -28 5 -11 combat-plated paint=white,yellow,-,-,-,-
 block -26 5 -11 light rot=+z-y
 block -23 5 -11 light rot=+z-y
 block -21 5 -11 combat-plated paint=white,white,-,-,-,-
+block -20 5 -11 base-block quarter-post rot=+z+y paint=slate
 block 5 5 -11 iron-plated paint=white,white,-,-,-,-
 block 9 5 -11 iron-plated paint=white,white,-,-,-,-
+block 19 5 -11 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -11 iron-plated paint=white,white,-,-,-,-
 block 26 5 -11 iron-plated paint=-,white,-,-,-,-
 block 27 5 -11 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -10 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -10 combat-plated paint=white,white,-,-,-,-
+block -20 5 -10 base-block quarter-post rot=+z+y paint=slate
 block 5 5 -10 iron-plated paint=white,white,-,-,-,-
 block 8 5 -10 ladder rot=+y-x
 block 9 5 -10 iron-plated paint=white,white,-,-,-,-
+block 19 5 -10 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -10 iron-plated paint=white,white,-,-,-,-
 block 26 5 -10 iron-plated paint=-,white,-,-,-,-
 block 27 5 -10 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -9 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -9 combat-plated paint=white,white,-,-,-,-
-block -20 5 -9 base-block quarter-post paint=slate
+block -20 5 -9 base-block half-wall rot=+y+x paint=slate
 block -15 5 -9 base-block quarter-post paint=slate
 block -10 5 -9 base-block quarter-post paint=slate
 block 5 5 -9 iron-plated paint=orange,white,-,-,-,-
 block 9 5 -9 iron-plated paint=white,orange,-,-,-,-
+block 19 5 -9 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -9 iron-plated paint=white,white,-,-,-,-
 block 23 5 -9 light rot=+z-y
 block 26 5 -9 iron-plated paint=-,white,-,-,-,-
@@ -3719,6 +3762,8 @@ block -28 6 -33 hardened-plated paint=-,black,-,-,-,-
 block -27..-23 6 -33 hardened-plated
 block -22 6 -33 base-block
 block -21 6 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 6 -33 base-block quarter-post rot=+y+x paint=slate
+block 19 6 -33 base-block quarter-post rot=+y+z paint=slate
 block 20 6 -33 hardened-plated paint=yellow,white,-,-,-,-
 block 23 6 -33 hardened-plated paint=-,yellow,yellow,-,-,-
 block 24..25 6 -33 hardened-plated paint=-,-,yellow,-,-,-
@@ -3921,8 +3966,7 @@ block 22 6 -13 combat-plated paint=-,-,747a82,white,-,-
 block 23..26 6 -13 combat-plated paint=-,-,-,white,-,-
 block 27 6 -13 combat-plated paint=yellow,-,-,-,-,-
 block -28 6 -12 combat-plated paint=-,yellow,-,-,-,-
-block -27..-23 6 -12 combat-plated paint=-,-,7a4a2a,white,-,-
-block -22 6 -12 combat-plated paint=-,-,-,white,-,-
+block -27..-22 6 -12 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -12 combat-plated paint=white,-,-,-,-,-
 block 5 6 -12 iron-plated paint=-,white,-,-,-,white
 block 6..8 6 -12 iron-plated paint=-,-,-,-,white,white
@@ -3934,8 +3978,7 @@ block 23 6 -12 combat-plated
 block 24..26 6 -12 combat-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -12 combat-plated paint=yellow,-,-,-,-,-
 block -28 6 -11 combat-plated paint=-,yellow,-,-,-,-
-block -27..-23 6 -11 combat-plated paint=-,-,7a4a2a,white,-,-
-block -22 6 -11 combat-plated paint=-,-,-,white,-,-
+block -27..-22 6 -11 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -11 combat-plated paint=white,-,-,-,-,-
 block 5 6 -11 iron-plated paint=white,white,-,-,-,-
 block 6 6 -11 grav-lift
@@ -3948,8 +3991,7 @@ block 24..25 6 -11 iron-plated paint=-,-,7a4a2a,white,-,-
 block 26 6 -11 iron-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -11 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -10 combat-plated paint=-,yellow,-,-,-,-
-block -27..-23 6 -10 combat-plated paint=-,-,7a4a2a,white,-,-
-block -22 6 -10 combat-plated paint=-,-,-,white,-,-
+block -27..-22 6 -10 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -10 combat-plated paint=white,-,-,-,-,-
 block 5 6 -10 iron-plated paint=white,white,-,-,-,-
 block 8 6 -10 ladder rot=+y-x
@@ -3962,8 +4004,7 @@ block 24..25 6 -10 iron-plated paint=-,-,7a4a2a,white,-,-
 block 26 6 -10 iron-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -10 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -9 combat-plated paint=-,yellow,-,-,-,-
-block -27..-23 6 -9 combat-plated paint=-,-,7a4a2a,white,-,-
-block -22 6 -9 combat-plated paint=-,-,-,white,-,-
+block -27..-22 6 -9 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -9 combat-plated paint=white,-,-,-,-,-
 block -20 6 -9 base-block quarter-post paint=slate
 block -19 6 -9 base-block pipe-elbow rot=-x-z paint=bone
@@ -3988,8 +4029,7 @@ block 25 6 -9 iron-plated paint=-,-,7a4a2a,white,-,-
 block 26 6 -9 iron-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -9 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -8 combat-plated paint=-,yellow,-,-,-,-
-block -27..-23 6 -8 combat-plated paint=-,-,7a4a2a,white,-,-
-block -22 6 -8 combat-plated paint=-,-,-,white,-,-
+block -27..-22 6 -8 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -8 combat-plated
 block -20..-13 6 -8 iron-plated paint=-,-,-,-,-,white
 block -12..-9 6 -8 combat-plated paint=-,-,-,-,-,white
@@ -4526,6 +4566,8 @@ block -29 7 -33 spotlight d rot=+z-x
 block -28 7 -33 hardened-plated paint=-,black,-,-,-,-
 block -27..-22 7 -33 base-block
 block -21 7 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 7 -33 base-block quarter-post rot=+y+x paint=slate
+block 19 7 -33 base-block quarter-post rot=+y+z paint=slate
 block 20 7 -33 hardened-plated paint=-,white,-,-,-,-
 block 21 7 -33 hardened-plated paint=-,-,-,slate,-,-
 block 22 7 -33 hardened-plated paint=yellow,-,-,slate,-,-
@@ -4701,7 +4743,7 @@ block 27 7 -14 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -13 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-26 7 -13 iron-plated paint=-,-,-,-,teal,-
 block -25..-23 7 -13 hardened-plated paint=-,-,-,-,teal,-
-block -22 7 -13 iron-plated
+block -22 7 -13 iron-plated paint=-,-,-,-,teal,-
 block -21 7 -13 iron-plated paint=white,-,-,-,-,-
 block -20 7 -13 base-block quarter-post rot=+y+x paint=slate
 block 19 7 -13 base-block quarter-post rot=+y+z paint=slate
@@ -4711,9 +4753,8 @@ block 24..26 7 -13 iron-plated paint=-,-,-,-,teal,teal
 block 27 7 -13 hardened-plated paint=yellow,-,-,-,-,-
 block -28 7 -12 glass-plated
 block -27 7 -12 planter rot=+y+z
-block -23 7 -12 bench rot=+y-x
-block -22 7 -12 iron-plated paint=-,teal,7a4a2a,-,-,-
-block -21 7 -12 iron-plated paint=white,-,-,-,-,-
+block -22 7 -12 bench rot=+y-x
+block -21 7 -12 iron-plated paint=white,teal,-,-,-,-
 block 5 7 -12 iron-plated paint=-,white,-,-,-,white
 block 6..8 7 -12 iron-plated paint=-,-,-,-,yellow,white
 block 9 7 -12 iron-plated paint=white,-,-,-,-,white
@@ -4723,9 +4764,8 @@ block 25 7 -12 chest rot=+y+z paint=orange
 block 26 7 -12 bed
 block 27 7 -12 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -11 glass-plated
-block -23 7 -11 bench rot=+y-x
-block -22 7 -11 iron-plated paint=-,teal,7a4a2a,-,-,-
-block -21 7 -11 iron-plated paint=white,-,-,-,-,-
+block -22 7 -11 bench rot=+y-x
+block -21 7 -11 iron-plated paint=white,teal,-,-,-,-
 block 5 7 -11 iron-plated paint=yellow,white,-,-,-,-
 block 9 7 -11 iron-plated paint=white,yellow,-,-,-,-
 block 20 7 -11 iron-plated paint=orange,white,-,-,-,-
@@ -4733,9 +4773,8 @@ block 23 7 -11 iron-plated paint=teal,orange,-,-,orange,-
 block 27 7 -11 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -10 glass-plated
 block -25 7 -10 table-1x1x1
-block -23 7 -10 bench rot=+y-x
-block -22 7 -10 iron-plated paint=-,teal,7a4a2a,-,-,-
-block -21 7 -10 iron-plated paint=white,-,-,-,-,-
+block -22 7 -10 bench rot=+y-x
+block -21 7 -10 iron-plated paint=white,teal,-,-,-,-
 block 5 7 -10 iron-plated paint=yellow,white,-,-,-,-
 block 8 7 -10 ladder rot=+y-x
 block 9 7 -10 iron-plated paint=white,yellow,-,-,-,-
@@ -4744,9 +4783,8 @@ block 23 7 -10 door-plain-1x2x1 rot=+y+x
 block 26 7 -10 seat rot=+y+z
 block 27 7 -10 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -9 hardened-plated paint=teal,yellow,-,-,-,-
-block -23 7 -9 bench rot=+y-x
-block -22 7 -9 iron-plated paint=-,teal,7a4a2a,-,-,-
-block -21 7 -9 iron-plated paint=white,-,-,-,-,-
+block -22 7 -9 bench rot=+y-x
+block -21 7 -9 iron-plated paint=white,teal,-,-,-,-
 block 5 7 -9 iron-plated paint=orange,white,-,-,-,-
 block 9 7 -9 iron-plated paint=white,orange,-,-,-,-
 block 20 7 -9 iron-plated paint=orange,white,-,-,-,-
@@ -4755,9 +4793,8 @@ block 24 7 -9 locker
 block 26 7 -9 desk-1x1x1
 block 27 7 -9 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -8 glass-plated
-block -23 7 -8 bench rot=+y-x
-block -22 7 -8 iron-plated paint=-,teal,7a4a2a,-,teal,-
-block -21 7 -8 iron-plated
+block -22 7 -8 bench rot=+y-x
+block -21 7 -8 iron-plated paint=-,teal,-,-,-,-
 block -20 7 -8 iron-plated paint=-,-,-,-,orange,white
 block -19..-16 7 -8 glass-plated
 block -15 7 -8 iron-plated paint=-,-,-,-,orange,white
@@ -5217,6 +5254,8 @@ block -27 8 -33 base-block
 block -26..-23 8 -33 hardened-plated
 block -22 8 -33 base-block
 block -21 8 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 8 -33 base-block quarter-post rot=+y+x paint=slate
+block 19 8 -33 base-block quarter-post rot=+y+z paint=slate
 block 20 8 -33 hardened-plated paint=-,white,-,-,-,-
 block 21 8 -33 base-block
 block 22 8 -33 hardened-plated paint=yellow,-,-,-,-,-
@@ -5861,6 +5900,8 @@ block -25..-24 9 -33 hardened-plated paint=-,-,-,-,black,-
 block -23 9 -33 hardened-plated
 block -22 9 -33 base-block
 block -21 9 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 9 -33 base-block quarter-post rot=+y+x paint=slate
+block 19 9 -33 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -33 hardened-plated paint=-,white,-,-,-,-
 block 21 9 -33 base-block
 block 22 9 -33 hardened-plated paint=yellow,-,-,-,-,-
@@ -6506,6 +6547,8 @@ block -25..-24 10 -33 hardened-plated paint=-,-,-,-,black,-
 block -23 10 -33 hardened-plated
 block -22 10 -33 base-block
 block -21 10 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 10 -33 base-block quarter-post rot=+y+x paint=slate
+block 19 10 -33 base-block quarter-post rot=+y+z paint=slate
 block 20 10 -33 hardened-plated paint=-,white,-,-,-,-
 block 21..22 10 -33 hardened-plated paint=-,-,yellow,-,-,-
 block 23..25 10 -33 hardened-plated paint=-,-,yellow,slate,-,-
@@ -7161,6 +7204,8 @@ block -26 11 -33 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -25..-24 11 -33 hardened-plated paint=-,-,black,-,black,-
 block -23..-22 11 -33 hardened-plated paint=-,-,black,-,-,-
 block -21 11 -33 hardened-plated paint=white,-,-,-,-,-
+block -20 11 -33 base-block slope-narrow rot=+x-y paint=slate
+block 19 11 -33 base-block slope-narrow rot=-y-x paint=slate
 block 20 11 -33 hardened-plated paint=slate,white,-,-,-,-
 block -26 11 -32 hardened-plated slope rot=+y-x paint=black,-,black,-,black,black
 block -23 11 -32 hardened-plated paint=-,black,black,-,-,-
@@ -9197,24 +9242,35 @@ block 3..13 15 -38 glass-plated
 block 14 15 -38 hardened-plated paint=-,-,-,-,dfe3e6,black
 block 15 15 -38 hardened-plated paint=black,-,-,-,-,black
 block 2 15 -37 hardened-plated paint=dfe3e6,black,-,-,-,-
+block 3..14 15 -37 base-block quarter-post rot=+x-z paint=slate
 block 15 15 -37 hardened-plated paint=black,dfe3e6,-,-,-,-
 block 2 15 -36 glass-plated
-block 3..14 15 -36 base-block quarter-post rot=+x-z paint=slate
+block 4 15 -36 base-block quarter-post rot=+z+x paint=slate
+block 13 15 -36 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -36 glass-plated
 block 2 15 -35 glass-plated
+block 4 15 -35 base-block quarter-post rot=+z+x paint=slate
+block 13 15 -35 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -35 glass-plated
 block 2 15 -34 glass-plated
+block 4 15 -34 base-block quarter-post rot=+z+x paint=slate
 block 6 15 -34 light rot=+z-y
 block 8 15 -34 light rot=+z-y light=ffcf8f:steady:0.5:0:1
 block 11 15 -34 light rot=+z-y
+block 13 15 -34 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -34 glass-plated
 block 2 15 -33 glass-plated
+block 4 15 -33 base-block quarter-post rot=+z+x paint=slate
+block 13 15 -33 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -33 glass-plated
 block -19 15 -32 turret-plasma paint=yellow
 block 2 15 -32 glass-plated
-block 3..14 15 -32 base-block quarter-post rot=+x-y paint=slate
+block 4 15 -32 base-block quarter-post rot=+z+x paint=slate
+block 13 15 -32 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -32 glass-plated
 block 2 15 -31 glass-plated
+block 4 15 -31 base-block quarter-post rot=+z+x paint=slate
+block 13 15 -31 base-block quarter-post rot=+z-y paint=slate
 block 15 15 -31 glass-plated
 block 2 15 -30 glass-plated
 block 3..6 15 -30 iron-plated paint=-,-,-,-,white,dfe3e6
@@ -9950,6 +10006,10 @@ block -22 26 11 base-block paint=-,black,black,-,-,-
 block -21 26 11 base-block paint=black,-,black,-,-,-
 block -22..-21 26 12 base-block slope rot=+y+z paint=yellow,yellow,yellow,-,-,-
 field -20..19 2..11 -34 force-field-t3
+deco suit-rack 19 2 -12 turn=90
+deco gas-cylinders -20 2 -11 turn=270
+deco suit-rack 19 2 -11 turn=90
+deco valve-assembly -20 2 -10 turn=270
 deco cargo-crate -14 2 -9 paint=yellow
 deco cargo-crate -13 2 -9
 deco netted-cargo -12 2 -9

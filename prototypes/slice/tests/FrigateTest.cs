@@ -96,6 +96,11 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Decos()) yield return x;
             yield break;
         }
+        if (Arg("part") == "use")
+        {
+            foreach (int x in Use()) yield return x;
+            yield break;
+        }
         if (Arg("part") == "crew")
         {
             foreach (int x in Pane()) yield return x;
@@ -112,7 +117,7 @@ public partial class FrigateTest : FocusScene
                 foreach (int x in Spots(rooms)) yield return x;
             }
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
-            if (Arg("part") == "proof") foreach (int x in Crew()) yield return x;
+            if (Arg("part") == "proof") foreach (int x in Use()) yield return x;
             yield break;
         }
         foreach (int x in Air()) yield return x;
@@ -208,6 +213,174 @@ public partial class FrigateTest : FocusScene
 
     // ---- Decos ---------------------------------------------------------------------------------------
 
+    /// <summary>The ship in use: people and craft in the bay, its mining laser on its own bar, then every turret from the gunners' chairs.</summary>
+    IEnumerable<int> Use()
+    {
+        _game.ClockScale = 1;
+        _game.Mode = GameMode.Survival;
+        Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
+        foreach (int x in Bay()) yield return x;
+        foreach (int x in Laser()) yield return x;
+        foreach (int x in Crew()) yield return x;
+    }
+
+    /// <summary>A point of the plan (x to starboard, up, z from the stern to the bow, m) in the world.</summary>
+    Vector3 Plan(float x, float y, float z) => At(x - 0.5f, y - 0.5f, 13.5f - z);
+
+    /// <summary>
+    /// The bay with its side walls dressed (PLANNING, 23 Dec): the doors beside the posts open and a sleeper walks past what stands along the walls and through
+    /// each; then the Skiff, the Rover and the Shuttle go out of the bay and back in under their own controls, nothing of them or the ship broken.
+    /// </summary>
+    IEnumerable<int> Bay()
+    {
+        foreach (var (what, z, z1, side, from) in new[] { ("port hold", 25, 27, -1, 23.6f), ("vehicle workshop", 30, 35, -1, 23.6f), ("armoury", 27, 29, 1, 23f), ("suit room", 22, 24, 1, 30.5f) })
+        {
+            float mid = (z + z1) / 2f, lane = side < 0 ? -18.3f : 18.2f, wall = side < 0 ? -20.5f : 20.5f;
+            N.Vector3 start = new(lane - 0.5f, 1.55f, 13.5f - from);
+            _game.Survivor.PlaceAboard(_v, start);
+            foreach (int x in _drive.Wait(90)) yield return x;
+            var leaves = _v.Structure.Devices().Where(d => _v.Structure.TypeOf(d.block).IsDoor && d.pos.X == (side < 0 ? -21 : 20) && d.pos.Z <= 13 - z && d.pos.Z > 13 - z1).Select(d => d.pos).ToList();
+            foreach (int x in _drive.WalkStraight(Plan(lane, 2f, mid), 0.35f, 60 * 8)) yield return x;
+            foreach (int x in _drive.Wait(45)) yield return x;
+            bool there = _game.Survivor.WorldFeet.DistanceTo(Plan(lane, 2f, mid)) < 1f, open = leaves.Count > 0 && leaves.All(c => _v.Structure.Get(c).Open);
+            foreach (int x in _drive.WalkStraight(Plan(wall + side * 1.8f, 2f, mid), 0.4f, 60 * 6)) yield return x;
+            bool through = _game.Survivor.WorldFeet.DistanceTo(Plan(wall + side * 1.8f, 2f, mid)) < 1f;
+            foreach (int x in _drive.WalkStraight(Plan(lane, 2f, mid), 0.4f, 60 * 6)) yield return x;
+            bool back = _game.Survivor.WorldFeet.DistanceTo(Plan(lane, 2f, mid)) < 1f;
+            Check(there && open && through && back, $"a sleeper walks along the bay's {(side < 0 ? "port" : "starboard")} wall to the {what}'s door, it opens whole, and they go through it and back (there {there}, {leaves.Count} door blocks, open {open}, through {through}, back {back})");
+        }
+
+        int ship = _v.Structure.BlockCount;
+        N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.Rotation, c.Body.Position - At(0f, 0f, 0f).ToNumerics());
+        foreach (var (name, file) in new[] { ("Rover", "rover"), ("Skiff", "starter"), ("Shuttle", "shuttle") })
+        {
+            Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
+            var (lo, _) = s.Bounds();
+            int[] box = _drawn.Craft.FirstOrDefault(o => o.Name == name)?.Box; // (the Shuttle takes the middle, where the fighter's outline is)
+            Vector3 at = box != null ? At(box[0] - lo.X, box[2] - 0.5f, box[4] - lo.Z) : At(0f, 1.5f, -32f - lo.Z);
+            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 1.5f, MathX.Heading(_v.Body.Rotation), landed: true); // STAGING: parked, fuelled, its pilot in the chair
+            float feet = c.Body.Shape.FeetBelowOrigin;
+            if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
+            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
+            c.Storage.Add(c.Power.Rules.Fuels[^1].Id, 40);
+            c.Power.ChargeMJ = c.Power.CapacityMJ;
+            foreach (int x in _drive.Wait(60)) yield return x;
+            if (!Check(_game.Survivor.Sit(c), $"a sleeper sits in the {name}, parked in the bay")) { _game.Zone.Remove(c); continue; }
+            foreach (int x in _drive.Wait(60)) yield return x;
+            int blocks = c.Structure.BlockCount, t = 0;
+            float hull = c.Body.Integrity;
+            N.Vector3 stood = In(c);
+            bool flies = c.Structure.Mode == CoreMode.Flight;
+            var pilot = new Pilot(_game, _drive);
+            pilot.Seated();
+            if (flies)
+            {
+                _game.Controls.Hold(Key.Space);
+                for (; t < 60 * 10 && In(c).Y < stood.Y + 1.2f; t++) yield return 0;
+                _game.Controls.Hold(Key.Space, false);
+                foreach (int x in _drive.Wait(60)) yield return x;
+            }
+            Vector3 mouth = At(stood.X, 0f, -58f), home = At(stood.X, 0f, stood.Z);
+            for (t = 0; t < 60 * 60 && In(c).Z > -52f; t++)
+            {
+                if (flies) pilot.Creep(c, mouth, true); else _game.Controls.Hold(Key.W, t % 20 < 10);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(120)) yield return x;
+            N.Vector3 outside = In(c);
+            bool went = outside.Z < -48f;
+            for (t = 0; t < 60 * 60 && In(c).Z < stood.Z - 1.5f; t++)
+            {
+                if (flies) pilot.Creep(c, home, true); else _game.Controls.Hold(Key.S, t % 20 < 10);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            if (flies)
+            {
+                foreach (int x in _drive.Wait(90)) yield return x;
+                for (t = 0; t < 60 * 20 && c.Controller is { Frozen: false }; t++) { _game.Controls.Hold(Key.Ctrl, c.Body.Velocity.Y > -0.6f && In(c).Y > stood.Y + 0.15f); yield return 0; }
+                _game.Controls.ReleaseAll();
+            }
+            foreach (int x in _drive.Wait(120)) yield return x;
+            N.Vector3 end = In(c);
+            Check(went && (end - stood).Length() < 5f && c.Structure.BlockCount == blocks && c.Body.Integrity >= hull - 0.01f && _v.Structure.BlockCount == ship,
+                $"the {name} {(flies ? "flies" : "drives")} out of the bay and back in, whole, and so is the ship ({(went ? "out" : "NOT out")} to {outside.Z:F0}, back {(end - stood).Length():F1} m from where it stood, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship})");
+            _game.Survivor.StandUp();
+            _game.Survivor.PlaceAboard(_v, new N.Vector3(0f, 1.55f, -12f));
+            _game.Zone.Remove(c);
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+    }
+
+    /// <summary>
+    /// The mining laser from the pilot's chair, on the bar the blueprint gives the ship: picked by its number, the ship held over the ground with its nose down,
+    /// the trigger held; ground is dug and what it was goes into the holds.
+    /// </summary>
+    IEnumerable<int> Laser()
+    {
+        string[] keys = _v.Bar.Arranged().Select(f => f?.Key).ToArray();
+        int slot = Array.IndexOf(keys, "lasers");
+        if (!Check(_v.Structure.Bar != null && slot >= 0, $"the mining laser is on the bar the ship comes with, at {slot + 1} ({string.Join(", ", keys)})")) yield break;
+        Structure s = _v.Structure;
+        Int3 laser = s.Devices().First(d => s.TypeOf(d.block).Function == "mining-laser").pos;
+        float reach = _game.Zone.Data.Rules.Working[s.TypeOf(s.Get(laser)).Id].Reach;
+        Vector3 Lens() => At(-25f, 8f, -42.5f);
+        Vector3 Nose() => (_v.Body.Rotation.ToBasis() * Vector3.Forward).Normalized();
+        float Away() // along the beam to the ground
+        {
+            for (float d = 0f; d < 120f; d += 0.5f) { Vector3 p = Lens() + Nose() * d; if (_game.Zone.Grounds.Natural(p.X, p.Z) > p.Y) return d; }
+            return 120f;
+        }
+        if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in the pilot's chair for the mining laser")) yield break;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Vector3 home = _v.Body.Position.ToGodot();
+        float ground = Height();
+        var pilot = new Pilot(_game, _drive);
+        pilot.Seated();
+        Controls c = _game.Controls;
+        c.Hold(Key.Space);
+        for (int t = 0; t < 60 * 30 && Height() < ground + 34f; t++) yield return 0;
+        c.Hold(Key.Space, false);
+        for (int t = 0; t < 900 && _v.Body.Velocity.Length() > 0.5f; t++) yield return 0;
+        float down = MathF.Asin(MathF.Min(0.5f, 0.75f * _v.Stats.Accel(ShipHandling.Handling.Direction.Back) / _v.Stats.PlanetGravity)); // (as steep as its braking thrusters hold it)
+        Vector3 flat = (Nose() with { Y = 0f }).Normalized(), nose = flat * MathF.Cos(down) + Vector3.Down * MathF.Sin(down), up = flat * MathF.Sin(down) + Vector3.Up * MathF.Cos(down);
+        foreach (int x in pilot.TurnTo(_v, nose, up)) yield return x;
+        for (int t = 0; t < 60 * 40 && Away() > reach - 5f; t++) // down until the ground is in the beam
+        {
+            pilot.Aim(_v, nose, up);
+            c.Hold(Key.Ctrl, _v.Body.Velocity.Y > -1.2f);
+            yield return 0;
+        }
+        c.ReleaseAll();
+        foreach (int x in _drive.Wait(60)) yield return x;
+        float before = Away();
+        var had = new Dictionary<string, int>(_v.Bar.Work.Gathered);
+        double held = _v.Storage.UsedSu;
+        int dug = _v.Bar.Work.Dug;
+        _v.Bar.Picked.Clear();
+        foreach (int x in _drive.Tap(Key.Key1 + slot)) yield return x;
+        bool picked = _v.Bar.Picked.Contains("lasers");
+        for (int t = 0; t < 60 * 15; t++)
+        {
+            pilot.Aim(_v, nose, up);
+            (c.Primary, c.PrimaryPressed) = (true, t == 0);
+            yield return 0;
+        }
+        (c.Primary, c.PrimaryPressed) = (false, false);
+        c.ReleaseAll();
+        var got = _v.Bar.Work.Gathered.Select(g => (g.Key, N: g.Value - had.GetValueOrDefault(g.Key))).Where(g => g.N > 0).ToList();
+        Check(picked && _v.Bar.Work.Dug > dug && got.Count > 0 && _v.Storage.UsedSu > held,
+            $"picked by its number and fired from the pilot's chair, the mining laser digs the ground {before:F0} m before it and takes it aboard: {_v.Bar.Work.Dug - dug} m³ dug in 15 s, {(got.Count == 0 ? "nothing" : string.Join(", ", got.Select(g => $"{g.N} {g.Key}")))} into the holds ({_v.Storage.UsedSu - held:F0} SU; nose {Mathf.RadToDeg(down):F0}° down, picked {picked}, reach {reach:F0} m)");
+        _v.Bar.Picked.Clear();
+        foreach (int x in pilot.TurnTo(_v, flat, Vector3.Up)) yield return x;
+        foreach (int x in pilot.Land(_v, home)) yield return x;
+        foreach (int x in _drive.Wait(120)) yield return x;
+        GD.Print($"  (measured: landed again {(_v.Body.Position.ToGodot() - home).Length():F1} m from where it stood)");
+        _game.Survivor.StandUp();
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
     /// <summary>The pilot's chair: the middle one of the bridge's three.</summary>
     Int3 Pilots => _v.Chairs.OrderBy(c => c.X).ElementAt(_v.Chairs.Count() / 2);
 
@@ -228,9 +401,13 @@ public partial class FrigateTest : FocusScene
             bool sat = _game.Survivor.Sit(_v, chair);
             foreach (int x in _drive.Wait(20)) yield return x;
             Check(sat && _game.Survivor.Seated == _v && _v.Chair == chair && _v.Roles.Gunner == Vessel.Player, $"a sleeper sits in the gunner's chair at {chair} and holds the turrets (gunner {_v.Roles.Gunner}, chair {_v.Chair})");
+            List<string> all = _v.Bar.Functions.Select(f => f.Key).ToList(), groups = all.Where(k => k.StartsWith("gunner.")).ToList();
+            if (chair == gunners[0]) GD.Print($"  (measured: the ship brings {all.Count} functions to a bar of {StructureBar.Slots} slots; without a slot: {string.Join(", ", all.Except(_v.Bar.Arranged().Select(f => f?.Key)))})");
+            string[] own = s.Bar;
+            s.Bar = groups.Take(StructureBar.Slots).ToArray(); // STAGING: the bar arranged as a blueprint's bar line can, the turret groups first
             string[] keys = _v.Bar.Arranged().Select(f => f?.Key).ToArray();
-            var groups = keys.Where(k => k?.StartsWith("gunner.") == true).ToList();
-            if (!Check(groups.Count == _v.Structure.Devices().Select(d => s.TypeOf(d.block).Id).Where(d => d.StartsWith("turret-")).Distinct().Count(), $"every kind of turret aboard is on the bar ({string.Join(", ", keys)})")) yield break;
+            int kinds = s.Devices().Select(d => s.TypeOf(d.block).Id).Where(d => d.StartsWith("turret-")).Distinct().Count();
+            if (!Check(groups.Count == kinds && groups.All(keys.Contains), $"with the turret groups put first, all {kinds} kinds of turret aboard are on the bar ({string.Join(", ", keys)})")) yield break;
             foreach (string key in groups)
             {
                 var guns = s.Devices().Where(d => "gunner." + s.TypeOf(d.block).Id == key).Select(d => d.pos).ToList();
@@ -269,6 +446,7 @@ public partial class FrigateTest : FocusScene
                 foreach (int x in _drive.Wait(20)) yield return x;
             }
             _v.Bar.Picked.Clear();
+            s.Bar = own;
             _game.Survivor.StandUp();
             foreach (int x in _drive.Wait(30)) yield return x;
         }
@@ -805,9 +983,10 @@ public partial class FrigateTest : FocusScene
         foreach (var (name, x, y, z, at) in new[] {
             ("sign-a-boarding-hall", 17, 2, 17, new Vector3(17.5f, 4f, 21f)), ("sign-d-out-of-the-lift-deck-2", 8, 7, 20, new Vector3(11f, 8.5f, 17f)), ("sign-f-lift-deck-3", 8, 13, 32, new Vector3(5f, 14f, 28.5f)),
             ("sign-exit-lift-deck-2", 7, 7, 18, new Vector3(7f, 8.3f, 21f)), ("sign-g-port-hold", -23, 2, 22, new Vector3(-21f, 4f, 25.5f)), ("sign-h-workshop", -23, 2, 32, new Vector3(-21f, 4f, 28.5f)),
-            ("sign-lounge", -16, 7, 20, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)) })
+            ("sign-lounge", -16, 7, 20, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)),
+            ("suit-sign-close", 17, 2, 24, new Vector3(20f, 3.9f, 24f)), ("beam-port-end", 7, 13, 44, new Vector3(3f, 14.8f, 49.5f)), ("beam-starboard-end", 10, 13, 45, new Vector3(14f, 14.8f, 49.5f)) })
         {
-            string dir = Path.Combine(into, name.StartsWith("bay") ? "open-bay" : "signs");
+            string dir = Path.Combine(into, name.StartsWith("bay") ? "open-bay" : name.StartsWith("beam") ? "bridge" : "signs");
             Directory.CreateDirectory(dir);
             _game.Survivor.PlaceAboard(_v, new N.Vector3(x, y - 0.45f, 13f - z));
             foreach (int t in _drive.Wait(40)) yield return t;

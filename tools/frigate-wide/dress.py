@@ -13,7 +13,7 @@ import numpy as np
 W = {'x+': (1, 0, 0), 'x-': (-1, 0, 0), 'y+': (0, 1, 0), 'y-': (0, -1, 0), 'z+': (0, 0, 1), 'z-': (0, 0, -1)}
 WARM = 'ffcf8f'                                                             # the mess's and the cabins' lamps: warmer than the lamp's own ffe2b0
 K = 12
-VOL = {'quarter-post': .25, 'slope-2-low': .25, 'slope-narrow': .25, 'pipe': .1913, 'pipe-elbow': .149, 'pipe-flange': .2924}      # how much of a block each fills, which is how the game weighs it
+VOL = {'half-wall': .5, 'quarter-post': .25, 'slope-2-low': .25, 'slope-narrow': .25, 'pipe': .1913, 'pipe-elbow': .149, 'pipe-flange': .2924}      # how much of a block each fills, which is how the game weighs it
 AT = (np.array(list(itertools.product(range(K), repeat=3))) + .5) / K - .5   # points through a block
 
 
@@ -39,6 +39,12 @@ class Room:
         """A beam half a metre square under a ceiling: along x at z=u, or along z at x=u, on the s half."""
         o = 2 if a == 'x' else 0
         for k in range(lo, hi): self.S('quarter-post', (k, y, u) if a == 'x' else (u, y, k), coat, lambda p: (p[:, 1] > 0) & (s * p[:, o] > 0))
+
+    def rail(self, x, y, lo, hi, sx, coat, ribs):
+        """A rail half a metre square along a side wall, at the foot of cell y; where a rib or post meets it, a plate half a metre thick over the whole cell."""
+        for z in range(lo, hi):
+            if z in ribs: self.S('half-wall', (x, y, z), coat, lambda p: sx * p[:, 0] > 0)
+            else: self.S('quarter-post', (x, y, z), coat, lambda p: (p[:, 1] < 0) & (sx * p[:, 0] > 0))
 
     def knee(self, x, y, z, sx, sz, coat):
         """The slanted corner where a post meets its beam."""
@@ -81,7 +87,8 @@ def rooms(LV, box):
 
     # The bridge. Focus: the pilot's chair under its own warm lamp, before the long window. One crew: a gunner at each shoulder, the chart at their backs.
     r = Room('Bridge'); out.append(r)
-    r.beam('x', 3, 15, 45, 15, 1, RIB); r.beam('x', 3, 15, 49, 15, -1, RIB)
+    r.beam('x', 3, 15, 50, 15, -1, RIB)                                                                                              # from pier to pier beside the front window: the side walls are glass up to there
+    r.beam('z', 44, 50, 4, 15, -1, RIB); r.beam('z', 44, 50, 13, 15, 1, RIB)                                                          # and two from the back wall to it, so no beam ends before a side window
     r.D('junction-box', 3, 14, 50, 'x+'); r.D('junction-box', 14, 14, 50, 'z-')                                                        # a breaker panel on each pier beside the front window: nothing over the glass, from the door or the pilot's seat
     for old, x in ((6, 7), (10, 9)): r.swap('seat', old, 13, 48); r.F('command-chair', x, 13, 46, style='b')                        # the gunners at the pilot's shoulders: they aim the turrets from command chairs (DESIGN.md 12); floor behind each
     for x in (11, 12): r.F('console', x, 13, 49, 'z-')                                                                                 # the ship's own controls to starboard; each chair has its console, and one walks round before them
@@ -128,6 +135,7 @@ def rooms(LV, box):
 
     # The observation lounge. Focus: the window, and the bench before it. Two armchairs are for looks (nobody can sit in a decoration); the bench's five places are the seats.
     r = Room('Observation lounge'); out.append(r); teal = plain(LV.TEAL)
+    for z in range(21, 26): r.swap('bench', -23, 7, z); r.F('bench', -22, 7, z, 'x-')                                                 # the five places back against the inner wall, where the drawn step was
     for z in (22, 24): r.swap('seat', -25, 7, z); r.D('armchair', -25, 7, z, front='x-', coat=teal)
     r.D('floor-rug', -27, 7, 22, front='x-', coat=teal)
     for x in (-26, -23): r.lamp((x, 9, 22), WARM)
@@ -135,10 +143,15 @@ def rooms(LV, box):
 
     # The open bay. Focus: the craft on its outline, before the lit gallery. Work stands in one strip a metre deep along the back wall; the floor and every line stay clear.
     r = Room('Open bay'); out.append(r)
-    for z in (26, 30, 34, 38, 42):
-        for x, s in ((-20, -1), (19, 1)): r.post(x, 7 if (x, z) in ((-20, 30), (-20, 34)) else 5, 11, z, s, 1, RIB); r.knee(x, 11, z, s, 1, RIB)
+    for z in (26, 30, 34, 38, 42, 46):                                                                                               # the side walls' ribs: on a rail where the parked craft's tops are, or on the workshop door's frame
+        for x, s in ((-20, -1), (19, 1)): r.post(x, 7 if (x, z) in ((-20, 30), (-20, 34)) else 6, 11, z, s, 1, RIB); r.knee(x, 11, z, s, 1, RIB)
+    r.rail(-20, 5, 22, 30, -1, RIB, (22, 26)); r.rail(-20, 5, 35, 47, -1, RIB, (38, 42, 46)); r.rail(19, 5, 22, 47, 1, RIB, (26, 30, 34, 38, 42, 46))
+    r.post(-20, 2, 5, 29, -1, 1, RIB); r.post(19, 2, 5, 26, 1, 1, RIB)                                                               # down to the deck between each wall's two doors, where no craft stands
+    r.D('valve-assembly', -20, 2, 23, front='x+'); r.D('gas-cylinders', -20, 2, 24, front='x+')                                       # the fuel point
+    for z in (24, 25): r.D('suit-rack', 19, 2, z, front='x-')                                                                        # suits, by the suit room's door
     for z in (30, 38): r.beam('x', -19, 19, z, 11, 1, RIB)
-    for x in (-20, -15, -10): r.post(x, 2, 7, 22, -1, -1, RIB)                                                                          # the back wall's stretches, up to the gallery's sill
+    r.post(-20, 2, 5, 22, -1, -1, RIB); r.post(-20, 6, 7, 22, -1, -1, RIB)                                                           # (the port rail's end stands in this one)
+    for x in (-15, -10): r.post(x, 2, 7, 22, -1, -1, RIB)                                                                          # the back wall's stretches, up to the gallery's sill
     r.pipe([(x, 6, 22) for x in range(-19, -15)], AIR, STEEL, 'z-', 'z-'); r.pipe([(x, 6, 22) for x in range(-14, -10)], AIR, STEEL, 'z-', 'z-')                    # the air plant's supply and return, from behind the wall
     r.F('counter-2x1x1', -19, 2, 22, 'z+'); r.F('counter-2x1x1', -17, 2, 22, 'z+'); r.D('tool-rack', -19, 3, 22, 'z+'); r.D('tool-rack', -17, 3, 22, 'z+')          # tools
     r.D('cargo-crate', -14, 2, 22, coat=plain(LV.YELLOW)); r.D('cargo-crate', -13, 2, 22); r.D('netted-cargo', -12, 2, 22)                                        # spares
@@ -155,7 +168,7 @@ class Dress:
         self.rooms = rooms(m.LV, lambda n: next(q['b'] for q in s.rooms if q['name'] == n))
         self.pieces = {p['id']: p for p in X.load('shared/Items/data/deco.json')['pieces']}
         shapes = {q['id']: q for fam in X.load('prototypes/building/data/shapes.json')['families'] for q in fam['shapes']}
-        self.solid = {n: self.inside(shapes[n]['parts']) for n in ('quarter-post', 'slope-2-low', 'slope-narrow')}
+        self.solid = {n: self.inside(shapes[n]['parts']) for n in ('quarter-post', 'half-wall', 'slope-2-low', 'slope-narrow')}
         for r in self.rooms:
             for id_, at in r.gone:
                 d = [d for d in s.dev if d['id'] == id_ and (d['b'][0], d['b'][2], d['b'][4]) == at]

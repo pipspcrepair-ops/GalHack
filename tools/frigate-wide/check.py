@@ -81,7 +81,9 @@ def dressing(m, a, trim, turn, cat, full):
     sat = {(c[0], c[2]) for d in keep + decos if d['id'] in ('seat', 'command-chair', 'office-chair') for c in X.cells(d['b'])}
     used = {(d['id'], tuple(d['b'])) for d in keep if d['id'].startswith(('console', 'screen', 'shelf', 'desk')) and d['face'] and any((c[0] + X.WAYS[d['face']][0], c[2] + X.WAYS[d['face']][2]) in sat for c in X.cells(d['b']))}      # a console or desk, or a screen over one, before a seat: used sitting down
     s.dev = keep + [dict(id='rug' if D.pieces[d['id']].get('walk') else 'table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
-    plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e and not any(e.startswith(f'{i} at {b} ') for i, b in used)]; s.dev, s.err = keep, err
+    corner = [c for c, q in want.items() if q['form'] == 'quarter-post' and any((c[0] + i, c[1], c[2]) in full for i in (-1, 1)) and any((c[0], c[1], c[2] + i) in full for i in (-1, 1))]      # a post in a corner: no floor to stand on
+    banks = s.solid; s.solid = banks + [(r['name'], (c[0], c[0] + 1, c[1], c[1] + 1, c[2], c[2] + 1)) for c in corner for r in s.rooms if X.inside(r['b'], c)]
+    plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e and not any(e.startswith(f'{i} at {b} ') for i, b in used)]; s.dev, s.err, s.solid = keep, err, banks
     row('with the dressing in, every room is reached on foot and every piece can be stood at', not foot, str(foot[:4]))
     for r in D.rooms:
         q = next(k for k in s.rooms if k['name'] == r.name); b = q['b']; bank = [v for k, v in s.solid if k == r.name]
@@ -328,6 +330,8 @@ def main():
             fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
         blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
+        bar_ = next((l.split()[1:] for l in open(a.file, encoding='utf-8') if l.startswith('bar ')), []); has_ = {l.split()[4] for l in open(a.file, encoding='utf-8') if l.startswith('block ')}
+        row('the bar it starts with has nine slots, the mining laser on one, and a block aboard for every gun and turret on it', len(bar_) == 9 and 'lasers' in bar_ and all('.' not in k or k.split('.')[1] in has_ for k in bar_), ' '.join(bar_))
         row('every wall sign one of the drawing\'s, on its wall, none behind a door or a device', not left_ and not blind, f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
         stores = {t['of'] for t in m.sig.tiles} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', len(stores) == 4 and 'ready_room' in wall.values(), str(sorted(stores)))
     # the ramp's top: each drawn mark on the blocks under it, the plain grey on the rest

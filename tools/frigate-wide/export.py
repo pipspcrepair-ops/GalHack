@@ -19,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 NAME = 'Frigate, open bay'
 FIELD_TIER = 'force-field-t3'   # the drawings name no tier: the ship's shield, generators and holds are T3
+# The bar it starts with: nine slots, and the ship brings fifteen functions. As the game would fill them, but the mining laser in the point defence turrets' place, which aim for themselves (PLANNING, 23 Dec)
+BAR = 'spotlights guns.gun-cannon guns.gun-rocket guns.gun-laser turrets gunner.turret-minigun gunner.turret-flak lasers gunner.turret-plasma'.split()
 PLATING = {1: 'base-block', 2: 'iron-plated', 3: 'hardened-plated', 4: 'combat-plated', 5: 'glass-plated'}
 OUTER = 3                       # the hull's own outside plating, what the ramp and a filled frame corner get
 WAYS = {'x+': (1, 0, 0), 'x-': (-1, 0, 0), 'y+': (0, 1, 0), 'y-': (0, -1, 0), 'z+': (0, 0, 1), 'z-': (0, 0, -1)}
@@ -623,7 +625,7 @@ class Ship:
         src = open(os.path.join(REPO, 'prototypes/building/src/Structures/Blueprint.cs'), encoding='utf-8-sig').read()
         head = re.findall(r'Line\("(# .*?)"\);', src)                         # the game's own first lines, so its save of this file is this file
         out = list(head)
-        out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', '']
+        out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', 'bar ' + ' '.join(BAR), '']
         if self.m.dress: self.m.dress.lines(self)                               # (their paints are named with the rest)
         out += [self.paints[k] for k in self.paints] + ['']
         i = 0
