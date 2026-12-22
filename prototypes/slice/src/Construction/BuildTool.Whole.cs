@@ -18,6 +18,9 @@ namespace Slice.Construction;
 public sealed class WholePlacement
 {
     public Structure Plan;
+
+    /// <summary>It comes with its stores aboard (<see cref="Stores"/>), or empty.</summary>
+    public bool Stocked;
     public Vessel Vessel;
     public string Why;
     public bool Done;
@@ -62,9 +65,9 @@ public sealed partial class BuildTool
     WholePlacementRunner _runner;
 
     /// <summary>Starts setting a whole blueprint down (Creative): it runs over the next few ticks; <see cref="WholePlacement.Finished"/> says how it went.</summary>
-    public WholePlacement PlaceWhole(Structure plan)
+    public WholePlacement PlaceWhole(Structure plan, bool stocked = false)
     {
-        var job = new WholePlacement { Plan = plan };
+        var job = new WholePlacement { Plan = plan, Stocked = stocked };
         job.Steps = Whole(job).GetEnumerator();
         Placing = job;
         if (_runner == null)
@@ -123,6 +126,7 @@ public sealed partial class BuildTool
             : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true);
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
+        if (job.Stocked) v.Storage.AddAll(Stores.For(s, Zone.Data, Zone.Physics.Zone.Strength).Items);
         Placed += s.Count;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
