@@ -86,6 +86,7 @@ public partial class BuildTest
             for (int x = 0, run = 0; x <= n; x++)
                 if (x < n && Ink(x, row)) run++;
                 else if (run > 0) { runs.Add(run); run = 0; }
+            if (runs.Count == 0) { wrong.Add($"{name} has no marks"); continue; }
             // A block is over twice a bar's width; a row of one kind is told by its height, 66 to a bar's 24 and a block's 64.
             int tall = Enumerable.Range(0, n).Count(y => Ink(FirstInk(x => Ink(x, row), n) + 1, y) && (name.StartsWith("count_") || Math.Abs(y - row) < n * 40 / 256));
             float bar = name.StartsWith("count_") ? tall * 24f / 66f : runs.Min();
