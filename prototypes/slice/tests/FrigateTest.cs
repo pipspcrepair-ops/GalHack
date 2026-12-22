@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using GalHack.Deco;
+using GalHack.Deco.Engine;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -11,6 +13,7 @@ using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Construction;
 using Slice.Game;
+using Slice.Places;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
@@ -87,7 +90,18 @@ public partial class FrigateTest : FocusScene
             if (_shots != null) foreach (int x in Outside()) yield return x;
             yield break;
         }
+        if (Arg("part") == "decos")
+        {
+            foreach (int x in Decos()) yield return x;
+            yield break;
+        }
+        if (Arg("part") == "built")
+        {
+            foreach (int x in Built()) yield return x;
+            yield break;
+        }
         foreach (int x in Air()) yield return x;
+        if (_shots == null) foreach (int x in Pane()) yield return x;
         Weigh("empty", _drawn.Figures.Empty, _drawn.Figures.LiftEmpty);
         if (_shots != null) { foreach (int x in Pictures()) yield return x; yield break; }
 
@@ -147,6 +161,186 @@ public partial class FrigateTest : FocusScene
         }
         string At60(int n) => n < 0 ? "never" : $"{n / (float)Engine.PhysicsTicksPerSecond:F2} s";
         Check(up >= 0 && air >= 0, $"the field grows back and the bay holds its air again: holding after {At60(up)} (strength {early:F0}), all rooms' air held after {At60(air)}; its tier's rule {tier.RegrowDelay} s down, then {tier.RegrowSeconds} s to its whole {tier.Strength:F0}{Said(Leaking())}");
+    }
+
+    /// <summary>
+    /// The bay empty of air and one pane of the gallery's glass shot out: the rooms behind a shut door keep their own air. The gallery and what stands
+    /// open to it lose theirs. The pane is put back after.
+    /// </summary>
+    IEnumerable<int> Pane()
+    {
+        ForceField f = _v.Structure.Fields.SingleOrDefault();
+        int[] b = _drawn.Rooms.Single(r => r.Name == "Bay gallery").Box;
+        Int3 pane = Cells(new[] { b[0], b[1], b[2] + 1, b[2] + 1, b[4] - 1, b[4] - 1 }).FirstOrDefault(c => _v.Structure.TryGetBlock(c, out _, out Block g) && _v.Structure.TypeOf(g).Transparent);
+        bool glass = _v.Structure.TryGet(pane, out Block was) && _v.Structure.TypeOf(was).Transparent;
+        if (!Check(glass && f != null, $"the gallery has glass on the bay ({(glass ? $"a pane at {pane}" : "none found")})")) yield break;
+        _game.Fields.TimeScale = 0f; // STAGING: no regrowth while it is looked at
+        ForceFields.Hit(_v, f, 1e9f);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        _v.Hits.Shot(pane, At(pane.X, pane.Y, pane.Z - 0.5f).ToNumerics(), N.Vector3.Transform(-N.Vector3.UnitZ, _v.Body.Rotation), 1e6f, DamageType.Kinetic, wear: true); // STAGING: one shot that breaks it
+        for (int i = 0; i < 120 && _v.Structure.Has(pane); i++) yield return 0;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        var leak = Leaking();
+        var keep = new[] { "Bridge", "Bridge landing", "Cabin 1", "Cabin 2", "Cabin 3", "Cabin 4", "Cabin passage", "Medbay", "Core room" };
+        Check(!_v.Structure.Has(pane) && !f.Holding && leak.Contains("Bay gallery") && !leak.Any(keep.Contains),
+            $"with the bay empty and a gallery pane broken the bridge, the cabins, the medbay and the core room keep their own air ({leak.Count} of {_drawn.Rooms.Count} rooms lose theirs: {string.Join(", ", leak)}; "
+            + $"{_drawn.Rooms.Count - leak.Count} keep it: {string.Join(", ", _drawn.Rooms.Select(d => d.Name).Except(leak))})");
+        _v.Structure.Set(pane, was); // STAGING: the pane put back, and the field let grow
+        _game.Fields.TimeScale = 1f;
+        for (int i = 0; i < 60 * 180 && !(f.Holding && Leaking().Count == 0); i++) yield return 0;
+        Check(Leaking().Count == 0, $"the pane put back and the field up again, every room holds its air{Said(Leaking())}");
+    }
+
+    // ---- Decos ---------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The ship as it stands, for the figures set beside the plan's: saved to a file its lines are traced on (--save), every turret's clear share by the
+    /// game's own rule, its air, its weight empty and with every hold full of iron ore, and the drawings' four views when pictures are asked for.
+    /// </summary>
+    IEnumerable<int> Built()
+    {
+        if (Arg("save") is string to) { File.WriteAllText(to, BlueprintLibrary.Text(_v.Structure, "Frigate, open bay")); GD.Print($"SAVED {to}"); }
+        Structure s = _v.Structure;
+        foreach (var (at, b) in s.Devices().ToList())
+        {
+            BlockType t = s.TypeOf(b);
+            var arc = Arcs.Arc(s, at, b);
+            if (arc.Count > 0) GD.Print($"  (measured, by the game's rule: {t.Id} at {at} is clear of its own ship over {arc.Where(a => a.Clear).Sum(a => MathF.Cos(a.Pitch)) / arc.Sum(a => MathF.Cos(a.Pitch)):P1} of its sweep)");
+            else if (t.Id.StartsWith("gun-")) Check(Arcs.LineOfFire(s, at, b), $"{t.Id} at {at} has a clear line of fire past its own ship");
+        }
+        foreach (int x in Air()) yield return x;
+        Weigh("empty", _drawn.Figures.Empty, _drawn.Figures.LiftEmpty);
+        if (_shots != null) foreach (int x in Views()) yield return x;
+        var ore = _game.Zone.Data.Items.Item("iron-ore");
+        int n = _v.Storage.Add(ore.Id, (int)(_v.Storage.FreeSu / ore.VolumeSu)); // STAGING: every hold filled with iron ore
+        foreach (int x in _drive.Wait(30)) yield return x;
+        GD.Print($"FIGURES full of iron ore: {n} in its holds, {_v.Storage.UsedSu:F0} of {_v.Storage.CapacitySu:F0} SU; it weighs {_v.Stats.Mass:F1} t, body {_v.Body.Mass / 1000f:F1} t, lift {_v.Stats.UpwardThrust / (_v.Stats.Mass * G):F2} g");
+    }
+
+    /// <summary>The drawings' four views in daylight, flat as they are drawn (no perspective): the front, above, the port side and the port bow.</summary>
+    IEnumerable<int> Views()
+    {
+        Directory.CreateDirectory(_shots);
+        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        _game.ClockScale = 0;
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        _game.Visor.Visible = false;
+        Vector3 Way(float x, float y, float z) => (_v.Body.Rotation.ToBasis() * new Vector3(x, y, z)).Normalized();
+        Vector3 aside = At(75f, 0f, 60f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(aside.X, aside.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(180)) yield return x;
+        foreach (var (name, way, mid, tall) in new[] {
+            ("front", Way(0f, 0f, -1f), At(-2f, 12f, -14.5f), 33f), ("above", Way(0f, 1f, 0.001f), At(-2f, 6.5f, -13.5f), 66f),
+            ("port", Way(-1f, 0f, 0f), At(-0.5f, 12f, -13.5f), 33f), ("quarter", Way(-0.506f, 0.469f, -0.723f), At(-2f, 9.5f, -13.5f), 55f) })
+            foreach (bool flat in new[] { true, false })
+            {
+                Vector3 eye = mid + way * (flat ? 70f : name == "above" ? 75f : 62f), up = way.Y > 0.98f ? Way(0f, 0f, -1f) : Vector3.Up;
+                if (!flat && up == Vector3.Up) eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.7f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, up), eye);
+                foreach (int x in _drive.Wait(20)) yield return x;
+                Camera3D cam = GetViewport().GetCamera3D();
+                for (int i = 0; i < 40; i++)
+                {
+                    if (flat) (cam.Projection, cam.Size) = (Camera3D.ProjectionType.Orthogonal, tall);
+                    yield return 0;
+                }
+                Save($"{name}{(flat ? "" : "-as-seen")}");
+                cam.Projection = Camera3D.ProjectionType.Perspective;
+            }
+        _game.FixedCamera = null;
+    }
+
+    /// <summary>
+    /// The deco proof before any room is dressed: pieces on the floor, a wall and the ceiling of one room, one of them painted; saved, loaded, set down
+    /// whole and saved again. Each file reads the same and the room looks the same from the same spot.
+    /// </summary>
+    IEnumerable<int> Decos()
+    {
+        int[] b = _drawn.Rooms.Single(r => r.Name == "Main hold").Box;
+        var used = new HashSet<Int3>();
+        var said = new List<string>();
+        foreach (var (id, way, paint) in new[] {
+            ("cargo-crate", new Int3(0, -1, 0), true), ("gas-cylinders", new Int3(0, -1, 0), false), ("tool-rack", new Int3(1, 0, 0), false), ("junction-box", new Int3(-1, 0, 0), false), ("strip-light", new Int3(0, 1, 0), false) })
+        {
+            if (!Decor.Shared.Catalogue.TryGet(id, out DecoPiece piece)) { said.Add($"NO {id}"); continue; }
+            bool stood = false;
+            foreach (Int3 place in Cells(b).OrderBy(c => MathF.Abs(c.X + 6.5f) + MathF.Abs(c.Z + 4f)))
+            {
+                Int3 target = new(place.X + way.X, place.Y + way.Y, place.Z + way.Z);
+                if (way.X != 0 && place.Y != b[2] + 1 || _v.Structure.Has(place) || !_v.Structure.Has(target)) continue;
+                int turns = way.X != 0 ? 0 : id == "cargo-crate" ? 1 : 0;
+                var how = _v.PlanDeco(piece, target, place, turns);
+                if (how.Why != null || how.Cells.Any(c => used.Contains(c) || c.X < b[0] || c.X > b[1] || c.Y < b[2] || c.Y > b[3] || c.Z < b[4] || c.Z > b[5])) continue;
+                DecoPlaced d = _v.AddDeco(piece.Id, place, how.Yaw, how.Cells, how.Local, on: Dirs.Closest((place - target).ToVector3()));
+                if (paint) for (int i = 0; i < 6; i++) _v.PaintDeco(d, (Dir)i, i % 2 == 0 ? Paint.Solid(0xc1121f) : Paint.Solid(0x2a6f97) with { Pattern = Pattern.Hazard, Grime = 2 });
+                used.UnionWith(how.Cells);
+                said.Add($"{id} at {place}{(paint ? ", painted" : "")}");
+                stood = true;
+                break;
+            }
+            if (!stood) said.Add($"NO PLACE for {id}");
+        }
+        GD.Print($"  (set-up: {string.Join("; ", said)})");
+        if (!Check(_v.Decos.Count == 5, $"five pieces of five kinds stand in the main hold, on its floor, two walls and its ceiling, one painted ({_v.Decos.Count})")) yield break;
+        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        _game.ClockScale = 0;
+        _game.Visor.Visible = false;
+        var (stand, look) = Corner(b);
+        Image before = null, after = null;
+        foreach (int x in Look(stand, look, b, "decos-1-dressed", i => before = i)) yield return x;
+
+        var cat = _v.Structure.Catalogue;
+        string first = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
+        Structure plan = Blueprint.Load(first, cat, out List<string> errors);
+        string second = plan == null ? "" : Blueprint.Save(plan);
+        Check(plan != null && errors.Count == 0 && plan.Decos.Count == 5 && second == first, $"saved as a blueprint, loaded and saved again, the two files read the same ({plan?.Decos.Count} pieces, {first.Length} characters{Differ(first, second)}{string.Join("; ", errors.Take(4))})");
+        if (plan == null) yield break;
+        Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(20)) yield return x;
+        _game.Zone.Remove(_v);
+        foreach (int x in _drive.Wait(20)) yield return x;
+        string why = null;
+        Vessel again = null;
+        foreach (int x in new Playthrough(_game).PlaceWhole(plan, (v, refused) => (again, why) = (v, refused))) yield return x;
+        if (!Check(again != null, $"the loaded blueprint is set down whole{(again == null ? $": {why}" : "")}")) yield break;
+        _v = again;
+        _v.Controller?.Wake(_v.Body);
+        for (int i = 0; i < 600 && _v.PendingDecos > 0; i++) yield return 0;
+        _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank, as the first had
+        _v.Power.ChargeMJ = _v.Power.CapacityMJ;
+        foreach (int x in _drive.Wait(420)) yield return x;
+        string third = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
+        Check(_v.Decos.Count == 5 && third == first, $"and saved from the ship set down from it, the file still reads the same ({_v.Decos.Count} pieces{Differ(first, third)})");
+        foreach (int x in Look(stand, look, b, "decos-2-loaded", i => after = i)) yield return x;
+        if (before == null || after == null) yield break;
+        byte[] p = before.GetData(), q = after.GetData();
+        double mean = p.Length == q.Length ? p.Zip(q, (u, w) => Math.Abs(u - w)).Average() : 255;
+        double off20 = p.Length == q.Length ? p.Zip(q, (u, w) => Math.Abs(u - w) > 20 ? 1.0 : 0.0).Average() : 1;
+        GD.Print($"  (measured: the two pictures differ by {mean:F2} of 255 a channel on average; {off20:P1} of it by more than 20)");
+    }
+
+    /// <summary>A sleeper stands in the room and looks across it; its picture when they are asked for.</summary>
+    IEnumerable<int> Look(Vector3 stand, Vector3 look, int[] b, string name, Action<Image> took)
+    {
+        _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, b[2] - 0.45f, stand.Z));
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 90)) yield return x;
+        if (_shots == null) yield break;
+        Directory.CreateDirectory(_shots);
+        Image i = GetViewport().GetTexture().GetImage();
+        i.Convert(Image.Format.Rgb8);
+        took(i);
+        Save(name);
+    }
+
+    /// <summary>The first lines two files differ in, for a failure's text.</summary>
+    static string Differ(string a, string b)
+    {
+        if (a == b) return "";
+        string[] p = a.Split('\n'), q = b.Split('\n');
+        var odd = p.Except(q).Take(4).Select(l => $"lost \"{l}\"").Concat(q.Except(p).Take(4).Select(l => $"new \"{l}\""));
+        return $"; {p.Length} lines and {q.Length}: {string.Join(", ", odd)}";
     }
 
     /// <summary>How far over the ground each leg's underside and the ramp's foot are, as it stands now.</summary>
