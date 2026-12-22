@@ -5,6 +5,7 @@ using System.Linq;
 using GalHack.Arms;
 using GalHack.Claims;
 using GalHack.Physics.Engine;
+using GalHack.Physics;
 using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
@@ -87,13 +88,52 @@ public partial class OwnShotsTest : FocusScene
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         _game.FreePower = true;
-        Vector3 site = play.FlatSpot(_game.Start, 40f, span: 20f);
+        Vector3 site = default;
+        for (int k = 0; ; k++)
+        {
+            site = play.FlatSpot(_game.Start, 40f + 25f * (k / 6), k, span: 20f);
+            Playthrough.Clearing(_game.Zone, site, 45f);
+            // (Its ground is solid only round whoever is there, spires and all: looked at from afar, nothing stands anywhere.)
+            _game.Survivor.PlaceOutside((site + Vector3.Up * 0.3f).ToNumerics());
+            for (int t = 0; t < 900 && !Solid(site); t++) yield return 0;
+            if (!Solid(site)) throw new InvalidOperationException($"SET-UP MISS: the ground round {site} never came");
+            foreach (int x in _drive.Wait(30)) yield return x;
+            if (Stands(site) is not { } thing) break;
+            GD.Print($"  (set-up: not at {site}: {thing} within a blast's reach of the craft's deck)");
+            if (k >= 23) throw new InvalidOperationException("SET-UP MISS: no spot with nothing standing round it in 24 looked at");
+        }
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, site, 45f)} trees and boulders felled round {site}: a round that bursts on one beside it reaches the craft)");
         foreach (int x in OnDeck(site)) yield return x;
         foreach (int x in Pair(site)) yield return x;
         foreach (int x in Stock(site)) yield return x;
         foreach (int x in Room(site)) yield return x;
     }
+
+    /// <summary>
+    /// What stands up into a shot's way within 24 m of the deck's middle, by the shots' own look at the world, or null: a round that bursts on a
+    /// spire three metres off the deck's end harms the craft, and should. It looks straight down every half metre: a crystal spire a metre thick
+    /// passes between looks out from the middle (crystal 2525063697541336746).
+    /// </summary>
+    string Stands(Vector3 site)
+    {
+        const float Above = 45f; // (over the tallest: a look that starts inside a spire meets none of it)
+        for (float x = -24f; x <= 24f; x += 0.5f)
+            for (float z = -24f; z <= 24f; z += 0.5f)
+            {
+                if (x * x + z * z > 24f * 24f) continue;
+                N.Vector3 from = (site + new Vector3(x, Above, z)).ToNumerics();
+                if (_game.Arms.Sweep(from, from - N.Vector3.UnitY * (Above - 2.5f), null, 0ul, 1f, out var hit))
+                    return $"{hit.Kind} {hit.Thing}, {MathF.Sqrt(x * x + z * z):F0} m off and up to {Above - hit.Distance:F1} m,";
+            }
+        return null;
+    }
+
+    /// <summary>The ground stands to a shot at a spot and all round it.</summary>
+    bool Solid(Vector3 site) => Enumerable.Range(0, 9).All(i =>
+    {
+        N.Vector3 from = (site + (i == 0 ? Vector3.Zero : new Vector3(MathF.Cos(i * MathF.PI / 4f), 0f, MathF.Sin(i * MathF.PI / 4f)) * 24f) + Vector3.Up * 45f).ToNumerics();
+        return _game.Arms.Sweep(from, from - N.Vector3.UnitY * 90f, null, 0ul, 1f, out _);
+    });
 
     // ---- What a shot of a craft's hits of the craft itself ----------------------------------------------------------
 
@@ -103,7 +143,17 @@ public partial class OwnShotsTest : FocusScene
     void Dealt(HitKind kind, object thing, float amount)
     {
         if (kind != HitKind.Block || thing != _own) return;
-        if (_ownHits++ < 3) GD.Print($"  (own hit: {amount:F0}, the craft {_own.AboveGround:F0} m up at {_own.Body.Velocity:F0} m/s, turning {_own.Body.AngularVelocity.Length():F2}; {_game.Arms.Blasts} blasts so far; its live shots {string.Join(", ", _game.Arms.Pool.Shots.Where(q => q.Live).Take(4).Select(q => $"{q.Age:F2} s at {_own.Body.ToLocal(q.Pos):F1}"))})");
+        if (_ownHits++ >= 3) return;
+        GD.Print($"  (own hit: {amount:F0}, the craft {_own.AboveGround:F0} m up at {_own.Body.Velocity:F0} m/s, turning {_own.Body.AngularVelocity.Length():F2}; {_game.Arms.Blasts} blasts so far; its youngest shots {string.Join(", ", _game.Arms.Pool.Shots.Where(q => q.Def != null && q.Speed > 0f).OrderBy(q => q.Age).Take(4).Select(q => $"{q.Age:F2} s{(q.Live ? "" : ", spent")} at {_own.Body.ToLocal(q.Pos):F1} on {(q.LastHit is Slice.Arms.Mount ? "its gun" : q.LastHit?.ToString() ?? "nothing")}"))}; its guns aimed {string.Join(", ", _own.Structure.Devices().Select(d => _own.Structure.AimOf(d.Item1)).Where(a => a != null).Select(a => $"{Mathf.RadToDeg(a.Value.Item1):F0}\u00b0 {Mathf.RadToDeg(a.Value.Item2):F0}\u00b0"))})");
+        // What the last round to burst met, by the shots' own look.
+        var spent = _game.Arms.Pool.Shots.Where(q => q.Def != null && !q.Live && q.Speed > 0f).OrderBy(q => q.Age).Take(1).ToList();
+        foreach (var q in spent)
+        {
+            N.Vector3 way = q.Vel.LengthSquared() > 1f ? N.Vector3.Normalize(q.Vel) : N.Vector3.Zero;
+            string met = _game.Arms.Sweep(q.Pos - way * 3f, q.Pos + way * 3f, _own, 0ul, 1f, out var h) ? $"{h.Kind} {h.Thing}{(h.Thing is Node n ? " " + n.GetPath() : "")}" : "nothing";
+            Vector3 at = q.Pos.ToGodot();
+            GD.Print($"    (there: {met}; {_game.Arms.Probe(at - way.ToGodot() * 3f, at + way.ToGodot() * 3f)}; the ground {_game.Zone.Grounds.Natural(at.X, at.Z):F1} m, the round at {at.Y:F1})");
+        }
     }
 
     void Watch(Vessel v)
@@ -138,7 +188,7 @@ public partial class OwnShotsTest : FocusScene
     void Volley(Vessel v, Int3 at, int? only = null)
     {
         Structure s = v.Structure;
-        Block b = s.Get(at);
+        if (!s.TryGet(at, out Block b)) return; // (shot away: its craft's own hits tell it)
         WeaponDef def = _game.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id);
         for (int k = 0, bores = Math.Max(1, Bores.Of(s.LookOf(b)).Count); k < bores; k++)
         {
@@ -157,23 +207,26 @@ public partial class OwnShotsTest : FocusScene
     IEnumerable<int> Sweep(Vessel v, Int3 at, bool strays, Action<int, int> done, Action each = null)
     {
         Structure s = v.Structure;
-        void Standing(int aim)
+        _ownHits = 0;
+        if (!s.Has(at)) throw new InvalidOperationException($"SET-UP MISS: the gun at {at} is gone before its sweep");
+        // (Shot away by its own ship's shots, its sweep ends there with the hits it took.)
+        bool Gone(int aim)
         {
-            if (s.Has(at)) return;
+            if (s.Has(at)) return false;
             string near = string.Join(", ", v.Zone.Vessels.Where(o => o != v).Select(o => $"{o.Name} {(o.Body.Position - v.Body.Position).Length():F0} m off"));
-            throw new InvalidOperationException($"the gun at {at} was lost after {aim} aims, {_ownHits} hits of its own ship's: gone {string.Join(", ", v.Hits.Fallen.Select(f => $"{s.TypeOf(f.Value).Id} at {f.Key}"))}; {v.Hits.HitsTaken} hits taken, {v.Hits.ShotsTaken} of them shots or blasts; {s.Count} blocks, {v.Body.Kind}, at {v.Body.Position}, the ground there {_game.Zone.Grounds.Top(v.Body.Position.X, v.Body.Position.Z):F0}, {v.Body.Velocity.Length():F1} m/s; {near}");
+            GD.Print($"  (the gun at {at} was lost after {aim} aims, {_ownHits} hits of its own ship's: gone {string.Join(", ", v.Hits.Fallen.Select(f => $"{s.TypeOf(f.Value).Id} at {f.Key}"))}; {v.Hits.HitsTaken} hits taken, {v.Hits.ShotsTaken} of them shots or blasts; {s.Count} blocks, {v.Body.Kind}, at {v.Body.Position}, the ground there {_game.Zone.Grounds.Top(v.Body.Position.X, v.Body.Position.Z):F0}, {v.Body.Velocity.Length():F1} m/s; {near})");
+            return true;
         }
-        Standing(0);
         Block b = s.Get(at);
         Aiming aim = Aiming.Of(s.LookOf(b)).Value;
         WeaponDef def = _game.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id);
         int tilts = Math.Max(2, (int)MathF.Ceiling((aim.Most - aim.Least) / 0.18f)), aims = 0;
-        _ownHits = 0;
-        for (int i = 0; i < 36; i++)
-            for (int k = 0; k <= tilts; k++)
+        bool gone = false;
+        for (int i = 0; i < 36 && !gone; i++)
+            for (int k = 0; k <= tilts && !gone; k++)
             {
                 float yaw = i * MathF.Tau / 36f, pitch = Mathf.Lerp(aim.Least, aim.Most, k / (float)tilts);
-                Standing(aims);
+                if (gone = Gone(aims)) break;
                 if (!s.Aim(at, yaw, pitch)) continue;
                 each?.Invoke();
                 if (v.Turrets.Strays(at) != strays) continue;
@@ -182,7 +235,7 @@ public partial class OwnShotsTest : FocusScene
                 for (int n = 0; n < 3; n++)
                 {
                     if (n > 0) each?.Invoke();
-                    Standing(aims);
+                    if (gone = Gone(aims)) break;
                     Volley(v, at, n);
                     yield return 0;
                 }
@@ -226,13 +279,29 @@ public partial class OwnShotsTest : FocusScene
 
         // ---- The turret, standing: every aim it may fire at, then those where one shot in its spread could meet its craft
         int clear = 0, own = 0, near = 0, met = 0;
-        foreach (int x in Sweep(v, TurretAt, false, (a, h) => (clear, own) = (a, h))) yield return x;
+        // (STAGING: a big gun's kick shifts a craft standing on the ground, and some 900 of them carried it up to a spire: it is put back.)
+        N.Vector3 stood = v.Body.Position;
+        float heading = MathX.Heading(v.Body.Rotation), carried = 0f;
+        int back = 0;
+        void Back()
+        {
+            float off = N.Vector3.Distance(v.Body.Position, stood);
+            carried = MathF.Max(carried, off);
+            if (off < 0.5f || v.Controller is not VesselController c) return;
+            c.PlaceLanded(v.Body, stood, heading);
+            v.Binding.Teleport();
+            back++;
+        }
+        foreach (int x in Sweep(v, TurretAt, false, (a, h) => (clear, own) = (a, h), Back)) yield return x;
+        GD.Print($"  (its kicks shifted it {carried:F1} m at most; put back {back} times)");
         Check(clear > 50 && own == 0, $"the {turret} turned through every aim it may fire at, three rounds a bore at each, never hits its own ship ({clear} aims, {own} hits)");
         WeaponDef row = _game.Zone.Data.Mounts.OfItem(turret);
+        if (!s.Has(TurretAt)) throw new InvalidOperationException($"the {turret} was shot away by its own ship's shots: nothing left to hold its fire");
+        Back();
         foreach (int x in Hold(v, row)) yield return x;
         if (row.Blast == null)
         {
-            foreach (int x in Sweep(v, TurretAt, true, (a, h) => (near, met) = (a, h))) yield return x;
+            foreach (int x in Sweep(v, TurretAt, true, (a, h) => (near, met) = (a, h), Back)) yield return x;
             GD.Print($"  (made to fire at the {near} aims where a straying shot could, {met} rounds hit its own ship)");
         }
         _game.Survivor.StandUp();
@@ -281,8 +350,16 @@ public partial class OwnShotsTest : FocusScene
         Aiming aim = Aiming.Of(s.LookOf(b)).Value;
         var guns = new List<Int3> { Blocked, Slotted, TurretAt };
         foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == s.TypeOf(b)).ToList()) v.Bar.Picked.Add(f.Key);
-        (float Yaw, float Pitch) Find(bool strays) => Arcs.Arc(s, TurretAt, b).Where(a => a.Clear && Arcs.Strays(s, TurretAt, a.Yaw, a.Pitch, StrayOf(def) + 0.02f, guns, 1f / s.Grid.CellSize) == strays
-            && (!strays || Arcs.Strays(s, TurretAt, a.Yaw, a.Pitch, StrayOf(def) * 0.6f, guns, 1f / s.Grid.CellSize))).Select(a => (a.Yaw, a.Pitch)).OrderBy(a => MathF.Abs(a.Pitch - 0.1f)).ThenBy(_ => Rolled.Next()).First();
+        bool Meets(float yaw, float pitch, float by) => Arcs.Strays(s, TurretAt, yaw, pitch, by, guns, 1f / s.Grid.CellSize);
+        // Clear of both: the farthest off them of any aim it has (its own kick swings a light craft while the shot goes past it, and the gun
+        // holds for that too: an artillery turret's and a plasma turret's are degrees of it).
+        float Off(float yaw, float pitch) => Enumerable.Range(1, 30).Select(i => StrayOf(def) + 0.02f * i).TakeWhile(by => !Meets(yaw, pitch, by)).LastOrDefault();
+        (float Yaw, float Pitch) Find(bool strays)
+        {
+            var open = Arcs.Arc(s, TurretAt, b).Where(a => a.Clear).Select(a => (a.Yaw, a.Pitch)).ToList();
+            return strays ? open.Where(a => Meets(a.Yaw, a.Pitch, StrayOf(def) * 0.6f)).OrderBy(a => MathF.Abs(a.Pitch - 0.1f)).ThenBy(_ => Rolled.Next()).First()
+                : open.OrderByDescending(a => Off(a.Yaw, a.Pitch)).ThenBy(a => MathF.Abs(a.Pitch - 0.1f)).ThenBy(_ => Rolled.Next()).First();
+        }
         foreach (bool strays in new[] { true, false })
         {
             var (yaw, pitch) = Find(strays);
@@ -301,7 +378,7 @@ public partial class OwnShotsTest : FocusScene
             }
             Check(on > 0 && (strays ? shots == 0 : shots > 0), strays
                 ? $"its gunner's trigger held on a mark it points at clear, where a straying shot would meet its ship or pass a gun, it holds its fire ({shots} shots in {on} ticks on it, at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°)"
-                : $"and on a mark clear of both it fires ({shots} shots, at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°)");
+                : $"and on a mark clear of both it fires ({shots} shots in {on} ticks on it, at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°)");
         }
         LetGo();
         v.Bar.Picked.Clear();
@@ -396,6 +473,7 @@ public partial class OwnShotsTest : FocusScene
                 int own = 0, shots = _game.Arms.MountedFired;
                 foreach (Int3 at in guns)
                 {
+                    if (!s.Has(at)) continue; // (shot away: counted by the gun that did it)
                     if (Aiming.Of(s.LookOf(s.Get(at))) != null) { foreach (int x in Sweep(v, at, false, (_, h) => own += h, Go)) yield return x; continue; }
                     _ownHits = 0;
                     for (int t = 0; t < 60; t++) { Go(); if (t % 2 == 0) Volley(v, at); yield return 0; }
@@ -409,7 +487,7 @@ public partial class OwnShotsTest : FocusScene
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(3)) yield return x;
         }
-        Check(armed > 0, $"{armed} stock craft carry guns");
+        if (armed == 0) throw new InvalidOperationException("SET-UP MISS: no stock craft carries a gun");
     }
 
     // ---- A gun fired in a room -------------------------------------------------------------------------------------------
