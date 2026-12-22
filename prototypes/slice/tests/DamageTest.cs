@@ -103,12 +103,21 @@ public partial class DamageTest : Node
         return new N.Vector3(g.X, g.Y + height, g.Z);
     }
 
-    /// <summary>Dry, level ground about so far off, its trees and boulders down: where a craft is flown at something. (A lake brakes one from 45 m/s to 2 in 14 m, and vessels collide with trunks and crowns.)</summary>
-    N.Vector3 DryGround(float away, float round)
+    /// <summary>
+    /// Dry, level ground about so far east, its trees and boulders down: where a craft is flown at something. (A lake brakes one from 45 m/s to 2 in 14 m, and vessels
+    /// collide with trunks and crowns.) Clear of the row to the west where the other walls and craft stand (<see cref="Spot"/>), or what breaks off here lies where one goes up.
+    /// </summary>
+    N.Vector3 DryGround(float east, float round)
     {
-        Vector3 g = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, away, 1.3f, span: round, dry: round + 8f);
-        Playthrough.Clearing(Zone, g, round + 4f);
-        return g.ToNumerics();
+        Vector3 feet = _game.Survivor.WorldFeet;
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 g = new Playthrough(_game).FlatSpot(feet + Vector3.Right * (east + 150f * i), 8f, 1.3f, span: round, dry: round + 8f), off = Zone.NearestCopy(g, feet) - feet;
+            if (off.X < 20f + round && MathF.Abs(off.Z - 40f) < 40f + round) continue;
+            Playthrough.Clearing(Zone, g, round + 4f);
+            return g.ToNumerics();
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no dry, level ground {round:F0} m round within {east + 750f:F0} m east of {feet} but where the walls stand");
     }
 
     /// <summary>A flat wall of blocks, x along it, z through it, as a base: nothing ever moves it.</summary>
@@ -190,7 +199,7 @@ public partial class DamageTest : Node
     {
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Crasher";
-        N.Vector3 ground = DryGround(30f, 10f);
+        N.Vector3 ground = DryGround(70f, 10f);
         // The sleeper beside it, as ground collides no more than 32 to 48 m from one; back where they stood once it has struck.
         Vector3 stood = _game.Survivor.WorldFeet, beside = ground.ToGodot() + Vector3.Back * 22f;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(beside.X, beside.Z) + Vector3.Up * 0.3f).ToNumerics());
@@ -229,7 +238,7 @@ public partial class DamageTest : Node
 
     IEnumerable<int> Ram()
     {
-        N.Vector3 at = DryGround(70f, 16f) + N.Vector3.UnitY * 2f;
+        N.Vector3 at = DryGround(170f, 16f) + N.Vector3.UnitY * 2f;
         Vessel wall = Wall(16, 12, at, depth: 2);
         foreach (int x in _drive.Wait(2)) yield return x;
 
