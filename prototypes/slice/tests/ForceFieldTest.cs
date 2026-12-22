@@ -36,7 +36,8 @@ namespace Slice.Tests;
 /// (and a door's sheet its frame) within a millimetre. The sleeper walks through an emitter; a shot
 /// meets it, and one shot until it breaks destroys all four and the field for good. Every emitter style, picked on the tile
 /// table and drawn by hand on a base and on a ship, stands in all four corners and holds the air while its field is up, and
-/// lets it out while it is down; its light runs along its own sides to the field.
+/// lets it out while it is down; its light runs along its own sides to the field. A structure put away with its
+/// world and entered again keeps its field.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/ForceFieldTest.tscn
 /// </summary>
@@ -305,6 +306,7 @@ public partial class ForceFieldTest : Node
 
         foreach (int x in Styles(play, T1, rules, v)) yield return x;
         foreach (int x in Swings(play.FlatSpot(_game.Start, 90f, span: 24f))) yield return x;
+        foreach (int x in Kept(play.FlatSpot(_game.Start, 60f, span: 12f))) yield return x;
     }
 
     void StandOutside(FieldRig rig)
