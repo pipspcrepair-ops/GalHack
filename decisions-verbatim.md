@@ -840,3 +840,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), of the command chairs on the wide frigate's bridge: "The chairs don't have to be 2m apart, 1m apart if fine"
 - To Planning (23 Dec), of the wide frigate's rooms: "All the rooms I've seen so far, are ultimately plain looking boxes with ugly colors"
 - To Planning (23 Dec), of the wide frigate's rooms: "Maybe more can be done with interior lighting colors?"
+- To Planning (23 Dec), with a picture of the T3 mining laser after its slab was cut back: "I still see part of a shelf under the laser. I think. This design needs a touch up overall to bring it to our current standard"
