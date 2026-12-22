@@ -171,7 +171,7 @@ Approved by the owner on 14 Dec: "1. Yes please. Keep in mind that not every shi
 "Not needed for this role" is an entry; a blank line, or a needed line short of what the role needs, fails the craft. The sheet also gives the figures section 6 checks: power drawn against generated and stored, thrust against mass per axis on the heaviest world the role reaches, Life Support cover against sealed volume, and storage against the role's needs.
 
 By role, on top of section 6:
-- **Command chair:** every craft that moves has one, at the forward view. On a base, the core's panel is reachable.
+- **Command chair:** every craft that moves has one, at the forward view. All of them, gunners' too, face the bow (owner, 23 Dec: "Bridge, the chairs must face forward, as the direction of the chairs change the orientation of ship movement."). On a base, the core's panel is reachable.
 - **Production:** a fabricator on bases, capitals and long-range craft; a deconstructor on bases.
 - **Comms array:** on bases and capitals.
 - **Harvesting:**
