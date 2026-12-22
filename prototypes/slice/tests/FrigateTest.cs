@@ -67,14 +67,23 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(300)) yield return x;
         float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.Rotation).Y, -1f, 1f)));
         Check(_v.Structure.BlockCount == plan.BlockCount && placed - _v.Body.Position.Y < 0.5f && tilt < 3f,
-            $"it stands where it was set down, whole ({_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
-        float keel = At(0, _v.Structure.Bounds().Item1.Y, 0).Y - 0.5f;
-        var feet = Enumerable.Range(-20, 40).Select(x => At(x, -1.5f, -31)).Select(p => p.Y - _game.Zone.Grounds.Top(p.X, p.Z)).ToList();
-        GD.Print($"  (measured: the ramp's foot {feet.Min():F2} to {feet.Max():F2} m over the ground before it, drawn 0.4; its lowest block {keel:F2})");
+            $"it keeps still where PLACE set it, whole ({_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+        Feet("as PLACE set it down");
 
         _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
         foreach (int x in _drive.Wait(120)) yield return x;
+        if (Arg("part") == "ramp")
+        {
+            foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+            _game.ClockScale = 0;
+            Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the walk and the pictures
+            _game.Mode = GameMode.Survival;
+            foreach (int x in Board("placed")) yield return x;
+            foreach (int x in Flight("empty")) yield return x;
+            foreach (int x in Board("landed")) yield return x;
+            yield break;
+        }
         foreach (int x in Air()) yield return x;
         Weigh("empty", _drawn.Figures.Empty, _drawn.Figures.LiftEmpty);
         if (_shots != null) { foreach (int x in Pictures()) yield return x; yield break; }
@@ -123,8 +132,27 @@ public partial class FrigateTest : FocusScene
         leak = Leaking();
         Check(!f.Holding && leak.SequenceEqual(new[] { "Open bay" }), $"with the field down only the bay loses its air{Said(leak)}");
         _game.Fields.TimeScale = 1f;
-        for (int i = 0; i < 60 * 90 && !f.Holding; i++) yield return 0;
-        Check(f.Holding && Leaking().Count == 0, $"the field grows back and the bay holds its air again ({f.Strength:F0})");
+        // Its tier's own rule: down for its delay, then growing back over its regrowth, holding air from the first of it. The limit is when it is whole again.
+        var tier = _game.Zone.Data.Rules.ForceFields.TierOf(f.Tier);
+        int whole = (int)((tier.RegrowDelay + tier.RegrowSeconds) * Engine.PhysicsTicksPerSecond) + 1, up = -1, air = -1;
+        float early = 0f;
+        for (int i = 0; i <= whole && air < 0; i++)
+        {
+            if (f.Holding && up < 0) (up, early) = (i, f.Strength);
+            if (up >= 0 && Leaking().Count == 0) air = i;
+            else yield return 0;
+        }
+        string At60(int n) => n < 0 ? "never" : $"{n / (float)Engine.PhysicsTicksPerSecond:F2} s";
+        Check(up >= 0 && air >= 0, $"the field grows back and the bay holds its air again: holding after {At60(up)} (strength {early:F0}), all rooms' air held after {At60(air)}; its tier's rule {tier.RegrowDelay} s down, then {tier.RegrowSeconds} s to its whole {tier.Strength:F0}{Said(Leaking())}");
+    }
+
+    /// <summary>How far over the ground each leg's underside and the ramp's foot are, as it stands now.</summary>
+    void Feet(string when)
+    {
+        float over(Vector3 p) => p.Y - _game.Zone.Grounds.Top(p.X, p.Z);
+        var legs = _v.Structure.Blocks().Where(b => _v.Structure.TypeOf(b.Item2).Function == "gear").Select(b => over(At(b.Item1.X, b.Item1.Y - 0.5f, b.Item1.Z))).ToList();
+        var foot = Enumerable.Range(-20, 40).Select(x => over(At(x, -1.5f, -31))).ToList();
+        GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' undersides {string.Join(", ", legs.Select(l => l.ToString("F2")))}, {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
     }
 
     static string Said(List<string> l) => l.Count == 0 ? "" : $" (leaking: {string.Join(", ", l)})";
@@ -202,8 +230,64 @@ public partial class FrigateTest : FocusScene
         c.ReleaseAll();
         Check(_v.Controller.Frozen && MathX.Up(_v.Body.Rotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
             $"{how}: it lands on its legs and settles upright, whole (up {MathX.Up(_v.Body.Rotation).Y:F3}, {Height() - ground:+0.00;-0.00} m against where it stood, {_v.Structure.BlockCount} of {blocks} blocks, hull {_v.Body.Integrity:F0} of {hull:F0})");
+        Feet($"{how}, landed");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    // ---- The ramp ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A sleeper gets into the bay from the open ground ahead, where the ramp's foot is lowest over the ground and where it is highest: walking with
+    /// nothing but W, then jumping at it, then on the jetpack.
+    /// </summary>
+    IEnumerable<int> Board(string how)
+    {
+        N.Vector3 Mine(Vector3 p) => N.Vector3.Transform(p.ToNumerics() - _v.Body.Position, N.Quaternion.Inverse(_v.Body.Rotation)) - N.Vector3.Transform(At(0, 0, 0).ToNumerics() - _v.Body.Position, N.Quaternion.Inverse(_v.Body.Rotation));
+        float gap(float x) => Enumerable.Range(0, 4).Max(k => At(x, -1.5f, -31.7f - 0.3f * k).Y - _game.Zone.Grounds.Top(At(x, 0, -31.7f - 0.3f * k).X, At(x, 0, -31.7f - 0.3f * k).Z));
+        var lanes = Enumerable.Range(-17, 34).Select(x => (float)x).OrderBy(gap).ToList();
+        foreach (var (lane, where) in new[] { (lanes[0], "lowest"), (lanes[^1], "highest") })
+        {
+            string by = null;
+            Vector3 eye = At(lane + 8f, 1.5f, -39f), mid = At(lane, 0f, -31f);
+            eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.2f);
+            foreach (string way in new[] { "walking", "jumping", "on the jetpack" })
+            {
+                Vector3 from = At(lane, 0f, -40f);
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(from.X, from.Z) + Vector3.Up * 0.3f).ToNumerics());
+                foreach (int x in _drive.UntilSettled(20)) yield return x;
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+                int t = 0, shot = 0;
+                foreach (int x in _drive.WalkStraight(At(lane, 1.5f, -19f), 0.6f, 60 * 12))
+                {
+                    N.Vector3 at = Mine(_game.Survivor.WorldFeet);
+                    if (way == "jumping") _game.Controls.Hold(Key.Space, t % 60 < 4 && at.Z < -31.5f && at.Z > -35f);
+                    if (way == "on the jetpack") _game.Controls.Hold(Key.Space, at.Z > -35f && at.Z < -28f && at.Y < 0.5f);
+                    t++;
+                    yield return x;
+                    if (_shots != null && (shot == 0 && at.Z > -33f || shot == 1 && at.Z > -29.5f)) Save($"ramp-{how}-{where}-{way.Split(' ')[^1]}-{(shot++ == 0 ? "at-its-foot" : "on-it")}");
+                }
+                _game.Controls.Hold(Key.Space, false);
+                foreach (int x in _drive.Wait(20)) yield return x;
+                N.Vector3 got = Mine(_game.Survivor.WorldFeet);
+                bool aboard = got.Z > -22f && got.Y > 1.3f;
+                if (!aboard && shot < 2 && _shots != null) Save($"ramp-{how}-{where}-{way.Split(' ')[^1]}-stopped");
+                GD.Print($"  (measured, {how}, the ramp's foot at its {where}, {gap(lane):F2} m up: {way}, {(aboard ? "aboard" : "not aboard")}, the feet at {got.X:F1}, {got.Y:F1}, {got.Z:F1} of the ship)");
+                _game.FixedCamera = null;
+                if (aboard) { by = way; break; }
+            }
+            Check(by != null, $"{how}: a sleeper gets into the bay from the ground where the ramp's foot is {where}, {gap(lane):F2} m up: {by ?? "no way in"}");
+        }
+        if (_shots == null) yield break;
+        foreach (var (name, x, z) in new[] { ("front-starboard", 45f, -50f), ("starboard", 62f, 0f) })
+        {
+            Vector3 eye = At(x, 6f, z), mid = At(0f, 4f, -4f);
+            eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.7f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+            foreach (int n in _drive.Wait(40)) yield return n;
+            Save($"ramp-{how}-{name}");
+        }
+        _game.FixedCamera = null;
     }
 
     // ---- Pictures ------------------------------------------------------------------------------------
@@ -234,7 +318,8 @@ public partial class FrigateTest : FocusScene
         _game.FixedCamera = null;
         // Inside: a sleeper stands in the corner of each room that sees the most of it, and looks across it.
         int k = 10;
-        foreach (Drawn d in _drawn.Rooms)
+        string[] first = { "Open bay", "Bridge", "Corridor" }; // (the ones asked for first)
+        foreach (Drawn d in _drawn.Rooms.OrderBy(d => (Array.IndexOf(first, d.Name) + first.Length + 1) % (first.Length + 1)))
         {
             var (stand, look) = Corner(d.Box);
             _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, d.Box[2] - 0.45f, stand.Z));
