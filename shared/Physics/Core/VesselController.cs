@@ -410,9 +410,15 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             if (f.Applies(body)) top = MathF.Max(top, f.TopAt(body, keel.X, keel.Z));
         if (!float.IsFinite(top) || keel.Y > top) return;
         if (world.Query.Ray(body.Position, keel - Vector3.UnitY, Layers.ProbeMask, body, out _)) return; // streamed: the hull's own sweep meets it
-        var point = new Vector3(keel.X, top, keel.Z);
+        Strike(world, body, new Vector3(keel.X, top, keel.Z), new Vector3(body.Position.X + v.X * dt, top + below, body.Position.Z + v.Z * dt));
+    }
+
+    /// <summary>It comes down on ground whose collision isn't streamed: hit at a point by the one impact rule at the speed it falls, and stopped at a place there, most of its way along lost.</summary>
+    public static void Strike(PhysicsWorld world, Body body, Vector3 point, Vector3 at)
+    {
+        Vector3 v = body.Velocity;
         world.ResolveImpact(body, null, point, Vector3.UnitY, -v.Y, Surface.Ground);
-        body.Position = new Vector3(body.Position.X + v.X * dt, top + below, body.Position.Z + v.Z * dt);
+        body.Position = at;
         body.Velocity = new Vector3(v.X * 0.3f, 0f, v.Z * 0.3f);
     }
 

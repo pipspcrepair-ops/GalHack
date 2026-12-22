@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
@@ -516,15 +517,20 @@ public partial class FlyOnTest : Node
     /// <summary>The sleeper comes back to a craft: it lies whole on the ground where it came to rest, its own craft yet.</summary>
     IEnumerable<int> Found(Vessel v, (Vector3 At, bool OffCollision, bool Landed) lay, int blocks, string how)
     {
+        foreach (int x in ComeBack(lay.At)) yield return x;
         var (left, offCollision, landed) = lay;
-        Vector3 back = Zone.Grounds.NaturalAt(left.X, left.Z + 14f);
-        _game.Survivor.PlaceOutside((back + Vector3.Up * 0.3f).ToNumerics());
-        for (int t = 0; t < 60 * 30 && !Zone.Streamer.CollidesAt(left); t++) yield return 0;
-        foreach (int x in _drive.Wait(120)) yield return x;
         float moved = new Vector2(v.Body.Position.X - left.X, v.Body.Position.Z - left.Z).Length();
         Check(offCollision && landed && v.Controller != null && v.Structure.BlockCount == blocks && _deepest > -0.5f && MathF.Abs(Clear(v)) < 1.5f && moved < 1f,
             $"{how}: found whole on the ground where it came to rest when its sleeper comes back (where nothing collided {offCollision}, landed {landed}; {v.Structure.BlockCount} of {blocks} blocks; {moved:F1} m from where it lay; {_deepest:F1} m at its lowest; {State(v)})");
         foreach (int x in Picture(how, () => Zone.Grounds.NaturalAt(left.X, left.Z), 90)) yield return x;
+    }
+
+    IEnumerable<int> ComeBack(Vector3 left)
+    {
+        Vector3 back = Zone.Grounds.NaturalAt(left.X, left.Z + 14f);
+        _game.Survivor.PlaceOutside((back + Vector3.Up * 0.3f).ToNumerics());
+        for (int t = 0; t < 60 * 30 && !Zone.Streamer.CollidesAt(left); t++) yield return 0;
+        foreach (int x in _drive.Wait(120)) yield return x;
     }
 
     /// <summary>A rover left coasting and one left parked.</summary>
@@ -575,10 +581,27 @@ public partial class FlyOnTest : Node
             foreach (int x in Away(site, 6, v)) yield return x;
             float over = Clear(v);
             Check(v.Body.Velocity.Length() < 0.05f && over > 10f && v.Powered && !v.Controller.Frozen, $"a flyer left with {mode}: it stopped and holds in the air with nobody near ({State(v)})");
+            // Its fall there is worth what the same fall is beside its sleeper: the one impact rule, at the speed it fell.
+            ImpactInfo hit = null;
+            void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null) hit ??= i; }
+            Zone.Physics.Impact += Struck;
+            float mass = v.Body.Mass, fell = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * over);
             Dry(v);
             foreach (int x in Watch(10, v)) yield return x;
-            foreach (int x in Found(v, Lying(v), v.Structure.BlockCount, $"a flyer left with {mode}, its power gone")) yield return x;
+            Zone.Physics.Impact -= Struck;
+            float worth = Impacts.Damage(mass, hit?.Speed ?? 0f, Zone.Physics.Rules.Contacts, v.Body.Kind);
+            Check(hit != null && MathF.Abs(hit.Speed - fell) < 2f && worth > 0f && MathF.Abs(hit.Damage - worth) < 0.02f * worth,
+                $"a flyer left with {mode}, its power gone: it strikes the ground far off as hard as it fell ({hit?.Speed:F1} m/s of {fell:F1} from {over:F0} m up; {hit?.Damage:F1} damage, the one rule's {worth:F1})");
+            var (lay, still) = (v.Body.Position.ToGodot(), v.Controller?.Frozen ?? Zone.Held.Contains(v.Body));
+            bool off = !Zone.Streamer.CollidesAt(lay);
+            foreach (int x in ComeBack(lay)) yield return x;
+            float strayed = new Vector2(v.Body.Position.X - lay.X, v.Body.Position.Z - lay.Z).Length();
+            Check(off && still && _deepest > -1f && MathF.Abs(Clear(v)) < 1.5f && strayed < 1.5f,
+                $"a flyer left with {mode}, its power gone: what is left of it lies on the ground where it struck when its sleeper comes back (where nothing collided {off}, still {still}; {v.Structure.BlockCount} blocks; {strayed:F1} m from where it lay; {_deepest:F1} m at its lowest; {State(v)})");
+            foreach (int x in Picture($"a flyer left with {mode}, its power gone", () => Zone.Grounds.NaturalAt(lay.X, lay.Z), 90)) yield return x;
             Zone.Remove(v);
+            foreach (Vessel o in Zone.Vessels.ToList())
+                if (o.IsWreck && (o.Body.Position.ToGodot() - lay).Length() < 80f) Zone.Remove(o); // STAGING: what broke off it, or the next one falls on that
         }
     }
 
