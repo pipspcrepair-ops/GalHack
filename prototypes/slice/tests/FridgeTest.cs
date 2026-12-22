@@ -343,6 +343,27 @@ public partial class FridgeTest : FocusScene
         SharedStorage[] stores = { warmRoom, coldRoom, warmFridge, coldFridge, warm.Storage };
         foreach (SharedStorage s in stores) { Empty(s); s.Add(Meat, Ten); }
         Lootable bag = _game.Zone.Loot.Spill(Bill.Of((Meat, Ten)), ground, Claim.Sleepers, A);
+        // With --shots= the four are opened (E) where they lie and pictured, fresh and then aged.
+        IEnumerable<int> Side(string when)
+        {
+            if (_shots == null) yield break;
+            if (!_game.Torch.Visible) foreach (int x in _drive.Tap(Key.L)) yield return x;
+            foreach (var (name, v, look) in new (string, Vessel, N.Vector3)[] { ("1-warm-room", warm, new N.Vector3(-3f, 1.6f, 3f)), ("2-cold-room", cold, new(-3f, 1.6f, 3f)), ("3-fridge", warm, new(-1f, 1.6f, 3f)), ("4-frozen-ground", null, default) })
+            {
+                if (v != null) A.Body.PlaceAboard(v, new N.Vector3(-2f, 0.55f, 1f));
+                else A.Body.PlaceOutside((ground + new Vector3(1.4f, 0.3f, 0f)).ToNumerics());
+                foreach (int x in Pass(0.7, 1, _ => Hold())) yield return x;
+                foreach (int x in _drive.LookAt(v?.ToWorld(look) ?? bag.Position, 12)) yield return x;
+                Save($"side-{name}-{when}-place.png");
+                foreach (int x in _drive.Tap(Key.E)) yield return x;
+                foreach (int x in Pass(0.2, 1, _ => Hold())) yield return x;
+                Save($"side-{name}-{when}.png");
+                _game.Menu.Close();
+                foreach (int x in Pass(0.1, 1, _ => Hold())) yield return x;
+            }
+            A.Body.PlaceAboard(warm, middle);
+        }
+        foreach (int x in Side("fresh")) yield return x;
         double start = _game.Clock;
         foreach (int x in Pass(shelf * 0.4, shelf / 12, _ => Hold())) yield return x;
         double ran = (_game.Clock - start) / shelf;
@@ -354,6 +375,8 @@ public partial class FridgeTest : FocusScene
             $"the same meat ages fastest in a heated room ({reads["warm room"]:F1} °C by the suit), slower in a cold one ({reads["cold room"]:F1}), slower still in a powered fridge and not at all on frozen ground ({reads["ground"]:F1}): {inWarm:F3}, {inCold:F3}, {inFridge:F3} and {onGround:F3} of a shelf life in {ran:F3} run");
         Check(Is(shared, RateOf(reads["warm room"]) / 2, ran),
             $"a structure's shared storage ages by where its containers stand, one in the heated room and one as big out in the frost: {shared:F3} in {ran:F3} run, half the room's {inWarm:F3}");
+
+        foreach (int x in Side("aged")) yield return x;
 
         // The cold room colder than a fridge keeps: its fridge takes the room's cold.
         double was = coldFridge.SpentOf(Meat), wasRoom = coldRoom.SpentOf(Meat);
@@ -436,10 +459,12 @@ public partial class FridgeTest : FocusScene
     {
         _game.Menu.Open(MenuTab.You);
         foreach (int x in _drive.Wait(6)) yield return x;
-        GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
+        Save(name);
         _game.Menu.Close();
         foreach (int x in _drive.Wait(2)) yield return x;
     }
+
+    void Save(string name) => GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
 
     /// <summary>A deck open to the sky: refrigeration and the counter fridge along a wall, a locker, a container, a core and a capacitor.</summary>
     Vessel Galley(CoreMode mode, Vector3 open)

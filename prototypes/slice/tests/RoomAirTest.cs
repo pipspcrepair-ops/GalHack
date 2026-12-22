@@ -301,14 +301,20 @@ public partial class RoomAirTest : FocusScene
     {
         Place place = r.Place;
         Town town = place.Memory.Town;
-        HoldShut(place);
+        // STAGING: the room shut, and the sleeper put back on their spot in it when someone in the doorway shoves them off it, out of the room.
+        void Stay()
+        {
+            HoldShut(place);
+            Vector3 spot = place.WorldOf(r.Stand, 0.05f);
+            if (new Vector2(A.Body.WorldFeet.X - spot.X, A.Body.WorldFeet.Z - spot.Z).Length() > 0.4f) A.Body.PlaceOutside(spot.ToNumerics());
+        }
         for (int i = 0; i < 240 && !r.Door.IsShut; i++) { HoldShut(place); yield return 0; }
         A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) { HoldShut(place); yield return x; }
-        foreach (int x in Ticks(60, () => HoldShut(place))) yield return x;
+        foreach (int x in _drive.UntilSettled()) { Stay(); yield return x; }
+        foreach (int x in Ticks(60, Stay)) yield return x;
         double cap = A.Suit.Sim.OxygenCapacity;
         A.Suit.Vitals.Oxygen = cap * 0.5;
-        foreach (int x in Ticks(60 * 5, () => HoldShut(place))) yield return x;
+        foreach (int x in Ticks(60 * 5, Stay)) yield return x;
         Exposure e = A.Suit.Last.Exposure;
         RoomAir air = A.Suit.Air;
         bool free = Rules.Oxygen.FreelyBreathable(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
@@ -324,13 +330,6 @@ public partial class RoomAirTest : FocusScene
         const double Fast = 240;
         double shelf = Z.Data.Items.Item("meat").ShelfSeconds, want = 0, outside = 0, ran = 0;
         _game.ClockScale = Fast;
-        // (The sleeper put back on their spot when someone in the doorway shoves them off it, out of the room.)
-        void Stay()
-        {
-            HoldShut(place);
-            Vector3 spot = place.WorldOf(r.Stand, 0.05f);
-            if (new Vector2(A.Body.WorldFeet.X - spot.X, A.Body.WorldFeet.Z - spot.Z).Length() > 0.4f) A.Body.PlaceOutside(spot.ToNumerics());
-        }
         foreach (int x in Ticks(120, Stay)) yield return x;
         Slice.Items.Lootable bag = Z.Loot.Spill(GalHack.Items.Bill.Of(("meat", 10)), place.WorldOf(r.Beside, 0.05f), GalHack.Claims.Claim.Sleepers, A);
         double at = _game.Clock;
@@ -363,7 +362,7 @@ public partial class RoomAirTest : FocusScene
         double least = double.MaxValue;
         foreach (int x in Ticks(60 * 25, () =>
                  {
-                     HoldShut(place);
+                     Stay();
                      who.Pos = pin;
                      if (A.Suit.Air is { } held) held.Oxygen = 0;
                      least = Math.Min(least, A.Suit.Last.Exposure.OxygenPercent);
