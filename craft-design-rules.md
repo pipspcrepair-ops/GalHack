@@ -203,6 +203,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
 | Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't counted against that limit, though what is in them weighs (T7.39) |
 | The bay was 8 m high, 3 m over the tallest craft parked in it, and the owner found it tight | Leave a parked craft about its own height again overhead (10 m for a 5 m fighter), and say the headroom on the plans |
+| A 10 m bay was reckoned to leave 3 m over the 7 m Shuttle; standing on its legs, and with a trim rib across the ceiling, it had 1.04 m, and a pilot's first lift put it into the rib (designer, 23 Dec) | Count a parked craft's height on its landing legs, and to the lowest thing over it, trim and lamps included; no trim crosses a bay's ceiling over a craft's way out |
 | The bay's roof went up past what the brightest ceiling lamp reaches | Check the lamps' reach before raising a ceiling |
 | **Weight and flight** | |
 | Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
