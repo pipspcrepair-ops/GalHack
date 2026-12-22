@@ -80,6 +80,9 @@ public partial class FlyOnTest : Node
         foreach (int x in FlownLow(site)) yield return x;
         foreach (int x in Cap()) yield return x;
         foreach (int x in Stand(_game.Start)) yield return x;
+        Vessel ship = null; // SETUP SHORTCUT: sat in the ship that takes them up, not walked to it
+        foreach (int x in _drive.Harness.Ship(s => ship = s)) yield return x;
+        if (!_game.Survivor.Sit(ship)) throw new InvalidOperationException("SET-UP MISS: the sleeper can't sit in the ship to orbit");
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         foreach (int x in Modes("in space")) yield return x;
         foreach (int x in SteppedOff("in space")) yield return x;
