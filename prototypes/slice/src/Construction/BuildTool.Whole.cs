@@ -312,6 +312,7 @@ public sealed partial class BuildTool
             MadeYours(s, p, b);
         }
         foreach (ForceField f in plan.Fields) s.Fields.Add(f.Fresh());
+        foreach (DecoRecord d in plan.Decos) s.Decos.Add(d.Copy());
         s.DirtyChunks.Clear();
         return s;
     }

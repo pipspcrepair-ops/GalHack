@@ -1,6 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Deco;
+using GalHack.Deco.Engine;
 using GalHack.Items;
+using GalHack.Physics.Engine;
 using GalHack.Items.Bridge;
 using GalHack.Structures;
 using Godot;
@@ -8,18 +12,108 @@ using PhysicsSandbox.Bridges;
 using Slice.Construction;
 using Slice.Game;
 using Slice.Orbit;
+using Slice.Places;
 using Slice.Player;
 using Slice.Vessels;
 using Slice.Worlds;
+using GalHack.Testing;
 using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
 
 namespace Slice.Tests;
 
-public partial class ForceFieldTest
+/// <summary>
+/// What a blueprint, and the record of a world put away, keep of a structure besides its blocks: a force field over an opening and the deco
+/// pieces set on a floor, a wall and a ceiling, each turned and painted. A room with both is put away and brought back; saved as a
+/// blueprint, costed, loaded and saved again; set down whole in Creative; and built from the bag in Survival, on a fresh random world.
+///
+/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/KeepsTest.tscn
+/// Pictures of the room before and after each: -- --shots=&lt;folder&gt; (windowed).
+/// </summary>
+public partial class KeepsTest : FocusScene
 {
+    Game.Game _game;
+    Driver _drive;
+    readonly string _shots = Arg("shots");
+
+    protected override double WatchdogMinutes => 8;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World };
+        AddChild(_game);
+        _drive = new Driver(_game);
+        var play = new Playthrough(_game);
+        foreach (int x in _drive.UntilPlaying()) yield return x;
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in play.MakeTool()) yield return x;
+        foreach (int x in Kept(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
+        foreach (int x in Copied(play, play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
+    }
+
+    // ---- The room's deco pieces -------------------------------------------------------------------
+
+    /// <summary>
+    /// STAGING: a piece on the room's floor, one on a wall and one on the ceiling, any of the catalogue's that fit, each on its own cell and
+    /// turn, a coat on two of its sides.
+    /// </summary>
+    void Dress(Vessel v)
+    {
+        var walls = (Lo: new Int3(1, 1, 1), Hi: new Int3(6, 4, 4));
+        var paints = new[] { Paint.Solid(0xc1121f), Paint.Solid(0x2a6f97) with { Pattern = Pattern.Hazard, Grime = 2 } };
+        var said = new List<string>();
+        foreach (var (target, place) in new[] { (new Int3(1, 0, 1), new Int3(1, 1, 1)), (new Int3(3, 2, 5), new Int3(3, 2, 4)), (new Int3(5, 5, 2), new Int3(5, 4, 2)) })
+        {
+            DecoMount mount = place.Y > target.Y ? DecoMount.Floor : place.Y < target.Y ? DecoMount.Ceiling : DecoMount.Wall;
+            foreach (DecoPiece piece in Decor.Shared.Catalogue.Pieces.Where(p => p.Mount == mount).OrderBy(_ => Rolled.Next()))
+            {
+                int turns = mount == DecoMount.Wall ? 0 : Rolled.Next(4);
+                var plan = _game.Builder.PlanDeco(v, piece, target, place, turns);
+                if (plan.Why != null || !plan.Cells.All(c => c.X >= walls.Lo.X && c.X <= walls.Hi.X && c.Y >= walls.Lo.Y && c.Y <= walls.Hi.Y && c.Z >= walls.Lo.Z && c.Z <= walls.Hi.Z)) continue;
+                DecoPlaced d = v.AddDeco(piece.Id, place, plan.Yaw, plan.Cells, plan.Local, on: Dirs.Closest((place - target).ToVector3()));
+                foreach (Paint coat in paints) v.PaintDeco(d, (Dir)Rolled.Next(6), coat);
+                said.Add($"{piece.Id} at {place}, {turns} quarter turns");
+                break;
+            }
+        }
+        GD.Print($"  (set-up: {string.Join("; ", said)})");
+    }
+
+    /// <summary>What is wrong with a structure's pieces against how they stood: each piece's cell, turn, place in the structure and six coats; empty when they are the same.</summary>
+    static string Undone(IReadOnlyList<DecoPlaced> stood, Vessel now)
+    {
+        if (now == null) return "no structure";
+        var wrong = new List<string>();
+        if (now.Decos.Count != stood.Count) wrong.Add($"{now.Decos.Count} pieces of {stood.Count}");
+        foreach (DecoPlaced was in stood)
+        {
+            DecoPlaced d = now.Decos.FirstOrDefault(o => o.Anchor == was.Anchor);
+            if (d == null) { wrong.Add($"no {was.Piece} at {was.Anchor}"); continue; }
+            if (d.Piece != was.Piece) wrong.Add($"{d.Piece} for {was.Piece}");
+            if (!d.Cells.SequenceEqual(was.Cells) || !d.Node.Transform.IsEqualApprox(was.Node.Transform)) wrong.Add($"{was.Piece} stands elsewhere or turned");
+            if (!d.Coats.SequenceEqual(was.Coats)) wrong.Add($"{was.Piece} painted otherwise");
+        }
+        return string.Join(", ", wrong);
+    }
+
+    /// <summary>The room from inside, from the corner of it by its opening, when pictures are asked for.</summary>
+    IEnumerable<int> Snap(Vessel v, string name)
+    {
+        if (_shots == null || v == null) yield break;
+        _game.Survivor.PlaceAboard(v, new N.Vector3(5.6f, 0.55f, 0.9f) * v.Structure.Grid.CellSize);
+        foreach (int x in _drive.LookAt(v.ToWorld(new N.Vector3(2.2f, 2f, 3.6f) * v.Structure.Grid.CellSize), 40)) yield return x;
+        yield return 0;
+        GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{name}.png");
+    }
+
+    // ---- Put away and brought back ----------------------------------------------------------------
+
     /// <summary>
     /// A field stays with its structure when its world is put away and entered again: a room with one across its opening, kept by its
     /// record and put back (the ledger's path for a world out of play), has the same field there, up, as strong as it was and holding the air.
+    /// Its deco pieces stay too, each where it stood, turned and painted as it was.
     /// </summary>
     IEnumerable<int> Kept(Vector3 spot)
     {
@@ -33,9 +127,13 @@ public partial class ForceFieldTest
         _game.Fields.TimeScale = 0f; // STAGING: no regrowth, so what it was left at is what it must come back at
         ForceFields.Hit(v, f, tier.Strength * 0.4f);
         float left = f.Strength;
+        Dress(v);
+        var stood = v.Decos.ToList();
+        foreach (int x in Snap(v, "1-before")) yield return x;
 
         ZoneLedger.Placing kept = WorldManager.PlacingOf(v, world);
         Bill held = v.Storage.Contents;
+        List<DecoPlaced> was = stood.Select(Still).ToList();
         world.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
         Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
@@ -45,7 +143,11 @@ public partial class ForceFieldTest
                 && Mathf.Abs(again.Strength - left) < 1f && left < tier.Strength,
             $"a structure whose world is put away and entered again keeps its force field: the same one, up, as strong as it was left and holding the air "
             + $"({(before ? "it held before" : "NOT UP BEFORE")}; {(back == null ? "not put back" : $"{back.Structure.Fields.Count} fields, {(Inside(back) ? "sealed" : "LEAKS")}, strength {again?.Strength:F0} of {left:F0}")})");
+        string undone = Undone(was, back);
+        Check(was.Count == 3 && undone == "", $"and its deco pieces, on its floor, a wall and its ceiling, each where it stood, turned and painted as it was ({was.Count} pieces; {(undone == "" ? "the same" : undone)})");
+        foreach (int x in Snap(back, "2-put-away-and-back")) yield return x;
         _game.Fields.TimeScale = 1f;
+        foreach (DecoPlaced d in was) d.Node.Free();
         if (back != null) world.Remove(back);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
@@ -62,13 +164,19 @@ public partial class ForceFieldTest
         FieldRig rig = FieldRig.Build(_game, spot);
         ForceField f = SetDown(rig.Room, Tier, 100f); // STAGING: set down whole, and harmed: a design's is new
         Building.Plate(rig.S, f.Corner(1), rig.S.Catalogue.Type("forcefield-emitter-iron"));
-        Structure plan = Blueprint.Load(BlueprintLibrary.Text(rig.S, "Field room"), rig.S.Catalogue, out List<string> errors);
+        Dress(rig.Room);
+        foreach (int x in Snap(rig.Room, "3-another-room")) yield return x;
+        List<DecoPlaced> was = rig.Room.Decos.Select(Still).ToList();
+        string text = BlueprintLibrary.Text(rig.S, "Field room");
+        Structure plan = Blueprint.Load(text, rig.S.Catalogue, out List<string> errors);
+        Check(plan != null && plan.Decos.Count == 3 && Blueprint.Save(plan) == text, $"a dressed room saved as a blueprint, loaded and saved again reads the same ({plan?.Decos.Count} deco pieces, {plan?.Fields.Count} fields, {text.Length} characters; {string.Join("; ", errors)})");
         Bill cost = plan == null ? new Bill() : BlueprintLibrary.Cost(items, plan), all = new();
         foreach (var (p, b) in rig.S.Blocks()) if (!rig.S.TypeOf(b).IsFieldEmitter) all.Add(BuildingBridge.ItemsOf(items, rig.S, b));
         all.Add(Tier, 1);
+        all.Add(DecoCatalogue.UniversalItem, was.Count);
         all.Add("iron-plate", rig.S.Catalogue.PlatesOf(rig.S.Get(f.Corner(1))));
         Check(plan?.Fields.Count == 1 && cost.Equals(all),
-            $"a blueprint of a room with a force field costs its blocks, the field's one component and the plates on its emitters, no emitter block ({items.Describe(cost, 12)}{string.Join("; ", errors)})");
+            $"a blueprint of a room with a force field costs its blocks, the field's one component and the plates on its emitters, no emitter block, and a deco block for each deco piece ({items.Describe(cost, 12)}{string.Join("; ", errors)})");
         world.Remove(rig.Room);
         foreach (int x in _drive.Wait(5)) yield return x;
         if (plan == null) yield break;
@@ -80,14 +188,17 @@ public partial class ForceFieldTest
         IEnumerable<int> Run(Vessel v)
         {
             v?.Storage.Add("biofuel", 40);
-            for (int i = 0; i < 600 && v != null && !(v.Structure.Fields.All(k => k.Holding) && Inside(v)); i++) yield return 0;
+            for (int i = 0; i < 600 && v != null && !(v.PendingDecos == 0 && v.Structure.Fields.All(k => k.Holding) && Inside(v)); i++) yield return 0;
         }
 
         Vessel whole = null;
-        string why = null;
+        string why = null, undone;
         foreach (int x in play.PlaceWhole(plan, (placed, refused) => (whole, why) = (placed, refused))) yield return x;
         foreach (int x in Run(whole)) yield return x;
         Check(Same(whole) && Inside(whole) && whole.Structure.Fields[0].Strength == cap, $"set down whole, its field stands over the same opening, new and at full strength, and holds the air ({State(whole)}{why})");
+        undone = Undone(was, whole);
+        Check(whole != null && undone == "", $"and its deco pieces stand where the blueprint has them, turned and painted the same ({(undone == "" ? "the same" : undone)})");
+        foreach (int x in Snap(whole, "4-set-down-whole")) yield return x;
         if (whole != null) world.Remove(whole);
         foreach (int x in _drive.Wait(5)) yield return x;
 
@@ -98,7 +209,7 @@ public partial class ForceFieldTest
         while (_game.Pack[Tier] > 0) _game.Pack.Storage.Remove(Tier, _game.Pack[Tier]);
         Vector3 pad = play.FlatSpot(spot, 45f, span: 14f);
         Playthrough.Clearing(world, pad, 14f);
-        _game.Survivor.PlaceOutside((world.Grounds.NaturalAt(pad.X, pad.Z - 12f) + Vector3.Up * 0.2f).ToNumerics());
+        _game.Survivor.PlaceOutside((world.Grounds.NaturalAt(pad.X, pad.Z - 7f) + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled(20)) yield return x;
         foreach (int x in play.Tool(ToolMode.Gather)) yield return x; // (a block in hand would go down where the blueprint should)
         builder.Project(plan);
@@ -122,12 +233,24 @@ public partial class ForceFieldTest
         }
         _game.Controls.Primary = false;
         foreach (int x in Run(made)) yield return x;
-        int plates = cost["iron-plate"];
+        int plates = cost["iron-plate"], decos = before[DecoCatalogue.UniversalItem] - _game.Pack[DecoCatalogue.UniversalItem];
         Check(shy && left == 4 && Same(made) && made.Structure.Count == plan.Count && Inside(made) && _game.Pack[Tier] == 0 && before["iron-plate"] - _game.Pack["iron-plate"] == plates && plates > 0,
             $"built from the bag it waits for its field's component, then the field goes on whole with its four emitters for that one component and their plates "
             + $"({State(made)}; {left} blocks waiting, {(shy ? "no field" : "A FIELD")} without the component; {_game.Pack[Tier]} components left, {before["iron-plate"] - _game.Pack["iron-plate"]} of {plates} plates used; \"{builder.Verdict}\")");
+        undone = Undone(was, made);
+        Check(made != null && undone == "" && decos == was.Count, $"and once every block is on its deco pieces go up for a deco block each, where the blueprint has them ({decos} deco blocks used; {(undone == "" ? "the same" : undone)})");
+        foreach (int x in Snap(made, "5-built-from-the-bag")) yield return x;
+        foreach (DecoPlaced d in was) d.Node.Free();
         if (made != null) world.Remove(made);
         foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>How a piece stands now, kept past the piece itself: its node a bare one, with its place alone.</summary>
+    static DecoPlaced Still(DecoPlaced d)
+    {
+        var still = new DecoPlaced { Piece = d.Piece, Anchor = d.Anchor, Yaw = d.Yaw, Cells = d.Cells.ToList(), Node = new DecoNode { Transform = d.Node.Transform } };
+        d.Coats.CopyTo(still.Coats, 0);
+        return still;
     }
 
     /// <summary>A field across the rig's opening, its emitters bare, on a rig's room.</summary>

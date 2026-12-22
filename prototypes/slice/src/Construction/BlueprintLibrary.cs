@@ -155,7 +155,7 @@ public sealed class BlueprintLibrary
 
     /// <summary>
     /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and their settings (a light's colour and animation),
-    /// its force fields, its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
+    /// its force fields and deco pieces, its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
     /// (<see cref="BlockRecord.Settings"/>): a design placed is new blocks, each given its own ID as it is set down, never a copy of a live one's.
     /// </summary>
     public static Structure Design(Structure s, string name)
@@ -172,6 +172,7 @@ public sealed class BlueprintLibrary
             copy.SetRecord(p, s.RecordAt(p).Settings);
         }
         copy.Fields.AddRange(s.Fields.Select(f => f.Fresh()));
+        copy.Decos.AddRange(s.Decos.Select(d => d.Copy()));
         copy.DirtyChunks.Clear();
         return copy;
     }

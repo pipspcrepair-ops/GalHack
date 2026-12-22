@@ -705,16 +705,36 @@ public sealed partial class BuildTool
                 _remaining.RemoveAt(i);
             }
             ShowPlanMesh();
-            if (_remaining.Count == 0)
-            {
-                Vessel done = Underway;
-                StopProjecting();
-                Finished?.Invoke(done);
-            }
+            FinishIfDone();
             return true;
+        }
+        // Every block on, its deco pieces go up, one deco block each.
+        if (_remaining.Count == 0 && _decosLeft.Count > 0)
+        {
+            string deco = DecoCatalogue.UniversalItem;
+            if (Creative || _pack.Storage.TryTake(Bill.Of((deco, 1))))
+            {
+                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco, 1))); }
+                Underway.StandLater(_decosLeft.Dequeue().Copy());
+                FinishIfDone();
+                return true;
+            }
+            blocked = $"{Items.Item(deco).Name} · BAG 0";
         }
         if (blocked != null) Said?.Invoke(blocked, Tones.Caution);
         return false;
+    }
+
+    /// <summary>The plan's deco pieces not yet set on what is being built.</summary>
+    readonly Queue<DecoRecord> _decosLeft = new();
+
+    /// <summary>The projector is put away once every block and deco piece of its plan is on.</summary>
+    void FinishIfDone()
+    {
+        if (_remaining.Count > 0 || _decosLeft.Count > 0) return;
+        Vessel done = Underway;
+        StopProjecting();
+        Finished?.Invoke(done);
     }
 
     /// <summary>What the bag is short of for a blueprint's force field, or null.</summary>
@@ -828,6 +848,8 @@ public sealed partial class BuildTool
         Started?.Invoke(v);
         Underway = v;
         _planDirty = true;
+        _decosLeft.Clear();
+        foreach (DecoRecord d in Plan.Decos) _decosLeft.Enqueue(d);
     }
 
     /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
