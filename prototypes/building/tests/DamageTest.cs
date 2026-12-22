@@ -109,10 +109,15 @@ public partial class DamageTest : Node
         Check(_cat.Type("glass-plated").DamageLook == DamageLook.Glass, "glass wears as glass");
 
         Structure pane = Plate(3, 1, "glass-plated");
-        int before = ChunkMesher.Build(pane, Int3.Zero).Glass.VertexCount;
+        ChunkMeshData clean = ChunkMesher.Build(pane, Int3.Zero);
         Wear(pane, new Int3(1, 0, 0), 0.1f);
         ChunkMeshData cracked = ChunkMesher.Build(pane, Int3.Zero);
-        Check(cracked.Opaque.VertexCount == 0 && cracked.Glass.VertexCount > before && Worst(cracked.Glass) == 3, "glass stays in the glass surface, its block's damage in its own faces (the shader shatters it)");
+        Check(cracked.Glass.VertexCount > clean.Glass.VertexCount && Worst(clean.Glass) == 0 && Worst(cracked.Glass) == 3, "glass stays in the glass surface, its block's damage in its own faces (the shader shatters it)");
+        // The solid part of a window is its frame alone: never dented or holed, as its pane is what breaks, but worn along the hurt pane's own length.
+        List<Vector3> frame = cracked.Opaque.Vertices;
+        int hurt = Enumerable.Range(0, frame.Count).Count(i => DamageOf(cracked.Opaque.UV2s[i]) == 3);
+        Check(frame.Count > 0 && frame.SequenceEqual(clean.Opaque.Vertices) && Worst(clean.Opaque) == 0 && hurt > 0 && hurt < frame.Count && cracked.Opaque.UV2s.All(uv => WearOf(uv) == (int)DamageLook.Glass),
+            $"a window's frame keeps its shape as its pane breaks, and shows the damage along that pane only ({clean.Opaque.VertexCount} to {frame.Count} vertices, {hurt} of them worn)");
 
         BlockType steel = _cat.Type("iron-plated");
         DamageLook kept = steel.DamageLook;
