@@ -73,6 +73,8 @@ public sealed partial class Staging
         }
         Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 24f);
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(ground.X, ground.Z - 16f) + Vector3.Up * 0.2f).ToNumerics());
+        // --shift=S: the room's blocks stand S of a metre off the world's whole metres, 0 as a blueprint's base is set down (BuildTool.FindSite).
+        if (_args.ContainsKey("shift")) ground = new Vector3(MathF.Round(ground.X) + (float)Num("shift", 0), ground.Y, MathF.Round(ground.Z) + (float)Num("shift", 0));
         Vessel room = Box("Room", ground + Vector3.Up * 0.5f, c => c.X == 0 && (c.Y is 1 or 2), null);
         foreach (int x in _drive.UntilSettled(60)) yield return x;
         foreach (int x in Look(room, "room", 1.5f)) yield return x;

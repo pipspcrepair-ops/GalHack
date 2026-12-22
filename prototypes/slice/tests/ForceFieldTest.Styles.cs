@@ -38,7 +38,8 @@ public partial class ForceFieldTest
 
         var placed = new List<string>();
         var held = new List<string>();
-        int tried = 0;
+        int tried = 0, overdrawn = 0;
+        var over = new List<string>();
         foreach (bool ship in new[] { false, true })
         {
             FieldRig rig = FieldRig.Build(_game, play.FlatSpot(_game.Start, ship ? 60f : 45f, span: 12f), ship);
@@ -75,6 +76,33 @@ public partial class ForceFieldTest
                 }
                 tried++;
                 bool up = f.Holding && rig.Sealed();
+                // Another drawn over it, clear of its emitters, so only the fields meet: on its own plane from outside, and lying across it from
+                // within. Red, and let go, nothing placed or used (owner, 22 Dec: "we shouldn't be able to overlap fields").
+                foreach (bool across in new[] { false, true })
+                {
+                    if (across) _game.Survivor.PlaceAboard(v, rig.Local(3.5f, 0.55f, 1.3f)); else StandOutside(rig);
+                    foreach (int x in _drive.Wait(20)) yield return x;
+                    Vector3 press = rig.World(3f, 0.5f, 0.1f), far = across ? rig.World(4f, 1f, 1f) : rig.World(4f, 3f, 0f);
+                    foreach (int x in _drive.LookAt(press, 8)) yield return x;
+                    Int3 first = builder.PlaceCell;
+                    int had = pack[component], fields = builder.FieldsPlaced;
+                    _game.Controls.PrimaryPressed = _game.Controls.Primary = true;
+                    _drive.Face(press);
+                    yield return 0;
+                    for (int i = 0; i < 16; i++)
+                    {
+                        _game.Controls.Primary = true;
+                        _drive.Face(far);
+                        yield return 0;
+                    }
+                    bool red = builder.Drawing && !builder.DrawnCanGo && builder.Verdict.Contains("OCCUPIED");
+                    string why = builder.Verdict;
+                    _game.Controls.Primary = false;
+                    foreach (int x in _drive.Wait(6)) yield return x;
+                    overdrawn++;
+                    if (first != new Int3(3, 1, 0) || !red || s.Fields.Count != 1 || builder.FieldsPlaced != fields || pack[component] != had || !f.Holding)
+                        over.Add($"{what}, {(across ? "across" : "on its plane")}: from {first}, {(red ? "red" : "NOT RED")} \"{why}\", {s.Fields.Count} fields, {had} to {pack[component]} in the stack");
+                }
                 ForceFields.Hit(v, f, f.Strength + 100f);
                 foreach (int x in _drive.Wait(3)) yield return x;
                 bool down = !f.Holding && !rig.Sealed();
@@ -88,6 +116,7 @@ public partial class ForceFieldTest
             }
         }
         builder.Pick(emitter, emitter.Id);
+        Check(over.Count == 0 && overdrawn == 4 * emitter.StyleCount, $"a field drawn over another, on its plane or across it, is red and places nothing, in every emitter style, on a base and on a ship ({overdrawn} drawn; {string.Join("; ", over)})");
         Check(placed.Count == 0, $"every emitter style, picked and drawn by hand, stands in all four corners of its field, on a base and on a ship ({emitter.StyleCount} styles; {string.Join("; ", placed)})");
         Check(held.Count == 0 && tried == 2 * emitter.StyleCount, $"with every style the field holds the room's air while it is up and lets it out while it is down, on a base and on a ship ({tried} tried; {string.Join("; ", held)})");
     }

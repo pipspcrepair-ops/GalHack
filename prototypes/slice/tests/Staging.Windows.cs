@@ -18,11 +18,11 @@ public sealed partial class Staging
     /// Window blocks in each frame style (T7.34's windows row): a hall whose front holds a pane of window-block, one of glass-plated and a
     /// raked row of glass-plated wedges over flat glass, and beside it a glass box with a corner, a free edge and thin panes; filmed in each
     /// style from outside and in, by day and by night, as a base or (--ship=1) a landed ship; or (--space=1) beside the Skiff once it has
-    /// climbed into orbit. --out=DIR, WHERE-VIEW-STYLE-TIME.png. The ground run prints each stock craft's triangles in each style.
+    /// climbed into orbit. --dir=DIR, WHERE-VIEW-STYLE-TIME.png. The ground run prints each stock craft's triangles in each style.
     /// </summary>
     IEnumerable<int> WindowsView()
     {
-        string dir = _args.GetValueOrDefault("out", "windows");
+        string dir = _args.GetValueOrDefault("dir", "windows");
         System.IO.Directory.CreateDirectory(dir);
         bool space = Num("space", 0f) > 0.5f, ship = Num("ship", 0f) > 0.5f;
         if (space)
@@ -59,6 +59,8 @@ public sealed partial class Staging
         for (int x = 8; x <= 10; x++) for (int z = 0; z <= 3; z++) s.Set(new Int3(x, 3, z), Building.Make(s, cat.Type("glass-plated")));
         s.Set(new Int3(12, 1, 0), Building.Make(s, cat.Type("glass-plated"), cat.Shape("half")));
         s.Set(new Int3(12, 1, 1), Building.Make(s, cat.Type("glass-plated"), cat.Shape("half")));
+        BlockType lamp = cat.Types.Skip(1).First(t => t.Function == "light" && t.Group == null);
+        foreach (var (lx, lz) in new[] { (-4, 7), (3, 7) }) s.Set(new Int3(lx, 4, lz), Building.Make(s, lamp));
         s.SetCore(new Int3(6, 1, 7), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         Vector3 at;
@@ -77,7 +79,7 @@ public sealed partial class Staging
         foreach (WindowFrame frame in Enum.GetValues<WindowFrame>())
         {
             foreach (var (p, b) in s.Blocks().ToList())
-                if (s.TypeOf(b).IsArmor && s.TypeOf(b).Transparent) { Block framed = b; framed.Frame = frame; s.Set(p, framed); }
+                if (s.TypeOf(b).IsArmor && s.TypeOf(b).Transparent) { Block framed = b; framed.Frame = p.X is -4 or -3 && p.Z == 0 ? (WindowFrame)(((int)frame + 1) % 3) : frame; s.Set(p, framed); } // (that pane's right half in the next style: two side by side)
             v.ApplyEdits();
             foreach (int x in _drive.Wait(20)) yield return x;
         foreach (var (time, when) in space ? new[] { (-1.0, "as-is") } : new[] { (HighSun(_game), "day"), (0.0, "night") })
@@ -87,13 +89,26 @@ public sealed partial class Staging
             {
                 ("outside", new Vector3(-1f, 2.6f, -7f), new Vector3(0f, 2.6f, 0f)), ("outside-corner", new Vector3(-1.2f, 1.9f, -1.9f), new Vector3(-2.65f, 0.75f, -0.45f)),
                 ("outside-fold", new Vector3(5.1f, 5.2f, -1.7f), new Vector3(3.9f, 4.5f, -0.4f)), ("box", new Vector3(13.2f, 3.6f, -3.2f), new Vector3(10f, 1.8f, 0.6f)),
-                ("inside", new Vector3(0f, 2.2f, 7.2f), new Vector3(0f, 2.4f, 0f)), ("inside-wedge", new Vector3(3.5f, 2.4f, 3f), new Vector3(5f, 4.6f, 0f)),
+                ("styles", new Vector3(-4.6f, 2.3f, -3.2f), new Vector3(-4.5f, 2f, 0f)), ("inside", new Vector3(0f, 2.2f, 7.2f), new Vector3(0f, 2.4f, 0f)), ("inside-wedge", new Vector3(3.5f, 2.4f, 3f), new Vector3(5f, 4.6f, 0f)),
+                ("hole", new Vector3(-1.4f, 2.8f, -3.4f), new Vector3(0.6f, 2f, 0f)),
             })
             {
                 Vector3 e = v.ToWorld(eye.ToNumerics()), l = v.ToWorld(to.ToNumerics());
                 _game.FixedCamera = new Transform3D(Basis.LookingAt((l - e).Normalized(), Vector3.Up), e);
+                if (view == "hole")
+                {
+                    // Shot out of the glass-plated pane: one from its middle, one from its edge, and the wall over another.
+                    foreach (Int3 p in new[] { new Int3(0, 2, 0), new Int3(2, 1, 0), new Int3(-1, 4, 0) }) Damage.Hit(s, p, DamageType.Kinetic, 1e6f, new DamageReport());
+                    v.ApplyEdits();
+                }
                 foreach (int x in _drive.Wait(40)) yield return x;
                 _game.GetViewport().GetTexture().GetImage().SavePng($"{dir}/{where}-{view}-{frame}-{when}.png");
+                if (view == "hole")
+                {
+                    foreach (Int3 p in new[] { new Int3(0, 2, 0), new Int3(2, 1, 0) }) { Block back = Building.Make(s, cat.Type("glass-plated")); back.Frame = frame; s.Set(p, back); }
+                    s.Set(new Int3(-1, 4, 0), plate);
+                    v.ApplyEdits();
+                }
             }
         }
         }

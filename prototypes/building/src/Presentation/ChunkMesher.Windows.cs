@@ -11,6 +11,8 @@ namespace GalHack.Structures.Presentation;
 /// Windows (owner, 22 Dec): the glass blocks that stand together are drawn as sheets, with nothing where two of them meet, each sheet set
 /// back a little and framed along its outer edge by a frame of real geometry, in the style its blocks carry (<see cref="WindowFrame"/>).
 /// A sheet runs on over a fold (flat glass into a slope) and ends where the glass does, at a right angle, and where the style changes.
+/// A hole shot in a window has no new edge (<see cref="Structure.ShatteredCells"/>): the frame goes on as if what stood there still did, the lost
+/// block's own length gone, and the hole's sides are bare glass.
 /// Glass and frame stay inside the glass's own blocks, and a frame's ends are mitred, on the flat and over a fold alike.
 /// </summary>
 public static partial class ChunkMesher
@@ -52,7 +54,7 @@ public static partial class ChunkMesher
     };
 
     /// <summary>A frame's own colour, a dark metal, whatever its glass is painted.</summary>
-    const uint WindowFrameColor = 0x33373d;
+    public const uint WindowFrameColor = 0x33373d;
 
     /// <summary>One bare face of a glass block, or a piece of one: its corners in the chunk's cells, its glass that far through, the planes of the part it is a face of.</summary>
     sealed class Pane
@@ -65,6 +67,10 @@ public static partial class ChunkMesher
         public float Thick;
         public (NVec N, float D)[] Planes;
         public bool Own;
+        /// <summary>A face of glass shot away: it still says where the frame goes, and is not drawn.</summary>
+        public bool Gone;
+        /// <summary>A side a hole shot beside it laid bare: drawn, with no frame and no say in one.</summary>
+        public bool Bare;
         public float Recess => MathF.Min(Sections[(int)Frame].Recess, Thick * 0.4f);
     }
 
@@ -93,19 +99,21 @@ public static partial class ChunkMesher
                 for (int x = -1; x <= S; x++)
                 {
                     Block b = _pad[Pad(x, y, z)];
-                    if (!IsPane(cat, b)) continue;
-                    Panes(s, origin, new Int3(x, y, z), b, x >= 0 && y >= 0 && z >= 0 && x < S && y < S && z < S, panes);
+                    if (IsPane(cat, b)) Panes(s, origin, new Int3(x, y, z), b, x >= 0 && y >= 0 && z >= 0 && x < S && y < S && z < S, false, panes);
+                    else if (s.ShatteredCells.Count > 0 && b.IsEmpty && s.ShatteredCells.TryGetValue(origin + new Int3(x, y, z), out Shattered was) && was.IsGlass)
+                        Panes(s, origin, new Int3(x, y, z), was.Glass, false, true, panes);
                 }
         if (!panes.Any(p => p.Own)) return;
 
         var rims = Rims(panes);
         var corners = new Dictionary<(int, int, int), List<Pane>>();
         foreach (Pane p in panes)
-            foreach (NVec q in p.P)
-            {
+            if (!p.Bare)
+                foreach (NVec q in p.P)
+                {
                 if (!corners.TryGetValue(Key(q), out var at)) corners[Key(q)] = at = new();
                 if (!at.Contains(p)) at.Add(p);
-            }
+                }
         var set = new Dictionary<(int, int, int), NVec>();
         Vector3 World(NVec p) => MeshBuffers.ToGodot(origin.ToVector3() + p) * size;
 
@@ -119,8 +127,8 @@ public static partial class ChunkMesher
             var points = new Vector3[p.P.Length];
             for (int i = 0; i < points.Length; i++)
             {
-                if (!set.TryGetValue(Key(p.P[i]), out NVec back)) set[Key(p.P[i])] = back = SetBack(p.P[i], corners[Key(p.P[i])]);
-                points[i] = World(p.P[i] + back);
+                if (!set.TryGetValue(Key(p.P[i]), out NVec back)) set[Key(p.P[i])] = back = corners.TryGetValue(Key(p.P[i]), out var at) ? SetBack(p.P[i], at) : NVec.Zero;
+                points[i] = World(p.P[i] + back - (p.Bare ? p.N * 0.004f : NVec.Zero)); // (a bare side just within the end of a frame beside it)
             }
             data.Glass.AddPolygon(points, MeshBuffers.ToGodot(p.N), p.Slot, size, look, p.Normals == null ? default : p.Normals.Select(MeshBuffers.ToGodot).ToArray());
         }
@@ -137,14 +145,17 @@ public static partial class ChunkMesher
             if (!r.Of.Own) continue;
             SectionPoint[] section = Fitted(r);
             NVec[] a = End(r, r.A, r.B, section, ends[Key(r.A)], out Pane past), b = End(r, r.B, r.A, section, ends[Key(r.B)], out Pane beyond);
+            // The side against the block round the window is out of sight, till that block is shot away.
+            bool open = panes.Any(p => p.Bare && p.Cell == r.Of.Cell && NVec.Dot(p.N, r.In) < -0.999f);
             int damage = _damage[Pad(r.Of.Cell.X, r.Of.Cell.Y, r.Of.Cell.Z)];
             var look = new FaceLook(Rgb(WindowFrameColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 1, 0, false, DamageLook.Glass, false));
             for (int k = 0; k < section.Length; k++)
             {
-                if (!section[k].Drawn) continue;
+                bool against = !section[k].Drawn;
+                if (against && !(open && k == section.Length - 1)) continue;
                 int next = (k + 1) % section.Length;
                 NVec Way(NVec2 n) => NVec.Normalize(r.In * n.X + r.Of.N * n.Y);
-                NVec n0 = Way(section[k].N0), n1 = Way(section[k].N1), n = NVec.Normalize(n0 + n1);
+                NVec n0 = against ? -r.In : Way(section[k].N0), n1 = against ? -r.In : Way(section[k].N1), n = NVec.Normalize(n0 + n1);
                 NVec[] side = Within(new[] { a[k], b[k], b[next], a[next] }, r.Of, past, beyond);
                 if (side == null) continue;
                 // Each corner's normal by how far across the side it lies, from the one edge to the other.
@@ -155,6 +166,14 @@ public static partial class ChunkMesher
                 Vector3[] shade = n0 == n1 || wide < 1e-10f ? null : side.Select(q => MeshBuffers.ToGodot(NVec.Normalize(NVec.Lerp(n0, n1, Math.Clamp(NVec.Dot(q - from, over) / wide, 0f, 1f))))).ToArray();
                 data.Opaque.AddPolygon(sideCorners, MeshBuffers.ToGodot(n), SlotOf(n), size, look, shade);
             }
+            // Broken off where the next length went with its block: its section shows.
+            foreach (var (tip, on, away) in new[] { (a, past, r.A - r.B), (b, beyond, r.B - r.A) })
+                if (on is { Gone: true } && tip.Length >= 3 && NVec.Cross(tip[1] - tip[0], tip[^1] - tip[0]) is var flat && flat.LengthSquared() > 1e-10f)
+                {
+                    NVec n = NVec.Normalize(flat);
+                    if (NVec.Dot(n, away) < 0f) n = -n;
+                    data.Opaque.AddPolygon(tip.Select(World).ToArray(), MeshBuffers.ToGodot(n), SlotOf(n), size, look);
+                }
         }
     }
 
@@ -169,7 +188,7 @@ public static partial class ChunkMesher
     /// A glass block's faces that something can be seen through: not those against a block that hides them, and of one against other glass
     /// only what that glass's own face leaves bare, whichever glass block it is.
     /// </summary>
-    static void Panes(Structure s, Int3 origin, Int3 cell, in Block b, bool own, List<Pane> to)
+    static void Panes(Structure s, Int3 origin, Int3 cell, in Block b, bool own, bool gone, List<Pane> to)
     {
         Catalogue cat = s.Catalogue;
         ShapeDef shape = cat.Shapes[b.Shape];
@@ -178,7 +197,21 @@ public static partial class ChunkMesher
         foreach (ShapeDef.Turned q in shape.TurnedTo(b.Rot))
         {
             var pieces = new List<NVec[]> { q.Points };
-            if (q.Boundary is Dir d && s.TryGet(origin + cell + d.Vec(), out Block by))
+            var bare = new List<NVec[]>();
+            if (q.Boundary is Dir e && s.ShatteredCells.Count > 0 && s.ShatteredCells.TryGetValue(origin + cell + e.Vec(), out Shattered lost))
+            {
+                // What the lost block hid of this face is the hole's side: bare. The rest is as it was.
+                if (!lost.IsGlass) { if ((lost.Hid & 1 << (int)e.Opposite()) != 0) (bare, pieces) = (pieces, bare); }
+                else
+                {
+                    NVec shift = e.Vec().ToVector3();
+                    foreach (ShapeDef.Turned o in cat.Shapes[lost.Glass.Shape].TurnedTo(lost.Glass.Rot))
+                        if (o.Boundary == e.Opposite()) pieces = pieces.SelectMany(p => Less(p, q.Normal, o.Points.Select(x => x + shift).ToArray())).ToList();
+                    bare.Add(q.Points);
+                    foreach (NVec[] left in pieces) bare = bare.SelectMany(p => Less(p, q.Normal, left)).ToList();
+                }
+            }
+            else if (q.Boundary is Dir d && s.TryGet(origin + cell + d.Vec(), out Block by))
             {
                 if (IsPane(cat, by))
                 {
@@ -188,7 +221,8 @@ public static partial class ChunkMesher
                 }
                 else if ((cat.OccludeMask(by) & 1 << (int)d.Opposite()) != 0 && (cat.RimMask(by) == 0 || !GrooveShows(new FarCells(s, origin + cell), d))) continue;
             }
-            if (pieces.Count == 0) continue;
+            if (gone) bare.Clear();
+            if (pieces.Count == 0 && bare.Count == 0) continue;
             // How far through the glass goes behind this face, and what bounds it there: the part of the shape it is a face of.
             NVec mid = q.Points.Aggregate(NVec.Zero, (sum, p) => sum + p) / q.Points.Length - q.Normal * 1e-3f;
             var planes = Array.Empty<(NVec N, float D)>();
@@ -203,11 +237,11 @@ public static partial class ChunkMesher
                 float front = NVec.Dot(q.Normal, q.Points[0]);
                 thick = shape.PartsTurnedTo(b.Rot)[k].Max(p => front - NVec.Dot(q.Normal, p));
             }
-            foreach (NVec[] piece in pieces)
+            foreach (NVec[] piece in pieces.Concat(bare))
                 to.Add(new Pane
                 {
                     Cell = cell, P = piece.Select(p => p + at).ToArray(), N = q.Normal, Normals = ReferenceEquals(piece, q.Points) ? q.Normals : null,
-                    Slot = q.Slot, Frame = b.Frame, Thick = thick, Planes = planes, Own = own,
+                    Slot = q.Slot, Frame = b.Frame, Thick = thick, Planes = planes, Own = own, Gone = gone, Bare = bare.Contains(piece),
                 });
         }
     }
@@ -254,7 +288,7 @@ public static partial class ChunkMesher
         var whole = new Dictionary<((int, int, int), (int, int, int)), List<Pane>>();
         static ((int, int, int), (int, int, int)) Side(NVec a, NVec b) { var (p, q) = (Key(a), Key(b)); return p.CompareTo(q) < 0 ? (p, q) : (q, p); }
         foreach (Pane p in panes)
-            for (int i = 0; i < p.P.Length; i++)
+            for (int i = 0; i < p.P.Length && !p.Bare; i++)
             {
                 var side = Side(p.P[i], p.P[(i + 1) % p.P.Length]);
                 if (!whole.TryGetValue(side, out var on)) whole[side] = on = new();
@@ -265,6 +299,7 @@ public static partial class ChunkMesher
         var rims = new List<Rim>();
         foreach (Pane p in panes)
         {
+            if (p.Bare) continue;
             NVec middle = p.P.Aggregate(NVec.Zero, (sum, q) => sum + q) / p.P.Length;
             for (int i = 0; i < p.P.Length; i++)
             {
@@ -281,7 +316,7 @@ public static partial class ChunkMesher
                         for (int z = -1; z <= 1; z++)
                             foreach (Pane o in by[p.Cell + new Int3(x, y, z)])
                             {
-                                if (!GoesOn(p, o)) continue;
+                                if (o.Bare || !GoesOn(p, o)) continue;
                                 for (int j = 0; j < o.P.Length; j++)
                                 {
                                     NVec c = o.P[j] - a, e = o.P[(j + 1) % o.P.Length] - a;

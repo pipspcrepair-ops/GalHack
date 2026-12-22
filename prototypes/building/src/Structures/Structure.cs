@@ -268,7 +268,7 @@ public sealed class ChangeRecord
 /// Coordinates are cells. Cell (0, 0, 0) is centred on the structure's origin; +Y is up and -Z
 /// is forward, matching Godot.
 /// </summary>
-public sealed class Structure
+public sealed partial class Structure
 {
     public Catalogue Catalogue { get; }
     public GridDef Grid => Catalogue.Grid;
@@ -584,6 +584,7 @@ public sealed class Structure
             Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
+        if (now) _shattered.Remove(p); // (filled: a hole no more)
         if (was && Catalogue.Types[cell.Type].Transparent) _panes--;
         if (now && Catalogue.Types[block.Type].Transparent) _panes++;
         if (was && cell.IsFiller) _fillers--;
@@ -755,12 +756,12 @@ public sealed class Structure
                     if (n != c) DirtyChunks.Add(n);
                     // A block spanning several cells is drawn from its anchor's chunk: a change beside any
                     // of its cells can hide or show its faces there.
-                    if ((_fillers > 0 || _panes > 0) && at != p && TryGet(at, out Block nb))
+                    if ((_fillers > 0 || _panes > 0) && at != p && (TryGet(at, out Block nb) || _shattered.ContainsKey(at)))
                     {
                         if (nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
                         // A window's sheet and frame go by which faces of the glass beside it are bare (ChunkMesher.Windows): a change beside
                         // glass redraws the glass round that too, a cell further.
-                        if (_panes > 0 && Catalogue.Types[nb.Type].Transparent)
+                        if (_panes > 0 && (nb.IsEmpty || Catalogue.Types[nb.Type].Transparent))
                             for (int i = 0; i < 27; i++) DirtyChunks.Add(ChunkOf(at + new Int3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1)));
                     }
                 }

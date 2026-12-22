@@ -47,6 +47,8 @@ public sealed class BlueprintData
     public readonly List<string> Off = new();
     public readonly List<(string name, Paint paint, int line)> Paints = new();
     public readonly List<BlueprintBlock> Blocks = new();
+    /// <summary>The holes harm left beside glass ("shattered", <see cref="Structure.ShatteredCells"/>): a window block as it stood, or (no type) the faces it hid.</summary>
+    public readonly List<(BlueprintBlock Was, byte Hid)> Shattered = new();
     public readonly List<string> Errors = new();
 }
 
@@ -137,6 +139,17 @@ public static class Blueprint
                     else data.Off.AddRange(t.Skip(1));
                     break;
                 case "paint": ParsePaint(t, line, data, Error); break;
+                case "shattered":
+                    if (t.Count == 5 && t[4].StartsWith("hid=") && byte.TryParse(t[4][4..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte hid) && hid is > 0 and < 64
+                        && TryRange(t[1], out int hx, out int hx1) && TryRange(t[2], out int hy, out int hy1) && TryRange(t[3], out int hz, out int hz1) && (hx, hy, hz) == (hx1, hy1, hz1))
+                        data.Shattered.Add((new BlueprintBlock { Pos = new Int3(hx, hy, hz), Line = line }, hid));
+                    else
+                    {
+                        var glass = new BlueprintData();
+                        ParseBlock(t, line, glass, Error, 0);
+                        foreach (BlueprintBlock was in glass.Blocks) data.Shattered.Add((was, 0));
+                    }
+                    break;
                 case "block": total += ParseBlock(t, line, data, Error, total); break;
                 default: Error($"unknown statement '{t[0]}'"); break;
             }
@@ -324,6 +337,10 @@ public static class Blueprint
         var cellLine = new Dictionary<Int3, int>();
         var ids = new HashSet<ulong>();
         int cores = 0;
+        foreach (var (was, hid) in data.Shattered)
+            if (hid == 0 && !(catalogue.TryGetType(was.Type, out BlockType glass) && glass.IsArmor && glass.Transparent)) errors.Add($"line {was.Line}: only a window block shatters, not '{was.Type}'");
+            else if (hid == 0 && Form(catalogue, was, catalogue.Type(was.Type), out _, out _) is string bad) errors.Add($"line {was.Line}: {bad}");
+            else if (hid == 0 && was.Rot != null && !Orientations.TryParse(was.Rot, out _)) errors.Add($"line {was.Line}: bad rot '{was.Rot}'");
         foreach (BlueprintBlock b in data.Blocks)
         {
             void Error(string what) => errors.Add($"line {b.Line}: {what}");
@@ -423,6 +440,15 @@ public static class Blueprint
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
             s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield));
+        }
+        foreach (var (was, hid) in data.Shattered)
+        {
+            if (hid != 0) { s.Remember(was.Pos, new Shattered(default, hid)); continue; }
+            Form(catalogue, was, catalogue.Type(was.Type), out ShapeDef shape, out int style);
+            Orientations.TryParse(was.Rot ?? "+y-z", out int rot);
+            Block stood = Building.Make(s, catalogue.Type(was.Type), shape, rot, style);
+            (stood.Flags, stood.Hp) = (was.Flags, 0f);
+            s.Remember(was.Pos, new Shattered(stood, 0));
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -527,6 +553,8 @@ public static class Blueprint
             Line($"block {x} {I(start.Y)} {I(start.Z)} {tails[i]}");
             i = j;
         }
+        foreach (var (p, was) in s.ShatteredCells.OrderBy(x => x.Key.Y).ThenBy(x => x.Key.Z).ThenBy(x => x.Key.X))
+            Line($"shattered {I(p.X)} {I(p.Y)} {I(p.Z)} {(was.IsGlass ? GlassTail(s, was.Glass) : $"hid={was.Hid:x2}")}");
         return sb.ToString();
     }
 
@@ -540,6 +568,10 @@ public static class Blueprint
         if (p.IsLamp) sb.Append($" lamp={p.Shape.ToString().ToLowerInvariant()} light={p.Lamp.Value.ToText()}");
         return sb.ToString();
     }
+
+    /// <summary>A window block as it stood, on a "shattered" line: its type, shape, frame and turn, all its frame goes by.</summary>
+    static string GlassTail(Structure s, Block b) =>
+        s.TypeOf(b).Id + (b.Shape != 0 ? $" {s.ShapeOf(b).Id}" : "") + (b.Frame != default ? $" frame={b.Frame.ToString().ToLowerInvariant()}" : "") + (b.Rot != Orientations.Identity ? $" rot={Orientations.Name(b.Rot)}" : "");
 
     /// <summary>Everything on a block line after its coordinates.</summary>
     static string BlockTail(Structure s, Block b, Int3 pos)
