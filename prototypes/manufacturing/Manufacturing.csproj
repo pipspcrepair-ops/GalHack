@@ -12,6 +12,8 @@
     <Compile Include="..\..\shared\Core\**\*.cs" />
     <Using Include="GalHack" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Thrown.cs" />
+    <Compile Include="..\..\shared\Testing\Backstop.cs" />
     <!-- The item catalogue, production machines, deposit shapes and the adapter to building. -->
     <Compile Include="..\..\shared\Items\**\*.cs" />
     <!-- Building's structure core, compiled from where it lives. Never copied, never changed here. -->

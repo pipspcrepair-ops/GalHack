@@ -21,6 +21,8 @@
     <Compile Include="..\..\shared\Terrain\**\*.cs" />
     <Compile Include="..\..\shared\Testing\AllocMeter.cs" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Thrown.cs" />
+    <Compile Include="..\..\shared\Testing\Backstop.cs" />
     <!-- Other prototypes' pure cores, used in place and never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\ship-handling\src\Handling\**\*.cs" />
