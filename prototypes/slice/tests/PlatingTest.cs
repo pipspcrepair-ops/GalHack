@@ -233,6 +233,7 @@ public partial class PlatingTest : Node
             _game.Survivor.PlaceOutside((Face(block) + new Vector3(0f, 0.3f, 3f)).ToNumerics());
             foreach (int x in _drive.Wait(60)) yield return x;
             Aabb size = deco.Node.MeshInstance.Mesh.GetAabb();
+            bool drawn = false;
             foreach (var (what, at, coat) in new (string, Func<Vector3>, Func<S.Paint?>)[]
             {
                 ("a block", () => Face(block), () => S.Building.PaintOf(s, block, S.Dir.PosZ)),
@@ -244,6 +245,7 @@ public partial class PlatingTest : Node
                 while (builder.Coat.StencilTurn != 1) builder.TurnStencil();
                 foreach (int x in _drive.HoldPrimary(at(), 10, () => coat() == made)) yield return x;
                 S.Paint? sprayed = coat();
+                if (what == "a deco piece") drawn = DecoPaint.Drawn(deco);
                 // Another coat in the gun, then this one taken back off the side with the pick key.
                 builder.PickPaint("base:c1121f");
                 foreach (int x in _drive.LookAt(at(), 3)) yield return x;
@@ -257,6 +259,8 @@ public partial class PlatingTest : Node
                 Check(sprayed == made && picked == made && coat() == null,
                     $"{what} on {kind}: the button held sprays the coat on the side aimed at, the tool-mode key takes it into the gun, the other button bares it (sprayed {sprayed}, taken {picked}, then {(coat() is S.Paint left ? $"{left}" : "bare")}; \"{builder.Verdict}\")");
             }
+
+            Check(drawn && DecoPaint.Drawn(deco), $"a deco piece on {kind} is drawn in its coat while it has one, and as it is made once bared");
 
             // A hundred sprays, each a change, with no paint anywhere: the bag is as it was.
             var items = _game.Zone.Data.Items.Items;

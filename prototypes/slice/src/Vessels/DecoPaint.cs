@@ -4,6 +4,7 @@ using GalHack.Deco.Engine;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using Slice.Surface;
 
 namespace Slice.Vessels;
 
@@ -32,13 +33,14 @@ public static class DecoPaint
         Aabb box = shown.Mesh.GetAabb();
         for (int i = 0; i < shown.Mesh.GetSurfaceCount(); i++)
         {
-            if (shown.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial made || made.Shader != DecoMaterials.SurfaceShader) continue;
+            if (shown.Mesh.SurfaceGetMaterial(i) is not ShaderMaterial made || !DecoMaterials.IsOpaque(made)) continue;
             if (bare) { shown.SetSurfaceOverrideMaterial(i, null); continue; }
             var own = shown.GetSurfaceOverrideMaterial(i) as ShaderMaterial;
             if (own == null)
             {
                 own = (ShaderMaterial)made.Duplicate();
                 own.Shader = Coated.Value;
+                SkyLit.Patch(own); // (it takes the sky's light as the piece's own surface does)
                 own.SetShaderParameter("stencils", BlockMaterials.StencilSheet);
                 own.SetShaderParameter("box_at", box.GetCenter());
                 own.SetShaderParameter("box_size", box.Size);
@@ -48,6 +50,22 @@ public static class DecoPaint
             own.SetShaderParameter("coat_base", d.Coats.Select(c => (int)(c?.IsLamp == true ? c.Value.Lamp.Value.Color : c?.Base ?? 0)).ToArray());
             own.SetShaderParameter("coat_accent", d.Coats.Select(c => (int)(c?.Accent ?? 0)).ToArray());
         }
+    }
+
+    /// <summary>Is every surface of it that takes paint drawn in the coats it has, by the sky's light, and with none but its own where it is bare?</summary>
+    public static bool Drawn(DecoPlaced d)
+    {
+        MeshInstance3D shown = d.Node.MeshInstance;
+        int[] coats = d.Coats.Select(Packed).ToArray();
+        bool any = false;
+        for (int i = 0; i < shown.Mesh.GetSurfaceCount(); i++)
+        {
+            if (!DecoMaterials.IsOpaque(shown.Mesh.SurfaceGetMaterial(i))) continue;
+            any = true;
+            var own = shown.GetSurfaceOverrideMaterial(i) as ShaderMaterial;
+            if (coats.All(c => c == 0) ? own != null : own == null || !own.Shader.Code.Contains("sky_open(") || !own.GetShaderParameter("coats").AsInt32Array().SequenceEqual(coats)) return false;
+        }
+        return any;
     }
 
     /// <summary>
