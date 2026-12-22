@@ -65,6 +65,93 @@ public static class Arcs
         return arc;
     }
 
+    /// <summary>
+    /// Would any shot of the turret anchored here, let go aimed at this yaw and pitch and straying up to <paramref name="most"/> radians
+    /// off its line, meet a block of its own structure, or pass nearer than <paramref name="apart"/> cells to another of its guns
+    /// (<paramref name="guns"/>)? One that stands nearer than that already may not be passed any nearer: two guns side by side both fire.
+    /// Looked along from each bore: the line itself, and rings of lines round it out to the most, no two half a cell apart at the
+    /// structure's far end.
+    /// </summary>
+    public static bool Strays(Structure s, Int3 anchor, float yaw, float pitch, float most, IReadOnlyList<Int3> guns, float apart)
+    {
+        if (!s.TryGet(anchor, out Block b)) return false;
+        var (low, high) = s.Bounds();
+        Vector3 lo = low.ToVector3() - new Vector3(0.5f), hi = high.ToVector3() + new Vector3(0.5f);
+        BlockType look = s.LookOf(b);
+        var others = new List<(Vector3 Min, Vector3 Max)>();
+        foreach (Int3 gun in guns)
+        {
+            if (gun == anchor || !s.TryGet(gun, out Block other)) continue;
+            Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+            foreach (Int3 cell in s.CellsOf(gun, other)) (min, max) = (Vector3.Min(min, cell.ToVector3() - new Vector3(0.5f)), Vector3.Max(max, cell.ToVector3() + new Vector3(0.5f)));
+            others.Add((min, max));
+        }
+        for (int k = 0, bores = Math.Max(1, Bores.Of(look).Count); k < bores; k++)
+        {
+            var (mouth, behind) = Bores.Muzzle(look, k, yaw, pitch);
+            Vector3 from = s.PointOf(anchor, b, mouth), dir = Vector3.Normalize(from - s.PointOf(anchor, b, behind));
+            Vector3 across = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY)), over = Vector3.Cross(dir, across);
+            // How far ahead any of the structure lies, and how wide the straying shots have spread by there.
+            float ahead = 0f;
+            for (int c = 0; c < 8; c++) ahead = MathF.Max(ahead, Vector3.Dot(new Vector3((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z) - from, dir));
+            float wide = ahead * MathF.Tan(most);
+            int rings = (int)MathF.Ceiling(wide / 0.5f);
+            if (Meets(dir)) return true;
+            for (int r = 1; r <= rings; r++)
+            {
+                float off = most * r / rings;
+                int n = Math.Max(8, (int)MathF.Ceiling(MathF.Tau * wide * r / rings / 0.5f));
+                for (int i = 0; i < n; i++)
+                {
+                    float round = MathF.Tau * i / n;
+                    if (Meets(dir * MathF.Cos(off) + (across * MathF.Cos(round) + over * MathF.Sin(round)) * MathF.Sin(off))) return true;
+                }
+            }
+            bool Meets(Vector3 way)
+            {
+                foreach (var (min, max) in others)
+                {
+                    Vector3 gap = Vector3.Max(Vector3.Zero, Vector3.Max(min - from, from - max));
+                    float near = MathF.Min(apart, MathF.Max(gap.X, MathF.Max(gap.Y, gap.Z)) - 0.01f);
+                    if (Through(from, way, min - new Vector3(near), max + new Vector3(near), out _, out _)) return true;
+                }
+                // Cell by cell along the line, from the bore out of the structure's box; a chunk with nothing in it in one step.
+                if (!Through(from, way, lo, hi, out float t, out float end)) return false;
+                t = MathF.Max(0, t);
+                while (t < end)
+                {
+                    Vector3 p = from + way * (t + 1e-4f);
+                    Int3 cell = Int3.Round(p);
+                    Int3 chunk = Structure.ChunkOf(cell);
+                    bool any = s.Chunks.ContainsKey(chunk);
+                    if (any && s.TryGetBlock(cell, out Int3 at, out _) && at != anchor) return true;
+                    Vector3 c = any ? cell.ToVector3() : chunk.ToVector3() * Chunk.Size - new Vector3(0.5f);
+                    Through(from, way, any ? c - new Vector3(0.5f) : c, any ? c + new Vector3(0.5f) : c + new Vector3(Chunk.Size), out _, out float leaves);
+                    t = MathF.Max(t + 1e-3f, leaves);
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Does a line ahead of a point go through a box, and from how far to how far (behind the point: less than none)?</summary>
+    static bool Through(Vector3 from, Vector3 way, Vector3 min, Vector3 max, out float enters, out float leaves)
+    {
+        (enters, leaves) = (float.MinValue, float.MaxValue);
+        for (int k = 0; k < 3; k++)
+        {
+            if (MathF.Abs(way[k]) < 1e-9f)
+            {
+                if (from[k] < min[k] || from[k] > max[k]) return false;
+                continue;
+            }
+            float a = (min[k] - from[k]) / way[k], b = (max[k] - from[k]) / way[k];
+            (enters, leaves) = (MathF.Max(enters, MathF.Min(a, b)), MathF.Min(leaves, MathF.Max(a, b)));
+        }
+        return leaves >= MathF.Max(0f, enters);
+    }
+
     /// <summary>Does a line from a point run out past every block of the structure meeting none but the one anchored here?</summary>
     static bool Clear(Structure s, Int3 anchor, Vector3 from, Vector3 dir)
     {

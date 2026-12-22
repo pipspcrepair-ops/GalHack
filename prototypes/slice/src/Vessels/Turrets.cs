@@ -21,7 +21,8 @@ namespace Slice.Vessels;
 /// whole, takes the closest hostile in its reach that it can point at clear of its own structure and see (owner, 2 Dec), turns onto it
 /// at its own rate, never at once (owner, 14 Dec), leads it, and fires down the one shot path (<see cref="StructureBar.Shoot"/>), its
 /// shots no one's, so its kills earn nothing. It holds its fire while anything else stands first in its line, and for a round that bursts, while a sleeper
-/// or the structure itself is inside the burst. One killed or gone, it looks for the next at once.
+/// or the structure itself is inside the burst; its gunner's trigger too, while a shot straying as far as its gun's do could meet its own
+/// structure or pass close by another of its guns (<see cref="Strays"/>). One killed or gone, it looks for the next at once.
 /// A seated gunner (F40) takes a turret group, a type of turret picked on the bar (<see cref="StructureBar.Holds"/>): its turrets
 /// turn at their own rate onto the gunner's mark and fire on their trigger, the shots the gunner's, so the kills are theirs (DESIGN.md
 /// 11); their AI stands down while the group is held, and takes over again once it isn't, or the gunner stands up.
@@ -86,8 +87,14 @@ public sealed class Turrets
         {
             _version = s.Version;
             _turrets.Clear();
+            _strays.Clear();
+            _guns.Clear();
             foreach (var (at, b) in s.Devices())
-                if (s.TypeOf(b).Function == "turret" && _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is WeaponDef row) _turrets.Add((at, row));
+                if (_v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is WeaponDef row)
+                {
+                    _guns.Add(at);
+                    if (s.TypeOf(b).Function == "turret") _turrets.Add((at, row));
+                }
             foreach (Int3 gone in _gunners.Keys.Where(k => !_turrets.Any(t => t.At == k)).ToList()) _gunners.Remove(gone);
         }
         bool listed = false;
@@ -102,10 +109,11 @@ public sealed class Turrets
                 // barrels till it is on the mark (a shot goes where the gun points, not where it is wanted).
                 (g.Target, g.Moving, g.Rest) = (null, false, 0f);
                 var (wantYaw, wantPitch) = Arcs.Angles(s, b, aim, Local(h.Mark - from));
-                // A mark its own structure hides from it: it holds where it is (its barrels can't point there, and going round won't help).
+                // A mark its own structure hides from it: it holds where it is, and its fire (its barrels can't point there, and going round won't help).
                 float upTo = Math.Clamp(wantPitch, aim.Least, aim.Most);
-                bool on = Arcs.Clear(s, at, wantYaw, upTo) && Turn(g, at, aim, wantYaw, upTo, Mathf.DegToRad(def.Turn), dt) && upTo == wantPitch;
-                _v.Bar.Shoot(at, h.By, arms, dt, h.Held, h.Pressed, on ? h.Mark : null);
+                bool clear = Arcs.Clear(s, at, wantYaw, upTo), on = clear && Turn(g, at, aim, wantYaw, upTo, Mathf.DegToRad(def.Turn), dt) && upTo == wantPitch;
+                bool may = clear && !Strays(at, b, def);
+                _v.Bar.Shoot(at, h.By, arms, dt, h.Held && may, h.Pressed && may, on ? h.Mark : null);
                 continue;
             }
             bool there = g.Target != null && Stands(g.Target, arms, out _);
@@ -115,7 +123,7 @@ public sealed class Turrets
                 if (!listed) { List(arms); listed = true; }
                 Look(g, at, b, aim, def, from, arms);
             }
-            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, def, from, g.At, arms);
+            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && !Strays(at, b, def);
             // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
             if (held) g.Rest = def.Reload + 1f;
             else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
@@ -166,27 +174,66 @@ public sealed class Turrets
         foreach (var (who, mark, _) in _hostile.Select(h => h with { Far = h.At.DistanceTo(from) }).Where(h => h.Far <= reach).OrderBy(h => h.Far))
         {
             if (tries++ >= Tries) break;
-            if (!CanPoint(at, b, aim, mark - from) || !Clear(who, def, from, mark, arms)) continue;
+            if (!CanPoint(at, b, aim, def, mark - from) || !Clear(who, at, def, from, mark, arms)) continue;
             g.Target = who;
             if (who != was) (g.Moving, g.Round) = (false, false);
             return;
         }
     }
 
-    /// <summary>Is a direction (world) in its range and clear of its own structure?</summary>
-    bool CanPoint(Int3 at, in Block b, Aiming aim, Vector3 dir)
+    /// <summary>
+    /// Would a shot let go as it is aimed, straying as far as its gun's do, meet its own structure, or pass within a metre of another of
+    /// its guns (owner, 22 Dec: "make sure turrets and guns are not in each other's line of fire from any angle")? A craft rolling or
+    /// turning turns its own hull into a shot on its way past it, as the shot's own kick does to a light one, so the faster it turns the more
+    /// is allowed for. Kept a half degree of
+    /// aim and a degree of that at a time till the build changes: a turret on a moving mark asks every tick.
+    /// </summary>
+    public bool Strays(Int3 at) => _v.Structure.TryGet(at, out Block b) && _v.Zone.Data.Mounts.OfItem(_v.Structure.TypeOf(b).Id) is WeaponDef def && Strays(at, b, def);
+
+    bool Strays(Int3 at, in Block b, WeaponDef def) => _v.Structure.AimOf(at) is var (yaw, pitch) && Strays(at, b, def, yaw, pitch);
+
+    bool Strays(Int3 at, in Block b, WeaponDef def, float yaw, float pitch)
+    {
+        const float grain = MathF.PI / 360f;
+        // How far its hull turns, about its middle, while a shot goes its whole length: at most this much of the shot's line, wherever the gun stands.
+        var (low, high) = _v.Structure.Bounds();
+        float length = (high.ToVector3() - low.ToVector3() + N.Vector3.One).Length() * _v.Structure.Grid.CellSize;
+        int turned = def.Speed > 0f ? (int)MathF.Ceiling((_v.Body.AngularVelocity.Length() + Kick(at, b, def, yaw, pitch)) * 1.5f * length / def.Speed / (2f * grain) - 0.01f) : 0;
+        var key = (at, (int)MathF.Round(yaw / grain), (int)MathF.Round(pitch / grain), turned);
+        if (_strays.TryGetValue(key, out bool known)) return known;
+        float most = Mathf.DegToRad(def.Spread + (def.Pellets is { Count: > 1 } p ? p.Spread : 0f)) + grain + turned * 2f * grain; // (and as far off as the grain is wide)
+        return _strays[key] = Arcs.Strays(_v.Structure, at, key.Item2 * grain, key.Item3 * grain, most, _guns, 1f / _v.Structure.Grid.CellSize);
+    }
+
+    /// <summary>How fast a gun's own shot sets its craft turning, radians a second: its recoil at the muzzle, off the craft's middle.</summary>
+    float Kick(Int3 at, in Block b, WeaponDef def, float yaw, float pitch)
+    {
+        if (def.Recoil <= 0f || _v.Structure.Mode != GalHack.Structures.CoreMode.Flight) return 0f; // (a base stands fast, and a hover craft's plates hold it level)
+        Structure s = _v.Structure;
+        var (mouth, behind) = Bores.Muzzle(s.LookOf(b), 0, yaw, pitch);
+        N.Vector3 from = s.PointOf(at, b, mouth), dir = N.Vector3.Normalize(from - s.PointOf(at, b, behind));
+        N.Vector3 turn = N.Vector3.Cross(from * s.Grid.CellSize - _v.Body.CenterOfMass, dir * def.Recoil), hold = N.Vector3.Max(_v.Body.Inertia, N.Vector3.One);
+        return (turn / hold).Length();
+    }
+
+    /// <summary>Every gun block of it, fixed and turret, and which aims of each turret stray (<see cref="Strays"/>), both till the build changes.</summary>
+    readonly List<Int3> _guns = new();
+    readonly Dictionary<(Int3, int, int, int), bool> _strays = new();
+
+    /// <summary>Is a direction (world) in its range, clear of its own structure, and clear for what strays?</summary>
+    bool CanPoint(Int3 at, in Block b, Aiming aim, WeaponDef def, Vector3 dir)
     {
         var (yaw, pitch) = Arcs.Angles(_v.Structure, b, aim, Local(dir));
-        return pitch >= aim.Least && pitch <= aim.Most && Arcs.Clear(_v.Structure, at, yaw, pitch);
+        return pitch >= aim.Least && pitch <= aim.Most && Arcs.Clear(_v.Structure, at, yaw, pitch) && !Strays(at, b, def, yaw, pitch);
     }
 
     N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.Rotation, dir.ToNumerics());
 
     /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst?</summary>
-    bool Clear(object who, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
+    bool Clear(object who, Int3 at, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
     {
         Vector3 dir = (mark - from).Normalized();
-        if (!arms.Sweep(from.ToNumerics(), (mark + dir).ToNumerics(), _v, 0, 1f, out ShotHit hit) || hit.Thing != who && !(hit.Thing is Creature c && Hostile(c))) return false;
+        if (!arms.Sweep(from.ToNumerics(), (mark + dir).ToNumerics(), _v.Bar.MountOf(at), 0, 0f, out ShotHit hit) || hit.Thing != who && !(hit.Thing is Creature c && Hostile(c))) return false;
         if (def.Blast is not BlastPart blast) return true;
         if (from.DistanceTo(mark) <= blast.Radius + 2f) return false;
         foreach (Sleeper s in _v.Zone.Game.Sleepers)

@@ -48,6 +48,13 @@ public sealed class StructureBar
     readonly List<(Int3 At, BlockType Type)> _running = new();
     StructureWork _work;
     readonly Dictionary<Int3, Gun> _loaded = new();
+    /// <summary>Its guns as their shots know them (<see cref="Slice.Arms.Mount"/>), each made once: a gun fires many times a second.</summary>
+    readonly Dictionary<Int3, Slice.Arms.Mount> _mounts = new();
+    static readonly Int3 NoGun = new(int.MinValue, int.MinValue, int.MinValue);
+
+    /// <summary>The gun block here as its shots know it; none given (a shot let go from no gun of its), every block of it stops the shot.</summary>
+    public Slice.Arms.Mount MountOf(Int3? at) => _mounts.TryGetValue(at ?? NoGun, out var m) ? m : _mounts[at ?? NoGun] = new Slice.Arms.Mount(_v, at ?? NoGun);
+
     /// <summary>Each gun block's seconds of firing left (a cadence after each shot), its barrels spinning, or working part's (a pulse after the trigger), while it draws its power.</summary>
     readonly Dictionary<Int3, double> _firing = new();
     /// <summary>The switched kinds with any of their blocks on (a block switched changes the structure, so this follows).</summary>
@@ -330,13 +337,13 @@ public sealed class StructureBar
         for (int k = 0; k < shots; k++)
         {
             var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
-            arms.FireMounted(def, from, ((onto ?? from + from - behind) - from).Normalized(), _v.Body.Velocity.ToGodot(), _v, by);
+            arms.FireMounted(def, from, ((onto ?? from + from - behind) - from).Normalized(), _v.Body.Velocity.ToGodot(), _v, by, at);
         }
     }
 
     /// <summary>
     /// Where the picked fixed guns' shots land (the visor's aim cursor): each gun's own line from its muzzle along its barrel, to the
-    /// first thing its shot would meet within its reach, or its reach; the cursor the middle of those points (one line from between
+    /// first thing its shot would meet within its reach, a block of its own structure's too, or its reach; the cursor the middle of those points (one line from between
     /// the guns met a plant standing between them, which their shots passed either side of). Null when none is picked.
     /// </summary>
     public Vector3? AimPoint(Slice.Arms.ArmsHost arms)
@@ -350,7 +357,7 @@ public sealed class StructureBar
             if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || s.TypeOf(b).Function == Turret || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
             var (mouth, behind) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
             Vector3 end = mouth + (mouth - behind).Normalized() * (def.Speed * def.Life);
-            sum += arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), _v, 0, 0f, out var hit) ? hit.Point.ToGodot() : end;
+            sum += arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), MountOf(at), 0, 0f, out var hit) ? hit.Point.ToGodot() : end;
             n++;
         }
         return n == 0 ? null : sum / n;
@@ -369,7 +376,7 @@ public sealed class StructureBar
     readonly Dictionary<Int3, int> _volley = new();
 
     /// <summary>Where a gun's kth shot leaves (the mouth of its bores in turn, as its aim has it), world, and a point behind it on its line.</summary>
-    (Vector3 From, Vector3 Behind) MuzzleOf(Int3 at, Block b, int k)
+    public (Vector3 From, Vector3 Behind) MuzzleOf(Int3 at, Block b, int k)
     {
         Structure s = _v.Structure;
         var (yaw, pitch) = s.AimOf(at) ?? (0f, 0f);
