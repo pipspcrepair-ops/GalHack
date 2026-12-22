@@ -214,6 +214,13 @@ public partial class PlatingTest : Node
         made = made with { StencilTurn = 1 };
         Check(builder.Coat == made, "the rotate key turns the sign a quarter");
 
+        // A locker kept from before the paint cartridge went still names it: the ship comes back, with the rest of what it held.
+        string kept = S.Blueprint.Save(hull) + "block 2 1 0 locker held=paint-cartridge:3,iron-plate:2\n";
+        S.Structure old = S.Blueprint.Load(kept, cat, out var errors);
+        Vessel back = old == null ? null : Vessel.Spawn(_game.Zone, old, (site + new Vector3(0f, 2f, 9f)).ToNumerics(), 0f, landed: true);
+        var hold = back?.Hold(new S.Int3(2, 1, 0))?.Storage;
+        Check(hold != null && hold.Count("iron-plate") == 2 && hold.Contents.Ids.Count() == 1, $"a locker kept with paint cartridges in it comes back with the rest ({(hold == null ? string.Join("; ", errors) : _game.Zone.Data.Items.Describe(hold.Contents))})");
+
         foreach (Vessel on in new[] { home, ship })
         {
             S.Structure s = on.Structure;
