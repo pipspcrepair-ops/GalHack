@@ -191,13 +191,12 @@ public partial class RestTest : FocusScene
         return at;
     }
 
-    /// <summary>Whether a thing lies on another: let down a centimetre, it meets it.</summary>
-    protected static bool LiesOn(Thing t, GodotObject what)
+    /// <summary>Whether a thing lies on another: a centimetre lower it would be in it (whatever else it lies on, which would stop it first).</summary>
+    protected bool LiesOn(Thing t, GodotObject what)
     {
-        var hit = new KinematicCollision3D();
-        if (!t.Node.TestMove(t.Node.GlobalTransform, Vector3.Down * 0.01f, hit, 0.001f, recoveryAsCollision: true, maxCollisions: 16)) return false;
-        for (int i = 0; i < hit.GetCollisionCount(); i++) if (hit.GetCollider(i) == what) return true;
-        return false;
+        var own = t.Node.GetChildren().OfType<CollisionShape3D>().First();
+        var lower = new PhysicsShapeQueryParameters3D { Shape = own.Shape, Transform = new Transform3D(own.GlobalBasis, own.GlobalPosition + Vector3.Down * 0.01f), CollisionMask = Layers.PropMask, Margin = 0f };
+        return Zone.GetWorld3D().DirectSpaceState.IntersectShape(lower, 64).Any(h => h["collider"].AsGodotObject() == what);
     }
 
     // ---- The run ------------------------------------------------------------------------------
@@ -360,42 +359,59 @@ public partial class RestTest : FocusScene
     }
 
     /// <summary>
-    /// A place on the ground off the deck, cleared, flat or as near it as there is by the deck, and solid: only the ground near the sleeper
-    /// is, so they stand at that edge of the deck, and it is waited for by the clock (workers build it).
+    /// The most level place on the ground along the deck's two long sides, trees or none (they are felled). Only two columns of ground
+    /// (16 m each) round the sleeper's own are solid, so they stand at the deck's edge there and it lies within a column's width of them,
+    /// both ways; it is waited for by the clock (workers build it).
     /// </summary>
     IEnumerable<int> BareGround(Action<Vector3> found)
     {
-        int first = Rolled.Next(2);
-        string why = "";
-        for (int k = 0; k < 6; k++)
+        // How far the ground rises or falls from a place's middle within 7 m of it.
+        float Uneven(Vector3 g) => Enumerable.Range(0, 16).Max(d =>
         {
-            // The flattest far or near; then the nearest that rises no more than 1.2 m, then 2.4, across it.
-            var (span, spread) = k < 2 ? (10f, 0.35f) : k < 4 ? (7f, 1.2f) : (7f, 2.4f);
-            Vector3 at = Play.FlatSpot(Floor, 34f, (first + k) % 2 == 0 ? MathF.PI / 2f : -MathF.PI / 2f, spread, span: span);
-            Vector3 stand = Floor + new Vector3(0f, 0.05f, at.Z > Floor.Z ? 12.5f : -12.5f);
+            float b = d * MathF.Tau / 8f, r = d < 8 ? 3.5f : 7f;
+            return MathF.Abs(Zone.Grounds.Natural(g.X + MathF.Cos(b) * r, g.Z + MathF.Sin(b) * r) - g.Y);
+        });
+        var places = new List<(Vector3 At, float Uneven)>();
+        foreach (float z in new[] { 27f, 29f, -27f, -29f })
+            for (float x = -14f; x <= 14f; x += 2f)
+            {
+                Vector3 g = Zone.Grounds.NaturalAt(Floor.X + x, Floor.Z + z);
+                if (g.Y <= 1f || Play.Held(g).DistanceTo(g) > 1f || Play.RuinAt(g, 10f) || Play.Hollowed(g, 10f)) continue; // (under water, over a seam, by a ruin, over a hole)
+                if (Play.Game.Bunker is { } mound && mound.OnMound(g, 10f)) continue;
+                places.Add((g, Uneven(g)));
+            }
+        string why = "";
+        foreach (var (at, uneven) in places.Where(p => p.Uneven < 2.4f).OrderBy(p => p.Uneven).Take(6))
+        {
+            Vector3 stand = Floor + new Vector3(0f, 0.05f, at.Z > Floor.Z ? 13.8f : -13.8f);
             float off = new Vector2(at.X - stand.X, at.Z - stand.Z).Length();
             Play.Game.Survivor.PlaceOutside(stand.ToNumerics());
             var clock = Stopwatch.StartNew();
-            while (off < 45f && clock.Elapsed.TotalSeconds < 20 && !Zone.Streamer.CollisionAround(at, 1)) yield return 0;
-            if (off >= 45f || !Zone.Streamer.CollisionAround(at, 1)) { why += $" {off:F0} m"; continue; }
-            GD.Print($"  (set-up: a place on the ground at {at}, {off:F0} m from the sleeper, {Playthrough.Clearing(Zone, at, 14f)} trees and boulders felled there)");
+            while (clock.Elapsed.TotalSeconds < 20 && !Zone.Streamer.CollisionAround(at, 1)) yield return 0;
+            if (!Zone.Streamer.CollisionAround(at, 1)) { why += $" {at}, {off:F0} m from the sleeper, not solid in 20 s;"; continue; }
+            GD.Print($"  (set-up: a place on the ground at {at}, {uneven:F2} m uneven, {off:F0} m from the sleeper, {Playthrough.Clearing(Zone, at, 14f)} trees and boulders felled there)");
             foreach (int x in Play.Drive.Wait(30)) yield return x;
             found(at);
             yield break;
         }
-        throw new InvalidOperationException($"SET-UP MISS: no solid, fairly flat ground by the deck in six tries (from the sleeper:{why})");
+        string least = places.Count > 0 ? $"{places.Min(p => p.Uneven):F2} m" : "none";
+        throw new InvalidOperationException($"SET-UP MISS: no solid, fairly level ground along the deck ({places.Count} of 60 places dry, whole and clear, the most level {least} uneven;{why})");
     }
 
     /// <summary>The height a box's middle stands at with its foot clear of the ground's highest point under it.</summary>
-    protected float OnGround(Transform3D at, float half)
+    protected float OnGround(Transform3D at, float half) => Under(at, half).Top + half + 0.01f;
+
+    /// <summary>The ground's highest and lowest points under a box.</summary>
+    (float Top, float Low) Under(Transform3D at, float half)
     {
-        float top = float.NegativeInfinity;
+        float top = float.NegativeInfinity, low = float.PositiveInfinity;
         for (int i = 0; i < 25; i++)
         {
             Vector3 p = at * new Vector3((i % 5 - 2) * half / 2f, 0f, (i / 5 - 2) * half / 2f);
-            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
+            float h = Zone.Grounds.Top(p.X, p.Z);
+            (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
         }
-        return top + half + 0.01f;
+        return (top, low);
     }
 
     IEnumerable<int> Alone(int ticks)
@@ -536,8 +552,16 @@ public partial class RestTest : FocusScene
     {
         Vector3 ground = default;
         foreach (int x in BareGround(at => ground = at)) yield return x;
-        // Laid along the levelest way over it.
-        float turn = Enumerable.Range(0, 8).Select(k => k * MathF.PI / 8f).MinBy(a => MathF.Abs(Rise(ground, a)));
+        // Laid within 6 m of there, where the ground is most level under the two crates (on a slope they would topple) and from one to the other.
+        float Slant(Vector3 mid, float turned)
+        {
+            Vector3 way = new Vector3(MathF.Cos(turned), 0f, MathF.Sin(turned)) * 3.2f;
+            var (one, other) = (Under(Flat(mid - way, -turned), 0.4f), Under(Flat(mid + way, -turned), 0.4f));
+            return one.Top - one.Low + other.Top - other.Low + 0.2f * MathF.Abs(one.Top - other.Top);
+        }
+        var spots = from x in Enumerable.Range(-6, 13) from z in Enumerable.Range(-6, 13) from k in Enumerable.Range(0, 8) select (Mid: ground + new Vector3(x, 0f, z), Turn: k * MathF.PI / 8f);
+        (ground, float turn) = spots.MinBy(p => Slant(p.Mid, p.Turn));
+        GD.Print($"  (the beam laid at {ground}, turned {Mathf.RadToDeg(turn):F0} deg: {Slant(ground, turn) * 100f:F0} cm off level)");
         var along = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
         Transform3D a = Flat(ground - along * 3.2f, -turn), b = Flat(ground + along * 3.2f, -turn);
         a.Origin.Y = OnGround(a, 0.4f);
@@ -550,10 +574,12 @@ public partial class RestTest : FocusScene
         Thing plank = Loose("the beam", 120f, beam, lies, new Color("2a9d8f"));
         Thing top = Loose("the crate on its far end", 100f, Crate, Flat(b.Origin + up * 1.02f, -turn));
         var things = new List<Thing> { near, plank, far, top };
+        foreach (Thing t in things) t.Start();
         int rest = -1;
         foreach (int x in UntilAsleep(things, 20f, i => rest = i)) yield return x;
         float off = (far.At - near.At).Length();
-        bool lay = off > 6f && LiesOn(plank, near.Node) && LiesOn(plank, far.Node) && LiesOn(top, plank.Node);
+        bool onNear = LiesOn(plank, near.Node), onFar = LiesOn(plank, far.Node), onTop = LiesOn(top, plank.Node), lay = off > 6f && onNear && onFar && onTop;
+        if (!lay) GD.Print($"  (the beam on the near crate {onNear}, on the far one {onFar}, the last crate on the beam {onTop}; gone from where they were set: {string.Join(", ", things.Select(t => $"{t.Name} {t.Moved:F2} m and {t.Turned:F0} deg"))})");
         foreach (int x in Shot("before-the-dig", things)) yield return x;
         Vector3 was = near.At;
         var cell = new TerrainDigging.Terrain.Int3(Mathf.FloorToInt(near.At.X), Mathf.FloorToInt(near.At.Y - 1.4f), Mathf.FloorToInt(near.At.Z));
@@ -567,12 +593,6 @@ public partial class RestTest : FocusScene
         Check(fell > 0.3f, $"and it falls ({fell:F2} m)");
         Clear(things);
         yield return 0;
-    }
-
-    float Rise(Vector3 at, float turn)
-    {
-        var along = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * 3.2f;
-        return Zone.Grounds.Natural(at.X + along.X, at.Z + along.Z) - Zone.Grounds.Natural(at.X - along.X, at.Z - along.Z);
     }
 
     /// <summary>A scout rolled to fly on this world, landed on the deck with a crate on its back, flown off by its pilot's key.</summary>
