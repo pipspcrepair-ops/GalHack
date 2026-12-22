@@ -580,6 +580,7 @@ public sealed partial class Vessel
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
+        DropDecos();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
         HullShapes.Apply(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders);
         Cabin.Shapes.Apply(colliders);
@@ -939,7 +940,9 @@ public sealed partial class Vessel
             Shape = StructureBridge.ShapeOf(piece),
         });
         piece.DirtyChunks.Clear();
-        return SpawnWreck(Zone, piece, wreckBody);
+        Vessel wreck = SpawnWreck(Zone, piece, wreckBody);
+        MoveDecos(wreck);
+        return wreck;
     }
 
     /// <summary>

@@ -30,6 +30,8 @@ public sealed class DecoPlaced
     public readonly Paint?[] Coats = new Paint?[6];
     /// <summary>What its structure keeps of it (a blueprint, a world folded away); null for a wreck's dressing, which its hull's plan makes again.</summary>
     public DecoRecord Record;
+    /// <summary>The cells of the blocks it was set against: it stands while more than half of them do (<see cref="Vessel.Stands"/>).</summary>
+    public List<Int3> Footing = new();
 }
 
 public sealed partial class Vessel
@@ -141,15 +143,10 @@ public sealed partial class Vessel
     {
         Decor decor = worn?.Library ?? Decor.Shared;
         if (!decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
-        if (_decoRoot == null)
-        {
-            _decoRoot = new Node3D { Name = "Deco" };
-            Node.AddChild(_decoRoot);
-        }
         DecoLook look = worn?.Look ?? new DecoLook(piece, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, def.Palette);
         // Scenery: no collision (the hull's colliders are the structure's blocks), but real lights where it still has power.
         DecoNode node = DecoNode.Create(decor.Meshes, look, local, collide: false, lights: look.Powered);
-        _decoRoot.AddChild(node);
+        DecoRoot().AddChild(node);
         var placed = new DecoPlaced { Piece = piece, Anchor = anchor, Yaw = yaw, Cells = cells.ToList(), Node = node };
         if (worn == null)
         {
@@ -158,6 +155,10 @@ public sealed partial class Vessel
             foreach (Dir d in Dirs.All) if (record.Paint[d] is ushort slot and not 0) placed.Coats[(int)d] = Structure.Palette[slot];
             DecoPaint.Show(placed);
         }
+        Dir stands = record?.On ?? def.Mount switch { DecoMount.Ceiling => Dir.NegY, DecoMount.Wall => Dirs.Closest((-local.Basis.Z).ToNumerics()), _ => Dir.PosY };
+        placed.Footing = placed.Cells.Select(c => c - stands.Vec()).Where(Structure.Has).ToList();
+        // (A wreck's dressing over a gap in its floor: whatever it is against.)
+        if (placed.Footing.Count == 0) placed.Footing = placed.Cells.SelectMany(c => Dirs.All.Select(d => c + d.Vec())).Where(Structure.Has).Distinct().ToList();
         Decos.Add(placed);
         foreach (Int3 c in placed.Cells) _decoCells[c] = placed;
         foreach (Node child in node.GetChildren())
@@ -179,6 +180,54 @@ public sealed partial class Vessel
             yield return 0;
             clock.Restart();
         }
+    }
+
+    /// <summary>Is enough left of what a piece was set against to hold it?</summary>
+    bool Stands(DecoPlaced d) => d.Footing.Count == 0 || d.Footing.Count(Structure.Has) * 2 > d.Footing.Count;
+
+    /// <summary>The pieces whose blocks are gone come down (every change to its blocks: <see cref="ApplyEdits"/>). How many did.</summary>
+    public int DropDecos()
+    {
+        int gone = 0;
+        for (int i = Decos.Count - 1; i >= 0; i--)
+            if (!Stands(Decos[i]) && RemoveDeco(Decos[i])) gone++;
+        return gone;
+    }
+
+    /// <summary>
+    /// The pieces standing on a section just cut off go with it, each where it stood, its paint and all, and those not stood up yet
+    /// (<see cref="StandLater"/>) stand up there. The section's cells are still this structure's own.
+    /// </summary>
+    void MoveDecos(Vessel to)
+    {
+        Structure piece = to.Structure;
+        DecoRecord Its(DecoRecord r)
+        {
+            Structure.Decos.Remove(r);
+            r = r.Copy();
+            foreach (Dir side in Dirs.All) if (r.Paint[side] is ushort slot and not 0) r.Paint[side] = piece.Palette.Intern(Structure.Palette[slot], Structure.Palette.NameOf(slot));
+            return r;
+        }
+        foreach (DecoPlaced d in Decos.Where(d => !Stands(d) && d.Footing.Count(piece.Has) * 2 >= d.Footing.Count).ToList())
+        {
+            Decos.Remove(d);
+            foreach (Int3 c in d.Cells) { _decoCells.Remove(c); to._decoCells[c] = d; }
+            d.Footing.RemoveAll(c => !piece.Has(c)); // (what of it stayed behind holds it no more)
+            if (d.Record != null) piece.Decos.Add(d.Record = Its(d.Record));
+            to.Decos.Add(d);
+            _decoRoot.RemoveChild(d.Node);
+            to.DecoRoot().AddChild(d.Node);
+        }
+        foreach (DecoRecord r in _toStand.Where(r => piece.Has(r.At - r.On.Vec()) && Structure.Decos.Contains(r)).ToList()) to.StandLater(Its(r));
+        to.SetDecoLights(to._lightsOn);
+    }
+
+    Node3D DecoRoot()
+    {
+        if (_decoRoot != null) return _decoRoot;
+        _decoRoot = new Node3D { Name = "Deco" };
+        Node.AddChild(_decoRoot);
+        return _decoRoot;
     }
 
     /// <summary>Takes a piece off the grid.</summary>
