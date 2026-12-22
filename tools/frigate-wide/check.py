@@ -1,0 +1,251 @@
+"""Compares a written frigate-wide.gbp with its drawn model, block by block, by its own reading of the file.
+
+    python tools/frigate-wide/check.py [--model folder] [--file file.gbp]
+
+Nothing here uses the exporter's own maths for a block: the file is read again, each shape's points are turned by the turn written in
+the file and carried back into the drawing's frame, and what stands there is held against the drawing. Exit 1 if anything differs that
+export.py doesn't list as a choice.
+"""
+import argparse, os, sys
+from collections import Counter, deque
+import numpy as np
+import export as X
+
+SIDES = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+bad, said = [], []
+
+
+def row(what, ok, note=''): said.append((what, ok, note)); bad.extend([] if ok else [what])
+
+
+def read(path):
+    paints, blocks, fields, head = {}, [], [], {}
+    for line in open(path, encoding='utf-8'):
+        t = line.split('#')[0].split()
+        if not t: continue
+        rng = lambda s: (lambda a, b=None: range(int(a), int(b or a) + 1))(*s.split('..'))
+        if t[0] == 'paint': paints[t[1]] = dict(k.split('=') for k in t[2:])
+        elif t[0] == 'field': fields.append(([rng(v) for v in t[1:4]], t[4]))
+        elif t[0] == 'block':
+            kv = dict(k.split('=', 1) for k in t[5:] if '=' in k); form = next((k for k in t[5:] if '=' not in k), '')
+            p = kv.get('paint', '-').split(','); p = p * 6 if len(p) == 1 else p
+            for z in rng(t[3]):
+                for y in rng(t[2]):
+                    for x in rng(t[1]): blocks.append(dict(at=(x, y, z), type=t[4], form=form, rot=kv.get('rot', '+y-z'), paint=p, light=kv.get('light')))
+        else: head[t[0]] = line.split(None, 1)[1].strip()
+    return head, paints, blocks, fields
+
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-10m')
+    a.add_argument('--file', default=os.path.join(X.REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp')); a = a.parse_args()
+    a.file = os.path.abspath(a.file)
+    head, paints, blocks, fields = read(a.file)
+    m = X.Model(a.model); s, O = m.s, m.O; cat = X.catalogue(); pts = X.shapes(); turn = dict(X.TURNS)
+    core = [b for b in blocks if b['type'] == 'core']
+    row('one core, on 0 along the ship', len(core) == 1 and core[0]['at'][2] == 0)
+    K = next(d['b'][4] for d in s.dev if d['id'] == 'core')
+    back = lambda p: (p[0], p[1], K - p[2])                                    # the game's cell to the drawing's
+    armour = {v: k for k, v in X.PLATING.items()}
+    # every cell the file fills, in the drawing's frame
+    full, hull, dev, over = {}, {}, [], 0
+    for b in blocks:
+        R = turn[b['rot']]
+        if b['type'] in armour:
+            c = back(b['at']); q = pts[b['form'] or 'cube'] @ R.T * X.FLIP
+            b['pts'] = q; hull[c] = b; cs = [c]; b['mask'] = X.corners(q)
+        else:
+            z = X.size_of(cat[b['type']]); cs = [back(tuple(np.array(b['at']) + R @ np.array(k))) for k in np.ndindex(*z)]
+            b['box'] = tuple(v for k in range(3) for v in (min(c[k] for c in cs), max(c[k] for c in cs) + 1)); dev.append(b)
+            b['front'], b['up'] = tuple(int(v) for v in -R[:, 2] * X.FLIP), tuple(int(v) for v in R[:, 1] * X.FLIP)
+        b['cells'] = cs
+        for c in cs: over += c in full; full[c] = b
+    row('no two blocks in one cell', over == 0, f'{len(blocks)} blocks, {len(full)} cells')
+
+    # 1. the hull: shape, turn and plating of every block
+    body = {tuple(int(v) for v in i + O): i for i in np.argwhere(m.body)}
+    wrong = [c for c, i in body.items() if c not in hull or hull[c]['mask'] != int(m.best[tuple(i)])]
+    row('every hull block there, in its drawn shape and turn', not wrong, f'{len(body) - len(wrong)} of {len(body)} {wrong[:4]}')
+    wrong = [c for c, i in body.items() if c in hull and armour[hull[c]['type']] != int(m.P[tuple(i)])]
+    n = Counter(hull[c]['type'] for c in body if c in hull); row('every hull block in its drawn plating', not wrong, ', '.join(f'{k} {v}' for k, v in sorted(n.items())))
+    win = {c for w in m.PL.WINDOWS for c in X.cells(w) if c in body}
+    row('glass on the windows of plating.py and nowhere else', {c for c in hull if hull[c]['type'] == X.PLATING[5]} == win, f'{len(win)} blocks')
+    frame = {tuple(d['b'][::2]) for d in s.dev if d['id'].startswith('forcefield')}
+    ramp = {c for x0, x1, z0, z1, _ in s.ramps for c in X.cells((x0, x1, 0, s.fields[0]['b'][2], z0, z1))}
+    extra = [c for c in hull if c not in body]; stray = [c for c in extra if c not in frame and c not in ramp]
+    row('no block that isn\'t drawn', not stray, f'{sum(c in ramp for c in extra)} of the ramp and {sum(c in frame for c in extra)} frame corners besides {stray[:4]}')
+    # the ramp's top is the drawn slope
+    off = 0
+    for x0, x1, z0, z1, _ in s.ramps:
+        h = s.fields[0]['b'][2]
+        for x in range(x0, x1):
+            for z in range(z0, z1):
+                col = [(c, hull[c]) for y in range(h) for c in [(x, y, z)] if c in hull]
+                top = lambda e: max(c[1] + .5 + q[1] for c, b in col for q in b['pts'] if abs(q[2] - (e - .5)) < 1e-6)
+                off += abs(top(0) - h * (z1 - z) / (z1 - z0)) > 1e-6 or abs(top(1) - h * (z1 - z - 1) / (z1 - z0)) > 1e-6
+    row('the ramp\'s top is the drawn slope, floor to ground', off == 0)
+
+    # 2. every device: where, and which way
+    left = list(dev); miss, turned = [], []
+    f = s.fields[0]['b']; J = X.WAYS; beam = {tuple(c): (st, n, u) for c, _, st, n, u in s.beams}
+    AIM = {'': (0, 0, -1), 'b': (0, -1, -1), 'c': (0, -1, 0), 'd': (-1, -1, -.5)}       # GreySheetTest.Lights: each style's way in its own block
+    def take(id_, box):
+        for b in left:
+            if b['type'] == id_ and b['box'] == tuple(box): left.remove(b); return b
+    for d in s.dev:
+        c = tuple(d['b'][::2]); box = tuple(d['b'])
+        if c in frame: q = [min(max(c[k], f[2 * k]), f[2 * k + 1] - 1) for k in range(3)]; box = tuple(v for k in q for v in (k, k + 1))
+        b = take(d['id'], box)
+        if not b: miss.append((d['id'], box)); continue
+        if d['id'].startswith('thruster'):                                     # by what plating.py says each drawn face does
+            does = {'z+': 'z+', 'z-': 'z-', 'y-': 'y+', 'y+': 'y-', 'x-': 'x-', 'x+': 'x+'}[d['face']]     # forward, braking, lift, down, to port, to starboard
+            if b['front'] != J[does]: turned.append((d['id'], box))
+        elif d['face'] and b['front'] != J[d['face']]: turned.append((d['id'], box))
+        if d['id'] == 'spotlight':
+            st, n, u = beam[c]; R = turn[b['rot']]; got = R @ np.array(AIM[b['form']], float) * X.FLIP; got /= np.linalg.norm(got)
+            n, u = np.array(n, float), np.array(u, float); want = {'A': n, 'B': n + u, 'C': u, 'D': u + n / 2}[st]; want /= np.linalg.norm(want)
+            if got @ want < .9999 or b['form'] != {'A': '', 'B': 'b', 'C': 'c', 'D': 'd'}[st]: turned.append((d['id'], c, got.round(2).tolist(), want.round(2).tolist()))
+    row('every device in its drawn cells (the field\'s emitters one in)', not miss, f'{len(s.dev) - len(miss)} of {len(s.dev)} {miss[:4]}')
+    row('every device with a drawn front looks that way, every searchlight aims as drawn', not turned, f"{sum(bool(d['face']) for d in s.dev)} fronts, {len(beam)} searchlights {turned[:4]}")
+    lamps = [l for l in m.lamps if not take('light', tuple(v for k in l['c'] for v in (k, k + 1)))]
+    row('every ceiling lamp', not lamps, f'{len(m.lamps) - len(lamps)} of {len(m.lamps)}')
+    nav = {tuple(b['box'][::2]): b['light'] for b in dev if b['light']}; row('the navigation lamps\' colours', nav == {tuple(c): f"{h[1:]}:steady:0.5:0" for c, h in s.nav}, str(len(nav)))
+    shut = [take(b['type'], b['box']) for b in list(left) if b['type'].startswith('door-')]
+    way = {tuple(d['b']) for d in s.doors}
+    row('every door fills a drawn doorway', all(b['box'] in way for b in shut), f'{len(shut)} doors in {len(way)} doorways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
+
+    # 3. it holds together: a face with area on both sides, a device only by the sides it takes hold with (Building.Refusals)
+    def grips(b, c, w):
+        """Block b, at its cell c, has something of a flat side to the way w."""
+        if 'pts' in b:
+            a_ = next(i for i in range(3) if w[i]); return sum(abs(q[a_] - w[a_] * .5) < 1e-6 for q in {tuple(np.round(p, 4)) for p in b['pts']}) >= 3
+        t = cat[b['type']]; at = t.get('attach', 'all')
+        if at == 'all': return True
+        R = turn[b['rot']]; return any(tuple(int(v) for v in R @ np.array(X.VEC[k]) * X.FLIP) == w for k in at)
+    seen, todo = {id(core[0])}, deque([core[0]])
+    while todo:
+        b = todo.popleft()
+        for c in b['cells']:
+            for w in SIDES:
+                o = full.get(tuple(np.array(c) + w))
+                if o is None or id(o) in seen or o is b: continue
+                if grips(b, c, w) and grips(o, None, tuple(-v for v in w)): seen.add(id(o)); todo.append(o)
+    loose = [(b['type'], b['cells'][0]) for b in blocks if id(b) not in seen]
+    row('every block joined to the core by sides that grip', not loose, f'{len(loose)} loose {loose[:6]}')
+    beds = [b['box'] for b in dev if (cat[b['type']].get('living') or {}).get('headroom') and any((c[0], c[1] + 1, c[2]) in full for c in b['cells'])]
+    row('headroom over every bed', not beds, str(beds[:3]))
+    jets = []
+    for b in dev:
+        if not b['type'].startswith('thruster'): continue
+        w = tuple(-v for v in b['front']); a_ = next(i for i in range(3) if w[i])
+        for c in b['cells']:
+            q = np.array(c) + w
+            if tuple(q) in full and full[tuple(q)] is b: continue
+            for k in range(5):
+                if tuple(q + np.array(w) * k) in full: jets.append((b['type'], b['box'])); break
+    row('every nozzle open for 5 m', not jets, str([(i, tuple(int(v) for v in b)) for i, b in jets[:3]]))
+    for (xs, ys, zs), tier in fields:
+        rect = [back((x, y, z)) for x in xs for y in ys for z in zs]; em = [c for c in rect if c in full and full[c]['type'].startswith('forcefield')]
+        ends = {(x, y) for x in (min(c[0] for c in rect), max(c[0] for c in rect)) for y in (min(c[1] for c in rect), max(c[1] for c in rect))}
+        want = set(X.cells((*f[:4], f[4], f[4] + 1)))
+        row('the field is the drawn opening, clear but for an emitter in each corner', set(rect) == want and {c[:2] for c in em} == ends and sum(c in full for c in rect) == 4, f'{len(xs)} by {len(ys)}, {tier}')
+        edge = [tuple(np.array(c) + w) for c in rect for w in SIDES[:4] if tuple(np.array(c) + w) not in want]
+        weak = [c for c in edge if c not in hull or armour[hull[c]['type']] < X.OUTER or armour[hull[c]['type']] == 5]
+        row('every block round the field hardened', not weak, f'{len(edge) - len(weak)} of {len(edge)}')
+
+    # 4. air: what each room reaches with its doors shut, the field on and off
+    def shutside(c, w):
+        b = full.get(c)
+        if b is None: return False
+        if 'pts' in b:
+            a_ = next(i for i in range(3) if w[i])
+            return sum(abs(q[a_] - w[a_] * .5) < 1e-6 and all(abs(abs(v) - .5) < 1e-6 for v in q) for q in {tuple(np.round(p, 4)) for p in b['pts']}) == 4
+        return b['type'].startswith('door-')
+    box = [(min(c[k] for c in full) - 1, max(c[k] for c in full) + 1) for k in range(3)]
+    def air(field, reach=False):
+        rect = {back((x, y, z)) for (xs, ys, zs), _ in fields for x in xs for y in ys for z in zs} if field else set(); leaks = []
+        out = {tuple(b[0] for b in box)}; q = deque(out)
+        while q:
+            c = q.popleft()
+            for w in SIDES:
+                n_ = tuple(c[k] + w[k] for k in range(3))
+                if n_ in out or n_ in rect or not all(box[k][0] <= n_[k] <= box[k][1] for k in range(3)): continue
+                if shutside(c, w) or shutside(n_, tuple(-v for v in w)): continue
+                out.add(n_); q.append(n_)
+        return out if reach else [r['name'] for r in s.rooms if any(c in out for c in X.cells(r['b']))]
+    on, off_ = air(True), air(False); bay = {r['name'] for r in s.rooms if r['kind'] == 'bay'}
+    row('every room holds its air with the field on', not on, f'{len(s.rooms)} rooms {on}'); row('with the field off only the bay loses its air', set(off_) == bay, str(off_))
+
+    # 5. paint: every side of both drawings, looked up in the file
+    pat = {None: m.LV.NONE, 'stripes': m.LV.STRIPE, 'chevrons': m.LV.CHEV, 'checker': m.LV.CHECK, 'hazard': m.LV.HAZ}; rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    def coat(c, face):
+        n = hull[c]['paint'][X.FACES.index(face)]
+        if n == '-': return None
+        p = paints[n]; k = pat[p.get('pattern')]; return rgb(p['base']), (rgb(p.get('accent', '2b2d42')) if k else None), k
+    skip = {m.LI.CA.WALL, m.LI.CA.CUT, m.LI.CA.FLOOR, (150, 156, 163)}
+    def sides(D, deck):
+        for i, c in enumerate(D['at']):
+            col = tuple(int(v) for v in D['K'][i])
+            if deck and col in skip or c not in hull or hull[c]['type'] == X.PLATING[5]: continue
+            T = np.array(D['T'][i], float); n = np.cross(T[1] - T[0], T[2] - T[0]); ar = np.linalg.norm(n) / 2; n /= 2 * ar
+            if n @ (T.mean(0) - (np.array(c) + .5 + hull[c]['pts'].mean(0))) < 0: n = -n
+            k = int(D['P'][i]); yield c, X.closest(n * X.FLIP), (col, tuple(D['A'][i]) if k else None, k), ar
+    inn = {}; tot = Counter(); wrong = Counter(); ex = []
+    for k, D in m.decks.items():
+        for c, fc, want, ar in sides(D, True):
+            inn[(c, fc)] = 1; tot['inside'] += 1
+            if coat(c, fc) != want: wrong['inside'] += 1; ex.append((c, fc, want, coat(c, fc)))
+    for c, fc, want, ar in sides(m.scene, False):
+        if (c, fc) in inn: continue
+        tot['outside'] += 1
+        if coat(c, fc) != want: wrong['outside'] += 1; ex.append((c, fc, want, coat(c, fc)))
+    known = {(e[0], e[1]) for e in ex}
+    lone = [k for k in known if k[0] not in {(p[-1][0], next(r['b'][2] for r in s.rooms if r['deck'] == d) - 1, p[-1][1]) for d, _, w, p in m.LN.R if w.startswith('main hold')}]
+    split = [k for k in lone if m.scene and int(m.best[m.idx(k[0])]) != 255]
+    row('every painted side of both drawings has its colour and pattern', len(lone) == len(split) and len(split) <= 8, f"outside {tot['outside'] - wrong['outside']} of {tot['outside']} triangles, inside {tot['inside'] - wrong['inside']} of {tot['inside']}; the arrow's block, and {len(split)} bevels two drawn colours meet on: {sorted(split)}")
+    # the ramp's top: each drawn mark on the blocks under it, the plain grey on the rest
+    n0 = len(m.scene['at']); marks, plain = {}, set()
+    for x0, x1, z0, z1, _ in s.ramps:
+        for i in range(n0, len(m.scene['T'])):
+            q = np.array(m.scene['T'][i], float)
+            if q[:, 0].min() < x0 - .01 or q[:, 0].max() > x1 + .01 or q[:, 2].min() < z0 - .01 or q[:, 2].max() > z1 + .01 or q[:, 1].max() > f[2] + .1: continue
+            nr = np.cross(q[1] - q[0], q[2] - q[0])
+            if abs(nr[1]) < .5 * np.linalg.norm(nr): continue
+            k = int(m.scene['P'][i]); want = (tuple(int(v) for v in m.scene['K'][i]), tuple(m.scene['A'][i]) if k else None, k)
+            for a_ in np.linspace(.03, .94, 30):
+                for b_ in np.linspace(.03, .97 - a_, 30):
+                    v = q[0] + (q[1] - q[0]) * a_ + (q[2] - q[0]) * b_; g = (int(np.floor(v[0])), int(np.floor(v[2])))
+                    if q[:, 1].max() > f[2] * (z1 - q[:, 2].min()) / (z1 - z0) + .01: marks.setdefault(g, set()).add(want)      # (a mark lies a hair over the slope)
+                    else: plain.add(want)
+    wrong = [c for c, b in hull.items() if c in ramp and b['form'] and {coat(c, '+y')} != marks.get((c[0], c[2]), plain)]
+    row('the ramp\'s hazard strips, white bars and grey as drawn', not wrong and len(marks) > 0, f'{len(marks)} marked blocks {wrong[:4]}')
+    row('no glass painted', all(set(b['paint']) == {'-'} for b in hull.values() if b['type'] == X.PLATING[5]))
+
+    # sides one can see with no paint on them, and what they look into: said, not failed (the drawings leave some bare)
+    bare = Counter(); eg = {}; out = air(True, True)
+    spaces = [(r['b'], r['name'] if r['kind'] in ('bay', 'shaft') else 'rooms') for r in s.rooms] + [(d['b'], 'doorways') for d in s.doors]
+    for c, b in hull.items():
+        if b['type'] == X.PLATING[5]: continue
+        for w in SIDES:
+            q = tuple(c[k] + w[k] for k in range(3))
+            if q in full or not grips(b, c, w) or b['paint'][X.FACES.index(X.closest(np.array(w) * X.FLIP))] != '-': continue
+            k = next((n_ for v, n_ in spaces if X.inside(v, q)), 'outside' if q in out else 'shut hollows, never seen'); bare[k] += 1; eg.setdefault(k, (c, w))
+
+    # 6. what it weighs, from the file, beside plating.py's sums
+    W = {k: v for k, v in zip(X.PLATING.values(), m.PL.W[1:])}; vol = {}
+    for n_, p in pts.items():
+        from scipy.spatial import ConvexHull
+        vol[n_] = ConvexHull(p).volume
+    part = Counter()
+    for c, b in hull.items(): part['hull' if c in body else 'ramp' if c in ramp else 'frame corners'] += W[b['type']] * vol[b['form'] or 'cube']
+    for b in dev: part['doors' if b['type'].startswith('door-') else 'ceiling lamps' if b['type'] == 'light' and not b['light'] else 'devices'] += cat[b['type']].get('mass', 0)
+    drawn = sum(W[X.PLATING[int(m.P[tuple(i)])]] * m.PL.vol(int(m.best[tuple(i)])) for i in body.values()) + sum(cat[d['id']].get('mass', 0) for d in s.dev)
+    same = part['hull'] + part['devices']; row('hull and devices weigh what the drawing\'s sums say', abs(same - drawn) < .5, f'{same:.1f} t of {drawn:.1f} t')
+    print(f"{a.file}\n{head.get('name')}, against {m.folder}")
+    for w, ok, n_ in said: print(f"  {'ok ' if ok else 'NOT'} {w}" + (f': {n_}' if n_ else ''))
+    print('  weight, t: ' + ', '.join(f'{k} {v:.1f}' for k, v in part.items()) + f'; all {sum(part.values()):.1f}')
+    print('  sides left bare: ' + (', '.join(f'{k} {v} (e.g. {eg[k]})' for k, v in bare.items()) or 'none'))
+    print('the file is the drawing' if not bad else f'{len(bad)} differ'); sys.exit(bool(bad))
+
+
+if __name__ == '__main__': main()
