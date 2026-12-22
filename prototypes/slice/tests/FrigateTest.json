@@ -1,5 +1,10 @@
 {
   "figures": {"empty": 4092.0, "craft": 45, "full": 4448.2, "liftEmpty": 2.627, "liftFull": 2.417, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "craft": [
+    {"name": "Light fighter", "box": [-8, 7, 2, 6, -21, -10]},
+    {"name": "Skiff", "box": [-18, -12, 2, 4, -20, -11]},
+    {"name": "Rover", "box": [11, 17, 2, 4, -19, -11]}
+  ],
   "rooms": [
     {"name": "Grav shaft 1", "deck": 1, "box": [6, 8, 2, 6, -2, -1]},
     {"name": "Grav shaft 2", "deck": 2, "box": [6, 8, 7, 12, -2, -1]},

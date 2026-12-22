@@ -637,7 +637,8 @@ def told(s):
     fig = dict(empty=round(empty, 1), craft=craft, full=round(full, 1), liftEmpty=round(up / empty / 9.81, 3), liftFull=round(up / full / 9.81, 3), cargo=hold, powerMW=round(q['genMW'], 2), bankMW=round(q['bank'], 2))
     box = lambda b: [b[0], b[1] - 1, b[2], b[3] - 1, s.core[4] - b[5] + 1, s.core[4] - b[4]]
     rooms = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "rooms": [\n' + rooms + '\n  ]\n}\n'
+    parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + rooms + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.

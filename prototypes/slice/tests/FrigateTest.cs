@@ -32,7 +32,8 @@ public partial class FrigateTest : FocusScene
 
     sealed record Drawn(string Name, int Deck, int[] Box);
     sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
-    sealed record Drawing(Figures Figures, List<Drawn> Rooms);
+    sealed record Outline(string Name, int[] Box);
+    sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms);
 
     const float G = 9.81f;
     readonly string _shots = Arg("shots");
@@ -66,9 +67,9 @@ public partial class FrigateTest : FocusScene
         _v.Controller?.Wake(_v.Body);
         foreach (int x in _drive.Wait(300)) yield return x;
         float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.Rotation).Y, -1f, 1f)));
-        Check(_v.Structure.BlockCount == plan.BlockCount && placed - _v.Body.Position.Y < 0.5f && tilt < 3f,
-            $"it keeps still where PLACE set it, whole ({_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
-        Feet("as PLACE set it down");
+        List<float> gaps = Feet("as PLACE set it down");
+        Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && gaps.All(g => g <= LandingGear.Touch),
+            $"PLACE leaves it whole and standing, each leg's foot within {LandingGear.Touch} m of the ground (the widest gap {gaps.Max():F2} m; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
 
         _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -82,6 +83,8 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Board("placed")) yield return x;
             foreach (int x in Flight("empty")) yield return x;
             foreach (int x in Board("landed")) yield return x;
+            foreach (int x in Lamps()) yield return x;
+            if (_shots != null) foreach (int x in Outside()) yield return x;
             yield break;
         }
         foreach (int x in Air()) yield return x;
@@ -147,12 +150,16 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>How far over the ground each leg's underside and the ramp's foot are, as it stands now.</summary>
-    void Feet(string when)
+    List<float> Feet(string when)
     {
         float over(Vector3 p) => p.Y - _game.Zone.Grounds.Top(p.X, p.Z);
-        var legs = _v.Structure.Blocks().Where(b => _v.Structure.TypeOf(b.Item2).Function == "gear").Select(b => over(At(b.Item1.X, b.Item1.Y - 0.5f, b.Item1.Z))).ToList();
+        LandingGear gear = _v.Controller.Gear;
+        // A leg reaches down to the ground under it, no further than its length: what is left under its foot is its gap.
+        var legs = Enumerable.Range(0, gear.Count).Select(i => (Face: over(_v.Body.ToParent(gear.Leg(i).Hip).ToGodot()), gear.Leg(i).Length)).ToList();
+        var gaps = legs.Select(l => MathF.Max(0f, l.Face - l.Length)).ToList();
         var foot = Enumerable.Range(-20, 40).Select(x => over(At(x, -1.5f, -31))).ToList();
-        GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' undersides {string.Join(", ", legs.Select(l => l.ToString("F2")))}, {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+        GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' faces {string.Join(", ", legs.Select(l => l.Face.ToString("F2")))} m up, so {string.Join(", ", gaps.Select(l => l.ToString("F2")))} m under its feet, {(gear.Attached ? "attached" : "not attached")})");
+        return gaps;
     }
 
     static string Said(List<string> l) => l.Count == 0 ? "" : $" (leaking: {string.Join(", ", l)})";
@@ -228,7 +235,7 @@ public partial class FrigateTest : FocusScene
             yield return 0;
         }
         c.ReleaseAll();
-        Check(_v.Controller.Frozen && MathX.Up(_v.Body.Rotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
+        Check(_v.Controller.Frozen && _v.Controller.Gear.Attached && MathX.Up(_v.Body.Rotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
             $"{how}: it lands on its legs and settles upright, whole (up {MathX.Up(_v.Body.Rotation).Y:F3}, {Height() - ground:+0.00;-0.00} m against where it stood, {_v.Structure.BlockCount} of {blocks} blocks, hull {_v.Body.Integrity:F0} of {hull:F0})");
         Feet($"{how}, landed");
         _game.Survivor.StandUp();
@@ -286,6 +293,114 @@ public partial class FrigateTest : FocusScene
             _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
             foreach (int n in _drive.Wait(40)) yield return n;
             Save($"ramp-{how}-{name}");
+        }
+        _game.FixedCamera = null;
+    }
+
+    // ---- Lamps ---------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// How many of a room's lamps throw light while a sleeper stands in it, where its picture is taken from. A structure lights the few lamps nearest
+    /// whoever looks (StructureMesh.UpdateLights), so a big room's others only glow. Measured, no bar on it: more at once is the ship lights' own job.
+    /// </summary>
+    IEnumerable<int> Lamps()
+    {
+        foreach (string name in new[] { "Open bay", "Main hold", "Air plant", "Boarding hall", "Bay gallery", "Cabin 2", "Ready room", "Bridge" })
+        {
+            Drawn d = _drawn.Rooms.Single(r => r.Name == name);
+            int[] b = d.Box;
+            var (stand, look) = Corner(b);
+            _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, b[2] - 0.45f, stand.Z));
+            foreach (int x in _drive.Wait(40)) yield return x;
+            foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 60)) yield return x;
+            var own = _v.Structure.Devices().Where(p => _v.Structure.TypeOf(p.block).IsLight).Select(p => p.pos)
+                .Where(p => p.X >= b[0] && p.X <= b[1] && p.Y >= b[2] && p.Y <= b[3] + 1 && p.Z >= b[4] && p.Z <= b[5]).ToList();
+            var lit = _v.View.FindChildren("*", "OmniLight3D", true, false).Cast<OmniLight3D>().Where(l => l.IsVisibleInTree() && l.LightEnergy > 0.01f).ToList();
+            var here = lit.Where(l => own.Any(p => At(p.X, p.Y, p.Z).DistanceTo(l.GlobalPosition) < 0.9f)).ToList();
+            float drop = own.Count == 0 ? 0f : own.Max(p => p.Y) - (b[2] - 0.5f);
+            GD.Print($"  (measured, lamps in {name}: {own.Count}, of which {here.Count} throw light; {lit.Count} throw light on the whole ship; reach {(here.Count == 0 ? 0f : here.Min(l => l.OmniRange)):F1} to {(here.Count == 0 ? 0f : here.Max(l => l.OmniRange)):F1} m, the floor {drop:F1} m under them)");
+        }
+    }
+
+    // ---- The outside ---------------------------------------------------------------------------------
+
+    /// <summary>The outside set, after a landing: a sleeper beside the ramp for size, the three craft in the bay, the side in shade, night, and space.</summary>
+    IEnumerable<int> Outside()
+    {
+        IEnumerable<int> Shot(string name, Vector3 eye, Vector3 mid, bool ground = true)
+        {
+            if (ground) eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.7f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+            foreach (int x in _drive.Wait(40)) yield return x;
+            Save(name);
+        }
+        _game.Visor.Visible = false;
+        Vector3 by = At(22.5f, 0f, -33f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(by.X, by.Z) + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        foreach (int x in Shot("50-sleeper-by-the-ramp", At(33f, 2f, -50f), At(10f, 4f, -28f))) yield return x;
+
+        // STAGING: the three craft the bay is drawn for, set down on its floor in their drawn outlines, noses to the mouth.
+        var parked = new List<Vessel>();
+        foreach (Outline o in _drawn.Craft)
+        {
+            string file = o.Name switch { "Light fighter" => "dart", "Skiff" => "starter", "Rover" => "rover", _ => throw new InvalidOperationException(o.Name) };
+            Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
+            var (lo, hi) = s.Bounds();
+            bool fits = hi.X - lo.X == o.Box[1] - o.Box[0] && hi.Z - lo.Z == o.Box[5] - o.Box[4];
+            Vector3 at = At(o.Box[0] - lo.X, o.Box[2] - 0.5f, o.Box[4] - lo.Z);
+            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 4f, MathX.Heading(_v.Body.Rotation), landed: true);
+            float feet = c.Body.Shape.FeetBelowOrigin;
+            if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
+            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
+            parked.Add(c);
+            GD.Print($"  (set-up: the {c.Name} put on the bay's floor in the {o.Name}'s outline, {(fits ? "its size as drawn" : "NOT its drawn size")})");
+        }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (int x in Shot("51-three-craft-front", At(0f, 6f, -58f), At(0f, 5f, -20f))) yield return x;
+        foreach (int x in Shot("52-three-craft-close", At(-12f, 5f, -40f), At(3f, 4f, -14f))) yield return x;
+        GD.Print($"  (measured: after two seconds the craft are {string.Join(", ", parked.Select(c => $"{c.Name} {c.Body.Position.Y - At(0, 1.5f, 0).Y:F2} m over the floor"))})");
+        foreach (Vessel c in parked) _game.Zone.Remove(c);
+        foreach (int x in _drive.Wait(20)) yield return x;
+
+        Vector3 mid = At(0f, 5f, -4f), sun = _game.Zone.Sky.ToSun;
+        Vector3 away = new Vector3(-sun.X, 0f, -sun.Z).Normalized();
+        foreach (int x in Shot("53-shade", mid + away * 78f + Vector3.Up * 10f, mid)) yield return x;
+        double night = 0;
+        float darkest = 2f;
+        for (int k = 0; k < 24; k++)
+        {
+            Harness.TimeOfDay(_game.Zone, k / 24.0);
+            yield return 0;
+            if (_game.Zone.Sky.ToSun.Y < darkest) (darkest, night) = (_game.Zone.Sky.ToSun.Y, k / 24.0);
+        }
+        Harness.TimeOfDay(_game.Zone, night);
+        foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (int x in Shot("54-night-front-starboard", At(45f, 12f, -58f), mid)) yield return x;
+        foreach (int x in Shot("55-night-back-port", At(-50f, 14f, 55f), mid)) yield return x;
+
+        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        _game.FixedCamera = null;
+        if (!Check(_game.Survivor.Sit(_v), "a sleeper sits in its command chair for the climb")) yield break;
+        _v.Power.ChargeMJ = _v.Power.CapacityMJ;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        _game.Controls.Hold(Key.Space);
+        int t = 0;
+        for (; t < 60 * 150 && !_game.InOrbit; t++) yield return 0;
+        for (int i = 0; i < 60 * 8 && _game.InOrbit; i++) yield return 0;
+        _game.Controls.ReleaseAll();
+        if (!Check(_game.InOrbit && _v.Structure.BlockCount > 0, $"it climbs from the ground into orbit, empty, in {t / 60f:F0} s ({_v.Controller?.ConsoleMessage})")) yield break;
+        for (int i = 0; i < 60 * 30 && _v.Body.Velocity.Length() > 1f; i++) yield return 0;
+        // Moving with it, as it may still drift: each eye is taken from where it is as the picture is.
+        foreach (var (name, x, y, z) in new[] { ("56-space-front-starboard", 52f, 22f, -62f), ("57-space-back-port", -54f, 20f, 60f), ("58-space-below", 30f, -48f, -40f) })
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                Vector3 eye = At(x, y, z);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(At(0f, 5f, -4f) - eye, _v.Body.Rotation.ToBasis() * Vector3.Up), eye);
+                yield return 0;
+            }
+            Save(name);
         }
         _game.FixedCamera = null;
     }
