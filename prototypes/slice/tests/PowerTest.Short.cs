@@ -41,9 +41,10 @@ public partial class PowerTest
     Structure Shielded(GameData data)
     {
         double g = _game.Zone.Physics.Zone.Strength;
+        Random rolled = Rolls.From(_game.World.Seed); // (the run's own, so --seed replays them)
         for (int roll = 0; roll < 60; roll++)
         {
-            Structure s = Craft(data, Random.Shared.Next(), banked: true);
+            Structure s = Craft(data, rolled.Next(), banked: true);
             Fit(s, "shield-t1");
             foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "generator").Select(b => b.pos).ToList())
             {

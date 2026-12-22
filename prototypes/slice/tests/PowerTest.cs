@@ -29,7 +29,7 @@ namespace Slice.Tests;
 /// craft run dry sinks onto the ground. The jump fuels: gathered, refined, in core storage, a drive's reach read from it.
 /// The start: the first core, generator, storage and fuel come before a climate node needs them.
 ///
-/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/PowerTest.tscn [-Extra --pure | --bubbles]
+/// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/PowerTest.tscn [-Extra --pure | --bubbles | --craft=N]
 /// </summary>
 public partial class PowerTest : Node
 {
@@ -358,7 +358,9 @@ public partial class PowerTest : Node
     IEnumerable<int> Flight(GameData data)
     {
         Controls c = _game.Controls;
-        int seed = Random.Shared.Next();
+        // The run's own craft, so --seed replays it; --craft=N flies the one an earlier run printed.
+        string craft = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--craft="));
+        int seed = craft != null ? int.Parse(craft["--craft=".Length..]) : Rolls.From(_game.World.Seed).Next();
         GD.Print($"-- a generated scout ({seed}) on its core's charge alone --");
         Vessel bare = SetDown(Craft(data, seed, banked: false), 40f);
         bare.Storage.Add("energy-cell", 30);
@@ -394,7 +396,12 @@ public partial class PowerTest : Node
         foreach (int x in _drive.Wait(60 * 12)) yield return x; // the bank full
         double ground = Height(v), climbing = 0, hovering = 0, idle = v.Power.DrawMW; // seated on the ground: the chair and lights alone
         c.Hold(Key.Space);
-        for (int t = 0; t < 900 && Height(v) < ground + 16f; t++) yield return 0;
+        var watch = new ClimbStall(_game, v);
+        for (int t = 0; t < 900 && Height(v) < ground + 16f; t++)
+        {
+            watch.Tick();
+            yield return 0;
+        }
         foreach (int x in Average(v, 30, d => climbing = d)) yield return x;
         if (Height(v) < ground + 1f) GD.Print($"      it never left the ground: seated {_game.Survivor.Seated != null}, frozen {v.Controller.Frozen}, console {v.Controller.ConsoleMessage ?? "nothing"}, powered {v.Powered}, lacks {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
         c.Hold(Key.Space, false);
