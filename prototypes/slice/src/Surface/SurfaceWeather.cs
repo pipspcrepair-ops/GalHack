@@ -58,7 +58,9 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public Vector2 Wind2D => Sim.Here.Wind; // the observer's: a dust storm's gale only inside it
 
     PlanetWorld _planet;
-    LightningFx _lightning;
+
+    /// <summary>The view's one lightning, while its world is the one drawn; null while it simulates undrawn (its strikes then show nothing).</summary>
+    LightningFx _lightning => GalHack.View.Viewer.Of(this) != null ? Zone.Game.Lightning : null;
     readonly Dictionary<int, TornadoFx> _tornadoes = new();
     readonly List<Emitter> _emitters = new();
     Emitter _rain, _snow, _dust, _motes;
@@ -86,8 +88,8 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     public bool SplashShown => _splash?.Visible == true;
 
     /// <summary>A strike's real light right now, and one set off by hand (tests).</summary>
-    public float StrikeLight => _lightning.StrikeEnergy;
-    public void StrikeAt(Vector3 at) => _lightning.Strike(at);
+    public float StrikeLight => _lightning?.StrikeEnergy ?? 0f;
+    public void StrikeAt(Vector3 at) => _lightning?.Strike(at);
     /// <summary>The lightning itself (tests and screenshots).</summary>
     public PlanetSurface.WeatherView.LightningFx Lightning => _lightning;
 
@@ -209,7 +211,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         if (count == 0 || c.LightningPerMinute < 0.1f || (_flicker -= dt) > 0f) return;
         _flicker = _rng.RandfRange(2.5f, 9f);
         Vector4 tower = _towers[_rng.RandiRange(0, count - 1)];
-        _lightning.CloudFlash(new Vector3(tower.X, CloudBaseY + 120f, tower.Y), _rng.RandfRange(0.25f, 0.6f));
+        _lightning?.CloudFlash(new Vector3(tower.X, CloudBaseY + 120f, tower.Y), _rng.RandfRange(0.25f, 0.6f));
     }
 
     /// <summary>Tells the sky where the front is: the copy of its line nearest the camera, the way it advances, its shape.</summary>
@@ -362,12 +364,6 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
             Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f),
             Gradient = new Gradient { Colors = new[] { new Color(1, 1, 1, 1), new Color(1, 1, 1, 0.5f), new Color(1, 1, 1, 0) }, Offsets = new[] { 0f, 0.35f, 1f } },
         };
-    }
-
-    public override void _Ready()
-    {
-        _lightning = new LightningFx { Name = "Lightning", Fx = this, LightShare = () => SkyAtEye };
-        AddChild(_lightning);
     }
 
     /// <summary>
@@ -646,7 +642,7 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
     /// <summary>Something happened in this world's weather: a strike is shown, and everything attached to the world hears it.</summary>
     public void Raise(WeatherEvent e)
     {
-        if (e.Kind == WeatherEventKind.LightningStrike) _lightning.Strike(e.Position);
+        if (e.Kind == WeatherEventKind.LightningStrike) _lightning?.Strike(e.Position); // drawn only in the world drawn
         Happened?.Invoke(e);
     }
 
@@ -1020,11 +1016,21 @@ public partial class SurfaceWeather : Node3D, IWeatherScene
         Vector2 dir = speed > 0.01f ? w / speed : Vector2.Right;
         _windTravel = (_windTravel + speed * dt) % 8000f;
         GroundCover g = Sim.Ground;
-        if (GalHack.View.Viewer.Of(this) == null) return; // engine-wide state: only the drawn world's view writes it (ARCHITECTURE.md rule 12), never a world running undrawn
-        RenderingServer.GlobalShaderParameterSet("weather_wind", new Vector4(dir.X, dir.Y, speed, _windTravel));
-        RenderingServer.GlobalShaderParameterSet("weather_ground", new Vector4(g.Wetness, g.Snow, g.Dust, c.Solar));
-        Vector3 flash = _lightning.FlashAt; // where the cloud is lit from, in the world
-        RenderingServer.GlobalShaderParameterSet("weather_flash", new Vector4(flash.X, flash.Y, flash.Z, _lightning.Flash));
+        // Engine-wide: offered as this world's, written by the view while it is the one drawn (T2.7).
+        GalHack.View.Render.Global(this, WindGlobal, new Vector4(dir.X, dir.Y, speed, _windTravel));
+        GalHack.View.Render.Global(this, GroundGlobal, new Vector4(g.Wetness, g.Snow, g.Dust, c.Solar));
+        LightningFx bolt = _lightning;
+        Vector3 flash = bolt?.FlashAt ?? Vector3.Zero; // where the cloud is lit from, in the world
+        GalHack.View.Render.Global(this, FlashGlobal, new Vector4(flash.X, flash.Y, flash.Z, bolt?.Flash ?? 0f));
+    }
+
+    /// <summary>The weather's shader globals, and what they stand at where the drawn world has no weather to show (an airless world, space).</summary>
+    public static readonly StringName WindGlobal = "weather_wind", GroundGlobal = "weather_ground", FlashGlobal = "weather_flash";
+
+    /// <summary>A world with no weather shows none, whatever world was drawn before.</summary>
+    public static void DeclareGlobals()
+    {
+        foreach (StringName name in new[] { WindGlobal, GroundGlobal, FlashGlobal }) GalHack.View.Render.Default(name, Vector4.Zero);
     }
 
     /// <summary>

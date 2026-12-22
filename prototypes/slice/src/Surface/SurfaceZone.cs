@@ -313,7 +313,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>Why its world's build threw (null while it builds, and once it is built); named as it threw (<see cref="Make"/>).</summary>
     public Exception BuildFault => _building is { IsFaulted: true } b ? b.Exception.InnerException : null;
 
-    /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
+    /// <summary>Bodies and hover bikes that have gone round the map so far, one at a time, each with its riders (<see cref="Wrap"/>; tests read it).</summary>
     public int Wraps { get; private set; }
 
     /// <summary>The planet has been generated and its world set up (fires once, on the main thread).</summary>
@@ -477,7 +477,7 @@ public partial class SurfaceZone : Node3D
         _building = null;
         _rules = null; // its rules read its made world's field today from here on
         Game.Worlds.Identify(this);
-        if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
+        Use(); // its own, shown by the view while it is the world drawn
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
         Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock or a piece of the world's dressing doesn't hang on over a hole
@@ -560,18 +560,16 @@ public partial class SurfaceZone : Node3D
     public double ArriveMs { get; private set; }
 
     /// <summary>
-    /// This is the world you are on now: the shaders' world-wide settings are its own (its map's
-    /// size, and on a body with no air, no weather on the ground).
+    /// The shaders' world-wide settings of its own, offered to the view (its map's size), which shows them while it is the world drawn
+    /// (T2.7). A body with no air offers no weather, and so shows none.
     /// </summary>
     public void Use()
     {
         if (Planet == null) return;
-        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
-        if (HasAir) return;
-        RenderingServer.GlobalShaderParameterSet("weather_wind", Vector4.Zero);
-        RenderingServer.GlobalShaderParameterSet("weather_ground", Vector4.Zero);
-        RenderingServer.GlobalShaderParameterSet("weather_flash", Vector4.Zero);
+        GalHack.View.Render.Global(this, PlanetSize, new Vector2((float)Planet.Width, (float)Planet.Height));
     }
+
+    static readonly StringName PlanetSize = "planet_size";
 
     /// <summary>
     /// The world's start site, if it has one: its start's want (the sleepers' bunker), sited by its rule as the world was built. The
@@ -1091,7 +1089,7 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
-    /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
+    /// good): each free body, hover bike, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
     /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
     /// blood, the light's samples, the shots) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
     /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
@@ -1099,15 +1097,28 @@ public partial class SurfaceZone : Node3D
     public void Wrap()
     {
         Vector3 focus = Focus();
+        void Round(Body body, Vector3 by)
+        {
+            body.Position += by.ToNumerics();
+            Host.BindingOf(body)?.Teleport();
+            BodyWrapped?.Invoke(body, by);
+        }
+        foreach (Slice.Vehicles.HoverBike bike in Bikes.All) // before the bodies: a bike is none, and its rider's goes with it
+        {
+            Vector3 by = WrapOf(bike.Position);
+            if (by == Vector3.Zero) continue;
+            bike.Shift(by);
+            foreach (Slice.Player.Sleeper s in Sleepers)
+                if (s.Body.OnBike == bike) Round(s.Body.Body, by);
+            Wraps++;
+        }
         foreach (Body body in Physics.Bodies)
         {
             if (body.Frame != null) continue; // riders live in their ship's frame and go with it
             Vector3 by = WrapOf(body.Position.ToGodot());
             if (by == Vector3.Zero) continue;
-            body.Position += by.ToNumerics();
-            Host.BindingOf(body)?.Teleport();
+            Round(body, by);
             Wraps++;
-            BodyWrapped?.Invoke(body, by);
         }
         Loot.Wrap(WrapOf);
         foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);

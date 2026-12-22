@@ -750,6 +750,10 @@ public partial class WarpTest : Node
         if (_game.Drawn != here) problems.Add($"{_game.Drawn?.Name} is drawn");
         if (here.Camera != _game.Camera) problems.Add("the zone doesn't draw with the game's camera");
         Check(problems.Count == 0, $"nothing of another zone carried over {when}: one sky ({string.Join(", ", skies)}), its light, sound, globes, gravity {here.Physics.Zone.Strength:F2} m/s² and camera ({string.Join("; ", problems)})");
+        // The sun's shadow map (T2.7): the drawn world's lights alone, one a star. A world left behind with its sun still set to cast
+        // took a share of the one atlas (the dark disc round the ship after a return from another world).
+        var (casting, outside, doubled) = Driver.Casting(_game);
+        Check(outside == 0 && doubled == 0, $"only the drawn world's lights cast shadows {when}, one a star: {casting} in the picture drawn, {outside} set to cast outside it, {doubled} stars casting twice");
     }
 
     static IEnumerable<Node> Every(Node root)
