@@ -20,7 +20,8 @@ namespace Slice.Tests;
 /// ridden by the game's own keys from 45 m short of it to 100 m past, and coasting, its rider off it (F) at full boost 6 m past the
 /// edge while it runs on past where things go round (8 m) and stops by itself. It goes round once, at the same height over the ground, speed and heading; ridden, its
 /// rider goes with it, still seated and steering, on solid ground, drawn where it is; left coasting, it rests there and its rider,
-/// walking on after it, gets on again. Each ride is along a gentle lane from the generated ground (dry before wet), clear of places,
+/// walking on after it, gets on again. Past a corner, two edges at once, it goes round both together (staged there, not ridden: a map has
+/// four corners and no say in what stands on them). Each ride is along a gentle lane from the generated ground (dry before wet), clear of places,
 /// what grows on it uprooted (set-up); a ride that never got there (something still stood in its way) goes again on the next lane, four at most. A world
 /// without a lane over all four edges is rolled again (another of its kind), three times at most.
 ///
@@ -70,6 +71,7 @@ public partial class BikeEdgeTest : FocusScene
                     foreach (int x in Cross(Edges[e].Name, Edges[e].Way, lanes[e], Ridden)) yield return x;
                     foreach (int x in Cross(Edges[e].Name, Edges[e].Way, lanes[e], Coasting)) yield return x;
                 }
+                foreach (int x in Corners()) yield return x;
             }
             else wanted.Lacked($"{world} ({string.Join(", ", Edges.Select((e, i) => $"{e.Name} {lanes[i].Count}"))})");
             _watch = null;
@@ -155,6 +157,31 @@ public partial class BikeEdgeTest : FocusScene
         }
         Z.Uproot(uproot.Select(u => (u.Key, u.Value.ToNumerics())));
         GD.Print($"  (set-up: {uproot.Count} plants and boulders uprooted along the lane at {on})");
+    }
+
+    // ---- The corners ----------------------------------------------------------------------------
+
+    /// <summary>Each of the map's corners: the ridden bike put 1 m past where things go round, past both edges at once (STAGING), comes round both in one go with its rider.</summary>
+    IEnumerable<int> Corners()
+    {
+        const float Beyond = 9f;
+        foreach (var (name, x1, z1) in new[] { ("south-east", true, true), ("south-west", false, true), ("north-east", true, false), ("north-west", false, false) })
+        {
+            if (_game.Survivor.OnBike != _bike)
+            {
+                _game.Survivor.Dismount();
+                if (!_game.Survivor.Mount(_bike)) throw new InvalidOperationException($"the sleeper can't get on the bike for the {name} corner");
+            }
+            var at = new Vector3(x1 ? Width + Beyond : -Beyond, 0f, z1 ? Height + Beyond : -Beyond);
+            var due = new Vector3(x1 ? Beyond : Width - Beyond, 0f, z1 ? Beyond : Height - Beyond);
+            at.Y = Z.Grounds.Natural(at.X, at.Z) + HoverBike.Hover;
+            _bike.Position = at;
+            foreach (int x in _drive.Wait(2)) yield return x;
+            Vector3 p = _bike.Position, rider = _game.Survivor.WorldFeet;
+            float off = new Vector2(p.X - due.X, p.Z - due.Z).Length(), apart = new Vector2(rider.X - p.X, rider.Z - p.Z).Length();
+            Check(off < 2f && apart < 0.1f && _game.Survivor.OnBike == _bike,
+                $"a hover bike past the map's corner goes round both edges at once with its rider ({name}: put {Beyond:F0} m past both, it is {off:F1} m from where it is due, at {p}; its rider {apart:F2} m from it)");
+        }
     }
 
     // ---- The rides ------------------------------------------------------------------------------
