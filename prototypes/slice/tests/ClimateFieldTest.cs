@@ -249,7 +249,7 @@ public partial class ClimateFieldTest : Node
     /// </summary>
     static void Looks(List<(Orbiter Body, StartPlace Place)> bodies)
     {
-        var stars = new Random();
+        var stars = Rolls.Of(nameof(Looks));
         Galaxy galaxy = bodies[0].Place.Galaxy;
         Picked(Enumerable.Range(0, SkySystems).Select(_ => stars.Next(galaxy.Stars.Length)).Distinct()
             .SelectMany(id => StarSystem.Of(galaxy, id, Requirements.None).Bodies).Where(b => b.Spec != null).ToList());

@@ -80,7 +80,8 @@ public partial class PoiTest : Node
         var sw = Stopwatch.StartNew();
         int built = 0, spawned = 0, bad = 0;
         var problems = new List<string>();
-        ulong fresh = (ulong)Random.Shared.NextInt64();
+        Random rand = Rolls.Of(nameof(GrandPlaces));
+        ulong fresh = (ulong)rand.NextInt64();
         // What a large plan got wrong, all of it at once: a big place is too slow to fix one complaint at a time.
         int told = 0;
         Architect.Rejected = (layout, why) =>
@@ -95,11 +96,11 @@ public partial class PoiTest : Node
         foreach (FamilyDef f in Large)
             foreach (VariantDef v in f.Variants.Concat(f.Variants))
             {
-                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)Random.Shared.NextInt64());
+                ulong seed = Hash.Of(fresh, Hash.Of(f.Id), (ulong)rand.NextInt64());
                 Layout layout;
                 var t0 = sw.ElapsedMilliseconds;
                 // Every way round: a place is turned to face what it served.
-                try { layout = PoiFactory.BuildLayout(_lib, f, v.Index, f.Rarity, seed, new LayoutHints(Dirs.Horizontal[Random.Shared.Next(4)])); }
+                try { layout = PoiFactory.BuildLayout(_lib, f, v.Index, f.Rarity, seed, new LayoutHints(Dirs.Horizontal[rand.Next(4)])); }
                 catch (Exception e) { bad++; problems.Add($"{f.Id} {v.Name} seed {seed}: {e.Message}"); continue; }
                 built++;
                 Int3 size = layout.Blocks.Size;
@@ -124,7 +125,7 @@ public partial class PoiTest : Node
     /// <summary>Lights keep a place's feel: dying places mostly burn with a few flickering or failed, hostile ones pulse red, high-tech ones paint some light on as strips.</summary>
     void LightMoods()
     {
-        ulong seed = (ulong)Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(LightMoods)).NextInt64();
         int steady = 0, flicker = 0, dead = 0, red = 0, hostile = 0, strips = 0, unstyled = 0;
         foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space && f.Faction == Faction.None))
         {
@@ -156,7 +157,7 @@ public partial class PoiTest : Node
     void FactionRolls()
     {
         var families = _lib.Laid.Where(f => f.Site is { } s && _lib.Sites[s].Parts.Count > 0 && _lib.Sites[s].Parts[0].Kind == "grand" && f.Faction != Faction.None || f.Site?.StartsWith("faction_") == true).Distinct().ToList();
-        ulong fresh = (ulong)Random.Shared.NextInt64();
+        ulong fresh = (ulong)Rolls.Of(nameof(FactionRolls)).NextInt64();
         int rolls = 0, failed = 0;
         var why = new Dictionary<string, int>();
         foreach (FamilyDef f in families)
@@ -201,7 +202,7 @@ public partial class PoiTest : Node
     /// </summary>
     void CityLots()
     {
-        ulong fresh = (ulong)Random.Shared.NextInt64();
+        ulong fresh = (ulong)Rolls.Of(nameof(CityLots)).NextInt64();
         int rolls = 0, failed = 0, stray = 0, gates = 0;
         var why = new Dictionary<string, int>();
         var rng = new Rng(fresh);
@@ -253,7 +254,7 @@ public partial class PoiTest : Node
     /// <summary>A roof's angles are slopes: no family stacks cubes up a pitch, three courses or more, under the sky.</summary>
     void Roofs()
     {
-        ulong seed = (ulong)Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(Roofs)).NextInt64();
         var bad = new Dictionary<string, int>();
         foreach (FamilyDef f in _lib.Laid.Where(f => !f.Space))
             for (int v = 0; v < f.Variants.Count; v++)
@@ -289,7 +290,7 @@ public partial class PoiTest : Node
         var combos = new HashSet<string>();
         int rolls = 0, same = 0, plain = 0, falling = 0, lowHusks = 0, lows = 0, openFoul = 0, foul = 0;
         var fams = new HashSet<string>();
-        ulong baseSeed = (ulong)Random.Shared.NextInt64();
+        ulong baseSeed = (ulong)Rolls.Of(nameof(WorldLayers)).NextInt64();
         for (ulong i = 0; i < 2000; i++)
         {
             ulong seed = Hash.Of(baseSeed, i);
@@ -346,7 +347,7 @@ public partial class PoiTest : Node
     /// <summary>The merged drawing and collision of a large place are the same surfaces as the plain ones, in far fewer faces.</summary>
     void MergedFaces()
     {
-        ulong seed = (ulong)Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(MergedFaces)).NextInt64();
         foreach (string id in new[] { "sewage_works", "old_farm", "works_complex" })
         {
             FamilyDef f = _lib.Family(id);
@@ -386,7 +387,7 @@ public partial class PoiTest : Node
 
     void Occupancy()
     {
-        ulong seed = (ulong)Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(Occupancy)).NextInt64();
         FamilyDef sewage = _lib.Family("sewage_works"), hospital = _lib.Family("hospital");
         int bad = 0;
         string first = "";
@@ -451,7 +452,7 @@ public partial class PoiTest : Node
     {
         int plans = 0, places = 0, reasons = 0, spaced = 0, wet = 0, sewage = 0, downhill = 0, rails = 0, unDepot = 0, powers = 0, differ = 0, breaks = 0, same = 0;
         float wild = 0f;
-        ulong baseSeed = (ulong)Random.Shared.NextInt64();
+        ulong baseSeed = (ulong)Rolls.Of(nameof(Regions)).NextInt64();
         for (ulong i = 0; i < 24; i++)
         {
             ulong seed = Hash.Of(baseSeed, i);
@@ -1286,11 +1287,12 @@ public partial class PoiTest : Node
     {
         int places = 0, doors = 0, odd = 0, shut = 0;
         var notes = new List<string>();
-        ulong fresh = (ulong)Random.Shared.NextInt64();
+        Random rand = Rolls.Of(nameof(NoLocks));
+        ulong fresh = (ulong)rand.NextInt64();
         foreach (var f in Arch)
             for (int i = 0; i < 6; i++)
             {
-                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)Random.Shared.NextInt64(), Hash.Of(fresh, (ulong)i, Hash.Of(f.Id)));
+                var p = PoiFactory.Generate(_lib, f, i, Rarity.Rare, (PoiState)(i % 4), (ulong)rand.NextInt64(), Hash.Of(fresh, (ulong)i, Hash.Of(f.Id)));
                 places++;
                 var layout = p.Layout;
                 var reach = p.Nav().Reachable(layout.EntranceCell);
@@ -1729,7 +1731,7 @@ public partial class PoiTest : Node
         int spawns = 0, floating = 0, hovering = 0, trees = 0, missing = 0, faces = 0, wrongSize = 0, flatRoofs = 0, noDoor = 0, belowGround = 0, stands = 0;
         string first = "", faceFirst = "";
         void Note(string s) { if (first.Length == 0) first = " (first: " + s + ")"; }
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PlainRuins));
         foreach (var f in _lib.Laid.Where(f => f.Tags.Contains("flavour") && f.Id.StartsWith("flavour_")))
             foreach (var v in f.Variants)
                 foreach (TechLevel tech in Enum.GetValues<TechLevel>())

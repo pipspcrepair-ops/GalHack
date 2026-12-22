@@ -88,7 +88,7 @@ public partial class OcclusionTest : Node
     /// </summary>
     void Seams()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Seams));
         var s = new Structure(_cat);
         const int Lo = -9, Hi = 11;
         for (int x = Lo; x <= Hi; x++)

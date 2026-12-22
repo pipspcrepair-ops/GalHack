@@ -210,7 +210,7 @@ public partial class GenTest
         // Fresh worlds each run, enough of them that the share is the rule's, not one world's flip.
         int desertWorlds = 0, drier = 0, aridWorlds = 0, aridDrier = 0;
         double desertDry = 0, otherDry = 0;
-        ulong from = (ulong)Random.Shared.NextInt64(1, long.MaxValue / 16);
+        ulong from = (ulong)Rolls.Of(nameof(LandformPlacement)).NextInt64(1, long.MaxValue / 16);
         for (ulong seed = from; seed < from + 12000 && (desertWorlds < 40 || aridWorlds < 20); seed++)
         {
             PlanetSpec spec = RandomSpec(seed * 13 + 1, 16);

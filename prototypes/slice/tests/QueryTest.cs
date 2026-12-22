@@ -51,7 +51,7 @@ public partial class QueryTest : Node
     IEnumerator<int> _run;
     readonly Dictionary<string, string> _args = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(QueryTest));
     double _max;
 
     public override void _Ready()

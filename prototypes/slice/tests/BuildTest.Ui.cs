@@ -358,7 +358,7 @@ public partial class BuildTest
     /// <summary>The compass strip's items fade out at its ends: swept across each letter's edge, forward and back with jitter, opacity never jumps and nothing flips more than once per crossing.</summary>
     void CompassFadeSweep()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(CompassFadeSweep));
         float maxJump = 0; int worstFlips = 0;
         foreach (int letter in new[] { 0, 90, 180, 270 })
             foreach (int dir in new[] { 1, -1 })
@@ -420,7 +420,7 @@ public partial class BuildTest
         _game.Survivor.PlaceOutside((site + new Vector3(0f, 0.5f, 6f)).ToNumerics());
         foreach (int x in _drive.Wait(30)) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet;
-        float angle = (float)new Random().NextDouble() * Mathf.Tau;
+        float angle = (float)Rolls.Of(nameof(AlertChecks)).NextDouble() * Mathf.Tau;
         sim.SpawnTornado(feet + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 220f, feet);
         foreach (int x in _drive.Wait(6)) yield return x;
         Alerts.Shown? t = _game.Alerts.Hazards.FirstOrDefault(h => h.Sign == "tornado");

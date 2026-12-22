@@ -143,7 +143,7 @@ public partial class LandformFaunaTest : Node
         int nearer = 0, judged = 0;
         for (int w = 0; w < 10; w++)
         {
-            PlanetFauna f = w == 0 ? fauna : _gen.Generate((ulong)System.Random.Shared.NextInt64(), 0.3f, false, map.Model.Mix.Landforms);
+            PlanetFauna f = w == 0 ? fauna : _gen.Generate((ulong)Rolls.Of(nameof(ColoursFitTheGround)).NextInt64(), 0.3f, false, map.Model.Mix.Landforms);
             var homes = f.Species.SelectMany(s => s.Homes).Distinct().ToArray();
             foreach (Species s in f.Species)
             {
