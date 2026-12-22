@@ -37,11 +37,12 @@ public partial class ReplicatorTest : FocusScene
 
     Game.Game _game;
     Driver _drive;
-    string _said;
+    string _said, _shots;
     Sleeper A => _game.Local;
 
     protected override IEnumerable<int> Scenario()
     {
+        _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?.Substring(8); // (each replicator's prompt on screen, pictured)
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -103,6 +104,7 @@ public partial class ReplicatorTest : FocusScene
         double kg = _game.Zone.Data.Items.Item(Organic).MassKg, worth = _game.Zone.Data.Consumables[t.Makes].Food * A.Suit.Sim.Data.Vitals.Food.Max;
         double fuel = set.FuelLeft, wantKg = worth / t.NourishmentPerOrganic, wantFuel = worth * t.EnergyPerNourishment / t.EnergyPerFuelUnit;
         string prompt = _game.UsePrompt();
+        Save("prompt-survival.png");
         foreach (int x in ShiftE()) yield return x;
         double took = (10 - A.Pack[Organic]) * kg, burnt = fuel - set.FuelLeft;
         Check(t.Makes == "ration-paste" && prompt.Contains("Shift+E  Make ration paste") && A.Pack[t.Makes] == 1 && A.Pack.Storage.SpentOf(t.Makes) < 0.001
@@ -111,6 +113,11 @@ public partial class ReplicatorTest : FocusScene
         _game.Zone.Devices.Remove(set);
         set.QueueFree();
         A.Pack.Remove(Organic, A.Pack[Organic]);
+    }
+
+    void Save(string name)
+    {
+        if (_shots != null) GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
     }
 
     IEnumerable<int> ShiftE()
@@ -152,6 +159,7 @@ public partial class ReplicatorTest : FocusScene
             int own = Own();
             _said = "";
             string prompt = _game.UsePrompt();
+            if (make) Save($"prompt-{on}-{Both[which].Id}.png");
             foreach (int x in make ? ShiftE() : _drive.Tap(Key.E)) yield return x;
             p = new(prompt, _said, A.Suit.Vitals.Food, (stored - v.Storage.Count(Organic)) * kg, was - v.Power.ChargeMJ, own - Own());
         }

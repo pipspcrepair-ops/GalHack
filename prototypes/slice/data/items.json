@@ -133,7 +133,8 @@
     // The better tools are made from refined parts, in the survival and portable constructors.
     { "make": "mining-drill",  "count": 1, "from": { "iron-bar": 8, "copper-wire": 6, "circuit-board": 1 }, "seconds": 16, "tier": 0 },
     { "make": "plasma-drill",  "count": 1, "from": { "mining-drill": 1, "iron-plate": 4, "circuit-board": 3, "winding": 2 }, "seconds": 24, "tier": 1 },
-    { "make": "trail-ration",  "count": 1, "from": { "biomass": 2 },                                     "seconds": 3,  "tier": -1 },
+    // What the suit makes keeps well but costs the most biomass of any food made (Planning, 22 Dec, until the owner sets another).
+    { "make": "trail-ration",  "count": 1, "from": { "biomass": 8 },                                     "seconds": 3,  "tier": -1 },
     { "make": "patch-kit",     "count": 1, "from": { "biomass": 2, "silicon-ore": 1 },                   "seconds": 4,  "tier": -1 },
     { "make": "air-cell",      "count": 1, "from": { "biomass": 3 },                                     "seconds": 4,  "tier": -1 },
     // Weapons: low-tech in the survival constructor, mid in the small and portable ones, high in the large.
