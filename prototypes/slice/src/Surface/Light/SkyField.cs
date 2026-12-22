@@ -27,7 +27,6 @@ public sealed class SkyField
 
     /// <summary>1 where the column over a cell is open to the sky.</summary>
     readonly byte[] _sky = new byte[Count];
-    readonly TempOldFlood _old = new();
 
     /// <summary>Columns under something taller than the grid reaches: a mountain, a tower's upper floors.</summary>
     public readonly bool[] Roofed = new bool[SizeX * SizeZ];
@@ -60,17 +59,8 @@ public sealed class SkyField
                 _sky[i] = 1;
             }
         }
-        // TEMP timing
-        double[] ms = new double[4];
-        for (int go = 0; go < 2; go++)
-        {
-            long t = System.Diagnostics.Stopwatch.GetTimestamp(); double Lap() { long n = System.Diagnostics.Stopwatch.GetTimestamp(); double m = (n - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; t = n; return m; }
-            _old.Run(SizeX, SizeY, SizeZ, 1f, Solid, _sky); ms[0] = Lap();
-            _old.All(Open, Shown); ms[1] = Lap();
-            day.Run(SizeX, SizeY, SizeZ, 1f, Solid, _sky); ms[2] = Lap();
-            day.All(Open, Shown); ms[3] = Lap();
-        }
-        Godot.GD.Print($"TEMP flood: old {ms[0]:F1}+{ms[1]:F1} ms {_old.Reached} cells, new {ms[2]:F1}+{ms[3]:F1} ms {day.Reached} cells");
+        day.Run(SizeX, SizeY, SizeZ, 1f, Solid, _sky);
+        day.All(Open, Shown);
     }
 
     /// <summary>0 to 1 at a cell, the best of its neighbours if it is itself solid. Null outside the grid.</summary>

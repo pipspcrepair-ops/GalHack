@@ -22,7 +22,7 @@ public sealed class DayFlood
     /// <summary>How far daylight gets from an opening by the way round the walls, metres: it fades to nothing there, however wide the opening.</summary>
     public const float Reach = 26f;
     /// <summary>How much of what meets a face is cast back off it.</summary>
-    public const float Bounce = 0.25f;
+    public const float Bounce = 0.2f;
     /// <summary>How many times light is cast back off a face.</summary>
     public const int Bounces = 2;
     /// <summary>How bright the lit ground outside is against the sky: what shines up through an opening.</summary>
@@ -31,7 +31,15 @@ public sealed class DayFlood
     /// From light to what is shown, as an eye used to the dark sees it: light times <see cref="Gain"/>, to the power
     /// <see cref="Curve"/>, less the faintest <see cref="Black"/>. A doorway's light at its facing wall is a hundredth of the sky's.
     /// </summary>
-    public const float Gain = 5f, Curve = 0.45f, Black = 0.1f;
+    public const float Gain = 13f, Curve = 0.55f, Black = 0.07f;
+
+    /// <summary>
+    /// What a face takes from each of the four beside it, <see cref="Softenings"/> times over. In whole cells the light straight
+    /// ahead of an opening keeps to one row, so a doorway drew a bright stripe down the middle of its floor and ceiling; so
+    /// softened, the light falls off to the sides as it does in a real room.
+    /// </summary>
+    const float Soft = 0.2f;
+    const int Softenings = 2;
 
     /// <summary>The six ways a face can be met: +x, -x, +y, -y, +z, -z.</summary>
     public const int Ways = 6;
@@ -40,6 +48,8 @@ public sealed class DayFlood
 
     /// <summary>Six directions an eighth of the sphere (the last two lanes idle): each one's share along x, y and z of what it takes from the cell before it that way, and what it gives a face met that way.</summary>
     static readonly Vector256<float>[] From = new Vector256<float>[3], Gives = new Vector256<float>[3];
+    /// <summary>For each axis, <see cref="Soft"/> for the four ways across it and none for the two along it.</summary>
+    static readonly Vector256<float>[] Beside = new Vector256<float>[3];
     /// <summary>The curve's shown level (0 to 255) by a light's float bits, its power of two and the first six bits after.</summary>
     static readonly byte[] Level = new byte[256 << 6];
 
@@ -55,6 +65,9 @@ public sealed class DayFlood
             for (int d = 0; d < 6; d++)
                 (from[d], gives[d]) = (mu[axis][d] / (mu[0][d] + mu[1][d] + mu[2][d]), mu[axis][d] * 4f / 48f);
             (From[axis], Gives[axis]) = (Vector256.Create(from), Vector256.Create(gives));
+            var beside = new float[8];
+            for (int k = 0; k < Ways; k++) beside[k] = k / 2 == axis ? 0f : Soft;
+            Beside[axis] = Vector256.Create(beside);
         }
         for (int i = 0; i < Level.Length; i++)
         {
@@ -71,8 +84,10 @@ public sealed class DayFlood
     int _slots;
     /// <summary>A slot's six neighbours, slots or <see cref="Wall"/>, <see cref="Sky"/> or <see cref="Nothing"/>.</summary>
     int[] _next = new int[1024 * Ways];
+    /// <summary>Room past the last slot, for a slot's six are read and written eight at a time.</summary>
+    const int Spare = 8 - Ways;
     /// <summary>What meets a face each way in a slot, of the open sky's: all of it, this pass's and the last one's.</summary>
-    float[] _light = new float[1024 * Ways], _hit = new float[1024 * Ways], _met = new float[1024 * Ways];
+    float[] _light = new float[1024 * Ways + Spare], _hit = new float[1024 * Ways + Spare], _met = new float[1024 * Ways + Spare];
     /// <summary>A slot's levels, <see cref="_light"/> as shown.</summary>
     byte[] _travel = new byte[1024 * Ways];
     Vector256<float>[] _ray = new Vector256<float>[1024];
@@ -113,6 +128,7 @@ public sealed class DayFlood
             CastBack();
             for (int i = 0; i < n; i++) _light[i] += _met[i];
         }
+        for (int time = 0; time < Softenings; time++) Soften();
         Span<float> fade = stackalloc float[far + 1];
         for (int d = 0; d <= far; d++) { float t = d * cell / Reach; t = Math.Max(0f, 1f - t * t); fade[d] = t * t; }
         for (int s = 0; s < _slots; s++)
@@ -167,7 +183,7 @@ public sealed class DayFlood
         if (_cellOf.Length < found)
         {
             int n = _found.Length;
-            (_cellOf, _steps, _next, _light, _hit, _met) = (new int[n], new byte[n], new int[n * Ways], new float[n * Ways], new float[n * Ways], new float[n * Ways]);
+            (_cellOf, _steps, _next, _light, _hit, _met) = (new int[n], new byte[n], new int[n * Ways], new float[n * Ways + Spare], new float[n * Ways + Spare], new float[n * Ways + Spare]);
             (_travel, _ray, _cast) = (new byte[n * Ways], new Vector256<float>[n], new float[n]);
         }
         for (int i = 0; i < found; i++) _rowAt[_found[i] / _sx + 1]++;
@@ -261,6 +277,25 @@ public sealed class DayFlood
                 }
             }
         }
+    }
+
+    /// <summary>Evens each face's light with the faces beside it that look the same way, in open cells only: nothing goes through a wall.</summary>
+    void Soften()
+    {
+        ref float light = ref MemoryMarshal.GetArrayDataReference(_light), soft = ref MemoryMarshal.GetArrayDataReference(_met);
+        for (int s = 0; s < _slots; s++)
+        {
+            int at = s * Ways;
+            Vector256<float> here = Vector256.LoadUnsafe(ref light, (nuint)at), sum = here;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int a = _next[at + axis * 2], b = _next[at + axis * 2 + 1];
+                Vector256<float> more = (a >= 0 ? Vector256.LoadUnsafe(ref light, (nuint)(a * Ways)) : here) + (b >= 0 ? Vector256.LoadUnsafe(ref light, (nuint)(b * Ways)) : here);
+                sum += (more - here - here) * Beside[axis];
+            }
+            sum.StoreUnsafe(ref soft, (nuint)at); // (the two past its six are the next slot's, written after)
+        }
+        (_light, _met) = (_met, _light);
     }
 
     /// <summary>The rows of slots, layer by layer going up or down, and in each layer z going up or down.</summary>
