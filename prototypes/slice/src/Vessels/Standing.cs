@@ -13,8 +13,8 @@ namespace Slice.Vessels;
 /// <summary>
 /// How a structure stands on the ground, landed: the one rule for a craft set down whole (PLACE), a blueprint's ghost and the craft built
 /// from it. As low as lets every foot reach the ground under it, each telescoping leg out as far as its own ground is (the gear's rule,
-/// <see cref="LandingGear.Short"/>: a flown landing settles the same way), but never with any of its hull in the ground. A foot over ground
-/// too low for that hangs. Without legs it rests on its hull.
+/// <see cref="LandingGear.Short"/>: a flown landing settles the same way), down till its hull is on the ground where that comes first. A foot
+/// over ground lower than that hangs. Without legs it rests on its hull.
 /// </summary>
 public sealed class Standing
 {
@@ -49,7 +49,7 @@ public sealed class Standing
     /// <summary>The height its origin stands at over a spot, turned as <paramref name="basis"/> has it; negative infinity with no ground under it.</summary>
     public float Height(Grounds grounds, Basis basis, float x, float z)
     {
-        // No lower than this: its hull, and its pads' faces with their legs folded away, are out of the ground.
+        // No lower than this: its pads' faces, with their legs folded away, are out of the ground; without legs, its lowest layer.
         float least = float.NegativeInfinity;
         Span<float> face = stackalloc float[_legs.Length];
         for (int i = 0; i < _legs.Length; i++)
@@ -67,8 +67,7 @@ public sealed class Standing
         {
             Vector3 p = basis * local;
             if (!grounds.Solid(new Vector3(x + p.X, y + p.Y - Clear, z + p.Z))) continue;
-            least = MathF.Max(least, Over(grounds, p, x, z));
-            y = Reached(face, least);
+            y = MathF.Max(y, Over(grounds, p, x, z)); // (its hull stops it there, short of the feet it was coming down onto)
         }
         return y;
     }

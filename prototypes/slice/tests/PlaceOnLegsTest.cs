@@ -84,14 +84,20 @@ public partial class PlaceOnLegsTest : FocusScene
                 if (most > Stirs) stirred.Add($"{which}: {most:F2} m, at {fastest:F1} m/s");
                 if (legs && v.Stats?.CanLiftOff == true)
                 {
+                    var met = new List<string>(); // (what it touched on the way: a scratch is a fault only if the landing gave it)
+                    float trees = 0f; // (a crown it goes up through costs it by the trees' own rule, wherever it lands)
+                    void Met(ImpactInfo i) { if (i.Body != v.Body) return; if (i.Surface == GalHack.Physics.Surface.Flora) trees += i.Damage; met.Add($"{i.Surface}{(i.Other != null ? " " + i.Other.Label : "")} at {i.Speed:F1} m/s, {i.Damage:F4}, {v.Body.Position.Y - put.Y:F1} m up"); }
+                    Zone.Physics.Impact += Met;
                     foreach (int x in UpAndDown(v, put)) yield return x;
+                    Zone.Physics.Impact -= Met;
                     Stood after = Look(v);
+                    float harm = v.Body.Damage - trees;
                     float aside = new Vector2(v.Body.Position.X - put.X, v.Body.Position.Z - put.Z).Length();
                     bool still = v.Controller?.Frozen == true;
-                    GD.Print($"    (flown up and landed {aside:F1} m aside: {Said(after)}, at rest {still}, damage {v.Body.Damage:F1})");
+                    GD.Print($"    (flown up and landed {aside:F1} m aside: {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees; it met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
                     flown++;
-                    if (!still || Hangs(after) || after.Belly < -Sunk || MathF.Abs(after.Over - s.Over) > Apart || v.Body.Damage > 0f)
-                        landed.Add($"{which}: as placed {Said(s)}; landed {Said(after)}, at rest {still}, damage {v.Body.Damage:F1}");
+                    if (!still || Hangs(after) || after.Belly < -Sunk || MathF.Abs(after.Over - s.Over) > Apart || harm > 1e-5f)
+                        landed.Add($"{which}: as placed {Said(s)}; landed {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees, having met {(met.Count == 0 ? "nothing" : string.Join("; ", met))}");
                 }
                 if (_game.Survivor.Seated == v) _game.Survivor.StandUp();
                 _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X + 40f, at.Z) + Vector3.Up * 0.3f).ToNumerics());
@@ -104,7 +110,7 @@ public partial class PlaceOnLegsTest : FocusScene
         Check(hangs.Count == 0, $"a craft set down whole stands on its legs, every foot that can on its own ground ({stood} set down{All(hangs)})");
         Check(sunk.Count == 0, $"and none of its hull is in the ground ({stood} set down{All(sunk)})");
         Check(stirred.Count == 0, $"woken, it neither drops nor slides ({stood} set down{All(stirred)})");
-        Check(landed.Count == 0, $"flown up and landed on the same spot it stands as it was placed, every foot on its ground, unharmed ({flown} flown{All(landed)})");
+        Check(landed.Count == 0, $"flown up and landed on the same spot it stands as it was placed, every foot on its ground, unharmed by it ({flown} flown{All(landed)})");
     }
 
     static string All(List<string> l) => l.Count == 0 ? "" : $"; {l.Count} not: {string.Join("; ", l)}";
