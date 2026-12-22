@@ -15,7 +15,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// The open bay frigate's ramp, 6 m long and falling 3 m, its foot 0.4 m over the ground as the ship stands on its heavy landing gear
-/// (T7.39): the Rover driven at it goes up into the bay and back down, straight and aslant, slowly and at speed, nothing of it broken.
+/// (T7.39): the Rover driven at it goes up into the bay and back down, straight and aslant, slowly and at speed, nothing of it broken; and
+/// people get up it on foot, a sleeper and an NPC, where its foot is a step up and where a dip in the ground leaves it higher.
 ///
 /// The shortcuts, printed: the bay's floor and its ramp stand alone as a base, whole, over cleared flat ground; the Rover set down whole.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/RampTest.tscn   (-Window -Extra '--shots=dir': pictures of the climb)
@@ -61,6 +62,8 @@ public partial class RampTest : FocusScene
         float before = Enumerable.Range(-Half, 2 * Half + 1).Min(x => _game.Zone.Grounds.Top(site.X + x, site.Z - 7f));
         GD.Print($"  (set-up: the ramp's foot {foot - ground:F2} to {foot - before:F2} m over the ground before it, its floor {floor - ground:F2} m)");
 
+        foreach (int x in OnFoot(site, foot)) yield return x;
+        if (Arg("part") == "foot") yield break;
         foreach (var (name, throttle, aslant) in new[] { ("at full power", 1f, 0f), ("creeping", 0.25f, 0f), ("aslant", 0.5f, 20f) })
         {
             Vector3 from = new(site.X + (aslant > 0f ? -5f : 0f), 0f, site.Z - (throttle < 0.3f ? 16f : 26f));
@@ -115,6 +118,60 @@ public partial class RampTest : FocusScene
             _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X + 20f, site.Z - 10f) + Vector3.Up * 0.3f).ToNumerics());
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(10)) yield return x;
+        }
+    }
+
+    /// <summary>
+    /// A sleeper walks up from the ground with W held and nothing else: on the lane where the ramp's foot is lowest over the ground, then
+    /// on one with a dip a metre deep dug before it (there they may have to jump). An NPC's walk up it is T4.9's (root-fix-tasks.md).
+    /// </summary>
+    IEnumerable<int> OnFoot(Vector3 site, float foot)
+    {
+        var zone = _game.Zone;
+        float Gapped(float x) => foot - Enumerable.Range(0, 4).Select(k => zone.Grounds.Top(x, site.Z - Run - 0.7f - 0.3f * k)).Min();
+        float level = Enumerable.Range(-Half + 2, 2 * Half - 4).Select(x => site.X + x + 0.5f).MinBy(Gapped), dip = level > site.X ? level - 7f : level + 7f;
+        // STAGING: the dip dug, its floor a slab a metre under the ramp's foot (the ground comes out a whole metre cell at a time, so a hole alone
+        // is as deep under the foot as its cells happen to lie).
+        for (float down = 1.2f; down >= -0.8f && Gapped(dip) < 1.1f; down -= 0.4f)
+        {
+            foreach (float x in new[] { -1f, 0f, 1f })
+                zone.Edits.Dig(TerrainDigging.Terrain.Int3.Floor(new N.Vector3(dip + x, foot + down, site.Z - Run - 1.5f)), 1.2f);
+            foreach (int x in _drive.Wait(30)) yield return x;
+        }
+        float hole = Gapped(dip);
+        var slab = new Structure(zone.Data.Catalogue) { Name = "Dip", Mode = CoreMode.Base };
+        for (int x = -1; x <= 1; x++) for (int z = 0; z < 3; z++) slab.Set(new Int3(x, 0, z), Building.Make(slab, zone.Data.Catalogue.Type("iron-plated")));
+        slab.DirtyChunks.Clear();
+        Vessel floor = Vessel.SpawnBase(zone, slab, new N.Vector3(dip, foot - 1.5f, site.Z - Run - 3f), 0f);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        if (hole < 1f) throw new InvalidOperationException($"SET-UP MISS: the dip dug leaves the ramp's foot {hole:F2} m up, less than a metre");
+        GD.Print($"  (set-up: a dip dug under the ramp's foot, {hole:F2} m deep, and a slab laid in it a metre under the foot)");
+        foreach (var (lane, name) in new[] { (level, "on level ground"), (dip, "with a dip under its foot") })
+        {
+            float gap = lane == dip ? 1f : Gapped(lane);
+            Vector3 from = zone.Grounds.NaturalAt(lane, site.Z - Run - 10f), to = new(lane, 0f, site.Z + 6f);
+            bool jumped = false, up = false;
+            float stood = float.MaxValue, highest = float.MinValue;
+            for (int go = 0; go < (lane == dip ? 2 : 1) && !up; go++)
+            {
+                _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
+                foreach (int x in _drive.UntilSettled(20)) yield return x;
+                int t = 0;
+                jumped = go > 0;
+                foreach (int x in _drive.WalkStraight(to, 0.6f, 60 * 12))
+                {
+                    if (jumped) _game.Controls.Hold(Key.Space, t++ % 60 < 4 && _game.Survivor.WorldFeet.Z < site.Z - Run); // (held as long as a tap lasts: a jump goes by the key held, and held on it is the jetpack)
+                    Vector3 feet = _game.Survivor.WorldFeet;
+                    if (jumped && feet.Z > site.Z - Run - 2f && feet.Z < site.Z - Run + 0.5f) (stood, highest) = (MathF.Min(stood, feet.Y), MathF.Max(highest, feet.Y));
+                    yield return x;
+                }
+                _game.Controls.Hold(Key.Space, false);
+                foreach (int x in _drive.Wait(20)) yield return x;
+                up = _game.Survivor.WorldFeet.Z > site.Z + 5f && _game.Survivor.WorldFeet.Y > foot + Top - 0.2f;
+            }
+            if (jumped) GD.Print($"  (measured at the ramp's foot: the feet from {stood - foot:F2} to {highest - foot:F2} m against it, {highest - stood:F2} m of jump, {zone.Physics.GravityAt(_game.Survivor.Body).Length():F1} m/s² here)");
+            Check(up, $"a sleeper walks up the ramp into the bay {name}, its foot {gap:F2} m up{(jumped ? ", jumping at it" : "")} (at {_game.Survivor.WorldFeet - site:F1} from the ramp's top)");
+            foreach (int x in Shoot($"on-foot-{(lane == dip ? "dip" : "level")}", site)) yield return x;
         }
     }
 
