@@ -792,7 +792,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (22 Dec), asking about the wide frigate: "What playing are we using on the frigate? What playing options are there?" (read as "plating"); then, shown a mix as Planning's pick, combat on the whole outer hull, or iron: "1. Your played picks"
 - To Planning (22 Dec), shown what the wide frigate's searchlights light: "One of those front corner spotlights should be repositioned to the front sides, as right now they mostly overlap with other lights", then "And there's a big blind spots on the front. Sides", then "The lights should be rearranged for max covered and least overlap"
 - To Planning (22 Dec), on the wide frigate's searchlights, after asking for the most cover and the least overlap: "You'll want to have some lights upper forward, too, for space when approaching hulks."
-- To Planning (22 Dec), on what the wide frigate leaves unplated as decoration (read as "unplated"): "Some of your unplayed picks are quite bad, considering much of those have turrets on them."
+- To Planning (22 Dec), on what the wide frigate leaves unplated as decoration: "Some of your unplayed picks are quite bad, considering much of those have turrets on them.", then "Unplared picks", then "Unplated"
 - To Planning (22 Dec), told the wide frigate with full holds could not hover on a 2.2 g world: "Yes, add two lift thrusters at the back"
 - To Planning (22 Dec), on plating the wide frigate's raised parts that turrets stand on: "You could put plated blocks directly under the turrets, connected to the other plated blocks, rather than all of them"
 - To Planning (22 Dec), on the wide frigate's plating: "There shouldn't be any unplated blocks framing the bay force field"

@@ -199,14 +199,14 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
 | Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs |
 | **Weight and flight** | |
-| Weight was guessed three times (1,730, 2,933, then 3,633 t empty) before each block was given its real plating | Settle the plating early, and weigh block by block before judging lift |
+| Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
 | Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
 | Braking was about an eighth of forward thrust: nearly 4 km to stop in space. Left as it is, since the outline was settled and no bigger thruster fitted | Leave room in the bow for braking thrusters before the outline is shown |
 | Lift sat over 4 m ahead of the centre of mass | Weigh again after every change to plating, cargo or devices, and check the gyros can hold what's left |
 | Thrusters stood exposed (owner, on the four-stall ship) | At least 1 m of blocks round each, only the nozzle open |
 | **Guns and turrets** | |
 | Fixed guns set back in the hull could be blocked by it | A clear line, with spread and 1 m round it (section 5) |
-| Turrets were checked with the middle of their aim only; a stray shot could still hit another gun (owner asked for no gun in another's line of fire from any angle) | Sweep every turret through its whole turn and tilt, spread included, against every gun and turret. The game holds fire for spread once T7.55 is built |
+| Turrets were checked with the middle of their aim only; a stray shot could still pass through another gun, which will do harm once T7.55 makes our own blocks stop shots (owner asked for no gun in another's line of fire from any angle) | Sweep every turret through its whole turn and tilt, spread included, against every gun and turret. The game holds fire for spread once T7.55 is built |
 | Three turrets lost too much of their view to the ship's own shape | Map each turret's cover while the outline can still change |
 | **Plating** | |
 | Decoration was going to be plated like the hull (owner) | Leave what only decorates as bare base block |
@@ -215,7 +215,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | **To test it** | Take every bare block away in the script: each turret and device is still joined to the hull, and every force field still seals |
 | **Searchlights** | |
 | The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
-| All were aimed for landing, none for space (owner) | Some high at the front, ahead and up, for nearing hulks |
+| None was placed high or aimed up for nearing hulks (owner) | Some high at the front, ahead and up, for nearing hulks |
 | Ramp lamps "failed" a rule that no light may fall on our own hull | The rule is about wasted light; lighting our own ramp and door is their job |
 | **Pictures** | |
 | The plating picture was passed with turrets plainly standing on bare parts | Look at the picture against this list, not only at the figures |
