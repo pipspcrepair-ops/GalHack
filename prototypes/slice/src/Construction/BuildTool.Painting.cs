@@ -134,7 +134,7 @@ public sealed partial class BuildTool
         }
         if (found != null) return found;
         if (!HasTarget || TargetVessel == null || !TargetVessel.Structure.TryGetBlock(TargetCell, out _, out Block b)) return null;
-        return (TargetVessel, null, TargetCell, Building.SideOf(TargetVessel.Structure, TargetCell, _aimNormal), TargetVessel.Structure.TypeOf(b).Name);
+        return (TargetVessel, null, TargetCell, Dirs.Closest(_aimNormal), TargetVessel.Structure.TypeOf(b).Name);
     }
 
     // ---- The tile table ---------------------------------------------------------------------
