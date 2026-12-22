@@ -24,8 +24,8 @@ namespace Slice.Tests;
 ///   crate against a craft landed there. Each sleeps throughout and moves under 1 mm.
 /// - Three crates stacked at 5 g, the most any world has: they come to rest and stay there.
 /// - A sleeping pile wakes at once when one of it is struck, pushed over its friction or dug under, all of it, and nothing that
-///   doesn't touch it; a push too weak to wake a thing doesn't keep one awake; what lies on or against a landed craft wakes as it lifts off.
-/// - Not in a plain run: <c>--part=yard</c>, what sixty loose things cost a tick while they settle and once they sleep (printed).
+///   doesn't touch it; what lies on a landed craft wakes as it lifts off. (Wind on a thing at rest: WindTest, LooseTest.)
+/// - Sixty loose things in ten piles all sleep; what they cost a tick, while they settle and once they sleep, is printed.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/RestTest.tscn [-Extra '--part=alone|stack|wake|yard','--ticks=36000','--shots=DIR']
 /// (--shots with -Window saves each group as it lies, what has moved over a millimetre drawn in red where it lay.)
@@ -210,8 +210,8 @@ public partial class RestTest : FocusScene
         string part = Arg("part") ?? "all";
         if (part is "all" or "alone") foreach (int x in Alone(int.Parse(Arg("ticks") ?? "36000"))) yield return x;
         if (part is "all" or "stack") foreach (int x in Stacks()) yield return x;
+        if (part is "all" or "yard") foreach (int x in Yard()) yield return x;
         if (part is "all" or "wake") foreach (int x in Wakes()) yield return x;
-        if (part is "yard") foreach (int x in Yard()) yield return x;
     }
 
     /// <summary>The world playing, calm; a deck 41 by 29 m on flat ground, with a Skiff landed on it and the sleeper at its corner.</summary>
@@ -335,7 +335,7 @@ public partial class RestTest : FocusScene
 
         // On the world's own ground, clear of the deck: a second Skiff landed with a crate against it, and three crates in a heap.
         Vector3 ground = default;
-        foreach (int x in BareGround(10f, at => ground = at)) yield return x;
+        foreach (int x in BareGround(at => ground = at)) yield return x;
         Vessel parked = null;
         foreach (int x in OnItsHull(ground, v => parked = v)) yield return x;
         grounded(parked);
@@ -360,25 +360,30 @@ public partial class RestTest : FocusScene
     }
 
     /// <summary>
-    /// A flat place off the deck, cleared, on ground that is solid: only the ground near the sleeper is, so they stand at that edge of the
-    /// deck, and it is waited for by the clock (workers build it).
+    /// A place on the ground off the deck, cleared, flat or as near it as there is by the deck, and solid: only the ground near the sleeper
+    /// is, so they stand at that edge of the deck, and it is waited for by the clock (workers build it).
     /// </summary>
-    IEnumerable<int> BareGround(float span, Action<Vector3> found)
+    IEnumerable<int> BareGround(Action<Vector3> found)
     {
         int first = Rolled.Next(2);
-        for (int k = 0; k < 4; k++)
+        string why = "";
+        for (int k = 0; k < 6; k++)
         {
-            Vector3 at = Play.FlatSpot(Floor, 34f, (first + k) % 2 == 0 ? MathF.PI / 2f : -MathF.PI / 2f, span: k < 2 ? span : span * 0.7f);
-            Play.Game.Survivor.PlaceOutside((Floor + new Vector3(0f, 0.05f, at.Z > Floor.Z ? 12.5f : -12.5f)).ToNumerics());
+            // The flattest far or near; then the nearest that rises no more than 1.2 m, then 2.4, across it.
+            var (span, spread) = k < 2 ? (10f, 0.35f) : k < 4 ? (7f, 1.2f) : (7f, 2.4f);
+            Vector3 at = Play.FlatSpot(Floor, 34f, (first + k) % 2 == 0 ? MathF.PI / 2f : -MathF.PI / 2f, spread, span: span);
+            Vector3 stand = Floor + new Vector3(0f, 0.05f, at.Z > Floor.Z ? 12.5f : -12.5f);
+            float off = new Vector2(at.X - stand.X, at.Z - stand.Z).Length();
+            Play.Game.Survivor.PlaceOutside(stand.ToNumerics());
             var clock = Stopwatch.StartNew();
-            while (clock.Elapsed.TotalSeconds < 20 && !Zone.Streamer.CollisionAround(at, 1)) yield return 0;
-            if (!Zone.Streamer.CollisionAround(at, 1)) continue;
-            GD.Print($"  (set-up: a place on the ground at {at}, {(at - Floor).Length():F0} m from the deck's middle, {Playthrough.Clearing(Zone, at, span + 4f)} trees and boulders felled there)");
+            while (off < 45f && clock.Elapsed.TotalSeconds < 20 && !Zone.Streamer.CollisionAround(at, 1)) yield return 0;
+            if (off >= 45f || !Zone.Streamer.CollisionAround(at, 1)) { why += $" {off:F0} m"; continue; }
+            GD.Print($"  (set-up: a place on the ground at {at}, {off:F0} m from the sleeper, {Playthrough.Clearing(Zone, at, 14f)} trees and boulders felled there)");
             foreach (int x in Play.Drive.Wait(30)) yield return x;
             found(at);
             yield break;
         }
-        throw new InvalidOperationException("SET-UP MISS: no flat, solid ground by the deck in four tries");
+        throw new InvalidOperationException($"SET-UP MISS: no solid, fairly flat ground by the deck in six tries (from the sleeper:{why})");
     }
 
     /// <summary>The height a box's middle stands at with its foot clear of the ground's highest point under it.</summary>
@@ -518,48 +523,37 @@ public partial class RestTest : FocusScene
         foreach (int x in Shot("pushed", pile)) yield return x;
         Clear(both);
 
-        // A push too weak to wake a thing: 5 mm/s2, on every tick, from before it is set down.
-        Thing light = Loose("a crate in a breath of air", 100f, Crate, Flat(Floor + new Vector3(-8f, 0.41f, 0f)));
-        (push.On, push.Force) = (light.Body, new N.Vector3(0.005f * 100f, 0f, 0f));
-        foreach (int x in UntilAsleep(new[] { light }, 5f, i => rest = i)) yield return x;
-        light.Start();
-        Watched = new() { light };
-        for (int i = 0; i < Ticks(10f); i++) yield return 0;
-        Watched = null;
-        Check(rest >= 0 && light.Slept == light.Ticks && light.Far < Still, $"a steady push too weak to wake a crate doesn't keep one awake: it goes to sleep under it ({Seconds(rest)}) and stays so ({light.Said})");
-        push.On = null;
-        Clear(new[] { light });
-
         foreach (int x in Dug()) yield return x;
         Zone.Physics.ForceProviders.Remove(push);
         foreach (int x in LiftOff()) yield return x;
     }
 
     /// <summary>
-    /// On the world's own ground: a crate at each end of a five-metre beam laid on both, and one more on its far end. The ground is dug
-    /// away under the near crate; the far two stand past what a dig wakes by itself, and wake by what they touch.
+    /// On the world's own ground: a crate at each end of a seven-metre beam laid on both, and one more on its far end. The ground is dug
+    /// away under the near crate; the far two stand past what a dig wakes by itself (under 6 m from it), and wake by what they touch.
     /// </summary>
     IEnumerable<int> Dug()
     {
         Vector3 ground = default;
-        foreach (int x in BareGround(8f, at => ground = at)) yield return x;
+        foreach (int x in BareGround(at => ground = at)) yield return x;
         // Laid along the levelest way over it.
         float turn = Enumerable.Range(0, 8).Select(k => k * MathF.PI / 8f).MinBy(a => MathF.Abs(Rise(ground, a)));
         var along = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
-        Transform3D a = Flat(ground - along * 2.2f, -turn), b = Flat(ground + along * 2.2f, -turn);
+        Transform3D a = Flat(ground - along * 3.2f, -turn), b = Flat(ground + along * 3.2f, -turn);
         a.Origin.Y = OnGround(a, 0.4f);
         b.Origin.Y = OnGround(b, 0.4f);
         Thing near = Loose("the crate dug under", 100f, Crate, a), far = Loose("the far crate", 100f, Crate, b);
         Vector3 way = (b.Origin - a.Origin).Normalized(), up = way.Cross(along.Cross(Vector3.Up)).Normalized();
         if (up.Y < 0f) up = -up;
-        var beam = new BoxShape3D { Size = new Vector3(5f, 0.2f, 0.4f) };
+        var beam = new BoxShape3D { Size = new Vector3(7f, 0.2f, 0.4f) };
         var lies = new Transform3D(new Basis(way, up, way.Cross(up)), (a.Origin + b.Origin) / 2f + up * 0.51f);
         Thing plank = Loose("the beam", 120f, beam, lies, new Color("2a9d8f"));
         Thing top = Loose("the crate on its far end", 100f, Crate, Flat(b.Origin + up * 1.02f, -turn));
         var things = new List<Thing> { near, plank, far, top };
         int rest = -1;
         foreach (int x in UntilAsleep(things, 20f, i => rest = i)) yield return x;
-        bool lay = LiesOn(plank, near.Node) && LiesOn(plank, far.Node) && LiesOn(top, plank.Node);
+        float off = (far.At - near.At).Length();
+        bool lay = off > 6f && LiesOn(plank, near.Node) && LiesOn(plank, far.Node) && LiesOn(top, plank.Node);
         foreach (int x in Shot("before-the-dig", things)) yield return x;
         Vector3 was = near.At;
         var cell = new TerrainDigging.Terrain.Int3(Mathf.FloorToInt(near.At.X), Mathf.FloorToInt(near.At.Y - 1.4f), Mathf.FloorToInt(near.At.Z));
@@ -568,7 +562,7 @@ public partial class RestTest : FocusScene
         foreach (int x in FirstAwake(things, Ticks(4f), first)) yield return x;
         float fell = was.Y - near.At.Y;
         foreach (int x in Shot("dug-under", things)) yield return x;
-        Check(rest >= 0 && lay && dug > 0, $"two crates, a beam on both and a crate on its far end come to rest on the ground and sleep ({Seconds(rest)}, lying so {lay}); {dug} cells dug from under the near one");
+        Check(rest >= 0 && lay && dug > 0, $"two crates, a beam on both and a crate on its far end come to rest on the ground and sleep ({Seconds(rest)}, lying so {lay}, {off:F1} m between the crates); {dug} cells dug from under the near one");
         Check(first[0] == 1 && first.All(f => f is 1 or 2), $"dug under, the near crate wakes in that very step, and the rest with it or in the next (steps: {string.Join(" ", first)})");
         Check(fell > 0.3f, $"and it falls ({fell:F2} m)");
         Clear(things);
@@ -577,7 +571,7 @@ public partial class RestTest : FocusScene
 
     float Rise(Vector3 at, float turn)
     {
-        var along = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * 2.2f;
+        var along = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * 3.2f;
         return Zone.Grounds.Natural(at.X + along.X, at.Z + along.Z) - Zone.Grounds.Natural(at.X - along.X, at.Z - along.Z);
     }
 
@@ -585,6 +579,8 @@ public partial class RestTest : FocusScene
     IEnumerable<int> LiftOff()
     {
         Zone.Remove(Craft);
+        float own = Gravity;
+        Zone.Physics.Zone.Strength = MathF.Min(own, Units.StandardGravity); // (no scout flies on a world of 5 g)
         yield return 0;
         foreach (int x in LandOnDeck(TestRows.Scout(Play.Game))) yield return x;
         // The crate let down where the hull's top is level under it.
@@ -626,6 +622,7 @@ public partial class RestTest : FocusScene
         Check(moved >= 0 && woke >= 0 && woke - moved is 0 or 1 && (crate.At - from).Length() > 0.1f,
             $"the craft lifts off: the crate wakes in the step that moves it ({woke - moved} ticks after; the craft first moved on tick {moved}) and goes with it ({(crate.At - from).Length():F2} m, the craft {(Craft.Body.Position - was).Length():F2} m)");
         Clear(on);
+        Zone.Physics.Zone.Strength = own;
     }
 
     // ---- What a yard costs --------------------------------------------------------------------
@@ -657,6 +654,7 @@ public partial class RestTest : FocusScene
             Name = "First", ProcessPriority = int.MinValue,
             Frame = () => { if (_seen) return; (_seen, _step) = (true, Stopwatch.GetTimestamp()); _stepMs = (_step - _scripts) * 1000.0 / Stopwatch.Frequency; },
         });
+        int least = int.MaxValue;
         for (int round = 0; round < 3; round++)
         {
             foreach (int x in Play.Drive.Wait(120)) yield return x;
@@ -669,12 +667,13 @@ public partial class RestTest : FocusScene
             for (int i = 0; i < ticks; i++)
             {
                 foreach (int x in Timed(1, later, laterOurs)) yield return x;
-                asleep += yard.Count(t => t.Node.Sleeping);
+                int now = yard.Count(t => t.Node.Sleeping);
+                (asleep, least) = (asleep + now, Math.Min(least, now));
             }
             GD.Print($"  round {round + 1}: none there: engine {Two(none)}, ours {Two(noneOurs)}; {yard.Count} let go, their first 10 s: engine {Two(settling)}, ours {Two(settlingOurs)}; the next 10 s: engine {Two(later)}, ours {Two(laterOurs)}, {(float)asleep / ticks:F1} of {yard.Count} asleep");
             Clear(yard);
         }
-        Check(All.Count == 0, "the yard's three rounds ran (its figures are printed, not judged)");
+        Check(least == 60, $"sixty loose things in ten piles, ten seconds after they were let go, sleep and stay asleep (the fewest on any tick of ten seconds, in three rounds: {least})");
     }
 
     // ---- Pictures -----------------------------------------------------------------------------
