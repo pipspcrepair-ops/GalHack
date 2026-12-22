@@ -101,7 +101,7 @@ public partial class RoomAirTest : FocusScene
         text.Append("block 3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 2 container-t1\nblock 2 1 3 life-support-t1\n");
         Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"set-up: the sealed room's blueprint: {string.Join("; ", errors)}");
-        Vector3 site = ClimateTest.OpenGround(_game, near);
+        Vector3 site = new Playthrough(_game).FlatSpot(near, 0f, span: 7f);
         Vessel room = Vessel.SpawnBase(Z, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         room.Storage.Add("biofuel", 40); // its generator's fuel, in its storage
         GD.Print($"  (set-up: a sealed room with life support set down at {site})");
@@ -194,7 +194,7 @@ public partial class RoomAirTest : FocusScene
         text.Append("block -3 1 3 core\nblock -3 1 -3 generator-t1\nblock -3 1 0 container-t1\nblock -1 1 3 life-support-t1\n");
         Structure s = Blueprint.Load(text.ToString(), Z.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"set-up: the two rooms' blueprint: {string.Join("; ", errors)}");
-        Vector3 site = ClimateTest.OpenGround(_game, outside + new Vector3(0f, 0f, 30f));
+        Vector3 site = new Playthrough(_game).FlatSpot(outside + new Vector3(0f, 0f, 30f), 0f, span: 7f);
         Vessel v = Vessel.SpawnBase(Z, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         v.Storage.Add("biofuel", 40);
         GalHack.Structures.BlockType unit = Z.Data.Catalogue.Type("life-support-t1");

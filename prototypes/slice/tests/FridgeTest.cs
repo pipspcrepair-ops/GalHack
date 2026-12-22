@@ -69,7 +69,7 @@ public partial class FridgeTest : FocusScene
         }
         Check(own, $"refrigeration and the counter fridge are built from items of their own at their bills, unlocked after the galley replicator, each holding its own things and keeping them cold ({string.Join("; ", seen)})");
 
-        Vector3 open = ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f));
+        Vector3 open = new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f);
         foreach (CoreMode mode in new[] { CoreMode.Base, CoreMode.Flight })
         {
             Vessel v = Galley(mode, open);

@@ -44,13 +44,16 @@ public partial class PowerTest
 
         // Up over the cap with it, seated: it crosses into orbit.
         for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;
+        var watch = new ClimbStall(_game, v);
         for (int i = 0; i < 60 * 30 && !_game.InOrbit; i++)
         {
             v.Body.Position = v.Body.Position with { Y = _game.Zone.Physics.Zone.Ceiling + 1f };
             v.Body.Velocity = N.Vector3.Zero;
             v.Binding.Teleport();
+            watch.Tick();
             yield return 0;
         }
+        if (!_game.InOrbit) foreach (int x in watch.End()) yield return x;
         Check(_game.InOrbit && v.Zone == _game.Orbit, $"the cabin is in orbit ({_game.Zone.Name}; seated {_game.Survivor.Seated?.Name}, {v.Structure.Mode}, flight {v.Flight != null}, orbit ready {_game.Spaceflight.Orbit?.Ready}, {v.Body.Position.Y:F0} m)");
         if (!_game.InOrbit) yield break;
         _game.Survivor.StandUp();

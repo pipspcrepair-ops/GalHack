@@ -56,9 +56,15 @@ public static class Checks
     /// </summary>
     static void Picture(int n)
     {
-        if (n > 6 || FailShots is not { } to || OS.GetThreadCallerId() != OS.GetMainThreadId() || Engine.GetMainLoop() is not SceneTree { Root: { } view }) return;
-        view.GetTexture().GetImage().SavePng($"{to}/fail-{n}.png");
-        GD.Print($"  (picture: {to}/fail-{n}.png)");
+        if (n <= 6) Shot($"fail-{n}");
+    }
+
+    /// <summary>What the screen shows now, saved as <paramref name="name"/>.png beside the failures' pictures (<see cref="FailShots"/>); nothing in a run without a window.</summary>
+    public static void Shot(string name)
+    {
+        if (FailShots is not { } to || OS.GetThreadCallerId() != OS.GetMainThreadId() || Engine.GetMainLoop() is not SceneTree { Root: { } view }) return;
+        view.GetTexture().GetImage().SavePng($"{to}/{name}.png");
+        GD.Print($"  (picture: {to}/{name}.png)");
     }
 
     static readonly HashSet<string> Heard = new();

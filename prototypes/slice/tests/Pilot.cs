@@ -48,11 +48,13 @@ public sealed class Pilot
     /// <summary>
     /// SETUP SHORTCUT (printed): the Skiff's parts handed over and the tech tree opened; then its
     /// blueprint set down on flat ground near the start and built block by block, by hand, and fuel
-    /// put in its storage. Null if the projector set nothing down.
+    /// put in its storage. Null if the projector set nothing down. The trees round the pad are left as they stand: what the projector
+    /// does about them is the game's. <paramref name="pads"/>: the pads to try, in turn, where the ground isn't any flat spot's.
     /// </summary>
-    public IEnumerable<int> BuildSkiff(Action<Vessel> built)
+    public IEnumerable<int> BuildSkiff(Action<Vessel> built, IReadOnlyList<Vector3> pads = null)
     {
-        foreach (int x in new Playthrough(_game).MakeTool()) yield return x; // you wake empty-handed: the tool is made first
+        if (_game.Pack["sleeper-tool"] == 0)
+            foreach (int x in new Playthrough(_game).MakeTool()) yield return x; // you wake empty-handed: the tool is made first
         foreach (var (item, n) in _game.Builder.TotalCost(_game.StarterPlan)) _game.Pack.Add(item, n);
         _game.Progress.AllOpen = true;
         GD.Print("  (setup: handed over the Skiff's parts and opened the tech tree)");
@@ -60,9 +62,9 @@ public sealed class Pilot
         Vector3 pad = default;
         Vessel skiff = null;
         // A walk the ground blocks (a wall, a gully) leaves you too far off, so a few pads farther out are tried.
-        for (int attempt = 0; attempt < 3 && skiff == null; attempt++)
+        for (int attempt = 0; attempt < (pads?.Count ?? 3) && skiff == null; attempt++)
         {
-            pad = new Playthrough(_game).FlatSpot(_game.Start, 18f + attempt * 14f, span: 10f); // room for you to stand off it and see it
+            pad = pads?[attempt] ?? new Playthrough(_game).FlatSpot(_game.Start, 18f + attempt * 14f, span: 10f); // room for you to stand off it and see it
             Vector3 stand = pad + (pad - _game.Start).Normalized() * 7f;
             foreach (int x in _drive.WalkTo(new Vector3(stand.X, 0, stand.Z), 1.5f)) yield return x;
             foreach (int x in _drive.LookAt(pad, 6)) yield return x;

@@ -63,8 +63,8 @@ public partial class InventoryHandsTest : FocusScene
         foreach (int x in WildlifeHere(_game)) yield return x;
         Creature c = SpawnNear(w, prey, _game.Survivor.WorldFeet, 5f);
         if (c == null) { Fail($"a {prey.CommonName} set down 5 m from the sleeper ({w.Sim.InBaseZone(w.PatchLocal(_game.Survivor.WorldFeet))} in a no-spawn zone)"); yield break; }
-        GD.Print($"  (set-up: a {prey.CommonName} set down 5 m ahead, held still; {prey.Stats.MaxHealth:F0} health)");
         foreach (int x in Drive.Wait(10)) yield return x;
+        GD.Print($"  (set-up: a {prey.CommonName} set down 5 m off, held still, its middle {_game.Survivor.WorldEye().DistanceTo(w.FromPatch(c.Rig.BoundsCenter)):F1} m from the eye; {prey.Stats.MaxHealth:F0} health)");
         double xp = _game.Progress.State.Xp;
         for (int shot = 0; shot < 30 && !c.Dead; shot++)
             foreach (int x in Play.ShootAt(() => w.FromPatch(c.Rig.BoundsCenter))) yield return x;

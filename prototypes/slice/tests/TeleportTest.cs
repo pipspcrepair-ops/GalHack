@@ -218,7 +218,7 @@ public partial class TeleportTest : FocusScene
         for (int x = -4; x <= 4; x++)
             if ((y == 0 || y == 4 || Math.Abs(x) == 4 || Math.Abs(z) == 4) && !(z == 4 && x is 0 or 1 && y is >= 1 and <= 3)) text.Append($"block {x} {y} {z} iron-plated\n");
         text.Append($"block {InWall.X} {InWall.Y} {InWall.Z} teleporter\nblock 3 1 3 core\nblock -3 1 3 capacitor-t1\nblock -2 3 3 light\n");
-        Vessel v = Vessel.SpawnBase(_game.Zone, Load(text.ToString()), (ClimateTest.OpenGround(_game, near) + Vector3.Up * 4f).ToNumerics(), 0f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, Load(text.ToString()), (new Playthrough(_game).FlatSpot(near, 0f, span: 7f) + Vector3.Up * 4f).ToNumerics(), 0f);
         v.SwitchBlocks(t => t.IsLight, false); // on for the shots alone: its draw stays out of the banks' checks
         return Charged(v);
     }
