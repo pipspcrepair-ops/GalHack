@@ -259,7 +259,10 @@ public partial class SurfaceZone : Node3D
     /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
     /// world's air, in this same call.)
     /// </summary>
-    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => SpaceStandIn != null ? (SpaceStandIn(new SurvivalVitals.Model.Pos(at.X, at.Y, at.Z), 0).OxygenPercent, Toxic) : (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
+
+    /// <summary>How much of the world's air there is at a point, 0 none (space, an airless world, over the air's ceiling) to 1 a normal world's at sea level: <see cref="AirAt"/> against its figure.</summary>
+    public float AirShareAt(Vector3 at) => Oxygen > 0 ? (float)Math.Clamp(AirAt(at).Oxygen / Oxygen, 0, 1) : 0f;
 
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
     public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
