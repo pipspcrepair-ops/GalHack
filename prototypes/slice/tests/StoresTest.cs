@@ -42,7 +42,7 @@ public partial class StoresTest : FocusScene
     {
         string settings = Path.Combine(OS.GetUserDataDir(), "stores-test.cfg");
         if (File.Exists(settings)) File.Delete(settings);
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World, SettingsPath = settings };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = World.WithNeighbour().FirstOrDefault() ?? throw new InvalidOperationException("SET-UP MISS: no start with a star in the fold drive's reach"), SettingsPath = settings };
         AddChild(_game);
         _drive = new Driver(_game);
         _play = new Playthrough(_game);
@@ -223,7 +223,7 @@ public partial class StoresTest : FocusScene
     {
         _game.Mode = GameMode.Survival;
         GD.Print($"  (its lift {v.Stats?.LiftMargin:F0} kN over its weight, stocked: {v.Storage.UsedSu:F0} SU, {v.Storage.MassKg:F0} kg aboard)");
-        string fuel = v.Storage.Contents.Select(c => c.Key).First(id => Data.Items.Item(id).FuelUnits > 0), cell = Data.Power.Drives[Spaceflight.WarpDrive].Item, crystal = Data.Power.Drives[Spaceflight.FoldDrive].Item;
+        string fuel = v.Storage.Contents.Select(c => c.Key).FirstOrDefault(id => Data.Items.Item(id).FuelUnits > 0) ?? Data.Power.Fuels[0].Id, cell = Data.Power.Drives[Spaceflight.WarpDrive].Item, crystal = Data.Power.Drives[Spaceflight.FoldDrive].Item;
         int had = v.Storage[fuel];
         double bank = v.Power.ChargeMJ;
         for (int t = 0; t < 60 * 180 && v.Power.ChargeMJ < 0.95 * v.Power.CapacityMJ; t++) yield return 0;
@@ -241,8 +241,10 @@ public partial class StoresTest : FocusScene
         int burnt = cells - v.Storage[cell];
         Check(refused == null && flight.Jumping.Now == Jump.Stage.Done && burnt == route.Cells && burnt > 0, $"it warps {route.Au:F1} AU to {to.Name} on the cells it came with ({refused ?? "no refusal"}; {burnt} of {cells} burnt, {route.Cells} due)");
         int star = flight.Stars.Galaxy.Neighbours(flight.StarHere, (float)v.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next()).First(), due = flight.CrystalTo(star);
-        foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
+        flight.Target = JumpTarget.ToStar(star);
+        refused = flight.FoldTo(star);
+        if (refused == null) foreach (int x in _drive.Harness.UntilJumped()) yield return x;
         burnt = crystals - v.Storage[crystal];
-        Check(flight.StarHere == star && burnt == due && burnt > 0, $"it folds to another star on the crystal it came with ({burnt} of {crystals} burnt, {due} due)");
+        Check(flight.StarHere == star && burnt == due && burnt > 0, $"it folds to another star on the crystal it came with ({refused ?? "no refusal"}; {burnt} of {crystals} burnt, {due} due)");
     }
 }
