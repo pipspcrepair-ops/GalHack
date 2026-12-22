@@ -787,3 +787,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (22 Dec), asked whether any searchlights should turn or fixed ones are enough: "Fixed is fine, I didn't realise we had any that turn"
 - On searchlights and turrets (22 Dec): "Should we have a spotlight that can be controlled by a sleeper in a command chair with camera view?", then "Well, if we have gunners, wouldn't it be the same principle with their own camera view per turret??"; offered turret views with a turning searchlight built on them, turret views only, or not now: "1"
 - On the eight-lamp limit (22 Dec), of the designer designing round it: "Is this required? But if a limitation isn't it??"
+- To the designer (22 Dec), on the wide frigate's searchlights: "Are the spotlights facing in directiona that make sense?", then "Yeah, we want to be able to light up the area in front of us"
