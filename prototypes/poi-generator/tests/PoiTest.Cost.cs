@@ -30,7 +30,7 @@ public partial class PoiTest
     void PlaceCost()
     {
         var mats = new BlockMaterials();
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PlaceCost));
         var rows = new List<(string Id, double Area, List<double> Build, List<double> Mesh)>();
         var layouts = new List<double>();
         bool warm = false;

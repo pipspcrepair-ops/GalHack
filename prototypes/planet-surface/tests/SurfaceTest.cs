@@ -1042,7 +1042,7 @@ public partial class SurfaceTest : Node
         // On a fresh wooded world (a world grows woods only where its facts do, wet enough with life), then back to the world before.
         PlanetSpec back = _choice;
         if (back == null) return;
-        var (wooded, context) = Wooded(new Random());
+        var (wooded, context) = Wooded(Rolls.Of(nameof(Solids)));
         _main.SpawnOverride = null;
         _main.Arrive(wooded, () => PlanetWorld.Build(wooded, Main.Catalog, context));
         if (!await Until(() => _main.IsReady, 90)) { Fail($"landing on {wooded} did not finish (pending {_main.Streamer.Pending})"); return; }
@@ -1678,7 +1678,7 @@ public partial class SurfaceTest : Node
     /// </summary>
     void FrontChecks(WeatherData data)
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(FrontChecks));
         int formed = 0, reached = 0, seamless = 0, probes = 0, cellsOnEdge = 0, cells = 0;
         float worstAlign = 1f, worstPace = 0f;
         double shortestLead = double.MaxValue;
