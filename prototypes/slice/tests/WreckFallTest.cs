@@ -73,9 +73,12 @@ public partial class WreckFallTest : Node
         Zone.Weather.Bridge.Calm = true;
         Zone.Wildlife.Frozen = true;
         Harness.Spare(_game, "the subject is the wreck, not the body");
-        Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f), near = _play.FlatSpot(_game.Start, 150f, 3.1f, span: 14f, dry: 30f);
+        Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f);
         Fall away = null, beside = null;
         foreach (int x in Drop(far, 600f, f => away = f)) yield return x;
+        // (As far off the other way: the flattest ground is the same from both sides of the start, and the second fell on the first where it lay.)
+        Vector3 near = _play.FlatSpot(_game.Start * 2f - far, 6f, span: 14f, dry: 30f);
+        if (near.DistanceTo(far) < 60f) throw new InvalidOperationException($"SET-UP MISS: the two wrecks would fall {near.DistanceTo(far):F0} m from each other");
         foreach (int x in Drop(near, 22f, f => beside = f)) yield return x;
         Check(beside.Strikes > 0 && away.Strikes > 0 && MathF.Abs(away.Speed - beside.Speed) < 1.5f,
             $"a wreck dropped far off strikes the ground as fast as one beside its sleeper ({away.Speed:F1} m/s, {beside.Speed:F1} beside them; {away.Strikes} and {beside.Strikes} strikes)");
@@ -161,6 +164,11 @@ public partial class WreckFallTest : Node
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
         void Struck(ImpactInfo i)
         {
+            if (i.Other != null && (i.Body == v.Body || i.Other == v.Body))
+            {
+                Body other = i.Body == v.Body ? i.Other : i.Body;
+                GD.Print($"  tick {tick}: it met {other.Label} ({other.Kind}, {other.Mass:F0} kg, {other.Motion}) at {i.Speed:F1} m/s, {i.Damage:F1} damage, {Clear():F1} m up");
+            }
             if (i.Body != v.Body || i.Other != null) return;
             speed = MathF.Max(speed, i.Speed);
             damage += i.Damage;

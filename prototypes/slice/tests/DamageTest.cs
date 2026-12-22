@@ -103,6 +103,14 @@ public partial class DamageTest : Node
         return new N.Vector3(g.X, g.Y + height, g.Z);
     }
 
+    /// <summary>Dry, level ground about so far off, its trees and boulders down: where a craft is flown at something. (A lake brakes one from 45 m/s to 2 in 14 m, and vessels collide with trunks and crowns.)</summary>
+    N.Vector3 DryGround(float away, float round)
+    {
+        Vector3 g = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, away, 1.3f, span: round, dry: round + 8f);
+        Playthrough.Clearing(Zone, g, round + 4f);
+        return g.ToNumerics();
+    }
+
     /// <summary>A flat wall of blocks, x along it, z through it, as a base: nothing ever moves it.</summary>
     Vessel Wall(int width, int height, N.Vector3 at, string type = "steel", int depth = 1)
     {
@@ -182,9 +190,14 @@ public partial class DamageTest : Node
     {
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Crasher";
-        Playthrough.Clearing(Zone, Spot(30f, 0f).ToGodot(), 12f); // vessels collide with trunks and crowns: a crown would catch it
+        N.Vector3 ground = DryGround(30f, 10f);
+        // The sleeper beside it, as ground collides no more than 32 to 48 m from one; back where they stood once it has struck.
+        Vector3 stood = _game.Survivor.WorldFeet, beside = ground.ToGodot() + Vector3.Back * 22f;
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(beside.X, beside.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        if (!Zone.Streamer.CollidesAt(ground.ToGodot())) throw new InvalidOperationException($"SET-UP MISS: no ground to strike at {ground}, the sleeper 22 m off");
         // Low over the ground: the Skiff's flight assist brakes at over 100 m/s² on its 1 m grid thrusters, and from higher it sets down gently.
-        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(30f, 5f), 0f, landed: false);
+        Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), ground + N.Vector3.UnitY * 5f, 0f, landed: false);
         var (min, max) = s.Bounds();
         int total = s.Count;
         float hp0 = s.Blocks().Sum(b => b.block.Hp);
@@ -197,6 +210,8 @@ public partial class DamageTest : Node
             yield return 0;
         }
         foreach (int x in _drive.Wait(3)) yield return x;
+        _game.Survivor.PlaceOutside((stood + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
         Check(hit != null, $"the vessel hits the ground for real: {hit?.Speed:F1} m/s, {hit?.Surface}, {hit?.Damage:F2} damage");
         if (hit == null) yield break;
 
@@ -214,7 +229,7 @@ public partial class DamageTest : Node
 
     IEnumerable<int> Ram()
     {
-        N.Vector3 at = Spot(70f, 2f);
+        N.Vector3 at = DryGround(70f, 16f) + N.Vector3.UnitY * 2f;
         Vessel wall = Wall(16, 12, at, depth: 2);
         foreach (int x in _drive.Wait(2)) yield return x;
 
