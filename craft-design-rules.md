@@ -66,6 +66,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
   - a light on the ceiling, flush with it;
   - full head height and clear floor width kept.
 - **Rooms are dressed too** (owner, 14 Dec: "Rooms can have dressing too."): slopes, lights and trim by purpose.
+- **The interior gets the same care as the exterior** (owner, 22 Dec, on the wide frigate: "But yeah, the interior definitely needs the same amount of care as the exterior to make it aesthetically pleasing and like a real place"). How (Planning's reading): it goes through the same three steps to the owner, flat plans, then the form of its rooms, then their detail and livery, and no room is built from the plan alone. Each room is judged from where a person stands in its doorway: what it is for is plain at a glance, something in it draws the eye, and it shows that people work or live there.
 - **Ceiling lights are placed properly, in every room** (owner, 16 Dec: "properly position ceiling lights", "yes, same rule for lights everywhere", "yes, this is for the design principles list"); how, from the designer:
   - symmetrical about the room's centre and evenly spaced;
   - a pair side by side where the room is an even number of cells wide;

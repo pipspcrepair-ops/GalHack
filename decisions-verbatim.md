@@ -812,3 +812,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (22 Dec), asked whether cargo is as heavy as the items in it (Planning's pick) or goes by the space it fills: "I agree with your pick. Things have weight, it's like a truckload of bricks vs a truckload of feathers"
 - To Planning (22 Dec), on the wide frigate's first pictures in the game, outside and in: "Outside looks good. Inside looks big and empty"
 - To Planning (22 Dec), told the frigate's rooms would be redrawn smaller, the space won going to thicker walls, service passages and lockers: "Yeah, I know there's room for expansion, but for some of these rooms that's pointless. Too much empty useless space. Might as well expand the hangar bay"
+- To Planning (22 Dec), straight after the frigate's hangar bay: "But yeah, the interior definitely needs the same amount of care as the exterior to make it aesthetically pleasing and like a real place"
