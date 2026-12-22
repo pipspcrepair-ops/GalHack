@@ -825,3 +825,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), on a saved freighter of about 19,600 blocks taking 675 KB on disk: "that's seems like an insane amount of memory, around 35 byters for voxel"
 - To Planning (23 Dec), told that size is on disk, not in memory: "I know dude, but this has to run over multiplayer! This sort of bloat is unacceptable"
 - To Planning (23 Dec), after the size of saved ships ("days" read by Planning as "data"): "I hope the other agents are doing a better job of compacting days or we're so fucked when it comes to co op"
+- To Planning (23 Dec), shown the frigate's two slimmer hulls, A (moderate) and B (lean): "Go with the moderate hull"
