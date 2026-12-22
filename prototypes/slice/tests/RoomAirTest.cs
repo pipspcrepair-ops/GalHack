@@ -483,17 +483,23 @@ public partial class RoomAirTest : FocusScene
         place.Memory.Air.Clear();
         PInt3 any = doors[0].Cells[0];
         place.Inst.Blocks.Set(any, place.Inst.Blocks.Get(any)); // (a write: what is remembered goes)
-        foreach (int x in Ticks(40)) yield return x;
+        void Shut() { foreach (Place.Door d in doors) d.Target = d.Open = 0f; }
+        foreach (int x in Ticks(40, Shut)) yield return x;
         foreach (Slice.Items.Lootable l in Z.Loot.All.Where(l => Z.Places.PlaceAt(l.Position) == place)) l.Storage.Add("meat", 1);
+        // (A tick in which the town's people opened a door, or one of theirs was shut again, is left out: the rooms it joins are counted then.)
+        (string Doors, int Blocks) Now() => (string.Concat(place.Doors.Select(d => d.IsShut ? '1' : '0')), place.Inst.Blocks.Version);
         int found = 0, mostFound = 0;
         for (int i = 0; i < 300; i++)
         {
             int was = place.Floods;
-            foreach (int x in Ticks(1, () => { foreach (Place.Door d in doors) d.Target = d.Open = 0f; })) yield return x;
+            var before = Now();
+            var shut = before;
+            foreach (int x in Ticks(1, () => { Shut(); shut = Now(); })) yield return x;
+            if (before != shut || shut != Now()) continue;
             found += place.Floods - was;
             mostFound = Math.Max(mostFound, place.Floods - was);
         }
-        Check(mostFound <= 2 && found >= 8, $"food put in every store of {place.Site.Name} at once has the spaces they are in found one to a tick, not all together: at most {mostFound} floods in a tick, {found} in all");
+        Check(mostFound == 1 && found >= 8, $"food put in every store of {place.Site.Name} at once has the spaces they are in found one to a tick, not all together: at most {mostFound} floods in a tick, {found} in all");
         Check(most <= 6 && rooms > 2 * most, $"a door that moves has only the rooms it joins counted again: at most {most} floods for one, of {rooms} rooms remembered");
     }
 
@@ -510,7 +516,8 @@ public partial class RoomAirTest : FocusScene
         }
         for (int i = 0; i < 240 && !r.Door.IsShut; i++) { HoldShut(place); yield return 0; }
         A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) { Stay(); yield return x; }
+        // (Kept well while the ground settles too, as in every tick after: the town's people shoot at a sleeper in their rooms.)
+        foreach (int _ in _drive.UntilSettled()) foreach (int x in Ticks(1, Stay)) yield return x;
         foreach (int x in Ticks(60, Stay)) yield return x;
         double cap = A.Suit.Sim.OxygenCapacity;
         A.Suit.Vitals.Oxygen = cap * 0.5;
