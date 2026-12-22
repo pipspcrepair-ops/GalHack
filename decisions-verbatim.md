@@ -816,3 +816,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (22 Dec), told the frigate's rooms would carry the outside's Foss style: "Should the interior be foss style? Is Chris foss known for ship interiors?"; then, offered Ron Cobb's rooms with Foss colours: "Wouldn't better interior inspirations be from Aliens, Star Trek Next Gen, etc? Have an agent do a study of starship interiors in fiction"
 - To Planning (22 Dec), as the study of starship interiors began (Ron Cobb, Alien's ship interiors): "Yeah! Rob Cobb is a perfect example"
 - To Planning (22 Dec), after the frigate's pictures: "I think we need some particle or post processing effecting in grav shafts"
+- To Planning (23 Dec), picking from the interiors study's four directions for the wide frigate (A the working ship, after Ron Cobb; B the good posting; C the warship; D the home with engines): "A with D's warmth"
