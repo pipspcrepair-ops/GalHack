@@ -50,7 +50,13 @@ public partial class PicturesTest : Node
         {
             SubViewport look = p.SetUp();
             var shown = new HashSet<string>();
-            Renumber(look, (stencil, n) => { shown.Add(stencil ? set.Stencils[n] : set.Pictures[n]); return n; });
+            Renumber(look, (stencil, n) =>
+            {
+                IReadOnlyList<string> names = stencil ? set.Stencils : set.Pictures;
+                if (n < 0 || n >= names.Count) throw new InvalidOperationException($"{p.Name} shows {(stencil ? "stencil" : "sign")} {n}, and there are {names.Count} ({GalHack.Structures.Sign.Named.Length} signs now)");
+                shown.Add(names[n]);
+                return n;
+            });
             if (shown.Count > 0) signed.Add((p.Name, look, shown));
             else look.Free();
         }
@@ -84,7 +90,7 @@ public partial class PicturesTest : Node
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
         {
             Godot.Collections.Array a = mesh.SurfaceGetArrays(s);
-            if (a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.PackedVector2Array)
+            if (PicturePrint.OfBlocks(mesh.SurfaceGetMaterial(s)) && a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.PackedVector2Array)
             {
                 Vector2[] paint = a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
                 for (int i = 0; i < paint.Length; i++)

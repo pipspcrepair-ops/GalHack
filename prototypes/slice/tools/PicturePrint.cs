@@ -41,6 +41,9 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
         public static SignLists OfTheGame() => new(GalHack.Structures.Stencils.Names, SignSet.MaskPictures(GalHack.Structures.Stencils.Names.Count), Sign.Named);
     }
 
+    /// <summary>Is this the material the blocks are drawn with? Only its faces hold paint, and a sign's number, in their second set of places (others hold what they like there: a prop's boards, how big each is).</summary>
+    public static bool OfBlocks(Material m) => m is ShaderMaterial s && (s.Shader == BlockMaterials.Opaque.Shader || s.Shader == BlockMaterials.Glass.Shader);
+
     /// <summary>Reads looks. One reader for a run: what many pictures share (a material, its shader) is read once. <paramref name="lists"/>: the game's, unless a test tries others.</summary>
     public sealed class Reader(SignLists lists = null)
     {
@@ -86,6 +89,10 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
 
         void Read(Node n, Sink into)
         {
+            if (n is MeshInstance3D { Mesh: { } mesh } shown)
+                for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                    if (OfBlocks(shown.GetActiveMaterial(s)) && !OfBlocks(mesh.SurfaceGetMaterial(s)))
+                        throw new NotSupportedException($"{n.Name}'s faces are drawn with the blocks' material by the node, not the mesh: the signs on them wouldn't be read");
             into.Add(n.GetClass());
             Settings(n, into);
             foreach (Node c in n.GetChildren()) Read(c, into);
@@ -190,20 +197,21 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
 
         /// <summary>Whether this is the blocks' own material holding a whole set of signs: a look has those its faces show (<see cref="Shown"/>), and no other.</summary>
         bool OfFaces(ShaderMaterial m, Variant set) =>
-            (m.Shader == BlockMaterials.Opaque.Shader || m.Shader == BlockMaterials.Glass.Shader) && set.VariantType == Variant.Type.Object
+            OfBlocks(m) && set.VariantType == Variant.Type.Object
             && set.AsGodotObject() is Texture2DArray sheet && (sheet == _signs || sheet == BlockMaterials.StencilSheet);
 
         void Faces(Mesh mesh, Sink into)
         {
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
+                bool blocks = OfBlocks(mesh.SurfaceGetMaterial(s));
                 into.Add((long)mesh._SurfaceGetPrimitiveType(s));
                 Godot.Collections.Array a = mesh.SurfaceGetArrays(s);
                 if (a.Count == 0 || a[(int)Mesh.ArrayType.Vertex].VariantType == Variant.Type.Nil) throw new InvalidOperationException($"a {mesh.GetClass()}'s faces can't be read back");
                 for (int k = 0; k < a.Count; k++)
                     if ((Mesh.ArrayType)k is Mesh.ArrayType.Tangent) continue; // (from the normals and the picture places, in coarser steps)
                     else if ((Mesh.ArrayType)k is Mesh.ArrayType.Color or Mesh.ArrayType.Index) Read(a[k], into);
-                    else if ((Mesh.ArrayType)k is Mesh.ArrayType.TexUV2 && a[k].VariantType == Variant.Type.PackedVector2Array) Form(Shown(a[k].AsVector2Array(), into), into);
+                    else if (blocks && (Mesh.ArrayType)k is Mesh.ArrayType.TexUV2 && a[k].VariantType == Variant.Type.PackedVector2Array) Form(Shown(a[k].AsVector2Array(), into), into);
                     else Form(a[k], into);
                 Read(mesh.SurfaceGetMaterial(s), into);
             }
@@ -212,7 +220,7 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
         readonly Dictionary<string, string> _pictures = new();
 
         /// <summary>
-        /// The corners' paint with each sign's number taken out, and what it stood for put in once a run of corners: its name and its picture.
+        /// The corners' paint on the blocks' own faces with each sign's number taken out, and what it stood for put in once a run of corners: its name and its picture.
         /// The number is only its place in a list, which moves when another sign joins.
         /// </summary>
         Vector2[] Shown(Vector2[] paint, Sink into)
@@ -222,14 +230,16 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
             {
                 (uint accent, int flags) = ((uint)paint[i].X, (int)paint[i].Y);
                 string shown = null;
-                if (BlockMaterials.StencilOf(flags, accent) is (>= 0, var turn) mark && mark.Place < _lists.Stencils.Count)
+                if (BlockMaterials.StencilOf(flags, accent) is (>= 0, var turn) mark)
                 {
+                    Known(mark.Place, _lists.Stencils, "stencil");
                     FaceLook bare = BlockMaterials.Stencilled(new FaceLook(default, accent, flags), 0, turn);
                     paint[i] = new Vector2(bare.Accent, bare.Flags);
                     shown = PictureOf("stencil " + _lists.Stencils[mark.Place], () => _lists.Masks[mark.Place]);
                 }
-                else if ((flags & BlockMaterials.SignMark) == BlockMaterials.SignMark && accent < _lists.Pictures.Count)
+                else if ((flags & BlockMaterials.SignMark) == BlockMaterials.SignMark)
                 {
+                    Known(accent, _lists.Pictures, "sign");
                     paint[i] = new Vector2(0f, flags);
                     shown = PictureOf("sign " + _lists.Pictures[(int)accent], () => SignSet.Picture(_lists.Pictures[(int)accent]));
                 }
@@ -239,6 +249,11 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 last = shown;
             }
             return paint;
+        }
+
+        static void Known(long place, IReadOnlyList<string> names, string what)
+        {
+            if (place >= names.Count) throw new InvalidOperationException($"a look's faces show {what} {place}, and there are {names.Count}: its picture's print can't say which it is");
         }
 
         /// <summary>A sign's name and its picture's own print, the picture read once.</summary>
