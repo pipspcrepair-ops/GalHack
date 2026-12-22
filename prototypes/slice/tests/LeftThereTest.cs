@@ -86,7 +86,7 @@ public partial class LeftThereTest : FocusScene
             throw new InvalidOperationException($"SET-UP MISS: a ship left in {_left.First(l => l.Id == v.Id).Where} has no core as it stands ({v.Structure.BlockCount} blocks)");
         for (int i = 0; i < _left.Count; i++) _left[i] = _left[i] with { Was = Now(_left[i]).Single() };
         GD.Print($"  (set-up: at {Flight.Stars.Galaxy.Name(star)}, {_left.Count} things left: {string.Join("; ", _left.GroupBy(l => l.Where).Select(g => $"in {g.Key} {string.Join(", ", g.Select(l => l.Kind))}"))})");
-        int records = Kept();
+        int records = _left.Where(l => l.Id != 0).Select(l => l.Id).Distinct().Count();
 
         int trips = int.TryParse(Arg("trips"), out int n) ? n : 3;
         var faults = new Dictionary<string, List<string>>();
@@ -100,6 +100,8 @@ public partial class LeftThereTest : FocusScene
             foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
             foreach (int x in _drive.Wait(120)) yield return x;
             if (IsInstanceValid(was)) throw new InvalidOperationException("SET-UP MISS: home again, the other star's system wasn't put away");
+            int now = Kept(out string twice);
+            if (now != records) Fault(faults, "count", $"trip {trip}: {now} records of the {records} things left there{twice}");
             if (trip == 1)
                 GD.Print($"  (on the disk, whole: {string.Join("; ", _left.Where(l => l.Id != 0 && _game.Worlds.Ledger.Table.TryGet(Seeds.Record(l.Id), out _)).GroupBy(l => l.Kind).Select(g => $"{g.Key} {g.Average(Size):F0} bytes{(g.First().Was.Blocks is { } b ? $" of {b.Count} blocks" : "")}"))})");
             foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
@@ -113,8 +115,6 @@ public partial class LeftThereTest : FocusScene
             foreach (int x in MoonGround(moon)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             Compare("the moon", trip, faults);
-            int now = Kept();
-            if (now != records) Fault(faults, "count", $"trip {trip}: {now} records in that system, {records} when they left");
         }
         GD.Print($"  (the farthest anything was from where it was left: {_farthest:F3} m)");
         string Said(string kind) => faults.TryGetValue(kind, out var f) ? $"{f.Count} not: {string.Join("; ", f.Take(6))}" : $"{_left.Count(l => l.Kind == kind)} of them, {trips} times";
@@ -190,12 +190,25 @@ public partial class LeftThereTest : FocusScene
         GD.Print($"  (not as it was: {kind}, {what})");
     }
 
-    /// <summary>The ledger's records of our own things in the system the sleeper is in.</summary>
-    int Kept()
+    /// <summary>
+    /// The ledger's records of what was left in the other star's system, now it is put away: each thing's own, and any other there of the same make under
+    /// another ID (a device or bike set down, a structure of the same name, a bag holding the same), which is one of them kept twice.
+    /// </summary>
+    int Kept(out string twice)
     {
-        _game.Worlds.Keep();
         ZoneLedger ledger = _game.Worlds.Ledger;
-        return _left.Select(l => l.World).Distinct().Sum(w => ledger.Table.All.Count(r => r.Type is "container" or "device" or "structure" && ledger.ZoneOf(r.Id) is { } z && z.Equals(w) && _left.Any(l => l.Id != 0 && Seeds.Record(l.Id) == r.Id)));
+        var ours = _left.Where(l => l.Id != 0).Select(l => Seeds.Record(l.Id)).ToHashSet();
+        var kept = _left.Select(l => l.World).Distinct().SelectMany(w => ledger.KeptIn(w)).ToList();
+        static string Make(string type, ZoneLedger.Placing place, Bill items) => type switch
+        {
+            "structure" => "structure " + place.Blueprint?.Split('\n').FirstOrDefault(l => l.StartsWith("name ", StringComparison.Ordinal))?.Trim(),
+            "device" => "device " + place.Item,
+            _ => $"{type} {items}",
+        };
+        var makes = kept.Where(k => ours.Contains(k.Id)).Select(k => Make(k.Type, k.Place, k.Items)).ToHashSet();
+        var copies = kept.Where(k => !ours.Contains(k.Id) && makes.Contains(Make(k.Type, k.Place, k.Items))).Select(k => Make(k.Type, k.Place, k.Items)).ToList();
+        twice = copies.Count == 0 ? "" : $"; under another ID: {string.Join(", ", copies.Take(4))}";
+        return kept.Count(k => ours.Contains(k.Id)) + copies.Count;
     }
 
     SurfaceZone Moon(Anchor moon) => _game.Orbit.Moons.First(c => c.Body.Anchor == moon).Surface;
