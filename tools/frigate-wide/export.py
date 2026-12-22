@@ -327,19 +327,20 @@ class Ship:
             self.put(self.game(c), PLATING[int(m.P[tuple(i)])], '' if shape == 'cube' else shape, turn, 'hull', cell=c)
 
     def ramps(self):
-        """The drawn ramp, a solid wedge from the bay's floor to the ground: slopes along its top, whole blocks under them."""
+        """The drawn ramp, a solid wedge from the bay's floor to its foot (under y 0 where the landing gear holds the ship up): slopes along its top, whole blocks under them."""
         m = self.m
         bay = m.s.fields[0]['b']
         for x0, x1, z0, z1, way in m.s.ramps:
             top, run = bay[2], z1 - z0
-            if way != 'z+' or run != 2 * top: raise SystemExit(f'ramp {x0, x1, z0, z1, way}: {top} m over {run} m isn\'t the 1:2 slope the shapes have')
+            low = top - run // 2
+            if way != 'z+' or run % 2: raise SystemExit(f'ramp {x0, x1, z0, z1, way}: {top} m over {run} m isn\'t the 1:2 slope the shapes have')
             turn = next(n for n, q in TURNS if tuple(q[:, 1]) == (0, 1, 0) and tuple(q[:, 2]) == (0, 0, 1))   # it falls to the bow, so its high side is at the stern
             for x in range(x0, x1):
                 for k in range(run):
                     y = top - 1 - k // 2
-                    for j in range(y): self.put(self.game((x, j, z0 + k)), PLATING[OUTER], src='ramp', cell=(x, j, z0 + k))
+                    for j in range(low, y): self.put(self.game((x, j, z0 + k)), PLATING[OUTER], src='ramp', cell=(x, j, z0 + k))
                     self.put(self.game((x, y, z0 + k)), PLATING[OUTER], 'slope-2-high' if k % 2 == 0 else 'slope-2-low', turn, 'ramp', cell=(x, y, z0 + k))
-            CHOICES.append(('the ramp is solid and hardened, as the outer hull; the plating figures never counted it', 'ramp', (x1 - x0) * sum(top - k // 2 for k in range(run))))
+            CHOICES.append(('the ramp is solid and hardened, as the outer hull; the plating figures never counted it', 'ramp', (x1 - x0) * sum(top - low - k // 2 for k in range(run))))
 
     def field(self):
         """The bay's field and its four emitters: in the game an emitter stands in the field's own corner cell, not in the frame outside it."""

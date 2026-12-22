@@ -71,19 +71,19 @@ def main():
     win = {c for w in m.PL.WINDOWS for c in X.cells(w) if c in body}
     row('glass on the windows of plating.py and nowhere else', {c for c in hull if hull[c]['type'] == X.PLATING[5]} == win, f'{len(win)} blocks')
     frame = {tuple(d['b'][::2]) for d in s.dev if d['id'].startswith('forcefield')}
-    ramp = {c for x0, x1, z0, z1, _ in s.ramps for c in X.cells((x0, x1, 0, s.fields[0]['b'][2], z0, z1))}
+    ramp = {c for x0, x1, z0, z1, _ in s.ramps for c in X.cells((x0, x1, s.fields[0]['b'][2] - (z1 - z0) // 2, s.fields[0]['b'][2], z0, z1))}
     extra = [c for c in hull if c not in body]; stray = [c for c in extra if c not in frame and c not in ramp]
     row('no block that isn\'t drawn', not stray, f'{sum(c in ramp for c in extra)} of the ramp and {sum(c in frame for c in extra)} frame corners besides {stray[:4]}')
     # the ramp's top is the drawn slope
     off = 0
     for x0, x1, z0, z1, _ in s.ramps:
-        h = s.fields[0]['b'][2]
+        h = s.fields[0]['b'][2]; foot = h - (z1 - z0) // 2      # one down in two, whatever its length
         for x in range(x0, x1):
             for z in range(z0, z1):
-                col = [(c, hull[c]) for y in range(h) for c in [(x, y, z)] if c in hull]
+                col = [(c, hull[c]) for y in range(foot, h) for c in [(x, y, z)] if c in hull]
                 top = lambda e: max(c[1] + .5 + q[1] for c, b in col for q in b['pts'] if abs(q[2] - (e - .5)) < 1e-6)
-                off += abs(top(0) - h * (z1 - z) / (z1 - z0)) > 1e-6 or abs(top(1) - h * (z1 - z - 1) / (z1 - z0)) > 1e-6
-    row('the ramp\'s top is the drawn slope, floor to ground', off == 0)
+                off += abs(top(0) - (h - (z - z0) / 2)) > 1e-6 or abs(top(1) - (h - (z + 1 - z0) / 2)) > 1e-6
+    row('the ramp\'s top is the drawn slope, floor to foot', off == 0)
 
     # 2. every device: where, and which way
     left = list(dev); miss, turned = [], []
@@ -109,7 +109,7 @@ def main():
     row('every device with a drawn front looks that way, every searchlight aims as drawn', not turned, f"{sum(bool(d['face']) for d in s.dev)} fronts, {len(beam)} searchlights {turned[:4]}")
     lamps = [l for l in m.lamps if not take('light', tuple(v for k in l['c'] for v in (k, k + 1)))]
     row('every ceiling lamp', not lamps, f'{len(m.lamps) - len(lamps)} of {len(m.lamps)}')
-    nav = {tuple(b['box'][::2]): b['light'] for b in dev if b['light']}; row('the navigation lamps\' colours', nav == {tuple(c): f"{h[1:]}:steady:0.5:0" for c, h in s.nav}, str(len(nav)))
+    nav = {tuple(b['box'][::2]): b['light'] for b in dev if b['light'] and tuple(b['box'][::2]) not in {tuple(l['c']) for l in m.lamps}}; row('the navigation lamps\' colours', nav == {tuple(c): f"{h[1:]}:steady:0.5:0" for c, h in s.nav}, str(len(nav)))
     shut = [take(b['type'], b['box']) for b in list(left) if b['type'].startswith('door-')]
     way = {tuple(d['b']) for d in s.doors}
     row('every door fills a drawn doorway', all(b['box'] in way for b in shut), f'{len(shut)} doors in {len(way)} doorways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
@@ -215,7 +215,7 @@ def main():
             for a_ in np.linspace(.03, .94, 30):
                 for b_ in np.linspace(.03, .97 - a_, 30):
                     v = q[0] + (q[1] - q[0]) * a_ + (q[2] - q[0]) * b_; g = (int(np.floor(v[0])), int(np.floor(v[2])))
-                    if q[:, 1].max() > f[2] * (z1 - q[:, 2].min()) / (z1 - z0) + .01: marks.setdefault(g, set()).add(want)      # (a mark lies a hair over the slope)
+                    if q[:, 1].max() > f[2] - (q[:, 2].min() - z0) / 2 + .01: marks.setdefault(g, set()).add(want)      # (a mark lies a hair over the slope)
                     else: plain.add(want)
     wrong = [c for c, b in hull.items() if c in ramp and b['form'] and {coat(c, '+y')} != marks.get((c[0], c[2]), plain)]
     row('the ramp\'s hazard strips, white bars and grey as drawn', not wrong and len(marks) > 0, f'{len(marks)} marked blocks {wrong[:4]}')
