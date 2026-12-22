@@ -343,22 +343,24 @@ public static partial class Brain
             ISolidSpace space = c.Space;
             SpaceNav.Body body = SpaceNav.BodyOf(c.Species);
             Vector3 center = Crawl.Center(c), threat = from + Vector3.Up * 0.5f;
-            if (space != null && Ask(w, c, AskAway, c.Position, (still, path) => nav.Away(still, center, threat, body, reach, path)) == false)
-            {
-                Ready(c, c.Position);
-                c.HasAway = nav.Away(space, center, threat, body, reach, c.Path, timed: w);
-            }
+            if (space != null && Ask(w, c, AskAway, c.Position, (still, path) => nav.Away(still, center, threat, body, reach, path)) != false)
+                c.Repath = false; // a worker has it: it keeps to the way it has till that is answered
             else
             {
-                // Among buildings, on the fine window round it (doorways are a metre wide); else on the ground's own cells.
-                Vector3 off = WildSim.Flat(c.Position - from);
-                Vector3 ahead = c.Position + (off.LengthSquared() > 0.01f ? off.Normalized() : c.Forward) * reach;
-                bool walled = Tight(w, c, c.Position, ahead) || Tight(w, c, c.Position, from);
-                if (walled) c.PathReach = 0.5f;
-                NavGrid grid = walled ? Fine(w, c, c.Position, c.Position) : w.Nav;
-                c.HasAway = grid.Away(c.Position, from, MathF.Min(reach, walled ? 20f : reach), c.Path, walled ? 900 : 500, keep, keepRadius, GaitOf(c.Species));
+                Ready(c, c.Position); // a new way, from its start
+                if (space != null) c.HasAway = nav.Away(space, center, threat, body, reach, c.Path, timed: w);
+                else
+                {
+                    // Among buildings, on the fine window round it (doorways are a metre wide); else on the ground's own cells.
+                    Vector3 off = WildSim.Flat(c.Position - from);
+                    Vector3 ahead = c.Position + (off.LengthSquared() > 0.01f ? off.Normalized() : c.Forward) * reach;
+                    bool walled = Tight(w, c, c.Position, ahead) || Tight(w, c, c.Position, from);
+                    if (walled) c.PathReach = 0.5f;
+                    NavGrid grid = walled ? Fine(w, c, c.Position, c.Position) : w.Nav;
+                    c.HasAway = grid.Away(c.Position, from, MathF.Min(reach, walled ? 20f : reach), c.Path, walled ? 900 : 500, keep, keepRadius, GaitOf(c.Species));
+                }
+                if (c.HasAway) c.PathGoal = c.AwayGoal = c.Path[^1];
             }
-            if (c.HasAway) c.PathGoal = c.AwayGoal = c.Path[^1];
         }
         else if (!c.HasAway)
         {

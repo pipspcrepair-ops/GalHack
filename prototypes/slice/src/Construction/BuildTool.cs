@@ -155,14 +155,20 @@ public sealed partial class BuildTool
         : item.IsUniversalDeco ? CurrentDeco()?.Living : _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
 
     /// <summary>
-    /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
+    /// The tile table's pages for a block: armour's shape families, and a window's frames after them; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
     /// for each weapon in each style; a device's family, its styles (A first) in each of its group's sizes; none for a device with one
     /// look. Each tile carries what its shape or style seals.
     /// </summary>
     public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
     {
         if (t.IsArmor)
-            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+        {
+            var shapes = _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+            if (t.Transparent)
+                shapes.Add(new Slice.Ui.TilePage("frames", Enum.GetValues<WindowFrame>().Select(f => new Slice.Ui.Tile(FrameTile + f, f.ToString(),
+                    new(Slice.Ui.IconModelKind.Block, Catalogue.FramedKey(t, f)), _catalogue.Cube.Faces, Also: f == Frame)).ToList()));
+            return shapes;
+        }
         Slice.Ui.Tile Tile(BlockType v, int style, string label)
         {
             BlockType look = v.Styles?[style] ?? v;
@@ -179,6 +185,10 @@ public sealed partial class BuildTool
                 tiles.Add(Tile(v, style, t.Group == null ? (v.Styles?[style] ?? v).StyleName : style == 0 ? v.Name : $"{v.Name} {v.Styles[style].StyleName}"));
         return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
     }
+
+    /// <summary>The frame the next window blocks get, picked on their tile table's own page.</summary>
+    public WindowFrame Frame { get; set; }
+    const string FrameTile = "frame:";
 
     /// <summary>The look the next hover bike is set down in, picked on the tile table (the default to start).</summary>
     public string BikeStyle { get; set; } = Slice.Vehicles.BikeModel.Styles[0].Id;
@@ -199,7 +209,8 @@ public sealed partial class BuildTool
     /// <summary>Picks a tile for a block: a shape for armour, a size and style for a device.</summary>
     public void Pick(BlockType t, string id)
     {
-        if (t.IsArmor) Shape = _catalogue.Shape(id);
+        if (id.StartsWith(FrameTile)) Frame = Enum.Parse<WindowFrame>(id[FrameTile.Length..]);
+        else if (t.IsArmor) Shape = _catalogue.Shape(id);
         else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
         {
             if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
@@ -368,7 +379,7 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
         Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
         if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
@@ -992,7 +1003,13 @@ public sealed partial class BuildTool
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    Block Make(Structure s, BlockType type, int rot) => type.IsArmor ? Building.Make(s, type, Shape, rot) : Building.Make(s, type, rot: rot, style: StyleOf(type));
+    Block Make(Structure s, BlockType type, int rot)
+    {
+        if (!type.IsArmor) return Building.Make(s, type, rot: rot, style: StyleOf(type));
+        Block b = Building.Make(s, type, Shape, rot);
+        if (type.Transparent) b.Frame = Frame;
+        return b;
+    }
 
     List<(Int3 cell, Block block)> Copies(Structure s, Int3 cell, Block block)
     {

@@ -666,7 +666,7 @@ public partial class Game : Node3D
     void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
 
     /// <summary>
-    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes) or the hover bike (its looks),
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes, a force field's emitters) or the hover bike (its looks),
     /// a tile clicked picked for it.
     /// </summary>
     public void ToggleTiles()
@@ -678,7 +678,7 @@ public partial class Game : Node3D
             Menu.OpenTiles("hover-bike", Builder.BikePages(), Builder.BikeStyle, id => Builder.BikeStyle = id);
             return;
         }
-        if (Local.Pack.Hand != HandKind.Block || Builder.TypeOf(Local.Pack.HandItem) is not { } t) return;
+        if (Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
         var pages = Builder.Pages(t);
         if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }

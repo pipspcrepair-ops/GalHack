@@ -71,7 +71,7 @@ public static class Damage
             s.SetHp(p, b.Hp);
             return;
         }
-        s.Clear(p); // the whole block, every cell of it (a core takes its claim with it)
+        s.Destroy(p); // the whole block, every cell of it (a core takes its claim with it)
         report.Destroyed.Add((p, b));
     }
 

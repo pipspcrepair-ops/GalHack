@@ -29,8 +29,11 @@ public sealed partial class Staging
         float g = _game.Zone.Physics.Zone.Strength;
         Structure big = CoreCraft.Ship(cat, true, x => ModeFit.Missing(x, CoreMode.Flight, tune, g).Count == 0);
         BlockType lamp = cat.Types.First(t => t != null && t.IsLight);
-        var cells = new[] { new Int3(-1, 0, -3), new Int3(0, 0, -3), new Int3(1, 0, -3) };
-        foreach (Int3 c in cells) big.Set(c, Building.Make(big, lamp));
+        // Three lamps on the hull's top, each on a block of its own (the ship's shape is generated, so no cells are pinned).
+        var cells = big.Blocks().Select(x => x.pos + new Int3(0, 1, 0)).Where(c => !big.Has(c)).Distinct()
+            .OrderByDescending(c => c.Y).ThenBy(c => Math.Abs(c.X) + Math.Abs(c.Z)).Take(3).ToArray();
+        int down = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosZ) == Dir.NegY); // (a light hangs by its back: on the floor)
+        foreach (Int3 c in cells) big.Set(c, Building.Make(big, lamp, rot: down));
         big.SetLight(cells[0], LightSettings.Make(0xff3322, LightAnim.Pulse, 0.5f));
         big.DirtyChunks.Clear();
         Vessel b = Vessel.SpawnBase(_game.Zone, big, (_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 1.4f).ToNumerics(), 0f);
@@ -47,7 +50,8 @@ public sealed partial class Staging
 
     /// <summary>
     /// The lamps at night, on a base of two rooms, one lit by each light, with a spotlight outside on a wall ten metres off: --out=DIR,
-    /// a picture of each room, each lamp close by, the spotlight, its beam from the side and what it lights.
+    /// a picture of each room, each lamp close by, the spotlight, its beam from the side and what it lights. --step=N sets every lamp's
+    /// brightness that many steps from today's (-2 the dimmest, 2 the brightest).
     /// </summary>
     IEnumerable<int> LampsView()
     {
@@ -75,6 +79,9 @@ public sealed partial class Staging
         for (int x = 9; x <= 19; x++) for (int z = -4; z <= 4; z++) s.Set(new Int3(x, 0, z), wall);
         for (int y = 1; y <= 6; y++) for (int z = -4; z <= 4; z++) s.Set(new Int3(19, y, z), wall);
         s.SetCore(new Int3(-7, 1, -3), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        int step = (int)Num("step", 0f);
+        foreach (var (p, b) in s.Blocks().ToList())
+            if (s.TypeOf(b).IsLight) s.SetLight(p, s.LightAt(p).WithStep(step));
         s.DirtyChunks.Clear();
         Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 24f);
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Up * 0.5f).ToNumerics(), 0f);
@@ -82,7 +89,7 @@ public sealed partial class Staging
         v.Power.ChargeMJ = v.Power.CapacityMJ; // (its core's bank: a base starts with none)
         foreach (int x in _drive.UntilSettled(60)) yield return x;
         _game.Visor.Visible = false;
-        GD.Print($"LAMPS powered {v.Powered}, {v.Power.ChargeMJ:F2} of {v.Power.CapacityMJ:F2} MJ");
+        GD.Print($"LAMPS powered {v.Powered}, {v.Power.ChargeMJ:F2} of {v.Power.CapacityMJ:F2} MJ, every lamp {LightSettings.LevelNames[Math.Clamp(step + LightSettings.Middle, 0, LightSettings.Levels.Length - 1)]}");
         foreach (var (name, eye, to) in new[]
         {
             ("room-a", new Vector3(-7.2f, 2.2f, -3.2f), new Vector3(-2.5f, 2.6f, 2.5f)), ("room-b", new Vector3(0.8f, 2.2f, -3.2f), new Vector3(5.5f, 2.6f, 2.5f)),

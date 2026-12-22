@@ -19,28 +19,35 @@ namespace Slice.Surface;
 public static class SkyLit
 {
     const string Globals = @"
-global uniform sampler3D sky_field : filter_linear, repeat_disable;
-global uniform sampler3D sky_was : filter_linear, repeat_disable;
-global uniform vec3 sky_field_min;
-global uniform vec3 sky_was_min;
+global uniform sampler3D sky_a : filter_linear, repeat_disable;
+global uniform sampler3D sky_b : filter_linear, repeat_disable;
+global uniform vec3 sky_a_min;
+global uniform vec3 sky_b_min;
+global uniform float sky_new;
 global uniform float sky_turn;
 global uniform vec3 sky_field_size;
 global uniform sampler2D sky_ground : filter_linear, repeat_disable;
 global uniform vec4 sky_ground_rect;
 
+// The field is in two textures, the newest (sky_new: 0 a, 1 b) and the one before it, which the light turns from.
+vec3 sky_field_min() { return sky_new < 0.5 ? sky_a_min : sky_b_min; }
+vec3 sky_was_min() { return sky_new < 0.5 ? sky_b_min : sky_a_min; }
+
 // How much of the field's word a point goes by: 1 inside it, 0 past it, over its last few metres.
-// Then how open to the sky a point is. Inside the field, the field (while the light turns, sky_turn of the way to it from the one before it). Past it, the coarse ground map: below
-// the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall. On a door's leaf (leaf 1)
-// the structures' open doorways read dark themselves, as shut ones do (SkyField.Shown), so a swing never changes how lit it is.
+// Then how lit a surface facing n is by the sky. Inside the field, by the daylight coming at it (SkyField.Shown: how lit
+// the cell is, and from which way; while the light turns, sky_turn of the way to it from the one before it). Past it, the
+// coarse ground map: below the land is dark, on or above it is open, so a long tunnel doesn't end in a lit wall.
 float sky_inside(vec3 q) {
-	vec3 u = (q - sky_field_min) / sky_field_size;
+	vec3 u = (q - sky_field_min()) / sky_field_size;
 	vec3 e = min(u, 1.0 - u) * sky_field_size;
 	return clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
 }
 
-float sky_open(vec3 p, vec3 n, float leaf) {
+float sky_facing(vec4 cell, vec3 n) { return clamp(cell.r + dot(cell.gba - 0.5, n), 0.0, 1.0); }
+
+float sky_open(vec3 p, vec3 n) {
 	vec3 q = p + n;
-	vec3 u = (q - sky_field_min) / sky_field_size;
+	vec3 u = (q - sky_field_min()) / sky_field_size;
 	float inside = sky_inside(q);
 	float far_away = 1.0;
 	if (inside < 1.0) {
@@ -51,14 +58,14 @@ float sky_open(vec3 p, vec3 n, float leaf) {
 		}
 	}
 	if (inside <= 0.0) return far_away;
-	vec2 field = textureLod(sky_field, vec3(u.x, u.z, u.y), 0.0).rg;
-	float near = mix(field.r, field.g, leaf);
+	vec4 field = sky_new < 0.5 ? textureLod(sky_a, u.xzy, 0.0) : textureLod(sky_b, u.xzy, 0.0);
+	float near = sky_facing(field, n);
 	near *= near;
 	if (sky_turn < 1.0) {
-		vec3 w = (q - sky_was_min) / sky_field_size;
+		vec3 w = (q - sky_was_min()) / sky_field_size;
 		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
-			vec2 was = textureLod(sky_was, vec3(w.x, w.z, w.y), 0.0).rg;
-			float before = mix(was.r, was.g, leaf);
+			vec4 was = sky_new < 0.5 ? textureLod(sky_b, w.xzy, 0.0) : textureLod(sky_a, w.xzy, 0.0);
+			float before = sky_facing(was, n);
 			near = mix(before * before, near, sky_turn);
 		}
 	}
@@ -81,7 +88,7 @@ bool sky_walled(vec3 p, vec3 eye) {
     const string Ending = @"
 	{
 		vec3 sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		AO = min(AO, sky_open(sky_at, mat3(INV_VIEW_MATRIX) * NORMAL, LEAF));
+		AO = min(AO, sky_open(sky_at, normalize(mat3(INV_VIEW_MATRIX) * NORMAL)));
 		if (sky_walled(sky_at, CAMERA_POSITION_WORLD)) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0);
@@ -140,16 +147,17 @@ void light() {
     {
         if (_declared) return;
         _declared = true;
-        var white = Image.CreateFromData(1, 1, false, Image.Format.Rg8, new byte[] { 255, 255 });
+        var white = Image.CreateFromData(1, 1, false, Image.Format.Rgba8, new byte[] { 255, 128, 128, 128 });
         var field = new ImageTexture3D();
-        field.Create(Image.Format.Rg8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
+        field.Create(Image.Format.Rgba8, 1, 1, 1, false, new Godot.Collections.Array<Image> { white });
         Keep.Add(field);
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
-        GalHack.View.Render.Add("sky_field", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
-        GalHack.View.Render.Add("sky_was", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
-        GalHack.View.Render.Add("sky_field_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
-        GalHack.View.Render.Add("sky_was_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        GalHack.View.Render.Add("sky_a", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        GalHack.View.Render.Add("sky_b", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        GalHack.View.Render.Add("sky_a_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        GalHack.View.Render.Add("sky_b_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        GalHack.View.Render.Add("sky_new", RenderingServer.GlobalShaderParameterType.Float, 0f);
         GalHack.View.Render.Add("sky_turn", RenderingServer.GlobalShaderParameterType.Float, 1f);
         GalHack.View.Render.Add("sky_field_size", RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ));
         GalHack.View.Render.Add("sky_ground", RenderingServer.GlobalShaderParameterType.Sampler2D, ground.GetRid());
@@ -172,7 +180,7 @@ void light() {
             else if (code[i] == '}' && --depth == 0) close = i;
         }
         if (close < 0) return code;
-        string ending = Ending.Replace("LEAF", code.Contains("varying flat float v_leaf") ? "v_leaf" : "0.0");
+        string ending = Ending;
         bool stock = Stock(code);
         if (stock) ending += "\n\tsky_f0 = mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, METALLIC);\n";
         code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);

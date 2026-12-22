@@ -128,6 +128,19 @@
     "gear": [
       {"id": "a", "name": "A", "look": "gear"}
     ],
+    "field-emitter": [
+      {"id": "a", "name": "Bracket", "airtight": "none"},
+      {"id": "b", "name": "Wedge", "airtight": "none", "parts": [
+        {"box": [-0.5, -0.5, -0.087, -0.42, -0.42, 0.087], "style": "dark"},
+        {"box": [-0.5, -0.42, -0.073, -0.42, 0.5, 0.073], "style": "body"},
+        {"prism": {"along": "z", "from": -0.073, "to": 0.073, "profile": [[-0.42, -0.5], [0.5, -0.5], [0.5, -0.42], [-0.42, 0.5]]}, "style": "body"}
+      ]},
+      {"id": "c", "name": "Curve", "airtight": "none", "parts": [
+        {"box": [-0.5, -0.5, -0.087, -0.42, -0.42, 0.087], "style": "dark"},
+        {"prism": {"along": "z", "from": -0.073, "to": 0.073, "profile": [[-0.5, -0.42], [-0.42, -0.42], [-0.42, 0.4968], [-0.5, 0.5]]}, "style": "body"},
+        {"prism": {"along": "z", "from": -0.073, "to": 0.073, "profile": [[-0.42, -0.5], {"arc": [-0.5, -0.5, 1, 1, 0, 85.4115, 12]}]}, "style": "body"}
+      ]}
+    ],
     "door": [
       {"id": "a", "name": "A", "look": "door-a"},
       {"id": "b", "name": "B", "look": "door-b"},
