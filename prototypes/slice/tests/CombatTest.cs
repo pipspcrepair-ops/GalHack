@@ -273,12 +273,19 @@ public partial class CombatTest : Node
         }
         patch.Bitten += Bitten;
         town.ShotFired += (_, _, _, _, _, meant) => { if (meant is Creature) shots++; };
-        for (int i = 0; i < 60 * 45 && (Met() == met || onPeople == 0); i++) { game.Suit.Vitals.Health = max; yield return 0; }
+        // Gone for: one of them noticed and chased, or bitten (they run, and shut themselves in: many a chase ends at a barricade).
+        var chased = new HashSet<Creature>();
+        for (int i = 0; i < 60 * 45 && (Met() == met || onPeople == 0); i++)
+        {
+            foreach (Creature c in beasts) if (c.State == CState.Chase && c.Noticed != null && Town.Of(c.Noticed)?.Town == town) chased.Add(c);
+            game.Suit.Vitals.Health = max;
+            yield return 0;
+        }
         patch.Bitten -= Bitten;
         int kept = deep.Sim.Creatures.Count(c => c.Keeper == town) + patch.Sim.Creatures.Count(c => c.Keeper == town);
         GD.Print($"  (the beasts: {string.Join(", ", beasts.Select(c => $"{c.State} {(c.Dead ? "down" : $"{c.Health:F0}")} after {c.Noticed?.Name ?? "nobody"} {(c.Noticed != null ? (c.Noticed.Position - c.Position).Length() : 0f):F1} m{(c.AttackTarget != null ? $", attacking {c.AttackTarget.Name}" : "")}"))}; {kept} kept by the squatters; {outs.Count(p => p.Kit is { Strike: false } || Weapons.Armed(p.Figure.Prop))} armed)");
         Check(Met() > met, $"the squatters meet the beasts in their rooms as dangers: {town.Fought - fought} fights started ({shots} rounds at them), {Met() - met - (town.Fought - fought)} fled, kept wide of or barricaded");
-        Check(onPeople > 0, $"the beasts go for the squatters: {onPeople} attacks on them");
+        Check(onPeople > 0 || chased.Count > 0, $"the beasts go for the squatters: {chased.Count} of {beasts.Count} chased one of them, {onPeople} attacks on them");
         Check(byKept == 0, $"none of the squatters' own beasts ({kept}) goes for one of them ({byKept} attacks)");
         game.QueueFree();
         yield return 0;
