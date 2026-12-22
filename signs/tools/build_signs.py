@@ -832,6 +832,12 @@ def a_quarters():
             rect(-70, 2, 140, 30), rect(-84, 40, 168, 20), rect(-84, 60, 20, 22), rect(64, 60, 20, 22)]
 
 
+def a_ready_room():
+    # A table with seats all round it: where a crew is briefed.
+    return [rect(-52, -32, 104, 64, 6)] + [rect(x, y, 46, 28, 4) for x in (-52, 6) for y in (-70, 42)] + [
+        rect(-86, -26, 24, 52, 4), rect(62, -26, 24, 52, 4)]
+
+
 def a_washroom():
     # A body under a bar that water falls from.
     ops = [rect(-84, -76, 168, 24), rect(-44, 12, 88, 70)]
@@ -1098,6 +1104,7 @@ SIGNS = [
     ("clone",            "Clone chamber",          "Life",    0, a_clone),
     ("quarters",         "Quarters",               "Life",    0, a_quarters),
     ("washroom",         "Washroom",               "Life",    0, a_washroom),
+    ("ready_room",       "Ready room",             "Life",    0, a_ready_room),
     ("storage",          "General storage",        "Systems", 0, s_storage),
     ("terminal",         "Computer terminal",      "Systems", 0, s_terminal),
     ("command",          "Command / bridge",       "Systems", 0, s_command),
