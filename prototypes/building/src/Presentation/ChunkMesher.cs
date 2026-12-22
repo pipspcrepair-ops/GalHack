@@ -959,7 +959,8 @@ public static partial class ChunkMesher
             return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, ls.PackStep(), FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
         }
         int stencil = p.Stencil >= '0' && p.Stencil <= '9' ? p.Stencil - '0' + 1 : 0;
-        return new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
+        var look = new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
+        return p.Stencil >= Stencils.First ? BlockMaterials.Stencilled(look, p.Stencil - Stencils.First, p.StencilTurn) : look;
     }
 
     /// <summary>
@@ -988,7 +989,7 @@ public static partial class ChunkMesher
         int flags = look.Flags;
         bool glow = (flags & (1 << BlockMaterials.GlowShift)) != 0;
         if (f.Color is uint c && !glow) look = look with { Base = Rgb(c) };
-        if (f.Accent is uint a) look = look with { Accent = a };
+        if (f.Accent is uint a) look = look with { Accent = BlockMaterials.Recoloured(look, a) };
         if (f.Pattern != 0) flags = Set(flags, BlockMaterials.PatternShift, 7, f.Pattern);
         if (f.Texture is FaceTexture tx && !glow) flags = Set(flags, BlockMaterials.TextureShift, 3, (int)tx);
         if (f.Metal >= 0 && !glow) flags = Set(flags, BlockMaterials.MetalShift, 3, f.Metal);

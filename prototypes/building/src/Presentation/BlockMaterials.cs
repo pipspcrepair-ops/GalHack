@@ -57,6 +57,37 @@ public static class BlockMaterials
     /// </summary>
     public const int SignMark = DetailPattern.Symbol << PatternShift | 15 << StencilShift;
 
+    /// <summary>
+    /// A painted face's look with one of <see cref="Stencils"/> on it, by its place in the sheet and its quarter turns. The stencil bits hold
+    /// a digit or, from this on, two bits of that number; the three an unlit face leaves of its lamp's (<see cref="LightSettings.AnimShift"/>)
+    /// and the two lowest of each of the accent's colours, too fine to see, hold the rest.
+    /// </summary>
+    const int SetStencil = 12;
+    const uint AccentLows = 0x030303;
+
+    public static FaceLook Stencilled(FaceLook look, int place, int turn)
+    {
+        int code = place | turn << 9;
+        uint rest = (uint)(code >> 5);
+        return look with
+        {
+            Flags = look.Flags & ~(15 << StencilShift | 7 << LightSettings.AnimShift) | SetStencil + (code & 3) << StencilShift | (code >> 2 & 7) << LightSettings.AnimShift,
+            Accent = look.Accent & ~AccentLows | (rest >> 4 & 3) << 16 | (rest >> 2 & 3) << 8 | rest & 3,
+        };
+    }
+
+    /// <summary>Which of <see cref="Stencils"/> a face shows, by its place in the sheet and its quarter turns, or −1: as the shader reads it.</summary>
+    public static (int Place, int Turn) StencilOf(int flags, uint accent)
+    {
+        if ((flags >> PaintedShift & 1) == 0 || (flags >> GlowShift & 1) == 1 || (flags & 7) == DetailPattern.Symbol || (flags >> StencilShift & 15) < SetStencil) return (-1, 0);
+        int code = (flags >> StencilShift & 3) | (flags >> LightSettings.AnimShift & 7) << 2 | (int)(accent & 3 | (accent >> 8 & 3) << 2 | (accent >> 16 & 3) << 4) << 5;
+        return (code & 511, code >> 9);
+    }
+
+    /// <summary>Another accent for a look, what its accent holds of a stencil kept.</summary>
+    public static uint Recoloured(FaceLook look, uint accent) =>
+        StencilOf(look.Flags, look.Accent).Place < 0 ? accent : accent & ~AccentLows | look.Accent & AccentLows;
+
     static ShaderMaterial _opaque, _glass;
     static readonly object Painting = new();
     static int _signs;
@@ -68,7 +99,11 @@ public static class BlockMaterials
         {
             lock (Painting)
             {
-                _opaque ??= new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+                if (_opaque == null)
+                {
+                    _opaque = new ShaderMaterial { Shader = new Shader { Code = OpaqueCode() } };
+                    _opaque.SetShaderParameter("stencils", SignSet.Masks(Stencils.Names.Count));
+                }
                 string[] named = Sign.Named;
                 if (named.Length == _signs) return _opaque;
                 _signs = named.Length;
@@ -325,6 +360,8 @@ uniform float dark_cell = 1.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
+// The masks of what can be stencilled on a face (Stencils), a layer each.
+uniform sampler2DArray stencils : filter_linear_mipmap_anisotropic, repeat_disable;
 // The pictures of the signs the looks name, a layer each.
 uniform sampler2DArray signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
@@ -686,6 +723,15 @@ void fragment() {
         float ss = max(float(accent_rgb & 255) / 255.0 * 0.8, 1e-3);
         mark = symbol(stencil, (f - sc) / ss + 0.5);
         col = mix(base, base * (glow == 1 ? 0.04 : 0.14), mark);
+    } else if (stencil >= " + SetStencil + @" && painted == 1) {
+        // One of the set's (BlockMaterials.Stencilled): its number, its turn, and its mask in the accent's colour.
+        int code = (stencil & 3) | (lamp << 2) | (((accent_rgb & 3) | ((accent_rgb >> 6) & 12) | ((accent_rgb >> 12) & 48)) << 5);
+        vec2 sf = vec2(f.x, 1.0 - f.y), sx = dFdx(uv) * vec2(1.0, -1.0), sy = dFdy(uv) * vec2(1.0, -1.0);
+        for (int i = 0; i < code >> 9; i++) { sf = vec2(sf.y, 1.0 - sf.x); sx = vec2(sx.y, -sx.x); sy = vec2(sy.y, -sy.x); }
+        float cover = textureGrad(stencils, vec3(sf, float(code & 511)), sx, sy).r;
+        // Close by, where a texel is wider than a pixel, its edge is as crisp as a mask's.
+        cover = clamp((cover - 0.5) * max(1.0, 0.008 / px) + 0.5, 0.0, 1.0);
+        col = mix(col, accent, cover);
     } else if (stencil > 0) {
         vec2 g = (f - vec2(0.2, 0.14)) / vec2(0.6, 0.72);
         col = mix(col, accent, glyph(stencil - 1, g));
