@@ -122,7 +122,7 @@ How to read one:
 2. **The side says which way.** Marks above the band are decks up from the main deck. Marks below it are decks down. A bare band is the main deck.
 3. **The marks say how far.** A thin bar is 1 and a wide block is 5, and you add them up. A block and two bars is 7.
 
-Blocks come first, then bars. A tile has room for two blocks and four bars, so one wing counts to 14 each way. Beyond that, start a new wing.
+Blocks come first, then bars. A tile takes up to two blocks and four bars, so one wing counts to 14 each way; the rows for 13 and 14 are drawn narrower to fit, blocks, bars and gaps alike. Beyond that, start a new wing.
 
 The six wings are cobalt (solid), orange (centre stripe), yellow (checker), green (chevrons), magenta (diagonals) and white (notched edge). Red and black are left out so a marker is never mistaken for a warning or for Void. Patterns repeat every 64 units, so a run of tiles has no seam. `zones/` holds a sample of 14. `tools/build_zones.py` can make any other wing and level.
 

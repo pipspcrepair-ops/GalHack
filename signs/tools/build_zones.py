@@ -17,6 +17,7 @@ OUT = ROOT / "zones"
 PLATE = "#23272C"
 BAND_Y, BAND_H = 92, 72
 BAR, BLOCK, GAP = 24, 64, 16
+ROOM = T - 16  # the widest row of marks; 13 and 14 are drawn narrower to fit it
 UP_Y, DOWN_Y, MARK_H = 14, 176, 66
 
 
@@ -79,10 +80,13 @@ def marks(count, ink):
     if not widths:
         return ""
     total = sum(widths) + GAP * (len(widths) - 1)
+    fit = min(1, ROOM / total)
+    widths, gap = [round(w * fit) for w in widths], round(GAP * fit)
+    total = sum(widths) + gap * (len(widths) - 1)
     x, y, out = (T - total) // 2, UP_Y if count > 0 else DOWN_Y, ""
     for w in widths:
         out += r(x, y, w, MARK_H, ink)
-        x += w + GAP
+        x += w + gap
     return out
 
 
