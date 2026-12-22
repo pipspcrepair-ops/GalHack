@@ -96,6 +96,12 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Decos()) yield return x;
             yield break;
         }
+        if (Arg("part") == "crew")
+        {
+            foreach (int x in Pane()) yield return x;
+            foreach (int x in Crew()) yield return x;
+            yield break;
+        }
         if (Arg("part") is "built" or "proof" or "rooms")
         {
             if (Arg("save") is string to) { File.WriteAllText(to, BlueprintLibrary.Text(_v.Structure, "Frigate, open bay")); GD.Print($"SAVED {to}"); }
@@ -209,6 +215,7 @@ public partial class FrigateTest : FocusScene
     {
         Structure s = _v.Structure;
         _game.Mode = GameMode.Survival;
+        _game.ClockScale = 1; // (the pictures stop the clock, and a turret turns by it)
         Int3 pilots = Pilots;
         var gunners = _v.Chairs.Where(c => c != pilots).OrderBy(c => c.X).ToList();
         if (!Check(gunners.Count == 2, $"two gunners' command chairs stand beside the pilot's ({_v.Chairs.Count()} chairs)")) yield break;
