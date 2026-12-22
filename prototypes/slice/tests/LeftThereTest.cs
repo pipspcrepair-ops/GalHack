@@ -43,8 +43,8 @@ public partial class LeftThereTest : FocusScene
     /// <summary>One thing left: what it is and where, its ID (a bike's by its place), how it stood in its own world's frame, what it held.</summary>
     sealed record Left(string Kind, string Where, Slice.Game.WorldKey World, ulong Id, State Was);
 
-    /// <summary>How a thing stands: its place and heading in its world's own frame, its blocks, what it holds, its bank's charge, and its fuel (a device's).</summary>
-    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still);
+    /// <summary>How a thing stands: its place and heading in its world's own frame (a ship's in orbit in the frame of the body carrying it), its blocks, what it holds, its bank's charge, and its fuel (a device's).</summary>
+    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still, bool Wrecked = false);
 
     readonly List<Left> _left = new();
 
@@ -61,22 +61,26 @@ public partial class LeftThereTest : FocusScene
         foreach (int x in _drive.Harness.Ship(v => ship = v)) yield return x;
         // A star in reach with a world that has a moon to stand on in its own space.
         var (star, body, moon) = Flight.Stars.Galaxy.Neighbours(home, (float)ship.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next())
-            .SelectMany(s => _game.Worlds.Profile.System(s) is var sys ? sys.Bodies.Where(b => b.Spec != null && b.Kind != OrbiterKind.GasGiant)
+            .SelectMany(s => _game.Worlds.Profile.System(s) is var sys ? sys.Bodies.Where(b => b.Spec != null && b.Parent == sys.Star && b.Kind != OrbiterKind.GasGiant)
                 .SelectMany(b => sys.Under(b).Where(m => m.Spec != null && WorldManager.Stays(OrbitRules.Shared, b, m)).Select(m => (s, b.Anchor, m.Anchor))) : null)
             .FirstOrDefault((-1, default, default));
         if (star < 0) throw new InvalidOperationException("SET-UP MISS: no star in reach has a world with a moon to stand on");
         Orbiter Body(Anchor a) => Flight.SystemHere.Bodies.First(b => b.Anchor == a);
 
+        if (Arg("trace") != null) GetTree().PhysicsFrame += Trace;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         Leave(_game.Orbit, "the star's own space", _game.Survivor.WorldFeet + new Vector3(0f, 150f, 0f));
         foreach (int x in _drive.Harness.Arrive(Body(body))) yield return x;
         Leave(_game.Zone, "the ground", _game.Survivor.WorldFeet);
+        foreach (int x in Settled("the ground")) yield return x;
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         Leave(_game.Orbit, "the orbit", _game.Survivor.WorldFeet + new Vector3(0f, 150f, 0f));
+        BesideMoon(moon);
         foreach (int x in MoonGround(moon)) yield return x;
         SurfaceZone there = Moon(moon);
         Leave(there, "the moon", there.Start);
         foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (int x in Settled("the moon")) yield return x;
         // As each stands once it has settled: what the trips are held to. (The first is out of sight round the star, in the same system.)
         foreach (Vessel v in _game.Worlds.AllZones().Where(z => z != null).SelectMany(z => z.Vessels).Where(v => _left.Any(l => l.Id == v.Id) && !v.IsBase && v.Structure.Core == null))
             throw new InvalidOperationException($"SET-UP MISS: a ship left in {_left.First(l => l.Id == v.Id).Where} has no core as it stands ({v.Structure.BlockCount} blocks)");
@@ -96,6 +100,8 @@ public partial class LeftThereTest : FocusScene
             foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
             foreach (int x in _drive.Wait(120)) yield return x;
             if (IsInstanceValid(was)) throw new InvalidOperationException("SET-UP MISS: home again, the other star's system wasn't put away");
+            if (trip == 1)
+                GD.Print($"  (on the disk, whole: {string.Join("; ", _left.Where(l => l.Id != 0 && _game.Worlds.Ledger.Table.TryGet(Seeds.Record(l.Id), out _)).GroupBy(l => l.Kind).Select(g => $"{g.Key} {g.Average(Size):F0} bytes{(g.First().Was.Blocks is { } b ? $" of {b.Count} blocks" : "")}"))})");
             foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             Compare("the star's own space", trip, faults);
@@ -110,6 +116,7 @@ public partial class LeftThereTest : FocusScene
             int now = Kept();
             if (now != records) Fault(faults, "count", $"trip {trip}: {now} records in that system, {records} when they left");
         }
+        GD.Print($"  (the farthest anything was from where it was left: {_farthest:F3} m)");
         string Said(string kind) => faults.TryGetValue(kind, out var f) ? $"{f.Count} not: {string.Join("; ", f.Take(6))}" : $"{_left.Count(l => l.Kind == kind)} of them, {trips} times";
         Check(!faults.ContainsKey(Ship), $"a ship left at another star's worlds is there once when they come back, where it was, with its blocks, its cargo and its charge ({Said(Ship)})");
         Check(!faults.ContainsKey(ShotUp), $"and one shot up, as it was left ({Said(ShotUp)})");
@@ -122,10 +129,65 @@ public partial class LeftThereTest : FocusScene
         Check(!faults.ContainsKey("count"), $"and nothing of that system is kept twice or lost by the ledger ({records} records; {(faults.TryGetValue("count", out var c) ? string.Join("; ", c) : "the same after each trip")})");
     }
 
+    /// <summary>What a thing's record takes on the disk, bytes.</summary>
+    double Size(Left l) => _game.Worlds.Ledger.Table.TryGet(Seeds.Record(l.Id), out var record) ? GalHack.Persistence.RecordFile.Encode(record).Length : 0;
+
+    /// <summary>A ship left adrift within a moon's reach: the moon carries it along on its way round.</summary>
+    void BesideMoon(Anchor moon)
+    {
+        OrbitZone o = _game.Orbit;
+        Celestial m = o.Bodies.FirstOrDefault(c => c.Body.Anchor == moon) ?? throw new InvalidOperationException("SET-UP MISS: the moon isn't in its world's orbit");
+        Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), o.Data.Catalogue, out _));
+        Vessel v = Vessel.Spawn(o, plan, m.ToWorld(N.Vector3.Normalize(new N.Vector3(0.5f, 1f, 0.3f)) * (m.ShellRadius + m.Reach) * 0.5f), 0.4f, landed: false);
+        v.Storage.Add("iron-ore", 44);
+        v.Power.ChargeMJ = v.Power.CapacityMJ * 0.6;
+        _left.Add(new Left(Ship, "the orbit", _game.Worlds.WorldKeyOf(o), v.Id, new State(default, default, null, null, 0, 0, false, false)));
+        GD.Print($"  (a ship beside {m.Name}, {(v.Body.Position.ToGodot() - m.Centre).Length() / 1000f:F1} km from its middle, {(m.Centre - o.Home.Centre).Length() / 1000f:F1} km round its world)");
+    }
+
+    int _ticks;
+
+    /// <summary>Every five seconds, how each ship left on the ground is: what moves it, and what is left of it (<c>--trace=1</c>).</summary>
+    /// <summary>STAGING: truly landed, its lowest foot (or its hull) on its ground: one put down "landed" in the air hovers there once a shot wakes it, on its own power till that is gone.</summary>
+    static void SetDown(Vessel v)
+    {
+        float Over(N.Vector3 local) => v.Body.ToParent(local) is var p ? p.Y - v.Zone.Grounds.Top(p.X, p.Z) : 0f;
+        float over = v.Spec?.Legs is { Length: > 0 } legs ? legs.Min(l => Over(l.Hip) - l.Length)
+            : v.Structure.Cells().Min(c => Over(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, c.pos))) - v.Structure.Grid.CellSize * 0.5f;
+        v.Controller.PlaceLanded(v.Body, v.Body.Position - N.Vector3.UnitY * over, GalHack.Physics.MathX.Heading(v.Body.Rotation));
+        v.Binding.Teleport();
+    }
+
+    /// <summary>The ships left standing on a world stand: one a shot woke and left hanging on its own lift, nobody at its controls, is set down again.</summary>
+    IEnumerable<int> Settled(string where)
+    {
+        List<Vessel> Up() => _game.Worlds.AllZones().Where(z => z != null && z.IsNodeReady()).SelectMany(z => z.Vessels)
+            .Where(v => _left.Any(l => l.Id == v.Id && l.Where == where && l.Kind is Ship or ShotUp) && v.Controller is { Frozen: false }).ToList();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        for (int t = 0; t < 600 && Up().Count > 0; t++) yield return 0;
+        foreach (Vessel v in Up())
+        {
+            GD.Print($"  (set-up: on {where} {v.Name} hangs {v.AboveGround:F1} m up, {v.Body.Velocity.Length():F2} m/s: set down again)");
+            SetDown(v);
+        }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        if (Up() is { Count: > 0 } up)
+            throw new InvalidOperationException($"SET-UP MISS: on {where} {string.Join(", ", up.Select(v => $"{v.Name} at {v.Body.Position:F1}, {v.AboveGround:F1} m up, its feet touching {v.Controller.Gear?.Contact}, {v.Spec?.Legs?.Length ?? 0} legs"))} never came to rest");
+    }
+
+    void Trace()
+    {
+        if (_ticks++ % 300 != 0) return;
+        foreach (Left l in _left.Where(l => l.Kind is Ship or ShotUp && l.Where is "the ground" or "the moon"))
+            foreach (Vessel v in _game.Worlds.AllZones().Where(z => z != null && z.IsNodeReady()).SelectMany(z => z.Vessels).Where(v => v.Id == l.Id))
+                GD.Print($"  (trace {_ticks / 60} s: {l.Kind} on {l.Where}: at {v.Body.Position:F1}, {v.Body.Velocity.Length():F2} m/s, at rest {v.Controller?.Frozen}, {v.Structure.BlockCount} blocks, a core {v.Structure.Core != null}, {v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ, power {v.PowerOn}, {v.Structure.Devices().Count(d => d.Item2.Broken)} devices broken, lift {v.Stats?.LiftMargin:F0} kN)");
+    }
+
     static void Fault(Dictionary<string, List<string>> faults, string kind, string what)
     {
         if (!faults.TryGetValue(kind, out var list)) faults[kind] = list = new();
         list.Add(what);
+        GD.Print($"  (not as it was: {kind}, {what})");
     }
 
     /// <summary>The ledger's records of our own things in the system the sleeper is in.</summary>
@@ -167,6 +229,7 @@ public partial class LeftThereTest : FocusScene
             Vessel v = Vessel.Spawn(zone, plan, (Spot(i) + Vector3.Up * (space ? 0f : 3f)).ToNumerics(), 0.4f + i, landed: !space);
             v.Storage.Add("iron-ore", 40 + i);
             v.Power.ChargeMJ = v.Power.CapacityMJ * 0.6;
+            if (!space) SetDown(v);
             return v;
         }
         Vessel whole = Craft(0), shot = Craft(1);
@@ -285,8 +348,9 @@ public partial class LeftThereTest : FocusScene
                 continue;
             }
             foreach (Vessel v in z.Vessels.Where(v => v.Id == l.Id))
-                found.Add(new State(At(v.Body.Position), Turn(v.Body.Rotation), v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id), v.Storage.Contents.Clone(), v.Power.ChargeMJ, 0,
-                    v.IsBase, v.IsBase || v.Controller.Frozen));
+                found.Add(new State(o != null ? o.OwnerOf(v.Body.Position.ToGodot()).ToGlobe(v.Body.Position) : v.Body.Position,
+                    o != null ? N.Quaternion.Conjugate(o.OwnerOf(v.Body.Position.ToGodot()).Turn) * v.Body.Rotation : v.Body.Rotation, v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id), v.Storage.Contents.Clone(), v.Power.ChargeMJ, 0,
+                    v.IsBase, v.IsBase || v.Controller?.Frozen == true, !v.IsBase && v.Controller == null));
             foreach (Lootable b in z.Loot.All.Where(b => b.Id == l.Id)) found.Add(new State(At(b.Position.ToNumerics()), N.Quaternion.Identity, null, b.Storage.Contents.Clone(), 0, 0, false, true));
             foreach (Device d in z.Devices.Where(d => d.Id == l.Id))
                 found.Add(new State(At(d.GlobalPosition.ToNumerics()), Turn(d.GlobalBasis.GetRotationQuaternion().ToNumerics()), null, d.Kit == DeviceKit.None ? d.Storage.Contents.Clone() : new Bill(), 0,
@@ -313,6 +377,9 @@ public partial class LeftThereTest : FocusScene
         }
     }
 
+    /// <summary>The farthest anything was from where it was left, m.</summary>
+    float _farthest;
+
     string Differs(Left l, State now)
     {
         State was = l.Was;
@@ -321,12 +388,18 @@ public partial class LeftThereTest : FocusScene
         if (z is not OrbitZone) // (the map goes round: it is measured the short way)
             off = new((float)Math.IEEERemainder(off.X, z.Planet.Width), off.Y, (float)Math.IEEERemainder(off.Z, z.Planet.Height));
         float turned = 2f * MathF.Acos(Math.Clamp(MathF.Abs(N.Quaternion.Dot(now.Turn, was.Turn)), 0f, 1f)) * 180f / MathF.PI;
+        _farthest = MathF.Max(_farthest, off.Length());
         if (off.Length() > 0.3f) return $"{off.Length():F2} m from where it was";
         if (turned > 1.5f) return $"turned {turned:F1}°";
         if (was.Blocks != null)
         {
             int wrong = was.Blocks.Count(b => !now.Blocks.TryGetValue(b.Key, out string t) || t != b.Value) + now.Blocks.Keys.Count(k => !was.Blocks.ContainsKey(k));
             if (wrong > 0) return $"{wrong} of its {was.Blocks.Count} blocks not as they were";
+        }
+        if (now.Wrecked != was.Wrecked)
+        {
+            Vessel v = z.Vessels.First(v => v.Id == l.Id);
+            return $"{(now.Wrecked ? "a wreck with no controls now" : "whole again")}: {v.Body.Damage:F0} of its {v.Body.Integrity:F0} hull points gone, a core {v.Structure.Core != null}, {v.Structure.BlockCount} blocks, moving {v.Body.Velocity.Length():F1} m/s";
         }
         if (now.Fixed != was.Fixed || now.Still != was.Still) return $"{(was.Fixed ? "standing fixed" : was.Still ? "set down" : "afloat")} then, {(now.Fixed ? "standing fixed" : now.Still ? "set down" : "afloat")} now";
         // (Fuel burns while a system is in play: what holds it may hold a little less.)

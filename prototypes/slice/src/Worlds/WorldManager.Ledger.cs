@@ -222,35 +222,41 @@ public partial class WorldManager
         return w;
     }
 
-    /// <summary>Where a holder was kept, in its zone: its place was kept in its zone's frame body's own (an orbit's world moves when it is entered again).</summary>
+    /// <summary>The body of an orbit in whose frame a holder's place was kept: the moon that carried it along, or the orbit's own.</summary>
+    static Celestial Beside(OrbitZone o, ZoneLedger.Placing kept) => kept.Beside == 0 ? o.Home : o.Bodies.First(c => c.Body.Anchor.Key == kept.Beside);
+
+    /// <summary>Where a holder was kept, in its zone: its place was kept in the frame of the body that carried it (an orbit's world moves when it is entered again, and its moons go round).</summary>
     static Vector3 At(SurfaceZone zone, ZoneLedger.Placing kept)
     {
         N.Vector3 kat = new(kept.At[0], kept.At[1], kept.At[2]);
-        return (zone is OrbitZone o ? o.Home.ToWorld(kat) : kat).ToGodot();
+        return (zone is OrbitZone o ? Beside(o, kept).ToWorld(kat) : kat).ToGodot();
     }
 
     /// <summary>How a holder was turned, in its zone.</summary>
     static N.Quaternion TurnOf(SurfaceZone zone, ZoneLedger.Placing kept)
     {
         var turn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
-        return zone is OrbitZone o ? N.Quaternion.Normalize(o.Home.Turn * turn) : turn;
+        return zone is OrbitZone o ? N.Quaternion.Normalize(Beside(o, kept).Turn * turn) : turn;
     }
 
     /// <summary>
     /// Where a holder in a system out among the stars is, to be put back there: a structure's blueprint and turn, a
-    /// container's place, a set-down device's place and turn; in an orbit, in its own body's frame (the zone's fixed frame). A
+    /// container's place, a set-down device's place and turn; in an orbit, in its own body's frame (the zone's fixed frame), or for a structure in a moon's reach in the
+    /// moon's, which carries it. A
     /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
     /// out there, was 140 ms a fold).
     /// </summary>
     internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
     {
         OrbitZone o = zone as OrbitZone;
-        N.Vector3 Here(N.Vector3 p) => o != null ? o.Home.ToGlobe(p) : p;
-        N.Quaternion Turned(N.Quaternion q) => o != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Home.Turn) * q) : q;
+        Celestial with = thing is Vessel afloat ? o?.OwnerOf(afloat.Body.Position.ToGodot()) : o?.Home; // (only structures are carried: a bag or a device hangs where it was let go)
+        N.Vector3 Here(N.Vector3 p) => with != null ? with.ToGlobe(p) : p;
+        N.Quaternion Turned(N.Quaternion q) => with != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(with.Turn) * q) : q;
         return thing switch
         {
             Vessel { Derelict: not null } => null,
-            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ),
+            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
+                Beside: with is { IsOrbitBody: false } ? with.Body.Anchor.Key : 0),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
             Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId),
             Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.Position.ToNumerics())), null),
