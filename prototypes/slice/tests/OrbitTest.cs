@@ -233,8 +233,10 @@ public partial class OrbitTest : Node
         int ticks = 0;
         float lastAir = 0f, airStep = 0f, highestFlying = 0f;
         Check(ceiling == 1060f, $"orbit starts at the cap on this world: {ceiling:F0} m (its highest ground {_game.Spaceflight.Highest:F0} m)");
+        var watch = new ClimbStall(_game, v);
         while (!_game.InOrbit && ticks++ < 60 * 150)
         {
+            watch.Tick();
             preloaded |= _game.Orbit != null && v.Body.Position.Y < ceiling;
             sheetFromTheGround &= _game.InOrbit || (_game.Orbit?.Ready == true && _game.Orbit.Globe.Visible && _game.Surface.SeaRim == _game.Surface.Streamer.HorizonRim);
             highestFlying = MathF.Max(highestFlying, v.Body.Position.Y);
@@ -242,6 +244,7 @@ public partial class OrbitTest : Node
             lastAir = _game.Spaceflight.AirGone;
             yield return 0;
         }
+        if (!_game.InOrbit) foreach (int x in watch.End()) yield return x;
         float airAtCrossing = lastAir;
         for (int i = 0; i < 10; i++)
         {

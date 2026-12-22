@@ -139,13 +139,21 @@ public abstract partial class FocusScene : Node
         for (int i = 0; i < 5; i++) yield return 0;
     }
 
-    /// <summary>One of a species set down this far from the sleeper, round them until a spot takes it; null if none would.</summary>
+    /// <summary>
+    /// One of a species set down this far from the sleeper, on the first of twelve spots round them where an animal can stand with nothing a
+    /// shot would stop on between the two (a trunk, a rise); null if there is none. Exactly there: <see cref="Wildlife.WildSim.SpawnGroup"/>
+    /// puts even a lone one twice its size off the point it is given. One too big for that is set down as far off as keeps it clear of them.
+    /// </summary>
     protected static Wildlife.Creature SpawnNear(Slice.Surface.WildlifePatch w, Wildlife.Species s, Vector3 feet, float distance)
     {
+        distance = MathF.Max(distance, s.Body.Size + 1f);
+        Vector3 eye = feet + Vector3.Up * 1.6f;
         for (int k = 0; k < 12; k++)
         {
-            Vector3 at = w.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(k * 0.52f) * distance, feet.Z + MathF.Sin(k * 0.52f) * distance);
-            if (w.Sim.SpawnGroup(s, w.PatchLocal(at), 1).FirstOrDefault() is Wildlife.Creature c) return c;
+            Vector3 at = w.PatchLocal(w.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(k * 0.52f) * distance, feet.Z + MathF.Sin(k * 0.52f) * distance));
+            if (w.Sim.InBaseZone(at) || w.Sim.Nav.Blocked(at) || w.Sim.Steep(at) || Wildlife.Interpenetration.SolidSurface(w.Sim, at, s)) continue;
+            if (w.Zone.Arms.Probe(eye, w.FromPatch(at) + Vector3.Up * MathF.Max(0.4f, s.BodyHeight * 0.5f)) != "clear") continue;
+            return w.Sim.Spawn(s, at);
         }
         return null;
     }
