@@ -29,21 +29,27 @@ public static class SignSet
     /// <summary>The first of the stencils' masks (<see cref="Stencils"/>), a layer each, off their one sheet, as shared/Signs/stencils.py laid them out.</summary>
     public static Texture2DArray Masks(int count)
     {
+        var layers = new Texture2DArray();
+        layers.CreateFromImages(new Godot.Collections.Array<Image>(MaskPictures(count)));
+        return layers;
+    }
+
+    /// <summary>Each of those masks, with its mipmaps.</summary>
+    public static List<Image> MaskPictures(int count)
+    {
         const int Cell = 128, Columns = 16;
         Image sheet = Image.LoadFromFile(ProjectSettings.GlobalizePath("res://../../shared/Signs/stencils.png"));
         sheet.Convert(Image.Format.R8);
         if (sheet.GetWidth() != Cell * Columns || sheet.GetHeight() != (count + Columns - 1) / Columns * Cell)
             throw new InvalidDataException($"shared/Signs/stencils.png isn't the sheet of these {count} stencils: run shared/Signs/stencils.py");
-        var masks = new Godot.Collections.Array<Image>();
+        var masks = new List<Image>(count);
         for (int i = 0; i < count; i++)
         {
             Image mask = sheet.GetRegion(new Rect2I(i % Columns * Cell, i / Columns * Cell, Cell, Cell));
             mask.GenerateMipmaps();
             masks.Add(mask);
         }
-        var layers = new Texture2DArray();
-        layers.CreateFromImages(masks);
-        return layers;
+        return masks;
     }
 
     /// <summary>These signs' pictures as one texture, a layer each.</summary>

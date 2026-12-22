@@ -15,25 +15,24 @@ public partial class BuildTest
     void TestStencils()
     {
         // Every one, on every side of a block and turned every way, over a pattern and in a colour of its own.
-        var s = new Structure(_cat);
+        Structure s = NewShip();
         var rng = new Random(37);
         var painted = new Dictionary<(Int3, Dir), Paint>();
         int cells = 0;
         for (int i = 0; i < Stencils.Names.Count; i++)
         {
-            var at = new Int3(cells % 8 * 2, cells / 8 % 8 * 2, cells / 64 * 2);
+            var at = new Int3(cells % 8 + 1, cells / 8 % 8, cells / 64);
             cells++;
-            Place(s, at.X, at.Y, at.Z, _steel);
+            s.Set(at, Block(s, _steel));
             foreach (Dir d in Dirs.All)
             {
                 Paint p = (Paint.Solid((uint)rng.Next(1 << 24)) with { Pattern = (Pattern)rng.Next(5), Grime = (byte)rng.Next(4) })
                     .WithStencil(Stencils.Names[i], (uint)rng.Next(1 << 24), (i + (int)d) % 4);
-                Building.PaintFace(s, at, d, p);
-                painted[(at, d)] = p;
+                if (Building.PaintFace(s, at, d, p)) painted[(at, d)] = p;
             }
         }
         Structure loaded = Blueprint.Load(Blueprint.Save(s), _cat, out var errors);
-        Check(errors.Count == 0 && painted.All(x => Building.PaintOf(loaded, x.Key.Item1, x.Key.Item2) == x.Value),
+        Check(loaded != null && errors.Count == 0 && painted.Count == 6 * Stencils.Names.Count && painted.All(x => Building.PaintOf(loaded, x.Key.Item1, x.Key.Item2) == x.Value),
             $"every stencil, turned every way, is the same out of a saved blueprint ({painted.Count} faces{Amiss(errors.Select(e => e.ToString()).ToList())})");
 
         // As drawn: what the shader reads off a face is the stencil painted on it, its second colour kept to within what an eye can't see.
@@ -41,7 +40,7 @@ public partial class BuildTest
         foreach (((Int3 at, Dir d), Paint p) in painted)
         {
             var one = new Structure(_cat);
-            Place(one, 0, 0, 0, _steel);
+            one.Set(Int3.Zero, Block(one, _steel));
             Building.PaintFace(one, Int3.Zero, d, p);
             MeshBuffers m = ChunkMesher.Build(one, Int3.Zero, colliders: false).Opaque;
             int v = Enumerable.Range(0, m.VertexCount).First(k => m.Normals[k].Dot(MeshBuffers.ToGodot(d.Normal())) > 0.99f);
@@ -59,7 +58,7 @@ public partial class BuildTest
         foreach (Paint p in new[] { Paint.Solid(0xe9dfc4).WithStencil('4', 0xc1121f), Paint.Solid(0xe9dfc4).WithPattern(Pattern.Hazard, 0xffffff), Paint.Lit(LampShape.Panel, LightSettings.Make(0xffffff, LightAnim.Pulse, 1f)) })
         {
             var one = new Structure(_cat);
-            Place(one, 0, 0, 0, _steel);
+            one.Set(Int3.Zero, Block(one, _steel));
             foreach (Dir d in Dirs.All) Building.PaintFace(one, Int3.Zero, d, p);
             MeshBuffers m = ChunkMesher.Build(one, Int3.Zero, colliders: false).Opaque;
             for (int v = 0; v < m.VertexCount; v++)
@@ -69,12 +68,12 @@ public partial class BuildTest
 
         // The sheet: every cell holds a drawing, no two the same, and a row of marks reads as its count, whole.
         wrong.Clear();
-        Texture2DArray sheet = SignSet.Masks(Stencils.Names.Count);
+        List<Image> sheet = SignSet.MaskPictures(Stencils.Names.Count);
         var seen = new Dictionary<string, string>();
         for (int i = 0; i < Stencils.Names.Count; i++)
         {
             string name = Stencils.Names[i];
-            Image mask = sheet.GetLayerData(i);
+            Image mask = sheet[i];
             int n = mask.GetWidth();
             bool Ink(int x, int y) => mask.GetPixel(x, y).R > 0.5f;
             string print = string.Concat(Enumerable.Range(0, n * n).Select(k => Ink(k % n, k / n) ? '#' : '.'));

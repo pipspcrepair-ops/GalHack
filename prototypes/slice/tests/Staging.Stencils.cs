@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Claims;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using Slice.Vessels;
@@ -54,13 +56,18 @@ public sealed partial class Staging
             for (int x = 0; x < 15; x++)
                 Building.PaintFace(s, new Int3(x - 20, 6 - w, 0), Dir.NegZ, Paint.Solid(0xb9b4a4)
                     .WithStencil(x % 3 == 1 ? $"{wings[w]}_{(w % 2 == 0 ? "up" : "down")}{w + x / 3 * 2 + 1}" : $"{wings[w]}_main", 0x2b2d42));
+        for (int x = -20; x <= 28; x++) if (!s.Has(new Int3(x, 0, 0))) Plate(x, 0, 0);
+        for (int z = -2; z <= -1; z++) if (!s.Has(new Int3(22, 0, z))) Plate(22, 0, z);
         s.SetCore(new Int3(8, 1, 1), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 30f), at = ground + Vector3.Up * 0.5f;
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(ground.X, ground.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
-        Vessel v = Vessel.SpawnBase(zone, s, at.ToNumerics(), 0f);
+        // Turned so the painted faces look at the sun, at an hour it stands about 35 degrees up.
+        double hour = Enumerable.Range(0, 96).Select(i => i / 96.0).OrderBy(t => MathF.Abs(zone.Sky.SunAt(t).Y - 0.57f)).First();
+        var sun = zone.Sky.SunAt(hour);
+        Vessel v = Vessel.SpawnBase(zone, s, at.ToNumerics(), MathF.Atan2(-sun.X, -sun.Z));
         foreach (int x in _drive.UntilSettled(60)) yield return x;
-        Harness.TimeOfDay(zone, HighSun(_game));
+        Harness.TimeOfDay(zone, hour);
         foreach (var (view, eye, to) in new[]
         {
             ("signs-left", new Vector3(14.5f, 3.5f, -5.5f), new Vector3(14.5f, 3.5f, 0f)), ("signs-middle", new Vector3(8.5f, 3.5f, -5.5f), new Vector3(8.5f, 3.5f, 0f)),

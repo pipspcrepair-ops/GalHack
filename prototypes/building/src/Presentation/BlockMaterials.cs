@@ -423,7 +423,7 @@ void vertex() {
     v_dark_n = NORMAL;
     // A sign's polygon brings its place on its picture, a gauge's the share of its reading: its face's own UV, which its surface, grime and damage go by, is worked out here as the mesher lays it.
     v_sign = UV;
-    if ((int(UV2.y + 0.5) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(UV2.y + 0.5))) {
+    if ((int(round(UV2.y)) & " + SignMark + @") == " + SignMark + @" || is_gauge(int(round(UV2.y)))) {
         vec3 rise = abs(NORMAL.y) > 0.7 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
         UV = vec2(dot(VERTEX + 0.5, cross(rise, NORMAL)), dot(VERTEX + 0.5, rise));
     }
@@ -650,8 +650,9 @@ void wear_alien(int damage, vec2 uv, float seed, float n, inout vec3 col, inout 
 float luma(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 
 void fragment() {
-    int accent_rgb = int(v_paint.x + 0.5);
-    int flags = int(v_paint.y + 0.5);
+    // (Rounded, never + 0.5: past 8388608 a float holds no halves, and an odd number would go up by one.)
+    int accent_rgb = int(round(v_paint.x));
+    int flags = int(round(v_paint.y));
     int pattern = flags & 7;
     int stencil = (flags >> 3) & 15;
     int tex = (flags >> 7) & 3;
@@ -872,7 +873,7 @@ void fragment() {
     vec2 f = fract(UV);
     // A pane's surface: panel or smooth, a window's glass; plates, a clear lid (a cryopod's); ribbed, a frosted sheet (a dead
     // cryopod's lid), its own pale colour, nearly opaque, matt. Every one is one sheet: what frames it is geometry of its own.
-    int surface = (int(v_flags + 0.5) >> " + TextureShift + @") & 3;
+    int surface = (int(round(v_flags)) >> " + TextureShift + @") & 3;
     bool window = surface < " + (int)FaceTexture.Plates + @", frosted = surface == " + (int)FaceTexture.Ribbed + @";
     // A window shows it is there (owner, 22 Dec) by a cool tint, a stronger rim at a slant, soft diagonal streaks and faint smudges in
     // its shine, laid in the face's own plane, so they run on unbroken from one block to the next.
@@ -886,7 +887,7 @@ void fragment() {
     vec3 tint = to_linear(COLOR.rgb);
 
     // Glass cracks from a strike point, more spokes and rings as it weakens, then whole shards are gone.
-    int damage = (int(v_flags + 0.5) >> 9) & 3;
+    int damage = (int(round(v_flags)) >> 9) & 3;
     float crazed = 0.0;
     if (damage > 0) {
         float seed = block_seed(COLOR.a, UV, v_plane);
@@ -911,7 +912,7 @@ void fragment() {
     // A sign printed in the pane (a cryopod's lid): its picture in the glass itself, under its cracks. A print on glass is a filter,
     // as stained glass is: what is seen through it is the light behind it in the print's own colour, never mixed with the pane's tint
     // or the room's, so its red stays red, lit or dark (decisions.md, 14 Dec: no pink on signs), and what lies behind shows through.
-    vec4 ink = (int(v_flags + 0.5) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
+    vec4 ink = (int(round(v_flags)) & " + SignMark + @") == " + SignMark + @" ? textureGrad(signs, vec3(UV, v_paint.x), dFdx(UV), dFdy(UV)) : vec4(0.0);
     vec3 through = ink.a > 0.0 ? textureLod(behind, SCREEN_UV, 0.0).rgb * ink.rgb : vec3(0.0);
     ALBEDO = mix(mix(pane, ink.rgb * 0.45, ink.a), vec3(0.8, 0.86, 0.9), crazed);
     EMISSION = through * ink.a * (1.0 - crazed);
