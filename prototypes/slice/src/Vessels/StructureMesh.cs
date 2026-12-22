@@ -24,6 +24,9 @@ public partial class StructureMesh : Node3D
     /// <summary>How far a lamp lights, m: to the corners of a room seven metres square from its middle.</summary>
     const float LampReach = 6.5f;
 
+    /// <summary>A lamp's light at today's brightness; its own <see cref="LightSettings.Level"/> scales it, and its reach by the square root (as light falls off).</summary>
+    const float LampEnergy = 1.4f;
+
     /// <summary>What damage may spend redrawing in one frame, ms. One chunk always goes, so the queue always drains.</summary>
     const double BudgetMs = 5.0;
 
@@ -81,6 +84,8 @@ public partial class StructureMesh : Node3D
     List<(Int3 pos, Block block)> _lamps, _spots;
     int _lampsVersion = -1;
     readonly List<LightSettings> _lightSettings = new();
+    /// <summary>The cell of each of <see cref="_lights"/>' lamps, so one just switched on warms up with its glow.</summary>
+    readonly List<Int3> _lightCells = new();
     string _lightKey = "";
     Slice.Surface.StructureSky _sky = new();
     int _litVersion = -1, _litHeadings;
@@ -121,6 +126,7 @@ public partial class StructureMesh : Node3D
     {
         DrawEdited();
         AnimateLights();
+        if (_warming.Count > 0) Settle();
         Spin((float)delta);
         Slide();
         long start = Stopwatch.GetTimestamp();
@@ -212,6 +218,8 @@ public partial class StructureMesh : Node3D
 
     /// <summary>The chunks edited since a frame was last drawn, and the structures they are of: drawn together before the next is (<see cref="DrawEdited"/>).</summary>
     readonly HashSet<Int3> _edited = new();
+    /// <summary>Chunks with a lamp warming up: drawn again once it is warm.</summary>
+    readonly HashSet<Int3> _warming = new();
     static readonly List<StructureMesh> _editedOnes = new();
 
     /// <summary>After an edit: the chunks it changed are in the next frame drawn, lit as they were (the light follows), with the lamps.</summary>
@@ -270,6 +278,7 @@ public partial class StructureMesh : Node3D
         var drawn = Drawn(chunk);
         drawn.Blocks.Mesh = ChunkMesher.ToMesh(built, _opaque);
         drawn.Devices.Show();
+        if (drawn.Devices.Warm.Count > 0) _warming.Add(chunk); // (drawn again once its lamps are warm, without the warm-up)
         ListOwn();
         Slide();
         Fx?.Smoke(chunk, built.Smoking);
@@ -349,6 +358,22 @@ public partial class StructureMesh : Node3D
     /// <summary>Is the whirr of a function's spinning parts sounding (tests)?</summary>
     public bool Whirring(string function) => _whirrs.TryGetValue(function, out AudioStreamPlayer3D p) && IsInstanceValid(p) && p.Playing;
 
+    /// <summary>Each chunk whose lamps have all warmed up is drawn again without their warm-up (so none replays it an hour on, when the clock comes round).</summary>
+    void Settle()
+    {
+        List<Int3> warm = null;
+        foreach (Int3 chunk in _warming)
+            if (!_chunks.TryGetValue(chunk, out var drawn) || drawn.Devices.Warm.Values.All(from => DeviceDraws.Since(from) > LightSettings.WarmUp))
+                (warm ??= new()).Add(chunk);
+        if (warm == null) return;
+        _warming.ExceptWith(warm);
+        Rebuild(warm.Where(_chunks.ContainsKey));
+    }
+
+    /// <summary>How far up the lamp at a cell has come since it was switched on (1 when it isn't warming): as its glow is drawn.</summary>
+    float WarmedAt(Int3 cell) =>
+        _chunks.TryGetValue(GalHack.Structures.Structure.ChunkOf(cell), out var drawn) && drawn.Devices.Warm.TryGetValue(cell, out double from) ? LightSettings.Warmed(DeviceDraws.Since(from)) : 1f;
+
     /// <summary>The real lights follow their glow: the same intensity and colour the shader draws, from the same clock.</summary>
     void AnimateLights()
     {
@@ -357,8 +382,14 @@ public partial class StructureMesh : Node3D
         for (int i = 0; i < _lights.Count && i < _lightSettings.Count; i++)
         {
             LightSettings s = _lightSettings[i];
-            if (s.Anim == LightAnim.Steady) continue;
-            _lights[i].LightEnergy = 1.4f * s.Intensity(now);
+            if (s.Anim == LightAnim.Steady)
+            {
+                // A steady lamp just switched on comes up with its glow (DeviceDraws.Warm), then holds.
+                float warmed = WarmedAt(_lightCells[i]);
+                if (warmed < 1f || _lights[i].LightEnergy != LampEnergy * s.Level) _lights[i].LightEnergy = LampEnergy * s.Level * warmed;
+                continue;
+            }
+            _lights[i].LightEnergy = LampEnergy * s.Level * s.Intensity(now);
             _lights[i].LightColor = ChunkMesher.Rgb(s.ColorAt(now));
         }
     }
@@ -395,6 +426,7 @@ public partial class StructureMesh : Node3D
         foreach (Light3D l in _lights) l.QueueFree();
         _lights.Clear();
         _lightSettings.Clear();
+        _lightCells.Clear();
         float cell = Structure.Grid.CellSize;
         foreach (var (pos, block) in lights)
         {
@@ -403,14 +435,15 @@ public partial class StructureMesh : Node3D
             {
                 Position = (new Vector3(pos.X, pos.Y, pos.Z) + new Vector3(out_.X, out_.Y, out_.Z)) * cell,
                 LightColor = ChunkMesher.Rgb(Structure.LightAt(pos).Color),
-                LightEnergy = 1.4f,
-                OmniRange = LampReach,
+                LightEnergy = LampEnergy * Structure.LightAt(pos).Level * (Structure.LightAt(pos).Anim == LightAnim.Steady ? WarmedAt(pos) : 1f),
+                OmniRange = LampReach * MathF.Sqrt(Structure.LightAt(pos).Level),
                 OmniAttenuation = 1.2f,
             };
             AddChild(light);
             if (_handOff) PlanetSurface.Poi.FarLights.HandOff(light);
             _lights.Add(light);
             _lightSettings.Add(Structure.LightAt(pos));
+            _lightCells.Add(pos);
         }
         // A spotlight's beam leaves its lens the way its style aims: after the lights, which animate by index.
         foreach (var (pos, block) in spots)

@@ -3,10 +3,10 @@ using System;
 namespace Slice.Surface;
 
 /// <summary>
-/// How much open sky reaches each metre of air around the eye: the block games' flood fill. Every
-/// air cell with nothing above it is fully open; from those the light creeps sideways and round
-/// corners, losing a step a metre, so a cave mouth, a door or a breach fades out over
-/// <see cref="Reach"/> metres and a sealed room stays at exactly zero, at any hour.
+/// How much open sky reaches each metre of air around the eye, and from which way. Every air cell with nothing above it is
+/// fully open; from those daylight is carried in through doors, windows, breaches and cave mouths in the directions it
+/// travels, and cast back off what it meets (<see cref="DayFlood"/>), so a surface is lit by what comes at it and a
+/// sealed room stays at exactly zero, at any hour.
 /// It says nothing about time of day: the sky's own colour and strength are multiplied in later.
 /// </summary>
 public sealed class SkyField
@@ -14,28 +14,22 @@ public sealed class SkyField
     public const int SizeX = 128, SizeY = 64, SizeZ = 128;
     public const int Count = SizeX * SizeY * SizeZ;
 
-    /// <summary>How far daylight gets from an opening, metres.</summary>
-    public const int Reach = 14;
-    const int Step = 255 / Reach;
-
     public int MinX, MinY, MinZ;
 
     /// <summary>1 where light can't pass.</summary>
     public readonly byte[] Solid = new byte[Count];
 
-    /// <summary>0 (no sky reaches here) to 255 (open sky), layered by height: one layer a texture slice.</summary>
+    /// <summary>0 (no sky reaches here) to 255 (open sky), layered by height: the most daylight passing through a cell any way (<see cref="DayFlood.Most"/>).</summary>
     public readonly byte[] Open = new byte[Count];
 
-    /// <summary>1 in a structure's open doorways: light goes through, and their leaves are lit as if they were shut.</summary>
-    public readonly byte[] Doorway = new byte[Count];
+    /// <summary>What the shaders get, four bytes a cell, layered by height (one layer a texture slice): how lit it is and from which way (<see cref="DayFlood.Shown"/>).</summary>
+    public readonly byte[] Shown = new byte[Count * 4];
 
-    /// <summary>What the shaders get, two bytes a cell: <see cref="Open"/>, and the same with the open doorways dark themselves, as shut ones are (a door's leaf goes by that).</summary>
-    public readonly byte[] Shown = new byte[Count * 2];
+    /// <summary>1 where the column over a cell is open to the sky.</summary>
+    readonly byte[] _sky = new byte[Count];
 
     /// <summary>Columns under something taller than the grid reaches: a mountain, a tower's upper floors.</summary>
     public readonly bool[] Roofed = new bool[SizeX * SizeZ];
-
-    readonly int[] _queue = new int[Count];
 
     public static int Index(int x, int y, int z) => (y * SizeZ + z) * SizeX + x;
 
@@ -47,15 +41,13 @@ public sealed class SkyField
     {
         (MinX, MinY, MinZ) = (minX, minY, minZ);
         Array.Clear(Solid);
-        Array.Clear(Doorway);
         Array.Clear(Roofed);
     }
 
-    /// <summary>Fills <see cref="Open"/> from <see cref="Solid"/> and <see cref="Roofed"/>, and <see cref="Shown"/> from it.</summary>
-    public void Flood()
+    /// <summary>Fills <see cref="Open"/> and <see cref="Shown"/> from <see cref="Solid"/> and <see cref="Roofed"/>, with <paramref name="day"/>'s buffers.</summary>
+    public void Flood(DayFlood day)
     {
-        Array.Clear(Open);
-        int head = 0, tail = 0;
+        Array.Clear(_sky);
         for (int z = 0; z < SizeZ; z++)
         for (int x = 0; x < SizeX; x++)
         {
@@ -64,35 +56,11 @@ public sealed class SkyField
             {
                 int i = Index(x, y, z);
                 if (Solid[i] != 0) break;
-                Open[i] = 255;
-                _queue[tail++] = i;
+                _sky[i] = 1;
             }
         }
-        const int Layer = SizeX * SizeZ;
-        while (head < tail)
-        {
-            int i = _queue[head++], left = Open[i] - Step;
-            if (left <= 0) continue;
-            int x = i % SizeX, z = i / SizeX % SizeZ, y = i / Layer;
-            if (x > 0) Spread(i - 1, left, ref tail);
-            if (x < SizeX - 1) Spread(i + 1, left, ref tail);
-            if (z > 0) Spread(i - SizeX, left, ref tail);
-            if (z < SizeZ - 1) Spread(i + SizeX, left, ref tail);
-            if (y > 0) Spread(i - Layer, left, ref tail);
-            if (y < SizeY - 1) Spread(i + Layer, left, ref tail);
-        }
-        for (int i = 0; i < Count; i++)
-        {
-            Shown[i * 2] = Open[i];
-            Shown[i * 2 + 1] = Doorway[i] != 0 ? (byte)0 : Open[i];
-        }
-    }
-
-    void Spread(int i, int level, ref int tail)
-    {
-        if (Solid[i] != 0 || Open[i] >= level) return;
-        Open[i] = (byte)level;
-        _queue[tail++] = i;
+        day.Run(SizeX, SizeY, SizeZ, 1f, Solid, _sky);
+        day.All(Open, Shown);
     }
 
     /// <summary>0 to 1 at a cell, the best of its neighbours if it is itself solid. Null outside the grid.</summary>
