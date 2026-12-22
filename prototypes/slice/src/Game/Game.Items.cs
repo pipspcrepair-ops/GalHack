@@ -702,7 +702,8 @@ public partial class Game
 
     /// <summary>
     /// How many stores have their temperature asked in one tick (<see cref="AgeStores"/>): these few, or with more than they get round in
-    /// a second, a sixtieth of the stores holding food, so none waits much over a second and no tick asks for them all.
+    /// a second, a sixtieth of the stores holding food, so none waits much over a second and no tick asks for them all. One whose place
+    /// had to work out the space it is in, the dear part, once for each space, ends the tick's turns.
     /// </summary>
     public const int StoresATick = 4, RoundTicks = 60;
 
@@ -751,6 +752,7 @@ public partial class Game
             var (store, holder, world, anchor) = _turns[_nextTurn];
             // (Listed some ticks ago: emptied since, its world parked or freed, or itself taken away.)
             if (!store.Spoils || world != null && !(IsInstanceValid(world) && Runs(world)) || holder is GodotObject node && !IsInstanceValid(node)) continue;
+            int floods = world?.Places?.Floods ?? 0; // (a world in orbit has no places)
             store.Rate = holder switch
             {
                 Sleeper s => s.Body.Zone.Data.Rules.Food.RateAt(s.Suit.FeltC),
@@ -760,7 +762,7 @@ public partial class Game
                 _ => store.Rate,
             };
             StoresAsked++;
-            n++;
+            n = (world?.Places?.Floods ?? 0) != floods ? few : n + 1;
         }
     }
 

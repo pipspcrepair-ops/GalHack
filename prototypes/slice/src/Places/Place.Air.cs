@@ -170,6 +170,7 @@ public partial class Place
     bool ClosedRoom(Int3 start, out Int3 key, out HashSet<Int3> seen, HashSet<Int3> known = null)
     {
         Floods++;
+        Places.Floods++;
         key = start;
         seen = new HashSet<Int3> { start };
         CellMask inside = Inst.Layout.Occupied;

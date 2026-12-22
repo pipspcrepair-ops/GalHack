@@ -479,6 +479,21 @@ public partial class RoomAirTest : FocusScene
             most = Math.Max(most, place.Floods - before);
         }
         Check(wrong == 0 && closed > asked / 10 && closed < asked, $"what {place.Site.Name} remembers of its rooms is what a count made anew finds, its {doors.Count} doors opened and shut at random 400 times: {wrong} of {asked} answers wrong ({closed} in a closed room){first}");
+        // Every store in it given food at once, none of its spaces remembered (STAGING): each has to be found, one to a tick.
+        place.Memory.Air.Clear();
+        PInt3 any = doors[0].Cells[0];
+        place.Inst.Blocks.Set(any, place.Inst.Blocks.Get(any)); // (a write: what is remembered goes)
+        foreach (int x in Ticks(40)) yield return x;
+        foreach (Slice.Items.Lootable l in Z.Loot.All.Where(l => Z.Places.PlaceAt(l.Position) == place)) l.Storage.Add("meat", 1);
+        int found = 0, mostFound = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            int was = place.Floods;
+            foreach (int x in Ticks(1, () => { foreach (Place.Door d in doors) d.Target = d.Open = 0f; })) yield return x;
+            found += place.Floods - was;
+            mostFound = Math.Max(mostFound, place.Floods - was);
+        }
+        Check(mostFound <= 2 && found >= 8, $"food put in every store of {place.Site.Name} at once has the spaces they are in found one to a tick, not all together: at most {mostFound} floods in a tick, {found} in all");
         Check(most <= 6 && rooms > 2 * most, $"a door that moves has only the rooms it joins counted again: at most {most} floods for one, of {rooms} rooms remembered");
     }
 
@@ -508,20 +523,22 @@ public partial class RoomAirTest : FocusScene
         Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped,
             $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up by its quality {topped} ({gained:F0} of {due:F0} due in 5 s; sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
 
-        // Food in the room keeps by the room's air, not the outside's (F36): the world pinned to about freezing out there (STAGING), the
-        // shut room part way to comfortable, a bag of meat beside the sleeper and play run on fast.
-        double shift = A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature;
+        // Food in the room keeps by the room's air, not the outside's (F36): the world held at about freezing out there (STAGING), its day
+        // and night swing too, the shut room part way to comfortable, a bag of meat beside the sleeper and play run on fast.
+        double shift = 0;
+        void Freeze() => shift += A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature;
         Func<double, double> field = Z.FieldStandIn;
         Z.FieldStandIn = c => c - shift;
         const double Fast = 240;
         double shelf = Z.Data.Items.Item("meat").ShelfSeconds, want = 0, outside = 0, ran = 0;
         _game.ClockScale = Fast;
-        foreach (int x in Ticks(120, Stay)) yield return x;
+        foreach (int x in Ticks(120, () => { Stay(); Freeze(); })) yield return x;
         Slice.Items.Lootable bag = Z.Loot.Spill(GalHack.Items.Bill.Of(("meat", 10)), place.WorldOf(r.Beside, 0.05f), GalHack.Claims.Claim.Sleepers, A);
         double at = _game.Clock;
         foreach (int x in Ticks(300, () =>
                  {
                      Stay();
+                     Freeze();
                      double dt = (_game.Clock - at) / shelf;
                      at = _game.Clock;
                      want += dt * Z.Data.Rules.Food.RateAt(A.Suit.Last.Exposure.Temperature);
@@ -537,6 +554,7 @@ public partial class RoomAirTest : FocusScene
             void Door()
             {
                 Stay();
+                Freeze();
                 r.Door.Target = r.Door.Open = ajar ? 1f : 0f; // (nobody in the doorway keeps it from shutting)
             }
             foreach (int x in Ticks(ajar ? 60 : 120, Door)) yield return x; // (the door moved, the air settled to it)
