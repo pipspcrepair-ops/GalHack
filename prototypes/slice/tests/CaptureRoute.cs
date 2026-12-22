@@ -187,7 +187,7 @@ public partial class CaptureRoute : Node
         float w = (float)zone.Planet.Width, h = (float)zone.Planet.Height, from = float.Parse(_args.GetValueOrDefault("from", PlaceFrom.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
         // A way in over land, the whole run inside the map (a flight over its edge goes round it: a different test).
         Vector3 away = Vector3.Zero, start = default;
-        float turn = (float)GD.Randf() * MathF.Tau;
+        float turn = Rolls.Of(nameof(PlaceRoute)).NextSingle() * MathF.Tau;
         for (int k = 0; k < 24 && away == Vector3.Zero; k++)
         {
             var d = new Vector3(MathF.Cos(turn + k * MathF.Tau / 24), 0f, MathF.Sin(turn + k * MathF.Tau / 24));

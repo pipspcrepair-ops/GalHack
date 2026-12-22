@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.Infra;
 using PlanetSurface.Poi;
@@ -26,7 +27,7 @@ public partial class ClimateFieldTest
 
     static void WorldFacts(List<(Orbiter Body, StartPlace Place)> bodies)
     {
-        var stars = new Random();
+        var stars = Rolls.Of(nameof(WorldFacts));
         Galaxy galaxy = bodies[0].Place.Galaxy;
         List<Orbiter> sky = Enumerable.Range(0, SkySystems).Select(_ => stars.Next(galaxy.Stars.Length)).Distinct()
             .SelectMany(id => StarSystem.Of(galaxy, id, Requirements.None).Bodies).Where(b => b.Spec != null).ToList();
