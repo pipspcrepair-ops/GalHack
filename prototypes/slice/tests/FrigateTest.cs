@@ -296,14 +296,18 @@ public partial class FrigateTest : FocusScene
         Image before = null, after = null;
         foreach (int x in Look(stand, look, b, "decos-1-dressed", i => before = i)) yield return x;
 
-        Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
-        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.Wait(300)) yield return x;
-        bool Ajar() => _v.Structure.Devices().Any(d => _v.Structure.TypeOf(d.block).Id.StartsWith("door-") && d.block.Open); // (a door stands open while somebody is by it, and a file says so)
-        for (int i = 0; i < 900 && Ajar(); i++) yield return 0;
+        // Out beside the ship, not far off at once: its doors work for whoever is within its reach (BlockDoors), so one left open by a sleeper put 85 m away stays open.
+        Vector3 beside = At(42f, 0f, -4f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(beside.X, beside.Z) + Vector3.Up * 0.3f).ToNumerics());
+        List<Int3> Ajar() => _v.Structure.Devices().Where(d => _v.Structure.TypeOf(d.block).IsDoor && d.block.Open).Select(d => d.pos).ToList();
+        for (int i = 0; i < 900 && (i < 60 || Ajar().Count > 0); i++) yield return 0;
+        if (!Check(Ajar().Count == 0, $"its doors shut behind the sleeper ({string.Join(", ", Ajar())})")) yield break;
         var cat = _v.Structure.Catalogue;
         string first = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
         Structure plan = Blueprint.Load(first, cat, out List<string> errors);
+        Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(20)) yield return x;
         string second = plan == null ? "" : Blueprint.Save(plan);
         Check(plan != null && errors.Count == 0 && plan.Decos.Count == all && second == first, $"saved as a blueprint, loaded and saved again, the two files read the same ({plan?.Decos.Count} pieces, {first.Length} characters{Differ(first, second)}{string.Join("; ", errors.Take(4))})");
         if (plan == null) yield break;
@@ -374,7 +378,7 @@ public partial class FrigateTest : FocusScene
         Figures d = _drawn.Figures;
         StructureStats st = StructureStats.Compute(_v.Structure);
         double g = _v.Stats.UpwardThrust / (_v.Stats.Mass * G);
-        double cargo = _v.Storage.UsedSu * _v.Structure.Catalogue.CargoMassPerSu;
+        double cargo = st.CargoMass;
         GD.Print($"FIGURES {how}: {_v.Stats.Mass:F1} t ({cargo:F1} t of it in its holds), drawn {mass:F1}; lift {g:F2} g, drawn {lift:F2}; body {_v.Body.Mass / 1000f:F1} t; "
             + $"holds {_v.Storage.CapacitySu:F0} SU, drawn {d.Cargo:F0}; generators {st.PowerOut:F1} MW, drawn {d.PowerMW:F1}; bank {st.BankMW:F1} MW, drawn {d.BankMW:F1}; hover at 1 g {st.HoverMW(CoreMode.Flight, G):F1} MW; "
             + $"forward {_v.Stats.Accel(ShipHandling.Handling.Direction.Forward):F1} m/s², brakes {_v.Stats.Accel(ShipHandling.Handling.Direction.Back):F1}, turns {_v.Stats.TurnRate:F1}°/s; here {_v.Stats.PlanetGravity:F2} m/s²");
