@@ -104,7 +104,7 @@ public static partial class Looks
     /// <summary>
     /// T3, the larger mining laser, the salvage laser grown to its size (owner, 13 Dec: "have the scavenger laser look as an alter to the mining
     /// laser"; 23 Dec, of the two side by side: "The salvage lasers looks way cooler"): a mount plate, a slim body short of two blocks,
-    /// then long twin prongs over its rail, the beam between them. In its sides: the lit crystal the beam is made in, the cells that fire it, what cools it.
+    /// then long twin prongs with nothing round them, the beam between. In its sides: the lit crystal the beam is made in, the cells that fire it, what cools it.
     /// </summary>
     static void LaserSalvage(Sheet s, float W, float H, float D)
     {
@@ -121,8 +121,9 @@ public static partial class Looks
         }
         s.Box(0.35f, 0.35f, 0.3f, 2.65f, 2.65f, 0.5f, DP);
 
-        // Its rail, the whole way under the prongs. Beneath: four mounts and the plug between them.
-        s.Box(c - 0.5f * k, 0.53f, 0.5f, c + 0.5f * k, 0.72f, D, DP);
+        // Its bed, as long as its body and no longer (owner, 23 Dec, of one under the prongs: "why is there a slab of of metal at the based of the laser???").
+        // Beneath: four mounts and the plug between them.
+        s.Box(c - 0.5f * k, 0.53f, 0.5f, c + 0.5f * k, 0.72f, front, DP);
         Sheet.Side foot = s.On("-y", "four mounts round a plug").At(0.125f, 0.1f, 0.55f);
         foreach (float u in new[] { 0.55f, 2.45f }) foreach (float v in new[] { 0.5f, 2f }) foot.Hole(u, v, 0.32f, 0.16f).Disc(u, v, 0.22f, 0.08f, MID).Disc(u, v, 0.09f, 0.13f, LT, 6);
         Sheet.Rec plug = foot.Hole(1.5f, 1.25f, 0.46f, 0.2f).Ring(1.5f, 1.25f, 0.32f, 0.4f, 0.17f, MID);
