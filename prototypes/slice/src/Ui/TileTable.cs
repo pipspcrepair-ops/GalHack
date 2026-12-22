@@ -8,7 +8,7 @@ using Palette = DiegeticUi.Theme.Palette;
 
 namespace Slice.Ui;
 
-/// <summary>One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals.</summary>
+/// <summary>One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals (null: it is no block).</summary>
 public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal);
 
 /// <summary>A page of tiles: one family (a shape family, a door's sizes).</summary>
@@ -132,7 +132,7 @@ public partial class TileTable : MenuPanel
                 Visible = false;
             }
             g.Image(ItemIcons.Shared.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
-            SealPictogram(g, r.Position + new Vector2(Side - 4 * Net - 6, 6), t.Seal, lit ? C.Glass : C.Text);
+            if (t.Seal != null) SealPictogram(g, r.Position + new Vector2(Side - 4 * Net - 6, 6), t.Seal, lit ? C.Glass : C.Text);
             var (lines, size) = Label(t.Label);
             for (int k = 0; k < lines.Length; k++)
                 g.TextIn(lines[k], new Rect2(r.Position + new Vector2(6, Side - 24 - (lines.Length - 1 - k) * 18), new Vector2(Side - 12, 20)),

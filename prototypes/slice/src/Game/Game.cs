@@ -592,7 +592,7 @@ public partial class Game : Node3D
         }
         if (Local.Pack.Remove("hover-bike", 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw, Builder.BikeStyle);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
@@ -666,13 +666,19 @@ public partial class Game : Node3D
     void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
 
     /// <summary>
-    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes),
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes) or the hover bike (its looks),
     /// a tile clicked picked for it.
     /// </summary>
     public void ToggleTiles()
     {
         if (Menu.Tiles.Visible) { Menu.Close(); return; }
-        if (Menu.IsOpen || Local == null || Local.Pack.Hand != HandKind.Block || Builder.TypeOf(Local.Pack.HandItem) is not { } t) return;
+        if (Menu.IsOpen || Local == null) return;
+        if (Local.Pack.Hand == HandKind.Vehicle)
+        {
+            Menu.OpenTiles("hover-bike", Builder.BikePages(), Builder.BikeStyle, id => Builder.BikeStyle = id);
+            return;
+        }
+        if (Local.Pack.Hand != HandKind.Block || Builder.TypeOf(Local.Pack.HandItem) is not { } t) return;
         var pages = Builder.Pages(t);
         if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }

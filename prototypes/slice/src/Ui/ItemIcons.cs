@@ -11,11 +11,11 @@ using Slice.Game;
 namespace Slice.Ui;
 
 /// <summary>What kind of model an <see cref="IconModel"/> is.</summary>
-public enum IconModelKind { Piece, Shape, Block }
+public enum IconModelKind { Piece, Shape, Block, Bike }
 
 /// <summary>
 /// A model that is no item, for an icon: a deco piece, an armour shape (in iron plate), or a block type in a style
-/// (its <see cref="Catalogue.StyledKey"/>: a door's size), each from its own mesh.
+/// (its <see cref="Catalogue.StyledKey"/>: a door's size), or a hover bike in a look, each from its own mesh.
 /// </summary>
 public sealed record IconModel(IconModelKind Kind, string Id);
 
@@ -63,8 +63,14 @@ public sealed class ItemIcons
     public static (string Folder, string Id) FileOf(ItemDef item) =>
         item.IsBlock && GameData.Shared.Catalogue.TryGetType(item.BlockId, out BlockType type) && !type.IsArmor ? ("blocks", type.Id) : ("items", item.Id);
 
-    public static (string Folder, string Id) FileOf(IconModel model) =>
-        (model.Kind switch { IconModelKind.Piece => "pieces", IconModelKind.Shape => "shapes", _ => "blocks" }, model.Id);
+    /// <summary>Where a model's picture is: a hover bike in its default look shows the item's own.</summary>
+    public static (string Folder, string Id) FileOf(IconModel model) => model.Kind switch
+    {
+        IconModelKind.Piece => ("pieces", model.Id),
+        IconModelKind.Shape => ("shapes", model.Id),
+        IconModelKind.Bike => model.Id == Slice.Vehicles.BikeModel.Styles[0].Id ? ("items", "hover-bike") : ("bikes", model.Id),
+        _ => ("blocks", model.Id),
+    };
 
     /// <summary>The pictures asked for that there are none of (tests).</summary>
     public int Missed => _missed.Count;

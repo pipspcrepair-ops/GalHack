@@ -10,6 +10,7 @@ using Slice.Player;
 using Slice.Vessels;
 using S = GalHack.Structures;
 using GalHack.Testing;
+using N = System.Numerics;
 using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
@@ -74,16 +75,20 @@ public partial class SeatedTest : Node
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         var chairs = cat.Types.Where(t => t != null && Vessel.IsChair(t)).ToList();
         Check(chairs.Count >= 1, $"chairs in the catalogue (a structure is flown from its command chair; no cockpits, owner 12 Dec): {string.Join(", ", chairs.Select(t => t.Id))}");
+        foreach (int x in AtOnce(cat, chairs)) yield return x;
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Start, 40f, span: 14f);
         var rng = new Random((int)(WorldChoice.Tested.Seed % int.MaxValue)); // (the same people for the same world)
         foreach (S.BlockType chair in chairs)
-        {
-            site += new Vector3(18f, 0f, 0f);
-            foreach (int x in Sit(chair, site, rng.Next(4))) yield return x;
-        }
+            for (int style = 0; style < chair.StyleCount; style++)
+            {
+                site += new Vector3(18f, 0f, 0f);
+                foreach (int x in Sit(chair, style, site, rng.Next(4))) yield return x;
+            }
+        // (A chair in each of its styles: each is a look of its own, one box and one id.)
+        chairs = chairs.SelectMany(t => t.Styles ?? new[] { t }).ToList();
         var seats = chairs.Concat(cat.Types.Where(t => t?.Living?.Roles.Contains("seat") == true)).ToList();
         GD.Print("the sitter: the sleeper"); Standing(CharacterModel.Sitter);
-        foreach (S.BlockType seat in seats) Check(Bare(cat, seat, rng.Next(4), CharacterModel.Sitter).fits, $"-- {seat.Name}: the sleeper fits it");
+        foreach (S.BlockType seat in seats) Check(Bare(cat, seat, rng.Next(4), CharacterModel.Sitter).fits, $"-- {seat.Name}{(seat.StyleCount > 1 ? $" ({seat.StyleName})" : "")}: the sleeper fits it");
         Check(Desk(cat, CharacterModel.Sitter), "-- a seat at a desk: the sleeper fits it");
         // At a desk, the tallest anyone is (owner, 13 Dec, PLANNING: checked against the tallest human the people code can roll), in everyday dress.
         Wildlife.Species tallest = End(Person(rng, Wildlife.Sex.Male), true, 1f);
@@ -100,6 +105,38 @@ public partial class SeatedTest : Node
         }
         Packed(cat, chairs.Concat(seats.Where(t => t.Id == "seat")).Distinct(), Person(rng));
         Tally();
+    }
+
+    /// <summary>
+    /// Many chairs seated at once, as the first structure of a game has its workers do (Vessel.ReadyChairs): each look by a dozen workers
+    /// together, each with a body of its own, round after round; every answer is the one worked out alone.
+    /// </summary>
+    static IEnumerable<int> AtOnce(S.Catalogue cat, List<S.BlockType> chairs)
+    {
+        const int together = 12, rounds = 6;
+        S.Structure s = new(cat);
+        var blocks = chairs.SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => S.Building.Make(s, t, null, S.Orientations.Identity, k))).ToList();
+        (N.Vector3, float, float, float, float, Aabb?, Aabb?, bool, string) Alone(S.Block chair)
+        {
+            Sitter who = CharacterModel.Sitter.Again();
+            var (sit, drop, pose, fits) = Vessel.Sitting(s, chair, who);
+            who.Pose(drop, pose);
+            return (sit, drop, pose.Rise, pose.Tilt, pose.Swing, pose.Rest0, pose.Rest1, fits, string.Join("; ", who.Triangles(who.ArmPieces).Select(t => t[0].Snapped(0.001f)).Where((_, i) => i % 40 == 0)));
+        }
+        var want = blocks.Select(Alone).ToList();
+        int wrong = 0, threw = 0;
+        string first = "";
+        for (int r = 0; r < rounds; r++)
+        {
+            var jobs = Enumerable.Range(0, together).Select(i => System.Threading.Tasks.Task.Run(() =>
+            {
+                int k = (i + r) % blocks.Count;
+                try { if (Alone(blocks[k]) != want[k]) System.Threading.Interlocked.Increment(ref wrong); }
+                catch (Exception e) { System.Threading.Interlocked.Increment(ref threw); lock (blocks) first = $": {e.GetType().Name}, {e.Message}"; }
+            })).ToArray();
+            while (!jobs.All(j => j.IsCompleted)) yield return 0;
+        }
+        Check(wrong == 0 && threw == 0, $"{blocks.Count} chair looks each seated by {together} workers at once, {rounds} times over: every answer is the one worked out alone ({wrong} differ, {threw} threw{first})");
     }
 
     /// <summary>
@@ -234,7 +271,7 @@ public partial class SeatedTest : Node
         {
             Vector3 x = Bare(cat, seat, 0, a).hips, y = Bare(cat, seat, 0, b).hips;
             float ahead = new Vector2(x.X - y.X, x.Z - y.Z).Length();
-            Check(ahead > 0.01f && ahead <= depth + 0.01f, $"-- {seat.Name}: a pack up to {depth * 100f:F1} cm deep sits the hips {ahead * 100f:F1} cm forward (no further than the pack is deep where the seat's back meets it)");
+            Check(ahead > 0.01f && ahead <= depth + 0.01f, $"-- {seat.Name} ({seat.StyleName}): a pack up to {depth * 100f:F1} cm deep sits the hips {ahead * 100f:F1} cm forward (no further than the pack is deep where the seat's back meets it)");
         }
     }
 
@@ -257,9 +294,10 @@ public partial class SeatedTest : Node
     static (Vector3 hips, bool fits) Bare(S.Catalogue cat, S.BlockType type, int turns, Sitter who)
     {
         var s = new S.Structure(cat) { Name = type.Id };
-        var (anchor, block) = LivingTest.At(s, type, Anchor, S.Orientations.Rotate(S.Orientations.Identity, 1, turns));
+        int style = type.Styles == null ? 0 : Array.IndexOf(type.Styles, type);
+        var (anchor, block) = LivingTest.At(s, type, Anchor, S.Orientations.Rotate(S.Orientations.Identity, 1, turns), style);
         s.Set(anchor, block);
-        var sat = Seat(s, anchor, block, who, $"{type.Name}, turned {turns * 90} degrees");
+        var sat = Seat(s, anchor, block, who, $"{type.Name} ({type.StyleName}), turned {turns * 90} degrees");
         return (sat.place * who.At("body"), sat.fits);
     }
 
@@ -401,6 +439,10 @@ public partial class SeatedTest : Node
         Check(_backs > 0, $"a back feature was judged against a backrest this run ({_backs})");
     }
 
+    /// <summary>One face of a part of a block, as a box in its structure's frame, m.</summary>
+    static Aabb FaceBox(S.Structure s, S.Int3 anchor, S.Block block, S.Polygon face) =>
+        BoxOf(face.Points.Select(p => (s.PointOf(anchor, block, p) * s.Grid.CellSize).ToGodot()));
+
     /// <summary>A part's box, structure-local metres (the tightest box a part has: its own bounds).</summary>
     internal static Aabb PartBox(S.Structure s, S.Int3 anchor, S.Block block, S.Part p) => BoxOf(Enumerable.Range(0, 8)
         .Select(c => s.PointOf(anchor, block, new System.Numerics.Vector3((c & 1) == 0 ? p.Min.X : p.Max.X, (c & 2) == 0 ? p.Min.Y : p.Max.Y, (c & 4) == 0 ? p.Min.Z : p.Max.Z)).ToGodot() * s.Grid.CellSize));
@@ -474,7 +516,7 @@ public partial class SeatedTest : Node
     public static readonly S.Int3 Anchor = new(0, 1, 0);
 
     /// <summary>A floor of base blocks round a sleeper's core with the chair on it, turned this many quarter turns, stood clear of the ground near a site (also the screenshots').</summary>
-    public static Vessel Floor(Game.Game game, S.BlockType type, Vector3 site, int turns)
+    public static Vessel Floor(Game.Game game, S.BlockType type, Vector3 site, int turns, int style = 0)
     {
         S.Catalogue cat = game.Zone.Data.Catalogue;
         var s = new S.Structure(cat) { Name = $"Seat {type.Id}" };
@@ -485,7 +527,7 @@ public partial class SeatedTest : Node
         // One core: the block shown, where it is one; else a sleeper's in the corner, as a base they found is (its chairs theirs to sit in).
         if (type == cat.CoreType) s.Set(new S.Int3(-6, 0, -6), S.Building.Make(s, floor));
         else s.SetCore(new S.Int3(-6, 0, -6), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
-        s.Set(Anchor, S.Building.Make(s, type, null, S.Orientations.Rotate(S.Orientations.Identity, 1, turns)));
+        s.Set(Anchor, S.Building.Make(s, type, null, S.Orientations.Rotate(S.Orientations.Identity, 1, turns), style));
         s.DirtyChunks.Clear();
         float highest = float.MinValue;
         for (int i = -8; i <= 8; i += 2)
@@ -495,11 +537,12 @@ public partial class SeatedTest : Node
     }
 
     /// <summary>Seated in a chair on its own floor, turned this many quarter turns: the checks.</summary>
-    IEnumerable<int> Sit(S.BlockType type, Vector3 site, int turns)
+    IEnumerable<int> Sit(S.BlockType type, int style, Vector3 site, int turns)
     {
         _game.Survivor.PlaceOutside((site + new Vector3(0f, 3f, -10f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
-        Vessel v = Floor(_game, type, site, turns);
+        Vessel v = Floor(_game, type, site, turns, style);
+        type = type.Styles?[style] ?? type; // as it is drawn
         S.Structure s = v.Structure;
         S.Int3 anchor = Anchor;
         S.Block block = s.Get(anchor);
@@ -518,7 +561,7 @@ public partial class SeatedTest : Node
             GD.Print($"  standing: the walker's eye is {_game.Camera.GlobalPosition.Y - _game.Survivor.WorldFeet.Y:F3} m over the feet, the head's joint {joint.Length():F3} m from it ({joint.Dot(look.Y) * 100f:F1} cm up, {-joint.Dot(look.Z) * 100f:F1} cm ahead), the drawn head's middle {(headMesh.GlobalTransform * headMesh.GetAabb().GetCenter() - _game.Camera.GlobalPosition).Length():F3} m from it");
         }
         v.TakeChair(anchor);
-        Check(_game.Survivor.Sit(v), $"-- {type.Name}, {type.Size.X}x{type.Size.Y}x{type.Size.Z}, turned {turns * 90} degrees: seated");
+        Check(_game.Survivor.Sit(v), $"-- {type.Name} ({type.StyleName}), {type.Size.X}x{type.Size.Y}x{type.Size.Z}, turned {turns * 90} degrees: seated");
         foreach (int x in _drive.Wait(2)) yield return x; // the game switches the view on its next frame
         Check(_game.ThirdPerson, "sitting down goes to the chase view");
         _game.ThirdPerson = false; // V: the chair's own eye, for the checks below
@@ -622,6 +665,10 @@ public partial class SeatedTest : Node
         Check(!_game.Hands.Visible, "the first-person hands stay down: the figure's own arms rest on its lap");
         Transform3D drawn = toLocal * figure.GlobalTransform;
         CharacterModel.Sitter.Pose(v.SeatDrop, v.Sitter);
+        // (Its fine detail is drawn merged, pieces from all over the chair in one: each of its faces is judged alone.)
+        pieces = type.Parts.Select((p, i) => (name: $"part {i} {p.Style}", box: PartBox(s, anchor, block, p)))
+            .Concat(type.Detail.SelectMany((p, i) => p.Polygons.Select(q => (name: $"detail {i} {p.Style}", box: FaceBox(s, anchor, block, q)))))
+            .Append((name: "console screen", box: BoxOf(bezel))).ToList();
         Passes(CharacterModel.Triangles(figure).Select(t => t.Select(p => drawn * p).ToArray()).ToList(), new List<Vector3[]>(), pieces, toLocal * figure.GlobalTransform, "nothing of the sitter passes into the chair or into itself", v.Sitter, CharacterModel.Sitter);
 
         _game.ThirdPerson = true;
