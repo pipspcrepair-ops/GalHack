@@ -782,3 +782,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (22 Dec), a question on the frigates' fixed guns: "With the weapons so recessee, there's no risk of accidentally rolling into our own rockets or bullets?"
 - To the designer (22 Dec), told that a mounted gun's shot looks past the ship that fired it: "Shots should hit any blocks in the way, ours included no exception"
 - To the designer (22 Dec), picking between the wide and the long frigate: "Doo the wide one first. We should use signs to indicate where things are located in the interior, and the interior and exterior with quality aesthetic paint jobs, use Chris Foss stylings."
+- To the designer (22 Dec), on the wide frigate's signs: "Put numbers by the cabins"
