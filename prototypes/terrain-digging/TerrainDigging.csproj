@@ -10,6 +10,8 @@
     <Compile Include="..\..\shared\Core\**\*.cs" />
     <Using Include="GalHack" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Thrown.cs" />
+    <Compile Include="..\..\shared\Testing\Backstop.cs" />
     <!-- The one rule against z-fighting: the ground left lying on a structure's face is cut (StructureClipper). -->
     <Compile Include="..\..\shared\Geometry\**\*.cs" />
   </ItemGroup>

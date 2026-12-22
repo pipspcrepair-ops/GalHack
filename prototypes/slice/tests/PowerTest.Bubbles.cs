@@ -214,7 +214,9 @@ public partial class PowerTest
         heard = Shatters;
         int flashFrames = 0;
         bool gone = false;
-        foreach (int x in Round(v, near, 40f, (float)figures.Hp + 100f, () => { if (GodotObject.IsInstanceValid(shell) && shell.Flashing) flashFrames++; }))
+        // Half as much again as the bubble holds: a round's harm falls with its speed as it flies (its row's "spent"), so one given only
+        // 100 more than the bubble's 8000 met it with 7995 and left it standing on 5.
+        foreach (int x in Round(v, near, 40f, 1.5f * (float)figures.Hp, () => { if (GodotObject.IsInstanceValid(shell) && shell.Flashing) flashFrames++; }))
             yield return x;
         for (int t = 0; t < 20 && !gone; t++)
         {

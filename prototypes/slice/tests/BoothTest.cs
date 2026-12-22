@@ -142,7 +142,7 @@ public partial class BoothTest : FocusScene
         Put("capacitor-t1", new Int3(5, 1, -1), Orientations.Identity);
         Put("door-plain-2x2x1", new Int3(0, 1, -3), Orientations.Identity, 0, BlockFlags.Open);
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (ClimateTest.OpenGround(_game, _game.Start + new Vector3(-45f, 0f, 0f)) + Vector3.Up * 4f).ToNumerics(), 0f);
+        Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f) + Vector3.Up * 4f).ToNumerics(), 0f);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         GD.Print($"  (set-up: {v.Name} set down whole, its bank charged: {v.Power.CapacityMJ:F1} MJ)");
         return v;

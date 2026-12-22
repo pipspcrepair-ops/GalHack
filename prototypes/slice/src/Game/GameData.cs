@@ -374,6 +374,11 @@ public sealed class SliceRules
         public int MaxSide { get; set; } = 48;
 
         public FieldTier TierOf(string itemId) => itemId != null && Tiers.TryGetValue(itemId, out FieldTier t) ? t : null;
+
+        /// <summary>Why a blueprint's field can't be built, or null: a component there isn't, or a size none is drawn in.</summary>
+        public string Refuses(ForceField f) =>
+            TierOf(f.Tier) == null ? $"no force field '{f.Tier}'"
+            : Math.Min(f.Width, f.Height) < MinSide || Math.Max(f.Width, f.Height) > MaxSide ? $"a force field {f.Width} x {f.Height} ({MinSide} to {MaxSide} each way)" : null;
     }
 
     /// <summary>What a field of one tier can take before it fizzles (its cap), seconds at zero before it starts growing back, and seconds to grow from zero to its cap.</summary>

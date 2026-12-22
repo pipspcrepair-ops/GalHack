@@ -20,6 +20,9 @@ public sealed partial class Voice
     /// <summary>How a mood bends a voice: pitch and tempo scale, breath and rasp added, tremble and wobble depth, loudness 0 to 1, formant lift.</summary>
     public readonly record struct Colour(float Pitch, float Tempo, float Breath, float Rasp, float Tremble, float Wobble, float Gain, float Tense);
 
+    /// <summary>As long as a cry goes on, s: no sound a person makes lasts over 4 s.</summary>
+    const float LongestCry = 3.8f;
+
     public static Colour ColourOf(PersonMood m) => m switch
     {
         PersonMood.Content => new(1.06f, 1.05f, 0.05f, 0f, 0f, 0f, 0.55f, 1f),
@@ -104,10 +107,14 @@ public sealed partial class Voice
             case VocalKind.Cry:
             {
                 int wails = rng.Between(2, 4);
+                float cried = 0f;
                 for (int i = 0; i < wails; i++)
                 {
-                    parts.Add(V(rng.Range(0.45f, 0.65f) / tempo, t => 1.15f + 0.35f * MathF.Sin(t * MathF.PI) - 0.2f * t + 0.05f * MathF.Sin(t * 40f), (700f, 1100f), (450f, 1500f), t => Attack(t, 0.12f, 0.3f), 0.2f));
-                    parts.Add(V(0.14f / tempo, t => 1f, (500f, 1000f), null, t => 0.5f * Attack(t, 0.3f, 0.4f), 0f, 0f, 0.9f)); // the catch of breath
+                    float wail = rng.Range(0.45f, 0.65f) / tempo, gasp = 0.14f / tempo;
+                    if (i > 0 && cried + wail + gasp > LongestCry) break; // a slow voice (old, or drunk) cries fewer times, never faster
+                    cried += wail + gasp;
+                    parts.Add(V(wail, t => 1.15f + 0.35f * MathF.Sin(t * MathF.PI) - 0.2f * t + 0.05f * MathF.Sin(t * 40f), (700f, 1100f), (450f, 1500f), t => Attack(t, 0.12f, 0.3f), 0.2f));
+                    parts.Add(V(gasp, t => 1f, (500f, 1000f), null, t => 0.5f * Attack(t, 0.3f, 0.4f), 0f, 0f, 0.9f)); // the catch of breath
                 }
                 break;
             }

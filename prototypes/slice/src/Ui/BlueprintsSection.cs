@@ -249,7 +249,7 @@ public sealed class BlueprintsSection : IMenuSection
     /// <summary>Its devices the tech tree hasn't opened yet (none in Creative).</summary>
     public List<string> Locked(LibraryEntry e)
     {
-        return e.Families.Where(f => !e.Plan.Catalogue.Type(f.BlockId).IsArmor && !_game.Progress.BlockAllowed(f.BlockId))
+        return e.Families.Where(f => !(e.Plan.Catalogue.TryGetType(f.BlockId, out GalHack.Structures.BlockType t) && t.IsArmor) && !_game.Progress.BlockAllowed(f.BlockId))
             .Select(f => f.BlockId).ToList();
     }
 
@@ -291,7 +291,7 @@ public sealed class BlueprintsSection : IMenuSection
                 g.Text($"+{e.Families.Count - shown} MORE", new Vector2(r.Position.X + 30, y + 2), C.Dim, 13);
                 break;
             }
-            ItemDef item = _game.Zone.Data.Items.BlockItem(blockId);
+            ItemDef item = _game.Zone.Data.Items.BlockItem(blockId) ?? (_game.Zone.Data.Items.TryGet(blockId, out ItemDef part) ? part : null); // (a force field's component is no block)
             string name = item?.Name ?? e.Plan.Catalogue.Type(blockId).Name;
             bool isLocked = locked.Contains(blockId);
             if (item != null && ItemIcons.Shared.Get(item) is Texture2D icon) g.Image(icon, new Rect2(r.Position.X, y + 1, 20, 20), Colors.White);

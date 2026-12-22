@@ -67,7 +67,6 @@ public partial class FoldTest : Node
     {
         // Held: something in the run resets the process's cores (read back 0xffff once).
         if (_minSpec) MinSpec.Hold();
-        if (Trips > 0) Spare();
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -160,6 +159,7 @@ public partial class FoldTest : Node
             yield break;
         }
         _game.Mode = GameMode.Creative; // free power: the generators run on nothing, the drive still burns its crystal
+        Harness.Spare(_game, "FoldTest's subject is the folds and what they leave, never the body on whatever world they reach (a lava world's air is 262 °C)");
         foreach (int x in _drive.Harness.Ship(v => _ship = v)) yield return x;
         foreach (int x in ClimbOut()) yield return x;
         if (!_game.InOrbit) yield break;

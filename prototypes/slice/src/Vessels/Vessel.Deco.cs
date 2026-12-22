@@ -6,6 +6,8 @@ using GalHack.Deco.Engine;
 using GalHack.Items;
 using GalHack.Structures;
 using Godot;
+using GalHack.Physics.Engine;
+using PhysicsSandbox.Bridges;
 using Slice.Places;
 using Int3 = GalHack.Structures.Int3;
 
@@ -26,6 +28,8 @@ public sealed class DecoPlaced
     public float Worn;
     /// <summary>The paint on each of its six sides, in its own frame, indexed by <see cref="Dir"/>; null where it is bare.</summary>
     public readonly Paint?[] Coats = new Paint?[6];
+    /// <summary>What its structure keeps of it (a blueprint, a world folded away); null for a wreck's dressing, which its hull's plan makes again.</summary>
+    public DecoRecord Record;
 }
 
 public sealed partial class Vessel
@@ -38,8 +42,102 @@ public sealed partial class Vessel
     /// <summary>The piece taking a cell, if any.</summary>
     public bool DecoAt(Int3 cell, out DecoPlaced placed) => _decoCells.TryGetValue(cell, out placed);
 
+    /// <summary>
+    /// Where a piece would go: the cells it takes, its place in the structure's frame, or why it can't
+    /// go there. The aimed block is <paramref name="target"/> and <paramref name="place"/> the empty cell
+    /// against its face.
+    /// </summary>
+    public (List<Int3> Cells, Transform3D Local, int Yaw, string Why) PlanDeco(DecoPiece piece, Int3 target, Int3 place, int turns)
+    {
+        Structure s = Structure;
+        float cell = s.Grid.CellSize;
+        Int3 n = place - target;
+        bool wall = n.Y == 0;
+        bool floor = n.Y > 0, ceiling = n.Y < 0;
+        var none = new List<Int3>();
+        string fail(string why) => why;
+        if (piece.Mount == DecoMount.Ceiling && !ceiling) return (none, default, 0, $"{piece.Name} · CEILING ONLY");
+        if (piece.Mount == DecoMount.Wall && !wall) return (none, default, 0, $"{piece.Name} · WALL ONLY");
+        if (piece.Mount is DecoMount.Floor or DecoMount.Top && !floor) return (none, default, 0, $"{piece.Name} · FLOOR ONLY");
+
+        // Footprint in whole 1 m cells (the piece's size is in half-metres, rounded up).
+        var (W, H, D) = piece.Cells;
+        var cells = new List<Int3>();
+        Vector3 centre;
+        float yawDeg;
+        int yawOut = turns;
+        if (wall)
+        {
+            // Front faces away from the wall; the width runs along the wall, the depth stands out of it.
+            Int3 t = new(-n.Z, 0, n.X);
+            for (int w = 0; w < W; w++)
+                for (int h = 0; h < H; h++)
+                    for (int d = 0; d < D; d++)
+                        cells.Add(place + t * w + new Int3(0, h, 0) + n * d);
+            Vector3 anchorCentre = StructureBridge.CellCenter(s, place).ToGodot();
+            Vector3 nv = new(n.X, 0, n.Z), tv = new(t.X, 0, t.Z);
+            Vector3 wallPoint = anchorCentre - nv * (cell * 0.5f) + tv * ((W - 1) * 0.5f * cell);
+            float y0 = anchorCentre.Y - cell * 0.5f + Math.Clamp(piece.MountY, 0f, Math.Max(0f, H * cell - piece.Height));
+            centre = wallPoint + nv * (piece.Depth * 0.5f);
+            centre.Y = y0;
+            yawDeg = Mathf.RadToDeg(MathF.Atan2(-nv.X, -nv.Z));
+            yawOut = -1;
+        }
+        else
+        {
+            int fx = turns % 2 == 0 ? W : D, fz = turns % 2 == 0 ? D : W;
+            int y0cell = ceiling ? place.Y - (H - 1) : place.Y;
+            for (int x = 0; x < fx; x++)
+                for (int z = 0; z < fz; z++)
+                    for (int h = 0; h < H; h++)
+                        cells.Add(new Int3(place.X + x, y0cell + h, place.Z + z));
+            Vector3 a = StructureBridge.CellCenter(s, place).ToGodot();
+            float y = ceiling ? a.Y + cell * 0.5f - piece.Height : a.Y - cell * 0.5f;
+            centre = new Vector3(a.X + (fx - 1) * 0.5f * cell, y, a.Z + (fz - 1) * 0.5f * cell);
+            yawDeg = turns * 90f;
+        }
+        var local = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), centre);
+        foreach (Int3 c in cells)
+        {
+            if (s.Has(c)) return (cells, local, yawOut, "OCCUPIED");
+            if (DecoAt(c, out _)) return (cells, local, yawOut, "OCCUPIED");
+        }
+        return (cells, local, yawOut, null);
+    }
+
+    /// <summary>The pieces its structure came with (a blueprint's, a kept world's) still to be stood up.</summary>
+    readonly Queue<DecoRecord> _toStand = new();
+
+    /// <summary>Gives it a piece as a record says, stood up over the next ticks (<see cref="StandNextDeco"/>); the record's paint is this structure's own palette's.</summary>
+    public void StandLater(DecoRecord r)
+    {
+        Structure.Decos.Add(r);
+        _toStand.Enqueue(r);
+    }
+
+    /// <summary>Pieces still to be stood up.</summary>
+    public int PendingDecos => _toStand.Count;
+
+    /// <summary>
+    /// Stands up the next piece its structure came with, where its record says (its world's tick's, one a tick: a big piece's first model takes
+    /// milliseconds). One the game no longer has, or that no longer fits there, is said and dropped.
+    /// </summary>
+    public void StandNextDeco()
+    {
+        if (!_toStand.TryDequeue(out DecoRecord r) || !Structure.Decos.Contains(r)) return;
+        string why = "no such piece";
+        if (Decor.Shared.Catalogue.TryGet(r.Piece, out DecoPiece piece))
+        {
+            var plan = PlanDeco(piece, r.At - r.On.Vec(), r.At, r.Turns);
+            why = plan.Why;
+            if (why == null) { AddDeco(r.Piece, r.At, r.Turns, plan.Cells, plan.Local, record: r); return; }
+        }
+        GD.PrintErr($"{Name}: its deco {r.Piece} at {r.At} didn't come back: {why}");
+        Structure.Decos.Remove(r);
+    }
+
     /// <summary>Sets a piece on the grid: drawn on the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
-    public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null)
+    public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null, Dir on = Dir.PosY, DecoRecord record = null)
     {
         Decor decor = worn?.Library ?? Decor.Shared;
         if (!decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
@@ -53,6 +151,13 @@ public sealed partial class Vessel
         DecoNode node = DecoNode.Create(decor.Meshes, look, local, collide: false, lights: look.Powered);
         _decoRoot.AddChild(node);
         var placed = new DecoPlaced { Piece = piece, Anchor = anchor, Yaw = yaw, Cells = cells.ToList(), Node = node };
+        if (worn == null)
+        {
+            if (record == null) Structure.Decos.Add(record = new DecoRecord { Piece = piece, At = anchor, On = on, Turns = on.Axis() == 1 ? yaw : 0 });
+            placed.Record = record;
+            foreach (Dir d in Dirs.All) if (record.Paint[d] is ushort slot and not 0) placed.Coats[(int)d] = Structure.Palette[slot];
+            DecoPaint.Show(placed);
+        }
         Decos.Add(placed);
         foreach (Int3 c in placed.Cells) _decoCells[c] = placed;
         foreach (Node child in node.GetChildren())
@@ -80,6 +185,7 @@ public sealed partial class Vessel
     public bool RemoveDeco(DecoPlaced placed)
     {
         if (!Decos.Remove(placed)) return false;
+        if (placed.Record != null) Structure.Decos.Remove(placed.Record);
         foreach (Int3 c in placed.Cells) _decoCells.Remove(c);
         placed.Node?.QueueFree();
         return true;
@@ -90,6 +196,7 @@ public sealed partial class Vessel
     {
         if (placed.Coats[(int)side] == coat) return false;
         placed.Coats[(int)side] = coat;
+        if (placed.Record != null) placed.Record.Paint[side] = coat is Paint p ? Structure.Palette.Intern(p) : (ushort)0;
         DecoPaint.Show(placed);
         return true;
     }

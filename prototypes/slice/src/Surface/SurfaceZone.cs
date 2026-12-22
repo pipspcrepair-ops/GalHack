@@ -920,10 +920,12 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the first of its <see cref="Vessels"/> with any to build, so at
-    /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>).
+    /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>); and the next deco
+    /// piece one came with is stood up.
     /// </summary>
     public void BuildShapes()
     {
+        Vessels.Find(v => v.PendingDecos > 0)?.StandNextDeco();
         Vessel next = Vessels.Find(v => v.PendingShapes > 0);
         if (next == null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
