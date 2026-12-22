@@ -22,7 +22,7 @@ public abstract partial class TestBase : Node
         RunAll();
         GD.Print($"\n{Checks.Passes} checks passed, {Checks.Failures} failed ({clock.Elapsed.TotalSeconds:0.0} s)");
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : "SOME CHECKS FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     protected void Run(string name, Action section)

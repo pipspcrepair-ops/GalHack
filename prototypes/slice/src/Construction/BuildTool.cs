@@ -280,7 +280,7 @@ public sealed partial class BuildTool
         }
         Structure s = TargetVessel.Structure;
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(0.45f, 0.7f, 1f, 0.9f));
-        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
+        Bill back = s.FieldAt(s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
         if (s.TypeOf(b).IsCore) Verdict = CoreStays;
         else Verdict = Creative ? s.TypeOf(b).Name : $"{s.TypeOf(b).Name} · +{Items.Describe(back, 3)}";
         return true;
@@ -683,25 +683,67 @@ public sealed partial class BuildTool
         {
             var (cell, block) = _remaining[i];
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
-            string why = Problem(Underway, cell, block);
+            ForceField field = Plan.FieldAt(cell);
+            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => Plan.Get(field.Corner(c))) ?? Short(field);
             if (why != null)
             {
                 blocked ??= why;
                 continue;
             }
-            if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
-            _remaining.RemoveAt(i);
-            ShowPlanMesh();
-            if (_remaining.Count == 0)
+            if (field != null)
             {
-                Vessel done = Underway;
-                StopProjecting();
-                Finished?.Invoke(done);
+                // A force field goes on whole, its four emitters with it, for its one component and any plates on them.
+                Bill takes = Creative ? new Bill() : BuildingBridge.FieldItems(Plan, field);
+                if (!_pack.Storage.TryTake(takes)) continue;
+                _pack.Grid.Reconcile();
+                PlaceField(Underway, field.Fresh(), c => Plan.Get(field.Corner(c)), takes);
+                _remaining.RemoveAll(r => Enumerable.Range(0, 4).Any(c => field.Corner(c) == r.cell));
             }
+            else
+            {
+                if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
+                _remaining.RemoveAt(i);
+            }
+            ShowPlanMesh();
+            FinishIfDone();
             return true;
+        }
+        // Every block on, its deco pieces go up, one deco block each.
+        if (_remaining.Count == 0 && _decosLeft.Count > 0)
+        {
+            string deco = DecoCatalogue.UniversalItem;
+            if (Creative || _pack.Storage.TryTake(Bill.Of((deco, 1))))
+            {
+                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco, 1))); }
+                Underway.StandLater(_decosLeft.Dequeue().Copy());
+                FinishIfDone();
+                return true;
+            }
+            blocked = $"{Items.Item(deco).Name} · BAG 0";
         }
         if (blocked != null) Said?.Invoke(blocked, Tones.Caution);
         return false;
+    }
+
+    /// <summary>The plan's deco pieces not yet set on what is being built.</summary>
+    readonly Queue<DecoRecord> _decosLeft = new();
+
+    /// <summary>The projector is put away once every block and deco piece of its plan is on.</summary>
+    void FinishIfDone()
+    {
+        if (_remaining.Count > 0 || _decosLeft.Count > 0) return;
+        Vessel done = Underway;
+        StopProjecting();
+        Finished?.Invoke(done);
+    }
+
+    /// <summary>What the bag is short of for a blueprint's force field, or null.</summary>
+    string Short(ForceField field)
+    {
+        if (Creative) return null;
+        foreach (var (id, n) in BuildingBridge.FieldItems(Plan, field))
+            if (_pack.Storage.Count(id) < n) return $"{Items.Item(id).Name} · BAG {_pack.Storage.Count(id)}";
+        return null;
     }
 
     /// <summary>Where a blueprint stands on the ground: its lowest point (the gear's feet) on the highest ground under it.</summary>
@@ -807,6 +849,8 @@ public sealed partial class BuildTool
         Started?.Invoke(v);
         Underway = v;
         _planDirty = true;
+        _decosLeft.Clear();
+        foreach (DecoRecord d in Plan.Decos) _decosLeft.Enqueue(d);
         Stand(v);
     }
 
@@ -944,7 +988,7 @@ public sealed partial class BuildTool
         Structure s = v.Structure;
         // Any cell of a block spanning several takes the whole block down; a field's emitter, the whole field.
         if (!s.TryGetBlock(cell, out cell, out Block b)) return;
-        if (s.TypeOf(b).IsFieldEmitter && FieldOf(s, cell) is ForceField whole)
+        if (s.TypeOf(b).IsFieldEmitter && s.FieldAt(cell) is ForceField whole)
         {
             TakeDown(v, whole);
             return;
@@ -1075,11 +1119,6 @@ public sealed partial class BuildTool
     public Bill CostOf(string blockId) =>
         Creative || Items.BlockItem(blockId) is not ItemDef item ? new Bill() : Bill.Of((item.Id, 1));
 
-    /// <summary>A whole blueprint's block items, one per block (what the projector uses from your bag).</summary>
-    public Bill TotalCost(Structure plan)
-    {
-        var total = new Bill();
-        foreach (var (_, b) in plan.Blocks()) total.Add(_placer.CostOf(plan, b));
-        return total;
-    }
+    /// <summary>What a whole blueprint takes: its block items and its force fields' components (what the projector uses from your bag); nothing in Creative.</summary>
+    public Bill TotalCost(Structure plan) => Creative ? new Bill() : BuildingBridge.ItemsOf(Items, plan);
 }
