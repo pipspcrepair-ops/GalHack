@@ -197,11 +197,11 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The core stood in the bridge's back corner, near the bow | Place the core first, deep inside, then the rooms round it |
 | The side hulls, about 50 m long, held only guns and thrusters; the mess and boarding hall were bare | Give every long stretch of hull a room with a job, or make it thinner |
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
-| Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs |
+| Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
 | **Weight and flight** | |
 | Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
 | Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
-| Braking was about an eighth of forward thrust: nearly 4 km to stop in space. Left as it is, since the outline was settled and no bigger thruster fitted | Leave room in the bow for braking thrusters before the outline is shown |
+| Braking was about an eighth of forward thrust: nearly 4 km to stop in space on its thrusters alone, 2.5 km with flight assist's floor. Left as it is, since the outline was settled and no bigger thruster fitted | Leave room in the bow for braking thrusters before the outline is shown |
 | Lift sat over 4 m ahead of the centre of mass | Weigh again after every change to plating, cargo or devices, and check the gyros can hold what's left |
 | Thrusters stood exposed (owner, on the four-stall ship) | At least 1 m of blocks round each, only the nozzle open |
 | **Guns and turrets** | |
@@ -211,11 +211,14 @@ Every issue a core structure's design turns up is added here the day it's found,
 | **Plating** | |
 | Decoration was going to be plated like the hull (owner) | Leave what only decorates as bare base block |
 | Raised parts holding turrets were counted as decoration and left bare (owner) | Before leaving a part bare, ask what it holds up or guards. Plated blocks go under each turret, joined to the plated hull |
-| Bare blocks framed the bay's force field (owner) | Plate every block round a force field |
+| Bare blocks framed the bay's force field (owner); a frame that passed its check still showed bare blocks above the opening | Plate every block round a force field, and look at the picture from below too |
 | **To test it** | Take every bare block away in the script: each turret and device is still joined to the hull, and every force field still seals |
 | **Searchlights** | |
 | The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
 | None was placed high or aimed up for nearing hulks (owner) | Some high at the front, ahead and up, for nearing hulks |
+| Placed for cover alone, the lamps looked chaotic (owner) | Start from mirrored rows, then tune them by script |
+| Overlap was counted only near the hull and above a set brightness, so the figure passed while the eye saw plenty | Count any light that can be seen, on all the ground |
+| Spreading the lamps lit a hulk 40 m ahead less well | Check a hulk at 40 m as well as close up |
 | Ramp lamps "failed" a rule that no light may fall on our own hull | The rule is about wasted light; lighting our own ramp and door is their job |
 | **The pilot's view** | |
 | The pilot's eye was level with the bridge window's sill, so the window now starts 1 m lower | Check the view from the seat before the outline is shown |

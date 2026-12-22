@@ -799,3 +799,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (22 Dec), after the wide frigate's checks: "We should document any discovered issues in the core structure design stock for future reference"
 - To the designer (22 Dec), with crops of a cargo crate, a junction box and the healing booth from the paint gun's pictures: "Are parts of these blocks out of date? The first two are very plain, and the base of the device should have crimping along the top of its base to make it look less plain", then "The thruster blocks look very under detailed from what I've seen, too. Might be old design tho"
 - To Planning (22 Dec), on the docs: "have an agent review the docs, then push"
+- To the designer (22 Dec), shown the wide frigate's searchlights rearranged: "Those spot lights look like they still have a lot of overlap", then "These lights emitted should fall aesthetically too, what we have now is very chaotic"
