@@ -313,7 +313,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>Why its world's build threw (null while it builds, and once it is built); named as it threw (<see cref="Make"/>).</summary>
     public Exception BuildFault => _building is { IsFaulted: true } b ? b.Exception.InnerException : null;
 
-    /// <summary>Bodies that have gone round the map so far, one at a time (<see cref="Wrap"/>; tests read it).</summary>
+    /// <summary>Bodies and hover bikes that have gone round the map so far, one at a time, each with its riders (<see cref="Wrap"/>; tests read it).</summary>
     public int Wraps { get; private set; }
 
     /// <summary>The planet has been generated and its world set up (fires once, on the main thread).</summary>
@@ -1089,7 +1089,7 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// The map wraps per thing, never everything at once (ARCHITECTURE.md 2, "Frames": the frame is the map's own, fixed for
-    /// good): each free body, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
+    /// good): each free body, hover bike, loose thing and device more than <see cref="WrapSlack"/> past an edge goes round alone, whatever
     /// else is near it, riders with what they ride. What streams and lives round the focus (the ground, the wildlife patch, the
     /// blood, the light's samples, the shots) follows the focus when it goes round, nothing rebuilt. Until the view draws each thing at its
     /// copy nearest the eye (T2.7), a thing just across the edge from you shows only once you cross.
@@ -1097,15 +1097,28 @@ public partial class SurfaceZone : Node3D
     public void Wrap()
     {
         Vector3 focus = Focus();
+        void Round(Body body, Vector3 by)
+        {
+            body.Position += by.ToNumerics();
+            Host.BindingOf(body)?.Teleport();
+            BodyWrapped?.Invoke(body, by);
+        }
+        foreach (Slice.Vehicles.HoverBike bike in Bikes.All) // before the bodies: a bike is none, and its rider's goes with it
+        {
+            Vector3 by = WrapOf(bike.Position);
+            if (by == Vector3.Zero) continue;
+            bike.Shift(by);
+            foreach (Slice.Player.Sleeper s in Sleepers)
+                if (s.Body.OnBike == bike) Round(s.Body.Body, by);
+            Wraps++;
+        }
         foreach (Body body in Physics.Bodies)
         {
             if (body.Frame != null) continue; // riders live in their ship's frame and go with it
             Vector3 by = WrapOf(body.Position.ToGodot());
             if (by == Vector3.Zero) continue;
-            body.Position += by.ToNumerics();
-            Host.BindingOf(body)?.Teleport();
+            Round(body, by);
             Wraps++;
-            BodyWrapped?.Invoke(body, by);
         }
         Loot.Wrap(WrapOf);
         foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
