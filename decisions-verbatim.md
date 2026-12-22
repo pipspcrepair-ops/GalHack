@@ -775,3 +775,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On the suit's air (22 Dec): "Does the air gauge replenish instantly or slowly when in a breathable space?", then, asked whether it should also refill outdoors in breathable air: "I think it should replenish based on air quality, but air bottles or replenishing at a life support unit is instant"
 - On the frigate (22 Dec): "Need the designer wait on these being functional?", then "And the fridge I'm the galley. I don't see why any of this would block designing a blueprint frigate.", then "They can still have a sub agent working on getting devices working and such if it's chipping away at tha this is something that can happen in parrelel"
 - On the frigate's design (22 Dec): "Perhaps it should send me 2d floorplan first, before trying to build them in 3d"
+- On looks, to the Director (22 Dec): "The command chair and the Hove bike both need a visual upgrade."
