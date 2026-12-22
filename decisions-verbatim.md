@@ -839,3 +839,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), asked A or B for the wide frigate's bridge (A all chairs ahead, B the gunners turned to the side glass) and lounge (A one sofa facing the view, B two facing each other): "Bridge, the chairs must face forward, as the direction of the chairs change the orientation of ship movement. / Lounga, your pick"
 - To Planning (23 Dec), of the command chairs on the wide frigate's bridge: "The chairs don't have to be 2m apart, 1m apart if fine"
 - To Planning (23 Dec), of the wide frigate's rooms: "All the rooms I've seen so far, are ultimately plain looking boxes with ugly colors"
+- To Planning (23 Dec), of the wide frigate's rooms: "Maybe more can be done with interior lighting colors?"
