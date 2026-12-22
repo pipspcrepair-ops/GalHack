@@ -84,6 +84,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
   - **Reach:** each emitter's reach is set once in the device data, as T7.42's starting values.
 - **Fixed guns balance their kick** (owner, 14 Dec: "Weapons placed on the ship should be placed where it makes sense - balancing out kick on ships."). Firing them together doesn't spin the ship.
 - **Turrets have a clear view** (owner, 14 Dec: "Turrets placed where they don't obstruct and have good field of view."). They block no way, door, window or other gun, and their wide arc of fire misses the craft's own hull.
+- **Fixed guns have a clear line** (from the owner's ruling, 22 Dec: "Shots should hit any blocks in the way, ours included no exception"). A gun behind its own hull shoots its own hull, so no block of the craft stands in or within 1 m of a fixed gun's line of fire (the 1 m is the designer's figure, checked by script on the frigates).
 - **Bases carry turrets only** (owner, 14 Dec: "Guns on base blueprints should be turrets only, since they can turn in different directions to shoot things.").
 - **Turrets turn smoothly** (owner, 14 Dec: "Turrets lerp when they turn to face something to shoot, no instant transforms.").
 - **Docked craft fight** (owner, 14 Dec). A docked craft that is switched on can fire and run its shield like any other; switched off, it can do neither. Turrets on a craft sealed completely inside a bigger ship can't see a target, so they don't fire.

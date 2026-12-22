@@ -780,3 +780,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (22 Dec), told how cargo containers work today and asked whether to change anything, then on the frigate plans: "Leave them as they are. On the long ship, the thrusts appear to be exposed. Will there be any blocks places around them to shield them to some degree?"
 - To the designer (22 Dec), on both frigates' redrawn plans: "I think these look okay. Nothing is missing?"
 - To the designer (22 Dec), a question on the frigates' fixed guns: "With the weapons so recessee, there's no risk of accidentally rolling into our own rockets or bullets?"
+- To the designer (22 Dec), told that a mounted gun's shot looks past the ship that fired it: "Shots should hit any blocks in the way, ours included no exception"
