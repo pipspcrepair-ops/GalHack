@@ -325,7 +325,7 @@ def main():
             seen_ += len(ks) == len(want); lost += [] if len(ks) == len(want) else [(t['of'], t['deck'], len(want) - len(ks))]
         WAY_ = {0: 'arrow:270', 90: 'arrow', -90: 'arrow:180', 180: 'arrow:90'}; shown = []
         for w in m.sig.shows:
-            fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + list(q), range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
+            fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
         blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
         row('every wall sign one of the drawing\'s, on its wall, none behind a door or a device', not left_ and not blind, f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')

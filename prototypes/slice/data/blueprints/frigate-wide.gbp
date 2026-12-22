@@ -144,6 +144,7 @@ paint 747a82-line_t-3-blue base=747a82 accent=1d5fa8 stencil=line_t:270
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
 paint white-comms-black base=f4f1e8 accent=1b1b1b stencil=comms
 paint white-ready_room-black base=f4f1e8 accent=1b1b1b stencil=ready_room
+paint white-exit-2-black base=f4f1e8 accent=1b1b1b stencil=exit:180
 paint white-white_up2-black base=f4f1e8 accent=1b1b1b stencil=white_up2
 
 block -20 -1 -40 hardened-plated slope-2-low paint=-,5b6068,white-black-hazard,-,-,-
@@ -4493,13 +4494,12 @@ block -27 7 -38 hardened-plated paint=-,-,-,-,-,slate
 block -23..-22 7 -38 hardened-plated paint=-,-,-,slate,-,slate
 block -21 7 -38 hardened-plated paint=black,-,-,-,-,slate
 block -28 7 -37 hardened-plated paint=-,black,-,-,-,-
-block -27 7 -37 iron-plated
+block -27 7 -37 hardened-plated
 block -23..-22 7 -37 hardened-plated paint=-,-,-,slate,-,-
 block -21 7 -37 hardened-plated paint=black,-,-,-,-,-
 block -28 7 -36 hardened-plated paint=-,black,-,-,-,-
 block -27 7 -36 base-block
-block -26..-25 7 -36 iron-plated
-block -24 7 -36 hardened-plated
+block -26..-24 7 -36 hardened-plated
 block -23..-22 7 -36 hardened-plated paint=-,-,-,slate,-,-
 block -21 7 -36 hardened-plated paint=black,-,-,-,-,-
 block -28 7 -35 hardened-plated paint=-,black,-,-,-,-
@@ -5183,13 +5183,13 @@ block -27 8 -38 hardened-plated paint=-,-,-,-,-,slate
 block -23..-22 8 -38 hardened-plated paint=-,-,-,-,-,slate
 block -21 8 -38 hardened-plated paint=black,-,-,-,-,slate
 block -28 8 -37 hardened-plated paint=-,black,-,-,-,-
-block -27 8 -37 iron-plated
-block -23 8 -37 iron-plated
+block -27 8 -37 hardened-plated
+block -23 8 -37 hardened-plated
 block -22 8 -37 base-block
 block -21 8 -37 hardened-plated paint=black,-,-,-,-,-
 block -28 8 -36 hardened-plated paint=-,black,-,-,-,-
 block -27 8 -36 base-block
-block -26..-24 8 -36 iron-plated
+block -26..-24 8 -36 hardened-plated
 block -23..-22 8 -36 base-block
 block -21 8 -36 hardened-plated paint=black,-,-,-,-,-
 block -28 8 -35 hardened-plated paint=-,black,-,-,-,-
@@ -5826,13 +5826,13 @@ block -27 9 -38 hardened-plated paint=-,-,-,-,-,slate
 block -23..-22 9 -38 hardened-plated paint=-,-,-,-,-,slate
 block -21 9 -38 hardened-plated paint=black,-,-,-,-,slate
 block -28 9 -37 hardened-plated slope rot=+y-x paint=-,-,black,-,black,slate
-block -27 9 -37 iron-plated
-block -23 9 -37 iron-plated
+block -27 9 -37 hardened-plated
+block -23 9 -37 hardened-plated
 block -22 9 -37 base-block
 block -21 9 -37 hardened-plated paint=black,-,-,-,-,-
 block -28 9 -36 hardened-plated slope rot=+y-x paint=-,-,black,-,black,slate
 block -27 9 -36 base-block
-block -26..-24 9 -36 iron-plated
+block -26..-24 9 -36 hardened-plated
 block -23..-22 9 -36 base-block
 block -21 9 -36 hardened-plated paint=black,-,-,-,-,-
 block -28 9 -35 hardened-plated slope rot=+y-x paint=-,-,black,-,black,slate
@@ -6156,6 +6156,7 @@ block -3..-2 9 -4 iron-plated paint=-,-,-,slate,bone,white
 block -1..0 9 -4 iron-plated paint=-,-,-,-,bone,white
 block 1 9 -4 iron-plated paint=-,-,-,-,-,white
 block 2 9 -4 iron-plated paint=orange,-,-,-,bone,white
+block 3..9 9 -4 base-block quarter-post rot=+x-z paint=slate
 block 10 9 -4 iron-plated paint=-,orange,-,-,bone,white-medical-black
 block 11 9 -4 iron-plated paint=-,-,-,-,-,white-command-black
 block 12 9 -4 iron-plated paint=-,-,-,-,bone,white-arrow-black
@@ -6477,7 +6478,7 @@ block -22 9 17 hardened-plated paint=black,-,-,-,white-black-hazard,-
 block -27 10 -38 hardened-plated hip-45 paint=black,-,black,-,black,-
 block -26..-21 10 -38 hardened-plated slope paint=black,black,black,-,-,-
 block -27 10 -37 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -26..-24 10 -37 iron-plated
+block -26..-24 10 -37 hardened-plated
 block -23..-22 10 -37 base-block
 block -21 10 -37 hardened-plated paint=black,-,-,-,-,-
 block -27 10 -36 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
@@ -8912,7 +8913,7 @@ block -8..-7 14 -17 base-block paint=-,-,black,-,-,-
 block -6 14 -17 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -17 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -17 base-block
-block 5 14 -17 iron-plated paint=white-exit-black,-,-,-,-,-
+block 5 14 -17 iron-plated paint=white-exit-2-black,-,-,-,-,-
 block 9 14 -17 iron-plated paint=bone,white-arrow-2-black,-,-,-,-
 block 17 14 -17 iron-plated paint=-,bone,-,-,-,-
 block 18 14 -17 hardened-plated paint=red,-,-,-,-,-
@@ -9967,10 +9968,6 @@ deco floor-rug -27 7 -10 turn=90 paint=teal
 deco armchair -25 7 -9 turn=90 paint=teal
 deco floor-rug 24 7 -6 turn=90 paint=blue
 deco notice-board 7 7 0
+deco junction-box 3 14 -37 on=+x
+deco junction-box 14 14 -37 on=+z
 deco junction-box 6 14 -19 on=+x
-deco junction-box 4 15 -35 on=+z
-deco junction-box 5 15 -35 on=+z
-deco junction-box 6 15 -35 on=+z
-deco junction-box 10 15 -35 on=+z
-deco junction-box 11 15 -35 on=+z
-deco junction-box 12 15 -35 on=+z

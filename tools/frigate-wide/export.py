@@ -593,7 +593,7 @@ class Ship:
             _, low, _, s = min(at); inn = rows(low, s)
             for g, (a, q) in enumerate(w['groups']):
                 put(w, s + inn[g], low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
-                for i, k in enumerate(q): put(w, s + inn[g] + 1 + i, low + n - 1 - g, k)
+                for i, k in enumerate(q): put(w, s + inn[g] + 1 + i, low + n - 1 - g, k, w.get('turn', {}).get(k, 0))      # (a symbol with an arrow of its own turns to point the sign's way)
         CHOICES.append(('signs and symbols painted on the walls the drawing gives them, in black (white on a dark wall): a stencil has one colour and is a metre across; drawn in their own colours, 0.6 to 0.8 m', 'sign', len(self.signed)))
         if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
         for g in gone: NOTES.append('NOT BUILT, sign: ' + g)

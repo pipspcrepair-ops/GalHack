@@ -82,7 +82,7 @@ def rooms(LV, box):
     # The bridge. Focus: the pilot's chair under its own warm lamp, before the long window. One crew: a gunner at each shoulder, the chart at their backs.
     r = Room('Bridge'); out.append(r)
     r.beam('x', 3, 15, 45, 15, 1, RIB); r.beam('x', 3, 15, 49, 15, -1, RIB)
-    for x in (4, 5, 6, 10, 11, 12): r.D('junction-box', x, 15, 48, 'z-')                                                               # breaker panels on the window beam, behind the pilot's eye
+    r.D('junction-box', 3, 14, 50, 'x+'); r.D('junction-box', 14, 14, 50, 'z-')                                                        # a breaker panel on each pier beside the front window: nothing over the glass, from the door or the pilot's seat
     for old, x in ((6, 7), (10, 9)): r.swap('seat', old, 13, 48); r.F('command-chair', x, 13, 46, style='b')                        # the gunners at the pilot's shoulders: they aim the turrets from command chairs (DESIGN.md 12); floor behind each
     for x in (11, 12): r.F('console', x, 13, 49, 'z-')                                                                                 # the ship's own controls to starboard; each chair has its console, and one walks round before them
     r.swap('desk-2x1x1', 4, 13, 45); r.F('holo-table', 4, 13, 44)                                              # the chart table, clear of the way in from the door
@@ -95,6 +95,7 @@ def rooms(LV, box):
     # The mess. Focus: the table under the warmest light aboard. The galley's water main runs over it to the washroom.
     r = Room('Mess'); out.append(r)
     r.pipe([(-1, 8, 13), (-1, 9, 13), *[(x, 9, 13) for x in range(0, 11)]], WATER, STEEL, 'y-', 'x+', bracket=((4, 9, 13), (8, 9, 13)))
+    r.beam('x', 3, 10, 17, 9, -1, RIB)                                                                                               # a lintel across the opening to the gallery, jamb to jamb: both beams end on it
     for x in (4, 8): r.beam('z', 14, 17, x, 9, 1, RIB)
     r.F('counter-1x1x1', 2, 7, 13, 'z+'); r.F('planter', 4, 7, 13)                                                                     # a sideboard by the galley, green at the table's end
     r.D('notice-board', 7, 7, 13)                                                                                                     # the back wall, seen from the door: papers with no writing
@@ -130,7 +131,7 @@ def rooms(LV, box):
     for z in (22, 24): r.swap('seat', -25, 7, z); r.D('armchair', -25, 7, z, front='x-', coat=teal)
     r.D('floor-rug', -27, 7, 22, front='x-', coat=teal)
     for x in (-26, -23): r.lamp((x, 9, 22), WARM)
-    r.see(-21, 7, 19, (-27, 8.0, 23))
+    r.see(-22, 7, 19, (-26, 8.0, 23.5))
 
     # The open bay. Focus: the craft on its outline, before the lit gallery. Work stands in one strip a metre deep along the back wall; the floor and every line stay clear.
     r = Room('Open bay'); out.append(r)

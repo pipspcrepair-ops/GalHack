@@ -80,7 +80,7 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(120)) yield return x;
         if (Arg("part") == "ramp")
         {
-            foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+            foreach (int x in Sun(true)) yield return x;
             _game.ClockScale = 0;
             Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the walk and the pictures
             _game.Mode = GameMode.Survival;
@@ -229,31 +229,45 @@ public partial class FrigateTest : FocusScene
             foreach (int x in _drive.Wait(20)) yield return x;
             Check(sat && _game.Survivor.Seated == _v && _v.Chair == chair && _v.Roles.Gunner == Vessel.Player, $"a sleeper sits in the gunner's chair at {chair} and holds the turrets (gunner {_v.Roles.Gunner}, chair {_v.Chair})");
             string[] keys = _v.Bar.Arranged().Select(f => f?.Key).ToArray();
-            int slot = Array.FindIndex(keys, k => k?.StartsWith("gunner.") == true);
-            if (!Check(slot >= 0, $"a turret group is on the bar ({string.Join(", ", keys)})")) yield break;
-            _v.Bar.Picked.Clear();
-            _v.Bar.Press(_game, slot);
-            Int3 gun = s.Devices().First(d => "gunner." + s.TypeOf(d.block).Id == keys[slot]).pos;
-            Aiming aim = Aiming.Of(s.LookOf(s.Get(gun))).Value;
-            Vector3 From() => _v.ToWorld(s.PointOf(gun, s.Get(gun), aim.Pitch.Pivot) * s.Grid.CellSize);
-            (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.Rotation, to.ToNumerics())); return (y, q); }
-            float Off(Vector3 to) { var (y, q) = Want(to); var (ay, aq) = s.AimOf(gun) ?? (0f, 0f); return MathF.Max(MathF.Abs(MathF.IEEERemainder(y - ay, MathF.Tau)), MathF.Abs(q - aq)); }
-            Vector3 way = Enumerable.Range(0, 72).Select(i => (_v.Body.Rotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
-                .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q));
-            if (!Check(way != default, $"{s.TypeOf(s.Get(gun)).Id} at {gun} has somewhere clear to turn to")) yield break;
-            float before = Off(way);
-            _game.FixedCamera = new Transform3D(Basis.LookingAt(way, Vector3.Up), From() + way * 6f); // STAGING: the view, turned where the turret can see
-            for (int t = 0; t < 60 * 8 && Off(way) > 0.03f; t++) yield return 0;
-            Check(Off(way) < 0.06f, $"and from it the {s.TypeOf(s.Get(gun)).Id} at {gun} turns onto what they look at ({before:F2} rad off, {Off(way):F2} after)");
-            int was = _game.Arms.MountedFired;
-            for (int t = 0; t < 60; t++)
+            var groups = keys.Where(k => k?.StartsWith("gunner.") == true).ToList();
+            if (!Check(groups.Count == _v.Structure.Devices().Select(d => s.TypeOf(d.block).Id).Where(d => d.StartsWith("turret-")).Distinct().Count(), $"every kind of turret aboard is on the bar ({string.Join(", ", keys)})")) yield break;
+            foreach (string key in groups)
             {
-                (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (true, t == 0);
-                yield return 0;
+                var guns = s.Devices().Where(d => "gunner." + s.TypeOf(d.block).Id == key).Select(d => d.pos).ToList();
+                BlockType type = s.TypeOf(s.Get(guns[0]));
+                string ammo = _game.Zone.Data.Mounts.OfItem(type.Id).Ammo;
+                if (ammo != "" && _v.Storage.Count(ammo) < 10) GD.Print($"  (set-up: {_v.Storage.Add(ammo, 20)} {ammo} put in the holds for the {type.Id})");
+                _v.Bar.Picked.Clear();
+                _v.Bar.Press(_game, Array.IndexOf(keys, key));
+                Int3 gun = guns[0];
+                Aiming aim = Aiming.Of(s.LookOf(s.Get(gun))).Value;
+                Vector3 From() => _v.ToWorld(s.PointOf(gun, s.Get(gun), aim.Pitch.Pivot) * s.Grid.CellSize);
+                (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.Rotation, to.ToNumerics())); return (y, q); }
+                float Off(Vector3 to) { var (y, q) = Want(to); var (ay, aq) = s.AimOf(gun) ?? (0f, 0f); return MathF.Max(MathF.Abs(MathF.IEEERemainder(y - ay, MathF.Tau)), MathF.Abs(q - aq)); }
+                Vector3 way = default;
+                foreach (Int3 g in guns)
+                {
+                    gun = g;
+                    way = Enumerable.Range(0, 72).Select(i => (_v.Body.Rotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
+                        .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q));
+                    if (way != default) break;
+                }
+                if (!Check(way != default, $"{type.Id} at {gun} has somewhere clear to turn to")) continue;
+                float before = Off(way);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(way, Vector3.Up), From() + way * 6f); // STAGING: the view, turned where the turret can see
+                for (int t = 0; t < 60 * 12 && Off(way) > 0.01f; t++) yield return 0;
+                Check(Off(way) < 0.06f, $"and from it the {type.Id} at {gun} turns onto what they look at ({before:F2} rad off, {Off(way):F2} after)");
+                int was = _game.Arms.MountedFired, waited = 0;
+                for (; waited < 60 * 5 && _game.Arms.MountedFired == was; waited++)
+                {
+                    (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (true, waited % 30 == 0);
+                    yield return 0;
+                }
+                (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (false, false);
+                Check(_game.Arms.MountedFired > was, $"and the {type.Id} fires on their trigger ({_game.Arms.MountedFired - was} shots, {waited / 60f:F1} s after it is pulled; {(ammo == "" ? "on the ship's power" : $"{_v.Storage.Count(ammo)} {ammo} left")})");
+                _game.FixedCamera = null;
+                foreach (int x in _drive.Wait(20)) yield return x;
             }
-            _game.Controls.Primary = false;
-            Check(_game.Arms.MountedFired > was, $"and fires on their trigger ({_game.Arms.MountedFired - was} rounds in a second)");
-            _game.FixedCamera = null;
             _v.Bar.Picked.Clear();
             _game.Survivor.StandUp();
             foreach (int x in _drive.Wait(30)) yield return x;
@@ -301,13 +315,14 @@ public partial class FrigateTest : FocusScene
         int n = _v.Storage.Add(ore.Id, (int)(_v.Storage.FreeSu / ore.VolumeSu)); // STAGING: every hold filled with iron ore
         foreach (int x in _drive.Wait(30)) yield return x;
         GD.Print($"FIGURES full of iron ore: {n} in its holds, {_v.Storage.UsedSu:F0} of {_v.Storage.CapacitySu:F0} SU; it weighs {_v.Stats.Mass:F1} t, body {_v.Body.Mass / 1000f:F1} t, lift {_v.Stats.UpwardThrust / (_v.Stats.Mass * G):F2} g");
+        _v.Storage.Remove(ore.Id, n); // (and taken out again: the crew's check needs room for the turrets' rounds)
     }
 
     /// <summary>The drawings' four views in daylight, flat as they are drawn (no perspective): the front, above, the port side and the port bow.</summary>
     IEnumerable<int> Views()
     {
         Directory.CreateDirectory(_shots);
-        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
         _game.Visor.Visible = false;
@@ -381,7 +396,7 @@ public partial class FrigateTest : FocusScene
         }
         GD.Print($"  (set-up: {string.Join("; ", said)})");
         if (!Check(_v.Decos.Count == all, $"five more of five kinds stand in the main hold, on its floor, two walls and its ceiling, one painted ({_v.Decos.Count} aboard)")) yield break;
-        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
         _game.Visor.Visible = false;
         var (stand, look) = Corner(b);
@@ -665,20 +680,12 @@ public partial class FrigateTest : FocusScene
         Vector3 mid = At(0f, 5f, -4f), sun = _game.Zone.Sky.ToSun;
         Vector3 away = new Vector3(-sun.X, 0f, -sun.Z).Normalized();
         foreach (int x in Shot("53-shade", mid + away * 78f + Vector3.Up * 10f, mid)) yield return x;
-        double night = 0;
-        float darkest = 2f;
-        for (int k = 0; k < 24; k++)
-        {
-            Harness.TimeOfDay(_game.Zone, k / 24.0);
-            yield return 0;
-            if (_game.Zone.Sky.ToSun.Y < darkest) (darkest, night) = (_game.Zone.Sky.ToSun.Y, k / 24.0);
-        }
-        Harness.TimeOfDay(_game.Zone, night);
+        foreach (int x in Sun(false)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
         foreach (int x in Shot("54-night-front-starboard", At(45f, 12f, -58f), mid)) yield return x;
         foreach (int x in Shot("55-night-back-port", At(-50f, 14f, 55f), mid)) yield return x;
 
-        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        foreach (int x in Sun(true)) yield return x;
         _game.FixedCamera = null;
         if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the climb")) yield break;
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -709,7 +716,7 @@ public partial class FrigateTest : FocusScene
     IEnumerable<int> Pictures()
     {
         Directory.CreateDirectory(_shots);
-        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.Position.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
         _game.Visor.Visible = false;
@@ -752,21 +759,11 @@ public partial class FrigateTest : FocusScene
     {
         _game.ClockScale = 0;
         _game.Visor.Visible = false;
-        double night = 0;
-        float darkest = 2f;
-        for (int k = 0; k < 24; k++)
-        {
-            Harness.TimeOfDay(_game.Zone, k / 24.0);
-            yield return 0;
-            if (_game.Zone.Sky.ToSun.Y < darkest) (darkest, night) = (_game.Zone.Sky.ToSun.Y, k / 24.0);
-        }
         Structure s = _v.Structure;
         var lamps = s.Devices().Where(p => s.TypeOf(p.block).IsLight).Select(p => (p.pos, set: s.LightAt(p.pos))).ToList();
         foreach (bool day in new[] { true, false })
         {
-            if (day) foreach (int x in Harness.Noon(_game.Zone)) yield return x;
-            else Harness.TimeOfDay(_game.Zone, night);
-            foreach (int x in _drive.Wait(120)) yield return x;
+            foreach (int x in Sun(day)) yield return x;
             foreach (var room in _drawn.Views.GroupBy(v => v.Name))
             {
                 string dir = Path.Combine(into, room.Key.ToLowerInvariant().Replace(' ', '-'));
@@ -791,8 +788,10 @@ public partial class FrigateTest : FocusScene
                 }
             }
         }
-        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        foreach (int x in Sun(true)) yield return x;
         if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the pilot's own view")) yield break;
+        foreach (int x in _drive.Wait(20)) yield return x;
+        _game.ThirdPerson = false; // (a seat opens the view from behind; V changes it)
         foreach (int x in _drive.Wait(90)) yield return x;
         Directory.CreateDirectory(Path.Combine(into, "bridge"));
         GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, "bridge", "pilots-view.png")) == Error.Ok ? "SHOT the pilot's view" : "could not save the pilot's view");
@@ -815,6 +814,20 @@ public partial class FrigateTest : FocusScene
             foreach (int t in _drive.LookAt(At(at.X, at.Y, 13f - at.Z), 60)) yield return t;
             GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, name + ".png")) == Error.Ok ? $"SHOT {name}" : $"could not save {name}");
         }
+    }
+
+    /// <summary>
+    /// Clear weather and the sky at a little before its brightest hour, or at its darkest, by the sky's own sum for each hour: the drawn sun only moves when a
+    /// frame is drawn, so in a windowed run, several ticks a frame, it can't be read a tick after the clock is set.
+    /// </summary>
+    IEnumerable<int> Sun(bool up)
+    {
+        var w = _game.Zone;
+        w.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
+        double hour = Enumerable.Range(0, 96).Select(k => k / 96.0).MaxBy(k => (up ? 1f : -1f) * w.Sky.SunAt(k).Y);
+        Harness.TimeOfDay(w, up ? hour - 0.04 : hour);
+        foreach (int x in _drive.Wait(120)) yield return x;
+        GD.Print($"  (measured: {(up ? "day" : "night")}: {w.TimeOfDay * 24:F1} of 24 hours, the sun {Mathf.RadToDeg(MathF.Asin(w.Sky.ToSun.Y)):F0}° over the horizon, daylight {w.Sky.Daylight:F2})");
     }
 
     /// <summary>The open floor cell of a room a standing sleeper sees most of its open cells from, and the middle of what they see there.</summary>
