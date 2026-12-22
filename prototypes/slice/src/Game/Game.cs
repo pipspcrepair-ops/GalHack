@@ -93,6 +93,10 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
+    /// <summary>The same, to be read by what keeps its own time by it (a store's food: <see cref="SharedStorage.Clock"/>).</summary>
+    public Func<double> ClockNow => _clockNow ??= () => Clock;
+    Func<double> _clockNow;
+
     /// <summary>STAGING: tests' marked speed-up of the game clock (rooms' air, power and fuel, every sky), 1 in play; 0 holds the time.</summary>
     public double ClockScale = 1;
 

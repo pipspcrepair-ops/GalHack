@@ -342,11 +342,39 @@ public partial class RoomAirTest : FocusScene
                      outside += dt * Z.Data.Rules.Food.RateAt(A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature);
                      ran += dt;
                  })) yield return x;
+        double spent = bag.Storage.SpentOf("meat"), roomRan = ran, roomWant = want, roomOut = outside;
+
+        // Its door held open the food keeps by the outside's cold, and by the room's air again once it is shut.
+        var gained = new List<(double Spent, double Want, double Outside, double Ran)>();
+        foreach (bool ajar in new[] { true, false })
+        {
+            void Door()
+            {
+                Stay();
+                if (ajar) r.Door.Target = r.Door.Open = 1f;
+            }
+            foreach (int x in Ticks(ajar ? 60 : 120, Door)) yield return x; // (the door moved, the air settled to it)
+            (want, outside, ran, at) = (0, 0, 0, _game.Clock);
+            double from = bag.Storage.SpentOf("meat");
+            foreach (int x in Ticks(100, () =>
+                     {
+                         Door();
+                         double dt = (_game.Clock - at) / shelf;
+                         at = _game.Clock;
+                         want += dt * Z.Data.Rules.Food.RateAt(A.Suit.Last.Exposure.Temperature);
+                         outside += dt * Z.Data.Rules.Food.RateAt(A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature);
+                         ran += dt;
+                     })) yield return x;
+            gained.Add((bag.Storage.SpentOf("meat") - from, want, outside, ran));
+        }
+        (want, outside, ran) = (roomWant, roomOut, roomRan);
         _game.ClockScale = 1;
         Z.FieldStandIn = field;
-        double spent = bag.Storage.SpentOf("meat");
         Check(ran > 0.3 && Math.Abs(spent - want) < 0.015 && want - outside > 0.1 * ran,
             $"food in a place's closed room ages by the room's air as the suit reads it, not the outside's: {spent:F3} of a shelf life in {ran:F3} run (want {want:F3}, the outside's {outside:F3})");
+        var (openTo, shutTo) = (gained[0], gained[1]);
+        Check(Math.Abs(openTo.Spent - openTo.Outside) < 0.01 && Math.Abs(shutTo.Spent - shutTo.Want) < 0.01 && shutTo.Spent > openTo.Spent + 0.05 * shutTo.Ran,
+            $"the same room's door opened to the cold, its food ages by the outside's, and shut again by the room's: {openTo.Spent:F4} of a shelf life in {openTo.Ran:F3} run open (the outside's {openTo.Outside:F4}), then {shutTo.Spent:F4} in {shutTo.Ran:F3} shut (want {shutTo.Want:F4})");
         bag.Storage.Remove("meat", 10);
         bag.Grid.Reconcile();
 

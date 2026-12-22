@@ -71,7 +71,7 @@ public partial class Device : Node3D, IEnergySource
     public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim)
     {
         if (item.Kit == DeviceKit.None) throw new ArgumentException($"{item.Id} is no survival kit device");
-        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom);
+        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom) { Clock = zone.Game.ClockNow };
         var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
         if (item.Kit == DeviceKit.Replicator) d.Replicator = new Replicator { Tier = zone.Data.Food.Portable, Energy = d };
         zone.AddChild(d);
@@ -100,7 +100,7 @@ public partial class Device : Node3D, IEnergySource
 
     public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim)
     {
-        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity);
+        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity) { Clock = zone.Game.ClockNow };
         var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
         d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);

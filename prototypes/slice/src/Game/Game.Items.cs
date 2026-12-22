@@ -700,33 +700,67 @@ public partial class Game
         world.Loot.Tick();
     }
 
-    /// <summary>Play time not yet run on in the stores, s (<see cref="AgeStores"/>).</summary>
+    /// <summary>
+    /// How many stores have their temperature asked in one tick (<see cref="AgeStores"/>): these few, or with more than they get round in
+    /// a second, a sixtieth of the stores holding food, so none waits much over a second and no tick asks for them all.
+    /// </summary>
+    public const int StoresATick = 4, RoundTicks = 60;
+
+    /// <summary>Play time since the stores' last round was listed, s.</summary>
     double _unaged;
 
+    /// <summary>This round's stores, each with what holds it (a sleeper, a structure and the anchor in it, a loose thing, a device), and whose turn is next.</summary>
+    readonly List<(SharedStorage Store, object Holder, SurfaceZone World, Int3 Anchor)> _turns = new();
+    int _nextTurn;
+
+    /// <summary>How many stores have had their temperature asked since the start (tests).</summary>
+    public long StoresAsked { get; private set; }
+
     /// <summary>
-    /// Food spoils (F36): about once a second of play, every store in play runs its time on, so a stack ages wherever it is: each
-    /// sleeper's pack, and in every world in play each structure's stores (its shared storage, lockers and fridges), each bag, crate and
-    /// body, and each device set down. Each ages by the temperature where it is (owner, 21 Dec), a pack by what reaches its sleeper. A
-    /// world parked away keeps its things as they were until it is back.
+    /// Food spoils (F36), wherever it is: in each sleeper's pack, and in every world in play in each structure's stores (its shared
+    /// storage, lockers and fridges), each bag, crate and body, and each device set down. A store works its ages out when it is read
+    /// (<see cref="SharedStorage.Clock"/>); here only the rate they run at is found, by the temperature where it is (owner, 21 Dec), a
+    /// pack's by what reaches its sleeper: in turn, a few a tick (<see cref="StoresATick"/>), the stores holding food listed anew once a
+    /// second or when the last have had their turn, whichever is later. A parked world's are not asked: its food runs on at the rate last
+    /// found, as its power and air catch up on the galaxy clock when it is back (till T3.2's segments).
     /// </summary>
     void AgeStores(double seconds)
     {
-        if ((_unaged += seconds) < 1) return;
-        double s = _unaged;
-        _unaged = 0;
-        foreach (Sleeper sleeper in _sleepers)
+        _unaged += seconds;
+        if (_nextTurn >= _turns.Count)
         {
-            SharedStorage pack = sleeper.Pack.Storage;
-            if (!pack.Spoils) continue;
-            pack.Rate = sleeper.Body.Zone.Data.Rules.Food.RateAt(sleeper.Suit.FeltC);
-            pack.Age(s);
+            if (_unaged < 1) return;
+            _unaged = 0;
+            _nextTurn = 0;
+            _turns.Clear();
+            foreach (Sleeper s in _sleepers)
+                if (s.Pack.Storage.Spoils) _turns.Add((s.Pack.Storage, s, null, default));
+            foreach (SurfaceZone zone in Worlds.AllZones())
+            {
+                if (!Runs(zone)) continue;
+                foreach (Vessel v in zone.Vessels)
+                foreach (var (store, anchor) in v.FoodStores()) _turns.Add((store, v, zone, anchor));
+                foreach (Lootable l in zone.Loot.All)
+                    if (l.Storage.Spoils) _turns.Add((l.Storage, l, zone, default));
+                foreach (Device d in zone.Devices)
+                    if (d.Storage is { Spoils: true }) _turns.Add((d.Storage, d, zone, default));
+            }
         }
-        foreach (SurfaceZone zone in Worlds.AllZones())
+        for (int n = 0, few = Math.Max(StoresATick, (_turns.Count + RoundTicks - 1) / RoundTicks); n < few && _nextTurn < _turns.Count; _nextTurn++)
         {
-            if (zone == null || !zone.IsNodeReady()) continue;
-            foreach (Vessel v in zone.Vessels) v.Age(s);
-            foreach (Lootable l in zone.Loot.All) zone.AgeAt(l.Storage, l.Position, l.Up, s);
-            foreach (Device d in zone.Devices) zone.AgeAt(d.Storage, d.GlobalPosition, d.GlobalBasis.Y, s);
+            var (store, holder, world, anchor) = _turns[_nextTurn];
+            // (Listed some ticks ago: emptied since, its world parked or freed, or itself taken away.)
+            if (!store.Spoils || world != null && !(IsInstanceValid(world) && Runs(world)) || holder is GodotObject node && !IsInstanceValid(node)) continue;
+            store.Rate = holder switch
+            {
+                Sleeper s => s.Body.Zone.Data.Rules.Food.RateAt(s.Suit.FeltC),
+                Vessel v => v.FoodRate(store, anchor),
+                Lootable l => world.FoodRate(l.Position, l.Up),
+                Device d => world.FoodRate(d.GlobalPosition, d.GlobalBasis.Y),
+                _ => store.Rate,
+            };
+            StoresAsked++;
+            n++;
         }
     }
 

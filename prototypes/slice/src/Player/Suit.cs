@@ -90,7 +90,7 @@ public sealed class Suit
         if (!InSealedRoom || Air == null) return Outside(p, time, out _);
         double raw = 0;
         Exposure outside = Room == RoomKind.Closed ? Outside(p, time, out raw) : default;
-        double t = Room == RoomKind.Closed ? Zone.ClosedRoomC(Air, outside, raw) : Air.Temperature;
+        double t = Room == RoomKind.Closed ? Zone.ClosedRoomC(Air, outside.Temperature, raw) : Air.Temperature;
         // Its air while it lasts: a dead room on a world with none to breathe runs down to the world's.
         VitalsRules r = Sim.Data.Vitals;
         VolumeKind? held = r.Oxygen.FreelyBreathable(Air.Oxygen, Air.Toxic, r.Temperature.HardToBreathe(t)) ? VolumeKind.Room : null;
@@ -99,7 +99,15 @@ public sealed class Suit
     }
 
     /// <summary>The temperature that reaches its wearer where they are now, °C: what they carry is as cold (food keeps by it).</summary>
-    public double FeltC => Exposure(Sim.Player.Position, Sim.Time).Temperature;
+    public double FeltC
+    {
+        get
+        {
+            if (InSealedRoom && Air != null && Room != RoomKind.Closed) return Air.Temperature;
+            double outside = Zone.OutsideC(Sim.Player.Position, Sim.Time, out double raw);
+            return InSealedRoom && Air != null ? Zone.ClosedRoomC(Air, outside, raw) : outside;
+        }
+    }
 
     /// <summary>The world's own air at a spot, whatever room the survivor is in (a running climate node near it holding its band).</summary>
     public Exposure World(Pos p, double time) => Outside(p, time, out _);

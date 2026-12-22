@@ -22,8 +22,8 @@ public sealed class LockerHold : IEnumerable<KeyValuePair<string, int>>, IAged
 {
     public double SpentOf(string id) => Storage.SpentOf(id);
 
-    public LockerHold(ItemCatalogue items, double su, int[] grid) =>
-        Grid = new ItemGrid(new SharedStorage(items, "Locker", su), Math.Max(4, grid[0]), Math.Max(3, grid[1]), growable: true);
+    public LockerHold(ItemCatalogue items, double su, int[] grid, Func<double> clock) =>
+        Grid = new ItemGrid(new SharedStorage(items, "Locker", su) { Clock = clock }, Math.Max(4, grid[0]), Math.Max(3, grid[1]), growable: true);
 
     public ItemGrid Grid { get; }
     public SharedStorage Storage => Grid.Storage;
@@ -52,7 +52,7 @@ public sealed partial class Vessel
         if (!Structure.TryGet(anchor, out Block b) || b.IsFiller || !Structure.TypeOf(b).HoldsOwn) return null;
         BlockRecord r = Structure.RecordAt(anchor);
         if (r.Held is LockerHold hold) return hold;
-        hold = new LockerHold(Zone.Data.Items, Structure.TypeOf(b).Storage, Zone.Data.Rules.Containers.Corpse);
+        hold = new LockerHold(Zone.Data.Items, Structure.TypeOf(b).Storage, Zone.Data.Rules.Containers.Corpse, Zone.Game?.ClockNow);
         Bill was = r.Held != null ? new Bill(r.Held) : new Bill();
         Bill refused = hold.Storage.AddAll(was);
         hold.Grid.Reconcile();
@@ -125,26 +125,26 @@ public sealed partial class Vessel
     /// <summary>Where its containers are anchored, broken ones too, as of its last edit.</summary>
     readonly List<Int3> _containers = new();
 
-    /// <summary>
-    /// Runs its stores' time on by <paramref name="seconds"/> of play (F36), food in each ageing by the temperature where it stands: a
-    /// locker's by its own cell's; a fridge's by its cold while it works (whole, the structure powered) or by its place's, whichever is
-    /// slower; its shared storage's by its containers' (<see cref="StorageRate"/>).
-    /// </summary>
-    public void Age(double seconds)
+    /// <summary>Its stores with food in them now: its shared storage, and each locker and fridge by where it is anchored.</summary>
+    public IEnumerable<(SharedStorage Store, Int3 Anchor)> FoodStores()
     {
-        if (Storage.Spoils)
-        {
-            Storage.Rate = StorageRate();
-            Storage.Age(seconds);
-        }
+        if (Storage.Spoils) yield return (Storage, default);
         foreach (Int3 cell in _holds)
-        {
-            if (!Structure.TryGet(cell, out Block b) || Hold(cell) is not LockerHold { Storage.Spoils: true } hold) continue;
-            BlockType type = Structure.TypeOf(b);
-            double there = RateAt(cell, b);
-            hold.Storage.Rate = type.Cold > 0 && !b.Broken && Powered ? Math.Min(type.Cold, there) : there;
-            hold.Storage.Age(seconds);
-        }
+            if (Hold(cell) is { Storage.Spoils: true } hold) yield return (hold.Storage, cell);
+    }
+
+    /// <summary>
+    /// The rate food in one of its stores (<see cref="FoodStores"/>) ages at now (F36), by the temperature where it stands: a locker's by
+    /// its own cell's; a fridge's by its cold while it works (whole, the structure powered) or by its place's, whichever is slower; its
+    /// shared storage's by its containers' (<see cref="StorageRate"/>). As it was for a locker no longer there.
+    /// </summary>
+    public double FoodRate(SharedStorage store, Int3 anchor)
+    {
+        if (store == Storage) return StorageRate();
+        if (!Structure.TryGet(anchor, out Block b)) return store.Rate;
+        BlockType type = Structure.TypeOf(b);
+        double there = RateAt(anchor, b);
+        return type.Cold > 0 && !b.Broken && Powered ? Math.Min(type.Cold, there) : there;
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public sealed partial class Vessel
         // (A structure with no core and no air held has none of its own: its rooms are the outside's, as TickAir has them.)
         if ((Structure.Core != null || _air.Count > 0) && AirOf(SealedRoomOf(cell, b)) is { } air) return Zone.Data.Rules.Food.RateAt(air.Temperature);
         Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, cell));
-        return Zone.Data.Rules.Food.RateAt(Zone.Outside(new SurvivalVitals.Model.Pos(at.X, at.Y, at.Z), _airAt, out _).Temperature);
+        return Zone.Data.Rules.Food.RateAt(Zone.OutsideC(new SurvivalVitals.Model.Pos(at.X, at.Y, at.Z), _airAt, out _));
     }
 
     /// <summary>Its lockers' faces (their marks and lamps), by anchor: one for each locker block on it.</summary>

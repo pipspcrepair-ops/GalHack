@@ -31,6 +31,10 @@ namespace Slice.Tests;
 /// on the world as it is, and in space's vacuum, the pack and a bag age by what the suit reads. The replicators' three foods age side by
 /// side, paste spoiling first, the meal later, the long-haul ration never, each feeding by what its age has left.
 ///
+/// Nothing asks how cold every store is at once: with sixty bags of meat on the ground a few are asked a tick, and each is as old as its
+/// time makes it whenever it is read, moved, merged or copied for a save between its turns. A parked world's food runs on at the rate last
+/// found there.
+///
 /// The shortcuts, printed: the outside held at room temperature, or frozen, where a check says so; each structure set down whole, its bank kept charged; the game clock run fast (ClockScale) so a shelf
 /// life passes in seconds; the meat put in each store by hand.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/FridgeTest.tscn
@@ -94,6 +98,9 @@ public partial class FridgeTest : FocusScene
         _game.Zone.SpaceStandIn = null;
         foreach (int x in AsItIs(open)) yield return x;
         foreach (int x in Cold(open)) yield return x;
+        foreach (int x in Turns(open)) yield return x;
+        foreach (int x in Parked()) yield return x;
+        Nearly();
         foreach (int x in Fresh()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -397,8 +404,114 @@ public partial class FridgeTest : FocusScene
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
+    /// <summary>Sixty bags of meat out in the cool (STAGING: the outside held at 10 °C), play run on fast, each read at a tick of its own.</summary>
+    IEnumerable<int> Turns(Vector3 open)
+    {
+        const int Bags = 60, Few = 4, Ticks = 180;
+        const double CoolC = 10;
+        double shelf = _game.Zone.Data.Items.Item(Meat).ShelfSeconds, rate = RateOf(CoolC);
+        _game.Zone.SpaceStandIn = (_, _) => new(CoolC, 21, 0, null, "Cool", double.PositiveInfinity);
+        GD.Print($"  (set-up: the outside held at {CoolC} °C, {Bags} bags of meat on the ground)");
+        A.Body.PlaceOutside((open + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        Lootable Bag(int i, double spent)
+        {
+            Lootable b = _game.Zone.Loot.Create(LootKind.Bag, "Bag", _game.Zone.Grounds.NaturalAt(open.X + 3f + i % 8 * 1.5f, open.Z + i / 8 * 1.5f), 4, 3, Claim.Sleepers);
+            b.Storage.Add(Meat, Ten, spent);
+            return b;
+        }
+        var bags = Enumerable.Range(0, Bags).Select(i => Bag(i, i == 1 ? 0.2 : 0)).ToList();
+        double put = _game.Clock, off = 0;
+        double Want(double from = 0) => from + (_game.Clock - put) * rate / shelf;
+        _game.ClockScale = shelf / 120; // a shelf life in two minutes: a tick between a store's turns is a 7200th of one
+        long asked = _game.StoresAsked, first = asked, most = 0;
+        void Asked()
+        {
+            most = Math.Max(most, _game.StoresAsked - asked);
+            asked = _game.StoresAsked;
+        }
+        for (int t = 0; t < 60; t++) { yield return 0; Asked(); } // (every bag's first turn)
+        Lootable into = null;
+        var told = new List<string>();
+        void Is(string what, double spent, double want)
+        {
+            off = Math.Max(off, Math.Abs(spent - want));
+            told.Add($"{what} {spent:F5} (want {want:F5})");
+        }
+        double worstRead = 0, mean = 0, joined = 0;
+        for (int t = 0; t < Ticks; t++)
+        {
+            yield return 0;
+            Asked();
+            if (t % 3 == 0 && t / 3 is > 4 and < Bags) worstRead = Math.Max(worstRead, Math.Abs(bags[t / 3].Storage.SpentOf(Meat) - Want()));
+            if (t == 50)
+            {
+                into = _game.Zone.Loot.Create(LootKind.Bag, "Bag", _game.Zone.Grounds.NaturalAt(open.X + 3f, open.Z - 3f), 4, 3, Claim.Sleepers);
+                bags[0].Storage.MoveTo(into.Storage, Meat, 5);
+                Is("5 moved", into.Storage.SpentOf(Meat), Want());
+                Is("the 5 left", bags[0].Storage.SpentOf(Meat), Want());
+                bags[2].Storage.MoveTo(bags[1].Storage, Meat, 5);
+                (joined, mean) = (_game.Clock, (Want(0.2) * Ten + Want() * 5) / (Ten + 5));
+                Is("5 joined to 10 older", bags[1].Storage.SpentOf(Meat), mean);
+                Is("copied for a save", bags[3].Storage.Contents.SpentOf(Meat), Want());
+            }
+            if (t == Ticks - 7)
+            {
+                Is("the 5 moved, later", into.Storage.SpentOf(Meat), Want());
+                Is("the 15 joined, later", bags[1].Storage.SpentOf(Meat), mean + (_game.Clock - joined) * rate / shelf);
+            }
+        }
+        _game.ClockScale = 1;
+        Check(most is > 0 and <= Few && asked - first >= Bags,
+            $"however many stores hold food, no tick asks how cold more than {Few} of them are: {Bags} bags of it and what else the world has, at most {most} asked in a tick, {asked - first} times in {60 + Ticks} ticks");
+        Check(worstRead < 1e-6 && off < 1e-6,
+            $"a store's food is as old as its time in the cool makes it whenever it is read, moved, merged or copied for a save, between its turns too: {Bags - 5} bags each read at a tick of its own at most {worstRead:E1} of a shelf life off; {string.Join(", ", told)}");
+        foreach (Lootable b in bags.Append(into))
+        {
+            Empty(b.Storage); // (an emptied bag goes)
+            b.Grid.Reconcile();
+        }
+        _game.Zone.SpaceStandIn = null;
+        foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>A heated larder in the start world's orbit, kept in play by a second sleeper there; they go (STAGING), it parks, and they come back.</summary>
+    IEnumerable<int> Parked()
+    {
+        double shelf = _game.Zone.Data.Items.Item(Meat).ShelfSeconds;
+        for (int i = 0; i < 60 * 120 && !_game.Spaceflight.LoadOrbit(); i++) yield return 0;
+        Slice.Orbit.OrbitZone orbit = _game.Orbit;
+        N.Vector3 o = orbit.ToGlobe(N.Vector3.Zero);
+        N.Vector3 up = o.LengthSquared() > 1f ? N.Vector3.Normalize(o) : N.Vector3.UnitY;
+        Vector3 at = orbit.ToWorld(up * MathF.Max(o.Length(), orbit.ShellRadius + 3000f)).ToGodot();
+        Sleeper second = null;
+        foreach (int x in _drive.Harness.AddSleeper(_game.Worlds.WorldKeyOf(orbit), at, s => second = s)) yield return x;
+        Vessel larder = Larder("Orbit", at + new Vector3(30f, 0f, 0f), true, orbit);
+        void Charge() => larder.Power.ChargeMJ = larder.Power.CapacityMJ;
+        foreach (int x in Pass(300, 60, _ => Charge())) yield return x; // (its air to its comfortable temperature)
+        SharedStorage locker = larder.Hold(larder.Structure.Devices().First(d => larder.Structure.TypeOf(d.Item2).IsLocker).Item1).Storage;
+        locker.Add(Meat, Ten);
+        double put = _game.Clock;
+        foreach (int x in Pass(3, 1, _ => Charge())) yield return x;
+        double rate = locker.Rate, played = locker.SpentOf(Meat), playedFor = (_game.Clock - put) / shelf;
+        second.Connected = false;
+        for (int i = 0; i < 120 && !Driver.Parked(orbit); i++) yield return 0;
+        bool parked = Driver.Parked(orbit);
+        foreach (int x in Pass(60, 30)) yield return x;
+        parked &= Driver.Parked(orbit);
+        double read = locker.SpentOf(Meat), readAt = (_game.Clock - put) / shelf;
+        second.Connected = true;
+        for (int i = 0; i < 600 && Driver.Parked(orbit); i++) yield return 0;
+        foreach (int x in Pass(3, 1, _ => Charge())) yield return x;
+        double back = locker.SpentOf(Meat), backAt = (_game.Clock - put) / shelf;
+        Check(parked && !Driver.Parked(orbit) && rate > 0.9 && Math.Abs(played - rate * playedFor) < 1e-6 && Math.Abs(read - rate * readAt) < 1e-6 && Math.Abs(back - rate * backAt) < 1e-4 && locker.Count(Meat) == Ten,
+            $"food in a parked world runs on at the rate last found there: in a heated larder in {orbit.Name} ({rate:F2} of its rate) {played:F5} of a shelf life in {playedFor:F5} played, {read:F5} in {readAt:F5} read while it is parked ({parked}), {back:F5} in {backAt:F5} when it is back in play");
+        second.Connected = false; // the orbit parks again
+        foreach (int x in _drive.Wait(2)) yield return x;
+    }
+
     /// <summary>A sealed steel room 7 m across inside: refrigeration, a locker, a container in it and one on its roof, a core and a capacitor; life support in it if it is heated.</summary>
-    Vessel Larder(string name, Vector3 at, bool heated)
+    Vessel Larder(string name, Vector3 at, bool heated, Slice.Surface.SurfaceZone world = null)
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = $"{name} larder", Mode = CoreMode.Base };
@@ -419,7 +532,36 @@ public partial class FridgeTest : FocusScene
         Put("container-t1", new Int3(0, 5, 0), Orientations.Identity);
         if (heated) Put("life-support-t1", new Int3(3, 1, 3), Orientations.Identity);
         s.DirtyChunks.Clear();
-        return Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at + Vector3.Up * 4f).ToNumerics(), 0f);
+        return Vessel.SpawnBase(world ?? _game.Zone, TestRows.Ours(s), (at + Vector3.Up * 4f).ToNumerics(), 0f);
+    }
+
+    /// <summary>
+    /// Meat a moment from spoiling put in stores that held none, their rate not found yet, on a clock of the test's own: past its end by
+    /// the rate last known it is still meat, to be taken whole; the rate found, it has spoilt where it is warm, and kept where it is frozen.
+    /// </summary>
+    void Nearly()
+    {
+        var items = _game.Zone.Data.Items;
+        double now = 0, shelf = items.Item(Meat).ShelfSeconds;
+        SharedStorage Made()
+        {
+            var s = new SharedStorage(items, "nearly", 100) { Clock = () => now };
+            s.Add(Meat, 3, 0.999);
+            return s;
+        }
+        SharedStorage taken = Made(), warm = Made(), frozen = Made();
+        now = shelf * 0.01;
+        double told = taken.SpentOf(Meat);
+        Bill bill = Bill.Of((Meat, 3));
+        string threw = null;
+        bool took = false;
+        try { took = taken.TryTake(bill); }
+        catch (InvalidOperationException e) { threw = e.Message; }
+        warm.Add(Meat, 1, 0.999);
+        (warm.Rate, frozen.Rate) = (1, 0);
+        now += 1;
+        Check(took && threw == null && told is > 0.999 and < 1 && bill.SpentOf(Meat) < 1 && warm.Count(Meat) == 0 && warm.Count(Into) == 4 && frozen.Count(Meat) == 3,
+            $"food put in a store a moment from spoiling doesn't spoil before how cold it is there is found: told {told:F4} spent, 3 taken whole {took}{(threw != null ? $" ({threw})" : "")}; found warm, {warm.Count(Into)} biomass of 4 meat; found frozen, {frozen.Count(Meat)} meat of 3");
     }
 
     /// <summary>
