@@ -63,10 +63,10 @@ public partial class LoopTest : FocusScene
 
     /// <summary>
     /// How long a leg plays on with no progress on what it is for before it stops short, s of play: the same for every leg and every
-    /// world, well above the longest stretch without progress a passing leg shows (each leg prints its own as it ends). Twice it: the
-    /// longest is the vessel's leg waiting out its 300 s for the base's constructor when it is an ore or two short (Playthrough.MakeAll),
-    /// 301 to 302 s on twelve of the thirteen worlds whose loop got that far (U1's gate's five and eight more, 21 Dec); the next longest
-    /// seen, 219 s, a walk back to the bag.
+    /// world, well above the longest stretch without progress a passing leg shows (each leg prints its own as it ends). It was set when
+    /// the longest was the vessel's leg waiting out its 300 s for the base's constructor an ore or two short (301 to 302 s on twelve of
+    /// thirteen worlds, 21 Dec); since Playthrough.MakeAll digs what the constructor says it lacks as it says so (U1, 22 Dec) that leg's
+    /// longest is 5 to 9 s, and the longest seen is 219 s, a walk back to the bag.
     /// </summary>
     const double StallSeconds = 600;
 
@@ -325,10 +325,10 @@ public partial class LoopTest : FocusScene
         if (!FabPanelOpen) yield break;
         foreach (int x in Drive.ClickWidget("storage:store-all")) yield return x;
         Step(_fab.Storage.Count("iron-ore") > 0 && Pack["iron-ore"] == 0, $"STORE ALL loads the bag's ore into it ({_fab.Storage.UsedSu:F0} SU)");
-        foreach (int x in Play.Order("core", "core", 1)) yield return x;
+        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, Bill.Of(("core", 1)), 120, OpenFab)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        foreach (int x in Play.WaitFor(() => _fab.Storage.Count("core") > 0, 120)) yield return x;
-        Step(_fab.Storage.Count("core") == 1, "the Big Core made in it");
+        Step(_fab.Storage.Count("core") == 1, $"the Big Core made in it{Short()}");
+        if (Play.Short != null) yield break;
         Milestone("a core: the loop's ore dug, a survival constructor made and set down, and the Big Core made in it");
     }
 
@@ -351,18 +351,20 @@ public partial class LoopTest : FocusScene
         foreach (var (b, n) in BaseBlocks)
             if (b != "smallfab") blocks.Add(Play.BlockItem(b), n);
         blocks.Add(Fuel, FuelCells);
-        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, blocks, 240)) yield return x;
+        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, blocks, 240, OpenFab)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        Step(blocks.All(kv => _fab.Storage.Count(kv.Key) + Pack[kv.Key] >= kv.Value), $"the survival constructor crafted the base's blocks and fuel: {_game.Zone.Data.Items.Describe(blocks, 6)}");
+        Step(blocks.All(kv => _fab.Storage.Count(kv.Key) + Pack[kv.Key] >= kv.Value), $"the survival constructor crafted the base's blocks and fuel: {_game.Zone.Data.Items.Describe(blocks, 6)}{Short()}");
+        if (Play.Short != null) yield break;
         int fabLevel = _game.Progress.Node("fabricator-t1").Level;
         foreach (int x in Play.WaitFor(() => _game.Progress.Level >= fabLevel, 60)) yield return x;
         foreach (int x in Play.Unlock("fabricator-t1")) yield return x;
         Step(_game.Progress.IsUnlocked("fabricator-t1"), $"the small constructor unlocked at level {_game.Progress.Level}");
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         string smallfab = Play.BlockItem("smallfab");
-        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, Bill.Of((smallfab, 1)), 240)) yield return x;
+        foreach (int x in Play.MakeAll("core", _fab.Constructor, _fab.Storage, Bill.Of((smallfab, 1)), 240, OpenFab)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        Step(_fab.Storage.Count(smallfab) == 1, "and the small constructor crafted");
+        Step(_fab.Storage.Count(smallfab) == 1, $"and the small constructor crafted{Short()}");
+        if (Play.Short != null) yield break;
         foreach (int x in OpenFab()) yield return x;
         foreach (int x in Drive.ClickWidget("storage:open")) yield return x; // beside the bag, for the lot
         foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
@@ -403,6 +405,19 @@ public partial class LoopTest : FocusScene
 
     // ==== A vessel ================================================================================
 
+    /// <summary>Back to the base's constructor from a dig (MakeAll's way back): up to its core, however far, and its CORE panel open on it.</summary>
+    IEnumerable<int> BackToBase()
+    {
+        Vector3 core = _base.Body.Position.ToGodot();
+        for (int tries = 0; tries < 3 && _game.Survivor.WorldFeet.DistanceTo(core) > 12f; tries++)
+            foreach (int x in Drive.WalkTo(core, 6f, MathF.Max(60f, 30f + _game.Survivor.WorldFeet.DistanceTo(core) / 3f))) yield return x;
+        foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in Play.PickCore(_base)) yield return x;
+    }
+
+    /// <summary>What the last MakeAll stopped short of and why, for a step's line ("" if it made it all).</summary>
+    string Short() => Play.Short == null ? "" : $" ({Play.Short})";
+
     IEnumerable<int> Craft()
     {
         GD.Print("-- a vessel: its parts and core from the base's constructor, built on its core --");
@@ -417,22 +432,12 @@ public partial class LoopTest : FocusScene
         parts.Add(_game.Zone.Data.Items.Item("core").Recipe.InputsFor(1));
         GalHack.Items.Production.Constructor c = _base.Machines.Values.FirstOrDefault();
         if (c == null) { Step(false, "the base has a constructor"); yield break; }
-        foreach (int x in Play.MakeAll("core", c, _base.Storage, parts, 300)) yield return x;
-        foreach (int x in Play.CloseMenu()) yield return x;
         // Short of ore (the plan counts the recipes' runs once over the whole loop, the machines round each order to whole runs and what
-        // the bag's fabricator made over stays in the bag): what the constructor says it lacks dug and stored, as a player tops up.
-        for (int round = 0; round < 3 && !c.Missing.IsEmpty && Ores.Any(o => c.Missing[o.ore] > 0); round++)
-        {
-            foreach (var (kind, ore) in Ores)
-                if (c.Missing[ore] > 0) foreach (int x in Play.Gather(kind, Pack[ore] + c.Missing[ore], retry: true)) yield return x;
-            foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
-            foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
-            foreach (int x in Play.PickCore(_base)) yield return x;
-            foreach (int x in Drive.ClickWidget("storage:store-raw")) yield return x;
-            foreach (int x in Play.WaitFor(() => !c.Busy || !c.Missing.IsEmpty, 300)) yield return x; // (its orders stand: they go on with the ore)
-            foreach (int x in Play.CloseMenu()) yield return x;
-        }
-        Step(!c.Busy && c.Missing.IsEmpty, $"the base's constructor made the vessel's parts: {_game.Zone.Data.Items.Describe(parts, 6)} (it says {c.Status}{(c.Missing.IsEmpty ? "" : ", short of " + _game.Zone.Data.Items.Describe(c.Missing, 6))}, {_base.Storage.FreeSu:F0} SU free)");
+        // the bag's fabricator made over stays in the bag): what the constructor says it lacks dug and stored as it says so, as a player tops up.
+        foreach (int x in Play.MakeAll("core", c, _base.Storage, parts, 300, BackToBase)) yield return x;
+        foreach (int x in Play.CloseMenu()) yield return x;
+        Step(Play.Short == null && !c.Busy && c.Missing.IsEmpty, $"the base's constructor made the vessel's parts: {_game.Zone.Data.Items.Describe(parts, 6)} (it says {c.Status}{(c.Missing.IsEmpty ? "" : ", short of " + _game.Zone.Data.Items.Describe(c.Missing, 6))}, {_base.Storage.FreeSu:F0} SU free){Short()}");
+        if (Play.Short != null) yield break;
         // Level 5 by playing: a deposit or two more to dig if it isn't there yet.
         for (int round = 0; round < 6 && _game.Progress.Level < 5; round++)
         {
@@ -448,17 +453,18 @@ public partial class LoopTest : FocusScene
             foreach (int x in Drive.WalkTo(core, 6f, 60f)) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         foreach (int x in Play.PickCore(_base)) yield return x;
-        foreach (int x in Play.Order("core", "core", 1)) yield return x;
-        foreach (int x in Play.WaitFor(() => _base.Storage.Count("core") > 0, 120)) yield return x;
-        Bill vesselItems = new();
+        Bill vesselItems = Bill.Of(("core", 1));
         foreach (var (b, n) in VesselBlocks) vesselItems.Add(Play.BlockItem(b), n);
-        foreach (int x in Play.PickCore(_base)) yield return x;
-        foreach (int x in Play.MakeAll("core", c, _base.Storage, vesselItems, 300)) yield return x;
-        foreach (int x in Play.PickCore(_base)) yield return x;
-        foreach (int x in Drive.ClickWidget("storage:open")) yield return x;
-        foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        foreach (int x in Play.MakeAll("core", c, _base.Storage, vesselItems, 300, BackToBase)) yield return x;
+        if (Play.Short == null)
+        {
+            foreach (int x in Play.PickCore(_base)) yield return x;
+            foreach (int x in Drive.ClickWidget("storage:open")) yield return x;
+            foreach (int x in Drive.ClickWidget("box:take-all")) yield return x;
+        }
         foreach (int x in Play.CloseMenu()) yield return x;
-        Step(Pack["core"] == 1 && vesselItems.All(kv => Pack[kv.Key] >= kv.Value), "its core and block stacks made in the base's constructor and taken into the bag");
+        Step(Pack["core"] == 1 && vesselItems.All(kv => Pack[kv.Key] >= kv.Value), $"its core and block stacks made in the base's constructor and taken into the bag{Short()}");
+        if (Play.Short != null) yield break;
 
         foreach (int x in Play.ToToolbar("core", 3)) yield return x;
         foreach (var (block, slot) in Playthrough.VesselSlots)

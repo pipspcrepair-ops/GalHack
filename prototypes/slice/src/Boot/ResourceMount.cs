@@ -62,6 +62,7 @@ public static class ResourceMount
         // Every face read now, from the pack just mounted: one that can't be read stops the run here, at its start, naming its path.
         DiegeticUi.Theme.UiTheme.Preload();
         Slice.Surface.SkyLit.Declare();
+        Slice.Surface.SurfaceWeather.DeclareGlobals();
     }
 
     /// <summary>
@@ -110,6 +111,9 @@ public static class ResourceMount
         try { using var process = System.Diagnostics.Process.GetProcessById(pid); return !process.HasExited; }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
+        // Something runs under that number, and Windows won't say what: an ended run's number given to one of its own processes, most
+        // likely. Its pack is left for a later start to clear; thrown, it stopped the game before its world was begun.
+        catch (System.ComponentModel.Win32Exception) { return true; }
     }
 
     static void TryDelete(string path)

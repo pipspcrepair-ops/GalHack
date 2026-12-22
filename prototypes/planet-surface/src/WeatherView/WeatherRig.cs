@@ -234,10 +234,10 @@ public partial class WeatherRig : Node3D, IWeatherScene
         Vector2 dir = speed > 0.01f ? w / speed : Vector2.Right;
         _windTravel = (_windTravel + speed * dt) % 8000f;
         GroundCover g = Sim.Ground;
-        RenderingServer.GlobalShaderParameterSet("weather_wind", new Vector4(dir.X, dir.Y, speed, _windTravel));
-        RenderingServer.GlobalShaderParameterSet("weather_ground", new Vector4(g.Wetness, g.Snow, g.Dust, c.Solar));
+        GalHack.View.Render.Global(this, "weather_wind", new Vector4(dir.X, dir.Y, speed, _windTravel));
+        GalHack.View.Render.Global(this, "weather_ground", new Vector4(g.Wetness, g.Snow, g.Dust, c.Solar));
         Vector3 flash = _lightning.FlashAt; // where the cloud is lit from, in the world
-        RenderingServer.GlobalShaderParameterSet("weather_flash", new Vector4(flash.X, flash.Y, flash.Z, _lightning.Flash));
+        GalHack.View.Render.Global(this, "weather_flash", new Vector4(flash.X, flash.Y, flash.Z, _lightning.Flash));
         Main.Sfx.SetWeather(speed, c.Rain, _shelter);
     }
 

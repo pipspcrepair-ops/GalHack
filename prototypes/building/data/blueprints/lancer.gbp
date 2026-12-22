@@ -75,6 +75,7 @@ block 3 0 -1 door-plain-1x2x1 rot=+y+x
 block -4 0 0 iron-plated paint=inner,hull,hull,hull,hull,hull
 block 3 0 0 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 1 iron-plated paint=inner,hull,hull,hull,hull,hull
+block -3 0 1 life-support-t1
 block 3 0 1 iron-plated paint=hull,inner,hull,hull,hull,hull
 block -4 0 2 iron-plated paint=hull
 block -3..-2 0 2 iron-plated paint=hull,hull,hull,hull,hull,inner

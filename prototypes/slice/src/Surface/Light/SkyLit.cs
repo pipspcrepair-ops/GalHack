@@ -153,15 +153,15 @@ void light() {
         Keep.Add(field);
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
-        RenderingServer.GlobalShaderParameterAdd("sky_a", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
-        RenderingServer.GlobalShaderParameterAdd("sky_b", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
-        RenderingServer.GlobalShaderParameterAdd("sky_a_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
-        RenderingServer.GlobalShaderParameterAdd("sky_b_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
-        RenderingServer.GlobalShaderParameterAdd("sky_new", RenderingServer.GlobalShaderParameterType.Float, 0f);
-        RenderingServer.GlobalShaderParameterAdd("sky_turn", RenderingServer.GlobalShaderParameterType.Float, 1f);
-        RenderingServer.GlobalShaderParameterAdd("sky_field_size", RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ));
-        RenderingServer.GlobalShaderParameterAdd("sky_ground", RenderingServer.GlobalShaderParameterType.Sampler2D, ground.GetRid());
-        RenderingServer.GlobalShaderParameterAdd("sky_ground_rect", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(Nowhere.X, Nowhere.Z, 1f, 1f));
+        GalHack.View.Render.Add("sky_a", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        GalHack.View.Render.Add("sky_b", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
+        GalHack.View.Render.Add("sky_a_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        GalHack.View.Render.Add("sky_b_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);
+        GalHack.View.Render.Add("sky_new", RenderingServer.GlobalShaderParameterType.Float, 0f);
+        GalHack.View.Render.Add("sky_turn", RenderingServer.GlobalShaderParameterType.Float, 1f);
+        GalHack.View.Render.Add("sky_field_size", RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ));
+        GalHack.View.Render.Add("sky_ground", RenderingServer.GlobalShaderParameterType.Sampler2D, ground.GetRid());
+        GalHack.View.Render.Add("sky_ground_rect", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(Nowhere.X, Nowhere.Z, 1f, 1f));
     }
 
     // ---- Shaders --------------------------------------------------------------------------------

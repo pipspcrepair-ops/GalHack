@@ -14,10 +14,18 @@ namespace PlanetSurface.WeatherView;
 /// flash and a shadow-casting light; a far one is a glow inside its own cell, now and then a
 /// thin bolt, no light on the ground; between them it fades by distance. Bolts are drawn as every
 /// bolt is (<see cref="Bolts"/>), rebuilt only while visible.
+///
+/// <para>It is the view's, one for every world (root-fix task T2.7): it draws in the world the view draws, from the camera drawing it
+/// (<see cref="GalHack.View.Viewer"/>), never a world's own; a world's strikes reach it only while that world is drawn
+/// (<see cref="Fx"/>), and a world simulating undrawn shows none.</para>
 /// </summary>
 public partial class LightningFx : Node3D
 {
+    /// <summary>The drawn world's weather (its cloud base), or null while the world drawn has none.</summary>
     public IWeatherScene Fx;
+
+    /// <summary>The camera drawing it, or null while nothing does.</summary>
+    Camera3D Eye => GalHack.View.Viewer.Of(this);
 
     /// <summary>0..~1.5: how bright the last strike's glow in the cloud is right now (the sky lights the cloud round <see cref="FlashAt"/> with it).</summary>
     public float Flash { get; private set; }
@@ -41,6 +49,9 @@ public partial class LightningFx : Node3D
 
     /// <summary>How bright the strike's real light is now.</summary>
     public float StrikeEnergy => _strikeLight.Visible ? _strikeLight.LightEnergy : 0f;
+
+    /// <summary>Strikes it has shown (tests).</summary>
+    public int Shown { get; private set; }
 
     const float BoltLife = 0.55f;
     /// <summary>A channel's glow, as a multiple of its core's old width: the strip is this much wider than the core it carries.</summary>
@@ -69,9 +80,14 @@ public partial class LightningFx : Node3D
 
     public override void _Process(double delta)
     {
-        if (Fx.Camera == null) return; // nothing draws its world (a running world no one sees), as its weather's own frame
         float dt = (float)delta;
-        Vector3 camera = Fx.Camera.GlobalPosition;
+        if (Eye is not { } eye || Fx == null)
+        {
+            Flash = 0f;
+            _strikeLight.Visible = _bolt.Visible = false;
+            return;
+        }
+        Vector3 camera = eye.GlobalPosition;
 
         if (!Held) _boltAge += dt;
         float stroke = Stroke(_boltAge);
@@ -107,17 +123,28 @@ public partial class LightningFx : Node3D
     /// <summary>The strike: a branching bolt from the cloud base down to the target.</summary>
     public void Strike(Vector3 target)
     {
-        if (Closed || Fx.Camera == null) return; // a strike nothing draws shows nothing
+        if (Closed || Fx == null || Eye is not { } eye) return; // a strike nothing draws shows nothing
         _boltAge = 0f;
         _boltTarget = target;
         _strikeLight.GlobalPosition = target + Vector3.Up * 6f;
         Vector3 cloud = target + new Vector3(_rng.RandfRange(-90f, 90f), 0f, _rng.RandfRange(-90f, 90f));
         cloud.Y = Mathf.Max(Fx.CloudBaseY, target.Y + 150f);
         FlashAt = cloud + Vector3.Up * 120f;
-        LastNearness = Nearness(Fx.Camera.GlobalPosition.DistanceTo(target));
+        LastNearness = Nearness(eye.GlobalPosition.DistanceTo(target));
         _drawBolt = LastNearness > 0.15f || _rng.Randf() < FarBoltChance; // far off, mostly hidden in the cloud
+        Shown++;
         _segments.Clear();
         Jag(_segments, cloud, target, 7, 1.1f, 1f, 0);
+    }
+
+    /// <summary>Another world is drawn: nothing of a strike in the last one shows in it (its bolt, its light, its glow in the cloud).</summary>
+    public void Clear()
+    {
+        _boltAge = 99f;
+        Flash = 0f;
+        FlashAt = new(0f, -1e6f, 0f);
+        _segments.Clear();
+        if (_bolt != null) _strikeLight.Visible = _bolt.Visible = false;
     }
 
     /// <summary>Lightning inside a cloud: no bolt, just the tower lighting up from within.</summary>

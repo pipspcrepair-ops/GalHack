@@ -477,7 +477,7 @@ public partial class SurfaceZone : Node3D
         _building = null;
         _rules = null; // its rules read its made world's field today from here on
         Game.Worlds.Identify(this);
-        if (!IsOtherBody) Use(); // another body's is set when you get there: the world you are on keeps its own till then
+        Use(); // its own, shown by the view while it is the world drawn
 
         Edits = new PlanetEdits(Planet.Terrain, Streamer, Physics);
         Edits.Edited += edit => Infra.GroundDug(edit.Removed); // an ore rock or a piece of the world's dressing doesn't hang on over a hole
@@ -560,18 +560,16 @@ public partial class SurfaceZone : Node3D
     public double ArriveMs { get; private set; }
 
     /// <summary>
-    /// This is the world you are on now: the shaders' world-wide settings are its own (its map's
-    /// size, and on a body with no air, no weather on the ground).
+    /// The shaders' world-wide settings of its own, offered to the view (its map's size), which shows them while it is the world drawn
+    /// (T2.7). A body with no air offers no weather, and so shows none.
     /// </summary>
     public void Use()
     {
         if (Planet == null) return;
-        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
-        if (HasAir) return;
-        RenderingServer.GlobalShaderParameterSet("weather_wind", Vector4.Zero);
-        RenderingServer.GlobalShaderParameterSet("weather_ground", Vector4.Zero);
-        RenderingServer.GlobalShaderParameterSet("weather_flash", Vector4.Zero);
+        GalHack.View.Render.Global(this, PlanetSize, new Vector2((float)Planet.Width, (float)Planet.Height));
     }
+
+    static readonly StringName PlanetSize = "planet_size";
 
     /// <summary>
     /// The world's start site, if it has one: its start's want (the sleepers' bunker), sited by its rule as the world was built. The
@@ -771,10 +769,15 @@ public partial class SurfaceZone : Node3D
         _vesselOf[vessel.Body] = vessel;
     }
 
+    /// <summary>
+    /// Off the world's list: the vessel leaves it, taken away for good or gone to another world (a fold, the seam). The rounds still
+    /// flying here let go of it, so none looks at a hull that is no longer in this world (one freed would throw, and stop them all).
+    /// </summary>
     public void Untrack(Vessel vessel)
     {
         Vessels.Remove(vessel);
         _vesselOf.Remove(vessel.Body);
+        Shots.Forget(vessel);
     }
 
     /// <summary>A vessel about to be taken out of the world: whoever is in it is set out first (the sleeper listens).</summary>

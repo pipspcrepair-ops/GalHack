@@ -130,6 +130,7 @@ public partial class WorldsTest : Node
             PeopleByOwnWorld(surface, moon);
             foreach (int x in TwoWorlds(surface, orbit)) yield return x;
             foreach (int x in TwoWorlds(surface, moon)) yield return x;
+            foreach (int x in DrawnBeside(surface, moon)) yield return x;
             PathsApart(surface, moon);
             EdgeHolds(orbit);
             foreach (int x in Parking(surface)) yield return x;
@@ -764,6 +765,7 @@ public partial class WorldsTest : Node
         Check(_second.Body.Zone == surface && !Driver.Parked(surface) && ticks.Count - ticked >= 55,
             $"with the local sleeper in orbit and a second sleeper on the start world, the start world keeps ticking: {ticks.Count - ticked} ticks in 60 frames ({(Driver.Parked(surface) ? "parked" : "running")})");
         ticks.QueueFree();
+        OneOwner("in orbit, the start world stepping undrawn", surface);
         foreach (int x in Undrawn(surface)) yield return x;
         // The second sleeper logs off a while: the start world parks, and what it costs running is the difference.
         _second.Connected = false;
@@ -787,6 +789,7 @@ public partial class WorldsTest : Node
         Check(_game.InOrbit && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
               && Flight.Lent.Nodes.Any(l => l.Node == surface.Sky),
             $"coming down the band ({Height():F0} m) the orbit is drawn under the surface's sky, lent to it ({string.Join(", ", Flight.Lent.Nodes.Select(l => l.Node.Name))})");
+        OneOwner("coming down the band, the surface's sky lent to the orbit", surface);
         // Back up out of the band before the crossing.
         foreach (int x in _drive.Harness.Upright(v)) yield return x;
         _game.Controls.Hold(Key.Space);
@@ -830,12 +833,141 @@ public partial class WorldsTest : Node
         Check(held != null && wild.Holder(B()) == held && stepped > 0.9f && (lifeless ? life == 0 : life > 0) && held.Sim.Targets.Contains(_second.Target),
             $"an undrawn world keeps its life round its sleeper: the patch holding the second sleeper stepped {stepped:F2} s in {waited} ticks, {life} wild creatures within {wild.AroundYou:F0} m of them, they its target ({held?.Sim.Targets.Contains(_second.Target)}), its drawing {(drawn ? "streaming" : "off")}{(lifeless ? " (a lifeless world: none to keep)" : "")}");
         var near = new int[2];
+        int shown = _game.Lightning.Shown;
         foreach (int x in Storm(surface, new Func<Vector3>[] { B }, near)) yield return x;
         bool still = surface.Weather.Sim.IsStill;
         Check(still ? !surface.HasAir && near[1] == 0 : near[0] > 0,
             $"an undrawn world keeps its hazards round its sleeper: in a lightning storm {near[0]} bolts within reach of the second sleeper, of {near[1]}{(still ? " (an airless world's still sky: none)" : "")}");
+        shown = _game.Lightning.Shown - shown;
+        Check(_struckDrawn == 1 && shown == 0,
+            $"lightning is drawn in the drawn world alone: a strike on {surface.Name} while it was drawn shown {_struckDrawn} time(s); of {near[1]} in a storm there while {_game.Drawn?.Name} is drawn, {shown} shown");
+        foreach (int x in MachineUndrawn(surface)) yield return x;
         Check(!drawn && !surface.Drawing && wild.ViewMs == viewMs,
             $"an undrawn world is simulated, not drawn: its drawing {(drawn || surface.Drawing ? "streams" : "is off")} (the world drawn is {_game.Drawn?.Name}), its creatures' view synced for {wild.ViewMs - viewMs:F2} ms meanwhile");
+    }
+
+    // ---- The view's engine-wide state, and machines in a world not drawn (T2.7 slice 1a) ----------
+
+    /// <summary>Strikes shown of the one made on the start world while it was drawn (<see cref="DrawnBeside"/>).</summary>
+    int _struckDrawn = -1;
+
+    /// <summary>
+    /// The start world drawn with its moon stepping undrawn beside it (a world with weather drawn, one without running; the orbit's
+    /// climb has them the other way round, <see cref="Seam"/>): the engine's render state is the drawn world's alone, a shadow settings
+    /// change reaches every sky's lights, and a strike on the drawn world is drawn.
+    /// </summary>
+    IEnumerable<int> DrawnBeside(SurfaceZone surface, SurfaceZone moon)
+    {
+        Occupy(moon, _game.Survivor.WorldFeet + new Vector3(60f, 400f, 0f)); // the second sleeper on the moon: it steps, not drawn
+        for (int i = 0; i < 10; i++) yield return 0;
+        OneOwner($"on {surface.Name}, {moon.Name} stepping undrawn", moon);
+        ShadowSettings();
+        int shown = _game.Lightning.Shown;
+        surface.Weather.StrikeAt(_game.Survivor.WorldFeet + new Vector3(40f, 0f, 0f));
+        for (int i = 0; i < 3; i++) yield return 0;
+        _struckDrawn = _game.Lightning.Shown - shown;
+        Occupy(surface, _secondFeet);
+        for (int i = 0; i < 3; i++) yield return 0;
+    }
+
+    /// <summary>
+    /// Every engine-wide global and setting is what the drawn world's view set, with <paramref name="undrawn"/> stepping undrawn: each
+    /// shader global the drawn picture's (its own, else its default), every sky light shaped by the shadow settings in force, and the
+    /// sun's shadow map the drawn picture's alone, one light a star. Counts, not values.
+    /// </summary>
+    void OneOwner(string where, SurfaceZone undrawn)
+    {
+        var wrong = new List<string>();
+        int globals = Render.Check(wrong);
+        var lights = PlanetSurface.Skies.SunShadows.All.ToList();
+        int unshaped = lights.Count(l => !PlanetSurface.Skies.SunShadows.HasSettings(l));
+        var (casting, outside, doubled) = Driver.Casting(this);
+        bool stepping = !Driver.Parked(undrawn) && _game.Drawn != undrawn;
+        List<string> stray = StrayWriters();
+        foreach (string w in wrong.Take(3).Concat(stray.Take(3))) GD.Print($"  (not the drawn world's view's: {w})");
+        Check(stepping && wrong.Count == 0 && stray.Count == 0 && unshaped == 0 && outside == 0 && doubled == 0,
+            $"one owner of the engine's render state, the drawn world's view, {where}: {globals} shader globals, {wrong.Count} otherwise, {stray.Count} engine-wide setters outside their owner; {lights.Count} sky lights, {unshaped} without the shadow settings; {casting} casting in the picture drawn, {outside} set to cast outside it, {doubled} stars casting twice; {undrawn.Name} {(stepping ? "stepping undrawn" : "not stepping undrawn")}");
+    }
+
+    /// <summary>
+    /// Every engine-wide setter in the game's source outside its one owner, as file:line: the shader globals are Render's, the shadow
+    /// atlases and filters SunShadows', the audio buses SliceAudio's (the local view's). The renderer can't be asked outside the editor
+    /// what a global holds, so the source shows that nothing else writes one.
+    /// </summary>
+    static List<string> StrayWriters()
+    {
+        string repo = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", ".."));
+        var setter = new Regex(@"\b(?:GlobalShaderParameterSet|DirectionalShadowAtlasSetSize|DirectionalSoftShadowFilterSetQuality|PositionalSoftShadowFilterSetQuality)\s*\(|\bPositionalShadowAtlasSize\s*=(?!=)|\bAudioServer\.Set\w+\s*\(");
+        var owners = new HashSet<string> { "shared/View/Render.cs", "prototypes/planet-surface/src/Sky/SunShadows.cs", "prototypes/slice/src/Game/SliceAudio.cs" };
+        var stray = new List<string>();
+        foreach (string root in new[] { "prototypes/slice/src", "prototypes/planet-surface/src", "shared" })
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(repo, root), "*.cs", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(repo, file).Replace('\\', '/');
+                if (owners.Contains(rel) || rel.Contains("/obj/") || rel.Contains(".godot")) continue;
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string code = lines[i];
+                    int note = code.IndexOf("//", StringComparison.Ordinal);
+                    if (note >= 0) code = code[..note];
+                    if (setter.IsMatch(code)) stray.Add($"{rel}:{i + 1}");
+                }
+            }
+        return stray;
+    }
+
+    /// <summary>A shadow settings change, and the change back, seen in every sky's lights in every world in play, drawn or not.</summary>
+    void ShadowSettings()
+    {
+        var settings = _game.Settings;
+        PlanetSurface.Skies.ShadowLevel was = settings.Shadows;
+        settings.Shadows = was == PlanetSurface.Skies.ShadowLevel.Low ? PlanetSurface.Skies.ShadowLevel.High : PlanetSurface.Skies.ShadowLevel.Low;
+        _game.ApplySettings();
+        var lights = PlanetSurface.Skies.SunShadows.All.ToList();
+        int worlds = lights.Select(l => l.GetViewport()).Distinct().Count();
+        int changed = lights.Count(l => !PlanetSurface.Skies.SunShadows.HasSettings(l));
+        settings.Shadows = was;
+        _game.ApplySettings();
+        int back = PlanetSurface.Skies.SunShadows.All.Count(l => !PlanetSurface.Skies.SunShadows.HasSettings(l));
+        Check(worlds >= 3 && changed == 0 && back == 0,
+            $"a shadow settings change reaches every sky's lights in every world: {lights.Count} lights in {worlds} worlds, {changed} without the new settings, {back} without them set back");
+    }
+
+    /// <summary>
+    /// A powered machine in a world not drawn keeps working (T2.7: every world's machines tick with their world): a survival constructor
+    /// set down beside the second sleeper on the start world, the local sleeper in orbit, makes what it was given the inputs for.
+    /// </summary>
+    IEnumerable<int> MachineUndrawn(SurfaceZone surface)
+    {
+        const string Made = "survival-replicator";
+        const double Faster = 20;
+        ItemCatalogue items = surface.Data.Items;
+        items.TryGet(Made, out ItemDef item);
+        Device fab = null;
+        bool ordered = false;
+        int waited = 0;
+        if (item?.Recipe != null)
+        {
+            Vector3 b = _second.Body.WorldFeet;
+            fab = Device.Place(surface, items.Machines.All.First(m => m.ItemId == "survival-constructor"), "survival-constructor", surface.Grounds.NaturalAt(b.X + 3f, b.Z), 0f, GalHack.Claims.Claim.Sleepers);
+            foreach (var (input, n) in item.Recipe.Inputs) fab.Storage.Add(input.Id, n);
+            bool open = _game.Progress.AllOpen;
+            double scale = _game.CraftTimeScale;
+            (_game.Progress.AllOpen, _game.CraftTimeScale) = (true, Faster);
+            GD.Print($"  (set-up: every unlock open and craft time {Faster}x while a survival constructor on {surface.Name} works, its recipe's inputs given)");
+            ordered = fab.Constructor.Order(Made, 1).Ok;
+            for (; waited < 60 * 60 && fab.Storage.Count(Made) == 0; waited++) yield return 0;
+            (_game.Progress.AllOpen, _game.CraftTimeScale) = (open, scale);
+        }
+        int made = fab?.Storage.Count(Made) ?? 0;
+        Check(ordered && made == 1 && !surface.Drawing && _game.Drawn != surface,
+            $"a machine in a world not drawn keeps working: a survival constructor on {surface.Name} beside the second sleeper, ordered {ordered}, made {made} in {waited} ticks, the world drawn {_game.Drawn?.Name}");
+        if (fab != null)
+        {
+            surface.Devices.Remove(fab);
+            fab.QueueFree();
+        }
     }
 
     // ---- Worlds let go of under load ------------------------------------------------------------

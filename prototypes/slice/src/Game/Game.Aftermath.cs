@@ -101,15 +101,22 @@ public partial class Game
     }
 
     /// <summary>
-    /// What rose from a bag's owner keeps about it: once a second, a bag whose Husk the open country's sim
-    /// has lost (its patch moved off and back) has it rise again near it, wandering there. One killed is
-    /// gone for good (<see cref="Laid"/>).
+    /// What rose from a bag's owner keeps about it, in every world running (T2.7: drawn or not): once a second, a bag whose Husk the
+    /// open country's sim has lost (its patch moved off and back) has it rise again near it, wandering there. One killed is gone for
+    /// good (<see cref="Laid"/>).
     /// </summary>
     void KeepRisen()
     {
         if (++_risenTick % 60 != 0) return;
-        WildlifePatch patch = Zone.Wildlife;
-        foreach (Lootable l in Zone.Loot.All)
+        foreach (SurfaceZone world in Worlds.AllZones())
+            if (Runs(world)) KeepRisenIn(world);
+    }
+
+    void KeepRisenIn(SurfaceZone world)
+    {
+        WildlifePatch patch = world.Wildlife;
+        if (patch == null) return;
+        foreach (Lootable l in world.Loot.All)
         {
             if (l.Risen == null || patch.Holder(l.Position) is not { } held) continue;
             Wildlife.WildSim sim = held.Sim;
@@ -118,7 +125,7 @@ public partial class Game
                 l.RisenNow = now; // (carried across a new patch: the same one)
                 continue;
             }
-            Vector3 bag = held.PatchLocal(Zone.NearestCopy(l.Position, held.Origin));
+            Vector3 bag = held.PatchLocal(world.NearestCopy(l.Position, held.Origin));
             if (!sim.Terrain.Inside(bag, 30f)) continue;
             var rng = new Rng(l.Risen.Seed ^ (ulong)_risenTick);
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(4f, 14f);
@@ -131,7 +138,8 @@ public partial class Game
     /// <summary>A Husk that rose from a bag's owner was killed: nothing rises there again.</summary>
     void Laid(Species s)
     {
-        foreach (Lootable l in Zone.Loot.All)
-            if (l.Risen == s) { l.Risen = null; l.RisenNow = null; }
+        foreach (SurfaceZone world in Worlds.AllZones())
+            foreach (Lootable l in world.Loot.All)
+                if (l.Risen == s) { l.Risen = null; l.RisenNow = null; }
     }
 }

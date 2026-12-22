@@ -190,7 +190,7 @@ public partial class Main : Node3D
     void Arrived(PlanetWorld world)
     {
         World = world;
-        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)world.Width, (float)world.Height));
+        GalHack.View.Render.Global(this, "planet_size", new Vector2((float)world.Width, (float)world.Height));
 
         // Load this planet's edits, if it has been dug before.
         LoadResult loaded = World.Terrain.Load(World.SavePath, out _);

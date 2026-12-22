@@ -33,7 +33,7 @@ public enum Band { Low, Mid, High, Living }
 /// <summary>What flies: the shape a shot is drawn with.</summary>
 public enum Body { Tracer, Ball, Rocket, Puck, Worm, Hornet, Slug, Spark, Flame }
 
-// ---- The twelve shared parts. A weapon is a row that combines them; nothing is per gun. -------------
+// ---- The thirteen shared parts. A weapon is a row that combines them; nothing is per gun. -------------
 
 /// <summary>Hold to climb through stages; each adds speed, pierce and damage.</summary>
 public sealed record ChargePart(int Stages, float Seconds, float Speed, int Pierce, float Damage);
@@ -61,6 +61,21 @@ public sealed record PlacedPart(float Arm, float Radius, int Limit);
 public sealed record BlastPart(float Radius, float Damage, float Blocks);
 /// <summary>A blast out of the back of the tube: length, half-angle in degrees, damage.</summary>
 public sealed record BackblastPart(float Length, float Angle, float Damage);
+/// <summary>
+/// An unpropelled round (a bullet, a slug, a shell, an arrow) is spent at the end of its range (owner, 21 Dec: "Slow and drop"):
+/// over the first <see cref="Hold"/> of its range (its speed times its life, unslowed: where its last leg ends) it eases to
+/// <see cref="Keep"/> of its speed under its row's own gravity; over the last leg it slows to <see cref="End"/> and comes to fall
+/// under the full pull; past its range it falls at that until it meets something. Its harm goes with its speed. A round still in
+/// the air <see cref="Fall"/> seconds after its life (off a world's edge, or adrift where nothing pulls) is let go.
+/// </summary>
+public sealed record SpentPart(float Hold, float Keep, float End, float Fall)
+{
+    /// <summary>Its speed, as a share of the muzzle's, so far into its range (1 its range's end).</summary>
+    public float SpeedAt(float into) => into <= Hold ? 1f - (1f - Keep) * into / Hold : Keep - (Keep - End) * Leg(into);
+
+    /// <summary>How far through its last leg it is, 0 to 1 (0 while it still holds its speed).</summary>
+    public float Leg(float into) => into <= Hold ? 0f : MathF.Min(1f, (into - Hold) / (1f - Hold));
+}
 
 /// <summary>How a shot is drawn: colour (0xRRGGBB), width and length of its streak, and its body.</summary>
 public sealed record TracerSpec(uint Colour, float Width, float Length, Body Body, bool Light);
@@ -153,6 +168,7 @@ public sealed class WeaponDef
     public PlacedPart Placed { get; init; }
     public BlastPart Blast { get; init; }
     public BackblastPart Backblast { get; init; }
+    public SpentPart Spent { get; init; }
 
     public string Feel { get; init; } = "bullet";
     public TracerSpec Tracer { get; init; } = new(0xffe6a0, 0.012f, 1.2f, Body.Tracer, false);
@@ -321,6 +337,7 @@ public sealed class Armoury
             Placed = e["placed"] is JsonObject pl ? new PlacedPart(Num(pl, "arm", 3f), Num(pl, "radius", 2f), Math.Max(1, (int)Num(pl, "limit", 20))) : null,
             Blast = e["blast"] is JsonObject bl ? new BlastPart(Num(bl, "radius", 3f), Num(bl, "damage", 100f), Num(bl, "blocks", 1f)) : null,
             Backblast = e["backblast"] is JsonObject bb ? new BackblastPart(Num(bb, "length", 4f), Num(bb, "angle", 25f), Num(bb, "damage", 20f)) : null,
+            Spent = e["spent"] is JsonObject sp ? new SpentPart(Math.Clamp(Num(sp, "hold", 0.8f), 0.05f, 0.95f), Num(sp, "keep", 0.9f), Num(sp, "end", 0.25f), Num(sp, "fall", 20f)) : null,
             Feel = Str(e, "feel", "bullet"),
             Tracer = e["tracer"] is JsonObject t
                 ? new TracerSpec(Hex(t, "colour", 0xffe6a0), Num(t, "width", 0.012f), Num(t, "length", 1.2f), Enum<Body>(t, "body", Body.Tracer, where), Bool(t, "light", false))
