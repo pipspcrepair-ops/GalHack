@@ -25,11 +25,13 @@ public partial class Place
         or BlockType.Ramp or BlockType.Corner or BlockType.InvCorner or BlockType.Half or BlockType.Partition
         or BlockType.Chamfer or BlockType.ChamferCorner or BlockType.ChamferInvCorner || BlockInfo.IsRoundCut(t);
 
-    /// <summary>The closed rooms found since a door or a block last changed, each one's cells and its name; and every cell found that the air gets out from.</summary>
-    readonly List<(HashSet<Int3> Cells, Int3 Key)> _spaces = new();
+    /// <summary>The closed rooms found, each one's cells and its name (a shut doorway's own cell, in the rooms both its sides, is kept by itself); and every cell found that the air gets out from.</summary>
+    readonly List<(HashSet<Int3> Cells, Int3 Key, bool Doorway)> _spaces = new();
     readonly HashSet<Int3> _open = new();
-    /// <summary>What they were found by: the doors, the blocks and the game clock then.</summary>
-    (long Doors, BlockGrid Blocks, int Version, double At) _foundBy;
+    /// <summary>What they were found by: the blocks and the game clock then, and which doors were shut; and whether a space was taken as open for its size alone.</summary>
+    (BlockGrid Blocks, int Version, double At) _foundBy;
+    readonly List<bool> _shut = new();
+    bool _vast;
 
     /// <summary>When each held room was last asked for (<see cref="AirAt"/>), and how long after it one whose air has settled is let go, s of the clock.</summary>
     readonly Dictionary<Int3, double> _asked = new();
@@ -40,32 +42,74 @@ public partial class Place
 
     /// <summary>
     /// The closed room a cell is in, by name, or null for one the air gets out from: the one answer its rooms' tick, a suit and food lying
-    /// there all have. Found once for all the cells of a space, and anew when a door moves, at once, or a block changes, at once too but
-    /// not twice in half a second (a wall being shot to pieces).
+    /// there all have. Found once for all the cells of a space; anew for the spaces a door joins when it moves, at once, and for all of
+    /// them when a block changes, at once too but not twice in half a second (a wall being shot to pieces).
     /// </summary>
-    Int3? RoomOf(Int3 cell)
+    public Int3? RoomOf(Int3 cell)
     {
         BlockGrid blocks = Inst.Blocks;
-        long doors = ShutDoors();
         double now = Memory.AirClock, since = now - _foundBy.At;
-        if (blocks != _foundBy.Blocks || doors != _foundBy.Doors || blocks.Version != _foundBy.Version && since is < 0 or >= 0.5)
+        bool moved = _shut.Count != _doors.Count;
+        for (int i = 0; i < _shut.Count && !moved; i++) moved = _doors[i].IsShut != _shut[i];
+        if (blocks != _foundBy.Blocks || moved && (_vast || _shut.Count != _doors.Count) || blocks.Version != _foundBy.Version && since is < 0 or >= 0.5)
         {
-            _foundBy = (doors, blocks, blocks.Version, now);
+            _foundBy = (blocks, blocks.Version, now);
             _spaces.Clear();
             _open.Clear();
+            _vast = false;
+            _shut.Clear();
+            foreach (Door d in _doors) _shut.Add(d.IsShut);
         }
+        else if (moved) DoorsMoved();
         if (_open.Contains(cell)) return null;
-        foreach (var (cells, name) in _spaces)
+        foreach (var (cells, name, _) in _spaces)
             if (cells.Contains(cell)) return name;
-        if (ClosedRoom(cell, out Int3 key, out HashSet<Int3> seen, _open))
-        {
-            _spaces.Add((seen, key));
-            return key;
-        }
         // (From inside a shut door the air goes out both sides: what it reached is no one space.)
-        if (_doors.Exists(d => d.IsShut && d.Cells != null && d.Cells.Contains(cell))) _open.Add(cell);
+        bool doorway = _doors.Exists(d => d.IsShut && d.Cells != null && d.Cells.Contains(cell));
+        bool closed = ClosedRoom(cell, out Int3 key, out HashSet<Int3> seen, _open);
+        _vast |= seen.Count > ClosedRoomCells;
+        if (closed) _spaces.Add((doorway ? new HashSet<Int3> { cell } : seen, key, doorway));
+        else if (doorway) _open.Add(cell);
         else _open.UnionWith(seen);
-        return null;
+        return closed ? key : null;
+    }
+
+    /// <summary>
+    /// What was found, brought to the doors as they are now: the closed rooms beside one that moved are let go, to be found again when next
+    /// asked for, and the open space beside one that shut is looked at from the door at once, for only what that door let out can have
+    /// closed. (Each open cell was found by a way out through open cells, so one a door shut off has that door beside it.) No other
+    /// space is touched.
+    /// </summary>
+    void DoorsMoved()
+    {
+        HashSet<Int3> beside = new(), besideShut = new(), still = new();
+        for (int i = 0; i < _doors.Count; i++)
+        {
+            Door d = _doors[i];
+            if (d.Cells != null) _open.ExceptWith(d.Cells); // (a shut doorway's answer is both its sides')
+            if (d.IsShut == _shut[i]) continue;
+            _shut[i] = d.IsShut;
+            if (d.Cells == null) continue;
+            foreach (Int3 c in d.Cells)
+            foreach (Int3 step in Steps)
+            {
+                beside.Add(c + step);
+                if (d.IsShut) besideShut.Add(c + step);
+            }
+        }
+        _spaces.RemoveAll(s => s.Doorway || s.Cells.Overlaps(beside));
+        foreach (Int3 c in besideShut)
+        {
+            if (!_open.Contains(c) || still.Contains(c)) continue;
+            if (ClosedRoom(c, out Int3 key, out HashSet<Int3> seen, still))
+            {
+                _open.ExceptWith(seen);
+                _spaces.Add((seen, key, false));
+            }
+            else still.UnionWith(seen);
+            _vast |= seen.Count > ClosedRoomCells;
+        }
+        _open.UnionWith(still);
     }
 
     /// <summary>
@@ -116,17 +160,11 @@ public partial class Place
         return System.Math.Abs(target - air.Temperature);
     }
 
-    /// <summary>Which doors are shut, as a hash (a door opening or shutting changes it).</summary>
-    long ShutDoors()
-    {
-        long h = _doors.Count;
-        for (int i = 0; i < _doors.Count; i++)
-            if (_doors[i].IsShut) h = h * 31 + i + 1;
-        return h;
-    }
-
     /// <summary>A flood of the air from a cell: closed when it stays inside the place's own cells.</summary>
     public bool ClosedRoom(Int3 start) => ClosedRoom(start, out _, out _);
+
+    /// <summary>The same with the room's name, counted anew whatever is remembered (tests: <see cref="RoomOf"/> against it).</summary>
+    public bool ClosedRoom(Int3 start, out Int3 name) => ClosedRoom(start, out name, out _);
 
     /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it), and the cells the air reached; out as soon as it comes to one <paramref name="known"/> to let out.</summary>
     bool ClosedRoom(Int3 start, out Int3 key, out HashSet<Int3> seen, HashSet<Int3> known = null)

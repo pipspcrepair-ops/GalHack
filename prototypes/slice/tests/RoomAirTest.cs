@@ -428,11 +428,58 @@ public partial class RoomAirTest : FocusScene
             last = now;
         }
 
+        foreach (int x in Shuffled(place)) yield return x;
+
         foreach (string t in told) GD.Print($"  FOLLOWS {t}");
         bag.Storage.Remove("meat", 10);
         bag.Grid.Reconcile();
         Check(right && away && other && rebuilt, $"a closed room in {site.Name} opened or closed, by its door, a wall block shot out or blocks put in, and the place put away ({away && other}) and stood again, its blocks made again ({rebuilt}): the suit's air and the food's temperature both follow, a door within {AtOnce} ticks, a block within half a second: {string.Join("; ", told)}");
         Check(again == 0 && still >= 120 && asked == still, $"while no door or block changes a place's rooms are not counted again: {again} floods in the {still} ticks of 180 in which none did, the suit and the food right in the room's air in {asked} of them");
+    }
+
+    /// <summary>
+    /// What the place remembers of its rooms against a count made anew, its doors thrown open and shut at random (STAGING): a few of the
+    /// cells by its doors and in its doorways asked after each, so what is remembered is always part old and part new; and with every
+    /// room by a door remembered, one door moved makes no more than the rooms it joins be counted again.
+    /// </summary>
+    IEnumerable<int> Shuffled(Place place)
+    {
+        var rng = new Random(1);
+        List<Place.Door> doors = place.Doors.Where(d => !d.Jammed && d.Cells != null && d.Cells.Count > 0).ToList();
+        List<PInt3> sides = doors.SelectMany(d => { var (a, b) = place.DoorSides(d); return new[] { a + PInt3.Up, b + PInt3.Up }; }).Distinct().ToList();
+        List<PInt3> ways = doors.Select(d => d.Cells[0]).ToList();
+        int asked = 0, closed = 0, wrong = 0, most = 0, rooms = 0;
+        string first = "";
+        for (int i = 0; i < 400; i++)
+        {
+            for (int k = rng.Next(1, 4); k > 0; k--)
+            {
+                Place.Door d = doors[rng.Next(doors.Count)];
+                d.Target = d.Open = rng.Next(3) == 0 ? 1f : 0f;
+            }
+            for (int k = 0; k < 12; k++)
+            {
+                PInt3 c = k < 9 ? sides[rng.Next(sides.Count)] : ways[rng.Next(ways.Count)];
+                PInt3? kept = place.RoomOf(c), anew = place.ClosedRoom(c, out PInt3 name) ? name : null;
+                asked++;
+                if (anew != null) closed++;
+                if (kept == anew) continue;
+                if (wrong++ == 0) first = $"; the first {c} after {i + 1} moves: {kept?.ToString() ?? "open"} for {anew?.ToString() ?? "open"}";
+            }
+            if (i % 10 == 9) foreach (int x in Ticks(1)) yield return x;
+        }
+        foreach (Place.Door d in doors) d.Target = d.Open = 0f;
+        foreach (Place.Door d in doors)
+        foreach (float to in new[] { 1f, 0f })
+        {
+            foreach (PInt3 c in sides) place.RoomOf(c);
+            int before = place.Floods;
+            d.Target = d.Open = to;
+            rooms = Math.Max(rooms, sides.Select(c => place.RoomOf(c)).Where(n => n != null).Distinct().Count());
+            most = Math.Max(most, place.Floods - before);
+        }
+        Check(wrong == 0 && closed > asked / 10 && closed < asked, $"what {place.Site.Name} remembers of its rooms is what a count made anew finds, its {doors.Count} doors opened and shut at random 400 times: {wrong} of {asked} answers wrong ({closed} in a closed room){first}");
+        Check(most <= 6 && rooms > 2 * most, $"a door that moves has only the rooms it joins counted again: at most {most} floods for one, of {rooms} rooms remembered");
     }
 
     IEnumerable<int> TownRoom(ClosedRoom r)
