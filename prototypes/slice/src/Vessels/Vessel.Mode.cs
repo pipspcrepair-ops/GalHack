@@ -119,9 +119,10 @@ public sealed partial class Vessel
         TickMode();
     }
 
-    /// <summary>Each tick: a structure in Base Mode anchors once it has come to rest, and a hull that has left its footings lets go of them.</summary>
+    /// <summary>Each tick: a craft nobody flies does what its mode does (<see cref="LeftAlone"/>), a structure in Base Mode anchors once it has come to rest, and a hull that has left its footings lets go of them.</summary>
     public void TickMode()
     {
+        LeftAlone();
         // Keyed into the ground, it is held where it stands until lift-off has cut it free and it climbs (the ground crumbles first).
         if (_held)
         {

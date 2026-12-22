@@ -619,6 +619,14 @@ public sealed class Playthrough
         foreach (int x in Drive.Wait(1)) yield return x;
     }
 
+    /// <summary>The paint gun in hand, onto a toolbar slot and selected.</summary>
+    public IEnumerable<int> PaintGun()
+    {
+        if (!Pack.Has(PlayerInventory.PaintGun)) Pack.Add(PlayerInventory.PaintGun, 1);
+        foreach (int x in CoreScanStage.Hold(this, PlayerInventory.PaintGun, _ => { })) yield return x;
+        foreach (int x in Drive.Wait(1)) yield return x;
+    }
+
     /// <summary>Fires the tool at a point: look, click, let the blast go.</summary>
     public IEnumerable<int> ShootAt(Func<Vector3> at, int shots = 1)
     {
@@ -1135,8 +1143,9 @@ public sealed class Playthrough
     /// A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a
     /// vessel): every spot of six rings out from there (16 to a ring, 6 m apart), flatter first, then less flat; then the next six rings
     /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
+    /// Dry over its whole span, or as far round as <paramref name="dry"/> asks (a craft driven off it rides on a pool beside it).
     /// </summary>
-    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
+    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f)
     {
         SurfaceZone zone = Game.Zone;
         var world = zone.Grounds.Of(near);
@@ -1167,6 +1176,7 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 least = MathF.Min(least, worst);
                 if (worst >= allows[^1]) rough++;
+                else if (!Dry(g, MathF.Max(span, dry))) wet++;
                 else if (!Clear(g, span)) taken++;
                 else rings[k].Worst = worst;
             }
@@ -1176,6 +1186,18 @@ public sealed class Playthrough
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
             + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
+    }
+
+    /// <summary>Dry all over: every point of a lattice (12 m, closer on a small round) across the round is over the water line and out of the world's water or lava.</summary>
+    bool Dry(Vector3 g, float span)
+    {
+        SurfaceZone zone = Game.Zone;
+        float step = MathF.Min(12f, span / 2f);
+        for (float x = -span; x <= span; x += step)
+            for (float z = -span; z <= span; z += step)
+                if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
+                    return false;
+        return true;
     }
 
     /// <summary>
@@ -1190,15 +1212,6 @@ public sealed class Playthrough
         var world = zone.Grounds.Of(near);
         float reach = Math.Max(world.Width, world.Height) / 2f;
         int looked = 0, wet = 0, taken = 0;
-        // Dry all over: every point of a 12 m lattice across the round over the water line and out of the water.
-        bool Dry(Vector3 g)
-        {
-            for (float x = -span; x <= span; x += 12f)
-                for (float z = -span; z <= span; z += 12f)
-                    if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
-                        return false;
-            return true;
-        }
         bool Open(Vector3 g) =>
             zone.Planet.Pois.All(s => zone.Places.DistanceTo(s, g) > span) && !PlacesIn(g, span) && (Game.Bunker == null || !Game.Bunker.OnMound(g, span))
             && zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
@@ -1207,7 +1220,7 @@ public sealed class Playthrough
             float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
             Vector3 raw = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r), g = Held(raw);
             looked++;
-            if (!Dry(g)) wet++;
+            if (!Dry(g, span)) wet++;
             else if (!Open(g)) taken++;
             else return Found(g, raw);
         }
@@ -1249,9 +1262,12 @@ public sealed class Playthrough
     public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Below(p, Game.Zone) ? b.Outside : p;
 
     /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
-    bool Clear(Vector3 g, float span) =>
+    bool Clear(Vector3 g, float span) => Room(g, span) && OpenSky(g, span);
+
+    /// <summary>The same, whatever grows over it.</summary>
+    public bool Room(Vector3 g, float span) =>
         Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span) && OpenSky(g, span);
+        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
     public bool Hollowed(Vector3 ground, float span)
@@ -1307,6 +1323,41 @@ public sealed class Playthrough
         foreach (var (solid, offset) in zone.Streamer.SolidsNear(at, reach, canopies: true).ToList())
             if (zone.Fell(solid.Id, solid.Center + offset)) n++;
         return n;
+    }
+
+    /// <summary>How much farther than a craft's own reach its pad is cleared, m: it sways as it goes up, is set down a little off, and is built on.</summary>
+    const float RoomToFly = 6f;
+
+    /// <summary>How far past that the scatter is looked at, m: a crown or a leaning limb reaches out over its foot.</summary>
+    const float Overhang = 16f;
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): a pad a craft is to fly off, cleared before it stands there: every tree and boulder with a trunk, a limb
+    /// or a crown over the round the craft reaches, whichever way it is turned, is felled for good. Read from the terrain's own scatter,
+    /// as a landing ship reads its spot (<see cref="SkyTraffic"/>), so ground no sleeper is near is cleared the same: its trees are solid
+    /// only once somebody comes, so no ray finds them there (<see cref="OpenSky"/>), and they came up inside the craft and held it down
+    /// (T7.24). Trees not known in a minute are a SET-UP MISS.
+    /// </summary>
+    public static IEnumerable<int> ClearPad(SurfaceZone zone, Vector3 pad, GalHack.Structures.Structure craft)
+    {
+        var (lo, hi) = craft.Bounds();
+        float reach = new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        List<PlanetSurface.Terrain.FloraSolid> near;
+        while ((near = zone.Scatter.Near(pad.ToNumerics(), reach + Overhang)) == null)
+        {
+            if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no pad to fly off");
+            yield return 0;
+        }
+        var gone = new Dictionary<long, N.Vector3>();
+        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
+        {
+            Vector3 at = zone.Planet.NearestCopy(s.Center, pad), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
+            float off = new Vector2(at.X - pad.X, at.Z - pad.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
+            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
+        }
+        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
+        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
     }
 
     /// <summary>

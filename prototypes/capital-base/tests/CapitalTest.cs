@@ -86,7 +86,7 @@ public partial class CapitalTest : Node
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
 
