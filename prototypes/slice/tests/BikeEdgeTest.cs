@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// edge while it runs on past where things go round (8 m) and stops by itself. It goes round once, at the same height over the ground, speed and heading; ridden, its
 /// rider goes with it, still seated and steering, on solid ground, drawn where it is; left coasting, it rests there and its rider,
 /// walking on after it, gets on again. Past a corner, two edges at once, it goes round both together (staged there, not ridden: a map has
-/// four corners and no say in what stands on them). Each ride is along a gentle lane from the generated ground (dry before wet), clear of places,
+/// four corners and no say in what stands on them), on every world, whether it has a lane or not. Each ride is along a gentle lane from the generated ground (dry before wet), clear of places,
 /// what grows on it uprooted (set-up); a ride that never got there (something still stood in its way) goes again on the next lane, four at most. A world
 /// without a lane over all four edges is rolled again (another of its kind), three times at most.
 ///
@@ -71,9 +71,9 @@ public partial class BikeEdgeTest : FocusScene
                     foreach (int x in Cross(Edges[e].Name, Edges[e].Way, lanes[e], Ridden)) yield return x;
                     foreach (int x in Cross(Edges[e].Name, Edges[e].Way, lanes[e], Coasting)) yield return x;
                 }
-                foreach (int x in Corners()) yield return x;
             }
             else wanted.Lacked($"{world} ({string.Join(", ", Edges.Select((e, i) => $"{e.Name} {lanes[i].Count}"))})");
+            foreach (int x in Corners()) yield return x;
             _watch = null;
             _bike = null;
             _game.QueueFree();
@@ -165,6 +165,12 @@ public partial class BikeEdgeTest : FocusScene
     IEnumerable<int> Corners()
     {
         const float Beyond = 9f;
+        if (_bike == null) // (a world with no lane to ride)
+        {
+            Vector3 start = On(Vector3.Right, Height * 0.5f, -Before, out _);
+            _game.Survivor.PlaceOutside((start + Vector3.Up * 0.2f).ToNumerics());
+            _bike = Z.Bikes.Place(start, 0f);
+        }
         foreach (var (name, x1, z1) in new[] { ("south-east", true, true), ("south-west", false, true), ("north-east", true, false), ("north-west", false, false) })
         {
             if (_game.Survivor.OnBike != _bike)
