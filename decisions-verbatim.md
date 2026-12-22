@@ -784,3 +784,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (22 Dec), picking between the wide and the long frigate: "Doo the wide one first. We should use signs to indicate where things are located in the interior, and the interior and exterior with quality aesthetic paint jobs, use Chris Foss stylings."
 - To the designer (22 Dec), on the wide frigate's signs: "Put numbers by the cabins"
 - To the designer (22 Dec), a question on the wide frigate: "Have you figured out light placements? Do we have search lights?"
+- To the designer (22 Dec), asked whether any searchlights should turn or fixed ones are enough: "Fixed is fine, I didn't realise we had any that turn"
