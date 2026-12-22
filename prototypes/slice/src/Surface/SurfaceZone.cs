@@ -1016,13 +1016,16 @@ public partial class SurfaceZone : Node3D
         }
     }
 
-    /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
+    /// <summary>Loose bodies, and craft left alone, lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
     public readonly HashSet<GalHack.Physics.Body> Held = new();
 
     /// <summary>
     /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
-    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it.
+    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it. So is a craft nobody flies (its
+    /// hover plates find no ground there, or it is out of power): it lies landed, as one parked there, and stays so. One held up
+    /// by its thrusters (or its plates, over water), or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
+    /// One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
     /// </summary>
     void HoldLoose()
     {
@@ -1030,20 +1033,38 @@ public partial class SurfaceZone : Node3D
         {
             Vessel v = Vessels[i];
             GalHack.Physics.Body b = v.Body;
-            if (b.Motion != GalHack.Physics.Motion.Free || v.Binding is not GalHack.Physics.Engine.FreeBinding free) continue;
+            var free = b.Motion == GalHack.Physics.Motion.Free ? v.Binding as GalHack.Physics.Engine.FreeBinding : null;
+            GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
+            if (free == null && craft == null || b.Frame != null) continue;
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {
-                if (Held.Remove(b)) free.Wake();
+                if (Held.Remove(b)) free?.Wake();
                 continue;
             }
+            if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
             if (!Held.Contains(b))
             {
-                if (at.Y - Grounds.Top(at.X, at.Z) > 3f) continue; // still in the air: it may yet come down on ground that collides
+                float over = at.Y - Grounds.Top(at.X, at.Z), fall = MathF.Max(0f, -b.Velocity.Y);
+                if (craft == null ? over > 3f : over > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // still in the air (it may yet come down on ground that collides), or its thrusters hold it up
                 float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
+                if (craft != null && dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
+                if (craft != null && fall > Physics.Rules.Contacts.SafeSpeed)
+                {
+                    // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
+                    System.Numerics.Vector3 under = b.CenterOfMassPosition;
+                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.Position + System.Numerics.Vector3.UnitY * dy);
+                    v.Binding.Teleport();
+                    continue;
+                }
                 b.Position += System.Numerics.Vector3.UnitY * dy;
                 Held.Add(b);
-                free.Teleport();
+                v.Binding.Teleport();
+            }
+            if (craft != null)
+            {
+                craft.Rest(Physics, b);
+                continue;
             }
             free.Rigid.LinearVelocity = Vector3.Zero;
             free.Rigid.AngularVelocity = Vector3.Zero;
