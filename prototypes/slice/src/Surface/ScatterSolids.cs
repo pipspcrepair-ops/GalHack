@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using GalHack.Physics.Engine;
 using Godot;
 using Planets.Gen;
 using PlanetSurface.World;
@@ -68,6 +70,60 @@ public sealed class ScatterSolids
         }
         return found;
     }
+
+    /// <summary>
+    /// The plants and rocks still standing with any part (a trunk, a limb, a crown) in a box, each once with where it is rooted (frame
+    /// coordinates): the box from <paramref name="lo"/> to <paramref name="hi"/> in a frame of its own. Waits for ground nobody has been near.
+    /// </summary>
+    public List<(long Plant, N.Vector3 Root)> In(Transform3D frame, Vector3 lo, Vector3 hi)
+    {
+        var planet = _zone.Planet;
+        Vector3 middle = frame * ((lo + hi) * 0.5f);
+        Transform3D into = frame.AffineInverse();
+        var met = new Dictionary<long, N.Vector3>();
+        var points = new List<Vector3>();
+        foreach (FloraSolid s in Later(middle.ToNumerics(), (hi - lo).Length() * 0.5f + Longest).Result)
+        {
+            if (met.ContainsKey(s.Id) || planet.Felled.Contains(s.Id)) continue;
+            Corners(s, points);
+            var at = new Transform3D(s.ShapeTransform.Basis, planet.NearestCopy(s.Center, middle));
+            for (int i = 0; i < points.Count; i++) points[i] = into * (at * points[i]);
+            if (Meets(points, s.IsTrunk ? s.Extents.X : 0f, lo, hi)) met[s.Id] = planet.NearestCopy(new Vector3(s.RootX + 0.5f, s.Center.Y, s.RootZ + 0.5f), middle).ToNumerics();
+        }
+        return met.Select(m => (m.Key, m.Value)).ToList();
+    }
+
+    /// <summary>The longest a limb or a trunk reaches from its middle, m (<see cref="Near"/> goes by a solid's thickness alone).</summary>
+    const float Longest = 24f;
+
+    /// <summary>A solid's outline in its own frame: a trunk's two ends (its radius goes on top), a box's corners, a crown's hull (its scale is in its shape's transform).</summary>
+    void Corners(FloraSolid s, List<Vector3> into)
+    {
+        into.Clear();
+        if (s.IsTrunk) into.AddRange([Vector3.Up * s.Extents.Y, Vector3.Down * s.Extents.Y]);
+        else if (s.IsCanopy) foreach (var p in _zone.Planet.Flora.Book.Plants[s.Plant].Canopy[s.Variant][s.Part]) into.Add(new Vector3(p.X, p.Y, p.Z));
+        else for (int k = 0; k < 8; k++) into.Add(s.Extents * new Vector3((k & 1) * 2 - 1, (k & 2) - 1, (k & 4) / 2 - 1));
+    }
+
+    /// <summary>
+    /// Whether a solid's outline (a radius round it) reaches into a box, both in the box's frame: no line of thirteen, along the box and across its
+    /// edges and corners, has the two apart. It may answer yes for one just clear of an edge, never no for one that is in.
+    /// </summary>
+    static bool Meets(List<Vector3> points, float r, Vector3 lo, Vector3 hi)
+    {
+        foreach (Vector3 way in Ways)
+        {
+            float least = float.MaxValue, most = float.MinValue;
+            foreach (Vector3 p in points) (least, most) = (MathF.Min(least, p.Dot(way)), MathF.Max(most, p.Dot(way)));
+            Vector3 middle = (lo + hi) * 0.5f, half = (hi - lo) * 0.5f;
+            float at = middle.Dot(way), reach = half.Dot(way.Abs()) + r;
+            if (least > at + reach || most < at - reach) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The thirteen lines through a cube's faces, edges and corners.</summary>
+    static readonly Vector3[] Ways = Enumerable.Range(0, 27).Select(k => new Vector3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1)).Skip(14).Select(v => v.Normalized()).ToArray();
 
     /// <summary>A solid's reach round its centre, flat, m: a trunk's radius, a box's half diagonal, a crown's at its tree's scale.</summary>
     public static float Reach(FloraSolid s) =>
