@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using GalHack.Claims;
 using GalHack.Deco;
 using GalHack.Deco.Engine;
@@ -10,6 +11,8 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
+using PlanetSurface.Poi;
+using Slice.Game;
 using Slice.Places;
 using Slice.Player;
 using Slice.Vessels;
@@ -17,6 +20,9 @@ using GalHack.Testing;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
+using CapitalHull = PoiGenerator.Gen.CapitalHull;
+using WorldProfile = PoiGenerator.Gen.WorldProfile;
+using PoiState = PoiGenerator.Gen.PoiState;
 
 namespace Slice.Tests;
 
@@ -45,6 +51,7 @@ public partial class DecoGoesTest : FocusScene
         Harness.Spare(_game, "the subject is the deco pieces");
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        if (Arg("time") != null) foreach (int x in Timed(play.FlatSpot(_game.Start, 30f, 0, span: 20f))) yield return x;
         foreach (int x in CutOff(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 20f))) yield return x;
         foreach (bool whole in new[] { true, false })
             foreach (int x in FieldCut(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 20f), whole)) yield return x;
@@ -222,6 +229,52 @@ public partial class DecoGoesTest : FocusScene
         v.ApplyEdits();
         for (int t = 0; t < 240 && !v.View.Relit; t++) yield return 0;
         Check(heard == 1 && v.View.Relit, $"a structure's daylight worker that throws is reported ({heard} times), and its next change is lit all the same ({v.View.Relit})");
+    }
+
+    /// <summary>
+    /// What a block gone, a coat of paint and a look at every piece cost on the most dressed piece of a huge capital hull (--time=1, in a quiet
+    /// window): told, to be compared with another build's.
+    /// </summary>
+    IEnumerable<int> Timed(Vector3 spot)
+    {
+        ulong seed = (ulong)Rolled.NextInt64();
+        var lib = WorldChoice.Library;
+        var site = lib.Sites.Values.First(s => s.Parts.Count > 0 && s.Parts[0].Arg("what") == "capital");
+        var plan = CapitalHull.Plan(lib.Kits[site.Style], WorldProfile.Parse(site.Parts[0].Arg("tech", "mid")), new CapitalHull.Spec("liner", "huge", "long"), seed);
+        Slice.Places.HullVessel.Result hull = Slice.Places.Hulks.Build(plan, _game.Zone.Data.Catalogue, PoiState.Abandoned, seed, _game.Zone.Decor).MaxBy(r => r.Decor.Count);
+        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, hull.Structure, spot.ToNumerics() + new N.Vector3(0f, 60f, 0f), N.Quaternion.Identity, hull.Colliders, seed);
+        foreach (int x in v.DressSteps(hull.Decor, _game.Zone.Decor)) yield return x;
+        Structure s = v.Structure;
+        GD.Print($"  (timed on {s.Name}: {s.BlockCount} blocks, {v.Decos.Count} pieces, {v.Decos.Sum(d => d.Footing.Count)} blocks they are set against)");
+        var under = v.Decos.Where(d => d.Footing.Count > 0).Select(d => d.Footing[0]).Distinct().OrderBy(_ => Rolled.Next()).Take(60).ToList();
+        var (broke, painted, all) = (new List<double>(), new List<double>(), new List<double>());
+        int gone = 0;
+        FieldInfo looked = typeof(Vessel).GetField("_looked", BindingFlags.NonPublic | BindingFlags.Instance);
+        long bytes = 0;
+        double Took(Action look)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread(), at = System.Diagnostics.Stopwatch.GetTimestamp();
+            look();
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            return ms;
+        }
+        long most = 0;
+        foreach (Int3 cell in under)
+        {
+            if (!s.TryGet(cell, out Block b) || b.IsFiller) continue;
+            s.Set(cell, b with { Paint = default });
+            painted.Add(Took(() => v.DropDecos()));
+            looked?.SetValue(v, null);
+            all.Add(Took(() => v.DropDecos()));
+            s.Clear(cell);
+            broke.Add(Took(() => gone += v.DropDecos()));
+            most = Math.Max(most, bytes);
+        }
+        static string Of(List<double> l) => $"{l.OrderBy(x => x).ElementAt(l.Count / 2) * 1000:F1} us as a rule, {l.Skip(5).Max() * 1000:F1} at most";
+        GD.Print($"  (timed over {broke.Count} blocks broken, {gone} pieces down: a block gone {Of(broke)} ({most} bytes at most); paint {Of(painted)}; every piece looked at {Of(all)})");
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
     }
 
     // ---- The block itself gone --------------------------------------------------------------------------

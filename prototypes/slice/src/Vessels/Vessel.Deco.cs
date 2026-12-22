@@ -159,7 +159,9 @@ public sealed partial class Vessel
         placed.Footing = placed.Cells.Select(c => c - stands.Vec()).Where(Structure.Has).ToList();
         // (A wreck's dressing over a gap in its floor: whatever it is against.)
         if (placed.Footing.Count == 0) placed.Footing = placed.Cells.SelectMany(c => Dirs.All.Select(d => c + d.Vec())).Where(Structure.Has).Distinct().ToList();
+        if (Decos.Count == 0) Structure.Changes.Since(ref _looked); // (what went before it had any is nothing to them)
         Decos.Add(placed);
+        EnterHeld(placed);
         foreach (Int3 c in placed.Cells) _decoCells[c] = placed;
         foreach (Node child in node.GetChildren())
             if (child is Light3D light) light.Visible = _lightsOn;
@@ -183,15 +185,54 @@ public sealed partial class Vessel
     }
 
     /// <summary>Is enough left of what a piece was set against to hold it?</summary>
-    bool Stands(DecoPlaced d) => d.Footing.Count == 0 || d.Footing.Count(Structure.Has) * 2 > d.Footing.Count;
+    bool Stands(DecoPlaced d) => d.Footing.Count == 0 || HeldBy(d, Structure) * 2 > d.Footing.Count;
 
-    /// <summary>The pieces whose blocks are gone come down (every change to its blocks: <see cref="ApplyEdits"/>). How many did.</summary>
+    /// <summary>How many of the blocks a piece was set against stand in a structure.</summary>
+    static int HeldBy(DecoPlaced d, Structure s)
+    {
+        int held = 0;
+        foreach (Int3 c in d.Footing) if (s.Has(c)) held++;
+        return held;
+    }
+
+    /// <summary>Where its changes were last looked through for blocks gone from under its pieces (<see cref="DropDecos"/>).</summary>
+    long? _looked;
+
+    /// <summary>The pieces by the chunks of the blocks they are set against, and the chunks a look finds blocks gone from.</summary>
+    readonly Dictionary<Int3, List<DecoPlaced>> _heldIn = new();
+    readonly HashSet<Int3> _goneFrom = new();
+
+    /// <summary>Enters a piece under the chunks it is held in, or (<paramref name="held"/> false) takes it out of them.</summary>
+    void EnterHeld(DecoPlaced d, bool held = true)
+    {
+        foreach (Int3 chunk in d.Footing.Select(Structure.ChunkOf).Distinct())
+        {
+            if (!_heldIn.TryGetValue(chunk, out List<DecoPlaced> there)) { if (!held) continue; _heldIn[chunk] = there = new(); }
+            if (held) there.Add(d);
+            else if (there.Remove(d) && there.Count == 0) _heldIn.Remove(chunk);
+        }
+    }
+
+    /// <summary>
+    /// The pieces whose blocks are gone come down (every change to its blocks: <see cref="ApplyEdits"/>). How many did. Only those held in the
+    /// chunks blocks have gone from since the last look are looked at: none for paint or a door, few of a big wreck's for a shot.
+    /// </summary>
     public int DropDecos()
     {
+        if (Decos.Count == 0) return 0;
+        if (Structure.Changes.Since(ref _looked) is not { } changes) return Fell(Decos); // (more has changed than is kept: every piece)
+        _goneFrom.Clear();
+        foreach (CellChange c in changes) if (!c.Was.IsEmpty && c.Now.IsEmpty) _goneFrom.Add(Structure.ChunkOf(c.Cell));
         int gone = 0;
-        for (int i = Decos.Count - 1; i >= 0; i--)
-            if (!Stands(Decos[i]) && RemoveDeco(Decos[i])) gone++;
+        foreach (Int3 chunk in _goneFrom) if (_heldIn.TryGetValue(chunk, out List<DecoPlaced> there)) gone += Fell(there);
         return gone;
+
+        int Fell(List<DecoPlaced> pieces)
+        {
+            int fell = 0;
+            for (int i = pieces.Count - 1; i >= 0; i--) if (!Stands(pieces[i]) && RemoveDeco(pieces[i])) fell++;
+            return fell;
+        }
     }
 
     /// <summary>
@@ -208,13 +249,15 @@ public sealed partial class Vessel
             foreach (Dir side in Dirs.All) if (r.Paint[side] is ushort slot and not 0) r.Paint[side] = piece.Palette.Intern(Structure.Palette[slot], Structure.Palette.NameOf(slot));
             return r;
         }
-        foreach (DecoPlaced d in Decos.Where(d => !Stands(d) && d.Footing.Count(piece.Has) * 2 >= d.Footing.Count).ToList())
+        foreach (DecoPlaced d in Decos.Where(d => !Stands(d) && HeldBy(d, piece) * 2 >= d.Footing.Count).ToList())
         {
             Decos.Remove(d);
+            EnterHeld(d, false);
             foreach (Int3 c in d.Cells) { _decoCells.Remove(c); to._decoCells[c] = d; }
             d.Footing.RemoveAll(c => !piece.Has(c)); // (what of it stayed behind holds it no more)
             if (d.Record != null) piece.Decos.Add(d.Record = Its(d.Record));
             to.Decos.Add(d);
+            to.EnterHeld(d);
             _decoRoot.RemoveChild(d.Node);
             to.DecoRoot().AddChild(d.Node);
         }
@@ -234,6 +277,7 @@ public sealed partial class Vessel
     public bool RemoveDeco(DecoPlaced placed)
     {
         if (!Decos.Remove(placed)) return false;
+        EnterHeld(placed, false);
         if (placed.Record != null) Structure.Decos.Remove(placed.Record);
         foreach (Int3 c in placed.Cells) _decoCells.Remove(c);
         placed.Node?.QueueFree();
