@@ -832,7 +832,7 @@ public static class Coplanar
         public List<Piece>? Pieces()
         {
             if (_own != int.MaxValue) Fill();
-            if (!_cut && _rings[0].Count == 3) return null;
+            if (!_cut && _rings is [{ Count: 3 }]) return null; // (with corners set on it, one thinner than the weld has no ring left: it goes)
             var kept = new List<Piece>();
             var ring = new List<(int C, int Bend)>();
             Vector3 W(int c) => new(1f - _uv[c].X - _uv[c].Y, _uv[c].X, _uv[c].Y);
