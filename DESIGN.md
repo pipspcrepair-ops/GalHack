@@ -1593,7 +1593,7 @@ The economy is a shortcut, not a second game: a rare trade token turns surplus i
 
 Builders control devices with simple toggles, not circuits: there are no logic gates, timers or wiring.
 
-- **Device groups:** any set of devices (doors, lights, turrets, hangar doors, energy barriers) can be grouped and named.
+- **Device groups:** any set of devices (doors, lights, turrets, hangar doors, energy barriers) can be grouped and named. Guns too: weapon groups, for ships with many guns (owner, 23 Dec: "We:ll probably need to be able to set weapon groups, for ships with a lot of gun"; root-fix-tasks.md F40).
 - **Switches and buttons** toggle a group on or off. Groups also appear on the ship's systems console and can be bound to hotkeys.
 - **Built in:** doors open for the player faction on their own and their force fields hold the air, so the common cases need no setup.
 - Traps in NPC points of interest come from the place generator's rules, never from per-place scripts (nothing bespoke), and every door opens by hand outside lockdown (no locks or key cards; section 16).
