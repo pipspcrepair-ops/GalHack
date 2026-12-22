@@ -1119,10 +1119,10 @@ block -28 2 -34 hardened-plated slope rot=-y-x paint=-,-,-,slate,white-black-haz
 block -27..-25 2 -34 hardened-plated paint=-,-,black,-,-,-
 block -24 2 -34 hardened-plated
 block -23..-22 2 -34 hardened-plated paint=-,-,black,-,-,-
-block -21 2 -34 hardened-plated paint=slate,-,-,-,-,-
+block -21 2 -34 hardened-plated paint=orange,-,-,-,-,-
 block -20 2 -34 forcefield-emitter
 block 19 2 -34 forcefield-emitter rot=+y+z
-block 20 2 -34 hardened-plated paint=-,slate,-,-,-,-
+block 20 2 -34 hardened-plated paint=-,orange,-,-,-,-
 block 21..22 2 -34 hardened-plated paint=-,-,yellow,-,-,-
 block 23 2 -34 hardened-plated
 block 24..26 2 -34 base-block
@@ -1778,8 +1778,8 @@ block 27 3 -35 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,black
 block -28 3 -34 hardened-plated paint=black,black,-,-,-,-
 block -25 3 -34 thruster-t3 rot=+y+z
 block -24 3 -34 hardened-plated paint=black,black,-,-,-,-
-block -21 3 -34 hardened-plated paint=black,black,-,-,-,-
-block 20 3 -34 hardened-plated paint=black,black,-,-,-,-
+block -21 3 -34 hardened-plated paint=orange-white-chevrons,black,-,-,-,-
+block 20 3 -34 hardened-plated paint=black,orange-white-chevrons,-,-,-,-
 block 23 3 -34 hardened-plated paint=-,black,-,-,-,-
 block 24..26 3 -34 base-block
 block 27 3 -34 hardened-plated paint=black,-,-,-,-,-

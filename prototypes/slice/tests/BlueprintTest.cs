@@ -119,6 +119,8 @@ public partial class BlueprintTest : Node
         _game.Zone.Wildlife.Frozen = true;
         _game.Mode = GameMode.Creative;
         GD.Print("  (set-up: the sleeper's health kept full)");
+        foreach (int x in Bars()) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--bars")) yield break; // the bars alone, quickly
         foreach (var (file, plan, _) in plans)
             foreach (int x in InWorld(plan, file.EndsWith("starter.gbp"))) yield return x;
     }
@@ -248,6 +250,50 @@ public partial class BlueprintTest : Node
         float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
         Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
             $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
+    }
+
+    /// <summary>
+    /// Every blueprint that carries a bar, of the game's own files and of a pilot's saved ones, set down whole by Creative's PLACE: the ship has the bar the
+    /// blueprint was saved with. (The Skiff is saved here with its last function moved to the first slot, so a pilot's own arrangement is always among them.)
+    /// </summary>
+    IEnumerable<int> Bars()
+    {
+        GameData data = GameData.Shared;
+        var texts = new List<(string File, string Text)>();
+        foreach (string path in Directory.GetFiles(Path.Combine(Repo, "prototypes"), "*.gbp", SearchOption.AllDirectories).Where(p => p.Replace('\\', '/').Contains("/data/blueprints/")).OrderBy(p => p, StringComparer.Ordinal))
+            texts.Add((Path.GetFileName(path), File.ReadAllText(path)));
+        Vessel v = null;
+        string why = null;
+        Structure skiff = TestRows.Ours(Blueprint.Load(texts.First(t => t.File == "starter.gbp").Text, data.Catalogue, out _));
+        skiff.DirtyChunks.Clear();
+        foreach (int x in new Playthrough(_game).PlaceWhole(skiff, (placed, refused) => (v, why) = (placed, refused))) yield return x;
+        if (!Check(v != null, $"the Skiff is set down to have its bar rearranged{(v == null ? $": {why}" : "")}")) yield break;
+        BarSlot[] slots = v.Bar.Arranged();
+        int last = Array.FindLastIndex(slots, f => f != null);
+        v.Bar.Move(last, 0); // (as the pilot does on the CORE tab)
+        texts.Add(($"the Skiff, its {slots[last].Key} moved from slot {last + 1} to 1", BlueprintLibrary.Text(v.Structure, "Skiff, own bar")));
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        int carried = 0;
+        foreach (var (file, text) in texts)
+        {
+            Structure plan = Blueprint.Load(text, data.Catalogue, out _);
+            if (plan?.Bar == null) continue;
+            carried++;
+            string[] saved = (string[])plan.Bar.Clone();
+            string Said(string[] bar) => bar == null ? "none" : string.Join(" ", bar.Select(k => k ?? "-"));
+            plan = TestRows.Ours(plan);
+            plan.DirtyChunks.Clear();
+            v = null;
+            foreach (int x in new Playthrough(_game).PlaceWhole(plan, (placed, refused) => (v, why) = (placed, refused))) yield return x;
+            if (!Check(v != null, $"{file}: set down whole for its bar{(v == null ? $": {why}" : "")}")) continue;
+            string[] shown = v.Bar.Arranged().Select(f => f?.Key).ToArray();
+            Check(v.Structure.Bar != null && v.Structure.Bar.SequenceEqual(saved) && saved.Select((k, i) => (k, i)).All(e => e.k == null || shown[e.i] == e.k),
+                $"{file}: a ship placed from its blueprint has the bar the blueprint was saved with (saved {Said(saved)}; placed {Said(v.Structure.Bar)}; shown {Said(shown)})");
+            _game.Zone.Remove(v);
+            foreach (int x in _drive.Wait(10)) yield return x;
+        }
+        Check(carried > 1, $"{carried} of {texts.Count} blueprints carry a bar, the Skiff as a pilot rearranged it among them");
     }
 
     IEnumerable<int> InWorld(Structure plan, bool starter)

@@ -286,10 +286,14 @@ def main():
         if (c, fc) in inn: continue
         tot['outside'] += 1
         if coat(c, fc) != want: wrong['outside'] += 1; ex.append((c, fc, want, coat(c, fc)))
-    known = {(e[0], e[1]) for e in ex}
+    # the metre of wall in the force field's own plane wears the bay's colours, not the outside's (PLANNING, 23 Dec): the one place the outside differs from the approved drawing
+    field_ = {((x, y, f['b'][4]), fc): (x, y, f['b'][4] - 1) for f in s.fields for x, fc in ((f['b'][0] - 1, '+x'), (f['b'][1], '-x')) for y in range(f['b'][2], f['b'][3])}
+    other = {(e[0], e[1]) for e in ex if (e[0], e[1]) not in inn}; at_field = {k for k in other if k in field_}; beyond = {k for k in other if k not in field_ and int(m.best[m.idx(k[0])]) == 255}
+    row("the outside is the approved one but for the metre of the bay's wall in the force field's plane, which runs on in the bay's colours", len(at_field) == 4 and not beyond and all(coat(c, fc) == coat(field_[(c, fc)], fc) for c, fc in at_field), f'{len(at_field)} sides {sorted(at_field)}; others {sorted(beyond)}')
+    known = {(e[0], e[1]) for e in ex} - at_field
     lone = [k for k in known if k[0] not in {(p[-1][0], next(r['b'][2] for r in s.rooms if r['deck'] == d) - 1, p[-1][1]) for d, _, w, p in m.LN.R if w.startswith('main hold')}]
     split = [k for k in lone if m.scene and int(m.best[m.idx(k[0])]) != 255]
-    row('every painted side of both drawings has its colour and pattern', len(lone) == len(split) and len(split) <= 8, f"outside {tot['outside'] - wrong['outside']} of {tot['outside']} triangles, inside {tot['inside'] - wrong['inside']} of {tot['inside']}; the arrow's block, and {len(split)} bevels two drawn colours meet on: {sorted(split)}")
+    row("every painted side of both drawings has its colour and pattern, but the bay's wall at its field", len(lone) == len(split) and len(split) <= 8, f"outside {tot['outside'] - wrong['outside']} of {tot['outside']} triangles, inside {tot['inside'] - wrong['inside']} of {tot['inside']}; the arrow's block, and {len(split)} bevels two drawn colours meet on: {sorted(split)}")
     # signs and floor lines: every stencil in the file against the drawing, by what the game's own mask of it looks like where it lies
     marks = {(c, X.FACES[i]): paints[n]['stencil'] for c, b in hull.items() for i, n in enumerate(b['paint']) if n != '-' and 'stencil' in paints[n]}
     if marks:

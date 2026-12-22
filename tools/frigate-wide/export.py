@@ -466,6 +466,7 @@ class Ship:
             self.cut[k] = max(c[1] for c in D['at'])                          # the last row of blocks under the drawing's cut
         self.above(out, drawn, usable)
         self.arrow(out)
+        self.mouth(out)
         self.ramp_coat(out)
         for (c, f), coat in out.items(): self.by[c]['paint'][f] = coat
         # turrets, the scanner and the comms mast wear the hull's own colour, as the outside drawing gives them
@@ -509,6 +510,16 @@ class Ship:
         for k, col, what, path in LN.R:
             x, z = path[-1]; c = (x, next(r['b'][2] for r in self.m.s.rooms if r['deck'] == k) - 1, z)
             if col == LN.YELLOW and out.get((c, '+y'), (0, 0, 0))[2] == LV.HAZ: NOTES.append(f"the line to the {what} also ends in a yellow arrow on hazard paint, at {c}: left as drawn")
+
+    def mouth(self, out):
+        """The bay's walls run up to its force field in their own colours: the metre in the field's plane takes them, the metre outside keeps the outside's (PLANNING, 23 Dec)."""
+        self.at_field = {}
+        for f in self.m.s.fields:
+            b = f['b']
+            for x, face, wall in ((b[0] - 1, '+x', b[0]), (b[1], '-x', b[1] - 1)):
+                for y in range(b[2], b[3]):
+                    c, inner = (x, y, b[4]), (x, y, b[4] - 1)
+                    if (c, face) in out and (inner, face) in out and out[(c, face)] != out[(inner, face)]: self.at_field[(c, face)] = out[(c, face)]; out[(c, face)] = out[(inner, face)]
 
     def ramp_coat(self, out):
         """The ramp's top as the outside drawing lays it: its grey, hazard strips down both edges, the white bars."""

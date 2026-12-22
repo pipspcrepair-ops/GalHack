@@ -876,10 +876,10 @@ public sealed partial class BuildTool
         if (stands) Stand(v);
     }
 
-    /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
+    /// <summary>An empty structure with a plan's mode, gravity, bar and paints (so its blocks' paint slots mean the same).</summary>
     Structure Like(Structure plan)
     {
-        var s = new Structure(_catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn };
+        var s = new Structure(_catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn, Bar = (string[])plan.Bar?.Clone() };
         for (int i = 1; i < plan.Palette.Count; i++) s.Palette.Intern(plan.Palette[(ushort)i], plan.Palette.NameOf((ushort)i));
         return s;
     }
