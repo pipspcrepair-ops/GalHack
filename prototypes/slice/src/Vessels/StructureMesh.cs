@@ -44,6 +44,8 @@ public partial class StructureMesh : Node3D
 
     /// <summary>What its devices' displays read, asked with the power. Null: all full.</summary>
     public System.Func<Readouts> ReadoutSource;
+    /// <summary>Where a worker of its that threw is reported (its world's <see cref="Slice.Surface.SurfaceZone.Fault"/>).</summary>
+    public System.Action<string, System.Exception> Fault;
 
     /// <summary>What its displays show now (the shader's <c>readouts</c>).</summary>
     public Readouts Readouts { get; private set; } = Readouts.Full;
@@ -94,6 +96,8 @@ public partial class StructureMesh : Node3D
     float _turned = 1f;
     /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
     Task<Slice.Surface.StructureSky> _flood;
+    /// <summary>The last flood threw.</summary>
+    bool _unlit;
 
     /// <param name="deferred">Draw its chunks over the next frames, within the frame's budget (a whole structure set down at once), not all now.</param>
     public void Setup(Structure structure, bool deferred = false)
@@ -132,10 +136,11 @@ public partial class StructureMesh : Node3D
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
         if (_turned < 1f) _opaque.SetShaderParameter("dark_turn", _turned = MathF.Min(1f, _turned + (float)delta / Slice.Surface.SkyLight.Turn));
-        if (_flood is { IsCompleted: true })
+        if (_flood is { IsCompleted: true } done)
         {
-            if (Lit(_flood.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
-            _flood = null;
+            _flood = null; // (first: one that threw must not stand in the way of the next)
+            if (_unlit = done.IsFaulted) Fault?.Invoke("the daylight in its rooms", done.Exception); // (lit as it was till it next changes)
+            else if (Lit(done.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
         }
         if (Structure != null && Structure.Headings != _litHeadings) Relight(); // a door moves: its light with it
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
@@ -205,8 +210,8 @@ public partial class StructureMesh : Node3D
         if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
-    /// <summary>Is the light it is drawn in worked out for the structure as it stands, with no flood of it still to come back?</summary>
-    public bool Relit => _flood == null && (Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings);
+    /// <summary>Is the light it is drawn in worked out for the structure as it stands, with no flood of it still to come back, nor the last one failed?</summary>
+    public bool Relit => _flood == null && !_unlit && (Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings);
 
     /// <summary>If the structure or a door of it changed, floods its light again on a worker, once the last has turned: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
     void Relight()

@@ -201,9 +201,27 @@ public partial class DecoGoesTest : FocusScene
         for (int t = 0; t < 240 && !(v.View.Relit && piece.View.Relit); t++) yield return 0;
         Check(v.View.Relit && piece.View.Relit, $"after a cut {(whole ? "that takes a field whole" : "through a field")}, the daylight in both parts follows (what stays {v.View.Relit}, the section {piece.View.Relit})");
         foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), name + "-2-after")) yield return x;
+        if (whole) foreach (int x in Thrown(v)) yield return x;
         _game.Zone.Remove(piece);
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(10)) yield return x;
+    }
+
+    /// <summary>STAGING: a structure's daylight worker made to throw, whatever the cause: it is reported once, and the structure's next change is lit.</summary>
+    IEnumerable<int> Thrown(Vessel v)
+    {
+        const string planted = "a planted flood that throws";
+        GalHack.Testing.Checks.Plant(planted);
+        typeof(StructureMesh).GetField("_flood", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .SetValue(v.View, System.Threading.Tasks.Task.FromException<Slice.Surface.StructureSky>(new InvalidOperationException(planted)));
+        foreach (int x in _drive.Wait(30)) yield return x;
+        int heard = GalHack.Testing.Checks.Planted.Count(l => l.Contains(planted));
+        Structure s = v.Structure;
+        Int3 off = s.Blocks().Where(b => !b.block.IsFiller && s.TypeOf(b.block).Id == "iron-plated").Select(b => b.pos).OrderByDescending(p => p.Y).First();
+        Building.Remove(s, off, null);
+        v.ApplyEdits();
+        for (int t = 0; t < 240 && !v.View.Relit; t++) yield return 0;
+        Check(heard == 1 && v.View.Relit, $"a structure's daylight worker that throws is reported ({heard} times), and its next change is lit all the same ({v.View.Relit})");
     }
 
     // ---- The block itself gone --------------------------------------------------------------------------
