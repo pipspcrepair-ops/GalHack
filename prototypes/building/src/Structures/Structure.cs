@@ -756,14 +756,7 @@ public sealed partial class Structure
                     if (n != c) DirtyChunks.Add(n);
                     // A block spanning several cells is drawn from its anchor's chunk: a change beside any
                     // of its cells can hide or show its faces there.
-                    if ((_fillers > 0 || _panes > 0) && at != p && (TryGet(at, out Block nb) || _shattered.ContainsKey(at)))
-                    {
-                        if (nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
-                        // A window's sheet and frame go by which faces of the glass beside it are bare (ChunkMesher.Windows): a change beside
-                        // glass redraws the glass round that too, a cell further.
-                        if (_panes > 0 && (nb.IsEmpty || Catalogue.Types[nb.Type].Transparent))
-                            for (int i = 0; i < 27; i++) DirtyChunks.Add(ChunkOf(at + new Int3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1)));
-                    }
+                    if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
                 }
     }
 

@@ -187,27 +187,33 @@ public partial class BuildTest
         Blueprint.Load(text.Replace("block 0 0 0 core", "block 0 0 0 core frame=slim"), _cat, out List<string> core);
         Check(wide.Count > 0 && core.Count > 0, $"no other frame, and none on anything but a window ({string.Join("; ", wide.Concat(core).Take(2))})");
 
-        // An edit marks every chunk it changes the look of: what isn't marked draws as it did.
+        // An edit marks every chunk it changes the look of: what isn't marked draws as it did. Crimped devices stand among the glass and steel.
         var rng = new Random(22);
         var live = new Structure(_cat);
+        BlockType device = _cat.Types.Skip(1).First(t => !t.IsArmor && t.Size == Footprint.One && _cat.RimMask(Building.Make(live, t, null, 0)) == 0x3f);
+        Block Solid() => rng.Next(2) == 0 ? Block(live, _steel) : Building.Make(live, device, null, 0);
         for (int x = 11; x <= 20; x++) for (int y = 11; y <= 20; y++) for (int z = 14; z <= 17; z++)
-            if (rng.Next(3) > 0) live.Set(new Int3(x, y, z), rng.Next(3) == 0 ? Block(live, _steel) : Window(live, Frames[rng.Next(3)], rng.Next(3) == 0 ? "slope" : null, rng.Next(Orientations.Count)));
+            if (rng.Next(3) > 0) live.Set(new Int3(x, y, z), rng.Next(3) == 0 ? Solid() : Window(live, Frames[rng.Next(3)], rng.Next(3) == 0 ? "slope" : null, rng.Next(Orientations.Count)));
         var drawn = live.Chunks.Keys.ToDictionary(c => c, c => Printed(ChunkMesher.Build(live, c, colliders: false)));
         live.DirtyChunks.Clear();
-        int stale = 0, edits = 60;
+        int stale = 0, edits = 200, across = 0;
         for (int e = 0; e < edits; e++)
         {
             var at = new Int3(rng.Next(12, 20), rng.Next(12, 20), rng.Next(14, 18));
-            if (live.Has(at)) { if (rng.Next(2) == 0) live.Clear(at); else Damage.Hit(live, at, DamageType.Kinetic, 1e6f, new DamageReport()); } else live.Set(at, rng.Next(2) == 0 ? Block(live, _steel) : Window(live, Frames[rng.Next(3)]));
+            if (live.Has(at)) { if (rng.Next(2) == 0) live.Clear(at); else Damage.Hit(live, at, DamageType.Kinetic, 1e6f, new DamageReport()); } else live.Set(at, rng.Next(2) == 0 ? Solid() : Window(live, Frames[rng.Next(3)]));
             foreach (Int3 c in live.Chunks.Keys)
             {
                 var now = Printed(ChunkMesher.Build(live, c, colliders: false));
-                if (!live.DirtyChunks.Contains(c) && drawn.TryGetValue(c, out var was) && !was.SetEquals(now)) stale++;
+                if (drawn.TryGetValue(c, out var was) && !was.SetEquals(now))
+                {
+                    if (!live.DirtyChunks.Contains(c)) stale++;
+                    else if (c != Structure.ChunkOf(at)) across++;
+                }
                 drawn[c] = now;
             }
             live.DirtyChunks.Clear();
         }
-        Check(stale == 0, $"every edit beside windows over a chunk's edge, by hand or by harm, redraws each chunk it changes ({edits} edits, {stale} left stale)");
+        Check(stale == 0 && across > 0, $"every edit beside windows over a chunk's edge, by hand or by harm, redraws each chunk it changes ({edits} edits, {across} chunks redrawn past the edit's own, {stale} left stale)");
     }
 
     /// <summary>How many of a mesh's triangles are a window frame's: by their colour.</summary>

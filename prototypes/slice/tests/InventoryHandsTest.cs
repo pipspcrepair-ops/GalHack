@@ -137,10 +137,13 @@ public partial class InventoryHandsTest : FocusScene
             _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity * 0.25; // over the line where the suit plugs in air by itself
             int slot = -1;
             foreach (int x in CoreScanStage.Hold(Play, air, s => slot = s)) yield return x;
-            double before = _game.Suit.Vitals.Oxygen;
+            double before = _game.Suit.Vitals.Oxygen, then = _game.Suit.Sim.Time;
             _game.Controls.PrimaryPressed = true;
             foreach (int x in Drive.Wait(3)) yield return x;
-            gained.Add(_game.Suit.Vitals.Oxygen - before);
+            // (Less what the air round the suit gave it meanwhile, by its quality.)
+            var (body, air0) = (_game.Suit.Sim.Data.Vitals, _game.Suit.Last.Exposure);
+            double own = body.Oxygen.RefillPerSecond * body.Oxygen.RefillShare(air0.OxygenPercent, air0.Toxic, body.Temperature.HardToBreathe(air0.Temperature));
+            gained.Add(_game.Suit.Vitals.Oxygen - before - own * (_game.Suit.Sim.Time - then));
         }
         Check(Math.Abs(gained[0] - small) < 1 && Math.Abs(gained[1] - large) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
             $"an air bottle used from the toolbar gives its +{small} suit air, an air cell +{large} (+{gained[0]:F1}, +{gained[1]:F1})");
