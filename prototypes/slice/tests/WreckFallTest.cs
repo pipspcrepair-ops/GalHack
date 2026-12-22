@@ -8,10 +8,12 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
+using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Surface;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
+using Int3 = GalHack.Structures.Int3;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 
@@ -20,6 +22,7 @@ namespace Slice.Tests;
 /// <summary>
 /// A loose wreck falls as hard far off, where the ground has no collision, as beside its sleeper (T4.8): the same craft wrecked at the same
 /// height, dropped once in each place, strikes the ground at the same speed, takes the same damage by the one impact rule, and lies on the ground.
+/// And a crate knocked loose, a wreck of one block, falls as far as from a shelf or a hand and is none the worse, however it bounces and rolls.
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/WreckFallTest.tscn
 /// </summary>
 public partial class WreckFallTest : Node
@@ -57,8 +60,8 @@ public partial class WreckFallTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    /// <summary>One fall: how fast it first struck the ground, what every strike of it on the ground did, what the first is worth by the one rule, and how it lay after.</summary>
-    record Fall(float Speed, float Damage, float First, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Clear, bool Still);
+    /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, and how it lay after.</summary>
+    record Fall(float Speed, float Damage, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Clear, bool Still);
 
     IEnumerable<int> Scenario()
     {
@@ -77,9 +80,58 @@ public partial class WreckFallTest : Node
         Check(beside.Strikes > 0 && away.Strikes > 0 && MathF.Abs(away.Speed - beside.Speed) < 1.5f,
             $"a wreck dropped far off strikes the ground as fast as one beside its sleeper ({away.Speed:F1} m/s, {beside.Speed:F1} beside them; {away.Strikes} and {beside.Strikes} strikes)");
         Check(away.Damage > 0f && MathF.Abs(away.Damage - beside.Damage) < 0.15f * beside.Damage,
-            $"and takes the same harm ({away.Damage:F1} damage, {beside.Damage:F1} beside them; the first strike {away.First:F1} and {beside.First:F1}, worth {away.Worth:F1} and {beside.Worth:F1}; {away.Left} of {away.Blocks} blocks left, {beside.Left} of {beside.Blocks})");
+            $"and takes the same harm ({away.Damage:F1} damage, {beside.Damage:F1} beside them; one hit at that speed is worth {away.Worth:F1} and {beside.Worth:F1}; {away.Left} of {away.Blocks} blocks left, {beside.Left} of {beside.Blocks})");
         foreach (var (where, f) in new[] { ("far off", away), ("beside them", beside) })
             Check(f.Still && f.Deepest > -0.5f && MathF.Abs(f.Clear) < 1f, $"what is left of the one {where} lies on the ground (still {f.Still}, its lowest corner {f.Clear:F2} m over it, {f.Deepest:F2} at its deepest)");
+        foreach (int x in Crates(near + Vector3.Back * 12f)) yield return x;
+    }
+
+    /// <summary>Crates cut off their posts, turned each its own way and dropped as fast as a fall may be that costs nothing, at the most the rule lets off.</summary>
+    IEnumerable<int> Crates(Vector3 at)
+    {
+        const int many = 6;
+        var crates = new List<Vessel>();
+        for (int k = 0; k < many; k++)
+        {
+            Vector3 g = Zone.Grounds.NaturalAt(at.X + (k % 3 - 1) * 5f, at.Z + (k / 3) * 5f);
+            var own = new Structure(Zone.Data.Catalogue) { Name = $"Post{k}" };
+            for (int x = 0; x < 3; x++) own.Set(new Int3(x, 0, 0), Building.Make(own, Zone.Data.Catalogue.Type(x < 2 ? "iron-plated" : "container-t1")));
+            own.DirtyChunks.Clear();
+            Vessel post = Vessel.SpawnBase(Zone, own, (g + Vector3.Up * 0.5f).ToNumerics(), 0f);
+            var before = Zone.Vessels.ToHashSet();
+            for (int x = 1; x >= 0; x--) // the block that holds it first, then the stump
+            {
+                N.Vector3 local = StructureBridge.CellCenter(own, new Int3(x, 0, 0)) - N.Vector3.UnitZ * own.Grid.CellSize * 0.5f;
+                post.Hits.Shot(new Int3(x, 0, 0), post.Body.ToParent(local), MathX.Rotate(post.Body.Rotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
+                foreach (int t in _drive.Wait(2)) yield return t;
+            }
+            crates.AddRange(Zone.Vessels.Where(v => !before.Contains(v) && v.IsWreck && v.Structure.Count == 1));
+        }
+        if (crates.Count != many) throw new InvalidOperationException($"SET-UP MISS: {crates.Count} of {many} crates came loose of their posts");
+        float gravity = Zone.Physics.Zone.Strength, safe = Zone.Physics.Rules.Contacts.SafeSpeed - 0.5f, high = safe * safe / (2f * gravity);
+        Random rng = Rolls.From(WorldChoice.Tested.Seed);
+        foreach (Vessel v in crates) // STAGING: each at the height whose fall ends just under the safe speed, turned its own way
+        {
+            (v.Body.Velocity, v.Body.AngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
+            v.Body.Rotation = N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau);
+            v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y + v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)) + high };
+            v.Binding.Teleport();
+        }
+        float[] whole = crates.Select(v => v.Structure.Blocks().Sum(b => b.block.Hp)).ToArray();
+        float fastest = 0f, damage = 0f;
+        int strikes = 0;
+        void Struck(ImpactInfo i)
+        {
+            if (!crates.Any(v => v.Body == i.Body)) return;
+            (fastest, strikes) = (MathF.Max(fastest, i.Speed), strikes + 1);
+            damage += i.Damage;
+        }
+        Zone.Physics.Impact += Struck;
+        foreach (int t in _drive.Wait(60 * 6)) yield return t;
+        Zone.Physics.Impact -= Struck;
+        int worse = crates.Where((v, k) => v.Structure.Count != 1 || v.Structure.Blocks().Sum(b => b.block.Hp) < whole[k]).Count();
+        Check(strikes >= many && fastest > safe - 2f && damage == 0f && worse == 0,
+            $"a crate knocked loose falls {high:F1} m and is none the worse ({many} crates, {strikes} strikes, the fastest {fastest:F1} m/s, {damage:F3} damage; {worse} of them the worse for it)");
     }
 
     /// <summary>The stock starter ship wrecked in the air over a spot, level and still, and left to fall with the sleeper so far from it.</summary>
@@ -105,13 +157,12 @@ public partial class WreckFallTest : Node
         v.Body.Position = v.Body.Position with { X = at.X, Z = at.Z };
         v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + High };
         v.Binding.Teleport();
-        ImpactInfo first = null;
-        float damage = 0f, deepest = 0f, mass = v.Body.Mass;
+        float speed = 0f, damage = 0f, deepest = 0f, mass = v.Body.Mass;
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
         void Struck(ImpactInfo i)
         {
             if (i.Body != v.Body || i.Other != null) return;
-            first ??= i;
+            speed = MathF.Max(speed, i.Speed);
             damage += i.Damage;
             strikes++;
             GD.Print($"  strike {strikes}, tick {tick}: {i.Speed:F1} m/s on {i.Surface}, {i.Damage:F1} damage, normal {i.Normal:F2}, {(i.Point - v.Body.CenterOfMassPosition):F1} from its middle; it goes at {v.Body.Velocity:F1}, turning {v.Body.AngularVelocity:F2}");
@@ -125,7 +176,7 @@ public partial class WreckFallTest : Node
             if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
         }
         Zone.Physics.Impact -= Struck;
-        fell(new Fall(first?.Speed ?? 0f, damage, first?.Damage ?? 0f, Impacts.Damage(mass, first?.Speed ?? 0f, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Clear(),
+        fell(new Fall(speed, damage, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Clear(),
             v.Body.Velocity.Length() < 0.1f));
     }
 }
