@@ -1249,9 +1249,12 @@ public sealed class Playthrough
     public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Below(p, Game.Zone) ? b.Outside : p;
 
     /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
-    bool Clear(Vector3 g, float span) =>
+    bool Clear(Vector3 g, float span) => Room(g, span) && OpenSky(g, span);
+
+    /// <summary>The same, whatever grows over it.</summary>
+    public bool Room(Vector3 g, float span) =>
         Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
-        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span) && OpenSky(g, span);
+        && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>
     public bool Hollowed(Vector3 ground, float span)
