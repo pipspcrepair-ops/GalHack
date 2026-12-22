@@ -149,7 +149,7 @@ def rooms(LV, box):
     r.post(-20, 2, 5, 29, -1, 1, RIB); r.post(19, 2, 5, 26, 1, 1, RIB)                                                               # down to the deck between each wall's two doors, where no craft stands
     r.D('valve-assembly', -20, 2, 23, front='x+'); r.D('gas-cylinders', -20, 2, 24, front='x+')                                       # the fuel point
     for z in (24, 25): r.D('suit-rack', 19, 2, z, front='x-')                                                                        # suits, by the suit room's door
-    for z in (30, 38): r.beam('x', -19, 19, z, 11, 1, RIB)
+    r.beam('x', -19, 19, 30, 11, 1, RIB)                                                                                             # across the ceiling behind the parked craft only: one over them left the Shuttle a metre (PLANNING, 23 Dec)
     r.post(-20, 2, 5, 22, -1, -1, RIB); r.post(-20, 6, 7, 22, -1, -1, RIB)                                                           # (the port rail's end stands in this one)
     for x in (-15, -10): r.post(x, 2, 7, 22, -1, -1, RIB)                                                                          # the back wall's stretches, up to the gallery's sill
     r.pipe([(x, 6, 22) for x in range(-19, -15)], AIR, STEEL, 'z-', 'z-'); r.pipe([(x, 6, 22) for x in range(-14, -10)], AIR, STEEL, 'z-', 'z-')                    # the air plant's supply and return, from behind the wall

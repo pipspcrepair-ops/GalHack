@@ -7251,7 +7251,6 @@ block -26 11 -25 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -25..-22 11 -25 hardened-plated paint=-,-,black,-,-,-
 block -21 11 -25 iron-plated paint=white,-,-,-,-,-
 block -20 11 -25 base-block slope-narrow rot=+x-y paint=slate
-block -19..18 11 -25 base-block quarter-post rot=+x-y paint=slate
 block 19 11 -25 base-block slope-narrow rot=-y-x paint=slate
 block 20 11 -25 hardened-plated paint=slate,white,-,-,-,-
 block -26 11 -24 hardened-plated hip-45 rot=+y-x paint=black,-,black,-,-,black
