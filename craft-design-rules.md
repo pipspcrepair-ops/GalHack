@@ -196,6 +196,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | Both plans had stairs only, no grav lift (owner) | A grav shaft with a ladder to every deck, from the first plan (section 7) |
 | The core stood in the bridge's back corner, near the bow | Place the core first, deep inside, then the rooms round it |
 | The side hulls, about 50 m long, held only guns and thrusters; the mess and boarding hall were bare | Give every long stretch of hull a room with a job, or make it thinner |
+| Built, the rooms looked "big and empty" (owner): a 12×11 m bridge for four seats and two desks, an 8×11 m ready room for one table, no slopes or trim. The flat plans showed the same bare floor and nobody measured it | Size each room from what stands in it and the way round it, give the share of floor each room leaves open on the plans, and draw its slopes, trim and dressing there too |
 | The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
 | Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs, and count containers only: lockers and fridges aren't cargo |
 | The bay was 8 m high, 3 m over the tallest craft parked in it, and the owner found it tight | Leave a parked craft about its own height again overhead (10 m for a 5 m fighter), and say the headroom on the plans |
