@@ -25,7 +25,7 @@ public partial class HandlingTest : Node
         GD.Print("-- handling model --");
         PureChecks();
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ==== The pure handling model ==========================================================
