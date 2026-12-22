@@ -296,15 +296,17 @@ public partial class FrigateTest : FocusScene
         Image before = null, after = null;
         foreach (int x in Look(stand, look, b, "decos-1-dressed", i => before = i)) yield return x;
 
+        Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.Wait(300)) yield return x;
+        bool Ajar() => _v.Structure.Devices().Any(d => _v.Structure.TypeOf(d.block).Id.StartsWith("door-") && d.block.Open); // (a door stands open while somebody is by it, and a file says so)
+        for (int i = 0; i < 900 && Ajar(); i++) yield return 0;
         var cat = _v.Structure.Catalogue;
         string first = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
         Structure plan = Blueprint.Load(first, cat, out List<string> errors);
         string second = plan == null ? "" : Blueprint.Save(plan);
         Check(plan != null && errors.Count == 0 && plan.Decos.Count == all && second == first, $"saved as a blueprint, loaded and saved again, the two files read the same ({plan?.Decos.Count} pieces, {first.Length} characters{Differ(first, second)}{string.Join("; ", errors.Take(4))})");
         if (plan == null) yield break;
-        Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
-        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.Wait(20)) yield return x;
         _game.Zone.Remove(_v);
         foreach (int x in _drive.Wait(20)) yield return x;
         string why = null;

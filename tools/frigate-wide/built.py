@@ -16,10 +16,12 @@ def main():
     path = os.path.abspath(a.file); _, _, blocks, fields = CK.read(path)
     m = X.Model(a.model); s, O = m.s, np.array(m.O); cat = X.catalogue(); pts = X.shapes(); turn = dict(X.TURNS); K = next(d['b'][4] for d in s.dev if d['id'] == 'core')
     back = lambda p: (p[0], p[1], K - p[2]); armour = {v: k for k, v in X.PLATING.items()}; NAME = {1: 'bare', 2: 'iron', 3: 'hardened', 4: 'combat', 5: 'glass'}
-    P = np.zeros(m.P.shape, int); solid = np.zeros(m.best.shape, m.best.dtype); dev = []
+    P = np.zeros(m.P.shape, int); solid = np.zeros(m.best.shape, m.best.dtype); dev = []; half = []
+    thin = {q['c'] for r in m.dress.rooms for q in r.shape}                   # the rooms' ribs and pipes, bare and part of a block each: nothing here counts on them to stop a line
     for b in blocks:
         if b['type'] in armour:
-            i = tuple(np.array(back(b['at'])) - O); P[i] = armour[b['type']]; solid[i] = X.corners(pts[b['form'] or 'cube'] @ turn[b['rot']].T * X.FLIP) or 1; continue   # (the ramp's half slopes stand on no corners)
+            if back(b['at']) in thin: continue
+            i = tuple(np.array(back(b['at'])) - O); half += [i] if b['form'].startswith('slope-2') and any(x0 <= i[0] + O[0] < x1 and z0 <= i[2] + O[2] < z1 for x0, x1, z0, z1, _ in s.ramps) else []; P[i] = armour[b['type']]; solid[i] = X.corners(pts[b['form'] or 'cube'] @ turn[b['rot']].T * X.FLIP) or 1; continue   # (the ramp's half slopes stand on no corners)
         cs = [back(tuple(np.array(b['at']) + turn[b['rot']] @ np.array(k))) for k in np.ndindex(*X.size_of(cat[b['type']]))]
         box = tuple(int(v) for k in range(3) for v in (min(c[k] for c in cs), max(c[k] for c in cs) + 1))
         front = tuple(int(v) for v in -turn[b['rot']][:, 2] * X.FLIP)
@@ -35,7 +37,8 @@ def main():
         ship, _ = frigates.wide(); ship.dev = mine
         plating.plate = lambda: (ship, solid, drawn[2], P > 0, P)
         import trace, arcs, beams
-        beams.solid = solid > 0; beams.solid[-20 - O[0]:20 - O[0], 2 - O[1]:12 - O[1], 22 - O[2]:48 - O[2]] = False; beams.best = solid; NOW = list(beams.NOW)
+        beams.solid = solid > 0; beams.solid[-20 - O[0]:20 - O[0], 2 - O[1]:12 - O[1], 22 - O[2]:48 - O[2]] = False; beams.best = solid; beams.solid[tuple(np.array(half).T)] = False      # (a ramp's sloped top is ground to light, not a wall)
+        NOW = list(beams.NOW)
         import checks
     print(f'{path}: {len(blocks)} blocks, {len(dev)} devices, field {[(f[1], [len(r) for r in f[0]]) for f in fields]}')
     assert checks.TR.P is P and checks.best is solid, 'the traces are not on the file\'s blocks'
