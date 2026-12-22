@@ -350,7 +350,7 @@ public sealed class StructureSection : IMenuSection
         if (warning != null) _game.Say(warning, Tones.Caution);
     }
 
-    /// <summary>Colour, mode and speed for the structure's lights: the one picked with Shift+E, else all of them. Quiet: three short rows.</summary>
+    /// <summary>Colour, mode, speed and brightness for the structure's lights: the one picked with Shift+E, else all of them. Quiet: four short rows.</summary>
     float LightStyle(Gui g, Vessel v, Vector2 at, float width)
     {
         bool any = v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).IsLight);
@@ -381,6 +381,16 @@ public sealed class StructureSection : IMenuSection
             float spw = (width - 8) / 3;
             if (g.Button($"light:speed:{i}", new Rect2(at.X + i * (spw + 4), y, spw, 26), LightSettings.SpeedNames[i], C.Accent2, lit: MathF.Abs(cur.Speed - sp) < 0.01f, size: 12))
                 v.StyleLights(one, s => s.WithSpeed(sp));
+        }
+        y += 32;
+        // How bright: steps either side of today's (NORMAL, a new light's).
+        string[] levels = LightSettings.LevelNames;
+        float lw = (width - (levels.Length - 1) * 4) / levels.Length;
+        for (int i = 0; i < levels.Length; i++)
+        {
+            int step = i - LightSettings.Middle;
+            if (g.Button($"light:level:{i}", new Rect2(at.X + i * (lw + 4), y, lw, 26), levels[i], C.Accent2, lit: cur.Step == step, size: 12))
+                v.StyleLights(one, s => s.WithStep(step));
         }
         return y + 36;
     }

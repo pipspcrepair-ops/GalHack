@@ -161,10 +161,10 @@ public sealed partial class BuildTool
             Vector3 at = toLocal * plant.Root;
             if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
         }
-        Vector3 top = hi + Vector3.Up * HeadRoom;
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = top - lo }, frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f), Mask.Trees, 64))
-            if (Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out PlanetSurface.Terrain.FloraSolid tree) && Zone.Fell(tree.Id, mid)) n++;
-        return n;
+        // By the scatter, not the colliders: a tree is solid only near a body, and a long plan's far end is past that.
+        var over = Zone.Scatter.In(frame, lo, hi + Vector3.Up * HeadRoom);
+        Zone.Uproot(over);
+        return n + over.Count;
     }
 
     /// <summary>
@@ -300,7 +300,7 @@ public sealed partial class BuildTool
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;
     }
 
-    /// <summary>A plan's blocks, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
+    /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
     Structure Copy(Structure plan)
     {
         Structure s = Like(plan);
@@ -311,6 +311,8 @@ public sealed partial class BuildTool
             s.SetRecord(p, plan.RecordAt(p).Settings);
             MadeYours(s, p, b);
         }
+        foreach (ForceField f in plan.Fields) s.Fields.Add(f.Fresh());
+        foreach (DecoRecord d in plan.Decos) s.Decos.Add(d.Copy());
         s.DirtyChunks.Clear();
         return s;
     }

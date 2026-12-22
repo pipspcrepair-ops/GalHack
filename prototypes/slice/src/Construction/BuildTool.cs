@@ -155,14 +155,20 @@ public sealed partial class BuildTool
         : item.IsUniversalDeco ? CurrentDeco()?.Living : _catalogue.TryGetType(item.BlockId, out BlockType t) ? t : null;
 
     /// <summary>
-    /// The tile table's pages for a block: armour's shape families; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
+    /// The tile table's pages for a block: armour's shape families, and a window's frames after them; the weapons' pages (FIXED GUNS, TURRETS, HEAVY TURRETS), a tile
     /// for each weapon in each style; a device's family, its styles (A first) in each of its group's sizes; none for a device with one
     /// look. Each tile carries what its shape or style seals.
     /// </summary>
     public IReadOnlyList<Slice.Ui.TilePage> Pages(BlockType t)
     {
         if (t.IsArmor)
-            return _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+        {
+            var shapes = _catalogue.ShapeFamilies.Select(f => new Slice.Ui.TilePage(f.Name, f.Shapes.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Shape, s.Id), s.Faces)).ToList())).ToList();
+            if (t.Transparent)
+                shapes.Add(new Slice.Ui.TilePage("frames", Enum.GetValues<WindowFrame>().Select(f => new Slice.Ui.Tile(FrameTile + f, f.ToString(),
+                    new(Slice.Ui.IconModelKind.Block, Catalogue.FramedKey(t, f)), _catalogue.Cube.Faces, Also: f == Frame)).ToList()));
+            return shapes;
+        }
         Slice.Ui.Tile Tile(BlockType v, int style, string label)
         {
             BlockType look = v.Styles?[style] ?? v;
@@ -180,6 +186,10 @@ public sealed partial class BuildTool
         return tiles.Count > 1 ? new[] { new Slice.Ui.TilePage(t.Group ?? t.Function, tiles) } : Array.Empty<Slice.Ui.TilePage>();
     }
 
+    /// <summary>The frame the next window blocks get, picked on their tile table's own page.</summary>
+    public WindowFrame Frame { get; set; }
+    const string FrameTile = "frame:";
+
     /// <summary>The table every weapon shares.</summary>
     const string Weapons = "weapons";
 
@@ -192,7 +202,8 @@ public sealed partial class BuildTool
     /// <summary>Picks a tile for a block: a shape for armour, a size and style for a device.</summary>
     public void Pick(BlockType t, string id)
     {
-        if (t.IsArmor) Shape = _catalogue.Shape(id);
+        if (id.StartsWith(FrameTile)) Frame = Enum.Parse<WindowFrame>(id[FrameTile.Length..]);
+        else if (t.IsArmor) Shape = _catalogue.Shape(id);
         else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
         {
             if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
@@ -269,7 +280,7 @@ public sealed partial class BuildTool
         }
         Structure s = TargetVessel.Structure;
         _ghosts.ShowOutline(TargetVessel.DrawTransform, s, TargetCell, new Color(0.45f, 0.7f, 1f, 0.9f));
-        Bill back = FieldOf(s, s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
+        Bill back = s.FieldAt(s.AnchorOf(TargetCell)) is ForceField whole ? BuildingBridge.Gives(Items, s, whole) : BuildingBridge.Gives(Items, s, s.AnchorOf(TargetCell));
         if (s.TypeOf(b).IsCore) Verdict = CoreStays;
         else Verdict = Creative ? s.TypeOf(b).Name : $"{s.TypeOf(b).Name} · +{Items.Describe(back, 3)}";
         return true;
@@ -361,7 +372,7 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        string form = type.IsArmor ? $", {Shape.Name}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
         Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
         if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
@@ -421,6 +432,10 @@ public sealed partial class BuildTool
     /// <summary>Uses one of the item in hand: from your stack, or from the remote slot's storage.</summary>
     bool TakeHand(string itemId, int slotIndex) => FromStructure ? _pack.HandUsable && _pack.HandSource.Remove(itemId, 1) == 1 : _pack.Grid.TakeOne(slotIndex);
 
+    /// <summary>Which way the block face aimed at looks, in its structure's frame, and how far off whatever is aimed at is (the reach, for nothing).</summary>
+    N.Vector3 _aimNormal;
+    float _aimDistance;
+
     /// <summary>
     /// What the crosshair is on, in the world its sleeper is in: a structure's block face, or open ground. In a world with no ground
     /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
@@ -431,6 +446,7 @@ public sealed partial class BuildTool
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
+        _aimDistance = _rules.Reach;
         if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
         {
             if (Zone.HasGround) return;
@@ -438,12 +454,14 @@ public sealed partial class BuildTool
             _onGround = HasTarget = true;
             return;
         }
+        _aimDistance = hit.Distance;
         if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
             TargetCell = hit.Cell;
             N.Vector3 n = MathX.Unrotate(v.Body.Rotation, hit.Normal.ToNumerics());
             PlaceCell = TargetCell + Dirs.Closest(n).Vec();
+            _aimNormal = n;
             TargetVessel = v;
             HasTarget = true;
             return;
@@ -665,25 +683,67 @@ public sealed partial class BuildTool
         {
             var (cell, block) = _remaining[i];
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
-            string why = Problem(Underway, cell, block);
+            ForceField field = Plan.FieldAt(cell);
+            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => Plan.Get(field.Corner(c))) ?? Short(field);
             if (why != null)
             {
                 blocked ??= why;
                 continue;
             }
-            if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
-            _remaining.RemoveAt(i);
-            ShowPlanMesh();
-            if (_remaining.Count == 0)
+            if (field != null)
             {
-                Vessel done = Underway;
-                StopProjecting();
-                Finished?.Invoke(done);
+                // A force field goes on whole, its four emitters with it, for its one component and any plates on them.
+                Bill takes = Creative ? new Bill() : BuildingBridge.FieldItems(Plan, field);
+                if (!_pack.Storage.TryTake(takes)) continue;
+                _pack.Grid.Reconcile();
+                PlaceField(Underway, field.Fresh(), c => Plan.Get(field.Corner(c)), takes);
+                _remaining.RemoveAll(r => Enumerable.Range(0, 4).Any(c => field.Corner(c) == r.cell));
             }
+            else
+            {
+                if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
+                _remaining.RemoveAt(i);
+            }
+            ShowPlanMesh();
+            FinishIfDone();
             return true;
+        }
+        // Every block on, its deco pieces go up, one deco block each.
+        if (_remaining.Count == 0 && _decosLeft.Count > 0)
+        {
+            string deco = DecoCatalogue.UniversalItem;
+            if (Creative || _pack.Storage.TryTake(Bill.Of((deco, 1))))
+            {
+                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco, 1))); }
+                Underway.StandLater(_decosLeft.Dequeue().Copy());
+                FinishIfDone();
+                return true;
+            }
+            blocked = $"{Items.Item(deco).Name} · BAG 0";
         }
         if (blocked != null) Said?.Invoke(blocked, Tones.Caution);
         return false;
+    }
+
+    /// <summary>The plan's deco pieces not yet set on what is being built.</summary>
+    readonly Queue<DecoRecord> _decosLeft = new();
+
+    /// <summary>The projector is put away once every block and deco piece of its plan is on.</summary>
+    void FinishIfDone()
+    {
+        if (_remaining.Count > 0 || _decosLeft.Count > 0) return;
+        Vessel done = Underway;
+        StopProjecting();
+        Finished?.Invoke(done);
+    }
+
+    /// <summary>What the bag is short of for a blueprint's force field, or null.</summary>
+    string Short(ForceField field)
+    {
+        if (Creative) return null;
+        foreach (var (id, n) in BuildingBridge.FieldItems(Plan, field))
+            if (_pack.Storage.Count(id) < n) return $"{Items.Item(id).Name} · BAG {_pack.Storage.Count(id)}";
+        return null;
     }
 
     /// <summary>Where a blueprint stands on the ground: its lowest point (the gear's feet) on the highest ground under it.</summary>
@@ -765,7 +825,7 @@ public sealed partial class BuildTool
         ShowPlanMesh();
     }
 
-    /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill; the rest is built from there.</summary>
+    /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill, and what grows where the whole of it will stand is felled, as PLACE fells it; the rest is built from there.</summary>
     void StartFromPlan(Transform3D frame)
     {
         Structure s = Like(Plan);
@@ -779,6 +839,7 @@ public sealed partial class BuildTool
         }
         _pack.Grid.Reconcile();
         Count(bill);
+        FellUnder(Plan, frame); // all of it, now it is paid for: a limb over what is still to be built would hold it down
         Building.Place(s, coreCell, core, Claim.Sleepers);
         s.DirtyChunks.Clear();
         N.Vector3 origin = frame.Origin.ToNumerics();
@@ -788,6 +849,31 @@ public sealed partial class BuildTool
         Started?.Invoke(v);
         Underway = v;
         _planDirty = true;
+        _decosLeft.Clear();
+        foreach (DecoRecord d in Plan.Decos) _decosLeft.Enqueue(d);
+        Stand(v);
+    }
+
+    /// <summary>Where the craft under way was last stood on the ground.</summary>
+    Vector3 _stoodAt;
+
+    /// <summary>The craft under way stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
+    void Stand(Vessel v)
+    {
+        v.Settle();
+        _stoodAt = v.Body.Position.ToGodot();
+    }
+
+    /// <summary>
+    /// Blocks went on or came off a structure. An edit wakes everything near it, the craft it is on too, and a blueprint's craft stands on
+    /// the ground as it grows: still where it was stood, it is stood there again, or it would drop from under its finished legs' height and
+    /// slide off its place. One moved since (flown off, knocked away) is left to itself.
+    /// </summary>
+    void Changed(Vessel v)
+    {
+        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.Position.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
+        v.ApplyEdits();
+        if (stands) Stand(v);
     }
 
     /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
@@ -875,8 +961,7 @@ public sealed partial class BuildTool
         _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
-        v.ApplyEdits();
-        if (v == Underway) v.Settle(); // a blueprint's vessel stands on the ground as it grows
+        Changed(v);
         Placed++;
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
@@ -903,7 +988,7 @@ public sealed partial class BuildTool
         Structure s = v.Structure;
         // Any cell of a block spanning several takes the whole block down; a field's emitter, the whole field.
         if (!s.TryGetBlock(cell, out cell, out Block b)) return;
-        if (s.TypeOf(b).IsFieldEmitter && FieldOf(s, cell) is ForceField whole)
+        if (s.TypeOf(b).IsFieldEmitter && s.FieldAt(cell) is ForceField whole)
         {
             TakeDown(v, whole);
             return;
@@ -928,8 +1013,7 @@ public sealed partial class BuildTool
         // A container gone shrinks storage: what no longer fits is set down, never lost.
         Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
         if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);
-        v.ApplyEdits();
-        if (v == Underway) v.Settle();
+        Changed(v);
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
@@ -985,7 +1069,13 @@ public sealed partial class BuildTool
 
     // ---- Helpers --------------------------------------------------------------------------------
 
-    Block Make(Structure s, BlockType type, int rot) => type.IsArmor ? Building.Make(s, type, Shape, rot) : Building.Make(s, type, rot: rot, style: StyleOf(type));
+    Block Make(Structure s, BlockType type, int rot)
+    {
+        if (!type.IsArmor) return Building.Make(s, type, rot: rot, style: StyleOf(type));
+        Block b = Building.Make(s, type, Shape, rot);
+        if (type.Transparent) b.Frame = Frame;
+        return b;
+    }
 
     List<(Int3 cell, Block block)> Copies(Structure s, Int3 cell, Block block)
     {
@@ -1029,11 +1119,6 @@ public sealed partial class BuildTool
     public Bill CostOf(string blockId) =>
         Creative || Items.BlockItem(blockId) is not ItemDef item ? new Bill() : Bill.Of((item.Id, 1));
 
-    /// <summary>A whole blueprint's block items, one per block (what the projector uses from your bag).</summary>
-    public Bill TotalCost(Structure plan)
-    {
-        var total = new Bill();
-        foreach (var (_, b) in plan.Blocks()) total.Add(_placer.CostOf(plan, b));
-        return total;
-    }
+    /// <summary>What a whole blueprint takes: its block items and its force fields' components (what the projector uses from your bag); nothing in Creative.</summary>
+    public Bill TotalCost(Structure plan) => Creative ? new Bill() : BuildingBridge.ItemsOf(Items, plan);
 }

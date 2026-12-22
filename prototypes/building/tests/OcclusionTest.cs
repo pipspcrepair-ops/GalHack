@@ -25,7 +25,7 @@ public partial class OcclusionTest : Node
         try { Run(); }
         catch (Exception e) { GD.PushError(e.ToString()); Fail($"the test threw: {e.GetType().Name}: {e.Message}"); }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     void Run()
@@ -74,6 +74,7 @@ public partial class OcclusionTest : Node
         float cell = s.Grid.CellSize, area = 0f;
         for (int i = 0; i + 2 < d.Opaque.Indices.Count; i += 3)
         {
+            if (d.Opaque.Colors[d.Opaque.Indices[i]].IsEqualApprox(ChunkMesher.Rgb(ChunkMesher.WindowFrameColor))) continue; // (a window's frame, no block's face)
             Vector3 a = d.Opaque.Vertices[d.Opaque.Indices[i]], b = d.Opaque.Vertices[d.Opaque.Indices[i + 1]], c = d.Opaque.Vertices[d.Opaque.Indices[i + 2]];
             area += (b - a).Cross(c - a).Length() * 0.5f;
         }

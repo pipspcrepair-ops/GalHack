@@ -10,6 +10,7 @@ using GalHack.Structures.Presentation;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
+using Slice.Items;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -24,7 +25,7 @@ namespace Slice.Construction;
 /// the far corner touching a block of the structure, each corner's emitter attaching as any block
 /// must, and the component in your stack (or the structure's storage on its toolbar). The
 /// silhouette is blue while it can, red while it can't. Placed, it uses that one component whatever
-/// its size and an L-shaped emitter block appears in each corner. Taking an emitter down takes the
+/// its size and an emitter block, in the style picked on the tile table, appears in each corner. Taking an emitter down takes the
 /// field down whole, the component coming back.
 /// </summary>
 public sealed partial class BuildTool
@@ -111,7 +112,7 @@ public sealed partial class BuildTool
     }
 
     /// <summary>Why a field drawn here can't go, or null: its size, its cells, its far corner, then each emitter as any block.</summary>
-    string FieldProblem(Vessel v, ForceField f, Int3 far)
+    string FieldProblem(Vessel v, ForceField f, Int3 far, Func<int, Block> emitter = null)
     {
         var rules = FieldRules;
         FieldError e = f.Check(v.Structure, far, rules.MinSide, rules.MaxSide);
@@ -123,11 +124,16 @@ public sealed partial class BuildTool
             _ => "FAR CORNER · NOTHING TO TOUCH",
         };
         for (int i = 0; i < 4; i++)
-            if (Problem(v, f.Corner(i), EmitterAt(v.Structure, f, i)) is string why) return $"CORNER · {why}";
+            if (Problem(v, f.Corner(i), emitter?.Invoke(i) ?? EmitterAt(v.Structure, f, i)) is string why) return $"CORNER · {why}";
         return null;
     }
 
-    Block EmitterAt(Structure s, ForceField f, int corner) => Building.Make(s, ForceFields.Emitter(_catalogue), null, f.CornerRot(corner));
+    /// <summary>A field's corner, in the emitter style picked on the tile table.</summary>
+    Block EmitterAt(Structure s, ForceField f, int corner) => Building.Make(s, ForceFields.Emitter(_catalogue), null, f.CornerRot(corner), StyleOf(ForceFields.Emitter(_catalogue)));
+
+    /// <summary>What the tile table shows for the thing in hand: its block, or the emitters a force field component puts in its corners; null for anything else.</summary>
+    public BlockType TableFor(HandKind hand, string item) =>
+        hand == HandKind.Block ? TypeOf(item) : hand == HandKind.Device && item != null && FieldRules.TierOf(item) != null ? ForceFields.Emitter(_catalogue) : null;
 
     /// <summary>The silhouette: the sheet and its four emitters, blue when it can go, red when it can't.</summary>
     void ShowField(Vessel v, ForceField f, bool can)
@@ -153,34 +159,26 @@ public sealed partial class BuildTool
         _ghosts.HideOutline();
     }
 
-    /// <summary>The field goes down: an emitter in each corner, the field at its tier's full strength, one component used (already taken).</summary>
-    void PlaceField(Vessel v, ForceField f)
+    /// <summary>The field goes down: an emitter in each corner (the style picked, or a blueprint's own), the field at its tier's full strength, what it took (already taken) counted.</summary>
+    void PlaceField(Vessel v, ForceField f, Func<int, Block> emitter = null, Bill took = null)
     {
         Structure s = v.Structure;
         for (int i = 0; i < 4; i++)
         {
-            Building.Place(s, f.Corner(i), EmitterAt(s, f, i), Claim.Sleepers);
+            Building.Place(s, f.Corner(i), emitter?.Invoke(i) ?? EmitterAt(s, f, i), Claim.Sleepers);
             if (v.IsBase) v.ClearGround(f.Corner(i));
         }
         f.Strength = FieldRules.TierOf(f.Tier)?.Strength ?? 0f;
         s.Fields.Add(f);
-        v.ApplyEdits();
-        Count(Bill.Of((f.Tier, 1)));
+        Changed(v);
+        _planDirty |= v == Underway;
+        Count(took ?? Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
         BlockPlaced?.Invoke(v, XpOf(s, EmitterAt(s, f, 0)) * 4);
     }
 
     static N.Vector3 Middle(Structure s, ForceField f) => (f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * s.Grid.CellSize;
-
-    /// <summary>The placed field an emitter at this cell belongs to, or null.</summary>
-    static ForceField FieldOf(Structure s, Int3 cell)
-    {
-        foreach (ForceField f in s.Fields)
-            for (int i = 0; i < 4; i++)
-                if (f.Corner(i) == cell) return f;
-        return null;
-    }
 
     /// <summary>Takes a field down whole, as a block is: its emitters (any plating back by their share) and its one component (off no core of ours, what that is made of), home the way a block's item goes.</summary>
     void TakeDown(Vessel v, ForceField f)

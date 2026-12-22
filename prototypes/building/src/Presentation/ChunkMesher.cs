@@ -145,8 +145,11 @@ public sealed class MeshBuffers
     /// The faces a device was made with round its own anchor cell (<see cref="DeviceMesh"/>), added where one stands, and with them what tells
     /// it from another of its look: its pattern runs on from its neighbours', its wear has its own seed and its lamps their own time.
     /// </summary>
-    public void AddStanding(MeshBuffers made, Int3 at, float cellSize)
+    /// <param name="warmFrom">Set for a light just switched on: the lamp clock then, which its steady lamp faces carry so they warm up (<see cref="LightSettings.WarmUp"/>).</param>
+    public void AddStanding(MeshBuffers made, Int3 at, float cellSize, double? warmFrom = null)
     {
+        // (the moment in hundredths of the clock's hour, 19 bits, read back by the shader from the accent)
+        float warmStamp = warmFrom is double w ? (int)Math.Round(w * 100.0) % 360000 : 0;
         int start = VertexCount, count = made.VertexCount;
         Vector3 cell = ToGodot(at.ToVector3()), by = cell * cellSize;
         Span<Vector3> vertices = Grow(Vertices, count);
@@ -167,6 +170,8 @@ public sealed class MeshBuffers
             colors[i] = (flags >> BlockMaterials.DamageShift & 3) == 0 ? new Color(c, 1f)
                 : ChunkMesher.WithSeed(c, ChunkMesher.FaceSeed(at, (code & ChunkMesher.GlowSeed) != 0 ? Dir.PosX : slot));
             uv2s[i] = BlockMaterials.KeepsOwnTime(flags) ? uv2 with { X = uv2.X + ((ChunkMesher.FaceSeed(at, Dir.PosY) & 127) << 17) } : uv2;
+            if (warmFrom != null && BlockMaterials.IsSteadyLamp(flags))
+                uv2s[i] = new Vector2(warmStamp, flags | LightSettings.Warming << BlockMaterials.StencilShift);
         }
         if (made.Move1.Count > 0 || Move1.Count > 0)
         {
@@ -247,9 +252,9 @@ public sealed class ChunkMeshData
     public readonly List<Int3> Smoking = new();
 
     /// <summary>A device's faces (<see cref="DeviceMesh"/>), where it stands.</summary>
-    public void Add(DeviceMesh.Faces made, Int3 at, float cellSize)
+    public void Add(DeviceMesh.Faces made, Int3 at, float cellSize, double? warmFrom = null)
     {
-        Opaque.AddStanding(made.Still, at, cellSize);
+        Opaque.AddStanding(made.Still, at, cellSize, warmFrom);
         Glass.AddStanding(made.Glass, at, cellSize);
         if (made.Own != null) (Own[at] = new MeshBuffers()).AddStanding(made.Own, at, cellSize);
     }
@@ -337,6 +342,7 @@ public static partial class ChunkMesher
         Border(s, origin, own);
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
+        Windows(s, origin, size, data);
         Plugs(s, origin, size, data);
         if (colliders) Colliders(s, origin, size, data);
         return data;
@@ -435,10 +441,10 @@ public static partial class ChunkMesher
                     {
                         int c = row + i * su;
                         long key = 0;
-                        if (_cube[c] && !Covered(c, d, c + toNeighbour))
+                        if (_cube[c] && _glass[c] == 0 && !Covered(c, d, c + toNeighbour)) // (glass is drawn as whole windows: Windows)
                         {
                             ref Block b = ref _pad[c];
-                            if (_damage[c] >= 2 && _glass[c] == 0)
+                            if (_damage[c] >= 2)
                             {
                                 DamagedFace(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
                                 _mask[i + j * S] = 0;
@@ -477,8 +483,7 @@ public static partial class ChunkMesher
                         quad[1] = Corner(a, u, v, plane, u1, v0) * size;
                         quad[2] = Corner(a, u, v, plane, u1, v1) * size;
                         quad[3] = Corner(a, u, v, plane, u0, v1) * size;
-                        (_glass[c] != 0 ? data.Glass : data.Opaque)
-                            .AddPolygon(quad, normal, d, size, Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
+                        data.Opaque.AddPolygon(quad, normal, d, size, Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
                         i += w;
                     }
             }
@@ -648,7 +653,7 @@ public static partial class ChunkMesher
                     Int3 at = origin + new Int3(x, y, z);
                     if (t.IsArmor)
                     {
-                        AddShaped(s, b, c, MeshBuffers.ToGodot(at.ToVector3()), size, cat.Shapes[b.Shape], t.Transparent ? data.Glass : data.Opaque);
+                        if (!t.Transparent) AddShaped(s, b, c, MeshBuffers.ToGodot(at.ToVector3()), size, cat.Shapes[b.Shape], data.Opaque); // (glass: Windows)
                         continue;
                     }
                     if (_damage[c] == 3) data.Smoking.Add(at);
@@ -942,7 +947,7 @@ public static partial class ChunkMesher
                 // Smashed badly enough, a light goes out.
                 bool lit = !dark && damage < 3;
                 if (lit && light is LightSettings ls)
-                    return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, 0, 0, false, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
+                    return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags(Pattern.None, ls.PackStep(), FaceTexture.Smooth, damage, true, 0, 0, false, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
                 return new FaceLook(Rgb(lit ? t.GlowColor : 0x3a3a3a), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, lit, 0, 0, false, wear, holed));
         }
 
@@ -951,10 +956,11 @@ public static partial class ChunkMesher
         if (p.IsLamp)
         {
             LightSettings ls = p.Lamp.Value;
-            return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, 0, FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
+            return new FaceLook(Rgb(ls.Color), ls.PackAccent(), Flags((Pattern)(int)p.Shape, ls.PackStep(), FaceTexture.Smooth, damage, true, 0, 0, true, wear, holed) | ((int)ls.Anim << LightSettings.AnimShift));
         }
         int stencil = p.Stencil >= '0' && p.Stencil <= '9' ? p.Stencil - '0' + 1 : 0;
-        return new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
+        var look = new FaceLook(Rgb(p.Base), p.Accent, Flags(p.Pattern, stencil, t.Texture, damage, false, t.Metal, p.Grime, true, wear, holed));
+        return p.Stencil >= Stencils.First ? BlockMaterials.Stencilled(look, p.Stencil - Stencils.First, p.StencilTurn) : look;
     }
 
     /// <summary>
@@ -983,7 +989,7 @@ public static partial class ChunkMesher
         int flags = look.Flags;
         bool glow = (flags & (1 << BlockMaterials.GlowShift)) != 0;
         if (f.Color is uint c && !glow) look = look with { Base = Rgb(c) };
-        if (f.Accent is uint a) look = look with { Accent = a };
+        if (f.Accent is uint a) look = look with { Accent = BlockMaterials.Recoloured(look, a) };
         if (f.Pattern != 0) flags = Set(flags, BlockMaterials.PatternShift, 7, f.Pattern);
         if (f.Texture is FaceTexture tx && !glow) flags = Set(flags, BlockMaterials.TextureShift, 3, (int)tx);
         if (f.Metal >= 0 && !glow) flags = Set(flags, BlockMaterials.MetalShift, 3, f.Metal);

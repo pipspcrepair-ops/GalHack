@@ -21,6 +21,8 @@
     <Compile Include="..\..\shared\Terrain\**\*.cs" />
     <Compile Include="..\..\shared\Testing\AllocMeter.cs" />
     <Compile Include="..\..\shared\Testing\Checks.cs" />
+    <Compile Include="..\..\shared\Testing\Thrown.cs" />
+    <Compile Include="..\..\shared\Testing\Backstop.cs" />
     <!-- Other prototypes' pure cores, used in place and never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\ship-handling\src\Handling\**\*.cs" />
@@ -49,6 +51,7 @@
          material; planet-surface's planet build, voxel and far-ring meshing, palette and sky data. -->
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.Grooves.cs" />
+    <Compile Include="..\building\src\Presentation\ChunkMesher.Windows.cs" />
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
     <Compile Include="..\building\src\Presentation\SignSet.cs" />

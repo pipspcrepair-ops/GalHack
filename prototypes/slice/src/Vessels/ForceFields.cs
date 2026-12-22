@@ -141,6 +141,7 @@ public partial class ForceFields : Node3D
             return;
         }
         FieldTier tier = TierOf(v, f);
+        f.Strength = MathF.Min(f.Strength, tier.Strength); // (a blueprint's starts full, whatever its tier holds)
         f.Powered = powered && Enumerable.Range(0, 4).All(i => !s.Get(f.Corner(i)).Broken); // (a broken emitter holds nothing up)
         if (f.Tick(dt, tier.Strength, tier.RegrowSeconds)) s.AirChanged();
         Look l = LookFor(_fields, f, v);
@@ -151,30 +152,64 @@ public partial class ForceFields : Node3D
         l.Material.SetShaderParameter("size", size);
         l.Material.SetShaderParameter("strength", f.Strength / tier.Strength);
         l.Material.SetShaderParameter("flash", f.Flash);
-        if (l.Mesh.GetChildCount() == 0) Strips(l.Mesh, size, s.Grid.CellSize, Emitter(s.Catalogue));
+        if (l.Mesh.GetChildCount() == 0) Strips(l.Mesh, s, f);
     }
 
     static StandardMaterial3D _strip;
 
     /// <summary>
-    /// The emitters' light: in each corner one continuous strip along the whole inner side of its L
-    /// (both arms, the faces toward the field), on the sheet so it is lit only while the field holds.
+    /// The emitters' light: in each corner a strip along every side of its emitter that faces the field (an L's two arms, a wedge's
+    /// slant, a curve's arc), read off the emitter's own form, so every style is lit along its own edge; on the sheet, so lit only
+    /// while the field holds.
     /// </summary>
-    static void Strips(MeshInstance3D sheet, Vector2 size, float cell, BlockType emitter)
+    static void Strips(MeshInstance3D sheet, Structure s, ForceField f)
     {
         _strip ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Blue };
-        // The arms' inner faces stand this far in from the field's outer edge; they run one cell from it.
-        float arm = (System.Linq.Enumerable.Max(emitter.Parts, p => MathF.Min(p.Max.X, p.Max.Y)) + 0.5f) * cell;
-        float t = 0.01f * cell, depth = 0.04f * cell, run = cell - arm;
-        foreach (float su in new[] { -1f, 1f })
-        foreach (float sv in new[] { -1f, 1f })
+        float cell = s.Grid.CellSize;
+        N.Vector3 middle = (f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f;
+        var light = new SurfaceTool();
+        light.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < 4; i++)
         {
-            // The L's inner corner; one strip along u on the arm's inner face, one along v, overlapping at the corner.
-            var inner = new Vector3(su * (size.X * 0.5f - arm), sv * (size.Y * 0.5f - arm), 0f);
-            foreach (var (box, at) in new[] { (new Vector3(run, t, depth), new Vector3(su * run, sv * t, 0f)), (new Vector3(t, run, depth), new Vector3(su * t, sv * run, 0f)) })
-                sheet.AddChild(new MeshInstance3D { Name = "Emitter light", Mesh = new BoxMesh { Size = box }, MaterialOverride = _strip,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = inner - at * 0.5f });
+            if (!s.TryGet(f.Corner(i), out Block b)) continue;
+            Mat3 turn = Orientations.Matrix(b.Rot);
+            N.Vector3 at = f.Corner(i).ToVector3() - middle;
+            foreach (var (from, to, away) in Lit(s.LookOf(b)))
+            {
+                // Into the sheet's own frame: x and y its two sides, z its normal.
+                Vector3 In(N.Vector3 p, bool way) { N.Vector3 q = turn.Apply(p) + (way ? N.Vector3.Zero : at); return new Vector3(Geometry.Get(q, f.U), Geometry.Get(q, f.V), 0f) * (way ? 1f : cell); }
+                Vector3 a = In(from, false), z = In(to, false), n = In(away, true), along = (z - a).Normalized();
+                var box = new BoxMesh { Size = new Vector3(a.DistanceTo(z), StripThick * cell, StripDeep * cell) };
+                light.AppendFrom(box, 0, new Transform3D(new Basis(along, n, along.Cross(n)), (a + z + n * StripThick * cell) * 0.5f));
+            }
         }
+        sheet.AddChild(new MeshInstance3D { Name = "Emitter light", Mesh = light.Commit(), MaterialOverride = _strip, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    /// <summary>A light strip's thickness out from the emitter and its depth along the field's normal, in cells.</summary>
+    const float StripThick = 0.01f, StripDeep = 0.04f;
+
+    /// <summary>
+    /// The sides of an emitter's form that face its field, each from end to end with its way out, in the emitter's own frame
+    /// (its field toward +x and +y, the field's plane z = 0): those across that plane, inside the cell, with none of the form before them.
+    /// </summary>
+    public static List<(N.Vector3 From, N.Vector3 To, N.Vector3 Away)> Lit(BlockType emitter)
+    {
+        const float Edge = 0.499f, Off = 0.002f;
+        var lit = new List<(N.Vector3, N.Vector3, N.Vector3)>();
+        foreach (Part p in emitter.Parts)
+            foreach (Polygon side in p.Polygons)
+            {
+                N.Vector3 n = side.Normal;
+                if (MathF.Abs(n.Z) > 0.01f || n.X < -0.01f || n.Y < -0.01f) continue;
+                N.Vector3 across = new(-n.Y, n.X, 0f), mid = side.Points.Aggregate(N.Vector3.Zero, (sum, q) => sum + q) / side.Points.Length;
+                mid.Z = 0f;
+                if (n.X > 0.99f && mid.X > Edge || n.Y > 0.99f && mid.Y > Edge) continue; // (an arm's end, on the next cell)
+                if (emitter.Parts.Any(o => o != p && o.Polygons.All(face => N.Vector3.Dot(mid + n * Off - face.Points[0], face.Normal) < 0f))) continue; // (against another part)
+                float lo = side.Points.Min(q => N.Vector3.Dot(q - mid, across)), hi = side.Points.Max(q => N.Vector3.Dot(q - mid, across));
+                lit.Add((mid + across * lo, mid + across * hi, n));
+            }
+        return lit;
     }
 
     /// <summary>Do all four of a field's corners still hold their emitter?</summary>
