@@ -255,10 +255,10 @@ public partial class BlueprintTest : Node
         string name = plan.Name;
         Vessel v = null;
         string why = null;
-        foreach (int x in new Playthrough(_game).PlaceWhole(plan, (placed, refused) => (v, why) = (placed, refused))) yield return x;
+        foreach (int x in PlaceWithLeg(plan, (placed, refused) => (v, why) = (placed, refused))) yield return x;
         if (!Check(v != null, $"{name}: set down whole by Creative's PLACE{(v == null ? $" (five spots refused, the last: {why})" : "")}")) yield break;
-        // PLACE fells what stands in its box and its head room; the rest stands. A crown met higher up or on the flight leg
-        // breaks under a craft its trunk can't take, and holds or turns aside a light one (vessels collide with flora).
+        // PLACE fells what stands in its box and its head room; the rest stands. A crown met higher up breaks under a craft its trunk
+        // can't take, and holds or turns aside a light one (vessels collide with flora). Its leg is cleared before it goes (ClearLeg).
         GD.Print($"    ({name}: {CrownsOver(v)} crown(s) over it above PLACE's head room)");
         // Woken where it stands, as anything near it changing wakes it: hanging over the ground, it would fall now.
         float placedAt = v.Body.Position.Y;
@@ -332,11 +332,13 @@ public partial class BlueprintTest : Node
         string name = v.Structure.Name;
         Controls c = _game.Controls;
         float ground = Height(v);
+        int blocks = v.Structure.BlockCount;
+        Listen(v);
         c.Hold(Key.Space);
         int t = 0;
         for (; t < 600 && Height(v) < ground + 8f; t++) yield return 0;
         c.Hold(Key.Space, false);
-        Check(Height(v) >= ground + 8f, $"{name}: takes off and climbs 8 m in {t / 60f:F1} s{(Height(v) < ground + 8f ? $" (from {ground:F1} to {Height(v):F1} m over the ground; console: {v.Controller?.ConsoleMessage}; pilot {v.Roles.Pilot}, lift margin {v.Stats?.LiftMargin:F0} kN)" : "")}");
+        Check(Height(v) >= ground + 8f, $"{name}: takes off and climbs 8 m in {t / 60f:F1} s{(Height(v) < ground + 8f ? $" (from {ground:F1} to {Height(v):F1} m over the ground; console: {v.Controller?.ConsoleMessage}; pilot {v.Roles.Pilot}, lift margin {v.Stats?.LiftMargin:F0} kN; {Over(v, 8f)}){Trouble(v, blocks)}" : "")}");
 
         Vector3 start = v.Body.Position.ToGodot();
         for (t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
@@ -346,12 +348,10 @@ public partial class BlueprintTest : Node
             $"{name}: hands off, the climb stops in {t / 60f:F1} s and it hovers ({Height(v) - held:+0.0;-0.0} m in 2 s)");
         Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds aloft on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
 
-        c.Hold(Key.W);
-        foreach (int x in _drive.Wait(60)) yield return x;
-        c.Hold(Key.W, false);
-        float fast = v.Body.Velocity.Length();
-        for (t = 0; t < 900 && v.Body.Velocity.Length() > 1f; t++) yield return 0;
-        Check(fast > 5f && t < 60 * (fast / 6f + 3f), $"{name}: flies forward to {fast:F0} m/s in 1 s and stops within {t / 60f:F1} s of letting go");
+        bool clear = false;
+        foreach (int x in ClearLeg(v, found => clear = found)) yield return x;
+        Listen(v);
+        if (clear) foreach (int x in Forward(v, blocks)) yield return x; // (else its leg's check has failed, naming what stands there)
 
         // Back over the ground it rose from (cleared when it was set down: elsewhere it may meet trees), then down:
         // Ctrl to sink, slower near the ground, hands off once it stops sinking.
@@ -387,7 +387,21 @@ public partial class BlueprintTest : Node
         // A hull with no pads rests on its keel: it lands when it is back at its rest height and still.
         bool padless = !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "gear");
         bool landed = v.Controller.Frozen || padless && keel;
-        Check(landed && up > 0.97f, $"{name}: lands and settles upright (up {up:F3}, {Height(v):F1} m over the ground, {new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length():F0} m from the spot)");
+        Check(landed && up > 0.97f && Whole(v, blocks), $"{name}: lands and settles upright (up {up:F3}, {Height(v):F1} m over the ground, {new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length():F0} m from the spot){Trouble(v, blocks)}");
+        Listen(null);
+    }
+
+    /// <summary>W for a second, then hands off: how fast it goes and how soon it stops.</summary>
+    IEnumerable<int> Forward(Vessel v, int blocks)
+    {
+        Controls c = _game.Controls;
+        c.Hold(Key.W);
+        foreach (int x in _drive.Wait(Held(CoreMode.Flight))) yield return x;
+        c.Hold(Key.W, false);
+        float fast = v.Body.Velocity.Length();
+        int t = 0;
+        for (; t < 900 && v.Body.Velocity.Length() > 1f; t++) yield return 0;
+        Check(fast > 5f && t < 60 * (fast / 6f + 3f) && Whole(v, blocks), $"{v.Structure.Name}: flies forward to {fast:F0} m/s in 1 s and stops within {t / 60f:F1} s of letting go{Trouble(v, blocks)}");
     }
 
     /// <summary>
@@ -454,15 +468,21 @@ public partial class BlueprintTest : Node
         string name = v.Structure.Name;
         Controls c = _game.Controls;
         foreach (int x in _drive.Wait(60)) yield return x;
+        bool clear = false;
+        foreach (int x in ClearLeg(v, found => clear = found)) yield return x;
+        if (!clear) yield break; // (its leg's check has failed, naming what stands there)
+        int blocks = v.Structure.BlockCount;
+        Listen(v);
         N.Vector3 from = v.Body.Position;
         c.Hold(Key.W);
-        foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (int x in _drive.Wait(Held(CoreMode.Hover))) yield return x;
         c.Hold(Key.W, false);
         float Flat() => new Vector2(v.Body.Velocity.X, v.Body.Velocity.Z).Length();
         float fast = Flat(), ran = new Vector2(v.Body.Position.X - from.X, v.Body.Position.Z - from.Z).Length();
         int t = 0;
         for (; t < 900 && Flat() > 1f; t++) yield return 0;
-        Check(ran > 5f && t < 60 * (fast / 5f + 3f), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.Velocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.Rotation).Y:F2})");
+        Check(ran > 5f && t < 60 * (fast / 5f + 3f) && Whole(v, blocks), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.Velocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.Rotation).Y:F2}){Trouble(v, blocks)}");
+        Listen(null);
         Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds riding on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
     }
 }
