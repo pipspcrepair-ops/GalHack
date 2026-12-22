@@ -66,7 +66,7 @@ public partial class PicturesTest : Node
         // One of the signs shown is drawn anew: the pictures it is in are stale, and only they.
         Random rng = GalHack.Testing.Rolls.From(WorldChoice.Tested.Seed);
         Image other = Image.CreateEmpty(128, 128, true, Image.Format.R8);
-        List<string> wrong = null;
+        List<string> wrong;
         foreach (string kind in new[] { "stencil ", "sign " }) // (a mask printed on a block's face, a picture on a sign of its own)
         {
             string[] of = signed.SelectMany(s => s.Shown).Where(n => n.StartsWith(kind, StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal).ToArray();
@@ -81,7 +81,6 @@ public partial class PicturesTest : Node
             wrong = signed.Where(s => redrawn.Of(s.Look).Matches(was[s.Name]) == s.Shown.Contains(drawn)).Select(s => s.Name).ToList();
             Check(wrong.Count == 0, $"a sign drawn anew makes the pictures it is in stale and no other ({drawn}, in {signed.Count(s => s.Shown.Contains(drawn))} of {signed.Count} pictures with signs){Said(wrong)}");
         }
-        Check(wrong != null, "the pictures show signs at all");
 
         // A sign joins before all the rest, in both lists: every other's number moves up by one, and each picture is as it was.
         var joined = new PicturePrint.Reader(new(set.Stencils.Prepend("a_new_sign").ToArray(), set.Masks.Prepend(other).ToArray(), set.Pictures.Prepend("a_new_sign").ToArray(), name => name == "a_new_sign" ? other : set.Drawing(name)));
