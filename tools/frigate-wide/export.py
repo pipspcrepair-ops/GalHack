@@ -1,6 +1,6 @@
 """Writes the open bay frigate's blueprint from its drawn model (T7.39, queue item 8).
 
-    python tools/frigate-wide/export.py --model "F:/Galhack test/frigate/scripts-A" [--out file.gbp] [--signs] [--levels]
+    python tools/frigate-wide/export.py --model "F:/Galhack test/frigate/scripts-hullA" [--out file.gbp] [--signs] [--levels]
 
 The model is the designer's own scripts: the hull form (wideform, form), the plan (frigates), the plating (plating), the paint
 (livery, livery_in) and the lamps (lights). Nothing of the ship is typed in here: no height, count, cell or colour. A change to the
@@ -644,7 +644,7 @@ ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument('--model', default='F:/Galhack test/frigate/scripts-A')
+    a.add_argument('--model', default='F:/Galhack test/frigate/scripts-hullA')
     a.add_argument('--out', default=os.path.join(REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp'))
     a.add_argument('--signs', action='store_true', help='the signs and floor lines')
     a.add_argument('--levels', action='store_true', help='each lamp at its drawn brightness')

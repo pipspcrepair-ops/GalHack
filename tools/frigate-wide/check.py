@@ -37,7 +37,7 @@ def read(path):
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-A')
+    a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-hullA')
     a.add_argument('--file', default=os.path.join(X.REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp')); a = a.parse_args()
     a.file = os.path.abspath(a.file)
     head, paints, blocks, fields = read(a.file)
