@@ -25,37 +25,58 @@ public partial class Place
         or BlockType.Ramp or BlockType.Corner or BlockType.InvCorner or BlockType.Half or BlockType.Partition
         or BlockType.Chamfer or BlockType.ChamferCorner or BlockType.ChamferInvCorner || BlockInfo.IsRoundCut(t);
 
-    /// <summary>Each held room's last closed-room count: the doors then, the game clock then, closed or not.</summary>
-    readonly Dictionary<Int3, (long Doors, double At, bool Closed)> _closed = new();
-    /// <summary>The spaces found since the doors last moved or the count was last taken anew: each one's cells, its name and whether it is closed.</summary>
-    readonly List<(HashSet<Int3> Cells, Int3 Key, bool Closed)> _spaces = new();
-    long _airDoors = -1;
-    double _airAt = -1;
+    /// <summary>The closed rooms found since a door or a block last changed, each one's cells and its name; and every cell found that the air gets out from.</summary>
+    readonly List<(HashSet<Int3> Cells, Int3 Key)> _spaces = new();
+    readonly HashSet<Int3> _open = new();
+    /// <summary>What they were found by: the doors, the blocks and the game clock then.</summary>
+    (long Doors, BlockGrid Blocks, int Version, double At) _foundBy;
+
+    /// <summary>When each held room was last asked for (<see cref="AirAt"/>), and how long after it one whose air has settled is let go, s of the clock.</summary>
+    readonly Dictionary<Int3, double> _asked = new();
+    const double LetGoSeconds = 10;
+
+    /// <summary>Counts of a space taken, by a flood of its air (tests: none while nothing changes).</summary>
+    public int Floods { get; private set; }
+
+    /// <summary>
+    /// The closed room a cell is in, by name, or null for one the air gets out from: the one answer its rooms' tick, a suit and food lying
+    /// there all have. Found once for all the cells of a space, and anew when a door moves, at once, or a block changes, at once too but
+    /// not twice in half a second (a wall being shot to pieces).
+    /// </summary>
+    Int3? RoomOf(Int3 cell)
+    {
+        BlockGrid blocks = Inst.Blocks;
+        long doors = ShutDoors();
+        double now = Memory.AirClock, since = now - _foundBy.At;
+        if (blocks != _foundBy.Blocks || doors != _foundBy.Doors || blocks.Version != _foundBy.Version && since is < 0 or >= 0.5)
+        {
+            _foundBy = (doors, blocks, blocks.Version, now);
+            _spaces.Clear();
+            _open.Clear();
+        }
+        if (_open.Contains(cell)) return null;
+        foreach (var (cells, name) in _spaces)
+            if (cells.Contains(cell)) return name;
+        if (ClosedRoom(cell, out Int3 key, out HashSet<Int3> seen, _open))
+        {
+            _spaces.Add((seen, key));
+            return key;
+        }
+        // (From inside a shut door the air goes out both sides: what it reached is no one space.)
+        if (_doors.Exists(d => d.IsShut && d.Cells != null && d.Cells.Contains(cell))) _open.Add(cell);
+        else _open.UnionWith(seen);
+        return null;
+    }
 
     /// <summary>
     /// The air of the closed room a spot (a body's feet) is in, held by this place, or null where it is in no closed room. Made the
-    /// first time it is asked for, as the place's tick would have it. Recounted at most twice a second, or when a door moves, one count
-    /// for everything lying in one space.
+    /// first time it is asked for, as the place's tick would have it.
     /// </summary>
     public RoomAir AirAt(Vector3 feet)
     {
-        Int3 cell = CellAt(feet) + Int3.Up;
-        long doors = ShutDoors();
+        if (RoomOf(CellAt(feet) + Int3.Up) is not Int3 key) return null;
         double now = Memory.AirClock;
-        if (doors != _airDoors || now - _airAt >= 0.5 || now < _airAt)
-        {
-            (_airDoors, _airAt) = (doors, now);
-            _spaces.Clear();
-        }
-        int at = _spaces.FindIndex(s => s.Cells.Contains(cell));
-        if (at < 0)
-        {
-            bool closed = ClosedRoom(cell, out Int3 name, out HashSet<Int3> cells);
-            at = _spaces.Count;
-            _spaces.Add((cells, name, closed));
-        }
-        if (!_spaces[at].Closed) return null;
-        Int3 key = _spaces[at].Key;
+        _asked[key] = now;
         if (!Memory.Air.TryGetValue(key, out RoomAir air))
         {
             Memory.Air[key] = air = new RoomAir(0, 0, now);
@@ -67,31 +88,32 @@ public partial class Place
     /// <summary>
     /// One tick of its held rooms' air at <paramref name="clock"/> (the game's), whoever is in them: a closed room's eases part of the
     /// way from the outside's temperature to comfortable, its oxygen and toxicity the outside's; one let open is the outside's at once.
+    /// One nobody has asked for in a while is let go once its air has settled: made again it would be the same.
     /// </summary>
     public void TickAir(double clock)
     {
         Memory.AirClock = clock;
-        if (Memory.Air.Count == 0) return;
-        long doors = ShutDoors();
         foreach (var (key, air) in Memory.Air)
         {
-            if (!_closed.TryGetValue(key, out var was) || was.Doors != doors || clock - was.At >= 0.5 || clock < was.At)
-                _closed[key] = was = (doors, clock, ClosedRoom(key, out _, out _));
-            Settle(air, key, was.Closed, clock);
+            double off = Settle(air, key, RoomOf(key) != null, clock);
+            if (off > 0.05 || clock - _asked.GetValueOrDefault(key, double.NegativeInfinity) <= LetGoSeconds) continue;
+            Memory.Air.Remove(key);
+            _asked.Remove(key);
         }
     }
 
     /// <summary>
     /// A room's air brought to the clock: the outside's at its least cell, its temperature eased part way while it is closed (or
-    /// <paramref name="settled"/> there already, a room's air first made).
+    /// <paramref name="settled"/> there already, a room's air first made). How far it still is from settled, °C.
     /// </summary>
-    void Settle(RoomAir air, Int3 key, bool closed, double clock, bool settled = false)
+    double Settle(RoomAir air, Int3 key, bool closed, double clock, bool settled = false)
     {
         Vector3 at = WorldOf(key, 0f);
         var climate = Places.Zone.Data.Rules.Climate;
         Exposure outside = Places.Zone.Outside(new Pos(at.X, at.Y, at.Z), clock, out double raw);
         double target = closed ? raw + (climate.SealedRoomC - raw) * climate.PlaceShelter : raw;
         air.Toward(clock, target, closed && !settled ? climate.PlaceEaseSeconds : 0, outside.OxygenPercent, outside.Toxic);
+        return System.Math.Abs(target - air.Temperature);
     }
 
     /// <summary>Which doors are shut, as a hash (a door opening or shutting changes it).</summary>
@@ -106,9 +128,10 @@ public partial class Place
     /// <summary>A flood of the air from a cell: closed when it stays inside the place's own cells.</summary>
     public bool ClosedRoom(Int3 start) => ClosedRoom(start, out _, out _);
 
-    /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it), and the cells the air reached.</summary>
-    bool ClosedRoom(Int3 start, out Int3 key, out HashSet<Int3> seen)
+    /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it), and the cells the air reached; out as soon as it comes to one <paramref name="known"/> to let out.</summary>
+    bool ClosedRoom(Int3 start, out Int3 key, out HashSet<Int3> seen, HashSet<Int3> known = null)
     {
+        Floods++;
         key = start;
         seen = new HashSet<Int3> { start };
         CellMask inside = Inst.Layout.Occupied;
@@ -128,7 +151,7 @@ public partial class Place
             {
                 Int3 n = c + step;
                 if (shut.Contains(n) || StopsAir(Inst.Blocks.Get(n).Type) || !seen.Add(n)) continue;
-                if (seen.Count > ClosedRoomCells) return false;
+                if (seen.Count > ClosedRoomCells || known != null && known.Contains(n)) return false;
                 open.Enqueue(n);
             }
         }
