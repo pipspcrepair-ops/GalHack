@@ -217,5 +217,8 @@ Every issue a core structure's design turns up is added here the day it's found,
 | The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
 | None was placed high or aimed up for nearing hulks (owner) | Some high at the front, ahead and up, for nearing hulks |
 | Ramp lamps "failed" a rule that no light may fall on our own hull | The rule is about wasted light; lighting our own ramp and door is their job |
+| **The pilot's view** | |
+| The pilot's eye was level with the bridge window's sill, so the window now starts 1 m lower | Check the view from the seat before the outline is shown |
+| Lamps on the chin stood in the pilot's view | Keep the space before the bridge glass clear of lamps, as well as keeping their light off it |
 | **Pictures** | |
 | The plating picture was passed with turrets plainly standing on bare parts | Look at the picture against this list, not only at the figures |
