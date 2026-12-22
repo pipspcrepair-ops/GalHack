@@ -33,6 +33,8 @@ public partial class StartTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
+        // The game mounts its fonts and shaders before it shows a start screen; the two shown here come before any game is made.
+        Slice.Boot.ResourceMount.Mount();
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
