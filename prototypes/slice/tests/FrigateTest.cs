@@ -36,7 +36,8 @@ public partial class FrigateTest : FocusScene
     sealed record Drawn(string Name, int Deck, int[] Box);
     sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
     sealed record Outline(string Name, int[] Box);
-    sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms);
+    sealed record Seen(string Name, int[] Stand, float[] Look);
+    sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms, int Decos, List<Seen> Views);
 
     const float G = 9.81f;
     readonly string _shots = Arg("shots");
@@ -95,9 +96,12 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Decos()) yield return x;
             yield break;
         }
-        if (Arg("part") == "built")
+        if (Arg("part") is "built" or "proof" or "rooms")
         {
-            foreach (int x in Built()) yield return x;
+            if (Arg("save") is string to) { File.WriteAllText(to, BlueprintLibrary.Text(_v.Structure, "Frigate, open bay")); GD.Print($"SAVED {to}"); }
+            if (Arg("part") == "proof") foreach (int x in Decos()) yield return x; // (what is built after it is the ship that came back out of its file)
+            if (Arg("rooms") is string rooms) foreach (int x in Rooms(rooms)) yield return x;
+            if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
             yield break;
         }
         foreach (int x in Air()) yield return x;
@@ -194,12 +198,11 @@ public partial class FrigateTest : FocusScene
     // ---- Decos ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The ship as it stands, for the figures set beside the plan's: saved to a file its lines are traced on (--save), every turret's clear share by the
+    /// The ship as it stands, for the figures set beside the plan's (its lines are traced on the file --save writes): every turret's clear share by the
     /// game's own rule, its air, its weight empty and with every hold full of iron ore, and the drawings' four views when pictures are asked for.
     /// </summary>
     IEnumerable<int> Built()
     {
-        if (Arg("save") is string to) { File.WriteAllText(to, BlueprintLibrary.Text(_v.Structure, "Frigate, open bay")); GD.Print($"SAVED {to}"); }
         Structure s = _v.Structure;
         foreach (var (at, b) in s.Devices().ToList())
         {
@@ -251,12 +254,16 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>
-    /// The deco proof before any room is dressed: pieces on the floor, a wall and the ceiling of one room, one of them painted; saved, loaded, set down
+    /// The save proof of its rooms' dressing: every piece of the blueprint's stands on the ship, and five more go in by the player's own way, on the floor, a wall and the ceiling of one room,
+    /// one of them painted; saved, loaded, set down
     /// whole and saved again. Each file reads the same and the room looks the same from the same spot.
     /// </summary>
     IEnumerable<int> Decos()
     {
         int[] b = _drawn.Rooms.Single(r => r.Name == "Main hold").Box;
+        for (int i = 0; i < 600 && _v.PendingDecos > 0; i++) yield return 0;
+        Check(_v.Decos.Count == _drawn.Decos && _drawn.Decos > 0, $"every decoration of its rooms stands on the ship ({_v.Decos.Count} of {_drawn.Decos})");
+        int all = _v.Decos.Count + 5;
         var used = new HashSet<Int3>();
         var said = new List<string>();
         foreach (var (id, way, paint) in new[] {
@@ -281,7 +288,7 @@ public partial class FrigateTest : FocusScene
             if (!stood) said.Add($"NO PLACE for {id}");
         }
         GD.Print($"  (set-up: {string.Join("; ", said)})");
-        if (!Check(_v.Decos.Count == 5, $"five pieces of five kinds stand in the main hold, on its floor, two walls and its ceiling, one painted ({_v.Decos.Count})")) yield break;
+        if (!Check(_v.Decos.Count == all, $"five more of five kinds stand in the main hold, on its floor, two walls and its ceiling, one painted ({_v.Decos.Count} aboard)")) yield break;
         foreach (int x in Harness.Noon(_game.Zone)) yield return x;
         _game.ClockScale = 0;
         _game.Visor.Visible = false;
@@ -293,7 +300,7 @@ public partial class FrigateTest : FocusScene
         string first = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
         Structure plan = Blueprint.Load(first, cat, out List<string> errors);
         string second = plan == null ? "" : Blueprint.Save(plan);
-        Check(plan != null && errors.Count == 0 && plan.Decos.Count == 5 && second == first, $"saved as a blueprint, loaded and saved again, the two files read the same ({plan?.Decos.Count} pieces, {first.Length} characters{Differ(first, second)}{string.Join("; ", errors.Take(4))})");
+        Check(plan != null && errors.Count == 0 && plan.Decos.Count == all && second == first, $"saved as a blueprint, loaded and saved again, the two files read the same ({plan?.Decos.Count} pieces, {first.Length} characters{Differ(first, second)}{string.Join("; ", errors.Take(4))})");
         if (plan == null) yield break;
         Vector3 off = _v.Body.Position.ToGodot() + new Vector3(60f, 0f, 60f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
@@ -311,7 +318,7 @@ public partial class FrigateTest : FocusScene
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
         foreach (int x in _drive.Wait(420)) yield return x;
         string third = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
-        Check(_v.Decos.Count == 5 && third == first, $"and saved from the ship set down from it, the file still reads the same ({_v.Decos.Count} pieces{Differ(first, third)})");
+        Check(_v.Decos.Count == all && third == first, $"and saved from the ship set down from it, the file still reads the same ({_v.Decos.Count} pieces{Differ(first, third)})");
         foreach (int x in Look(stand, look, b, "decos-2-loaded", i => after = i)) yield return x;
         if (before == null || after == null) yield break;
         byte[] p = before.GetData(), q = after.GetData();
@@ -637,6 +644,56 @@ public partial class FrigateTest : FocusScene
             Save($"{k++}-deck{d.Deck}-{d.Name.ToLowerInvariant().Replace(' ', '-')}");
         }
         Check(k == 10 + _drawn.Rooms.Count, $"pictures of {k - 10} rooms and 9 sides in {_shots}");
+    }
+
+    /// <summary>
+    /// Each dressed room from its door, at a standing sleeper's eyes: by day, at night, and at night with every lamp outside the room off, which shows
+    /// whether its own light it. One folder a room.
+    /// </summary>
+    IEnumerable<int> Rooms(string into)
+    {
+        _game.ClockScale = 0;
+        _game.Visor.Visible = false;
+        double night = 0;
+        float darkest = 2f;
+        for (int k = 0; k < 24; k++)
+        {
+            Harness.TimeOfDay(_game.Zone, k / 24.0);
+            yield return 0;
+            if (_game.Zone.Sky.ToSun.Y < darkest) (darkest, night) = (_game.Zone.Sky.ToSun.Y, k / 24.0);
+        }
+        Structure s = _v.Structure;
+        var lamps = s.Devices().Where(p => s.TypeOf(p.block).IsLight).Select(p => (p.pos, set: s.LightAt(p.pos))).ToList();
+        foreach (bool day in new[] { true, false })
+        {
+            if (day) foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+            else Harness.TimeOfDay(_game.Zone, night);
+            foreach (int x in _drive.Wait(120)) yield return x;
+            foreach (var room in _drawn.Views.GroupBy(v => v.Name))
+            {
+                string dir = Path.Combine(into, room.Key.ToLowerInvariant().Replace(' ', '-'));
+                Directory.CreateDirectory(dir);
+                int[] b = _drawn.Rooms.Single(r => r.Name == room.Key).Box;
+                var others = lamps.Where(l => l.pos.X < b[0] || l.pos.X > b[1] || l.pos.Y < b[2] || l.pos.Y > b[3] + 1 || l.pos.Z < b[4] || l.pos.Z > b[5]).ToList();
+                foreach (bool alone in day ? new[] { false } : new[] { false, true })
+                {
+                    if (alone) foreach (var l in others) s.SetLight(l.pos, l.set with { Color = 0, Color2 = 0 });
+                    foreach (var (v, i) in room.Select((v, i) => (v, i)))
+                    {
+                        _game.Survivor.PlaceAboard(_v, new N.Vector3(v.Stand[0], v.Stand[1] - 0.45f, v.Stand[2]));
+                        foreach (int x in _drive.Wait(40)) yield return x;
+                        foreach (int x in _drive.LookAt(At(v.Look[0], v.Look[1], v.Look[2]), 60)) yield return x;
+                        string file = Path.Combine(dir, $"{(i == 0 ? "" : "second-view-")}{(day ? "day" : alone ? "night-own-lamps-only" : "night")}.png");
+                        Image shot = GetViewport().GetTexture().GetImage();
+                        bool saved = shot.SavePng(file) == Error.Ok;
+                        shot.Convert(Image.Format.Rgb8);
+                        GD.Print($"  (measured: {room.Key}{(i == 0 ? "" : ", second view")}, {(day ? "day" : alone ? "night, its own lamps only" : "night")}: brightness {shot.GetData().Average(p => (double)p):F0} of 255{(saved ? "" : "; NOT SAVED")})");
+                    }
+                    if (alone) foreach (var l in others) s.SetLight(l.pos, l.set);
+                }
+            }
+        }
+        foreach (int x in Harness.Noon(_game.Zone)) yield return x;
     }
 
     /// <summary>The open floor cell of a room a standing sleeper sees most of its open cells from, and the middle of what they see there.</summary>

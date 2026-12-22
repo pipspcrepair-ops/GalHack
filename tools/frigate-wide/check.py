@@ -36,6 +36,83 @@ def read(path):
     return head, paints, blocks, fields
 
 
+def touches(m, q, R):
+    """The sides of its block a thin shape reaches, as its turn in the file leaves it."""
+    import dress as DR
+    if not q['fills']:                                                        # (a pipe's open ends, a flange's plate and the pipe behind it)
+        own = {'pipe': ('+y', '-y'), 'pipe-elbow': ('-y', '+z'), 'pipe-flange': ('+z', '-z')}[q['form']]
+        return {tuple(int(v) for v in R @ np.array(X.VEC[e]) * X.FLIP) for e in own}
+    at = DR.AT[m.dress.solid[q['form']]((DR.AT * X.FLIP) @ R)]; edge = .5 - 1 / DR.K
+    return {w for w in SIDES if ((at @ np.array(w)) > edge).sum() > 1}
+
+
+def dressing(m, a, trim, turn, cat, full):
+    """The rooms' dressing as dress.py lists it, the ship still walked, and nobody in an emitter's reach."""
+    import plan, dress as DR
+    s, D = m.s, m.dress
+    want = {q['c']: q for r in D.rooms for q in r.shape}; K = next(d['b'][4] for d in s.dev if d['id'] == 'core')
+
+    def fills(q, R):
+        if q['fills']: return (D.solid[q['form']]((DR.AT * X.FLIP) @ R) == q['fills'](DR.AT)).mean() > .95
+        got = touches(m, q, R); return X.WAYS[next(k for k, v in X.WAYS.items() if v == tuple(q['ends'][1]))] in got and tuple(int(v) for v in R @ np.array([0, 0, 1]) * X.FLIP) == tuple(q['ends'][1]) if q['ends'][0] == 'plate' else got == set(q['ends'][1])
+
+    def stands(t):
+        """The cells a decoration's line gives it, by the game's own rule (Vessel.PlanDeco), in the drawing's frame."""
+        kv = dict(v.split('=') for v in t[5:]); n = X.VEC[kv.get('on', '+y')]; w, h, d = (-(-v // 2) for v in D.pieces[t[1]]['size']); p = np.array([int(v) for v in t[2:5]]); turns = int(kv.get('turn', 0)) // 90
+        if n[1] == 0: cs = [p + np.array((-n[2], 0, n[0])) * i + np.array((0, j, 0)) + np.array(n) * k for i in range(w) for j in range(h) for k in range(d)]
+        else: w, d = (w, d) if turns % 2 == 0 else (d, w); cs = [p + np.array((i, j if n[1] > 0 else -j, k)) for i in range(w) for j in range(h) for k in range(d)]
+        return {(int(c[0]), int(c[1]), int(K - c[2])) for c in cs}, turns
+    off = [c for c, q in want.items() if c not in trim or trim[c]['form'] != q['form'] or not fills(q, turn[trim[c]['rot']]) or len(set(trim[c]['paint'])) != 1]
+    row('every rib, beam, slope and pipe of the dressing, bare base block', not off and len(trim) == len(want), f'{len(trim)} of {len(want)} {off[:3]}')
+    # a pipe's every end meets the next piece's end, a wall or a machine
+    open_ = []
+    for c, q in want.items():
+        if q['fills'] or c not in trim: continue
+        for w in touches(m, q, turn[trim[c]['rot']]):
+            n = tuple(np.array(c) + w); o = want.get(n)
+            if o is not None and not o['fills'] and tuple(-v for v in w) in touches(m, o, turn[trim[n]['rot']]) or o is None and n in full: continue
+            open_.append((c, w))
+    row('every pipe runs from a wall or a machine to another', not open_, str(open_[:3]))
+    said_ = [l.split() for l in open(a.file, encoding='utf-8') if l.startswith('deco ')]
+    decos = [d for r in D.rooms for d in r.deco]; got = [(t[1], frozenset(stands(t)[0]), stands(t)[1]) for t in said_]; lost = [d['id'] for d in decos if (d['id'], frozenset(X.cells(d['b'])), d['turns']) not in got]
+    row('every decoration in its drawn cells, turned as drawn, none in a block', not lost and len(got) == len(decos) and not any(c in full for _, cs, _ in got for c in cs), f'{len(got)} pieces {lost[:3]}')
+    # on foot: with every piece in, each room is still reached, nothing is cut off, and each piece can be stood at
+    keep, err = list(s.dev), s.err; s.err = []
+    sat = {tuple(d['b'][::2]) for d in keep if d['id'] in ('seat', 'command-chair')}
+    seatwise = lambda d: dict(d, face=None) if d['id'] == 'console' and tuple(int(v) for v in np.array(d['b'][::2]) + X.WAYS[d['face']]) in sat else d      # (a console before a seat is used sitting down)
+    s.dev = [seatwise(d) for d in keep] + [dict(id='table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
+    plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e]; s.dev, s.err = keep, err
+    row('with the dressing in, every room is reached on foot and every piece can be stood at', not foot, str(foot[:4]))
+    for r in D.rooms:
+        q = next(k for k in s.rooms if k['name'] == r.name); b = q['b']; bank = [v for k, v in s.solid if k == r.name]
+        floor = [(x, b[2], z) for x in range(b[0], b[1]) for z in range(b[4], b[5]) if not any(X.inside(v, (x, b[2], z)) for v in bank)]
+        stood = {(c[0], c[2]) for d in s.dev if d['id'] != 'rug' and d['b'][2] < b[2] + 2 and d['b'][3] > b[2] for c in X.cells(d['b'])} | {(c[0], c[2]) for d in decos if d['b'][2] < b[2] + 2 for c in X.cells(d['b'])} | {(c[0], c[2]) for c in want if c[1] < b[2] + 2}
+        print(f"  {r.name}: {len(floor)} m2 of floor, {100 * sum((c[0], c[2]) not in stood for c in floor) / len(floor):.0f}% bare; {len(r.fit)} fittings, {len(r.shape)} thin shapes, {len(r.deco)} decorations, {len(r.light)} lamps set")
+    # emitters clear of people (root-fix-tasks.md, "Emitters clear of foot traffic"): not only walked floor, every cell somebody sits, lies, washes or stands in
+    BODY = {'chair', 'seat', 'bench', 'bed', 'toilet', 'shower', 'bath', 'cryopod', 'healing-booth', 'medical-bed'}
+    kind = lambda i: cat[i].get('function') or ''
+    body = lambda i: kind(i) in BODY or any(k in i for k in ('chair', 'seat', 'bench', 'bed', 'toilet', 'shower', 'bath', 'cryopod', 'booth', 'sofa')) and 'cabinet' not in i
+    blocked = {c for d in s.dev if not body(d['id']) and d['id'] not in plan.PASS for c in X.cells(d['b'])}
+    near, least, inroom = [], {}, Counter()
+    for d in s.dev:
+        if kind(d['id']) not in plan.EMIT: continue
+        reach = plan.tier(d['id']); d_ = (99, '')
+        for r in s.rooms:
+            b = r['b']
+            for x in range(b[0], b[1]):
+                for z in range(b[4], b[5]):
+                    if (x, b[2], z) in blocked: continue
+                    g = plan.gap(d['b'], (x, x + 1, b[2], b[2] + 2, z, z + 1))
+                    if r['kind'] == 'plant': inroom[d['id']] += g < reach; continue
+                    d_ = min(d_, (g, r['name']))
+                    if g < reach: near.append((d['id'], tuple(int(v) for v in d['b']), r['name'], (x, z), round(g, 1)))
+        for x0, x1, z0, z1, _ in s.ramps:
+            for z in range(z0, z1): y = s.fields[0]['b'][2] - (z - z0) // 2; d_ = min(d_, (plan.gap(d['b'], (x0, x1, y - 1, y + 2, z, z + 1)), 'the ramp'))
+        if d_[0] < reach and d_[1] == 'the ramp': near.append((d['id'], d['b'], 'the ramp', round(d_[0], 1)))
+        least.setdefault(d['id'], []).append(d_)
+    row('no floor, seat, bed, toilet or place to stand at a device in an emitter\'s reach, the plant rooms\' own aside', not near, '; '.join(f'{k}: nearest {min(v)[0]:.1f} m ({min(v)[1]}), reach {plan.tier(k)}' for k, v in least.items()) + f' {near[:5]}')
+
+
 def main():
     a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-hullA')
     a.add_argument('--file', default=os.path.join(X.REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp')); a = a.parse_args()
@@ -48,10 +125,12 @@ def main():
     back = lambda p: (p[0], p[1], K - p[2])                                    # the game's cell to the drawing's
     armour = {v: k for k, v in X.PLATING.items()}
     # every cell the file fills, in the drawing's frame
-    full, hull, dev, over = {}, {}, [], 0
+    full, hull, dev, over, trim = {}, {}, [], 0, {}
+    drawn = {q['c']: q for r in m.dress.rooms for q in r.shape}                # the dressing's thin shapes (dress.py)
     for b in blocks:
         R = turn[b['rot']]
-        if b['type'] in armour:
+        if b['type'] == X.PLATING[1] and back(b['at']) in drawn: c = back(b['at']); trim[c] = b; cs = [c]
+        elif b['type'] in armour:
             c = back(b['at']); q = pts[b['form'] or 'cube'] @ R.T * X.FLIP
             b['pts'] = q; hull[c] = b; cs = [c]; b['mask'] = X.corners(q)
         else:
@@ -117,11 +196,13 @@ def main():
     # 3. it holds together: a face with area on both sides, a device only by the sides it takes hold with (Building.Refusals)
     def grips(b, c, w):
         """Block b, at its cell c, has something of a flat side to the way w."""
+        if id(b) in thin: return w in thin[id(b)]
         if 'pts' in b:
             a_ = next(i for i in range(3) if w[i]); return sum(abs(q[a_] - w[a_] * .5) < 1e-6 for q in {tuple(np.round(p, 4)) for p in b['pts']}) >= 3
         t = cat[b['type']]; at = t.get('attach', 'all')
         if at == 'all': return True
         R = turn[b['rot']]; return any(tuple(int(v) for v in R @ np.array(X.VEC[k]) * X.FLIP) == w for k in at)
+    thin = {id(b): touches(m, drawn[c], turn[b['rot']]) for c, b in trim.items()}
     seen, todo = {id(core[0])}, deque([core[0]])
     while todo:
         b = todo.popleft()
@@ -133,6 +214,7 @@ def main():
     loose = [(b['type'], b['cells'][0]) for b in blocks if id(b) not in seen]
     row('every block joined to the core by sides that grip', not loose, f'{len(loose)} loose {loose[:6]}')
     beds = [b['box'] for b in dev if (cat[b['type']].get('living') or {}).get('headroom') and any((c[0], c[1] + 1, c[2]) in full for c in b['cells'])]
+    dressing(m, a, trim, turn, cat, full)
     row('headroom over every bed', not beds, str(beds[:3]))
     jets = []
     for b in dev:
@@ -281,6 +363,8 @@ def main():
     part = Counter()
     for c, b in hull.items(): part['hull' if c in body else 'ramp' if c in ramp else 'frame corners'] += W[b['type']] * vol[b['form'] or 'cube']
     for b in dev: part['doors' if b['type'].startswith('door-') else 'ceiling lamps' if b['type'] == 'light' and not b['light'] else 'devices'] += cat[b['type']].get('mass', 0)
+    import dress as DR
+    for c, b in trim.items(): part['the rooms\' ribs, slopes and pipes'] += W[b['type']] * DR.VOL[b['form']]
     drawn = sum(W[X.PLATING[int(m.P[tuple(i)])]] * m.PL.vol(int(m.best[tuple(i)])) for i in body.values()) + sum(cat[d['id']].get('mass', 0) for d in s.dev)
     same = part['hull'] + part['devices']; row('hull and devices weigh what the drawing\'s sums say', abs(same - drawn) < .5, f'{same:.1f} t of {drawn:.1f} t')
     print(f"{a.file}\n{head.get('name')}, against {m.folder}")

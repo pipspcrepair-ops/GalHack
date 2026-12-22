@@ -13,6 +13,7 @@ Cells: the model has x port- starboard+, y up, z from the stern to the bow; the 
 """
 import argparse, contextlib, io, itertools, json, os, re, sys
 import numpy as np
+import dress
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -74,7 +75,7 @@ def closest(n):
 class Model:
     """The drawn ship, read once from its scripts."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, dressed=True):
         self.folder = os.path.abspath(folder)
         sys.path.insert(0, self.folder)
         sys.dont_write_bytecode = True
@@ -94,6 +95,7 @@ class Model:
         self.O = form.LO
         self.lamps = self._lamps()
         self.scene, self.decks = self._paint()
+        self.dress = dress.Dress(self, sys.modules[__name__]) if dressed else None
         sys.argv = argv
 
     def _lamps(self):
@@ -312,6 +314,7 @@ class Ship:
         self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.coats()
         if signs: self.lines(); self.signs()
         else: CHOICES.append(('signs, direction signs and floor lines are off (--signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
+        if m.dress: m.dress.place(self)
         if not levels: CHOICES.append(('lamp brightness is off until its setting merges (proto/daylit); every lamp is at today\'s one level', 'off', len(m.lamps)))
 
     def game(self, c): return int(c[0]), int(c[1]), int(self.core[4] - c[2])
@@ -378,7 +381,8 @@ class Ship:
             turn = t.turn(d)
             if i == 'spotlight': form = {'A': '', 'B': 'b', 'C': 'c', 'D': 'd'}[t.beam[c][0]]
             if c in nav and i == 'light': tail = f"light={nav[c].lstrip('#')}:steady:0.5:0"
-            self.put(anchor(self.cat[i], turn, self.low(d['b'])), i, form, turn, 'device', tail, cell=c)
+            at = anchor(self.cat[i], turn, self.low(d['b'])); self.put(at, i, form, turn, 'device', tail, cell=c)
+            if d.get('coat'): self.blocks[at]['paint'] = {f: d['coat'] for f in FACES}
 
     def doors(self):
         """A door block in every doorway drawn as a door, and none in one drawn as an open way."""
@@ -415,7 +419,7 @@ class Ship:
         for l in self.m.lamps:
             tail = ''; level = l['level']
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
-            if step: tail = f"light={self.cat['light']['glow']}:steady:0.5:0:{step}"
+            if step or l.get('glow'): tail = f"light={l.get('glow') or self.cat['light']['glow']}:steady:0.5:0" + (f":{step}" if step else '')
             self.put(self.game(l['c']), 'light', turn=self.turner.hung((0, -1, 0)), src='lamp', tail=tail, cell=tuple(l['c']))
 
     # ---- paint
@@ -610,6 +614,7 @@ class Ship:
         head = re.findall(r'Line\("(# .*?)"\);', src)                         # the game's own first lines, so its save of this file is this file
         out = list(head)
         out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', '']
+        if self.m.dress: self.m.dress.lines(self)                               # (their paints are named with the rest)
         out += [self.paints[k] for k in self.paints] + ['']
         i = 0
         while i < len(order):
@@ -619,6 +624,7 @@ class Ship:
         for a, e, tier in self.fields:
             r = [f'{min(a[k], e[k])}' if a[k] == e[k] else f'{min(a[k], e[k])}..{max(a[k], e[k])}' for k in range(3)]
             out.append(f"field {' '.join(r)} {tier}")
+        if self.m.dress: out += self.m.dress.lines(self)
         return '\n'.join(out) + '\n'
 
 
@@ -630,13 +636,15 @@ def told(s):
     blocks = float((np.array(PL.W)[m.P] * V * m.body).sum()); dev = sum(cat[d['id']].get('mass', 0) for d in m.s.dev)
     # the ramp and the doors, which its sums leave out: half a block for each column's slope pair
     more = sum(cat[b['type']].get('mass', 0) for b in s.blocks.values() if b['src'] == 'door') + sum(np.array(PL.W)[OUTER] * {'slope-2-high': .75, 'slope-2-low': .25}.get(b['form'], 1) for b in s.blocks.values() if b['src'] == 'ramp')
+    if m.dress: more += sum(np.array(PL.W)[1] * dress.VOL[q['form']] for r in m.dress.rooms for q in r.shape)
     empty = blocks + dev + more; hold = sum(cat[d['id']].get('storage', 0) for d in m.s.dev if d['id'].startswith('container')); craft = 45
     up = sum(cat[d['id']]['thrust'] for d in m.s.dev if d['id'].startswith('thruster') and d['face'] == 'y-'); q = plan.sheet(m.s, 0); full = empty + craft + hold * .001
     fig = dict(empty=round(empty, 1), craft=craft, full=round(full, 1), liftEmpty=round(up / empty / 9.81, 3), liftFull=round(up / full / 9.81, 3), cargo=hold, powerMW=round(q['genMW'], 2), bankMW=round(q['bank'], 2))
     box = lambda b: [b[0], b[1] - 1, b[2], b[3] - 1, s.core[4] - b[5] + 1, s.core[4] - b[4]]
     rooms = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
+    views = ',\n'.join('    ' + json.dumps(dict(name=r.name, stand=[c[0], c[1], s.core[4] - c[2]], look=[round(float(v), 2) for v in (p[0] - .5, p[1] - .5, s.core[4] + .5 - p[2])])) for r in (m.dress.rooms if m.dress else []) for c, p in r.view)   # where each room's picture is taken from
     parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + rooms + '\n  ]\n}\n'
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + rooms + '\n  ],\n' + f'  "decos": {len(m.dress.decos) if m.dress else 0},\n  "views": [\n' + views + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.
