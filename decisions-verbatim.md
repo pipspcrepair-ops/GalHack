@@ -829,3 +829,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), on the wide frigate: "Do we have room for mining lasers salvage lasers?", then, told a T3 looks to fit in the port nose and its draw wasn't checked: "Yes, put the large laser in the left nose. Don't worry about power draw."
 - To Planning (23 Dec), on the wide frigate's mining laser: "It's fine, if the laser slots in there so that it's rear boxes are enclosed, I'm happy. It can the immediately continue with interior furnishings"
 - To Planning (23 Dec), on the wide frigate's mining laser: "I would, however like to use the alt styling for the mining laser, the salvage lasers look"
+- To Planning (23 Dec), shown the T2, the T3 and the salvage laser side by side: "The salvage lasers looks way cooler than the shitty t3!!!"
