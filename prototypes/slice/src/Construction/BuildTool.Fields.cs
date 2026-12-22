@@ -112,7 +112,7 @@ public sealed partial class BuildTool
     }
 
     /// <summary>Why a field drawn here can't go, or null: its size, its cells, its far corner, then each emitter as any block.</summary>
-    string FieldProblem(Vessel v, ForceField f, Int3 far)
+    string FieldProblem(Vessel v, ForceField f, Int3 far, Func<int, Block> emitter = null)
     {
         var rules = FieldRules;
         FieldError e = f.Check(v.Structure, far, rules.MinSide, rules.MaxSide);
@@ -124,7 +124,7 @@ public sealed partial class BuildTool
             _ => "FAR CORNER · NOTHING TO TOUCH",
         };
         for (int i = 0; i < 4; i++)
-            if (Problem(v, f.Corner(i), EmitterAt(v.Structure, f, i)) is string why) return $"CORNER · {why}";
+            if (Problem(v, f.Corner(i), emitter?.Invoke(i) ?? EmitterAt(v.Structure, f, i)) is string why) return $"CORNER · {why}";
         return null;
     }
 
@@ -159,34 +159,26 @@ public sealed partial class BuildTool
         _ghosts.HideOutline();
     }
 
-    /// <summary>The field goes down: an emitter in each corner, the field at its tier's full strength, one component used (already taken).</summary>
-    void PlaceField(Vessel v, ForceField f)
+    /// <summary>The field goes down: an emitter in each corner (the style picked, or a blueprint's own), the field at its tier's full strength, what it took (already taken) counted.</summary>
+    void PlaceField(Vessel v, ForceField f, Func<int, Block> emitter = null, Bill took = null)
     {
         Structure s = v.Structure;
         for (int i = 0; i < 4; i++)
         {
-            Building.Place(s, f.Corner(i), EmitterAt(s, f, i), Claim.Sleepers);
+            Building.Place(s, f.Corner(i), emitter?.Invoke(i) ?? EmitterAt(s, f, i), Claim.Sleepers);
             if (v.IsBase) v.ClearGround(f.Corner(i));
         }
         f.Strength = FieldRules.TierOf(f.Tier)?.Strength ?? 0f;
         s.Fields.Add(f);
-        v.ApplyEdits();
-        Count(Bill.Of((f.Tier, 1)));
+        Changed(v);
+        _planDirty |= v == Underway;
+        Count(took ?? Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
         BlockPlaced?.Invoke(v, XpOf(s, EmitterAt(s, f, 0)) * 4);
     }
 
     static N.Vector3 Middle(Structure s, ForceField f) => (f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * s.Grid.CellSize;
-
-    /// <summary>The placed field an emitter at this cell belongs to, or null.</summary>
-    static ForceField FieldOf(Structure s, Int3 cell)
-    {
-        foreach (ForceField f in s.Fields)
-            for (int i = 0; i < 4; i++)
-                if (f.Corner(i) == cell) return f;
-        return null;
-    }
 
     /// <summary>Takes a field down whole, as a block is: its emitters (any plating back by their share) and its one component (off no core of ours, what that is made of), home the way a block's item goes.</summary>
     void TakeDown(Vessel v, ForceField f)
