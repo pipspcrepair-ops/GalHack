@@ -22,6 +22,7 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
   - **Style:** DESIGN's chunky, asymmetric Foss-style hulls, heavy industrial detail, oversized engines and bold livery.
   - **Form first:** shaped blocks, never a plain box.
 - **Two owner gates:**
+  - 2D floor plans, every deck and a side cut, before anything in 3D (owner, 22 Dec);
   - greyed silhouettes, before any detail;
   - a detail and livery sheet, before the merge.
 - **Complete as it stands** (owner, 14 Dec: "agreed, but the ships should still look complete." "look and feel complete"). There is room to add a device, a bigger thruster or another turret without tearing the craft apart. Every craft still looks and feels finished.
