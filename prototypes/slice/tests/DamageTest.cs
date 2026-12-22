@@ -183,11 +183,12 @@ public partial class DamageTest : Node
         Structure s = Zone.Data.Blueprint("starter.gbp");
         s.Name = "Crasher";
         Playthrough.Clearing(Zone, Spot(30f, 0f).ToGodot(), 12f); // vessels collide with trunks and crowns: a crown would catch it
-        // Low over the ground: the Skiff's flight assist brakes at over 100 m/s² on its 1 m grid thrusters, and from higher it sets down gently.
+        // STAGING: its power off, so nothing brakes it: left alone with power, a craft slows to a stop (owner, 22 Dec).
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), Spot(30f, 5f), 0f, landed: false);
         var (min, max) = s.Bounds();
         int total = s.Count;
         float hp0 = s.Blocks().Sum(b => b.block.Hp);
+        v.PowerOn = false;
         v.Body.Velocity = new N.Vector3(0f, -60f, 0f);
         _impacts.Clear();
         ImpactInfo hit = null;
