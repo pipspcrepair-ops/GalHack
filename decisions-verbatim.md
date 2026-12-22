@@ -767,3 +767,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, told that meant a damage-per-second range per tech band (low, mid, high), with the artillery to come down or move up (21 Dec): "Eh, I don't think this is a good way to balance weapons. Look, we need some form of progression, but also each weapons should serve a niche role with their own gimmick."
 - On the fried bubble's flash (21 Dec, sent the built sheet and asked whether the solid white should be see-through with a rim, or break into shards): "It would be good if it broke into shards"
 - On the shards sheet (21 Dec, shot down, touching and switched off, asked whether they look right to merge): "Merge them"
+- **The daylight look** (22 Dec, shown main, the version with lanes and the adjusted one): "Yes, use the new daylight"
