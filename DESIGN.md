@@ -941,7 +941,7 @@ Ships and structures are built from blocks and components: blocks form the hull 
 | Combat steel | 632 | 356 kg | High-tier unlock | Warship armor |
 | Charged combat armor | 632 plus a shield bonus | 356 kg | Upgrade using echo shards from alien ruins | Endgame armor that strengthens shields |
 | Precursor alloy | About 870 | Heavy | Salvage only, from alien structures; can't be crafted | Prize armor; mildly radioactive |
-| Windows | T0 clear polymer, then transparent platings, glass first (owner, 12 Nov) | Light | T0 free; each plating is its own unlock | Visibility; weak points |
+| Windows | T0 clear polymer, then transparent platings, glass first (owner, 12 Nov) | Light | T0 free; each plating is its own unlock | Visibility; weak points. One sheet of glass a window with no joins, in a modelled frame round its whole edge, in three styles: slim, splayed and rounded, rounded the default (owner, 22 Dec) |
 
 Precursor alloy and charged armor tie top-tier building to discovery: the best armor's branch opens only once a sleeper holds a find from an alien site.
 
