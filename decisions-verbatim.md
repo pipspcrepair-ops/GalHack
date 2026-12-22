@@ -826,3 +826,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), told that size is on disk, not in memory: "I know dude, but this has to run over multiplayer! This sort of bloat is unacceptable"
 - To Planning (23 Dec), after the size of saved ships ("days" read by Planning as "data"): "I hope the other agents are doing a better job of compacting days or we're so fucked when it comes to co op"
 - To Planning (23 Dec), shown the frigate's two slimmer hulls, A (moderate) and B (lean): "Go with the moderate hull"
+- To Planning (23 Dec), on the wide frigate: "Do we have room for mining lasers salvage lasers?", then, told a T3 looks to fit in the port nose and its draw wasn't checked: "Yes, put the large laser in the left nose. Don't worry about power draw."
