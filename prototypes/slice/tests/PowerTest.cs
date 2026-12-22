@@ -406,7 +406,7 @@ public partial class PowerTest : Node
             yield return 0;
         }
         foreach (int x in Average(v, 30, d => climbing = d)) yield return x;
-        if (Height(v) < ground + 1f) GD.Print($"      it never left the ground: seated {_game.Survivor.Seated != null}, frozen {v.Controller.Frozen}, console {v.Controller.ConsoleMessage ?? "nothing"}, powered {v.Powered}, lacks {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
+        if (Height(v) < ground + 1f) GD.Print($"      it never left the ground: seated {_game.Survivor.Seated != null}, frozen {v.Controller.Frozen}, console {(v.Controller.ConsoleMessageAge < 4f ? v.Controller.ConsoleMessage : null) ?? "nothing"} (as long as the screen shows it), powered {v.Powered}, lacks {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
         c.Hold(Key.Space, false);
         for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
         foreach (int x in _drive.Wait(60)) yield return x;
