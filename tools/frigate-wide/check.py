@@ -37,7 +37,7 @@ def read(path):
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-10m')
+    a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-A')
     a.add_argument('--file', default=os.path.join(X.REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp')); a = a.parse_args()
     a.file = os.path.abspath(a.file)
     head, paints, blocks, fields = read(a.file)
@@ -112,7 +112,7 @@ def main():
     nav = {tuple(b['box'][::2]): b['light'] for b in dev if b['light'] and tuple(b['box'][::2]) not in {tuple(l['c']) for l in m.lamps}}; row('the navigation lamps\' colours', nav == {tuple(c): f"{h[1:]}:steady:0.5:0" for c, h in s.nav}, str(len(nav)))
     shut = [take(b['type'], b['box']) for b in list(left) if b['type'].startswith('door-')]
     way = {tuple(d['b']) for d in s.doors}
-    row('every door fills a drawn doorway', all(b['box'] in way for b in shut), f'{len(shut)} doors in {len(way)} doorways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
+    want = {tuple(d['b']) for d in s.doors if d['shut']}; row('a door in every doorway drawn as one, none in an open way', {b['box'] for b in shut} == want and len(shut) == len(want), f'{len(shut)} doors, {len(way) - len(want)} open ways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
 
     # 3. it holds together: a face with area on both sides, a device only by the sides it takes hold with (Building.Refusals)
     def grips(b, c, w):
@@ -228,11 +228,11 @@ def main():
         # the walls: read each row from the left, as whoever stands before it does
         wall = {k: v for k, v in marks.items() if k[1] != '+y'}; left_ = dict(wall); seen_, lost = 0, []
         def at(w, i, y): n = w['n']; return (w['c'][0] - n[1] * i, y, w['c'][1] + n[0] * i), X.closest(np.array((n[0], 0, n[1])) * X.FLIP)
-        def find(w, want, rows):
+        def find(w, want, rows, on=True):
             for y in rows:
                 for i in range(-len(want), len(want)):
                     ks = [at(w, i + j, y) for j in range(len(want))]
-                    if all(left_.get(k) == v for k, v in zip(ks, want)) and any(k[0][::2] == tuple(w['c']) for k in ks): return ks
+                    if all(left_.get(k) == v for k, v in zip(ks, want)) and (not on or any(k[0][::2] == tuple(w['c']) for k in ks)): return ks
         for t in m.sig.tiles:
             fy = m.sig.fy[t['deck']]; want = t['sym'] or [f"count_{t['num']}"] if t['sym'] or t['num'] else [{1: 'cobalt', 2: 'yellow', 3: 'white'}[t['deck']] + (f"_up{t['mark']}" if t['mark'] else '_main')]
             ks = find(t, want, range(fy + 1, fy + 4)) or [k for j in range(3) for k in (find(t, [v], [fy + j + 1]) for v in want) if k for k in k]
@@ -240,8 +240,8 @@ def main():
             seen_ += len(ks) == len(want); lost += [] if len(ks) == len(want) else [(t['of'], t['deck'], len(want) - len(ks))]
         WAY_ = {0: 'arrow:270', 90: 'arrow', -90: 'arrow:180', 180: 'arrow:90'}; shown = []
         for w in m.sig.shows:
-            fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + list(q), range(fy + 1, fy + 6)) for a, q in w['groups']]
-            if all(got) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
+            fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + list(q), range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, and one of them crosses the wall's own block)
+            if all(got) and len({g[0][0][::2] for g in got}) == 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
         blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
         row('every wall sign one of the drawing\'s, on its wall, none behind a door or a device', not left_ and not blind, f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
         stores = {t['of'] for t in m.sig.tiles} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', len(stores) == 4 and 'ready_room' in wall.values(), str(sorted(stores)))

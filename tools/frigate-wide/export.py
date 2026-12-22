@@ -1,6 +1,6 @@
 """Writes the open bay frigate's blueprint from its drawn model (T7.39, queue item 8).
 
-    python tools/frigate-wide/export.py --model "F:/Galhack test/frigate/scripts-10m" [--out file.gbp] [--signs] [--levels]
+    python tools/frigate-wide/export.py --model "F:/Galhack test/frigate/scripts-A" [--out file.gbp] [--signs] [--levels]
 
 The model is the designer's own scripts: the hull form (wideform, form), the plan (frigates), the plating (plating), the paint
 (livery, livery_in) and the lamps (lights). Nothing of the ship is typed in here: no height, count, cell or colour. A change to the
@@ -202,7 +202,7 @@ class Turner:
 
     def room(self, d):
         c = tuple(d['b'][::2])
-        return next((r for r in self.s.rooms if inside(r['b'], c)), None)
+        return next((r for r in sorted(self.s.rooms, key=lambda r: r['kind'] == 'bay') if inside(r['b'], c)), None)      # (the lift's shaft stands in the bay)
 
     def before(self, d, way):
         """The cells right in front of a device's drawn box, a way in the model."""
@@ -254,11 +254,14 @@ class Turner:
             if not got: raise SystemExit(f"{i} {d['b']}: can't stand in its drawn box looking {d['face']}")
             return got[0]
         if f == 'ladder':
-            r = self.room(d)
-            for w in ((0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0)):
-                on, off = tuple(np.array(c) - w), tuple(np.array(c) + w)
-                if self.solid(on, w) and inside((*r['b'][:2], -99, 99, *r['b'][4:]), off) and off not in self.taken:
-                    say('a ladder hangs on the shaft wall that leaves the free floor before it'); return self.hung(g(w))
+            # one wall for the whole ladder: flat behind every rung of it, before it the free floor, or else the lift beside it
+            r = self.room(d); rungs = [tuple(k['b'][::2]) for k in self.s.dev if k['id'] == i and k['b'][0] == c[0] and k['b'][4] == c[2]]
+            for lift in (False, True):
+                for w in ((0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0)):
+                    off = tuple(np.array(c) + w); by = self.taken.get(off)
+                    if not all(self.solid(tuple(np.array(k) - w), w) for k in rungs) or not inside((*r['b'][:2], -99, 99, *r['b'][4:]), off): continue
+                    if by is None or lift and by['id'] == 'grav-lift':
+                        say('a ladder hangs on the one shaft wall that is flat all the way up' + (', beside the lift' if by else '')); return self.hung(g(w))
             raise SystemExit(f'ladder {c}: no wall')
         bow = [n for n in self.fits(d, UP, (0, 0, -1))]
         r = self.room(d)
@@ -378,30 +381,22 @@ class Ship:
             self.put(anchor(self.cat[i], turn, self.low(d['b'])), i, form, turn, 'device', tail, cell=c)
 
     def doors(self):
-        """A door block in every doorway one fits; the grav shaft's own mouths stay open, and so does a doorway no door is made for."""
+        """A door block in every doorway drawn as a door, and none in one drawn as an open way."""
         have = {}
         for i, t in self.cat.items():
             if t.get('function') == 'door' and i.startswith('door-plain'): have[tuple(t['size'][:2])] = i
         self.open = []
-        shaft = [r['b'] for r in self.m.s.rooms if r['kind'] == 'shaft']
         for d in self.m.s.doors:
             b = d['b']; along = 0 if self.through(b) else 2
             w, h = (b[5] - b[4], b[3] - b[2]) if along == 0 else (b[1] - b[0], b[3] - b[2])
             deep = b[1] - b[0] if along == 0 else b[5] - b[4]
-            grown = (b[0] - 1, b[1] + 1, b[2], b[3], b[4] - 1, b[5] + 1)
-            mouth = any(all(grown[2 * k] < q[2 * k + 1] and q[2 * k] < grown[2 * k + 1] for k in range(3)) and self.touch(b, q) for q in shaft)
+            if not d['shut']: self.open.append((d['deck'], b, d['why'])); continue
             i = have.get((w, h))
-            if mouth or not i or deep != 1: self.open.append((d['deck'], b, 'the shaft\'s mouth' if mouth else f'no {w} by {h} door')); continue
+            if not i or deep != 1: raise SystemExit(f"doorway {b} is drawn as a door ({d['why']}), and no door is {w} by {h} and a block deep")
             turn = next(n for n, q in TURNS if tuple(q[:, 1]) == (0, 1, 0) and abs(q[along, 2]) == 1)
             self.put(anchor(self.cat[i], turn, self.low(b)), i, turn=turn, src='door', cell=(b[0], b[2], b[4]))
-        for w in sorted({o[2] for o in self.open}): CHOICES.append((f'an open doorway, no door: {w}', 'door', [o[:2] for o in self.open if o[2] == w]))
-        CHOICES.append(('every other drawn doorway has a door, shut', 'door', len(self.m.s.doors) - len(self.open)))
-
-    @staticmethod
-    def touch(b, q):
-        """Two boxes share a side (not only an edge)."""
-        gap = [max(b[2 * k], q[2 * k]) - min(b[2 * k + 1], q[2 * k + 1]) for k in range(3)]
-        return sum(g == 0 for g in gap) == 1 and all(g <= 0 for g in gap)
+        for w in sorted({o[2] for o in self.open}): CHOICES.append((f'an open way, no door: {w}', 'door', [o[:2] for o in self.open if o[2] == w]))
+        CHOICES.append(('every doorway drawn as a door has one, shut', 'door', len(self.m.s.doors) - len(self.open)))
 
     def through(self, b):
         """The doorway is walked through along x."""
@@ -415,10 +410,10 @@ class Ship:
         src = open(os.path.join(REPO, 'prototypes/building/src/Structures/LightSettings.cs'), encoding='utf-8-sig').read()
         have = re.search(r'LevelNames = \{(.*?)\}', src); have = re.findall(r'"(\w+)"', have.group(1)) if have else []
         if self.levels and not have: raise SystemExit('lamp levels: not on this tree yet (proto/daylit)')
-        flood = [l['c'] for l in self.m.lamps if l['level'] == 'FLOOD']
-        if flood: CHOICES.append(('lamps drawn at FLOOD, a step the game hasn\'t got (asked of PLANNING), are BRIGHT' + ('' if self.levels else ' once levels are on'), 'light', len(flood)))
+        top = [l['c'] for l in self.m.lamps if l['level'] == 'MAX']               # the step over BRIGHT, on proto/ship-lights: a tree without it reads the same number as BRIGHT
+        if self.levels and 'MAX' not in have: have.append('MAX'); NOTES.append(f'WAITING: {len(top)} lamps at the MAX step, which this tree has not got: it shows them at BRIGHT until proto/ship-lights is on main')
         for l in self.m.lamps:
-            tail = ''; level = 'BRIGHT' if l['level'] == 'FLOOD' and 'FLOOD' not in have else l['level']
+            tail = ''; level = l['level']
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
             if step: tail = f"light={self.cat['light']['glow']}:steady:0.5:0:{step}"
             self.put(self.game(l['c']), 'light', turn=self.turner.hung((0, -1, 0)), src='lamp', tail=tail, cell=tuple(l['c']))
@@ -472,9 +467,10 @@ class Ship:
         for q in self.m.s.rooms + self.m.s.doors:
             b, top = q['b'], self.cut[q['deck']]
             for c in cells(b):
+                if self.m.has(self.m.body, c): continue                                          # (a tower or a bank standing in the room)
                 for f, v in VEC.items():
                     v = tuple(np.array(v) * FLIP); w = tuple(np.array(c) + v)                  # the block on that side, painted on the face looking back
-                    if inside(b, w) or not usable(w): continue
+                    if inside(b, w) and not self.m.has(self.m.body, w) or not usable(w): continue
                     face = FACES[FACES.index(f) ^ 1]
                     if (w, face) in out or f == '-y': continue
                     below = out.get(((w[0], top, w[2]), face)) if f != '+y' and w[1] > top else None
@@ -648,7 +644,7 @@ ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument('--model', default='F:/Galhack test/frigate/scripts-10m')
+    a.add_argument('--model', default='F:/Galhack test/frigate/scripts-A')
     a.add_argument('--out', default=os.path.join(REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp'))
     a.add_argument('--signs', action='store_true', help='the signs and floor lines')
     a.add_argument('--levels', action='store_true', help='each lamp at its drawn brightness')
