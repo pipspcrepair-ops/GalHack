@@ -36,9 +36,9 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
         ? new(exact, double.Parse(colours, CultureInfo.InvariantCulture), double.Parse(forms, CultureInfo.InvariantCulture)) : throw new FormatException($"no fingerprint: '{s}'");
 
     /// <summary>The signs a face can show, by their numbers: the stencils' names and masks, and the names of the pictures the blocks' material holds.</summary>
-    public sealed record SignLists(IReadOnlyList<string> Stencils, IReadOnlyList<Image> Masks, IReadOnlyList<string> Pictures)
+    public sealed record SignLists(IReadOnlyList<string> Stencils, IReadOnlyList<Image> Masks, IReadOnlyList<string> Pictures, Func<string, Image> Drawing)
     {
-        public static SignLists OfTheGame() => new(GalHack.Structures.Stencils.Names, SignSet.MaskPictures(GalHack.Structures.Stencils.Names.Count), Sign.Named);
+        public static SignLists OfTheGame() => new(GalHack.Structures.Stencils.Names, SignSet.MaskPictures(GalHack.Structures.Stencils.Names.Count), Sign.Named, SignSet.Picture);
     }
 
     /// <summary>Is this the material the blocks are drawn with? Only its faces hold paint, and a sign's number, in their second set of places (others hold what they like there: a prop's boards, how big each is).</summary>
@@ -241,7 +241,7 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 {
                     Known(accent, _lists.Pictures, "sign");
                     paint[i] = new Vector2(0f, flags);
-                    shown = PictureOf("sign " + _lists.Pictures[(int)accent], () => SignSet.Picture(_lists.Pictures[(int)accent]));
+                    shown = PictureOf("sign " + _lists.Pictures[(int)accent], () => _lists.Drawing(_lists.Pictures[(int)accent]));
                 }
                 if (shown == last) continue;
                 into.Add((long)i);

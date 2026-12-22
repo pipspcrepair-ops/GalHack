@@ -54,7 +54,7 @@ public partial class PicturesTest : Node
             {
                 IReadOnlyList<string> names = stencil ? set.Stencils : set.Pictures;
                 if (n < 0 || n >= names.Count) throw new InvalidOperationException($"{p.Name} shows {(stencil ? "stencil" : "sign")} {n}, and there are {names.Count} ({GalHack.Structures.Sign.Named.Length} signs now)");
-                shown.Add(names[n]);
+                shown.Add((stencil ? "stencil " : "sign ") + names[n]); // (one name may be both)
                 return n;
             });
             if (shown.Count > 0) signed.Add((p.Name, look, shown));
@@ -65,17 +65,28 @@ public partial class PicturesTest : Node
 
         // One of the signs shown is drawn anew: the pictures it is in are stale, and only they.
         Random rng = GalHack.Testing.Rolls.From(WorldChoice.Tested.Seed);
-        string[] stencils = signed.SelectMany(s => s.Shown).Where(set.Stencils.Contains).Distinct().Order(StringComparer.Ordinal).ToArray();
-        string drawn = stencils.Length == 0 ? null : stencils[rng.Next(stencils.Length)];
         Image other = Image.CreateEmpty(128, 128, true, Image.Format.R8);
-        var redrawn = new PicturePrint.Reader(set with { Masks = set.Masks.Select((m, i) => set.Stencils[i] == drawn ? other : m).ToArray() });
-        List<string> wrong = signed.Where(s => redrawn.Of(s.Look).Matches(was[s.Name]) == s.Shown.Contains(drawn)).Select(s => s.Name).ToList();
-        Check(drawn != null && wrong.Count == 0, $"a sign drawn anew makes the pictures it is in stale and no other ({drawn}, in {signed.Count(s => s.Shown.Contains(drawn))} of {signed.Count} pictures with signs){Said(wrong)}");
+        List<string> wrong = null;
+        foreach (string kind in new[] { "stencil ", "sign " }) // (a mask printed on a block's face, a picture on a sign of its own)
+        {
+            string[] of = signed.SelectMany(s => s.Shown).Where(n => n.StartsWith(kind, StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal).ToArray();
+            GD.Print($"  ({of.Length} shown of kind {kind.Trim()}: {string.Join(", ", of)})");
+            if (of.Length == 0) continue;
+            string drawn = of[rng.Next(of.Length)];
+            var redrawn = new PicturePrint.Reader(set with
+            {
+                Masks = set.Masks.Select((m, i) => "stencil " + set.Stencils[i] == drawn ? other : m).ToArray(),
+                Drawing = name => "sign " + name == drawn ? other : set.Drawing(name),
+            });
+            wrong = signed.Where(s => redrawn.Of(s.Look).Matches(was[s.Name]) == s.Shown.Contains(drawn)).Select(s => s.Name).ToList();
+            Check(wrong.Count == 0, $"a sign drawn anew makes the pictures it is in stale and no other ({drawn}, in {signed.Count(s => s.Shown.Contains(drawn))} of {signed.Count} pictures with signs){Said(wrong)}");
+        }
+        Check(wrong != null, "the pictures show signs at all");
 
         // A sign joins before all the rest, in both lists: every other's number moves up by one, and each picture is as it was.
-        var joined = new PicturePrint.Reader(new(set.Stencils.Prepend("a_new_sign").ToArray(), set.Masks.Prepend(other).ToArray(), set.Pictures.Prepend("a_new_sign").ToArray()));
+        var joined = new PicturePrint.Reader(new(set.Stencils.Prepend("a_new_sign").ToArray(), set.Masks.Prepend(other).ToArray(), set.Pictures.Prepend("a_new_sign").ToArray(), name => name == "a_new_sign" ? other : set.Drawing(name)));
         foreach (var s in signed) Renumber(s.Look, (_, n) => n + 1);
-        wrong = signed.Where(s => !joined.Of(s.Look).Matches(was[s.Name])).Select(s => s.Name).ToList();
+        wrong = signed.Select(s => (s.Name, Now: joined.Of(s.Look))).Where(s => !s.Now.Matches(was[s.Name])).Select(s => $"{s.Name} ({was[s.Name]}, {s.Now} now)").ToList();
         Check(signed.Count > 0 && wrong.Count == 0, $"a sign that joins the set makes no picture of another stale, though every number moves ({signed.Count} pictures with signs){Said(wrong)}");
         foreach (var s in signed) s.Look.Free();
     }
@@ -84,7 +95,9 @@ public partial class PicturesTest : Node
     static void Renumber(Node n, Func<bool, int, int> to)
     {
         foreach (Node c in n.GetChildren()) Renumber(c, to);
-        if (n is not MeshInstance3D { Mesh: ArrayMesh mesh } shown) return;
+        if (n is not MeshInstance3D { Mesh: ArrayMesh now } shown) return;
+        // (Always from the mesh as it was built: the engine stores a normal in steps, so one read back and stored twice may be a step off.)
+        ArrayMesh mesh = AsBuilt.TryGetValue(shown, out ArrayMesh first) ? first : AsBuilt[shown] = now;
         var made = new ArrayMesh();
         bool any = false;
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
@@ -113,6 +126,8 @@ public partial class PicturesTest : Node
         }
         if (any) shown.Mesh = made;
     }
+
+    static readonly Dictionary<MeshInstance3D, ArrayMesh> AsBuilt = new();
 
     static string Said(List<string> wrong) =>
         wrong.Count == 0 ? "" : $": {wrong.Count} wrong, run {PictureStudio.Command} and commit what it changes: {string.Join("; ", wrong.Take(12))}{(wrong.Count > 12 ? "; ..." : "")}";
