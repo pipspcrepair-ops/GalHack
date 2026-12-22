@@ -24,7 +24,7 @@ class Room:
     def F(self, id_, x, y, z, face=None, coat=None): self.fit.append(dict(id=id_, at=(x, y, z), face=face, coat=coat))
     def D(self, id_, x, y, z, on='y+', front='z+', coat=None): self.deco.append(dict(id=id_, at=(x, y, z), on=on, front=front, coat=coat))
     def S(self, shape, c, coat, fills=None, ends=None): self.shape.append(dict(form=shape, c=tuple(c), coat=coat, fills=fills, ends=ends))
-    def lamp(self, c, glow=None, level=None, new=False): self.light.append(dict(c=tuple(c), glow=glow, level=level, new=new))
+    def lamp(self, c, glow=None, level=None, new=False, on=None): self.light.append(dict(c=tuple(c), glow=glow, level=level, new=new, on=on))      # on: a small caged one on a wall, by the way it faces
 
     def swap(self, old, x, y, z): self.gone.append((old, (x, y, z)))        # a drawn piece another takes the place of
 
@@ -79,38 +79,49 @@ def rooms(LV, box):
     r.F('screen', 6, 14, 34, 'x+'); r.F('cabinet', 6, 13, 33, 'x+'); r.F('cabinet', 6, 13, 35, 'x+')                                    # the ship's state, across from the ready room's door
     r.D('junction-box', 6, 14, 32, 'x+'); r.F('bin', 6, 13, 38); r.see(7, 13, 26, (7.5, 14.2, 39))
 
-    # The bridge. Focus: the pilot's chair under its own warm lamp, before the long window.
+    # The bridge. Focus: the pilot's chair under its own warm lamp, before the long window. One crew: a gunner at each shoulder, the chart at their backs.
     r = Room('Bridge'); out.append(r)
-    for z in (45, 49): r.beam('x', 3, 15, z, 15, 1, RIB)
-    r.F('console', 6, 13, 49, 'z-'); r.F('console', 10, 13, 49, 'z-')                                                                  # each gunner's own
-    for x in (6, 9): r.F('cabinet', x, 13, 44, 'z+'); r.F('screen', x, 14, 44, 'z+')                                                   # a screen over a cabinet each side of the door
-    r.D('junction-box', 12, 14, 44, 'z+'); r.F('planter', 4, 13, 49)
+    r.beam('x', 3, 15, 45, 15, 1, RIB); r.beam('x', 3, 15, 49, 15, -1, RIB)
+    for x in (4, 5, 6, 10, 11, 12): r.D('junction-box', x, 15, 48, 'z-')                                                               # breaker panels on the window beam, behind the pilot's eye
+    for old, x in ((6, 7), (10, 9)): r.swap('seat', old, 13, 48); r.F('seat', x, 13, 48)                                               # the gunners at the pilot's shoulders
+    for x in range(6, 11): r.F('console', x, 13, 49, 'z-')                                                                              # one bank before all three
+    r.swap('desk-2x1x1', 4, 13, 45); r.F('holo-table', 4, 13, 44)                                              # the chart table, clear of the way in from the door
+    for x in range(9, 13): r.F('screen', x, 14, 44, 'z+')                                                                              # a bank across the door from the chart, the fourth seat and its desk a step forward to leave it room
+    r.swap('desk-2x1x1', 12, 13, 45); r.swap('seat', 11, 13, 45); r.F('desk-2x1x1', 12, 13, 46, 'x-'); r.F('seat', 11, 13, 47)
+    r.F('cabinet', 9, 13, 44, 'z+')
+    r.F('planter', 4, 13, 49)
     r.lamp((8, 15, 47), WARM, 'HIGH', new=True); r.see(8, 13, 44, (9, 14, 51))
 
     # The mess. Focus: the table under the warmest light aboard. The galley's water main runs over it to the washroom.
     r = Room('Mess'); out.append(r)
     r.pipe([(-1, 8, 13), (-1, 9, 13), *[(x, 9, 13) for x in range(0, 11)]], WATER, STEEL, 'y-', 'x+', bracket=((4, 9, 13), (8, 9, 13)))
-    r.beam('x', 2, 11, 16, 9, 1, RIB)
-    for x in (4, 8): r.beam('z', 14, 16, x, 9, 1, RIB)
-    r.F('counter-1x1x1', 2, 7, 13, 'z+'); r.F('bin', 4, 7, 13); r.F('planter', 7, 7, 13)                                               # a sideboard by the galley; green at the table's end
-    for x, z in itertools.product((8, 9), (14, 15)): r.F('rug', x, 7, z, coat=plain(LV.ORANGE))
+    for x in (4, 8): r.beam('z', 14, 17, x, 9, 1, RIB)
+    r.F('counter-1x1x1', 2, 7, 13, 'z+'); r.F('planter', 4, 7, 13)                                                                     # a sideboard by the galley, green at the table's end
+    r.D('notice-board', 7, 7, 13)                                                                                                     # the back wall, seen from the door: papers with no writing
+    for x, z in itertools.product((8, 9), (14, 15)): r.F('rug', x, 7, z)
     for c in ((6, 9, 14), (6, 9, 15)): r.lamp(c, WARM, 'HIGH')
     r.see(6, 7, 18, (6.5, 8.1, 13)); r.see(1, 7, 14, (9, 8, 14.6))
 
-    # The washroom, only its water: the same main comes through the wall and down to the first basin.
+    # The washroom. From its door: the shower's open front on one hand, the toilets on the other, the basins ahead under the water main.
     r = Room('Washroom'); out.append(r)
-    r.pipe([(12, 9, 13), (13, 9, 13), (13, 8, 13)], WATER, STEEL, 'x-', 'y-'); r.see(13, 7, 16, (14.4, 8, 13))
+    for id_, x, z in (('shower', 15, 15), ('toilet', 12, 16), ('toilet', 14, 16), ('sink', 13, 13), ('sink', 14, 13), ('cabinet', 12, 13), ('cabinet', 15, 13), ('cabinet', 16, 13)): r.swap(id_, x, 7, z)
+    r.F('shower', 15, 7, 15, 'x-'); r.F('toilet', 12, 7, 15, 'x+'); r.F('toilet', 12, 7, 16, 'x+')
+    for x in (13, 14, 15): r.F('basin', x, 7, 13, 'z+')
+    for x in (12, 16): r.F('locker', x, 7, 13, 'z+')                                                                                   # towels; and nobody stands where the lift thruster reaches
+    r.pipe([(x, 9, 13) for x in range(12, 17)], WATER, STEEL, 'x-', 'x+', bracket=((14, 9, 13),)); r.see(13, 7, 16, (14.0, 7.9, 13))
 
-    # The four cabins: one kit, four people. Focus: the bed under its low slope and its own small lamp.
-    for i, (colour, own) in enumerate(((LV.BLUE, 'planter'), (LV.ORANGE, 'chest'), (LV.TEAL, 'cabinet'), (LV.RED, 'armchair'))):
-        r = Room(f'Cabin {i + 1}'); out.append(r); z = box(r.name)[4]
-        r.eave([(26, 9, z + k) for k in range(4)], 'x+', plain(LV.BONE)); r.eave([(24, 9, z + k) for k in range(4)], 'x-', plain(LV.BONE))
-        for k in (1, 2): r.F('rug', 25, 7, z + k, coat=plain(colour))
-        r.swap('table-1x1x1', 25, 7, z)                                                                                                # the loose table by the bed makes way for the sleeper's own piece
-        r.swap('shelf', 24, 7, z + 3)                                                                                                  # nor the tall shelf that hid the desk from the door: the locker and the own piece hold enough, and half the floor is bare
-        if own == 'armchair': r.D(own, 25, 7, z, coat=plain(colour))
-        else: r.F(own, 25, 7, z, 'z+' if own == 'cabinet' else None)
-        r.D('bulkhead-lamp', 26, 8, z, 'z+')
+    # The four cabins: one kit, four people. Focus: the bed under its accent slope and its own warm lamp. Each has its colour, and something over the desk on its long wall.
+    for i, (colour, own, over) in enumerate(((LV.BLUE, 'planter', 'shelf'), (LV.ORANGE, 'chest', 'screen'), (LV.YELLOW, 'armchair', 'shelf'), (LV.RED, 'shelf', 'screen'))):
+        r = Room(f'Cabin {i + 1}'); out.append(r); z = box(r.name)[4]; mine = plain(colour); desk, head = (z, z + 2) if i == 1 else (z + 3, z)
+        if i == 1:                                                                                                                    # cabin 2 sleeps at the other end
+            r.swap('bed', 26, 7, z); r.swap('seat', 26, 7, z + 2); r.swap('desk-1x1x1', 26, 7, z + 3); r.F('desk-1x1x1', 26, 7, z); r.F('seat', 26, 7, z + 1); r.F('bed', 26, 7, z + 2)
+        r.F(over, 26, 8, desk, 'z-' if i == 3 else 'x-', mine if over == 'shelf' else None)                                               # (cabin 4's long wall is its window: its screen hangs on the bow wall)
+        r.lamp((25, 8, desk), WARM, 'LOW', new=True, on='z+' if i == 1 else 'z-'); r.lamp((26, 9, head), WARM, 'LOW', new=True, on='x-')      # the desk's, and the bed's over its pillow
+        r.eave([(26, 9, z + k) for k in range(4) if z + k != head and (i == 3 or z + k != desk)][:3 if i != 3 else 2], 'x+', mine); r.eave([(24, 9, z + k) for k in range(4)], 'x-', plain(LV.BONE))
+        r.D('floor-rug', 24, 7, z + 1, front='x-', coat=mine)
+        r.swap('table-1x1x1', 25, 7, z); r.swap('shelf', 24, 7, z + 3)                                                                  # the loose table by the bed makes way for the sleeper's own piece; the tall shelf hid the desk from the door
+        if own == 'armchair': r.D(own, 25, 7, z, coat=mine)
+        else: r.F(own, 25, 7, z + 3 if i == 1 else z, 'z+' if own == 'shelf' else None, mine)
         for k in (1, 2): r.lamp((25, 9, z + k), WARM, 'LOW')
         r.see(24, 7, z + 1, (27, 7.8, z + 2.2))
 
@@ -155,7 +166,7 @@ class Dress:
                 old = next((q for q in m.lamps if tuple(q['c']) == l['c']), None)
                 if (old is None) != l['new']: raise SystemExit(f"{r.name}: lamp {l['c']} is {'already there' if old else 'not there'}")
                 if old is None: old = dict(c=l['c'], deck=next(q['deck'] for q in s.rooms if q['name'] == r.name), level='NORMAL', room=r.name); m.lamps.append(old)
-                old['level'] = l['level'] or old['level']; old['glow'] = l['glow']
+                old['level'] = l['level'] or old['level']; old['glow'] = l['glow']; old['on'] = l['on']
 
     @staticmethod
     def inside(parts):
@@ -194,6 +205,7 @@ class Dress:
             for why, t in (('in the hull', whole(c)), ('in a doorway', c in (door if fit else shut)), ('before a sign', c in signs), ('on a floor line', c in lines),
                            ('where a device or lamp is', not fit and c in stood), ('where another piece is', c in self.taken)):
                 if t: return f'{c} {why}'
+        shaped = {q['c']: q for r in self.rooms for q in r.shape}
         for r in self.rooms:
             for f in r.fit:
                 told += [f"{r.name}: {f['id']}: {w}" for w in [next((q for c in X.cells(f['b']) for q in [bad(c, True)] if q), None)] if w]
@@ -210,7 +222,8 @@ class Dress:
                 lo, hi = g((b[0], b[2], b[5] - 1)), g((b[1] - 1, b[3] - 1, b[4])); n = tuple(int(v) for v in np.array(on) * X.FLIP); t = (-n[2], 0, n[0])
                 d['g'] = (lo[0], hi[1] if d['on'] == 'y-' else lo[1], lo[2]) if not side else (lo[0] if t[0] + n[0] > 0 else hi[0], lo[1], lo[2] if t[2] + n[2] > 0 else hi[2])   # its anchor: a wall piece runs along the wall and out from it (Vessel.PlanDeco)
                 d['side'] = next(f for f in X.FACES if X.VEC[f] == n)
-                if not whole(tuple(np.array((b[0], b[3] - 1 if d['on'] == 'y-' else b[2], b[4])) - on)): told.append(f"{r.name}: {d['id']} at {d['at']}: nothing behind it")
+                back = tuple(int(v) for v in np.array((b[0], b[3] - 1 if d['on'] == 'y-' else b[2], b[4])) - on); q = shaped.get(back)
+                if not whole(back) and not (q and q['fills'] and (q['fills'](AT) & (AT @ np.array(on) > .5 - 1 / K)).any()): told.append(f"{r.name}: {d['id']} at {d['at']}: nothing behind it")      # (hull, or a beam whose side comes to it)
         if told: raise SystemExit('the dressing can\'t go in as drawn:\n  ' + '\n  '.join(told))
         self.decos = sorted((d for r in self.rooms for d in r.deco), key=lambda d: (d['g'][1], d['g'][2], d['g'][0]))
 

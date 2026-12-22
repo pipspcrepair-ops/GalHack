@@ -233,8 +233,8 @@ public partial class FrigateTest : FocusScene
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(aside.X, aside.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(180)) yield return x;
         foreach (var (name, way, mid, tall) in new[] {
-            ("front", Way(0f, 0f, -1f), At(-2f, 12f, -14.5f), 33f), ("above", Way(0f, 1f, 0.001f), At(-2f, 6.5f, -13.5f), 66f),
-            ("port", Way(-1f, 0f, 0f), At(-0.5f, 12f, -13.5f), 33f), ("quarter", Way(-0.506f, 0.469f, -0.723f), At(-2f, 9.5f, -13.5f), 55f) })
+            ("front", Way(0f, 0f, -1f), At(-2f, 12f, -14.5f), 40f), ("above", Way(0f, 1f, 0.001f), At(-2f, 6.5f, -13.5f), 66f),
+            ("port", Way(-1f, 0f, 0f), At(-0.5f, 12f, -11.5f), 40f), ("quarter", Way(-0.506f, 0.469f, -0.723f), At(-2f, 9.5f, -13.5f), 55f) })
             foreach (bool flat in new[] { true, false })
             {
                 Vector3 eye = mid + way * (flat ? 70f : name == "above" ? 75f : 62f), up = way.Y > 0.98f ? Way(0f, 0f, -1f) : Vector3.Up;
@@ -696,6 +696,12 @@ public partial class FrigateTest : FocusScene
             }
         }
         foreach (int x in Harness.Noon(_game.Zone)) yield return x;
+        if (!Check(_game.Survivor.Sit(_v), "a sleeper sits in its command chair for the pilot's own view")) yield break;
+        foreach (int x in _drive.Wait(90)) yield return x;
+        Directory.CreateDirectory(Path.Combine(into, "bridge"));
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, "bridge", "pilots-view.png")) == Error.Ok ? "SHOT the pilot's view" : "could not save the pilot's view");
+        _game.Survivor.StandUp();
+        foreach (int x in _drive.Wait(30)) yield return x;
     }
 
     /// <summary>The open floor cell of a room a standing sleeper sees most of its open cells from, and the middle of what they see there.</summary>

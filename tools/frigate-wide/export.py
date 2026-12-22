@@ -421,7 +421,8 @@ class Ship:
             level = level if level != 'MAX' or 'MAX' in have else 'BRIGHT'
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
             if step or l.get('glow'): tail = f"light={l.get('glow') or self.cat['light']['glow']}:steady:0.5:0" + (f":{step}" if step else '')
-            self.put(self.game(l['c']), 'light', turn=self.turner.hung((0, -1, 0)), src='lamp', tail=tail, cell=tuple(l['c']))
+            out = tuple(int(v) for v in np.array(WAYS[l['on']]) * FLIP) if l.get('on') else (0, -1, 0)
+            self.put(self.game(l['c']), 'light', 'b' if l.get('on') else '', turn=self.turner.hung(out), src='lamp', tail=tail, cell=tuple(l['c']))
 
     # ---- paint
     def coats(self):

@@ -78,15 +78,15 @@ def dressing(m, a, trim, turn, cat, full):
     row('every decoration in its drawn cells, turned as drawn, none in a block', not lost and len(got) == len(decos) and not any(c in full for _, cs, _ in got for c in cs), f'{len(got)} pieces {lost[:3]}')
     # on foot: with every piece in, each room is still reached, nothing is cut off, and each piece can be stood at
     keep, err = list(s.dev), s.err; s.err = []
-    sat = {tuple(d['b'][::2]) for d in keep if d['id'] in ('seat', 'command-chair')}
-    seatwise = lambda d: dict(d, face=None) if d['id'] == 'console' and tuple(int(v) for v in np.array(d['b'][::2]) + X.WAYS[d['face']]) in sat else d      # (a console before a seat is used sitting down)
-    s.dev = [seatwise(d) for d in keep] + [dict(id='table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
-    plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e]; s.dev, s.err = keep, err
+    sat = {(c[0], c[2]) for d in keep if d['id'] in ('seat', 'command-chair') for c in X.cells(d['b'])}
+    used = {(d['id'], tuple(d['b'])) for d in keep if d['id'].startswith(('console', 'screen', 'shelf', 'desk')) and d['face'] and any((c[0] + X.WAYS[d['face']][0], c[2] + X.WAYS[d['face']][2]) in sat for c in X.cells(d['b']))}      # a console or desk, or a screen over one, before a seat: used sitting down
+    s.dev = keep + [dict(id='rug' if D.pieces[d['id']].get('walk') else 'table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
+    plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e and not any(e.startswith(f'{i} at {b} ') for i, b in used)]; s.dev, s.err = keep, err
     row('with the dressing in, every room is reached on foot and every piece can be stood at', not foot, str(foot[:4]))
     for r in D.rooms:
         q = next(k for k in s.rooms if k['name'] == r.name); b = q['b']; bank = [v for k, v in s.solid if k == r.name]
         floor = [(x, b[2], z) for x in range(b[0], b[1]) for z in range(b[4], b[5]) if not any(X.inside(v, (x, b[2], z)) for v in bank)]
-        stood = {(c[0], c[2]) for d in s.dev if d['id'] != 'rug' and d['b'][2] < b[2] + 2 and d['b'][3] > b[2] for c in X.cells(d['b'])} | {(c[0], c[2]) for d in decos if d['b'][2] < b[2] + 2 for c in X.cells(d['b'])} | {(c[0], c[2]) for c in want if c[1] < b[2] + 2}
+        stood = {(c[0], c[2]) for d in s.dev if d['id'] != 'rug' and d['b'][2] < b[2] + 2 and d['b'][3] > b[2] for c in X.cells(d['b'])} | {(c[0], c[2]) for d in decos if d['b'][2] < b[2] + 2 and not D.pieces[d['id']].get('walk') for c in X.cells(d['b'])} | {(c[0], c[2]) for c in want if c[1] < b[2] + 2}
         print(f"  {r.name}: {len(floor)} m2 of floor, {100 * sum((c[0], c[2]) not in stood for c in floor) / len(floor):.0f}% bare; {len(r.fit)} fittings, {len(r.shape)} thin shapes, {len(r.deco)} decorations, {len(r.light)} lamps set")
     # emitters clear of people (root-fix-tasks.md, "Emitters clear of foot traffic"): not only walked floor, every cell somebody sits, lies, washes or stands in
     BODY = {'chair', 'seat', 'bench', 'bed', 'toilet', 'shower', 'bath', 'cryopod', 'healing-booth', 'medical-bed'}
