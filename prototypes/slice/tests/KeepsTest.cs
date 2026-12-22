@@ -216,8 +216,25 @@ public partial class KeepsTest : FocusScene
         for (int i = 0; i < 300 && !builder.PlanShown; i++) foreach (int x in _drive.LookAt(pad, 1)) yield return x;
         foreach (int x in _drive.Click()) yield return x;
         Vessel made = builder.Underway;
+        // STAGING: the sleeper out of the room's own footprint, two cells back from it, as anyone told they are in the way steps.
+        if (made != null)
+        {
+            var (low, high) = plan.Bounds();
+            N.Vector3 at = made.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics());
+            float clear = (low.Z - 2.5f) * plan.Grid.CellSize;
+            if (at.Z > clear && at.Z < (high.Z + 2.5f) * plan.Grid.CellSize && at.X > (low.X - 2.5f) * plan.Grid.CellSize && at.X < (high.X + 2.5f) * plan.Grid.CellSize)
+            {
+                bool front = at.Z < (low.Z + high.Z) * 0.5f * plan.Grid.CellSize;
+                Vector3 back = made.ToWorld(new N.Vector3(at.X, 0f, front ? clear : (high.Z + 2.5f) * plan.Grid.CellSize));
+                _game.Survivor.PlaceOutside((world.Grounds.NaturalAt(back.X, back.Z) + Vector3.Up * 0.2f).ToNumerics());
+                foreach (int x in _drive.UntilSettled(20)) yield return x;
+            }
+        }
         int left = 0;
         bool shy = false;
+        string said = null;
+        void Heard(string what, Color _) => said = what;
+        builder.Said += Heard;
         var before = _game.Pack.Storage.Contents;
         for (int stalls = 0, given = 0; made != null && builder.Underway == made && stalls < 240;)
         {
@@ -232,6 +249,9 @@ public partial class KeepsTest : FocusScene
             _game.Pack.Add(Tier, 1);
         }
         _game.Controls.Primary = false;
+        builder.Said -= Heard;
+        if (made != null && made.Structure.Count < plan.Count)
+            GD.Print($"  (it stopped short of {string.Join(", ", plan.Blocks().Where(b => !made.Structure.Has(b.pos)).Take(6).Select(b => $"{plan.TypeOf(b.block).Id} at {b.pos}"))}: \"{said}\"; the sleeper at {(made.DrawTransform.AffineInverse() * _game.Survivor.Body.WorldPosition.ToGodot())} in it)");
         foreach (int x in Run(made)) yield return x;
         int plates = cost["iron-plate"], decos = before[DecoCatalogue.UniversalItem] - _game.Pack[DecoCatalogue.UniversalItem];
         Check(shy && left == 4 && Same(made) && made.Structure.Count == plan.Count && Inside(made) && _game.Pack[Tier] == 0 && before["iron-plate"] - _game.Pack["iron-plate"] == plates && plates > 0,
