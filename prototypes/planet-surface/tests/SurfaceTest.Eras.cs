@@ -29,7 +29,7 @@ public partial class SurfaceTest
 
     async Task EraChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(EraChecks));
         int repeats = 0, pairs = 0, overTech = 0, lowLaunch = 0, lowFabric = 0, lowModern = 0, highFabric = 0, highStellar = 0, houses = 0, mixedRegions = 0, regions = 0, strangeRegions = 0;
         string first = "";
         void Note(string s) { if (first.Length == 0) first = $" (first: {s})"; }
