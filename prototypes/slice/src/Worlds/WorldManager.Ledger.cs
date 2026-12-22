@@ -83,10 +83,8 @@ public partial class WorldManager
             bool freed = SystemOf(zone) != Home; // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
             {
-                Bill items = v.Storage.Contents;
-                foreach (var c in v.Machines.Values) Add(items, c.Tray);
-                Add(items, v.InLockers()); // its lockers' own, kept on their blocks' records
-                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
+                Bill items = v.Cargo();
+                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed && !v.AsPlanned(items) ? PlacingOf(v, zone) : null);
             }
             foreach (Lootable l in zone.Loot.All)
                 yield return new Holder(Slice.Game.Seeds.Record(l.Id), "container", name, null, l.Name, l.Storage.Contents, 0, l.Claim, freed ? PlacingOf(l, zone) : null);
@@ -112,7 +110,7 @@ public partial class WorldManager
     /// when destroyed): a structure taken out of the world, a container emptied and taken away or a body gone, a device taken down.
     /// A world parked, freed or loading reports nothing: its records wait as they are.
     /// </summary>
-    internal void Report(SurfaceZone zone) => zone.HolderGone += id => Ledger?.Gone(Slice.Game.Seeds.Record(id));
+    internal void Report(SurfaceZone zone) => zone.HolderGone += id => Ledger?.Gone(Slice.Game.Seeds.Record(id), planned: zone.Vessels.Exists(v => v.Id == id && v.FromPlan));
 
     /// <summary>Every record brought up to date and a snapshot asked for, before a world goes (a park, a free): nothing waits on the disk.</summary>
     internal void Keep()
@@ -132,13 +130,29 @@ public partial class WorldManager
     }
 
     /// <summary>
-    /// What the ledger kept of a system's zones put back where it was, in each zone made so far: each structure (<see cref="PutBack"/>),
-    /// each container with its contents, each with its own ID.
+    /// A system arrived in: what the ledger kept of it put back in each of its zones that is ready (<see cref="Restore(SurfaceZone)"/>). One
+    /// made or arrived later, a world warped to or a moon come near, has its own put back then.
     /// </summary>
     internal void Restore(SystemInPlay a)
     {
         if (a == null) return;
         foreach (SurfaceZone zone in a.Zones.ToList())
+            if (zone is OrbitZone o ? o.Ready : zone.Arrived) Restore(zone);
+    }
+
+    /// <summary>A zone just ready: what the ledger kept of it put back, if its system is in play. In one still being made for a jump it waits for the arrival.</summary>
+    void PutBackLate(SurfaceZone zone)
+    {
+        if (SystemOf(zone) is { Arrived: true }) Restore(zone);
+    }
+
+    /// <summary>
+    /// What the ledger kept of a zone put back where it was: each structure (<see cref="PutBack"/>), each container with its contents, each
+    /// with its own ID.
+    /// </summary>
+    void Restore(SurfaceZone zone)
+    {
+        if (Ledger == null) return;
         foreach (var (record, type, claim, kept, items) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
         {
             if (zone.Vessels.Exists(v => v.Id == kept.Id) || zone.Loot.All.Exists(l => l.Id == kept.Id)) continue; // there already
@@ -149,17 +163,37 @@ public partial class WorldManager
     }
 
     /// <summary>
+    /// A thing <paramref name="zone"/>'s plan makes under <paramref name="id"/> (a wreck adrift, a hulk come down): is it the ledger's to answer for
+    /// now, not the plan's? It is once anything on it has changed, wherever it is: there already, put back here as it was left
+    /// (<paramref name="back"/>), gone to another world, or destroyed (null). False for one never met or left as it was, which the plan makes, the same.
+    /// </summary>
+    internal bool KeptOf(SurfaceZone zone, ulong id, out Vessel back)
+    {
+        back = zone.Vessels.Find(v => v.Id == id);
+        if (back != null) return true;
+        string record = Slice.Game.Seeds.Record(id);
+        if (Ledger == null || !Ledger.Knows(record, out var kept)) return false;
+        if (kept.Destroyed || kept.Zone != WorldKeyOf(zone)) return true;
+        if (kept.Place?.Blueprint == null) return false;
+        back = PutBack(zone, record, kept.Place, kept.Items);
+        return true;
+    }
+
+    /// <summary>Has the ledger ever had this structure?</summary>
+    internal bool Met(ulong id) => Ledger != null && Ledger.Knows(Slice.Game.Seeds.Record(id), out _);
+
+    /// <summary>
     /// A structure the ledger kept put back in its zone: from its blueprint at its place and turn, with what it held and its rooms' air,
     /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>; its lockers' owners and contents). Null, said, if its blueprint won't load.
     /// </summary>
     internal Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items)
     {
-        Structure s = Blueprint.Load(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
+        Structure s = Blueprint.LoadKept(kept.Blueprint, zone.Data.Catalogue, out List<string> errors); // its core brings its claim back
         if (s == null || errors.Count > 0) { GD.PrintErr($"fold: {record} didn't come back: {string.Join("; ", errors)}"); return null; }
-        Vessel w = Vessel.Spawn(zone, s, At(zone, kept).ToNumerics(), 0f, landed: false, id: kept.Id);
         var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
-        w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
-        w.Binding.Teleport();
+        N.Quaternion turn = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
+        Vessel w = Vessel.PutBack(zone, s, At(zone, kept).ToNumerics(), turn, kept.Id, kept.FromPlan, kept.Grounded, kept.Base);
+        w.DressLater(kept.Dressing?.Select(d => d.Piece()), zone.Decor);
         w.Storage.AddAll(zone.Data.Items.Still(items.Without(w.InLockers()))); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
         w.Restore(kept.Air, Game.Clock);
         return w;
@@ -174,19 +208,15 @@ public partial class WorldManager
 
     /// <summary>
     /// Where a holder in a system out among the stars is, to be put back there: a structure's blueprint and turn, a
-    /// container's place; in an orbit, in its own body's frame (the zone's fixed frame). A
-    /// wreck of the orbit's own comes back from its plan, under the same id: none (its blueprint, saved at every commit
-    /// out there, was 140 ms a fold).
+    /// container's place; in an orbit, in its own body's frame (the zone's fixed frame). (A wreck as its plan made it needs none: <see cref="Vessel.AsPlanned"/>.)
     /// </summary>
     internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
     {
         OrbitZone o = zone as OrbitZone;
         N.Vector3 Here(N.Vector3 p) => o != null ? o.Home.ToGlobe(p) : p;
-        N.Quaternion Turned(N.Quaternion q) => o != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Home.Turn) * q) : q;
         return thing switch
         {
-            Vessel { Derelict: not null } => null,
-            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), new[] { t.X, t.Y, t.Z, t.W }, v.AirRecords()),
+            Vessel v when v.Lies() is var (at, t) => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(at), new[] { t.X, t.Y, t.Z, t.W }, v.AirRecords(), v.FromPlan, v.GroundWreck, v.IsBase, v.KeepDressing()),
             Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.Position.ToNumerics())), null),
             _ => null,
         };

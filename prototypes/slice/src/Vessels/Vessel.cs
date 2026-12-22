@@ -394,9 +394,9 @@ public sealed partial class Vessel
     /// <summary>A structure as a vessel: one kinematic hull swept through the world, landed (asleep) or flying.</summary>
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0)
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false)
     {
-        Building.Legal(s);
+        if (!stood) Building.Legal(s); // (one put back stands as it stood)
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
@@ -432,9 +432,9 @@ public sealed partial class Vessel
     /// A structure in base mode set down on the ground: one fixed body (shared physics' base:
     /// nothing ever moves it, no gravity, wind or rescue), walked on in the zone's own world.
     /// </summary>
-    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0)
+    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false)
     {
-        Building.Legal(s);
+        if (!stood) Building.Legal(s);
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -464,9 +464,9 @@ public sealed partial class Vessel
     }
 
     /// <summary>A section severed off another structure: a free rigid body with the parent's motion.</summary>
-    static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body)
+    static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body, ulong id = 0)
     {
-        var wreck = new Vessel(zone, s, body, 0); // a structure of its own: its world's next count
+        var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.AddChild(rigid);
         wreck.HullShapes = new StructureShapes(rigid);
@@ -475,6 +475,25 @@ public sealed partial class Vessel
         wreck.Binding.Teleport();
         wreck.Attach(zone);
         return wreck;
+    }
+
+    /// <summary>A loose piece put back where it was left, at rest: a free body the engine tumbles, as when it was cut off.</summary>
+    static Vessel SpawnLoose(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, ulong id)
+    {
+        MassProperties mass = MassOf(s);
+        return SpawnWreck(zone, s, zone.Physics.Register(new BodySpec
+        {
+            Kind = BodyKind.Wreck,
+            Motion = GalHack.Physics.Motion.Free,
+            Label = s.Name,
+            Mass = mass.Mass,
+            CenterOfMass = mass.CenterOfMass,
+            DragArea = StructureBridge.DragArea(s),
+            DragBox = StructureBridge.DragBox(s),
+            Shape = StructureBridge.ShapeOf(s),
+            Position = at,
+            Rotation = rotation,
+        }), id);
     }
 
     /// <summary>Hull points for this much structure, whatever it is: blocks are blocks on a ship, a base or a wreck.</summary>

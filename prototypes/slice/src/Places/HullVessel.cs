@@ -52,8 +52,8 @@ public sealed partial class HullVessel
         public float Area => Floor.Count;
     }
 
-    /// <summary>A deco piece the vessel is dressed with: what, its look, the structure cells it takes, its place in the structure's frame (metres) and yaw.</summary>
-    public sealed record Dressing(GalHack.Deco.DecoLook Look, Int3 Anchor, List<Int3> Cells, NV3 At, float Yaw);
+    /// <summary>A deco piece the vessel is dressed with: what, its look, the structure cells it takes, its place in the structure's frame (metres) and yaw; and, painted since, the paint on each of its six sides.</summary>
+    public sealed record Dressing(GalHack.Deco.DecoLook Look, Int3 Anchor, List<Int3> Cells, NV3 At, float Yaw, Paint?[] Coats = null);
 
     /// <summary>What a piece of the hull came out as.</summary>
     public sealed class Result

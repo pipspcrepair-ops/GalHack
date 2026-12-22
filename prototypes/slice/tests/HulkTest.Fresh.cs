@@ -25,6 +25,23 @@ public partial class HulkTest
         new[] { "hold", "ore-hold" }, new[] { "engine-room" }, new[] { "reactor" },
     };
 
+    /// <summary>How many of one piece's blocks reach into a block of another's, both lying as the plan has them (each asked at its corners, edges and middles, a centimetre in).</summary>
+    static int Within(HullVessel.Result one, HullVessel.Result other)
+    {
+        var back = System.Numerics.Quaternion.Inverse(other.Piece.Rotation);
+        int n = 0;
+        foreach (var (p, _) in one.Structure.Blocks())
+            for (int k = 0; k < 27; k++)
+            {
+                var at = new System.Numerics.Vector3(p.X, p.Y, p.Z) + 0.49f * new System.Numerics.Vector3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1);
+                at = System.Numerics.Vector3.Transform(one.Piece.Origin + System.Numerics.Vector3.Transform(at, one.Piece.Rotation) - other.Piece.Origin, back);
+                if (!other.Structure.Has(new Int3((int)MathF.Round(at.X), (int)MathF.Round(at.Y), (int)MathF.Round(at.Z)))) continue;
+                n++;
+                break;
+            }
+        return n;
+    }
+
     /// <summary>
     /// Every capital site's hull (and two more of a random role and size) on fresh seeds, built as a wreck and as it was
     /// built, measured from its blocks (WreckAudit) and its rooms.
@@ -40,8 +57,10 @@ public partial class HulkTest
         string[] roles = { "freighter", "warship", "liner", "miner", "carrier" }, sizes = { "medium", "large", "huge" }, crashes = { "broken", "nose", "scattered", "long" };
         for (int i = 0; i < 2; i++)
             specs.Add((sites[0], new CapitalHull.Spec(roles[Random.Shared.Next(roles.Length)], sizes[Random.Shared.Next(sizes.Length)], crashes[Random.Shared.Next(crashes.Length)])));
+        specs.Add((sites[0], new CapitalHull.Spec(roles[Random.Shared.Next(roles.Length)], sizes[Random.Shared.Next(sizes.Length)], "broken"))); // one in two halves, always
         var problems = new List<string>();
-        int bad = 0, hulls = 0;
+        var within = new List<string>();
+        int bad = 0, hulls = 0, parted = 0;
         void Bad(bool ok, string what) { if (!ok) { bad++; problems.Add(what); } }
         var shapes = new List<string>();
         float floor = 0, corridor = 0, machines = 0, clear4 = 0, lowLoose = 0, rooms = 0, dressed = 0, lit = 0, litRooms = 0, pieces = 0;
@@ -61,6 +80,15 @@ public partial class HulkTest
             var (l0, l1, _, _, _) = CapitalHull.SizeOf(spec.Size);
             int length = plan.L + plan.Nac;
             Bad(plan.L >= l0 && length <= 290, $"{name}: {length} m long");
+            // In pieces, each lies clear of the others (adrift, the engine would push them apart).
+            for (int a = 0; a < wrecks.Count; a++)
+                for (int b = 0; b < wrecks.Count; b++)
+                {
+                    if (a == b) continue;
+                    parted++;
+                    int n = Within(wrecks[a], wrecks[b]);
+                    if (n > 0) within.Add($"{name}: {n} of{wrecks[a].Piece.Name}'s in{wrecks[b].Piece.Name}");
+                }
             // Its rooms, as built.
             var purposes = intact.SelectMany(r => r.Spaces).Where(s => !s.Corridor && s.Floor.Count >= 6).Select(s => s.Purpose).ToHashSet();
             foreach (string[] need in Needs) Bad(need.Any(purposes.Contains), $"{name}: no {need[0]}");
@@ -137,6 +165,7 @@ public partial class HulkTest
             Bad(tapered && shoulder, $"{name}: beam {Beam(0)} m at the stem against {Beam(mid)} m, shoulder {(shoulder ? "sloped" : "square")}");
             shapes.Add($"{plan.L}/{plan.Half}/{string.Join(",", plan.Bays.Select(b => b.V1 - b.V0))}");
         }
+        Check(parted > 0 && within.Count == 0, $"a hulk in pieces: no block of one lies in another's ({parted} pairs looked at{(within.Count > 0 ? "; " + string.Join("; ", within.Take(6)) : "")})");
         foreach (string p in problems.Take(12)) GD.PrintErr("      " + p);
         Check(bad == 0, $"{hulls} hulls on fresh seeds: each a ship's own plan of the player's blocks with bridge, quarters, galley, medbay, hold, engine room and reactor, every deck got into by a door or a stair; thrusters, generators, gyros, a warp drive, turrets, cargo containers, chairs and a cockpit, no fuel tanks; coreless with a seat for a core; lift and power to fly once repaired; a tapered bow and sloped shoulders");
         Check(shapes.Distinct().Count() == shapes.Count, $"each hull its own: {shapes.Distinct().Count()} different plans of {shapes.Count}");

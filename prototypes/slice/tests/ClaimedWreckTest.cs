@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
+using PlanetSurface.Poi;
 using Godot;
 using Slice.Game;
 using Slice.Orbit;
@@ -17,11 +21,13 @@ namespace Slice.Tests;
 /// <summary>
 /// Wrecks adrift are found as they were left (T4.3; DESIGN.md, "Find things as you left them": "freeing a world and making it again
 /// undoes nothing"): in another star's orbit one wreck is claimed with a core, a few blocks taken out of it and one added; another is cut
-/// and not claimed; a third is let be. The sleeper folds home, that system is put away, and folds back: each is there once, the first
-/// theirs, with the same blocks and dressing, the second still cut, the third as it was.
+/// and not claimed; a third is emptied, a piece of its dressing taken off and one painted; a fourth is destroyed; the rest are let be.
+/// The sleeper folds home, that system is put away, and folds back: each is there once as it was left, the destroyed one gone, and only
+/// what was changed is kept by a record, whole on the disk. A crashed hulk on the ground there the same, one piece claimed and one cut
+/// (<c>--part=ground</c> alone); and a claimed wreck flown off isn't made again where it was found (<c>--part=flown</c> alone).
 ///
 /// The shortcuts, printed: the ship set down whole (Harness); the core set by the claim's own rule, with no hand on it; the blocks taken
-/// out and added by the structure's.
+/// out and added by the structure's, the cargo and the dressing by the wreck's; the hulk set down where it is by its world's own rule.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ClaimedWreckTest.tscn   (-Window -Extra '--shots=dir': pictures before and after)
 /// </summary>
 public partial class ClaimedWreckTest : FocusScene
@@ -33,15 +39,20 @@ public partial class ClaimedWreckTest : FocusScene
     Spaceflight Flight => _game.Spaceflight;
 
     /// <summary>A wreck as it stands: whose, its blocks, its dressing and where it is.</summary>
-    sealed record Left(ulong Id, string Name, bool Ours, bool Core, Dictionary<Int3, string> Blocks, List<string> Dressing);
+    sealed record Left(ulong Id, string Name, bool Ours, bool Core, Dictionary<Int3, string> Blocks, List<string> Dressing, GalHack.Items.Bill Cargo, Vector3 At);
 
-    static Left Of(Vessel v) => new(v.Id, v.Name, v.IsPlayers, v.Structure.Core != null, v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id),
-        v.Decos.Select(d => $"{d.Piece} at {d.Anchor}").OrderBy(x => x, StringComparer.Ordinal).ToList());
+    /// <summary>A block as a wreck is compared by: what it is, and whether it is broken.</summary>
+    static string Said(Structure s, in Block b) => s.TypeOf(b).Id + (b.Broken ? " broken" : "");
+
+    static Left Of(Vessel v) => new(v.Id, v.Name, v.IsPlayers, v.Structure.Core != null, v.Structure.Blocks().ToDictionary(b => b.pos, b => Said(v.Structure, b.block)),
+        v.Decos.Select(d => $"{d.Piece} at {d.Anchor}, {string.Join(" ", d.Coats.Select(c => c?.Base.ToString("x6") ?? "-"))}").OrderBy(x => x, StringComparer.Ordinal).ToList(), v.Cargo(),
+        v.Zone is OrbitZone o ? o.Home.ToGlobe(v.Body.Position).ToGodot() : v.Body.Position.ToGodot());
 
     protected override IEnumerable<int> Scenario()
     {
+        string part = Arg("part");
         if (World.WithNeighbour().FirstOrDefault() is not { } world) { Fail("no start with a star in the fold drive's reach"); yield break; }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = world, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-zones") };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = part is null or "ground" ? world with { Places = new[] { HulkTest.Want() } } : world, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -50,59 +61,388 @@ public partial class ClaimedWreckTest : FocusScene
         Vessel ship = null;
         foreach (int x in _drive.Harness.Ship(v => ship = v)) yield return x;
         int star = Flight.Stars.Galaxy.Neighbours(home, (float)ship.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next()).First();
+        if (Arg("part") == "ours") Overfill();
+        GetTree().PhysicsFrame += Watch;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         List<Vessel> Wrecks() => _game.Orbit.Wrecks.Where(w => w.Structure.Count > 30).OrderBy(w => w.Id).ToList();
         PlanetSurface.Skies.Orbiter round = null;
+        PoiSite hulk = part is null or "ground" ? _game.Surface.Planet.Pois.FirstOrDefault(p => p.Layout != null && PoiGenerator.Gen.CapitalHull.Of(p.Layout) != null) : null;
         GD.Print($"  at {Flight.Stars.Galaxy.Name(star)}: {_game.Orbit.Name} holds {_game.Orbit.Wrecks.Count()} wrecks");
-        for (int i = 0; Wrecks().Count < 2 && i < Flight.SystemHere.Bodies.Count; i++)
+        // Four, for one of them to be let be beside the three that are changed; where no orbit here has as many, the one with the most.
+        int want = part is null or "orbit" ? 4 : part == "touch" ? 3 : 2, most = Wrecks().Count;
+        PlanetSurface.Skies.Orbiter best = null;
+        for (int i = 0; (Wrecks().Count < want || part == "ours" && round == null) && i < Flight.SystemHere.Bodies.Count; i++)
         {
+            if (Flight.SystemHere.Bodies[i].Spec == null) continue;
             round = Flight.SystemHere.Bodies[i];
-            if (round.Spec == null) continue;
             foreach (int x in _drive.Harness.Arrive(round)) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
             GD.Print($"  round {round.Name}: {_game.Orbit.Name} holds {_game.Orbit.Wrecks.Count()} wrecks");
+            if (Wrecks().Count > most) (most, best) = (Wrecks().Count, round);
+        }
+        if (Wrecks().Count < want && best != null && best != round)
+        {
+            round = best;
+            foreach (int x in _drive.Harness.Arrive(round)) yield return x;
+            foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         }
         var found = Wrecks();
-        if (found.Count < 2) throw new InvalidOperationException($"SET-UP MISS: no orbit round {Flight.Stars.Galaxy.Name(star)} holds two wrecks worth cutting");
+        if (found.Count < Math.Min(want, 3)) throw new InvalidOperationException($"SET-UP MISS: no orbit round {Flight.Stars.Galaxy.Name(star)} holds {Math.Min(want, 3)} wrecks worth cutting");
+        if (Arg("part") == "ours")
+        {
+            foreach (int x in Ours(home, star, round)) yield return x;
+            yield break;
+        }
 
-        Vessel mine = found[0], cut = found[1], other = found.Count > 2 ? found[2] : null;
-        string why = null;
-        foreach (Int3 cell in mine.Structure.Blocks().Select(b => b.pos).SelectMany(p => Dirs.All.Select(d => p + d.Vec())).Where(p => !mine.Structure.Has(p)).Distinct().Take(400))
-            if ((why = mine.ClaimWith(cell)) == null) break;
-        if (why != null) throw new InvalidOperationException($"SET-UP MISS: no core seats in {mine.Name}: {why}");
-        int gone = TakeOut(mine, 3), added = Add(mine), lost = TakeOut(cut, 5);
-        GD.Print($"  (set-up: {mine.Name} claimed, {gone} blocks taken out of it and {added} added; {lost} taken out of {cut.Name}, unclaimed; {other?.Name ?? "no third"} let be)");
-        foreach (int x in _drive.Wait(60)) yield return x;
-        foreach (var (v, name) in new[] { (mine, "claimed"), (cut, "cut") }) foreach (int x in Shoot(v, $"{name}-1-left")) yield return x;
-        Left was = Of(mine), wasCut = Of(cut), wasOther = other == null ? null : Of(other);
+        Vessel mine = found[0], cut = found[1];
+        if (part == "flown") { foreach (int x in FlownOff(mine, home, star, round)) yield return x; yield break; }
+        var left = new List<(Left Was, string What, bool Changed)>();
+        ulong destroyed = 0;
+        if (part is null or "orbit")
+        {
+            // The one emptied and undressed: of those left, the one with the most dressing on it, so there is a piece to take and one to paint.
+            // (One is always let be: with three here none is emptied, with four none is destroyed.)
+            Vessel emptied = found.Count < 4 ? null : found.Skip(2).OrderByDescending(v => (v.Decos.Count > 1, !v.Cargo().IsEmpty)).ThenBy(v => v.Id).First();
+            Vessel gone = found.Count < 5 ? null : found.Skip(2).First(v => v != emptied);
+            Claim(mine);
+            int out_ = TakeOut(mine, 3), added = Add(mine), lost = TakeOut(cut, 5);
+            GD.Print($"  (set-up: {mine.Name} claimed, {out_} blocks taken out of it and {added} added; {lost} taken out of {cut.Name}, unclaimed)");
+            if (emptied != null)
+            {
+                int held = emptied.Cargo().Total, pieces = emptied.Decos.Count;
+                foreach (var (id, n) in emptied.Storage.Contents.ToList()) emptied.Storage.TryTake(GalHack.Items.Bill.Of((id, n)));
+                if (pieces > 0) emptied.RemoveDeco(emptied.Decos[0]);
+                if (pieces > 1) emptied.PaintDeco(emptied.Decos[0], Dir.PosY, Paint.Solid(0xd8452e));
+                GD.Print($"  (set-up: {emptied.Name} emptied of {held - emptied.Cargo().Total} of {held} items, a piece of its {pieces} taken off and one painted)");
+            }
+            if (gone != null)
+            {
+                GD.Print($"  (set-up: {gone.Name} destroyed)");
+                destroyed = gone.Id;
+                gone.Zone.Remove(gone);
+            }
+            foreach (int x in _drive.Wait(60)) yield return x;
+            foreach (var (v, name) in new[] { (mine, "claimed"), (cut, "cut") }) foreach (int x in Shoot(v, $"{name}-1-left")) yield return x;
+            left.Add((Of(mine), "the wreck claimed and changed", true));
+            left.Add((Of(cut), "the wreck cut and not claimed", true));
+            if (emptied != null) left.Add((Of(emptied), "the wreck emptied and undressed", true));
+            foreach (Vessel v in _game.Orbit.Wrecks.Where(v => v != cut && v != emptied)) {
+                left.Add((Of(v), $"{v.Name}, let be", false));
+                GD.Print($"  ({v.Name}, let be, since its plan made it: {v.SincePlanned()})");
+            }
+        }
+        if (part == "touch") foreach (int x in Touched(found, left)) yield return x;
+        if (hulk != null)
+        {
+            foreach (int x in SetDown(hulk)) yield return x;
+            List<Vessel> lying = Ground.Hulks.Down[hulk];
+            GD.Print($"  (set-up: {hulk.Family.Name} set down on {Ground.Name}: {string.Join(", ", lying.Select(v => $"{v.Name}, {v.Structure.Count} blocks, {v.Decos.Count} pieces"))}; the first claimed and cut, the others cut)");
+            Claim(lying[0]);
+            foreach (Vessel v in lying) TakeOut(v, 4);
+            // A base of ours beside it, its core gone: it stands where it stood, nobody's.
+            Vessel stood = Base(lying[0]);
+            foreach (int x in _drive.Wait(30)) yield return x;
+            Int3 heart = stood.Structure.Core.Value;
+            // (Taken out as a shot leaves it: the ground isn't run while the sleeper is up in its orbit, and a hit waits for its world's tick.)
+            stood.Structure.Clear(heart);
+            stood.ApplyEdits();
+            foreach (int x in _drive.Wait(30)) yield return x;
+            if (stood.Structure.Core != null || !stood.IsBase || stood.Structure.Count == 0) throw new InvalidOperationException($"SET-UP MISS: the base's core still stands, or the base doesn't ({stood.Structure.Count} blocks, {stood.Body.Kind})");
+            left.Add((Of(stood), "a base of ours with its core shot out", true));
+            foreach (Vessel v in lying) left.Add((Of(v), v == lying[0] ? "the hulk on the ground claimed" : "the hulk on the ground cut and not claimed", true));
+        }
+        SurfaceZone was = _game.Orbit;
 
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _game.Worlds.Keep();
+        double kept = clock.Elapsed.TotalMilliseconds;
         foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
-        Check(!IsInstanceValid(mine.Node), "home again, the other star's system is put away");
+        Check(!IsInstanceValid(was), "home again, the other star's system is put away");
+        foreach (int x in OnDisk(left, kept)) yield return x;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         if (round != null)
         {
             foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         }
+        if (hulk != null) foreach (int x in SetDown(hulk)) yield return x;
+        foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a piece a tick)
+        foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
+        if (part == "touch")
+        {
+            // Twice more there and back: what rounds on the way out or in would creep a wreck along a little further each time.
+            for (int trip = 2; trip <= 3; trip++)
+            {
+                foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
+                foreach (int x in _drive.Wait(120)) yield return x;
+                foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
+                if (round != null)
+                {
+                    foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
+                    foreach (int x in _drive.Harness.ToOrbit()) yield return x;
+                }
+                foreach (int x in _drive.Wait(120)) yield return x;
+            }
+            var crept = left.Select(l => (l.What, Off: All(l.Was.Id) is [var v] ? Of(v).At.DistanceTo(l.Was.At) : float.MaxValue)).ToList();
+            Check(crept.All(c => c.Off < 0.05f), $"three times there and back, none of {crept.Count} wrecks has crept from where it was left ({string.Join("; ", crept.Select(c => $"{c.What}: {c.Off:F4} m"))})");
+        }
+        if (destroyed != 0) Check(!All(destroyed).Any(), $"the wreck destroyed is gone for good ({All(destroyed).Count} of it)");
+        foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
+            if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
+    }
+
+    /// <summary>
+    /// Time alone is no change to a wreck: three minutes beside every wreck here, hours of the galaxy's clock and the light going round them,
+    /// and each is as its plan made it. Food that rots is a change (PLANNING, 23 Dec: "rotted rations are a change and stay changed"): the
+    /// clock run on past its life, each wreck with any aboard is changed, and so kept, and no other is. Then one's capacitor is mended and
+    /// shot broken again, and one item is taken from another: both are changed, and so kept.
+    /// </summary>
+    IEnumerable<int> Touched(List<Vessel> found, List<(Left Was, string What, bool Changed)> left)
+    {
+        var all = _game.Orbit.Wrecks.ToList();
+        double from = _game.Clock, scale = _game.ClockScale;
+        ItemCatalogue items = _game.Surface.Data.Items;
+        List<ItemDef> Food(Vessel v) => v.Cargo().Select(c => items.Item(c.Key)).Where(i => i.Spoils).Distinct().ToList();
+        var food = all.ToDictionary(v => v, Food);
+        // (hours enough for the light to go round, and short of the shortest life of any food here)
+        double life = food.Values.SelectMany(f => f).Select(f => f.ShelfSeconds).DefaultIfEmpty(12 * 3600).Min();
+        var sun = all.ToDictionary(v => v, v => (Low: double.MaxValue, High: double.MinValue));
+        _game.ClockScale = 0.6 * life / 180;
+        for (int i = 0; i < 180 * 60; i++)
+        {
+            yield return 0;
+            foreach (Vessel v in all)
+            {
+                double up = Math.Clamp(SunOver(v), 0f, 1f); // (the star's height over its world there: a wreck's own panels are broken, and read none)
+                sun[v] = (Math.Min(sun[v].Low, up), Math.Max(sun[v].High, up));
+            }
+        }
+        _game.ClockScale = scale;
+        foreach (Vessel v in all)
+        {
+            var power = v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2) is { } t && (t.Charge > 0 || t.Function == "solar")).ToList();
+            GD.Print($"  ({v.Name}: {power.Count} panels and capacitors, {power.Count(d => !d.Item2.Broken)} of them working, {sun[v].Low:F2} to {sun[v].High:F2} of full sun; food aboard: {(food[v].Count == 0 ? "none" : string.Join(", ", food[v].Select(f => f.Id)))}; since its plan made it: {v.SincePlanned()})");
+        }
+        if (!sun.Values.Any(l => l.High - l.Low > 0.1)) Fail($"SET-UP MISS: the light on none of the {all.Count} wrecks changed in {(_game.Clock - from) / 3600:F1} h");
+        var not = all.Where(v => !v.AsPlanned(v.Cargo())).ToList();
+        Check(not.Count == 0, $"three minutes beside {all.Count} wrecks, {(_game.Clock - from) / 3600:F1} h of the galaxy's clock and a change of light, change nothing on them ({string.Join("; ", not.Select(v => $"{v.Name}: {v.SincePlanned()}"))})");
+        // Shoved off its place, as by a craft flown into it, it is changed; and set back to the hair, it isn't.
+        Vessel nudged = all.OrderBy(v => v.Structure.Count).First();
+        N.Vector3 lay = nudged.Body.Position;
+        nudged.Body.Position = lay + new N.Vector3(0f, 4f, 0f);
+        nudged.Binding.Teleport();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        bool moved = !nudged.AsPlanned(nudged.Cargo());
+        nudged.Body.Position = lay;
+        nudged.Binding.Teleport();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Check(moved && nudged.AsPlanned(nudged.Cargo()), $"a wreck shoved 4 m off its place is changed, and set back it isn't ({nudged.Name}: shoved changed {moved}; back {nudged.SincePlanned()})");
+        double longest = food.Values.SelectMany(f => f).Select(f => f.ShelfSeconds).DefaultIfEmpty(0).Max();
+        _game.ClockScale = longest / 60;
+        foreach (int x in _drive.Wait(60 * 60)) yield return x;
+        _game.ClockScale = scale;
+        var rotted = all.Where(v => !v.AsPlanned(v.Cargo())).ToHashSet();
+        Check(all.All(v => rotted.Contains(v) == (food[v].Count > 0)), $"food rotted is a change, and nothing else is: {(_game.Clock - from) / 3600:F1} h on, {rotted.Count} of {all.Count} wrecks are changed and {food.Values.Count(f => f.Count > 0)} had food aboard ({string.Join("; ", all.Where(v => rotted.Contains(v) != food[v].Count > 0).Select(v => $"{v.Name}: {v.SincePlanned()}"))})");
+        static bool Bank(Vessel v, out Int3 at)
+        {
+            var bank = v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2).Charge > 0).Select(d => (Int3?)d.Item1).FirstOrDefault();
+            at = bank ?? default;
+            return bank != null;
+        }
+        Vessel shot = found.FirstOrDefault(v => Bank(v, out _)) ?? throw new InvalidOperationException("SET-UP MISS: no wreck here has a capacitor");
+        Vessel taken = found.FirstOrDefault(v => v != shot && !v.Storage.Contents.IsEmpty) ?? throw new InvalidOperationException("SET-UP MISS: no other wreck here holds anything");
+        Bank(shot, out Int3 cell);
+        shot.Structure.TryGet(cell, out Block was);
+        shot.Structure.SetHp(cell, shot.Structure.MaxHp(was));
+        shot.ApplyEdits();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        shot.Structure.TryGet(cell, out Block mended);
+        shot.Structure.SetHp(cell, 1f);
+        shot.ApplyEdits();
+        shot.Structure.TryGet(cell, out Block broken);
+        var (item, _) = taken.Storage.Contents.First();
+        taken.Body.Position += new N.Vector3(0f, 4f, 0f); // (and shoved: it is to be where it was shoved to)
+        taken.Binding.Teleport();
+        int took = taken.Storage.TryTake(GalHack.Items.Bill.Of((item, 1))) ? 1 : 0;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        GD.Print($"  (set-up: {shot.Name}'s capacitor at {cell} mended ({!mended.Broken}) and broken again ({broken.Broken}); {took} {item} taken from {taken.Name})");
+        Check(!shot.AsPlanned(shot.Cargo()) && !taken.AsPlanned(taken.Cargo()), $"a capacitor broken on one wreck and one item taken from another are each a change ({shot.Name}: {shot.SincePlanned()}; {taken.Name}: {taken.SincePlanned()})");
+        left.Add((Of(shot), "the wreck whose capacitor was broken", true));
+        left.Add((Of(taken), "the wreck one item was taken from", true));
+        foreach (Vessel v in all.Where(v => v != shot && v != taken)) left.Add((Of(v), rotted.Contains(v) ? $"{v.Name}, its food rotted" : $"{v.Name}, let be", rotted.Contains(v)));
+    }
+
+    /// <summary>How high the star stands over a wreck in orbit, seen from the ground right under it: 1 overhead, under 0 the world's night side.</summary>
+    static float SunOver(Vessel v)
+    {
+        Celestial home = ((OrbitZone)v.Zone).Home;
+        double days = v.Zone.Days;
+        PlanetSurface.Skies.D3 toStar = home.Orient(days).ToGlobe(home.Seen.Position(home.Body, days) * -1);
+        return N.Vector3.Dot(N.Vector3.Normalize(home.ToGlobe(v.Body.Position)), N.Vector3.Normalize(new N.Vector3((float)toStar.X, (float)toStar.Y, (float)toStar.Z)));
+    }
+
+    readonly Dictionary<ulong, N.Vector3> _lay = new();
+    readonly HashSet<OrbitZone> _heard = new();
+
+    /// <summary>Says what moves a wreck adrift, the tick it does: nothing here but the test's own hand should.</summary>
+    void Watch()
+    {
+        if (_game.Zone is not OrbitZone o || !o.IsNodeReady()) return;
+        if (_heard.Add(o))
+        {
+            _lay.Clear();
+            o.Physics.Impact += i => { if (i.Speed > 0f && (i.Body.Kind == BodyKind.Wreck || i.Other?.Kind == BodyKind.Wreck)) GD.Print($"  (watch: {i.Body.Label} met {i.Other?.Label} at {i.Speed:F2} m/s)"); };
+            o.Physics.Rescued += r => GD.Print($"  (watch: {r.Body.Label} moved out of {r.Inside}, {N.Vector3.Distance(r.From, r.To):F2} m)");
+        }
+        foreach (Vessel v in o.Wrecks)
+        {
+            if (_lay.TryGetValue(v.Id, out N.Vector3 was) && N.Vector3.Distance(was, v.Body.Position) is > 0.001f and var by)
+                GD.Print($"  (watch: {v.Name} went {by:F4} m, moving {v.Body.Velocity.Length():F3} m/s, {v.Body.Motion}, {v.Body.Position.Length() / 1000:F1} km out, day {o.Days:F7}, with {o.OwnerOf(v.Body.Position.ToGodot()).Name}, whose centre moved {(o.OwnerOf(v.Body.Position.ToGodot()) is var by2 ? N.Vector3.Distance(by2.Shift, by2.ShiftWas) : 0f):F4} m, nearest {o.Vessels.Where(w => w != v).OrderBy(w => N.Vector3.Distance(w.Body.Position, v.Body.Position)).Select(w => $"{w.Name} {N.Vector3.Distance(w.Body.Position, v.Body.Position):F0} m off").FirstOrDefault()})");
+            else if (_lay.ContainsKey(v.Id)) continue;
+            _lay[v.Id] = v.Body.Position;
+        }
+    }
+
+    /// <summary>The ground of the world the orbit here is round.</summary>
+    SurfaceZone Ground => _game.Orbit.Home.Surface ?? throw new InvalidOperationException($"SET-UP MISS: {_game.Orbit.Name} has no ground under it");
+
+    List<Vessel> All(ulong id) => _game.Worlds.AllZones().Where(z => z != null && z.IsNodeReady()).SelectMany(z => z.Vessels).Where(v => v.Id == id).ToList();
+
+    /// <summary>A hulk's pieces set down on the ground here by the world's own rule, and dressed.</summary>
+    IEnumerable<int> SetDown(PoiSite hulk)
+    {
+        Ground.Hulks.SetDown(hulk);
+        yield return 0;
+        Ground.Hulks.DressAll();
+    }
+
+    /// <summary>A small base on the open ground by a hulk.</summary>
+    Vessel Base(Vessel by)
+    {
+        Catalogue cat = Ground.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Left base", Mode = CoreMode.Base };
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(2, 1, 2), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        N.Vector3 at = by.Body.Position + new N.Vector3(by.Body.Shape.Radius + 30f, 0f, 0f);
+        float highest = Enumerable.Range(0, 36).Max(i => Ground.Grounds.Natural(at.X + i % 6, at.Z + i / 6));
+        return Vessel.SpawnBase(Ground, s, new N.Vector3(at.X, highest + 0.2f, at.Z), 0f);
+    }
+
+    /// <summary>A core set in a wreck by the claim's own rule, in the first cell on its hull that takes one.</summary>
+    static void Claim(Vessel v)
+    {
+        string why = "no free cell";
+        foreach (Int3 cell in v.Structure.Blocks().Select(b => b.pos).SelectMany(p => Dirs.All.Select(d => p + d.Vec())).Where(p => !v.Structure.Has(p)).Distinct().Take(400).ToList())
+            if ((why = v.ClaimWith(cell)) == null) return;
+        throw new InvalidOperationException($"SET-UP MISS: no core seats in {v.Name}: {why}");
+    }
+
+    /// <summary>
+    /// The records as the disk has them, the ledger's folder opened afresh (a copy: the game's own stays its own): each wreck changed is kept whole,
+    /// and one let be has no blueprint of its own (what keeps a fold fast).
+    /// </summary>
+    IEnumerable<int> OnDisk(List<(Left Was, string What, bool Changed)> left, double ms)
+    {
+        ZoneLedger ledger = _game.Worlds.Ledger;
+        int landed = ledger.Commits;
+        _game.Worlds.Keep();
+        for (int i = 0; i < 1800 && ledger.Commits < landed + 1; i++) yield return 0;
+        string copy = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-read");
+        if (Directory.Exists(copy)) Directory.Delete(copy, true);
+        foreach (string f in Directory.GetFiles(ledger.Store.Folder, "*", SearchOption.AllDirectories))
+        {
+            string to = Path.Combine(copy, Path.GetRelativePath(ledger.Store.Folder, f));
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            File.Copy(f, to);
+        }
+        var read = new ZoneLedger(copy, fresh: false);
+        foreach (var (was, what, _) in left.Where(l => l.Changed))
+        {
+            if (read.Table.TryGet(Seeds.Record(was.Id), out var disk)) GD.Print($"  ({what}: {was.Blocks.Count} blocks, its record {GalHack.Persistence.RecordFile.Encode(disk).Length / 1024.0:F1} KB on the disk)");
+            Structure s = read.Knows(Seeds.Record(was.Id), out var kept) && kept.Place?.Blueprint is { } text ? Blueprint.LoadKept(text, _game.Orbit.Data.Catalogue, out _) : null;
+            if (s != null)
+            {
+                var read1 = s.Blocks().ToDictionary(b => b.pos, b => Said(s, b.block));
+                string Named(IEnumerable<KeyValuePair<Int3, string>> of) => string.Join(", ", of.GroupBy(b => b.Value).OrderByDescending(g => g.Count()).Take(8).Select(g => $"{g.Count()} {g.Key} (at {g.First().Key})"));
+                GD.Print($"  ({what}: {read1.Count} blocks walked, {s.BlockCount} counted; on the disk and not in the wreck left: {Named(read1.Where(b => !was.Blocks.ContainsKey(b.Key)))}; in the wreck left and not on the disk: {Named(was.Blocks.Where(b => !read1.ContainsKey(b.Key)))}; of another type: {Named(read1.Where(b => was.Blocks.TryGetValue(b.Key, out string t) && t != b.Value))})");
+            }
+            Check(s != null && s.BlockCount == was.Blocks.Count && s.Blocks().All(b => was.Blocks.TryGetValue(b.pos, out string t) && t == Said(s, b.block)) && (s.Core != null) == was.Core && kept.Items.Equals(was.Cargo),
+                $"{what}: its record is on the disk and reads back whole ({s?.BlockCount ?? 0} of {was.Blocks.Count} blocks, {kept.Items?.Total ?? 0} of {was.Cargo.Total} items, a core {s?.Core != null}, {kept.Place?.Dressing?.Length ?? 0} pieces of dressing)");
+        }
+        var let = left.Where(l => !l.Changed).ToList();
+        int needless = let.Count(l => !ledger.Knows(Seeds.Record(l.Was.Id), out var kept) || kept.Place != null);
+        Check(needless == 0, $"the {let.Count} wrecks let be are kept by no blueprint of their own ({needless} are); what was kept took {ms:F0} ms");
+    }
+
+    /// <summary>
+    /// A wreck claimed, fitted to fly and folded home in: it is home, theirs, and once; its old orbit doesn't make it again; and left out
+    /// there a second time it is there as they left it.
+    /// </summary>
+    IEnumerable<int> FlownOff(Vessel mine, int home, int star, PlanetSurface.Skies.Orbiter round)
+    {
+        Structure s = mine.Structure;
+        // STAGING, printed: what makes it fly fitted on its hull all at once, the first free place each goes in.
+        string Fit(string type)
+        {
+            Block b = Building.Make(s, mine.Zone.Data.Catalogue.Type(type));
+            foreach (Int3 p in s.Blocks().Select(q => q.pos).SelectMany(q => Dirs.All.SelectMany(d => new[] { q + d.Vec(), q + d.Vec() + d.Vec() })).Where(q => !s.Has(q)).Distinct().ToList())
+                if (Building.Check(s, p, b) == PlaceError.None && Building.Place(s, p, b, GalHack.Claims.Claim.Sleepers) == PlaceError.None) return $"{type} at {p}";
+            throw new InvalidOperationException($"SET-UP MISS: no {type} fits on {mine.Name}");
+        }
+        Claim(mine);
+        GD.Print($"  (set-up: {mine.Name} claimed and fitted: {string.Join(", ", new[] { "command-chair", "generator-t1", "container-t1", "fold-drive-t1", "warp-drive-t1", "capacitor-t2", "capacitor-t2", "gyro-t1" }.Select(Fit))})");
+        mine.ApplyEdits();
+        foreach (int x in _drive.Wait(30)) yield return x;
+        mine.Storage.Add(mine.Power.Rules.Fuels[^1].Id, 100);
+        mine.Storage.Add("fold-crystal", 300);
+        mine.Storage.Add("warp-cell", 60);
+        if (!_game.Survivor.Sit(mine)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in {mine.Name}");
+        foreach (int x in _drive.Wait(30)) yield return x;
+        ulong id = mine.Id;
+        int blocks = s.Count;
+        IEnumerable<int> Jump(Func<string> go, string what)
+        {
+            mine.Power.ShieldsOn = false;
+            Harness.Charge(mine);
+            if (go() is string no) throw new InvalidOperationException($"SET-UP MISS: {what} won't spool: {no}");
+            foreach (int x in _drive.Harness.UntilJumped()) yield return x;
+            if (Flight.Jumping.Now != Slice.Orbit.Jump.Stage.Done) throw new InvalidOperationException($"SET-UP MISS: {what} ended {Flight.Jumping.Now}: {Flight.Jumping.Trouble}");
+        }
+        List<Vessel> All() => this.All(id);
+
+        foreach (int x in Jump(() => Flight.FoldTo(home, mine), "the fold home in it")) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
-        Compare(was, "the wreck claimed and changed");
-        Compare(wasCut, "the wreck cut and not claimed");
-        if (wasOther != null) Compare(wasOther, "the wreck let be");
-        foreach (var (w, name) in new[] { (was, "claimed"), (wasCut, "cut") })
-            if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w.Id) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
+        Check(All().Count == 1 && All()[0].IsPlayers && All()[0].Structure.Count == blocks, $"a claimed wreck folded home in: it is there, theirs, once ({All().Count} of it, {(All().Count > 0 ? All()[0].Structure.Count : 0)} of {blocks} blocks)");
+        foreach (int x in Jump(() => Flight.FoldTo(star, mine), "the fold back in it")) yield return x;
+        if (round != null)
+        {
+            var body = Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor);
+            foreach (int x in _drive.Harness.WarpSpeed(mine, body)) yield return x;
+            mine.Power.ShieldsOn = false;
+            Harness.Charge(mine);
+            string no = Flight.Warp(body);
+            if (no == null) foreach (int x in _drive.Harness.UntilJumped()) yield return x;
+            if (!Check(no == null && Flight.Jumping.Now == Slice.Orbit.Jump.Stage.Done, $"a claimed wreck can be flown back into the orbit it was found in ({no ?? $"{Flight.Jumping.Now} {Flight.Jumping.Trouble}"}; {_game.Worlds.Ledger.Trouble ?? "the ledger let it"})")) yield break;
+        }
+        foreach (int x in _drive.Wait(120)) yield return x;
+        Check(All().Count == 1, $"and back in the orbit it was found in: that orbit doesn't make it a second time ({All().Count} of it: {string.Join(", ", All().Select(v => $"{v.Name}, {(v.IsPlayers ? "theirs" : "nobody's")}, {v.Structure.Count} blocks, in {v.Zone.Name}"))})");
     }
 
     /// <summary>A wreck come back to, against how it was left.</summary>
-    void Compare(Left was, string what)
+    IEnumerable<int> Compare(Left was, string what)
     {
-        var there = _game.Orbit.Vessels.Where(v => v.Id == was.Id).ToList();
-        if (!Check(there.Count == 1, $"{what}, its system put away and entered again: it is there once ({there.Count} of it)")) return;
+        var there = All(was.Id);
+        if (!Check(there.Count == 1, $"{what}, its system put away and entered again: it is there once ({there.Count} of it)")) yield break;
+        for (int i = 0; i < 1200 && there[0].PendingDecos > 0; i++) yield return 0;
         Left now = Of(there[0]);
-        Check(now.Ours == was.Ours && now.Core == was.Core, $"{what}: {(was.Ours ? "still the sleepers', its core in it" : "still nobody's")} (theirs {now.Ours}, a core {now.Core})");
+        Check(now.Ours == was.Ours && now.Core == was.Core && now.At.DistanceTo(was.At) < 0.05f,
+            $"{what}: {(was.Ours ? "still the sleepers', its core in it" : "still nobody's")}, where it was (theirs {now.Ours}, a core {now.Core}, {now.At.DistanceTo(was.At):F2} m off)");
         int missing = was.Blocks.Count(b => !now.Blocks.TryGetValue(b.Key, out string t) || t != b.Value), back = now.Blocks.Keys.Count(k => !was.Blocks.ContainsKey(k));
         Check(missing == 0 && back == 0, $"{what}: every block as it was left ({was.Blocks.Count} then, {now.Blocks.Count} now: {missing} missing or changed, {back} that were gone back again)");
-        Check(now.Dressing.SequenceEqual(was.Dressing), $"{what}: its dressing as it was ({was.Dressing.Count} pieces then, {now.Dressing.Count} now)");
+        Check(now.Dressing.SequenceEqual(was.Dressing), $"{what}: its dressing as it was, paint and all ({was.Dressing.Count} pieces then, {now.Dressing.Count} now, {was.Dressing.Except(now.Dressing).Count()} not the same)");
+        Check(now.Cargo.Equals(was.Cargo), $"{what}: what it holds as it was ({was.Cargo.Total} items then, {now.Cargo.Total} now)");
     }
 
     /// <summary>Blocks taken out of a wreck's inside, none that parts it.</summary>
@@ -138,11 +478,18 @@ public partial class ClaimedWreckTest : FocusScene
     IEnumerable<int> Shoot(Vessel v, string name)
     {
         if (DisplayServer.GetName() == "headless" || Arg("shots") is not { } dir) yield break;
-        var (lo, hi) = v.Structure.Bounds();
-        Vector3 mid = v.ToWorld((lo.ToVector3() + hi.ToVector3() + N.Vector3.One) * 0.5f * v.Structure.Grid.CellSize);
-        float far = (hi.ToVector3() - lo.ToVector3()).Length() * v.Structure.Grid.CellSize * 0.8f + 6f;
-        Vector3 sun = _game.Orbit.Space.Sun.GlobalBasis.Z, eye = mid + (sun + new Vector3(0.3f, 0.5f, 0.2f)).Normalized() * far;
-        _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+        // From the same spot of the wreck's own each time, however it has turned: on its core, from the first way out that nothing of it stands in.
+        Structure s = v.Structure;
+        var (lo, hi) = s.Bounds();
+        float cell = s.Grid.CellSize, size = (hi.ToVector3() - lo.ToVector3()).Length() * cell;
+        N.Vector3 mid = (lo.ToVector3() + hi.ToVector3()) * 0.5f, on = s.Core is { } core ? core.ToVector3() : mid;
+        N.Vector3 way = N.Vector3.Normalize(new(0.5f, 0.6f, 0.7f));
+        if (s.Core is { } c)
+            foreach (N.Vector3 w in from x in new[] { -1, 0, 1 } from y in new[] { 1, 0, -1 } from z in new[] { -1, 0, 1 } where x != 0 || y != 0 || z != 0 select N.Vector3.Normalize(new(x + 0.3f, y + 0.2f, z + 0.25f)))
+                if (!Enumerable.Range(3, 60).Any(k => new Int3((int)MathF.Round(on.X + w.X * k / 2f), (int)MathF.Round(on.Y + w.Y * k / 2f), (int)MathF.Round(on.Z + w.Z * k / 2f)) is var at && at != c && s.Has(at))) { way = w; break; }
+        Vector3 look = v.ToWorld(on * cell), eye = v.ToWorld(on * cell + way * (s.Core != null ? MathF.Min(size * 0.8f + 4f, 14f) : size * 0.8f + 6f));
+        Vector3 up = v.ToWorld(on * cell + N.Vector3.UnitY) - look;
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, up), eye);
         foreach (int x in _drive.Wait(40)) yield return x;
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, name + ".png");

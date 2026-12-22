@@ -386,6 +386,9 @@ public sealed partial class Structure
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
 
+    /// <summary>Moves on with every change to its blocks, health and records too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
+    public int Touched { get; private set; }
+
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
 
@@ -653,6 +656,7 @@ public sealed partial class Structure
         BlockRecord was = RecordAt(anchor);
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
+        if (record != was) Touched++;
         if (record.Light != was.Light || record.Shield != was.Shield) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
@@ -693,6 +697,7 @@ public sealed partial class Structure
             return;
         }
         cell.Hp = hp;
+        Touched++;
         DirtyChunks.Add(c);
     }
 
@@ -754,6 +759,7 @@ public sealed partial class Structure
     public void MarkDirty(Int3 p)
     {
         Version++;
+        Touched++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
         // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).

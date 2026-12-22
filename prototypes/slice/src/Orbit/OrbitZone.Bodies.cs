@@ -182,6 +182,7 @@ public partial class OrbitZone
             b.Rotation = N.Quaternion.Normalize(d * b.Rotation);
             b.Velocity = N.Vector3.Transform(b.Velocity, d);
             b.Up = N.Vector3.Transform(b.Up, d);
+            VesselOf(b)?.CarriedBy(owner.ShiftWas, owner.Shift, d);
             Host.BindingOf(b)?.Follow(); // carried, not put down: its node goes on smoothly from where it was drawn
         }
     }

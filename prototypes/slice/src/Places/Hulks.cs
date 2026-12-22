@@ -149,14 +149,26 @@ public partial class Hulks : Node
         Slice.Game.WorldKey world = Zone.Game.Worlds.WorldKeyOf(Zone);
         var rng = new Rng(Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Hulk));
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (HullVessel.Result r in pieces)
+        for (int i = 0; i < pieces.Count; i++)
         {
+            HullVessel.Result r = pieces[i];
             CapitalHull.HullPiece piece = r.Piece;
             var at = (origin + new Vector3(piece.Origin.X, piece.Origin.Y, piece.Origin.Z)).ToNumerics();
-            Vessel v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders, Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Wreck, list.Count)); // the site's piece
-            v.Derelict = new Slice.Orbit.DerelictPlan { Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
-            _dressing.Enqueue(v.DressSteps(r.Decor, Zone.Decor).GetEnumerator());
-            Stock(v, rng, site);
+            ulong id = Slice.Game.Seeds.Seed(world, site.Id, Slice.Game.Roll.Wreck, i); // the site's piece
+            var plan = new Slice.Orbit.DerelictPlan { Name = r.Structure.Name, Structure = r.Structure, Position = at, Rotation = piece.Rotation, Door = r.Door, Hull = r };
+            GalHack.Items.Bill hold = Hold(r.Structure, rng, site, Zone.Data.Items); // (rolled for every piece, so each keeps its own)
+            if (Zone.Game.Worlds.KeptOf(Zone, id, out Vessel v)) // changed since it came down: as it was left, or not here at all
+            {
+                if (v == null) continue;
+                v.Derelict = plan;
+            }
+            else
+            {
+                v = Vessel.SpawnGroundWreck(Zone, r.Structure, at, piece.Rotation, r.Colliders, id);
+                if (!hold.IsEmpty) v.Storage.AddAll(hold);
+                v.MadeBy(plan);
+                _dressing.Enqueue(v.DressSteps(r.Decor, Zone.Decor).GetEnumerator());
+            }
             list.Add(v);
             v.Attached.OnDetach(() => list.Remove(v)); // freed (or claimed and flown off), it is no longer the site's
             Set?.Invoke(site, v);
@@ -167,13 +179,13 @@ public partial class Hulks : Node
     }
 
     /// <summary>The holds' salvage: a few rolls of the wreck tables for the containers that came through, fewer the worse its state, its drives' materials with them (<see cref="Slice.Orbit.OrbitRules.Hold"/>).</summary>
-    static void Stock(Vessel v, Rng rng, PoiSite site)
+    static GalHack.Items.Bill Hold(Structure s, Rng rng, PoiSite site, GalHack.Items.ItemCatalogue items)
     {
-        int containers = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).IsContainer);
+        int containers = s.Blocks().Count(b => s.TypeOf(b.block).IsContainer);
         int rolls = Math.Min(24, containers / 12 + 2) * (site.State == PoiState.Ruined ? 1 : 2) / 2;
         var bill = new GalHack.Items.Bill();
-        Slice.Orbit.OrbitRules.Shared.Hold(bill, rolls, i => i % 4 == 0 ? "military" : "salvage", site.Family.Tags, rng, v.Zone.Data.Items);
-        if (!bill.IsEmpty) v.Storage.AddAll(bill);
+        Slice.Orbit.OrbitRules.Shared.Hold(bill, rolls, i => i % 4 == 0 ? "military" : "salvage", site.Family.Tags, rng, items);
+        return bill;
     }
 }
 
