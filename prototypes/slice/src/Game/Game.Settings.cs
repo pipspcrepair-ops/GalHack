@@ -122,24 +122,10 @@ public partial class Game
         _appliedVersion = Settings.Version;
         _appliedZone = Zone;
         if (Camera != null) Camera.Fov = Settings.Fov;
-        ShadowReach = SunShadows.Apply(Settings.Shadows, Settings.ShadowDistance, GetViewport(), Suns().ToArray());
+        ShadowReach = SunShadows.Apply(Settings.Shadows, Settings.ShadowDistance, GetViewport()); // every world's sky lights, made or still to be
         PlanetSurface.Terrain.DetailReach.Set(Settings.DetailDistance, Settings.TreeDistance);
         foreach (SurfaceZone z in Worlds.AllZones())
             if (z.Drawing) z.DrawAsSet(); // (a world starting to draw takes them as it does)
-    }
-
-    /// <summary>Every sun and moon light that casts shadows, in every world in play: each surface's sky, and each orbit's space.</summary>
-    IEnumerable<DirectionalLight3D> Suns()
-    {
-        foreach (SurfaceZone z in Worlds.AllZones())
-        {
-            if (z.Sky != null)
-            {
-                if (z.Sky.Sun != null) yield return z.Sky.Sun;
-                if (z.Sky.NightLight != null) yield return z.Sky.NightLight;
-            }
-            if (z is OrbitZone { Space.Sun: { } sun }) yield return sun;
-        }
     }
 
     /// <summary>Re-applied after a change, and when you arrive in another zone (its sky and lights are its own).</summary>

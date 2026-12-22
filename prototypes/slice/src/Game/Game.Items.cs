@@ -645,22 +645,47 @@ public partial class Game
     readonly Dictionary<Constructor, List<(Job job, int done)>> _watch = new();
 
     /// <summary>
-    /// Every machine runs while you play: the suit fabricator in your bag, each device's constructor, and each
-    /// powered structure's constructors (at the tests' marked time-scale, 1 in play). Finished
-    /// runs earn crafting experience; products with no room wait in the machine (shared/Items).
+    /// Every machine runs while its world does (T2.7: drawn or not, ARCHITECTURE.md rule 12): the suit fabricator in your bag, and in
+    /// every world running each device's constructor and each powered structure's constructors (at the tests' marked time-scale, 1 in
+    /// play). A parked world's stand still, caught up by its clock when it runs again (T3.2). Finished runs earn crafting experience;
+    /// products with no room wait in the machine (shared/Items).
     /// </summary>
     void TickMachines(float dt)
     {
         double t = dt * CraftTimeScale;
         Craft(Fabricator, t);
-        foreach (Device d in Zone.Devices)
+        foreach (SurfaceZone world in Worlds.AllZones())
+            if (Runs(world)) TickMachinesIn(world, t);
+        // Storage the machines filled past what slots show is set down, never lost (only the bag has a fixed grid).
+        Local.Pack.Grid.Reconcile();
+        if (!Local.Pack.Grid.Overflow.IsEmpty)
+        {
+            Bill over = Local.Pack.Grid.Overflow.Clone();
+            Local.Pack.Storage.TryTake(over); // with their ages
+            Local.Pack.Grid.Reconcile();
+            SetDown(over, Local.Body.WorldFeet);
+        }
+        AutoTransmit(dt);
+        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once.
+        if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
+                ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
+                : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
+    }
+
+    /// <summary>A world in play whose things step now: arrived, and not parked (its sleepers gone, or nobody's point on it).</summary>
+    static bool Runs(SurfaceZone world) => world != null && world.Arrived && world.IsInsideTree() && OwnWorld.Of(world) is { Stepping: true };
+
+    /// <summary>One running world's machines, on its tick: its devices' constructors, its structures' modes and constructors, its loot.</summary>
+    void TickMachinesIn(SurfaceZone world, double t)
+    {
+        foreach (Device d in world.Devices)
         {
             if (d.Constructor == null) continue; // a climate pod's burn is its world's own tick's (SurfaceZone.TickHolders)
             Snapshot(d.Constructor);
             d.Tick(t);
             Finished(d.Constructor);
         }
-        foreach (Vessel v in Zone.Vessels)
+        foreach (Vessel v in world.Vessels)
         {
             // A vessel on its build stand holds there until its pilot first takes its seat.
             if (v.Stand != null && Local.Body.Seated == v) v.Stand = null;
@@ -671,22 +696,8 @@ public partial class Game
             v.TickMachines(t);
             foreach (Constructor c in v.Machines.Values) Finished(c);
         }
-        // Storage the machines filled past what slots show is set down, never lost (only the bag has a fixed grid).
-        Local.Pack.Grid.Reconcile();
-        if (!Local.Pack.Grid.Overflow.IsEmpty)
-        {
-            Bill over = Local.Pack.Grid.Overflow.Clone();
-            Local.Pack.Storage.TryTake(over); // with their ages
-            Local.Pack.Grid.Reconcile();
-            SetDown(over, Local.Body.WorldFeet);
-        }
-        foreach (Device d in Zone.Devices) d.Grid?.Reconcile();
-        AutoTransmit(dt);
-        Zone.Loot.Tick();
-        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once.
-        if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
-                ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
-                : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
+        foreach (Device d in world.Devices) d.Grid?.Reconcile();
+        world.Loot.Tick();
     }
 
     /// <summary>Play time not yet run on in the stores, s (<see cref="AgeStores"/>).</summary>

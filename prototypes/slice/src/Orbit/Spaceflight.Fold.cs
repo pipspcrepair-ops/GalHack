@@ -315,8 +315,6 @@ public partial class Spaceflight
     void ParkHome()
     {
         Worlds.HomeParked = true;
-        // No weather out there: the start world's wind and rain on every material stop (its weather sets them again once you are down).
-        foreach (string w in new[] { "weather_wind", "weather_ground", "weather_flash" }) RenderingServer.GlobalShaderParameterSet(w, Vector4.Zero);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var took = new System.Text.StringBuilder();
         foreach (SurfaceZone z in Worlds.Home.Zones)

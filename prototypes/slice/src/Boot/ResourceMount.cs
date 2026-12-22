@@ -62,6 +62,7 @@ public static class ResourceMount
         // Every face read now, from the pack just mounted: one that can't be read stops the run here, at its start, naming its path.
         DiegeticUi.Theme.UiTheme.Preload();
         Slice.Surface.SkyLit.Declare();
+        Slice.Surface.SurfaceWeather.DeclareGlobals();
     }
 
     /// <summary>
