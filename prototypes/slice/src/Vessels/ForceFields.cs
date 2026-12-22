@@ -141,6 +141,7 @@ public partial class ForceFields : Node3D
             return;
         }
         FieldTier tier = TierOf(v, f);
+        f.Strength = MathF.Min(f.Strength, tier.Strength); // (a blueprint's starts full, whatever its tier holds)
         f.Powered = powered && Enumerable.Range(0, 4).All(i => !s.Get(f.Corner(i)).Broken); // (a broken emitter holds nothing up)
         if (f.Tick(dt, tier.Strength, tier.RegrowSeconds)) s.AirChanged();
         Look l = LookFor(_fields, f, v);

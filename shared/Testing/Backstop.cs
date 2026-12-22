@@ -41,9 +41,10 @@ public static class Backstop
     public static void Limit(double minutes, Func<string> where = null) =>
         Set(minutes * 60, 1, () => $"FAIL  the run took over {minutes:0.##} minutes: watchdog (last step reached: {_stage}{(where == null ? "" : "; " + where())})");
 
-    /// <summary>Asks the engine to quit with this exit code, and arms the countdown to the process ending itself if it does not.</summary>
+    /// <summary>Asks the engine to quit with this exit code (1 in place of 0 where something threw: <see cref="Thrown"/>), and arms the countdown to the process ending itself if it does not.</summary>
     public static void Quit(Node anyNode, int exitCode = 0)
     {
+        exitCode = Thrown.Code(exitCode);
         Stage("quit asked of the engine");
         Arm(exitCode);
         anyNode.GetTree().Quit(exitCode);
