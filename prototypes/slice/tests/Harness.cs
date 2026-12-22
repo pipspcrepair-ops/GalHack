@@ -321,12 +321,20 @@ public sealed class Harness
 
     /// <summary>
     /// At the controls, up off the ground into orbit: Space held till it crosses (150 s at most), on till clear of the band (60 s)
-    /// and six seconds more, then stopped. <paramref name="each"/> runs once a tick on the way up.
+    /// and six seconds more, then stopped. <paramref name="each"/> runs once a tick on the way up. A climb that stalls or never
+    /// crosses says why for every caller, in its own lines (<see cref="ClimbStall"/>); that it didn't cross is the caller's to fail.
     /// </summary>
     public IEnumerable<int> Climb(Action each = null)
     {
         Game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        var watch = new ClimbStall(Game);
+        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++)
+        {
+            each?.Invoke();
+            watch.Tick();
+            yield return 0;
+        }
+        if (!Game.InOrbit) foreach (int x in watch.End()) yield return x;
         for (int i = 0; i < 60 * 60 && Game.InOrbit && Flight.Band < 1f; i++) { each?.Invoke(); yield return 0; }
         for (int i = 0; i < 60 * 6 && Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
         Game.Controls.ReleaseAll();
