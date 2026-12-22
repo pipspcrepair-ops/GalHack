@@ -48,8 +48,9 @@ public class Breather
         _o.DrainPerSecond * _o.Shortness(env.OxygenPercent, env.Toxic, hardAir) * use;
 
     /// <summary>
-    /// One tick: the carried air kept to what the gear <paramref name="holds"/>, topped up in a room's air, spent while
-    /// <paramref name="sealedOn"/> (a helmet, a mask) in air it can't breathe freely; with nothing to breathe the breath is held,
+    /// One tick: the carried air kept to what the gear <paramref name="holds"/>, refilled by any air breathed freely, a room's or the
+    /// world's, faster the better it is (<see cref="OxygenRules.RefillShare"/>), spent while <paramref name="sealedOn"/> (a helmet, a
+    /// mask) in air it can't breathe freely; with nothing to breathe the breath is held,
     /// then runs out (<see cref="Breathing.Suffocating"/>).
     /// </summary>
     public Breathing Breathe(double dt, Exposure env, double hardAir, double holds, bool sealedOn, double use)
@@ -57,8 +58,8 @@ public class Breather
         Oxygen = Math.Min(Oxygen, holds); // what it holds shrinks when an oxygen booster comes off
         bool room = env.Volume != null;
         bool airOk = room || _o.Breathable(env.OxygenPercent, env.Toxic, hardAir);
-        if (room) Oxygen = Math.Min(holds, Oxygen + _o.RefillPerSecond * dt);
-        else if (sealedOn) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, hardAir, use) * dt);
+        Oxygen = Math.Min(holds, Oxygen + _o.RefillPerSecond * _o.RefillShare(env.OxygenPercent, env.Toxic, hardAir) * dt);
+        if (!room && sealedOn) Oxygen = Math.Max(0, Oxygen - OxygenDrainPerSecond(env, hardAir, use) * dt);
         bool breathing = airOk || sealedOn && Oxygen > 0;
         Breath = breathing ? Math.Min(_o.HoldBreathSeconds, Breath + _o.HoldBreathSeconds * dt) : Math.Max(0, Breath - dt);
         return new Breathing(airOk, breathing, sealedOn && !airOk && Oxygen < _o.WarnBelow * holds, !breathing && Breath <= 0);

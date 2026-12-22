@@ -4,8 +4,7 @@ namespace SurvivalVitals.Model;
 
 /// <summary>
 /// What the environment does to a body standing at one spot at one moment.
-/// <paramref name="Volume"/> is set inside a breathable room or cockpit, where suit oxygen
-/// refills. <paramref name="LavaMetres"/> is the distance to the nearest lava pool's edge
+/// <paramref name="Volume"/> is set inside a breathable room or cockpit. <paramref name="LavaMetres"/> is the distance to the nearest lava pool's edge
 /// (zero or less means standing in it). <paramref name="Toxic"/>: the air is of a toxic kind,
 /// never breathed without the helmet whatever its oxygen.
 /// </summary>
