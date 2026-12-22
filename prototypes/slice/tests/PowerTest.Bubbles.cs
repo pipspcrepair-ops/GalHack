@@ -277,7 +277,8 @@ public partial class PowerTest
         {
             p.ShieldHp = p.ShieldMaxHp; // STAGING: whole, then drained by hits to so much
             v.Hits.Absorb(fore, (float)(fore.Block.Hp * (1 - left)), top);
-            foreach (int x in _drive.Wait(1)) yield return x;
+            // (Its look is set once a drawn frame, and a slow machine goes several ticks between two.)
+            for (ulong drawn = Engine.GetProcessFrames(); Engine.GetProcessFrames() < drawn + 2;) yield return 0;
             seen.Add((fore.Health, (float)((ShaderMaterial)shell.MaterialOverride).GetShaderParameter("health")));
         }
         Check(seen[0].Shown > seen[1].Shown && seen[1].Shown > seen[2].Shown && seen[2].Shown > 0f && seen.All(h => MathF.Abs(h.Shown - (0.12f + 0.88f * (float)h.Health)) < 0.01f),
