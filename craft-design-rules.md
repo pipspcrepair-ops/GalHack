@@ -171,7 +171,7 @@ Approved by the owner on 14 Dec: "1. Yes please. Keep in mind that not every shi
 "Not needed for this role" is an entry; a blank line, or a needed line short of what the role needs, fails the craft. The sheet also gives the figures section 6 checks: power drawn against generated and stored, thrust against mass per axis on the heaviest world the role reaches, Life Support cover against sealed volume, and storage against the role's needs.
 
 By role, on top of section 6:
-- **Command chair:** every craft that moves has one, at the forward view. All of them, gunners' too, face the bow (owner, 23 Dec: "Bridge, the chairs must face forward, as the direction of the chairs change the orientation of ship movement."). On a base, the core's panel is reachable.
+- **Command chair:** every craft that moves has one, at the forward view. On the wide frigate all of them, gunners' too, face the bow (owner, 23 Dec: "Bridge, the chairs must face forward, as the direction of the chairs change the orientation of ship movement."); that it holds for every ship and hovercraft is Planning's reading (decisions.md). On a base, the core's panel is reachable.
 - **Production:** a fabricator on bases, capitals and long-range craft; a deconstructor on bases.
 - **Comms array:** on bases and capitals.
 - **Harvesting:**
@@ -244,3 +244,10 @@ Every issue a core structure's design turns up is added here the day it's found,
 | Lamps on the chin stood in the pilot's view | Keep the space before the bridge glass clear of lamps, as well as keeping their light off it |
 | **Pictures** | |
 | The plating picture was passed with turrets plainly standing on bare parts | Look at the picture against this list, not only at the figures |
+| **Rooms and signs** (the wide frigate's, turned down by the owner, 23 Dec) | |
+| The rooms were furnished in flat-walled boxes, and no plain grey form went to the owner first | Shape the room's shell and show it in grey before any furniture or colour (T7.39) |
+| A hull pier stood in the middle of the lounge's window, a chair faced it, and seats stood off the centre line | Section 4, "A room is composed, not filled": the centre line and the view come first |
+| Command chairs stood side by side with no gap | Leave 1 m between them |
+| The corridor had slopes along the ceiling only and a lamp hung below it | Section 4's corridor gate, checked on the picture itself |
+| Signs were painted a whole block high, in clusters, as paint on a block fills its face | Few signs, and small ones on a plate of their own |
+| The pictures went to the owner without being held against the study or the corridor sketch | Someone who drew none of it judges them against both first |
