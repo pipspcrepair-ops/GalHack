@@ -73,10 +73,13 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     public double SpentOf(string id) => _spent.TryGetValue(_items.Current(id), out double s) ? s : 0;
 
     /// <summary>
-    /// How fast its stacks age, against their shelf life's own rate: 1 anywhere, less in a working fridge (its block's <c>cold</c>). The
-    /// holder sets it as what holds the store changes (a fridge losing its power).
+    /// How fast its stacks age, against their shelf life's own rate: 1 at room temperature, less the colder it is where the store lies,
+    /// 0 frozen. The holder sets it before each <see cref="Age"/>.
     /// </summary>
     public double Rate { get; set; } = 1;
+
+    /// <summary>It holds something that spoils: only then does its holder need to ask how cold it is there.</summary>
+    public bool Spoils => _spent.Count > 0;
 
     /// <summary>
     /// Runs the store's time on by <paramref name="seconds"/> of play at its <see cref="Rate"/>: each stack that spoils spends that

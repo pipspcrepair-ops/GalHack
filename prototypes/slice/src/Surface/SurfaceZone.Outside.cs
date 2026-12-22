@@ -1,4 +1,5 @@
 using System;
+using GalHack.Physics.Engine;
 using Godot;
 using Planets.Gen;
 using PlanetSurface.World;
@@ -63,6 +64,35 @@ public partial class SurfaceZone
                 break;
             }
         return new Exposure(temperature, oxygen, radiation, null, planet.Palette.BiomeAt(x, z).ToString(), double.PositiveInfinity, toxic);
+    }
+
+    /// <summary>A place's closed room's temperature, °C: its air's, held in a climate node's band where one runs in it (<paramref name="outside"/> and <paramref name="raw"/>: <see cref="Outside"/> there).</summary>
+    public double ClosedRoomC(Slice.Player.RoomAir air, Exposure outside, double raw) =>
+        outside.Temperature != raw ? Math.Clamp(air.Temperature, Data.Rules.ClimateNode.LowC, Data.Rules.ClimateNode.HighC) : air.Temperature;
+
+    /// <summary>
+    /// The temperature that reaches a thing lying at a point (its bottom, <paramref name="up"/> out of the face under it), °C: what a
+    /// sleeper standing there feels, by the same sources (<see cref="Slice.Player.Suit.Exposure"/>): the air of the sealed room of the
+    /// structure it is in, else of a place's closed room, else the world's own.
+    /// </summary>
+    public double TemperatureAt(Vector3 at, Vector3 up)
+    {
+        Exposure outside = Outside(new Pos(at.X, at.Y, at.Z), Game.Clock, out double raw);
+        System.Numerics.Vector3 above = (at + up * 0.5f).ToNumerics();
+        foreach (Vessel v in Vessels)
+            if (v.Structure.Core != null && v.RoomAt(above) is { } room) return v.AirOf(room)?.Temperature ?? outside.Temperature;
+        return Places.PlaceAt(at) is { Ready: true } place && place.AirAt(at) is { } air ? ClosedRoomC(air, outside, raw) : outside.Temperature;
+    }
+
+    /// <summary>
+    /// Runs the time of a store lying at a point on by <paramref name="seconds"/> of play, its food ageing by the temperature there.
+    /// Nothing is asked for one that holds no food.
+    /// </summary>
+    public void AgeAt(GalHack.Items.SharedStorage store, Vector3 at, Vector3 up, double seconds)
+    {
+        if (store is not { Spoils: true }) return;
+        store.Rate = Data.Rules.Food.RateAt(TemperatureAt(at, up));
+        store.Age(seconds);
     }
 
     /// <summary>The cell a spot's light is read for (<see cref="WarmthAt"/>): metres across and up.</summary>

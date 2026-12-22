@@ -406,7 +406,7 @@ public sealed class BlockType
     public bool HoldsOwn => Storage > 0 && !IsContainer;
     /// <summary>
     /// A fridge's cold (data: <c>cold</c>, F36): while it works (whole, its structure powered) the food it holds ages at this share of its
-    /// rate; 0 for a block that keeps nothing cold.
+    /// rate, or slower where the place is colder still; 0 for a block that keeps nothing cold.
     /// </summary>
     public double Cold;
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>

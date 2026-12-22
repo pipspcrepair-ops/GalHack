@@ -21,7 +21,8 @@ namespace Slice.Tests;
 /// The galley and advanced replicators feed you (F36), through the real game on a fresh world every run: on a base and on a landed
 /// vessel, E at each feeds a hungry sleeper full, the organics out of the structure's shared storage and the charge out of its bank by
 /// the figures in food.json, the advanced one using less of both. Broken, switched off, out of charge or out of organics it says which
-/// and takes nothing, whatever the sleeper carries or keeps in a locker there.
+/// and takes nothing, whatever the sleeper carries or keeps in a locker there. Shift+E at each makes one of its own food for carrying
+/// into the pack, fresh, at the cost of being fed that much; so does the survival one, from the pack's organics and its own fuel.
 ///
 /// The shortcuts, printed: each structure set down whole, its bank charged and its storage filled; the sleeper stood before each, their
 /// hunger set.
@@ -79,8 +80,45 @@ public partial class ReplicatorTest : FocusScene
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(5)) yield return x;
         }
+        foreach (int x in Survival(open)) yield return x;
         _game.QueueFree();
         yield return 0;
+    }
+
+    /// <summary>The survival replicator set down on open ground with a fuel pack in its slot: Shift+E makes its food out of the pack's organics and that fuel.</summary>
+    IEnumerable<int> Survival(Vector3 open)
+    {
+        ItemDef item = _game.Zone.Data.Items.Items.First(i => i.Kit == DeviceKit.Replicator);
+        ReplicatorTier t = _game.Zone.Data.Food.Portable;
+        A.Body.PlaceOutside((open + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        Device set = Device.PlaceKit(_game.Zone, item, _game.Zone.Grounds.NaturalAt(open.X, open.Z - 2f), 0f, Claim.Sleepers);
+        set.Storage.Add("fuel-pack", 1);
+        A.Pack.Remove(Organic, A.Pack[Organic]);
+        A.Pack.Add(Organic, 10);
+        A.Pack.Remove(t.Makes, A.Pack[t.Makes]);
+        GD.Print("  (set-up: the survival replicator set down fuelled, 10 biomass in the pack)");
+        foreach (int x in _drive.Wait(20)) yield return x;
+        foreach (int x in _drive.LookAt(set.GlobalPosition + Vector3.Up * 0.5f, 20)) yield return x;
+        double kg = _game.Zone.Data.Items.Item(Organic).MassKg, worth = _game.Zone.Data.Consumables[t.Makes].Food * A.Suit.Sim.Data.Vitals.Food.Max;
+        double fuel = set.FuelLeft, wantKg = worth / t.NourishmentPerOrganic, wantFuel = worth * t.EnergyPerNourishment / t.EnergyPerFuelUnit;
+        string prompt = _game.UsePrompt();
+        foreach (int x in ShiftE()) yield return x;
+        double took = (10 - A.Pack[Organic]) * kg, burnt = fuel - set.FuelLeft;
+        Check(t.Makes == "ration-paste" && prompt.Contains("Shift+E  Make ration paste") && A.Pack[t.Makes] == 1 && A.Pack.Storage.SpentOf(t.Makes) < 0.001
+              && took >= wantKg - 1e-6 && took < wantKg + kg + 1e-6 && Math.Abs(burnt - wantFuel) < 1e-6,
+            $"Shift+E at the survival replicator makes ration paste into the pack from its organics and its own fuel: \"{prompt}\", {A.Pack[t.Makes]} made, {took:F2} kg and {burnt:F2} fuel units taken (its row's {wantKg:F2} and {wantFuel:F2})");
+        _game.Zone.Devices.Remove(set);
+        set.QueueFree();
+        A.Pack.Remove(Organic, A.Pack[Organic]);
+    }
+
+    IEnumerable<int> ShiftE()
+    {
+        _game.Controls.Hold(Key.Shift);
+        foreach (int x in _drive.Tap(Key.E)) yield return x;
+        _game.Controls.Hold(Key.Shift, false);
+        foreach (int x in _drive.Wait(2)) yield return x;
     }
 
     /// <summary>What one press of E did: what it offered and said, the food after, and what went from the store, the bank, the pack and the locker.</summary>
@@ -97,7 +135,7 @@ public partial class ReplicatorTest : FocusScene
         A.Pack.Add(Organic, 40);
         locker.Grid.Storage.Add(Organic, 40);
         int Own() => A.Pack[Organic] + locker.Grid.Storage.Count(Organic);
-        IEnumerable<int> Use(int which, double hungry, int stored, double charge)
+        IEnumerable<int> Use(int which, double hungry, int stored, double charge, bool make = false)
         {
             float x0 = Both[which].X;
             A.Body.PlaceAboard(v, new N.Vector3(x0, 0.55f, 1.4f));
@@ -114,7 +152,7 @@ public partial class ReplicatorTest : FocusScene
             int own = Own();
             _said = "";
             string prompt = _game.UsePrompt();
-            foreach (int x in _drive.Tap(Key.E)) yield return x;
+            foreach (int x in make ? ShiftE() : _drive.Tap(Key.E)) yield return x;
             p = new(prompt, _said, A.Suit.Vitals.Food, (stored - v.Storage.Count(Organic)) * kg, was - v.Power.ChargeMJ, own - Own());
         }
         string Seen() => $"\"{p.Prompt}\"{(p.Said == "" ? "" : $", \"{p.Said}\"")}: food {p.Food:F0} of {full:F0}, {p.Kg:F2} kg and {p.Paid:F3} MJ taken, {p.Own} of their own";
@@ -136,6 +174,25 @@ public partial class ReplicatorTest : FocusScene
         foreach (int x in Use(0, hungry0, 4, bank)) yield return x;
         double part = hungry0 + 4 * kg * food.OfBlock(Both[0].Id).NourishmentPerOrganic;
         Check(Math.Abs(p.Food - part) < 1 && Math.Abs(p.Kg - 4 * kg) < 1e-6 && p.Own == 0, $"on a {on}, short of organics it feeds as far as they go: {Seen()} (to {part:F0})");
+
+        // Shift+E: each makes one of its own food for carrying into the pack, fresh, at the cost of being fed that much; the sleeper isn't fed.
+        string[] foods = { "meal", "long-haul-ration" };
+        for (int i = 0; i < Both.Length; i++)
+        {
+            ReplicatorTier t = food.OfBlock(Both[i].Id);
+            string name = _game.Zone.Data.Items.Item(foods[i]).Name.ToLowerInvariant();
+            double worth = _game.Zone.Data.Consumables[foods[i]].Food * full, wantKg = worth / t.NourishmentPerOrganic, wantMJ = worth * t.EnergyPerNourishment * mj;
+            int Foods() => A.Pack["ration-paste"] + A.Pack["meal"] + A.Pack["long-haul-ration"];
+            A.Pack.Remove(foods[i], A.Pack[foods[i]]);
+            int had = Foods();
+            foreach (int x in Use(i, hungry0, 60, bank, make: true)) yield return x;
+            Check(p.Prompt.Contains($"Shift+E  Make {name}") && A.Pack[foods[i]] == 1 && Foods() == had + 1 && A.Pack.Storage.SpentOf(foods[i]) < 0.001 && Math.Abs(p.Food - hungry0) < 1
+                  && p.Kg >= wantKg - 1e-6 && p.Kg < wantKg + kg + 1e-6 && Math.Abs(p.Paid - wantMJ) < 0.1 * wantMJ && p.Own == 0,
+                $"on a {on}, Shift+E at the {t.Name.ToLowerInvariant()} makes its own food into the pack: {A.Pack[foods[i]]} {name}, {Seen()} (its row's {wantKg:F2} kg and {wantMJ:F2} MJ)");
+        }
+        int before = A.Pack["meal"];
+        foreach (int x in Use(0, hungry0, 1, bank, make: true)) yield return x;
+        Check(Nothing() && A.Pack["meal"] == before && p.Said.Contains("ORGANICS"), $"on a {on}, too little stored for a meal: none made, {Seen()}");
 
         // What it refuses, saying which, with nothing taken.
         foreach (int x in Use(1, hungry0, 0, bank)) yield return x;

@@ -122,10 +122,11 @@ public partial class Game
                 door.Vessel.Zone.Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
-                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699); a climate pod's fuel slot
+                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699), Shift+E makes its food for carrying; a climate pod's fuel slot
                 // opens beside the bag. A kit device's slot is a storage tab while it is in reach (YouSection), and the tool packs it up.
                 var device = (Device)aim.Thing;
                 if (device.Constructor != null) Menu.OpenCore(device);
+                else if (device.Replicator != null && Controls.ModifierHeld(Godot.Key.Shift)) Report(Make(Local, device));
                 else if (device.Replicator != null) Report(Feed(Local, device));
                 else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
                 break;
@@ -161,6 +162,9 @@ public partial class Game
                 break;
             case UseKind.Booth:
                 if (BoothHeal(Local, (Vessel)aim.Thing, look.Cell) is string no) Say(no, Tones.Caution);
+                break;
+            case UseKind.Replicator when Controls.ModifierHeld(Godot.Key.Shift):
+                Report(Make(Local, (Vessel)aim.Thing, look.Cell)); // Shift+E: its food for carrying
                 break;
             case UseKind.Replicator:
                 Report(Feed(Local, (Vessel)aim.Thing, look.Cell));
@@ -204,7 +208,7 @@ public partial class Game
             case UseKind.Device:
                 var device = (Device)aim.Thing;
                 return device.Constructor != null ? $"E  Open {device.Label.ToLowerInvariant()}"
-                    : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}"
+                    : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}{Makes(device.Replicator.Tier)}"
                     : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
             case UseKind.Container: return "E  Open storage";
             case UseKind.Locker: return $"E  Open {HeldName((Vessel)aim.Thing, aim.Look.Cell).ToLowerInvariant()}";
@@ -216,7 +220,7 @@ public partial class Game
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Booth: return "E  Heal";
-            case UseKind.Replicator: return $"E  Eat  ·  ORGANICS {new StoredOrganics(((Vessel)aim.Thing).StorageGrid).Kg:F0} kg";
+            case UseKind.Replicator: return $"E  Eat  ·  ORGANICS {new StoredOrganics(((Vessel)aim.Thing).StorageGrid).Kg:F0} kg{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return "LOCKER · SEALED";
@@ -241,15 +245,42 @@ public partial class Game
     /// organics in the structure's shared storage (its cargo containers, never a locker) and the energy in its bank. Broken, switched off
     /// or without power it says so, and takes nothing.
     /// </summary>
-    public Outcome Feed(Sleeper s, Vessel v, Int3 cell)
+    public Outcome Feed(Sleeper s, Vessel v, Int3 cell) =>
+        Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, new StoredOrganics(v.StorageGrid)) : no;
+
+    /// <summary>One of the food a survival replicator makes for carrying, into a sleeper's pack, from the organics in it.</summary>
+    public Outcome Make(Sleeper s, Device replicator) => Make(s, replicator.Replicator, s.Pack.Grid);
+
+    /// <summary>One of the food a built-in replicator makes for carrying, into a sleeper's pack, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>).</summary>
+    public Outcome Make(Sleeper s, Vessel v, Int3 cell) => Installed(v, cell, out Outcome no) is { } replicator ? Make(s, replicator, v.StorageGrid) : no;
+
+    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, at the cost of feeding what it is worth; a pack with no room for it, or too little to pay with, says so and takes nothing.</summary>
+    static Outcome Make(Sleeper s, Replicator replicator, ItemGrid organics)
     {
-        if (!v.Structure.TryGetBlock(cell, out _, out Block b) || s.Body.Zone.Data.Food.OfBlock(v.Structure.TypeOf(b).Id) is not { } tier) return Outcome.No("");
-        if (b.Broken) return Outcome.No("BROKEN");
-        if (!v.PowerOn) return Outcome.No("POWER OFF");
-        if (v.IsWreck || !v.Powered || v.Power.ChargeMJ <= 0) return Outcome.No("NO POWER");
+        GameData data = s.Body.Zone.Data;
+        string food = replicator.Tier.Makes;
+        if (s.Pack.Storage.RoomFor(food) < 1) return Outcome.No("BAG FULL");
+        Outcome made = replicator.Make(data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, new StoredOrganics(organics));
+        if (made.Ok) s.Pack.Add(food, 1); // (more than its slots show is set down, as anything put in the pack is)
+        return made;
+    }
+
+    /// <summary>The replicator tier a structure's block is, or null.</summary>
+    static ReplicatorTier ReplicatorAt(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Zone.Data.Food.OfBlock(v.Structure.TypeOf(b).Id) : null;
+
+    /// <summary>The prompt's words for what a replicator makes for carrying.</summary>
+    string Makes(ReplicatorTier tier) => $"   ·   Shift+E  Make {Local.Body.Zone.Data.Items.Item(tier.Makes).Name.ToLowerInvariant()}";
+
+    /// <summary>The replicator built into a structure at a cell, on its bank's energy, or null, saying why it doesn't work.</summary>
+    static Replicator Installed(Vessel v, Int3 cell, out Outcome no)
+    {
+        no = Outcome.No("");
+        if (ReplicatorAt(v, cell) is not { } tier || !v.Structure.TryGetBlock(cell, out _, out Block b)) return null;
+        string why = b.Broken ? "BROKEN" : !v.PowerOn ? "POWER OFF" : v.IsWreck || !v.Powered || v.Power.ChargeMJ <= 0 ? "NO POWER" : null;
+        no = Outcome.No(why);
+        if (why != null) return null;
         // (A unit of its energy is what the portable's fuel gives: so much a fuel unit, which is so many MJ in a generator.)
-        var bank = new BankEnergy(v.Power, v.Power.Rules.FuelUnitMJ / s.Body.Zone.Data.Food.Portable.EnergyPerFuelUnit);
-        return s.Suit.Sim.Feed(new Replicator { Tier = tier, Energy = bank }, new StoredOrganics(v.StorageGrid));
+        return new Replicator { Tier = tier, Energy = new BankEnergy(v.Power, v.Power.Rules.FuelUnitMJ / v.Zone.Data.Food.Portable.EnergyPerFuelUnit) };
     }
 
     /// <summary>
@@ -664,20 +695,27 @@ public partial class Game
     /// <summary>
     /// Food spoils (F36): about once a second of play, every store in play runs its time on, so a stack ages wherever it is: each
     /// sleeper's pack, and in every world in play each structure's stores (its shared storage, lockers and fridges), each bag, crate and
-    /// body, and each device set down. A world parked away keeps its things as they were until it is back.
+    /// body, and each device set down. Each ages by the temperature where it is (owner, 21 Dec), a pack by what reaches its sleeper. A
+    /// world parked away keeps its things as they were until it is back.
     /// </summary>
     void AgeStores(double seconds)
     {
         if ((_unaged += seconds) < 1) return;
         double s = _unaged;
         _unaged = 0;
-        foreach (Sleeper sleeper in _sleepers) sleeper.Pack.Storage.Age(s);
+        foreach (Sleeper sleeper in _sleepers)
+        {
+            SharedStorage pack = sleeper.Pack.Storage;
+            if (!pack.Spoils) continue;
+            pack.Rate = sleeper.Body.Zone.Data.Rules.Food.RateAt(sleeper.Suit.FeltC);
+            pack.Age(s);
+        }
         foreach (SurfaceZone zone in Worlds.AllZones())
         {
             if (zone == null || !zone.IsNodeReady()) continue;
             foreach (Vessel v in zone.Vessels) v.Age(s);
-            foreach (Lootable l in zone.Loot.All) l.Storage.Age(s);
-            foreach (Device d in zone.Devices) d.Storage?.Age(s);
+            foreach (Lootable l in zone.Loot.All) zone.AgeAt(l.Storage, l.Position, l.Up, s);
+            foreach (Device d in zone.Devices) zone.AgeAt(d.Storage, d.GlobalPosition, d.GlobalBasis.Y, s);
         }
     }
 

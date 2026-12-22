@@ -133,6 +133,7 @@ public sealed class ItemCatalogue
                     "dig" => ItemSource.Dug,
                     "harvest" => ItemSource.Harvested,
                     "explore" => ItemSource.Found,
+                    "replicate" => ItemSource.Replicated,
                     _ => throw new InvalidDataException($"item '{DataJson.Str(e, "id")}': unknown source '{source}'"),
                 },
                 MassKg = DataJson.Num(e, "mass"),

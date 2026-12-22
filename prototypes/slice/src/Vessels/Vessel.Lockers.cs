@@ -16,7 +16,7 @@ namespace Slice.Vessels;
 /// own, its type's SU, outside its structure's one shared storage, so no constructor, replicator, repair or turret draws from it and
 /// the structure's total never counts it; opened as a grid. Its block's record holds it (<see cref="BlockRecord.Held"/>), so it goes
 /// wherever the block goes; read as a record's contents it is what it holds, with its stacks' ages (<see cref="IAged"/>). A fridge holds
-/// its things the same way (F36: <see cref="BlockType.HoldsOwn"/>), anyone's to open, its food ageing slower while it works.
+/// its things the same way (F36: <see cref="BlockType.HoldsOwn"/>), anyone's to open, its food ageing slower while it works or where it is cold.
 /// </summary>
 public sealed class LockerHold : IEnumerable<KeyValuePair<string, int>>, IAged
 {
@@ -101,8 +101,10 @@ public sealed partial class Vessel
         Structure.Dropped.Clear();
         var present = new HashSet<Int3>();
         _holds.Clear();
+        _containers.Clear();
         foreach (var (cell, b) in Structure.Devices())
         {
+            if (Structure.TypeOf(b).IsContainer) _containers.Add(cell);
             if (!Structure.TypeOf(b).HoldsOwn) continue;
             Hold(cell);
             _holds.Add(cell);
@@ -120,20 +122,68 @@ public sealed partial class Vessel
     /// <summary>Where its blocks that hold things of their own are anchored (its lockers and fridges), as of its last edit.</summary>
     readonly List<Int3> _holds = new();
 
+    /// <summary>Where its containers are anchored, broken ones too, as of its last edit.</summary>
+    readonly List<Int3> _containers = new();
+
     /// <summary>
-    /// Runs its stores' time on by <paramref name="seconds"/> of play (F36): its shared storage's and each locker's at food's own rate,
-    /// each fridge's at its cold while it works (whole, the structure powered), at the full rate while it doesn't.
+    /// Runs its stores' time on by <paramref name="seconds"/> of play (F36), food in each ageing by the temperature where it stands: a
+    /// locker's by its own cell's; a fridge's by its cold while it works (whole, the structure powered) or by its place's, whichever is
+    /// slower; its shared storage's by its containers' (<see cref="StorageRate"/>).
     /// </summary>
     public void Age(double seconds)
     {
-        Storage.Age(seconds);
+        if (Storage.Spoils)
+        {
+            Storage.Rate = StorageRate();
+            Storage.Age(seconds);
+        }
         foreach (Int3 cell in _holds)
         {
-            if (!Structure.TryGet(cell, out Block b) || Hold(cell) is not LockerHold hold) continue;
+            if (!Structure.TryGet(cell, out Block b) || Hold(cell) is not LockerHold { Storage.Spoils: true } hold) continue;
             BlockType type = Structure.TypeOf(b);
-            hold.Storage.Rate = type.Cold > 0 && !b.Broken && Powered ? type.Cold : 1;
+            double there = RateAt(cell, b);
+            hold.Storage.Rate = type.Cold > 0 && !b.Broken && Powered ? Math.Min(type.Cold, there) : there;
             hold.Storage.Age(seconds);
         }
+    }
+
+    /// <summary>
+    /// The rate its shared storage's food ages at: the mean of its working containers', each by its room, as a stack lies in all of them
+    /// alike, by the room each has; its core's with none. (One stock for them all until each holds its own, root-fix T3.3c.)
+    /// </summary>
+    double StorageRate()
+    {
+        double sum = 0, su = 0;
+        foreach (Int3 cell in _containers)
+        {
+            if (!Structure.TryGet(cell, out Block b) || b.Broken) continue;
+            double room = Structure.TypeOf(b).Storage;
+            sum += room * RateAt(cell, b);
+            su += room;
+        }
+        return su > 0 ? sum / su : RateAt(Structure.Core ?? default, Structure.Core is Int3 core && Structure.TryGet(core, out Block c) ? c : default);
+    }
+
+    /// <summary>The sealed room a block of it stands in, or null: its own cells', or, for one solid to air (a container), the one a face of it is in.</summary>
+    Room SealedRoomOf(Int3 anchor, Block b)
+    {
+        if (b.IsEmpty) return null;
+        List<Int3> cells = Footprint.Cells(anchor, Structure.TypeOf(b), b.Rot).ToList();
+        foreach (Int3 c in cells)
+            if (Rooms.At(c) is { Sealed: true } room) return room;
+        foreach (Int3 c in cells)
+        foreach (Dir d in Dirs.All)
+            if (Rooms.At(c + d.Vec()) is { Sealed: true } room) return room;
+        return null;
+    }
+
+    /// <summary>The rate food ages at in a block of it (slice.json food): by its sealed room's air, or the outside's there, as a sleeper there feels it.</summary>
+    double RateAt(Int3 cell, Block b)
+    {
+        // (A structure with no core and no air held has none of its own: its rooms are the outside's, as TickAir has them.)
+        if ((Structure.Core != null || _air.Count > 0) && AirOf(SealedRoomOf(cell, b)) is { } air) return Zone.Data.Rules.Food.RateAt(air.Temperature);
+        Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, cell));
+        return Zone.Data.Rules.Food.RateAt(Zone.Outside(new SurvivalVitals.Model.Pos(at.X, at.Y, at.Z), _airAt, out _).Temperature);
     }
 
     /// <summary>Its lockers' faces (their marks and lamps), by anchor: one for each locker block on it.</summary>

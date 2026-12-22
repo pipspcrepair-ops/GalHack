@@ -316,6 +316,41 @@ public partial class RoomAirTest : FocusScene
         Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped == free,
             $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up {topped} (sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
 
+        // Food in the room keeps by the room's air, not the outside's (F36): the world pinned to about freezing out there (STAGING), the
+        // shut room part way to comfortable, a bag of meat beside the sleeper and play run on fast.
+        double shift = A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature;
+        Func<double, double> field = Z.FieldStandIn;
+        Z.FieldStandIn = c => c - shift;
+        const double Fast = 240;
+        double shelf = Z.Data.Items.Item("meat").ShelfSeconds, want = 0, outside = 0, ran = 0;
+        _game.ClockScale = Fast;
+        // (The sleeper put back on their spot when someone in the doorway shoves them off it, out of the room.)
+        void Stay()
+        {
+            HoldShut(place);
+            Vector3 spot = place.WorldOf(r.Stand, 0.05f);
+            if (new Vector2(A.Body.WorldFeet.X - spot.X, A.Body.WorldFeet.Z - spot.Z).Length() > 0.4f) A.Body.PlaceOutside(spot.ToNumerics());
+        }
+        foreach (int x in Ticks(120, Stay)) yield return x;
+        Slice.Items.Lootable bag = Z.Loot.Spill(GalHack.Items.Bill.Of(("meat", 10)), place.WorldOf(r.Beside, 0.05f), GalHack.Claims.Claim.Sleepers, A);
+        double at = _game.Clock;
+        foreach (int x in Ticks(300, () =>
+                 {
+                     Stay();
+                     double dt = (_game.Clock - at) / shelf;
+                     at = _game.Clock;
+                     want += dt * Z.Data.Rules.Food.RateAt(A.Suit.Last.Exposure.Temperature);
+                     outside += dt * Z.Data.Rules.Food.RateAt(A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature);
+                     ran += dt;
+                 })) yield return x;
+        _game.ClockScale = 1;
+        Z.FieldStandIn = field;
+        double spent = bag.Storage.SpentOf("meat");
+        Check(ran > 0.3 && Math.Abs(spent - want) < 0.015 && want - outside > 0.1 * ran,
+            $"food in a place's closed room ages by the room's air as the suit reads it, not the outside's: {spent:F3} of a shelf life in {ran:F3} run (want {want:F3}, the outside's {outside:F3})");
+        bag.Storage.Remove("meat", 10);
+        bag.Grid.Reconcile();
+
         // A person of the town held in the same room, its air let down to none (STAGING), for longer than a held breath and more.
         Town.Person who = town.People.FirstOrDefault(p => !p.Dead && !p.Gone);
         if (who == null)

@@ -27,30 +27,39 @@ public partial class Place
 
     /// <summary>Each held room's last closed-room count: the doors then, the game clock then, closed or not.</summary>
     readonly Dictionary<Int3, (long Doors, double At, bool Closed)> _closed = new();
-    Int3 _airCell, _airKey;
+    /// <summary>The spaces found since the doors last moved or the count was last taken anew: each one's cells, its name and whether it is closed.</summary>
+    readonly List<(HashSet<Int3> Cells, Int3 Key, bool Closed)> _spaces = new();
     long _airDoors = -1;
     double _airAt = -1;
-    bool _airClosed;
 
     /// <summary>
     /// The air of the closed room a spot (a body's feet) is in, held by this place, or null where it is in no closed room. Made the
-    /// first time it is asked for, as the place's tick would have it. Recounted at most twice a second, or when a door moves.
+    /// first time it is asked for, as the place's tick would have it. Recounted at most twice a second, or when a door moves, one count
+    /// for everything lying in one space.
     /// </summary>
     public RoomAir AirAt(Vector3 feet)
     {
         Int3 cell = CellAt(feet) + Int3.Up;
         long doors = ShutDoors();
         double now = Memory.AirClock;
-        if (cell != _airCell || doors != _airDoors || now - _airAt >= 0.5 || now < _airAt)
+        if (doors != _airDoors || now - _airAt >= 0.5 || now < _airAt)
         {
-            (_airCell, _airDoors, _airAt) = (cell, doors, now);
-            _airClosed = ClosedRoom(cell, out _airKey);
+            (_airDoors, _airAt) = (doors, now);
+            _spaces.Clear();
         }
-        if (!_airClosed) return null;
-        if (!Memory.Air.TryGetValue(_airKey, out RoomAir air))
+        int at = _spaces.FindIndex(s => s.Cells.Contains(cell));
+        if (at < 0)
         {
-            Memory.Air[_airKey] = air = new RoomAir(0, 0, now);
-            Settle(air, _airKey, true, now, settled: true);
+            bool closed = ClosedRoom(cell, out Int3 name, out HashSet<Int3> cells);
+            at = _spaces.Count;
+            _spaces.Add((cells, name, closed));
+        }
+        if (!_spaces[at].Closed) return null;
+        Int3 key = _spaces[at].Key;
+        if (!Memory.Air.TryGetValue(key, out RoomAir air))
+        {
+            Memory.Air[key] = air = new RoomAir(0, 0, now);
+            Settle(air, key, true, now, settled: true);
         }
         return air;
     }
@@ -67,7 +76,7 @@ public partial class Place
         foreach (var (key, air) in Memory.Air)
         {
             if (!_closed.TryGetValue(key, out var was) || was.Doors != doors || clock - was.At >= 0.5 || clock < was.At)
-                _closed[key] = was = (doors, clock, ClosedRoom(key, out _));
+                _closed[key] = was = (doors, clock, ClosedRoom(key, out _, out _));
             Settle(air, key, was.Closed, clock);
         }
     }
@@ -95,19 +104,19 @@ public partial class Place
     }
 
     /// <summary>A flood of the air from a cell: closed when it stays inside the place's own cells.</summary>
-    public bool ClosedRoom(Int3 start) => ClosedRoom(start, out _);
+    public bool ClosedRoom(Int3 start) => ClosedRoom(start, out _, out _);
 
-    /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it).</summary>
-    bool ClosedRoom(Int3 start, out Int3 key)
+    /// <summary>The same, with the room's name among the place's: its least cell (the same from any cell in it), and the cells the air reached.</summary>
+    bool ClosedRoom(Int3 start, out Int3 key, out HashSet<Int3> seen)
     {
         key = start;
+        seen = new HashSet<Int3> { start };
         CellMask inside = Inst.Layout.Occupied;
         if (!inside[start] || StopsAir(Inst.Blocks.Get(start).Type)) return false;
         var shut = new HashSet<Int3>();
         foreach (Door d in _doors)
             if (d.IsShut && d.Cells != null)
                 foreach (Int3 c in d.Cells) shut.Add(c);
-        var seen = new HashSet<Int3> { start };
         var open = new Queue<Int3>();
         open.Enqueue(start);
         while (open.Count > 0)

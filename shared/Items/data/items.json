@@ -5,8 +5,9 @@
 //             part, component, consumable, ammo, tool
 //   rarity    the design's five-step ladder: common, uncommon, rare, exotic, unique. A crafted
 //             item is never rarer-looking than it is: its rarity is at least that of every input.
-//   source    raw and unique items only: mine (a deposit), dig (any rock), harvest (plants and
-//             creatures), explore (POIs, wrecks, derelicts: unique finds, never mined)
+//   source    raw and unique items: mine (a deposit), dig (any rock), harvest (plants and
+//             creatures), explore (POIs, wrecks, derelicts: unique finds, never mined); and a food only a
+//             replicator makes, by no recipe: replicate
 //   mass      kg per unit
 //   volume    storage units (SU, a litre) per unit: a small cargo block holds 125 SU, a large 8,000
 //   deposit   raw only: the deposit kind the planet generator places today, if any

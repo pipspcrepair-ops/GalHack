@@ -44,6 +44,20 @@ public sealed class Replicator
         new(nourishment / Tier.NourishmentPerOrganic, nourishment * Tier.EnergyPerNourishment);
 
     /// <summary>
+    /// Pays for one of the food it makes for carrying, worth this much nourishment, at the cost that much feeding has: all of it, or
+    /// nothing taken and what it is short of said. The caller hands the food over.
+    /// </summary>
+    public Outcome Make(double nourishment, IOrganics organics)
+    {
+        FeedQuote cost = Quote(nourishment);
+        if (organics.Kg < cost.Organics - 1e-9) return Outcome.No($"{Tier.Name.ToUpperInvariant()} · ORGANICS · {organics.Kg:0.#} / {cost.Organics:0.#} kg");
+        if (Energy.Available < cost.Energy - 1e-9) return Outcome.No($"{Tier.Name.ToUpperInvariant()} · {(Tier.Portable ? "FUEL" : "POWER")} · LOW");
+        organics.Take(cost.Organics);
+        Energy.Draw(cost.Energy);
+        return Outcome.Done($"MADE · -{cost.Organics:F1} kg ORGANICS");
+    }
+
+    /// <summary>
     /// Feeds to full on demand. If organics or energy run short it feeds as far as they go,
     /// rather than refusing: half a meal now beats a trip back.
     /// </summary>

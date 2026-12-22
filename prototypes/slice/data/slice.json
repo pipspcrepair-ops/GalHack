@@ -78,6 +78,11 @@
     "iceWaterWarnSeconds": 1.5
   },
 
+  // Cold keeps food (owner, 21 Dec: "Outside cold should stop/reduce spoilage."): at frozenC or colder, °C, where it lies it doesn't age;
+  // from there its rate rises evenly to the whole of it at roomC and warmer (a heated room's sealedRoomC). On that line a working fridge's
+  // cold of 0.25 (living.json) is a fridge at 5 °C. The designer's figures, 22 Dec, for the owner to set.
+  "food": { "frozenC": 0, "roomC": 20 },
+
   "tool": {
     "reach": 7.5,
     "digRadius": 1.42,

@@ -499,6 +499,7 @@ public static class Tooltips
             ItemSource.Dug => "SOURCE · ANY ROCK",
             ItemSource.Harvested => "SOURCE · PLANTS, CREATURES",
             ItemSource.Found => "SOURCE · RUINS, WRECKS, DERELICTS",
+            ItemSource.Replicated => "SOURCE · REPLICATORS",
             _ => "NOT CRAFTED",
         };
 }
