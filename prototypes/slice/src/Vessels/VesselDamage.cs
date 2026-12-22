@@ -215,7 +215,6 @@ public sealed class VesselDamage : ILocatedDamageSink
 
         _v.Storage.CapacitySu = BuildingBridge.StorageCapacity(S);
         Bill overflow = _v.Storage.TakeOverflow();
-        S.CargoSu = _v.Storage.UsedSu;
         if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, at, S.Claim, null); // its cargo keeps its claim: a stranger's is never ours
 
         _v.ApplyEdits();
@@ -242,7 +241,6 @@ public sealed class VesselDamage : ILocatedDamageSink
         {
             Bill bill = RepairBill(cell, share);
             if (!_v.Storage.TryTake(bill)) return RepairStatus.NotEnoughMaterials;
-            S.CargoSu = _v.Storage.UsedSu;
         }
         int version = S.Version;
         Building.Repair(S, cell, share);
@@ -257,7 +255,6 @@ public sealed class VesselDamage : ILocatedDamageSink
         int version = S.Version;
         if (lot != null && S.TryGet(cell, out Block b) && S.TypeOf(b).Breaks && hp <= S.MaxHp(b) * Structure.BrokenAt) S.Break(cell, hp, lot);
         else S.SetHp(cell, hp);
-        S.CargoSu = _v.Storage.UsedSu;
         Mended(version);
     }
 

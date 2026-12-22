@@ -259,7 +259,7 @@ public partial class BlockFreezeTest : FocusScene
     /// <summary>The same structure, made block by block: nothing known of it.</summary>
     Structure Copy(Structure s)
     {
-        var c = new Structure(Cat) { Name = s.Name, Mode = s.Mode, CargoSu = s.CargoSu, DoorFields = s.DoorFields };
+        var c = new Structure(Cat) { Name = s.Name, Mode = s.Mode, CargoMass = s.CargoMass, DoorFields = s.DoorFields };
         foreach (var (p, b) in s.Blocks()) if (p != s.Core) c.Set(p, b);
         if (s.Core is Int3 core) c.SetCore(core, s.Get(core), s.Claim);
         return c;

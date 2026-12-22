@@ -113,14 +113,14 @@ public sealed class BlockPlacer
 
     /// <summary>
     /// Matches storage to the structure: capacity from its containers, overflow spilled to a
-    /// crate, and the cargo's volume written back for the mass readout. Returns what overflowed.
+    /// crate, and what the cargo weighs written back. Returns what overflowed.
     /// </summary>
     public Bill Sync(Structure s, SharedStorage storage, double x, double y, double z, bool spill = true)
     {
         storage.CapacitySu = BuildingBridge.StorageCapacity(s);
         Bill overflow = storage.TakeOverflow();
         if (spill) Crates.Spill(overflow, x, y, z);
-        s.CargoSu = storage.UsedSu;
+        s.CargoMass = storage.MassKg / 1000;
         return overflow;
     }
 }

@@ -586,19 +586,16 @@ public sealed partial class Vessel
 
         if (Structure.Count > 0)
         {
-            MassProperties mass = StructureBridge.Mass(Structure);
-            Body.Mass = mass.Mass;
-            Body.CenterOfMass = mass.CenterOfMass;
-            Body.Inertia = mass.Inertia;
+            Weigh();
             Body.Shape = StructureBridge.ShapeOf(Structure);
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
-            Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, mass.Mass));
+            Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, Body.Mass - Units.Kilograms((float)Structure.CarriedMass))); // (what it holds is no hull)
             if (Binding is FreeBinding free)
             {
                 Body.DragBox = StructureBridge.DragBox(Structure);
-                free.Rigid.Mass = mass.Mass;
-                free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
+                free.Rigid.Mass = Body.Mass;
+                free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
             }
         }
         RefreshSeat();
@@ -608,6 +605,50 @@ public sealed partial class Vessel
         RefreshLockers(Node);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
+    }
+
+    /// <summary>What it held as it was last weighed: its shared storage and its lockers and fridges, by how often each has changed.</summary>
+    (int Store, int Holds) _weighed = (-1, -1);
+
+    (int Store, int Holds) Holding
+    {
+        get
+        {
+            int holds = 0;
+            foreach (Int3 at in _holds)
+                if (Structure.RecordAt(at).Held is LockerHold hold) holds = HashCode.Combine(holds, at, hold.Storage.Version);
+            return (Storage.Version, holds);
+        }
+    }
+
+    /// <summary>
+    /// Once a tick of its world: things put in its shared storage, a locker or a fridge or taken out since the last change what it weighs and where it balances
+    /// (DESIGN.md 13: its mass is its blocks, devices, cargo and docked craft), and so what it lifts and how it flies.
+    /// </summary>
+    public void TickWeight()
+    {
+        if (_weighed == Holding) return;
+        if (Structure.Count == 0) return;
+        Weigh();
+        if (Binding is FreeBinding free)
+        {
+            free.Rigid.Mass = Body.Mass;
+            free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
+        }
+    }
+
+    /// <summary>Its mass, balance and inertia, of its blocks and what it holds now.</summary>
+    void Weigh()
+    {
+        _weighed = Holding;
+        Structure.CargoMass = Storage.MassKg / 1000;
+        Structure.HeldMass.Clear();
+        foreach (Int3 at in _holds)
+            if (Structure.RecordAt(at).Held is LockerHold { Storage.MassKg: > 0 } hold) Structure.HeldMass[at] = hold.Storage.MassKg / 1000;
+        MassProperties mass = StructureBridge.Mass(Structure);
+        Body.Mass = mass.Mass;
+        Body.CenterOfMass = mass.CenterOfMass;
+        Body.Inertia = mass.Inertia;
     }
 
     /// <summary>
