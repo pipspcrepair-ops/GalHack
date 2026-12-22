@@ -76,11 +76,11 @@ public partial class ForceFieldTest
                 }
                 tried++;
                 bool up = f.Holding && rig.Sealed();
-                // Another drawn over it, clear of its emitters, so only the fields meet: on its own plane from outside, and lying across it from
-                // within. Red, and let go, nothing placed or used (owner, 22 Dec: "we shouldn't be able to overlap fields").
+                // Another drawn over it, clear of its emitters, so only the fields meet: on its own plane, and lying across it, both from
+                // within, where the floor is level. Red, and let go, nothing placed or used (owner, 22 Dec: "we shouldn't be able to overlap fields").
                 foreach (bool across in new[] { false, true })
                 {
-                    if (across) _game.Survivor.PlaceAboard(v, rig.Local(3.5f, 0.55f, 1.3f)); else StandOutside(rig);
+                    _game.Survivor.PlaceAboard(v, rig.Local(3.5f, 0.55f, across ? 1.3f : 3.2f));
                     foreach (int x in _drive.Wait(20)) yield return x;
                     Vector3 press = rig.World(3f, 0.5f, 0.1f), far = across ? rig.World(4f, 1f, 1f) : rig.World(4f, 3f, 0f);
                     foreach (int x in _drive.LookAt(press, 8)) yield return x;

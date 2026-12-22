@@ -53,7 +53,9 @@ public sealed class FieldRig
         s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
         s.DirtyChunks.Clear();
         Vessel v = ship ? Vessel.Spawn(game.Zone, s, (ground + Vector3.Up * 0.6f * s.Grid.CellSize).ToNumerics(), 0f, landed: true) : Vessel.SpawnBase(game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
-        if (!ship) foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
+        // Its blocks' ground, and the room's own and the step before its opening: a hillside came up through the floor (canyon 7436752002688525889). The step keeps the ground under it, or it is a trench nobody climbs out of.
+        if (!ship)
+            for (int x = 0; x <= 7; x++) for (int z = -1; z <= 5; z++) for (int y = z < 0 ? 1 : 0; y <= 5; y++) v.ClearGround(new Int3(x, y, z));
         v.Storage.Add("biofuel", 40);
         return new FieldRig { Room = v };
     }
