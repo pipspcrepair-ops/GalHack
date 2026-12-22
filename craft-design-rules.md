@@ -128,7 +128,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 
 - **Landing gear is the docking pad** (owner, 14 Dec: "The landing gear serve as docking pads."). Every craft that lands has enough gear for its mass. Carriers and bases give parked craft a surface to set their gear on.
 - **Grav lifts** (owner, 14 Dec).
-  - **What they are:** zero-g volumes, in which a person moves up, down and sideways freely without the jetpack. They're for big bases and ships with a lot of verticality.
+  - **What they are:** zero-g volumes, in which a person moves up, down and sideways freely without the jetpack. They're for big bases and ships with a lot of verticality. The frigate has one (owner, 22 Dec, on plans drawn with stairs only: "I looked. Now grav shaft???").
   - **Look:** each block is an open 2×2×2 wireframe with LED lights along its struts, lit while active. Blocks are 0.08 t and 1 kW each.
   - **Power:** when the power goes out, the zero g stops and anyone inside falls ("Actually, yeah disable grave lifts when the power go out. This means something like ladders have emergency importance").
   - **Ladders:** every grav lift has ladders beside it as the way out.
