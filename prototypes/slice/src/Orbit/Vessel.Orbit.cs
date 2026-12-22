@@ -23,27 +23,35 @@ public sealed partial class Vessel
     /// </summary>
     public bool FromPlan { get; internal set; }
 
-    /// <summary>Its edits, its dressing's, what it held and where it lay as its plan made it, carried on with it by a moon passing (<see cref="CarriedBy"/>); null for one put back from its record, which has been changed.</summary>
-    (int Edits, int Dressing, Bill Held, N.Vector3 At, N.Quaternion Turn)? _made;
+    /// <summary>
+    /// Its edits, its dressing's, what it held and where it lay as its plan made it, its place in the frame of the body it goes along with
+    /// (<see cref="HandedOn"/>); null for one put back from its record, which has been changed.
+    /// </summary>
+    (int Edits, int Dressing, Bill Held, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn)? _made;
 
-    /// <summary>Where it lies and how it is turned in its world's own frame, which its record is written in: an orbit's goes round with its body.</summary>
-    internal (N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o
-        ? (o.Home.ToGlobe(Body.Position), N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Home.Turn) * Body.Rotation)) : (Body.Position, Body.Rotation);
+    /// <summary>Where it lies and how it is turned, as its record is written: in an orbit in the frame of the body it goes along with, elsewhere in its zone's.</summary>
+    internal (Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o ? o.Lies(Body) : (null, Body.Position, Body.Rotation);
 
     /// <summary>How far it has been shoved from where its plan set it, m, and how far turned, degrees.</summary>
-    (float Shoved, float Turned) MovedSince((int, int, Bill, N.Vector3 At, N.Quaternion Turn) made)
+    (float Shoved, float Turned) MovedSince((int, int, Bill, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) made)
     {
-        N.Quaternion d = Body.Rotation * N.Quaternion.Conjugate(made.Turn);
-        return (N.Vector3.Distance(Body.Position, made.At), 2f * System.MathF.Atan2(new N.Vector3(d.X, d.Y, d.Z).Length(), System.MathF.Abs(d.W)) * 180f / System.MathF.PI);
+        var (by, at, turn) = Lies();
+        if (by != made.By) (made.At, made.Turn) = (by.ToGlobe(made.By.ToWorld(made.At)), N.Quaternion.Normalize(N.Quaternion.Conjugate(by.Turn) * made.By.Turn * made.Turn));
+        N.Quaternion d = turn * N.Quaternion.Conjugate(made.Turn);
+        return (N.Vector3.Distance(at, made.At), 2f * System.MathF.Atan2(new N.Vector3(d.X, d.Y, d.Z).Length(), System.MathF.Abs(d.W)) * 180f / System.MathF.PI);
     }
 
     /// <summary>
-    /// A moon in whose reach it lies took it along this tick, from where the moon stood and turned: where its plan set it goes with it, by the same sum, so an
-    /// untouched wreck still lies to the bit where it was made, and only what shoves it counts.
+    /// A moon came by it and takes it along from this tick, or it is out of one's reach: where its plan set it goes over to the new one's frame with
+    /// it, by where both stood as it was last moved. So a moon passing is no change to it, and only what shoves it counts.
     /// </summary>
-    internal void CarriedBy(N.Vector3 from, N.Vector3 to, N.Quaternion d)
+    internal void HandedOn(Slice.Orbit.Celestial from, Slice.Orbit.Celestial to)
     {
-        if (_made is { } m) _made = m with { At = to + N.Vector3.Transform(m.At - from, d), Turn = N.Quaternion.Normalize(d * m.Turn) };
+        if (_made is not { } m || m.By != from) return;
+        static (N.Vector3 Shift, N.Quaternion Turn) Stood(Slice.Orbit.Celestial c) => c.IsOrbitBody ? (c.Shift, c.Turn) : (c.ShiftWas, c.TurnWas);
+        var (a, b) = (Stood(from), Stood(to));
+        N.Quaternion back = N.Quaternion.Conjugate(b.Turn);
+        _made = m with { By = to, At = N.Vector3.Transform(a.Shift + N.Vector3.Transform(m.At, a.Turn) - b.Shift, back), Turn = N.Quaternion.Normalize(back * a.Turn * m.Turn) };
     }
 
     /// <summary>Shoved or turned further than this, m and degrees, it isn't where its plan sets it: less than either is only how its place rounds.</summary>
@@ -54,7 +62,8 @@ public sealed partial class Vessel
     {
         (Derelict, FromPlan) = (plan, true);
         Power.Count(); // its making ends here: what charge its broken capacitors hold is written on their records
-        _made = (Structure.Touched, _dressingTouched, Cargo(), Body.Position, Body.Rotation);
+        var (by, at, turn) = Lies();
+        _made = (Structure.Touched, _dressingTouched, Cargo(), by, at, turn);
     }
 
     /// <summary>
@@ -67,7 +76,7 @@ public sealed partial class Vessel
 
     /// <summary>What has changed on it since its world's plan made it, for a report (<see cref="AsPlanned"/>).</summary>
     internal string SincePlanned() => _made is not { } m ? "it was put back from its record"
-        : $"{Structure.Touched - m.Edits} edits, {_dressingTouched - m.Dressing} to its dressing, shoved {MovedSince(m).Shoved:F4} m and turned {MovedSince(m).Turned:F2}°, held {m.Held}, holds {Cargo()}";
+        : $"{Structure.Touched - m.Edits} edits, {_dressingTouched - m.Dressing} to its dressing, shoved {MovedSince(m).Shoved:F5} m and turned {MovedSince(m).Turned:F3}°, held {m.Held}, holds {Cargo()}";
 
     /// <summary>Everything it holds: its shared storage, its machines' trays and its lockers' own (kept on their blocks' records).</summary>
     internal Bill Cargo()
@@ -145,30 +154,29 @@ public sealed partial class Vessel
     /// as it was, adrift, lying on the ground, or a loose piece; a base whose core is gone stands fixed on its ground. What stood stands: the placement check is for what is built, and a ship shot
     /// half away is put back as it was left.
     /// </summary>
-    internal static Vessel PutBack(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, ulong id, bool planned, bool grounded, bool fixedDown)
+    internal static Vessel PutBack(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Slice.Orbit.ZoneLedger.Placing kept, bool drawLater = false)
     {
         Vessel v;
-        if (grounded)
+        if (kept.Grounded)
         {
-            v = SpawnGroundWreck(zone, s, at, rotation, id: id);
+            v = SpawnGroundWreck(zone, s, at, rotation, id: kept.Id);
             if (s.Core != null) v.CorePulls();
         }
         else if (s.Core != null)
         {
-            v = Spawn(zone, s, at, 0f, landed: false, id: id, stood: true);
+            v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true);
             v.Body.Rotation = rotation;
             v.Binding.Teleport();
         }
-        else if (fixedDown)
+        else if (kept.Base)
         {
-            v = SpawnBase(zone, s, at, 0f, id: id, stood: true);
+            v = SpawnBase(zone, s, at, 0f, drawLater, kept.Id, stood: true);
             v.Body.Rotation = rotation;
             v.Binding.Teleport();
-            v.ClearGround();
         }
-        else if (planned) v = SpawnDerelict(zone, s, at, rotation, id: id);
-        else v = SpawnLoose(zone, s, at, rotation, id);
-        v.FromPlan = planned;
+        else if (kept.FromPlan) v = SpawnDerelict(zone, s, at, rotation, drawLater: drawLater, id: kept.Id);
+        else v = SpawnLoose(zone, s, at, rotation, kept.Id);
+        v.FromPlan = kept.FromPlan;
         return v;
     }
 }

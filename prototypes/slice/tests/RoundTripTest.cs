@@ -285,7 +285,13 @@ public partial class RoundTripTest : Node
         int crossings = _game.Spaceflight.Crossings.Count;
         foreach (int x in _drive.Harness.Upright(_skiff)) yield return x;
         _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
+        var watch = new ClimbStall(_game, _skiff);
+        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++)
+        {
+            watch.Tick();
+            yield return 0;
+        }
+        if (!_game.InOrbit) foreach (int x in watch.End()) yield return x;
         Arrived();
         for (int i = 0; i < 60 * 60 && _game.Spaceflight.Band < 1f; i++) yield return 0;
         _game.Controls.ReleaseAll();

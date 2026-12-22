@@ -140,6 +140,17 @@ public partial class OrbitZone
     }
 
     /// <summary>
+    /// The body a thing goes along with, by where each stood when it was last moved: an orbit stands parked while its people are away, and a moon
+    /// that has gone farther than its reach since would leave behind all that hung by it.
+    /// </summary>
+    Celestial Carrier(N.Vector3 at)
+    {
+        foreach (Celestial c in Bodies)
+            if (!c.IsOrbitBody && N.Vector3.Distance(at, c.ShiftWas) < c.Reach) return c;
+        return Home;
+    }
+
+    /// <summary>
     /// Every body where the system has it this moment, round the zone's own (which holds still); what is within a moon's
     /// reach goes with it, its node following smoothly.
     /// </summary>
@@ -175,17 +186,51 @@ public partial class OrbitZone
         foreach (Body b in Physics.Bodies)
         {
             if (b.Frame != null) continue; // riders go with what they ride
-            Celestial owner = OwnerOf(b.Position.ToGodot());
-            if (owner == a || (owner.Turn == owner.TurnWas && owner.Shift == owner.ShiftWas)) continue;
-            N.Quaternion d = N.Quaternion.Normalize(owner.Turn * N.Quaternion.Conjugate(owner.TurnWas));
-            b.Position = owner.Shift + N.Vector3.Transform(b.Position - owner.ShiftWas, d);
-            b.Rotation = N.Quaternion.Normalize(d * b.Rotation);
+            Celestial owner = Carrier(b.Position), was = _held.TryGetValue(b, out Held h) ? h.By : a;
+            if (owner != was && VesselOf(b) is { } passed) passed.HandedOn(was, owner);
+            if (owner == a) continue;
+            N.Quaternion back = N.Quaternion.Conjugate(owner.TurnWas);
+            bool held = was == owner;
+            N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.Position - h.At, back) : N.Vector3.Transform(b.Position - owner.ShiftWas, back);
+            N.Quaternion facing = held && b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation);
+            if (owner.Turn == owner.TurnWas && owner.Shift == owner.ShiftWas)
+            {
+                _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
+                continue;
+            }
+            N.Quaternion d = N.Quaternion.Normalize(owner.Turn * back);
+            b.Position = owner.Shift + N.Vector3.Transform(place, owner.Turn);
+            b.Rotation = N.Quaternion.Normalize(owner.Turn * facing);
+            _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
             b.Velocity = N.Vector3.Transform(b.Velocity, d);
             b.Up = N.Vector3.Transform(b.Up, d);
-            VesselOf(b)?.CarriedBy(owner.ShiftWas, owner.Shift, d);
             Host.BindingOf(b)?.Follow(); // carried, not put down: its node goes on smoothly from where it was drawn
         }
+        (_held, _holding) = (_holding, _held);
+        _holding.Clear();
     }
+
+    /// <summary>
+    /// What a moon carries, in the moon's own frame: its place and facing there, and where and how that last put it in the zone. Tens of kilometres out a place in the
+    /// zone is good to a few millimetres: worked on from there at every tick, a ship left still crept metres off in minutes. Its place by the moon
+    /// changes only by what it moves itself.
+    /// </summary>
+    readonly record struct Held(Celestial By, N.Vector3 Place, N.Quaternion Facing, N.Vector3 At, N.Quaternion Turn);
+
+    /// <summary>The body a thing goes along with, and where and how it lies in that one's own frame: by its own sum while a moon carries it (<see cref="Held"/>), so it is the same to the bit till something moves it.</summary>
+    internal (Celestial By, N.Vector3 At, N.Quaternion Turn) Lies(Body b)
+    {
+        if (!_held.TryGetValue(b, out Held h))
+        {
+            Celestial owner = OwnerOf(b.Position.ToGodot());
+            return (owner, owner.ToGlobe(b.Position), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.Rotation));
+        }
+        N.Quaternion back = N.Quaternion.Conjugate(h.By.Turn);
+        return (h.By, h.Place + N.Vector3.Transform(b.Position - h.At, back), b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation));
+    }
+
+    /// <summary>Everything the moons carry, by body, and the next tick's, filled as this one's is read: what is gone or out of their reach is in neither.</summary>
+    Dictionary<Body, Held> _held = new(), _holding = new();
 
     static N.Vector3 G(D3 d) => new((float)d.X, (float)d.Y, (float)d.Z);
 

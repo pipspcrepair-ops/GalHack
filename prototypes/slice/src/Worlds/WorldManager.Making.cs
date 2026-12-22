@@ -183,7 +183,6 @@ public partial class WorldManager
         {
             LightBodies(zone);
             Mute(zone);
-            PutBackLate(zone);
             GD.Print($"{Charts.Tidy(body.Name)} is made: {body.Spec}, gravity {zone.Physics.Zone.Strength:F1} m/sÃ‚Â²");
         };
         BodyAdded?.Invoke(zone);
@@ -247,8 +246,7 @@ public partial class WorldManager
             yield return false;
         }
         Doing = "its things put back";
-        PutBackLate(orbit);
-        yield return false;
+        foreach (string _ in PutBackIn(orbit)) yield return false;
         // Its wrecks made solid before you arrive (nothing there can touch them yet), a tick's chunks a step (SurfaceZone.BuildShapes).
         int solidChunks = orbit.Wrecks.Sum(w => w.PendingShapes), solidSteps = 0;
         long solidFrom = System.Diagnostics.Stopwatch.GetTimestamp();
