@@ -38,6 +38,27 @@ public sealed class Driver
     /// <summary>Whether a zone's world is parked (<see cref="OwnWorld.Park"/>).</summary>
     public static bool Parked(Slice.Surface.SurfaceZone z) => OwnWorld.Of(z).Parked;
 
+    /// <summary>
+    /// Who has the sun's shadow map (T2.7): the sky lights casting in the picture drawn (shown, dark or lit: a dark light's shadows
+    /// still take their share), those set to cast outside it (a world not drawn, shown or not: drawn again it would bring them), and
+    /// the stars in the picture with more than one casting.
+    /// </summary>
+    public static (int Drawn, int Outside, int Doubled) Casting(Node any)
+    {
+        int drawn = 0, outside = 0;
+        var stars = new Dictionary<object, int>();
+        foreach (DirectionalLight3D l in any.GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false).Cast<DirectionalLight3D>())
+        {
+            if (!l.ShadowEnabled || l.SkyMode == DirectionalLight3D.SkyModeEnum.SkyOnly) continue;
+            if (GalHack.View.Viewer.Of(l) == null) { outside++; continue; }
+            if (!l.IsVisibleInTree()) continue;
+            drawn++;
+            object star = PlanetSurface.Skies.SunShadows.StarOf(l);
+            stars[star] = stars.GetValueOrDefault(star) + 1;
+        }
+        return (drawn, outside, stars.Values.Count(n => n > 1));
+    }
+
     /// <summary>Whether a node is in the picture drawn now: its world is the drawn one (the view's World3D).</summary>
     public static bool InDrawnWorld(Node n) => n.GetViewport().FindWorld3D() == n.GetTree().Root.World3D;
 

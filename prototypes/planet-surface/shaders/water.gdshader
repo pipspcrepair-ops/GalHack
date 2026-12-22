@@ -72,8 +72,10 @@ vec3 rain_rings(vec2 p, float t, float amount) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	level = wpos.y;
-	// The sea sinks over the horizon with the land (round_sink): the plane is subdivided for it.
-	float sink = round_sink(wpos.xz - CAMERA_POSITION_WORLD.xz);
+	// The sea sinks over the horizon with the land (round_sink): the plane is subdivided for it. Measured from the player's eye
+	// in every pass, as the land's (terrain.gdshader): in a light's shadow pass the camera is the light's, and the sea would sink
+	// apart from its own shadow (T2.7: no shader that casts shadows moves its vertices from the pass's own camera).
+	float sink = round_sink(wpos.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz);
 	VERTEX.y -= sink;
 	wpos.y -= sink;
 }

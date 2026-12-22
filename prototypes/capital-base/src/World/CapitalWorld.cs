@@ -100,7 +100,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Planet = PlanetWorld.Build(spec, null);
         PlanetBuildMs = watch.Elapsed.TotalMilliseconds;
-        RenderingServer.GlobalShaderParameterSet("planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
+        GalHack.View.Render.Global(this, "planet_size", new Vector2((float)Planet.Width, (float)Planet.Height));
 
         // Near the landing site (always by water), the nearest dry, gentle stretch with room for
         // four landings; the square of voxel chunks is centred on it.
