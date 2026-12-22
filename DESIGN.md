@@ -1024,7 +1024,7 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | Role | What the holder controls | When nobody holds it |
 | --- | --- | --- |
 | Pilot (one at a time) | Flight, fixed weapons, docking, landing, warp and fold targets | The ship carries on in the thruster mode its pilot left (section 14), or the autopilot follows the active route |
-| Gunner | Turrets, by turret group: manual aim from a command chair, or the AI on the closest hostile | Turret AI fires on hostiles |
+| Gunner | Turrets, by turret group: manual aim from a command chair, looking from the seat or out of the turret itself (owner, 22 Dec), or the AI on the closest hostile; a turning searchlight works the same way | Turret AI fires on hostiles |
 
 - One player can hold several roles, and gunnery can be split by turret group so several players can man turrets at once.
 - A role's controls work from any seat. If its holder stands up, the AI covers the role until they sit down again; the assignment stays.
