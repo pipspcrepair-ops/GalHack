@@ -197,6 +197,9 @@ public partial class DecoGoesTest : FocusScene
                 $"a section cut off with a force field's four corners takes the field with it, its strength as it was, down with no power there ({Told()})");
         else
             Check(fields == 0 && left == 0 && Corners(piece) == 0 && Corners(v) == 0, $"a cut that leaves its corners on two pieces ends the field, its emitters gone from both ({Told()})");
+        // The daylight inside each part is worked out again for what is left of it (a field still counted there after its corners went stopped it for good).
+        for (int t = 0; t < 240 && !(v.View.Relit && piece.View.Relit); t++) yield return 0;
+        Check(v.View.Relit && piece.View.Relit, $"after a cut {(whole ? "that takes a field whole" : "through a field")}, the daylight in both parts follows (what stays {v.View.Relit}, the section {piece.View.Relit})");
         foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), name + "-2-after")) yield return x;
         _game.Zone.Remove(piece);
         _game.Zone.Remove(v);

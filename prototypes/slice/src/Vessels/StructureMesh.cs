@@ -205,6 +205,9 @@ public partial class StructureMesh : Node3D
         if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
+    /// <summary>Is the light it is drawn in worked out for the structure as it stands, with no flood of it still to come back?</summary>
+    public bool Relit => _flood == null && (Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings);
+
     /// <summary>If the structure or a door of it changed, floods its light again on a worker, once the last has turned: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
     void Relight()
     {
