@@ -40,7 +40,8 @@
 //              Doors: airtightOpen applies while open
 //   (what a face hides behind it, and the light it stops, is worked out from the drawn shape: CoverGeometry)
 //   collide    cell, parts (the part boxes) or none
-//   parts      boxes or cylinders in box units, all inside the box (nothing stands proud: a panel or band
+//   parts      boxes, cylinders or prisms in box units (a prism: a convex profile run along an axis, as in shapes.json,
+//              {"prism": {"along": "z", "from": z0, "to": z1, "profile": [[x, y], ...]}}), all inside the box (nothing stands proud: a panel or band
 //              lies flush, its outer face on the box's face, and is cut into it); style body (takes paint), dark, accent, glow,
 //              glass; closedOnly parts belong to a door leaf; shown "on" or "off" parts show only while
 //              their block is switched on or off (a turret's barrels run out or parked); bay marks a machine's work
