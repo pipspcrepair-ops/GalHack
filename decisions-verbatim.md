@@ -831,3 +831,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), on the wide frigate's mining laser: "I would, however like to use the alt styling for the mining laser, the salvage lasers look"
 - To Planning (23 Dec), shown the T2, the T3 and the salvage laser side by side: "The salvage lasers looks way cooler than the shitty t3!!!"
 - To Planning (23 Dec), on redrawing the T3 mining laser: "Replace it everywhere, don't keep the old one. You don't have to show me. It can go on the frigate, assuming it fits and then carry on with furnishings"
+- To Planning (23 Dec), asked how a ship's toolbar should reach more than nine functions (a second page flipped with a key, a list on the core screen to drag from, or both, Planning's pick) and whether the suit room's sign should get a clearer helmet (yes, Planning's pick): "I'd settle on both your picks"
