@@ -368,6 +368,7 @@ Co-op is host-authoritative (DESIGN.md 1532, 1550, 1581). `prototypes/coop` is d
 | A sleeper's own movement and the shots they fire | The client, trusted (inputs named in one list) | To the host, which checks and applies them |
 | A sleeper whose client's input has stalled (lag, a long tunnel, a dropped packet) | The host: no input, so the body keeps to its support, or drifts in 0 g, under the ordinary rules, until input resumes | Its state, as any body's |
 | Positions aboard a ship | The host | Relative to the ship (DESIGN.md 1088) |
+| Structures: ships, bases, wrecks (owner, 23 Dec: "I know dude, but this has to run over multiplayer! This sort of bloat is unacceptable"; the way is Planning's reading) | The host | Once, in the same compact form saves use (T3.3b; about 1 byte a block), then only each change. One a client can make from the seed is sent as its changes alone. Never as blueprint text |
 | Saves | The host only | Never sent |
 | View (rule 12) | Each client, for its drawn world | Not sent |
 
