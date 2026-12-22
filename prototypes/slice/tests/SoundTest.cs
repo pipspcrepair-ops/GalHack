@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -133,9 +134,9 @@ public partial class SoundTest : Node
         Check(angry.Mood is PersonMood.Angry or PersonMood.Scared && angry.Anger > 0.4f, $"being robbed angers a bold person: {angry.Mood}, anger {angry.Anger:F2}");
     }
 
-    static Voice VoiceOf(Sex sex, LifeStage stage, float height, float mass, ulong seed)
+    static Voice VoiceOf(Sex sex, LifeStage stage, float height, float mass, ulong seed, PersonRole role = PersonRole.Worker)
     {
-        var f = new Figure { Sex = sex, Stage = stage, Height = height, Mass = mass, Role = PersonRole.Worker };
+        var f = new Figure { Sex = sex, Stage = stage, Height = height, Mass = mass, Role = role };
         return Voice.For(f, Dialect.For(77), seed);
     }
 
@@ -169,8 +170,10 @@ public partial class SoundTest : Node
         var woman = VoiceOf(Sex.Female, LifeStage.Adult, 1.65f, 60f, 12);
         var man = VoiceOf(Sex.Male, LifeStage.Adult, 1.8f, 82f, 13);
         var elder = VoiceOf(Sex.Male, LifeStage.Elder, 1.7f, 62f, 14);
+        // The slowest there is: old, drunk, and the slowest of its kind to speak.
+        Voice slow = Enumerable.Range(0, 64).Select(i => VoiceOf(Sex.Male, LifeStage.Elder, 1.7f, 62f, (ulong)i, PersonRole.Drunk)).MinBy(v => v.Pace);
         int bad = 0;
-        foreach (Voice v in new[] { child, woman, man, elder })
+        foreach (Voice v in new[] { child, woman, man, elder, slow })
         foreach (VocalKind k in Enum.GetValues<VocalKind>())
         foreach (PersonMood m in Enum.GetValues<PersonMood>())
         {
@@ -180,7 +183,7 @@ public partial class SoundTest : Node
             float seconds = pcm.Length / (float)Voice.Rate;
             if (peak < 3000 || peak > 30000 || seconds < 0.1f || seconds > 4f) { bad++; GD.Print($"    {k} {m}: peak {peak}, {seconds:F2} s"); }
         }
-        Check(bad == 0, $"every sound (7 kinds x 7 moods x 4 people) is audible, never clipped, and between 0.1 and 4 s: {bad} bad");
+        Check(bad == 0, $"every sound (7 kinds x 7 moods x 5 people, one the slowest there is) is audible, never clipped, and between 0.1 and 4 s: {bad} bad");
         float c = Pitch(child.Vocalize(VocalKind.Call, PersonMood.Calm, 0)), w = Pitch(woman.Vocalize(VocalKind.Call, PersonMood.Calm, 0)), mn = Pitch(man.Vocalize(VocalKind.Call, PersonMood.Calm, 0));
         Check(c > w * 1.1f && w > mn * 1.3f, $"calls by pitch: child {c:F0} Hz > woman {w:F0} Hz > man {mn:F0} Hz");
         float eld = Pitch(elder.Vocalize(VocalKind.Call, PersonMood.Calm, 0));
