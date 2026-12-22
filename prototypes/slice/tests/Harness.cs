@@ -523,6 +523,22 @@ public sealed class Harness
     /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>
     public IEnumerable<int> SaveAndReload() => throw new NotImplementedException("Harness.SaveAndReload: the game has no saves until root-fix task T3.3b");
 
+    // ---- What a structure's body holds ----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What hangs on the body of every structure of every world in play: its collision shapes, its cabin and its
+    /// <see cref="Drawn"/>, lying on it just as it stands. Whatever it draws hangs under that, and nothing on the body by itself.
+    /// </summary>
+    public static void Gathered(Game.Game game)
+    {
+        List<Vessel> all = game.Worlds.AllZones().SelectMany(z => z.Vessels).ToList();
+        List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin && n != v.Drawn).Select(n => $"{v.Name}'s {n.Name} ({n.GetType().Name})"))
+            .Concat(all.Where(v => v.Drawn.GetParent() != v.Node || v.Drawn.Transform != Transform3D.Identity).Select(v => $"{v.Name}'s Drawn, off its body")).ToList();
+        int wrecks = all.Count(v => v.IsWreck), bases = all.Count(v => v.IsBase && !v.IsWreck);
+        Check(all.Count > 0 && loose.Count == 0,
+            $"a structure's body holds only its shapes, its cabin and its Drawn ({bases} bases, {wrecks} wrecks and {all.Count - bases - wrecks} craft looked at; {(loose.Count == 0 ? "nothing else on any" : $"{loose.Count} more: {string.Join(", ", loose.Take(6))}")})");
+    }
+
     // ---- The world probe ------------------------------------------------------------------------------------------------------
 
     /// <summary>

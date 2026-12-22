@@ -272,6 +272,7 @@ public partial class RoundTripTest : Node
         }
         foreach (int x in Up()) yield return x;
         if (_game.InOrbit) foreach (int x in Settle(Loops + 1, "orbit over the start world")) yield return x;
+        Harness.Gathered(_game); // (handed over at every crossing, at its controls)
         Check(_pastCap > 0 && _cloudFrames == 0, $"in space the only clouds are the globe's own thin layer: {_cloudFrames} of {_pastCap} frames past a cap with another{(_firstCloud != null ? "; first: " + _firstCloud : "")}");
         Levels();
         Timing(cpuAtStart, wallAtStart);

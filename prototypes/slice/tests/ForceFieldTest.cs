@@ -144,6 +144,7 @@ public partial class ForceFieldTest : Node
 
         // ---- Air and power --------------------------------------------------------------------
         foreach (int x in _drive.Wait(3)) yield return x;
+        Harness.Gathered(_game); // (its sheet drawn)
         FieldTier tier = rules.TierOf(T1);
         double draw = _game.Fields.Draw(v);
         // Its cover: the cells the sky stops at, its sheet's and its emitters' brackets (owner, 12 Dec: "while active, SEAL and COVER").

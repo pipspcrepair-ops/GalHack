@@ -797,7 +797,7 @@ public partial class SurfaceZone : Node3D
         HolderGone?.Invoke(vessel.Id);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
-        foreach (Node n in vessel.Node.GetChildren())
+        foreach (Node n in vessel.Drawn.GetChildren())
             if (n.IsInGroup(Riders)) n.Reparent(this, false); // what only rides it stays
         vessel.Node.QueueFree();
     }

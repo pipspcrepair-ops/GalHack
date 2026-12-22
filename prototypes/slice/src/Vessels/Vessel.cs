@@ -47,6 +47,8 @@ public sealed partial class Vessel
     public BodyBinding Binding { get; private set; }
     public Node3D Node => Binding.Node;
     public StructureShapes HullShapes { get; private set; }
+    /// <summary>Everything it draws: its look, its effects, its pods and lockers, its decorations and the marks on it. Its body holds only this, its shapes and its cabin.</summary>
+    public Drawn Drawn { get; private set; }
     public StructureMesh View { get; private set; }
     public CabinWorld Cabin { get; private set; }
     public VesselFx Fx { get; private set; }
@@ -490,12 +492,14 @@ public sealed partial class Vessel
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(hull);
+        Drawn = new Drawn { Name = Structure.Name.Replace(" ", "") };
+        owner.AddChild(Drawn);
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this) };
-        owner.AddChild(View);
+        Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
-        owner.AddChild(Fx);
+        Drawn.AddChild(Fx);
         Fx.Setup(this);
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);
@@ -503,8 +507,8 @@ public sealed partial class Vessel
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
-        RefreshPods(owner);
-        RefreshLockers(owner);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
     }
 
     /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
@@ -604,8 +608,8 @@ public sealed partial class Vessel
         RefreshSeat();
         RefreshLegs();
         RefreshMachines();
-        RefreshPods(Node);
-        RefreshLockers(Node);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
@@ -949,18 +953,27 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        Zone.AddChild(rigid);
-        rigid.GlobalTransform = hull.Hull.GlobalTransform;
-        HullShapes.MoveTo(rigid);
+        SwapBody(new FreeBinding(rigid, Body));
         HullShapes.Apply(StructureBridge.Colliders(Structure, null, fittings: true)); // free now: its fittings collide too
-        foreach (Node child in hull.Hull.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(rigid, false);
-        var free = Zone.Host.Rebind(Body, new FreeBinding(rigid, Body));
-        Binding = free;
         Body.DragBox = StructureBridge.DragBox(Structure);
-        free.Teleport();
-        hull.Hull.GetParent().RemoveChild(hull.Hull);
-        hull.Hull.QueueFree();
+        Binding.Teleport();
+    }
+
+    /// <summary>
+    /// The one way its body changes for another (its mode switched, a wreck made): the new node takes its place in the world, its
+    /// shapes, its cabin (with anyone in it) and what it draws, and the old one goes. Nothing is rebuilt.
+    /// </summary>
+    void SwapBody(BodyBinding to)
+    {
+        CollisionObject3D from = Binding.Collider, onto = to.Collider;
+        Zone.AddChild(onto);
+        onto.GlobalTransform = from.GlobalTransform;
+        HullShapes.MoveTo(onto);
+        Drawn.Reparent(onto, false);
+        Cabin.Reparent(onto, false);
+        Binding = Zone.Host.Rebind(Body, to);
+        from.GetParent().RemoveChild(from);
+        from.QueueFree();
     }
 
     // ---- Helpers ----------------------------------------------------------------------------

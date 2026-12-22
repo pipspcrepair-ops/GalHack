@@ -84,10 +84,10 @@ public partial class DrawnApartTest : FocusScene
 
         // The same picture with both hidden: what is behind them.
         Image before = Picture("1-before");
-        (_craft.Node.Visible, _bag.Node.Visible) = (false, false);
+        (_craft.Drawn.Visible, _bag.Node.Visible) = (false, false);
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         Image empty = Picture("2-both-hidden");
-        (_craft.Node.Visible, _bag.Node.Visible) = (true, true);
+        (_craft.Drawn.Visible, _bag.Node.Visible) = (true, true);
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         Rect2I craftIn = PartOf(Corners(_craft)), bagIn = PartOf(new[] { -1f, 1f }.SelectMany(s => new[] { bagAt + new Vector3(s, 0f, s) * 0.27f, bagAt + new Vector3(s, 0f, -s) * 0.27f + Vector3.Up * Lootables.BagHeight }));
         List<Vector2I> craftOn = window ? Covered(before, empty, craftIn) : null, bagOn = window ? Covered(before, empty, bagIn) : null;

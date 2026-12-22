@@ -162,7 +162,7 @@ public partial class Spaceflight : Node
         // Its wrecks wait hidden, as they are left on every way down: they fade in up the band, never all at once at the crossing.
         foreach (Vessel w in Orbit.Wrecks)
         {
-            w.Node.Visible = false;
+            w.Drawn.Visible = false;
             Fade(w, 0f);
         }
     }

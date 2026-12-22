@@ -90,6 +90,7 @@ public partial class DamageTest : Node
         foreach (int x in Repair()) yield return x;
         foreach (int x in Severing()) yield return x;
         foreach (int x in CoreAndSeat()) yield return x;
+        Harness.Gathered(_game); // (shot at, a piece cut off, and a craft made a wreck)
         foreach (int x in BiteAndLightning()) yield return x;
         foreach (int x in Hull()) yield return x;
     }

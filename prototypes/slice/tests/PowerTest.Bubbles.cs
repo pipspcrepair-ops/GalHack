@@ -137,8 +137,9 @@ public partial class PowerTest
         float[] round = Ways.Select(w => Reach(v, fore, w)).ToArray();
         Check(young is > 0 and < 0.5 && fore.Grown == 1 && aft.Grown == 1 && fore.Shape == ShieldShape.Sphere && round.All(d => MathF.Abs(d - r) < 0.05f),
             $"each of two generators throws its own bubble, {young:P0} grown half a second on and whole after {data.Power.ShieldGrowSeconds:F0} s: new, a sphere, met by shots from outside {round.Min():F2} to {round.Max():F2} m from its generator in {Ways.Length} directions");
-        ShieldShell[] shells = v.Node.GetChildren().OfType<ShieldShell>().ToArray();
+        ShieldShell[] shells = v.Drawn.GetChildren().OfType<ShieldShell>().ToArray();
         Check(shells.Length == 2 && shells.All(h => h.Visible && h.Scale.IsEqualApprox(h.Bubble.Half.ToGodot()) && h.Position.IsEqualApprox(h.Bubble.Centre.ToGodot())), "each is drawn round its generator at the size it stops shots at");
+        Harness.Gathered(_game);
 
         // Its shape is its generator's setting: an oval along each of the structure's three axes in turn, and kept in its blueprint.
         Int3 gen = fore.Cell;
@@ -251,12 +252,12 @@ public partial class PowerTest
         int together = 0;
         for (int t = 0; t < 240; t++)
         {
-            foreach (ShieldShell h in v.Node.GetChildren().OfType<ShieldShell>()) if (h.Flashing) whites.Add(h);
+            foreach (ShieldShell h in v.Drawn.GetChildren().OfType<ShieldShell>()) if (h.Flashing) whites.Add(h);
             together = Math.Max(together, Shards.Flying);
             yield return 0;
         }
         Check(v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "shield" && b.block.Broken) == 2 && !v.Power.ShieldUp, "two generators 20 m apart on one keel: their bubbles' edges meet as they grow, and both generators fry");
-        Check(whites.Count == 2 && Shatters - heard == 2 && v.Node.GetChildren().OfType<ShieldShell>().All(h => h.IsQueuedForDeletion()),
+        Check(whites.Count == 2 && Shatters - heard == 2 && v.Drawn.GetChildren().OfType<ShieldShell>().All(h => h.IsQueuedForDeletion()),
             $"touching, both burst where they are seen: {whites.Count} flashed white and are gone, the shattering heard {Shatters - heard} time(s)");
         Check(together == 2 * ShieldShards.PerBurst, $"touching, both break into shards: {together} in the air at once, {ShieldShards.PerBurst} each");
         _game.Zone.Remove(v);

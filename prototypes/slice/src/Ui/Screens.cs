@@ -64,7 +64,7 @@ public partial class CockpitConsole : Node3D
             _page.Vessel = seated;
             if (seated != null)
             {
-                Reparent(seated.Node, false);
+                Reparent(seated.Drawn, false);
                 // Standing on the chair's console, its bezel's back foot on the edge nearest the pilot,
                 // turned to face the pilot's eye.
                 Vector3 edge = seated.ConsoleEdge.ToGodot();

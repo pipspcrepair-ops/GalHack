@@ -1065,7 +1065,7 @@ public partial class WorldsTest : Node
         surface.Sky.CloudDeck.Visible = true;
         yield return 0;
         yield return 0; // drawn a frame
-        var all = Geometry(surface.Sky).Concat(Geometry(v.Node)).ToList();
+        var all = Geometry(surface.Sky).Concat(Geometry(v.Drawn)).ToList();
         var astray = all.Where(g => Rendered && !InScenario(g, g.GetWorld3D().Scenario)).Select(g => g.Name.ToString()).ToList();
         surface.Sky.CloudDeck.Visible = deck;
         Check(all.Count > 0 && astray.Count == 0 && surface.GetWorld3D() != orbit.GetWorld3D() && Flight.Lent.Count == 0,

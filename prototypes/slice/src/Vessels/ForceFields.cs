@@ -206,7 +206,7 @@ public partial class ForceFields : Node3D
         {
             ShaderMaterial material = Material(Blue);
             var mesh = new MeshInstance3D { Name = "Force field", Mesh = new QuadMesh(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            v.Node.AddChild(mesh);
+            v.Drawn.AddChild(mesh);
             looks[key] = l = new Look { Mesh = mesh, Material = material };
         }
         l.Seen = true;

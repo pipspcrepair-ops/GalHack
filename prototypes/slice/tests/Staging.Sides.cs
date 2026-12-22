@@ -163,7 +163,7 @@ public sealed partial class Staging
         var took = new Dictionary<bool, (double Wall, double Cpu, double Gpu, double Prims)>();
         foreach (bool shown in new[] { true, false, true, false })
         {
-            v.Node.Visible = shown;
+            v.Drawn.Visible = shown;
             foreach (int x in _drive.Wait(60)) yield return x;
             double cpu = 0, gpu = 0, prims = 0;
             int n = 0, from = Engine.GetFramesDrawn(), last = from;
@@ -183,7 +183,7 @@ public sealed partial class Staging
             var had = took.GetValueOrDefault(shown);
             took[shown] = (had.Wall + wall / 2, had.Cpu + cpu / n / 2, had.Gpu + gpu / n / 2, had.Prims + prims / n / 2);
         }
-        v.Node.Visible = true;
+        v.Drawn.Visible = true;
         GD.Print($"COST base of {devices} devices, lowest settings, {_game.World}: with it {Say(took[true])}; without it {Say(took[false])}");
         static string Say((double Wall, double Cpu, double Gpu, double Prims) t) => $"a frame every {t.Wall:F2} ms, the renderer's CPU {t.Cpu:F2} ms, the card {t.Gpu:F2} ms, {t.Prims / 1000:F0} thousand primitives";
     }

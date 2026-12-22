@@ -39,8 +39,8 @@ public partial class DeviceRoomPerf
         _game.FixedCamera = new Transform3D(Basis.LookingAt((to - eye).Normalized(), Vector3.Up), eye);
         foreach (int x in _drive.Wait(120)) yield return x;
 
-        var lamps = v.Node.FindChildren("*", "OmniLight3D", true, false).Cast<OmniLight3D>().ToList();
-        var spots = v.Node.FindChildren("*", "SpotLight3D", true, false).Cast<SpotLight3D>().ToList();
+        var lamps = v.Drawn.FindChildren("*", "OmniLight3D", true, false).Cast<OmniLight3D>().ToList();
+        var spots = v.Drawn.FindChildren("*", "SpotLight3D", true, false).Cast<SpotLight3D>().ToList();
         Vector2I window = DisplayServer.WindowGetSize();
         GD.Print($"LAMPS {lamps.Count} lamps of {lamps.Max(l => l.OmniRange):F1} m and {spots.Count} spotlights of {spots.Max(l => l.SpotAngle):F0} degrees lit, powered {v.Powered}, {window.X} x {window.Y}");
         var was = (Reach: lamps.Max(l => l.OmniRange), Angle: spots.Max(l => l.SpotAngle), Energy: spots.Max(l => l.LightEnergy));

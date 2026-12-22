@@ -36,7 +36,7 @@ public sealed partial class Vessel
     /// <summary>The piece taking a cell, if any.</summary>
     public bool DecoAt(Int3 cell, out DecoPlaced placed) => _decoCells.TryGetValue(cell, out placed);
 
-    /// <summary>Sets a piece on the grid: its node under the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
+    /// <summary>Sets a piece on the grid: drawn on the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
     public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null)
     {
         Decor decor = worn?.Library ?? Decor.Shared;
@@ -44,7 +44,7 @@ public sealed partial class Vessel
         if (_decoRoot == null)
         {
             _decoRoot = new Node3D { Name = "Deco" };
-            Node.AddChild(_decoRoot);
+            Drawn.AddChild(_decoRoot);
         }
         DecoLook look = worn?.Look ?? new DecoLook(piece, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, def.Palette);
         // Scenery: no collision (the hull's colliders are the structure's blocks), but real lights where it still has power.

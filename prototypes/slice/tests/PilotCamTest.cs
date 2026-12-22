@@ -63,8 +63,8 @@ public partial class PilotCamTest : Node
         // The vessel's transform as the tick left it: drawing interpolates between the last two.
         if (_vessel != null)
         {
-            _tickWas = _ticksSeen > 0 ? _tickNow : _vessel.Node.GlobalTransform;
-            _tickNow = _vessel.Node.GlobalTransform;
+            _tickWas = _ticksSeen > 0 ? _tickNow : _vessel.Drawn.GlobalTransform;
+            _tickNow = _vessel.Drawn.GlobalTransform;
             _ticksSeen++;
         }
         bool more;

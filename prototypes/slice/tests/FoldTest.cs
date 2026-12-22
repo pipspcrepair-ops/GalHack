@@ -245,6 +245,7 @@ public partial class FoldTest : Node
         if (Flight.StarHere != b) yield break;
         foreach (int x in Settle()) yield return x;
         Levels atB = Measure($"at {Catalogue.Name(b)}");
+        Harness.Gathered(_game); // (up through its crossing and folded twice, at its controls)
         Level(atA, atB, "A to B");
         var crateRecord = Worlds.Ledger.Table.All.FirstOrDefault(r => r.Type == "container" && Worlds.Ledger.ZoneOf(r.Id)?.Anchor.System == Worlds.Profile.System(a).Root.Key);
         Check(crateRecord != null && crateRecord.Items == 10, $"what was left at A waits in the ledger, in A's zone, with its place ({crateRecord?.Id ?? "no record"} in {crateRecord?.ZoneId})");
@@ -750,7 +751,7 @@ public partial class FoldTest : Node
         var lights = Lit().Where(l => !here.IsAncestorOf(l)).Select(l => l.GetPath().ToString()).ToList();
         Check(lights.Count == 0, $"{where}: no light of another zone shines here{(lights.Count > 0 ? ": " + string.Join(", ", lights.Take(4)) : "")}");
         Node tunnel = _game.GetNodeOrNull("Jump"); // the jump's own tunnel sound, fading out
-        var sounds = Playing().Where(n => !here.IsAncestorOf(n) && !_game.Audio.IsAncestorOf(n) && !_ship.Node.IsAncestorOf(n) && tunnel?.IsAncestorOf(n) != true).Select(n => n.GetPath().ToString()).ToList();
+        var sounds = Playing().Where(n => !here.IsAncestorOf(n) && !_game.Audio.IsAncestorOf(n) && !_ship.Drawn.IsAncestorOf(n) && tunnel?.IsAncestorOf(n) != true).Select(n => n.GetPath().ToString()).ToList();
         Check(sounds.Count == 0, $"{where}: no sound of another zone plays on{(sounds.Count > 0 ? ": " + string.Join(", ", sounds.Take(4)) : "")}");
     }
 
