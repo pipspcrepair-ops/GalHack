@@ -250,6 +250,26 @@ public partial class VitalsTest : Node
         });
         Refills(new Planet(d.Planet, 1), sink, VolumeKind.Cockpit, "cockpit parked in the airless sinkhole");
 
+        // By the quality of the air, a room's or the world's alike (owner, 22 Dec): the same tank, half full, 2 s in each.
+        double Gains(Exposure air, GearState gear)
+        {
+            var body = new Vitals(r, gear.OxygenCapacity) { Oxygen = gear.OxygenCapacity / 2 };
+            for (int i = 0; i < 120; i++) body.Tick(Dt, new Activity(Pace.Idle), air, gear);
+            return (body.Oxygen - gear.OxygenCapacity / 2) / 2;
+        }
+        double full = o.RefillPerSecond, half = (o.BreathablePercent + o.FullPercent) / 2;
+        Exposure outdoors = Exposure.Mild with { OxygenPercent = o.FullPercent }, indoors = outdoors with { Volume = VolumeKind.Room };
+        foreach (var (gear, on) in new[] { (open, "off"), (helmet, "on") })
+        {
+            double[] gains = { Gains(indoors, gear), Gains(outdoors, gear), Gains(outdoors with { OxygenPercent = 30 }, gear), Gains(outdoors with { OxygenPercent = half }, gear),
+                Gains(indoors with { OxygenPercent = half }, gear), Gains(outdoors with { OxygenPercent = o.BreathablePercent + 0.1 }, gear) };
+            Check(Math.Abs(gains[0] - full) < 1e-6 && Math.Abs(gains[1] - full) < 1e-6 && Math.Abs(gains[2] - full) < 1e-6 && Math.Abs(gains[3] - full / 2) < 1e-6 && Math.Abs(gains[4] - full / 2) < 1e-6 && gains[5] > 0 && gains[5] < full / 20,
+                $"helmet {on}, the suit's air refills by the quality of the air around it, indoors and out alike: {string.Join(", ", gains.Select(g => $"{g:F1}"))} a second in a full room, full air outdoors, richer still, halfway down outdoors and in a room, and just breathed freely");
+        }
+        Check(Gains(outdoors with { OxygenPercent = o.BreathablePercent }, helmet) == 0 && Gains(outdoors with { OxygenPercent = thinPercent }, helmet) < 0 && Gains(outdoors with { Toxic = true }, helmet) < 0
+              && Gains(outdoors with { Temperature = r.Temperature.AmbientComfort.High + 10 }, helmet) < 0 && Gains(outdoors with { OxygenPercent = thinPercent }, open) == 0,
+            "air that isn't breathed freely never refills the suit: thin, toxic or too hot, it is spent with the helmet sealed");
+
         var sim = new SurvivalSim(Fresh(), 1);
         Vitals v = sim.Player.Vitals;
         double cap = sim.OxygenCapacity;

@@ -147,7 +147,7 @@ public partial class RoomAirTest : FocusScene
         // The suit's tank: what its gear holds, an oxygen booster on; topped up in the room's air.
         A.Body.PlaceAboard(room, new N.Vector3(-1f, 0.55f, 0f));
         foreach (int x in Ticks(30)) yield return x;
-        for (int i = 0; i < 60 * 60 && A.Suit.Last.Exposure.Volume != VolumeKind.Room; i++) foreach (int x in Ticks(1)) yield return x; // its air back to breathable from the 5% above
+        for (int i = 0; i < 60 * 180 && A.Suit.Last.Exposure.OxygenPercent < Rules.Oxygen.FullPercent - 1; i++) foreach (int x in Ticks(1)) yield return x; // its air back to nearly full from the 5% above (the better the air, the faster it tops up)
         SurvivalData data = A.Suit.Sim.Data;
         Loadout gear = A.Suit.Sim.Player.Gear;
         double bare = A.Suit.Sim.OxygenCapacity, suitOwn = gear.Total(data.Armor).OxygenCapacity;
@@ -162,8 +162,19 @@ public partial class RoomAirTest : FocusScene
         A.Body.PlaceOutside((out1 + Vector3.Up * 0.3f).ToNumerics());
         _b.Body.PlaceOutside((out1 + new Vector3(3f, 0.3f, 0f)).ToNumerics());
         foreach (int x in Ticks(20)) yield return x;
+
+        // Out in the world's own air, helmet off: the tank refills by how good that air is, as a room's does (owner, 22 Dec).
+        double had = A.Suit.Vitals.Oxygen = A.Suit.Sim.OxygenCapacity * 0.5;
+        Exposure there = A.Suit.Last.Exposure;
+        foreach (int x in Ticks(60 * 2)) yield return x;
+        double due = Refill(there) * 2, got = A.Suit.Vitals.Oxygen - had;
+        Check(!A.Suit.InSealedRoom && (due > 0 ? Math.Abs(got - Math.Min(due, A.Suit.Sim.OxygenCapacity - had)) < 0.05 * due + 1 : got <= 0),
+            $"out in the world's air the suit refills by its quality: {got:F1} in 2 s, {due:F1} due ({there.OxygenPercent:F1}% breathable, {there.Temperature:F0} °C, toxic {there.Toxic})");
         foreach (int x in ThinAir(out1)) yield return x;
     }
+
+    /// <summary>What air gives a suit a second, by its quality (<see cref="OxygenRules.RefillShare"/>).</summary>
+    double Refill(Exposure e) => Rules.Oxygen.RefillPerSecond * Rules.Oxygen.RefillShare(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
 
     // ---- Shared thin air ------------------------------------------------------------------------------------------------------
 
@@ -312,9 +323,10 @@ public partial class RoomAirTest : FocusScene
         Exposure e = A.Suit.Last.Exposure;
         RoomAir air = A.Suit.Air;
         bool free = Rules.Oxygen.FreelyBreathable(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
-        bool topped = A.Suit.Vitals.Oxygen == cap;
-        Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped == free,
-            $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up {topped} (sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
+        double due = Refill(e) * 5, gained = A.Suit.Vitals.Oxygen - cap * 0.5;
+        bool topped = due > 0 ? Math.Abs(gained - Math.Min(due, cap * 0.5)) < 0.05 * due + 1 : gained <= 0;
+        Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped,
+            $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up by its quality {topped} ({gained:F0} of {due:F0} due in 5 s; sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
 
         // A person of the town held in the same room, its air let down to none (STAGING), for longer than a held breath and more.
         Town.Person who = town.People.FirstOrDefault(p => !p.Dead && !p.Gone);
