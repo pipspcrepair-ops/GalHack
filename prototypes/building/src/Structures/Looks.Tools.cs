@@ -121,16 +121,14 @@ public static partial class Looks
         }
         s.Box(0.35f, 0.35f, 0.3f, 2.65f, 2.65f, 0.5f, DP);
 
-        // Its bed, as long as its body and no longer (owner, 23 Dec, of one under the prongs: "why is there a slab of of metal at the based of the laser???").
-        // Beneath: four mounts and the plug between them.
-        s.Box(c - 0.5f * k, 0.53f, 0.5f, c + 0.5f * k, 0.72f, front, DP);
-        Sheet.Side foot = s.On("-y", "four mounts round a plug").At(0.125f, 0.1f, 0.55f);
+        // Its body, its lit strip along the top. No plate under it (owner, 23 Dec: "why is there a slab of of metal at the based of the laser???",
+        // "I still see part of a shelf under the laser"): four mounts and the plug between them, let into its own underside.
+        s.Coat = true; s.Box(c - 0.42f * k, 0.72f, 0.5f, c + 0.42f * k, 2.28f, front, HOUSE); s.Coat = false;
+        Sheet.Side foot = s.On("-y", "four mounts round a plug").At(0.108f, 0.125f, 0.46f);
         foreach (float u in new[] { 0.55f, 2.45f }) foreach (float v in new[] { 0.5f, 2f }) foot.Hole(u, v, 0.32f, 0.16f).Disc(u, v, 0.22f, 0.08f, MID).Disc(u, v, 0.09f, 0.13f, LT, 6);
         Sheet.Rec plug = foot.Hole(1.5f, 1.25f, 0.46f, 0.2f).Ring(1.5f, 1.25f, 0.32f, 0.4f, 0.17f, MID);
         for (int i = 0; i < 6; i++) plug.Disc(1.5f + 0.19f * MathF.Cos(MathF.Tau * i / 6), 1.25f + 0.19f * MathF.Sin(MathF.Tau * i / 6), 0.055f, 0.12f, COPPER);
 
-        // Its body, its lit strip along the top.
-        s.Coat = true; s.Box(c - 0.42f * k, 0.72f, 0.5f, c + 0.42f * k, 2.28f, front, HOUSE); s.Coat = false;
         s.Tier(3, 1.56f, "+x"); s.Warn(1.56f, 0.78f, 0.32f);
         ModeLights(s, "+x", 0.9f, 1.2f);
         s.Rect("+y", 0.14f, 0.12f, 0.26f, 1.28f, VIO, true);
