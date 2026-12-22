@@ -68,7 +68,7 @@ public partial class DigTest : Node
         GD.Print(Checks.Failures == 0
             ? $"ALL PASSED ({Checks.Total} checks in {total.Elapsed.TotalSeconds:F1} s)"
             : $"{Checks.Failures} OF {Checks.Total} CHECK(S) FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     void RunEverything()

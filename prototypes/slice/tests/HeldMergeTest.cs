@@ -59,7 +59,7 @@ public partial class HeldMergeTest : Node
             merged.Root.Free();
         }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     async System.Threading.Tasks.Task<Image> Shot(Node3D world, Node3D model, Vector3 eye, Vector3 look)

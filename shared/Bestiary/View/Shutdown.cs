@@ -95,7 +95,7 @@ public static class Shutdown
         tree.Paused = paused;
     }
 
-    /// <summary>Quiets everything, then quits with the given exit code. The process ends itself if the engine does not get out.</summary>
+    /// <summary>Quiets everything, then quits with the given exit code (1 in place of 0 where something threw, up to now: <see cref="Thrown"/>). The process ends itself if the engine does not get out.</summary>
     public static async void Quit(Node anyNode, int exitCode = 0)
     {
         SceneTree tree = anyNode.GetTree();
@@ -103,6 +103,6 @@ public static class Shutdown
         await Quiet(anyNode);
         tree.Paused = true; // (the frame the engine quits in runs nothing more on what was released)
         Backstop.Stage("quit asked of the engine");
-        tree.Quit(exitCode);
+        tree.Quit(Thrown.Code(exitCode));
     }
 }

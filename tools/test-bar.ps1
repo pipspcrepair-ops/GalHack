@@ -10,6 +10,7 @@
 #   if-check    a check inside an if with no else that fails: when its situation doesn't come up nothing fails (roll again, then fail)
 #   world-pin   a test choosing its own world (WorldChoice.Fresh, new WorldChoice, an archetype or variant set or rolled, --type or a
 #               seed in a sidecar): every test plays WorldChoice.Tested, the world the queue gives its run
+#   own-quit    a test ending through the engine's own quit: what is thrown after its summary leaves its exit code at 0 (Backstop.Quit)
 #   .\tools\test-bar.ps1 [-Base ref] [-Head ref] [-Accept id,...]
 param([string]$Base = "", [string]$Head = "HEAD", [string[]]$Accept = @())
 
@@ -113,6 +114,7 @@ foreach ($a in $added) {
     if ($c -cmatch '\bWorldChoice\.Fresh\s*\(|\bnew\s+(Slice\.Game\.)?WorldChoice\s*\(|\bwith\s*\{[^}]*\b(Archetype|Variant)\s*=|PlanetSpec\.Roll\s*\([^;]*\bArchetype\.[A-Z]|"--(type|planet|variant)\b') {
         Hit "world-pin" $f $a.n $text "a test chooses its own world (it plays WorldChoice.Tested, the world the queue gives the run, or rolls more of its kind from it: Rerolls)"
     }
+    if ($c -match '\bGetTree\(\)\??\.Quit\s*\(') { Hit "own-quit" $f $a.n $text "a test ends through the engine's own quit (Backstop.Quit, which ends a run that threw with 1)" }
     $all = Lines $f; $i = $a.n - 1
     if ($c -cmatch '\bGD\.Print\w*\s*\(') {
         $prev = ""; for ($k = $i - 1; $k -ge 0 -and -not $prev; $k--) { $prev = (Code $all[$k]).Trim() }

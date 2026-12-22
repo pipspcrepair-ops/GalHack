@@ -63,7 +63,7 @@ public partial class UiTest : Node
         }
         Engine.TimeScale = 1;
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     // ---- View-models ------------------------------------------------------------------------
