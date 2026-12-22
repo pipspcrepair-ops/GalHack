@@ -211,11 +211,14 @@ def s_airlock():
 
 
 def s_suit():
-    # A helmet seen head on, visor and collar.
+    # A round helmet seen head on: an ear piece each side, a visor with a glint, the collar and the suit's shoulders (owner, 23 Dec: a clearer helmet).
     return [
-        rect(-84, -100, 168, 156, 68),
-        rect(-60, -54, 120, 60, 26, cut=True),
-        rect(-68, 70, 136, 30, 6),
+        rect(-78, -60, 156, 44, 10),
+        circ(0, -42, 60),
+        rect(-44, -68, 88, 52, 22, cut=True),
+        poly([(8, -57), (22, -57), (5, -27), (-9, -27)]),
+        rect(-50, 26, 100, 16, 4),
+        poly([(-52, 50), (52, 50), (90, 72), (90, 100), (-90, 100), (-90, 72)]),
     ]
 
 
