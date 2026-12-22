@@ -164,6 +164,16 @@ public partial class BuildTest
         Check(a18 > 0 && beside == 2 * 6 && whole == 2 * 12 && holed == 2 * 12 + Hole && mended == whole && two == 2 * 16 && joined == 2 * 14,
             $"the frame follows the glass: a block put beside a window {beside}, a 3 x 3 window {whole}, one taken from its middle {holed}, put back {mended}, two windows {two}, joined into one {joined} lengths of frame");
 
+        // Two styles side by side: each one's glass flat at its own depth, up to where they meet.
+        var pair = new Structure(_cat);
+        foreach (WindowFrame left in Frames) foreach (WindowFrame right in Frames)
+        {
+            int z = 4 * ((int)left * 3 + (int)right);
+            pair.Set(new Int3(0, 0, z), Window(pair, left)); pair.Set(new Int3(1, 0, z), Window(pair, right));
+        }
+        int tilted = pair.Chunks.Keys.Sum(c => Faces(ChunkMesher.Build(pair, c, colliders: false).Glass).Count(f => (f.B - f.A).Cross(f.C - f.A).Normalized() is var n && Mathf.Max(Mathf.Abs(n.X), Mathf.Max(Mathf.Abs(n.Y), Mathf.Abs(n.Z))) < 0.9999f));
+        Check(tilted == 0, $"where two frame styles meet, each one's glass stays flat at its own depth ({tilted} triangles tilted, of the {Frames.Length * Frames.Length} pairs)");
+
         // The style is the block's, through a blueprint; none named is the default; anything else is refused.
         var made = new Structure(_cat);
         made.SetCore(Int3.Zero, Building.Make(made, _core), GalHack.Claims.Claim.Sleepers);

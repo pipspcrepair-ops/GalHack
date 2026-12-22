@@ -106,15 +106,18 @@ public static partial class ChunkMesher
         if (!panes.Any(p => p.Own)) return;
 
         var rims = Rims(panes);
-        var corners = new Dictionary<(int, int, int), List<Pane>>();
+        // By corner and style: where two styles meet, each one's sheet keeps its own depth.
+        var corners = new Dictionary<((int, int, int), WindowFrame), List<Pane>>();
         foreach (Pane p in panes)
-            if (!p.Bare)
-                foreach (NVec q in p.P)
-                {
-                if (!corners.TryGetValue(Key(q), out var at)) corners[Key(q)] = at = new();
+        {
+            if (p.Bare) continue;
+            foreach (NVec q in p.P)
+            {
+                if (!corners.TryGetValue((Key(q), p.Frame), out var at)) corners[(Key(q), p.Frame)] = at = new();
                 if (!at.Contains(p)) at.Add(p);
-                }
-        var set = new Dictionary<(int, int, int), NVec>();
+            }
+        }
+        var set = new Dictionary<((int, int, int), WindowFrame), NVec>();
         Vector3 World(NVec p) => MeshBuffers.ToGodot(origin.ToVector3() + p) * size;
 
         foreach (Pane p in panes)
@@ -127,7 +130,8 @@ public static partial class ChunkMesher
             var points = new Vector3[p.P.Length];
             for (int i = 0; i < points.Length; i++)
             {
-                if (!set.TryGetValue(Key(p.P[i]), out NVec back)) set[Key(p.P[i])] = back = corners.TryGetValue(Key(p.P[i]), out var at) ? SetBack(p.P[i], at) : NVec.Zero;
+                var corner = (Key(p.P[i]), p.Frame);
+                if (!set.TryGetValue(corner, out NVec back)) set[corner] = back = corners.TryGetValue(corner, out var at) ? SetBack(p.P[i], at) : NVec.Zero;
                 points[i] = World(p.P[i] + back - (p.Bare ? p.N * 0.004f : NVec.Zero)); // (a bare side just within the end of a frame beside it)
             }
             data.Glass.AddPolygon(points, MeshBuffers.ToGodot(p.N), p.Slot, size, look, p.Normals == null ? default : p.Normals.Select(MeshBuffers.ToGodot).ToArray());
