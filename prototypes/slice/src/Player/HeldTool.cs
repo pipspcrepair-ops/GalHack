@@ -31,6 +31,7 @@ public static class HeldTool
             grip = grip.Lerp(mark.Darkened(0.6f), 0.35f);
         }
         if (item?.Id == Slice.Items.PlayerInventory.PlatingGun) plate = new Color("2ec4b6").Darkened(0.25f); // the plating gun: the same body, teal plates
+        if (item?.Id == Slice.Items.PlayerInventory.PaintGun) plate = new Color("e85d04"); // the paint gun: orange
         var root = new Node3D { Name = "Tool" };
         var lenses = new List<ShaderMaterial>();
         void Add(Mesh mesh, Material material, Vector3 at, Vector3 degrees) =>

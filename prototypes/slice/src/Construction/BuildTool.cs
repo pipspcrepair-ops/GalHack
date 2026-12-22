@@ -432,6 +432,10 @@ public sealed partial class BuildTool
     /// <summary>Uses one of the item in hand: from your stack, or from the remote slot's storage.</summary>
     bool TakeHand(string itemId, int slotIndex) => FromStructure ? _pack.HandUsable && _pack.HandSource.Remove(itemId, 1) == 1 : _pack.Grid.TakeOne(slotIndex);
 
+    /// <summary>Which way the block face aimed at looks, in its structure's frame, and how far off whatever is aimed at is (the reach, for nothing).</summary>
+    N.Vector3 _aimNormal;
+    float _aimDistance;
+
     /// <summary>
     /// What the crosshair is on, in the world its sleeper is in: a structure's block face, or open ground. In a world with no ground
     /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
@@ -442,6 +446,7 @@ public sealed partial class BuildTool
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
+        _aimDistance = _rules.Reach;
         if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
         {
             if (Zone.HasGround) return;
@@ -449,12 +454,14 @@ public sealed partial class BuildTool
             _onGround = HasTarget = true;
             return;
         }
+        _aimDistance = hit.Distance;
         if (hit.Vessel is Vessel v && (wrecks || !v.IsWreck))
         {
             if (!v.Structure.Has(hit.Cell)) return;
             TargetCell = hit.Cell;
             N.Vector3 n = MathX.Unrotate(v.Body.Rotation, hit.Normal.ToNumerics());
             PlaceCell = TargetCell + Dirs.Closest(n).Vec();
+            _aimNormal = n;
             TargetVessel = v;
             HasTarget = true;
             return;
