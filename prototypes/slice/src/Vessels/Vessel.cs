@@ -619,7 +619,7 @@ public sealed partial class Vessel
     /// </summary>
     public void Settle()
     {
-        if (Controller is not VesselController c || !c.Frozen || IsBase || Structure.Count == 0) return;
+        if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
         float feet = StructureBridge.ShapeOf(Structure).FeetBelowOrigin;
         if (Spec != null)
             foreach (ShipHandling.Handling.GearSpec g in Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
@@ -638,7 +638,7 @@ public sealed partial class Vessel
                 top = MathF.Max(top, Zone.Grounds.Top(under.X, under.Z));
         if (float.IsNegativeInfinity(top)) return;
         float y = top + feet + 0.02f;
-        if (MathF.Abs(y - Body.Position.Y) < 0.01f) return;
+        if (c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
         c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), MathX.Heading(Body.Rotation));
         Binding.Teleport();
     }

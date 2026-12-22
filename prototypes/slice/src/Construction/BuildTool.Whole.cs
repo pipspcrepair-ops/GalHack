@@ -161,10 +161,10 @@ public sealed partial class BuildTool
             Vector3 at = toLocal * plant.Root;
             if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
         }
-        Vector3 top = hi + Vector3.Up * HeadRoom;
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = top - lo }, frame * new Transform3D(Basis.Identity, (lo + top) * 0.5f), Mask.Trees, 64))
-            if (Zone.Streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out PlanetSurface.Terrain.FloraSolid tree) && Zone.Fell(tree.Id, mid)) n++;
-        return n;
+        // By the scatter, not the colliders: a tree is solid only near a body, and a long plan's far end is past that.
+        var over = Zone.Scatter.In(frame, lo, hi + Vector3.Up * HeadRoom);
+        Zone.Uproot(over);
+        return n + over.Count;
     }
 
     /// <summary>

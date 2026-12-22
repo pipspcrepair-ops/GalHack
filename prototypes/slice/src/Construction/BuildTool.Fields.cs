@@ -170,8 +170,7 @@ public sealed partial class BuildTool
         }
         f.Strength = FieldRules.TierOf(f.Tier)?.Strength ?? 0f;
         s.Fields.Add(f);
-        v.ApplyEdits();
-        if (v == Underway) v.Settle();
+        Changed(v);
         _planDirty |= v == Underway;
         Count(took ?? Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
