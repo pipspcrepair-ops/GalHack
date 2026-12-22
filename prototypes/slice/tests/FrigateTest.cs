@@ -106,7 +106,11 @@ public partial class FrigateTest : FocusScene
         {
             if (Arg("save") is string to) { File.WriteAllText(to, BlueprintLibrary.Text(_v.Structure, "Frigate, open bay")); GD.Print($"SAVED {to}"); }
             if (Arg("part") == "proof") foreach (int x in Decos()) yield return x; // (what is built after it is the ship that came back out of its file)
-            if (Arg("rooms") is string rooms) foreach (int x in Rooms(rooms)) yield return x;
+            if (Arg("rooms") is string rooms)
+            {
+                foreach (int x in Rooms(rooms)) yield return x;
+                foreach (int x in Spots(rooms)) yield return x;
+            }
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
             if (Arg("part") == "proof") foreach (int x in Crew()) yield return x;
             yield break;
@@ -786,6 +790,23 @@ public partial class FrigateTest : FocusScene
         GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, "bridge", "pilots-view.png")) == Error.Ok ? "SHOT the pilot's view" : "could not save the pilot's view");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>The signs from where they are read, and the bay's two sides, at a standing sleeper's eyes: where one stands and what one looks at, in the plan's cells (z to the bow).</summary>
+    IEnumerable<int> Spots(string into)
+    {
+        foreach (var (name, x, y, z, at) in new[] {
+            ("sign-a-boarding-hall", 17, 2, 17, new Vector3(17.5f, 4f, 21f)), ("sign-d-out-of-the-lift-deck-2", 8, 7, 20, new Vector3(11f, 8.5f, 17f)), ("sign-f-lift-deck-3", 8, 13, 32, new Vector3(5f, 14f, 28.5f)),
+            ("sign-exit-lift-deck-2", 7, 7, 18, new Vector3(7f, 8.3f, 21f)), ("sign-g-port-hold", -23, 2, 22, new Vector3(-21f, 4f, 25.5f)), ("sign-h-workshop", -23, 2, 32, new Vector3(-21f, 4f, 28.5f)),
+            ("sign-lounge", -16, 7, 20, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)) })
+        {
+            string dir = Path.Combine(into, name.StartsWith("bay") ? "open-bay" : "signs");
+            Directory.CreateDirectory(dir);
+            _game.Survivor.PlaceAboard(_v, new N.Vector3(x, y - 0.45f, 13f - z));
+            foreach (int t in _drive.Wait(40)) yield return t;
+            foreach (int t in _drive.LookAt(At(at.X, at.Y, 13f - at.Z), 60)) yield return t;
+            GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, name + ".png")) == Error.Ok ? $"SHOT {name}" : $"could not save {name}");
+        }
     }
 
     /// <summary>The open floor cell of a room a standing sleeper sees most of its open cells from, and the middle of what they see there.</summary>
