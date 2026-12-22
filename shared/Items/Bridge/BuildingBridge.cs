@@ -22,10 +22,11 @@ public static partial class BuildingBridge
     /// </summary>
     public static string ItemBlockOf(BlockType t) => t.Flavour ? DecoCatalogue.UniversalBlock : (t.Head ?? t).Id;
 
-    /// <summary>A structure's blocks as a build list, by item: a style family counts its blocks' units.</summary>
+    /// <summary>A structure's blocks as a build list, by item: a style family counts its blocks' units, and each deco piece on it is one deco block. A field's emitters come with its component (<see cref="FieldItems"/>).</summary>
     public static List<BlockCount> BlocksOf(Structure s) =>
-        s.Blocks().GroupBy(x => ItemBlockOf(s.TypeOf(x.block)))
-            .Select(g => new BlockCount(g.Key, g.Sum(x => s.TypeOf(x.block).Units)))
+        s.Blocks().Where(x => s.FieldAt(x.pos) == null).Select(x => (Id: ItemBlockOf(s.TypeOf(x.block)), s.TypeOf(x.block).Units))
+            .Concat(s.Decos.Select(_ => (Id: DecoCatalogue.UniversalBlock, Units: 1))).GroupBy(x => x.Id)
+            .Select(g => new BlockCount(g.Key, g.Sum(x => x.Units)))
             .OrderBy(b => b.BlockId, StringComparer.Ordinal).ToList();
 
     /// <summary>The block item a placed block is made from (any shape of an armour block, any size of a door), or null.</summary>
@@ -34,6 +35,26 @@ public static partial class BuildingBridge
     /// <summary>What placing a block uses: one of its item, or a family block's units (one a cell) of the family's item.</summary>
     public static Bill ItemsOf(ItemCatalogue items, Structure s, in Block b) =>
         ItemOf(items, s, b) is ItemDef item ? Bill.Of((item.Id, s.TypeOf(b).Units)) : new Bill();
+
+    /// <summary>What a whole structure is built from, as items: each block's (<see cref="ItemsOf"/>), each force field's (<see cref="FieldItems"/>), and a deco block for each deco piece.</summary>
+    public static Bill ItemsOf(ItemCatalogue items, Structure s)
+    {
+        var bill = new Bill();
+        foreach (var (p, b) in s.Blocks())
+            if (s.FieldAt(p) == null) bill.Add(ItemsOf(items, s, b));
+        foreach (ForceField f in s.Fields) bill.Add(FieldItems(s, f));
+        if (s.Decos.Count > 0) bill.Add(items.BlockItem(DecoCatalogue.UniversalBlock).Id, s.Decos.Count);
+        return bill;
+    }
+
+    /// <summary>What setting a field up uses: its one component, its four emitters with it, and the plates on those that are plated.</summary>
+    public static Bill FieldItems(Structure s, ForceField f)
+    {
+        Bill bill = Bill.Of((f.Tier, 1));
+        for (int i = 0; i < 4; i++)
+            if (s.TryGet(f.Corner(i), out Block b) && s.TypeOf(b) is { IsPlated: true } t) bill.Add(t.Plate, s.Catalogue.PlatesOf(b));
+        return bill;
+    }
 
     /// <summary>
     /// What taking the block anchored here apart gives, whoever takes it and wherever it stands (owner, 4 Dec): whole and attached to a core of

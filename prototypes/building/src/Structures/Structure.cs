@@ -303,6 +303,15 @@ public sealed partial class Structure
     /// <summary>Its force fields, each spanning the cells between its four emitter blocks.</summary>
     public readonly List<ForceField> Fields = new();
 
+    /// <summary>The placed field with a corner in this cell, or null.</summary>
+    public ForceField FieldAt(Int3 cell)
+    {
+        foreach (ForceField f in Fields)
+            for (int i = 0; i < 4; i++)
+                if (f.Corner(i) == cell) return f;
+        return null;
+    }
+
     /// <summary>Its open doors hold the air (a field across each, while it is powered): the rooms read this.</summary>
     public bool DoorFields;
 

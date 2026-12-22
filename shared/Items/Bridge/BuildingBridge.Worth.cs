@@ -47,10 +47,7 @@ public static partial class BuildingBridge
             foreach (Int3 c in corners) back.Add(Parts(items, s, c));
             return back;
         }
-        back.Add(f.Tier, 1);
-        foreach (Int3 c in corners)
-            if (s.TypeOf(s.Get(c)) is { IsPlated: true } t) back.Add(t.Plate, s.Catalogue.PlatesOf(s.Get(c)));
-        return back;
+        return FieldItems(s, f);
     }
 
     /// <summary>The construction components left in the block anchored here.</summary>

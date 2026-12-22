@@ -125,12 +125,21 @@ public sealed partial class BuildTool
         {
             if (v.IsWreck || v.Decos.Count == 0) continue;
             Vector3 from = v.Body.ToLocal(eye.ToNumerics()).ToGodot(), along = MathX.Unrotate(v.Body.Rotation, look.ToNumerics()).ToGodot();
+            // (A piece out of the gun's reach is passed over by its own cells: its box is the engine's to give, and slow to ask every piece for each tick.)
+            float reach = nearest + 2f * v.Structure.Grid.CellSize;
             foreach (DecoPlaced d in v.Decos)
-                if (DecoPaint.Met(d, from, along) is var (distance, side) && distance < nearest)
+                if (Near(d) && DecoPaint.Met(d, from, along) is var (distance, side) && distance < nearest)
                 {
                     nearest = distance;
                     found = (v, d, d.Cells[0], side, Slice.Places.Decor.Shared.Catalogue.TryGet(d.Piece, out var piece) ? piece.Name : d.Piece);
                 }
+
+            bool Near(DecoPlaced d)
+            {
+                foreach (Int3 c in d.Cells)
+                    if (from.DistanceSquaredTo(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, c).ToGodot()) < reach * reach) return true;
+                return false;
+            }
         }
         if (found != null) return found;
         if (!HasTarget || TargetVessel == null || !TargetVessel.Structure.TryGetBlock(TargetCell, out _, out Block b)) return null;

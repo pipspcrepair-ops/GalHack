@@ -102,63 +102,7 @@ public sealed partial class BuildTool
     /// go there. The aimed block is <paramref name="target"/> and <paramref name="place"/> the empty cell
     /// against its face.
     /// </summary>
-    public (List<Int3> Cells, Transform3D Local, int Yaw, string Why) PlanDeco(Vessel v, DecoPiece piece, Int3 target, Int3 place, int turns)
-    {
-        Structure s = v.Structure;
-        float cell = s.Grid.CellSize;
-        Int3 n = place - target;
-        bool wall = n.Y == 0;
-        bool floor = n.Y > 0, ceiling = n.Y < 0;
-        var none = new List<Int3>();
-        string fail(string why) => why;
-        if (piece.Mount == DecoMount.Ceiling && !ceiling) return (none, default, 0, $"{piece.Name} · CEILING ONLY");
-        if (piece.Mount == DecoMount.Wall && !wall) return (none, default, 0, $"{piece.Name} · WALL ONLY");
-        if (piece.Mount is DecoMount.Floor or DecoMount.Top && !floor) return (none, default, 0, $"{piece.Name} · FLOOR ONLY");
-
-        // Footprint in whole 1 m cells (the piece's size is in half-metres, rounded up).
-        var (W, H, D) = piece.Cells;
-        var cells = new List<Int3>();
-        Vector3 centre;
-        float yawDeg;
-        int yawOut = turns;
-        if (wall)
-        {
-            // Front faces away from the wall; the width runs along the wall, the depth stands out of it.
-            Int3 t = new(-n.Z, 0, n.X);
-            for (int w = 0; w < W; w++)
-                for (int h = 0; h < H; h++)
-                    for (int d = 0; d < D; d++)
-                        cells.Add(place + t * w + new Int3(0, h, 0) + n * d);
-            Vector3 anchorCentre = StructureBridge.CellCenter(s, place).ToGodot();
-            Vector3 nv = new(n.X, 0, n.Z), tv = new(t.X, 0, t.Z);
-            Vector3 wallPoint = anchorCentre - nv * (cell * 0.5f) + tv * ((W - 1) * 0.5f * cell);
-            float y0 = anchorCentre.Y - cell * 0.5f + Math.Clamp(piece.MountY, 0f, Math.Max(0f, H * cell - piece.Height));
-            centre = wallPoint + nv * (piece.Depth * 0.5f);
-            centre.Y = y0;
-            yawDeg = Mathf.RadToDeg(MathF.Atan2(-nv.X, -nv.Z));
-            yawOut = -1;
-        }
-        else
-        {
-            int fx = turns % 2 == 0 ? W : D, fz = turns % 2 == 0 ? D : W;
-            int y0cell = ceiling ? place.Y - (H - 1) : place.Y;
-            for (int x = 0; x < fx; x++)
-                for (int z = 0; z < fz; z++)
-                    for (int h = 0; h < H; h++)
-                        cells.Add(new Int3(place.X + x, y0cell + h, place.Z + z));
-            Vector3 a = StructureBridge.CellCenter(s, place).ToGodot();
-            float y = ceiling ? a.Y + cell * 0.5f - piece.Height : a.Y - cell * 0.5f;
-            centre = new Vector3(a.X + (fx - 1) * 0.5f * cell, y, a.Z + (fz - 1) * 0.5f * cell);
-            yawDeg = turns * 90f;
-        }
-        var local = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), centre);
-        foreach (Int3 c in cells)
-        {
-            if (s.Has(c)) return (cells, local, yawOut, "OCCUPIED");
-            if (v.DecoAt(c, out _)) return (cells, local, yawOut, "OCCUPIED");
-        }
-        return (cells, local, yawOut, null);
-    }
+    public (List<Int3> Cells, Transform3D Local, int Yaw, string Why) PlanDeco(Vessel v, DecoPiece piece, Int3 target, Int3 place, int turns) => v.PlanDeco(piece, target, place, turns);
 
     void TickDeco(ItemDef item, int slotIndex, bool place, bool remove)
     {
@@ -203,7 +147,7 @@ public sealed partial class BuildTool
             Said?.Invoke(SourceProblem(v, item, slotIndex) ?? $"{item.Name} · 0", Tones.Caution);
             return;
         }
-        v.AddDeco(piece.Id, PlaceCell, DecoYaw, cells, local);
+        v.AddDeco(piece.Id, PlaceCell, DecoYaw, cells, local, on: Dirs.Closest((PlaceCell - TargetCell).ToVector3()));
         Count(Bill.Of((item.Id, 1)));
         Placed++;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.CellCenter(v.Structure, PlaceCell)), 1.3f, -6f);

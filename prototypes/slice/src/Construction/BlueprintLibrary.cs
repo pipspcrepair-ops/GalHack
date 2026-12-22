@@ -36,7 +36,7 @@ public sealed class LibraryEntry
     /// <summary>The four numbers in its own mode on the zone's gravity; null in Base Mode, which never moves.</summary>
     public HandlingStats Handling;
 
-    /// <summary>Every block family it uses, by block id, and how many.</summary>
+    /// <summary>Every block family it uses, by block id, and how many; and by item id its force fields' components and the plates on their emitters.</summary>
     public IReadOnlyList<(string BlockId, int Count)> Families;
 }
 
@@ -96,7 +96,8 @@ public sealed class BlueprintLibrary
             {
                 string text = System.IO.File.ReadAllText(path);
                 Structure s = Blueprint.Load(text, _data.Catalogue, out List<string> errors);
-                if (s == null) { Rejected.Add($"{Path.GetFileName(path)}: {string.Join("; ", errors.Take(3))}"); continue; }
+                errors.AddRange(s?.Fields.Select(_data.Rules.ForceFields.Refuses).Where(why => why != null) ?? Enumerable.Empty<string>());
+                if (errors.Count > 0) { Rejected.Add($"{Path.GetFileName(path)}: {string.Join("; ", errors.Take(3))}"); continue; }
                 s.DirtyChunks.Clear();
                 _yours.Add(Entry(s, path, BlueprintSource.Yours, text));
             }
@@ -116,6 +117,7 @@ public sealed class BlueprintLibrary
             Size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell,
             MassT = st.Mass, Blocks = plan.Count, Handling = h,
             Families = BuildingBridge.BlocksOf(plan).Select(b => (b.BlockId, b.Count))
+                .Concat(plan.Fields.SelectMany(f => BuildingBridge.FieldItems(plan, f)).GroupBy(kv => kv.Key).Select(g => (g.Key, g.Sum(kv => kv.Value))))
                 .OrderByDescending(f => f.Item2).ThenBy(f => f.Item1, StringComparer.Ordinal).ToList(),
         };
     }
@@ -153,7 +155,7 @@ public sealed class BlueprintLibrary
 
     /// <summary>
     /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and their settings (a light's colour and animation),
-    /// its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
+    /// its force fields and deco pieces, its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
     /// (<see cref="BlockRecord.Settings"/>): a design placed is new blocks, each given its own ID as it is set down, never a copy of a live one's.
     /// </summary>
     public static Structure Design(Structure s, string name)
@@ -169,6 +171,8 @@ public sealed class BlueprintLibrary
             copy.Set(p, whole);
             copy.SetRecord(p, s.RecordAt(p).Settings);
         }
+        copy.Fields.AddRange(s.Fields.Select(f => f.Fresh()));
+        copy.Decos.AddRange(s.Decos.Select(d => d.Copy()));
         copy.DirtyChunks.Clear();
         return copy;
     }
@@ -185,11 +189,6 @@ public sealed class BlueprintLibrary
 
     // ---- What it takes ---------------------------------------------------------------------------
 
-    /// <summary>The block items a blueprint uses, one per block, a door's units (what the projector draws from your bag).</summary>
-    public static Bill Cost(ItemCatalogue items, Structure plan)
-    {
-        var bill = new Bill();
-        foreach (var (_, b) in plan.Blocks()) bill.Add(BuildingBridge.ItemsOf(items, plan, b));
-        return bill;
-    }
+    /// <summary>The items a blueprint uses: one per block, a door's units, a component per force field (what the projector draws from your bag).</summary>
+    public static Bill Cost(ItemCatalogue items, Structure plan) => BuildingBridge.ItemsOf(items, plan);
 }
