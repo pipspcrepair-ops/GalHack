@@ -414,10 +414,11 @@ class Ship:
         src = open(os.path.join(REPO, 'prototypes/building/src/Structures/LightSettings.cs'), encoding='utf-8-sig').read()
         have = re.search(r'LevelNames = \{(.*?)\}', src); have = re.findall(r'"(\w+)"', have.group(1)) if have else []
         if self.levels and not have: raise SystemExit('lamp levels: not on this tree yet (proto/daylit)')
-        top = [l['c'] for l in self.m.lamps if l['level'] == 'MAX']               # the step over BRIGHT, on proto/ship-lights: a tree without it reads the same number as BRIGHT
-        if self.levels and 'MAX' not in have: have.append('MAX'); NOTES.append(f'WAITING: {len(top)} lamps at the MAX step, which this tree has not got: it shows them at BRIGHT until proto/ship-lights is on main')
+        top = [l['c'] for l in self.m.lamps if l['level'] == 'MAX']               # the step over BRIGHT, on proto/ship-lights: a tree without it refuses its number, so there they are written at BRIGHT
+        if self.levels and 'MAX' not in have: NOTES.append(f'WAITING: {len(top)} lamps drawn at the MAX step, which this tree has not got: written at BRIGHT; export again once proto/ship-lights is on main')
         for l in self.m.lamps:
             tail = ''; level = l['level']
+            level = level if level != 'MAX' or 'MAX' in have else 'BRIGHT'
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
             if step or l.get('glow'): tail = f"light={l.get('glow') or self.cat['light']['glow']}:steady:0.5:0" + (f":{step}" if step else '')
             self.put(self.game(l['c']), 'light', turn=self.turner.hung((0, -1, 0)), src='lamp', tail=tail, cell=tuple(l['c']))

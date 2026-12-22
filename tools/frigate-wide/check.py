@@ -6,7 +6,7 @@ Nothing here uses the exporter's own maths for a block: the file is read again, 
 the file and carried back into the drawing's frame, and what stands there is held against the drawing. Exit 1 if anything differs that
 export.py doesn't list as a choice.
 """
-import argparse, os, sys
+import argparse, os, re, sys
 from collections import Counter, deque
 import numpy as np
 import export as X
@@ -214,6 +214,9 @@ def main():
     loose = [(b['type'], b['cells'][0]) for b in blocks if id(b) not in seen]
     row('every block joined to the core by sides that grip', not loose, f'{len(loose)} loose {loose[:6]}')
     beds = [b['box'] for b in dev if (cat[b['type']].get('living') or {}).get('headroom') and any((c[0], c[1] + 1, c[2]) in full for c in b['cells'])]
+    steps = re.search(r'LevelNames = \{([^}]*)\}', open(os.path.join(X.REPO, 'prototypes/building/src/Structures/LightSettings.cs'), encoding='utf-8').read()).group(1); names = re.findall(r'"(\w+)"', steps); mid = names.index('NORMAL')
+    odd = [b['light'] for b in blocks if b['light'] and not -mid <= int((b['light'].split(':') + ['0'] * 5)[4]) < len(names) - mid]
+    row('every lamp at a brightness this tree\'s game has', not odd, f"{', '.join(names)} {len(odd)} not")
     dressing(m, a, trim, turn, cat, full)
     row('headroom over every bed', not beds, str(beds[:3]))
     jets = []
@@ -289,7 +292,7 @@ def main():
     marks = {(c, X.FACES[i]): paints[n]['stencil'] for c, b in hull.items() for i, n in enumerate(b['paint']) if n != '-' and 'stencil' in paints[n]}
     if marks:
         from PIL import Image
-        src = open(os.path.join(X.REPO, 'prototypes/building/src/Structures/Stencils.cs'), encoding='utf-8-sig').read(); import re
+        src = open(os.path.join(X.REPO, 'prototypes/building/src/Structures/Stencils.cs'), encoding='utf-8-sig').read()
         known = re.search(r'Signs = @"(.*?)"', src, re.S).group(1).split(); known += [f'count_{i}' for i in range(1, 15)] + re.search(r'Joins = "(.*?)"', src).group(1).split()
         for w in re.search(r'Wings = "(.*?)"', src).group(1).split(): known += [f'{w}_main'] + [f'{w}_{v}{i}' for v in ('up', 'down') for i in range(1, 15)]
         sheet = np.array(Image.open(os.path.join(X.REPO, 'shared/Signs/stencils.png')).convert('L')); px = sheet.shape[1] // 16
