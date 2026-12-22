@@ -421,6 +421,14 @@ public sealed class HoverBike
         Node.ResetPhysicsInterpolation();
     }
 
+    /// <summary>It went round the map (<see cref="SurfaceZone.Wrap"/>): there, as it was going, and drawn there at once.</summary>
+    internal void Shift(Vector3 by)
+    {
+        Position += by;
+        Place();
+        Node.ResetPhysicsInterpolation();
+    }
+
     public void Free() => Node.QueueFree();
 }
 
