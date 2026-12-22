@@ -704,24 +704,21 @@ public sealed partial class BuildTool
         return false;
     }
 
-    /// <summary>Where a blueprint stands on the ground: its lowest point (the gear's feet) on the highest ground under it.</summary>
+    /// <summary>Where a blueprint stands on the ground, as the craft built from it will (<see cref="Standing"/>); aimed at something over the ground, on that at its full height.</summary>
     Transform3D AnchorFrame(Vector3 ground)
     {
-        var (min, max) = Plan.Bounds();
-        float cell = Plan.Grid.CellSize;
-        float feet = StructureBridge.ShapeOf(Plan).FeetBelowOrigin;
-        var spec = new StructureVessel(Plan, Zone.Data.Handling);
-        foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
-        float top = float.MinValue;
-        for (int i = 0; i < 9; i++)
-        {
-            var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? 0 : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? 0 : max.Z) * cell;
-            Vector3 p = ground + basis * corner;
-            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
-        }
-        return new Transform3D(basis, new Vector3(ground.X, MathF.Max(top, ground.Y) + feet + 0.02f, ground.Z));
+        if (_standing.Of != Plan || _standing.Version != Plan.Version) _standing = (Plan, Plan.Version, StandingOf(Plan), Feet(Plan));
+        float y = _standing.Stands.Height(Zone.Grounds, basis, ground.X, ground.Z);
+        if (!(ground.Y <= Zone.Grounds.Top(ground.X, ground.Z) + 0.3f)) y = MathF.Max(y, ground.Y + _standing.Feet + 0.02f);
+        return new Transform3D(basis, new Vector3(ground.X, y, ground.Z));
     }
+
+    /// <summary>How the plan shown stands, worked out once for each build of it.</summary>
+    (Structure Of, int Version, Standing Stands, float Feet) _standing;
+
+    /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
+    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
 
     void ShowPlan(Transform3D frame, bool all)
     {

@@ -196,6 +196,7 @@ public sealed partial class BuildTool
         Vector3 centre = (lo + hi) * 0.5f;
         bool isBase = plan.Mode == CoreMode.Base;
         float feet = Feet(plan);
+        Standing stands = isBase ? null : StandingOf(plan);
 
         float look = _survivor.Yaw + YawOfFrame();
         float quarter = Mathf.Pi * 0.5f;
@@ -230,8 +231,7 @@ public sealed partial class BuildTool
                     else steep++;
                     continue;
                 }
-                float bottom = isBase ? MathF.Max(low, top - cell * 0.5f) : top + 0.05f;
-                origin.Y = bottom + feet;
+                origin.Y = isBase ? MathF.Max(low, top - cell * 0.5f) + feet : stands.Height(Zone.Grounds, basis, origin.X, origin.Z);
                 var candidate = new Transform3D(basis, origin);
                 if (Blocked(candidate, lo, hi, top + 0.15f - origin.Y))
                 {

@@ -128,6 +128,12 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
 
     float _idle, _settleLeft, _restFor, _tossedFor;
 
+    // Settling, it still comes down onto the feet that hang (LandingGear.Short), until its hull meets something.
+    bool _lowering;
+
+    /// <summary>A settling craft comes down onto its last feet at most this fast, m/s, slowing as they near the ground; within <see cref="Flush"/>, m, they stand on it.</summary>
+    public const float LowerSpeed = 0.8f, Flush = 0.02f;
+
     // Woken off its landing by the world changing under it (<see cref="Wake"/>): until a pilot asks for thrust or it lands
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
@@ -165,6 +171,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
+        _lowering = false;
         _idle = 0f;
         _lookForHost = false;
         _footingGone = false;
@@ -198,6 +205,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.AngularVelocity = host.AngularVelocity;
         LocalSpin = Vector3.Zero;
         _settleLeft = 0f;
+        _lowering = false;
         _idle = 0f;
         Frozen = true;
         Parked = true;
@@ -218,6 +226,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
+        _lowering = false;
         _idle = 0f;
         _rest = null;
     }
@@ -261,7 +270,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
                 Gear?.Probe(world, body);
                 world.Park(body, Gear?.StandingOn);
             }
-            body.Asleep = true;
+            body.Asleep = !_lowering;
             return; // landed: no physics at all
         }
         body.Asleep = false;
@@ -317,7 +326,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     public void AfterMove(PhysicsWorld world, Body body, float dt)
     {
         if (body.Asleep || body.Motion != Motion.Kinematic) return;
-        CheckLanding(world, body, dt);
+        // Coming down onto its last feet, its hull met something: there it stands.
+        if (Settling) _lowering &= !body.OnFloor && body.Underfoot == null && body.Velocity.Y < 0f;
+        else CheckLanding(world, body, dt);
 
         // Attached to another structure by its gear (or resting on it on its hull), with nobody
         // pushing the controls: parked there, out of the wind. Moving under its own power, it isn't.
@@ -489,13 +500,14 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (onGround && slow && (tooHeavy || _idle >= t.IdleBeforeLanding))
         {
             _settleLeft = t.SettleTime;
+            _lowering = Gear is { Attached: true, StandingOn: null }; // (a deck is level, and may be moving)
             Flight.Halt();
         }
     }
 
     /// <summary>
     /// Comes to rest where it is, then stops simulating. It rights itself level as it settles, on its
-    /// gear or its hull: a craft that came down nose first stands on its feet again, so its lift
+    /// gear or its hull, and comes down till every foot that can stands on its own ground (<see cref="LandingGear.Short"/>): a craft that came down nose first stands on its feet again, so its lift
     /// thrust points up when its pilot next takes off, not into the ground ahead (it never gets
     /// stuck there). Each telescoping leg reaches its own ground, so it needs no tilt to stand on
     /// uneven ground. Turned unswept, it is pushed clear of the ground as it lies (the binding's
@@ -507,9 +519,17 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.AngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
         body.Rotation = Quaternion.Normalize(Quaternion.Slerp(body.Rotation, MathX.Level(body.Rotation), 1f - MathF.Exp(-10f * dt)));
-        _settleLeft -= dt;
+        if (_lowering)
+        {
+            Gear.Probe(world, body);
+            float left = Gear.Short;
+            _lowering = left > Flush;
+            // Its lift lets it down at this speed: what the world adds on top (gravity, buoyancy) is held.
+            var down = new Vector3(0f, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), 0f);
+            if (_lowering) world.AddForce(body, body.Mass * (down / dt - world.GravityAt(body)) - world.BuoyancyOn(body), ForceKind.Thrust);
+        }
+        _settleLeft = MathF.Max(_settleLeft - dt, _lowering ? dt : 0f); // (still settling while it comes down)
         if (_settleLeft > 0f) return;
-        _settleLeft = 0f;
         _footingGone = false;
         Frozen = true;
         Parked = true;
