@@ -18,7 +18,7 @@ public static class Stencils
         airlock ammo_store armoury arrow avalanche biohazard bulkhead cells clone cold_store command comms contaminated contamination
         crash cryo decontamination deep_drop deep_water do_not_open docking dust_storm evacuation exit explosives extreme_cold
         extreme_heat falling_debris fire flood food_store fuel galley generator geyser gravity_anomaly gravity_on hangar hazard
-        healing_booth high_radiation high_voltage high_wind hull_breach lab ladder landing_pad laser lava life_support lift maintenance
+        healing_booth high_radiation high_voltage high_wind hull_breach lab ladder landing_pad laser lava life_support lift lounge maintenance
         medical mines moving_machinery no_air no_gravity ore pressurised quarters quicksand radiation ready_room recycler restricted rockfall sealed
         seismic sinkhole stairs storage storm storm_shelter suit teleporter terminal thin_ice tornado toxic_air trade_post unstable
         venom_plant washroom water wildlife workshop";

@@ -22,6 +22,13 @@ static class DressingCases
     /// <summary>Rooms dressed for the room cases, and what each is (its id sets its set and recipe).</summary>
     static readonly string[] RoomIds = { "office", "control", "security", "canteen", "mess", "galley", "lab", "quarters", "living-room", "workshop", "storage", "ward", "kitchen", "hangar" };
 
+    /// <summary>A look's mesh; one that can't be built says which it was.</summary>
+    static DecoMeshData Built(DecoForge forge, DecoLook look)
+    {
+        try { return forge.Mesh(look); }
+        catch (Exception e) { throw new InvalidOperationException($"building {look} threw", e); }
+    }
+
     public static IEnumerable<(string Name, bool Ok)> Run(Random rng)
     {
         DecoForge forge = Decor.Shared.Forge;
@@ -80,7 +87,7 @@ static class DressingCases
                 Cover = rng.Next(2) == 0 ? DecoCover.Vines : DecoCover.Bloom, Age = age, Exposed = age == DecoAge.OldWorld && rng.Next(2) == 0,
             };
             if (forge.Gone(pl)) { i--; continue; } // nothing left of it (old hay, burnt): no room sets it down
-            DecoMeshData m = forge.Mesh(pl.Look);
+            DecoMeshData m = Built(forge, pl.Look);
             DecoRect foot = DecoLayout.Footprint(forge, pl).Shrink(-0.01f), drawn = DecoLayout.RectOf(m.Min, m.Max, 0f, 0f, 0f);
             if (drawn.Corners().All(foot.Contains)) continue;
             spilt++;
@@ -108,7 +115,7 @@ static class DressingCases
             List<DecoPlacement> pls = plan.Placements;
             var drawn = pls.Select(pl =>
             {
-                DecoMeshData m = forge.Mesh(pl.Look);
+                DecoMeshData m = Built(forge, pl.Look);
                 return (Rect: DecoLayout.RectOf(m.Min, m.Max, pl.X, pl.Z, pl.Yaw).Shrink(0.01f), Lo: pl.Y + m.Min.Y + 0.01f, Hi: pl.Y + m.Max.Y - 0.01f);
             }).ToList();
             bool Meet(int a, int b) => drawn[a].Lo < drawn[b].Hi && drawn[b].Lo < drawn[a].Hi && drawn[a].Rect.Overlaps(drawn[b].Rect);
@@ -136,7 +143,7 @@ static class DressingCases
         var piece = new List<int>();
         for (int i = 0; i < pls.Count; i++)
         {
-            DecoMeshData m = forge.Mesh(pls[i].Look);
+            DecoMeshData m = Built(forge, pls[i].Look);
             System.Numerics.Matrix4x4 at = pls[i].Transform;
             for (int s = 0; s < m.Surfaces.Length; s++)
             {

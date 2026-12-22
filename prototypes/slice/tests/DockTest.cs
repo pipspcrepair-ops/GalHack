@@ -87,8 +87,7 @@ public partial class DockTest : Node
             return Vessel.SpawnBase(zone, deck, (site + Vector3.Up * 2f).ToNumerics(), 0f);
         }
         Vessel host = Deck();
-        float g = zone.Physics.Zone.Strength;
-        Vessel v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (site + Vector3.Up * 14f).ToNumerics(), 0f, landed: true);
+        Vessel v = Vessel.Spawn(zone, TestRows.Scout(_game), (site + Vector3.Up * 14f).ToNumerics(), 0f, landed: true);
         v.Storage.Add("energy-cell", 50);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
@@ -126,7 +125,7 @@ public partial class DockTest : Node
         {
             _game.Survivor.StandUp();
             zone.Remove(v);
-            Structure bare = SmallCraftOn(cat, g);
+            Structure bare = TestRows.Scout(_game);
             foreach (Int3 leg in bare.Blocks().Where(b => bare.TypeOf(b.block).Function == "gear").Select(b => b.pos).ToList()) bare.Clear(leg);
             v = Vessel.Spawn(zone, TestRows.Ours(bare), (over + Vector3.Up * 8f).ToNumerics(), 0f, landed: true);
             v.Storage.Add("energy-cell", 50);
@@ -165,12 +164,12 @@ public partial class DockTest : Node
 
         _game.Survivor.StandUp();
         zone.Remove(v);
-        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v = Vessel.Spawn(zone, TestRows.Scout(_game), (site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         foreach (int x in _drive.Wait(90)) yield return x;
         bool onDeck = v.Body.ParkedOn == host.Body && Lit(v);
         zone.Remove(v);
-        v = Vessel.Spawn(zone, TestRows.Ours(SmallCraftOn(cat, g)), (ground + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v = Vessel.Spawn(zone, TestRows.Scout(_game), (ground + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         foreach (int x in _drive.Wait(90)) yield return x;
         Check(onDeck && !Lit(v) && Heard(Sfx.Sound.Dock) == docks + 1, $"one put down docked already shows it and makes no sound ({onDeck}); one landed on the ground is not docked");
@@ -210,12 +209,5 @@ public partial class DockTest : Node
                 least = MathF.Min(least, at.Y - half - ground.Point.Y);
         }
         return least;
-    }
-
-    Structure SmallCraftOn(Catalogue cat, float g)
-    {
-        for (int i = 0, seed = _game.World.Seed.GetHashCode() & 0xFFFFFF; i < 120; i++)
-            if (SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed + i, g) is { } s && Building.Refused(s).Count == 0) return s;
-        throw new InvalidOperationException("setup: no scout of 120 rolled");
     }
 }
