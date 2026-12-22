@@ -103,6 +103,10 @@ public partial class BuildTest
             {
                 var one = new Structure(_cat);
                 one.Set(Int3.Zero, Block(one, _steel) with { Shape = (byte)shape.Index, Rot = (byte)rot });
+                // Every face of it lands on its own side, or on that of a face lying the same way.
+                foreach (ShapeDef.Turned q in shape.TurnedTo(rot))
+                    if (Building.SideOf(one, Int3.Zero, q.Normal) is var got && got != q.Slot && !shape.TurnedTo(rot).Any(o => o.Slot == got && System.Numerics.Vector3.Dot(o.Normal, q.Normal) > 0.999f))
+                        wrong.Add($"{shape.Id} turned {rot}, a face of {q.Slot} taken for {got}");
                 foreach (var side in shape.TurnedTo(rot).GroupBy(q => q.Slot))
                 {
                     sides++;
