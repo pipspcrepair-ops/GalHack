@@ -54,11 +54,14 @@ public partial class StoresTest : FocusScene
         Rates();
         var plans = Tab.Library.Starters.Select(e => e.Plan).ToList();
         if (Arg("plan") is { } file)
-            plans.Add(Blueprint.Load(File.ReadAllText(file), Data.Catalogue, out List<string> errors) ?? throw new InvalidOperationException($"SET-UP MISS: {file} doesn't load ({string.Join("; ", errors)})"));
+            plans.Add(_given = Blueprint.Load(File.ReadAllText(file), Data.Catalogue, out List<string> errors) ?? throw new InvalidOperationException($"SET-UP MISS: {file} doesn't load ({string.Join("; ", errors)})"));
         foreach (Structure plan in plans) Amounts(plan);
         foreach (int x in Switch(settings)) yield return x;
         foreach (int x in Aboard()) yield return x;
     }
+
+    /// <summary>One more craft to judge, from the file --plan names.</summary>
+    Structure _given;
 
     // ---- The amounts ------------------------------------------------------------------------------------------------
 
@@ -183,7 +186,8 @@ public partial class StoresTest : FocusScene
         var starters = Tab.Library.Starters.ToList();
         bool Guns(LibraryEntry e) => e.Plan.Blocks().Any(b => Data.Mounts.OfItem(e.Plan.TypeOf(b.block).Id) != null);
         LibraryEntry small = starters.Where(Guns).OrderBy(e => e.Blocks).First(), post = starters.First(e => e.Plan.Mode == CoreMode.Base && !Guns(e));
-        foreach (LibraryEntry e in new[] { small, post, mine })
+        LibraryEntry given = _given == null ? null : Tab.Library.Save(_given, _given.Name, out why) ?? throw new InvalidOperationException($"SET-UP MISS: {_given.Name} isn't saved: {why}");
+        foreach (LibraryEntry e in new[] { small, post, given, mine }.Where(e => e != null))
         {
             Vessel none = null, full = null;
             foreach (int x in Place(e, false, v => none = v)) yield return x;
