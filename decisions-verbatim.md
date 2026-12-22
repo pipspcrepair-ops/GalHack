@@ -778,3 +778,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - On looks, to the Director (22 Dec): "The command chair and the Hove bike both need a visual upgrade."
 - On the frigate's floor plans (22 Dec), drawn with stairs only: "I looked. Now grav shaft???", then, to the designer: "Look, in core structures we use grav lifts for going between levels, and emergency ladders as a backup"
 - To the designer (22 Dec), told how cargo containers work today and asked whether to change anything, then on the frigate plans: "Leave them as they are. On the long ship, the thrusts appear to be exposed. Will there be any blocks places around them to shield them to some degree?"
+- To the designer (22 Dec), on both frigates' redrawn plans: "I think these look okay. Nothing is missing?"
