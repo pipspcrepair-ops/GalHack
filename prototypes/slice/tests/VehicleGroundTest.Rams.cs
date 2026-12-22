@@ -98,34 +98,46 @@ public partial class VehicleGroundTest
                 by[size] = new List<Rammed>();
                 foreach (float speed in RamSpeeds)
                 {
-                    Rammed? got = null;
-                    foreach (int x in RamOne(e, kind, speed, (r, t) => (got, tonnes) = (r, t))) yield return x;
-                    if (got == null)
+                    // (A stem that leans or is met off its middle is met on a slant, so slower: at the speed the trees are compared at, another of
+                    // the same is flown at, on other ground, till one is met about as fast as it was flown at. Every hit is judged below.)
+                    Rammed? square = null;
+                    for (int go = 0; go < (speed == RamSpeeds[1] ? 5 : 1) && !(square?.Closing >= speed * 0.93f); go++)
                     {
-                        Fail($"SET-UP MISS: the {e.Name} flown into a {kind} at {speed:F1} m/s never met it");
-                        yield break;
+                        Rammed? got = null;
+                        foreach (int x in RamOne(e, kind, speed, (r, t) => (got, tonnes) = (r, t))) yield return x;
+                        if (got == null)
+                        {
+                            Fail($"SET-UP MISS: the {e.Name} flown into a {kind} at {speed:F1} m/s never met it");
+                            yield break;
+                        }
+                        if (square == null || got.Value.Closing > square.Value.Closing) square = got;
+                        Rammed did = got.Value, owed = Owed(_game.Zone.Physics.Rules, tonnes, kind.Tonnes, did.Going, did.Closing);
+                        hits++;
+                        // (one that stands may throw the craft back: it takes all its way into it, or more)
+                        bool slowed = owed.Felled ? MathF.Abs(did.Lost - owed.Lost) <= 0.05f + owed.Lost * 0.05f : did.Lost >= owed.Lost - 0.1f;
+                        if (did.Felled != owed.Felled || !slowed || MathF.Abs(did.Damage - owed.Damage) > 0.0005f + owed.Damage * 0.05f)
+                            wrong.Add($"{e.Name} ({tonnes:F0} t) into a {kind} at {did.Closing:F1} m/s: {(did.Felled ? "toppled" : "stands")}, {did.Lost:F2} m/s and {did.Damage:F4}, owed {(owed.Felled ? "toppled" : "standing")}, {owed.Lost:F2} and {owed.Damage:F4} (its blows: {did.Blows})");
+                        table.Add($"{e.Name} ({tonnes:F0} t) into the {size}, a {kind}, at {speed:F1} m/s: {(got.Value.Felled ? "it topples" : "it stands")}, met at {got.Value.Closing:F1}, {got.Value.Lost:F2} m/s lost, {got.Value.Damage:F4} damage ({got.Value.Blows})");
                     }
-                    by[size].Add(got.Value);
-                    Rammed did = got.Value, owed = Owed(_game.Zone.Physics.Rules, tonnes, kind.Tonnes, did.Going, did.Closing);
-                    hits++;
-                    // (one that stands may throw the craft back: it takes all its way into it, or more)
-                    bool slowed = owed.Felled ? MathF.Abs(did.Lost - owed.Lost) <= 0.05f + owed.Lost * 0.05f : did.Lost >= owed.Lost - 0.1f;
-                    if (did.Felled != owed.Felled || !slowed || MathF.Abs(did.Damage - owed.Damage) > 0.0005f + owed.Damage * 0.05f)
-                        wrong.Add($"{e.Name} ({tonnes:F0} t) into a {kind} at {did.Closing:F1} m/s: {(did.Felled ? "toppled" : "stands")}, {did.Lost:F2} m/s and {did.Damage:F4}, owed {(owed.Felled ? "toppled" : "standing")}, {owed.Lost:F2} and {owed.Damage:F4} (its blows: {did.Blows})");
-                    table.Add($"{e.Name} ({tonnes:F0} t) into the {size}, a {kind}, at {speed:F1} m/s: {(got.Value.Felled ? "it topples" : "it stands")}, met at {got.Value.Closing:F1}, {got.Value.Lost:F2} m/s lost, {got.Value.Damage:F4} damage");
+                    by[size].Add(square.Value);
                 }
             }
             foreach (string line in table) GD.Print("  " + line);
             table.Clear();
             Check(by.Values.All(r => r.All(x => x.Damage > 0f == x.Closing > safe) && r[0].Damage == 0f && r.All(x => r.All(y => y.Closing <= MathF.Max(safe, x.Closing) || y.Damage > x.Damage))),
                 $"the {e.Name} is unhurt by any tree under {safe:F0} m/s, as by anything else, and hurt more the faster over it: {string.Join("; ", by.Select(b => $"the {b.Key} {string.Join(", ", b.Value.Select(r => $"{r.Damage:F4}"))}"))}");
+            // Like is held to like: two hits closing within a tenth of each other's speed (a stem met on a slant is met slower, whatever it weighs).
+            static bool Like(Rammed a, Rammed b) => MathF.Abs(a.Closing - b.Closing) <= 0.1f * MathF.Max(a.Closing, b.Closing);
+            var pairs = new[] { ("lightest", "middling"), ("middling", "heaviest") }.SelectMany(p => Enumerable.Range(0, 3).Select(i => (p.Item1, p.Item2, I: i, A: by[p.Item1][i], B: by[p.Item2][i]))).ToList();
+            string told = string.Join("; ", by.Select(b => $"the {b.Key} {string.Join(", ", b.Value.Select(r => $"{r.Lost:F2} m/s and {r.Damage:F4} met at {r.Closing:F1}"))}"));
+            var unlike = pairs.Where(p => p.I == 1 && !Like(p.A, p.B)).ToList();
+            if (unlike.Count > 0) Fail($"SET-UP MISS: too few like hits to judge the {e.Name} by at {RamSpeeds[1]:F0} m/s: {string.Join("; ", unlike.Select(p => $"the {p.Item1} met at {p.A.Closing:F1}, the {p.Item2} at {p.B.Closing:F1}"))}");
             // (two that both stand both stop it dead, neither more than the other)
-            bool More(string light, string heavy, int i) => by[light][i] is var a && by[heavy][i] is var b
-                && (!a.Felled && !b.Felled || a.Lost < b.Lost + 0.01f && (i == 0 || a.Damage < b.Damage + (light == "lightest" ? 0.001f : 0f)));
-            bool heavier = Enumerable.Range(0, 3).All(i => More("lightest", "middling", i) && More("middling", "heaviest", i));
-            Check(heavier, $"the {e.Name} is hurt and slowed more by the heavier tree: {string.Join("; ", by.Select(b => $"the {b.Key} {string.Join(", ", b.Value.Select(r => $"{r.Lost:F2} m/s"))}"))}");
+            bool heavier = pairs.Where(p => Like(p.A, p.B)).All(p => !p.A.Felled && !p.B.Felled
+                || p.A.Lost < p.B.Lost + 0.01f && (p.I == 0 || p.A.Damage < p.B.Damage + (p.Item1 == "lightest" ? 0.001f : 0f)));
+            Check(heavier, $"the {e.Name} is hurt and slowed more by the heavier tree, met as fast ({pairs.Count(p => Like(p.A, p.B))} of {pairs.Count} pairs): {told}");
         }
-        Check(hits == 18 && wrong.Count == 0, $"each of {hits} trees rammed topples or stands, and costs the speed and the hull, that its own mass and the craft's give: {(wrong.Count == 0 ? "all" : string.Join("; ", wrong))}");
+        Check(hits >= 18 && wrong.Count == 0, $"each of {hits} trees rammed topples or stands, and costs the speed and the hull, that its own mass and the craft's give: {(wrong.Count == 0 ? "all" : string.Join("; ", wrong))}");
         foreach (int x in OnStilts(all)) yield return x;
         foreach (int x in IntoWood(all)) yield return x;
     }
@@ -150,6 +162,46 @@ public partial class VehicleGroundTest
     }
 
     /// <summary>
+    /// Where to stand a craft so that, flown straight ahead at a tree that stands, the flat face of a whole block meets its stem first, the
+    /// stem's middle well inside it: how far across from <paramref name="at"/> and how far lower, m. A stem leans and is as tall as it is, and a
+    /// nose has slopes, which throw a blow aside. The least shift that does it; whether there is one.
+    /// </summary>
+    bool Square(Structure s, Grove.Stood tree, Vector3 at, Vector3 way, Vector3 side, float room, out float across, out float lower)
+    {
+        // The stem, cut in short lengths: how far ahead, across and up each is of where the craft stands, and how thick.
+        var stem = new List<(float Ahead, float Across, float Up, float Radius)>();
+        foreach (var (solid, off) in _game.Zone.Streamer.SolidsNear(tree.Root, 2f + tree.Of.Height).Where(n => n.solid.Id == tree.Id))
+            for (float along = -solid.Extents.Y; along <= solid.Extents.Y; along += 0.2f)
+            {
+                Vector3 p = solid.Center + off + solid.Basis.Y * along - at;
+                stem.Add((p.Dot(way), p.Dot(side), p.Y, solid.Extents.X));
+            }
+        float cell = s.Grid.CellSize, half = cell * 0.5f;
+        var front = s.Blocks().Where(b => s.IsSolid(b.block)).GroupBy(b => (b.pos.X, b.pos.Y)).Select(g => g.MinBy(b => b.pos.Z))
+            .Select(b => (X: b.pos.X * cell, Y: b.pos.Y * cell, Z: b.pos.Z * cell - half, Flat: s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube)).ToList();
+        foreach (float down in new[] { 0f, 0.35f, 0.7f })
+        {
+            if (down > room) break;
+            for (int i = 0; i < 100; i++)
+            {
+                float shift = (i + 1) / 2 * 0.15f * (i % 2 == 0 ? 1f : -1f);
+                (float Gap, bool Square) first = (float.MaxValue, false);
+                foreach (var (ahead, aside, up, radius) in stem)
+                    foreach (var (x, y, z, flat) in front)
+                    {
+                        float dx = MathF.Abs(aside - shift - x), dy = MathF.Abs(up + down - y), ox = MathF.Max(0f, dx - half), oy = MathF.Max(0f, dy - half), d = ox * ox + oy * oy;
+                        if (d >= radius * radius) continue;
+                        float gap = ahead + z - MathF.Sqrt(radius * radius - d);
+                        if (gap < first.Gap - 0.001f) first = (gap, flat && dx < half * 0.7f && oy == 0f);
+                    }
+                if (first.Square) { (across, lower) = (shift, down); return true; }
+            }
+        }
+        (across, lower) = (0f, 0f);
+        return false;
+    }
+
+    /// <summary>
     /// A craft set down whole, put level in front of a tree stood for it, its nose a few metres off, flying at it at a speed; its pilot's hands off.
     /// Told: what the hit did, and the craft's mass, t. (Nothing when it never met it.)
     /// </summary>
@@ -168,12 +220,14 @@ public partial class VehicleGroundTest
         float ground = float.MinValue;
         for (float d = 0f; d <= nose + tail + 6f; d += 4f)
             foreach (float s in new[] { -half, 0f, half }) { Vector3 p = from + way * d + side * s; ground = MathF.Max(ground, _game.Zone.Grounds.Natural(p.X, p.Z)); }
-        float middle = (lo.X + hi.X) * 0.5f * cell;
-        Vector3 at = from + way * tail - side * middle;
+        Vector3 at = from + way * tail - side * ((lo.X + hi.X) * 0.5f * cell);
         at.Y = ground + v.Body.Shape.FeetBelowOrigin + 1f;
         N.Quaternion facing = MathX.Yaw(MathF.Atan2(-way.X, -way.Z));
         bool stands = false;
         foreach (int x in Grove.Wait(_game, tree, nose + tail + half + 30f, () => Put(v, at.ToNumerics(), facing, N.Vector3.Zero), r => stands = r)) yield return x;
+        if (stands && Square(v.Structure, tree[0], at, way, side, 0.75f, out float across, out float lower)) at += side * across + Vector3.Down * lower;
+        else if (stands) GD.Print($"  (no flat of the {e.Name}'s nose meets a {kind} first: flown straight at it)");
+        Put(v, at.ToNumerics(), facing, N.Vector3.Zero);
         Rammed? got = null;
         N.Vector3 ahead = way.ToNumerics();
         ImpactInfo hit = null;
@@ -258,9 +312,9 @@ public partial class VehicleGroundTest
     }
 
     /// <summary>
-    /// The smallest flyer flown on under full power through 100 m of wood of this world's own trees, every kind and size alike: stopped,
-    /// broken, or slowed to under half the speed it has at the same metre with nothing in its way. How far it gets and through how many
-    /// goes by what they weigh, and is told, not judged (PLANNING, 20 Dec): a wood of light trees lets a craft through, by their mass.
+    /// The smallest flyer flown on under full power through 100 m of wood of this world's own trees, every kind and size alike: the trees it
+    /// fells cost it, all together, the speed and the hull that their weight and its own give. How far it gets and through how many goes by
+    /// what they weigh, and is told, not judged (PLANNING, 20 Dec): a wood of light trees lets a craft through, by their mass.
     /// </summary>
     IEnumerable<int> IntoWood(List<Grove.Kind> all)
     {
@@ -300,6 +354,13 @@ public partial class VehicleGroundTest
         foreach (int x in Grove.Wait(_game, wood, 26f, () => Put(v, at.ToNumerics(), MathX.Yaw(MathF.Atan2(-way.X, -way.Z)), N.Vector3.Zero), r => stands = r)) yield return x;
         float damage = v.Body.Damage, whole = v.Body.Integrity;
         int blocks = v.Structure.Count;
+        // What its trees owe, one by one, by the test's own sum (<see cref="Owed"/>), beside what the ticks that felled them took.
+        var blows = new List<(float Closing, N.Vector3 Point)>();
+        void Met(ImpactInfo i) { if (i.Body == v.Body && i.Surface == GalHack.Physics.Surface.Flora) blows.Add((i.Speed, i.Point)); }
+        _game.Zone.Physics.Impact += Met;
+        (float Speed, float Harm) took = default, owes = default;
+        int counted = 0, mixed = 0;
+        float gain = 0f, harmed = damage; // (what a tick with nothing met adds to its way: its engines')
         v.Body.Velocity = ahead * Speed;
         _game.Controls.Hold(Key.W);
         int Down() => wood.Count(w => _game.Zone.Planet.Felled.Contains(w.Id));
@@ -311,7 +372,29 @@ public partial class VehicleGroundTest
         var gone = new HashSet<long>();
         for (; t < 60 * 20 && v.Controller != null && Into() < Within; t++)
         {
+            float along = Along(), going = v.Body.Velocity.Length(), tonnes = v.Body.Mass / 1000f;
+            blows.Clear();
             yield return 0;
+            var falling = wood.Where(w => !gone.Contains(w.Id) && _game.Zone.Planet.Felled.Contains(w.Id)).ToList();
+            if (stopped == null && blows.Count == 0 && falling.Count == 0) gain = Along() - along;
+            else if (stopped == null && falling.Count > 0)
+            {
+                // (each blow is the tree's whose stem it is nearest; a tick that also met one still standing is neither's)
+                Grove.Stood Of(N.Vector3 p) => wood.MinBy(w => new Vector2(w.Root.X - p.X, w.Root.Z - p.Z).Length() - w.Of.Radius);
+                var each = blows.Select(b => (b.Closing, Tree: Of(b.Point))).ToList();
+                if (each.Any(b => falling.All(f => f.Id != b.Tree.Id))) mixed++;
+                else
+                {
+                    foreach (var (closing, tree) in each)
+                    {
+                        Rammed owed = Owed(_game.Zone.Physics.Rules, tonnes, tree.Of.Tonnes, going, closing);
+                        owes = (owes.Speed + owed.Lost, owes.Harm + owed.Damage);
+                    }
+                    took = (took.Speed + along + gain - Along(), took.Harm + v.Body.Damage - harmed);
+                    counted += falling.Count;
+                }
+            }
+            harmed = v.Body.Damage;
             if (t % 15 == 14) speeds.Add($"{Along():F0}");
             if (Into() is >= 0f and < Within && open[(int)Into()] is > 0f and var free && Along() / free < least.At / least.Open) least = (Into(), Along(), free);
             foreach (Grove.Stood w in wood.Where(w => _game.Zone.Planet.Felled.Contains(w.Id) && gone.Add(w.Id)))
@@ -327,14 +410,18 @@ public partial class VehicleGroundTest
             _game.Controls.Hold(Key.W);
         }
         _game.Controls.ReleaseAll();
+        _game.Zone.Physics.Impact -= Met;
         float into = Into();
         int down = Down();
         bool wrecked = v.Controller == null || v.Structure.Count < blocks * 0.5f;
         GD.Print($"  ({e.Name}, {v.Body.Mass / 1000f:F0} t, full ahead at {Speed:F0} m/s into a wood of {wood.Count} trees, {all[0]} to {all[^1]}: {into:F0} m in after {t / 60f:F1} s, {down} trees down, {v.Body.Damage - damage:F2} of its {whole:F0} hull points, {blocks - v.Structure.Count} blocks gone; m/s every quarter of a second: {string.Join(" ", speeds.Take(40))}; its engines give it {v.Stats?.Accel(ShipHandling.Handling.Direction.Forward):F0} m/s² ahead)");
         GD.Print($"  (trees down, in turn: {string.Join("; ", fell)})");
         GD.Print($"  (over the same {Within:F0} m with nothing in its way it goes {string.Join(", ", new[] { 25, 50, 75, (int)Within }.Select(m => $"{open[m]:F0} m/s at {m} m"))}; {into:F0} m into the wood it goes {Along():F0} m/s)");
-        string done = wrecked ? "broken in it" : stopped is { } at0 ? $"brought to a stand {at0.In:F0} m in after {at0.At:F1} s, {at0.Trees} trees down" : $"{(least.At < least.Open / 2f ? "slowed" : "never slowed")} to under half its speed over open ground ({least.At:F0} m/s {least.In:F0} m in, {least.Open:F0} in the open)";
-        Check(stands && flew && (wrecked || stopped is { In: < Within } || least.At < least.Open / 2f) && v.Body.Damage > damage, $"the {e.Name} flown through {Within:F0} m of wood under full power is {done}, and hurt by it ({v.Body.Damage - damage:F2} of its {whole:F0} hull points; {into:F0} m in and {down} trees down after {t / 60f:F0} s)");
+        string done = wrecked ? "broken in it" : stopped is { } at0 ? $"brought to a stand {at0.In:F0} m in after {at0.At:F1} s, {at0.Trees} trees down" : $"through, slowest at {least.At:F0} m/s {least.In:F0} m in, {least.Open:F0} in the open";
+        // (Within an eighth of the sum, set before it was ever run: its engines push and its assists brake while a tree is met, and it turns.)
+        bool summed = counted > 0 && MathF.Abs(took.Speed - owes.Speed) <= 0.3f + owes.Speed * 0.125f && MathF.Abs(took.Harm - owes.Harm) <= 0.01f + owes.Harm * 0.125f;
+        if (counted == 0) Fail($"SET-UP MISS: the {e.Name} felled no tree in {Within:F0} m of wood to judge it by ({done}; {mixed} ticks it met others too)");
+        Check(stands && flew && summed && v.Body.Damage > damage, $"the {e.Name} flown into {Within:F0} m of wood under full power pays for the trees it fells what their weight and its own give: {took.Speed:F1} m/s and {took.Harm:F2} hull points for {counted} trees, {owes.Speed:F1} and {owes.Harm:F2} owed ({done}; {v.Body.Damage - damage:F2} of its {whole:F0} hull points in all, {into:F0} m in and {down} trees down after {t / 60f:F0} s, {mixed} ticks it met others too, all standing {stands}, the open way clear {flew})");
         foreach (int x in Away(v)) yield return x;
     }
 
