@@ -219,6 +219,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | Decoration was going to be plated like the hull (owner) | Leave what only decorates as bare base block |
 | Raised parts holding turrets were counted as decoration and left bare (owner) | Before leaving a part bare, ask what it holds up or guards. Plated blocks go under each turret, joined to the plated hull |
 | Bare blocks framed the bay's force field (owner); a frame that passed its check still showed bare blocks above the opening | Plate every block round a force field, and look at the picture from below too |
+| The mining laser's slimmer look showed the pocket round it, whose 16 inner blocks were iron; the rule named guns and thrusters only (designer, 23 Dec) | Harden every pocket of the hull that holds a device, whatever the device, and check again when a device's look changes |
 | **To test it** | Take every bare block away in the script: each turret and device is still joined to the hull, and every force field still seals |
 | **Searchlights** | |
 | The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
