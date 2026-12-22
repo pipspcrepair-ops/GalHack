@@ -254,13 +254,14 @@ public partial class WeightTest : FocusScene
         var odd = new List<string>();
         GD.Print("  | craft | full of | cargo t | weight t | lift at 1 g | lift at 2.2 g | flown at 1 g | flown at 2.2 g |");
         foreach (Structure plan in plans)
-            foreach (bool ore in new[] { true, false })
+            foreach (string load in new[] { "iron-ore", null, "combat-plate" }) // (null: its own stores; plates, the densest, for a craft given by file)
             {
+                if (load == "combat-plate" && plan != plans[^1] | Arg("plan") == null) continue;
                 Vessel v = null;
                 foreach (int x in Stand(plan, plan.Mode == CoreMode.Hover ? 0.1f : 60f, made => v = made)) yield return x;
                 string fuel = Uses(plan)[0];
                 v.Storage.Add(fuel, 20); // (enough to fly on)
-                if (ore) v.Storage.Add("iron-ore", int.MaxValue / 4);
+                if (load != null) v.Storage.Add(load, int.MaxValue / 4);
                 else
                 {
                     List<string> uses = Uses(plan);
@@ -276,6 +277,7 @@ public partial class WeightTest : FocusScene
                     _game.Zone.Physics.Zone.Strength = g * Units.StandardGravity; // STAGING: a world's pull is its size's; the same ground stands for both
                     foreach (int x in _drive.Wait(10)) yield return x;
                     v.Power.ChargeMJ = v.Power.CapacityMJ;
+                    v.Body.Velocity = N.Vector3.Zero; // (from rest each time: one still climbing from the lighter world rises on this one whatever it weighs)
                     HandlingStats st = v.Stats;
                     float from = v.Body.Position.Y;
                     _game.Controls.Hold(Key.Space);
@@ -288,7 +290,7 @@ public partial class WeightTest : FocusScene
                 }
                 _game.Zone.Physics.Zone.Strength = own;
                 if (!sat || !Weighs(v, out string w)) odd.Add($"{plan.Name}: {(sat ? "not its weight" : "no seat")}");
-                GD.Print($"  | {plan.Name} | {(ore ? "iron ore" : string.Join(", ", Uses(plan)))} | {Held(v.Storage) / 1000:F1} | {v.Body.Mass / 1000:F1} | {said[0]} g | {said[1]} g | {flew[0]} | {flew[1]} |");
+                GD.Print($"  | {plan.Name} | {load ?? string.Join(", ", Uses(plan))} | {Held(v.Storage) / 1000:F1} | {v.Body.Mass / 1000:F1} | {said[0]} g | {said[1]} g | {flew[0]} | {flew[1]} |");
                 _game.Survivor.StandUp();
                 _game.Zone.Remove(v);
                 foreach (int x in _drive.Wait(5)) yield return x;
