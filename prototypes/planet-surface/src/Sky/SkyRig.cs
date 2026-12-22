@@ -311,6 +311,8 @@ public partial class SkyRig : Node3D
         _world = world;
         System = world.Sky;
         SkySystem s = System;
+        SunShadows.Shows(Sun, StarOf(s));
+        SunShadows.Shows(NightLight, StarOf(s)); // it stands in for the sun's shadows once it has set: one of the two at a time
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("zenith_day"), C(s.Zenith));
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("horizon_day"), C(s.Horizon));
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("band_day"), C(s.Palette?.Band ?? s.Horizon));
@@ -635,16 +637,16 @@ public partial class SkyRig : Node3D
         light = Rgb.Lerp(light, new Rgb(0.6f, 0.68f, 0.86f), (1f - lit) * 0.55f);
         Sun.LightColor = C(light);
         Sun.LightEnergy = s.SunEnergy * Smooth(-0.05f, 0.1f, toSun.Y) * (vacuum ? 1f : AirMass(toSun.Y)) * air.SunScale * lit;
-        Sun.ShadowOpacity = Math.Clamp(0.25f + air.SunScale, 0f, 1f) * Smooth(0.02f, 0.35f, lit);
         _sky.SetShaderParameter(PlanetSurface.Fx.Names.Of("sun_lit"), lit);
         // The sun stays the sky's light even below the horizon (the shader reads its direction for
-        // twilight); it just gives no light and casts no shadows then.
-        Sun.ShadowEnabled = toSun.Y > -0.03f;
+        // twilight); it just gives no light and casts no shadows then. Whether it is drawn casting is the view's (SunShadows).
+        bool sunCasts = toSun.Y > -0.03f;
+        SunShadows.Want(Sun, sunCasts, Math.Clamp(0.25f + air.SunScale, 0f, 1f) * Smooth(0.02f, 0.35f, lit));
 
         // Night light: the brightest moon (or the giant's reflected light, or starlight), so night is dark but playable.
         // It takes over the sun's shadows once the sun has none, so it stops at walls and roofs too: one
         // shadowed light at a time, and it stays out until the sun has gone so the two never leak past each other.
-        NightLight.ShadowEnabled = !Sun.ShadowEnabled;
+        SunShadows.Want(NightLight, !sunCasts);
         NightLight.LightEnergy = Smooth(-0.03f, -0.08f, toSun.Y) * Math.Clamp(_brightestEnergy, 0.06f, 0.35f) * air.SunScale;
         NightLight.LightColor = new Color(0.62f, 0.7f, 0.95f);
         Vector3 nightWay = _brightest.Y > 0.1f ? _brightest : new Vector3(0.3f, 1f, 0.2f).Normalized();
@@ -715,9 +717,14 @@ public partial class SkyRig : Node3D
         // A deposit keeps its colour: the terrain shader takes the shade light's own colour back off its ore (its grey stays).
         Color fill = Environment.AmbientLightColor.SrgbToLinear() * Environment.AmbientLightEnergy * (1f - Environment.AmbientLightSkyContribution);
         float luma = 0.2126f * fill.R + 0.7152f * fill.G + 0.0722f * fill.B;
-        if (GalHack.View.Viewer.Of(this) != null) // engine-wide state: only the drawn world's view writes it (ARCHITECTURE.md rule 12)
-            RenderingServer.GlobalShaderParameterSet("shade_fill", new Vector3(fill.R - luma, fill.G - luma, fill.B - luma));
+        GalHack.View.Render.Global(this, ShadeFill, new Vector3(fill.R - luma, fill.G - luma, fill.B - luma)); // offered: the view writes the drawn world's (T2.7)
+        SunShadows.Resolve(); // (a headless run draws no frame to settle it before)
     }
+
+    /// <summary>The star a sky's sun shows, the same from every sky of its system (its lights share the star's one place in the shadow map).</summary>
+    public static object StarOf(SkySystem s) => (s.Star, s.StarColor);
+
+    static readonly StringName ShadeFill = "shade_fill";
 
     /// <summary>The share of a vacuum world's shade light its sky's radiance gives (the planet overhead), the rest the ground's bounce.</summary>
     const float VacuumSkyShare = 0.5f;

@@ -453,6 +453,7 @@ public partial class TurretTest : Node
         Check(outside && beyond2.Dead && downOutside && Fired() > was && v.Power.ShieldUp && Math.Abs(bubble.Hp - points) < 1e-6,
             $"a turret inside its own shield bubble fires out through it at a Husk outside, and the bubble keeps its points ({Fired() - was} rounds; the Husk {(beyond2.Dead ? "down" : "up")}{(downOutside ? " outside the bubble" : " inside it")}; {bubble.Hp:F0} of {points:F0} points{(v.Power.ShieldUp ? "" : ", the bubble down")}{Why(beyond2)})");
         zone.Remove(v);
+        if (!Now(beyond2).Dead) wild.SimOf(Now(beyond2), out _).Kill(Now(beyond2), null); // STAGING: none left for the next deck's turrets to take
 
         // ---- Each gun's rhythm of fire and its inaccuracy (7g) ------------------------------------------------------
         foreach (int x in Rhythm(play)) yield return x;

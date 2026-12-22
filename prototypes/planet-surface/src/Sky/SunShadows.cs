@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace PlanetSurface.Skies;
@@ -7,9 +8,18 @@ namespace PlanetSurface.Skies;
 public enum ShadowLevel { Low, Medium, High, Ultra }
 
 /// <summary>
-/// The one place the sun's shadows are set, for every scene: each sun and night light is made here (<see cref="Light"/>),
-/// and a level and a shadow distance become the engine's numbers here (<see cref="Apply"/>). Nothing else sets a
-/// directional light's shadow.
+/// The one place the sun's shadows are set, for every scene: each sun and night light is made here (<see cref="Light"/>), a level and
+/// a shadow distance become the engine's numbers here (<see cref="Apply"/>), and whose shadows are drawn is decided here alone
+/// (<see cref="Resolve"/>, before every frame is drawn). Nothing else sets a directional light's shadow: a sky says only whether its
+/// light would cast them now (<see cref="Want"/>).
+///
+/// <para>The engine's directional shadow map is one for the whole process, split between the lights of the picture drawn that cast
+/// shadows (root-fix task T2.7). So only the drawn world's lights cast them, one per star you can see: of a star's lights drawn now
+/// (a surface's sun lent into an orbit, and the orbit's own, both show its one star) the brightest that wants them, the brightest stars
+/// first. A light in a world not drawn never takes part of the map (the stale space sun once took half of it from the surface's).</para>
+///
+/// <para>Every light made here takes the settings as they stand, whenever its sky is made, and every one in play takes them when they
+/// change: every world's sky gets the player's shadows, not those the game started with.</para>
 /// </summary>
 public static class SunShadows
 {
@@ -45,19 +55,73 @@ public static class SunShadows
     /// <summary>Where the far land's shade is full, as a share of the reach: the real shadows fade from there (PlanetSurface.Terrain.FarShade.JoinFull).</summary>
     const float FadeStart = 0.85f;
 
-    /// <summary>A sun or night light, shadowed as <see cref="ShadowLevel.High"/> until a game applies its own level.</summary>
+    /// <summary>The most directional lights the engine draws shadows for at once.</summary>
+    const int MostCasting = 4;
+
+    /// <summary>The settings in force: <see cref="ShadowLevel.High"/> at its own reach until a game applies its own.</summary>
+    public static (Setup Setup, float Reach) Current { get; private set; } = (For(ShadowLevel.High), DefaultReach);
+
+    /// <summary>A light made here: whether its sky would have it cast now, and which star it shows (null: one of its own).</summary>
+    sealed class Made
+    {
+        public bool Wants;
+        public object Star;
+    }
+
+    /// <summary>Every light made here and still in being.</summary>
+    static readonly Dictionary<DirectionalLight3D, Made> _lights = new();
+
+    /// <summary>A sun or night light, shadowed as the settings in force have it (<see cref="Current"/>), casting only if drawn (<see cref="Resolve"/>).</summary>
     public static DirectionalLight3D Light(string name, bool shadows)
     {
-        var light = new DirectionalLight3D { Name = name, ShadowEnabled = shadows };
-        Shape(light, For(ShadowLevel.High).Splits, DefaultReach);
+        var light = new DirectionalLight3D { Name = name, ShadowEnabled = false };
+        Shape(light, Current.Setup.Splits, Current.Reach);
+        if (_lights.Count == 0 && !_hooked)
+        {
+            _hooked = true;
+            RenderingServer.FramePreDraw += Resolve; // the view's, before every frame is drawn
+        }
+        _lights[light] = new Made { Wants = shadows };
         return light;
     }
 
+    static bool _hooked;
+
+    /// <summary>Which star a light shows: the lights of one star share its one place in the shadow map.</summary>
+    public static void Shows(DirectionalLight3D light, object star)
+    {
+        if (light != null && _lights.TryGetValue(light, out Made m)) m.Star = star;
+    }
+
+    /// <summary>The star a light made here shows, or the light itself where its sky hasn't said (tests).</summary>
+    public static object StarOf(DirectionalLight3D light) => _lights.TryGetValue(light, out Made m) && m.Star != null ? m.Star : light;
+
+    /// <summary>Whether a light's sky would have it cast shadows now (the sun over the horizon; the night light once it has set), and how dark they fall.</summary>
+    public static void Want(DirectionalLight3D light, bool cast, float opacity = 1f)
+    {
+        if (light == null || !_lights.TryGetValue(light, out Made m)) return;
+        m.Wants = cast;
+        if (light.ShadowOpacity != opacity) light.ShadowOpacity = opacity;
+    }
+
+    /// <summary>Whether a light's sky would have it cast shadows now (tests).</summary>
+    public static bool Wants(DirectionalLight3D light) => light != null && _lights.TryGetValue(light, out Made m) && m.Wants;
+
+    /// <summary>Every light made here still in being (tests).</summary>
+    public static IEnumerable<DirectionalLight3D> All
+    {
+        get
+        {
+            foreach (DirectionalLight3D l in _lights.Keys)
+                if (GodotObject.IsInstanceValid(l)) yield return l;
+        }
+    }
+
     /// <summary>
-    /// A level, and the shadow distance setting (used when it is set above AUTO, <see cref="DefaultReach"/>), applied to the
-    /// engine's shadow maps and filters and to each light. The reach it came to (the far land's shade joins there).
+    /// A level, and the shadow distance setting (used when it is set above AUTO, <see cref="DefaultReach"/>), applied to the engine's
+    /// shadow maps and filters and to every light made here. The reach it came to (the far land's shade joins there).
     /// </summary>
-    public static float Apply(ShadowLevel level, float distance, Viewport viewport, params DirectionalLight3D[] lights)
+    public static float Apply(ShadowLevel level, float distance, Viewport viewport)
     {
         Setup s = For(level);
         RenderingServer.DirectionalShadowAtlasSetSize(s.SunAtlas, true);
@@ -65,9 +129,51 @@ public static class SunShadows
         RenderingServer.PositionalSoftShadowFilterSetQuality(s.Filter);
         viewport.PositionalShadowAtlasSize = s.LampAtlas;
         float reach = distance > DefaultReach ? distance : s.Reach;
-        foreach (DirectionalLight3D light in lights)
-            if (light != null) Shape(light, s.Splits, reach);
+        Current = (s, reach);
+        foreach (DirectionalLight3D light in All) Shape(light, s.Splits, reach);
         return reach;
+    }
+
+    /// <summary>Whether a light has the settings in force (tests).</summary>
+    public static bool HasSettings(DirectionalLight3D light) =>
+        light.DirectionalShadowMode == Current.Setup.Splits && Mathf.IsEqualApprox(light.DirectionalShadowMaxDistance, Current.Reach);
+
+    readonly record struct Candidate(DirectionalLight3D Light, object Star, float Energy);
+
+    static readonly List<Candidate> _drawn = new();
+    static readonly List<DirectionalLight3D> _gone = new();
+    static readonly HashSet<object> _stars = new();
+    static readonly HashSet<DirectionalLight3D> _casting = new();
+
+    /// <summary>
+    /// Whose shadows the next frame draws: of the lights in the picture drawn whose skies want shadows, the brightest of each star, the
+    /// brightest stars first, as many as the engine draws; every other light made here casts none.
+    /// </summary>
+    public static void Resolve()
+    {
+        _drawn.Clear();
+        _gone.Clear();
+        foreach (var (light, m) in _lights)
+        {
+            if (!GodotObject.IsInstanceValid(light))
+            {
+                _gone.Add(light);
+                continue;
+            }
+            if (m.Wants && light.IsInsideTree() && light.IsVisibleInTree() && light.LightEnergy > 0f && GalHack.View.Viewer.Of(light) != null)
+                _drawn.Add(new Candidate(light, m.Star ?? light, light.LightEnergy));
+        }
+        foreach (DirectionalLight3D l in _gone) _lights.Remove(l);
+        _drawn.Sort((a, b) => b.Energy.CompareTo(a.Energy));
+        _stars.Clear();
+        _casting.Clear();
+        foreach (Candidate c in _drawn)
+            if (_casting.Count < MostCasting && _stars.Add(c.Star)) _casting.Add(c.Light);
+        foreach (DirectionalLight3D light in _lights.Keys)
+        {
+            bool cast = _casting.Contains(light);
+            if (light.ShadowEnabled != cast) light.ShadowEnabled = cast;
+        }
     }
 
     /// <summary>

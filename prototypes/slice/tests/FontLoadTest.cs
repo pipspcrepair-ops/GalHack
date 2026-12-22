@@ -62,6 +62,19 @@ public partial class FontLoadTest : FocusScene
             $"a run starting clears the packs of ended runs and leaves a running game's, three hours old or not (own pack {(File.Exists(pack) ? "kept" : "CLEARED")}, ended run's {(File.Exists(ended) ? "kept" : "cleared")}; a font read after: {readBack})");
         File.SetLastWriteTimeUtc(pack, DateTime.UtcNow);
 
+        // An ended run's number can be a process of Windows' own by now, which says nothing of itself: starting goes on, that pack left
+        // for a later start. (Number 4 is always the System process; in a folder of its own, or it would stop other runs starting here.)
+        string apart = Path.Combine(folder, $"clear-{System.Environment.ProcessId}");
+        Directory.CreateDirectory(apart);
+        string taken = Path.Combine(apart, "mounted-4.zip"), free = Path.Combine(apart, "mounted-2000000000.zip");
+        File.WriteAllText(taken, "x");
+        File.WriteAllText(free, "x");
+        string stopped = null;
+        try { Slice.Boot.ResourceMount.ClearEnded(apart); } catch (Exception e) { stopped = $"{e.GetType().Name}: {e.Message}"; }
+        Check(stopped == null && File.Exists(taken) && !File.Exists(free),
+            $"a run starts though an ended run's number is one of Windows' own processes now ({stopped ?? "nothing thrown"}; its pack {(File.Exists(taken) ? "left" : "cleared")}, one whose number nothing has {(File.Exists(free) ? "left" : "cleared")})");
+        Directory.Delete(apart, recursive: true);
+
         // The failure itself: a font that can't be read throws with its path, and what Godot said and where the pack is.
         UiTheme.StopOnFontFailure = false;
         string missing = "res://fonts/Gone/Gone-Regular.ttf";

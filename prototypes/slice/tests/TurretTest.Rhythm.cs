@@ -33,6 +33,9 @@ public partial class TurretTest
     /// <summary>A person's half-width, metres: a round passing nearer than this at the range would strike them.</summary>
     const float PersonHalf = 0.4f, PersonRange = 300f;
 
+    /// <summary>How the guns are held: a point ahead and up, this far ahead for this far up.</summary>
+    const float Level = 0.9f, Rise = 0.42f;
+
     static string Pattern(WeaponDef d) =>
         d.Lead > 0f ? $"each bolt built {d.Lead:F2} s first, {d.SecondsPerShot:F2} s apart"
         : d.Pause > 0f ? $"bursts of {d.Burst}, {d.SecondsPerShot:F3} s inside, {d.Pause:F2} s pause"
@@ -44,7 +47,12 @@ public partial class TurretTest
         Catalogue cat = zone.Data.Catalogue;
         var rows = Rhythmic.Select(id => (Type: cat.Type(id), Def: zone.Data.Mounts.OfItem(id))).ToList();
         // Two lines of five, so the deck stands on as little flat ground as it can: the fixed guns, then the turrets.
-        int half = (rows.Count + 1) / 2, deep = rows.Max(r => r.Type.Size.Z) + 2;
+        // The back line fires over the front one, held on a point Rise up from ahead: the lines stand far enough apart that its widest
+        // round, the most its spread throws it low, still clears the front guns' tops (crystal 1645866393680613774: 5 m apart, the
+        // artillery's 4 degrees took its first shell into the gun before it, and the burst took the artillery).
+        int half = (rows.Count + 1) / 2;
+        float lowest = MathF.Atan2(Rise, Level) - Mathf.DegToRad(rows.Skip(half).Max(r => r.Def.Spread));
+        int deep = rows.Max(r => r.Type.Size.Z) + 2 + (int)MathF.Ceiling(rows.Take(half).Max(r => r.Type.Size.Y) / MathF.Tan(lowest));
         int length = Math.Max(14, Enumerable.Range(0, 2).Max(k => rows.Skip(k * half).Take(half).Sum(r => r.Type.Size.X + 2) + 2)), width = 2 * deep + 2;
         var s = new Structure(cat) { Name = "Gun line", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));
@@ -79,7 +87,7 @@ public partial class TurretTest
 
         // Each gun held on a point 300 m off, ahead and up, clear of the ground and of its neighbours.
         float cell = v.Structure.Grid.CellSize;
-        Vector3[] onto = guns.Select(p => v.ToWorld(new N.Vector3(p.X + 0.5f, p.Y + 0.5f, p.Z + 0.5f) * cell) + (ahead * 0.9f + Vector3.Up * 0.42f).Normalized() * PersonRange).ToArray();
+        Vector3[] onto = guns.Select(p => v.ToWorld(new N.Vector3(p.X + 0.5f, p.Y + 0.5f, p.Z + 0.5f) * cell) + (ahead * Level + Vector3.Up * Rise).Normalized() * PersonRange).ToArray();
         // Each gun's rounds wanted: a magazine's worth, at most 60, in whole bursts, before its trigger is let go.
         int[] wanted = rows.Select(r => Math.Min(r.Def.Magazine, 60) / Math.Max(1, r.Def.Pause > 0f ? r.Def.Burst : 1) * Math.Max(1, r.Def.Pause > 0f ? r.Def.Burst : 1)).ToArray();
         var times = rows.Select(_ => new List<int>()).ToArray();
@@ -93,7 +101,11 @@ public partial class TurretTest
         {
             v.Power.ChargeMJ = v.Power.CapacityMJ;
             for (int i = 0; i < guns.Count; i++)
+            {
+                // The test's trigger is the only one: a turret that took something as its own target would fire as well.
+                if (v.Turrets.TargetOf(guns[i]) is { } own) throw new InvalidOperationException($"SET-UP MISS: the {rows[i].Def.Id} took {own} as its own target, so the rhythm would count two triggers");
                 if (times[i].Count < wanted[i]) v.Bar.Shoot(guns[i], null, _game.Arms, 1f / 60f, true, t == 0, onto[i]);
+            }
             if (_game.Arms.Flashes.Builds > built)
             {
                 builds.Add(t);
@@ -124,6 +136,9 @@ public partial class TurretTest
             yield return 0;
         }
 
+        // How each gun stands when its trigger is let go: whole and on, and its ammo left in the deck's storage (what stops one short).
+        foreach (var (p, i) in guns.Select((p, i) => (p, i)))
+            GD.Print($"[rhythm] {rows[i].Def.Id} after: {(v.Structure.TryGet(p, out Block gb) ? $"{(gb.Broken ? "broken" : "whole")}, {(gb.Off ? "off" : "on")}" : "gone")}, {(rows[i].Def.Ammo == "" ? "no ammo" : $"{v.Storage.Count(rows[i].Def.Ammo)} {rows[i].Def.Ammo} left")}, {_game.Arms.Blasts} blasts in all");
         for (int i = 0; i < rows.Count; i++)
         {
             WeaponDef d = rows[i].Def;
