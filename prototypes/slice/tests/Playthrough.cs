@@ -1309,6 +1309,41 @@ public sealed class Playthrough
         return n;
     }
 
+    /// <summary>How much farther than a craft's own reach its pad is cleared, m: it sways as it goes up, is set down a little off, and is built on.</summary>
+    const float RoomToFly = 6f;
+
+    /// <summary>How far past that the scatter is looked at, m: a crown or a leaning limb reaches out over its foot.</summary>
+    const float Overhang = 16f;
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): a pad a craft is to fly off, cleared before it stands there: every tree and boulder with a trunk, a limb
+    /// or a crown over the round the craft reaches, whichever way it is turned, is felled for good. Read from the terrain's own scatter,
+    /// as a landing ship reads its spot (<see cref="SkyTraffic"/>), so ground no sleeper is near is cleared the same: its trees are solid
+    /// only once somebody comes, so no ray finds them there (<see cref="OpenSky"/>), and they came up inside the craft and held it down
+    /// (T7.24). Trees not known in a minute are a SET-UP MISS.
+    /// </summary>
+    public static IEnumerable<int> ClearPad(SurfaceZone zone, Vector3 pad, GalHack.Structures.Structure craft)
+    {
+        var (lo, hi) = craft.Bounds();
+        float reach = new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        List<PlanetSurface.Terrain.FloraSolid> near;
+        while ((near = zone.Scatter.Near(pad.ToNumerics(), reach + Overhang)) == null)
+        {
+            if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no pad to fly off");
+            yield return 0;
+        }
+        var gone = new Dictionary<long, N.Vector3>();
+        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
+        {
+            Vector3 at = zone.Planet.NearestCopy(s.Center, pad), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
+            float off = new Vector2(at.X - pad.X, at.Z - pad.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
+            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
+        }
+        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
+        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
+    }
+
     /// <summary>
     /// A ruin, a road's works or a building within a span of this point, from half a metre over its ground to two spans up: they stand on
     /// the flat ground, and the ground's height doesn't show them. A place not built yet stands wherever its footprint is.

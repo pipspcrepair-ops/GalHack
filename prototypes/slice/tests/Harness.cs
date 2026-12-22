@@ -153,6 +153,7 @@ public sealed class Harness
             // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
             // up, boarding by walking failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
+            foreach (int x in Playthrough.ClearPad(Game.Zone, pad, s)) yield return x;
             _ship = Vessel.Spawn(Game.Zone, TestRows.Ours(s), pad.ToNumerics() + N.Vector3.UnitY * 2.5f, 0f, landed: true);
             ItemDef fuel = _ship.Power.Rules.Fuels[^1];
             _ship.Storage.Add(fuel.Id, 200);
@@ -286,15 +287,16 @@ public sealed class Harness
     public Vector3 LastPad { get; private set; }
 
     /// <summary>
-    /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, its
-    /// heading kept, and held there till the ground's collision round it is built (a minute at most by the clock: it is built on
-    /// workers a loaded machine slows). Landing by flight is LandingTest's alone.
+    /// SETUP SHORTCUT (printed): a vessel come down through a world's crossing set down on its gear on the ground at a pad, cleared
+    /// for it (<see cref="Playthrough.ClearPad"/>), its heading kept, and held there till the ground's collision round it is built (a
+    /// minute at most by the clock: it is built on workers a loaded machine slows). Landing by flight is LandingTest's alone.
     /// </summary>
     public IEnumerable<int> SetDown(Vessel v, Vector3 pad)
     {
         LastPad = pad;
         Game.Controls.ReleaseAll();
         float from = v.AboveGround;
+        foreach (int x in Playthrough.ClearPad(v.Zone, pad, v.Structure)) yield return x;
         v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));
         v.Binding.Teleport();
         GD.Print($"  (setup: the {v.Name} set down on its gear at {pad}, from {from:F0} m up: the landing is LandingTest's)");
@@ -312,7 +314,8 @@ public sealed class Harness
         if (Game.Survivor.Seated == v) yield break;
         foreach (int x in _pilot.Board(v)) yield return x;
         if (Game.Survivor.Seated == v || v.Stand is not N.Vector3 stood) yield break;
-        Vector3 spot = OrbitTest.FlatSpot(Game.Zone, Game.Survivor.WorldFeet, 30f);
+        Vector3 spot = Pad(Game.Survivor.WorldFeet, 30f);
+        foreach (int x in Playthrough.ClearPad(v.Zone, spot, v.Structure)) yield return x;
         v.Stand = new N.Vector3(spot.X, Game.Zone.Grounds.Natural(spot.X, spot.Z) + v.Body.Shape.FeetBelowOrigin + 0.1f, spot.Z);
         GD.Print($"  (setup: the {v.Name} stood out of reach at {stood.ToGodot()}: its stand moved to flat ground at {spot})");
         foreach (int x in _drive.Wait(10)) yield return x;
@@ -462,12 +465,14 @@ public sealed class Harness
         }
     }
 
-    /// <summary>Landed on its gear near a point, as a pilot would, and once more on the flattest ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>
+    /// <summary>Landed on its gear near a point, cleared for it (<see cref="Playthrough.ClearPad"/>), as a pilot would, and once more on flat ground near where it stands if it bounced off. <paramref name="each"/> runs once a tick of the landing.</summary>
     public IEnumerable<int> Land(Vessel v, Vector3 pad, Action each = null)
     {
         for (int tries = 0; tries < 2 && v.Controller?.Frozen != true; tries++)
         {
-            foreach (int x in _pilot.Land(v, tries == 0 ? pad : OrbitTest.FlatSpot(Game.Zone, v.Body.Position.ToGodot(), 30f)))
+            if (tries > 0) pad = Pad(v.Body.Position.ToGodot(), 30f);
+            foreach (int x in Playthrough.ClearPad(v.Zone, pad, v.Structure)) yield return x;
+            foreach (int x in _pilot.Land(v, pad))
             {
                 each?.Invoke();
                 yield return x;

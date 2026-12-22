@@ -94,6 +94,7 @@ public partial class PowerTest : Node
         GD.Print($"-- in the world: {_game.World} --");
         foreach (int x in Bubbles(data)) yield return x;
         if (bubbles) yield break;
+        Harness.Spare(_game, "PowerTest's subject from here on is the craft's power, never the body of the sleeper sat in it (the bubbles before judge what a blast does to it)");
         foreach (int x in Short(data)) yield return x;
         foreach (int x in FirstFlyer(data)) yield return x;
         foreach (int x in Fight(data)) yield return x;
@@ -330,15 +331,16 @@ public partial class PowerTest : Node
         throw new InvalidOperationException($"setup: no scout of 120 stands {(banked ? "with" : "without")} its capacitors");
     }
 
-    /// <summary>A structure set down landed on flat ground near the start.</summary>
-    Vessel SetDown(Structure s, float distance)
+    /// <summary>A structure set down landed on flat ground near the start, cleared for it to fly off.</summary>
+    IEnumerable<int> SetDown(Structure s, float distance, Action<Vessel> down)
     {
         var (lo, hi) = s.Bounds();
         float span = 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length();
         Vector3 spot = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, distance, span: MathF.Max(10f, span));
+        foreach (int x in Playthrough.ClearPad(_game.Zone, spot, s)) yield return x;
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
-        return v;
+        down(v);
     }
 
     float Height(Vessel v) => v.Body.Position.Y - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
@@ -362,7 +364,8 @@ public partial class PowerTest : Node
         string craft = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--craft="));
         int seed = craft != null ? int.Parse(craft["--craft=".Length..]) : Rolls.From(_game.World.Seed).Next();
         GD.Print($"-- a generated scout ({seed}) on its core's charge alone --");
-        Vessel bare = SetDown(Craft(data, seed, banked: false), 40f);
+        Vessel bare = null, v = null;
+        foreach (int x in SetDown(Craft(data, seed, banked: false), 40f, s => bare = s)) yield return x;
         bare.Storage.Add("energy-cell", 30);
         _game.Survivor.PlaceOutside((bare.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         _game.Survivor.Sit(bare);
@@ -378,7 +381,7 @@ public partial class PowerTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
 
         GD.Print("-- the same scout with its T1 capacitors, on fuel in its storage --");
-        Vessel v = SetDown(Craft(data, seed, banked: true), 40f);
+        foreach (int x in SetDown(Craft(data, seed, banked: true), 40f, s => v = s)) yield return x;
         int caps = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "capacitor");
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(caps > 0 && !v.Powered && !v.View.Powered, $"{v.Name} with its {caps} Capacitor T1: set down with nothing in its storage, no power and its lights dark");
@@ -464,7 +467,8 @@ public partial class PowerTest : Node
         // Core storage for its fuel: a container on its deck, at the first spot it goes on.
         Enumerable.Range(-5, 11).SelectMany(z => Enumerable.Range(-3, 7).Select(x => new Int3(x, 1, z)))
             .First(at => Building.Place(tank, at, Building.Make(tank, data.Catalogue.Type("container-t1")), GalHack.Claims.Claim.None) == PlaceError.None);
-        Vessel v = SetDown(tank, 70f);
+        Vessel v = null;
+        foreach (int x in SetDown(tank, 70f, s => v = s)) yield return x;
         if (!Check(v.Structure.Mode == CoreMode.Hover, $"{v.Name}: a hover craft")) yield break;
         v.Storage.Add("energy-cell", 30);
         _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());

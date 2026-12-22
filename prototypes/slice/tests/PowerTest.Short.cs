@@ -68,7 +68,8 @@ public partial class PowerTest
     {
         Controls c = _game.Controls;
         _stood = _game.Survivor.WorldFeet;
-        Vessel v = SetDown(s, distance);
+        Vessel v = null;
+        foreach (int x in SetDown(s, distance, set => v = set)) yield return x;
         v.Storage.Add("energy-cell", 200);
         v.Storage.Add("fold-crystal", 20);
         Full(v);

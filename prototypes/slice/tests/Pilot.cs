@@ -63,6 +63,7 @@ public sealed class Pilot
         for (int attempt = 0; attempt < 3 && skiff == null; attempt++)
         {
             pad = new Playthrough(_game).FlatSpot(_game.Start, 18f + attempt * 14f, span: 10f); // room for you to stand off it and see it
+            foreach (int x in Playthrough.ClearPad(_game.Zone, pad, _game.StarterPlan)) yield return x;
             Vector3 stand = pad + (pad - _game.Start).Normalized() * 7f;
             foreach (int x in _drive.WalkTo(new Vector3(stand.X, 0, stand.Z), 1.5f)) yield return x;
             foreach (int x in _drive.LookAt(pad, 6)) yield return x;
