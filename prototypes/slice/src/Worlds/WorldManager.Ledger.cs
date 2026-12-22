@@ -160,7 +160,7 @@ public partial class WorldManager
         var kturn = new N.Quaternion(kept.Turn[0], kept.Turn[1], kept.Turn[2], kept.Turn[3]);
         w.Body.Rotation = zone is OrbitZone ot ? N.Quaternion.Normalize(ot.Home.Turn * kturn) : kturn;
         w.Binding.Teleport();
-        w.Storage.AddAll(items.Without(w.InLockers())); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
+        w.Storage.AddAll(zone.Data.Items.Still(items.Without(w.InLockers()))); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
         w.Restore(kept.Air, Game.Clock);
         return w;
     }

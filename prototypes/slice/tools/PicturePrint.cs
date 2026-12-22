@@ -217,6 +217,7 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
             IEnumerable<Image> images = t switch
             {
                 Texture2DArray signs when signs == _signs => Sign.Named.Select(SignSet.Picture),
+                Texture2DArray masks when masks == BlockMaterials.StencilSheet => SignSet.MaskPictures(Stencils.Names.Count),
                 Texture2D flat => new[] { flat.GetImage() },
                 _ => throw new NotSupportedException($"a picture's look holds a {t.GetClass()}, which its fingerprint can't read"),
             };

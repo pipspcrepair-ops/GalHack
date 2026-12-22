@@ -84,7 +84,6 @@
     { "make": "fuel-pack",        "count": 1, "from": { "burnstone": 3 },                 "seconds": 2,   "tier": 0 },
     { "make": "large-fuel-pack",  "count": 1, "from": { "fuel-pack": 4, "polymer": 1 },   "seconds": 6,   "tier": 1 },
     { "make": "fusion-cell",      "count": 1, "from": { "emberite": 1, "magnet": 1 },     "seconds": 10,  "tier": 3 },
-    { "make": "paint-cartridge",  "count": 4, "from": { "polymer": 1, "graphite": 1 },    "seconds": 2,   "tier": 0 },
 
     // ---- Ammo: one run makes one box, so a restock lands exactly on its threshold ----------
     { "make": "pistol-rounds",    "count": 1, "from": { "iron-bar": 1, "propellant": 1 }, "seconds": 2,   "tier": 0 },

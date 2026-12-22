@@ -199,7 +199,7 @@ public partial class Hands : Node3D
         }
         _shown.Root.Visible = true;
         Color tint = hand == HandKind.Scanner ? (g.ScanWait > 0 ? new Color("ffb703") : new Color("2ec4b6"))
-            : hand == HandKind.Plater ? new Color("2ec4b6") : hand != HandKind.Tool ? new Color("ffb703")
+            : hand == HandKind.Plater ? new Color("2ec4b6") : hand == HandKind.Painter ? GalHack.Structures.Presentation.ChunkMesher.Rgb(g.Builder.Coat.IsLamp ? g.Builder.Coat.Lamp.Value.Color : g.Builder.Coat.Base) : hand != HandKind.Tool ? new Color("ffb703")
             : g.Tool.Mode == ToolMode.Repair ? ShotFx.RepairGreen : ShotFx.LightningBlue;
         if (tint != _tint)
         {

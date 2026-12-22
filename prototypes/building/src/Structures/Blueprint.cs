@@ -181,8 +181,12 @@ public static class Blueprint
                     break;
                 case "texture": break; // old paint lines named a surface; the plating owns that now
                 case "stencil":
-                    if (v.Length == 1 && char.IsAsciiDigit(v[0])) p = p with { Stencil = (byte)v[0] };
-                    else error($"stencil must be one digit, not '{v}'");
+                    // A name, then how far it is turned clockwise: stencil=arrow:90.
+                    string[] on = v.Split(':', 2);
+                    int turn = on.Length < 2 ? 0 : on[1] switch { "90" => 1, "180" => 2, "270" => 3, _ => -1 };
+                    if (!Stencils.TryFind(on[0], out ushort stencil)) error($"unknown stencil '{on[0]}' (a digit, or a name in Stencils.cs)");
+                    else if (turn < 0 || turn > 0 && stencil < Stencils.First) error($"bad stencil turn '{v}' (90, 180 or 270, and a digit never turns)");
+                    else p = p with { Stencil = stencil, StencilTurn = (byte)turn };
                     break;
                 case "lamp":
                     if (Enum.TryParse(v, true, out LampShape shape) && shape != LampShape.None && !int.TryParse(v, out _)) p = p with { Shape = shape };
@@ -563,7 +567,7 @@ public static class Blueprint
         var sb = new StringBuilder($"paint {name} base={Paint.Hex(p.Base)}");
         if (p.Accent != Paint.DefaultAccent) sb.Append($" accent={Paint.Hex(p.Accent)}");
         if (p.Pattern != Pattern.None) sb.Append($" pattern={p.Pattern.ToString().ToLowerInvariant()}");
-        if (p.Stencil != 0) sb.Append($" stencil={(char)p.Stencil}");
+        if (p.Stencil != 0) sb.Append($" stencil={Stencils.NameOf(p.Stencil)}{(p.StencilTurn == 0 ? "" : $":{p.StencilTurn * 90}")}");
         if (p.Grime != 0) sb.Append($" grime={p.Grime}");
         if (p.IsLamp) sb.Append($" lamp={p.Shape.ToString().ToLowerInvariant()} light={p.Lamp.Value.ToText()}");
         return sb.ToString();

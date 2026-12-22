@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
 using PhysicsSandbox.Bridges;
@@ -21,6 +22,10 @@ namespace Slice.Tests;
 /// hit-point share, rounded down; a damaged hardened block sprayed again is repaired with plates
 /// for the damage; the right button strips it back to its base block for the same refund. Each
 /// step changes the block, and the bag, by exactly that.
+///
+/// Then the paint gun, on that base and on a ship beside it: a block, a device and a deco piece
+/// sprayed, copied and bared with the buttons, a coat put together on the tile table, and a
+/// hundred sprays that use nothing.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/PlatingTest.tscn
 /// </summary>
@@ -156,5 +161,121 @@ public partial class PlatingTest : Node
         Check(s.TypeOf(B()) == bare && Mathf.IsEqualApprox(B().Hp, Max() * 0.55f) && Hard() == before + refund,
             $"stripped at 55%: a base block at {B().Hp / Max():P0}, {refund} hardened plates back (bag {Hard()})");
         _game.Progress.AllOpen = false;
+
+        foreach (int x in Painting(play, v, site)) yield return x;
+    }
+
+    /// <summary>The paint gun on a base and on a ship (owner, 21 Dec: devices and decos take paint "like we would a construction block", with no paint ammo).</summary>
+    IEnumerable<int> Painting(Playthrough play, Vessel home, Vector3 site)
+    {
+        var builder = _game.Builder;
+        S.Catalogue cat = _game.Zone.Data.Catalogue;
+        var hull = new S.Structure(cat) { Name = "Painted ship" };
+        hull.Set(S.Int3.Zero, S.Building.Make(hull, cat.CoreType));
+        for (int x = 1; x <= 3; x++) hull.Set(new S.Int3(x, 0, 0), S.Building.Make(hull, cat.Type("iron-plated")));
+        hull.DirtyChunks.Clear();
+        // (On flat ground of its own: nine metres off the base's, a crystal world's ground stood too steep to stand by it.)
+        Vector3 berth = play.FlatSpot(site, 18f, span: 6f);
+        Vessel ship = Vessel.Spawn(_game.Zone, hull, (berth + new Vector3(0f, 2f, 0f)).ToNumerics(), 0f, landed: true);
+        foreach (int x in _drive.Wait(120)) yield return x;
+
+        foreach (int x in play.PaintGun()) yield return x;
+        Check(_game.Pack.Hand == Slice.Items.HandKind.Painter, "the paint gun in hand");
+
+        // A coat put together on the tile table, which stays up between picks.
+        foreach (int x in _drive.Tap(Key.B)) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        var cut = new List<string>();
+        foreach (var page in _game.Menu.Tiles.Pages)
+        {
+            if (_game.Menu.RectOf($"tile:{page.Tiles[0].Id}") == null || page.Tiles.Any(t => _game.Menu.RectOf($"tile:{t.Id}") is not Rect2 r || r.End.Y > Slice.Ui.Gui.Height)) cut.Add(page.Name);
+            foreach (int x in _drive.Tap(Key.N)) yield return x;
+            foreach (int x in _drive.Wait(2)) yield return x;
+        }
+        Check(_game.Menu.Tiles.Pages.Count > 5 && cut.Count == 0, $"every page of paints is on the table whole ({_game.Menu.Tiles.Pages.Count} pages){(cut.Count > 0 ? "; not: " + string.Join(", ", cut) : "")}");
+        foreach (var (page, tile) in new[] { ("Colour", "base:0a9396"), ("Second colour", "accent:f4f1e8"), ("Finish", "pattern:Stripes"), ("Finish", "grime:1"), ("Signs 1", "stencil:arrow") })
+        {
+            foreach (int x in OnPage(tile)) yield return x;
+            foreach (int x in _drive.ClickWidget($"tile:{tile}")) yield return x;
+        }
+        IEnumerable<int> OnPage(string tile)
+        {
+            for (int i = 0; i < 20 && !_game.Menu.Tiles.Pages[_game.Menu.Tiles.Page].Tiles.Any(t => t.Id == tile); i++)
+            {
+                foreach (int x in _drive.Tap(Key.N)) yield return x;
+                foreach (int x in _drive.Wait(1)) yield return x;
+            }
+        }
+        S.Paint made = S.Paint.Solid(0x0a9396) with { Accent = 0xf4f1e8, Pattern = S.Pattern.Stripes, Grime = 1, Stencil = S.Stencils.Named("arrow") };
+        bool up = _game.Menu.Tiles.Visible;
+        foreach (int x in _drive.Tap(Key.B)) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Check(up && !_game.Menu.IsOpen && builder.Coat == made, $"a colour, a second one, a pattern, grime and a sign picked in turn make one coat, and the shape key shuts the table ({S.Paint.Hex(builder.Coat.Base)}: {builder.Coat})");
+        foreach (int x in _drive.Tap(Key.R)) yield return x;
+        foreach (int x in _drive.Wait(1)) yield return x;
+        made = made with { StencilTurn = 1 };
+        Check(builder.Coat == made, "the rotate key turns the sign a quarter");
+
+        // A locker kept from before the paint cartridge went still names it: the ship comes back, with the rest of what it held.
+        string kept = S.Blueprint.Save(hull) + "block 2 1 0 locker held=paint-cartridge:3,iron-plate:2\n";
+        S.Structure old = S.Blueprint.Load(kept, cat, out var errors);
+        Vessel back = old == null ? null : Vessel.Spawn(_game.Zone, old, (site + new Vector3(0f, 2f, 9f)).ToNumerics(), 0f, landed: true);
+        var hold = back?.Hold(new S.Int3(2, 1, 0))?.Storage;
+        Check(hold != null && hold.Count("iron-plate") == 2 && hold.Contents.Ids.Count() == 1, $"a locker kept with paint cartridges in it comes back with the rest ({(hold == null ? string.Join("; ", errors) : _game.Zone.Data.Items.Describe(hold.Contents))})");
+
+        foreach (Vessel on in new[] { home, ship })
+        {
+            S.Structure s = on.Structure;
+            string kind = on == home ? "a base" : "a ship";
+            Vector3 Face(S.Int3 c) => on.ToWorld(StructureBridge.CellCenter(s, c) + new N.Vector3(0f, 0f, s.Grid.CellSize * 0.5f));
+            var block = new S.Int3(2, 0, 0);
+            var device = S.Int3.Zero;
+            var plan = builder.PlanDeco(on, Slice.Places.Decor.Shared.Catalogue.TryGet("junction-box", out var box) ? box : null, new S.Int3(3, 0, 0), new S.Int3(3, 0, 1), 0);
+            DecoPlaced deco = on.AddDeco("junction-box", new S.Int3(3, 0, 1), 0, plan.Cells, plan.Local);
+            _game.Survivor.PlaceOutside((Face(block) + new Vector3(0f, 0.3f, 3f)).ToNumerics());
+            foreach (int x in _drive.Wait(60)) yield return x;
+            Aabb size = deco.Node.MeshInstance.Mesh.GetAabb();
+            bool drawn = false;
+            foreach (var (what, at, coat) in new (string, Func<Vector3>, Func<S.Paint?>)[]
+            {
+                ("a block", () => Face(block), () => S.Building.PaintOf(s, block, S.Dir.PosZ)),
+                ("a device", () => Face(device), () => S.Building.PaintOf(s, device, S.Dir.PosZ)),
+                ("a deco piece", () => deco.Node.GlobalTransform * size.GetCenter(), () => Array.Find(deco.Coats, c => c != null)),
+            })
+            {
+                builder.PickPaint("base:0a9396");
+                while (builder.Coat.StencilTurn != 1) builder.TurnStencil();
+                foreach (int x in _drive.HoldPrimary(at(), 10, () => coat() == made)) yield return x;
+                S.Paint? sprayed = coat();
+                if (what == "a deco piece") drawn = DecoPaint.Drawn(deco);
+                // Another coat in the gun, then this one taken back off the side with the pick key.
+                builder.PickPaint("base:c1121f");
+                foreach (int x in _drive.LookAt(at(), 3)) yield return x;
+                foreach (int x in _drive.Tap(Key.Q)) yield return x;
+                foreach (int x in _drive.Wait(1)) yield return x;
+                S.Paint picked = builder.Coat;
+                _game.Controls.SecondaryPressed = _game.Controls.Secondary = true;
+                foreach (int x in _drive.Wait(3)) yield return x;
+                _game.Controls.Secondary = false;
+                foreach (int x in _drive.Wait(1)) yield return x;
+                Check(sprayed == made && picked == made && coat() == null,
+                    $"{what} on {kind}: the button held sprays the coat on the side aimed at, the tool-mode key takes it into the gun, the other button bares it (sprayed {sprayed}, taken {picked}, then {(coat() is S.Paint left ? $"{left}" : "bare")}; \"{builder.Verdict}\")");
+            }
+
+            Check(drawn && DecoPaint.Drawn(deco), $"a deco piece on {kind} is drawn in its coat while it has one, and as it is made once bared");
+
+            // A hundred sprays, each a change, with no paint anywhere: the bag is as it was.
+            var items = _game.Zone.Data.Items.Items;
+            int Held() => items.Sum(i => _game.Pack[i.Id]);
+            int bag = Held(), sprays = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                builder.PickPaint(i % 2 == 0 ? "base:c1121f" : "base:f4a100");
+                S.Paint? was = S.Building.PaintOf(s, block, S.Dir.PosZ);
+                foreach (int x in _drive.HoldPrimary(Face(block), 4, () => S.Building.PaintOf(s, block, S.Dir.PosZ) != was)) yield return x;
+                if (S.Building.PaintOf(s, block, S.Dir.PosZ) == builder.Coat) sprays++;
+            }
+            Check(sprays == 100 && Held() == bag && !_game.Zone.Data.Items.Has("paint-cartridge"), $"a hundred sprays on {kind} use nothing ({sprays} took; the bag holds {Held()} things, {bag} before)");
+        }
     }
 }

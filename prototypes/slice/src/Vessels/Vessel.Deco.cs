@@ -24,6 +24,8 @@ public sealed class DecoPlaced
     public DecoNode Node;
     /// <summary>Hit points worn off it by the Sleeper tool's blasts (someone else's structure).</summary>
     public float Worn;
+    /// <summary>The paint on each of its six sides, in its own frame, indexed by <see cref="Dir"/>; null where it is bare.</summary>
+    public readonly Paint?[] Coats = new Paint?[6];
 }
 
 public sealed partial class Vessel
@@ -80,6 +82,15 @@ public sealed partial class Vessel
         if (!Decos.Remove(placed)) return false;
         foreach (Int3 c in placed.Cells) _decoCells.Remove(c);
         placed.Node?.QueueFree();
+        return true;
+    }
+
+    /// <summary>Paints one side of a piece (in the piece's own frame), or bares it. False if it is so already.</summary>
+    public bool PaintDeco(DecoPlaced placed, Dir side, Paint? coat)
+    {
+        if (placed.Coats[(int)side] == coat) return false;
+        placed.Coats[(int)side] = coat;
+        DecoPaint.Show(placed);
         return true;
     }
 
