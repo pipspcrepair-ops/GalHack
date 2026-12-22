@@ -243,7 +243,7 @@ public sealed class Harness
         if (Game.InOrbit) yield break;
         foreach (int x in Aboard()) yield return x;
         foreach (int x in Climb()) yield return x;
-        if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN)");
+        if (!Game.InOrbit) throw new InvalidOperationException($"harness: the climb off {Game.Zone.Name} never crossed into orbit ({_ship.AboveGround:F0} m up, lift margin {_ship.Stats?.LiftMargin:F0} kN{_climbed})");
     }
 
     /// <summary>Up into orbit and a fold to a star in the drive's reach.</summary>
@@ -319,6 +319,9 @@ public sealed class Harness
         foreach (int x in _pilot.Board(v)) yield return x;
     }
 
+    /// <summary>How the last climb went, every quarter minute, for a climb that never gets there to say.</summary>
+    string _climbed = "";
+
     /// <summary>
     /// At the controls, up off the ground into orbit: Space held till it crosses (150 s at most), on till clear of the band (60 s)
     /// and six seconds more, then stopped. <paramref name="each"/> runs once a tick on the way up.
@@ -326,7 +329,13 @@ public sealed class Harness
     public IEnumerable<int> Climb(Action each = null)
     {
         Game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
+        _climbed = "";
+        for (int i = 0; i < 60 * 150 && !Game.InOrbit; i++)
+        {
+            each?.Invoke();
+            if (i % 900 == 0) _climbed += $"; at {i / 60} s {_ship?.AboveGround:F0} m up, {_ship?.Body.Velocity.Y:F1} m/s, bank {_ship?.Power.ChargeMJ:F0} of {_ship?.Power.CapacityMJ:F0} MJ{(_ship is { Powered: false } ? ", no power" : "")}, hull {_ship?.Structure.BlockCount} blocks";
+            yield return 0;
+        }
         for (int i = 0; i < 60 * 60 && Game.InOrbit && Flight.Band < 1f; i++) { each?.Invoke(); yield return 0; }
         for (int i = 0; i < 60 * 6 && Game.InOrbit; i++) { each?.Invoke(); yield return 0; }
         Game.Controls.ReleaseAll();
