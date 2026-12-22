@@ -1,6 +1,6 @@
 # Ship, hovercraft and base design rules
 
-Every rule for designing a ship, hovercraft or base is in this file: the stock blueprints (T7.39), the small NPC craft, and the generators that build craft and stations (F13). Each rule gives the owner ruling it comes from. The build task is T7.39 in root-fix-tasks.md. If a rule changes, change it here and in T7.39 on the same day.
+Every rule for designing a ship, hovercraft or base is in this file: the stock blueprints (T7.39), the small NPC craft, and the generators that build craft and stations (F13). Each rule gives the owner ruling it comes from. The build task is T7.39 in root-fix-tasks.md. If a rule changes, change it here and in T7.39 on the same day. What went wrong on earlier designs, and what to check because of it, is in section 11.
 
 ## 0. When design starts
 
@@ -181,3 +181,41 @@ proto/blocks merges to test-build in logical pieces, each through the Director w
 4. **F32:** shields.
 5. **F58:** aiming.
 6. **Slice 5 (T7.39):** the stock blueprints and the small NPC craft.
+
+## 11. Issues found while designing
+
+(owner, 22 Dec: "We should document any discovered issues in the core structure design stock for future reference", read as this doc.)
+
+Every issue a core structure's design turns up is added here the day it's found, with what to do next time. Read the list before starting a design, and go through it again before a picture goes to the owner (Planning's reading). "Owner" marks what they asked for on that craft; the rest is what the designer or Planning found. An entry is a thing to check, not a new rule for every craft, unless a rule elsewhere in this file says so.
+
+**The wide frigate and its four-stall sister, 22 Dec** (details and figures: root-fix-tasks.md T7.39)
+
+| Issue | Next time |
+| --- | --- |
+| **Layout** | |
+| Both plans had stairs only, no grav lift (owner) | A grav shaft with a ladder to every deck, from the first plan (section 7) |
+| The core stood in the bridge's back corner, near the bow | Place the core first, deep inside, then the rooms round it |
+| The side hulls, about 50 m long, held only guns and thrusters; the mess and boarding hall were bare | Give every long stretch of hull a room with a job, or make it thinner |
+| The shuttle's stall left about 1 m round it, and only one stall of four had a ramp | Check each parked craft's clearance and its own way in and out |
+| Cargo came to more than the 320,000 SU a structure can hold | Check totals against the game's limits, not only against the role's needs |
+| **Weight and flight** | |
+| Weight was guessed three times (1,730, 2,933, then 3,633 t empty) before each block was given its real plating | Settle the plating early, and weigh block by block before judging lift |
+| Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
+| Braking was about an eighth of forward thrust: nearly 4 km to stop in space. Left as it is, since the outline was settled and no bigger thruster fitted | Leave room in the bow for braking thrusters before the outline is shown |
+| Lift sat over 4 m ahead of the centre of mass | Weigh again after every change to plating, cargo or devices, and check the gyros can hold what's left |
+| Thrusters stood exposed (owner, on the four-stall ship) | At least 1 m of blocks round each, only the nozzle open |
+| **Guns and turrets** | |
+| Fixed guns set back in the hull could be blocked by it | A clear line, with spread and 1 m round it (section 5) |
+| Turrets were checked with the middle of their aim only; a stray shot could still hit another gun (owner asked for no gun in another's line of fire from any angle) | Sweep every turret through its whole turn and tilt, spread included, against every gun and turret. The game holds fire for spread once T7.55 is built |
+| Three turrets lost too much of their view to the ship's own shape | Map each turret's cover while the outline can still change |
+| **Plating** | |
+| Decoration was going to be plated like the hull (owner) | Leave what only decorates as bare base block |
+| Raised parts holding turrets were counted as decoration and left bare (owner) | Before leaving a part bare, ask what it holds up or guards. Plated blocks go under each turret, joined to the plated hull |
+| Bare blocks framed the bay's force field (owner) | Plate every block round a force field |
+| **To test it** | Take every bare block away in the script: each turret and device is still joined to the hull, and every force field still seals |
+| **Searchlights** | |
+| The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
+| All were aimed for landing, none for space (owner) | Some high at the front, ahead and up, for nearing hulks |
+| Ramp lamps "failed" a rule that no light may fall on our own hull | The rule is about wasted light; lighting our own ramp and door is their job |
+| **Pictures** | |
+| The plating picture was passed with turrets plainly standing on bare parts | Look at the picture against this list, not only at the figures |
