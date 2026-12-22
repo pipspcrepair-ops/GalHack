@@ -105,6 +105,7 @@ public partial class OwnShotsTest : FocusScene
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, site, 45f)} trees and boulders felled round {site}: a round that bursts on one beside it reaches the craft)");
         foreach (int x in OnDeck(site)) yield return x;
         foreach (int x in Pair(site)) yield return x;
+        foreach (int x in Walled(site)) yield return x;
         foreach (int x in Stock(site)) yield return x;
         foreach (int x in Room(site)) yield return x;
     }
@@ -392,6 +393,56 @@ public partial class OwnShotsTest : FocusScene
     }
 
     void LetGo() => (_game.FixedCamera, _game.Controls.Primary, _game.Controls.PrimaryPressed) = (null, false, false);
+
+    /// <summary>
+    /// A turret mounted facing a wall of its own ship, manned: it turns off the wall onto a mark to its open side and fires there, and lets
+    /// nothing go at the wall on its way (the frigate's flak turrets, each facing its own hull, stood where they were mounted).
+    /// </summary>
+    IEnumerable<int> Walled(Vector3 site)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        string turret = Pick(_game.Zone.Data.Mounts.All.Select(d => d.Item).Where(i => i.StartsWith("turret-")).OrderBy(i => i, StringComparer.Ordinal).ToList());
+        var s = new Structure(cat) { Name = "Own wall", Mode = CoreMode.Flight };
+        Int3 size = cat.Type(turret).Size, at = new(-size.X / 2, 1, -size.Z / 2);
+        int wall = at.Z - 2;
+        for (int x = at.X - 3; x <= at.X + size.X + 7; x++) for (int z = wall; z <= 13; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        for (int x = at.X - 1; x <= at.X + size.X; x++) for (int y = 1; y <= size.Y + 5; y++) s.Set(new Int3(x, y, wall), Building.Make(s, cat.Type("iron-plated")));
+        s.Set(at, Building.Make(s, cat.Type(turret)));
+        s.Set(Chair, Building.Make(s, cat.Type("command-chair")));
+        s.SetCore(new Int3(at.X - 3, 1, 7), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        Stores(s, new Int3(at.X + size.X + 3, 1, 9));
+        s.DirtyChunks.Clear();
+        if (s.AimOf(at) is not var (yaw, pitch) || Arcs.Clear(s, at, yaw, pitch)) throw new InvalidOperationException($"SET-UP MISS: the {turret} doesn't face the wall as it is mounted");
+        Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (site + Vector3.Up * 2f).ToNumerics(), 0f, landed: true);
+        Supply(v);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        v.TakeChair(Chair);
+        _game.Survivor.Sit(v);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Watch(v);
+        foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == cat.Type(turret)).ToList()) v.Bar.Picked.Add(f.Key);
+        float high = v.Body.ToLocal(v.Bar.MuzzleOf(at, s.Get(at), 0).From.ToNumerics()).Y + 1f;
+        Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(N.Vector3.UnitX * 300f + N.Vector3.UnitY * high);
+        int fired = _game.Arms.MountedFired, early = 0, shots = 0, turned = -1;
+        for (int t = 0; t < 1500 && shots == 0; t++)
+        {
+            Trigger(eye, mark, t % 30 == 0);
+            yield return 0;
+            v.Power.ChargeMJ = v.Power.CapacityMJ; // STAGING: the bank kept full
+            (yaw, pitch) = s.AimOf(at).Value;
+            if (!Arcs.Clear(s, at, yaw, pitch)) early = _game.Arms.MountedFired - fired;
+            else if (turned < 0) turned = t;
+            shots = _game.Arms.MountedFired - fired - early;
+        }
+        LetGo();
+        foreach (int x in _drive.Wait(300)) yield return x; // (what it let go lands)
+        Check(shots > 0 && early == 0 && _ownHits == 0, $"a {turret} mounted facing a wall of its own ship turns off it onto its gunner's mark and fires there, nothing let go at the wall (clear of it after {turned} ticks, now at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°; {early} shots before, {shots} after, {_ownHits} hits of its own)");
+        _game.Survivor.StandUp();
+        Watch(null);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        _game.Zone.Remove(v);
+        foreach (int x in _drive.Wait(5)) yield return x;
+    }
 
     /// <summary>Two turrets of a kind side by side, two blocks apart, manned: on a mark ahead both fire; on one to a side the turret with the other in its way holds and the other fires.</summary>
     IEnumerable<int> Pair(Vector3 site)
