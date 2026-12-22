@@ -241,6 +241,7 @@ public partial class StoresTest : FocusScene
         int burnt = cells - v.Storage[cell];
         Check(refused == null && flight.Jumping.Now == Jump.Stage.Done && burnt == route.Cells && burnt > 0, $"it warps {route.Au:F1} AU to {to.Name} on the cells it came with ({refused ?? "no refusal"}; {burnt} of {cells} burnt, {route.Cells} due)");
         int star = flight.Stars.Galaxy.Neighbours(flight.StarHere, (float)v.Power.JumpReach(Spaceflight.FoldDrive)).OrderBy(_ => Rolled.Next()).First(), due = flight.CrystalTo(star);
+        for (int t = 0; t < 60 * 180 && v.Power.ChargeMJ < 0.95 * v.Power.CapacityMJ; t++) yield return 0; // (its own generators fill the bank the warp emptied)
         flight.Target = JumpTarget.ToStar(star);
         refused = flight.FoldTo(star);
         if (refused == null) foreach (int x in _drive.Harness.UntilJumped()) yield return x;
