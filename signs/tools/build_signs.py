@@ -838,6 +838,12 @@ def a_ready_room():
         rect(-86, -26, 24, 52, 4), rect(62, -26, 24, 52, 4)]
 
 
+def a_lounge():
+    # A long seat under a wide window with a world in it: where a crew sits and looks out.
+    return [rect(-88, -80, 176, 72, 6), circ(16, -8, 46, cut=True), rect(-92, -8, 184, 60, cut=True),
+            rect(-64, 6, 128, 44, 8), rect(-86, 28, 30, 50, 8), rect(56, 28, 30, 50, 8), rect(-50, 56, 100, 22, 4)]
+
+
 def a_washroom():
     # A body under a bar that water falls from.
     ops = [rect(-84, -76, 168, 24), rect(-44, 12, 88, 70)]
@@ -1105,6 +1111,7 @@ SIGNS = [
     ("quarters",         "Quarters",               "Life",    0, a_quarters),
     ("washroom",         "Washroom",               "Life",    0, a_washroom),
     ("ready_room",       "Ready room",             "Life",    0, a_ready_room),
+    ("lounge",           "Lounge",                 "Life",    0, a_lounge),
     ("storage",          "General storage",        "Systems", 0, s_storage),
     ("terminal",         "Computer terminal",      "Systems", 0, s_terminal),
     ("command",          "Command / bridge",       "Systems", 0, s_command),

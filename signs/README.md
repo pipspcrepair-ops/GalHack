@@ -17,7 +17,7 @@ There are four families.
 
 ## Signs
 
-86 signs. A sign is read in three steps: the colour says what kind of thing it is, the symbol says what it is, and the pips say how bad it is.
+87 signs. A sign is read in three steps: the colour says what kind of thing it is, the symbol says what it is, and the pips say how bad it is.
 
 ### Colour system
 
@@ -50,7 +50,7 @@ The heavy bottom bar of the frame holds the level, so any hazard can show how ba
 
 Draft 1 and 2 signs use a tile 256 units square with a corner radius of 30. The band is 18 wide at the top and sides and 42 at the bottom, with a 7-wide keyline and a field with cut corners.
 
-The 25 signs new in draft 3, the four room signs added on 14 Dec (quarters, washroom, laboratory, cells), the ready room (22 Dec, for the wide frigate; `sign-sheet.png` shows it from the next full rebuild), and every sign in `restyle/`, use a firmer frame: a 24-wide band, a 44-wide bottom bar, an 8-wide keyline and a plain field with small round corners. Their symbols can run off the edge of the field. The heavy bottom bar with its pips stays, as that is this set's own way of combining a symbol with a status.
+The 25 signs new in draft 3, the four room signs added on 14 Dec (quarters, washroom, laboratory, cells), the ready room and the lounge (22 and 23 Dec, for the wide frigate; `sign-sheet.png` shows them from the next full rebuild), and every sign in `restyle/`, use a firmer frame: a 24-wide band, a 44-wide bottom bar, an 8-wide keyline and a plain field with small round corners. Their symbols can run off the edge of the field. The heavy bottom bar with its pips stays, as that is this set's own way of combining a symbol with a status.
 
 ### The geometric language
 
@@ -142,7 +142,7 @@ All are in `marks/`, in the same chalk style as the rest. Where a meaning has se
 
 ### Signs
 
-These sit with the approved signs in `svg/` and `png/`, in the firmer frame. They are not in the 86-sign set, so `sign-sheet.png` doesn't show them. None has any text in it. The person is a plain public-sign pictogram, a round head over a simple body, and the beast is the same manner. Both are drawn from scratch for GalHack.
+These sit with the approved signs in `svg/` and `png/`, in the firmer frame. They are not in the 87-sign set, so `sign-sheet.png` doesn't show them. None has any text in it. The person is a plain public-sign pictogram, a round head over a simple body, and the beast is the same manner. Both are drawn from scratch for GalHack.
 
 | Meaning | Files | Notes |
 |---|---|---|
