@@ -68,7 +68,7 @@ public partial class FlyOnTest : Node
         Zone.Weather.Bridge.Calm = true;
         Zone.Wildlife.Frozen = true;
         Harness.Spare(_game, "the subject is the craft, not the body");
-        Vector3 site = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f);
+        Vector3 site = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f); // (a rover let go of coasts 15 m off it)
         foreach (int x in Stand(site)) yield return x;
         foreach (int x in Modes("over the ground")) yield return x;
         foreach (int x in SteppedOff("over the ground")) yield return x;
@@ -533,10 +533,19 @@ public partial class FlyOnTest : Node
         foreach (int x in _drive.Wait(120)) yield return x;
     }
 
+    /// <summary>Set-up: clear weather for the next two minutes at least. A bolt near a craft lying still breaks blocks off it and wakes it, a storm world's most of all.</summary>
+    void Fair()
+    {
+        if (Zone.Weather.Sim is not { IsStill: false } sky) return;
+        sky.Snap(Weather.Model.WeatherKind.Clear);
+        GD.Print("  (set-up: clear weather, no lightning)");
+    }
+
     /// <summary>A rover left coasting and one left parked.</summary>
     IEnumerable<int> LeftBehind(Vector3 site)
     {
         GD.Print("-- a rover left coasting and one left parked, their sleeper gone far off --");
+        Fair();
         foreach (int x in Stand(site + new Vector3(0f, 0f, 12f))) yield return x;
         GD.Print($"  (set-up: {Playthrough.Clearing(Zone, site, 60f)} trees and boulders felled round {site})");
         if (_pictures != null) foreach (int x in Harness.Noon(Zone)) yield return x;
@@ -573,6 +582,7 @@ public partial class FlyOnTest : Node
         GD.Print("-- a flyer left hovering and one left drifting, their sleeper gone far off, then their power gone --");
         foreach (string mode in Pilots.Take(2))
         {
+            Fair();
             foreach (int x in Stand(site)) yield return x;
             Vessel v = null;
             foreach (int x in Flown("starter", s => v = s)) yield return x;

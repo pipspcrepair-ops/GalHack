@@ -1024,7 +1024,7 @@ public partial class SurfaceZone : Node3D
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
     /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it. So is a craft nobody flies (its
     /// hover plates find no ground there, or it is out of power): it lies landed, as one parked there, and stays so. One held up
-    /// by its thrusters, or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
+    /// by its thrusters (or its plates, over water), or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
     /// One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
     /// </summary>
     void HoldLoose()
