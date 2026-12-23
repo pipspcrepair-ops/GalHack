@@ -22,6 +22,7 @@ namespace Slice.Tests;
 /// <summary>
 /// A loose wreck falls as hard far off, where the ground has no collision, as beside its sleeper (T4.8): the same craft wrecked at the same
 /// height, dropped once in each place, strikes the ground at the same speed, takes the same damage by the one impact rule, and lies on the ground.
+/// So does one that comes down tipped, a corner first (--tip=degrees names how far; else the dice, 5 to 45).
 /// And a crate knocked loose, a wreck of one block, falls as far as from a shelf or a hand and is none the worse, however it bounces and rolls.
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/WreckFallTest.tscn
 /// </summary>
@@ -60,8 +61,8 @@ public partial class WreckFallTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
-    /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, and how it lay after.</summary>
-    record Fall(float Speed, float Damage, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Clear, float Still);
+    /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, how it lay after, and how far what it is measured by is off what it collides with.</summary>
+    record Fall(float Mass, float Speed, float Damage, float Harm, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Sunk, float Clear, float Still, float Off, Vessel Wreck);
 
     IEnumerable<int> Scenario()
     {
@@ -76,17 +77,69 @@ public partial class WreckFallTest : Node
         Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f);
         Fall away = null, beside = null;
         foreach (int x in Drop(far, 600f, f => away = f)) yield return x;
-        // (As far off the other way: the flattest ground is the same from both sides of the start, and the second fell on the first where it lay.)
-        Vector3 near = _play.FlatSpot(_game.Start * 2f - far, 6f, span: 14f, dry: 30f);
-        if (near.DistanceTo(far) < 60f) throw new InvalidOperationException($"SET-UP MISS: the two wrecks would fall {near.DistanceTo(far):F0} m from each other");
+        Lies("far off", away);
+        Vector3 near = Clear(far, MathF.PI, far);
         foreach (int x in Drop(near, 22f, f => beside = f)) yield return x;
+        Lies("beside them", beside);
+        Random rng = Rolls.Of("how a falling wreck is tipped");
+        float tip = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--tip=")) is { } asked ? float.Parse(asked[6..], System.Globalization.CultureInfo.InvariantCulture) : 5f + 40f * rng.NextSingle();
+        float way = rng.NextSingle() * MathF.Tau;
+        Vector3 aslant = Clear(far, -MathF.PI / 2f, far, near);
+        Fall tipped = null;
+        foreach (int x in Drop(aslant, 22f, f => tipped = f, MathX.AxisAngle(new N.Vector3(MathF.Cos(way), 0f, MathF.Sin(way)), Units.Radians(tip)))) yield return x;
+        Lies("tipped", tipped);
         Check(beside.Strikes > 0 && away.Strikes > 0 && MathF.Abs(away.Speed - beside.Speed) < 1.5f,
             $"a wreck dropped far off strikes the ground as fast as one beside its sleeper ({away.Speed:F1} m/s, {beside.Speed:F1} beside them; {away.Strikes} and {beside.Strikes} strikes)");
         Check(away.Damage > 0f && MathF.Abs(away.Damage - beside.Damage) < 0.15f * beside.Damage,
             $"and takes the same harm ({away.Damage:F1} damage, {beside.Damage:F1} beside them; one hit at that speed is worth {away.Worth:F1} and {beside.Worth:F1}; {away.Left} of {away.Blocks} blocks left, {beside.Left} of {beside.Blocks})");
-        foreach (var (where, f) in new[] { ("far off", away), ("beside them", beside) })
-            Check(f.Still < 40f && f.Deepest > -0.5f && MathF.Abs(f.Clear) < 1f, $"what is left of the one {where} lies on the ground (still after {f.Still:F0} s, its lowest corner {f.Clear:F2} m over it, {f.Deepest:F2} at its deepest)");
-        foreach (int x in Crates(near + Vector3.Back * 12f)) yield return x;
+        // (A fifth, not a seventh: one that comes down steep rolls off with some of what it fell with, and what it keeps does it no harm.)
+        Check(tipped.Damage > 0f && MathF.Abs(away.Damage - tipped.Damage) < 0.2f * away.Damage,
+            $"and one that comes down tipped, a corner first, takes the same harm: {tipped.Damage:F1} damage at {tip:F0} degrees in {tipped.Strikes} strikes, judged at {tipped.Speed:F1} m/s, {away.Damage:F1} the level one");
+        foreach (int x in Crates(aslant + Vector3.Back * 12f)) yield return x; // (the ground there is solid while the sleeper is by the tipped one)
+        foreach (int x in Onto(beside.Wreck, away.Damage)) yield return x;
+        foreach (int x in Slope(_play.FlatSpot(aslant + Vector3.Back * 80f, 6f, span: 6f, dry: 10f))) yield return x;
+    }
+
+    /// <summary>
+    /// A flat spot as far from the start as the first one, turned so far round it, where nothing comes down on the wrecks that lie already: the flattest
+    /// ground can be the same from several sides of the start, so the next ways round are asked till one gives a spot clear of them.
+    /// </summary>
+    Vector3 Clear(Vector3 first, float turn, params Vector3[] lying)
+    {
+        float most = 0f;
+        for (int k = 0; k < 12; k++)
+        {
+            float by = turn + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * MathF.Tau / 12f;
+            Vector3 at = _play.FlatSpot(_game.Start + (first - _game.Start).Rotated(Vector3.Up, by), 6f, span: 14f, dry: 30f);
+            float off = lying.Min(p => at.DistanceTo(p));
+            if (off >= 60f) return at;
+            most = MathF.Max(most, off);
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no flat spot round the start is 60 m from the wrecks that lie there ({most:F0} m at best)");
+    }
+
+    /// <summary>Judged as soon as it has fallen, the sleeper looking at it.</summary>
+    static void Lies(string where, Fall f)
+    {
+        Check(f.Still < 40f && f.Deepest < 0.5f && MathF.Abs(f.Clear) < 1f,
+            $"what is left of the one {where} lies on the ground (still after {f.Still:F0} s, its lowest corner {f.Clear:F2} m over it; {f.Sunk:F2} m into it at the deepest, {f.Deepest:F2} as it struck)");
+        Check(f.Off < 0.01f, $"and it is measured by the corners it collides with, its slopes' too, and so is the box the wind meets: {f.Off:F3} m apart at most");
+    }
+
+    /// <summary>
+    /// One dropped on another that lies there. Where the lower gives way, a ram's harm each; where the ground is right under it, the upper is hurt as by the
+    /// ground: never less than the one, nor more than the other. (A ram's by the masses, and a quarter off: it meets the other metres up, before its fall is done.)
+    /// </summary>
+    IEnumerable<int> Onto(Vessel lying, float level)
+    {
+        float before = lying.Body.Damage, mass = lying.Body.Mass;
+        int had = lying.Structure.Count;
+        Fall f = null;
+        foreach (int x in Drop(lying.Body.CenterOfMassPosition.ToGodot(), 22f, g => f = g)) yield return x;
+        float under = lying.Body.Damage - before;
+        float ram = 0.75f * level * mass / (mass + f.Mass);
+        Check(f.Harm > ram && under > ram && f.Harm < 1.15f * level,
+            $"one dropped on another where it lies is hurt, and so is the other: {f.Harm:F1} damage and {f.Blocks - f.Left} blocks, {under:F1} and {had - lying.Structure.Count} the lower ({ram:F1} at least, {level:F1} on level ground)");
     }
 
     /// <summary>Crates cut off their posts, turned each its own way and dropped as fast as a fall may be that costs nothing, at the most the rule lets off.</summary>
@@ -137,8 +190,55 @@ public partial class WreckFallTest : Node
             $"a crate knocked loose falls {high:F1} m and is none the worse ({many} crates, {strikes} strikes, the fastest {fastest:F1} m/s, {damage:F3} damage; {worse} of them the worse for it)");
     }
 
-    /// <summary>The stock starter ship wrecked in the air over a spot, level and still, and left to fall with the sleeper so far from it.</summary>
-    IEnumerable<int> Drop(Vector3 at, float off, Action<Fall> fell)
+    /// <summary>
+    /// A sloped block knocked loose out where the ground has no collision, let down on its sloping face: it lies on that face, not on the
+    /// corner of a whole cube round it.
+    /// </summary>
+    IEnumerable<int> Slope(Vector3 at)
+    {
+        Vector3 stand = at + Vector3.Back * 60f;
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper 60 m off");
+        if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
+        Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;
+        Playthrough.Clearing(Zone, up, 15f);
+        BlockType plate = Zone.Data.Catalogue.Type("iron-plated");
+        var own = new Structure(Zone.Data.Catalogue) { Name = "Slope" };
+        for (int x = 0; x < 3; x++) own.Set(new Int3(x, 0, 0), Building.Make(own, plate, x < 2 ? null : Zone.Data.Catalogue.Shape("slope")));
+        own.DirtyChunks.Clear();
+        Vessel post = Vessel.SpawnBase(Zone, own, up.ToNumerics(), 0f);
+        var before = Zone.Vessels.ToHashSet();
+        for (int x = 1; x >= 0; x--) // the block that holds it first, then the stump
+        {
+            N.Vector3 local = StructureBridge.CellCenter(own, new Int3(x, 0, 0)) - N.Vector3.UnitZ * own.Grid.CellSize * 0.5f;
+            post.Hits.Shot(new Int3(x, 0, 0), post.Body.ToParent(local), MathX.Rotate(post.Body.Rotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
+            foreach (int t in _drive.Wait(2)) yield return t;
+        }
+        Vessel v = Zone.Vessels.SingleOrDefault(w => !before.Contains(w) && w.IsWreck && w.Structure.Count == 1) ?? throw new InvalidOperationException("SET-UP MISS: the slope came to no wreck of its own");
+        float Clear() => Real(v).Min(p => p.Y - Zone.Grounds.Top(p.X, p.Z));
+        // STAGING: turned so that the edge the slope cuts off its cell is the lowest, and let go a metre up, at rest.
+        v.Body.Rotation = N.Quaternion.Identity;
+        v.Binding.Teleport();
+        yield return 0;
+        List<Vector3> corners = Real(v);
+        N.Vector3 cell = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, v.Structure.Blocks().Single().pos)), cut = N.Vector3.Normalize(cell - corners.Aggregate(Vector3.Zero, (a, b) => a + b).ToNumerics() / corners.Count);
+        N.Vector3 axis = N.Vector3.Cross(cut, -N.Vector3.UnitY);
+        v.Body.Rotation = MathX.AxisAngle(MathX.SafeNormalize(axis, N.Vector3.UnitX), MathF.Acos(Math.Clamp(-cut.Y, -1f, 1f)));
+        (v.Body.Velocity, v.Body.AngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
+        v.Binding.Teleport();
+        yield return 0;
+        v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + 1f };
+        v.Binding.Teleport();
+        for (int t = 0; t < 60 * 10 && !Zone.Held.Contains(v.Body); t++) yield return 0;
+        yield return 0;
+        float clear = Clear();
+        Check(Zone.Held.Contains(v.Body) && MathF.Abs(clear) < 0.05f * v.Structure.Grid.CellSize,
+            $"a slope knocked loose far off lies on the ground on its sloping face ({clear:F2} m over it, a block being {v.Structure.Grid.CellSize:F1} m; held there {Zone.Held.Contains(v.Body)})");
+    }
+
+    /// <summary>The stock starter ship wrecked in the air over a spot, level (or turned) and still, and left to fall with the sleeper so far from it.</summary>
+    IEnumerable<int> Drop(Vector3 at, float off, Action<Fall> fell, N.Quaternion? turned = null)
     {
         Vector3 stand = at + Vector3.Back * off;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
@@ -155,12 +255,12 @@ public partial class WreckFallTest : Node
         Zone.Physics.Hurt(v.Body, v.Body.Integrity * 2f + 1e5f);
         for (int t = 0; t < 60 && !v.IsWreck; t++) yield return 0;
         if (!v.IsWreck) throw new InvalidOperationException("SET-UP MISS: the ship took the damage and is no wreck");
-        // STAGING: set level and still at the one height, whatever it did as it broke.
-        (v.Body.Rotation, v.Body.Velocity, v.Body.AngularVelocity) = (N.Quaternion.Identity, N.Vector3.Zero, N.Vector3.Zero);
+        // STAGING: set level (or turned) and still at the one height, whatever it did as it broke.
+        (v.Body.Rotation, v.Body.Velocity, v.Body.AngularVelocity) = (turned ?? N.Quaternion.Identity, N.Vector3.Zero, N.Vector3.Zero);
         v.Body.Position = v.Body.Position with { X = at.X, Z = at.Z };
         v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + High };
         v.Binding.Teleport();
-        float speed = 0f, damage = 0f, deepest = 0f, mass = v.Body.Mass;
+        float speed = 0f, damage = 0f, deepest = 0f, mass = v.Body.Mass, whole = v.Body.Damage;
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
         void Struck(ImpactInfo i)
         {
@@ -181,11 +281,56 @@ public partial class WreckFallTest : Node
         {
             yield return 0;
             tick = t;
-            deepest = MathF.Min(deepest, Clear());
+            deepest = MathF.Max(deepest, Sunk(v));
             if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Body.Velocity.Length():F1} in all, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
         }
         Zone.Physics.Impact -= Struck;
-        fell(new Fall(speed, damage, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Clear(),
-            v.Body.Velocity.Length() < 0.1f ? (tick + 1) / 60f : float.PositiveInfinity));
+        foreach (int x in _drive.LookAt(v.Body.CenterOfMassPosition.ToGodot(), 5)) yield return x;
+        fell(new Fall(mass, speed, damage, v.Body.Damage - whole, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Sunk(v), Clear(),
+            v.Body.Velocity.Length() < 0.1f ? (tick + 1) / 60f : float.PositiveInfinity, Off(v), v));
+    }
+
+    /// <summary>How far into the ground its deepest corner is, m, by the shortest way out of it (straight up, a corner a hand's breadth into a crater's wall is half a metre deep).</summary>
+    float Sunk(Vessel v)
+    {
+        float most = 0f;
+        foreach (Vector3 c in v.ShapeCorners())
+        {
+            if (!Zone.Grounds.Solid(c)) continue;
+            float d = 0.05f;
+            while (d < 3f && Ways.All(w => Zone.Grounds.Solid(c + w * d))) d += 0.05f;
+            most = MathF.Max(most, d);
+        }
+        return most;
+    }
+
+    static readonly Vector3[] Ways = Enumerable.Range(0, 27).Where(i => i != 13).Select(i => new Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1).Normalized()).ToArray();
+
+    /// <summary>How far what a vessel is measured by (<see cref="Vessel.ShapeCorners"/>, and the box the wind meets) is off the shapes the engine has of it, m, at most in any of 26 directions.</summary>
+    static float Off(Vessel v)
+    {
+        List<Vector3> real = Real(v), asked = v.ShapeCorners().ToList();
+        float off = 0f;
+        for (int i = 0; i < 27; i++)
+        {
+            var way = new Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1).Normalized();
+            if (i != 13) off = MathF.Max(off, MathF.Abs(asked.Max(p => p.Dot(way)) - real.Max(p => p.Dot(way))));
+        }
+        Transform3D own = v.HullShapes.Owner.GlobalTransform.AffineInverse();
+        List<Vector3> local = real.Select(p => own * p).ToList();
+        Vector3 box = (local.Aggregate((a, b) => a.Max(b)) - local.Aggregate((a, b) => a.Min(b)) - v.Body.DragBox.ToGodot()).Abs();
+        return MathF.Max(off, box[(int)box.MaxAxisIndex()]);
+    }
+
+    /// <summary>Every corner of the shapes the engine has a vessel collide with, in the world.</summary>
+    static List<Vector3> Real(Vessel v)
+    {
+        CollisionObject3D body = v.HullShapes.Owner;
+        return body.GetChildren().OfType<CollisionShape3D>().Where(c => !c.Disabled).SelectMany(c => (c.Shape switch
+        {
+            BoxShape3D box => Enumerable.Range(0, 8).Select(i => box.Size * new Vector3((i & 1) - 0.5f, (i >> 1 & 1) - 0.5f, (i >> 2) - 0.5f)),
+            ConvexPolygonShape3D hull => hull.Points,
+            _ => throw new InvalidOperationException($"a shape this test doesn't know: {c.Shape}"),
+        }).Select(p => body.GlobalTransform * (c.Transform * p))).ToList();
     }
 }

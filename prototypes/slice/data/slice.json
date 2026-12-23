@@ -18,7 +18,7 @@
     "orePerCell": 3,
     // Stone per cell of rock dug (soil gives nothing).
     "stonePerRockCell": 1,
-    // Cutting a plant, at scale 1: biomass (the replicator's organics among it).
+    // Cutting a plant, at scale 1: biomass.
     "biomassPerPlant": 2,
     // The starting kit in the bunker's locker: a few days' food and air, not a ship.
     "startKit": { "trail-ration": 4, "patch-kit": 2, "air-cell": 2, "biomass": 6 },
@@ -156,7 +156,7 @@
   // (tool.lightning.blockPerSecond, 5 a second at the Sleeper tool's tier), and weapons wear the same.
   // At that rate a tree of scale 1 falls in 3 s, a plant in 0.5 s, a boulder in 1.7 s, as when they
   // had durabilities. What a plant gives comes by the share of its hit points taken: a plant's
-  // biomass and organics (a tree treeYield times them), a boulder's boulderStone stone.
+  // biomass (a tree treeYield times it), a boulder's boulderStone stone.
   "plants": { "plant": 2.5, "tree": 15, "boulder": 8.3, "trunk": 0.3, "treeYield": 1.5, "boulderStone": 3 },
 
   "build": {

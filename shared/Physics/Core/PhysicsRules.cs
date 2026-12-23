@@ -24,6 +24,7 @@ public sealed class PhysicsRules
     public WalkingData Walking { get; set; } = new();
     public WaterData Water { get; set; } = new();
     public FloraData Flora { get; set; } = new();
+    public DriftData Drift { get; set; } = new();
 
     static readonly JsonSerializerOptions Options = new()
     {
@@ -72,8 +73,11 @@ public sealed class PhysicsRules
         /// <summary>Contacts slower than this raise no event (resting, nudging). m/s.</summary>
         public float EventSpeed { get; set; } = 2f;
 
-        /// <summary>A loose body's hit is over once it has gone this long without another blow from the same thing: the engine stops one over several ticks. s.</summary>
+        /// <summary>A loose body's hit is over once it has been stopped, and clear of what it struck for this long: a corner lifts for a tick or two as the rest comes down. s.</summary>
         public float HitSeconds { get; set; } = 0.1f;
+
+        /// <summary>And, stopped but still touching it, once it has lasted this long: one that scrapes along and then meets a wall has hit twice. One not stopped yet, its first corner crumpled, may be clear of it for as long, if what it comes down on next stops it the same way. s.</summary>
+        public float HitLongest { get; set; } = 0.5f;
     }
 
     public sealed class CraterData
@@ -296,6 +300,12 @@ public sealed class PhysicsRules
         }
 
         float Breaking(in FloraTree tree) => BreakEnergy * tree.Mass * tree.Left;
+    }
+
+    public sealed class DriftData
+    {
+        /// <summary>How fast what is adrift slows to a stop, m/s² (<see cref="PhysicsWorld.Slowed"/>).</summary>
+        public float Brake { get; set; } = 2f;
     }
 
     public sealed class StuckData
