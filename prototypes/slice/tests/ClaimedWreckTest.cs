@@ -21,10 +21,10 @@ namespace Slice.Tests;
 /// <summary>
 /// Wrecks adrift are found as they were left (T4.3; DESIGN.md, "Find things as you left them": "freeing a world and making it again
 /// undoes nothing"): in another star's orbit one wreck is claimed with a core, a few blocks taken out of it and one added; another is cut
-/// and not claimed; a third is emptied, a piece of its dressing taken off and one painted; a fourth is destroyed; the rest are let be.
-/// The sleeper folds home, that system is put away, and folds back: each is there once as it was left, the destroyed one gone, and only
+/// and not claimed; a third is emptied, a piece of its dressing taken off and one painted; the rest are let be.
+/// The sleeper folds home, that system is put away, and folds back: each is there once as it was left, and only
 /// what was changed is kept by a record, whole on the disk. A crashed hulk on the ground there the same, one piece claimed and one cut
-/// (<c>--part=ground</c> alone); and a claimed wreck flown off isn't made again where it was found (<c>--part=flown</c> alone).
+/// (<c>--part=ground</c> alone); wrecks changed by one touch each, there and back three times, one of them destroyed (<c>--part=touch</c> alone); and a claimed wreck flown off isn't made again where it was found (<c>--part=flown</c> alone).
 ///
 /// The shortcuts, printed: the ship set down whole (Harness); the core set by the claim's own rule, with no hand on it; the blocks taken
 /// out and added by the structure's, the cargo and the dressing by the wreck's; the hulk set down where it is by its world's own rule.
@@ -104,13 +104,11 @@ public partial class ClaimedWreckTest : FocusScene
         Vessel mine = found[0], cut = found[1];
         if (part == "flown") { foreach (int x in FlownOff(mine, home, star, round)) yield return x; yield break; }
         var left = new List<(Left Was, string What, bool Changed)>();
-        ulong destroyed = 0;
         if (part is null or "orbit")
         {
             // The one emptied and undressed: of those left, the one with the most dressing on it, so there is a piece to take and one to paint.
-            // (One is always let be: with three here none is emptied, with four none is destroyed.)
+            // (One is always let be: with three here none is emptied.)
             Vessel emptied = found.Count < 4 ? null : found.Skip(2).OrderByDescending(v => (v.Decos.Count > 1, !v.Cargo().IsEmpty)).ThenBy(v => v.Id).First();
-            Vessel gone = found.Count < 5 ? null : found.Skip(2).First(v => v != emptied);
             Claim(mine);
             int out_ = TakeOut(mine, 3), added = Add(mine), lost = TakeOut(cut, 5);
             GD.Print($"  (set-up: {mine.Name} claimed, {out_} blocks taken out of it and {added} added; {lost} taken out of {cut.Name}, unclaimed)");
@@ -121,12 +119,6 @@ public partial class ClaimedWreckTest : FocusScene
                 if (pieces > 0) emptied.RemoveDeco(emptied.Decos[0]);
                 if (pieces > 1) emptied.PaintDeco(emptied.Decos[0], Dir.PosY, Paint.Solid(0xd8452e));
                 GD.Print($"  (set-up: {emptied.Name} emptied of {held - emptied.Cargo().Total} of {held} items, a piece of its {pieces} taken off and one painted)");
-            }
-            if (gone != null)
-            {
-                GD.Print($"  (set-up: {gone.Name} destroyed)");
-                destroyed = gone.Id;
-                gone.Zone.Remove(gone);
             }
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (var (v, name) in new[] { (mine, "claimed"), (cut, "cut") }) foreach (int x in Shoot(v, $"{name}-1-left")) yield return x;
@@ -179,27 +171,39 @@ public partial class ClaimedWreckTest : FocusScene
         if (hulk != null) foreach (int x in SetDown(hulk)) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a piece a tick)
         foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
-        if (part == "touch")
-        {
-            // Twice more there and back: what rounds on the way out or in would creep a wreck along a little further each time.
-            for (int trip = 2; trip <= 3; trip++)
-            {
-                foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
-                foreach (int x in _drive.Wait(120)) yield return x;
-                foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
-                if (round != null)
-                {
-                    foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
-                    foreach (int x in _drive.Harness.ToOrbit()) yield return x;
-                }
-                foreach (int x in _drive.Wait(120)) yield return x;
-            }
-            var crept = left.Select(l => (l.What, Now: All(l.Was.Id) is [var v] ? Apart(Of(v), l.Was) : (float.MaxValue, 0f))).ToList();
-            Check(crept.All(c => c.Now is { Item1: < Off, Item2: < Askew }), $"three times there and back, none of {crept.Count} wrecks has crept or turned from where it was left ({string.Join("; ", crept.Select(c => $"{c.What}: {c.Now.Item1:F4} m, {c.Now.Item2:F3}°"))})");
-        }
-        if (destroyed != 0) Check(!All(destroyed).Any(), $"the wreck destroyed is gone for good ({All(destroyed).Count} of it)");
+        if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
         foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
             if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
+    }
+
+    /// <summary>
+    /// Twice more there and back: what rounds on the way out or in would creep a wreck along a little further each time. Before the last, one is
+    /// destroyed (one let be if there is any), and it stays gone.
+    /// </summary>
+    IEnumerable<int> Again(int home, int star, PlanetSurface.Skies.Orbiter round, List<(Left Was, string What, bool Changed)> left)
+    {
+        var (lost, what, _) = left.OrderBy(l => l.Changed).First();
+        for (int trip = 2; trip <= 3; trip++)
+        {
+            if (trip == 3)
+            {
+                Vessel gone = All(lost.Id).Single();
+                gone.Zone.Remove(gone);
+                GD.Print($"  (set-up: {what}, destroyed)");
+            }
+            foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
+            foreach (int x in _drive.Wait(120)) yield return x;
+            foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
+            if (round != null)
+            {
+                foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
+                foreach (int x in _drive.Harness.ToOrbit()) yield return x;
+            }
+            foreach (int x in _drive.Wait(120)) yield return x;
+        }
+        var crept = left.Where(l => l.Was.Id != lost.Id).Select(l => (l.What, Now: All(l.Was.Id) is [var v] ? Apart(Of(v), l.Was) : (float.MaxValue, 0f))).ToList();
+        Check(crept.All(c => c.Now is { Item1: < Off, Item2: < Askew }), $"three times there and back, none of {crept.Count} wrecks has crept or turned from where it was left ({string.Join("; ", crept.Select(c => $"{c.What}: {c.Now.Item1:F4} m, {c.Now.Item2:F3}°"))})");
+        Check(!All(lost.Id).Any(), $"the wreck destroyed is gone for good ({what}: {All(lost.Id).Count} of it)");
     }
 
     /// <summary>
