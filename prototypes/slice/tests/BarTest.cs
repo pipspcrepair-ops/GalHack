@@ -95,7 +95,7 @@ public partial class BarTest : Node
         s.Set(Light + new Int3(0, 0, 1), Make("iron-plated"));
         s.Set(Light, Make("light"));
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.Spawn(game.Zone, s, (site + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
+        Vessel v = Vessel.Spawn(game.Zone, TestRows.Ours(s), (site + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
         v.Storage.Add("biofuel", 40); // its generator's fuel, in its containers
         target = wall > 0f ? Wall(game, site, heading, wall) : null;
         return v;
