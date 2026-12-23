@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Geometry;
 using Godot;
 using NV3 = System.Numerics.Vector3;
@@ -15,13 +16,35 @@ namespace Slice.Game;
 /// </summary>
 public static class Assembled
 {
-    public readonly record struct Part(Mesh Mesh, Material Material, Transform3D At);
+    /// <summary>
+    /// A part: its surfaces' arrays, its material and its place. Kept as arrays, since reading a mesh back waits for the
+    /// graphics card, some milliseconds a part.
+    /// </summary>
+    public readonly record struct Part(Godot.Collections.Array[] Surfaces, Material Material, Transform3D At)
+    {
+        public Part(PrimitiveMesh mesh, Material material, Transform3D at) : this(new[] { mesh.GetMeshArrays() }, material, at) { }
+    }
 
     /// <summary>The parts as one mesh, a surface for each material.</summary>
-    public static MeshInstance3D Bake(IReadOnlyList<Part> parts)
+    public static MeshInstance3D Bake(IReadOnlyList<Part> parts) => new() { Mesh = Made(Joined(parts)) };
+
+    /// <summary>The mesh of parts joined (<see cref="Joined"/>).</summary>
+    public static ArrayMesh Made(IReadOnlyList<(Material Material, Godot.Collections.Array Arrays)> surfaces)
     {
-        var laid = new List<(Mesh, Transform3D)>(parts.Count);
-        foreach (Part p in parts) laid.Add((p.Mesh, p.At));
+        var mesh = new ArrayMesh();
+        foreach (var (material, arrays) in surfaces)
+        {
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        }
+        return mesh;
+    }
+
+    /// <summary>The parts cut and joined, a surface for each material: arrays alone, so any thread can do it.</summary>
+    public static List<(Material Material, Godot.Collections.Array Arrays)> Joined(IReadOnlyList<Part> parts)
+    {
+        var laid = new List<(Godot.Collections.Array[], Transform3D)>(parts.Count);
+        foreach (Part p in parts) laid.Add((p.Surfaces, p.At));
         Godot.Collections.Array[][] cut = Through(laid);
         var materials = new List<Material>();
         var pos = new List<List<Vector3>>();
@@ -39,9 +62,9 @@ public static class Assembled
             }
             Transform3D at = parts[p].At;
             Basis nb = at.Basis.Inverse().Transposed();
-            for (int s = 0; s < parts[p].Mesh.GetSurfaceCount(); s++)
+            for (int s = 0; s < parts[p].Surfaces.Length; s++)
             {
-                Godot.Collections.Array arrays = cut[p]?[s] ?? parts[p].Mesh.SurfaceGetArrays(s);
+                Godot.Collections.Array arrays = cut[p]?[s] ?? parts[p].Surfaces[s];
                 Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
                 Vector2[] t = arrays[(int)Mesh.ArrayType.TexUV].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                 int first = pos[m].Count;
@@ -54,14 +77,10 @@ public static class Assembled
                 foreach (int i in arrays[(int)Mesh.ArrayType.Index].AsInt32Array()) tris[m].Add(first + i);
             }
         }
-        var mesh = new ArrayMesh();
+        var surfaces = new List<(Material, Godot.Collections.Array)>();
         for (int m = 0; m < materials.Count; m++)
-        {
-            if (tris[m].Count == 0) continue;
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(pos[m].ToArray(), nor[m].ToArray(), uv[m].ToArray(), tris[m].ToArray()));
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, materials[m]);
-        }
-        return new MeshInstance3D { Mesh = mesh };
+            if (tris[m].Count > 0) surfaces.Add((materials[m], Arrays(pos[m].ToArray(), nor[m].ToArray(), uv[m].ToArray(), tris[m].ToArray())));
+        return surfaces;
     }
 
     /// <summary>
@@ -72,14 +91,14 @@ public static class Assembled
     public static void Cut(Node3D root, Func<MeshInstance3D, bool> opaque)
     {
         var parts = new List<MeshInstance3D>();
-        var laid = new List<(Mesh, Transform3D)>();
+        var laid = new List<(Godot.Collections.Array[], Transform3D)>();
         void Walk(Node n, Transform3D at)
         {
             foreach (Node c in n.GetChildren())
             {
                 if (c is not Node3D d) continue;
                 Transform3D here = at * d.Transform;
-                if (d is MeshInstance3D mi && mi.Mesh != null && opaque(mi)) { parts.Add(mi); laid.Add((mi.Mesh, here)); }
+                if (d is MeshInstance3D mi && mi.Mesh != null && opaque(mi)) { parts.Add(mi); laid.Add((Enumerable.Range(0, mi.Mesh.GetSurfaceCount()).Select(s => mi.Mesh.SurfaceGetArrays(s)).ToArray(), here)); }
                 Walk(d, here);
             }
         }
@@ -89,7 +108,7 @@ public static class Assembled
         {
             if (cut[p] == null) continue;
             var mesh = new ArrayMesh();
-            for (int s = 0; s < cut[p].Length; s++) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, cut[p][s] ?? parts[p].Mesh.SurfaceGetArrays(s));
+            for (int s = 0; s < cut[p].Length; s++) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, cut[p][s] ?? laid[p].Item1[s]);
             parts[p].Mesh = mesh;
         }
     }
@@ -98,7 +117,7 @@ public static class Assembled
     /// The parts' surfaces once the cut is made, each in its part's own frame (vertices, normals, UVs, indices), the parts
     /// laid out by their transforms: null for a part, or a surface, nothing of which was cut.
     /// </summary>
-    static Godot.Collections.Array[][] Through(IReadOnlyList<(Mesh Mesh, Transform3D At)> parts)
+    static Godot.Collections.Array[][] Through(IReadOnlyList<(Godot.Collections.Array[] Surfaces, Transform3D At)> parts)
     {
         var faces = new List<Coplanar.Face>();
         var partOf = new List<int>();
@@ -106,12 +125,12 @@ public static class Assembled
         var src = new Godot.Collections.Array[parts.Count][];
         for (int p = 0; p < parts.Count; p++)
         {
-            var (mesh, at) = parts[p];
+            var (surfaces, at) = parts[p];
             Basis nb = at.Basis.Inverse().Transposed();
-            src[p] = new Godot.Collections.Array[mesh.GetSurfaceCount()];
+            src[p] = surfaces;
             for (int s = 0; s < src[p].Length; s++)
             {
-                Godot.Collections.Array arrays = src[p][s] = mesh.SurfaceGetArrays(s);
+                Godot.Collections.Array arrays = src[p][s];
                 Vector3[] v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
                 int[] idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 for (int i = 0; i + 2 < idx.Length; i += 3)

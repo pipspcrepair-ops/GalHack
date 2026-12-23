@@ -59,6 +59,8 @@ public static partial class Looks
 
     static readonly Dictionary<string, Look> All = new()
     {
+        ["chair-a"] = Own(ChairPilot), ["chair-b"] = Own(ChairCaptain), ["chair-c"] = Own(ChairSalvage),
+        ["thruster-a"] = Own(ThrusterFinned), ["thruster-b"] = Own(ThrusterOpen), ["thruster-c"] = Own(ThrusterPlated),
         ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3), ["generator-d"] = Own(GenD),
         ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2), ["capacitor-d"] = Own(CapD),
         ["solar-b"] = Own(SolarB), ["solar-a"] = Own(SolarA), ["solar-c"] = Own(SolarC),
@@ -684,6 +686,7 @@ public static partial class Looks
             }
             _off = (_true - _drawn * _k) * 0.5f;
             _tier = TierOf(t);
+            _type = t;
             _warnings = Warnings(t).ToArray();
         }
 

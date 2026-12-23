@@ -215,6 +215,7 @@ public partial class Game
         Holding = waiting;
         if (waiting) return;
         Zone.Infra.Hurry = false;
+        Vehicles.BikeModel.Finish();
         Zone.Streamer.Arrivals.Loading = false;
         Zone.Planet.Context.Times.Add("waking: what is drawn round the start", _waiting.Elapsed.TotalMilliseconds);
         Spaceflight.ChartStartPlace(); // on the compass and the map with the bunker, from the first moment
