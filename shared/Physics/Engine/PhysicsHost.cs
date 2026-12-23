@@ -9,7 +9,7 @@ namespace GalHack.Physics.Engine;
 /// priority -10, before anything reads a transform (cameras, art, passengers), and does one
 /// tick in the world's fixed order: sync free bodies, forces, integrate, move kinematic bodies
 /// (hulls, then creatures, then characters), resolve, then hand free bodies their forces for
-/// the engine's own step, which follows.
+/// the engine's own step, which follows, and put what each draws where it stands (<see cref="Drawn"/>).
 ///
 /// Add it to the scene, give it a world, and bind each body's node once.
 /// </summary>
@@ -24,10 +24,19 @@ public partial class PhysicsHost : Node
     /// <summary>Wall-clock cost of the last <see cref="Step"/> (the shared module's own work), ms.</summary>
     public double LastStepMs { get; private set; }
 
+    /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, by whatever holds each (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
+    public Node3D DrawnRoot { get; init; }
+
+    /// <summary>What the bodies here draw in the last <see cref="Step"/>: how many were written a new place, and how many handed to another holder.</summary>
+    public int DrawnWrites { get; private set; }
+    public int DrawnHanded { get; private set; }
+
     readonly List<BodyBinding> _bindings = new();
     readonly List<BodyBinding> _moveOrder = new();
     readonly Dictionary<ulong, BodyBinding> _byCollider = new();
     readonly Dictionary<Body, BodyBinding> _byBody = new();
+    readonly List<BodyBinding> _drawn = new();
+    readonly List<(BodyBinding Of, Node3D To, Transform3D Was)> _handed = new();
     readonly Stopwatch _watch = new();
     bool _orderDirty;
 
@@ -86,12 +95,15 @@ public partial class PhysicsHost : Node
         _byBody[body] = binding;
         if (binding.Collider != null) _byCollider[binding.Collider.GetInstanceId()] = binding;
         _orderDirty = true;
+        binding.Host = this;
+        if (binding.Drawn != null) Draws(body, binding.Drawn); // (come from another world, or its node swapped)
         return binding;
     }
 
-    /// <summary>Swaps the node a body is represented by (a vessel turned into a free wreck).</summary>
+    /// <summary>Swaps the node a body is represented by (a vessel turned into a free wreck). What it draws isn't touched.</summary>
     public T Rebind<T>(Body body, T binding) where T : BodyBinding
     {
+        binding.Drawn = BindingOf(body)?.Drawn;
         Unbind(body);
         return Bind(body, binding);
     }
@@ -100,6 +112,8 @@ public partial class PhysicsHost : Node
     {
         if (!_byBody.Remove(body, out BodyBinding binding)) return;
         _bindings.Remove(binding);
+        _drawn.Remove(binding);
+        binding.Host = null;
         if (binding.Collider != null) _byCollider.Remove(binding.Collider.GetInstanceId());
         _orderDirty = true;
     }
@@ -111,6 +125,50 @@ public partial class PhysicsHost : Node
         collider != null && _byCollider.TryGetValue(collider.GetInstanceId(), out BodyBinding b) ? b.Body : null;
 
     public IReadOnlyList<BodyBinding> Bindings => _bindings;
+
+    // ---- What the bodies draw -------------------------------------------------------------
+
+    /// <summary>From now on this is what a bound body draws: hung in the drawn world by whatever holds the body, where it stands.</summary>
+    public void Draws(Body body, Drawn drawn)
+    {
+        BodyBinding of = BindingOf(body);
+        of.Drawn = drawn;
+        _drawn.Add(of);
+        if (drawn.GetParent() != HolderOf(body)) Put(of);
+        drawn.Holder = body.Frame;
+    }
+
+    /// <summary>Where what a body draws hangs: by its holder's, or by the world's root.</summary>
+    Node3D HolderOf(Body body) => body.Frame == null ? DrawnRoot
+        : BindingOf(body.Frame)?.Drawn ?? throw new System.InvalidOperationException($"{body.Label} is held by {body.Frame.Label}, which draws nothing here for it to hang by");
+
+    /// <summary>A body put somewhere by the rules: what it draws is there at once, by its holder now.</summary>
+    internal void Put(BodyBinding of)
+    {
+        if (of.Drawn == null) return;
+        of.Drawn.Hang(HolderOf(of.Body), GodotMath.TransformOf(of.Body));
+        of.Drawn.Holder = of.Body.Frame;
+    }
+
+    /// <summary>
+    /// The one place what the bodies draw is written, as the tick ends: each where its body stands, by whatever holds that body now.
+    /// One that changed hands since the last tick is handed over from where it was drawn then, so all of those are read before any is written.
+    /// </summary>
+    void Draw()
+    {
+        _handed.Clear();
+        foreach (BodyBinding b in _drawn)
+        {
+            if (b.Drawn.Holder == b.Body.Frame) continue;
+            Node3D to = HolderOf(b.Body);
+            _handed.Add((b, to, to.GlobalTransform.AffineInverse() * b.Drawn.GlobalTransform));
+        }
+        foreach (var (b, to, was) in _handed) b.Drawn.Cross(to, b.Body.Frame, was, GodotMath.TransformOf(b.Body));
+        DrawnHanded = _handed.Count;
+        DrawnWrites = 0;
+        foreach (BodyBinding b in _drawn)
+            if (b.Drawn.Place(GodotMath.TransformOf(b.Body))) DrawnWrites++;
+    }
 
     // ---- One tick -------------------------------------------------------------------------
 
@@ -135,6 +193,7 @@ public partial class PhysicsHost : Node
         World.EndTick(dt);
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Flush(this, dt);
         World.FinishTick();
+        Draw();
         LastStepMs = _watch.Elapsed.TotalMilliseconds;
     }
 

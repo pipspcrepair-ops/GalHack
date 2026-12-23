@@ -80,7 +80,7 @@ public partial class Game
             case BlockDoors.Door d: return Door(d.Vessel, d.Cell, look);
         }
         if (world.Devices.FirstOrDefault(d => d.Collider == look.Collider) is Device device) return new Aimed(UseKind.Device, device, look);
-        if (look.Collider is Node sack && sack.GetParent() is Node held && world.Loot.All.FirstOrDefault(l => l.Node == held) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
+        if (look.Collider != null && world.Loot.All.FirstOrDefault(l => l.Collider == look.Collider) is Lootable bag) return new Aimed(UseKind.Loot, bag, look);
         if (look.Vessel is Vessel v && v.Structure.TryGet(look.Cell, out Block b))
         {
             BlockType type = v.Structure.TypeOf(b);
@@ -758,8 +758,7 @@ public partial class Game
             {
                 Sleeper s => s.Body.Zone.Data.Rules.Food.RateAt(s.Suit.FeltC),
                 Vessel v => v.FoodRate(store, anchor),
-                Lootable l => world.FoodRate(l.Position, l.Up),
-                Device d => world.FoodRate(d.GlobalPosition, d.GlobalBasis.Y),
+                IPlaced thing => world.FoodRate(thing),
                 _ => store.Rate,
             };
             StoresAsked++;
