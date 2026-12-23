@@ -1048,7 +1048,7 @@ There are no cockpit parts (owner, 12 Dec: "Cockpits, let's scrap them entirely"
 | Sensors | Scanner blocks T1–T3, Weather Forecast block (warnings within its forecast range, section 4; owner, 14 Dec: "Just add the weather forecast to the sensors") | All |
 | Force fields | Force field component (one block makes a field of any size, with corner emitters) | All |
 | Utility | Teleporter, grav lifts, comms array T1–T3, auto-miner, switches, displays, doors, shutters, ladders, lights | All |
-| Harvesting | Drill T1 (a 3×3×4 conical mechanical drill), replaced at T2 and T3 by mining lasers (2×2×4 and 3×3×5) that also salvage (owner, 12 and 14 Dec); no separate capital-ship drill turret); harvesters T1–T3 (front-mounted cylindrical grinders, all mechanical, 8×1×1, 16×2×2 and 24×3×3, owner, 17 Dec, each tier faster and hungrier, owner, 12 Dec, that chip trees and plants and run down animals and people); salvagers | All |
+| Harvesting | Drill T1 (a 3×3×4 conical mechanical drill, whose harm to blocks obeys their armour; owner, 23 Dec), replaced at T2 and T3 by mining lasers (2×2×4 and 3×3×5) that also salvage (owner, 12 and 14 Dec); no separate capital-ship drill turret); harvesters T1–T3 (front-mounted cylindrical grinders, all mechanical, 8×1×1, 16×2×2 and 24×3×3, owner, 17 Dec, each tier faster and hungrier, owner, 12 Dec, that chip trees and plants and run down animals and people); salvagers | All |
 
 Any device goes on any structure (owner, 12 Nov): the last column says only where a device needs something, never a size class. There are no repair bays (Repair, below) and no ramps for now.
 
@@ -1357,7 +1357,7 @@ Targeted destruction sets up capture: kill thrusters to stop a ship and generato
 
 **Collisions and crashes**
 
-- Impacts deal damage by speed and mass: when a ship hits another ship or the ground, blocks and components at the contact point take damage on both sides. A gentle bump does nothing.
+- Impacts deal damage by speed and mass: when a ship hits another ship or the ground, blocks and components at the contact point take damage on both sides, a harvester rammed into blocks like anything else (owner, 23 Dec). A crash is spread over the blocks round it: their resistance counts, their flat armour doesn't (owner, 23 Dec). A gentle bump does nothing.
 - High-speed impacts with the ground blast a crater in the terrain, scaled to the impact and capped.
 - A ship shot out of the sky falls, crashes and leaves a crater and a wreck. The wreck keeps whatever survived and can be salvaged, claimed and restored (section 12).
 - **No two crashes alike** (answering the owner, 16 Nov: "the crashes all look the same"; docs/ship-forms.md). A crash's faction comes from the region. Each crash rolls how it came down (a belly slide with a gouged trench, nose first, broken into sections along its path, on its side, upside down, half sunk, or buried with only the stern showing), what broke (a crumpled prow, torn decks, drives and pods thrown into a debris field) and its age (fresh and smoking, or old, rusted and overgrown). The terrain is cut to match.
