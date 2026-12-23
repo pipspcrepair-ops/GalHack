@@ -698,7 +698,7 @@ public partial class RespawnTest : FocusScene
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
         bool away = _game.Pod(id) == null;
-        Slice.Vessels.Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        Slice.Vessels.Vessel back = Slice.Worlds.WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
         foreach (int x in Ticks(10)) yield return x;
         CryoPod again = _game.Pod(id);
         Check(away && back != null && back.Id == kept.Id && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,

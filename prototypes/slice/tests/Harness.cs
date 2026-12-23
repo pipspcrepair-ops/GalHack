@@ -296,10 +296,11 @@ public sealed class Harness
     }
 
     /// <summary>
-    /// Flat, dry ground for a ship near a point, flat under its whole hull (on a canyon's rim it would rest out of the sleeper's
-    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
+    /// Flat, dry ground for a ship near a point, flat under its whole hull and for a walk round it (on a canyon's rim it would rest out of
+    /// the sleeper's reach, on a frozen sea's bed under the ice; on a mesa's top no wider than itself the sleeper stepping out of it walks
+    /// off the edge): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
     /// </summary>
-    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
+    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 20f);
 
     /// <summary>Where a vessel was last set down (<see cref="SetDown"/>).</summary>
     public Vector3 LastPad { get; private set; }
