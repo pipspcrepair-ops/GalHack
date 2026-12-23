@@ -482,10 +482,10 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
         return bike;
     }
 
-    /// <summary>A bike its record kept, where it stood (its underside's centre) and turned as it was, under its own ID.</summary>
-    internal HoverBike PutBack(Vector3 position, float yaw, ulong id)
+    /// <summary>A bike its record kept, where it stood (its underside's centre) and turned as it was, in its look, under its own ID.</summary>
+    internal HoverBike PutBack(Vector3 position, float yaw, ulong id, string style)
     {
-        var bike = new HoverBike(this, position - Vector3.Up * HoverBike.Hover, yaw, id);
+        var bike = new HoverBike(this, position - Vector3.Up * HoverBike.Hover, yaw, id, style ?? BikeModel.Styles[0].Id);
         _bikes.Add(bike);
         return bike;
     }

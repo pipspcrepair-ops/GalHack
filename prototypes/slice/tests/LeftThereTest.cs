@@ -44,7 +44,7 @@ public partial class LeftThereTest : FocusScene
     sealed record Left(string Kind, string Where, Slice.Game.WorldKey World, ulong Id, State Was);
 
     /// <summary>How a thing stands: its place and heading in its world's own frame (a ship's in orbit in the frame of the body carrying it), its blocks, what it holds, its bank's charge, and its fuel (a device's).</summary>
-    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still, bool Wrecked = false);
+    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still, bool Wrecked = false, string Look = null);
 
     readonly List<Left> _left = new();
 
@@ -280,7 +280,7 @@ public partial class LeftThereTest : FocusScene
             stood.Power.ChargeMJ = stood.Power.CapacityMJ;
             Add(Base, stood.Id, default);
             Add(Cellar, Sunk(zone, Spot(7)).Id, default);
-            Add(Bike, 0, zone.Bikes.Place(Spot(3), 1.1f).Position.ToNumerics());
+            Add(Bike, 0, zone.Bikes.Place(Spot(3), 1.1f, Slice.Vehicles.BikeModel.Styles[^1].Id).Position.ToNumerics());
         }
         zone.Loot.Spill(new Bill().Add("stone", 9).Add(Food, 3, 700), Spot(4), Claim.Sleepers, _game.Local);
         Add(Bag, zone.Loot.All.OrderByDescending(l => l.Position.DistanceTo(Spot(4))).Last().Id, default);
@@ -357,7 +357,7 @@ public partial class LeftThereTest : FocusScene
             N.Quaternion Turn(N.Quaternion q) => o != null ? N.Quaternion.Conjugate(o.Home.Turn) * q : q;
             if (l.Kind == Bike)
             {
-                if (_game.Worlds.WorldKeyOf(z).Equals(l.World)) found.AddRange(z.Bikes.All.Select(b => new State(b.Position.ToNumerics(), GalHack.Physics.MathX.Yaw(b.Yaw), null, new Bill(), 0, 0, false, true)));
+                if (_game.Worlds.WorldKeyOf(z).Equals(l.World)) found.AddRange(z.Bikes.All.Select(b => new State(b.Position.ToNumerics(), GalHack.Physics.MathX.Yaw(b.Yaw), null, new Bill(), 0, 0, false, true, Look: b.Style)));
                 continue;
             }
             foreach (Vessel v in z.Vessels.Where(v => v.Id == l.Id))
@@ -414,6 +414,7 @@ public partial class LeftThereTest : FocusScene
             Vessel v = z.Vessels.First(v => v.Id == l.Id);
             return $"{(now.Wrecked ? "a wreck with no controls now" : "whole again")}: {v.Body.Damage:F0} of its {v.Body.Integrity:F0} hull points gone, a core {v.Structure.Core != null}, {v.Structure.BlockCount} blocks, moving {v.Body.Velocity.Length():F1} m/s";
         }
+        if (now.Look != was.Look) return $"in look {now.Look}, in {was.Look} when left";
         if (now.Fixed != was.Fixed || now.Still != was.Still) return $"{(was.Fixed ? "standing fixed" : was.Still ? "set down" : "afloat")} then, {(now.Fixed ? "standing fixed" : now.Still ? "set down" : "afloat")} now";
         // (Fuel burns while a system is in play: what holds it may hold a little less.)
         foreach (var (id, count) in was.Holds)
