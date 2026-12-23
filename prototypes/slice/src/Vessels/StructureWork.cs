@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Arms;
+using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -26,7 +27,9 @@ namespace Slice.Vessels;
 /// <summary>
 /// A vessel's working parts at work (drills, mining lasers, harvesters; slice.json "working"), run from the chair bar: each works a
 /// pulse every tool.digInterval, by how far it has spun up and the share of its draw the bank gives, along its front from its working
-/// face out to its reach. Digging wears the ground as the hand tools do, its ore into core storage, and harms the blocks it meets. Every
+/// face out to its reach. Digging wears the ground as the hand tools do, its ore into core storage, and harms the blocks it meets, its
+/// own craft's among them (owner, 22 Dec: "Shots should hit any blocks in the way, ours included no exception"): slowly those that
+/// aren't ours, for tools aren't weapons. Every
 /// part kills the living and wears plants; a harvester, and less well a mining laser, consumes them where they are, what they give (a
 /// body's things, a tree's wood, a plant's biomass) into core storage; a drill takes nothing of them. A harvester mows all its width
 /// wide. A mining laser in its other mode mends the block it meets, paid from core storage.
@@ -74,10 +77,11 @@ public sealed class StructureWork
             float seconds = share * Zone.Data.Rules.Tool.DigInterval;
             if (!pulse && !part.Beam) continue; // (a beam is laid every tick; the rest only look on a pulse)
             if (pulse && share > 0f && mow) MowAround(pilot, at, b, part, seconds);
+            object past = mow ? _v : _v.Bar.MountOf(at); // (its own block; a harvester cuts no blocks, and its rays go on past the hull ahead of its blades)
             foreach (var (from, dir) in Faces(at, b, t, part))
             {
                 ShotHit hit = default;
-                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), _v, pilot?.Id ?? 0, 0f, part.Beam ? ShieldsPassed.None : ShieldsPassed.All, out hit); // (a beam stops at a shield bubble; a drill's head goes in)
+                bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), past, pilot?.Id ?? 0, 0f, part.Beam ? ShieldsPassed.None : ShieldsPassed.All, out hit); // (a beam stops at a shield bubble; a drill's head goes in)
                 Vector3 end = met ? hit.Point.ToGodot() : from + dir * part.Reach;
                 if (part.Beam) arms.Flashes.Beam(() => Face(at, t), end, (_v, at), repair ? RepairBeam : MineBeam);
                 if (pulse && share > 0f) Work(pilot, part, repair, from, dir, met ? hit : default, seconds);
@@ -177,9 +181,10 @@ public sealed class StructureWork
                 Harmed += living;
                 Zone.Dust.Puff(hit.Point.ToGodot(), Flesh, 0.5f);
                 return;
-            case HitKind.Block when !mow && hit.Thing is Vessel v && v.Structure.TryGetBlock(new Int3(hit.CellX, hit.CellY, hit.CellZ), out Int3 anchor, out _):
-                v.Hits.Shot(anchor, hit.Point, hit.Normal, harm, DamageType.Energy, wear: true);
-                Harmed += harm;
+            case HitKind.Block when !mow && hit.Thing is Vessel v && v.Structure.TryGetBlock(new Int3(hit.CellX, hit.CellY, hit.CellZ), out Int3 anchor, out Block block):
+                float worn = Pace(part, v.Structure.Claim) * seconds * Bites(part, v.Structure.StatsOf(block), seconds);
+                v.Hits.Shot(anchor, hit.Point, hit.Normal, worn, part.Bite > 0f ? DamageType.Kinetic : DamageType.Energy, wear: true);
+                Harmed += worn;
                 return;
             case HitKind.Shield when hit.Thing is Vessel sv && sv.Power.BubbleAt(new Int3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell:
                 sv.Hits.Absorb(shell, harm, hit.Point);
@@ -189,6 +194,25 @@ public sealed class StructureWork
                 Dig(part, from, dir, hit.Distance + 1f, seconds); // the ground's cells where it met it (never through a wall to the ground past it)
                 return;
         }
+    }
+
+    /// <summary>
+    /// Hit points a second a part works off a block (owner, 23 Dec: tools "damage blocks as side effect of what they are, they aren't
+    /// weapons"): one on a core of ours at its harm, any other, whoever's, slowly, by the one pace of every tool.
+    /// </summary>
+    float Pace(SliceRules.WorkingPart part, Claim whose) =>
+        whose.Ours ? part.Harm : Zone.Data.Rules.Tool.Lightning.BlockPerSecond * part.Shot;
+
+    /// <summary>
+    /// The share of a pulse that gets into a block: all of a laser's, which cuts through armour as the Sleeper tool does; of a drill's
+    /// turning bit (<see cref="SliceRules.WorkingPart.Bite"/>) what a shot as strong would do past the block's armour and resistance
+    /// (owner, 23 Dec: "Drill should obey armour"), so one short of power, its pulses weaker, may get into it not at all.
+    /// </summary>
+    float Bites(SliceRules.WorkingPart part, in BlockStats stats, float seconds)
+    {
+        if (part.Bite <= 0f) return 1f;
+        float bite = part.Bite * seconds / Zone.Data.Rules.Tool.DigInterval;
+        return bite > 0f ? Damage.Effective(stats, DamageType.Kinetic, bite) / bite : 0f;
     }
 
     static readonly Color Flesh = new(0.55f, 0.08f, 0.06f, 0.85f);
