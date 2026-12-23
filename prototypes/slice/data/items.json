@@ -48,8 +48,8 @@
       "where": "Advanced replicator", "uses": "Food · never spoils" },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
       "uses": "Heal · small", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
-    { "id": "air-cell", "name": "Air cell", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
-      "uses": "+250 suit oxygen", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
+    { "id": "air-cell", "name": "Air bottle", "short": "AIR", "was": ["o2-bottle"], "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
+      "uses": "+250 suit air", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "meat", "name": "Raw meat", "short": "MEAT", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.5, "volume": 0.5, "stack": 50, "organic": true,
       "spoils": { "after": 2880, "into": "biomass" }, "where": "Creatures", "uses": "Food, replicator organics" },
     { "id": "hide", "name": "Hide", "short": "HIDE", "category": "raw", "rarity": "common", "source": "harvest", "mass": 1.0, "volume": 1, "stack": 50,
@@ -139,7 +139,7 @@
     // What the suit makes keeps well but costs the most biomass of any food made (Planning, 22 Dec, until the owner sets another).
     { "make": "trail-ration",  "count": 1, "from": { "biomass": 8 },                                     "seconds": 3,  "tier": -1 },
     { "make": "patch-kit",     "count": 1, "from": { "biomass": 2, "silicon-ore": 1 },                   "seconds": 4,  "tier": -1 },
-    { "make": "air-cell",      "count": 1, "from": { "biomass": 3 },                                     "seconds": 4,  "tier": -1 },
+    { "make": "air-cell",      "count": 1, "from": { "iron-ore": 1, "biomass": 3 },                      "seconds": 4,  "tier": -1 },
     // Weapons: low-tech in the survival constructor, mid in the small and portable ones, high in the large.
     { "make": "tack-pistol",      "count": 1, "from": { "iron-bar": 6, "copper-wire": 2 },                         "seconds": 8,  "tier": 0 },
     { "make": "pressure-thrower", "count": 1, "from": { "iron-plate": 4, "iron-bar": 4, "copper-wire": 4, "polymer": 2 }, "seconds": 14, "tier": 1 },
@@ -175,7 +175,6 @@
     "long-haul-ration": { "food": 0.6 },
     "patch-kit":    { "health": 25 },
     "medkit":       { "health": 60 },
-    "air-cell":     { "oxygen": 250 },
-    "o2-bottle":    { "oxygen": 75 }
+    "air-cell":     { "oxygen": 250 }
   }
 }
