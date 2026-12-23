@@ -71,6 +71,9 @@ public sealed class PhysicsRules
 
         /// <summary>Contacts slower than this raise no event (resting, nudging). m/s.</summary>
         public float EventSpeed { get; set; } = 2f;
+
+        /// <summary>A loose body's hit is over once it has gone this long without another blow from the same thing: the engine stops one over several ticks. s.</summary>
+        public float HitSeconds { get; set; } = 0.1f;
     }
 
     public sealed class CraterData

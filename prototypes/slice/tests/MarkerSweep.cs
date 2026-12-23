@@ -73,7 +73,7 @@ public partial class MarkerSweep : Node
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.Zone.Wildlife.Frozen = true;
         Vector3 eye = _game.Survivor.WorldEye();
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Scenario));
         float a0 = (float)(rng.NextDouble() * Math.Tau);
         float[] ranges = { 25f, 60f, 110f, 180f, 300f, 600f, 900f };
         for (int i = 0; i < ranges.Length; i++)
