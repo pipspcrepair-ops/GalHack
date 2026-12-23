@@ -878,3 +878,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), on the frigate, after saying yes to its crawlways: "I think a passage and a door letting us out onto the roof from deck 3 would be very helpful for roof top repairs or spacewalks"
 - Then, of that way out onto the roof (23 Dec): "A door with a window so we can see our through the door though"
 - To Planning (23 Dec), on the frigate: "I think putting hangar-facing glass along the verticality of the grav lift shaft would be helpful"
+- To Planning (24 Dec), asked whether to make a new door style with a tall window for the frigate's roof airlock, today's doors staying as they are: "Yes, make the tall window door style"
