@@ -27,7 +27,7 @@ param(
     [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
 )
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $gateLog = Join-Path $env:TEMP "gate-$stamp.log"
 $testLog = Join-Path $env:TEMP "gate-$stamp-tests.log"
@@ -116,7 +116,7 @@ Step "scan"
 $pause = Join-Path $queueState "pause"; $told = $false
 while (Test-Path $pause) { if (-not $told) { Say "queue: paused; holding the builds until the pause lifts..."; $told = $true }; Start-Sleep -Seconds 5 }
 foreach ($proj in Get-ChildItem -Path (Join-Path $root "prototypes") -Filter *.csproj -Recurse) {
-    dotnet build $proj.FullName -nologo -v q | Out-Null
+    Build-Project $proj.FullName -Quiet
     if ($LASTEXITCODE) { Stop-Gate "BUILD FAILED  $($proj.Name)" }
 }
 Say "PASS  every project builds"; Step "build"
