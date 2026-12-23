@@ -193,7 +193,7 @@ public sealed class SleeperTool
             if (Mode != ToolMode.Gather || v.Structure.Claim != Claim.None) return (b.Hp, max);
             // A wreck's: what is left to work through, of the piece on it or of the block.
             if (Builder.TargetVessel == v && Builder.AimedDeco() is { } deco) return (DecoHp(deco.Piece) - deco.Worn, DecoHp(deco.Piece));
-            return (max - v.Hits.Worked.GetValueOrDefault(anchor), max);
+            return (MathF.Max(0f, b.Hp - v.Hits.Worked.GetValueOrDefault(anchor)), max);
         }
         if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
         return PlantOn();
@@ -646,8 +646,8 @@ public sealed class SleeperTool
 
     /// <summary>
     /// A structure's block or a piece set on it, by whose core holds it (what it gives is <see cref="GalHack.Items.Bridge.BuildingBridge"/>'s
-    /// one rule): ours comes away at once; any other is worn away at the one slow pace (owner, 23 Dec) for all its components. On no core (a
-    /// wreck's) it is worked through its full hit points, however worn it is, and then comes apart; on anyone else's it takes the harm, arcs
+    /// one rule): ours comes away at once; any other is worn away at the one slow pace (owner, 23 Dec) for the components left in it. On no core (a
+    /// wreck's) it is worked through the hit points it has left, and then comes apart; on anyone else's it takes the harm, arcs
     /// crawling over it, and gives up its components as its hit points go, a piece set on it all at the end.
     /// </summary>
     void Blocks(Slice.Vessels.Vessel v, SInt3 cell, Vector3 at, Vector3 normal)
@@ -663,7 +663,7 @@ public sealed class SleeperTool
             Strike(centre, Vector3.One * size * 0.5f, 3);
             bool through = Builder.TargetVessel == v && Builder.AimedDeco() is { } piece
                 ? (piece.Worn += BlastWear) >= DecoHp(piece.Piece)
-                : (v.Hits.Worked[anchor] = v.Hits.Worked.GetValueOrDefault(anchor) + BlastWear) >= s.StatsOf(b).MaxHp;
+                : (v.Hits.Worked[anchor] = v.Hits.Worked.GetValueOrDefault(anchor) + BlastWear) >= b.Hp;
             if (through) Builder.TakeDown(v, cell);
             return;
         }
