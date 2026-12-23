@@ -169,6 +169,20 @@ public sealed class SliceRules
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
+    public StoreRules Stores { get; set; } = new();
+
+    /// <summary>How long a blueprint set down stocked is stocked for (<see cref="Slice.Construction.Stores"/>).</summary>
+    public sealed class StoreRules
+    {
+        /// <summary>Hours its generators run at full output, and minutes its guns fire on.</summary>
+        public double FuelHours { get; set; }
+        public double FireMinutes { get; set; }
+        /// <summary>Trips by warp across the widest system there is and back, and folds as far as its drive goes.</summary>
+        public double WarpTrips { get; set; }
+        public double Folds { get; set; }
+        /// <summary>The share of its hold that stays free, at least.</summary>
+        public double FreeShare { get; set; }
+    }
     /// <summary>A vessel's working parts, by block id (<see cref="Slice.Vessels.StructureWork"/>).</summary>
     public Dictionary<string, WorkingPart> Working { get; set; } = new();
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>

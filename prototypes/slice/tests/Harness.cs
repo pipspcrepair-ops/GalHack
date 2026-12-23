@@ -140,16 +140,7 @@ public sealed class Harness
     {
         if (_ship == null)
         {
-            GameData data = Game.Zone.Data;
-            // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
-            string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
-                + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
-            Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
-            if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
-            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
-                throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
-            for (int i = 0; i < 2; i++) // the two whose charge starts the fold
-                if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+            Structure s = Skiff(Game.Zone.Data);
             // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
             // up, boarding by walking failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
@@ -166,6 +157,24 @@ public sealed class Harness
         }
         set(_ship);
     }
+
+    /// <summary>The build of the test's ship (<see cref="Ship"/>): the Skiff with both drives, what starts them and more lift.</summary>
+    public Structure Skiff(GameData data)
+    {
+        // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
+        string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
+            + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
+        Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
+        if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+            throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+        for (int i = 0; i < 2; i++) // the two whose charge starts the fold
+            if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+        return s;
+    }
+
+    /// <summary>A vessel a scene set down itself, for this harness to travel in from now on.</summary>
+    public void Use(Vessel v) => _ship = v;
 
     /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
     bool Fit(Structure s, string type, IEnumerable<int> zs, int[] ys, int[] xs)
