@@ -137,6 +137,20 @@ public static partial class ChunkMesher
             data.Glass.AddPolygon(points, MeshBuffers.ToGodot(p.N), p.Slot, size, look, p.Normals == null ? default : p.Normals.Select(MeshBuffers.ToGodot).ToArray());
         }
 
+        // Whether a frame's side along the glass's edge lies against a block that hides it. (Its own block's glass, another's or the open: it shows.)
+        bool Walled(Rim r)
+        {
+            NVec on = (r.A + r.B) * 0.5f - r.In * 0.01f - r.Of.N * 0.01f;
+            Int3 off = new Int3((int)MathF.Round(on.X), (int)MathF.Round(on.Y), (int)MathF.Round(on.Z)) - r.Of.Cell;
+            foreach (Dir d in Dirs.All)
+                if (d.Vec() == off)
+                {
+                    Block by = _pad[Pad(r.Of.Cell.X + off.X, r.Of.Cell.Y + off.Y, r.Of.Cell.Z + off.Z)];
+                    return !by.IsEmpty && !IsPane(cat, by) && (cat.OccludeMask(by) & 1 << (int)d.Opposite()) != 0;
+                }
+            return false;
+        }
+
         var ends = new Dictionary<(int, int, int), List<Rim>>();
         foreach (Rim r in rims)
             foreach (NVec q in new[] { r.A, r.B })
@@ -144,42 +158,116 @@ public static partial class ChunkMesher
                 if (!ends.TryGetValue(Key(q), out var at)) ends[Key(q)] = at = new();
                 at.Add(r);
             }
+        ILookup<Int3, Rim> about = rims.ToLookup(r => r.Of.Cell);
+        // The rims of other faces along the same edge: what this one's frame meets there.
+        List<Rim> Over(Rim r) => ends[Key(r.A)].Concat(ends[Key(r.B)]).Where(o => o != r && NVec.Dot(o.Of.N, r.Of.N) < 0.999f && Beside(r, o, NVec.Zero)).ToList();
+        // Each length of a frame is a solid, closed all round, so none can be seen into. What two of them meet in exactly is drawn by neither.
+        var lengths = new List<(Rim R, SectionPoint[] Section, NVec[] A, NVec[] B, bool Open, List<FrameSide> Sides)>();
+        var meets = new Dictionary<(int, int, int, int), List<NVec>>();
+        // The way a side faces, out of its own frame.
+        static NVec Facing(FrameSide side) { NVec n = Area(side.P); return n.LengthSquared() < 1e-14f ? side.Out : NVec.Normalize(NVec.Dot(n, side.Out) < 0f ? -n : n); }
         foreach (Rim r in rims)
         {
-            if (!r.Of.Own) continue;
-            SectionPoint[] section = Fitted(r);
-            NVec[] a = End(r, r.A, r.B, section, ends[Key(r.A)], out Pane past), b = End(r, r.B, r.A, section, ends[Key(r.B)], out Pane beyond);
-            // The side against the block round the window is out of sight, till that block is shot away.
-            bool open = panes.Any(p => p.Bare && p.Cell == r.Of.Cell && NVec.Dot(p.N, r.In) < -0.999f);
-            int damage = _damage[Pad(r.Of.Cell.X, r.Of.Cell.Y, r.Of.Cell.Z)];
-            var look = new FaceLook(Rgb(WindowFrameColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 1, 0, false, DamageLook.Glass, false));
-            for (int k = 0; k < section.Length; k++)
-            {
-                bool against = !section[k].Drawn;
-                if (against && !(open && k == section.Length - 1)) continue;
-                int next = (k + 1) % section.Length;
-                NVec Way(NVec2 n) => NVec.Normalize(r.In * n.X + r.Of.N * n.Y);
-                NVec n0 = against ? -r.In : Way(section[k].N0), n1 = against ? -r.In : Way(section[k].N1), n = NVec.Normalize(n0 + n1);
-                NVec[] side = Within(new[] { a[k], b[k], b[next], a[next] }, r.Of, past, beyond);
-                if (side == null) continue;
-                // Each corner's normal by how far across the side it lies, from the one edge to the other. (The way along is the rim's: a side
-                // of its own can come to a point, where the mitres of a thin pane's short edge meet.)
-                NVec from = a[k], along = NVec.Normalize(r.B - r.A), over = a[next] - from;
-                over -= along * NVec.Dot(over, along);
-                float wide = over.LengthSquared();
-                Vector3[] sideCorners = side.Select(World).ToArray();
-                Vector3[] shade = n0 == n1 || wide < 1e-10f ? null : side.Select(q => MeshBuffers.ToGodot(NVec.Normalize(NVec.Lerp(n0, n1, Math.Clamp(NVec.Dot(q - from, over) / wide, 0f, 1f))))).ToArray();
-                data.Opaque.AddPolygon(sideCorners, MeshBuffers.ToGodot(n), SlotOf(n), size, look, shade);
-            }
-            // Broken off where the next length went with its block: its section shows.
-            foreach (var (tip, on, away) in new[] { (a, past, r.A - r.B), (b, beyond, r.B - r.A) })
-                if (on is { Gone: true } && tip.Length >= 3 && NVec.Cross(tip[1] - tip[0], tip[^1] - tip[0]) is var flat && flat.LengthSquared() > 1e-10f)
+            // (one of the next chunk's too, where this chunk's meets it)
+            if (r.Of.Gone || !r.Of.Own && !ends[Key(r.A)].Concat(ends[Key(r.B)]).Any(o => o.Of.Own)) continue;
+            List<Rim> over = Over(r);
+            SectionPoint[] section = Fitted(r, about[r.Of.Cell], over);
+            if (section.Length < 3) continue;
+            var (a, b) = Ends(r, section, ends, out Pane past, out Pane beyond);
+            bool open = r.Of.Own && !Walled(r);
+            List<FrameSide> sides = Within(Stick(r, section, a, b), r.Of, past, beyond);
+            lengths.Add((r, section, a, b, open, sides));
+            foreach (FrameSide side in sides)
+                if (side.Meets)
                 {
-                    NVec n = NVec.Normalize(flat);
-                    if (NVec.Dot(n, away) < 0f) n = -n;
-                    data.Opaque.AddPolygon(tip.Select(World).ToArray(), MeshBuffers.ToGodot(n), SlotOf(n), size, look);
+                    if (!meets.TryGetValue(Outline(side.P), out var all)) meets[Outline(side.P)] = all = new();
+                    all.Add(Facing(side));
                 }
         }
+        foreach (var (r, section, a, b, open, sides) in lengths)
+        {
+            if (!r.Of.Own) continue;
+            int damage = _damage[Pad(r.Of.Cell.X, r.Of.Cell.Y, r.Of.Cell.Z)];
+            var look = new FaceLook(Rgb(WindowFrameColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, damage, false, 1, 0, false, DamageLook.Glass, false));
+            foreach (FrameSide side in sides)
+            {
+                if (side.Meets && meets[Outline(side.P)].Any(o => NVec.Dot(o, Facing(side)) < -0.9f) || side.Outer && !open) continue;
+                if (side.K >= 0 && section[side.K].Drawn)
+                {
+                    int k = side.K, next = (k + 1) % section.Length;
+                    NVec Way(NVec2 n) => NVec.Normalize(r.In * n.X + r.Of.N * n.Y);
+                    NVec n0 = Way(section[k].N0), n1 = Way(section[k].N1), n = NVec.Normalize(n0 + n1);
+                    // Each corner's normal by how far across the side it lies, from the one edge to the other. (The way along is the rim's: a side
+                    // of its own can come to a point, where the mitres of a thin pane's short edge meet.)
+                    NVec from = a[k], along = NVec.Normalize(r.B - r.A), across = a[next] - from;
+                    across -= along * NVec.Dot(across, along);
+                    float wide = across.LengthSquared();
+                    Vector3[] shade = n0 == n1 || wide < 1e-10f ? null : side.P.Select(q => MeshBuffers.ToGodot(NVec.Normalize(NVec.Lerp(n0, n1, Math.Clamp(NVec.Dot(q - from, across) / wide, 0f, 1f))))).ToArray();
+                    data.Opaque.AddPolygon(side.P.Select(World).ToArray(), MeshBuffers.ToGodot(n), SlotOf(n), size, look, shade);
+                    continue;
+                }
+                // The rest lie flat, but an end where the mitres of a short length met.
+                NVec whole = Area(side.P);
+                if (whole.LengthSquared() < 1e-12f) continue;
+                whole = NVec.Normalize(whole);
+                if (side.P.All(q => MathF.Abs(NVec.Dot(q - side.P[0], whole)) < 1e-4f))
+                {
+                    NVec n = NVec.Dot(whole, side.Out) < 0f ? -whole : whole;
+                    data.Opaque.AddPolygon(side.P.Select(World).ToArray(), MeshBuffers.ToGodot(n), SlotOf(n), size, look);
+                    continue;
+                }
+                for (int i = 1; i + 1 < side.P.Length; i++)
+                {
+                    NVec[] tri = { side.P[0], side.P[i], side.P[i + 1] };
+                    NVec n = Area(tri);
+                    if (n.LengthSquared() < 1e-14f) continue;
+                    n = NVec.Normalize(n);
+                    if (NVec.Dot(n, side.Out) < 0f) n = -n;
+                    data.Opaque.AddPolygon(tri.Select(World).ToArray(), MeshBuffers.ToGodot(n), SlotOf(n), size, look);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// One side of a length of frame: the section's side <paramref name="K"/> it is (-1: an end, or where the glass cuts it off) and which way is out of the
+    /// frame there. <paramref name="Meets"/>: another length may meet it in the same side; <paramref name="Outer"/>: it lies along the glass's edge.
+    /// </summary>
+    sealed record FrameSide(NVec[] P, int K, NVec Out, bool Meets, bool Outer);
+
+    static NVec Area(NVec[] p)
+    {
+        NVec area = NVec.Zero;
+        for (int i = 1; i + 1 < p.Length; i++) area += NVec.Cross(p[i] - p[0], p[i + 1] - p[0]);
+        return area;
+    }
+
+    /// <summary>What two sides that are one have the same: their corners, in any order.</summary>
+    static (int, int, int, int) Outline(NVec[] p)
+    {
+        int x = 0, y = 0, z = 0;
+        foreach (var (kx, ky, kz) in p.Select(Key).Distinct()) (x, y, z) = (x + kx * (ky + 977), y + ky * (kz + 1009), z + kz * (kx + 1013) + kx);
+        return (x, y, z, p.Select(Key).Distinct().Count());
+    }
+
+    /// <summary>A length of frame from one end's section to the other's, closed.</summary>
+    static List<FrameSide> Stick(Rim r, SectionPoint[] section, NVec[] a, NVec[] b)
+    {
+        var sides = new List<FrameSide>();
+        NVec t = NVec.Normalize(r.B - r.A);
+        NVec2 middle = section.Aggregate(NVec2.Zero, (sum, q) => sum + q.P) / section.Length;
+        for (int k = 0; k < section.Length; k++)
+        {
+            int next = (k + 1) % section.Length;
+            NVec2 p = section[k].P, q = section[next].P, off = (p + q) * 0.5f - middle, along = q - p;
+            if (along.LengthSquared() < 1e-10f) continue;
+            NVec2 n = new(along.Y, -along.X);
+            if (NVec2.Dot(n, off) < 0f) n = -n;
+            sides.Add(new(new[] { a[k], b[k], b[next], a[next] }, k, r.In * n.X - r.Of.N * n.Y, !section[k].Drawn, !section[k].Drawn && MathF.Abs(p.X) < 1e-4f && MathF.Abs(q.X) < 1e-4f));
+        }
+        sides.Add(new(a, -1, -t, true, false));
+        sides.Add(new(b, -1, t, true, false));
+        return sides;
     }
 
     static Dir SlotOf(NVec n)
@@ -362,16 +450,45 @@ public static partial class ChunkMesher
         return NVec.Zero;
     }
 
-    /// <summary>A rim's frame section as it fits its glass: cut to the part it frames, and to half its depth, where the frame on the other face takes over. A side the cut makes is never drawn.</summary>
-    static SectionPoint[] Fitted(Rim r)
+    /// <summary>Whether a rim runs along where another lies, moved so far across the block.</summary>
+    static bool Beside(Rim r, Rim o, NVec by)
+    {
+        NVec along = NVec.Normalize(r.B - r.A), off = o.A - r.A - by, to = o.B - r.A - by;
+        float from = NVec.Dot(off, along), till = NVec.Dot(to, along);
+        return (off - along * from).LengthSquared() < 1e-6f && (to - along * till).LengthSquared() < 1e-6f
+            && MathF.Min(MathF.Max(from, till), (r.B - r.A).Length()) - MathF.Max(MathF.Min(from, till), 0f) > 1e-3f;
+    }
+
+    /// <summary>
+    /// A rim's frame section as it fits its glass (<paramref name="about"/>: the rims of its block; <paramref name="over"/>: those of other faces
+    /// along its own edge). Where another frame comes from the other way the two meet halfway: the one round the edge on the plane between the two
+    /// faces, the one on the far side of a thin pane at half its depth, the one along the other side of a narrow face at half its width; a side
+    /// such a cut makes is never drawn. Where the glass ends with no frame there, the frame is cut off at it, and that side shows.
+    /// </summary>
+    static SectionPoint[] Fitted(Rim r, IEnumerable<Rim> about, List<Rim> over)
     {
         SectionPoint[] section = Sections[(int)r.Of.Frame].Points;
         NVec at = (r.A + r.B) * 0.5f - r.Of.Cell.ToVector3(), n = r.Of.N;
+        // The planes its frame stays behind, as how far in (A) and back (B) along them comes to at most C; whether the side one makes shows.
+        var limits = new List<(float A, float B, float C, bool Shows)>();
+        foreach (Rim o in over)
+        {
+            float x = NVec.Dot(o.In, r.In), y = -NVec.Dot(o.In, n);
+            if (y < 1e-3f) continue;
+            float half = MathF.Atan2(y, x) * 0.5f;
+            limits.Add((-MathF.Sin(half), MathF.Cos(half), 0f, false));
+        }
         foreach (var (pn, pd) in r.Of.Planes)
         {
             float a = NVec.Dot(pn, r.In), b = -NVec.Dot(pn, n), c = pd - NVec.Dot(pn, at);
-            if (b > 0.999f) c *= 0.5f;
+            bool met = b > 0.999f && about.Any(o => NVec.Dot(o.Of.N, n) < -0.999f && Beside(r, o, c * -n))
+                || a > 0.999f && about.Any(o => NVec.Dot(o.In, r.In) < -0.999f && NVec.Dot(o.Of.N, n) > 0.999f && Beside(r, o, c * r.In));
+            limits.Add((a, b, met ? c * 0.5f : c, !met));
+        }
+        foreach (var (a, b, c, shows) in limits)
+        {
             if (section.All(q => a * q.P.X + b * q.P.Y <= c + 1e-4f)) continue;
+            NVec2 off = shows && a * a + b * b > 1e-4f ? NVec2.Normalize(new NVec2(a, -b)) : default;
             var cut = new List<SectionPoint>();
             for (int i = 0; i < section.Length; i++)
             {
@@ -381,7 +498,7 @@ public static partial class ChunkMesher
                 if (dp < -1e-5f && dq < -1e-5f) continue;
                 float t = dp / (dp - dq);
                 var on = new SectionPoint(NVec2.Lerp(p.P, q.P, t), p.Drawn, NVec2.Lerp(p.N0, p.N1, t), p.N1);
-                if (dp >= -1e-5f) { cut.Add(p with { N1 = on.N0 }); cut.Add(new(on.P, false, default, default)); }
+                if (dp >= -1e-5f) { cut.Add(p with { N1 = on.N0 }); cut.Add(new(on.P, shows, off, off)); }
                 else cut.Add(on);
             }
             section = cut.ToArray();
@@ -394,27 +511,98 @@ public static partial class ChunkMesher
     static bool Inside(NVec p, Pane of) => of != null && of.Planes.All(q => NVec.Dot(q.N, p - of.Cell.ToVector3()) <= q.D + 1e-4f);
 
     /// <summary>
-    /// A side of a frame cut to the glass it frames, so none of it stands out of its block where the glass thins (a slope's toe); but it
-    /// runs on into the glass its rim goes on to. Null when nothing of it is left.
+    /// A length of frame cut to the glass it frames, so none of it stands out of its block where the glass thins (a slope's toe); but it
+    /// runs on into the glass its rim goes on to, as far as that glass goes. What is left is closed again where it was cut.
     /// </summary>
-    static NVec[] Within(NVec[] side, Pane own, Pane past, Pane beyond)
+    static List<FrameSide> Within(List<FrameSide> solid, Pane own, Pane past, Pane beyond)
     {
         const float Eps = 1e-4f;
         NVec at = own.Cell.ToVector3();
+        var on = new List<FrameSide>();
         foreach (var (n, d) in own.Planes)
         {
-            if (side.All(p => NVec.Dot(n, p - at) <= d + Eps || Inside(p, past) || Inside(p, beyond))) continue;
-            side = Half(side, at + n * d, -n);
-            if (side == null) return null;
+            if (solid.All(s => s.P.All(p => NVec.Dot(n, p - at) <= d + Eps || Inside(p, past) || Inside(p, beyond)))) continue;
+            foreach (Pane host in past == beyond ? new[] { past } : new[] { past, beyond })
+            {
+                if (host == null || host.Cell == own.Cell && ReferenceEquals(host.Planes, own.Planes)) continue;
+                List<FrameSide> over = Sliced(solid, at + n * d, -n);
+                foreach (var (m, e) in host.Planes) over = Sliced(over, host.Cell.ToVector3() + m * e, m);
+                on.AddRange(over);
+            }
+            solid = Sliced(solid, at + n * d, n);
         }
-        return side;
+        solid.AddRange(on);
+        return solid;
     }
 
-    /// <summary>A frame's section at one end of its rim, mitred to the rim that goes on from there: on the same face if one does, else over the fold.</summary>
-    static NVec[] End(Rim r, NVec at, NVec other, SectionPoint[] section, List<Rim> here, out Pane on)
+    /// <summary>A solid's part behind a plane, closed where the plane cuts it.</summary>
+    static List<FrameSide> Sliced(List<FrameSide> solid, NVec on, NVec n)
     {
-        float length = (other - at).Length();
-        NVec t = (other - at) / length, m = t;
+        const float Eps = 1e-4f;
+        if (solid.All(s => s.P.All(p => NVec.Dot(p - on, n) <= Eps))) return solid;
+        var left = new List<FrameSide>();
+        var edge = new List<NVec>();
+        foreach (FrameSide s in solid)
+        {
+            var kept = new List<NVec>();
+            for (int i = 0; i < s.P.Length; i++)
+            {
+                NVec q = s.P[i], r = s.P[(i + 1) % s.P.Length];
+                float dq = NVec.Dot(q - on, n), dr = NVec.Dot(r - on, n);
+                if (dq <= Eps) kept.Add(q);
+                if (dq > Eps && dr < -Eps || dq < -Eps && dr > Eps) kept.Add(q + (r - q) * (dq / (dq - dr)));
+            }
+            if (kept.Count == 0) continue;
+            edge.AddRange(kept.Where(p => MathF.Abs(NVec.Dot(p - on, n)) <= Eps));
+            if (kept.Count >= 3 && Area(kept.ToArray()).LengthSquared() > 1e-12f) left.Add(s with { P = kept.ToArray() });
+        }
+        if (left.All(s => s.P.All(p => MathF.Abs(NVec.Dot(p - on, n)) <= Eps))) return new();
+        // The outline of all that lies in the plane, in order round it.
+        NVec u = NVec.Normalize(NVec.Cross(n, MathF.Abs(n.Y) < 0.9f ? NVec.UnitY : NVec.UnitX)), v = NVec.Cross(n, u);
+        List<NVec> flat = edge.OrderBy(p => NVec.Dot(p, u)).ThenBy(p => NVec.Dot(p, v)).ToList();
+        float Turn(NVec o, NVec p, NVec q) => NVec.Dot(p - o, u) * NVec.Dot(q - o, v) - NVec.Dot(p - o, v) * NVec.Dot(q - o, u);
+        var round = new List<NVec>();
+        foreach (bool back in new[] { false, true })
+        {
+            int first = round.Count;
+            foreach (NVec p in back ? Enumerable.Reverse(flat) : flat)
+            {
+                while (round.Count >= first + 2 && Turn(round[^2], round[^1], p) <= 1e-9f) round.RemoveAt(round.Count - 1);
+                round.Add(p);
+            }
+            if (round.Count > 0) round.RemoveAt(round.Count - 1);
+        }
+        if (round.Count >= 3 && Area(round.ToArray()).LengthSquared() > 1e-12f) left.Add(new(round.ToArray(), -1, n, true, false));
+        return left;
+    }
+
+    /// <summary>
+    /// A frame's section at both ends of its rim, each mitred to the rim that goes on from there. Where the two mitres of a short rim meet before
+    /// its frame is as wide as it goes, the rest of it comes to a line there, and the frames either side of it meet each other.
+    /// </summary>
+    static (NVec[] A, NVec[] B) Ends(Rim r, SectionPoint[] section, Dictionary<(int, int, int), List<Rim>> ends, out Pane past, out Pane beyond)
+    {
+        NVec t = r.B - r.A;
+        float length = t.Length();
+        t /= length;
+        NVec2 a = Mitre(r, r.A, t, ends[Key(r.A)], out past), b = Mitre(r, r.B, -t, ends[Key(r.B)], out beyond);
+        var from = new NVec[section.Length];
+        var to = new NVec[section.Length];
+        for (int k = 0; k < section.Length; k++)
+        {
+            NVec2 q = section[k].P;
+            float i = MathF.Max(NVec2.Dot(a, q), -0.35f), j = MathF.Max(NVec2.Dot(b, q), -0.35f);
+            if (i + j > length) (i, j) = i > 0f && j > 0f ? (length * i / (i + j), length * j / (i + j)) : i > 0f ? (length - j, j) : (i, length - i);
+            NVec o = r.In * q.X - r.Of.N * q.Y;
+            (from[k], to[k]) = (r.A + o + t * i, r.B + o - t * j);
+        }
+        return (from, to);
+    }
+
+    /// <summary>How much further along its rim a frame's end lies for each metre in and back, mitred to the rim that goes on from there: on the same face if one does, else over the fold.</summary>
+    static NVec2 Mitre(Rim r, NVec at, NVec t, List<Rim> here, out Pane on)
+    {
+        NVec m = t;
         Rim next = null;
         foreach (Rim o in here)
             if (o != r && o.Of.Frame == r.Of.Frame && (next == null || Better(o, next))) next = o;
@@ -426,11 +614,6 @@ public static partial class ChunkMesher
         }
         on = next?.Of;
         float mt = NVec.Dot(m, t);
-        return section.Select(q =>
-        {
-            NVec o = r.In * q.P.X - r.Of.N * q.P.Y;
-            float along = MathF.Abs(mt) < 1e-3f ? 0f : -NVec.Dot(m, o) / mt;
-            return at + o + t * Math.Clamp(along, -0.35f, length * 0.5f);
-        }).ToArray();
+        return MathF.Abs(mt) < 1e-3f ? NVec2.Zero : new NVec2(-NVec.Dot(m, r.In), NVec.Dot(m, r.Of.N)) / mt;
     }
 }

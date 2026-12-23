@@ -81,6 +81,70 @@ public partial class BuildTest
         Check(bad.Count == 0 && looked > 0, $"every direction in every block's mesh is a number and one long ({looked} in {meshes} meshes; {bad.Count} meshes with others: {string.Join(", ", bad.Take(5))})");
     }
 
+    /// <summary>
+    /// No gap in any window's frame: whichever way it is looked at, what is seen of the frame first is the outside of it, never through a hole
+    /// in it to the back of a side beyond. Every shape in every frame, alone, two side by side and four in a square.
+    /// </summary>
+    void TestFramesClose()
+    {
+        const int Rays = 500;
+        float _near = 0f;
+        Vector3 _facing = default;
+        var open = new Dictionary<string, int>();
+        long looked = 0;
+        var roll = new Random(5);
+        float Roll(float to) => (float)(roll.NextDouble() * 2 - 1) * to;
+        foreach (ShapeDef shape in _cat.Shapes)
+            foreach (WindowFrame frame in Frames)
+                foreach (var (what, wide, high) in new[] { ("alone", 1, 1), ("two", 2, 1), ("four", 2, 2) })
+                {
+                    var s = new Structure(_cat);
+                    for (int x = 0; x < wide; x++) for (int y = 0; y < high; y++) s.Set(new Int3(x + 4, y + 4, 4), Window(s, frame, shape.Id));
+                    var metal = Faces(ChunkMesher.Build(s, Int3.Zero, colliders: false).Opaque).Select(f => (f.A, U: f.B - f.A, V: f.C - f.A)).ToArray();
+                    if (metal.Length == 0) continue;
+                    // Is the first of the frame along this line its back?
+                    bool Behind(Vector3 from, Vector3 dir)
+                    {
+                        float near = float.MaxValue;
+                        bool back = false;
+                        Vector3 facing = default;
+                        foreach (var (a, u, v) in metal)
+                        {
+                            Vector3 h = dir.Cross(v), w = from - a;
+                            float det = u.Dot(h);
+                            if (Mathf.Abs(det) < 1e-9f) continue;
+                            float i = w.Dot(h) / det;
+                            if (i < 0f || i > 1f) continue;
+                            Vector3 q = w.Cross(u);
+                            float j = dir.Dot(q) / det, at = v.Dot(q) / det;
+                            if (j < 0f || i + j > 1f || at <= 0f || at >= near) continue;
+                            (near, back, facing) = (at, det > 0f, v.Cross(u).Normalized()); // (Godot's fronts are clockwise)
+                        }
+                        (_near, _facing) = (near, facing);
+                        return back;
+                    }
+                    for (int n = 0; n < Rays; n++)
+                    {
+                        var (a, u, v) = metal[roll.Next(metal.Length)];
+                        float i = (float)roll.NextDouble(), j = (float)roll.NextDouble() * (1f - i);
+                        Vector3 to = a + u * i + v * j, dir = new Vector3(Roll(1f), Roll(1f), Roll(1f)).Normalized(), from = to - dir * 4f;
+                        looked++;
+                        if (!Behind(from, dir)) continue;
+                        // (A line may slip between two sides that touch: a gap is half a millimetre wide at the least.)
+                        Vector3 side = dir.Cross(Mathf.Abs(dir.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized() * 0.00025f, up = side.Cross(dir);
+                        if (Behind(from + side, dir) && Behind(from - side, dir) && Behind(from + up, dir) && Behind(from - up, dir))
+                        {
+                            string key = $"{shape.Id} {frame} {what}";
+                            open[key] = open.GetValueOrDefault(key) + 1;
+                            Behind(from, dir);
+                            if (_only != null && open[key] <= 6) GD.Print($"  GAP {key}: at {(from + dir * _near) / s.Grid.CellSize - Vector3.One * 4f:F3} looking {dir:F2}, the back of a side facing {_facing:F2}");
+                        }
+                    }
+                }
+        GD.Print($"  (window frames: {looked} looks; gaps by shape: {string.Join(", ", open.GroupBy(o => o.Key.Split(' ')[0]).Select(g => $"{g.Key} {g.Sum(o => o.Value)}"))})");
+        Check(open.Count == 0 && looked > 0, $"no window's frame has a gap to see through, in any shape and style, alone or beside others ({looked} looks, {open.Values.Sum()} through one; {open.Count} with one: {string.Join(", ", open.OrderByDescending(o => o.Value).Take(12).Select(o => $"{o.Key} {o.Value}"))})");
+    }
+
     void TestWindows()
     {
         // Every shape, every way round, in every frame: glass drawn, and it and its frame inside its own cell.
