@@ -221,7 +221,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | Weight was guessed three times (1,730 t, 2,933 t, then 2,990 to 3,530 t) before each block was given its real plating, which came to over 3,600 t empty | Settle the plating early, and weigh block by block before judging lift |
 | Lift passed empty but fell short with full holds, so it couldn't hover on a 2.2 g world; two lift thrusters added (owner) | Check lift, power and hover empty, with craft aboard, and with every hold full |
 | Braking was about an eighth of forward thrust: nearly 4 km to stop in space on its thrusters alone, 2.5 km with flight assist's floor. Left as it is, since the outline was settled and no bigger thruster fitted | Leave room in the bow for braking thrusters before the outline is shown |
-| Lift sat over 4 m ahead of the centre of mass | Weigh again after every change to plating, cargo or devices, and check the gyros can hold what's left |
+| The ship's lift was measured against its centre of mass and reported as a fault, though thrust acts through the centre of mass wherever the thrusters sit (DESIGN.md "Turning"; owner, 23 Dec: "The ship DOESN'T have balance, why do you keep referencing a mechanic we don't use") | Never check or report a ship's balance; weigh it only for lift, power, braking and turn rate |
 | Thrusters stood exposed (owner, on the four-stall ship) | At least 1 m of blocks round each, only the nozzle open |
 | **Guns and turrets** | |
 | Fixed guns set back in the hull could be blocked by it | A clear line, with spread and 1 m round it (section 5) |
