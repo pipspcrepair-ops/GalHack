@@ -34,7 +34,7 @@ public partial class PlaceOnLegsTest : FocusScene
     Game.Game _game;
     SurfaceZone Zone => _game.Zone;
 
-    sealed record Stood(float Over, List<float> Gaps, float Belly);
+    sealed record Stood(float Over, List<float> Gaps, float Belly, Vector3 Lowest);
 
     protected override IEnumerable<int> Scenario()
     {
@@ -95,6 +95,9 @@ public partial class PlaceOnLegsTest : FocusScene
                     float aside = new Vector2(v.Body.Position.X - put.X, v.Body.Position.Z - put.Z).Length();
                     bool still = v.Controller?.Frozen == true;
                     GD.Print($"    (flown up and landed {aside:F1} m aside: {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees; it met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
+                    if (after.Belly < -Sunk) GD.Print($"    (its hull's deepest: {Under(after.Lowest, v)}; as placed, there: {s.Belly:F2} at {s.Lowest:F1})");
+                    var bare = v.Structure.Cells().Select(c => v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c.pos)).ToGodot()).Where(p => !Zone.Streamer.CollidesAt(p)).ToList();
+                    GD.Print($"    ({bare.Count} of its {v.Structure.Count} blocks stand over ground that has no collision{(bare.Count == 0 ? "" : $", the nearest {bare.Min(p => new Vector2(p.X - v.Body.Position.X, p.Z - v.Body.Position.Z).Length()):F0} m from its origin")})");
                     flown++;
                     if (!still || Hangs(after) || after.Belly < -Sunk || MathF.Abs(after.Over - s.Over) > Apart || harm > 1e-5f)
                         landed.Add($"{which}: as placed {Said(s)}; landed {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees, having met {(met.Count == 0 ? "nothing" : string.Join("; ", met))}");
@@ -126,17 +129,29 @@ public partial class PlaceOnLegsTest : FocusScene
     Stood Look(Vessel v)
     {
         float Over(N3 local) { Vector3 p = v.Body.ToParent(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
+        Vector3 lowest = default;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
         var gaps = legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
         float cell = v.Structure.Grid.CellSize, belly = float.PositiveInfinity;
         foreach (var column in v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)))
         {
             N3 under = StructureBridge.CellCenter(v.Structure, column.MinBy(p => p.Y)) - N3.UnitY * (cell * 0.5f);
-            for (int k = 0; k < 4; k++) belly = MathF.Min(belly, Over(under + new N3((k & 1) - 0.5f, 0f, (k >> 1) - 0.5f) * (cell * 0.98f)));
+            for (int k = 0; k < 4; k++)
+            {
+                N3 corner = under + new N3((k & 1) - 0.5f, 0f, (k >> 1) - 0.5f) * (cell * 0.98f);
+                if (Over(corner) is var o && o < belly) (belly, lowest) = (o, v.Body.ToParent(corner).ToGodot());
+            }
         }
         N3 at = v.Body.Position;
         float ground = legs.Length > 0 ? legs.Average(l => v.Body.ToParent(l.Hip).ToGodot() is var p ? Zone.Grounds.Top(p.X, p.Z) : 0f) : Zone.Grounds.Top(at.X, at.Z);
-        return new Stood(at.Y - ground, gaps, belly);
+        return new Stood(at.Y - ground, gaps, belly, lowest);
+    }
+
+    /// <summary>What is under a point of a hull that stands in the ground: the ground's own shape there, and what collides from 6 m over it down.</summary>
+    string Under(Vector3 p, Vessel v)
+    {
+        var hit = Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(p with { Y = Zone.Grounds.Top(p.X, p.Z) + 6f }, p + Vector3.Down * 10f, GalHack.Physics.Engine.Mask.Rest.Bits));
+        return $"{p:F1}, the ground's top there {Zone.Grounds.Top(p.X, p.Z):F2}, natural {Zone.Grounds.NaturalAt(p.X, p.Z).Y:F2}, solid just under its top {Zone.Grounds.Solid(p with { Y = Zone.Grounds.Top(p.X, p.Z) - 0.1f })}; the first that collides {(hit.Count == 0 ? "nothing" : $"{hit["position"].AsVector3().Y:F2}, {(hit["collider"].AsGodotObject() as Node)?.GetPath()}")}; {_game.Survivor.WorldFeet.DistanceTo(p):F0} m from the sleeper, {new Vector2(p.X - v.Body.Position.X, p.Z - v.Body.Position.Z).Length():F0} m from the point collision streams round, and the ground collides there: {Zone.Streamer.CollidesAt(p)}";
     }
 
     Slice.Construction.WholePlacement _job;
