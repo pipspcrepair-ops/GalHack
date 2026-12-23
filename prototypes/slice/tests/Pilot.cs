@@ -31,8 +31,8 @@ public sealed class Pilot
 
     Controls C => _game.Controls;
 
-    /// <summary>The largest turn rate the stick asks for, degrees a second (its mass band caps it).</summary>
-    static float MaxTurn(Vessel v, Game.Game game) => MathF.Max(10f, v.Stats?.TurnRate ?? 60f);
+    /// <summary>The share of its full turn rate the stick asks for with this many degrees left: what its gyros can still stop in time, as an autopilot does.</summary>
+    static float Ask(Vessel v, float off) => v.Stats is { } s ? Mathf.RadToDeg(s.Toward(Mathf.DegToRad(off), 1f / 0.45f)) / MathF.Max(1f, s.TurnRate) : off / 27f;
 
     /// <summary>Moves the mouse so the stick sits at a place next tick (x yaws right, y pitches down).</summary>
     void Stick(Vector2 wanted)
@@ -118,8 +118,7 @@ public sealed class Pilot
         Vector3 d = MathX.Unrotate(q, direction.Normalized().ToNumerics()).ToGodot();
         float yaw = Mathf.RadToDeg(MathF.Atan2(d.X, -d.Z));
         float pitch = Mathf.RadToDeg(MathF.Atan2(d.Y, new Vector2(d.X, d.Z).Length()));
-        float rate = MaxTurn(v, _game), lead = 0.45f;
-        Stick(new Vector2(yaw / (rate * lead), -pitch / (rate * lead)));
+        Stick(new Vector2(Ask(v, yaw), -Ask(v, pitch)));
         float roll = 0f;
         if (up is Vector3 u)
         {

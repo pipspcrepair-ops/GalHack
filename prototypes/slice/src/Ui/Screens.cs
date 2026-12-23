@@ -122,7 +122,7 @@ public partial class CockpitConsole : Node3D
             }
             Row("ACCEL F / B", $"{st.Accel(Direction.Forward):F1} / {st.Accel(Direction.Back):F1} m/s²", C.Text);
             Row("ACCEL UP / SIDE", $"{st.Accel(Direction.Up):F1} / {st.Accel(Direction.Right):F1} m/s²", C.Text);
-            Row("TURN", $"{st.TurnRate:F0} °/s", C.Text);
+            Row("TURN", st.TurnText, C.Text);
             Row("TOP SPEED", $"{Vessel.Flight.Top:F0} m/s", C.Text);
             Row("LIFT MARGIN", $"{st.LiftMargin:+0;-0} kN · {st.SpareLift:F1} t SPARE", st.CanLiftOff ? C.Good : C.Danger);
             Row("MASS", $"{st.Mass:F2} t", C.Text);
