@@ -87,12 +87,12 @@ public partial class TurretTest : Node
     }
 
     /// <summary>The turret's anchor: on top of a two-block mast amidships, so it sees all round over its deck.</summary>
-    static readonly Int3 Gun = new(0, 3, 0);
+    internal static readonly Int3 Gun = new(0, 3, 0);
 
     /// <summary>A command chair on the deck, beside the mast (F40's gunner).</summary>
     static readonly Int3 Chair = new(-1, 1, -1);
 
-    static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
+    internal static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
     {
         var s = new Structure(cat) { Name = "Turret deck", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));

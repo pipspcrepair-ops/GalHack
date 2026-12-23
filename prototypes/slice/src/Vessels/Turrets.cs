@@ -65,7 +65,17 @@ public sealed class Turrets
     /// <summary>Its turrets' spread, a stream of their own.</summary>
     public Rng Spread { get; } = Rng.For(0, "turrets");
 
-    public Turrets(Vessel v) => _v = v;
+    /// <summary>What of ours stands in its turrets' cones of fire.</summary>
+    public FireCone Cone { get; }
+    /// <summary>Ticks a turret with a target, on it and its line clear, held its fire for a block of ours: nearer than its target or beside it, or behind it (tests).</summary>
+    public int HeldBefore { get; private set; }
+    public int HeldBehind { get; private set; }
+    /// <summary>And ticks it held because that wasn't worked out yet (tests).</summary>
+    public int HeldUnknown { get; private set; }
+    /// <summary>Ticks a turret held or fired with a target it was on, its line clear (tests: what the two above are a share of).</summary>
+    public int Ready { get; private set; }
+
+    public Turrets(Vessel v) => (_v, Cone) = (v, new FireCone(v));
 
     /// <summary>
     /// Each kind of turret made and looked along once on a hull no one sees, while the game is still loading: the first look of all costs
@@ -136,6 +146,7 @@ public sealed class Turrets
         Structure s = _v.Structure;
         List();
         _straying.Left = Lines;
+        Cone.Begin(dt);
         bool listed = false;
         _first = _turrets.Count > 0 ? (_first + 1) % _turrets.Count : 0; // (each first in its turn, so none waits on the others for its looks)
         for (int k = 0; k < _turrets.Count; k++)
@@ -163,12 +174,23 @@ public sealed class Turrets
                 if (!listed) { List(arms); listed = true; }
                 g.LookIn = Look(g, at, b, aim, def, from, arms) ? LookEvery : 0f;
             }
-            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && Strays(at, b, def) == false;
+            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && Strays(at, b, def) == false && !Ours(g, at, def, from, arms);
             // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
             if (held) g.Rest = def.Reload + 1f;
             else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
             _v.Bar.Shoot(at, null, arms, dt, held, held, from + g.Onto); // (pressed too: an empty gun loads on a pull)
         }
+    }
+
+    /// <summary>Is a block of ours in its cone of fire (or may be, not yet worked out)? Counted, for what it costs a fight.</summary>
+    bool Ours(Gunner g, Int3 at, WeaponDef def, Vector3 from, ArmsHost arms)
+    {
+        Ready++;
+        bool? shut = Cone.Shut(at, def, from, g.Onto, arms, out float far);
+        if (shut == true && far > from.DistanceTo(g.At)) HeldBehind++;
+        else if (shut == true) HeldBefore++;
+        else if (shut == null) HeldUnknown++;
+        return shut != false;
     }
 
     // ---- Whom ------------------------------------------------------------------------------------
@@ -220,7 +242,7 @@ public sealed class Turrets
                 g.Target = was != null && Stands(was, arms, out _) ? was : null;
                 return false;
             }
-            if (points == false || !Clear(who, at, def, from, mark, arms)) continue;
+            if (points == false || !Clear(who, at, def, from, mark, arms) || Cone.Shut(at, def, from, mark - from, arms, out _) == true) continue;
             g.Target = who;
             if (who != was) (g.Moving, g.Round) = (false, false);
             return true;

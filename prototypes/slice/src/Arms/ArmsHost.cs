@@ -591,6 +591,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         return true;
     }
 
+    /// <summary>The first solid thing a shot of a structure's gun would meet this way: a structure (its own passed by), a place, a tree or the ground.</summary>
+    public bool Stops(Vector3 from, Vector3 dir, float len, Vessel own, out ShotHit hit)
+    {
+        hit = default;
+        return SolidHit(from, dir, len, 0, ref hit, 0, own);
+    }
+
     /// <summary>What stands between two points, said in words (tests: why a flame or an arc didn't reach).</summary>
     public string Probe(Vector3 a, Vector3 b)
     {
