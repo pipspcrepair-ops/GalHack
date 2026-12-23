@@ -376,7 +376,7 @@ These came up while planning the grid. Where they conflict with anything above, 
 - **Harvester module:** mulches whatever you drive it into (trees, creatures, people) into a bloody mist. The drops go into the cargo pool, and a person gives a little biomass along with their gear.
 - **Drills:** (superseded 12 Dec: T1 a 3×3×4 conical mechanical drill, T2 2×2×4 and T3 3×3×5 mining lasers; docs/device-sizes-table.md) T1 mechanical (1×6×1, short range), T2 laser turret (a small version of Empyrion's capital drill turret), T3 laser turret. There's no separate capital-ship drill turret. Costs are rebalanced from Empyrion's.
 - **Blueprint gun** replaces the blueprint factory. Point it where the blueprint goes, pick the storage near the core to draw from, and manage the build with the gun. If you're short of plates, it builds bare base blocks and you plate them later.
-- **Food:** the replicator makes food from biomass only. Better, longer-lasting or more filling food comes from unlocks. No grow plots, no food recipes.
+- **Food:** (superseded 23 Dec: each replicator food is a recipe, and a meat meal has meat on its bill; DESIGN.md 8) the replicator makes food from biomass only. Better, longer-lasting or more filling food comes from unlocks. No grow plots, no food recipes.
 
 **Weapons.** Use [docs/weapon-ideas.md](weapon-ideas.md). Its mounts become sizes:
 - hand: a hand-held item
