@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// nothing of the game that older ones hadn't). Windowed, on a quiet machine:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ShipPerf.tscn -Window -Extra --ship=FRIGATE.gbp,--seed=N,--type=KIND
 /// Timed, each by day and by night: a small craft with one lamp; the blueprint --ship from the end of its bay (--eye=x,y,z>x,y,z in its cells), at a run down it, and
-/// from off its bow, all of it and its spotlights in view; and a base of 126 rooms with a lamp in each; all three the same ways. --settings=PATH
+/// from off its bow, all of it and its spotlights in view; the same with its hall's lamps at the brightest step the build has; and a base of 126 rooms with a lamp in each; all the same ways. --settings=PATH
 /// plays by the owner's settings, --minspec=1 on the 4-core stand-in (<see cref="MinSpec"/>), --shots=DIR keeps a picture of each. It
 /// judges nothing: numbers to compare.
 /// </summary>
@@ -181,17 +181,25 @@ public partial class ShipPerf : Node
         }
         else Fail("set-up: no --ship=FILE.gbp to time");
         string[] eye = _args.GetValueOrDefault("eye", "-20,3,-15.5>19,3.5,-15.5").Split('>');
-        foreach (var (name, s) in new[] { ("a small craft with one lamp", Small(cat)), ("the ship", ship), ("a base of 126 lit rooms", Base(cat)) })
+        foreach (var (name, s) in new[] { ("a small craft with one lamp", Small(cat)), ("the ship", ship), ("the ship with its hall at its brightest", ship == null ? null : Blueprint.Load(System.IO.File.ReadAllText(file), cat, out _)), ("a base of 126 lit rooms", Base(cat)) })
         {
             if (s == null) continue;
             var (lo, hi) = s.Bounds();
             Vessel v = _lit = Vessel.SpawnBase(zone, s, (ground + Vector3.Up * (0.6f - lo.Y)).ToNumerics(), 0.6f);
+            if (name.EndsWith("brightest"))
+            {
+                // Its tall hall's lamps, eight metres clear under them, at the last step this build has.
+                var tall = s.Devices().Where(d => s.TypeOf(d.block).IsLight && Enumerable.Range(1, 8).All(k => !s.Has(d.pos - new Int3(0, k, 0)))).Select(d => d.pos).ToList();
+                foreach (Int3 p in tall) v.StyleLights(p, l => l.WithStep(LightSettings.Levels.Length));
+                GD.Print($"SHIPPERF {tall.Count} lamps of its hall at {(tall.Count == 0 ? 0f : s.LightAt(tall[0]).Level)} times a new one's light");
+                if (tall.Count == 0) Fail("set-up: no lamp over a tall hall");
+            }
             foreach (int x in _drive.UntilSettled(60)) yield return x;
             foreach (int x in _drive.Wait(60)) yield return x;
             Harness.TimeOfDay(zone, noon);
             float wide = Math.Max(hi.X - lo.X, hi.Z - lo.Z);
             var mid = new Vector3((lo.X + hi.X) * 0.5f, (lo.Y + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
-            (Vector3 From, Vector3 To) inside = name == "the ship" ? (Point(eye[0]), Point(eye[1])) : name.StartsWith("a small") ? (new Vector3(0f, 2f, -3f), new Vector3(0f, 1.8f, 4f)) : (new Vector3(-26.5f, 2.2f, -29f), new Vector3(-26.5f, 2f, 28f));
+            (Vector3 From, Vector3 To) inside = name.StartsWith("the ship") ? (Point(eye[0]), Point(eye[1])) : name.StartsWith("a small") ? (new Vector3(0f, 2f, -3f), new Vector3(0f, 1.8f, 4f)) : (new Vector3(-26.5f, 2.2f, -29f), new Vector3(-26.5f, 2f, 28f));
             foreach (bool day in new[] { true, false })
                 foreach (var (where, from, to, run) in new[] { ("inside", inside.From, inside.To, 0f), ("at a run through it", inside.From, inside.To, 0.9f), ("from off its bow, all of it in view", mid + new Vector3(wide * 0.55f, wide * 0.3f, -wide * 1.1f), mid, 0f) })
                 {
