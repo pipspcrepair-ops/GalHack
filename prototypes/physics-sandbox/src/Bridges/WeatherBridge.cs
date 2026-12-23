@@ -115,8 +115,7 @@ public sealed class WeatherBridge : IForceProvider
             get
             {
                 // Players register at their feet; the force module wants the middle of the body.
-                N.Vector3 up = _body.Frame == null ? _body.InParentUp : MathX.Rotate(_body.Frame.InParentRotation, _body.InParentUp);
-                N.Vector3 p = _body.WorldPosition + up * (_body.Kind == BodyKind.Player ? 0.9f : 0f);
+                N.Vector3 p = _body.WorldPosition + _body.WorldUp * (_body.Kind == BodyKind.Player ? 0.9f : 0f);
                 return new GVector3(p.X, p.Y, p.Z);
             }
         }
@@ -131,7 +130,7 @@ public sealed class WeatherBridge : IForceProvider
         {
             get
             {
-                if (_body.Frame != null) return MathX.Rotate(_body.Frame.InParentRotation, _body.InParentVelocity).ToGodot();
+                if (_body.Frame != null) return Riding.DirectionToWorld(_body.Frame, _body.InParentVelocity).ToGodot();
                 if (_body.Kind == BodyKind.Vessel && _body.Motion == GalHack.Physics.Motion.Kinematic
                     && _bridge.Forces.PhaseOf(this) != VortexPhase.Caught && _body.Tossed <= 0f)
                     return GVector3.Zero;
@@ -174,7 +173,7 @@ public sealed class WeatherBridge : IForceProvider
         }
 
         /// <summary>A world push in the axes the body integrates in (its ship's, out on a hull).</summary>
-        N.Vector3 IntoFrame(GVector3 v) => _body.Frame == null ? v.ToNumerics() : MathX.Unrotate(_body.Frame.InParentRotation, v.ToNumerics());
+        N.Vector3 IntoFrame(GVector3 v) => _body.Frame == null ? v.ToNumerics() : Riding.DirectionToLocal(_body.Frame, v.ToNumerics());
     }
 }
 

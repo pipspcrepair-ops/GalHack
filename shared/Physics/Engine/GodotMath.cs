@@ -20,4 +20,11 @@ public static class GodotMath
 
     /// <summary>A body's pose as a Godot transform, in whatever frame its position is in.</summary>
     public static Transform3D TransformOf(Body b) => new(b.InParentRotation.ToBasis(), b.InParentPosition.ToGodot());
+
+    /// <summary>A body's pose in the world as a Godot transform, whatever it is in.</summary>
+    public static Transform3D WorldTransformOf(Body b)
+    {
+        Pose at = b.World;
+        return new(at.Rotation.ToBasis(), at.Position.ToGodot());
+    }
 }

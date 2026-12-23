@@ -197,15 +197,15 @@ public sealed partial class Vessel : ILiftHull
         float cell = Structure.Grid.CellSize;
         // Each block's lever arm is from the hull's middle, which is what it would turn about as it levels.
         var centres = new List<N.Vector3>();
-        foreach (var (p, _) in Structure.Cells()) centres.Add(Body.InParentPoint(StructureBridge.CellCenter(Structure, p)));
+        foreach (var (p, _) in Structure.Cells()) centres.Add(Body.WorldPoint(StructureBridge.CellCenter(Structure, p)));
         N.Vector3 middle = N.Vector3.Zero;
         foreach (N.Vector3 c in centres) middle += c;
         middle /= Math.Max(1, centres.Count);
         var boxes = new List<BlockBox>(centres.Count);
         float lift = rules.Margin * 0.5f;
-        N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
-        foreach (N.Vector3 at in centres) boxes.Add(new BlockBox(at + up, Body.InParentRotation, half, (at - middle).Length()));
-        float tilt = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation), N.Vector3.UnitY);
+        N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
+        foreach (N.Vector3 at in centres) boxes.Add(new BlockBox(at + up, Body.WorldRotation, half, (at - middle).Length()));
+        float tilt = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation), N.Vector3.UnitY);
         // The ground it stands in, through the world's Ground service (none there: nothing to cut).
         return CutFree.Plan(boxes, tilt, rules, c => Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool));
     }

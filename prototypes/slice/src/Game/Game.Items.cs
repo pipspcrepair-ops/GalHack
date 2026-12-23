@@ -112,7 +112,7 @@ public partial class Game
         {
             case UseKind.Loot:
                 var loot = (Lootable)aim.Thing;
-                Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
+                Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.WorldPosition });
                 break;
             case UseKind.Bike:
                 PickUp((HoverBike)aim.Thing);

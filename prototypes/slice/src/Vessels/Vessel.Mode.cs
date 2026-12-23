@@ -232,7 +232,7 @@ public sealed partial class Vessel
     }
 
     TerrainDigging.Terrain.StructureVolume VolumeOf(Int3 cell) =>
-        new(Body.InParentPoint(StructureBridge.CellCenter(Structure, cell)), Body.InParentRotation, new N.Vector3(Structure.Grid.CellSize));
+        new(Body.WorldPoint(StructureBridge.CellCenter(Structure, cell)), Body.WorldRotation, new N.Vector3(Structure.Grid.CellSize));
 
     /// <summary>A block's hold on the ground.</summary>
     public TerrainDigging.Terrain.VolumeKey GroundKey(Int3 cell) => new(Body.Id, cell.X, cell.Y, cell.Z);

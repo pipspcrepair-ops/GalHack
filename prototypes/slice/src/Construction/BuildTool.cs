@@ -458,7 +458,7 @@ public sealed partial class BuildTool
         {
             if (!v.Structure.Has(hit.Cell)) return;
             TargetCell = hit.Cell;
-            N.Vector3 n = MathX.Unrotate(v.Body.InParentRotation, hit.Normal.ToNumerics());
+            N.Vector3 n = MathX.Unrotate(v.Body.WorldRotation, hit.Normal.ToNumerics());
             PlaceCell = TargetCell + Dirs.Closest(n).Vec();
             _aimNormal = n;
             TargetVessel = v;
@@ -536,7 +536,7 @@ public sealed partial class BuildTool
         if (!Zone.Look(_survivor, Slice.Game.Game.UseReach + 1f, Mask.Hulls, out LookHit look) || look.Vessel is not { } w || w.Structure.Core != null)
             return null;
         (wreck, at) = (w, look.Point);
-        N.Vector3 n = MathX.Unrotate(w.Body.InParentRotation, look.Normal.ToNumerics());
+        N.Vector3 n = MathX.Unrotate(w.Body.WorldRotation, look.Normal.ToNumerics());
         N.Vector3 a = N.Vector3.Abs(n);
         Int3 face = a.X >= a.Y && a.X >= a.Z ? new Int3(Math.Sign(n.X), 0, 0) : a.Y >= a.Z ? new Int3(0, Math.Sign(n.Y), 0) : new Int3(0, 0, Math.Sign(n.Z));
         return look.Cell + face;
@@ -596,7 +596,7 @@ public sealed partial class BuildTool
     Transform3D GroundFrame(Vector3 ground, float lift) =>
         new(new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame()), ground + Vector3.Up * lift);
 
-    float YawOfFrame() => _survivor.Body.Frame == null ? 0f : MathX.Heading(_survivor.Body.Frame.InParentRotation);
+    float YawOfFrame() => _survivor.Body.Frame == null ? 0f : MathX.Heading(_survivor.Body.Frame.WorldRotation);
 
     // ---- Blueprints (the projector) ---------------------------------------------------------------
 
@@ -860,7 +860,7 @@ public sealed partial class BuildTool
     void Stand(Vessel v)
     {
         v.Settle();
-        _stoodAt = v.Body.InParentPosition.ToGodot();
+        _stoodAt = v.Body.WorldPosition.ToGodot();
     }
 
     /// <summary>
@@ -870,7 +870,7 @@ public sealed partial class BuildTool
     /// </summary>
     void Changed(Vessel v)
     {
-        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.InParentPosition.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
+        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.WorldPosition.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
         v.ApplyEdits();
         if (stands) Stand(v);
     }
@@ -1048,12 +1048,12 @@ public sealed partial class BuildTool
     bool InSurvivor(Vessel v, Int3 cell)
     {
         N.Vector3 feet = _survivor.Body.WorldPosition;
-        N.Vector3 up = _survivor.Body.Frame == null ? _survivor.Body.InParentUp : MathX.Rotate(_survivor.Body.Frame.InParentRotation, _survivor.Body.InParentUp);
+        N.Vector3 up = _survivor.Body.WorldUp;
         float cellSize = v.Structure.Grid.CellSize, half = cellSize * 0.5f;
         N.Vector3 c = StructureBridge.CellCenter(v.Structure, cell);
         for (float y = 0.2f; y <= Survivor.Height - 0.1f; y += 0.4f)
         {
-            N.Vector3 local = v.Body.InParentToLocal(feet + up * y);
+            N.Vector3 local = v.Body.FromWorld(feet + up * y);
             N.Vector3 d = N.Vector3.Abs(local - c);
             if (d.X < half + Survivor.Radius && d.Z < half + Survivor.Radius && d.Y < half + 0.25f) return true;
         }
@@ -1063,7 +1063,7 @@ public sealed partial class BuildTool
     /// <summary>Would a block at this cell sit mostly in the ground (natural or not)?</summary>
     bool InGround(Vessel v, Int3 cell)
     {
-        N.Vector3 c = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, cell));
+        N.Vector3 c = v.Body.WorldPoint(StructureBridge.CellCenter(v.Structure, cell));
         return Zone.Grounds.Solid(c.ToGodot(), 0.25f);
     }
 

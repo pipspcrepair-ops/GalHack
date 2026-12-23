@@ -281,8 +281,9 @@ public partial class NestTest : FocusScene
         float off = (there ? Of(piece) : piece.Node.GlobalTransform).Origin.DistanceTo(craft.Origin), read = piece.Body.WorldPosition.ToGodot().DistanceTo(craft.Origin);
         Check(there && off < Near && read < Near, $"a piece cut off a craft in a base's cabin is in the base's cabin, where it was (it is in {piece.Body.Frame?.Label ?? "the world"}, {Far(off)} from where it was, {Far(read)} as read)");
         foreach (int x in Play.Drive.Wait(90)) yield return x;
-        Vector3 lies = _deck.Body.Frame == null && there ? Of(_deck).AffineInverse() * piece.Body.WorldPosition.ToGodot() : Vector3.Inf;
-        Check(_zone.Vessels.Contains(piece) && lies.Length() < 20f && lies.Y > 0f, $"it falls on what it was cut from or on the base's deck, not out of the world ({(lies.IsFinite() ? $"{lies.Length():F1} m from the deck's middle, {lies.Y:F1} m over it" : "not in the base's cabin")})");
+        // (Its middle, by its own node: the piece keeps the craft's origin, which goes under the deck as the piece turns over.)
+        Vector3 lies = there ? Of(_deck).AffineInverse() * (Of(piece) * piece.Body.CenterOfMass.ToGodot()) : Vector3.Inf;
+        Check(_zone.Vessels.Contains(piece) && lies.Length() < 20f && lies.Y > 0f, $"it falls on what it was cut from or on the base's deck, not out of the world ({(lies.IsFinite() ? $"its middle {lies.Length():F1} m from the deck's, {lies.Y:F1} m over it" : "not in the base's cabin")})");
     }
 
     /// <summary>The nest out of its world by its handles and back into it, as a crossing takes it: everyone with their body, their binding and what they are in.</summary>

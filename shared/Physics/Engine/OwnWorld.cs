@@ -44,7 +44,19 @@ public partial class OwnWorld : SubViewport
     public bool Stepping => !Parked && (_outer == null || _outer.Stepping);
 
     OwnWorld _outer;
-    readonly List<OwnWorld> _inner = new();
+    readonly List<OwnWorld> _inner = new(), _holding = new();
+
+    /// <summary>The world this one is inside (a cabin's: the space its structure stands in), or null.</summary>
+    public OwnWorld Outer => _outer;
+
+    /// <summary>The worlds inside this one that have worlds inside them: the cabins, here, of structures that hold structures.</summary>
+    public IReadOnlyList<OwnWorld> Holding => _holding;
+
+    /// <summary>A cabin's: its structure's body, in the world outside.</summary>
+    public CollisionObject3D Hull => GetParent<CollisionObject3D>();
+
+    /// <summary>A cabin's: where its own axes are in the zone's world. Told by whoever makes it, as only they know the body it goes with.</summary>
+    public System.Func<Transform3D> InWorld;
 
     /// <summary>Pauses it whole: its space and every inner world's stop stepping, and nothing in it is processed.</summary>
     public void Park()
@@ -74,13 +86,21 @@ public partial class OwnWorld : SubViewport
     public override void _EnterTree()
     {
         _outer = Of(GetParent());
-        _outer?._inner.Add(this);
+        if (_outer != null)
+        {
+            _outer._inner.Add(this);
+            if (_outer._inner.Count == 1) _outer._outer?._holding.Add(_outer);
+        }
         Step();
     }
 
     public override void _ExitTree()
     {
-        _outer?._inner.Remove(this);
+        if (_outer != null)
+        {
+            _outer._inner.Remove(this); // (what is inside leaves the tree first, so the one outside still knows its own)
+            if (_outer._inner.Count == 0) _outer._outer?._holding.Remove(_outer);
+        }
         _outer = null;
     }
 

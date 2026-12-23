@@ -39,7 +39,7 @@ public static class StructureArea
         float cell = v.Structure.Grid.CellSize;
         N.Vector3 lo = StructureBridge.CellCenter(v.Structure, min) - new N.Vector3(cell * 0.5f);
         N.Vector3 hi = StructureBridge.CellCenter(v.Structure, max) + new N.Vector3(cell * 0.5f);
-        N.Vector3 p = v.Body.InParentToLocal(world.ToNumerics());
+        N.Vector3 p = v.Body.FromWorld(world.ToNumerics());
         N.Vector3 d = N.Vector3.Max(N.Vector3.Zero, N.Vector3.Max(lo - p, p - hi));
         return d.Length();
     }

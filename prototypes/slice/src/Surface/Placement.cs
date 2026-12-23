@@ -183,7 +183,7 @@ public sealed class Placement
         {
             N.Vector3 q = p.ToNumerics();
             foreach (Vessel v in _structures)
-                if ((only == null || v == only) && v.Structure.SolidAt(v.Body.InParentToLocal(q) / v.Structure.Grid.CellSize)) return true;
+                if ((only == null || v == only) && v.Structure.SolidAt(v.Body.FromWorld(q) / v.Structure.Grid.CellSize)) return true;
             return only == null && _p.Places(p);
         }
 

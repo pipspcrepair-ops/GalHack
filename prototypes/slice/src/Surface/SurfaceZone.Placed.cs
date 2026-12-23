@@ -52,7 +52,7 @@ public partial class SurfaceZone
     }
 
     /// <summary>A structure's frame in the world (the world's own for none), as its body has it.</summary>
-    static Transform3D Frame(Vessel v) => v == null ? Transform3D.Identity : new Transform3D(v.Body.WorldRotation.ToBasis(), v.Body.WorldPosition.ToGodot());
+    internal static Transform3D Frame(Vessel v) => v == null ? Transform3D.Identity : GodotMath.WorldTransformOf(v.Body);
 
     /// <summary>A thing gone from the world: its collider and what it draws, together.</summary>
     public static void TakeAway(IPlaced thing)

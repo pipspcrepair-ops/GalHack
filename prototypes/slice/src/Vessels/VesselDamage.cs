@@ -69,7 +69,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>A crash, from the world's damage path: it lands where it struck.</summary>
     public float TakeAt(Body body, float raw, N.Vector3 point, N.Vector3 into)
     {
-        _queue.Add(new Pending(raw, 0f, body.InParentToLocal(point) / Cell, MathX.Unrotate(body.InParentRotation, into), default, default, 0f, HitKind.Crash));
+        _queue.Add(new Pending(raw, 0f, body.FromWorld(point) / Cell, MathX.Unrotate(body.WorldRotation, into), default, default, 0f, HitKind.Crash));
         return raw;
     }
 
@@ -82,7 +82,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         int version = S.Version;
         float left = (float)_v.Power.Absorb(bubble, amount);
         _broke |= S.Version != version;
-        if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.InParentToLocal(point));
+        if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.FromWorld(point));
         return left;
     }
 
@@ -100,14 +100,14 @@ public sealed class VesselDamage : ILocatedDamageSink
     public void Shot(Int3 cell, N.Vector3 point, N.Vector3 normal, float amount, DamageType type, bool wear = false)
     {
         if (amount <= 0f) return;
-        _queue.Add(new Pending(0f, amount, _v.Body.InParentToLocal(point) / Cell, -MathX.Unrotate(_v.Body.InParentRotation, normal), cell, type, 0f, wear ? HitKind.Wear : HitKind.Shot));
+        _queue.Add(new Pending(0f, amount, _v.Body.FromWorld(point) / Cell, -MathX.Unrotate(_v.Body.WorldRotation, normal), cell, type, 0f, wear ? HitKind.Wear : HitKind.Shot));
     }
 
     /// <summary>An explosion at a world point, radius in metres, as its world's shield bubbles leave it (<see cref="Shields.Blast"/>): it falls off with distance, as <see cref="Damage.Blast"/> does.</summary>
     public void Blast(N.Vector3 point, float radius, float amount, BlastCover cover, DamageType type = DamageType.Explosive)
     {
         if (amount <= 0f) return;
-        _queue.Add(new Pending(0f, amount, _v.Body.InParentToLocal(point) / Cell, default, default, type, radius / Cell, HitKind.Blast, cover.None ? null : cover));
+        _queue.Add(new Pending(0f, amount, _v.Body.FromWorld(point) / Cell, default, default, type, radius / Cell, HitKind.Blast, cover.None ? null : cover));
     }
 
     /// <summary>Lightning that strikes close enough to a structure hits its blocks, and its force fields, as a small blast.</summary>
@@ -118,7 +118,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         float amount = e.Damage * LightningToBlocks;
         BlastCover cover = _v.Zone.Shields.Lightning(at, e.DamageRadius, amount);
         ForceFields.Blast(_v, at, e.DamageRadius, amount, cover);
-        if (_v.DistanceFromHull(_v.Body.InParentToLocal(at), e.DamageRadius) >= e.DamageRadius) return;
+        if (_v.DistanceFromHull(_v.Body.FromWorld(at), e.DamageRadius) >= e.DamageRadius) return;
         Blast(at, e.DamageRadius, amount, cover, DamageType.Energy);
     }
 
@@ -172,7 +172,7 @@ public sealed class VesselDamage : ILocatedDamageSink
                     harm += report.Dealt - before;
                     break;
                 default:
-                    Damage.BlastInto(S, p.Point, p.Radius, p.Type, p.Hp, report, p.Cover == null ? null : c => p.Cover.Share(_v.Body.InParentPoint(StructureBridge.CellCenter(S, c))));
+                    Damage.BlastInto(S, p.Point, p.Radius, p.Type, p.Hp, report, p.Cover == null ? null : c => p.Cover.Share(_v.Body.WorldPoint(StructureBridge.CellCenter(S, c))));
                     harm += report.Dealt - before;
                     break;
             }

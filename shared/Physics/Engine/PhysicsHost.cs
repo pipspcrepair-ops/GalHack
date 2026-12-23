@@ -8,7 +8,7 @@ namespace GalHack.Physics.Engine;
 /// Steps the shared <see cref="PhysicsWorld"/> inside Godot's physics tick. It runs at physics
 /// priority -10, before anything reads a transform (cameras, art, passengers), and does one
 /// tick in the world's fixed order: sync free bodies, forces, integrate, move kinematic bodies
-/// (hulls, then creatures, then characters), resolve, then hand free bodies their forces for
+/// (hulls, each after the one it is in, then creatures, then characters), resolve, then hand free bodies their forces for
 /// the engine's own step, which follows, and put what each draws where it stands (<see cref="Drawn"/>).
 ///
 /// Add it to the scene, give it a world, and bind each body's node once.
@@ -175,6 +175,7 @@ public partial class PhysicsHost : Node
     public void Step(float dt)
     {
         _watch.Restart();
+        foreach (BodyBinding b in _bindings) _orderDirty |= b.Ordered != b.Body.Frame;
         if (_orderDirty) SortMoveOrder();
         // The world this host's bodies live in, asked through its own queries.
         Query.World = IsInsideTree() ? WorldQuery.Of(this) : null;
@@ -201,7 +202,9 @@ public partial class PhysicsHost : Node
         _bindings.Sort((a, b) => a.Body.Id.CompareTo(b.Body.Id));
         _moveOrder.Clear();
         _moveOrder.AddRange(_bindings);
-        _moveOrder.Sort((a, b) => a.MoveOrder != b.MoveOrder ? a.MoveOrder.CompareTo(b.MoveOrder) : a.Body.Id.CompareTo(b.Body.Id));
+        _moveOrder.Sort((a, b) => a.MoveOrder != b.MoveOrder ? a.MoveOrder.CompareTo(b.MoveOrder)
+            : a.MoveOrder == 0 && a.Body.Depth != b.Body.Depth ? a.Body.Depth.CompareTo(b.Body.Depth) : a.Body.Id.CompareTo(b.Body.Id));
+        foreach (BodyBinding b in _bindings) b.Ordered = b.Body.Frame;
         _orderDirty = false;
     }
 
@@ -209,7 +212,7 @@ public partial class PhysicsHost : Node
     void WakeIn(Region region)
     {
         foreach (BodyBinding b in _bindings)
-            if (region.Contains(b.Body.InParentPosition) || region.Contains(b.Body.InParentCenterOfMass))
+            if (region.Contains(b.Body.WorldPosition) || region.Contains(b.Body.WorldCenterOfMass))
                 b.Wake();
     }
 }

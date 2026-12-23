@@ -281,11 +281,11 @@ public partial class ForceFields : Node3D
         Structure s = v.Structure;
         if (s.Fields.Count == 0) return;
         float cell = s.Grid.CellSize;
-        N.Vector3 local = v.Body.InParentToLocal(at) / cell;
+        N.Vector3 local = v.Body.FromWorld(at) / cell;
         foreach (ForceField f in s.Fields.ToArray())
         {
             float d = f.DistanceTo(local) * cell;
-            if (d < radius) Hit(v, f, amount * (1f - d / radius) * cover.Share(v.Body.InParentPoint((f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * cell)));
+            if (d < radius) Hit(v, f, amount * (1f - d / radius) * cover.Share(v.Body.WorldPoint((f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * cell)));
         }
     }
 
@@ -300,7 +300,7 @@ public partial class ForceFields : Node3D
             Structure s = v.Structure;
             if (s.Fields.Count == 0) continue;
             float cell = s.Grid.CellSize;
-            N.Vector3 o = v.Body.InParentToLocal(from.ToNumerics()), d = MathX.Unrotate(v.Body.InParentRotation, dir.ToNumerics());
+            N.Vector3 o = v.Body.FromWorld(from.ToNumerics()), d = MathX.Unrotate(v.Body.WorldRotation, dir.ToNumerics());
             foreach (ForceField f in s.Fields)
             {
                 float along = Geometry.Get(d, f.Axis);
@@ -312,7 +312,7 @@ public partial class ForceFields : Node3D
                     || MathF.Abs(Geometry.Get(p, f.V) - (f.Min[f.V] + f.Max[f.V]) * 0.5f) > f.Height * 0.5f) continue;
                 distance = t;
                 best = new FieldHit(v, f);
-                normal = MathX.Rotate(v.Body.InParentRotation, Geometry.Set(N.Vector3.Zero, f.Axis, -MathF.Sign(along))).ToGodot();
+                normal = MathX.Rotate(v.Body.WorldRotation, Geometry.Set(N.Vector3.Zero, f.Axis, -MathF.Sign(along))).ToGodot();
             }
         }
         return best;
@@ -331,7 +331,7 @@ public partial class ForceFields : Node3D
             Structure s = v.Structure;
             if (s.Fields.Count == 0 || !IsInstanceValid(v.Node)) continue;
             float size = s.Grid.CellSize;
-            N.Vector3 o = v.Body.InParentToLocal(from.ToNumerics()) / size, d = MathX.Unrotate(v.Body.InParentRotation, dir.ToNumerics());
+            N.Vector3 o = v.Body.FromWorld(from.ToNumerics()) / size, d = MathX.Unrotate(v.Body.WorldRotation, dir.ToNumerics());
             foreach (ForceField f in s.Fields)
                 for (int i = 0; i < 4; i++)
                 {
@@ -343,7 +343,7 @@ public partial class ForceFields : Node3D
                         N.Vector3 a = c.ToVector3() + m.Apply(p.Min), z = c.ToVector3() + m.Apply(p.Max);
                         if (!Slab(o, d, N.Vector3.Min(a, z), N.Vector3.Max(a, z), out float t, out int axis) || t * size >= distance) continue;
                         (vessel, cell, distance) = (v, c, t * size);
-                        normal = MathX.Rotate(v.Body.InParentRotation, Geometry.Set(N.Vector3.Zero, axis, -MathF.Sign(Geometry.Get(d, axis)))).ToGodot();
+                        normal = MathX.Rotate(v.Body.WorldRotation, Geometry.Set(N.Vector3.Zero, axis, -MathF.Sign(Geometry.Get(d, axis)))).ToGodot();
                     }
                 }
         }

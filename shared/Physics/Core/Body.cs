@@ -78,6 +78,9 @@ public sealed class BodySpec
     public Vector3 Velocity;
     public Vector3 AngularVelocity;
 
+    /// <summary>The structure whose cabin world it is put into, the place and speeds above in that structure's axes; null: the zone's world.</summary>
+    public Body Frame;
+
     /// <summary>How much damage it takes to break it. NaN: the rules' toughness for its kind and mass.</summary>
     public float Integrity = float.NaN;
 
@@ -112,6 +115,53 @@ public interface IDamageSink
 public interface ILocatedDamageSink : IDamageSink
 {
     float TakeAt(Body body, float raw, Vector3 point, Vector3 into);
+}
+
+/// <summary>Where something is and how it goes, in one frame's axes: a body in its parent's, or in the world's.</summary>
+public readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Velocity, Vector3 AngularVelocity)
+{
+    /// <summary>A point of its own frame, in the frame this is given in.</summary>
+    public Vector3 Point(Vector3 local) => Position + Vector3.Transform(local, Rotation);
+
+    /// <summary>A point of the frame this is given in, in its own.</summary>
+    public Vector3 Local(Vector3 point) => Vector3.Transform(point - Position, Quaternion.Inverse(Rotation));
+
+    /// <summary>The velocity of a point fixed to it, spin included.</summary>
+    public Vector3 PointVelocity(Vector3 point) => Velocity + Vector3.Cross(AngularVelocity, point - Position);
+
+    /// <summary>The same thing one frame out: this is given in <paramref name="holder"/>'s frame, and comes out in the frame the holder is given in.</summary>
+    public Pose OutOf(in Pose holder)
+    {
+        Vector3 at = holder.Point(Position);
+        return new Pose(at, Quaternion.Normalize(holder.Rotation * Rotation),
+            holder.PointVelocity(at) + Vector3.Transform(Velocity, holder.Rotation), holder.AngularVelocity + Vector3.Transform(AngularVelocity, holder.Rotation));
+    }
+
+    /// <summary>The same thing one frame in: this and <paramref name="holder"/> are given in one frame, and it comes out in the holder's.</summary>
+    public Pose Into(in Pose holder) => new(holder.Local(Position), Quaternion.Normalize(Quaternion.Conjugate(holder.Rotation) * Rotation),
+        MathX.Unrotate(holder.Rotation, Velocity - holder.PointVelocity(Position)), MathX.Unrotate(holder.Rotation, AngularVelocity - holder.AngularVelocity));
+}
+
+/// <summary>
+/// What a body is in, from the structure whose cabin space it lives in out to the one that stands in the zone's world: the one way up the
+/// chain (ARCHITECTURE.md 2, "Cabins nest to any depth"). Everything that asks past the first holder asks here. Nothing is allocated.
+/// </summary>
+public struct Holders
+{
+    Body _next;
+
+    internal Holders(Body first) => (_next, Current) = (first, null);
+
+    public Body Current { get; private set; }
+
+    public readonly Holders GetEnumerator() => this;
+
+    public bool MoveNext()
+    {
+        Current = _next;
+        _next = _next?.Frame;
+        return Current != null;
+    }
 }
 
 /// <summary>
@@ -196,7 +246,7 @@ public sealed class Body
 
     /// <summary>
     /// The body's origin. In the world frame, or in <see cref="Frame"/>'s frame while it rides
-    /// that structure (inside its cabin or out on its hull: both are its cabin world).
+    /// that structure (inside its cabin or out on its hull: both are its cabin world). Where it is in the world: <see cref="WorldPosition"/>.
     /// </summary>
     public Vector3 InParentPosition;
 
@@ -236,9 +286,42 @@ public sealed class Body
 
     /// <summary>
     /// The structure whose cabin world this body rides in (inside, or out on the hull), or null
-    /// for the zone's world. See <see cref="Riding"/>.
+    /// for the zone's world. See <see cref="Riding"/>. That structure may ride in another's: <see cref="Holders"/>.
     /// </summary>
     public Body Frame { get; internal set; }
+
+    /// <summary>Every structure this body is in, the nearest first (none in the zone's world).</summary>
+    public Holders Holders => new(Frame);
+
+    /// <summary>Whether this body is in a structure's cabin world, or in that of anything that is in it, however deep.</summary>
+    public bool IsIn(Body structure)
+    {
+        foreach (Body h in Holders)
+            if (h == structure) return true;
+        return false;
+    }
+
+    /// <summary>How many structures it is in, one in the other: 0 in the zone's world.</summary>
+    public int Depth
+    {
+        get
+        {
+            int n = 0;
+            foreach (Body _ in Holders) n++;
+            return n;
+        }
+    }
+
+    /// <summary>What stands in the zone's world with this body in it: the outermost structure it is in, or itself.</summary>
+    public Body Outermost
+    {
+        get
+        {
+            Body last = this;
+            foreach (Body h in Holders) last = h;
+            return last;
+        }
+    }
 
     /// <summary>
     /// Riding a structure but outside its interior: on the outer hull. Weather reaches it, losing
@@ -321,6 +404,8 @@ public sealed class Body
     }
 
     // ---- Frames -----------------------------------------------------------------------
+    // Two sets, and each reader says which it means. InParent...: as it is kept, in the axes of what holds the body (the zone's world
+    // where nothing does), right for whatever happens inside one space. World... and FromWorld: up the chain, wherever it is simulated.
 
     /// <summary>A point in the body's own frame, in the frame its position is in.</summary>
     public Vector3 InParentPoint(Vector3 local) => InParentPosition + Vector3.Transform(local, InParentRotation);
@@ -331,21 +416,46 @@ public sealed class Body
     /// <summary>The velocity of a point fixed to the body, spin included. Passengers stepping off need this.</summary>
     public Vector3 InParentPointVelocity(Vector3 point) => InParentVelocity + Vector3.Cross(InParentAngularVelocity, point - InParentPosition);
 
-    /// <summary>The body's orientation in the world, wherever it is simulated.</summary>
-    public Quaternion WorldRotation => Frame == null ? InParentRotation : Quaternion.Normalize(Frame.InParentRotation * InParentRotation);
+    /// <summary>Where it is and how it goes, as it is kept: in the axes of what holds it.</summary>
+    public Pose InParent => new(InParentPosition, InParentRotation, InParentVelocity, InParentAngularVelocity);
 
-    /// <summary>Where the body is in the world, wherever it is simulated.</summary>
-    public Vector3 WorldPosition => Frame == null ? InParentPosition : Frame.InParentPoint(InParentPosition);
-
-    /// <summary>The body's velocity relative to the ground, wherever it is simulated.</summary>
-    public Vector3 WorldVelocity
+    /// <summary>Where it is and how it goes in the world, out of each structure it is in.</summary>
+    public Pose World
     {
         get
         {
-            if (Frame != null) return Frame.InParentPointVelocity(WorldPosition) + Vector3.Transform(InParentVelocity, Frame.InParentRotation);
-            return InParentVelocity;
+            Pose p = InParent;
+            foreach (Body h in Holders) p = p.OutOf(h.InParent);
+            return p;
         }
     }
+
+    /// <summary>The body's orientation in the world, wherever it is simulated.</summary>
+    public Quaternion WorldRotation => Frame == null ? InParentRotation : World.Rotation;
+
+    /// <summary>Where the body is in the world, wherever it is simulated.</summary>
+    public Vector3 WorldPosition => Frame == null ? InParentPosition : World.Position;
+
+    /// <summary>The body's velocity relative to the ground, wherever it is simulated.</summary>
+    public Vector3 WorldVelocity => Frame == null ? InParentVelocity : World.Velocity;
+
+    /// <summary>The body's spin in the world, rad/s, wherever it is simulated: its own and that of everything it is in.</summary>
+    public Vector3 WorldAngularVelocity => Frame == null ? InParentAngularVelocity : World.AngularVelocity;
+
+    /// <summary>A walking body's up, in the world.</summary>
+    public Vector3 WorldUp => Frame == null ? InParentUp : MathX.Rotate(Frame.WorldRotation, InParentUp);
+
+    /// <summary>A point in the body's own frame, in the world.</summary>
+    public Vector3 WorldPoint(Vector3 local) => Frame == null ? InParentPoint(local) : World.Point(local);
+
+    /// <summary>A point in the world, in the body's own frame.</summary>
+    public Vector3 FromWorld(Vector3 point) => Frame == null ? InParentToLocal(point) : World.Local(point);
+
+    /// <summary>The velocity in the world of a point fixed to the body, given in the world.</summary>
+    public Vector3 WorldPointVelocity(Vector3 point) => Frame == null ? InParentPointVelocity(point) : World.PointVelocity(point);
+
+    /// <summary>The centre of mass, in the world.</summary>
+    public Vector3 WorldCenterOfMass => Frame == null ? InParentCenterOfMass : Frame.WorldPoint(InParentCenterOfMass);
 
     /// <summary>The centre of mass, in the frame the body's position is in.</summary>
     public Vector3 InParentCenterOfMass => InParentPoint(CenterOfMass);
