@@ -103,7 +103,7 @@ public partial class WindTest : Node
     {
         Calm();
         Vector3 at = Spot(0f, 120f);
-        Me.PlaceOutside((at + new Vector3(0f, 0f, 120f) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in Stand(at + new Vector3(0f, 0f, 120f))) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         Bridge.Calm = false;
         Tornado t = TornadoAt(at - new Vector3(80f, 0f, 0f), TornadoShape.Rope);
@@ -136,21 +136,43 @@ public partial class WindTest : Node
         return Zone.Grounds.NaturalAt(p.X, p.Z);
     }
 
-    /// <summary>Open flat ground near a spot (no woods to break the wind, nothing steep), or the spot itself.</summary>
-    Vector3 OpenSpot(float east, float north)
+    /// <summary>Open flat ground near a spot (no woods to break the wind, nothing steep).</summary>
+    Vector3 OpenSpot(float east, float north, Vector3? clear = null) => OpenNear(Spot(east, north), clear);
+
+    /// <summary>
+    /// The open, flat, dry ground nearest a point, the least wooded there is on a world of woods; <paramref name="clear"/>: well away from what
+    /// stands there. On a world of lava or sea a point picked blind may be neither.
+    /// </summary>
+    Vector3 OpenNear(Vector3 near, Vector3? clear = null)
     {
-        Vector3 best = Spot(east, north);
+        Vector3? best = null;
         float leastWood = float.MaxValue;
         for (int k = 0; k < 2000; k++)
         {
             float a = k * 2.399f, r = MathF.Sqrt(k) * 15f;
-            Vector3 p = Spot(east + MathF.Cos(a) * r, north + MathF.Sin(a) * r);
+            Vector3 p = Zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z - MathF.Sin(a) * r);
+            if (clear is { } c && new Vector2(p.X - c.X, p.Z - c.Z).Length() < Apart) continue;
             Ground g = Sim.GroundAt(p);
             if (g.Water || g.Slope > 0.08f || Regions.Barred(Sim.Data.Regions, g) || _game.Sheltered(p) || _game.Zone.Water.LiquidAt(p.X, p.Z, out _)) continue;
             if (g.Forest < 0.05f && Regions.High(Sim.Data.Regions, g) < 0.05f) return p;
             if (g.Forest < leastWood) (leastWood, best) = (g.Forest, p); // the least wooded there is, on a world of woods
         }
-        return best;
+        if (best is { } wooded) return wooded;
+        Fail($"SET-UP MISS: no flat dry ground within 670 m of {near}");
+        return near;
+    }
+
+    /// <summary>How far the survivor stands from what a part throws about, m: out of the tornado's own reach.</summary>
+    const float Apart = 50f;
+
+    /// <summary>
+    /// Sets the survivor down on the open dry ground nearest a point, alive. Set down in lava they died, a part went on round a dead body, and
+    /// a dead body takes no harm: a landing at 22.8 m/s cost nothing.
+    /// </summary>
+    IEnumerable<int> Stand(Vector3 near, Vector3? clear = null)
+    {
+        if (_game.Suit.Dead) foreach (int x in Revive()) yield return x;
+        Me.PlaceOutside((OpenNear(near, clear) + Vector3.Up * 0.1f).ToNumerics());
     }
 
     void Calm()
@@ -316,7 +338,7 @@ public partial class WindTest : Node
         for (int run = 0; run < 2; run++)
         {
             bool crouch = run == 1;
-            Me.PlaceOutside((at + Vector3.Up * 0.1f).ToNumerics());
+            foreach (int x in Stand(at)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
             Sim.Snap(WeatherKind.Hurricane);
             Bridge.Calm = false;
@@ -354,10 +376,10 @@ public partial class WindTest : Node
         Calm();
         Structure s = Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
         s.Name = "Tossed";
-        Vector3 at = Spot(-120f, 90f);
+        Vector3 at = OpenSpot(-120f, 90f);
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
-        Me.PlaceOutside((Spot(-120f, 30f) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in Stand(Spot(-120f, 30f), at)) yield return x;
         foreach (int x in _drive.Wait(10)) yield return x;
         float hp0 = v.Body.Damage;
         Bridge.Calm = false;
@@ -397,7 +419,7 @@ public partial class WindTest : Node
         Calm();
 
         Structure tank = Zone.Data.Blueprint("tank.gbp");
-        Vector3 tat = Spot(120f, 100f);
+        Vector3 tat = OpenSpot(120f, 100f, Me.WorldFeet);
         Vessel big = Vessel.Spawn(Zone, TestRows.Ours(tank), (tat + Vector3.Up * 4f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         N.Vector3 before = big.Body.WorldPosition;
@@ -435,7 +457,7 @@ public partial class WindTest : Node
             bool jet = run == 1;
             Calm();
             Vector3 at = OpenSpot(-40f + attempt * 60f, 140f + run * 70f);
-            Me.PlaceOutside((at + Vector3.Up * 0.1f).ToNumerics());
+            foreach (int x in Stand(at)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
             FullHealth();
             for (int i = 0; i < 60 * 8 && Bridge.PhaseOf(Me.Body) != VortexPhase.Free; i++) yield return 0; // the last fling's grace has passed
@@ -464,8 +486,8 @@ public partial class WindTest : Node
             }
             foreach (int x in _drive.Wait(10)) yield return x;
             bool wet = Me.Body.Water.Fraction > 0f;
-            GD.Print($"      fling {(jet ? "firing the jetpack" : "doing nothing")}: {peak:F0} m up, came down at {down:F1} m/s, lost {health0 - _game.Suit.Vitals.Health:F0}{(wet ? ", in water: again" : "")}");
-            if (!wet && landed) result[run] = (down, health0 - _game.Suit.Vitals.Health, peak, released);
+            GD.Print($"      fling {(jet ? "firing the jetpack" : "doing nothing")}: {peak:F0} m up, came down at {down:F1} m/s, lost {health0 - _game.Suit.Vitals.Health:F0}{(wet ? ", in water: again" : "")}; every blow of it: {string.Join(", ", _impacts.Where(x => x.Body == Me.Body && x.Damage > 0f).Select(x => $"{x.Speed:F1} m/s along the surface's normal"))}");
+            if (!wet && landed && !_game.Suit.Dead) result[run] = (down, health0 - _game.Suit.Vitals.Health, peak, released);
             _game.Controls.ReleaseAll();
             if (_game.Suit.Dead) foreach (int x in Revive()) yield return x;
             if (result[0].flung && result[1].flung) break;
@@ -501,7 +523,7 @@ public partial class WindTest : Node
             bool weak = run == 1;
             Calm();
             Vector3 at = OpenSpot(60f, 140f + run * 70f);
-            Me.PlaceOutside((at + Vector3.Up * 0.1f).ToNumerics());
+            foreach (int x in Stand(at)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
             FullHealth();
             for (int i = 0; i < 60 * 8 && Bridge.PhaseOf(Me.Body) != VortexPhase.Free; i++) yield return 0;
@@ -556,7 +578,7 @@ public partial class WindTest : Node
     {
         Calm();
         Vector3 at = OpenSpot(-200f, 260f);
-        Me.PlaceOutside((at - new Vector3(0f, 0f, -60f) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in Stand(at + new Vector3(0f, 0f, 60f), at)) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         Structure plan = Zone.Data.Blueprint("rover.gbp");
         Vessel rover = Vessel.Spawn(Zone, TestRows.Ours(plan), (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
@@ -612,7 +634,7 @@ public partial class WindTest : Node
     {
         Calm();
         Vector3 at = OpenSpot(220f, 260f);
-        Me.PlaceOutside((at + new Vector3(0f, 0f, 60f) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in Stand(at + new Vector3(0f, 0f, 60f), at)) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         Structure plan = Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
         plan.Name = "Flyer";
@@ -683,7 +705,7 @@ public partial class WindTest : Node
             if (n > most) (most, stand) = (n, p);
             if (most >= 10) break;
         }
-        Me.PlaceOutside((stand + new Vector3(0f, 0f, 70f) + Vector3.Up * 0.1f).ToNumerics());
+        foreach (int x in Stand(stand + new Vector3(0f, 0f, 70f), stand)) yield return x;
         foreach (int x in _drive.UntilSettled()) yield return x;
         var trees = Zone.Streamer.SolidsNear(stand, 25f).Where(s => s.solid.Fellable).Select(s => s.solid.Id).ToList();
         if (trees.Count == 0)
@@ -729,8 +751,8 @@ public partial class WindTest : Node
             Check(false, "this world has walking creatures of more than one kind to throw");
             yield break;
         }
-        Vector3 at = Spot(0f, 220f);
-        Me.PlaceOutside((Spot(0f, 150f) + Vector3.Up * 0.1f).ToNumerics());
+        Vector3 at = OpenSpot(0f, 220f);
+        foreach (int x in Stand(Spot(0f, 150f), at)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
         // The patch is laid round you again once you are set down far off: wait for it to settle there, or the
         // creatures set down are left behind in the old one as it hands over (and are not followed).
