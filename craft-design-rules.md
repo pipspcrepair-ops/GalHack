@@ -109,7 +109,7 @@ Each craft has a systems sheet. It lists each system, what the craft carries and
 
 1. **Power:** the capacitors' output covers hovering, the strongest push one way, turning, shields recharging, Life Support and weapons firing, all together; the generators cover at least 1.5 times a steady hover at home gravity (16 Dec, root-fix-tasks.md T4.11). A craft with a drive carries the charge of a whole jump. A craft with a shield can fill it from nothing in one go while parked, on a full bank and its generators (17 Dec; for craft we design, never a limit on what a player builds).
 2. **Cargo containers** for fuel and cargo, sized to the role.
-3. **Gyros** enough for the craft's mass and length.
+3. **Gyros** enough for the craft's mass, so it doesn't feel slow to turn (owner, 23 Dec); its length doesn't count.
 4. **Lift:** upward thrust to hover and take off on the heaviest worlds its role should reach. Hovercraft get enough hover plates for their mass.
 5. **Drives by role:** a warp drive where the role travels between planets; a fold drive, with shields, on a capital. All are powered and fuelled.
 6. **Air that holds:** every room meant to hold air is airtight. Every hatch, hangar and cargo opening has an airlock or a force field.
