@@ -276,18 +276,18 @@ public partial class LeftThereTest : FocusScene
             Vessel stood = Vessel.SpawnBase(zone, s, Spot(2).ToNumerics(), 0.7f);
             stood.ClearGround();
             stood.Storage.Add(stood.Power.Rules.Fuels[^1].Id, 30);
-            stood.Storage.AddAll(new Bill().Add("iron-ore", 25).Add(Food, 6, 600));
+            stood.Storage.AddAll(new Bill().Add("iron-ore", 25).Add(Food, 6, 0.3));
             stood.Power.ChargeMJ = stood.Power.CapacityMJ;
             Add(Base, stood.Id, default);
             Add(Cellar, Sunk(zone, Spot(7)).Id, default);
             Add(Bike, 0, zone.Bikes.Place(Spot(3), 1.1f, Slice.Vehicles.BikeModel.Styles[^1].Id).Position.ToNumerics());
         }
-        zone.Loot.Spill(new Bill().Add("stone", 9).Add(Food, 3, 700), Spot(4), Claim.Sleepers, _game.Local);
+        zone.Loot.Spill(new Bill().Add("stone", 9).Add(Food, 3, 0.35), Spot(4), Claim.Sleepers, _game.Local);
         Add(Bag, zone.Loot.All.OrderByDescending(l => l.Position.DistanceTo(Spot(4))).Last().Id, default);
         Device pod = Device.PlaceKit(zone, zone.Data.Items.Item(Device.ClimateItem), Spot(5), 0.9f, Claim.Sleepers);
         pod.Storage.Add(whole.Power.Rules.Fuels[^1].Id, 2);
         Device maker = Device.Place(zone, zone.Data.Items.Machines.Get("survival"), "survival-constructor", Spot(6), 2.1f, Claim.Sleepers);
-        maker.Storage.AddAll(new Bill().Add("iron-ore", 17).Add(Food, 2, 500));
+        maker.Storage.AddAll(new Bill().Add("iron-ore", 17).Add(Food, 2, 0.25));
         Add(Device_, pod.Id, default);
         Add(Device_, maker.Id, default);
         Device worker = Device.Place(zone, zone.Data.Items.Machines.Get("survival"), "survival-constructor", Spot(8), 0.3f, Claim.Sleepers);
@@ -341,7 +341,7 @@ public partial class LeftThereTest : FocusScene
         return v;
     }
 
-    /// <summary>A food that spoils, slowly.</summary>
+    /// <summary>A food that spoils, slowly (its age is the share of its shelf life it has spent).</summary>
     const string Food = "trail-ration";
 
     // ---- As it stands ------------------------------------------------------------------------------
@@ -421,7 +421,7 @@ public partial class LeftThereTest : FocusScene
         {
             bool fuel = z.Data.Items.Item(id).FuelUnits > 0;
             if (now.Holds[id] != count && !(fuel && now.Holds[id] < count && now.Holds[id] >= count * 0.8)) return $"{now.Holds[id]} of its {count} {id}";
-            if (now.Holds.SpentOf(id) < was.Holds.SpentOf(id) - 1) return $"its {id} {now.Holds.SpentOf(id):F0} s old, {was.Holds.SpentOf(id):F0} s when left";
+            if (now.Holds.SpentOf(id) < was.Holds.SpentOf(id) - 0.001) return $"its {id} {now.Holds.SpentOf(id):P1} of the way to spoiling, {was.Holds.SpentOf(id):P1} when left";
         }
         if (now.Holds.Any(i => was.Holds[i.Key] < i.Value)) return $"more in it than was left: {z.Data.Items.Describe(now.Holds, 6)}";
         if (was.Charge > 0 && Math.Abs(now.Charge - was.Charge) > was.Charge * 0.15) return $"its bank at {now.Charge:F1} MJ, {was.Charge:F1} when left";
