@@ -161,7 +161,7 @@ public static class FlightModel
         // Pitch, yaw and roll are the seat's; the spin itself is kept in hull axes.
         target = s.Seat * target;
         limit = (s.Seat * limit).Abs();
-        Vector3 spinUp = limit / Mathf.Max(t.Turning.SpinUpTime, 1e-3f);
+        Vector3 spinUp = limit / Mathf.Max(stats.GatherTime, 1e-3f);
         bool holds = Holds(s, input, stats);
         for (int axis = 0; axis < 3; axis++)
         {
