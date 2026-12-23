@@ -42,8 +42,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>The decorations library its places and wrecks are dressed from, with the looks made for it.</summary>
     public readonly Slice.Places.Decor Decor = new(Slice.Places.Decor.Shared);
 
-    /// <summary>What the ore scanner has counted left in each ore body near (DepositFinder), recounted only once the ground round it is dug.</summary>
-    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, int Left)> OreLeft = new();
+    /// <summary>Whether ore is left in each ore body dug at (DepositFinder), looked for again only once the ground round it is dug again.</summary>
+    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, bool Left)> OreLeft = new();
 
     public override void _Notification(int what)
     {
@@ -367,7 +367,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.PointsOn(this), FocusOf = Focus };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.GroundOn(this), FocusOf = Focus };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D

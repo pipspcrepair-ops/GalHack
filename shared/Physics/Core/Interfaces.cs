@@ -104,6 +104,12 @@ public interface IStuckField
     /// </summary>
     bool Holds(Vector3 point) => false;
 
+    /// <summary>
+    /// How far from its owner's <see cref="Body.Position"/> a point it <see cref="Holds"/> can be, m: nothing further off is in it, which
+    /// one distance tells without asking its blocks.
+    /// </summary>
+    float Reach => float.PositiveInfinity;
+
     /// <summary>The top of the highest solid matter in this column, or negative infinity.</summary>
     float TopAt(Body body, float x, float z);
 

@@ -228,7 +228,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>Blocks destroyed by harm (not taken down), by the anchor cell they stood on: a repair can restore them.</summary>
     public readonly Dictionary<Int3, Block> Fallen = new();
 
-    /// <summary>How much of its full hit points has been worked through on each block being taken apart (off no core), by its anchor cell: it stays when the work stops.</summary>
+    /// <summary>How much of the hit points it has left has been worked through on each block being taken apart (off no core), by its anchor cell: it stays when the work stops.</summary>
     public readonly Dictionary<Int3, float> Worked = new();
 
     /// <summary>

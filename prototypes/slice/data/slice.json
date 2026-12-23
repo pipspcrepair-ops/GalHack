@@ -18,7 +18,7 @@
     "orePerCell": 3,
     // Stone per cell of rock dug (soil gives nothing).
     "stonePerRockCell": 1,
-    // Cutting a plant, at scale 1: biomass (the replicator's organics among it).
+    // Cutting a plant, at scale 1: biomass.
     "biomassPerPlant": 2,
     // The starting kit in the bunker's locker: a few days' food and air, not a ship.
     "startKit": { "trail-ration": 4, "patch-kit": 2, "air-cell": 2, "biomass": 6 },
@@ -156,7 +156,7 @@
   // (tool.lightning.blockPerSecond, 5 a second at the Sleeper tool's tier), and weapons wear the same.
   // At that rate a tree of scale 1 falls in 3 s, a plant in 0.5 s, a boulder in 1.7 s, as when they
   // had durabilities. What a plant gives comes by the share of its hit points taken: a plant's
-  // biomass and organics (a tree treeYield times them), a boulder's boulderStone stone.
+  // biomass (a tree treeYield times it), a boulder's boulderStone stone.
   "plants": { "plant": 2.5, "tree": 15, "boulder": 8.3, "trunk": 0.3, "treeYield": 1.5, "boulderStone": 3 },
 
   "build": {
@@ -244,10 +244,9 @@
   // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
   // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
   // harvester's (93.75 and 234 a second against 100 and 250). The drill consumes nothing (owner, 12 Dec): it kills at its harm.
-  // "shot": into a block that isn't ours, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
+  // "shot": into a block or a shield, whoever's, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
   // effect of what they are, they aren't weapons"): the lasers 2.5 times it a tier; the drill 9 a second, of which an iron plated block's
-  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool. Our own
-  // takes the whole harm.
+  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool.
   // "as": the same part on another mount: the salvage laser and the mining and salvage turret are the mining laser T2 (owner, 12 Dec).
   "working": {
     "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150,   "shot": 1.8, "bite": 27 },

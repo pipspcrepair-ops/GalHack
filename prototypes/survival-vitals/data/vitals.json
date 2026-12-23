@@ -40,7 +40,7 @@
     "holdBreathSeconds": 12,          // with nothing to breathe: the visor flashes, then suffocation starts
     "suffocationDamagePerSecond": 6,
     "autoHelmet": true,               // the helmet seals itself when the air turns unbreathable
-    "autoBottle": true                // an air cell from the pack plugs in by itself when suit oxygen runs low
+    "autoBottle": true                // an air bottle from the pack plugs in by itself when suit air runs low
   },
 
   "temperature": {
