@@ -447,6 +447,7 @@ public sealed class FreeBinding : BodyBinding
         if (weight != _weight) Rigid.ConstantForce = (_weight = weight).ToGodot();
         if (push != Vector3.Zero) Rigid.ApplyCentralForce(push);
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
+        if (b.PendingSpin != N.Vector3.Zero) Rigid.AngularVelocity += b.PendingSpin.ToGodot(); // (before the impulse: set after it, it would take the impulse back)
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
         _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
         (b.Coming, b.Turning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
