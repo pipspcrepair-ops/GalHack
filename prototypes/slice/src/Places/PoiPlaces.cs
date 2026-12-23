@@ -471,6 +471,7 @@ public partial class PoiPlaces : Node3D
             AddChild(place);
             Keep(place);
             _placeOf[j.Site] = place;
+            j.Memory.Town?.Roll(this, j.Now);
             j.Steps = Build(j, j.Meshing.Task.Result).GetEnumerator();
         }
         if (j.Steps.MoveNext()) return true;
