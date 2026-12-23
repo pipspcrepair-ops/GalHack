@@ -27,6 +27,12 @@
     { "grade": "rich",      "baseChance": 0.0,  "yield": 1.5 },
     { "grade": "bountiful", "baseChance": 0.0,  "yield": 2.2 }
   ],
+  // How hard each ore is to dig (soil is 1, rock 2, deep rock 3: slice.json's durability): the work a cell of it takes, whatever digs it.
+  "hardness": {
+    "ice": 2, "carbon-ore": 3, "burnstone": 3, "copper-ore": 3, "gold-ore": 3, "iron-ore": 4, "magnesium-ore": 4,
+    "cobalt-ore": 5, "neodymium-ore": 5, "silicon-ore": 5, "pentaxite": 5, "starsilver-ore": 6, "emberite-ore": 6, "gravium-ore": 6,
+    "fold-crystal-raw": 8, "voidglass-shard": 8, "stormcore-nodule": 8, "rimefire-crystal": 8
+  },
   "ores": {
     "iron-ore":         { "vein": 2, "pocket": 2, "bed": 1 },
     "copper-ore":       { "vein": 3, "pocket": 1 },

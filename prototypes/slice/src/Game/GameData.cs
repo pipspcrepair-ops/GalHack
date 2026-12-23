@@ -32,6 +32,8 @@ public sealed class GameData
 
     /// <summary>shared/Items' catalogue with the slice's additions (data/items.json): items, recipes, block bills, machines and tech-tree nodes.</summary>
     public GalHack.Items.ItemCatalogue Items { get; private init; }
+    /// <summary>shared/Items' deposits: what an ore's cell takes to dig, among the rest.</summary>
+    public GalHack.Items.Deposits.DepositRules Deposits { get; private init; }
 
     /// <summary>Structure power (shared/Items/data/power.json): fuel energy, the core's capacitor, what each device draws by.</summary>
     public GalHack.Items.Bridge.PowerRules Power { get; private init; }
@@ -80,6 +82,7 @@ public sealed class GameData
             // extra armour, all read in place.
             Catalogue = catalogue,
             Items = items,
+            Deposits = GalHack.Items.Deposits.DepositRules.LoadDirectory(SharedPath("Items", "data")),
             Power = GalHack.Items.Bridge.PowerRules.LoadDirectory(SharedPath("Items", "data"), items),
             Consumables = consumables,
             Progress = Slice.Items.ProgressRules.Parse(File.ReadAllText(Own("data/progress.json"))),
@@ -348,13 +351,12 @@ public sealed class SliceRules
         public float Shot { get; set; } = 1f;
     }
 
-    /// <summary>How much work each thing takes before it is gone (damage units; a pulse does rate x interval of them).</summary>
+    /// <summary>How much work each kind of ground takes before it is gone (damage units; a pulse does rate x interval of them); an ore's is its hardness (shared/Items/data/deposits.json).</summary>
     public sealed class DurabilityRules
     {
         public float Soil { get; set; } = 1f;
         public float Rock { get; set; } = 2f;
         public float DeepRock { get; set; } = 3f;
-        public float Ore { get; set; } = 3f;
     }
 
     /// <summary>Plants' hit points at scale 1 (a tree's by its trunk against <see cref="Trunk"/> m), worn by the tool's blast and by weapons alike; and what they give, by the share taken.</summary>

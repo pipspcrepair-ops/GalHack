@@ -142,7 +142,7 @@
     // density), so it sinks in cell-sized stages, the beam's ball of cells wearing down from the
     // centre out. (Plants have hit points: see "plants".)
     "gatherRate": 3,
-    "durability": { "soil": 1, "rock": 2, "deepRock": 3, "ore": 3 },
+    "durability": { "soil": 1, "rock": 2, "deepRock": 3 }, // (an ore's is its hardness: shared/Items/data/deposits.json)
     // The hand tools: each a faster Sleeper tool (the tech tree unlocks them by level).
     "tiers": {
       "sleeper-tool": { "name": "Sleeper tool", "rate": 1, "radius": 1.42, "shot": 1 },

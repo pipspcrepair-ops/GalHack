@@ -26,13 +26,14 @@ public sealed class ShapeRule
     public double TopDepthMax { get; init; }
 }
 
-/// <summary>Which shapes each ore grows in, how big, how deep and how rich: shared/Items/data/deposits.json.</summary>
+/// <summary>Which shapes each ore grows in, how big, how deep and how rich, and how hard it is to dig: shared/Items/data/deposits.json.</summary>
 public sealed class DepositRules
 {
     public const string File = "deposits.json";
 
     readonly Dictionary<DepositShape, ShapeRule> _shapes = new();
     readonly Dictionary<string, List<(DepositShape Shape, double Weight)>> _ores = new(StringComparer.Ordinal);
+    readonly Dictionary<string, double> _hardness = new(StringComparer.Ordinal);
     readonly double[] _yield = { 0.6, 1.0, 1.5, 2.2 };
     readonly double[] _baseChance = { 0.45, 0.55, 0, 0 };
 
@@ -41,6 +42,8 @@ public sealed class DepositRules
     public IEnumerable<string> Ores => _ores.Keys;
 
     public ShapeRule Shape(DepositShape s) => _shapes[s];
+    /// <summary>The work a cell of an ore takes to dig (soil's is 1).</summary>
+    public double Hardness(string ore) => _hardness.TryGetValue(ore, out double h) ? h : throw new InvalidDataException($"deposits.json: no hardness for {ore}");
     public double Yield(Grade g) => _yield[(int)g];
 
     public IReadOnlyList<(DepositShape Shape, double Weight)> ShapesFor(string ore) =>
@@ -93,6 +96,9 @@ public sealed class DepositRules
         }
         foreach (JsonProperty ore in root.GetProperty("ores").EnumerateObject())
             r._ores[ore.Name] = ore.Value.EnumerateObject().Select(s => (ParseShape(s.Name), s.Value.GetDouble())).ToList();
+        foreach (JsonProperty ore in root.GetProperty("hardness").EnumerateObject())
+            r._hardness[ore.Name] = r._ores.ContainsKey(ore.Name) && ore.Value.GetDouble() is > 0 and double h ? h : throw new InvalidDataException($"deposits.json: the hardness of {ore.Name} is no ore's, or not above zero");
+        foreach (string ore in r._ores.Keys) r.Hardness(ore); // (each has one)
         return r;
     }
 
