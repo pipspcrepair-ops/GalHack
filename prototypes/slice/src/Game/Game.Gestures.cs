@@ -141,7 +141,7 @@ public partial class Game
         };
         Transform3D place;
         if (s.OnBike is Slice.Vehicles.HoverBike bike)
-            place = bike.Node.GetGlobalTransformInterpolated() * new Transform3D(Basis.Identity, new Vector3(0f, 0.07f, 0.35f));
+            place = bike.Node.GetGlobalTransformInterpolated() * new Transform3D(Basis.Identity, Slice.Vehicles.BikeModel.Rider);
         else if (s.Seated is Slice.Vessels.Vessel seat && seat.Seat is System.Numerics.Vector3 chair)
             place = seat.DrawTransform * new Transform3D(seat.ChairBasis, chair.ToGodot() - seat.ChairBasis.Y * seat.SeatDrop); // on the floor under the seat: the figure puts its hips on the seat
         else
