@@ -1335,7 +1335,7 @@ Hostile fire is deadly when it lands: a heavy turret will vaporise a player on f
 * **Turrets sit wholly inside their blocks** (owner, 12 Dec): a turret's blocks contain its whole sweep, with barrels at most half its footprint and the air round its head part of the block; nothing rises, retracts or swings past it. Footprints and fixed-gun sizes are in ship-weapons-spec.md.
 * **Fixed weapons** (fixed mounts) are fired by the pilot and fire where the vessel points, and are built first; **turrets**, later, aim on their own (AI) or under a gunner's control.
 * **Ammo** is drawn from the structure's shared storage, by caliber. Running dry mid-fight is a real risk on long voyages.
-* **Turret AI** holds its fire while any block of our faction is in its cone of fire (owner, 23 Dec), and aims at the closest hostile target (owner, 2 Dec; this replaces the old priority order of players, vehicles, then devices), retargets immediately after a kill, and can be set to aim at hull or at devices.
+* **Turret AI** holds its fire while any block of our faction is in its cone of fire (owner, 23 Dec), shows when it is holding (owner, 24 Dec), and aims at the closest hostile target (owner, 2 Dec; this replaces the old priority order of players, vehicles, then devices), retargets immediately after a kill, and can be set to aim at hull or at devices.
 * **Detection:** scanner blocks show contacts on the radar and the map; their range depends on the block and the target's size. The visor's radar is always there, with no device (owner, 2 Dec).
 
 **Shields**
