@@ -87,6 +87,13 @@ public sealed class PoiSite
     /// siting carved into the ground itself (a buried one: no layout and nothing to make).
     /// </summary>
     public bool Laid => _layout != null || Lay != null;
+    /// <summary>
+    /// The cells its plan fills: what making it costs goes by these. A part of a typed place has those of the box it was planned with, for
+    /// good: its own layout is made on a worker, so going by that would answer by how far the worker had got. (A control tower's cab stands
+    /// out over its box, 140 cells past it.)
+    /// </summary>
+    public int Filled { get => _filled ??= Whole == null && _layout != null ? _layout.Modules.Sum(m => m.Shape.Occupied.Count) : 0; init => _filled = value; }
+    int? _filled;
     /// <summary>A typed place's part its first build found laid out already: something other than its build laid it out (tests).</summary>
     public bool LaidUnasked { get; private set; }
     /// <summary>The load of the world it was set down on, which counts what is laid out or built unasked while it loads.</summary>
