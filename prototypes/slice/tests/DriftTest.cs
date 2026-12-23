@@ -123,7 +123,7 @@ public partial class DriftTest : Node
     IEnumerable<int> CutInTwo()
     {
         GD.Print("-- one cut in two as it goes --");
-        Vessel v = Row(9, Off(80f), new N.Vector3(0f, 0f, Fast), default);
+        Vessel v = Row(9, Off(80f), new N.Vector3(0f, 0f, Fast), new N.Vector3(0f, Turning, 0f)); // (turning, so both halves come away turning)
         foreach (int x in _drive.Wait(5)) yield return x;
         int before = Zone.Vessels.Count;
         var middle = new Int3(4, 0, 0);
@@ -131,14 +131,16 @@ public partial class DriftTest : Node
         foreach (int x in _drive.Wait(10)) yield return x;
         Vessel piece = Zone.Vessels.Count > before ? Zone.Vessels[^1] : null;
         if (piece == null || piece == v) throw new InvalidOperationException($"SET-UP MISS: the wreck shot through isn't in two ({Zone.Vessels.Count - before} more)");
+        float tumbles = piece.Body.AngularVelocity.Length();
+        if (tumbles < Turning * 0.3f) throw new InvalidOperationException($"SET-UP MISS: the piece came away without turning ({State(piece)})");
         float most = MathF.Max(Speed(v), Speed(piece));
         string went = $"{State(v)} and {State(piece)}";
         foreach (int x in _drive.Wait((int)(most / Rate * 60f) + 30)) yield return x;
         Check(most > Fast * 0.5f && Speed(v) < Still && Speed(piece) < Still && piece.Body.Motion == Motion.Free,
             $"both halves of a wreck cut in two slow to a stop at the same rate ({went}; {most / Rate:F1} s on, {State(v)} and {State(piece)})");
         // Tumbling, its outermost point loses what its middle does: seconds, never for good.
-        for (int t = 0; t < 60 * 20 && piece.Body.AngularVelocity.Length() >= Still; t++) yield return 0;
-        Check(piece.Body.AngularVelocity.Length() < Still, $"the piece's tumbling dies away too ({State(piece)})");
+        for (int t = 0; t < 60 * 5 && piece.Body.AngularVelocity.Length() >= Still; t++) yield return 0;
+        Check(piece.Body.AngularVelocity.Length() < Still, $"the piece's tumbling dies away too ({tumbles:F3} rad/s as it came away; {State(piece)})");
         Zone.Remove(piece);
         Zone.Remove(v);
     }
