@@ -590,6 +590,7 @@ public partial class FrigateTest : FocusScene
             if (flies) GD.Print($"  (measured: the {name}, risen: {Hands()}; {Near()})");
             var least = (Over: float.PositiveInfinity, Under: float.PositiveInfinity, Where: "", Z: 0f);
             var flank = Sides();
+            bool homeward = false;
             float lane = float.PositiveInfinity; // (the free height the craft has in all, over and under it together, whatever height it is flown at)
             void Watch(int tick)
             {
@@ -616,7 +617,7 @@ public partial class FrigateTest : FocusScene
             }
             if (full) GD.Print($"  (measured: over the {name} and its way out: {Room(c)})");
             var lifted = Gap();
-            bool again = false, homeward = false;
+            bool again = false;
             float inside = -33f - c.Structure.Bounds().Item1.Z; // (its nose just past the field)
             float level = stood.Y;
             Vector3 mouth = At(stood.X, 0f, -58f), home = At(stood.X, 0f, stood.Z);
