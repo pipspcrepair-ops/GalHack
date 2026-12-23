@@ -103,6 +103,7 @@ public partial class OwnShotsTest : FocusScene
             if (k >= 23) throw new InvalidOperationException("SET-UP MISS: no spot with nothing standing round it in 24 looked at");
         }
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, site, 45f)} trees and boulders felled round {site}: a round that bursts on one beside it reaches the craft)");
+        SameAnswers();
         foreach (int x in OnDeck(site)) yield return x;
         foreach (int x in Pair(site)) yield return x;
         foreach (int x in Walled(site)) yield return x;
@@ -351,7 +352,8 @@ public partial class OwnShotsTest : FocusScene
         Aiming aim = Aiming.Of(s.LookOf(b)).Value;
         var guns = new List<Int3> { Blocked, Slotted, TurretAt };
         foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == s.TypeOf(b)).ToList()) v.Bar.Picked.Add(f.Key);
-        bool Meets(float yaw, float pitch, float by) => Arcs.Strays(s, TurretAt, yaw, pitch, by, guns, 1f / s.Grid.CellSize);
+        var straying = new Straying(s, guns, 1f / s.Grid.CellSize);
+        bool Meets(float yaw, float pitch, float by) => straying.Strays(TurretAt, yaw, pitch, by) == true;
         // Clear of both: the farthest off them of any aim it has (its own kick swings a light craft while the shot goes past it, and the gun
         // holds for that too: an artillery turret's and a plasma turret's are degrees of it).
         float Off(float yaw, float pitch) => Enumerable.Range(1, 30).Select(i => StrayOf(def) + 0.02f * i).TakeWhile(by => !Meets(yaw, pitch, by)).LastOrDefault();
@@ -361,11 +363,12 @@ public partial class OwnShotsTest : FocusScene
             return strays ? open.Where(a => Meets(a.Yaw, a.Pitch, StrayOf(def) * 0.6f)).OrderBy(a => MathF.Abs(a.Pitch - 0.1f)).ThenBy(_ => Rolled.Next()).First()
                 : open.OrderByDescending(a => Off(a.Yaw, a.Pitch)).ThenBy(a => MathF.Abs(a.Pitch - 0.1f)).ThenBy(_ => Rolled.Next()).First();
         }
+        Vector3 from = default, mark = default;
         foreach (bool strays in new[] { true, false })
         {
             var (yaw, pitch) = Find(strays);
             var (bore, dir) = Arcs.Line(s, TurretAt, b, aim, yaw, pitch);
-            Vector3 from = v.ToWorld(bore * s.Grid.CellSize), mark = v.ToWorld((bore + dir * 300f) * s.Grid.CellSize);
+            (from, mark) = (v.ToWorld(bore * s.Grid.CellSize), v.ToWorld((bore + dir * 300f) * s.Grid.CellSize));
             int on = 0, shots = 0, fired = 0;
             for (int t = 0; t < 1500 && on < 900 && !(shots > 0); t++)
             {
@@ -381,6 +384,24 @@ public partial class OwnShotsTest : FocusScene
                 ? $"its gunner's trigger held on a mark it points at clear, where a straying shot would meet its ship or pass a gun, it holds its fire ({shots} shots in {on} ticks on it, at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°)"
                 : $"and on a mark clear of both it fires ({shots} shots in {on} ticks on it, at {Mathf.RadToDeg(yaw):F0}°, {Mathf.RadToDeg(pitch):F0}°)");
         }
+        // Its looks for the tick spent, on that same mark, what it knew of its lines made out of date by a block taken out and put back:
+        // it holds till it may look again.
+        int lines = v.Turrets.Lines, spent = _game.Arms.MountedFired, back = -1;
+        var (plain, was) = s.Blocks().Where(p => s.TypeOf(p.block).Function == "" && !s.TypeOf(p.block).Multi).First();
+        v.Turrets.Lines = 0;
+        s.Clear(plain);
+        s.Set(plain, was);
+        int reload = (int)(def.Reload * 60f) + 300;
+        for (int t = 0; t < reload; t++) { Trigger(from, mark, t % 30 == 0); yield return 0; }
+        int unseen = _game.Arms.MountedFired - spent;
+        v.Turrets.Lines = lines;
+        for (int t = 1; t <= 900 && back < 0; t++)
+        {
+            Trigger(from, mark, t % 30 == 0);
+            yield return 0;
+            if (_game.Arms.MountedFired > spent + unseen) back = t;
+        }
+        Check(unseen == 0 && back > 0, $"its looks spent, it lets nothing go down a line it hasn't judged, and fires once it may look again ({unseen} shots in {reload} ticks with the trigger held, then the first {back} ticks after)");
         LetGo();
         v.Bar.Picked.Clear();
     }
