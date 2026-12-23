@@ -68,18 +68,20 @@ public sealed partial class Staging
             // A lamp on a post, shining to -x across the site, with the power for it behind.
             var s = new Structure(cat) { Name = "Lamp post", Mode = CoreMode.Base };
             Block wall = Building.Make(s, cat.Type("base-block"));
-            for (int x = 1; x <= 5; x++) for (int z = -1; z <= 1; z++) s.Set(new Int3(x, 0, z), wall);
+            for (int x = 1; x <= 11; x++) for (int z = -1; z <= 2; z++) s.Set(new Int3(x, 0, z), wall);
             for (int y = 1; y <= 3; y++) s.Set(new Int3(1, y, 0), wall);
             Orientations.TryParse("+y-x", out int port);
             s.Set(new Int3(0, 3, 0), Building.Make(s, cat.Type("light"), null, port));
             s.SetCore(new Int3(3, 1, -1), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
             s.Set(new Int3(3, 1, 1), Building.Make(s, cat.Type("generator-t1")));
-            s.Set(new Int3(5, 1, 0), Building.Make(s, cat.Type("capacitor-t1")));
+            s.Set(new Int3(6, 1, 0), Building.Make(s, cat.Type("capacitor-t1")));
+            s.Set(new Int3(9, 1, 0), Building.Make(s, cat.Type("container-t1")));
             s.DirtyChunks.Clear();
             Vector3 foot = site + new Vector3(3.6f, 0f, -1f);
             Vessel lamp = Vessel.SpawnBase(_game.Zone, s, new N.Vector3(foot.X, _game.Zone.Grounds.Natural(foot.X, foot.Z) + 0.5f, foot.Z), 0f);
             lamp.Storage.Add("biofuel", 40);
             foreach (int x in _drive.Wait(60)) yield return x;
+            if (!lamp.Powered) throw new System.InvalidOperationException("SET-UP MISS: the lamp post has no power");
         }
 
         if (Wanted("thrusters"))

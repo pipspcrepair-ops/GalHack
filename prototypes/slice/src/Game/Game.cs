@@ -457,6 +457,7 @@ public partial class Game : Node3D
         AddChild(Figure);
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
         Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
+        Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
     }
 
     /// <summary>A creature of a world winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>

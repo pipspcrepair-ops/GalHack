@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using NV3 = System.Numerics.Vector3;
+using Surfaces = System.Collections.Generic.List<(Godot.Material Material, Godot.Collections.Array Arrays)>;
 
 namespace Slice.Vehicles;
 
@@ -28,8 +30,37 @@ static class BikeModel
     const uint DK = 0x26292f, MID = 0x585f68, LT = 0xa8aeb4, CREAM = 0xe2d8be, BLK = 0x16171a, ORANGE = 0xec961c, RED = 0xc41e24, GREEN = 0x3a7860,
         YELLOW = 0xf2ba22, CANVAS = 0x5c624a, LEATHER = 0x96805c, STRAP = 0x54402c, ROLL = 0x783c28, LENS = 0xf0ecdc, TAIL = 0x9c1a14, SPRING = 0xe6aa28, GLASS = 0x223442;
 
-    public static Node3D Build(string style = "a")
+    /// <summary>
+    /// Each style's surfaces, its own and its jets' (none: it has no jets), worked out once on a worker, as every bike of a style draws the same ones.
+    /// Some take a tenth of a second, so they start while the world is loading (<see cref="WarmUp"/>).
+    /// </summary>
+    static readonly IReadOnlyDictionary<string, Lazy<Task<(Surfaces Body, Surfaces Jets)>>> Worked =
+        Styles.ToDictionary(s => s.Id, s => new Lazy<Task<(Surfaces, Surfaces)>>(() =>
+        {
+            Kit.Ready();
+            return Task.Run(() => Work(s.Id, s.Name));
+        }));
+
+    /// <summary>Each style's meshes (null: it has no jets), handed to the graphics card once (<see cref="Finish"/>).</summary>
+    static readonly IReadOnlyDictionary<string, Lazy<(Mesh Body, Mesh Jets)>> Meshes = Styles.ToDictionary(s => s.Id, s => new Lazy<(Mesh, Mesh)>(() =>
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var (body, jets) = Worked[s.Id].Value.GetAwaiter().GetResult();
+        double waited = clock.Elapsed.TotalMilliseconds;
+        (Mesh, Mesh) made = (Slice.Game.Assembled.Made(body), jets.Count > 0 ? Slice.Game.Assembled.Made(jets) : null);
+        GD.Print($"hover bikes: {s.Name}'s mesh handed over in {clock.Elapsed.TotalMilliseconds - waited:F2} ms, after {waited:F2} ms waiting for its worker");
+        return made;
+    }));
+
+    /// <summary>Starts every style's surfaces on workers, while the world is loading, so none is worked out as a bike is set down.</summary>
+    public static void WarmUp() { foreach (var (id, _) in Styles) _ = Worked[id].Value; }
+
+    /// <summary>Every style's meshes there, before the first picture of the world: handing the first over takes tens of milliseconds, and no bike is drawn without its look.</summary>
+    public static void Finish() { foreach (var (id, _) in Styles) _ = Meshes[id].Value; }
+
+    static (Surfaces Body, Surfaces Jets) Work(string style, string name)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var k = new Kit();
         switch (style)
         {
@@ -38,15 +69,18 @@ static class BikeModel
             case "c": Trail(k); break;
             default: throw new ArgumentException($"no hover bike style '{style}'");
         }
+        var made = (Slice.Game.Assembled.Joined(k.Parts), Slice.Game.Assembled.Joined(k.Driven));
+        GD.Print($"hover bikes: {name} worked out in {clock.Elapsed.TotalMilliseconds:F1} ms on a worker");
+        return made;
+    }
+
+    public static Node3D Build(string style = "a")
+    {
+        if (!Meshes.TryGetValue(style, out var made)) throw new ArgumentException($"no hover bike style '{style}'");
+        var (body, jets) = made.Value;
         var root = new Node3D();
-        root.AddChild(Slice.Game.Assembled.Bake(k.Parts));
-        if (k.Driven.Count > 0)
-        {
-            MeshInstance3D jets = Slice.Game.Assembled.Bake(k.Driven);
-            jets.Name = Jets;
-            jets.Visible = false;
-            root.AddChild(jets);
-        }
+        root.AddChild(new MeshInstance3D { Mesh = body });
+        if (jets != null) root.AddChild(new MeshInstance3D { Name = Jets, Mesh = jets, Visible = false });
         root.AddChild(new OmniLight3D { Position = new Vector3(0f, -0.25f, 0f), LightColor = new Color(0.3f, 0.9f, 1f), LightEnergy = 1.1f, OmniRange = 4.5f, ShadowEnabled = false });
         return root;
     }
@@ -223,13 +257,19 @@ static class BikeModel
         public const uint Glow = 0x33e6ff;
 
         public readonly List<Slice.Game.Assembled.Part> Parts = new(), Driven = new();
-        readonly Dictionary<uint, Material> _materials = new();
+        /// <summary>A material for each colour, and a ball 1 m in radius: made with the game, before any worker draws with them.</summary>
+        static readonly Dictionary<uint, Material> Materials = new[] { DK, MID, LT, CREAM, BLK, ORANGE, RED, GREEN, YELLOW, CANVAS, LEATHER, STRAP, ROLL, LENS, TAIL, SPRING, GLASS, Glow }.ToDictionary(c => c, Paint);
+        static readonly Godot.Collections.Array[] Ball = { new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 10, Rings = 5 }.GetMeshArrays() };
 
-        Material Of(uint col)
+        /// <summary>Makes them now, on the thread that asks.</summary>
+        public static void Ready() => _ = Ball;
+
+        static Material Of(uint col) => Materials[col];
+
+        static Material Paint(uint col)
         {
-            if (_materials.TryGetValue(col, out Material m)) return m;
             var c = Color.Color8((byte)(col >> 16), (byte)(col >> 8), (byte)col);
-            return _materials[col] = col == Glow
+            return col == Glow
                 ? new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 2.2f }
                 : col is LT or MID ? new StandardMaterial3D { AlbedoColor = c, Metallic = 0.7f, Roughness = 0.4f }
                 : col is LENS or TAIL ? new StandardMaterial3D { AlbedoColor = c, Metallic = 0f, Roughness = 0.12f }
@@ -249,7 +289,7 @@ static class BikeModel
                 var n = new Vector3(p.Normal.X, p.Normal.Y, p.Normal.Z);
                 for (int i = 1; i + 1 < q.Length; i++) b.Tri(q[0], q[i], q[i + 1], n, n, n);
             }
-            Parts.Add(new(b.Mesh(), Of(col), Transform3D.Identity));
+            Parts.Add(new(b.Surfaces(), Of(col), Transform3D.Identity));
         }
         public void Hull(uint col, params Vector3[] points) => Hull(col, (IEnumerable<Vector3>)points);
 
@@ -298,17 +338,17 @@ static class BikeModel
 
         /// <summary>A round bar, or a cone, between two points, its side smooth.</summary>
         public void Cyl(Vector3 a, Vector3 b, float r, uint col, float? to = null, int n = 0) =>
-            Parts.Add(new(Round(a, b, r, to ?? r, n > 0 ? n : r < 0.04f ? 10 : r < 0.12f ? 16 : 24).Mesh(), Of(col), Transform3D.Identity));
+            Parts.Add(new(Round(a, b, r, to ?? r, n > 0 ? n : r < 0.04f ? 10 : r < 0.12f ? 16 : 24).Surfaces(), Of(col), Transform3D.Identity));
 
         /// <summary>A lit disc that only shows while it is driven.</summary>
-        public void Drive(Vector3 a, Vector3 b, float r) => Driven.Add(new(Round(a, b, r, r, 24).Mesh(), Of(Glow), Transform3D.Identity));
+        public void Drive(Vector3 a, Vector3 b, float r) => Driven.Add(new(Round(a, b, r, r, 24).Surfaces(), Of(Glow), Transform3D.Identity));
 
         /// <summary>A bent tube, a ball at each corner.</summary>
         public void Tube(float r, uint col, params Vector3[] path)
         {
             for (int i = 0; i + 1 < path.Length; i++) Cyl(path[i], path[i + 1], r, col);
             foreach (Vector3 at in path.Skip(1).SkipLast(1))
-                Parts.Add(new(new SphereMesh { Radius = r, Height = 2f * r, RadialSegments = 10, Rings = 5 }, Of(col), new Transform3D(Basis.Identity, at)));
+                Parts.Add(new(Ball, Of(col), new Transform3D(Basis.FromScale(Vector3.One * r), at)));
         }
 
         /// <summary>A flat ring standing on a point: its outer and inner radius and its height along an axis (up).</summary>
@@ -327,7 +367,7 @@ static class BikeModel
                 f.Tri(ao, bo, bi, -w, -w, -w); f.Tri(ao, bi, ai, -w, -w, -w);
                 f.Tri(ao + h, bo + h, bi + h, w, w, w); f.Tri(ao + h, bi + h, ai + h, w, w, w);
             }
-            Parts.Add(new(f.Mesh(), Of(col), Transform3D.Identity));
+            Parts.Add(new(f.Surfaces(), Of(col), Transform3D.Identity));
         }
 
         /// <summary>Slanted hazard stripes on a flat rectangle: a corner, its way along and up, out of its face; 2 mm proud.</summary>
@@ -371,16 +411,14 @@ static class BikeModel
                 _n.Add(na); _n.Add(nb); _n.Add(nc);
             }
 
-            public ArrayMesh Mesh()
+            public Godot.Collections.Array[] Surfaces()
             {
                 var arrays = new Godot.Collections.Array();
                 arrays.Resize((int)Godot.Mesh.ArrayType.Max);
                 arrays[(int)Godot.Mesh.ArrayType.Vertex] = _at.ToArray();
                 arrays[(int)Godot.Mesh.ArrayType.Normal] = _n.ToArray();
                 arrays[(int)Godot.Mesh.ArrayType.Index] = Enumerable.Range(0, _at.Count).ToArray();
-                var mesh = new ArrayMesh();
-                mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
-                return mesh;
+                return new[] { arrays };
             }
         }
     }
