@@ -16,6 +16,8 @@ public static class Validation
 
         foreach (ItemDef item in c.Items)
         {
+            if (item.OnOrder is Recipe asked && (!item.IsRaw || asked.Tier < 0 || asked.Tier > topTier || asked.Inputs.Any(i => !i.Item.IsRaw || i.Item.OnOrder != null)))
+                problems.Add($"{item.Id}: only a raw item is made on order alone, by a constructor there is, from raw items that aren't themselves");
             bool found = item.Category == ItemCategory.Unique;
             if (item.IsRaw || found)
             {

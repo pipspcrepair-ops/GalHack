@@ -474,6 +474,7 @@ public sealed partial class Vessel
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
+        wreck.MeetWind();
         wreck.Binding.Teleport();
         wreck.Attach(zone);
         return wreck;
@@ -490,8 +491,8 @@ public sealed partial class Vessel
         List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
-        if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
-        else HullShapes.Apply(hull);
+        if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
+        else HullShapes.Apply(Collides(hull));
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
@@ -585,7 +586,7 @@ public sealed partial class Vessel
         Structure.DirtyChunks.Clear();
         DropDecos();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
-        HullShapes.Apply(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders);
+        HullShapes.Apply(Collides(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders));
         Cabin.Shapes.Apply(colliders);
         View.Rebuild(dirty);
 
@@ -601,7 +602,7 @@ public sealed partial class Vessel
             Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, mass.Mass));
             if (Binding is FreeBinding free)
             {
-                Body.DragBox = StructureBridge.DragBox(Structure);
+                MeetWind();
                 free.Rigid.Mass = mass.Mass;
                 free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
             }
@@ -947,7 +948,6 @@ public sealed partial class Vessel
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
             DragArea = StructureBridge.DragArea(piece),
-            DragBox = StructureBridge.DragBox(piece), // loose: the wind meets its real shape as it lies
             Shape = StructureBridge.ShapeOf(piece),
         });
         piece.DirtyChunks.Clear();
@@ -965,8 +965,8 @@ public sealed partial class Vessel
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         SwapBody(new FreeBinding(rigid, Body));
-        HullShapes.Apply(StructureBridge.Colliders(Structure, null, fittings: true)); // free now: its fittings collide too
-        Body.DragBox = StructureBridge.DragBox(Structure);
+        HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
+        MeetWind();
         Binding.Teleport();
     }
 

@@ -181,6 +181,7 @@ public partial class PhysicsHost : Node
 
         World.BeginTick();
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Sync(this, dt);
+        for (int i = 0; i < _bindings.Count; i++) _bindings[i].Strike(this); // (with every body's speed read: a crash of two is judged by both)
         World.ApplyForces(dt);
         World.Integrate(dt);
         for (int i = 0; i < _moveOrder.Count; i++)

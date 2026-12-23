@@ -394,7 +394,7 @@ public sealed class SleeperTool
 
     /// <summary>
     /// Wears the plant nearest the crosshair within reach by the blast's wear, as a block is worn (<see cref="SurfaceZone.WearPlant"/>,
-    /// the hit points weapons wear too): what it gives (biomass and organics, a boulder's stone) comes by the share of its hit points
+    /// the hit points weapons wear too): what it gives (biomass, a boulder's stone) comes by the share of its hit points
     /// taken, and once they are gone it is felled for good (<see cref="SurfaceZone.Fell(in TerrainStreamer.PlantSighting, Vector3)"/>),
     /// its collider gone in the same frame and the cut kept through streaming and saves. A tree falls over, leaving a stump.
     /// </summary>

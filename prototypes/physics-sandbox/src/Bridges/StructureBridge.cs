@@ -278,39 +278,17 @@ public static class StructureBridge
         return (max.X - min.X + 1) * (max.Y - min.Y + 1) * cell * cell * Body.DragCoefficient;
     }
 
-    /// <summary>Every box that makes up a loose structure's shape, structure frame, metres: solid cells whole, fittings and parts as their parts.</summary>
-    public static IEnumerable<(N.Vector3 Min, N.Vector3 Max)> ShapeBoxes(Structure s)
+    /// <summary>Every corner of some colliders, structure frame, metres: a slope's are its own, not its cell's, a door's as it is shut.</summary>
+    public static IEnumerable<N.Vector3> Corners(IEnumerable<ChunkColliders> of)
     {
-        float cell = s.Grid.CellSize;
-        foreach (var (p, b) in s.Blocks())
+        foreach (ChunkColliders c in of)
         {
-            N.Vector3 centre = CellCenter(s, p);
-            BlockType t = s.LookOf(b);
-            if (s.IsSolid(b) && t.Collide != Collide.Parts)
-            {
-                yield return (centre - new N.Vector3(cell * 0.5f), centre + new N.Vector3(cell * 0.5f));
-                continue;
-            }
-            Mat3 rot = Orientations.Matrix(b.Rot);
-            foreach (Part part in t.Parts)
-            {
-                if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
-                N.Vector3 lo = rot.Apply(part.Min), hi = rot.Apply(part.Max);
-                yield return (centre + N.Vector3.Min(lo, hi) * cell, centre + N.Vector3.Max(lo, hi) * cell);
-            }
+            foreach (BoxCollider box in c.Boxes.Concat(c.Doors.Select(d => d.Shut)))
+                for (int i = 0; i < 8; i++)
+                    yield return box.Center + box.Size * new N.Vector3((i & 1) == 0 ? -0.5f : 0.5f, (i & 2) == 0 ? -0.5f : 0.5f, (i & 4) == 0 ? -0.5f : 0.5f);
+            foreach (HullCollider hull in c.Hulls)
+                foreach (N.Vector3 p in hull.Points) yield return p;
         }
-    }
-
-    /// <summary>The size of the box round a loose structure's real shape, m: what the wind meets (<see cref="Body.WindArea"/>).</summary>
-    public static N.Vector3 DragBox(Structure s)
-    {
-        N.Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (var (lo, hi) in ShapeBoxes(s))
-        {
-            min = N.Vector3.Min(min, lo);
-            max = N.Vector3.Max(max, hi);
-        }
-        return max.X >= min.X ? max - min : N.Vector3.Zero;
     }
 
     /// <summary>Where the first command chair's seat is (structure frame, metres), or the origin if there is none.</summary>
@@ -522,6 +500,22 @@ public sealed class StructureField : IStuckField
         body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == null ? body != Body : body.Frame == Body);
 
     public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.ToLocal(point));
+
+    /// <summary>To the farthest corner of its blocks, and a block over.</summary>
+    public float Reach
+    {
+        get
+        {
+            if (_reachOf == Structure.Version) return _reach;
+            var (min, max) = Structure.Count == 0 ? default : Structure.Bounds();
+            _reach = (N.Vector3.Max(N.Vector3.Abs(min.ToVector3()), N.Vector3.Abs(max.ToVector3())) + new N.Vector3(1.5f)).Length() * Structure.Grid.CellSize;
+            _reachOf = Structure.Version;
+            return _reach;
+        }
+    }
+
+    float _reach;
+    int _reachOf = -1;
 
     public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.ToLocal(point) / Structure.Grid.CellSize);
 

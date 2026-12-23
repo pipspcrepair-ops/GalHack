@@ -31,33 +31,32 @@
     { "id": "plasma-drill", "name": "Plasma drill", "short": "PLASMA", "category": "tool", "rarity": "rare", "mass": 5, "volume": 4, "stack": 1,
       "uses": "Gathering ×5 · wide beam", "unlock": { "level": 12, "cost": 3, "parent": "mining-drill", "tab": "tools" } },
     // Food spoils (F36): "spoils" gives the s of play it keeps at room temperature ("after"; the cold where it lies, a fridge's included,
-    // slows it: slice.json "food") and what a stack turns into when that is spent ("into", unit for unit). Raw meat keeps two 24-minute
-    // days, a trail ration thirty (designer's figures, 21 Dec, for the owner to set).
+    // slows it: slice.json "food") and what a stack turns into when that is spent ("into", unit for unit). Raw meat keeps a 24-minute
+    // day, a trail ration fifteen (owner, 23 Dec: "they should last half as long in every instance", of the figures before).
     { "id": "trail-ration", "name": "Trail ration", "short": "RATION", "category": "consumable", "rarity": "common", "mass": 0.4, "volume": 0.5,
-      "spoils": { "after": 43200, "into": "biomass" },
+      "spoils": { "after": 21600, "into": "biomass" },
       "uses": "Food", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
-    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes"), Shift+E at one, at the cost of being
-    // fed that much there: paste, low nourishment for a short trip (six 24-minute days); a meal, medium for a long one (sixty); the
-    // long-haul ration, high, never spoiling (no "spoils"). The designer's figures, 22 Dec, for the owner to set. Each takes whole
-    // biomass: 4, 5 and 5.
+    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes" and its bill), Shift+E at one: paste, low nourishment for a short trip (three 24-minute days); a meal, medium for a long one (thirty); the
+    // long-haul ration, high, never spoiling (no "spoils"). What each feeds is the designer's figure, 22 Dec, for the owner to set. Any food
+    // feeds its full value until it spoils (owner, 23 Dec: "keep food nutrion values flat").
     { "id": "ration-paste", "name": "Ration paste", "short": "PASTE", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
-      "spoils": { "after": 8640, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
+      "spoils": { "after": 4320, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
     { "id": "meal", "name": "Meal", "short": "MEAL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.6, "volume": 1,
-      "spoils": { "after": 86400, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
+      "spoils": { "after": 43200, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
     { "id": "long-haul-ration", "name": "Long-haul ration", "short": "HAUL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
       "where": "Advanced replicator", "uses": "Food · never spoils" },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
       "uses": "Heal · small", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "air-cell", "name": "Air cell", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
       "uses": "+250 suit oxygen", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
-    { "id": "meat", "name": "Raw meat", "short": "MEAT", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.5, "volume": 0.5, "stack": 50, "organic": true,
-      "spoils": { "after": 2880, "into": "biomass" }, "where": "Creatures", "uses": "Food, replicator organics" },
+    { "id": "meat", "name": "Raw meat", "short": "MEAT", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.5, "volume": 0.5, "stack": 50,
+      "spoils": { "after": 1440, "into": "biomass" }, "where": "Creatures", "uses": "Food" },
     { "id": "hide", "name": "Hide", "short": "HIDE", "category": "raw", "rarity": "common", "source": "harvest", "mass": 1.0, "volume": 1, "stack": 50,
       "where": "Creatures", "uses": "Polymer substitute (later)" },
     { "id": "rare-tissue", "name": "Rare tissue", "short": "TISSUE", "category": "raw", "rarity": "uncommon", "source": "harvest", "mass": 0.2, "volume": 0.2, "stack": 50,
       "where": "Some creatures", "uses": "Research (later); grown weapons" },
-    { "id": "wood", "name": "Wood", "short": "WOOD", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.6, "volume": 1, "stack": 50, "organic": true,
-      "where": "Trees", "uses": "Biofuel (later)" },
+    { "id": "wood", "name": "Wood", "short": "WOOD", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.6, "volume": 1, "stack": 50,
+      "where": "Trees", "uses": "Biomass, at a constructor" },
 
     // ---- Weapons: the first twelve (docs/weapon-ideas.md section 8). Each is a row in
     // shared/Arms/data/weapons.json; here are its item, its tech-tree node (level from Empyrion's nearest hand weapon where it has one,
@@ -140,6 +139,9 @@
     { "make": "trail-ration",  "count": 1, "from": { "biomass": 8 },                                     "seconds": 3,  "tier": -1 },
     { "make": "patch-kit",     "count": 1, "from": { "biomass": 2, "silicon-ore": 1 },                   "seconds": 4,  "tier": -1 },
     { "make": "air-cell",      "count": 1, "from": { "biomass": 3 },                                     "seconds": 4,  "tier": -1 },
+    // Wood into biomass, for food and biofuel: made when the player orders it and never as a part of another order ("onOrder";
+    // owner, 23 Dec: "Wood can be used for biofuel, or food", "It's up to the player").
+    { "make": "biomass",       "count": 1, "from": { "wood": 1 }, "onOrder": true,                       "seconds": 1,  "tier": 0 },
     // Weapons: low-tech in the survival constructor, mid in the small and portable ones, high in the large.
     { "make": "tack-pistol",      "count": 1, "from": { "iron-bar": 6, "copper-wire": 2 },                         "seconds": 8,  "tier": 0 },
     { "make": "pressure-thrower", "count": 1, "from": { "iron-plate": 4, "iron-bar": 4, "copper-wire": 4, "polymer": 2 }, "seconds": 14, "tier": 1 },
