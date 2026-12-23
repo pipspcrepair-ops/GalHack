@@ -822,6 +822,7 @@ Rarity has one colour each in every inventory, map and loot pop-up: common grey,
 - Rich deposits are often guarded by Vharn outposts or sit in faction territory, where mining costs standing.
 - Asteroid fields, forests and plants regrow on a timer when no player is near. When a planet's deposits fall below about 10%, resource meteorites start to fall, a visible event players can race to.
 - Server options set ore richness (rich, normal, poor) and deposit count (plenty, normal, few).
+- Soil digs fast; ore digs slower, each by its own hardness (owner, 23 Dec).
 - The Sleeper tool yields about 3 ore per cell. Better tools mine faster, never richer (owner, 8 Nov).
 
 Deposit shapes (veins, layered beds, pockets and deep clusters) take ideas from the Vintage Story mod Interesting Ore Gen, as reference only and after checking its licence; no code or data is copied.
