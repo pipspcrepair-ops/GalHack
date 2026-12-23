@@ -610,11 +610,11 @@ class Ship:
                 put(w, s + inn[g], low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
                 for i, k in enumerate(q): put(w, s + inn[g] + 1 + i, low + n - 1 - g, k, w.get('turn', {}).get(k, 0))      # (a symbol with an arrow of its own turns to point the sign's way)
         CHOICES.append(('signs and symbols painted on the walls the drawing gives them, in black (white on a dark wall): a stencil has one colour and is a metre across; drawn in their own colours, 0.6 to 0.8 m', 'sign', len(self.signed)))
-        if m.crawl:                                                            # the radiation sign over each crawlway's hatch, on the room's side: the one side of its door that isn't the crawlway
+        if m.crawl:                                                            # the radiation sign beside each crawlway's hatch, on the room's side: the one side of its door that isn't the crawlway
             for n in m.crawl.WAYS:
                 d = np.array(sorted(m.crawl.T(c) for c in m.crawl.WAYS[n]['door'])); c = tuple(int(v) for v in d[-1] + (0, 1, 0)); void = m.crawl.void[n]
                 way = next(w for w in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (d[0][0] + w[0], d[0][1], d[0][2] + w[1]) not in void and not m.has(m.body, (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) and not any(inside(q['b'], (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) for q in m.s.dev))
-                side = (way[1], way[0]); spots = [c] + [(c[0] + i * side[0], c[1] + j, c[2] + i * side[1]) for j in (-1, 0) for i in (1, -1)]      # over it, or beside it where something hangs there
+                side = (way[1], way[0]); spots = [(c[0] + i * side[0], c[1] - 1, c[2] + i * side[1]) for i in (1, -1)] + [c]      # beside it at a standing sleeper's eyes, or over it where something hangs there
                 c, face = next(((q, self.free(q, way)) for q in spots if q not in void and self.free(q, way)), (c, None))
                 if face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
                 else: gone.append(f'the radiation sign at the hatch of crawlway {n}: that wall is taken')
