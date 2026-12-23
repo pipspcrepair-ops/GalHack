@@ -877,3 +877,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), shown the frigate's new deck plans (F:\Galhack test\frigate\plans-now) with the crawlways and the armoury moved: "Is the port stern crawlway exposed to the vaccuum of space?"; told it is sealed by one hardened block that the plan had left out, and asked whether to build the crawlways and move the armoury: "Yes."
 - To Planning (23 Dec), on the frigate, after saying yes to its crawlways: "I think a passage and a door letting us out onto the roof from deck 3 would be very helpful for roof top repairs or spacewalks"
 - Then, of that way out onto the roof (23 Dec): "A door with a window so we can see our through the door though"
+- To Planning (23 Dec), on the frigate: "I think putting hangar-facing glass along the verticality of the grav lift shaft would be helpful"
