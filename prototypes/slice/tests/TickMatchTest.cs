@@ -302,6 +302,8 @@ public partial class TickMatchTest : Node
             stop = true;
         }
 
+        // The routes go straight on whatever lies ahead (a lava world's walk east ended in the lava, and nobody was left to get on a bike).
+        Harness.Spare(_game, "a walk, a ride and a flight gone blind, twice over: whether the two match, not whether a body lives");
         Vector3 start = _game.Survivor.WorldFeet;
         // The walk: out of the bunker, then east, digging and hopping through what stands in the way.
         IEnumerable<int> Out()
@@ -488,10 +490,11 @@ public partial class TickMatchTest : Node
     {
         var p = new Print { Phase = phase, Solids = new(), Rider = new(), World = new(), Bodies = new(), Creatures = new(), People = new() };
         SurvivalVitals.Model.Vitals vitals = _game.Suit.Vitals;
-        p.Rider.Add(Of("the sleeper's vitals", VitalFields, (float)vitals.Health, (float)vitals.Food, (float)vitals.Stamina, (float)vitals.Oxygen, (float)vitals.BodyTemperature, (float)vitals.Breath));
+        double health = vitals.WouldBeHealth, food = vitals.Food - vitals.SparedFood; // (spared, their own figures stand still: what it would have come to is matched)
+        p.Rider.Add(Of("the sleeper's vitals", VitalFields, (float)health, (float)food, (float)vitals.Stamina, (float)vitals.Oxygen, (float)vitals.BodyTemperature, (float)vitals.Breath));
         p.World.Add(Of("the time of day", TimeFields, (float)zone.Sky.TimeOfDay));
         p.World.Add(Of("the wind", WindFields, zone.Weather.Wind2D.X, zone.Weather.Wind2D.Y));
-        p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {vitals.Health:F3}, food {vitals.Food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
+        p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {health:F3}, food {food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
         foreach (var s in zone.Streamer.LiveSolids()) p.Solids.Add(s);
         foreach (var s in zone.Infra.LiveSolids()) p.Solids.Add(s);
         foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois)
