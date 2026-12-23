@@ -42,6 +42,8 @@ namespace Slice.Tests;
 public partial class FridgeTest : FocusScene
 {
     const string Meat = "meat", Into = "biomass";
+    /// <summary>The 24-minute days each other food keeps at room temperature (owner, 23 Dec: "they should last half as long in every instance"); raw meat keeps one.</summary>
+    static readonly Dictionary<string, double> Days = new() { ["ration-paste"] = 3, ["trail-ration"] = 15, ["meal"] = 30, ["long-haul-ration"] = double.PositiveInfinity };
     const int Ten = 10;
     static readonly (string Id, Int3 Low)[] Fridges = { ("refrigeration", new Int3(-2, 1, 3)), ("fridge", new Int3(1, 1, 3)) };
 
@@ -138,9 +140,17 @@ public partial class FridgeTest : FocusScene
             _game.ClockScale = 1;
             foreach (int x in _drive.Wait(2)) yield return x;
         }
+        // Every food beside the meat in the warm shared storage and the powered fridge: how long each keeps, by what this run of play aged it.
+        foreach (string id in Days.Keys) { v.Storage.Add(id, 1); cold.Storage.Add(id, 1); }
         double start = _game.Clock;
         foreach (int x in Run(0.4)) yield return x;
         double ran = (_game.Clock - start) / shelf;
+        double Keeps(SharedStorage s, string id) => s.SpentOf(id) is > 0 and var spent ? ran * shelf / spent / (24 * 60) : double.PositiveInfinity;
+        var keeps = Days.Keys.Append(Meat).Select(id => (Id: id, Want: id == Meat ? 1 : Days[id], Warm: Keeps(v.Storage, id), Cold: Keeps(cold.Storage, id))).ToList();
+        static bool Near(double a, double b) => double.IsInfinity(b) ? double.IsInfinity(a) : Math.Abs(a - b) < 0.02 * b;
+        Check(keeps.All(k => Near(k.Warm, k.Want) && Near(k.Cold, k.Want / coldShare)),
+            $"on a {on}, each food keeps the days the owner set, half what it did, and {1 / coldShare:F0} times as long in a powered fridge: {string.Join(", ", keeps.Select(k => $"{k.Id} {k.Warm:F2} warm and {k.Cold:F2} cold (wanted {k.Want})"))}");
+        foreach (string id in Days.Keys) { v.Storage.Remove(id, 1); cold.Storage.Remove(id, 1); }
         bool even = stores.All(s => Math.Abs(s.Store.SpentOf(Meat) - (s.Cold ? ran * coldShare : ran)) < 0.02 && s.Store.Count(Meat) == Ten);
         Check(even && v.Powered, $"on a {on}, meat ages by its shelf life ({shelf:F0} s) wherever it is kept, and at {coldShare} of that in the two fridges while the structure is powered: {ran:F3} of a shelf life run, {Ages()}");
 

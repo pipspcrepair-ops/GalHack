@@ -31,18 +31,18 @@
     { "id": "plasma-drill", "name": "Plasma drill", "short": "PLASMA", "category": "tool", "rarity": "rare", "mass": 5, "volume": 4, "stack": 1,
       "uses": "Gathering ×5 · wide beam", "unlock": { "level": 12, "cost": 3, "parent": "mining-drill", "tab": "tools" } },
     // Food spoils (F36): "spoils" gives the s of play it keeps at room temperature ("after"; the cold where it lies, a fridge's included,
-    // slows it: slice.json "food") and what a stack turns into when that is spent ("into", unit for unit). Raw meat keeps two 24-minute
-    // days, a trail ration thirty (designer's figures, 21 Dec, for the owner to set).
+    // slows it: slice.json "food") and what a stack turns into when that is spent ("into", unit for unit). Raw meat keeps a 24-minute
+    // day, a trail ration fifteen (owner, 23 Dec: "they should last half as long in every instance", of the figures before).
     { "id": "trail-ration", "name": "Trail ration", "short": "RATION", "category": "consumable", "rarity": "common", "mass": 0.4, "volume": 0.5,
-      "spoils": { "after": 43200, "into": "biomass" },
+      "spoils": { "after": 21600, "into": "biomass" },
       "uses": "Food", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
-    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes" and its bill), Shift+E at one: paste, low nourishment for a short trip (six 24-minute days); a meal, medium for a long one (sixty); the
-    // long-haul ration, high, never spoiling (no "spoils"). The designer's figures, 22 Dec, for the owner to set. Any food
+    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes" and its bill), Shift+E at one: paste, low nourishment for a short trip (three 24-minute days); a meal, medium for a long one (thirty); the
+    // long-haul ration, high, never spoiling (no "spoils"). What each feeds is the designer's figure, 22 Dec, for the owner to set. Any food
     // feeds its full value until it spoils (owner, 23 Dec: "keep food nutrion values flat").
     { "id": "ration-paste", "name": "Ration paste", "short": "PASTE", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
-      "spoils": { "after": 8640, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
+      "spoils": { "after": 4320, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
     { "id": "meal", "name": "Meal", "short": "MEAL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.6, "volume": 1,
-      "spoils": { "after": 86400, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
+      "spoils": { "after": 43200, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
     { "id": "long-haul-ration", "name": "Long-haul ration", "short": "HAUL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
       "where": "Advanced replicator", "uses": "Food · never spoils" },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
@@ -50,7 +50,7 @@
     { "id": "air-cell", "name": "Air cell", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
       "uses": "+250 suit oxygen", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "meat", "name": "Raw meat", "short": "MEAT", "category": "raw", "rarity": "common", "source": "harvest", "mass": 0.5, "volume": 0.5, "stack": 50,
-      "spoils": { "after": 2880, "into": "biomass" }, "where": "Creatures", "uses": "Food" },
+      "spoils": { "after": 1440, "into": "biomass" }, "where": "Creatures", "uses": "Food" },
     { "id": "hide", "name": "Hide", "short": "HIDE", "category": "raw", "rarity": "common", "source": "harvest", "mass": 1.0, "volume": 1, "stack": 50,
       "where": "Creatures", "uses": "Polymer substitute (later)" },
     { "id": "rare-tissue", "name": "Rare tissue", "short": "TISSUE", "category": "raw", "rarity": "uncommon", "source": "harvest", "mass": 0.2, "volume": 0.2, "stack": 50,
