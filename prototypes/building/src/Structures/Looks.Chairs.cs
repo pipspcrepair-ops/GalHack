@@ -98,11 +98,14 @@ public static partial class Looks
         }
 
         /// <summary>A plate lying on a sloped face: its corner, its way across and up, how proud it stands.</summary>
-        public void Plate(Vector3 at, Vector3 across, Vector3 up, float proud, uint col)
+        public void Plate(Vector3 at, Vector3 across, Vector3 up, float proud, uint col) => Plate(at, at + across, at + up, at + across + up, proud, col);
+
+        /// <summary>The same by its corners, so plates on a face that narrows share their edge from end to end.</summary>
+        public void Plate(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float proud, uint col)
         {
-            Vector3 n = Vector3.Normalize(Vector3.Cross(up, across));
+            Vector3 n = Vector3.Normalize(Vector3.Cross(d - a, b - c));
             if (n.Y < 0) n = -n;
-            Trimmed(() => Hull(col, new[] { at, at + across, at + up, at + across + up }.SelectMany(p => new[] { p - n * 0.004f, p + n * proud }).ToArray()));
+            Trimmed(() => Hull(col, new[] { a, b, c, d }.SelectMany(p => new[] { p - n * 0.004f, p + n * proud }).ToArray()));
         }
 
         /// <summary>The two lamps on a console's top, its right and its left.</summary>
@@ -212,7 +215,7 @@ public static partial class Looks
             Vector3 Down(Vector3 p) => p with { Y = 0.58f };
             k.Hull(HOUSING, new[] { On(0, 0), On(1, 0), On(0, ridge), On(1, ridge), On(0, 1), On(1, 1), Down(On(0, 0)), Down(On(1, 0)), Down(On(0, 1)), Down(On(1, 1)) });
             if (i == 2) k.Screen((On(0, 0.05f) + On(1, 0.05f)) / 2f, 0.2f, (On(0, 0.45f) + On(1, 0.45f) - On(0, 0.05f) - On(1, 0.05f)) / 2f);
-            else foreach (float v in new[] { 0.06f, 0.2f, 0.34f }) k.Plate(On(0.16f, v), On(0.84f, v) - On(0.16f, v), On(0.16f, v + 0.14f) - On(0.16f, v), v == 0.2f ? 0.006f : 0.01f, v == 0.2f ? MID : LT); // (they meet, the middle one lower)
+            else foreach (float v in new[] { 0.06f, 0.2f, 0.34f }) k.Plate(On(0.16f, v), On(0.84f, v), On(0.16f, v + 0.14f), On(0.84f, v + 0.14f), v == 0.2f ? 0.006f : 0.01f, v == 0.2f ? MID : LT); // (they meet, the middle one lower)
         }
         k.Pipe(0.018f, LT, 0.03f, near.Select(p => new Vector3(p.X * 0.96f, 0.61f, p.Z + 0.014f)).ToArray());
         k.Lamps(0.1f, high, -1.475f, -1.425f);
