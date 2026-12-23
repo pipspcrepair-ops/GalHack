@@ -245,7 +245,7 @@ public partial class BlueprintTest : Node
         float pushed = kick.Length() / (h.Mass * 1000f), braked = MathF.Max(h.Accel(against), data.Handling.Assist.MinBrake);
         N.Vector3 inertia = StructureBridge.Mass(s).Inertia;
         float turned = hover ? 0f : new N.Vector3(twist.X / inertia.X, twist.Y / inertia.Y, twist.Z / inertia.Z).Length();
-        float gyros = Mathf.DegToRad(h.TurnRate) / data.Handling.Turning.SpinUpTime;
+        float gyros = Mathf.DegToRad(h.TurnRate) / h.GatherTime;
         Check(pushed <= 0.5f * braked && turned <= 0.5f * gyros,
             $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
     }

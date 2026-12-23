@@ -260,14 +260,12 @@ public partial class ClimateTest : Node
 
         // Set down at the real rate, one burnstone pack is about a day and night.
         rules.BurnPerSecond = rate;
-        Zone.Devices.Remove(node);
-        node.QueueFree();
+        Zone.TakeDown(node);
         node = Slice.Vessels.Device.PlaceKit(Zone, Zone.Data.Items.Item(pod), at, 0f, Claim.Sleepers);
         node.Storage.Add("fuel-pack", 1);
         Check(node.SecondsLeft > day * 0.9 && node.SecondsLeft < day * 1.2, $"at {rate} units a second one burnstone pack lasts {node.SecondsLeft:F0} s: a day is {day:F0} s");
         (rules.LowC, rules.HighC) = (low, high);
-        Zone.Devices.Remove(node);
-        node.QueueFree();
+        Zone.TakeDown(node);
     }
 
     /// <summary>On a lava world: the real distance reaches the visor, and beside it and in it health goes fast.</summary>

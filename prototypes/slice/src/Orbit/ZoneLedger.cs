@@ -39,11 +39,11 @@ public sealed class ZoneLedger
     /// Where a holder in a freed zone was, to be put back with its ID: a structure's blueprint and its turn (x, y, z, w), its place in
     /// its zone's world, and its rooms' air. The ID is kept as a number, field by field like the zone's key: the record's id is only
     /// its string form (<see cref="Seeds.Record"/>), never read back. <paramref name="Base"/>: a structure standing fixed on its ground, <paramref name="Landed"/>
-    /// one set down with its engines off, <paramref name="Charge"/> what its bank holds, MJ; <paramref name="Item"/> what a thing set down on its own is, and <paramref name="Alight"/> the fuel units burning in it.
+    /// one set down with its engines off, <paramref name="Charge"/> what its bank holds, MJ; <paramref name="Item"/> what a thing set down on its own is, <paramref name="Look"/> which of its looks it wears (null: its first), and <paramref name="Alight"/> the fuel units burning in it.
     /// <paramref name="Beside"/>: the moon whose reach a structure adrift was in, by its anchor's key: its place and turn are in that moon's frame, which carried it; 0 for the orbit's own body.
     /// </summary>
     public sealed record Placing(ulong Id, string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null, bool Base = false, bool Landed = false,
-        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0);
+        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0, string Look = null);
 
     public static readonly string[] Types = { "sleeper", "structure", "container", "device" };
 

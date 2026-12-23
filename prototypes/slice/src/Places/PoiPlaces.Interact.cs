@@ -326,10 +326,10 @@ public partial class PoiPlaces : ILookTargets
     }
 
     /// <summary>
-    /// A hazard went up: its heart (zone frame), its reach and its damage at the heart. The place's own
+    /// A hazard went up: its blast, as what stood in its way left it. The place's own
     /// blocks have taken it already; the game hurts the survivor, the creatures and the structures round it.
     /// </summary>
-    public event Action<Vector3, float, float> Exploded;
+    public event Action<GalHack.Structures.BlastField> Exploded;
 
     /// <summary>How long after one hazard goes up a neighbour in its reach follows: a ripple, not one bang.</summary>
     public const float ChainDelay = 0.35f;
@@ -353,8 +353,9 @@ public partial class PoiPlaces : ILookTargets
         p.Memory.DecoDamage.Remove((hit.Room.Module, hit.Index));
         p.TakePiece(hit);
         Explosions++;
-        Blast(at, blast.Radius, blast.Damage);
-        Exploded?.Invoke(at, blast.Radius, blast.Damage);
+        GalHack.Structures.BlastField went = Zone.Blast(at.ToNumerics(), blast.Radius, blast.Damage);
+        Blast(went);
+        Exploded?.Invoke(went);
     }
 
     /// <summary>Lights the fuses whose time has come (each frame).</summary>
