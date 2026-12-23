@@ -70,7 +70,7 @@ public sealed class Bunker
         foreach (var (id, n) in zone.Data.Rules.Materials.StartFuel) bunker.Ruin.Storage.Add(id, n); // its generator charges it from the first tick
         bunker.Furnish();
         // Its fittings cast the sun's shadow only as far as the decorations' rule (it lies underground but for its panels: 150 casters in every split).
-        GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Node);
+        GalHack.Deco.Engine.DecoShadows.TrackAll(bunker.Ruin.Drawn);
         return bunker;
     }
 
@@ -78,7 +78,6 @@ public sealed class Bunker
 
     void Furnish()
     {
-        Node3D at = Ruin.Node;
         // Its four cryopods, the cryopod blocks along the back wall (each its pod, as every cryopod block has: Vessel.Pods), numbered
         // 1 to 4 from port, each with its locker; their sleepers died in them long ago, and the sleeper's, the third, wakes first.
         int[] pods = BuriedPlan.Pods;
@@ -96,10 +95,10 @@ public sealed class Bunker
             Ruin.Own(LockerOf(pod), pod.Id.Block);
         }
         // Long sealed: dust lying in drifts on every room's bare floor, and motes hanging in the lamplight.
-        at.AddChild(new BunkerDust { Name = "Dust", Structure = Ruin.Structure, Over = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).ToHashSet() });
+        Ruin.Drawn.AddChild(new BunkerDust { Name = "Dust", Structure = Ruin.Structure, Over = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).ToHashSet() });
         var mote = new QuadMesh { Size = new Vector2(0.012f, 0.012f), Material = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.85f, 0.75f, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled } };
         foreach (BuriedPlan.Room r in BuriedPlan.Rooms)
-            at.AddChild(new CpuParticles3D
+            Ruin.Drawn.AddChild(new CpuParticles3D
             {
                 Name = "Motes", Position = new Vector3((r.X0 + r.X1) * 0.5f, BuriedPlan.RoomTop * 0.5f, (r.Z0 + r.Z1) * 0.5f), Amount = r.Cells().Count() * 12 / 7, Lifetime = 12f, Preprocess = 12f,
                 EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3((r.X1 - r.X0) * 0.5f, 1.3f, (r.Z1 - r.Z0) * 0.5f),

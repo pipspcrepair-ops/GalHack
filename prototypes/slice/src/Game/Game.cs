@@ -426,7 +426,7 @@ public partial class Game : Node3D
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
-        Zone.AddChild(Console);
+        Zone.DrawnRoot.AddChild(Console);
         MachineScreens = new MachineScreens { Name = "MachineScreens", Game = this };
         AddChild(MachineScreens);
         Hands = new Hands { Name = "Hands", Game = this };

@@ -263,7 +263,6 @@ public partial class Spaceflight
             v.Body.Rotation = a.Rotation;
             v.Body.Velocity = N.Vector3.Zero;
             v.Binding.Teleport();
-            v.Node.ResetPhysicsInterpolation();
             if (s.Body.Frame == v.Body) s.Node.ResetPhysicsInterpolation();
             j.To.Left(this, null); // a short-range warp stays in its zone: the destination only lets go
         }

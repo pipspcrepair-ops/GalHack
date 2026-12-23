@@ -243,10 +243,10 @@ public partial class ForceFields : Node3D
         {
             ShaderMaterial material = Material(Blue);
             var mesh = new MeshInstance3D { Name = "Force field", Mesh = new QuadMesh(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            v.Node.AddChild(mesh);
+            v.Drawn.AddChild(mesh);
             looks[key] = l = new Look { Mesh = mesh, Material = material };
         }
-        if (l.Mesh.GetParent() != v.Node) l.Mesh.Reparent(v.Node, false); // (gone with a section cut off)
+        if (l.Mesh.GetParent() != v.Drawn) l.Mesh.Reparent(v.Drawn, false); // (gone with a section cut off)
         l.Seen = true;
         return l;
     }
