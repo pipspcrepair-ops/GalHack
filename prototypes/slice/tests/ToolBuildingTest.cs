@@ -47,7 +47,8 @@ public partial class ToolBuildingTest : FocusScene
         {
             bool drill = tool == "drill-t1";
             float pace = drill ? 9f : tool == "mining-laser-t2" ? 31.25f : 78f;
-            if (!Outside(game, place, used, out Int3 cell, out Int3 way)) { Fail($"set-up: no wall of the {family} with open air before it"); yield break; }
+            float reach = tool switch { "drill-t1" => 4f, "mining-laser-t2" => 10f, _ => 25f }; // (slice.json's "working")
+            if (!Outside(game, place, used, drill ? 0f : reach - Off - 1f, out Int3 cell, out Int3 way)) { Fail($"set-up: no wall of the {family} with open air before it"); yield break; }
             used.Add(cell);
             Block was = place.Inst.Blocks.Get(cell);
             float hp = BlockInfo.HitPoints(was);
@@ -59,7 +60,7 @@ public partial class ToolBuildingTest : FocusScene
                 for (int t = 0; t < 240 && place.Memory.Mood != Mood.Hostile; t++) { Hold(); yield return 0; }
                 Check(place.Memory.Mood == Mood.Hostile, $"a {tool} on a wall of a {family} at peace is taken as an attack (now {place.Memory.Mood}, {place.Memory.Town?.People.Count ?? 0} people)");
             }
-            for (int t = 0; t < 120; t++) { Hold(); yield return 0; } // (up to its full turn)
+            for (int t = 0; t < 120; t++) { place.Memory.BlockDamage.Remove(cell); Hold(); yield return 0; } // (up to its full turn, the block kept whole till it's timed)
             // Four seconds' work, or the whole of it.
             float Done() => place.Inst.Blocks.Get(cell).IsAir ? hp : place.Memory.BlockDamage.GetValueOrDefault(cell);
             bool Gone() => place.Inst.Blocks.Get(cell).IsAir;
@@ -74,21 +75,32 @@ public partial class ToolBuildingTest : FocusScene
             GD.Print("  (set-up: this block and those behind it worked off, all but their last pulse)");
             Bill had = v.Storage.Contents.Clone();
             int apart = 0;
+            var owed = new Dictionary<string, double>();
+            var part = new Dictionary<string, double>(place.Memory.SalvageCarry); // (the part of an item it owes the ship already)
             for (int t = 0; t < 900 && apart < 12; t++)
             {
-                if (Met(game, v, tool, way) is Int3 next && place.Inst.Blocks.Get(next) is { IsAir: false } b && game.Zone.Places.Yield(b) != null)
-                    place.Memory.BlockDamage[next] = BlockInfo.HitPoints(b) - 0.5f;
+                Dictionary<string, double> worth = null;
+                if (Met(game, v, tool, way, reach) is Int3 next && place.Inst.Blocks.Get(next) is { IsAir: false } b && game.Zone.Places.Yield(b) is { } pays)
+                    (place.Memory.BlockDamage[next], worth) = (BlockInfo.HitPoints(b) - 0.5f, pays);
                 int salvaged = game.Zone.Places.Salvaged;
                 Hold();
                 yield return 0;
+                if (game.Zone.Places.Salvaged == salvaged) continue;
                 apart += game.Zone.Places.Salvaged - salvaged;
+                foreach (var (id, n) in worth ?? new()) owed[id] = owed.GetValueOrDefault(id) + n * game.Zone.Places.Rules.Salvage.ReturnRate; // (what taking a place apart gives back)
             }
             Bill got = v.Storage.Contents.Minus(had);
             string gave = game.Zone.Data.Items.Describe(got);
             // (Its generator burns some of its own fuel: only what is new to the hold counts.)
             int put = got.Where(kv => kv.Key != "biofuel").Sum(kv => kv.Value);
             if (drill) Check(apart > 0 && put == 0, $"{apart} blocks a {tool} took apart left nothing in its ship's hold ('{gave}')");
-            else Check(apart > 0 && put > 0, $"{apart} blocks a {tool} took apart left their materials in its ship's hold ('{gave}')");
+            else
+            {
+                if (owed.Count == 0) throw new InvalidOperationException($"SET-UP MISS: {apart} blocks behind this wall that are worth anything");
+                // Whole items in the hold, and the part of one carried over to the next block.
+                double Paid(string id) => got[id] + place.Memory.SalvageCarry.GetValueOrDefault(id) - part.GetValueOrDefault(id);
+                Check(owed.All(o => Math.Abs(Paid(o.Key) - o.Value) <= 0.01) && got.All(kv => kv.Key == "biofuel" || owed.ContainsKey(kv.Key)), $"{apart} blocks a {tool} took apart left their materials in its ship's hold ('{gave}'; {string.Join(", ", owed.Select(o => $"{Paid(o.Key):F2} of {o.Value:F2} {o.Key}"))}, part-items with them)");
+            }
             game.Zone.Remove(v);
             foreach (int x in seat.Drive.Wait(5)) yield return x;
         }
@@ -183,16 +195,19 @@ public partial class ToolBuildingTest : FocusScene
     }
 
     /// <summary>The place's cell a rig's tool meets now, or null.</summary>
-    static Int3? Met(Game.Game game, Vessel v, string tool, Int3 way)
+    static Int3? Met(Game.Game game, Vessel v, string tool, Int3 way, float reach)
     {
         var size = game.Zone.Data.Catalogue.Type(tool).Size;
         Vector3 from = v.ToWorld(new System.Numerics.Vector3(-(size.X / 2) + (size.X - 1) * 0.5f, 1f + (size.Y - 1) * 0.5f, -0.5f)) + V(way) * -0.05f;
-        return game.Zone.Look(from, -V(way), 4f, Mask.Solid, out LookHit hit) && hit.Collider is { } solid
+        return game.Zone.Look(from, -V(way), reach, Mask.Solid, out LookHit hit) && hit.Collider is { } solid
             && game.Zone.Places.Resolve(solid, hit.Point, hit.Normal, out PoiPlaces.Hit h, hit.Shape) && h.Piece == null && h.Door == null ? h.Cell : null;
     }
 
-    /// <summary>A plain block of a place's outside, high enough for a rig to stand off it, whose face a ray from open air meets.</summary>
-    bool Outside(Game.Game game, Place place, HashSet<Int3> used, out Int3 cell, out Int3 way)
+    /// <summary>
+    /// A plain block of a place's outside, high enough for a rig to stand off it, whose face a ray from open air meets; with what stands in line
+    /// behind it within so many metres worth two whole items at least (0: whatever is there).
+    /// </summary>
+    bool Outside(Game.Game game, Place place, HashSet<Int3> used, float deep, out Int3 cell, out Int3 way)
     {
         BlockGrid g = place.Inst.Blocks;
         foreach (Int3 c in g.Cells().Where(c => g.Get(c) is { Type: BlockType.Cube } b && game.Zone.Places.Yield(b) != null && !used.Contains(c)).OrderBy(_ => Rolled.Next()))
@@ -200,6 +215,8 @@ public partial class ToolBuildingTest : FocusScene
             {
                 Int3 v = d.Vec();
                 if (Enumerable.Range(1, 8).Any(i => !g.Get(new Int3(c.X + v.X * i, c.Y, c.Z + v.Z * i)).IsAir)) continue;
+                if (deep > 0f && Enumerable.Range(0, (int)deep).Select(i => g.Get(new Int3(c.X - v.X * i, c.Y, c.Z - v.Z * i))).Where(b => !b.IsAir)
+                    .SelectMany(b => game.Zone.Places.Yield(b) ?? new()).GroupBy(y => y.Key).Select(y => y.Sum(n => n.Value)).DefaultIfEmpty(0).Max() < 2) continue;
                 Vector3 face = place.WorldOf(c) + V(v) * 0.5f, from = face + V(v) * 8f;
                 if (game.Zone.Grounds.Natural(from.X, from.Z) > from.Y - 1.5f || used.Any(u => u.Manhattan(c) < 8)) continue;
                 if (!game.Zone.Look(from, -V(v), 9f, Mask.Solid, out LookHit hit) || hit.Collider is not { } solid
