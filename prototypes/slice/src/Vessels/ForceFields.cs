@@ -275,18 +275,29 @@ public partial class ForceFields : Node3D
         if (f.Take(amount, TierOf(v, f).RegrowDelay)) v.Structure.AirChanged();
     }
 
-    /// <summary>An explosion at a world point: each field within its radius takes what the shield bubbles leave of it, less with distance.</summary>
-    public static void Blast(Vessel v, N.Vector3 at, float radius, float amount, BlastCover cover)
+    /// <summary>An explosion: each field it reaches takes the most that comes to any cell of it.</summary>
+    public static void Blast(Vessel v, BlastField blast)
     {
         Structure s = v.Structure;
         if (s.Fields.Count == 0) return;
         float cell = s.Grid.CellSize;
-        N.Vector3 local = v.Body.ToLocal(at) / cell;
+        N.Vector3 local = v.Body.ToLocal(blast.Centre) / cell;
         foreach (ForceField f in s.Fields.ToArray())
         {
-            float d = f.DistanceTo(local) * cell;
-            if (d < radius) Hit(v, f, amount * (1f - d / radius) * cover.Share(v.Body.ToParent((f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * cell)));
+            if (!f.Holding || f.DistanceTo(local) * cell >= blast.Radius) continue;
+            // (what comes to its nearest point, a hair on the blast's side of it: the field itself fills the cell)
+            N.Vector3 near = N.Vector3.Clamp(local, f.Min.ToVector3(), f.Max.ToVector3());
+            float gap = N.Vector3.Distance(local, near);
+            Hit(v, f, blast.At(v.Body.ToParent(N.Vector3.Lerp(near, local, gap > 0f ? MathF.Min(1f, 0.05f / gap) : 0f) * cell)));
         }
+    }
+
+    /// <summary>What a field that holds in a cell can still take, or 0 with none there.</summary>
+    public static float StandsIn(Structure s, Int3 cell)
+    {
+        foreach (ForceField f in s.Fields)
+            if (f.Holding && cell.X >= f.Min.X && cell.Y >= f.Min.Y && cell.Z >= f.Min.Z && cell.X <= f.Max.X && cell.Y <= f.Max.Y && cell.Z <= f.Max.Z) return f.Strength;
+        return 0f;
     }
 
     /// <summary>The nearest placed field that holds along a ray (zone frame, unit direction) within reach, its distance and the face it was met on.</summary>
