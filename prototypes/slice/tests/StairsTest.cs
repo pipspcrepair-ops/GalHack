@@ -133,7 +133,7 @@ public partial class StairsTest : Node
         PoiLibrary lib = WorldChoice.Library;
         Catalogue cat = _game.Zone.Data.Catalogue;
         var site = lib.Sites.Values.First(x => x.Parts.Count > 0 && x.Parts[0].Arg("what") == "capital");
-        ulong seed = (ulong)Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(Hull)).NextInt64();
         CapitalHull.HullPlan plan = CapitalHull.Plan(lib.Kits[site.Style], WorldProfile.Parse(site.Parts[0].Arg("tech", "mid")), CapitalHull.SpecOf(site.Parts[0]), seed);
         Structure hull = null;
         for (int i = 0; i < plan.Pieces.Count && hull == null; i++)

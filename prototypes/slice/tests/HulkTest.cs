@@ -66,7 +66,7 @@ public partial class HulkTest : Node
 
     /// <summary>A crashed freighter for a start to want, abandoned, in one of its four poses (a fresh pick each run unless given).</summary>
     public static PlanetSurface.Skies.PlaceWant Want(int? variant = null) =>
-        new("crashed_freighter") { Variant = variant ?? Random.Shared.Next(4), State = PoiState.Abandoned };
+        new("crashed_freighter") { Variant = variant ?? Rolls.Of(nameof(Want)).Next(4), State = PoiState.Abandoned };
 
     public static PoiSite SiteOf(Game.Game game)
     {

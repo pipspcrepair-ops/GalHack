@@ -39,7 +39,7 @@ public partial class FurnitureTest : Node
     const int WatchdogMinutes = 9;
     const float Dt = 1f / 30f;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = new();
+    readonly System.Random _rng = Rolls.Of(nameof(FurnitureTest));
     PoiLibrary _lib;
     readonly List<PlaceMemory> _places = new();
     WildlifeData _data;
