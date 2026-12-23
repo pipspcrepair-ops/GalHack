@@ -16,12 +16,12 @@ param(
     [ValidateRange(1, 1000)][int]$Fps = 60
 )
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 if (-not $Settings) { $Settings = Join-Path $PSScriptRoot "owner-settings.cfg" }
 $project = Join-Path $root "prototypes\slice"
 # (Runs started together build together: a build another one holds is tried again.)
 foreach ($try in 1..4) {
-    dotnet build (Join-Path $project "Slice.csproj") -nologo -v q | Out-Null
+    Build-Project (Join-Path $project "Slice.csproj") -Quiet
     if (-not $LASTEXITCODE) { break }
     if ($try -eq 4) { Write-Host "BUILD FAILED"; exit 1 }
     Start-Sleep -Seconds (3 + (Get-Random -Maximum 8))

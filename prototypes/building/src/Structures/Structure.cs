@@ -345,13 +345,16 @@ public sealed partial class Structure
         return (yaw, b.Off ? aim.Least : Math.Clamp(pitch, aim.Least, aim.Most));
     }
 
-    /// <summary>Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).</summary>
+    /// <summary>
+    /// Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).
+    /// One whose line meets it already (mounted facing it, or blocks set down before it since) may turn on through such aims till it is clear of them.
+    /// </summary>
     public bool Aim(Int3 anchor, float yaw, float pitch)
     {
         if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return false;
         yaw = MathF.IEEERemainder(yaw, MathF.Tau);
         pitch = Math.Clamp(pitch, aim.Least, aim.Most);
-        if (!Arcs.Clear(this, anchor, yaw, pitch)) return false;
+        if (!Arcs.Clear(this, anchor, yaw, pitch) && AimOf(anchor) is var (y, p) && Arcs.Clear(this, anchor, y, p)) return false;
         _aims[anchor] = (yaw, pitch);
         return true;
     }
@@ -369,12 +372,21 @@ public sealed partial class Structure
     /// <summary>
     /// The cells held fields stand in, each one's sheet and its emitters' brackets: while a field holds (up and powered) they
     /// seal and cover like a wall (owner, 12 Dec); down or unpowered, none of them does. The rooms and the sky read this.
+    /// One whose emitters don't all stand holds nothing from that moment: its corners cut away, its sheet would lie outside what is left.
     /// </summary>
     public IEnumerable<Int3> HeldCells()
     {
         foreach (ForceField f in Fields)
-            if (f.Holding)
+            if (f.Holding && Hung(f))
                 foreach (Int3 c in f.Cells()) yield return c;
+    }
+
+    /// <summary>Does an emitter stand in each of a field's four corners?</summary>
+    bool Hung(ForceField f)
+    {
+        for (int i = 0; i < 4; i++)
+            if (!TryGet(f.Corner(i), out Block b) || !TypeOf(b).IsFieldEmitter) return false;
+        return true;
     }
 
     /// <summary>A field went up or down, or the door fields switched: what the air does changed, no block did.</summary>

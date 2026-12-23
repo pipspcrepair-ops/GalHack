@@ -113,6 +113,7 @@ public partial class ZFightTest : Node
         foreach (string a in args)
             if (a.StartsWith("--") && a.IndexOf('=') is int eq and > 2) opts[a[2..eq]] = a[(eq + 1)..];
         foreach (int x in new Staging(_game, opts).ShotsFrom(GetViewport()).Run("zfight")) yield return x;
+        Check(Thrown.NoNumbers == 0, $"nothing drawn hands the engine a direction that is no number ({Thrown.NoNumbers} warnings)");
         Section = "";
     }
 
