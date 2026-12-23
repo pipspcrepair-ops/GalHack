@@ -21,8 +21,8 @@ namespace Slice.Tests;
 /// What a big ship's lights cost to draw, on one branch: run it on two with the same --seed and --type to set them side by side (it asks
 /// nothing of the game that older ones hadn't). Windowed, on a quiet machine:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ShipPerf.tscn -Window -Extra --ship=FRIGATE.gbp,--seed=N,--type=KIND
-/// Timed, each by day and by night: the blueprint --ship from the end of its bay (--eye=x,y,z>x,y,z in its cells), at a run down it, and
-/// from off its bow, all of it and its spotlights in view; and a base of 126 rooms with a lamp in each, the same three. --settings=PATH
+/// Timed, each by day and by night: a small craft with one lamp; the blueprint --ship from the end of its bay (--eye=x,y,z>x,y,z in its cells), at a run down it, and
+/// from off its bow, all of it and its spotlights in view; and a base of 126 rooms with a lamp in each; all three the same ways. --settings=PATH
 /// plays by the owner's settings, --minspec=1 on the 4-core stand-in (<see cref="MinSpec"/>), --shots=DIR keeps a picture of each. It
 /// judges nothing: numbers to compare.
 /// </summary>
@@ -109,7 +109,7 @@ public partial class ShipPerf : Node
         int lamps = 0, spots = 0;
         foreach (Node n in _lit.View.FindChildren("*", "Light3D", true, false))
             if (n is Light3D { LightEnergy: > 0f } l && l.IsVisibleInTree()) { if (l is SpotLight3D) spots++; else lamps++; }
-        GD.Print($"SHIPPERF frame | {what} | {lamps} lamps, {spots} spotlights lit | frame p50 {At(_times, 0.5):F2} p95 {At(_times, 0.95):F2} p99 {At(_times, 0.99):F2} worst {_times.Max():F2} | GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} | renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} ms");
+        GD.Print($"SHIPPERF frame | {what} | {lamps} lamps, {spots} spotlights lit | frame p50 {At(_times, 0.5):F2} p95 {At(_times, 0.95):F2} p99 {At(_times, 0.99):F2} worst {_times.Max():F2} | GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} p99 {At(_gpu, 0.99):F2} | renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} p99 {At(_cpu, 0.99):F2} ms");
     }
 
     static int Hung => Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == Dir.PosY && Orientations.ToWorld(o, Dir.PosY) == Dir.PosZ);
@@ -131,6 +131,19 @@ public partial class ShipPerf : Node
         int hung = Hung;
         for (int x = 4; x < 62; x += 9) for (int y = 5; y < 18; y += 6) for (int z = 5; z < 60; z += 10) s.Set(new Int3(x - 31, y, z - 30), Building.Make(s, cat.Type("light"), rot: hung));
         s.SetCore(new Int3(-30, 1, -29), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>A cabin 5 m by 9 m with a doorway in its side and one lamp: a small craft's hull.</summary>
+    static Structure Small(Catalogue cat)
+    {
+        var s = new Structure(cat) { Name = "Small craft", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, cat.Type("iron-plated"));
+        for (int x = -3; x <= 3; x++) for (int y = 0; y <= 4; y++) for (int z = -5; z <= 5; z++)
+            if ((Math.Abs(x) == 3 || y is 0 or 4 || Math.Abs(z) == 5) && !(x == 3 && z == 0 && y is 1 or 2)) s.Set(new Int3(x, y, z), wall);
+        s.Set(new Int3(0, 3, 0), Building.Make(s, cat.Type("light"), rot: Hung));
+        s.SetCore(new Int3(0, 1, -4), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         return s;
     }
@@ -168,7 +181,7 @@ public partial class ShipPerf : Node
         }
         else Fail("set-up: no --ship=FILE.gbp to time");
         string[] eye = _args.GetValueOrDefault("eye", "-20,3,-15.5>19,3.5,-15.5").Split('>');
-        foreach (var (name, s) in new[] { ("the ship", ship), ("a base of 126 lit rooms", Base(cat)) })
+        foreach (var (name, s) in new[] { ("a small craft with one lamp", Small(cat)), ("the ship", ship), ("a base of 126 lit rooms", Base(cat)) })
         {
             if (s == null) continue;
             var (lo, hi) = s.Bounds();
@@ -178,7 +191,7 @@ public partial class ShipPerf : Node
             Harness.TimeOfDay(zone, noon);
             float wide = Math.Max(hi.X - lo.X, hi.Z - lo.Z);
             var mid = new Vector3((lo.X + hi.X) * 0.5f, (lo.Y + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
-            (Vector3 From, Vector3 To) inside = name == "the ship" ? (Point(eye[0]), Point(eye[1])) : (new Vector3(-26.5f, 2.2f, -29f), new Vector3(-26.5f, 2f, 28f));
+            (Vector3 From, Vector3 To) inside = name == "the ship" ? (Point(eye[0]), Point(eye[1])) : name.StartsWith("a small") ? (new Vector3(0f, 2f, -3f), new Vector3(0f, 1.8f, 4f)) : (new Vector3(-26.5f, 2.2f, -29f), new Vector3(-26.5f, 2f, 28f));
             foreach (bool day in new[] { true, false })
                 foreach (var (where, from, to, run) in new[] { ("inside", inside.From, inside.To, 0f), ("at a run through it", inside.From, inside.To, 0.9f), ("from off its bow, all of it in view", mid + new Vector3(wide * 0.55f, wide * 0.3f, -wide * 1.1f), mid, 0f) })
                 {
@@ -193,7 +206,7 @@ public partial class ShipPerf : Node
                     if (_args.TryGetValue("shots", out string dir))
                     {
                         System.IO.Directory.CreateDirectory(dir);
-                        GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}-{where}-{(day ? "day" : "night")}.png".Replace(",", "").Replace(' ', '-'));
+                        GetViewport().GetTexture().GetImage().SavePng(dir + "/" + $"{name}-{where}-{(day ? "day" : "night")}.png".Replace(",", "").Replace(' ', '-'));
                     }
                 }
             _game.FixedCamera = null;
