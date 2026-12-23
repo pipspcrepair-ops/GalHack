@@ -523,6 +523,22 @@ public sealed class StructureField : IStuckField
 
     public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.ToLocal(point));
 
+    /// <summary>To the farthest corner of its blocks, and a block over.</summary>
+    public float Reach
+    {
+        get
+        {
+            if (_reachOf == Structure.Version) return _reach;
+            var (min, max) = Structure.Count == 0 ? default : Structure.Bounds();
+            _reach = (N.Vector3.Max(N.Vector3.Abs(min.ToVector3()), N.Vector3.Abs(max.ToVector3())) + new N.Vector3(1.5f)).Length() * Structure.Grid.CellSize;
+            _reachOf = Structure.Version;
+            return _reach;
+        }
+    }
+
+    float _reach;
+    int _reachOf = -1;
+
     public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.ToLocal(point) / Structure.Grid.CellSize);
 
     /// <summary>Inside: any point on the body's core axis (a radius in from each end) is in a block.</summary>
