@@ -845,3 +845,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), shown one wall four ways (iron plate, combat plate, bare block, a thin wall panel as a mock-up; F:\Galhack test\frigate\rooms-2\wall-four-ways\wall.png) and asked which the frigate's lived-in rooms get: "I agree with the thin panel"
 - To Planning (23 Dec), after picking the thin wall panel: "I'd avoid ship interior walls that look like bricks"
 - To Planning (23 Dec), right after the line on ship interior walls and bricks: "Unless it's for a building"; then: "Wouldn't use bricks for high tech stuff"
+- To Planning (23 Dec), shown the bridge's new shape in grey (F:\Galhack test\frigate\rooms-2\shells\owner\bridge-1-ribs.png) and asked whether they're happy with it, the chairs 1 m up and 2 m nearer the glass and the 3 m door included: "The bridge looks a lot better"
