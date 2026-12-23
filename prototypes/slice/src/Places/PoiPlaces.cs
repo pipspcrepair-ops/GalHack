@@ -78,6 +78,9 @@ public partial class PoiPlaces : Node3D
     public readonly List<(string Name, double Seconds, int Chunks)> BuildLog = new();
 
     public readonly List<Place> Standing = new();
+
+    /// <summary>Counts of a space taken in all its places (<see cref="Place.Floods"/>).</summary>
+    public int Floods { get; internal set; }
     /// <summary>What each place remembers, by its ID: the same place's, however often it is asked for or its world made again.</summary>
     readonly Dictionary<ulong, PlaceMemory> _memory = new();
     readonly Dictionary<PoiSite, Place> _placeOf = new();
