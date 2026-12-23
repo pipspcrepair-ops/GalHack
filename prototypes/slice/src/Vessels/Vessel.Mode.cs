@@ -131,14 +131,14 @@ public sealed partial class Vessel
             else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) Controller.Held = _held = false; // cut free: it climbs
         }
         TickLift(1f / 60f);
-        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.Position, from) > LetGoAfter * LetGoAfter)
+        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.InParentPosition, from) > LetGoAfter * LetGoAfter)
         {
             _liftedFrom = null;
             Zone.Edits?.ReleaseStructures(Body.Id);
         }
         if (!Unanchored || Controller == null) return;
         bool afloat = Zone.Physics.GravityAt(Body).LengthSquared() < 1e-6f;
-        if (Controller.Frozen || afloat && Body.Velocity.Length() < 0.2f)
+        if (Controller.Frozen || afloat && Body.InParentVelocity.Length() < 0.2f)
         {
             Anchor();
             return;
@@ -154,7 +154,7 @@ public sealed partial class Vessel
         if (Binding is FixedBinding anchored)
         {
             SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
-            _liftedFrom = Body.Position;
+            _liftedFrom = Body.InParentPosition;
         }
         Body.Kind = BodyKind.Vessel;
         Body.Motion = GalHack.Physics.Motion.Kinematic;
@@ -162,10 +162,10 @@ public sealed partial class Vessel
         Spec = new StructureVessel(Structure, Zone.Data.Handling);
         Flight = new HandlingFlight(Spec, Zone.Data.Handling);
         _legsKey = LegsKey();
-        N.Quaternion rotation = Body.Rotation;
+        N.Quaternion rotation = Body.InParentRotation;
         Body.Controller = NewController();
-        Controller.PlaceLanded(Body, Body.Position, MathX.Heading(rotation));
-        Body.Rotation = rotation;
+        Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
+        Body.InParentRotation = rotation;
         // Switching mode never moves it (T1.16). Keyed into the ground, it stays held there until it lifts off.
         (Lifting, _cut, _cutLast, _cutDone) = (null, null, null, 0);
         Controller.Held = _held = KeyedIn();
@@ -183,8 +183,8 @@ public sealed partial class Vessel
         Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
         Body.Controller = null;
-        Body.Velocity = N.Vector3.Zero;
-        Body.AngularVelocity = N.Vector3.Zero;
+        Body.InParentVelocity = N.Vector3.Zero;
+        Body.InParentAngularVelocity = N.Vector3.Zero;
         Body.Asleep = false;
         Binding.Teleport();
         Spec = null;
@@ -232,7 +232,7 @@ public sealed partial class Vessel
     }
 
     TerrainDigging.Terrain.StructureVolume VolumeOf(Int3 cell) =>
-        new(Body.ToParent(StructureBridge.CellCenter(Structure, cell)), Body.Rotation, new N.Vector3(Structure.Grid.CellSize));
+        new(Body.InParentPoint(StructureBridge.CellCenter(Structure, cell)), Body.InParentRotation, new N.Vector3(Structure.Grid.CellSize));
 
     /// <summary>A block's hold on the ground.</summary>
     public TerrainDigging.Terrain.VolumeKey GroundKey(Int3 cell) => new(Body.Id, cell.X, cell.Y, cell.Z);

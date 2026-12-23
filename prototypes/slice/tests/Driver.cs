@@ -253,7 +253,7 @@ public sealed class Driver
             // (Only at something to work: with nothing in reach the blast would go off into the air, loud, every pulse.)
             Controls.Primary = digging && (Game.Tool.HasTarget || Game.Tool.OnPlace || Game.Tool.OnTell);
             // Over an edge: the jetpack brakes the fall, as a careful player would.
-            bool falling = !Game.Survivor.Body.OnFloor && Game.Survivor.Body.Velocity.Y < -5f;
+            bool falling = !Game.Survivor.Body.OnFloor && Game.Survivor.Body.InParentVelocity.Y < -5f;
             // Down in a hole, the way on well above: up on the jetpack, as a player would.
             bool climb = hop && target.Y - feet.Y > 2.5f && flat < 20f;
             // A held Space jumps once: on the ground again, let go a tick to press it afresh, as a player would.
@@ -322,7 +322,7 @@ public sealed class Driver
             Controls.Hold(Key.W);
             // Up on the jetpack while the tanks hold more than a third, the rest kept to brake a drop back down the shaft.
             var legs = Game.Survivor.Legs;
-            bool falling = !Game.Survivor.Body.OnFloor && Game.Survivor.Body.Velocity.Y < -4f;
+            bool falling = !Game.Survivor.Body.OnFloor && Game.Survivor.Body.InParentVelocity.Y < -4f;
             bool lift = legs.JetpackFuel > legs.JetpackFuelMax * 0.35f;
             Controls.Hold(Key.Space, (lift || falling) && !(Controls.IsHeld(Key.Space) && Game.Survivor.Body.OnFloor));
             yield return 0;
@@ -547,8 +547,8 @@ public sealed class Driver
     /// <summary>Walks to the front of a structure's hatch (its -z side) and in through it, the way a player would.</summary>
     public IEnumerable<int> EnterThroughHatch(Vessel v, float depth = 1.2f)
     {
-        Vector3 front = v.Body.ToParent(new N.Vector3(0f, 0f, -4.6f)).ToGodot();
-        Vector3 inside = v.Body.ToParent(new N.Vector3(0f, 0.3f, -depth)).ToGodot();
+        Vector3 front = v.Body.InParentPoint(new N.Vector3(0f, 0f, -4.6f)).ToGodot();
+        Vector3 inside = v.Body.InParentPoint(new N.Vector3(0f, 0.3f, -depth)).ToGodot();
         if (Game.Survivor.Aboard != v) foreach (int x in WalkTo(front, 0.6f, 30f)) yield return x;
         foreach (int x in WalkTo(inside, 0.4f, 10f)) yield return x;
     }
@@ -556,8 +556,8 @@ public sealed class Driver
     /// <summary>Walks out of a structure through its hatch onto the ground in front of it.</summary>
     public IEnumerable<int> WalkOutOfHatch(Vessel v, float distance = 5f)
     {
-        Vector3 inside = v.Body.ToParent(new N.Vector3(0f, 0.3f, -1.2f)).ToGodot();
-        Vector3 outside = v.Body.ToParent(new N.Vector3(0f, 0f, -1.75f - distance)).ToGodot();
+        Vector3 inside = v.Body.InParentPoint(new N.Vector3(0f, 0.3f, -1.2f)).ToGodot();
+        Vector3 outside = v.Body.InParentPoint(new N.Vector3(0f, 0f, -1.75f - distance)).ToGodot();
         foreach (int x in WalkTo(inside, 0.4f, 10f)) yield return x;
         foreach (int x in WalkTo(outside, 0.6f, 15f)) yield return x;
     }
@@ -634,7 +634,7 @@ public sealed class Driver
     /// <summary>Walks up to a vessel's seat and takes it.</summary>
     public IEnumerable<int> Board(Vessel v)
     {
-        Vector3 seat = v.Body.ToParent(v.Seat.Value).ToGodot();
+        Vector3 seat = v.Body.InParentPoint(v.Seat.Value).ToGodot();
         // Never digging: the hull in the way isn't a bank to dig through, and a hole beside a landed vessel wakes it.
         foreach (int x in WalkTo(seat, 1.6f, 30f, dig: false)) yield return x;
         // The hull or a slope can keep the seat out of reach from the ground: up on the jetpack, as a player would.
@@ -665,7 +665,7 @@ public sealed class Driver
         for (int attempt = 0; attempt < 4 && Game.Survivor.Seated != v; attempt++)
         {
             seat = v.ToWorld(v.Seat.Value);
-            N.Vector3 from = v.Body.ToLocal(Game.Survivor.WorldFeet.ToNumerics());
+            N.Vector3 from = v.Body.InParentToLocal(Game.Survivor.WorldFeet.ToNumerics());
             bool right = from.X > hull.GetCenter().X != (attempt % 2 == 1);
             var beside = new Vector2(right ? hull.End.X + 1.2f : hull.Position.X - 1.2f, v.Seat.Value.Z);
             Vector3 On(Vector2 p)

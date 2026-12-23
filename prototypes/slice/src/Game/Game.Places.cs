@@ -81,7 +81,7 @@ public partial class Game
             if (!c.Dead && d < radius) world.Wildlife.Damage(c, damage * Falloff(d) * Reaches(world.Wildlife.WorldOf(c)), source: null);
         }
         foreach (Vessel v in world.Vessels)
-            if (v.DistanceFromHull(v.Body.ToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage, cover);
+            if (v.DistanceFromHull(v.Body.InParentToLocal(point), radius) < radius) v.Hits.Blast(point, radius, damage, cover);
         var rng = new RandomNumberGenerator();
         for (int i = 0; i < 5; i++)
             world.Dust.Puff(at + new Vector3(rng.RandfRange(-1f, 1f), rng.RandfRange(-0.3f, 0.8f), rng.RandfRange(-1f, 1f)) * radius * 0.25f, new Color(0.32f, 0.28f, 0.24f, 0.85f), 1.2f + radius * 0.2f);
@@ -181,7 +181,7 @@ public partial class Game
             GalHack.Structures.Structure st = v.Structure;
             float cell = st.Grid.CellSize;
             bool riding = s.Body.Frame == v.Body;
-            System.Numerics.Vector3 local = riding ? s.Body.Position : v.Body.ToLocal(world);
+            System.Numerics.Vector3 local = riding ? s.Body.InParentPosition : v.Body.InParentToLocal(world);
             GalHack.Structures.Int3 column = GalHack.Structures.Int3.Round(local / cell);
             GalHack.Structures.Int3 At(int y) => new(column.X, y, column.Z);
             if (!LadderHold.Reach(local.Y, s.Body.Shape.Height, y => (int)MathF.Floor(y / cell + 0.5f), y => st.TryGet(At(y), out GalHack.Structures.Block b) && st.TypeOf(b).IsLadder,
@@ -196,8 +196,8 @@ public partial class Game
             var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
             ladder = new LadderHold
             {
-                Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.Rotation),
-                Centre = riding ? mid : v.Body.ToParent(mid),
+                Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.InParentRotation),
+                Centre = riding ? mid : v.Body.InParentPoint(mid),
                 Backed = st.TryGet(behind, out GalHack.Structures.Block wall) && !st.TypeOf(wall).IsLadder,
                 Below = below,
                 Top = top,

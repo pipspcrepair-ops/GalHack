@@ -220,7 +220,7 @@ public partial class KeepsTest : FocusScene
         if (made != null)
         {
             var (low, high) = plan.Bounds();
-            N.Vector3 at = made.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics());
+            N.Vector3 at = made.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics());
             float clear = (low.Z - 2.5f) * plan.Grid.CellSize;
             if (at.Z > clear && at.Z < (high.Z + 2.5f) * plan.Grid.CellSize && at.X > (low.X - 2.5f) * plan.Grid.CellSize && at.X < (high.X + 2.5f) * plan.Grid.CellSize)
             {
@@ -239,7 +239,7 @@ public partial class KeepsTest : FocusScene
         for (int stalls = 0, given = 0; made != null && builder.Underway == made && stalls < 240;)
         {
             int count = made.Structure.Count;
-            _drive.Face(made.Body.Position.ToGodot());
+            _drive.Face(made.Body.InParentPosition.ToGodot());
             _game.Controls.Primary = true;
             yield return 0;
             stalls = made.Structure.Count > count ? 0 : stalls + 1;

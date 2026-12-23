@@ -145,7 +145,7 @@ public sealed class Body
     public float WindArea()
     {
         if (DragBox == Vector3.Zero) return DragArea;
-        Matrix4x4 r = Matrix4x4.CreateFromQuaternion(Rotation);
+        Matrix4x4 r = Matrix4x4.CreateFromQuaternion(InParentRotation);
         Vector3 Axis(Vector3 local) => Vector3.Abs(Vector3.Transform(local, r));
         Vector3 extent = Axis(Vector3.UnitX * DragBox.X) + Axis(Vector3.UnitY * DragBox.Y) + Axis(Vector3.UnitZ * DragBox.Z);
         return extent.Y * (extent.X + extent.Z) * 0.5f * DragCoefficient;
@@ -198,22 +198,22 @@ public sealed class Body
     /// The body's origin. In the world frame, or in <see cref="Frame"/>'s frame while it rides
     /// that structure (inside its cabin or out on its hull: both are its cabin world).
     /// </summary>
-    public Vector3 Position;
+    public Vector3 InParentPosition;
 
     /// <summary>
     /// Orientation, in the same frame. For a walking body it is its walk frame: its Y is
-    /// <see cref="Up"/>, and its heading is the way "forward" points.
+    /// <see cref="InParentUp"/>, and its heading is the way "forward" points.
     /// </summary>
-    public Quaternion Rotation = Quaternion.Identity;
+    public Quaternion InParentRotation = Quaternion.Identity;
 
-    /// <summary>Velocity of <see cref="Position"/>, m/s, in the frame's axes.</summary>
-    public Vector3 Velocity;
+    /// <summary>Velocity of <see cref="InParentPosition"/>, m/s, in the frame's axes.</summary>
+    public Vector3 InParentVelocity;
 
     /// <summary>Spin, rad/s, in the same frame as the velocity.</summary>
-    public Vector3 AngularVelocity;
+    public Vector3 InParentAngularVelocity;
 
     /// <summary>A loose body's: the velocity its middle goes into the engine's step with, before anything it hits there changes it, m/s, world axes.</summary>
-    public Vector3 Coming;
+    public Vector3 InParentComing;
 
     public float Integrity { get; set; }
 
@@ -250,7 +250,7 @@ public sealed class Body
     /// A walking body's up, in its frame: the way its feet push off. Gravity's up normally; the
     /// hull face under its feet when mag boots hold it.
     /// </summary>
-    public Vector3 Up = Vector3.UnitY;
+    public Vector3 InParentUp = Vector3.UnitY;
 
     // How long an outer-hull rider has been out of contact with the hull (see Riding.LetGo).
     internal float LostContactFor;
@@ -323,35 +323,35 @@ public sealed class Body
     // ---- Frames -----------------------------------------------------------------------
 
     /// <summary>A point in the body's own frame, in the frame its position is in.</summary>
-    public Vector3 ToParent(Vector3 local) => Position + Vector3.Transform(local, Rotation);
+    public Vector3 InParentPoint(Vector3 local) => InParentPosition + Vector3.Transform(local, InParentRotation);
 
     /// <summary>A point in the parent frame, in the body's own frame.</summary>
-    public Vector3 ToLocal(Vector3 point) => Vector3.Transform(point - Position, Quaternion.Inverse(Rotation));
+    public Vector3 InParentToLocal(Vector3 point) => Vector3.Transform(point - InParentPosition, Quaternion.Inverse(InParentRotation));
 
     /// <summary>The velocity of a point fixed to the body, spin included. Passengers stepping off need this.</summary>
-    public Vector3 PointVelocity(Vector3 point) => Velocity + Vector3.Cross(AngularVelocity, point - Position);
+    public Vector3 InParentPointVelocity(Vector3 point) => InParentVelocity + Vector3.Cross(InParentAngularVelocity, point - InParentPosition);
 
     /// <summary>The body's orientation in the world, wherever it is simulated.</summary>
-    public Quaternion WorldRotation => Frame == null ? Rotation : Quaternion.Normalize(Frame.Rotation * Rotation);
+    public Quaternion WorldRotation => Frame == null ? InParentRotation : Quaternion.Normalize(Frame.InParentRotation * InParentRotation);
 
     /// <summary>Where the body is in the world, wherever it is simulated.</summary>
-    public Vector3 WorldPosition => Frame == null ? Position : Frame.ToParent(Position);
+    public Vector3 WorldPosition => Frame == null ? InParentPosition : Frame.InParentPoint(InParentPosition);
 
     /// <summary>The body's velocity relative to the ground, wherever it is simulated.</summary>
     public Vector3 WorldVelocity
     {
         get
         {
-            if (Frame != null) return Frame.PointVelocity(WorldPosition) + Vector3.Transform(Velocity, Frame.Rotation);
-            return Velocity;
+            if (Frame != null) return Frame.InParentPointVelocity(WorldPosition) + Vector3.Transform(InParentVelocity, Frame.InParentRotation);
+            return InParentVelocity;
         }
     }
 
     /// <summary>The centre of mass, in the frame the body's position is in.</summary>
-    public Vector3 CenterOfMassPosition => ToParent(CenterOfMass);
+    public Vector3 InParentCenterOfMass => InParentPoint(CenterOfMass);
 
     /// <summary>Linear momentum, kg·m/s: mass times the velocity of the centre of mass.</summary>
-    public Vector3 Momentum => Mass * PointVelocity(CenterOfMassPosition);
+    public Vector3 InParentMomentum => Mass * InParentPointVelocity(InParentCenterOfMass);
 
     public override string ToString() => $"{Kind} #{Id} {Label}";
 }

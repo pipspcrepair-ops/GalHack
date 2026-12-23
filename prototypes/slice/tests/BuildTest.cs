@@ -484,10 +484,10 @@ public partial class BuildTest : Node
         if (_craft == null || _capital == null) yield break;
 
         // No block is limited to a mode: what used to be for one class goes on the other.
-        foreach (int x in StandAt(_craft.Body.Position.ToGodot() + new Vector3(3, 0, 0))) yield return x;
+        foreach (int x in StandAt(_craft.Body.InParentPosition.ToGodot() + new Vector3(3, 0, 0))) yield return x;
         foreach (int x in Carry(Item("hover"), 1, 8)) yield return x;
         foreach (int x in _play.Select(8)) yield return x;
-        foreach (int x in _drive.LookAt(_craft.Body.Position.ToGodot(), 8)) yield return x;
+        foreach (int x in _drive.LookAt(_craft.Body.InParentPosition.ToGodot(), 8)) yield return x;
         Check(_game.Builder.TargetVessel == _craft && !_game.Builder.Verdict.Contains("only"), $"a hover plate goes on a craft in Flight Mode: \"{_game.Builder.Verdict}\"");
     }
 
@@ -523,7 +523,7 @@ public partial class BuildTest : Node
 
         // The remote toolbar: set a slot by dragging the stack from the base's storage tab.
         Check(Pack.Linked == _base.Storage && _game.LinkedStructure == _base, "standing in its area, you are linked to the base");
-        _game.Open(new OpenContainer { Title = "Base storage", Grid = _base.StorageGrid, Vessel = _base, Where = () => _base.Body.Position.ToGodot() });
+        _game.Open(new OpenContainer { Title = "Base storage", Grid = _base.StorageGrid, Vessel = _base, Where = () => _base.Body.InParentPosition.ToGodot() });
         foreach (int x in _drive.Wait(2)) yield return x;
         int stack = _base.StorageGrid.IndexOf(steel);
         foreach (int x in _drive.DragWidget($"box:{stack}", "rbar:2")) yield return x;
@@ -869,7 +869,7 @@ public partial class BuildTest : Node
         // Out of every area: nothing linked, the CORE tab says so.
         if (_base != null)
         {
-            Vector3 far = _base.Body.Position.ToGodot() + new Vector3(StructureArea.Margin(_base, rules) + 80f, 0, 0);
+            Vector3 far = _base.Body.InParentPosition.ToGodot() + new Vector3(StructureArea.Margin(_base, rules) + 80f, 0, 0);
             foreach (int x in StandAt(far)) yield return x;
             var out_ = StructureArea.Around(_game.Zone, _game.Survivor.WorldFeet, rules);
             foreach (int x in _play.OpenMenu(MenuTab.Core)) yield return x;
@@ -884,7 +884,7 @@ public partial class BuildTest : Node
         {
             // The craft's core started 7 m off: inside the base's area (a small base reaches 12 m and a bit).
             // Beside the craft, on the base's side of it.
-            Vector3 craftAt = _craft.Body.Position.ToGodot(), toBase = (_base.Body.Position.ToGodot() - craftAt) with { Y = 0 };
+            Vector3 craftAt = _craft.Body.InParentPosition.ToGodot(), toBase = (_base.Body.InParentPosition.ToGodot() - craftAt) with { Y = 0 };
             Vector3 point = craftAt + toBase.Normalized() * 2f + Vector3.Down;
             Check(StructureArea.Contains(_base, point, rules) && StructureArea.Contains(_craft, point, rules),
                 $"beside a vessel parked by a base you are in both their areas ({StructureArea.Distance(_base, point):F1} m from the base's blocks, its area {StructureArea.Margin(_base, rules):F1} m)");

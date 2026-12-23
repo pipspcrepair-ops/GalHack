@@ -214,7 +214,7 @@ public partial class WorldManager
     {
         N.Vector3 at = At(zone, kept).ToNumerics();
         Vessel w = kept.Base ? Vessel.SpawnBase(zone, s, at, 0f, drawLater, kept.Id) : Vessel.Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id);
-        w.Body.Rotation = TurnOf(zone, kept);
+        w.Body.InParentRotation = TurnOf(zone, kept);
         w.Binding.Teleport();
         w.Storage.AddAll(zone.Data.Items.Still(items.Without(w.InLockers()))); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
         w.Restore(kept.Air, zone.Game.Clock);
@@ -249,13 +249,13 @@ public partial class WorldManager
     internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
     {
         OrbitZone o = zone as OrbitZone;
-        Celestial with = thing is Vessel afloat ? o?.OwnerOf(afloat.Body.Position.ToGodot()) : o?.Home; // (only structures are carried: a bag or a device hangs where it was let go)
+        Celestial with = thing is Vessel afloat ? o?.OwnerOf(afloat.Body.InParentPosition.ToGodot()) : o?.Home; // (only structures are carried: a bag or a device hangs where it was let go)
         N.Vector3 Here(N.Vector3 p) => with != null ? with.ToGlobe(p) : p;
         N.Quaternion Turned(N.Quaternion q) => with != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(with.Turn) * q) : q;
         return thing switch
         {
             Vessel { Derelict: not null } => null,
-            Vessel v when Turned(v.Body.Rotation) is var t => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(Here(v.Body.Position)), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
+            Vessel v when Turned(v.Body.InParentRotation) is var t => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(Here(v.Body.InParentPosition)), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
                 Beside: with is { IsOrbitBody: false } ? with.Body.Anchor.Key : 0),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
             Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId),

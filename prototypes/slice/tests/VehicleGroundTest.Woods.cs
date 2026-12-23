@@ -267,12 +267,12 @@ public partial class VehicleGroundTest
             foreach (int x in LetDownOnTrees(v, heavy)) yield return x;
             if (_ramShots != null)
             {
-                foreach (int x in LookOn(v, v.Body.Position.ToGodot(), -v.DrawTransform.Basis.Z, v.DrawTransform.Basis.X, 40f)) yield return x;
+                foreach (int x in LookOn(v, v.Body.InParentPosition.ToGodot(), -v.DrawTransform.Basis.Z, v.DrawTransform.Basis.X, 40f)) yield return x;
                 RamShot($"{e.Name.ToLowerInvariant()}-let-down.png");
             }
             _game.Survivor.StandUp();
             foreach (int x in _drive.Wait(5)) yield return x;
-            _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
+            _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(10)) yield return x;
         }
@@ -299,7 +299,7 @@ public partial class VehicleGroundTest
     Vector3? WoodSpot(Vessel v, bool heavy)
     {
         var play = new Playthrough(_game);
-        Vector3 from = v.Body.Position.ToGodot();
+        Vector3 from = v.Body.InParentPosition.ToGodot();
         float water = _game.Zone.Planet.Source.WaterLevel + 1f;
         var trunks = TrunksNear(from, 260f).Where(t => t.At.DistanceTo(from) > 30f && _game.Zone.Grounds.Natural(t.At.X, t.At.Z) > water).ToList();
         if (trunks.Count == 0) return null;
@@ -368,12 +368,12 @@ public partial class VehicleGroundTest
         }
         float feet = v.Body.Shape.FeetBelowOrigin, weight = _game.Zone.Physics.WeightOf(v.Body);
         float above = CrownTop(spot, 20f) + feet + 4f;
-        Put(v, new N.Vector3(spot.X, above, spot.Z), MathX.Yaw(MathX.Heading(v.Body.Rotation)), N.Vector3.Zero);
+        Put(v, new N.Vector3(spot.X, above, spot.Z), MathX.Yaw(MathX.Heading(v.Body.InParentRotation)), N.Vector3.Zero);
         TerrainStreamer streamer = _game.Zone.Streamer;
         int wait = 0;
         for (; wait < 900 && !(streamer.SolidsReady && streamer.CollidesAt(spot)); wait++)
         {
-            Put(v, new N.Vector3(spot.X, above, spot.Z), v.Body.Rotation, N.Vector3.Zero); // held there while the ground and trees under it come in
+            Put(v, new N.Vector3(spot.X, above, spot.Z), v.Body.InParentRotation, N.Vector3.Zero); // held there while the ground and trees under it come in
             yield return 0;
         }
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -407,8 +407,8 @@ public partial class VehicleGroundTest
         var c = _game.Controls;
         for (; t < 60 * 60; t++)
         {
-            float agl = v.Body.Position.Y - feet - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
-            float wanted = agl > 8f ? -3f : -1f, vy = v.Body.Velocity.Y;
+            float agl = v.Body.InParentPosition.Y - feet - _game.Zone.Grounds.Natural(v.Body.InParentPosition.X, v.Body.InParentPosition.Z);
+            float wanted = agl > 8f ? -3f : -1f, vy = v.Body.InParentVelocity.Y;
             // Hands off while it stands on its gear (it lands there); on again should its footing give way under it.
             bool onGear = v.Controller.Gear is { Attached: true };
             still = !onGear && MathF.Abs(vy) < 0.2f ? still + 1 : 0;
@@ -431,7 +431,7 @@ public partial class VehicleGroundTest
         VesselController ctl = v.Controller;
         LandingGear gear = ctl.Gear;
         Check(v.Body.Damage == hurt, $"{name}: let down gently among trees, it isn't hurt: {v.Body.Damage - hurt:F3} damage, {broke} trees broken under it");
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         float over = at.Y - feet - _game.Zone.Grounds.Natural(at.X, at.Z);
         var onTree = Enumerable.Range(0, gear?.Count ?? 0).Where(i => gear.Touching(i) && gear.FootTree[i] != 0).ToList();
         string how = $"frozen {ctl.Frozen} after {(t + left) / 60f:F1} s, gear attached {gear?.Attached}, {onTree.Count} feet on a tree, keel {over:F1} m over the ground, {broke} trees broken, {TreesInHull(v)} in its hull; touching {string.Join(", ", Touching(v, 0.05f).Take(6))}; rescued {rescued} times{(rescued > 0 ? $" from {inside}" : "")}";

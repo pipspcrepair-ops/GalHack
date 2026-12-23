@@ -377,8 +377,8 @@ public partial class WindTest : Node
             if (tossed && peak > 5f) landing = _impacts.FirstOrDefault(x => x.Body == v.Body && x.Damage > 0f); // its first hard landing
         }
         // The blocks it wore in that first landing (the damage lands a few ticks on), in the hull's own frame as it struck.
-        N.Vector3 hitLocal = landing == null ? default : v.Body.ToLocal(landing.Point);
-        N.Vector3 normalLocal = landing == null ? default : N.Vector3.Transform(landing.Normal, N.Quaternion.Inverse(v.Body.Rotation));
+        N.Vector3 hitLocal = landing == null ? default : v.Body.InParentToLocal(landing.Point);
+        N.Vector3 normalLocal = landing == null ? default : N.Vector3.Transform(landing.Normal, N.Quaternion.Inverse(v.Body.InParentRotation));
         for (int i = 0; i < 6; i++) yield return 0;
         var wornFirst = s.Blocks().Where(b => Building.IsDamaged(s, b.pos)).Select(b => StructureBridge.CellCenter(s, b.pos)).ToList();
         // Where it struck, and which way the ground faced, in the hull's own frame as it struck (it rolls and settles after).
@@ -570,7 +570,7 @@ public partial class WindTest : Node
         for (int i = 0; i < 60 * 6; i++)
         {
             yield return 0;
-            galeTilt = MathF.Max(galeTilt, TiltOf(rover.Body.Rotation));
+            galeTilt = MathF.Max(galeTilt, TiltOf(rover.Body.InParentRotation));
             galeBike = MathF.Max(galeBike, bike.Tilt);
         }
         Check(galeTilt < 0.15f && galeBike < 0.5f, $"a hurricane's gale doesn't tip a parked {plan.Name} or hover bike: at most {Mathf.RadToDeg(galeTilt):F0}° and {Mathf.RadToDeg(galeBike):F0}°");
@@ -584,7 +584,7 @@ public partial class WindTest : Node
         {
             yield return 0;
             tossed |= rover.Body.Tossed > 0f;
-            if (rover.Body.Tossed > 0f) roverTilt = MathF.Max(roverTilt, TiltOf(rover.Body.Rotation));
+            if (rover.Body.Tossed > 0f) roverTilt = MathF.Max(roverTilt, TiltOf(rover.Body.InParentRotation));
             roverUp = MathF.Max(roverUp, rover.Body.WorldPosition.Y - at.Y);
             bikeTilt = MathF.Max(bikeTilt, bike.Tilt);
             if (Bridge.PhaseOf(rover.Body) == VortexPhase.Released) Sim.ClearTornadoes();
@@ -592,9 +592,9 @@ public partial class WindTest : Node
         }
         Sim.ClearTornadoes();
         for (int i = 0; i < 60 * 10 && !(rover.Controller.Frozen && rover.Body.Tossed <= 0f); i++) yield return 0;
-        float lies = TiltOf(rover.Body.Rotation);
+        float lies = TiltOf(rover.Body.InParentRotation);
         foreach (int x in _drive.Wait(60 * 4)) yield return x;
-        float still = TiltOf(rover.Body.Rotation);
+        float still = TiltOf(rover.Body.InParentRotation);
         Check(tossed && roverTilt > MathF.PI / 2f, $"a tornado tips the {plan.Name} over in the air ({roverUp:F0} m up): it turned {Mathf.RadToDeg(roverTilt):F0}° from upright, past what its gyros and plates hold");
         Check(MathF.Abs(still - lies) < 0.05f, $"it lies as it came down, {Mathf.RadToDeg(lies):F0}° from upright, and is still so 4 s on ({Mathf.RadToDeg(still):F0}°): its engines wait for a pilot");
         Check(bikeTilt > 1.2f, $"the hover bike flips too: {Mathf.RadToDeg(bikeTilt):F0}° from upright{(bike.Toppled ? ", and lies on its side until it is ridden" : ", and landed back on its plates")}");
@@ -626,7 +626,7 @@ public partial class WindTest : Node
         for (int i = 0; i < 60 * 6; i++)
         {
             yield return 0;
-            galeTilt = MathF.Max(galeTilt, TiltOf(v.Body.Rotation));
+            galeTilt = MathF.Max(galeTilt, TiltOf(v.Body.InParentRotation));
             galeTossed |= v.Body.Tossed > 0f;
         }
         float galeDrift = N.Vector3.Distance(v.Body.WorldPosition, start);
@@ -642,7 +642,7 @@ public partial class WindTest : Node
         {
             yield return 0;
             tossed |= v.Body.Tossed > 0f;
-            if (v.Body.Tossed > 0f) tilt = MathF.Max(tilt, TiltOf(v.Body.Rotation));
+            if (v.Body.Tossed > 0f) tilt = MathF.Max(tilt, TiltOf(v.Body.InParentRotation));
             if (!released && Bridge.PhaseOf(v.Body) == VortexPhase.Released)
             {
                 released = true;
@@ -651,7 +651,7 @@ public partial class WindTest : Node
                 v.Flight.Input = PilotInput.Hands(new Vector3(0f, 1f, 0f));
             }
             if (released && tossed && v.Body.Tossed <= 0f && !v.Controller.Frozen) recovered = true;
-            if (recovered) recoverTilt = TiltOf(v.Body.Rotation);
+            if (recovered) recoverTilt = TiltOf(v.Body.InParentRotation);
             crashed |= _impacts.Any(x => x.Body == v.Body && x.Damage > 0f);
             if (recovered && v.Body.Tossed <= 0f && i % 60 == 0) break;
             if (v.Controller.Frozen) break;

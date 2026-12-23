@@ -80,7 +80,7 @@ public partial class NestTest : FocusScene
         hull.DirtyChunks.Clear();
         float cell = hull.Grid.CellSize, floor = cell * 0.5f;
         N.Vector3 stands = new(0f, cell + 0.02f, 0f); // its floor on the deck's
-        _craft = Vessel.Spawn(_zone, hull, _deck.Body.ToParent(stands), heading + turned, landed: true);
+        _craft = Vessel.Spawn(_zone, hull, _deck.Body.InParentPoint(stands), heading + turned, landed: true);
         foreach (int x in Play.Drive.Wait(5)) yield return x;
 
         _a = _game.Local;
@@ -149,19 +149,19 @@ public partial class NestTest : FocusScene
     void Speeds()
     {
         Body deck = _deck.Body, craft = _craft.Body, body = _b.Body.Body;
-        (N.Vector3, N.Vector3) wasDeck = (deck.Velocity, deck.AngularVelocity), wasCraft = (craft.Velocity, craft.AngularVelocity);
-        N.Vector3 was = body.Velocity;
-        (deck.Velocity, deck.AngularVelocity) = (new(20f, 3f, -7f), new(0f, 0.3f, 0.05f));
-        (craft.Velocity, craft.AngularVelocity) = (new(-2f, 0.5f, 4f), new(0.1f, -0.4f, 0f));
-        body.Velocity = new(1f, 0f, -1.5f);
+        (N.Vector3, N.Vector3) wasDeck = (deck.InParentVelocity, deck.InParentAngularVelocity), wasCraft = (craft.InParentVelocity, craft.InParentAngularVelocity);
+        N.Vector3 was = body.InParentVelocity;
+        (deck.InParentVelocity, deck.InParentAngularVelocity) = (new(20f, 3f, -7f), new(0f, 0.3f, 0.05f));
+        (craft.InParentVelocity, craft.InParentAngularVelocity) = (new(-2f, 0.5f, 4f), new(0.1f, -0.4f, 0f));
+        body.InParentVelocity = new(1f, 0f, -1.5f);
         Transform3D d = Of(_deck), c = _craft.Node.Transform, s = _b.Body.Node.Transform;
         Vector3 inCraft = c.Basis * s.Origin, inDeck = d.Basis * (c.Origin + inCraft);
-        Vector3 going = deck.Velocity.ToGodot() + deck.AngularVelocity.ToGodot().Cross(inDeck)
-            + d.Basis * (craft.Velocity.ToGodot() + craft.AngularVelocity.ToGodot().Cross(inCraft) + c.Basis * body.Velocity.ToGodot());
+        Vector3 going = deck.InParentVelocity.ToGodot() + deck.InParentAngularVelocity.ToGodot().Cross(inDeck)
+            + d.Basis * (craft.InParentVelocity.ToGodot() + craft.InParentAngularVelocity.ToGodot().Cross(inCraft) + c.Basis * body.InParentVelocity.ToGodot());
         Vector3 read = body.WorldVelocity.ToGodot();
-        (deck.Velocity, deck.AngularVelocity) = wasDeck;
-        (craft.Velocity, craft.AngularVelocity) = wasCraft;
-        body.Velocity = was;
+        (deck.InParentVelocity, deck.InParentAngularVelocity) = wasDeck;
+        (craft.InParentVelocity, craft.InParentAngularVelocity) = wasCraft;
+        body.InParentVelocity = was;
         Check(read.DistanceTo(going) < Near, $"a sleeper in a craft in a base's cabin goes in the world as all three go together ({read.Length():F1} m/s read, {going.Length():F1} so, {read.DistanceTo(going):F2} m/s apart)");
     }
 
@@ -173,9 +173,9 @@ public partial class NestTest : FocusScene
     {
         Body deck = _deck.Body, craft = _craft.Body, body = _b.Body.Body;
         bool deckOn = deck.Core.On, craftOn = craft.Core.On;
-        N.Quaternion deckAt = deck.Rotation;
+        N.Quaternion deckAt = deck.InParentRotation;
         // Leaned by its node and its body alike, for as long as it takes to read.
-        deck.Rotation = N.Quaternion.Normalize(deckAt * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.5f));
+        deck.InParentRotation = N.Quaternion.Normalize(deckAt * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.5f));
         _deck.Binding.Teleport();
         (Vector3 Felt, Vector3 So) Read(bool craftsOn, bool basesOn, Func<Vector3> so)
         {
@@ -185,7 +185,7 @@ public partial class NestTest : FocusScene
         var own = Read(true, true, () => Of(_craft).Basis * craft.Core.Local.ToGodot());
         var bases = Read(false, true, () => Of(_deck).Basis * deck.Core.Local.ToGodot());
         var worlds = Read(false, false, () => _zone.Physics.Zone.At(Of(_b.Body).Origin.ToNumerics()).ToGodot());
-        deck.Rotation = deckAt;
+        deck.InParentRotation = deckAt;
         _deck.Binding.Teleport();
         (deck.Core.On, craft.Core.On) = (deckOn, craftOn);
 

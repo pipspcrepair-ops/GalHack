@@ -324,7 +324,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(120)) yield return x;
         if (!StartTest.FarDrawnOver(_game)) GD.Print("(bunkerwater: the finest far chunks never came in over the bunker)");
         var wet = StartTest.WaterOver(_game);
-        Vector3 Local(Vector3 w) => b.Ruin.Body.ToLocal(w.ToNumerics()).ToGodot();
+        Vector3 Local(Vector3 w) => b.Ruin.Body.InParentToLocal(w.ToNumerics()).ToGodot();
         Vector3? Pinned(string key) => _args.TryGetValue(key, out string s) && s.Split(',') is { Length: 3 } v
             ? b.At(new Vector3(float.Parse(v[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(v[2], System.Globalization.CultureInfo.InvariantCulture))) : null;
         Vector3 eye = b.At(new Vector3(-2.6f, 2.1f, 1.6f)), look = b.At(new Vector3(-0.5f, 2.5f, -6f));

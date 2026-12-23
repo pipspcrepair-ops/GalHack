@@ -74,7 +74,7 @@ public partial class ReplicatorTest : FocusScene
             A.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, 0f));
             foreach (int x in _drive.UntilSettled()) yield return x;
             foreach (int x in Feeds(v, on)) yield return x;
-            A.Body.PlaceOutside(v.Body.Position + new N.Vector3(0f, 6f, 12f));
+            A.Body.PlaceOutside(v.Body.InParentPosition + new N.Vector3(0f, 6f, 12f));
             foreach (int x in _drive.Wait(5)) yield return x;
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(5)) yield return x;

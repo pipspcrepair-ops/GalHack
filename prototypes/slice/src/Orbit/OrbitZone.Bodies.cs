@@ -186,23 +186,23 @@ public partial class OrbitZone
         foreach (Body b in Physics.Bodies)
         {
             if (b.Frame != null) continue; // riders go with what they ride
-            Celestial owner = Carrier(b.Position);
+            Celestial owner = Carrier(b.InParentPosition);
             if (owner == a) continue;
             N.Quaternion back = N.Quaternion.Conjugate(owner.TurnWas);
             bool held = _held.TryGetValue(b, out Held h) && h.By == owner;
-            N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.Position - h.At, back) : N.Vector3.Transform(b.Position - owner.ShiftWas, back);
-            N.Quaternion facing = held && b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation);
+            N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.InParentPosition - h.At, back) : N.Vector3.Transform(b.InParentPosition - owner.ShiftWas, back);
+            N.Quaternion facing = held && b.InParentRotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.InParentRotation);
             if (owner.Turn == owner.TurnWas && owner.Shift == owner.ShiftWas)
             {
-                _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
+                _holding[b] = new Held(owner, place, facing, b.InParentPosition, b.InParentRotation);
                 continue;
             }
             N.Quaternion d = N.Quaternion.Normalize(owner.Turn * back);
-            b.Position = owner.Shift + N.Vector3.Transform(place, owner.Turn);
-            b.Rotation = N.Quaternion.Normalize(owner.Turn * facing);
-            _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
-            b.Velocity = N.Vector3.Transform(b.Velocity, d);
-            b.Up = N.Vector3.Transform(b.Up, d);
+            b.InParentPosition = owner.Shift + N.Vector3.Transform(place, owner.Turn);
+            b.InParentRotation = N.Quaternion.Normalize(owner.Turn * facing);
+            _holding[b] = new Held(owner, place, facing, b.InParentPosition, b.InParentRotation);
+            b.InParentVelocity = N.Vector3.Transform(b.InParentVelocity, d);
+            b.InParentUp = N.Vector3.Transform(b.InParentUp, d);
             Host.BindingOf(b)?.Follow(); // carried, not put down: its node goes on smoothly from where it was drawn
         }
         (_held, _holding) = (_holding, _held);

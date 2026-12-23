@@ -180,7 +180,7 @@ public sealed class Turrets
         return pitch >= aim.Least && pitch <= aim.Most && Arcs.Clear(_v.Structure, at, yaw, pitch);
     }
 
-    N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.Rotation, dir.ToNumerics());
+    N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.InParentRotation, dir.ToNumerics());
 
     /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst?</summary>
     bool Clear(object who, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
@@ -204,7 +204,7 @@ public sealed class Turrets
         g.Moves = g.Moving ? g.Moves.Lerp(moves, MathF.Min(1f, dt * 5f)) : Vector3.Zero;
         (g.At, g.Moving) = (mark, true);
         // Its shots carry the structure's own speed, and fall by their row's share of the gravity here.
-        Vector3 by = g.Moves - _v.Body.Velocity.ToGodot(), falls = arms.Gravity(from.ToNumerics()).ToGodot() * def.Gravity;
+        Vector3 by = g.Moves - _v.Body.InParentVelocity.ToGodot(), falls = arms.Gravity(from.ToNumerics()).ToGodot() * def.Gravity;
         Vector3 to = mark - from;
         for (int k = 0; k < 3; k++)
         {

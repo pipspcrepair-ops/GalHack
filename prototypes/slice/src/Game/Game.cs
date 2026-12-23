@@ -358,9 +358,9 @@ public partial class Game : Node3D
         if (Local.Body.Seated is Vessel v)
         {
             // Streaming leads a flying vessel a little, so the ground ahead has collision when it gets there.
-            Vector3 lead = v.Body.Velocity.ToGodot() * 0.5f;
+            Vector3 lead = v.Body.InParentVelocity.ToGodot() * 0.5f;
             lead.Y = 0f;
-            return v.Body.Position.ToGodot() + lead.LimitLength(32f);
+            return v.Body.InParentPosition.ToGodot() + lead.LimitLength(32f);
         }
         return Local.Body.WorldFeet;
     }

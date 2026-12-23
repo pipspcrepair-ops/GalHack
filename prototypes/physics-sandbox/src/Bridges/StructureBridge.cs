@@ -521,9 +521,9 @@ public sealed class StructureField : IStuckField
     public bool Applies(Body body) =>
         body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == null ? body != Body : body.Frame == Body);
 
-    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.ToLocal(point));
+    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.InParentToLocal(point));
 
-    public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.ToLocal(point) / Structure.Grid.CellSize);
+    public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.InParentToLocal(point) / Structure.Grid.CellSize);
 
     /// <summary>Inside: any point on the body's core axis (a radius in from each end) is in a block.</summary>
     public bool IsInside(Body body, N.Vector3 feet, StuckShape shape)
@@ -563,7 +563,7 @@ public sealed class StructureField : IStuckField
         var (min, max) = Structure.Bounds();
         float cell = Structure.Grid.CellSize, fine = 0.02f;
         float above = (max.Y + 2) * cell, below = (min.Y - 1) * cell;
-        N.Vector3 top = Body.ToParent(new N.Vector3(0, above, 0)), bottom = Body.ToParent(new N.Vector3(0, below, 0));
+        N.Vector3 top = Body.InParentPoint(new N.Vector3(0, above, 0)), bottom = Body.InParentPoint(new N.Vector3(0, below, 0));
         for (float y = MathF.Max(top.Y, bottom.Y); y >= MathF.Min(top.Y, bottom.Y); y -= fine)
             if (IsSolid(body, new N.Vector3(x, y, z))) return y + fine;
         return float.NegativeInfinity;

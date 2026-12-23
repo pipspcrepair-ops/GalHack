@@ -121,7 +121,7 @@ public partial class Game
         if (!figure.Visible) return;
         Slice.Player.Survivor s = who.Body;
         var legs = s.Legs;
-        System.Numerics.Vector3 v = s.Body.Velocity, up = System.Numerics.Vector3.Normalize(s.Body.Up);
+        System.Numerics.Vector3 v = s.Body.InParentVelocity, up = System.Numerics.Vector3.Normalize(s.Body.InParentUp);
         float climb = System.Numerics.Vector3.Dot(v, up);
         var m = new Slice.Player.SleeperMotion
         {

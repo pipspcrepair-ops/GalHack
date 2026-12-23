@@ -89,8 +89,8 @@ public partial class DrawnApartTest : FocusScene
 
         N.Vector3 craftAt = _craft.Body.WorldPosition;
         Vector3 bagAt = _bag.Position;
-        if (!_craft.Controller.Frozen || _craft.Body.ParkedOn != _deck.Body || MathF.Abs(_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top) > 0.05f)
-            Fail($"set-up: the craft {_craft.Name} hasn't landed on the deck (parked {_craft.Body.ParkedOn?.Label ?? "on nothing"}) or no bag lies on it ({_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top:F3} m over its top)");
+        if (!_craft.Controller.Frozen || _craft.Body.ParkedOn != _deck.Body || MathF.Abs(_deck.Body.InParentToLocal(bagAt.ToNumerics()).Y - top) > 0.05f)
+            Fail($"set-up: the craft {_craft.Name} hasn't landed on the deck (parked {_craft.Body.ParkedOn?.Label ?? "on nothing"}) or no bag lies on it ({_deck.Body.InParentToLocal(bagAt.ToNumerics()).Y - top:F3} m over its top)");
 
         // The same picture without each one, the others there: what is behind it, in the light it has with the others' shadows.
         Image before = Picture("1-before"), noCraft = null, noBag = null, noFab = null;

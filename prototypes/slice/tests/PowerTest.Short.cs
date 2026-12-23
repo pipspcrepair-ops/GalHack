@@ -73,14 +73,14 @@ public partial class PowerTest
         v.Storage.Add("energy-cell", 200);
         v.Storage.Add("fold-crystal", 20);
         Full(v);
-        _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 4f);
+        _game.Survivor.PlaceOutside(v.Body.InParentPosition + N.Vector3.UnitY * 4f);
         _game.Survivor.Sit(v);
         foreach (int x in _drive.Wait(60)) yield return x;
         c.Hold(Key.Space);
         foreach (int x in _drive.Wait(20)) yield return x;
         c.Hold(Key.Space, false);
-        v.Body.Position += N.Vector3.UnitY * rise; // STAGING
-        v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
+        v.Body.InParentPosition += N.Vector3.UnitY * rise; // STAGING
+        v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N.Vector3.Zero;
         foreach (int x in _drive.Wait(120)) yield return x;
         float up = Height(v);
         if (v.Controller.Frozen || up < 100f) throw new InvalidOperationException($"setup: {v.Name} put up at {rise:F0} m is {up:F1} m up, its controls {(v.Controller.Frozen ? "frozen" : "live")}");
@@ -145,7 +145,7 @@ public partial class PowerTest
         }
         outs.Judge("a bank run to nothing browns out, its generators running");
         v.SetSystem(StructureBar.Shields, false);
-        v.Body.Velocity = N.Vector3.Zero; // STAGING: its shield against a hover, not against braking a long fall
+        v.Body.InParentVelocity = N.Vector3.Zero; // STAGING: its shield against a hover, not against braking a long fall
         int before = 0;
         for (int t = 0; t < 60 * 7; t++)
         {
@@ -162,8 +162,8 @@ public partial class PowerTest
     sealed class Outages(Vessel v)
     {
         readonly List<int> _out = new(), _on = new();
-        readonly float _from = v.Body.Position.Y;
-        float _low = v.Body.Position.Y;
+        readonly float _from = v.Body.InParentPosition.Y;
+        float _low = v.Body.InParentPosition.Y;
         double _ended = double.PositiveInfinity, _was, _shield;
         string _ran;
         int _run;
@@ -183,7 +183,7 @@ public partial class PowerTest
             }
             _run++;
             _was = p.ChargeMJ;
-            _low = MathF.Min(_low, v.Body.Position.Y);
+            _low = MathF.Min(_low, v.Body.InParentPosition.Y);
             if (down && _ran == null && (p.ShieldHp > 0 || v.GravityHolds || v.Flight.LiftPower > 0 || v.Flight.Power > 0)) _ran = $"shield {p.ShieldHp:F0}, gravity {v.GravityHolds}, thrusters {v.Flight.LiftPower:P0} and {v.Flight.Power:P0}";
             if (!down && _out.Count > 0) _shield = Math.Max(_shield, p.ShieldHp);
         }

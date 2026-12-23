@@ -279,12 +279,12 @@ public partial class OrbitZone : SurfaceZone
         float edge = Rules.Space.ZoneRadius;
         foreach (Body b in Physics.Bodies)
         {
-            float d = b.Position.Length();
+            float d = b.InParentPosition.Length();
             if (b.Frame != null || d <= edge) continue; // riders go with what they ride
-            N.Vector3 outward = b.Position / d;
-            b.Position = outward * edge;
-            float leaving = N.Vector3.Dot(b.Velocity, outward);
-            if (leaving > 0f) b.Velocity -= outward * leaving;
+            N.Vector3 outward = b.InParentPosition / d;
+            b.InParentPosition = outward * edge;
+            float leaving = N.Vector3.Dot(b.InParentVelocity, outward);
+            if (leaving > 0f) b.InParentVelocity -= outward * leaving;
             Host.BindingOf(b)?.Teleport();
         }
     }

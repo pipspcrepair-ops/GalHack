@@ -217,7 +217,7 @@ public sealed class Suit
     static Pace PaceOf(Survivor s)
     {
         if (s.Seated != null) return Pace.Idle;
-        N.Vector3 v = s.Body.Velocity - s.Body.Up * N.Vector3.Dot(s.Body.Velocity, s.Body.Up);
+        N.Vector3 v = s.Body.InParentVelocity - s.Body.InParentUp * N.Vector3.Dot(s.Body.InParentVelocity, s.Body.InParentUp);
         float speed = v.Length();
         if (speed < 0.5f) return Pace.Idle;
         if (s.Legs.Sprint && speed > s.Legs.WalkSpeed + 0.5f) return Pace.Sprint;

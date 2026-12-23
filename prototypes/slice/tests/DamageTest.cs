@@ -145,7 +145,7 @@ public partial class DamageTest : Node
     (N.Vector3 point, N.Vector3 normal) Front(Vessel v, Int3 cell)
     {
         N.Vector3 local = StructureBridge.CellCenter(v.Structure, cell) - N.Vector3.UnitZ * v.Structure.Grid.CellSize * 0.5f;
-        return (v.Body.ToParent(local), MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ));
+        return (v.Body.InParentPoint(local), MathX.Rotate(v.Body.InParentRotation, -N.Vector3.UnitZ));
     }
 
     void Shoot(Vessel v, Int3 cell, float amount, DamageType type = DamageType.Energy)
@@ -211,7 +211,7 @@ public partial class DamageTest : Node
         var (min, max) = s.Bounds();
         int total = s.Count;
         float hp0 = s.Blocks().Sum(b => b.block.Hp);
-        v.Body.Velocity = new N.Vector3(0f, -60f, 0f);
+        v.Body.InParentVelocity = new N.Vector3(0f, -60f, 0f);
         _impacts.Clear();
         ImpactInfo hit = null;
         for (int i = 0; i < 180 && hit == null; i++)
@@ -248,7 +248,7 @@ public partial class DamageTest : Node
         float cell = wall.Structure.Grid.CellSize;
         N.Vector3 middle = at + new N.Vector3(8f * cell, 3f * cell, -14f);
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), middle, 0f, landed: false);
-        v.Body.Velocity = new N.Vector3(0f, 0f, 45f);
+        v.Body.InParentVelocity = new N.Vector3(0f, 0f, 45f);
         _impacts.Clear();
         ImpactInfo hit = null;
         for (int i = 0; i < 120 && hit == null; i++)
@@ -457,7 +457,7 @@ public partial class DamageTest : Node
         // Not every world's fauna out-bites steel, and it may be anywhere, this test's own walls included: stage one in the open.
         if (c.Stats.Damage <= 10f) c.Stats.Damage = 20f;
         N.Vector3 open = Enumerable.Range(1, 12).Select(i => Spot(-90f - 30f * i, 0f))
-            .OrderByDescending(p => Zone.Vessels.Select(o => N.Vector3.Distance(o.Body.Position, p)).DefaultIfEmpty(1e6f).Min()).First();
+            .OrderByDescending(p => Zone.Vessels.Select(o => N.Vector3.Distance(o.Body.InParentPosition, p)).DefaultIfEmpty(1e6f).Min()).First();
         Vector3 at = open.ToGodot(), local = at - Zone.Wildlife.Origin;
         var wallAt = new N.Vector3(at.X + 1.5f, at.Y - 1f, at.Z - 2f);
         Vessel wall = Wall(2, 8, wallAt, depth: 8);

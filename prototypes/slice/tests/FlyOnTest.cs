@@ -146,13 +146,13 @@ public partial class FlyOnTest : Node
         yield return 0;
     }
 
-    static float Flat(Vessel v) => new Vector2(v.Body.Velocity.X, v.Body.Velocity.Z).Length();
+    static float Flat(Vessel v) => new Vector2(v.Body.InParentVelocity.X, v.Body.InParentVelocity.Z).Length();
 
     /// <summary>The craft gone, the sleeper back on the ground under it (in space: floating where it was).</summary>
     IEnumerable<int> Done(Vessel v)
     {
         _game.Controls.ReleaseAll();
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         _game.Survivor.PlaceOutside((_game.InOrbit ? at : Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.3f).ToNumerics());
         Zone.Remove(v);
         foreach (int x in _drive.Wait(10)) yield return x;
@@ -163,8 +163,8 @@ public partial class FlyOnTest : Node
     float Clear(Vessel v) => -v.DepthBelow((x, z) => Zone.Grounds.Top(x, z));
 
     string State(Vessel v) =>
-        $"{v.Structure.Name} at {v.Body.Position:F1}, {(_game.InOrbit ? "" : $"{Clear(v):F1} m over the ground, collision under it {Zone.Streamer.CollidesAt(v.Body.Position.ToGodot())}, ")}velocity {v.Body.Velocity:F2}, "
-        + $"{(v.Controller == null ? "no controller: a wreck" : v.Controller.Frozen ? "landed" : "flying")}, powered {v.Powered}, switched on {v.PowerOn}, a sleeper aboard {v.SleeperAboard}, dead {_game.Suit.Dead}, {_game.Survivor.WorldFeet.DistanceTo(v.Body.Position.ToGodot()):F0} m off";
+        $"{v.Structure.Name} at {v.Body.InParentPosition:F1}, {(_game.InOrbit ? "" : $"{Clear(v):F1} m over the ground, collision under it {Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot())}, ")}velocity {v.Body.InParentVelocity:F2}, "
+        + $"{(v.Controller == null ? "no controller: a wreck" : v.Controller.Frozen ? "landed" : "flying")}, powered {v.Powered}, switched on {v.PowerOn}, a sleeper aboard {v.SleeperAboard}, dead {_game.Suit.Dead}, {_game.Survivor.WorldFeet.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off";
 
     // ---- Its pilot up out of the chair ----------------------------------------------------------------
 
@@ -180,14 +180,14 @@ public partial class FlyOnTest : Node
             _game.Press(Key.F);
             yield return 0;
             if (_game.Survivor.Seated != null || !v.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: {where}, {mode}: its pilot isn't up out of the chair and aboard ({State(v)})");
-            N.Vector3 was = v.Body.Velocity, at = v.Body.Position;
+            N.Vector3 was = v.Body.InParentVelocity, at = v.Body.InParentPosition;
             float pull = _game.InOrbit ? 0f : Zone.Physics.Zone.Strength, burnt = 0f;
             for (int t = 0; t < 90; t++)
             {
                 yield return 0;
                 burnt = MathF.Max(burnt, v.Flight.State.ThrustLocal.Length());
             }
-            N.Vector3 now = v.Body.Velocity;
+            N.Vector3 now = v.Body.InParentVelocity;
             if (mode == "assist off")
             {
                 N.Vector3 want = was - N.Vector3.UnitY * pull * 1.5f;
@@ -197,20 +197,20 @@ public partial class FlyOnTest : Node
             else if (mode == "cruise")
             {
                 foreach (int x in _drive.Wait(150)) yield return x;
-                Check(N.Vector3.Distance(v.Body.Velocity, was) < 0.5f, $"{where}, cruise: with its pilot up it keeps its set speed and its way ({was:F1} to {v.Body.Velocity:F1} m/s in 4 s)");
+                Check(N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.5f, $"{where}, cruise: with its pilot up it keeps its set speed and its way ({was:F1} to {v.Body.InParentVelocity:F1} m/s in 4 s)");
                 N.Vector3 top = HullTop(v);
                 _game.Survivor.PlaceAboard(v, top);
                 foreach (int x in _drive.Wait(120)) yield return x;
-                Check(_game.Survivor.OnOuterHull && _game.Survivor.Aboard == v && N.Vector3.Distance(v.Body.Velocity, was) < 0.5f,
-                    $"{where}: its sleeper out on its hull counts as aboard, it cruises on (on the hull {_game.Survivor.OnOuterHull}, {N.Vector3.Distance(_game.Survivor.Body.Position, top):F2} m from where they were set; {State(v)})");
+                Check(_game.Survivor.OnOuterHull && _game.Survivor.Aboard == v && N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.5f,
+                    $"{where}: its sleeper out on its hull counts as aboard, it cruises on (on the hull {_game.Survivor.OnOuterHull}, {N.Vector3.Distance(_game.Survivor.Body.InParentPosition, top):F2} m from where they were set; {State(v)})");
             }
             else
             {
                 foreach (int x in _drive.Wait(210)) yield return x;
-                N.Vector3 held = v.Body.Position;
+                N.Vector3 held = v.Body.InParentPosition;
                 foreach (int x in _drive.Wait(60)) yield return x;
-                Check(v.Body.Velocity.Length() < 0.05f && N.Vector3.Distance(v.Body.Position, held) < 0.1f && N.Vector3.Distance(held, at) > 5f,
-                    $"{where}, assist on: with its pilot up it slows to a stop and holds ({N.Vector3.Distance(held, at):F0} m on from {was.Length():F0} m/s, {N.Vector3.Distance(v.Body.Position, held):F2} m in the next second)");
+                Check(v.Body.InParentVelocity.Length() < 0.05f && N.Vector3.Distance(v.Body.InParentPosition, held) < 0.1f && N.Vector3.Distance(held, at) > 5f,
+                    $"{where}, assist on: with its pilot up it slows to a stop and holds ({N.Vector3.Distance(held, at):F0} m on from {was.Length():F0} m/s, {N.Vector3.Distance(v.Body.InParentPosition, held):F2} m in the next second)");
             }
             foreach (int x in Done(v)) yield return x;
         }
@@ -238,20 +238,20 @@ public partial class FlyOnTest : Node
             Vessel v = null;
             foreach (int x in Flown("starter", s => v = s)) yield return x;
             foreach (int x in Go(v, mode)) yield return x;
-            N.Vector3 was = v.Body.Velocity;
-            Vector3 off = v.Body.Position.ToGodot() + new Vector3(20f, 0f, 0f);
+            N.Vector3 was = v.Body.InParentVelocity;
+            Vector3 off = v.Body.InParentPosition.ToGodot() + new Vector3(20f, 0f, 0f);
             _game.Survivor.PlaceOutside((_game.InOrbit ? off : Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
             foreach (int x in _drive.Wait(300)) yield return x;
-            N.Vector3 held = v.Body.Position;
+            N.Vector3 held = v.Body.InParentPosition;
             foreach (int x in _drive.Wait(60)) yield return x;
-            Check(!v.SleeperAboard && v.Body.Velocity.Length() < 0.05f && N.Vector3.Distance(v.Body.Position, held) < 0.1f && v.Powered && !v.Controller.Frozen,
+            Check(!v.SleeperAboard && v.Body.InParentVelocity.Length() < 0.05f && N.Vector3.Distance(v.Body.InParentPosition, held) < 0.1f && v.Powered && !v.Controller.Frozen,
                 $"{where}, {mode}: with no sleeper aboard it stops from {was.Length():F0} m/s and holds there on its power ({State(v)})");
             Dry(v);
-            v.Body.Velocity += N.Vector3.UnitX * 10f; // STAGING: a push, with no power left to brake it
+            v.Body.InParentVelocity += N.Vector3.UnitX * 10f; // STAGING: a push, with no power left to brake it
             foreach (int x in _drive.Wait(90)) yield return x;
-            float want = _game.InOrbit ? 0f : -Zone.Physics.Zone.Strength * 1.5f, slowed = 10f - v.Body.Velocity.X;
-            Check(!v.Powered && MathF.Abs(v.Body.Velocity.Y - want) < 0.1f * MathF.Abs(want) + 0.1f && (_game.InOrbit ? slowed is > 1f and < 6f : slowed < 0.5f),
-                $"{where}, {mode}: its power gone it holds no more: it {(_game.InOrbit ? "slows only gradually" : "falls")} ({v.Body.Velocity:F1} m/s 1.5 s after a push of 10 m/s)");
+            float want = _game.InOrbit ? 0f : -Zone.Physics.Zone.Strength * 1.5f, slowed = 10f - v.Body.InParentVelocity.X;
+            Check(!v.Powered && MathF.Abs(v.Body.InParentVelocity.Y - want) < 0.1f * MathF.Abs(want) + 0.1f && (_game.InOrbit ? slowed is > 1f and < 6f : slowed < 0.5f),
+                $"{where}, {mode}: its power gone it holds no more: it {(_game.InOrbit ? "slows only gradually" : "falls")} ({v.Body.InParentVelocity:F1} m/s 1.5 s after a push of 10 m/s)");
             foreach (int x in Done(v)) yield return x;
         }
     }
@@ -269,16 +269,16 @@ public partial class FlyOnTest : Node
             Dry(v);
             foreach (int x in _drive.Wait(5)) yield return x;
             if (v.Powered || _game.Survivor.Seated != null || !v.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: {mode}: it isn't out of power with its sleeper up out of the chair and aboard ({State(v)})");
-            N.Vector3 was = v.Body.Velocity;
+            N.Vector3 was = v.Body.InParentVelocity;
             foreach (int x in _drive.Wait(300)) yield return x;
-            Check(!v.Powered && was.Length() > 15f && N.Vector3.Distance(v.Body.Velocity, was) < 0.05f,
-                $"in space, {mode}: its power gone with its sleeper aboard, it drifts on ({was:F1} to {v.Body.Velocity:F1} m/s in 5 s; {State(v)})");
+            Check(!v.Powered && was.Length() > 15f && N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.05f,
+                $"in space, {mode}: its power gone with its sleeper aboard, it drifts on ({was:F1} to {v.Body.InParentVelocity:F1} m/s in 5 s; {State(v)})");
             v.Storage.Add(v.Power.Rules.Fuels[^1].Id, 40); // STAGING: fuel put in its storage
             int back = 0;
             for (; back < 60 * 60 && !v.Powered; back++) yield return 0;
-            float then = N.Vector3.Distance(v.Body.Velocity, was);
+            float then = N.Vector3.Distance(v.Body.InParentVelocity, was);
             foreach (int x in _drive.Wait(300)) yield return x;
-            Check(v.Powered && then < 1f && (mode == "assist off" ? N.Vector3.Distance(v.Body.Velocity, was) < 0.05f : v.Body.Velocity.Length() < 0.05f),
+            Check(v.Powered && then < 1f && (mode == "assist off" ? N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.05f : v.Body.InParentVelocity.Length() < 0.05f),
                 $"in space, {mode}: it drifts through the brownout, and its power back it {(mode == "assist off" ? "still drifts" : "slows to a stop and holds")} (back after {back / 60f:F1} s, {then:F2} m/s changed by then; {State(v)})");
             foreach (int x in Done(v)) yield return x;
         }
@@ -286,18 +286,18 @@ public partial class FlyOnTest : Node
         Vessel alone = null;
         foreach (int x in Flown("starter", s => alone = s)) yield return x;
         foreach (int x in Go(alone, "assist off")) yield return x;
-        Vector3 off = alone.Body.Position.ToGodot() + new Vector3(0f, 30f, 0f);
+        Vector3 off = alone.Body.InParentPosition.ToGodot() + new Vector3(0f, 30f, 0f);
         Dry(alone);
         _game.Survivor.StandUp();
         _game.Survivor.PlaceOutside(off.ToNumerics());
         foreach (int x in _drive.Wait(5)) yield return x;
         if (alone.Powered || alone.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: it isn't out of power with nobody aboard ({State(alone)})");
-        float went = alone.Body.Velocity.Length(), brake = alone.Flight.Tunables.Assist.DeadBrake;
+        float went = alone.Body.InParentVelocity.Length(), brake = alone.Flight.Tunables.Assist.DeadBrake;
         foreach (int x in _drive.Wait(60)) yield return x;
-        float after = alone.Body.Velocity.Length();
+        float after = alone.Body.InParentVelocity.Length();
         foreach (int x in _drive.Wait((int)(after / brake * 60f) + 60)) yield return x;
-        Check(went > 15f && after > went * 0.5f && after < went && alone.Body.Velocity.Length() < 0.05f && !alone.Powered,
-            $"in space, its power gone with nobody aboard, it slows gradually to a stop ({went:F1} m/s, {after:F1} a second on, {alone.Body.Velocity.Length():F2} after {went / brake + 1f:F0} s; {State(alone)})");
+        Check(went > 15f && after > went * 0.5f && after < went && alone.Body.InParentVelocity.Length() < 0.05f && !alone.Powered,
+            $"in space, its power gone with nobody aboard, it slows gradually to a stop ({went:F1} m/s, {after:F1} a second on, {alone.Body.InParentVelocity.Length():F2} after {went / brake + 1f:F0} s; {State(alone)})");
         foreach (int x in Done(alone)) yield return x;
     }
 
@@ -344,13 +344,13 @@ public partial class FlyOnTest : Node
         for (int t = 0; t < 10 && !_game.Suit.Dead; t++) yield return 0;
         yield return 0;
         bool letGo = !v.Flight.Input.AnyThrust;
-        float then = v.Body.Velocity.Length(), most = then;
+        float then = v.Body.InParentVelocity.Length(), most = then;
         for (int t = 0; t < 360; t++)
         {
             yield return 0;
-            most = MathF.Max(most, v.Body.Velocity.Length());
+            most = MathF.Max(most, v.Body.InParentVelocity.Length());
         }
-        Check(seated && _game.Suit.Dead && letGo && most < then + 1f && v.Body.Velocity.Length() < 0.05f && v.Powered,
+        Check(seated && _game.Suit.Dead && letGo && most < then + 1f && v.Body.InParentVelocity.Length() < 0.05f && v.Powered,
             $"{where}: its pilot killed in the chair, the keys they held let go at once and it stops and holds (seated, thrusting {seated}; let go {letGo}; {then:F0} m/s then, {most:F0} at most; {State(v)})");
         foreach (int x in Wake()) yield return x;
         v.Zone.Remove(v);
@@ -364,17 +364,17 @@ public partial class FlyOnTest : Node
         Vessel v = null;
         foreach (int x in Flown("starter", s => v = s)) yield return x;
         float cap = Zone.Physics.Zone.Ceiling;
-        v.Body.Position = v.Body.Position with { Y = cap - 12f }; // STAGING: up there already, going up at its full speed
-        v.Body.Velocity = N.Vector3.UnitY * 65f;
+        v.Body.InParentPosition = v.Body.InParentPosition with { Y = cap - 12f }; // STAGING: up there already, going up at its full speed
+        v.Body.InParentVelocity = N.Vector3.UnitY * 65f;
         v.Binding.Teleport();
         Kill();
         float highest = 0f;
         for (int t = 0; t < 360; t++)
         {
             yield return 0;
-            highest = MathF.Max(highest, v.Body.Position.Y);
+            highest = MathF.Max(highest, v.Body.InParentPosition.Y);
         }
-        Check(_game.Suit.Dead && highest > cap - 8f && highest <= cap + 1.5f && v.Body.Velocity.Length() < 0.05f,
+        Check(_game.Suit.Dead && highest > cap - 8f && highest <= cap + 1.5f && v.Body.InParentVelocity.Length() < 0.05f,
             $"with its pilot dead a craft going up at 65 m/s, 12 m under the cap, is held under it (highest {highest:F1} m of {cap:F0}; {State(v)})");
         foreach (int x in Wake()) yield return x;
         v.Zone.Remove(v);
@@ -384,7 +384,7 @@ public partial class FlyOnTest : Node
     // ---- Its pilot's chair lost -----------------------------------------------------------------------
 
     void Shoot(Vessel v, Int3 cell) =>
-        v.Hits.Shot(cell, v.Body.ToParent(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, cell)), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
+        v.Hits.Shot(cell, v.Body.InParentPoint(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, cell)), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
 
     /// <summary>Its only chair shot out in flight, its pilot in it, then with nobody in it: its core powers off.</summary>
     IEnumerable<int> ChairShot(string where)
@@ -398,17 +398,17 @@ public partial class FlyOnTest : Node
             if (!sat) _game.Press(Key.F);
             yield return 0;
             Int3 chair = v.Chairs.Single();
-            float fall = v.Body.Velocity.Y, was = Flat(v);
+            float fall = v.Body.InParentVelocity.Y, was = Flat(v);
             Shoot(v, chair);
             foreach (int x in _drive.Wait(60)) yield return x;
-            float after1 = Flat(v), down = fall - v.Body.Velocity.Y, g = _game.InOrbit ? 0f : Zone.Physics.Zone.Strength;
+            float after1 = Flat(v), down = fall - v.Body.InParentVelocity.Y, g = _game.InOrbit ? 0f : Zone.Physics.Zone.Strength;
             string who = sat ? "with its pilot in it" : "with nobody in it";
             Check(!v.Chairs.Any() && _game.Survivor.Seated == null && !v.PowerOn && !v.Powered && MathF.Abs(down - g) < 0.15f * g + 0.1f && after1 > was - 5f,
                 $"{where}: its last chair shot out {who}, its core powers off (going {was:F0} m/s, {after1:F0} a second on, {down:F1} m/s faster down; {State(v)})");
             if (_game.InOrbit)
             {
                 foreach (int x in _drive.Wait(60 * 14)) yield return x;
-                Check(v.Body.Velocity.Length() < 0.05f, $"{where}: powered off {who}, it has come gradually to a stop 15 s on from {was:F0} m/s ({State(v)})");
+                Check(v.Body.InParentVelocity.Length() < 0.05f, $"{where}: powered off {who}, it has come gradually to a stop 15 s on from {was:F0} m/s ({State(v)})");
             }
             else
             {
@@ -440,7 +440,7 @@ public partial class FlyOnTest : Node
             Shoot(v, mine);
             for (int t = 0; t < 30 && v.Structure.Has(mine); t++) yield return 0;
             yield return 0;
-            Vector3 feet = v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics()).ToGodot();
+            Vector3 feet = v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics()).ToGodot();
             float off = new Vector2(feet.X - was.X, feet.Z - was.Z).Length();
             foreach (int x in _drive.Wait(30)) yield return x;
             bool stood = _game.Survivor.Seated == null, left = v.Chairs.SequenceEqual(new[] { other });
@@ -512,14 +512,14 @@ public partial class FlyOnTest : Node
 
     /// <summary>How a craft lies with its sleeper far off.</summary>
     (Vector3 At, bool OffCollision, bool Landed) Lying(Vessel v) =>
-        (v.Body.Position.ToGodot(), !Zone.Streamer.CollidesAt(v.Body.Position.ToGodot()), v.Controller is { Frozen: true });
+        (v.Body.InParentPosition.ToGodot(), !Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot()), v.Controller is { Frozen: true });
 
     /// <summary>The sleeper comes back to a craft: it lies whole on the ground where it came to rest, its own craft yet.</summary>
     IEnumerable<int> Found(Vessel v, (Vector3 At, bool OffCollision, bool Landed) lay, int blocks, string how)
     {
         foreach (int x in ComeBack(lay.At)) yield return x;
         var (left, offCollision, landed) = lay;
-        float moved = new Vector2(v.Body.Position.X - left.X, v.Body.Position.Z - left.Z).Length();
+        float moved = new Vector2(v.Body.InParentPosition.X - left.X, v.Body.InParentPosition.Z - left.Z).Length();
         Check(offCollision && landed && v.Controller != null && v.Structure.BlockCount == blocks && _deepest > -0.5f && MathF.Abs(Clear(v)) < 1.5f && moved < 1f,
             $"{how}: found whole on the ground where it came to rest when its sleeper comes back (where nothing collided {offCollision}, landed {landed}; {v.Structure.BlockCount} of {blocks} blocks; {moved:F1} m from where it lay; {_deepest:F1} m at its lowest; {State(v)})");
         foreach (int x in Picture(how, () => Zone.Grounds.NaturalAt(left.X, left.Z), 90)) yield return x;
@@ -556,9 +556,9 @@ public partial class FlyOnTest : Node
         // One hovering low on its thrusters beside them: nothing to hold, it stays up on its power.
         float ground = Zone.Grounds.Top(site.X - 14f, site.Z);
         Vessel low = Craft("starter", new Vector3(site.X - 14f, ground + 8f, site.Z), landed: false);
-        low.Body.Position = low.Body.Position with { Y = low.Body.Position.Y - Clear(low) + 0.4f }; // STAGING: 0.4 m off the ground
+        low.Body.InParentPosition = low.Body.InParentPosition with { Y = low.Body.InParentPosition.Y - Clear(low) + 0.4f }; // STAGING: 0.4 m off the ground
         low.Binding.Teleport();
-        float lowAt = low.Body.Position.Y;
+        float lowAt = low.Body.InParentPosition.Y;
         int blocks = coasting.Structure.BlockCount;
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(45)) yield return x;
@@ -566,8 +566,8 @@ public partial class FlyOnTest : Node
         _game.Survivor.StandUp();
         _deepest = 0f;
         foreach (int x in Away(site, 12, coasting, parked)) yield return x;
-        Check(!Zone.Streamer.CollidesAt(low.Body.Position.ToGodot()) && low.Powered && !low.Controller.Frozen && !Zone.Held.Contains(low.Body) && MathF.Abs(low.Body.Position.Y - lowAt) < 0.1f,
-            $"a flyer hovering low on its power beside them, nobody aboard: it is not held, it hovers on ({low.Body.Position.Y - lowAt:+0.00;-0.00} m in 12 s, held {Zone.Held.Contains(low.Body)}; {State(low)})");
+        Check(!Zone.Streamer.CollidesAt(low.Body.InParentPosition.ToGodot()) && low.Powered && !low.Controller.Frozen && !Zone.Held.Contains(low.Body) && MathF.Abs(low.Body.InParentPosition.Y - lowAt) < 0.1f,
+            $"a flyer hovering low on its power beside them, nobody aboard: it is not held, it hovers on ({low.Body.InParentPosition.Y - lowAt:+0.00;-0.00} m in 12 s, held {Zone.Held.Contains(low.Body)}; {State(low)})");
         Zone.Remove(low);
         var (parkedLay, coastingLay) = (Lying(parked), Lying(coasting));
         foreach (int x in Found(parked, parkedLay, blocks, "a rover left parked")) yield return x;
@@ -590,7 +590,7 @@ public partial class FlyOnTest : Node
             _deepest = 0f;
             foreach (int x in Away(site, 6, v)) yield return x;
             float over = Clear(v);
-            Check(v.Body.Velocity.Length() < 0.05f && over > 10f && v.Powered && !v.Controller.Frozen, $"a flyer left with {mode}: it stopped and holds in the air with nobody near ({State(v)})");
+            Check(v.Body.InParentVelocity.Length() < 0.05f && over > 10f && v.Powered && !v.Controller.Frozen, $"a flyer left with {mode}: it stopped and holds in the air with nobody near ({State(v)})");
             // Its fall there is worth what the same fall is beside its sleeper: the one impact rule, at the speed it fell.
             ImpactInfo hit = null;
             void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null) hit ??= i; }
@@ -602,16 +602,16 @@ public partial class FlyOnTest : Node
             float worth = Impacts.Damage(mass, hit?.Speed ?? 0f, Zone.Physics.Rules.Contacts, v.Body.Kind);
             Check(hit != null && MathF.Abs(hit.Speed - fell) < 2f && worth > 0f && MathF.Abs(hit.Damage - worth) < 0.02f * worth,
                 $"a flyer left with {mode}, its power gone: it strikes the ground far off as hard as it fell ({hit?.Speed:F1} m/s of {fell:F1} from {over:F0} m up; {hit?.Damage:F1} damage, the one rule's {worth:F1})");
-            var (lay, still) = (v.Body.Position.ToGodot(), v.Controller?.Frozen ?? Zone.Held.Contains(v.Body));
+            var (lay, still) = (v.Body.InParentPosition.ToGodot(), v.Controller?.Frozen ?? Zone.Held.Contains(v.Body));
             bool off = !Zone.Streamer.CollidesAt(lay);
             foreach (int x in ComeBack(lay)) yield return x;
-            float strayed = new Vector2(v.Body.Position.X - lay.X, v.Body.Position.Z - lay.Z).Length();
+            float strayed = new Vector2(v.Body.InParentPosition.X - lay.X, v.Body.InParentPosition.Z - lay.Z).Length();
             Check(off && still && _deepest > -1f && MathF.Abs(Clear(v)) < 1.5f && strayed < 1.5f,
                 $"a flyer left with {mode}, its power gone: what is left of it lies on the ground where it struck when its sleeper comes back (where nothing collided {off}, still {still}; {v.Structure.BlockCount} blocks; {strayed:F1} m from where it lay; {_deepest:F1} m at its lowest; {State(v)})");
             foreach (int x in Picture($"a flyer left with {mode}, its power gone", () => Zone.Grounds.NaturalAt(lay.X, lay.Z), 90)) yield return x;
             Zone.Remove(v);
             foreach (Vessel o in Zone.Vessels.ToList())
-                if (o.IsWreck && (o.Body.Position.ToGodot() - lay).Length() < 80f) Zone.Remove(o); // STAGING: what broke off it, or the next one falls on that
+                if (o.IsWreck && (o.Body.InParentPosition.ToGodot() - lay).Length() < 80f) Zone.Remove(o); // STAGING: what broke off it, or the next one falls on that
         }
     }
 
@@ -628,21 +628,21 @@ public partial class FlyOnTest : Node
         Vector3 far = _play.FlatSpot(site + Vector3.Right * 1500f, 300f, 1.1f, span: 14f);
         float speed = Flat(v), slowest = speed, drop = 0f;
         // STAGING: set down 1.5 km off, its lowest corner 1.2 m up, its nose 3 degrees down.
-        v.Body.Position = new N.Vector3(far.X, Zone.Grounds.Top(far.X, far.Z) + 20f, far.Z);
-        v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear(v) + 1.2f };
+        v.Body.InParentPosition = new N.Vector3(far.X, Zone.Grounds.Top(far.X, far.Z) + 20f, far.Z);
+        v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y - Clear(v) + 1.2f };
         N.Quaternion nose = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitX, -Mathf.DegToRad(3f));
-        v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * nose);
-        v.Body.Velocity = N.Vector3.Transform(v.Body.Velocity, nose);
+        v.Body.InParentRotation = N.Quaternion.Normalize(v.Body.InParentRotation * nose);
+        v.Body.InParentVelocity = N.Vector3.Transform(v.Body.InParentVelocity, nose);
         v.Binding.Teleport();
         Zone.Streamer.CollisionEnabled = false; // STAGING: no collision built (round a sleeper it is, within a tick or two)
-        float from = v.Body.Position.Y, over = from - Zone.Grounds.Top(far.X, far.Z);
+        float from = v.Body.InParentPosition.Y, over = from - Zone.Grounds.Top(far.X, far.Z);
         int bare = 0;
         bool held = false, aboard = true;
-        for (; bare < 30 && !Zone.Streamer.CollidesAt(v.Body.Position.ToGodot()); bare++)
+        for (; bare < 30 && !Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot()); bare++)
         {
             yield return 0;
             (held, aboard) = (held || Zone.Held.Contains(v.Body) || v.Controller.Frozen, aboard && v.SleeperAboard);
-            (slowest, drop) = (MathF.Min(slowest, Flat(v)), from - v.Body.Position.Y);
+            (slowest, drop) = (MathF.Min(slowest, Flat(v)), from - v.Body.InParentPosition.Y);
         }
         Zone.Streamer.CollisionEnabled = true;
         Check(bare == 30 && aboard && !held && slowest > speed - 1f && drop > 0.05f,

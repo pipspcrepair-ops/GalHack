@@ -40,7 +40,7 @@ public sealed partial class Staging
         if (!_game.InOrbit) yield break;
         if (second)
         {
-            Vector3 from = v.Body.Position.ToGodot();
+            Vector3 from = v.Body.InParentPosition.ToGodot();
             bool air = _args.GetValueOrDefault("air") == "1"; // --air=1: one with air first
             moon = o.Moons.Where(c => c != o.Moon).OrderBy(c => c.Body.Spec.Airless == air).ThenBy(c => from.DistanceTo(c.Centre)).FirstOrDefault(); // else a bare one first
             if (moon == null)
@@ -63,7 +63,7 @@ public sealed partial class Staging
 
         // The hand-over, from one line out of the moon: its far look alone, then its own globe alone.
         _game.Visor.Visible = false;
-        Vector3 outward = (v.Body.Position.ToGodot() - moon.Centre).Normalized();
+        Vector3 outward = (v.Body.InParentPosition.ToGodot() - moon.Centre).Normalized();
         var seen = new List<(float Lit, float Bright)>();
         foreach (var (tag, ground) in new[] { ("approach-far", 9400f), ("approach-globe", 6700f) })
         {
@@ -84,7 +84,7 @@ public sealed partial class Staging
         }
 
         Hurry(4);
-        var (tx, tz) = moon.Map.MapPoint(moon.ToGlobe(v.Body.Position));
+        var (tx, tz) = moon.Map.MapPoint(moon.ToGlobe(v.Body.InParentPosition));
         Vector3 Over() => moon.ToWorld(moon.Map.Direction(tx, tz) * moon.RadiusFor(moon.Ceiling + o.Rules.Crossing.Band + 400f)).ToGodot();
         foreach (int x in _pilot.FlyTo(v, Over, 30f, 400f)) yield return x;
         Where("over the moon");
@@ -96,7 +96,7 @@ public sealed partial class Staging
         _game.FixedCamera = null;
         Hurry(3);
         foreach (int x in _drive.Harness.Descend(moon, v)) yield return x;
-        foreach (int x in _drive.Harness.Land(v, OrbitTest.FlatSpot(_game.Zone, v.Body.Position.ToGodot(), 40f))) yield return x; // on dry, level ground
+        foreach (int x in _drive.Harness.Land(v, OrbitTest.FlatSpot(_game.Zone, v.Body.InParentPosition.ToGodot(), 40f))) yield return x; // on dry, level ground
         Hurry(1);
         Where("landed");
         // Out of the seat and onto the moon's ground, the world it came from in its sky.
@@ -105,7 +105,7 @@ public sealed partial class Staging
         Where($"standing on the moon, {_game.Survivor.WorldFeet.DistanceTo(there):F1} m from the spot");
         _game.Visor.Visible = true;
         _game.ThirdPerson = true;
-        foreach (int x in _drive.LookAt(v.Body.Position.ToGodot() + Vector3.Up * 6f, 30)) yield return x;
+        foreach (int x in _drive.LookAt(v.Body.InParentPosition.ToGodot() + Vector3.Up * 6f, 30)) yield return x;
         if (_args.GetValueOrDefault("barren") != "1") yield break;
         Snap("standing");
         foreach (int x in BarrenShots()) yield return x; // --barren=1: its ground's own shots, the world it came from in its sky
@@ -217,18 +217,18 @@ public sealed partial class Staging
     /// <summary>The cruise out to a moon skipped (printed): the Skiff set this far from its centre, on the side it is on, stopped.</summary>
     void SetBy(Vessel v, Celestial moon, float off)
     {
-        Vector3 at = moon.Centre + (v.Body.Position.ToGodot() - moon.Centre).Normalized() * off;
+        Vector3 at = moon.Centre + (v.Body.InParentPosition.ToGodot() - moon.Centre).Normalized() * off;
         GD.Print($"(screenshot: the cruise to {moon.Name} skipped: the Skiff set {moon.Height(at):F0} m over it, {(off > moon.Reach ? "outside" : "inside")} its reach)");
-        v.Body.Position = at.ToNumerics();
-        v.Body.Velocity = N.Vector3.Zero;
-        v.Body.AngularVelocity = N.Vector3.Zero;
+        v.Body.InParentPosition = at.ToNumerics();
+        v.Body.InParentVelocity = N.Vector3.Zero;
+        v.Body.InParentAngularVelocity = N.Vector3.Zero;
         v.Binding.Teleport();
     }
 
     /// <summary>A camera a little behind and over the Skiff, looking past it at a point.</summary>
     void LookFromBehind(Vessel v, Vector3 at)
     {
-        Vector3 p = v.Body.Position.ToGodot(), to = (at - p).Normalized();
+        Vector3 p = v.Body.InParentPosition.ToGodot(), to = (at - p).Normalized();
         Vector3 side = to.Cross(Vector3.Up).LengthSquared() > 0.01f ? to.Cross(Vector3.Up).Normalized() : Vector3.Right;
         Vector3 up = side.Cross(to).Normalized();
         Vector3 eye = p - to * 22f + up * 6f + side * 4f;

@@ -154,7 +154,7 @@ public partial class EdgeShotTest : FocusScene
     /// <summary>A vessel set down on its gear at a point, its heading kept (a setup shortcut).</summary>
     static void Land(Vessel v, Vector3 at)
     {
-        v.Controller.PlaceLanded(v.Body, at.ToNumerics() + System.Numerics.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));
+        v.Controller.PlaceLanded(v.Body, at.ToNumerics() + System.Numerics.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.InParentRotation));
         v.Binding.Teleport();
     }
 

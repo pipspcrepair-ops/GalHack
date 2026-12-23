@@ -223,7 +223,7 @@ public partial class CreatureShotTest : FocusScene
         for (int t = 0; t < 90 && !critter.Dead && W.FromPatch(critter.Position).DistanceTo(was) < 0.5f; t++)
         {
             // At the creature's middle: on a slope the ground lifts a vessel held to a level course clean over it, and one aimed at its feet ploughs in short of it.
-            skiff.Body.Velocity = ((W.FromPatch(critter.Rig?.BoundsCenter ?? critter.Position) - skiff.Body.Position.ToGodot()).Normalized() * 18f).ToNumerics();
+            skiff.Body.InParentVelocity = ((W.FromPatch(critter.Rig?.BoundsCenter ?? critter.Position) - skiff.Body.InParentPosition.ToGodot()).Normalized() * 18f).ToNumerics();
             yield return 0;
         }
         foreach (int x in _drive.Wait(5)) yield return x;

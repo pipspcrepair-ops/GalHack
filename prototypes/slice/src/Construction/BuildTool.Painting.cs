@@ -124,7 +124,7 @@ public sealed partial class BuildTool
         foreach (Vessel v in Zone.Vessels)
         {
             if (v.IsWreck || v.Decos.Count == 0) continue;
-            Vector3 from = v.Body.ToLocal(eye.ToNumerics()).ToGodot(), along = MathX.Unrotate(v.Body.Rotation, look.ToNumerics()).ToGodot();
+            Vector3 from = v.Body.InParentToLocal(eye.ToNumerics()).ToGodot(), along = MathX.Unrotate(v.Body.InParentRotation, look.ToNumerics()).ToGodot();
             // (A piece out of the gun's reach is passed over by its own cells: its box is the engine's to give, and slow to ask every piece for each tick.)
             float reach = nearest + 2f * v.Structure.Grid.CellSize;
             foreach (DecoPlaced d in v.Decos)

@@ -43,8 +43,8 @@ public partial class RespawnTest
         string whyLit = Lit(isle, onIsland.Concat(onBase), lamp);
         foreach (int x in Ticks(5)) yield return x;
         var before = world.Vessels.ToHashSet();
-        N.Vector3 hitAt = isle.Body.ToParent(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
-        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.Rotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
+        N.Vector3 hitAt = isle.Body.InParentPoint(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
+        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
         foreach (int x in Ticks(120)) yield return x;
         Vessel cut = world.Vessels.FirstOrDefault(o => !before.Contains(o) && onIsland.Keys.Any(c => o.Structure.TryGet(c, out S.Block b) && o.Structure.TypeOf(b).IsLight));
         string cutOff = cut == null ? "no section holds them" : Unlike(cut.Structure, onIsland);

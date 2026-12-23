@@ -95,7 +95,7 @@ public sealed class HoverController
         PhysicsRules.HoverData h = world.Rules.Hover;
         float depth = ride * h.ProbeDepth;
         float maxSlopeCos = MathF.Cos(Units.Radians(h.MaxSlope)), maxGrade = MathF.Tan(Units.Radians(h.MaxSlope));
-        Vector3 pos = body.Position;
+        Vector3 pos = body.InParentPosition;
         Quaternion basis = orientation;
         var horizontal = MathX.Flat(velocity);
 

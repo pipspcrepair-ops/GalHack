@@ -72,7 +72,7 @@ public partial class FoundedTest : FocusScene
                     ok = Planet.Source.StampWeight(x, z) <= 0f && !Planet.Source.WaterSurfaceAt(x, z, out _);
                 }
             if (!ok || low < Planet.Source.WaterLevel + 1f || (slope ? high - low is < 2.5f or > 7f : high - low > 1.5f)) continue;
-            if (_game.Zone.Vessels.Any(v => v.Body.Position.ToGodot().DistanceTo(at) < 30f)) continue;
+            if (_game.Zone.Vessels.Any(v => v.Body.InParentPosition.ToGodot().DistanceTo(at) < 30f)) continue;
             tried++;
             int n = Streamer.FloraNear(at, 5f).Count();
             if (n > most) (most, best) = (n, at);
@@ -104,9 +104,9 @@ public partial class FoundedTest : FocusScene
     /// <summary>A point's place from a block: how far outside its sides (0 inside), and whether the block reaches into the 2.5 m of ground under the point that holds roots.</summary>
     (float Out, bool Takes) Against(Vessel v, Int3 cell, Vector3 root)
     {
-        N.Vector3 centre = StructureBridge.CellCenter(v.Structure, cell), l = v.Body.ToLocal(root.ToNumerics()) - centre;
+        N.Vector3 centre = StructureBridge.CellCenter(v.Structure, cell), l = v.Body.InParentToLocal(root.ToNumerics()) - centre;
         float half = v.Structure.Grid.CellSize * 0.5f, dx = MathF.Max(0f, MathF.Abs(l.X) - half), dz = MathF.Max(0f, MathF.Abs(l.Z) - half);
-        float under = Planet.Source.SurfaceHeight(root.X, root.Z) - v.Body.ToParent(centre).Y; // the surface over the block's middle
+        float under = Planet.Source.SurfaceHeight(root.X, root.Z) - v.Body.InParentPoint(centre).Y; // the surface over the block's middle
         return (MathF.Sqrt(dx * dx + dz * dz), under > -half + 0.01f && under < half + 2.5f - 0.01f);
     }
 
@@ -171,10 +171,10 @@ public partial class FoundedTest : FocusScene
         Int3? Clips(Vector3 root)
         {
             float cell = v.Structure.Grid.CellSize;
-            N.Vector3 l = (v.Body.ToLocal(root.ToNumerics() with { Y = Planet.Source.SurfaceHeight(root.X, root.Z) }) - StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 0))) / cell;
+            N.Vector3 l = (v.Body.InParentToLocal(root.ToNumerics() with { Y = Planet.Source.SurfaceHeight(root.X, root.Z) }) - StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 0))) / cell;
             var c = new Int3((int)MathF.Round(l.X), (int)MathF.Floor(l.Y + 0.5f), (int)MathF.Round(l.Z));
             if (l.Y + 0.5f - c.Y < 0.05f) return null;
-            var volume = new StructureVolume(v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c)), v.Body.Rotation, new N.Vector3(cell));
+            var volume = new StructureVolume(v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, c)), v.Body.InParentRotation, new N.Vector3(cell));
             return volume.CellsInside().All(k => k.Y + 0.5f > Planet.Source.SurfaceHeight(k.X + 0.5, k.Z + 0.5) + 0.1f) ? c : null;
         }
         List<Vector3> clipped = Growing(site).Select(g => g.Root).Where(p => cells.All(c => Against(v, c, p).Out > 0.01f) && Clips(p) != null)
@@ -208,10 +208,10 @@ public partial class FoundedTest : FocusScene
     {
         float size = v.Structure.Grid.CellSize;
         // How far a cell's bottom stands over the ground where something roots, m; and the lowest cell there whose bottom is this far over it.
-        float Gap(Int3 cell, Vector3 root) => v.Body.ToParent(StructureBridge.CellCenter(v.Structure, cell)).Y - size * 0.5f - Planet.Source.SurfaceHeight(root.X, root.Z);
+        float Gap(Int3 cell, Vector3 root) => v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, cell)).Y - size * 0.5f - Planet.Source.SurfaceHeight(root.X, root.Z);
         Int3 Above(Vector3 root, float gap)
         {
-            N.Vector3 l = (v.Body.ToLocal(root.ToNumerics() with { Y = Planet.Source.SurfaceHeight(root.X, root.Z) + gap }) - StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 0))) / size;
+            N.Vector3 l = (v.Body.InParentToLocal(root.ToNumerics() with { Y = Planet.Source.SurfaceHeight(root.X, root.Z) + gap }) - StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 0))) / size;
             return new Int3((int)MathF.Round(l.X), (int)MathF.Ceiling(l.Y + 0.5f), (int)MathF.Round(l.Z));
         }
         var growing = Growing(site).Where(g => cells.All(c => Against(v, c, g.Root).Out > 0.01f)).ToList();
@@ -298,7 +298,7 @@ public partial class FoundedTest : FocusScene
         foreach (int x in Drawn()) yield return x;
         if (!read || !Planet.Felled.SetEquals(before)) { Fail("set-up: the record of what is gone comes back as it was saved"); yield break; }
         (Vessel v, List<Int3> cells) = _bases[^1]; // the one the sleeper stands by
-        Standing("read back", v, cells, v.Body.Position.ToGodot());
+        Standing("read back", v, cells, v.Body.InParentPosition.ToGodot());
         Section = "";
     }
 
@@ -308,7 +308,7 @@ public partial class FoundedTest : FocusScene
         Section = "cost";
         Vector3? spot = null;
         for (int t = 0; t < 40 && spot == null; t++)
-            if (Site(slope: false) is { } at && _bases.All(b => b.Base.Body.Position.ToGodot().DistanceTo(at) > 40f)) spot = at;
+            if (Site(slope: false) is { } at && _bases.All(b => b.Base.Body.InParentPosition.ToGodot().DistanceTo(at) > 40f)) spot = at;
         if (spot is not { } site) { Fail("set-up: room for a base of 1,000 blocks"); yield break; }
         foreach (int x in StandAt(_game, site + new Vector3(16f, 0f, 0f))) yield return x;
         foreach (int x in Drawn()) yield return x;

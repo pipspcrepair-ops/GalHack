@@ -7,7 +7,7 @@ namespace GalHack.Physics.Engine;
 /// <summary>
 /// A walking body (players, creatures) on a CharacterBody3D, in whatever world it is in: the
 /// zone's, or a structure's cabin world while it rides that structure (see <see cref="Riding"/>).
-/// Its capsule and the controller's up follow the body's <see cref="Body.Up"/>. Landing and
+/// Its capsule and the controller's up follow the body's <see cref="Body.InParentUp"/>. Landing and
 /// slamming into things are impacts like any other. Engine platform velocity is off: a rider is
 /// never carried by the engine, only by living in its structure's frame.
 ///
@@ -88,7 +88,7 @@ public sealed class CharacterBinding : BodyBinding
         // underfoot (kept by the probes).
         if (HeldUp is N.Vector3 held)
         {
-            if (N.Vector3.Dot(held, b.Up) < 0.99999f) Riding.SetUp(b, held);
+            if (N.Vector3.Dot(held, b.InParentUp) < 0.99999f) Riding.SetUp(b, held);
         }
         else if (!MagBoots)
         {
@@ -96,7 +96,7 @@ public sealed class CharacterBinding : BodyBinding
             if (g.LengthSquared() > 1e-6f)
             {
                 N.Vector3 gravityUp = -N.Vector3.Normalize(g);
-                if (N.Vector3.Dot(gravityUp, b.Up) < 0.99999f) Riding.SetUp(b, gravityUp);
+                if (N.Vector3.Dot(gravityUp, b.InParentUp) < 0.99999f) Riding.SetUp(b, gravityUp);
             }
         }
         Align();
@@ -107,26 +107,26 @@ public sealed class CharacterBinding : BodyBinding
             // In mag boots a body on a face stays on it. As its up follows a curving face its
             // velocity picks up a little lift, which would stop the controller snapping to the
             // face beyond; a real push off (a bump, a blast) is far more and is kept.
-            float lift = N.Vector3.Dot(b.Velocity, b.Up);
-            if (lift > 0f && lift < 0.5f) b.Velocity -= b.Up * lift;
+            float lift = N.Vector3.Dot(b.InParentVelocity, b.InParentUp);
+            if (lift > 0f && lift < 0.5f) b.InParentVelocity -= b.InParentUp * lift;
         }
-        Vector3 before = b.Velocity.ToGodot();
+        Vector3 before = b.InParentVelocity.ToGodot();
         N.Vector3 worldBefore = b.WorldVelocity;
         float step = host.World.Rules.Walking.StepHeight;
         Character.FloorSnapLength = step + 0.05f; // steps down a ledge up to a step deep without leaving the floor
         Character.Velocity = before;
         Character.MoveAndSlide();
-        b.Position = Character.GlobalPosition.ToNumerics();
-        b.Velocity = Character.Velocity.ToNumerics();
+        b.InParentPosition = Character.GlobalPosition.ToNumerics();
+        b.InParentVelocity = Character.Velocity.ToNumerics();
         b.OnFloor = Character.IsOnFloor();
-        N.Vector3 up = b.Up;
+        N.Vector3 up = b.InParentUp;
         bool jumped = b.Controller is WalkController { Jumped: true };
         bool stepped = (wasOnFloor || b.OnFloor) && !Floating && !jumped && StepUp(step, before.ToNumerics(), dt);
         // Walked off a ledge no deeper than a step (a stair's tread): down onto what is under it, never off its feet.
         if (!stepped && wasOnFloor && !b.OnFloor && !Floating && !MagBoots && !jumped && Steps.Down(Character, up.ToGodot(), before, step, Radius))
         {
-            b.Position = Character.GlobalPosition.ToNumerics();
-            b.Velocity = Character.Velocity.ToNumerics();
+            b.InParentPosition = Character.GlobalPosition.ToNumerics();
+            b.InParentVelocity = Character.Velocity.ToNumerics();
             b.OnFloor = true;
         }
 
@@ -157,7 +157,7 @@ public sealed class CharacterBinding : BodyBinding
                 }
             }
             if (stepped && Steps.Blocks(Character, n.ToGodot(), up.ToGodot())) continue; // the step's riser or edge: stepped up, not hit
-            N.Vector3 otherVelocity = other == null || b.Frame != null ? N.Vector3.Zero : other.PointVelocity(point);
+            N.Vector3 otherVelocity = other == null || b.Frame != null ? N.Vector3.Zero : other.InParentPointVelocity(point);
             N.Vector3 mine = b.Frame != null ? before.ToNumerics() : worldBefore;
             float closing = -N.Vector3.Dot(mine - otherVelocity, n);
             if (WasTouching(n)) closing = System.MathF.Min(closing, N.Vector3.Dot(change, n));
@@ -182,9 +182,9 @@ public sealed class CharacterBinding : BodyBinding
     bool StepUp(float height, N.Vector3 wanted, float dt)
     {
         Body b = Body;
-        if (!Steps.Up(Character, b.Up.ToGodot(), wanted.ToGodot(), height, Radius, dt)) return false;
-        b.Position = Character.GlobalPosition.ToNumerics();
-        b.Velocity = Character.Velocity.ToNumerics();
+        if (!Steps.Up(Character, b.InParentUp.ToGodot(), wanted.ToGodot(), height, Radius, dt)) return false;
+        b.InParentPosition = Character.GlobalPosition.ToNumerics();
+        b.InParentVelocity = Character.Velocity.ToNumerics();
         b.OnFloor = true;
         StepsTaken++;
         return true;
@@ -193,9 +193,9 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>Turns the capsule (and the controller's idea of up) to the body's up.</summary>
     void Align()
     {
-        Vector3 up = Body.Up.ToGodot();
+        Vector3 up = Body.InParentUp.ToGodot();
         Character.UpDirection = up;
-        Character.GlobalBasis = Riding.FromTo(N.Vector3.UnitY, Body.Up).ToBasis();
+        Character.GlobalBasis = Riding.FromTo(N.Vector3.UnitY, Body.InParentUp).ToBasis();
     }
 
     // ---- Mag boots ---------------------------------------------------------------------------
@@ -217,8 +217,8 @@ public sealed class CharacterBinding : BodyBinding
                 // The velocity turns with the up, so it stays along the face and the feet stay on it.
                 N.Vector3 n = Character.GetFloorNormal().ToNumerics();
                 float k = 1f - System.MathF.Exp(-rules.UpFollow * dt);
-                N.Vector3 up = MathX.Slerp(b.Up, n, k);
-                b.Velocity = MathX.Rotate(Riding.FromTo(b.Up, up), b.Velocity);
+                N.Vector3 up = MathX.Slerp(b.InParentUp, n, k);
+                b.InParentVelocity = MathX.Rotate(Riding.FromTo(b.InParentUp, up), b.InParentVelocity);
                 Riding.SetUp(b, up);
             }
         }
@@ -235,9 +235,9 @@ public sealed class CharacterBinding : BodyBinding
     bool OutsideEdge(PhysicsRules.RidingData rules)
     {
         Body b = Body;
-        N.Vector3 up = b.Up, v = b.Velocity, feet = b.Position;
+        N.Vector3 up = b.InParentUp, v = b.InParentVelocity, feet = b.InParentPosition;
         N.Vector3 along = v - up * N.Vector3.Dot(v, up);
-        if (along.LengthSquared() < 0.04f) along = MathX.Forward(b.Rotation); // drifting off slowly: look ahead
+        if (along.LengthSquared() < 0.04f) along = MathX.Forward(b.InParentRotation); // drifting off slowly: look ahead
         along = N.Vector3.Normalize(along - up * N.Vector3.Dot(along, up));
         N.Vector3 above = feet + up * 0.05f;
         if (Ray(above, feet - up * rules.EdgeProbe, out _, out _)) return false;
@@ -256,17 +256,17 @@ public sealed class CharacterBinding : BodyBinding
     bool InsideCorner(float stepHeight, N.Vector3 before)
     {
         Body b = Body;
-        N.Vector3 up = b.Up;
+        N.Vector3 up = b.InParentUp;
         for (int i = 0; i < Character.GetSlideCollisionCount(); i++)
         {
             N.Vector3 n = Character.GetSlideCollision(i).GetNormal().ToNumerics();
             if (N.Vector3.Dot(n, up) > 0.3f) continue; // a floor or a slope, not a wall
             N.Vector3 into = before - up * N.Vector3.Dot(before, up);
             if (N.Vector3.Dot(into, -n) < 0.5f) continue; // not walking into it
-            N.Vector3 high = b.Position + up * stepHeight;
+            N.Vector3 high = b.InParentPosition + up * stepHeight;
             if (!Ray(high, high - n * (Radius + 0.35f), out _, out N.Vector3 wall) || N.Vector3.Dot(wall, n) < 0.9f) continue;
             // Feet onto the wall, lifted off the old face so the turned capsule clears it.
-            Carry(n, b.Position - n * Radius + up * (Radius + 0.03f));
+            Carry(n, b.InParentPosition - n * Radius + up * (Radius + 0.03f));
             return true;
         }
         return false;
@@ -279,15 +279,15 @@ public sealed class CharacterBinding : BodyBinding
     void Carry(N.Vector3 normal, N.Vector3 feet)
     {
         Body b = Body;
-        N.Quaternion turn = Riding.FromTo(b.Up, normal);
-        N.Vector3 v = MathX.Rotate(turn, b.Velocity);
-        b.Velocity = v - normal * N.Vector3.Dot(v, normal); // along the new face
+        N.Quaternion turn = Riding.FromTo(b.InParentUp, normal);
+        N.Vector3 v = MathX.Rotate(turn, b.InParentVelocity);
+        b.InParentVelocity = v - normal * N.Vector3.Dot(v, normal); // along the new face
         Riding.SetUp(b, normal);
         Align();
         Character.GlobalPosition = feet.ToGodot();
-        Character.Velocity = b.Velocity.ToGodot();
+        Character.Velocity = b.InParentVelocity.ToGodot();
         Character.ApplyFloorSnap();
-        b.Position = Character.GlobalPosition.ToNumerics();
+        b.InParentPosition = Character.GlobalPosition.ToNumerics();
         b.OnFloor = true;
         Touching = true;
     }
@@ -318,8 +318,8 @@ public sealed class CharacterBinding : BodyBinding
     void Place(bool jump)
     {
         Align();
-        Character.GlobalPosition = Body.Position.ToGodot();
-        Character.Velocity = Body.Velocity.ToGodot();
+        Character.GlobalPosition = Body.InParentPosition.ToGodot();
+        Character.Velocity = Body.InParentVelocity.ToGodot();
         if (jump) Character.ResetPhysicsInterpolation();
         _touched.Clear();
     }

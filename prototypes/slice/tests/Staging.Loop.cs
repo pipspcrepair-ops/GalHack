@@ -158,7 +158,7 @@ public sealed partial class Staging
     IEnumerable<int> PlaceFrom(Vessel v, int slot, Int3 on, Dir face, float back)
     {
         Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, on));
-        Vector3 centre = v.Body.Position.ToGodot();
+        Vector3 centre = v.Body.InParentPosition.ToGodot();
         Vector3 dir = face is Dir.NegY or Dir.PosY ? v.ToWorld(new N.Vector3(on.X, 0, on.Z)) - centre : v.ToWorld(new N.Vector3(face.Vec().X, 0, face.Vec().Z)) - centre;
         dir.Y = 0;
         Vector3 stand = at + (dir.LengthSquared() > 0.01f ? dir.Normalized() : Vector3.Back) * back;
@@ -193,7 +193,7 @@ public sealed partial class Staging
         };
         foreach (var (slot, on, face) in steps)
             foreach (int x in PlaceFrom(b0, slot, on, face, 5f)) yield return x;
-        Vector3 core = b0.Body.Position.ToGodot();
+        Vector3 core = b0.Body.InParentPosition.ToGodot();
         Vector3 fabAt = b0.ToWorld(new N.Vector3(0f, -1f, -6f));
         foreach (int x in _drive.WalkTo(b0.ToWorld(new N.Vector3(0f, -1f, -9f)), 1f, 20f)) yield return x;
         foreach (int x in Play.PlaceOnGround(2, _game.Zone.Grounds.NaturalAt(fabAt.X, fabAt.Z))) yield return x;
@@ -236,14 +236,14 @@ public sealed partial class Staging
         if (v == null) yield break;
         v.SwitchMode(CoreMode.Flight);
         foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, _ => { })) yield return x;
-        Vector3 ground = v.Body.Position.ToGodot();
+        Vector3 ground = v.Body.InParentPosition.ToGodot();
         foreach (int x in _drive.Board(v)) yield return x;
         _game.Visor.Visible = false;
         _game.Controls.Hold(Key.Space);
         // A moment after lift-off (it climbs at about 10 g): a few metres up, seen from close by.
         foreach (int x in _drive.Wait((int)Num("ticks", 24))) yield return x;
         _game.Controls.Hold(Key.Space, false);
-        Vector3 now = v.Body.Position.ToGodot();
+        Vector3 now = v.Body.InParentPosition.ToGodot();
         float heading = (float)Num("heading", 140) * Mathf.Pi / 180f;
         Vector3 eye = ground + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * 11f;
         eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.7f;

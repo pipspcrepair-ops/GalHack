@@ -70,7 +70,7 @@ public partial class BuildOnSlopeTest : FocusScene
     {
         foreach (var (item, n) in _game.Builder.TotalCost(plan)) _game.Pack.Add(item, n);
         Vector3 shown = default; // where the blueprint stood as you clicked
-        void Down(Vessel v) => shown = v.Body.Position.ToGodot();
+        void Down(Vessel v) => shown = v.Body.InParentPosition.ToGodot();
         _game.Builder.Started += Down;
         Vessel craft = null;
         float steep = 0f;
@@ -93,8 +93,8 @@ public partial class BuildOnSlopeTest : FocusScene
         _game.Builder.Started -= Down;
         if (craft == null) throw new InvalidOperationException($"SET-UP MISS: no pad on a slope took the {plan.Name}");
         // Set down, it builds from anywhere: you stand well clear of all of it.
-        Vector3 away = (_game.Survivor.WorldFeet - craft.Body.Position.ToGodot()) with { Y = 0f };
-        foreach (int x in StandAt(_game, craft.Body.Position.ToGodot() + away.Normalized() * 13f)) yield return x;
+        Vector3 away = (_game.Survivor.WorldFeet - craft.Body.InParentPosition.ToGodot()) with { Y = 0f };
+        foreach (int x in StandAt(_game, craft.Body.InParentPosition.ToGodot() + away.Normalized() * 13f)) yield return x;
         if (_game.Pack.Selected != 3) foreach (int x in Play.Drive.Tap(Key.Key4)) yield return x;
 
         int legs = plan.Blocks().Count(b => IsLeg(plan, b.block)), early = 0, deep = 0, still = 0;
@@ -102,11 +102,11 @@ public partial class BuildOnSlopeTest : FocusScene
         while (_game.Builder.Underway == craft && still < 240)
         {
             int before = craft.Structure.Count;
-            Play.Drive.Face(craft.Body.Position.ToGodot());
+            Play.Drive.Face(craft.Body.InParentPosition.ToGodot());
             _game.Controls.Primary = true;
             yield return 0;
             still = craft.Structure.Count > before ? 0 : still + 1;
-            fell = MathF.Max(fell, craft.Body.Velocity.Length());
+            fell = MathF.Max(fell, craft.Body.InParentVelocity.Length());
             if (craft.Structure.BlockCount <= plan.BlockCount - legs) early = craft.Structure.Blocks().Count(b => IsLeg(craft.Structure, b.block));
             deep = Math.Max(deep, craft.Structure.Cells().Count(c => Zone.Grounds.Solid(craft.ToWorld(StructureBridge.CellCenter(craft.Structure, c.pos)))));
         }
@@ -114,7 +114,7 @@ public partial class BuildOnSlopeTest : FocusScene
         foreach (int x in Play.Drive.Wait(60)) yield return x;
         if (craft.Structure.Count != plan.Count) throw new InvalidOperationException($"SET-UP MISS: the projector built {craft.Structure.Count} of the {plan.Name}'s {plan.Count} blocks ('{_game.Builder.Verdict}')");
         if (lastOn > 0 && (legs != lastOn || early > 0)) throw new InvalidOperationException($"SET-UP MISS: the {plan.Name}'s {legs} legs aren't the last blocks on ({early} went on before)");
-        Vector3 off = craft.Body.Position.ToGodot() - shown;
+        Vector3 off = craft.Body.InParentPosition.ToGodot() - shown;
         string which = lastOn > 0 ? $"the {plan.Name}, its {legs} legs the last blocks on" : $"the {plan.Name}";
         Check(fell < 0.1f, $"built on a slope it stands on the ground as it grows and never drops: {which}, on {steep:F0} degrees, at most {fell:F1} m/s");
         Check(deep == 0, $"built on a slope no block of it is ever left in the ground: {which}, {deep} at worst");
@@ -144,7 +144,7 @@ public partial class BuildOnSlopeTest : FocusScene
                     var o = new Vector2(MathF.Cos(k * MathF.Tau / 8f), MathF.Sin(k * MathF.Tau / 8f)) * (k < 8 ? 3f : 7f);
                     even = MathF.Abs(High(pad + new Vector3(o.X, 0f, o.Y)) - pad.Y - up.Dot(o)) < Even;
                 }
-                if (!even || Zone.Vessels.Any(v => v.Body.Position.ToGodot().DistanceTo(pad) < 25f) || Zone.Devices.Any(d => d.GlobalPosition.DistanceTo(pad) < 12f)
+                if (!even || Zone.Vessels.Any(v => v.Body.InParentPosition.ToGodot().DistanceTo(pad) < 25f) || Zone.Devices.Any(d => d.GlobalPosition.DistanceTo(pad) < 12f)
                     || Play.RuinAt(pad, 10f) || Play.Hollowed(pad, 8f)) continue;
                 Vector2 contour = new Vector2(-up.Y, up.X).Normalized();
                 found.Add((pad, new Vector3(contour.X, 0f, contour.Y), steep));

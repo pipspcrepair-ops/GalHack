@@ -261,16 +261,16 @@ public partial class BlueprintTest : Node
         // can't take, and holds or turns aside a light one (vessels collide with flora). Its leg is cleared before it goes (ClearLeg).
         GD.Print($"    ({name}: {CrownsOver(v)} crown(s) over it above PLACE's head room)");
         // Woken where it stands, as anything near it changing wakes it: hanging over the ground, it would fall now.
-        float placedAt = v.Body.Position.Y;
+        float placedAt = v.Body.InParentPosition.Y;
         v.Controller?.Wake(v.Body);
         foreach (int x in _drive.Wait(30)) yield return x;
         for (int t = 0, still = 0; t < 300 && still < 10; t++)
         {
-            still = v.Body.Velocity.Length() < 0.1f ? still + 1 : 0;
+            still = v.Body.InParentVelocity.Length() < 0.1f ? still + 1 : 0;
             yield return 0;
         }
         // PLACE fells the plants under it before setting it down on the ground's collision: it drops nowhere, loses nothing.
-        float drop = placedAt - v.Body.Position.Y;
+        float drop = placedAt - v.Body.InParentPosition.Y;
         Check(drop < 0.3f && v.Structure.BlockCount == plan.BlockCount && plan.Blocks().All(b => v.Structure.Has(b.pos)) && v.Chairs.Any(),
             $"{name}: stands where PLACE set it down ({drop:F2} m lower), every block and its chair kept ({v.Structure.BlockCount} of {plan.BlockCount})");
 
@@ -309,21 +309,21 @@ public partial class BlueprintTest : Node
 
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(5)) yield return x;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
         _game.Zone.Remove(v);
         foreach (int x in _drive.Wait(10)) yield return x;
     }
 
     /// <summary>The hull's height over the terrain under it, trees and all else left out (the probe under a vessel meets a canopy).</summary>
-    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
+    float Height(Vessel v) => v.Body.InParentPosition.Y - _game.Zone.Grounds.Natural(v.Body.InParentPosition.X, v.Body.InParentPosition.Z);
 
     /// <summary>Tree crowns still standing over a structure's footprint, higher than its top.</summary>
     int CrownsOver(Vessel v)
     {
         var (lo, hi) = v.Structure.Bounds();
         float reach = 0.5f * v.Structure.Grid.CellSize * MathF.Max(hi.X - lo.X + 1, hi.Z - lo.Z + 1);
-        float top = v.Body.Position.Y + v.Body.Shape.Height - v.Body.Shape.FeetBelowOrigin;
-        return _game.Zone.Streamer.SolidsNear(v.Body.Position.ToGodot(), reach, canopies: true).Count(s => s.solid.IsCanopy && s.solid.Center.Y + s.offset.Y > top);
+        float top = v.Body.InParentPosition.Y + v.Body.Shape.Height - v.Body.Shape.FeetBelowOrigin;
+        return _game.Zone.Streamer.SolidsNear(v.Body.InParentPosition.ToGodot(), reach, canopies: true).Count(s => s.solid.IsCanopy && s.solid.Center.Y + s.offset.Y > top);
     }
 
     /// <summary>Take off, hover hands off, fly forward, let go and stop, land: the game's own keys.</summary>
@@ -340,11 +340,11 @@ public partial class BlueprintTest : Node
         c.Hold(Key.Space, false);
         Check(Height(v) >= ground + 8f, $"{name}: takes off and climbs 8 m in {t / 60f:F1} s{(Height(v) < ground + 8f ? $" (from {ground:F1} to {Height(v):F1} m over the ground; console: {v.Controller?.ConsoleMessage}; pilot {v.Roles.Pilot}, lift margin {v.Stats?.LiftMargin:F0} kN; {Over(v, 8f)}){Trouble(v, blocks)}" : "")}");
 
-        Vector3 start = v.Body.Position.ToGodot();
-        for (t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
+        Vector3 start = v.Body.InParentPosition.ToGodot();
+        for (t = 0; t < 600 && MathF.Abs(v.Body.InParentVelocity.Y) > 0.3f; t++) yield return 0;
         float held = Height(v);
         foreach (int x in _drive.Wait(120)) yield return x;
-        Check(MathF.Abs(Height(v) - held) < 1f && MathF.Abs(v.Body.Velocity.Y) < 0.5f,
+        Check(MathF.Abs(Height(v) - held) < 1f && MathF.Abs(v.Body.InParentVelocity.Y) < 0.5f,
             $"{name}: hands off, the climb stops in {t / 60f:F1} s and it hovers ({Height(v) - held:+0.0;-0.0} m in 2 s)");
         Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds aloft on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
 
@@ -358,8 +358,8 @@ public partial class BlueprintTest : Node
         var pilot = new Pilot(_game, _drive);
         for (t = 0; t < 60 * 60; t++)
         {
-            Vector3 p = v.Body.Position.ToGodot();
-            if (new Vector2(p.X - start.X, p.Z - start.Z).Length() < 1.5f && v.Body.Velocity.Length() < 0.5f) break;
+            Vector3 p = v.Body.InParentPosition.ToGodot();
+            if (new Vector2(p.X - start.X, p.Z - start.Z).Length() < 1.5f && v.Body.InParentVelocity.Length() < 0.5f) break;
             pilot.Creep(v, start, true);
             yield return 0;
         }
@@ -376,18 +376,18 @@ public partial class BlueprintTest : Node
             // Down on whatever it came to (the ground, or a tree that takes it): hands off, and it lands there.
             bool down = heights.Count >= 30 && MathF.Abs(vy) < 0.2f;
             if (down && agl < 0.6f && !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "gear")) { keel = true; break; }
-            float now = v.Body.Velocity.Y; // steer on the hull's own velocity, judge touchdown on the height
+            float now = v.Body.InParentVelocity.Y; // steer on the hull's own velocity, judge touchdown on the height
             c.Hold(Key.Ctrl, !down && now > wanted + 0.5f);
             c.Hold(Key.Space, !down && now < 2f * wanted - 1f);
-            if (t % 600 == 599) GD.Print($"    ({name} landing: {agl:F1} m over its rest height, sinking {-vy:F1} m/s, drifting {new Vector2(v.Body.Velocity.X, v.Body.Velocity.Z).Length():F1} m/s)");
+            if (t % 600 == 599) GD.Print($"    ({name} landing: {agl:F1} m over its rest height, sinking {-vy:F1} m/s, drifting {new Vector2(v.Body.InParentVelocity.X, v.Body.InParentVelocity.Z).Length():F1} m/s)");
             yield return 0;
         }
         c.ReleaseAll();
-        float up = MathX.Up(v.Body.Rotation).Y;
+        float up = MathX.Up(v.Body.InParentRotation).Y;
         // A hull with no pads rests on its keel: it lands when it is back at its rest height and still.
         bool padless = !v.Structure.Blocks().Any(b => v.Structure.TypeOf(b.block).Function == "gear");
         bool landed = v.Controller.Frozen || padless && keel;
-        Check(landed && up > 0.97f && Whole(v, blocks), $"{name}: lands and settles upright (up {up:F3}, {Height(v):F1} m over the ground, {new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length():F0} m from the spot){Trouble(v, blocks)}");
+        Check(landed && up > 0.97f && Whole(v, blocks), $"{name}: lands and settles upright (up {up:F3}, {Height(v):F1} m over the ground, {new Vector2(v.Body.InParentPosition.X - start.X, v.Body.InParentPosition.Z - start.Z).Length():F0} m from the spot){Trouble(v, blocks)}");
         Listen(null);
     }
 
@@ -398,9 +398,9 @@ public partial class BlueprintTest : Node
         c.Hold(Key.W);
         foreach (int x in _drive.Wait(Held(CoreMode.Flight))) yield return x;
         c.Hold(Key.W, false);
-        float fast = v.Body.Velocity.Length();
+        float fast = v.Body.InParentVelocity.Length();
         int t = 0;
-        for (; t < 900 && v.Body.Velocity.Length() > 1f; t++) yield return 0;
+        for (; t < 900 && v.Body.InParentVelocity.Length() > 1f; t++) yield return 0;
         Check(fast > 5f && t < 60 * (fast / 6f + 3f) && Whole(v, blocks), $"{v.Structure.Name}: flies forward to {fast:F0} m/s in 1 s and stops within {t / 60f:F1} s of letting go{Trouble(v, blocks)}");
     }
 
@@ -415,8 +415,8 @@ public partial class BlueprintTest : Node
     {
         string name = v.Structure.Name;
         Controls c = _game.Controls;
-        N.Vector3 at = v.Body.Position;
-        N.Quaternion rot = v.Body.Rotation;
+        N.Vector3 at = v.Body.InParentPosition;
+        N.Quaternion rot = v.Body.InParentRotation;
         GD.Print($"    ({name}: {Playthrough.Clearing(_game.Zone, at.ToGodot(), 40f)} trees and boulders felled round it for the hops)");
         var weather = _game.Zone.Physics.ForceProviders.ToList();
         _game.Zone.Physics.ForceProviders.Clear();
@@ -431,7 +431,7 @@ public partial class BlueprintTest : Node
         {
             hop = run;
             v.Controller.PlaceLanded(v.Body, at, MathX.Heading(rot));
-            v.Body.Rotation = rot;
+            v.Body.InParentRotation = rot;
             v.Flight.State = FlightState.At(rot.ToBasis());
             v.Power.ChargeMJ = v.Power.CapacityMJ; // the same state each time: its capacitor full (a short one browns the thrust out as it drains)
             v.Binding.Teleport();
@@ -444,7 +444,7 @@ public partial class BlueprintTest : Node
                 c.Hold(Key.W, tick is > 40 and < 90);
                 c.Look = new Vector2(tick is > 50 and < 80 ? 3f : 0f, 0f);
                 yield return 0;
-                track.Add(v.Body.Position);
+                track.Add(v.Body.InParentPosition);
             }
             c.ReleaseAll();
             runs.Add(track);
@@ -457,7 +457,7 @@ public partial class BlueprintTest : Node
         Check(diff == 0f && N.Vector3.Distance(runs[1][^1], at) > 3f,
             $"{name}: the same inputs fly the same 4 s hop twice from where it landed, in still air (max difference {diff} m over {runs[1].Count} ticks{(diff > 0f ? $", apart from tick {apart}; {Hop(1)}; {Hop(2)}" : "")}; it ended {N.Vector3.Distance(runs[1][^1], at):F1} m off)");
         v.Controller.PlaceLanded(v.Body, at, MathX.Heading(rot));
-        v.Body.Rotation = rot;
+        v.Body.InParentRotation = rot;
         v.Binding.Teleport();
         foreach (int x in _drive.Wait(10)) yield return x;
     }
@@ -473,15 +473,15 @@ public partial class BlueprintTest : Node
         if (!clear) yield break; // (its leg's check has failed, naming what stands there)
         int blocks = v.Structure.BlockCount;
         Listen(v);
-        N.Vector3 from = v.Body.Position;
+        N.Vector3 from = v.Body.InParentPosition;
         c.Hold(Key.W);
         foreach (int x in _drive.Wait(Held(CoreMode.Hover))) yield return x;
         c.Hold(Key.W, false);
-        float Flat() => new Vector2(v.Body.Velocity.X, v.Body.Velocity.Z).Length();
-        float fast = Flat(), ran = new Vector2(v.Body.Position.X - from.X, v.Body.Position.Z - from.Z).Length();
+        float Flat() => new Vector2(v.Body.InParentVelocity.X, v.Body.InParentVelocity.Z).Length();
+        float fast = Flat(), ran = new Vector2(v.Body.InParentPosition.X - from.X, v.Body.InParentPosition.Z - from.Z).Length();
         int t = 0;
         for (; t < 900 && Flat() > 1f; t++) yield return 0;
-        Check(ran > 5f && t < 60 * (fast / 5f + 3f) && Whole(v, blocks), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.Velocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.Rotation).Y:F2}){Trouble(v, blocks)}");
+        Check(ran > 5f && t < 60 * (fast / 5f + 3f) && Whole(v, blocks), $"{name}: rides its plates {ran:F0} m in 2 s, up to {fast:F0} m/s, and stops within {t / 60f:F1} s (velocity {v.Body.InParentVelocity}, {v.AboveGround:F1} m over the ground, up {MathX.Up(v.Body.InParentRotation).Y:F2}){Trouble(v, blocks)}");
         Listen(null);
         Check(v.Structure.GravityOn && v.GravityHolds, $"{name}: its gravity holds riding on its bank (T4.11: its draw met in full; {v.Power.CapacityMJ:F0} MJ bank, {v.Power.Supply:P0} supplied)");
     }

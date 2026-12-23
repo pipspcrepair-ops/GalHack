@@ -28,12 +28,12 @@ public static class Riding
     {
         Vector3 p = rider.WorldPosition, v = rider.WorldVelocity;
         Quaternion q = rider.WorldRotation;
-        Vector3 up = rider.Frame == null ? rider.Up : MathX.Rotate(rider.Frame.Rotation, rider.Up);
+        Vector3 up = rider.Frame == null ? rider.InParentUp : MathX.Rotate(rider.Frame.InParentRotation, rider.InParentUp);
         rider.Frame = structure;
-        rider.Position = structure.ToLocal(p);
-        rider.Velocity = MathX.Unrotate(structure.Rotation, v - structure.PointVelocity(p));
-        rider.Rotation = Quaternion.Normalize(Quaternion.Conjugate(structure.Rotation) * q);
-        rider.Up = MathX.Unrotate(structure.Rotation, up);
+        rider.InParentPosition = structure.InParentToLocal(p);
+        rider.InParentVelocity = MathX.Unrotate(structure.InParentRotation, v - structure.InParentPointVelocity(p));
+        rider.InParentRotation = Quaternion.Normalize(Quaternion.Conjugate(structure.InParentRotation) * q);
+        rider.InParentUp = MathX.Unrotate(structure.InParentRotation, up);
         rider.LostContactFor = 0f;
     }
 
@@ -47,13 +47,13 @@ public static class Riding
         if (structure == null) return;
         Vector3 p = rider.WorldPosition, v = rider.WorldVelocity;
         Quaternion q = rider.WorldRotation;
-        Vector3 up = MathX.Rotate(structure.Rotation, rider.Up);
+        Vector3 up = MathX.Rotate(structure.InParentRotation, rider.InParentUp);
         rider.Frame = null;
         rider.OnOuterHull = false;
-        rider.Position = p;
-        rider.Velocity = v;
-        rider.Rotation = q;
-        rider.Up = up;
+        rider.InParentPosition = p;
+        rider.InParentVelocity = v;
+        rider.InParentRotation = q;
+        rider.InParentUp = up;
         rider.LostContactFor = 0f;
     }
 
@@ -89,7 +89,7 @@ public static class Riding
     {
         ground = default;
         if (rider.Frame == null || !rider.OnOuterHull || onHullFloor || zone == null) return false;
-        Vector3 up = MathX.Rotate(rider.Frame.Rotation, rider.Up), feet = rider.WorldPosition;
+        Vector3 up = MathX.Rotate(rider.Frame.InParentRotation, rider.InParentUp), feet = rider.WorldPosition;
         // From a step above the feet, so ground the feet have already sunk to (a tick of falling) still counts.
         if (!zone.Ray(feet + up * reach, feet - up * reach, Layers.Solid, rider.Frame, out RayHit hit)) return false;
         ground = hit.Point;
@@ -106,9 +106,9 @@ public static class Riding
     public static void SetUp(Body body, Vector3 up)
     {
         up = Vector3.Normalize(up);
-        Quaternion turn = FromTo(body.Up, up);
-        body.Up = up;
-        body.Rotation = MathX.TiltToward(Quaternion.Normalize(turn * body.Rotation), up, 1f);
+        Quaternion turn = FromTo(body.InParentUp, up);
+        body.InParentUp = up;
+        body.InParentRotation = MathX.TiltToward(Quaternion.Normalize(turn * body.InParentRotation), up, 1f);
     }
 
     /// <summary>The smallest rotation taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
@@ -127,8 +127,8 @@ public static class Riding
     }
 
     /// <summary>A direction in a structure's frame.</summary>
-    public static Vector3 DirectionToLocal(Body structure, Vector3 worldDirection) => MathX.Unrotate(structure.Rotation, worldDirection);
+    public static Vector3 DirectionToLocal(Body structure, Vector3 worldDirection) => MathX.Unrotate(structure.InParentRotation, worldDirection);
 
     /// <summary>A structure-frame direction in the world.</summary>
-    public static Vector3 DirectionToWorld(Body structure, Vector3 localDirection) => MathX.Rotate(structure.Rotation, localDirection);
+    public static Vector3 DirectionToWorld(Body structure, Vector3 localDirection) => MathX.Rotate(structure.InParentRotation, localDirection);
 }
