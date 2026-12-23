@@ -345,13 +345,16 @@ public sealed partial class Structure
         return (yaw, b.Off ? aim.Least : Math.Clamp(pitch, aim.Least, aim.Most));
     }
 
-    /// <summary>Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).</summary>
+    /// <summary>
+    /// Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).
+    /// One whose line meets it already (mounted facing it, or blocks set down before it since) may turn on through such aims till it is clear of them.
+    /// </summary>
     public bool Aim(Int3 anchor, float yaw, float pitch)
     {
         if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return false;
         yaw = MathF.IEEERemainder(yaw, MathF.Tau);
         pitch = Math.Clamp(pitch, aim.Least, aim.Most);
-        if (!Arcs.Clear(this, anchor, yaw, pitch)) return false;
+        if (!Arcs.Clear(this, anchor, yaw, pitch) && AimOf(anchor) is var (y, p) && Arcs.Clear(this, anchor, y, p)) return false;
         _aims[anchor] = (yaw, pitch);
         return true;
     }

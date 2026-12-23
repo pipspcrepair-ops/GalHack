@@ -6,6 +6,12 @@ namespace GalHack.Arms;
 /// <summary>What a shot met.</summary>
 public enum HitKind { Nothing, Ground, Block, Creature, Person, Player, Field, Shield }
 
+/// <summary>A thing a shot left that is part of a bigger one (a gun mounted on a vessel): gone when the whole is.</summary>
+public interface IPartOf
+{
+    object Whole { get; }
+}
+
 /// <summary>
 /// One thing a sweep met: where, its surface normal, how far along, what it was (a creature, a
 /// person, a structure and its cell; the ground has none), and how thick it is to pass through.
@@ -185,8 +191,8 @@ public sealed class ShotPool
 
     /// <summary>
     /// Something taken out of the world for good (a vessel removed): the rounds still flying let go of it, as what they last met
-    /// or passed out of, what they home on and whom they were fired at. A round fired from a vessel looks past that vessel's own
-    /// hull by it, and a hull freed while its rounds fly must not be looked at again.
+    /// or passed out of (a gun of its own too: <see cref="IPartOf"/>), what they home on and whom they were fired at. A hull freed while
+    /// its rounds fly must not be looked at again.
     /// </summary>
     public void Forget(object thing)
     {
@@ -195,7 +201,7 @@ public sealed class ShotPool
         {
             ref Shot s = ref Shots[i];
             if (!s.Live) continue;
-            if (s.LastHit == thing) s.LastHit = null;
+            if (s.LastHit == thing || s.LastHit is IPartOf part && part.Whole == thing) s.LastHit = null;
             if (s.Target == thing) s.Target = null;
             if (s.Meant == thing) s.Meant = null;
         }

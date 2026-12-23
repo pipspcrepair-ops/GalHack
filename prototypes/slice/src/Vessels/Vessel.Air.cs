@@ -77,6 +77,17 @@ public sealed partial class Vessel
     }
 
     /// <summary>
+    /// How much air there is at a cell of it, 0 none to 1 full: a sealed room's own (<see cref="AirOf"/>), against what life support
+    /// keeps one at, and never less than the world's there; else the world's at that point of its metres (a wreck with no core holds none).
+    /// </summary>
+    public float AirShareAt(Int3 cell, Godot.Vector3 at)
+    {
+        float outside = Zone.AirShareAt(ToWorld(new System.Numerics.Vector3(at.X, at.Y, at.Z)));
+        if (outside >= 1f || Structure.Core == null || AirOf(Rooms.At(cell)) is not { } air) return outside;
+        return System.Math.Clamp((float)(air.Oxygen / Zone.Data.Rules.Climate.SealedRoomOxygen), outside, 1f);
+    }
+
+    /// <summary>
     /// One tick of its rooms' air at <paramref name="clock"/> (the game's): every sealed room eases to what its life support keeps
     /// (<see cref="KeptOxygen"/>) while it runs, else holds a while, then drifts to the outside's; a room no longer sealed (a door open with no field, a hole)
     /// takes the outside's at once; a room that no longer stands takes its air with it. A structure with no core (a wreck) holding

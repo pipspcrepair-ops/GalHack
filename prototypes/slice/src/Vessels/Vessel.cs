@@ -471,6 +471,7 @@ public sealed partial class Vessel
         zone.AddChild(rigid);
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
+        wreck.MeetWind();
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.Binding.Teleport();
         wreck.Attach(zone);
@@ -507,9 +508,9 @@ public sealed partial class Vessel
         List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
-        if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
-        else HullShapes.Apply(hull);
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
+        else HullShapes.Apply(Collides(hull));
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         owner.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -601,7 +602,7 @@ public sealed partial class Vessel
         Structure.DirtyChunks.Clear();
         DropDecos();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
-        HullShapes.Apply(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders);
+        HullShapes.Apply(Collides(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders));
         Cabin.Shapes.Apply(colliders);
         View.Rebuild(dirty);
 
@@ -617,7 +618,7 @@ public sealed partial class Vessel
             Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, mass.Mass));
             if (Binding is FreeBinding free)
             {
-                Body.DragBox = StructureBridge.DragBox(Structure);
+                MeetWind();
                 free.Rigid.Mass = mass.Mass;
                 free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
             }
@@ -706,9 +707,11 @@ public sealed partial class Vessel
     {
         Seat = SitPoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
-        Part desk = DeviceDetail.Desk(type);
+        Part desk = DeviceDetail.Desk(Structure.LookOf(chair));
         // No console of its own: the chair's front edge at the seat's height.
-        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
+        // (A console may slope up to its top: the edge is where its top starts, not its box's corner.)
+        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f }
+            : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Polygons.SelectMany(p => p.Points).Where(p => p.Y > desk.Max.Y - 1e-4f).Max(p => p.Z));
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
         Seating bare = SeatingOf(Structure.LookOf(chair), Slice.Player.CharacterModel.Sitter, Structure.Grid.CellSize).Value;
@@ -963,7 +966,6 @@ public sealed partial class Vessel
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
             DragArea = StructureBridge.DragArea(piece),
-            DragBox = StructureBridge.DragBox(piece), // loose: the wind meets its real shape as it lies
             Shape = StructureBridge.ShapeOf(piece),
         });
         piece.DirtyChunks.Clear();
@@ -983,12 +985,12 @@ public sealed partial class Vessel
         Zone.AddChild(rigid);
         rigid.GlobalTransform = hull.Hull.GlobalTransform;
         HullShapes.MoveTo(rigid);
-        HullShapes.Apply(StructureBridge.Colliders(Structure, null, fittings: true)); // free now: its fittings collide too
+        HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
         foreach (Node child in hull.Hull.GetChildren())
             if (child is not CollisionShape3D) child.Reparent(rigid, false);
         var free = Zone.Host.Rebind(Body, new FreeBinding(rigid, Body));
         Binding = free;
-        Body.DragBox = StructureBridge.DragBox(Structure);
+        MeetWind();
         free.Teleport();
         hull.Hull.GetParent().RemoveChild(hull.Hull);
         hull.Hull.QueueFree();

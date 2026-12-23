@@ -23,8 +23,8 @@ namespace Slice.Tests;
 /// <summary>
 /// What is adrift in space comes to a stop (T4.3; owner, 4 Dec: "otherwise we'll have a ship drifting off into deep space, forever"): a
 /// whole wreck knocked on its way and turning, both halves of one cut in two, one by a moon, which rests by the moon and goes round with
-/// it, and a piece loose aboard a ship that flies on, which goes with the ship. Each slows at the one rate (physics.json, drift), so the
-/// time it takes is its speed's.
+/// it, and a piece loose aboard a ship that flies on, which goes with the ship, slows once it is out of it, and goes with it again once
+/// it is back. Each slows at the one rate (physics.json, drift), so the time it takes is its speed's.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/DriftTest.tscn
 /// </summary>
@@ -194,6 +194,25 @@ public partial class DriftTest : Node
         float slid = N.Vector3.Distance(ship.Body.ToLocal(loose.Body.Position), at), flew = N.Vector3.Distance(ship.Body.Position, from);
         if (flew < Fast * 3f) throw new InvalidOperationException($"SET-UP MISS: the ship didn't fly on ({flew:F1} m in 5 s, {State(ship)})");
         Check(slid < 0.1f, $"a piece loose aboard a ship that flies on goes with it, never left behind to its back wall ({slid:F3} m in 5 s, the ship {flew:F0} m; {State(loose)})");
+
+        // Out of it and into it again as it flies on: what it slows against changes with where it is, within a tenth of a second.
+        const int Soon = 6; // ticks
+        float brakes = Rate * Soon / 60f;
+        void Set(N.Vector3 local, N.Vector3 way) // SETUP SHORTCUT: set there, not carried
+        {
+            loose.Body.Position = ship.Body.ToParent(local);
+            loose.Body.Velocity = ship.Body.Velocity + way;
+        }
+        N.Vector3 ahead = N.Vector3.Normalize(ship.Body.Velocity);
+        Set(at + new N.Vector3(60f, 0f, 0f), default);
+        float with = Speed(loose);
+        foreach (int x in _drive.Wait(Soon)) yield return x;
+        float lost = with - Speed(loose);
+        Set(at, ahead * -0.5f); // (slower than the ship: against open space it would lose more yet)
+        foreach (int x in _drive.Wait(Soon)) yield return x;
+        float behind = N.Vector3.Dot(ship.Body.Velocity - loose.Body.Velocity, ahead);
+        Check(lost > brakes * 0.7f && behind < 0.5f - brakes * 0.7f,
+            $"out of the ship it slows against open space, and in it again against the ship, each within a tenth of a second ({lost:F2} m/s lost out there; 0.50 m/s behind the ship as it came in, {behind:F2} after; {brakes:F2} is the most it can)");
         Zone.Remove(loose);
     }
 }

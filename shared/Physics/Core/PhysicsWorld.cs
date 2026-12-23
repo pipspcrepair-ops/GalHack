@@ -101,7 +101,6 @@ public sealed class PhysicsWorld
             Label = spec.Label,
             Mass = spec.Mass,
             DragArea = spec.DragArea,
-            DragBox = spec.DragBox,
             CenterOfMass = spec.CenterOfMass,
             Inertia = spec.Inertia,
             Position = spec.Position,
@@ -426,6 +425,7 @@ public sealed class PhysicsWorld
         // Bodies' own drives first: a landed vessel decides here whether it wakes.
         foreach (Body b in _bodies) b.Controller?.Drive(this, b, dt);
 
+        _holdersKnown = false;
         // Nothing pulls on a base: nothing could move it. Water buoys and slows everything in it.
         foreach (Body b in _bodies)
         {
@@ -462,11 +462,15 @@ public sealed class PhysicsWorld
     /// rest by what it is in (loose in the bay of a ship that flies on, it goes with the ship), else in the zone, where what is in a
     /// moon's reach goes with the moon. Gives the velocity it has left of <paramref name="velocity"/>, its centre of mass's, after this tick.
     /// </summary>
-    public Vector3 Slowed(Body body, Vector3 velocity, float dt) => Slowed(body, velocity, Around(body), dt);
+    public Vector3 Slowed(Body body, Vector3 velocity, float dt)
+    {
+        if (!IsAdrift(body)) return velocity;
+        FindHolders(); // (asked while the tick's drives still move things)
+        return Slowed(body, velocity, Around(body), dt);
+    }
 
     Vector3 Slowed(Body body, Vector3 velocity, Body around, float dt)
     {
-        if (!IsAdrift(body)) return velocity;
         Vector3 rest = around?.PointVelocity(body.CenterOfMassPosition) ?? Vector3.Zero;
         return velocity - MathX.LimitLength(velocity - rest, Rules.Drift.Brake * dt);
     }
@@ -477,6 +481,11 @@ public sealed class PhysicsWorld
     void Slow(Body b, float dt)
     {
         if (!IsAdrift(b)) return;
+        if (!_holdersKnown)
+        {
+            FindHolders();
+            _holdersKnown = true; // (until the next tick: nothing moves while forces are added)
+        }
         Body around = Around(b);
         Vector3 velocity = b.PointVelocity(b.CenterOfMassPosition);
         AddForce(b, (Slowed(b, velocity, around, dt) - velocity) * (b.Mass / dt), ForceKind.Other);
@@ -485,12 +494,30 @@ public sealed class PhysicsWorld
         b.PendingSpin = -MathX.LimitLength(b.AngularVelocity - (around?.AngularVelocity ?? Vector3.Zero), Rules.Drift.Brake / reach * dt);
     }
 
-    /// <summary>The structure a body is in (<see cref="IsWithin"/>), the innermost of several (a crate in a craft in a ship's bay is in the craft), or null.</summary>
+    /// <summary>
+    /// Every structure with where it is and how far from there it can hold anything, squared (<see cref="IStuckField.Reach"/>): a hundred
+    /// wrecks adrift each ask after every structure every tick, and nearly all of them are told by the distance alone.
+    /// </summary>
+    readonly List<(Vector3 At, float Reach2, Body Owner)> _holders = new();
+    bool _holdersKnown;
+
+    void FindHolders()
+    {
+        _holders.Clear();
+        foreach (IStuckField f in StuckFields)
+            if (f.Owner is { } o) _holders.Add((o.Position, f.Reach * f.Reach, o));
+    }
+
+    /// <summary>The structure a body is in (<see cref="IsWithin"/>), of those <see cref="FindHolders"/> found: the innermost of several (a crate in a craft in a ship's bay is in the craft), or null.</summary>
     Body Around(Body body)
     {
         Body around = null;
-        foreach (IStuckField f in StuckFields)
-            if (f.Owner is { } o && o != body && (around == null || Room(o) < Room(around)) && f.Holds(Middle(body)) && IsWithin(body, o)) around = o;
+        Vector3 middle = Middle(body);
+        foreach (ref readonly var h in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_holders))
+        {
+            if (Vector3.DistanceSquared(middle, h.At) > h.Reach2 || h.Owner == body) continue;
+            if ((around == null || Room(h.Owner) < Room(around)) && IsWithin(body, h.Owner)) around = h.Owner;
+        }
         return around;
     }
 
@@ -801,13 +828,16 @@ public sealed class PhysicsWorld
     public void ResolveImpact(Body body, Body other, Vector3 point, Vector3 normal, float closing, Surface surface) =>
         Judge(body, other, point, normal, closing, 0f, surface, other == null ? Crater(body, point, normal, closing, surface) : 0f);
 
-    /// <summary>What a hit at <paramref name="closing"/> does beyond what the same hit did at <paramref name="judged"/>, the speed it was last judged at (0 for a new one).</summary>
-    void Judge(Body body, Body other, Vector3 point, Vector3 normal, float closing, float judged, Surface surface, float crater)
+    /// <summary>
+    /// What a hit at <paramref name="closing"/> does beyond what the same hit did at <paramref name="judged"/>, the speed it was last judged at
+    /// (0 for a new one). The body itself takes <paramref name="own"/> of its side of it.
+    /// </summary>
+    void Judge(Body body, Body other, Vector3 point, Vector3 normal, float closing, float judged, Surface surface, float crater, float own = 1f)
     {
         if (other != null && !_pairs.Add(Pair(body, other))) return;
         float mass = other != null ? Impacts.ReducedMass(body.Mass, MassOf(other)) : body.Mass;
         float More(BodyKind kind) => Impacts.Damage(mass, closing, Rules.Contacts, kind) - Impacts.Damage(mass, judged, Rules.Contacts, kind);
-        float damage = More(body.Kind);
+        float damage = own * More(body.Kind);
         Hurt(body, damage, point, normal);
         if (other != null) Hurt(other, More(other.Kind), point, -normal);
         if (closing > Rules.Contacts.EventSpeed)
@@ -823,86 +853,152 @@ public sealed class PhysicsWorld
         return crater;
     }
 
-    /// <summary>One hit of a loose body on one thing, however many ticks the engine takes to stop it.</summary>
+    /// <summary>One crash of a loose body into one thing: however many ticks the engine takes over it, and whichever of its faces meet.</summary>
     sealed class Hit
     {
         public Body Body;
+
+        /// <summary>Where the hardest blow struck, the way it pushed, and on what.</summary>
         public Vector3 Point, Normal;
         public Surface Surface;
 
-        /// <summary>The speed it has lost in it so far, the fastest it came at the thing, and the hardest single tick, m/s.</summary>
-        public float Lost, Came, Hardest;
+        /// <summary>All the speed it has lost in it, m/s, a slide's friction too, and the fastest it came at the thing.</summary>
+        public Vector3 Lost, Came;
 
-        /// <summary>How long it has gone without another blow, s.</summary>
-        public float Quiet;
+        /// <summary>The way it was stopped: what the faces it met pushed back, friction left out, m/s.</summary>
+        public Vector3 Stopped;
 
-        /// <summary>The speed the hit is judged at: all it lost, and never more than it came with (what it loses beyond that, its own spin gave back to it).</summary>
-        public float Speed => MathF.Min(Lost, Came);
+        /// <summary>The hardest single blow, and the speed it has been judged at so far, m/s.</summary>
+        public float Hardest, Judged;
+
+        /// <summary>How long it has been clear of the thing, and how long the crash has lasted, s.</summary>
+        public float Clear, Age;
+
+        /// <summary>How fast it still came on when it last touched the thing, m/s: a wreck whose corner crumples touches nothing for a while, and has not been stopped.</summary>
+        public float On;
+
+        /// <summary>
+        /// The speed of the crash one way: that whose energy it took from the body, of what it came with. One that all but stops it is worth
+        /// all it came with, whether the last of it goes in one more blow or in a second's rocking; what it loses beyond that, its own spin gave back to it.
+        /// </summary>
+        public float Along(Vector3 way)
+        {
+            float came = MathF.Max(Hardest, -Vector3.Dot(Came, way)), lost = Math.Clamp(Vector3.Dot(Lost, way), 0f, came);
+            return MathF.Sqrt(lost * (2f * came - lost)); // (came² less the square of what is left)
+        }
     }
 
     /// <summary>The hits that are over: each cuts its one crater, sized by the whole of it.</summary>
     void EndHits(float dt)
     {
         foreach (var (key, hit) in _hits)
-            if ((hit.Quiet += dt) > Rules.Contacts.HitSeconds) _over.Add(key);
+        {
+            hit.Age += dt;
+            bool coming = hit.On > Rules.Contacts.EventSpeed;
+            if ((hit.Clear += dt) > (coming ? Rules.Contacts.HitLongest : Rules.Contacts.HitSeconds) || !coming && hit.Age > Rules.Contacts.HitLongest) _over.Add(key);
+        }
         foreach (var key in _over) End(key);
         _over.Clear();
     }
 
     void End((int, int) key)
     {
-        if (_hits.Remove(key, out Hit hit)) Crater(hit.Body, hit.Point, hit.Normal, hit.Speed, hit.Surface);
+        if (_hits.Remove(key, out Hit hit)) Crater(hit.Body, hit.Point, hit.Normal, hit.Along(hit.Normal), hit.Surface);
+    }
+
+    /// <summary>Whether a loose body is in the middle of a crash: only then is what it touches asked each tick (<see cref="StillTouches"/>).</summary>
+    public bool Crashing(Body body)
+    {
+        foreach (Hit hit in _hits.Values) if (hit.Body == body) return true;
+        return false;
+    }
+
+    /// <summary>It has not left what it struck (null: the ground, or anything else fixed): the crash goes on, as when a wreck comes down on one end and the other follows.</summary>
+    public void StillTouches(Body body, Body other)
+    {
+        if (!_hits.TryGetValue(other != null ? Pair(body, other) : (0, body.Id), out Hit hit) || hit.Body != body) return;
+        hit.Clear = 0f;
+        hit.On = MathF.Min(hit.On, -Vector3.Dot(body.Velocity - (other?.Velocity ?? Vector3.Zero), MathX.SafeNormalize(hit.Stopped, hit.Normal)));
     }
 
     /// <summary>The velocity a body meets another with: a loose one's from before the engine's step, which its hit has already changed.</summary>
     static Vector3 Meets(Body b, Vector3 at) => b.Motion == Motion.Free ? b.Coming : b.Frame == null ? b.PointVelocity(at) : b.WorldVelocity;
 
+    /// <summary>How fast a loose body's own point was going before the engine's step, its spin and all.</summary>
+    static Vector3 ComingAt(Body b, Vector3 at) => b.Coming + Vector3.Cross(b.Turning, at - b.CenterOfMassPosition);
+
+    /// <summary>A face drags by friction less than it pushes back, so what it does to a body's speed lies within this of its own way: the cosine of 45 degrees.</summary>
+    const float Explained = 0.7f;
+
     /// <summary>
-    /// A free body's velocity changed by more than its forces explain: something stopped it.
-    /// The speed it lost is that change along the contact normal (free bodies don't bounce).
-    /// The engine takes several ticks over one hit, so the ticks add up, and each deals what the
-    /// hit has now come to beyond what it dealt before: judged each for itself, every tick would
-    /// take the safe speed off again. Another face struck is another hit. Hits between two
-    /// registered bodies count once.
+    /// A free body's velocity changed by more than its forces explain: something stopped it (free bodies don't bounce).
+    /// How much is known to the digit; which faces did it is not, since the engine names four of a wreck's many contacts. So all it loses to
+    /// one thing is one crash, over however many ticks and faces, till it has been stopped and has left it (or has gone on too long to be one), judged along the way it was stopped (a slide's friction costs nothing) and
+    /// at no more than the speed it came in at. Each tick deals what the crash has now come to beyond what it dealt before: judged each for
+    /// itself, every tick would take the safe speed off again. Hits between two registered bodies count once.
+    /// Two loose ones did to each other all that the speed between them changed by. What the other did not take up by moving went through it into
+    /// what it lies on, so a wreck that comes down on a block it has just lost has struck the ground, as hard as with no block there.
     /// </summary>
     public void FreeBodyImpact(Body body, Vector3 unexplained, IReadOnlyList<Contact> contacts)
     {
-        if (contacts.Count == 0) return;
-        // What stopped it is what pushed back hardest, a body before the ground where nothing says: a wreck's own broken piece touches it as it lands, and stops nothing.
+        float change = unexplained.Length();
+        if (contacts.Count == 0 || change <= Rules.Contacts.EventSpeed) return;
+        // What stopped it faces the way it was stopped: a wreck's own broken piece touches its side as it lands, and stops nothing. Of those, what
+        // pushed back hardest, as near as the engine says (nothing at all on the tick after a wreck's shape has changed), and a body before the ground.
         Contact main = contacts[0];
-        float most = -1f;
+        (bool Faces, float Push, bool Body, float Own) most = (false, -1f, false, 0f);
         foreach (Contact c in contacts)
         {
             float push = 0f;
             foreach (Contact o in contacts) if (o.Other == c.Other) push += o.Push;
-            if (push < most || push == most && (c.Other == null || main.Other != null) && (c.Other != main.Other || c.Push <= main.Push)) continue;
-            (main, most) = (c, push);
+            var its = (Vector3.Dot(c.Normal, unexplained) >= Explained * change, push, c.Other != null, c.Push);
+            if (its.CompareTo(most) > 0) (main, most) = (c, its);
         }
         Vector3 n = Vector3.Zero;
         foreach (Contact c in contacts) if (c.Other == main.Other) n += c.Normal;
         n = MathX.SafeNormalize(n, main.Normal);
         float closing = Vector3.Dot(unexplained, n);
+        if (closing < Explained * change) (n, closing) = (unexplained / change, change); // no face named could have done that: one that wasn't did, the way it went
+        if (main.Other is not { Motion: Motion.Free } loose)
+        {
+            Crash(body, main, n, closing, unexplained);
+            return;
+        }
+        float given = -Vector3.Dot(loose.Blow, n), through = Math.Clamp(closing - given * loose.Mass / body.Mass, 0f, closing);
+        float met = Vector3.Dot(ComingAt(loose, main.Point) - ComingAt(body, main.Point), n); // (two that fall together and touch have not struck each other, whatever stops one of them)
+        Crash(body, main, n, MathF.Min(closing + given, met), unexplained - loose.Blow, 1f - through / closing);
+        Contact under = main with { Other = null, Surface = Surface.Ground }; // (where the engine names nothing else it touches that could have held the two)
+        foreach (Contact c in contacts) if (c.Other is not { Motion: Motion.Free } && Vector3.Dot(c.Normal, n) >= Explained) under = c;
+        Crash(body, under, n, through, unexplained * (through / closing));
+    }
+
+    /// <summary>One tick of a loose body's crash into one thing: <paramref name="closing"/> of <paramref name="lost"/> went along the face <paramref name="n"/>.</summary>
+    void Crash(Body body, in Contact main, Vector3 n, float closing, Vector3 lost, float own = 1f)
+    {
         if (closing <= Rules.Contacts.EventSpeed) return;
         if (main.Other == null && main.Surface == Surface.Ground && n.Y > 0.6f) body.OnFloor = true;
 
         (int, int) key = main.Other != null ? Pair(body, main.Other) : (0, body.Id);
         if (main.Other != null && _pairs.Contains(key)) return; // already resolved from the other side this tick
-        if (_hits.TryGetValue(key, out Hit hit))
+        if (_hits.TryGetValue(key, out Hit hit) && hit.Clear > Rules.Contacts.HitSeconds && Vector3.Dot(n, MathX.SafeNormalize(hit.Stopped, n)) < Explained)
         {
-            if (hit.Body != body) return; // the other side of a hit that is judged by the first
-            if (Vector3.Dot(hit.Normal, n) < 0.7f)
-            {
-                End(key);
-                hit = null;
-            }
+            End(key); // clear of it, and then struck from another side: past a cliff's edge it clipped, and onto the ground below
+            hit = null;
         }
         if (hit == null) _hits[key] = hit = new Hit { Body = body };
-        float judged = hit.Speed;
-        hit.Lost += closing;
-        hit.Came = MathF.Max(hit.Came, MathF.Max(closing, Vector3.Dot((main.Other != null ? Meets(main.Other, main.Point) : Vector3.Zero) - body.Coming, n)));
-        hit.Quiet = 0f;
+        else if (hit.Body != body) return; // the other side of a crash that is judged by the first
+        Vector3 came = body.Coming - (main.Other != null ? Meets(main.Other, main.Point) : Vector3.Zero);
+        if (came.LengthSquared() > hit.Came.LengthSquared()) hit.Came = came;
+        hit.Lost += lost;
+        hit.Stopped += closing * n;
+        hit.Clear = 0f;
         if (closing > hit.Hardest) (hit.Hardest, hit.Point, hit.Normal, hit.Surface) = (closing, main.Point, n, main.Surface);
-        if (hit.Speed > judged) Judge(body, main.Other, main.Point, n, hit.Speed, judged, main.Surface, 0f);
+        Vector3 way = MathX.SafeNormalize(hit.Stopped, n);
+        hit.On = -Vector3.Dot(came + lost, way);
+        float speed = hit.Along(way);
+        if (speed <= hit.Judged) return;
+        Judge(body, main.Other, main.Point, n, speed, hit.Judged, main.Surface, 0f, own);
+        hit.Judged = speed;
     }
 
     /// <summary>Applies damage in full: to the body's own count, or through its sink (a player's health).</summary>

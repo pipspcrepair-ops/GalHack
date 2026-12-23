@@ -176,7 +176,7 @@ public partial class WorldManager
             }
             // A container comes back with its claim and ID; its label (an object reference) is lost until T3.1b names things by ID.
             else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, At(zone, kept), claim, null, kept.Id);
-            else if (type == "device" && kept.Item == Slice.Vehicles.HoverBike.ItemId) zone.Bikes.PutBack(At(zone, kept), GalHack.Physics.MathX.Heading(TurnOf(zone, kept)), kept.Id);
+            else if (type == "device" && kept.Item == Slice.Vehicles.HoverBike.ItemId) zone.Bikes.PutBack(At(zone, kept), GalHack.Physics.MathX.Heading(TurnOf(zone, kept)), kept.Id, kept.Look);
             else if (type == "device" && kept.Item != null) Device.PutBack(zone, kept.Item, new Transform3D(new Basis(TurnOf(zone, kept).ToGodot()), At(zone, kept)), claim, kept.Id, items, kept.Alight);
             yield return $"a {type} left here";
         }
@@ -268,7 +268,7 @@ public partial class WorldManager
             Vessel v when v.Lies() is var (by, at, t) => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(at), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
                 Beside: by is { IsOrbitBody: false } ? by.Body.Anchor.Key : 0, FromPlan: v.FromPlan, Grounded: v.GroundWreck, Dressing: v.KeepDressing()),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
-            Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId),
+            Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId, Look: b.Style),
             Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.Position.ToNumerics())), null),
             _ => null,
         };

@@ -96,6 +96,9 @@ public sealed class DecoSites
 
     DecoAge Age => _room.AgeOrDefault;
 
+    /// <summary>The crate of the site's own time: timber where nothing better was made, else the steel case.</summary>
+    string Crate => _room.Tech == DecoTech.Low ? "timber-crate" : "cargo-crate";
+
     /// <summary>Vehicles playing one of the roles, of the site's tech level or older (nothing newer than the world could build).</summary>
     List<DecoPiece> Vehicles(params string[] roles) =>
         Cat.Pieces.Where(p => p.Has("vehicle") && roles.Any(p.Has) && (_room.Tech == null || p.Tech <= _room.Tech)).ToList();
@@ -298,7 +301,7 @@ public sealed class DecoSites
             }
         PutVehicle(Any(Vehicles("industrial-vehicle")), _room.Width - 2.2f, 6f, 180);
         PutVehicle(Any(Vehicles("industrial-vehicle")), _room.Width - 2.4f, 20f, 175);
-        for (int i = 0; i < 6; i++) Put(Cat.Piece(_rng.Chance(0.5f) ? "pallet-stack" : "cargo-crate"), _rng.Range(_room.Width - 4f, _room.Width - 1f), _rng.Range(26, _room.Depth - 2), _rng.Range(0, 90));
+        for (int i = 0; i < 6; i++) Put(Cat.Piece(_rng.Chance(0.5f) ? "pallet-stack" : Crate), _rng.Range(_room.Width - 4f, _room.Width - 1f), _rng.Range(26, _room.Depth - 2), _rng.Range(0, 90));
         Litter(12);
     }
 
@@ -313,7 +316,7 @@ public sealed class DecoSites
         foreach (float x in new[] { 3.5f, 6f, 15f, 18.5f }) Put(pallet, x, 1.3f, _rng.Range(-8, 8), 1.0f, assembly: -1, weather: true);
         Put(Cat.Piece("forklift"), 6f, 1.6f, 90, 1.0f);
         Put(Cat.Piece("forklift"), 16f, 13f, _rng.Range(0, 360));
-        for (int i = 0; i < 4; i++) Put(Cat.Piece("cargo-crate"), _rng.Range(2, _room.Width - 2), _rng.Range(12, _room.Depth - 6), _rng.Range(0, 90));
+        for (int i = 0; i < 4; i++) Put(Cat.Piece(Crate), _rng.Range(2, _room.Width - 2), _rng.Range(12, _room.Depth - 6), _rng.Range(0, 90));
         Litter(8);
     }
 
@@ -500,7 +503,7 @@ public sealed class DecoSites
     /// <summary>Scattered junk: crates, barrels, suitcases dropped as people fled; never in the clear lane.</summary>
     void Litter(int count)
     {
-        string[] junk = _room.Site is "airliner-crash" ? new[] { "suitcase", "crash-debris" } : new[] { "suitcase", "oil-barrel", "cargo-crate", "ammo-crate", "feed-sacks" };
+        string[] junk = _room.Site is "airliner-crash" ? new[] { "suitcase", "crash-debris" } : new[] { "suitcase", "oil-barrel", Crate, "ammo-crate", "feed-sacks" };
         for (int i = 0, tries = 0; i < count && tries < count * 4; tries++)
         {
             DecoPiece p = Cat.Piece(junk[_rng.Below(junk.Length)]);

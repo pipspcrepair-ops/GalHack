@@ -58,9 +58,6 @@ public sealed class BodySpec
     /// <summary>Drag coefficient × frontal area, m². Wind pushes with ½ρ·CdA·|v|·v.</summary>
     public float DragArea;
 
-    /// <summary>A loose body's shape as a box in its own frame, m (see <see cref="Body.WindArea"/>); zero: <see cref="DragArea"/> as given.</summary>
-    public Vector3 DragBox;
-
     /// <summary>
     /// kg per cubic metre of the water it displaces: below water's density it floats, above it
     /// sinks. NaN: the rules' density for its kind (physics.json, water.bodies).
@@ -214,6 +211,12 @@ public sealed class Body
 
     /// <summary>A loose body's: the velocity its middle goes into the engine's step with, before anything it hits there changes it, m/s, world axes.</summary>
     public Vector3 Coming;
+
+    /// <summary>And its spin before that step, rad/s.</summary>
+    public Vector3 Turning;
+
+    /// <summary>What the engine's last step did to a loose body's speed beyond what its own forces explain, m/s: the blow its contacts gave it.</summary>
+    public Vector3 Blow;
 
     public float Integrity { get; set; }
 

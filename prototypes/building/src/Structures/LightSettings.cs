@@ -22,9 +22,9 @@ public enum LightAnim : byte { Steady, Pulse, Flicker, Strobe, Fade }
 /// </summary>
 public readonly record struct LightSettings(uint Color, uint Color2, LightAnim Anim, float Speed, byte Seed, sbyte Step = 0)
 {
-    /// <summary>How bright a light can be set, times today's: from a bedroom's glow to a hangar's flood. A new light is at today's (the middle).</summary>
-    public static readonly float[] Levels = { 0.25f, 0.5f, 1f, 1.5f, 2f };
-    public static readonly string[] LevelNames = { "DIM", "LOW", "NORMAL", "HIGH", "BRIGHT" };
+    /// <summary>How bright a light can be set, times today's: from a bedroom's glow to a hangar's flood. A new light is at today's (<see cref="Middle"/>). The last reaches the floor of a hall ten metres high (12 m; Planning, 22 Dec).</summary>
+    public static readonly float[] Levels = { 0.25f, 0.5f, 1f, 1.5f, 2f, 3.4f };
+    public static readonly string[] LevelNames = { "DIM", "LOW", "NORMAL", "HIGH", "BRIGHT", "MAX" };
     public const int Middle = 2;
 
     /// <summary>Its brightness, times today's (1 for a new light).</summary>
