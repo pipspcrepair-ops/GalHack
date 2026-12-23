@@ -851,3 +851,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (23 Dec, relayed), on the lounge's page with two floors to pick from (F:\Galhack test\frigate\rooms-2\shells\owner\lounge-2-floor.png): "Why does the left and right of the lounge lack conformity?"
 - To the designer (23 Dec, relayed), told why the lounge's sides differ and that both would be mirrored: "I think the right side should be brought into resemble the left side"
 - To the designer (23 Dec, relayed), right after the line above on the lounge's right side, withdrawing it: "Forget it, leave it as it is"
+- To Planning (23 Dec), shown the frigate's corridor beside the bay in grey (F:\Galhack test\frigate\rooms-2\shells\owner\corridor-1-frames.png) and asked whether its shape goes ahead: "Yes, the corridor shape goes ahead"
