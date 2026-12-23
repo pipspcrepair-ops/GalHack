@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// the survival replicator is a device item, built from its recipe in a survival constructor, set down from a toolbar slot, fuelled
 /// through its storage tab, fed from with E and packed up with the Sleeper tool's take-down as the climate pod is; it is held by the world it stands in, so two sleepers use the
 /// same one and what one takes is gone for the other, deaths and respawns leave it as it was, and set down past the map's edge it goes
-/// round with the world and is used there. What the survival model carried is the pack's now: a sleeper carrying organics and air dies
+/// round with the world and is used there. What the survival model carried is the pack's now: a sleeper carrying biomass and air dies
 /// and the bag holds them, taken back from the bag they are theirs again, and the suit plugs in air from the pack by itself. Charts
 /// are the Sleepers' record, each mark on its own world's map: one made on the moon is shown there, not on the start world. Every
 /// situation is set up here; a world with no dry stretch across its east edge is rolled again (another of its kind), three times at most.
@@ -211,7 +211,7 @@ public partial class WorldThingsTest : FocusScene
         Check(shown && rep.Storage.Count(Fuel) == 1 && A.Pack[Fuel] == 0,
             $"in reach it is a storage tab, and a fuel pack dragged onto the tab goes into its slot (tab shown {shown}, {rep.Storage.Count(Fuel)} in it, {A.Pack[Fuel]} left in the bag)");
 
-        // E feeds: organics from the pack, energy from its fuel.
+        // E feeds: biomass from the pack, energy from its fuel.
         A.Suit.Vitals.Food = FoodMax - 300;
         int biomass = A.Pack["biomass"];
         double fuel = rep.FuelLeft;
@@ -303,7 +303,7 @@ public partial class WorldThingsTest : FocusScene
 
     IEnumerable<int> CarriedToTheBag()
     {
-        GD.Print("-- organics and air carried die with the sleeper into their bag, and come back from it --");
+        GD.Print("-- biomass and air carried die with the sleeper into their bag, and come back from it --");
         var carried = new (string, int)[] { ("biomass", 7), ("meat", 3), ("air-cell", 2), ("o2-bottle", 2) };
         foreach (var (id, _) in carried) A.Pack.Remove(id, A.Pack[id]);
         Give(A, carried);

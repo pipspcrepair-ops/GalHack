@@ -292,7 +292,7 @@ public partial class FlyOnTest : Node
         _game.Survivor.PlaceOutside(off.ToNumerics());
         foreach (int x in _drive.Wait(5)) yield return x;
         if (alone.Powered || alone.SleeperAboard) throw new InvalidOperationException($"SET-UP MISS: it isn't out of power with nobody aboard ({State(alone)})");
-        float went = alone.Body.Velocity.Length(), brake = alone.Flight.Tunables.Assist.DeadBrake;
+        float went = alone.Body.Velocity.Length(), brake = alone.Zone.Physics.Rules.Drift.Brake;
         foreach (int x in _drive.Wait(60)) yield return x;
         float after = alone.Body.Velocity.Length();
         foreach (int x in _drive.Wait((int)(after / brake * 60f) + 60)) yield return x;
