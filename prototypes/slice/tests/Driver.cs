@@ -206,7 +206,8 @@ public sealed class Driver
             Controls.Hold(Key.Shift, sprint && Game.Suit.Vitals.Stamina > 30);
             float moved = (feet - last).Length();
             last = feet;
-            stuck = moved < 0.02f ? stuck + 1f / 60f : 0f;
+            // (A cryopod holds whoever moves to step out till its lid has slid round: waiting there is no snag.)
+            stuck = moved < 0.02f && Game.Survivor.HeldIn == null ? stuck + 1f / 60f : 0f;
             // Stuck against something: a hop on the jetpack, or on the stairs only a little jump.
             if (stuck > 0.4f && jet <= 0f)
             {
