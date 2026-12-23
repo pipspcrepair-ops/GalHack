@@ -303,7 +303,6 @@ public sealed partial class BuildTool
         back.Add(kit.ItemId, 1);
         foreach (var (id, n) in kit.Storage.Contents) back.Add(id, n);
         Zone.TakeDown(kit);
-        kit.QueueFree();
         TakenDown++;
         GiveBack(back, null, kit.GlobalPosition);
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, kit.GlobalPosition, 0.9f, -6f);

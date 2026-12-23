@@ -236,6 +236,7 @@ public partial class SurfaceZone : Node3D
     public void TakeDown(Device d)
     {
         if (!Devices.Remove(d)) return;
+        TakeAway(d);
         HolderGone?.Invoke(d.Id);
     }
 
@@ -1151,7 +1152,14 @@ public partial class SurfaceZone : Node3D
             Wraps++;
         }
         Loot.Wrap(WrapOf);
-        foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
+        foreach (Device d in Devices)
+        {
+            if (d.HeldBy != null) continue; // (with the structure it stands in)
+            Vector3 by = WrapOf(d.At.Origin);
+            if (by == Vector3.Zero) continue;
+            d.At = d.At.Translated(by);
+            Put(d);
+        }
         Wildlife.Wrapped(); // each patch goes round with the first point it keeps
         Vector3 went = Focus() - focus;
         float w = Planet.Terrain.Width, h = Planet.Terrain.Height;

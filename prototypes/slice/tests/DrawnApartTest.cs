@@ -21,8 +21,8 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// What is drawn stands apart from what collides (T2.7 Job B1): a landed craft's body and a bag's, standing on a base's deck, are put
-/// into the deck's cabin space at the same true place, as T2.7 slice 2 puts whatever a structure holds there. Both must stay on
+/// What is drawn stands apart from what collides (T2.7 Job B1): the bodies of a landed craft, a bag and a survival constructor, standing on a
+/// base's deck, are put into the deck's cabin space at the same true place, as T2.7 slice 2 puts whatever a structure holds there. All must stay on
 /// screen where they were, and the craft must say it is drawn where it is; put back, nothing has changed. In a window the screen is
 /// read: the pixels each one covers are those that differ from the same picture without it, and it is still on screen while they do.
 /// Then a bag is thrown over the map's edge: it goes round in the air, drawn on its way in every frame, and lies as it came down.
@@ -43,6 +43,7 @@ public partial class DrawnApartTest : FocusScene
     Game.Game _game;
     Vessel _deck, _craft;
     Lootable _bag;
+    Device _fab;
 
     // The bag in the air: its place at the last two ticks, and how far off the way between them it was drawn in any frame, m.
     Lootable _thrown;
@@ -63,13 +64,13 @@ public partial class DrawnApartTest : FocusScene
 
         // STAGING: a base's deck 25 m square, turned, so its frame is not the world's; a scout landed on it and a bag set down before it.
         Vector3 site = Play.FlatSpot(_game.Start, 45f, span: 26f);
-        GD.Print($"  (set-up: {Playthrough.Clearing(zone, site, 26f)} trees and boulders felled round the deck)");
         var plan = new Structure(cat) { Name = "Deck", Mode = CoreMode.Base };
         for (int x = -12; x <= 12; x++)
             for (int z = -12; z <= 12; z++)
                 for (int y = -3; y <= 0; y++) plan.Set(new Int3(x, y, z), Building.Make(plan, cat.Type("iron-plated")));
         plan.SetCore(new Int3(12, 1, 12), Building.Make(plan, cat.CoreType), Claim.Sleepers);
         plan.DirtyChunks.Clear();
+        foreach (int x in Playthrough.ClearPad(zone, site, plan)) yield return x; // (45 m off: its trees are not solid yet, and stood through the deck)
         const float heading = 0.7f;
         _deck = Vessel.SpawnBase(zone, plan, (site + Vector3.Up * 2f).ToNumerics(), heading);
         float top = _deck.Structure.Grid.CellSize * 0.5f;
@@ -78,9 +79,11 @@ public partial class DrawnApartTest : FocusScene
         _craft.Settle();
         foreach (int x in Play.Drive.Wait(90)) yield return x;
         _bag = zone.Loot.Spill(Bill.Of(("stone", 5)), _deck.ToWorld(new N.Vector3(1f, top + 0.6f, 6f)), Claim.Sleepers, _game.Local);
+        Vector3 eye = _deck.ToWorld(new N.Vector3(2f, top + 1.6f, 9.5f)), stand = _deck.ToWorld(new N.Vector3(-1.5f, top, 4.5f)), facing = eye - stand;
+        MachineDef machine = zone.Data.Items.Machines.All.First(m => m.ItemId == "survival-constructor");
+        _fab = Device.Place(zone, machine, machine.ItemId, stand, MathF.Atan2(-facing.X, -facing.Z), Claim.Sleepers);
         foreach (int x in Harness.Noon(zone)) yield return x;
         foreach (int x in Play.Drive.UntilSettled()) yield return x;
-        Vector3 eye = _deck.ToWorld(new N.Vector3(2f, top + 1.6f, 9.5f));
         _game.FixedCamera = new Transform3D(Basis.LookingAt((_deck.ToWorld(new N.Vector3(0f, top + 0.8f, 0f)) - eye).Normalized(), Vector3.Up), eye);
         foreach (int x in Play.Drive.Wait(30)) yield return x;
 
@@ -89,13 +92,16 @@ public partial class DrawnApartTest : FocusScene
         if (!_craft.Controller.Frozen || _craft.Body.ParkedOn != _deck.Body || MathF.Abs(_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top) > 0.05f)
             Fail($"set-up: the craft {_craft.Name} hasn't landed on the deck (parked {_craft.Body.ParkedOn?.Label ?? "on nothing"}) or no bag lies on it ({_deck.Body.ToLocal(bagAt.ToNumerics()).Y - top:F3} m over its top)");
 
-        // The same picture without each one, the other there: what is behind it, in the light it has with the other's shadow.
-        Image before = Picture("1-before"), noCraft = null, noBag = null;
+        // The same picture without each one, the others there: what is behind it, in the light it has with the others' shadows.
+        Image before = Picture("1-before"), noCraft = null, noBag = null, noFab = null;
         foreach (int x in Without(_craft.Drawn, "2-no-craft", i => noCraft = i)) yield return x;
         foreach (int x in Without(_bag.Drawn, "2-no-bag", i => noBag = i)) yield return x;
+        foreach (int x in Without(_fab, "2-no-constructor", i => noFab = i)) yield return x;
         Rect2I craftIn = PartOf(Corners(_craft)), bagIn = PartOf(new[] { -1f, 1f }.SelectMany(s => new[] { bagAt + new Vector3(s, 0f, s) * 0.27f, bagAt + new Vector3(s, 0f, -s) * 0.27f + Vector3.Up * Lootables.BagHeight }));
-        List<Vector2I> craftOn = window ? Covered(before, noCraft, craftIn) : null, bagOn = window ? Covered(before, noBag, bagIn) : null;
-        if (window && (craftOn.Count < Enough || bagOn.Count < Enough)) Fail($"set-up: not both on screen (the craft covers {craftOn.Count} pixels within {craftIn}, the bag {bagOn.Count} within {bagIn})");
+        Rect2I fabIn = PartOf(Enumerable.Range(0, 8).Select(k => _fab.At * new Vector3((k & 1) == 0 ? -0.6f : 0.6f, (k & 2) == 0 ? 0f : 1.3f, (k & 4) == 0 ? -0.45f : 0.45f)));
+        List<Vector2I> craftOn = window ? Covered(before, noCraft, craftIn) : null, bagOn = window ? Covered(before, noBag, bagIn) : null, fabOn = window ? Covered(before, noFab, fabIn) : null;
+        if (window && (craftOn.Count < Enough || bagOn.Count < Enough || fabOn.Count < Enough))
+            Fail($"set-up: not all on screen (the craft covers {craftOn.Count} pixels within {craftIn}, the bag {bagOn.Count} within {bagIn}, the constructor {fabOn.Count} within {fabIn})");
 
         // Into the deck's cabin space, as the sleeper goes into one (Survivor.Join): the same true place, in the deck's frame.
         Node craftFrom = _craft.Node.GetParent();
@@ -103,14 +109,17 @@ public partial class DrawnApartTest : FocusScene
         _craft.Node.Reparent(_deck.Cabin, false);
         _craft.Binding.Teleport();
         zone.Hold(_bag, _deck);
+        zone.Hold(_fab, _deck);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
 
-        float craftOff = N.Vector3.Distance(_craft.Body.WorldPosition, craftAt), bagOff = (_deck.Node.GlobalTransform * _bag.Collider.GlobalPosition).DistanceTo(bagAt);
-        if (_craft.Node.GetParent() != _deck.Cabin || _bag.Collider.GetParent() != _deck.Cabin || craftOff > 0.01f || bagOff > 0.01f)
-            Fail($"set-up: not both bodies in the deck's cabin space at the same true place (the craft {craftOff * 1000f:F1} mm off it, the bag {bagOff * 1000f:F1} mm)");
+        float craftOff = N.Vector3.Distance(_craft.Body.WorldPosition, craftAt), bagOff = (_deck.Node.GlobalTransform * _bag.Collider.GlobalPosition).DistanceTo(bagAt), fabOff = (_deck.Node.GlobalTransform * _fab.Collider.GlobalPosition).DistanceTo(stand);
+        if (_craft.Node.GetParent() != _deck.Cabin || _bag.Collider.GetParent() != _deck.Cabin || _fab.Collider.GetParent() != _deck.Cabin || craftOff > 0.01f || bagOff > 0.01f || fabOff > 0.01f)
+            Fail($"set-up: not all bodies in the deck's cabin space at the same true place (the craft {craftOff * 1000f:F1} mm off it, the bag {bagOff * 1000f:F1} mm, the constructor {fabOff * 1000f:F1} mm)");
         Check(Driver.InDrawnWorld(_craft.View), "the craft's hull is in the world drawn");
         Check(Driver.InDrawnWorld(_bag.Drawn.GetNode<Node3D>("Sack")), "the bag is in the world drawn");
         Check(MetAboard(_bag), "a look aboard the deck meets the bag's body where it lies");
+        Check(Driver.InDrawnWorld(_fab.GetNode<Node3D>("Look")), "the constructor is in the world drawn");
+        Check(MetAboard(_fab), "a look aboard the deck meets the constructor's body where it stands");
         float says = _craft.DrawTransform.Origin.DistanceTo(craftAt.ToGodot());
         Check(says < 0.01f, $"the craft says it is drawn where it is ({says:F2} m from its true place)");
         Image after = Picture("3-in-the-cabin");
@@ -118,6 +127,7 @@ public partial class DrawnApartTest : FocusScene
         {
             Check(Still(after, noCraft, craftOn) > Shown, $"the craft is still on screen where it was (on {Still(after, noCraft, craftOn):P0} of the pixels it covered)");
             Check(Still(after, noBag, bagOn) > Shown, $"the bag is still on screen where it was (on {Still(after, noBag, bagOn):P0} of the pixels it covered)");
+            Check(Still(after, noFab, fabOn) > Shown, $"the constructor is still on screen where it was (on {Still(after, noFab, fabOn):P0} of the pixels it covered)");
         }
 
         // Back out: the control. The same things, back in the world's own space, are on screen again.
@@ -125,10 +135,11 @@ public partial class DrawnApartTest : FocusScene
         _craft.Node.Reparent(craftFrom, false);
         _craft.Binding.Teleport();
         zone.Hold(_bag, null);
+        zone.Hold(_fab, null);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
         Image back = Picture("4-back");
-        if (window && (Still(back, noCraft, craftOn) <= Shown || Still(back, noBag, bagOn) <= Shown))
-            Fail($"the control: put back in the world's space, not both on screen where they were (the craft on {Still(back, noCraft, craftOn):P0} of its pixels, the bag on {Still(back, noBag, bagOn):P0})");
+        if (window && (Still(back, noCraft, craftOn) <= Shown || Still(back, noBag, bagOn) <= Shown || Still(back, noFab, fabOn) <= Shown))
+            Fail($"the control: put back in the world's space, not all on screen where they were (the craft on {Still(back, noCraft, craftOn):P0} of its pixels, the bag on {Still(back, noBag, bagOn):P0}, the constructor on {Still(back, noFab, fabOn):P0})");
 
         // The deck taken away as the craft in its cabin space comes out into the world: the craft stands, with all it draws, and the deck is gone with its own.
         Riding.EnterCabin(_craft.Body, _deck.Body);
@@ -143,6 +154,7 @@ public partial class DrawnApartTest : FocusScene
         Harness.Gathered(_game);
 
         _game.FixedCamera = null;
+        zone.TakeDown(_fab);
         foreach (int x in OverTheEdge(zone)) yield return x;
         Harness.Gathered(_game);
         _game.QueueFree();

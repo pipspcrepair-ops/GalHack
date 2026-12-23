@@ -543,13 +543,13 @@ public sealed class Harness
     /// What hangs on the body of every structure of every world in play, its collision shapes and its cabin, and what each draws: one
     /// <see cref="Drawn"/>, in the drawn world, by whatever holds the structure now (another's, or the world's one root), where its body is.
     /// And one for one: nothing hangs in the drawn world whose structure is gone, and none is gone whose structure stands. The same of every
-    /// bag: its one body in the space of what holds it, and its one look by what holds it, both where it lies.
+    /// bag and device: its one body in the space of what holds it, and its one look by what holds it, both where it lies.
     /// </summary>
     public static void Gathered(Game.Game game)
     {
         List<SurfaceZone> worlds = game.Worlds.AllZones().Where(z => z.IsNodeReady()).ToList();
         List<Vessel> all = worlds.SelectMany(z => z.Vessels).ToList();
-        List<(SurfaceZone World, IPlaced Thing, string Name)> placed = worlds.SelectMany(z => z.Loot.All.Where(l => l.Kind == LootKind.Bag).Select(l => (z, (IPlaced)l, l.Name))).ToList();
+        List<(SurfaceZone World, IPlaced Thing, string Name)> placed = worlds.SelectMany(z => z.Loot.All.Where(l => l.Kind == LootKind.Bag).Select(l => (z, (IPlaced)l, l.Name)).Concat(z.Devices.Select(d => (z, (IPlaced)d, d.Label)))).ToList();
         IEnumerable<Node> Hung(Node by) => by.GetChildren().Where(n => !n.IsQueuedForDeletion()).SelectMany(n => n is Drawn ? Hung(n).Prepend(n) : by is Drawn ? Enumerable.Empty<Node>() : new[] { n });
         static float Off(Transform3D a, Transform3D b) => a.Origin.DistanceTo(b.Origin) + a.Basis.X.DistanceTo(b.Basis.X) + a.Basis.Y.DistanceTo(b.Basis.Y);
         static bool Stands(Node n) => GodotObject.IsInstanceValid(n) && !n.IsQueuedForDeletion();

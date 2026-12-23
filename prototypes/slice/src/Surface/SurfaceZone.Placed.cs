@@ -6,7 +6,7 @@ using Slice.Vessels;
 namespace Slice.Surface;
 
 /// <summary>
-/// A thing that stands or lies in a world with no core <see cref="Body"/> of its own: a dropped bag. It is in two parts, as a body's thing
+/// A thing that stands or lies in a world with no core <see cref="Body"/> of its own: a dropped bag, a device set down. It is in two parts, as a body's thing
 /// is: its collider, in the physics space of what holds it, and what it draws (<see cref="Drawn"/>), in the drawn world by what holds it.
 /// Its owner says where it is; the world puts both parts there (<see cref="SurfaceZone.Put"/>), and nothing else does.
 /// </summary>

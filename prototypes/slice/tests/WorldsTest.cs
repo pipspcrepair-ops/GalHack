@@ -963,11 +963,7 @@ public partial class WorldsTest : Node
         int made = fab?.Storage.Count(Made) ?? 0;
         Check(ordered && made == 1 && !surface.Drawing && _game.Drawn != surface,
             $"a machine in a world not drawn keeps working: a survival constructor on {surface.Name} beside the second sleeper, ordered {ordered}, made {made} in {waited} ticks, the world drawn {_game.Drawn?.Name}");
-        if (fab != null)
-        {
-            surface.Devices.Remove(fab);
-            fab.QueueFree();
-        }
+        if (fab != null) surface.TakeDown(fab);
     }
 
     // ---- Worlds let go of under load ------------------------------------------------------------
