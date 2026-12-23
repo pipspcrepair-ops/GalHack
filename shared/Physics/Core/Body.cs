@@ -58,9 +58,6 @@ public sealed class BodySpec
     /// <summary>Drag coefficient × frontal area, m². Wind pushes with ½ρ·CdA·|v|·v.</summary>
     public float DragArea;
 
-    /// <summary>A loose body's shape as a box in its own frame, m (see <see cref="Body.WindArea"/>); zero: <see cref="DragArea"/> as given.</summary>
-    public Vector3 DragBox;
-
     /// <summary>
     /// kg per cubic metre of the water it displaces: below water's density it floats, above it
     /// sinks. NaN: the rules' density for its kind (physics.json, water.bodies).

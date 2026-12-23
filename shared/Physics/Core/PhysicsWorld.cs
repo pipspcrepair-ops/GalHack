@@ -101,7 +101,6 @@ public sealed class PhysicsWorld
             Label = spec.Label,
             Mass = spec.Mass,
             DragArea = spec.DragArea,
-            DragBox = spec.DragBox,
             CenterOfMass = spec.CenterOfMass,
             Inertia = spec.Inertia,
             Position = spec.Position,
