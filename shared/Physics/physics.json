@@ -163,6 +163,13 @@
     "strength": 200000
   },
 
+  "drift": {
+    // What is adrift, with nothing pulling on it and nothing driving it (a wreck, a piece broken off, a ship with no power
+    // and no living sleeper aboard), slows to a stop by brake (m/s2), so nothing drifts off for good (owner, 4 Dec). Its spin
+    // dies with it: its outermost point loses as much.
+    "brake": 2
+  },
+
   "stuck": {
     // A body inside terrain or a structure's blocks for this many ticks in a row is moved to the
     // nearest open space, searching a 1 m grid up to searchRadius metres away.

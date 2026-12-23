@@ -138,9 +138,8 @@ public sealed class HandlingFlight : IFlightRules
             Rest();
             State.ThrustLocal = Godot.Vector3.Zero;
             motion.Coasting = true;
-            float speed = Drifts ? 0f : motion.Velocity.Length();
-            if (zone.Gravity <= 0f && speed > 0f) motion.Velocity *= System.MathF.Max(0f, 1f - Tunables.Assist.DeadBrake * dt / speed);
-            else if (!Stats.IsHover) motion.Velocity -= N.Vector3.UnitY * (zone.Gravity * dt);
+            motion.Adrift = !Drifts;
+            if (!Stats.IsHover) motion.Velocity -= N.Vector3.UnitY * (zone.Gravity * dt);
             motion.LocalSpin = N.Vector3.Zero;
             return;
         }
