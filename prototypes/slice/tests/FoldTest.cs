@@ -424,7 +424,8 @@ public partial class FoldTest : Node
         D3 eyeGlobe = D(here.Home.ToGlobe(_game.Camera.GlobalPosition.ToNumerics()));
         Sighting star = here.Home.Seen.See(here.Home.Seen.Star, days, eyeGlobe, here.Home.Orient(days));
         float radius = (float)((ShaderMaterial)here.Space.Environment.Sky.SkyMaterial).GetShaderParameter("sun_radius");
-        Check(MathF.Abs(radius / star.Angular - 1f) < 0.02f && radius < 0.1f, $"{where}: the sky's sun {2 * radius * 180 / MathF.PI:F2}° across, as the star stands from here");
+        double rule = PlanetSurface.SunRule.Angle(here.Home.Seen, star.Distance);
+        Check(MathF.Abs(radius / star.Angular - 1f) < 0.02f && Math.Abs(radius / rule - 1.0) < 0.02, $"{where}: the sky's sun {2 * radius * 180 / MathF.PI:F2}° across, as the star stands from here and as big as the rule gives a {here.Home.Seen.Kind} from {star.Distance / 1000:F0} km ({2 * rule * 180 / Math.PI:F2}°)");
         if (!Shooting) yield break;
         Vector3 sun = (here.Home.Turn.ToBasis() * here.Space.ToSun).Normalized(), toWorld = (here.Home.Centre - _ship.Body.Position.ToGodot()).Normalized();
         Vector3 side = sun.Cross(toWorld).LengthSquared() > 1e-4f ? sun.Cross(toWorld).Normalized() : sun.Cross(Vector3.Up).Normalized();

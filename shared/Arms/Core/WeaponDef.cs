@@ -110,6 +110,17 @@ public sealed class WeaponDef
     /// waits this many seconds from a burst's last round to the next one's first (laser triples, flak fours, rocket pairs). 0: a stream.
     /// </summary>
     public float Pause { get; init; }
+
+    /// <summary>Rounds a second with its trigger held on and on: its magazine in its own rhythm (<see cref="Pause"/>), then its reload.</summary>
+    public double SteadyRate
+    {
+        get
+        {
+            double gap = SecondsPerShot;
+            int bursts = Pause > 0f ? (Magazine + Burst - 1) / Burst : 1;
+            return Magazine / ((Magazine - bursts) * gap + (bursts - 1) * Pause + Math.Max(Reload, Pause > 0f ? Pause : gap));
+        }
+    }
     /// <summary>Seconds each shot of an auto row is seen building at its muzzle before it leaves, inside its cycle (the plasma's glow and hum: the target's warning). 0: none.</summary>
     public float Lead { get; init; }
     public Delivery Delivery { get; init; }
