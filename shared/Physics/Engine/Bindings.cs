@@ -25,6 +25,9 @@ public abstract class BodyBinding
     /// <summary>Before forces: read anything the engine changed since the last tick.</summary>
     public virtual void Sync(PhysicsHost host, float dt) { }
 
+    /// <summary>What the engine's step stopped it on is judged, once every body has been read back.</summary>
+    public virtual void Strike(PhysicsHost host) { }
+
     /// <summary>Kinematic bodies: sweep through the world with collisions and report the contacts.</summary>
     public virtual void Move(PhysicsHost host, float dt) { }
 
@@ -355,7 +358,7 @@ public sealed class FreeBinding : BodyBinding
 {
     public readonly RigidBody3D Rigid;
     Vector3 _expected;
-    bool _hasExpected;
+    bool _hasExpected, _slept;
     readonly List<Contact> _contacts = new();
 
     /// <summary>Its weight as it stands on the engine's body, N.</summary>
@@ -404,10 +407,17 @@ public sealed class FreeBinding : BodyBinding
         b.Asleep = Rigid.Sleeping;
         b.OnFloor = false;
 
+        b.Blow = (_hasExpected ? vcom - _expected : _slept ? vcom : Vector3.Zero).ToNumerics(); // (one that lay asleep was to stay where it was)
+        _slept = false;
+    }
+
+    public override void Strike(PhysicsHost host)
+    {
         if (!_hasExpected) return;
         _hasExpected = false;
-        Vector3 unexplained = vcom - _expected;
-        if (unexplained.Length() <= host.World.Rules.Contacts.EventSpeed) return;
+        Body b = Body;
+        bool blow = b.Blow.Length() > host.World.Rules.Contacts.EventSpeed;
+        if (!blow && !host.World.Crashing(b)) return;
 
         _contacts.Clear();
         PhysicsDirectBodyState3D state = PhysicsServer3D.BodyGetDirectState(Rigid.GetRid());
@@ -419,13 +429,15 @@ public sealed class FreeBinding : BodyBinding
             _contacts.Add(new Contact(state.GetContactLocalPosition(i).ToNumerics(), state.GetContactLocalNormal(i).ToNumerics(),
                 other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
-        host.World.FreeBodyImpact(b, unexplained.ToNumerics(), _contacts);
+        if (blow) host.World.FreeBodyImpact(b, b.Blow, _contacts);
+        else foreach (Contact c in _contacts) host.World.StillTouches(b, c.Other);
     }
 
     public override void Flush(PhysicsHost host, float dt)
     {
         Body b = Body;
-        b.Coming = N.Vector3.Zero;
+        b.Coming = b.Turning = N.Vector3.Zero;
+        _slept = b.Asleep;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         if (Rigid.Sleeping) Rigid.Sleeping = false;
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
@@ -437,7 +449,7 @@ public sealed class FreeBinding : BodyBinding
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
         _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
-        b.Coming = _expected.ToNumerics();
+        (b.Coming, b.Turning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
         _hasExpected = true;
     }
 

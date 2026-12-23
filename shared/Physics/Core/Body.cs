@@ -212,6 +212,12 @@ public sealed class Body
     /// <summary>A loose body's: the velocity its middle goes into the engine's step with, before anything it hits there changes it, m/s, world axes.</summary>
     public Vector3 Coming;
 
+    /// <summary>And its spin before that step, rad/s.</summary>
+    public Vector3 Turning;
+
+    /// <summary>What the engine's last step did to a loose body's speed beyond what its own forces explain, m/s: the blow its contacts gave it.</summary>
+    public Vector3 Blow;
+
     public float Integrity { get; set; }
 
     /// <summary>Damage taken so far. Never capped: it can go past <see cref="Integrity"/>.</summary>
