@@ -20,7 +20,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// What a wreck comes apart into (T4.3; owner, 4 Dec: a block attached to our core comes off whole, one attached to none comes
-/// back as its construction components), with the tool in hand and the trigger held, on the ground and then in the start world's
+/// back as its construction components; owner, 16 Dec: a broken device gives what its health leaves, on our core too), with the tool in hand and the trigger held, on the ground and then in the start world's
 /// orbit: an undamaged warp drive off a hull with no core gives its bill and never a drive, and off the same hull claimed with a
 /// core it comes off whole at the first blast. On the ground, also: an iron plated block takes about half a minute (owner, 23 Dec:
 /// "we can slowly consume them"), half worn half as long for half its components, the
@@ -57,6 +57,7 @@ public partial class WreckTest : FocusScene
         foreach (int x in ToolInHand(Play, byDrag: false)) yield return x;
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, span: 12f))) yield return x;
         foreach (int x in DriveOff("on the ground")) yield return x;
+        foreach (int x in Broken()) yield return x;
         foreach (int x in Plate()) yield return x;
         foreach (int x in Others()) yield return x;
         Seconds();
@@ -212,6 +213,42 @@ public partial class WreckTest : FocusScene
             else
                 Check(gone && w.Blasts == 1 && w.Got.Equals(Bill.Of((item, 1))) && w.Said.EndsWith($"+1 {Items.Item(item).Name}"),
                     $"{where}, off the same wreck claimed with a core of ours the drive comes off whole at the first blast: {Say(w.Got)} in {w.Blasts} blasts (gone {gone}; the aim said '{w.Said}')");
+            Clear(v);
+            foreach (int x in Hands.Wait(5)) yield return x;
+        }
+    }
+
+    /// <summary>
+    /// A broken device on a wreck claimed with a core of ours: picked up, it comes back as the components left in it by its health, and only
+    /// mended does it come back as itself (owner, 6 and 16 Dec).
+    /// </summary>
+    IEnumerable<int> Broken()
+    {
+        GD.Print("-- a broken warp drive off a claimed wreck --");
+        string item = Items.BlockItem(Drive).Id;
+        Bill bill = Items.Blocks.For(Drive);
+        foreach (bool mended in new[] { false, true })
+        {
+            S.Structure s = Hull($"a claimed wreck with a {(mended ? "mended" : "broken")} warp drive", 5, 1);
+            S.Int3 cell = Stand(s, Drive);
+            s.Break(cell);
+            Vessel v = SetDown(s);
+            foreach (int x in Hands.Wait(20)) yield return x;
+            if (v.ClaimWith(new S.Int3(-1, 0, 0)) is string refused) { Fail($"set-up: the wreck wasn't claimed ({refused})"); yield break; }
+            if (mended) { S.Building.Repair(s, cell, 1f); v.ApplyEdits(); } // STAGING: the mending itself, free
+            foreach (int x in Hands.Wait(10)) yield return x;
+            S.Block b = s.Get(cell);
+            float health = b.Hp / s.StatsOf(b).MaxHp;
+            if (b.Broken == mended || health > 0.26f != mended) { Fail($"set-up: the drive is {(b.Broken ? "broken" : "sound")} at {health:P0}"); yield break; }
+            // By its health: of each common part that share, never under one; of its rare parts one.
+            var common = bill.Where(kv => Items.Item(kv.Key).Rarity < Rarity.Rare).ToDictionary(kv => kv.Key, kv => Math.Max(1, (int)(kv.Value * health + 1e-4)));
+            Work w = null;
+            foreach (int x in Apart(v, Middle(v, cell), () => !s.Has(cell), r => w = r)) yield return x;
+            int rare = w.Got.Where(kv => kv.Key != item && !common.ContainsKey(kv.Key)).Sum(kv => kv.Value);
+            string said = $"{Say(w.Got)} of {Say(bill)} at {health:P0} of its health, in {w.Blasts} blasts";
+            if (mended) Check(!s.Has(cell) && w.Blasts == 1 && w.Got.Equals(Bill.Of((item, 1))), $"mended, a drive that was broken comes off a wreck of ours as itself: {said}");
+            else Check(!s.Has(cell) && w.Blasts == 1 && w.Got[item] == 0 && common.All(kv => w.Got[kv.Key] == kv.Value) && rare <= 1,
+                $"a broken drive off a wreck of ours comes back as the components left in it by its health, never itself: {said}");
             Clear(v);
             foreach (int x in Hands.Wait(5)) yield return x;
         }
