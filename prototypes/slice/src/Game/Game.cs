@@ -921,11 +921,22 @@ public partial class Game : Node3D
         else world.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
-    /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>
+    /// <summary>
+    /// Lightning or flung debris lands in a world: the thunder, and every sleeper there hurt by what of the bolt reaches them
+    /// (<see cref="SurfaceZone.Lightning"/>), or by the debris in its reach and out of cover.
+    /// </summary>
     void OnWeather(SurfaceZone world, WeatherEvent e)
     {
         if (e.Kind is not (WeatherEventKind.LightningStrike or WeatherEventKind.DebrisImpact)) return;
-        if (e.Kind == WeatherEventKind.LightningStrike) world.Weather.Thunder(e.Position);
+        if (e.Kind == WeatherEventKind.LightningStrike)
+        {
+            world.Weather.Thunder(e.Position);
+            if (e.DamageRadius <= 0f) return;
+            GalHack.Structures.BlastField bolt = world.Lightning(e);
+            foreach (Sleeper s in _sleepers)
+                if (s.Body.Zone == world && bolt.Share((s.Body.WorldFeet + Vector3.Up).ToNumerics()) is > 0f and var share) s.Hurt(e.Damage * share, DamageKind.Hit, e.Position, "storm");
+            return;
+        }
         foreach (Sleeper s in _sleepers)
             if (s.Body.Zone == world && s.Body.WorldFeet.DistanceTo(e.Position) < e.DamageRadius && !UnderCover(s.Body))
                 s.Hurt(e.Damage, DamageKind.Hit, e.Position, "storm");

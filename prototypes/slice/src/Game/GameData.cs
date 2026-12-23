@@ -199,6 +199,15 @@ public sealed class SliceRules
     /// <summary>How near its structure a working weather forecast block warns everyone, comms or not, m.</summary>
     public float ForecastRange { get; set; }
 
+    /// <summary>What a metre of ground takes off a blast going through it, in hit points of a block (slice.json blast).</summary>
+    public GroundTakes Blast { get; set; } = new();
+
+    public sealed class GroundTakes
+    {
+        public float Soil { get; set; }
+        public float Rock { get; set; }
+    }
+
     public sealed class CommsReach
     {
         /// <summary>zone: within <see cref="Metres"/> in the same zone; world: anywhere on its world and in its orbit; system: anywhere in its star system.</summary>
