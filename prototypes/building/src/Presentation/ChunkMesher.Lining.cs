@@ -55,6 +55,67 @@ public static partial class ChunkMesher
 
     static Side SideOf(Structure s, Int3 p, Dir d, Dir e, in Lining own)
     {
+        Side side = Beside(s, p, d, e, own);
+        if (side == Side.Outer) return Closes(s, p, d, e) ? side : Side.End;
+        if (side != Side.On) return side;
+        // A sheet that goes round a corner beside one cell and ends there beside the next has a joint between the two.
+        Int3 q = p + e.Vec();
+        Lining next = Shown(s, q, d);
+        int along = 3 - d.Axis() - e.Axis();
+        for (int n = 0; n < 2; n++)
+        {
+            Dir f = (Dir)(2 * along + n);
+            Side a = Beside(s, p, d, f, own), b = Beside(s, q, d, f, next);
+            if (a == Side.Outer && !Closes(s, p, d, f)) a = Side.End;
+            if (b == Side.Outer && !Closes(s, q, d, f)) b = Side.End;
+            if (a == Side.Outer && b == Side.End || a == Side.End && b == Side.Outer) return Side.End;
+        }
+        return side;
+    }
+
+    /// <summary>Do the sheets on two sides of a cell close the outside corner between them? If not, each ends at its own edge.</summary>
+    static bool Closes(Structure s, Int3 p, Dir d, Dir e) => (Corners(s, p) >> ((int)d * 6 + (int)e) & 1) != 0;
+
+    [ThreadStatic] static (Structure Of, int Version, Int3 At, long Mask) _corners;
+
+    /// <summary>
+    /// A cell's outside corners that its sheets close, a bit for each pair of sides: where both are built alike and end alike along the corner.
+    /// One that stays open ends its sheets there, which may open the next, where three sides meet: gone round till nothing changes.
+    /// </summary>
+    static long Corners(Structure s, Int3 p)
+    {
+        if (_corners.Of == s && _corners.Version == s.Version && _corners.At == p) return _corners.Mask;
+        Span<Lining> shown = stackalloc Lining[6];
+        Span<Side> sides = stackalloc Side[36];
+        for (int d = 0; d < 6; d++) shown[d] = Shown(s, p, (Dir)d);
+        for (int d = 0; d < 6; d++)
+            for (int e = 0; e < 6; e++)
+                sides[d * 6 + e] = shown[d].Kind == LiningKind.None || d >> 1 == e >> 1 ? Side.End : Beside(s, p, (Dir)d, (Dir)e, shown[d]);
+        long mask = 0;
+        for (int d = 0; d < 6; d++)
+            for (int e = d + 1; e < 6; e++)
+                if (sides[d * 6 + e] == Side.Outer && sides[e * 6 + d] == Side.Outer && BuildOf(shown[d].Kind, (Dir)d) == BuildOf(shown[e].Kind, (Dir)e)) mask |= 1L << d * 6 + e | 1L << e * 6 + d;
+        for (bool again = mask != 0; again;)
+        {
+            again = false;
+            for (int d = 0; d < 6; d++)
+                for (int e = d + 1; e < 6; e++)
+                {
+                    if ((mask >> d * 6 + e & 1) == 0) continue;
+                    int f = 2 * (3 - (d >> 1) - (e >> 1));
+                    if (Ends(sides, mask, d, f) == Ends(sides, mask, e, f) && Ends(sides, mask, d, f + 1) == Ends(sides, mask, e, f + 1)) continue;
+                    mask &= ~(1L << d * 6 + e | 1L << e * 6 + d);
+                    again = true;
+                }
+        }
+        _corners = (s, s.Version, p, mask);
+        return mask;
+
+        static int Ends(Span<Side> sides, long mask, int d, int f) => sides[d * 6 + f] switch { Side.End => 1, Side.Outer => (mask >> d * 6 + f & 1) != 0 ? 2 : 1, _ => 0 };
+    }
+
+    static Side Beside(Structure s, Int3 p, Dir d, Dir e, in Lining own)
+    {
         Int3 q = p + e.Vec();
         Lining beside = Shown(s, q, d);
         if (beside.Kind == own.Kind) return SheetOf(own, p, d) == SheetOf(beside, q, d) ? Side.On : Side.End;
@@ -153,7 +214,7 @@ public static partial class ChunkMesher
     {
         const int Marks = 7 << BlockMaterials.PatternShift | 15 << BlockMaterials.StencilShift | 7 << LightSettings.AnimShift, Surface = 3 << BlockMaterials.TextureShift | 3 << BlockMaterials.MetalShift;
         FaceLook front = face with { Flags = face.Flags & ~Surface | (int)FaceTexture.Smooth << BlockMaterials.TextureShift };
-        FaceLook field = b.Grip ? front with { Flags = front.Flags & ~Surface | BlockMaterials.Grip } : front;
+        FaceLook field = b.Grip ? front with { Flags = front.Flags | BlockMaterials.Grip } : front;
         return (front, field, front with { Flags = front.Flags & ~Marks, Accent = Paint.DefaultAccent });
     }
 
@@ -194,17 +255,21 @@ public static partial class ChunkMesher
         Span<Vector3> quad = stackalloc Vector3[4];
         void Quad(Span<Vector3> to, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 way, in FaceLook look) { (to[0], to[1], to[2], to[3]) = (a, b, c, e); m.AddPolygon(to, way, q.D, q.Size, look); }
         Vector3 ahead = q.Way(0, 0, 1);
-        // A side: the edge standing on the wall, then the cut leaning back to the front.
-        void Edge(Span<Vector3> to, Side x, float s0, float t0, float s1, float t1, float fs0, float ft0, float fs1, float ft1, float du, float dv, in FaceLook look)
+        // A side: the edge standing on the wall, then the cut leaning back to the front. Round an outside corner it runs into the other sheet's on a mitre.
+        void Edge(Span<Vector3> to, bool across, Side x, float at, float front, Side x0, float e0, float o0, float f0, Side x1, float e1, float o1, float f1, float out_, in FaceLook look)
         {
             if (x is Side.On or Side.Outer) return;
-            Quad(to, q.At(s0, t0, 0), q.At(s1, t1, 0), q.At(s1, t1, SheetOut - cut), q.At(s0, t0, SheetOut - cut), q.Way(du, dv, 0), look);
-            Quad(to, q.At(s0, t0, SheetOut - cut), q.At(s1, t1, SheetOut - cut), q.At(fs1, ft1, SheetOut), q.At(fs0, ft0, SheetOut), q.Way(du, dv, 1), look);
+            float mid = SheetOut - cut, l0 = o0, l1 = o1, m0 = o0, m1 = o1;
+            if (x0 == Side.Outer) (l0, m0) = (e0, e0 - mid);
+            if (x1 == Side.Outer) (l1, m1) = (e1, e1 + mid);
+            Vector3 P(float along, float s, float o) => across ? q.At(s, along, o) : q.At(along, s, o);
+            Quad(to, P(l0, at, 0), P(l1, at, 0), P(m1, at, mid), P(m0, at, mid), across ? q.Way(out_, 0, 0) : q.Way(0, out_, 0), look);
+            Quad(to, P(m0, at, mid), P(m1, at, mid), P(f1, front, SheetOut), P(f0, front, SheetOut), across ? q.Way(out_, 0, 1) : q.Way(0, out_, 1), look);
         }
-        Edge(quad, su0, a0, b0, a0, b1, f0, g0, f0, g1, -1, 0, side);
-        Edge(quad, su1, a1, b0, a1, b1, f1, g0, f1, g1, 1, 0, side);
-        Edge(quad, sv0, a0, b0, a1, b0, f0, g0, f1, g0, 0, -1, side);
-        Edge(quad, sv1, a0, b1, a1, b1, f0, g1, f1, g1, 0, 1, side);
+        Edge(quad, true, su0, a0, f0, sv0, v0, b0, g0, sv1, v1, b1, g1, -1, side);
+        Edge(quad, true, su1, a1, f1, sv0, v0, b0, g0, sv1, v1, b1, g1, 1, side);
+        Edge(quad, false, sv0, b0, g0, su0, u0, a0, f0, su1, u1, a1, f1, -1, side);
+        Edge(quad, false, sv1, b1, g1, su0, u0, a0, f0, su1, u1, a1, f1, 1, side);
         void Flat(Span<Vector3> to, float s0, float s1, float t0, float t1, float o, in FaceLook look)
         {
             if (s1 - s0 > 1e-4f && t1 - t0 > 1e-4f) Quad(to, q.At(s0, t0, o), q.At(s1, t0, o), q.At(s1, t1, o), q.At(s0, t1, o), ahead, look);

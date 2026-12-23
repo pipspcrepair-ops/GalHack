@@ -770,6 +770,8 @@ public sealed partial class Structure
         Version++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
+        // A covering's sheets turn their edges on what stands two cells off (ChunkMesher.Lining's corners).
+        if (_lined) for (int i = 0; i < 8; i++) DirtyChunks.Add(ChunkOf(p + new Int3((i & 1) * 4 - 2, (i & 2) * 2 - 2, (i & 4) - 2)));
         // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).
         for (int x = -1; x <= 1; x++)
             for (int y = -1; y <= 1; y++)

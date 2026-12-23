@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GalHack.Claims;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using GalHack.Testing;
@@ -33,11 +34,11 @@ public partial class LiningTest : Node
     {
         _cat = GameData.Catalogue;
         Random rand = Rolls.Of(nameof(LiningTest));
-        int through = 0, twice = 0, deep = 0, met = 0, covered = 0, stale = 0, changes = 0, lost = 0;
-        string first = null;
+        int through = 0, twice = 0, deep = 0, met = 0, walls = 0, covered = 0, stale = 0, changes = 0, lost = 0;
+        string first = null, second2 = null, third = null;
         for (int r = 0; r < Rooms; r++)
         {
-            var (s, air) = Room(rand);
+            var (s, air, core) = Room(rand);
             Dictionary<Int3, ChunkMeshData> drawn = s.Chunks.Keys.ToDictionary(c => c, c => ChunkMesher.Build(s, c, colliders: false));
             List<Tri> tris = drawn.Values.SelectMany(d => Tris(d.Opaque)).ToList();
             for (int i = 0; i < Rays; i++)
@@ -51,12 +52,16 @@ public partial class LiningTest : Node
                 met++;
                 Tri t = tris[near.Tri];
                 Vector3 at = from + way * near.Far;
-                if (t.Out.Dot(way) > 1e-4f) { through++; first ??= $"room {r}, an open edge at {at}"; }
-                if (second.Tri >= 0 && second.Far - near.Far < 2e-4f && tris[second.Tri].Out.Dot(t.Out) > 0.999f && tris[second.Tri].Look != t.Look && MathF.Abs(way.Dot(t.Out)) > 0.05f)
-                { twice++; first ??= $"room {r}, two faces at {at}"; }
+                if ((at - Mid(core)).Length() < 1.3f) continue; // (seen through a hole: its core stands outside, a shape of its own)
+                bool Glass(Vector3 of) => s.TryGet(new Int3((int)MathF.Round(of.X), (int)MathF.Round(of.Y), (int)MathF.Round(of.Z)), out Block o) && s.TypeOf(o).Id == "glass-plated";
+                if (Glass(at) || Glass(at - t.Out * 0.05f) || Glass(at + t.Out * 0.05f)) continue; // (a window's own frame, set in its block)
+                walls++;
+                if (t.Out.Dot(way) > 1e-4f && Enumerable.Range(0, 3).All(_ => Behind(tris, from + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 1e-4f, way))) { through++; first ??= $"room {r}, an open edge at {at}"; }
+                if (second.Tri >= 0 && second.Far - near.Far < 2e-4f && tris[second.Tri].Out.Dot(t.Out) > 0.999f && tris[second.Tri].Look != t.Look && MathF.Abs(way.Dot(t.Out)) > 0.05f && Enumerable.Range(0, 3).All(_ => Both(tris, from + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 2e-3f, way)))
+                { twice++; second2 ??= $"room {r}, two faces at {at}"; }
                 // How far from the nearest cell border it was met: a covering keeps within its depth and a bolt's.
                 Vector3 off = (at + new Vector3(0.5f, 0.5f, 0.5f)) - (at + new Vector3(0.5f, 0.5f, 0.5f)).Round();
-                if (MathF.Min(MathF.Abs(off.X), MathF.Min(MathF.Abs(off.Y), MathF.Abs(off.Z))) > Lining.Out + 0.007f) { deep++; first ??= $"room {r}, a face {off} from a border at {at}"; }
+                if (MathF.Min(MathF.Abs(off.X), MathF.Min(MathF.Abs(off.Y), MathF.Abs(off.Z))) > Lining.Out + 0.007f) { deep++; third ??= $"room {r}, a face {off} from a border at {at}"; }
             }
             covered += s.Blocks().Sum(b => Dirs.All.Count(d => s.LiningAt(b.pos, d).Kind != LiningKind.None));
 
@@ -71,6 +76,7 @@ public partial class LiningTest : Node
             {
                 s.DirtyChunks.Clear();
                 Int3 p = blocks[rand.Next(blocks.Count)];
+                if (!s.Has(p)) continue; // (gone already)
                 if (n % 3 == 0) s.Clear(p);
                 else if (n % 3 == 1) s.SetHp(p, _cat.MaxHp(s.Get(p)) * 0.3f);
                 else foreach (Dir d in Dirs.All) s.SetLining(p, d, default);
@@ -79,10 +85,10 @@ public partial class LiningTest : Node
             }
             foreach (Int3 c in s.Chunks.Keys) if (!Same(drawn.GetValueOrDefault(c), ChunkMesher.Build(s, c, colliders: false))) stale++;
         }
-        if (covered < Rooms * 100 || met < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {met} looks met one");
-        Check(through == 0, $"no look at a covered wall goes in through an open edge ({through} of {met}, {covered} faces covered; {first ?? "-"})");
-        Check(twice == 0, $"no two faces of a covering share a plane ({twice} of {met}; {first ?? "-"})");
-        Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {met}; {first ?? "-"})");
+        if (covered < Rooms * 100 || walls < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {walls} looks met a wall");
+        Check(through == 0, $"no look at a covered wall goes in through an open edge ({through} of {walls}, {covered} faces covered; {first ?? "-"})");
+        Check(twice == 0, $"no two faces of a covering share a plane ({twice} of {walls}; {second2 ?? "-"})");
+        Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {walls}; {third ?? "-"})");
         Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not)");
         Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were)");
         Bare(rand);
@@ -95,18 +101,28 @@ public partial class LiningTest : Node
         s.Set(Int3.Zero, Building.Make(s, _cat.Type("generator-t1")));
         bool device = s.SetLining(Int3.Zero, Dir.PosZ, new Lining(LiningKind.Heavy)), nothing = s.SetLining(new Int3(40, 0, 0), Dir.PosZ, new Lining(LiningKind.Heavy));
         Check(!device && !nothing && !s.AnyLined, $"a device and an empty cell take no covering (device {device}, empty {nothing})");
-        var (a, _) = Room(rand);
+        var (a, _, _) = Room(rand);
         foreach (var (p, _) in a.Blocks().ToList()) foreach (Dir d in Dirs.All) a.SetLining(p, d, default);
         Structure b = Blueprint.Load(Blueprint.Save(a), _cat, out _);
         int unlike = a.Chunks.Keys.Count(c => !Same(ChunkMesher.Build(a, c, colliders: false), ChunkMesher.Build(b, c, colliders: false)));
         Check(unlike == 0 && !Blueprint.Save(a).Contains("lined="), $"a wall bared again is drawn and saved as one never covered ({unlike} chunks unlike)");
     }
 
+    /// <summary>Is a face met from behind? (Asked again a tenth of a millimetre aside: on the very edge of a shape its near and its far side are met at once.)</summary>
+    static bool Behind(List<Tri> tris, Vector3 from, Vector3 way) => Nearest(tris, from, way).Near is { Tri: >= 0 } n && tris[n.Tri].Out.Dot(way) > 1e-4f;
+
+    /// <summary>Are two unlike faces met at one place? (Asked again a hair aside: on the very line where two pieces of one plane join, a look meets both.)</summary>
+    static bool Both(List<Tri> tris, Vector3 from, Vector3 way)
+    {
+        var (near, second) = Nearest(tris, from, way);
+        return near.Tri >= 0 && second.Tri >= 0 && second.Far - near.Far < 2e-4f && tris[second.Tri].Out.Dot(tris[near.Tri].Out) > 0.999f && tris[second.Tri].Look != tris[near.Tri].Look;
+    }
+
     static float Roll(Random r) => r.NextSingle() - 0.5f;
     static Vector3 Mid(Int3 c) => new(c.X, c.Y, c.Z);
 
     /// <summary>A room of random size, pillars in it and holes and windows in its walls, lying across chunks, its walls covered; and the cells of air in it.</summary>
-    (Structure, List<Int3>) Room(Random rand)
+    (Structure, List<Int3>, Int3) Room(Random rand)
     {
         var s = new Structure(_cat);
         var low = new Int3(rand.Next(-20, 20), rand.Next(-20, 20), rand.Next(-20, 20));
@@ -127,11 +143,17 @@ public partial class LiningTest : Node
                     Paint coat = Paint.Solid(coats[rand.Next(coats.Length)]);
                     foreach (Dir d in Dirs.All) Building.PaintFace(s, p, d, coat);
                 }
+        // One whole structure on a core, as its file must be: nothing that joins on nowhere.
+        var core = new Int3(low.X - 2, low.Y, low.Z);
+        s.Set(core + Dir.PosX.Vec(), Building.Make(s, _cat.Type("iron-plated")));
+        s.SetCore(core, Building.Make(s, _cat.CoreType), Claim.Sleepers);
+        HashSet<Int3> joined = Connectivity.Reachable(s, core);
+        foreach (var (p, _) in s.Blocks().ToList()) if (!joined.Contains(p)) { s.Clear(p); if (Inside(p)) air.Add(p); }
         var kinds = Dirs.All.Select(_ => new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4))).ToArray();
         foreach (Int3 p in air)
             foreach (Dir d in Dirs.All)
                 if (rand.Next(12) > 0) s.SetLining(p + d.Vec(), (Dir)((int)d ^ 1), kinds[(int)d]);
-        return (s, air);
+        return (s, air, core);
     }
 
     readonly record struct Tri(Vector3 A, Vector3 B, Vector3 C, Vector3 Out, (Color, Vector2) Look);
@@ -157,7 +179,8 @@ public partial class LiningTest : Node
             float far = (t.A - from).Dot(t.Out) / along;
             if (far <= 1e-4f || far >= second.Item2) continue;
             Vector3 at = from + way * far;
-            if ((at - t.A).Dot(t.Out.Cross(t.B - t.A)) > 1e-5f || (at - t.B).Dot(t.Out.Cross(t.C - t.B)) > 1e-5f || (at - t.C).Dot(t.Out.Cross(t.A - t.C)) > 1e-5f) continue;
+            if (Past(t.A, t.B) || Past(t.B, t.C) || Past(t.C, t.A)) continue;
+            bool Past(Vector3 a, Vector3 b) => (at - a).Dot(t.Out.Cross(b - a)) > 1e-5f * (b - a).Length(); // (a hundredth of a millimetre, however short the edge)
             if (far < near.Item2) (second, near) = (near, (i, far));
             else second = (i, far);
         }
