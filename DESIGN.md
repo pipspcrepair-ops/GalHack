@@ -792,7 +792,7 @@ Resources climb a five-step rarity ladder (common, uncommon, rare, exotic, uniqu
 | Common | Copper | Every planet; richest on asteroids | Wiring, energy cells |
 | Common | Silicon | Every planet; richest in deserts | Electronics, windows |
 | Common | Stone and ice | Any terrain; ice worlds, moons, poles | Concrete; an ingredient in some fuels |
-| Common | Wood, fibre, biomass | Vegetated worlds | Early building, biofuel; biomass feeds the replicators |
+| Common | Wood, fibre, biomass | Vegetated worlds | Early building; biomass makes biofuel and food; wood is made into biomass or into carbon (owner, 23 Dec) |
 | Common | Burnstone | Every planet; rich in asteroid fields | Fuel packs |
 | Uncommon | Cobalt | Every planet in small deposits; rich on moons and asteroids | Alloys, constructors |
 | Uncommon | Magnesium | Every planet in small deposits; rich on arid worlds and asteroids | Ammo, explosives |
