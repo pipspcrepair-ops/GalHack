@@ -412,7 +412,7 @@ A place passes when:
 
 What separates a high-tech place (Empyrion) from a low-tech one (7 Days to Die), measured.
 
-**Brick is for buildings, never for high-tech ones** (owner, 23 Dec, on walls that look like bricks: "Unless it's for a building"; "Wouldn't use bricks for high tech stuff"). Planning's reading: it goes by the building's own tech, and iron or combat plate left bare on an inside wall counts, since it reads as brick close up.
+**Brick is fine for buildings, but not for high-tech things** (owner, 23 Dec, on walls that look like bricks: "Unless it's for a building"; "Wouldn't use bricks for high tech stuff"). Planning's readings: that takes in high-tech buildings, by the building's own tech, not the world's; and in those, iron or combat plate left bare on an inside wall counts as brick, since it reads so close up.
 
 | | Low tech | High tech |
 |---|---|---|
