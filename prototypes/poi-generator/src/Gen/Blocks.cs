@@ -281,6 +281,9 @@ public sealed class BlockGrid : IBlockStructure
     /// <summary>The floor finishes under what stands on them, by cell (see <see cref="Under"/>).</summary>
     Dictionary<Int3, Block>? _under;
 
+    /// <summary>Goes up as its cells are written, or taken to be (<see cref="At"/>): what is worked out from them holds while it stands.</summary>
+    public int Version { get; private set; }
+
     /// <summary>How the place's faces are finished and how far the years have taken them (set when it spawns; null: by material alone).</summary>
     public PlaceLook? Look;
 
@@ -357,6 +360,7 @@ public sealed class BlockGrid : IBlockStructure
         if (!InBounds(p)) return;
         Int3 l = p - Min;
         int k = Chunk(l);
+        Version++;
         Block was = _chunks[k] is { } held ? held[Cell(l)] : Block.Air;
         if (BlockInfo.IsFinish(b.Type)) _under?.Remove(p);
         else if (BlockInfo.IsFinish(was.Type) && !b.IsAir) (_under ??= new Dictionary<Int3, Block>())[p] = was;
@@ -384,9 +388,11 @@ public sealed class BlockGrid : IBlockStructure
     /// <summary>Every cell with a finish under what stands in it.</summary>
     public IEnumerable<(Int3 Cell, Block Finish)> Unders() => _under == null ? Enumerable.Empty<(Int3, Block)>() : _under.Select(kv => (kv.Key, kv.Value));
 
+    /// <summary>A cell to be written in place: counted as written (<see cref="Version"/>).</summary>
     public ref Block At(Int3 p)
     {
         if (!InBounds(p)) return ref _outside;
+        Version++;
         Int3 l = p - Min;
         int k = Chunk(l);
         return ref (_chunks[k] ??= new Block[ChunkCells])[Cell(l)];

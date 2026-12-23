@@ -367,7 +367,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.PointsOn(this), FocusOf = Focus };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.GroundOn(this), FocusOf = Focus };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D

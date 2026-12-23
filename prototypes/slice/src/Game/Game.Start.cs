@@ -79,7 +79,7 @@ public partial class Game
             PlaceAir = feet => sleeper.Body.Zone.Places.PlaceAt(feet) is Slice.Places.Place { Ready: true } p ? p.AirAt(feet) : null,
             UnderCover = () => UnderCover(sleeper.Body),
         };
-        var pack = new PlayerInventory(data.Items);
+        var pack = new PlayerInventory(data.Items, ClockNow);
         for (int i = 0; i < data.Rules.Materials.Toolbar.Count && i < PlayerInventory.ToolbarSlots; i++)
         {
             pack.Storage.Add(data.Rules.Materials.Toolbar[i], 1);
