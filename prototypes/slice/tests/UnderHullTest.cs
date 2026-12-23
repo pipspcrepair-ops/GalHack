@@ -169,13 +169,13 @@ public partial class UnderHullTest : FocusScene
             Fell(v);
             yield return 0;
             pushed.Look(Zone, v, _hull);
-            deep = MathF.Min(deep, Belly(v, quick: true));
+            deep = MathF.Max(deep, _hull.Max(h => Within(v.Body.ToParent(h.Foot).ToGodot())));
             went = (v.Body.Position.ToGodot() - began).Dot(uphill);
         }
         _game.Controls.ReleaseAll();
         if (went < 5f) throw new InvalidOperationException($"SET-UP MISS: it never flew at the slope ({went:F1} m)");
-        Check(pushed.Bare == 0 && deep >= -Pressed,
-            $"flown nose first into a slope, its nose stops at it (at its deepest {deep:F2} m; it flew {went:F0} m at ground rising {rise:F0} m; {pushed.Said(_hull.Length)})");
+        Check(pushed.Bare == 0 && deep <= Pressed,
+            $"flown nose first into a slope, it stops at its face (at its deepest {deep:F2} m into the ground; it flew {went:F0} m at ground rising {rise:F0} m; {pushed.Said(_hull.Length)})");
 
         // A small craft streams what its pilot's own point does, no more.
         _game.Survivor.StandUp();
@@ -283,10 +283,23 @@ public partial class UnderHullTest : FocusScene
             .Select(p => (p, StructureBridge.CellCenter(s, p) - N3.UnitY * (s.Grid.CellSize * 0.5f))).ToArray();
     }
 
-    /// <summary>Its hull's lowest underside over the ground's own shape, m: every column of it, or (quick) the places looked at each tick.</summary>
-    float Belly(Vessel v, bool quick = false)
+    /// <summary>How far a point is inside the ground, m: to the nearest open air whichever way that is, for straight up is no measure at a cliff or under an overhang. 0 in the open.</summary>
+    float Within(Vector3 p)
     {
-        IEnumerable<N3> feet = quick ? _hull.Select(h => h.Foot) : v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)).Select(g => StructureBridge.CellCenter(v.Structure, g.MinBy(p => p.Y)) - N3.UnitY * (v.Structure.Grid.CellSize * 0.5f));
+        const float Step = 0.02f, Most = 3f;
+        if (!Zone.Grounds.Solid(p)) return 0f;
+        for (float r = Step; r < Most; r += Step)
+            for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                    for (int z = -1; z <= 1; z++)
+                        if ((x, y, z) != (0, 0, 0) && !Zone.Grounds.Solid(p + new Vector3(x, y, z).Normalized() * r)) return r;
+        return Most;
+    }
+
+    /// <summary>Its hull's lowest underside over the ground's own shape, m, every column of it.</summary>
+    float Belly(Vessel v)
+    {
+        IEnumerable<N3> feet = v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)).Select(g => StructureBridge.CellCenter(v.Structure, g.MinBy(p => p.Y)) - N3.UnitY * (v.Structure.Grid.CellSize * 0.5f));
         float least = float.PositiveInfinity;
         foreach (N3 f in feet)
         {
@@ -364,11 +377,18 @@ public partial class UnderHullTest : FocusScene
                 {
                     Vector3 w = new(MathF.Cos(k * MathF.Tau / 8f), 0f, MathF.Sin(k * MathF.Tau / 8f)), side = w.Cross(Vector3.Up);
                     float G(float d, float s) { Vector3 p = at + w * d + side * s; return Zone.Grounds.Natural(p.X, p.Z); }
-                    float under = float.NegativeInfinity;
-                    for (float d = -30f; d <= nose + 5f; d += 10f)
-                        for (float s = -35f; s <= 35f; s += 14f) under = MathF.Max(under, G(d, s));
-                    float rise = G(nose + Off + 25f, 0f) - under;
-                    if (rise <= best.Rise || under < 1f) continue;
+                    float Under(float along, float across)
+                    {
+                        float high = float.NegativeInfinity;
+                        for (float d = -30f; d <= nose + 10f; d += along)
+                            for (float s = -35f; s <= 35f; s += across) high = MathF.Max(high, G(d, s));
+                        return high;
+                    }
+                    float far = G(nose + Off + 25f, 0f), under = Under(10f, 14f);
+                    if (far - under <= best.Rise || under < 1f) continue;
+                    under = Under(2.5f, 2.5f); // (looked at closely only where it would be taken: a hump between the places above holds the hull before it flies)
+                    float rise = far - under;
+                    if (rise <= best.Rise) continue;
                     if (Play.RuinAt(at + w * nose, 60f) || Zone.Vessels.Any(o => o.Body.Position.ToGodot().DistanceTo(at) < 90f)) continue;
                     best = (at with { Y = under + Hang }, w, rise);
                 }
