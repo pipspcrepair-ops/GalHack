@@ -475,9 +475,19 @@ public partial class ClaimedWreckTest : FocusScene
         GD.Print($"  (set-up: {mine.Name} claimed and fitted: {string.Join(", ", new[] { "command-chair", "generator-t1", "container-t1", "fold-drive-t1", "warp-drive-t1", "capacitor-t2", "capacitor-t2", "gyro-t1" }.Select(Fit))})");
         mine.ApplyEdits();
         foreach (int x in _drive.Wait(30)) yield return x;
-        mine.Storage.Add(mine.Power.Rules.Fuels[^1].Id, 100);
-        mine.Storage.Add("fold-crystal", 300);
-        mine.Storage.Add("warp-cell", 60);
+        // (A wreck may hold more already than one container takes: as many as its fuel needs.)
+        var fuel = new Bill().Add(mine.Power.Rules.Fuels[^1].Id, 100).Add("fold-crystal", 300).Add("warp-cell", 60);
+        double held = mine.Storage.UsedSu, room = mine.Storage.FreeSu;
+        int more = 0;
+        for (; !mine.Storage.Fits(fuel) && more < 12; more++)
+        {
+            Fit("container-t1");
+            mine.ApplyEdits();
+            foreach (int x in _drive.Wait(5)) yield return x;
+        }
+        int short_ = mine.Storage.AddAll(fuel).Total;
+        GD.Print($"  (set-up: its hold had {held:F0} SU in it and {room:F0} free with one container; {more} more fitted, {short_} of its fuel left out)");
+        if (short_ > 0) throw new InvalidOperationException($"SET-UP MISS: {short_} of its fuel doesn't fit in {mine.Name}");
         if (!_game.Survivor.Sit(mine)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in {mine.Name}");
         foreach (int x in _drive.Wait(30)) yield return x;
         ulong id = mine.Id;
