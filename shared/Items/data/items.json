@@ -145,7 +145,6 @@
       "uses": "Any size · blue", "unlock": { "level": 20, "cost": 5, "parent": "force-field-t2", "tab": "structures" } },
 
     // ---- Consumables ------------------------------------------------------------------------
-    { "id": "o2-bottle", "name": "Air bottle", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 3.0, "volume": 2, "uses": "+75 suit oxygen", "unlock": { "level": 1, "cost": 0, "parent": "survival-constructor", "tab": "misc" } },
     { "id": "medkit", "name": "Medkit", "category": "consumable", "rarity": "common", "mass": 1.0, "volume": 1, "unlock": { "level": 2, "cost": 1, "parent": "survival-constructor", "tab": "misc" } },
     // Generator fuel, Empyrion's ladder (ItemsConfig: bio fuel 10, small energy cell 15, energy cell 30, large 150, fusion
     // 300). Generators burn it from core storage; the fuel made early is the least efficient, in units per item and per SU.
