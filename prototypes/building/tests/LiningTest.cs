@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Structures;
+using GalHack.Structures.Presentation;
+using GalHack.Testing;
+using Godot;
+using static GalHack.Testing.Checks;
+
+namespace BlockBuilding;
+
+/// <summary>
+/// The covering on plated walls (<see cref="Lining"/>), on rooms of random shape with doors, windows and pillars in them, across chunks: no
+/// view of it goes through an open edge, no two faces share a plane, it stays within its depth, a change beside it redraws all it touches, and a
+/// ship's file brings it back. Run with:
+///   .\tools\test.ps1 -Project prototypes/building -Scene res://tests/LiningTest.tscn
+/// </summary>
+public partial class LiningTest : Node
+{
+    const int Rooms = 12, Rays = 6000;
+    Catalogue _cat;
+
+    public override void _Ready()
+    {
+        // A throw fails the test and ends it: left to the engine, the scene would stay open and the run hang.
+        try { Run(); }
+        catch (Exception e) { GD.PushError(e.ToString()); Fail($"the test threw: {e.GetType().Name}: {e.Message}"); }
+        GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
+    }
+
+    void Run()
+    {
+        _cat = GameData.Catalogue;
+        Random rand = Rolls.Of(nameof(LiningTest));
+        int through = 0, twice = 0, deep = 0, met = 0, covered = 0, stale = 0, changes = 0, lost = 0;
+        string first = null;
+        for (int r = 0; r < Rooms; r++)
+        {
+            var (s, air) = Room(rand);
+            Dictionary<Int3, ChunkMeshData> drawn = s.Chunks.Keys.ToDictionary(c => c, c => ChunkMesher.Build(s, c, colliders: false));
+            List<Tri> tris = drawn.Values.SelectMany(d => Tris(d.Opaque)).ToList();
+            for (int i = 0; i < Rays; i++)
+            {
+                Int3 cell = air[rand.Next(air.Count)];
+                Vector3 from = Mid(cell) + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 0.9f, way = new Vector3(Roll(rand), Roll(rand), Roll(rand)).Normalized();
+                // Half of them along a wall, where an edge shows from the side.
+                if (i % 2 == 0) { way[rand.Next(3)] *= 0.05f; way = way.Normalized(); }
+                var (near, second) = Nearest(tris, from, way);
+                if (near.Tri < 0) continue;
+                met++;
+                Tri t = tris[near.Tri];
+                Vector3 at = from + way * near.Far;
+                if (t.Out.Dot(way) > 1e-4f) { through++; first ??= $"room {r}, an open edge at {at}"; }
+                if (second.Tri >= 0 && second.Far - near.Far < 2e-4f && tris[second.Tri].Out.Dot(t.Out) > 0.999f && tris[second.Tri].Look != t.Look && MathF.Abs(way.Dot(t.Out)) > 0.05f)
+                { twice++; first ??= $"room {r}, two faces at {at}"; }
+                // How far from the nearest cell border it was met: a covering keeps within its depth and a bolt's.
+                Vector3 off = (at + new Vector3(0.5f, 0.5f, 0.5f)) - (at + new Vector3(0.5f, 0.5f, 0.5f)).Round();
+                if (MathF.Min(MathF.Abs(off.X), MathF.Min(MathF.Abs(off.Y), MathF.Abs(off.Z))) > Lining.Out + 0.007f) { deep++; first ??= $"room {r}, a face {off} from a border at {at}"; }
+            }
+            covered += s.Blocks().Sum(b => Dirs.All.Count(d => s.LiningAt(b.pos, d).Kind != LiningKind.None));
+
+            // Its file, and what a copy of it keeps.
+            Structure back = Blueprint.Load(Blueprint.Save(s), _cat, out List<string> errors);
+            if (errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: the room's own file doesn't read: {errors[0]}");
+            foreach (var (p, _) in s.Blocks()) foreach (Dir d in Dirs.All) if (back.LiningAt(p, d) != s.LiningAt(p, d)) lost++;
+
+            // Blocks taken out and put back, faces covered and bared: the chunks it names redrawn alone come to the whole drawn afresh.
+            var blocks = s.Blocks().Select(b => b.pos).ToList();
+            for (int n = 0; n < 10; n++)
+            {
+                s.DirtyChunks.Clear();
+                Int3 p = blocks[rand.Next(blocks.Count)];
+                if (n % 3 == 0) s.Clear(p);
+                else if (n % 3 == 1) s.SetHp(p, _cat.MaxHp(s.Get(p)) * 0.3f);
+                else foreach (Dir d in Dirs.All) s.SetLining(p, d, default);
+                foreach (Int3 c in s.DirtyChunks) drawn[c] = ChunkMesher.Build(s, c, colliders: false);
+                changes++;
+            }
+            foreach (Int3 c in s.Chunks.Keys) if (!Same(drawn.GetValueOrDefault(c), ChunkMesher.Build(s, c, colliders: false))) stale++;
+        }
+        if (covered < Rooms * 100 || met < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {met} looks met one");
+        Check(through == 0, $"no look at a covered wall goes in through an open edge ({through} of {met}, {covered} faces covered; {first ?? "-"})");
+        Check(twice == 0, $"no two faces of a covering share a plane ({twice} of {met}; {first ?? "-"})");
+        Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {met}; {first ?? "-"})");
+        Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not)");
+        Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were)");
+        Bare(rand);
+    }
+
+    /// <summary>What is no whole plated block takes no covering, and a wall without any is drawn as it always was.</summary>
+    void Bare(Random rand)
+    {
+        var s = new Structure(_cat);
+        s.Set(Int3.Zero, Building.Make(s, _cat.Type("generator-t1")));
+        bool device = s.SetLining(Int3.Zero, Dir.PosZ, new Lining(LiningKind.Heavy)), nothing = s.SetLining(new Int3(40, 0, 0), Dir.PosZ, new Lining(LiningKind.Heavy));
+        Check(!device && !nothing && !s.AnyLined, $"a device and an empty cell take no covering (device {device}, empty {nothing})");
+        var (a, _) = Room(rand);
+        foreach (var (p, _) in a.Blocks().ToList()) foreach (Dir d in Dirs.All) a.SetLining(p, d, default);
+        Structure b = Blueprint.Load(Blueprint.Save(a), _cat, out _);
+        int unlike = a.Chunks.Keys.Count(c => !Same(ChunkMesher.Build(a, c, colliders: false), ChunkMesher.Build(b, c, colliders: false)));
+        Check(unlike == 0 && !Blueprint.Save(a).Contains("lined="), $"a wall bared again is drawn and saved as one never covered ({unlike} chunks unlike)");
+    }
+
+    static float Roll(Random r) => r.NextSingle() - 0.5f;
+    static Vector3 Mid(Int3 c) => new(c.X, c.Y, c.Z);
+
+    /// <summary>A room of random size, pillars in it and holes and windows in its walls, lying across chunks, its walls covered; and the cells of air in it.</summary>
+    (Structure, List<Int3>) Room(Random rand)
+    {
+        var s = new Structure(_cat);
+        var low = new Int3(rand.Next(-20, 20), rand.Next(-20, 20), rand.Next(-20, 20));
+        var size = new Int3(rand.Next(3, 9), rand.Next(2, 6), rand.Next(3, 9));
+        string[] plates = { "iron-plated", "hardened-plated", "combat-plated", "concrete-plated" };
+        uint[] coats = { 0xd8d3c6, 0x3f6f86, 0x8a4a3a };
+        bool Inside(Int3 p) => p.X > low.X && p.Y > low.Y && p.Z > low.Z && p.X <= low.X + size.X && p.Y <= low.Y + size.Y && p.Z <= low.Z + size.Z;
+        var air = new List<Int3>();
+        for (int x = low.X - 1; x <= low.X + size.X + 2; x++)
+            for (int y = low.Y - 1; y <= low.Y + size.Y + 2; y++)
+                for (int z = low.Z - 1; z <= low.Z + size.Z + 2; z++)
+                {
+                    var p = new Int3(x, y, z);
+                    if (Inside(p) && rand.Next(9) > 0) { air.Add(p); continue; }
+                    int roll = rand.Next(30);
+                    if (roll == 0 && !Inside(p)) continue; // a hole
+                    s.Set(p, Building.Make(s, _cat.Type(roll == 1 ? "glass-plated" : plates[rand.Next(plates.Length)])));
+                    Paint coat = Paint.Solid(coats[rand.Next(coats.Length)]);
+                    foreach (Dir d in Dirs.All) Building.PaintFace(s, p, d, coat);
+                }
+        var kinds = Dirs.All.Select(_ => new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4))).ToArray();
+        foreach (Int3 p in air)
+            foreach (Dir d in Dirs.All)
+                if (rand.Next(12) > 0) s.SetLining(p + d.Vec(), (Dir)((int)d ^ 1), kinds[(int)d]);
+        return (s, air);
+    }
+
+    readonly record struct Tri(Vector3 A, Vector3 B, Vector3 C, Vector3 Out, (Color, Vector2) Look);
+
+    static IEnumerable<Tri> Tris(MeshBuffers m)
+    {
+        for (int i = 0; i < m.Indices.Count; i += 3)
+        {
+            Vector3 a = m.Vertices[m.Indices[i]], b = m.Vertices[m.Indices[i + 1]], c = m.Vertices[m.Indices[i + 2]], n = (c - a).Cross(b - a);
+            if (n.LengthSquared() < 1e-14f) continue;
+            yield return new Tri(a, b, c, n.Normalized(), (m.Colors[m.Indices[i]], m.UV2s[m.Indices[i]])); // (the engine shows a face from where its corners run clockwise)
+        }
+    }
+
+    static ((int Tri, float Far) Near, (int Tri, float Far) Second) Nearest(List<Tri> tris, Vector3 from, Vector3 way)
+    {
+        (int, float) near = (-1, float.MaxValue), second = (-1, float.MaxValue);
+        for (int i = 0; i < tris.Count; i++)
+        {
+            Tri t = tris[i];
+            float along = way.Dot(t.Out);
+            if (MathF.Abs(along) < 1e-6f) continue;
+            float far = (t.A - from).Dot(t.Out) / along;
+            if (far <= 1e-4f || far >= second.Item2) continue;
+            Vector3 at = from + way * far;
+            if ((at - t.A).Dot(t.Out.Cross(t.B - t.A)) > 1e-5f || (at - t.B).Dot(t.Out.Cross(t.C - t.B)) > 1e-5f || (at - t.C).Dot(t.Out.Cross(t.A - t.C)) > 1e-5f) continue;
+            if (far < near.Item2) (second, near) = (near, (i, far));
+            else second = (i, far);
+        }
+        return (near, second);
+    }
+
+    static bool Same(ChunkMeshData a, ChunkMeshData b) =>
+        a != null && a.Opaque.Vertices.SequenceEqual(b.Opaque.Vertices) && a.Opaque.Colors.SequenceEqual(b.Opaque.Colors) && a.Opaque.UV2s.SequenceEqual(b.Opaque.UV2s) && a.Opaque.Indices.SequenceEqual(b.Opaque.Indices);
+}

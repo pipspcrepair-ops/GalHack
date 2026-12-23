@@ -63,10 +63,10 @@ public enum WindowFrame : byte { Rounded, Slim, Splayed }
 /// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
 /// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null)
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null, Linings Lined = default)
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
-    public BlockRecord Settings => new(Light: Light, Shield: Shield);
+    public BlockRecord Settings => new(Light: Light, Shield: Shield, Lined: Lined);
 }
 
 /// <summary>
@@ -662,10 +662,12 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
+        if (!record.Lined.None && !(t.IsArmor && Catalogue.Shapes[b.Shape].IsCube)) record = record with { Lined = default };
         BlockRecord was = RecordAt(anchor);
+        _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
-        if (record.Light != was.Light || record.Shield != was.Shield) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
+        if (record.Light != was.Light || record.Shield != was.Shield || record.Lined != was.Lined) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
 
