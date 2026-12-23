@@ -32,7 +32,7 @@ public partial class BonesTest : Node
     int _round;
     Wanted _town, _swarm;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = new();
+    readonly System.Random _rng = Rolls.Of(nameof(BonesTest));
     Game.Game _game;
     Driver _drive;
     /// <summary>Bad poses of all looked at, interpolated multimeshes of all looked at, and the first few told.</summary>

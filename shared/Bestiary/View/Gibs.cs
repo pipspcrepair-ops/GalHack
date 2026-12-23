@@ -49,10 +49,11 @@ public partial class Gibs : Node3D
     public void Burst(Species s, RigLayout layout, IReadOnlyList<Transform3D> pose, Vector3 from, float force)
     {
         Material material = s.Figure != null ? CreatureMaterials.Clothed : CreatureMaterials.For(s);
-        var rng = new Rng((ulong)(Time.GetTicksUsec() + (ulong)s.Seed));
         Vector3 middle = Vector3.Zero;
         for (int i = 0; i < pose.Count; i++) middle += pose[i].Origin;
         middle /= Math.Max(1, pose.Count);
+        // What burst and where, to the centimetre: no two alike, and the same one again in a replay.
+        var rng = new Rng(Hash.Of(s.Seed, (long)MathF.Round(middle.X * 100f), (long)MathF.Round(middle.Y * 100f), (long)MathF.Round(middle.Z * 100f)));
         for (int i = 0; i < layout.Pieces.Count && i < pose.Count; i++)
         {
             Piece piece = layout.Pieces[i];

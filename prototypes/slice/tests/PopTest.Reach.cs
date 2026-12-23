@@ -68,7 +68,7 @@ public partial class PopTest
     void Bands(string setting)
     {
         // The mean over many plants of each (their own reaches differ), four in ten of them of small growth's thinning share.
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Bands));
         var spots = Enumerable.Range(0, 300).Select(_ => (X: rng.NextSingle() * 10000f, Z: rng.NextSingle() * 10000f)).ToList();
         float Mean(Func<bool, float, float, float> of) => spots.Average(p => 0.6f * of(false, p.X, p.Z) + 0.4f * of(true, p.X, p.Z));
         float worstLarge = 0f, worstSmall = 0f, atLarge = 0f, atSmall = 0f, largeTo = 0f, smallTo = 0f;

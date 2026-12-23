@@ -165,7 +165,7 @@ public partial class HorizonTest : Node
     /// <summary>A fresh spot on land with open sea one way: never the same two runs.</summary>
     static (Vector2 Spot, Vector2 Way) CoastSpot(WorldMap map)
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(CoastSpot));
         float Height(double x, double z) => map.Sample(map.Elevation, Mathx.WrapX(x, map.WidthMeters), Mathx.Wrap(z, map.HeightMeters));
         for (int tries = 0; tries < 20000; tries++)
         {

@@ -511,7 +511,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         bool tooHeavy = !Stats.CanLiftOff && Zone.Gravity > 0f;
         // Attached by its gear, or resting on its hull: nothing floats. A craft riding working hover
         // plates never sets down on its hull: they hold it off whatever it touches.
-        Body deckUnder = PhysicsWorld.CanHost(body.Underfoot, body) ? body.Underfoot : null;
+        Body deckUnder = world.CanHost(body.Underfoot, body) ? body.Underfoot : null;
         if (body.OnFloor || deckUnder != null) _rest = (deckUnder, deckUnder?.ToLocal(body.Position) ?? body.Position);
         else if (_rest is var (on, at) && Vector3.DistanceSquared(on?.ToParent(at) ?? at, body.Position) > LandingGear.Touch * LandingGear.Touch) _rest = null;
         bool onGround = Gear is { Attached: true } || _rest != null && (Hover == null || tooHeavy);

@@ -19,7 +19,7 @@ public partial class PoiTest
     /// </summary>
     void DecayPass()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(DecayPass));
         string first = "";
         void Note(string s) { if (first.Length == 0) first = " (first: " + s + ")"; }
         int piles = 0, lumps = 0, outside = 0, unheld = 0, bars = 0, loose = 0, waterBlocks = 0, wet = 0, badWater = 0;

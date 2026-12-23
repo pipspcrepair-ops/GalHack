@@ -102,48 +102,56 @@ public static partial class Looks
     }
 
     /// <summary>
-    /// T3, the larger mining laser (owner, 13 Dec, of the salvage laser's look: "have the scavenger laser look as an alter to the mining
-    /// laser"): a housing filling the back half (its mount face), then the salvage laser's working end, as many times the gun's as the
-    /// laser is wide. In its sides: the lit crystal the beam is made in, the cells that fire it, what cools it.
+    /// T3, the larger mining laser, the salvage laser grown to its size (owner, 13 Dec: "have the scavenger laser look as an alter to the mining
+    /// laser"; 23 Dec, of the two side by side: "The salvage lasers looks way cooler"): a mount plate, a slim body short of two blocks,
+    /// then long twin prongs with nothing round them, the beam between. In its sides: the lit crystal the beam is made in, the cells that fire it, what cools it.
     /// </summary>
     static void LaserSalvage(Sheet s, float W, float H, float D)
     {
-        Housing(s, W, H, D / 2, (int)MathF.Round(W)); s.Warn(W - 0.12f, H - 0.4f, 0.5f);
+        const float k = 1.9f, c = 1.5f, front = 1.9f; // times the salvage laser's own size; its middle; where its prongs start
         s.Face("+z", "twin prongs, the emitter between");
 
-        // Left: the crystal between its flash lamps.
-        Sheet.Rec bay = s.On("-x", "its crystal between flash lamps").Cut(0.4f, 0.5f, 2.15f, 2.5f, 0.36f, DP);
-        foreach (float v in new[] { 0.86f, 2.14f }) bay.Rod(true, v, 0.2f, 0.11f, 0.5f, 2f, LT).Rod(true, v, 0.2f, 0.17f, 0.4f, 0.6f, DK).Rod(true, v, 0.2f, 0.17f, 1.94f, 2.15f, DK);
-        foreach (float u in new[] { 0.4f, 1.89f }) bay.Pad(u, 1.18f, u + 0.26f, 1.82f, 0.3f, MID);
-        s.Moving = PartMotion.Pulse(3f);
-        bay.Gem(VIO, true, Enumerable.Range(0, 6).SelectMany(i => new[] { 0.66f, 1.89f }.Select(u => (u, 1.5f + 0.2f * MathF.Cos(MathF.Tau * i / 6), 0.22f + 0.13f * MathF.Sin(MathF.Tau * i / 6)))).ToArray());
-        s.Moving = null;
-
-        // Right: three cells that fire it, under its mode lights.
-        Sheet.Rec cells = s.On("+x", "the cells that fire it").Cut(0.35f, 0.5f, 2.1f, 1.65f, 0.34f);
-        foreach (float u in new[] { 0.68f, 1.25f, 1.82f }) cells.Rod(false, u, 0.26f, 0.22f, 0.6f, 1.45f).Rod(false, u, 0.26f, 0.235f, 0.78f, 0.86f, COPPER).Rod(false, u, 0.26f, 0.235f, 1.18f, 1.26f, COPPER).Rod(false, u, 0.26f, 0.08f, 1.45f, 1.58f, LT);
-        cells.Pad(0.6f, 1.5f, 1.9f, 1.58f, 0.12f, COPPER);
-
-        // Back: three feeds meeting at a hub.
-        Sheet.Rec feeds = s.On("-z", "three feeds to one hub").Hole(1.5f, 1.5f, 1.2f, 0.36f, HB, 40).Spokes(1.5f, 1.5f, 0.2f, 0.8f, 3, 0.24f, 0.24f, 0.16f, MathF.PI / 2, MID).Disc(1.5f, 1.5f, 0.36f, 0.24f).Disc(1.5f, 1.5f, 0.15f, 0.3f, LT, 6);
+        // Its mount: a plate over the whole back, a flange on it. In the back, three feeds meeting at a hub.
+        s.Coat = true; s.Box(0, 0, 0, W, H, 0.3f, HOUSE); s.Coat = false;
+        Sheet.Rec feeds = s.On("-z", "three feeds to one hub").At(0, 0, 1, 0.7f).Hole(1.5f, 1.5f, 1.2f, 0.36f, HB, 40).Spokes(1.5f, 1.5f, 0.2f, 0.8f, 3, 0.24f, 0.24f, 0.16f, MathF.PI / 2, MID).Disc(1.5f, 1.5f, 0.36f, 0.24f).Disc(1.5f, 1.5f, 0.15f, 0.3f, LT, 6);
         for (int i = 0; i < 3; i++)
         {
             float a = MathF.PI / 2 + MathF.Tau * i / 3, u = 1.5f + 0.78f * MathF.Cos(a), v = 1.5f + 0.78f * MathF.Sin(a);
             feeds.Disc(u, v, 0.34f, 0.2f).Ring(u, v, 0.14f, 0.26f, 0.32f, LT);
         }
+        s.Box(0.35f, 0.35f, 0.3f, 2.65f, 2.65f, 0.5f, DP);
 
-        // Top: a radiator, its fins lengthwise between two headers.
-        Sheet.Rec fins = s.On("+y", "a radiator, its two headers").Cut(0.35f, 0.3f, 2.65f, 2.1f, 0.3f);
-        for (int i = 0; i < 11; i++) fins.Pad(0.46f + i * 0.2f, 0.62f, 0.54f + i * 0.2f, 1.78f, 0.26f, MID);
-        foreach (float v in new[] { 0.46f, 1.94f }) fins.Rod(true, v, 0.18f, 0.13f, 0.35f, 2.65f, LT);
-
-        // Bottom: four mounts and the plug between them.
-        Sheet.Side foot = s.On("-y", "four mounts round a plug");
+        // Its body, its lit strip along the top. No plate under it (owner, 23 Dec: "why is there a slab of of metal at the based of the laser???",
+        // "I still see part of a shelf under the laser"): four mounts and the plug between them, let into its own underside.
+        s.Coat = true; s.Box(c - 0.42f * k, 0.72f, 0.5f, c + 0.42f * k, 2.28f, front, HOUSE); s.Coat = false;
+        Sheet.Side foot = s.On("-y", "four mounts round a plug").At(0.108f, 0.125f, 0.46f);
         foreach (float u in new[] { 0.55f, 2.45f }) foreach (float v in new[] { 0.5f, 2f }) foot.Hole(u, v, 0.32f, 0.16f).Disc(u, v, 0.22f, 0.08f, MID).Disc(u, v, 0.09f, 0.13f, LT, 6);
         Sheet.Rec plug = foot.Hole(1.5f, 1.25f, 0.46f, 0.2f).Ring(1.5f, 1.25f, 0.32f, 0.4f, 0.17f, MID);
         for (int i = 0; i < 6; i++) plug.Disc(1.5f + 0.19f * MathF.Cos(MathF.Tau * i / 6), 1.25f + 0.19f * MathF.Sin(MathF.Tau * i / 6), 0.055f, 0.12f, COPPER);
 
-        SalvageEnd(s, W, W / 2, H / 2, D / 2, D);
+        s.Tier(3, 1.56f, "+x"); s.Warn(1.56f, 0.78f, 0.32f);
+        ModeLights(s, "+x", 0.9f, 1.2f);
+        s.Rect("+y", 0.14f, 0.12f, 0.26f, 1.28f, VIO, true);
+
+        // Left: the crystal between its flash lamps.
+        Sheet.Rec bay = s.On("-x", "its crystal between flash lamps").At(-0.09f, -0.15f, 0.62f).Cut(0.4f, 0.5f, 2.15f, 2.5f, 0.36f, DP);
+        foreach (float v in new[] { 0.86f, 2.14f }) bay.Rod(true, v, 0.2f, 0.11f, 0.5f, 2f, LT).Rod(true, v, 0.2f, 0.17f, 0.4f, 0.6f, DK).Rod(true, v, 0.2f, 0.17f, 1.94f, 2.15f, DK);
+        foreach (float u in new[] { 0.4f, 1.89f }) bay.Pad(u, 1.18f, u + 0.26f, 1.82f, 0.3f, MID);
+        s.Moving = PartMotion.Pulse(3f);
+        bay.Gem(VIO, true, Enumerable.Range(0, 6).SelectMany(i => new[] { 0.66f, 1.89f }.Select(u => (u, 1.5f + 0.2f * MathF.Cos(MathF.Tau * i / 6), 0.2f + 0.13f * MathF.Sin(MathF.Tau * i / 6)))).ToArray());
+        s.Moving = null;
+
+        // Right: three cells that fire it, under its mode lights.
+        Sheet.Rec cells = s.On("+x", "the cells that fire it").At(0.03f, -0.1f, 0.55f).Cut(0.35f, 0.5f, 2.1f, 1.65f, 0.34f);
+        foreach (float u in new[] { 0.68f, 1.25f, 1.82f }) cells.Rod(false, u, 0.26f, 0.22f, 0.6f, 1.45f).Rod(false, u, 0.26f, 0.235f, 0.78f, 0.86f, COPPER).Rod(false, u, 0.26f, 0.235f, 1.18f, 1.26f, COPPER).Rod(false, u, 0.26f, 0.08f, 1.45f, 1.58f, LT);
+        cells.Pad(0.6f, 1.5f, 1.9f, 1.58f, 0.12f, COPPER);
+
+        // Top: beside its strip, a radiator, its fins lengthwise between two headers.
+        Sheet.Rec fins = s.On("+y", "a radiator, its two headers").At(0.185f, 0.1f, 0.5f).Cut(0.35f, 0.3f, 2.65f, 2.1f, 0.3f);
+        for (int i = 0; i < 11; i++) fins.Pad(0.46f + i * 0.2f, 0.62f, 0.54f + i * 0.2f, 1.78f, 0.26f, MID);
+        foreach (float v in new[] { 0.46f, 1.94f }) fins.Rod(true, v, 0.18f, 0.13f, 0.35f, 2.65f, LT);
+
+        SalvageEnd(s, k, c, c, front, D);
     }
 
     /// <summary>

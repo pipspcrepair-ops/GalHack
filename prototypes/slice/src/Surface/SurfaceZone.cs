@@ -215,7 +215,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>
     /// A holder of this world gone for good, by its ID (ARCHITECTURE.md 4c): a structure taken out of the world (<see cref="Remove(Vessel)"/>),
     /// a container emptied and taken away or a body gone (<see cref="Slice.Items.Lootables.Removed"/>), a device taken down
-    /// (<see cref="TakeDown"/>). The ledger hears it; nothing else takes a record for gone.
+    /// (<see cref="TakeDown"/>), a hover bike picked up. The ledger hears it; nothing else takes a record for gone.
     /// </summary>
     public event System.Action<ulong> HolderGone;
 
@@ -225,6 +225,8 @@ public partial class SurfaceZone : Node3D
         if (!Devices.Remove(d)) return;
         HolderGone?.Invoke(d.Id);
     }
+
+    internal void Gone(Slice.Vehicles.HoverBike bike) => HolderGone?.Invoke(bike.Id);
 
     /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
     public GameSettings Settings;
@@ -517,6 +519,7 @@ public partial class SurfaceZone : Node3D
         // Each weapon its people and machines may carry, made ready to hang on them: 7 to 8 ms each, a step each, the first world only.
         foreach (GalHack.Arms.WeaponDef def in Data?.Arms?.All ?? Array.Empty<GalHack.Arms.WeaponDef>())
             if (Slice.Arms.GunModel.ReadyToHang(def)) yield return "arms";
+        foreach (string part in Game.Worlds.PutBackIn(this)) yield return part; // last: its ground and its places are made
     }
 
     IEnumerator<string> _arriving;
@@ -1045,14 +1048,15 @@ public partial class SurfaceZone : Node3D
             if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
             if (!Held.Contains(b))
             {
-                float over = at.Y - Grounds.Top(at.X, at.Z), fall = MathF.Max(0f, -b.Velocity.Y);
-                if (craft == null ? over > 3f : over > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // still in the air (it may yet come down on ground that collides), or its thrusters hold it up
+                System.Numerics.Vector3 under = b.CenterOfMassPosition, going = b.PointVelocity(under);
+                float fall = MathF.Max(0f, -going.Y);
+                if (craft == null ? b.Asleep : at.Y - Grounds.Top(at.X, at.Z) > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // it lies still as it is, or its thrusters hold it up
                 float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
-                if (craft != null && dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
-                if (craft != null && fall > Physics.Rules.Contacts.SafeSpeed)
+                if (dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
+                if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
                     // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
-                    System.Numerics.Vector3 under = b.CenterOfMassPosition;
+                    if (free != null) (b.Velocity, b.AngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
                     GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.Position + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
                     continue;

@@ -93,7 +93,7 @@ public partial class RespawnTest
         Bill items = _game.Worlds.Holders().First(h => h.Id == record).Items;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
-        Vessel back = _game.Worlds.PutBack(world, record, kept, items);
+        Vessel back = Slice.Worlds.WorldManager.PutBack(world, record, kept, items);
         foreach (int x in Ticks(10)) yield return x;
         string putBack = back == null ? "not put back" : Unlike(back.Structure, lights);
         Check(back != null && putBack == null,

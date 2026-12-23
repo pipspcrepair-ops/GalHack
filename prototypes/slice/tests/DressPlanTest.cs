@@ -34,13 +34,10 @@ public partial class DressPlanTest : Node
     /// <summary>Places of any family dressed besides the settled ones.</summary>
     const int Others = 6;
 
-    static readonly ulong RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
-
     public override void _Ready()
     {
         Backstop.Limit(6);
         var clock = Stopwatch.StartNew();
-        GD.Print($"(run seed {RunSeed}: --seed={RunSeed} rolls these places again)");
         try { Run(); }
         catch (Exception e) { Check(false, $"the test threw: {e}"); }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
@@ -50,7 +47,7 @@ public partial class DressPlanTest : Node
     void Run()
     {
         PoiLibrary lib = WorldChoice.Library;
-        Random rng = Rolls.From(RunSeed);
+        Random rng = Rolls.From(Rolls.Seed);
         var settled = lib.Laid.Where(f => f.Tags.Contains("settlement") || f.Tags.Contains("civilian")).ToList();
         var any = lib.Laid.Where(f => !settled.Contains(f)).ToList();
         var places = settled.Select(f => (Family: f, State: PoiState.Active)).ToList();
