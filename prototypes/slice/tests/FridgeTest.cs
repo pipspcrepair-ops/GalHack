@@ -144,19 +144,27 @@ public partial class FridgeTest : FocusScene
         bool even = stores.All(s => Math.Abs(s.Store.SpentOf(Meat) - (s.Cold ? ran * coldShare : ran)) < 0.02 && s.Store.Count(Meat) == Ten);
         Check(even && v.Powered, $"on a {on}, meat ages by its shelf life ({shelf:F0} s) wherever it is kept, and at {coldShare} of that in the two fridges while the structure is powered: {ran:F3} of a shelf life run, {Ages()}");
 
-        // Food loses nourishment as it ages (DESIGN.md 8): one meat from the pack, eaten hungry, gives what its age has left of its value.
+        // Food feeds its full value until it rots (owner, 23 Dec: "keep food nutrion values flat"): meat from the pack, eaten hungry at 100, 50 and 1 freshness.
         {
             var vit = A.Suit.Vitals;
-            double max = A.Suit.Sim.Data.Vitals.Food.Max, value = _game.Zone.Data.Consumables[Meat].Food, age = A.Pack.Storage.SpentOf(Meat);
-            vit.Food = max * 0.2;
-            double hungry = vit.Food;
-            A.Pack.Grid.Reconcile();
-            int meat = A.Pack.Grid.Slots.FindIndex(sl => sl.Item == Meat);
-            bool ate = _game.Consume(meat);
-            double got = vit.Food - hungry, want = value * (1 - age) * max;
-            Check(ate && age > 0.3 && Math.Abs(got - want) < 0.01 * max,
-                $"on a {on}, meat eaten at {age:F3} of its shelf life nourishes by what it has left: {got:F2} of its fresh {value * max:F2} (want {want:F2})");
-            A.Pack.Storage.Add(Meat, 1, age); // (put back, as old)
+            double max = A.Suit.Sim.Data.Vitals.Food.Max, value = _game.Zone.Data.Consumables[Meat].Food * max, age = A.Pack.Storage.SpentOf(Meat);
+            int held = A.Pack.Storage.Count(Meat);
+            var told = new List<string>();
+            bool flat = age > 0.3;
+            foreach (int fresh in new[] { 100, 50, 1 })
+            {
+                A.Pack.Storage.Remove(Meat, held);
+                A.Pack.Storage.Add(Meat, 1, 1 - fresh / 100.0);
+                double hungry = vit.Food = max * 0.2;
+                A.Pack.Grid.Reconcile();
+                int shown = Slots.Freshness(_game.Zone.Data.Items.Item(Meat), A.Pack.Storage);
+                bool ate = _game.Consume(A.Pack.Grid.Slots.FindIndex(sl => sl.Item == Meat));
+                double got = vit.Food - hungry;
+                flat &= ate && shown == fresh && Math.Abs(got - value) < 0.01 * max;
+                told.Add($"at {shown} it gives {got:F1}");
+            }
+            Check(flat, $"on a {on}, meat feeds the same however fresh it is, its full {value:F0}: {string.Join(", ", told)}");
+            A.Pack.Storage.Add(Meat, held, age); // (put back, as old)
             A.Pack.Grid.Reconcile();
         }
 
@@ -248,7 +256,7 @@ public partial class FridgeTest : FocusScene
         foreach (int x in Pass(paste * 0.5, paste / 12)) yield return x;
         double ran = _game.Clock - start;
         bool aged = Math.Abs(pack.SpentOf(Three[0]) - ran / paste) < 0.02 && Math.Abs(pack.SpentOf(Three[1]) - ran / meal) < 0.02 && pack.SpentOf(Three[2]) == 0;
-        // Each eaten hungry: its nourishment by its freshness.
+        // Each eaten hungry: its full value, whatever its freshness.
         var fed = new List<double>();
         var told = new List<string>();
         bool right = true;
@@ -259,12 +267,12 @@ public partial class FridgeTest : FocusScene
             A.Pack.Grid.Reconcile();
             bool ate = _game.Consume(A.Pack.Grid.Slots.FindIndex(s => s.Item == id));
             double got = A.Suit.Vitals.Food - hungry;
-            right &= ate && Math.Abs(got - worth * fresh) < 0.01 * max;
+            right &= ate && Math.Abs(got - worth) < 0.01 * max;
             fed.Add(worth);
             told.Add($"{id} at {fresh * 100:F0} of 100 gives {got:F1} of its {worth:F0}");
         }
         Check(right && pack.SpentOf(Three[0]) > 0.4 && fed[0] < fed[1] && fed[1] < fed[2],
-            $"each replicator food nourishes by its freshness, the paste least and the long-haul ration most: {string.Join(", ", told)}");
+            $"each replicator food feeds its full value at any freshness, the paste least and the long-haul ration most: {string.Join(", ", told)}");
         string half = Now();
         foreach (int x in Pass(paste * 0.55, paste / 12)) yield return x;
         bool first = pack.Count(Three[0]) == 0 && pack.Count(Into) == 2 && pack.Count(Three[1]) == 2 && pack.Count(Three[2]) == 2;

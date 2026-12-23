@@ -19,7 +19,7 @@ public enum Lane
 public sealed class Job
 {
     public ItemDef Item { get; }
-    public Recipe Recipe => Item.Recipe;
+    public Recipe Recipe => Item.Ordered;
     public Lane Lane { get; }
     /// <summary>Sub-parts: the order this part is for.</summary>
     public Job Feeds { get; }
@@ -149,8 +149,8 @@ public sealed class Constructor
         _rulesSeen = rules.Version;
     }
 
-    /// <summary>True if this constructor knows how to make the item.</summary>
-    public bool Knows(ItemDef item) => item.Recipe != null && item.Recipe.Tier <= Def.Tier;
+    /// <summary>True if this constructor knows how to make the item, when it is ordered.</summary>
+    public bool Knows(ItemDef item) => item.Ordered != null && item.Ordered.Tier <= Def.Tier;
 
     /// <summary>
     /// Why the tech tree keeps an item from being made here, or null if it doesn't (set by whoever
@@ -158,8 +158,8 @@ public sealed class Constructor
     /// </summary>
     public Func<ItemDef, string> Lock;
 
-    /// <summary>Can this constructor make the item now: it knows the recipe, and nothing locks it?</summary>
-    public bool CanMake(ItemDef item) => Knows(item) && (Rules.Creative || Lock?.Invoke(item) == null);
+    /// <summary>Can this constructor make the item by itself, as a part of something ordered: it knows the recipe, nothing locks it, and it isn't one made on order alone?</summary>
+    public bool CanMake(ItemDef item) => item.Recipe != null && Knows(item) && (Rules.Creative || Lock?.Invoke(item) == null);
 
     /// <summary>Seconds one run takes here.</summary>
     public double RunSeconds(Recipe r) => r.Seconds / Def.Speed;
@@ -174,11 +174,11 @@ public sealed class Constructor
     {
         if (count <= 0) return new(OrderStatus.BadCount, null, "nothing to make");
         if (!Items.TryGet(itemId, out ItemDef item)) return new(OrderStatus.UnknownItem, null, $"unknown item '{itemId}'");
-        if (item.Recipe == null) return new(OrderStatus.NoRecipe, null, $"{item.Name} can't be made: it must be found");
+        if (item.Ordered == null) return new(OrderStatus.NoRecipe, null, $"{item.Name} can't be made: it must be found");
         if (!Knows(item))
-            return new(OrderStatus.NeedsHigherTier, null, $"{item.Name} needs a {Items.Machines.TierName(item.Recipe.Tier)} constructor");
+            return new(OrderStatus.NeedsHigherTier, null, $"{item.Name} needs a {Items.Machines.TierName(item.Ordered.Tier)} constructor");
 
-        var order = new Job(item, item.Recipe.RunsFor(count), Lane.Order);
+        var order = new Job(item, item.Ordered.RunsFor(count), Lane.Order);
         PlanOrder(order, order.Runs);
         _orders.Add(order);
         _playerVersion++;
@@ -264,7 +264,7 @@ public sealed class Constructor
     List<Job> PlanTree(ItemDef top, int runs, Ledger ledger, Func<string, int> have, Lane lane, Job feeds, string restocking, Bill missing)
     {
         var wanted = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var (input, per) in top.Recipe.Inputs) wanted[input.Id] = wanted.GetValueOrDefault(input.Id) + (long)per * runs;
+        foreach (var (input, per) in top.Ordered.Inputs) wanted[input.Id] = wanted.GetValueOrDefault(input.Id) + (long)per * runs;
 
         var lines = new List<Job>();
         IReadOnlyList<ItemDef> order = Items.Graph.BuildOrder;

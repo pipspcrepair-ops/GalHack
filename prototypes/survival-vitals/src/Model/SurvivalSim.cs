@@ -165,8 +165,8 @@ public sealed class SurvivalSim
 
     // ---- Eating --------------------------------------------------------------------------
 
-    /// <summary>Fed to full at a replicator (the world's), from the organics given (the pack's).</summary>
-    public Outcome Feed(Replicator replicator, IOrganics organics) => replicator.FeedToFull(Player.Vitals, organics, Rules.Food.Max);
+    /// <summary>Fed to full at a replicator (the world's), from the biomass in the larder given (the pack).</summary>
+    public Outcome Feed(Replicator replicator, ILarder larder) => replicator.FeedToFull(Player.Vitals, larder, Rules.Food.Max);
 
     // ---- Determinism ---------------------------------------------------------------------
 

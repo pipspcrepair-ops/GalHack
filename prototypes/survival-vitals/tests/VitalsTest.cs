@@ -288,11 +288,13 @@ public partial class VitalsTest : Node
 
     // ---- Replicators and food ------------------------------------------------------------
 
-    /// <summary>A store of organics, kg, standing in for the game's pack.</summary>
-    sealed class Larder : IOrganics
+    /// <summary>A store of biomass, standing in for the game's pack.</summary>
+    sealed class Larder : ILarder
     {
-        public double Kg { get; set; }
-        public void Take(double kg) => Kg = Math.Max(0, Kg - kg);
+        public int Biomass { get; set; }
+        public int Count(string item) => item == Replicator.Biomass ? Biomass : 0;
+        public void Take(string item, int count) => Biomass -= item == Replicator.Biomass && count <= Biomass ? count : throw new InvalidOperationException($"{count} {item} taken of {Biomass} biomass");
+        public string Name(string item) => item;
     }
 
     /// <summary>A replicator's energy, standing in for the fuel in the game's device.</summary>
@@ -313,36 +315,36 @@ public partial class VitalsTest : Node
         var larder = new Larder();
         Vitals v = sim.Player.Vitals;
 
-        (double organics, double energy) Feed(double hunger)
+        (int biomass, double energy) Feed(double hunger)
         {
             v.Food = max - hunger;
-            larder.Kg = 100;
+            larder.Biomass = 200;
             double fuel = t1.Energy.Available;
             sim.Feed(t1, larder);
-            return (100 - larder.Kg, fuel - t1.Energy.Available);
+            return (200 - larder.Biomass, fuel - t1.Energy.Available);
         }
         var small = Feed(100);
         bool full = v.Food == max;
         var big = Feed(300);
-        Check(full && v.Food == max && Math.Abs(big.organics - 3 * small.organics) < 1e-9 && Math.Abs(big.energy - 3 * small.energy) < 1e-9,
-            $"feeding to full costs in proportion to hunger: 100 food = {small.organics:F1} kg + {small.energy:F0} energy, 300 = {big.organics:F1} kg + {big.energy:F0}");
+        Check(full && v.Food == max && small.biomass > 0 && big.biomass == 3 * small.biomass && Math.Abs(big.energy - 3 * small.energy) < 1e-9,
+            $"feeding to full costs in proportion to hunger: 100 food = {small.biomass} biomass + {small.energy:F0} energy, 300 = {big.biomass} biomass + {big.energy:F0}");
 
         var quotes = d.Food.Replicators.OrderBy(t => t.Tier).Select(t => (t, q: new Replicator { Tier = t }.Quote(300))).ToList();
-        bool better = quotes.Zip(quotes.Skip(1), (a, b) => b.q.Organics < a.q.Organics && b.q.Energy < a.q.Energy).All(x => x);
+        bool better = quotes.Zip(quotes.Skip(1), (a, b) => b.q.Biomass < a.q.Biomass && b.q.Energy < a.q.Energy).All(x => x);
         Check(better, "higher tiers are more efficient: 300 food costs " +
-            string.Join(", ", quotes.Select(x => $"T{x.t.Tier} {x.q.Organics:F2} kg / {x.q.Energy:F0} energy")));
+            string.Join(", ", quotes.Select(x => $"T{x.t.Tier} {x.q.Biomass:F1} biomass / {x.q.Energy:F0} energy")));
 
         v.Food = max - 300;
-        larder.Kg = 2;
+        larder.Biomass = 4;
         sim.Feed(t1, larder);
-        double expected = max - 300 + 2 * t1.Tier.NourishmentPerOrganic;
-        Check(Math.Abs(v.Food - expected) < 1e-9 && larder.Kg == 0, $"short of organics it feeds as far as they go ({v.Food:F0} of {max:F0})");
+        double expected = max - 300 + 4 * t1.Tier.NourishmentPerBiomass;
+        Check(Math.Abs(v.Food - expected) < 1e-9 && larder.Biomass == 0, $"short of biomass it feeds as far as they go ({v.Food:F0} of {max:F0})");
 
         Replicator dry = Portable(d, 0);
         v.Food = max - 300;
-        larder.Kg = 50;
+        larder.Biomass = 100;
         Outcome none = sim.Feed(dry, larder);
-        Check(!none.Ok && v.Food == max - 300 && larder.Kg == 50, $"with no fuel it feeds nothing and takes nothing: \"{none.Message}\"");
+        Check(!none.Ok && v.Food == max - 300 && larder.Biomass == 100, $"with no fuel it feeds nothing and takes nothing: \"{none.Message}\"");
     }
 
     // ---- Nothing lingers -----------------------------------------------------------------
@@ -474,7 +476,7 @@ public partial class VitalsTest : Node
                     break;
             }
         }
-        return trace.Append(sim.Digest()).Append(FormattableString.Invariant($" organics={larder.Kg:R} energy={t1.Energy.Available:R}")).ToString();
+        return trace.Append(sim.Digest()).Append(FormattableString.Invariant($" biomass={larder.Biomass} energy={t1.Energy.Available:R}")).ToString();
     }
 
     // ---- Tuning: the condensed early game ------------------------------------------------
@@ -494,7 +496,8 @@ public partial class VitalsTest : Node
         var larder = new Larder();
         const double step = 0.1;
         int feeds = 0;
-        double organicsUsed = 0, fuelUsed = 0, lost = 0;
+        int biomassUsed = 0;
+        double fuelUsed = 0, lost = 0;
         var minute = new (double seconds, Pace pace, bool mining)[] { (24, Pace.Walk, false), (18, Pace.Run, false), (6, Pace.Sprint, false), (12, Pace.Idle, true) };
         for (int m = 0; m < 90; m++)
             foreach (var (seconds, pace, mining) in minute)
@@ -502,15 +505,15 @@ public partial class VitalsTest : Node
                 {
                     lost += sim.Tick(step, new Activity(pace, mining)).Damage;
                     if ((sim.Last.Warnings & Alert.Food) == 0) continue;
-                    larder.Kg = 100;
+                    larder.Biomass = 200;
                     double fuel = t1.Energy.Available;
                     sim.Feed(t1, larder);
-                    organicsUsed += 100 - larder.Kg;
+                    biomassUsed += 200 - larder.Biomass;
                     fuelUsed += fuel - t1.Energy.Available;
                     feeds++;
                 }
         Check(feeds <= 2 && lost == 0 && fuelUsed < fuel0 / 4,
-            $"90 min of mixed activity: fed {feeds} times ({organicsUsed:F1} kg organics; {fuelUsed:F0} energy, {fuelUsed / t1.Tier.EnergyPerFuelUnit:F1} units of fuel), never harmed");
+            $"90 min of mixed activity: fed {feeds} times ({biomassUsed} biomass; {fuelUsed:F0} energy, {fuelUsed / t1.Tier.EnergyPerFuelUnit:F1} units of fuel), never harmed");
     }
 
     void Finish()

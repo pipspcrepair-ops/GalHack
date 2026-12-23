@@ -151,7 +151,6 @@ public sealed class ItemCatalogue
                 Uses = DataJson.Str(e, "uses", ""),
                 DepositKind = DataJson.Str(e, "deposit", null),
                 FuelUnits = DataJson.Int(e, "fuel", 0),
-                Organic = DataJson.Bool(e, "organic", false),
                 Kit = DataJson.Str(e, "kit", "") switch
                 {
                     "" => DeviceKit.None,
@@ -183,7 +182,7 @@ public sealed class ItemCatalogue
         foreach (JsonElement e in root.GetProperty("recipes").EnumerateArray())
         {
             ItemDef output = Known(DataJson.Str(e, "make"), "recipe output");
-            if (output.Recipe != null) throw new InvalidDataException($"two recipes make '{output.Id}'");
+            if (output.Ordered != null) throw new InvalidDataException($"two recipes make '{output.Id}'");
             var inputs = new List<(ItemDef, int)>();
             foreach (JsonProperty p in e.GetProperty("from").EnumerateObject())
             {
@@ -202,6 +201,11 @@ public sealed class ItemCatalogue
                 Tier = DataJson.Int(e, "tier", 0),
             };
             if (recipe.Count <= 0 || recipe.Seconds <= 0) throw new InvalidDataException($"recipe for '{output.Id}': count and seconds must be positive");
+            if (DataJson.Bool(e, "onOrder", false))
+            {
+                output.OnOrder = recipe; // (outside the tree: only the player's own order runs it)
+                continue;
+            }
             output.Recipe = recipe;
             _recipes.Add(recipe);
         }
