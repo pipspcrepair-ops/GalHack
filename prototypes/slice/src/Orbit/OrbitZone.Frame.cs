@@ -38,6 +38,8 @@ public partial class OrbitZone
         return vacuum;
     }
 
+    public override double OutsideC(SurvivalVitals.Model.Pos p, double time, out double raw) => raw = Rules.Space.Vacuum.Temperature;
+
     /// <summary>Its system, seen from its body: its days are its system's on the galaxy clock.</summary>
     public override StarSystem Seen => Home.Seen;
 

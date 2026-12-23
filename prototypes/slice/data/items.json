@@ -30,12 +30,22 @@
       "uses": "Gathering ×2.5", "unlock": { "level": 7, "cost": 2, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "plasma-drill", "name": "Plasma drill", "short": "PLASMA", "category": "tool", "rarity": "rare", "mass": 5, "volume": 4, "stack": 1,
       "uses": "Gathering ×5 · wide beam", "unlock": { "level": 12, "cost": 3, "parent": "mining-drill", "tab": "tools" } },
-    // Food spoils (F36): "spoils" gives the s of play it keeps outside a working fridge ("after"; a fridge's "cold" slows it) and what a
-    // stack turns into when that is spent ("into", unit for unit). Raw meat keeps two 24-minute days, a trail ration thirty (designer's
-    // figures, 21 Dec, for the owner to set).
+    // Food spoils (F36): "spoils" gives the s of play it keeps at room temperature ("after"; the cold where it lies, a fridge's included,
+    // slows it: slice.json "food") and what a stack turns into when that is spent ("into", unit for unit). Raw meat keeps two 24-minute
+    // days, a trail ration thirty (designer's figures, 21 Dec, for the owner to set).
     { "id": "trail-ration", "name": "Trail ration", "short": "RATION", "category": "consumable", "rarity": "common", "mass": 0.4, "volume": 0.5,
       "spoils": { "after": 43200, "into": "biomass" },
       "uses": "Food", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
+    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes"), Shift+E at one, at the cost of being
+    // fed that much there: paste, low nourishment for a short trip (six 24-minute days); a meal, medium for a long one (sixty); the
+    // long-haul ration, high, never spoiling (no "spoils"). The designer's figures, 22 Dec, for the owner to set. Each takes whole
+    // biomass: 4, 5 and 5.
+    { "id": "ration-paste", "name": "Ration paste", "short": "PASTE", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
+      "spoils": { "after": 8640, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
+    { "id": "meal", "name": "Meal", "short": "MEAL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.6, "volume": 1,
+      "spoils": { "after": 86400, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
+    { "id": "long-haul-ration", "name": "Long-haul ration", "short": "HAUL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
+      "where": "Advanced replicator", "uses": "Food · never spoils" },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
       "uses": "Heal · small", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
     { "id": "air-cell", "name": "Air cell", "short": "AIR", "category": "consumable", "rarity": "common", "mass": 1.2, "volume": 1,
@@ -126,7 +136,8 @@
     // The better tools are made from refined parts, in the survival and portable constructors.
     { "make": "mining-drill",  "count": 1, "from": { "iron-bar": 8, "copper-wire": 6, "circuit-board": 1 }, "seconds": 16, "tier": 0 },
     { "make": "plasma-drill",  "count": 1, "from": { "mining-drill": 1, "iron-plate": 4, "circuit-board": 3, "winding": 2 }, "seconds": 24, "tier": 1 },
-    { "make": "trail-ration",  "count": 1, "from": { "biomass": 2 },                                     "seconds": 3,  "tier": -1 },
+    // What the suit makes keeps well but costs the most biomass of any food made (Planning, 22 Dec, until the owner sets another).
+    { "make": "trail-ration",  "count": 1, "from": { "biomass": 8 },                                     "seconds": 3,  "tier": -1 },
     { "make": "patch-kit",     "count": 1, "from": { "biomass": 2, "silicon-ore": 1 },                   "seconds": 4,  "tier": -1 },
     { "make": "air-cell",      "count": 1, "from": { "biomass": 3 },                                     "seconds": 4,  "tier": -1 },
     // Weapons: low-tech in the survival constructor, mid in the small and portable ones, high in the large.
@@ -159,6 +170,9 @@
   "consumables": {
     "trail-ration": { "food": 0.3 },
     "meat":         { "food": 0.12 },
+    "ration-paste": { "food": 0.2 },
+    "meal":         { "food": 0.4 },
+    "long-haul-ration": { "food": 0.6 },
     "patch-kit":    { "health": 25 },
     "medkit":       { "health": 60 },
     "air-cell":     { "oxygen": 250 },
