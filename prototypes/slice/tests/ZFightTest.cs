@@ -67,6 +67,9 @@ public partial class ZFightTest : Node
         // The rule itself, on the cases it once got wrong.
         Section = "rule";
         foreach (var (name, ok) in CoplanarCases.Run(_rng)) Check(ok, name);
+        var (sliver, goes) = CoplanarCases.Slivers(Rolls.From(world.Seed ^ 0x511E6)); // on rolls of its own, as below
+        Check(goes, sliver);
+        if (args.Contains("--rule")) { Section = ""; yield break; }
         FarOut();
         // Rooms' dressing against itself and its room, set up directly from the library, on rolls of their own (the run's go on as before: they pose the hulk).
         Section = "dressing";

@@ -31,7 +31,7 @@ public partial class MatrixTest : Node
     const int WatchdogMinutes = 14;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(MatrixTest));
 
     public override void _Ready()
     {

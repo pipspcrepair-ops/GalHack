@@ -138,7 +138,7 @@ public partial class SkyTest : Node
         // Night under the galaxy's own stars and nebulae: a cube's faces and the like, if they showed,
         // would be straight up and behind. Fresh every run, as every sky is.
         SkySeams.RealStars = true;
-        PlanetWorld alien = Main.StartOf(PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), Archetype.Alien, 0), Main.Catalog);
+        PlanetWorld alien = Main.StartOf(PlanetSpec.Roll((ulong)Rolls.Of(nameof(Seams)).NextInt64(), Archetype.Alien, 0), Main.Catalog);
         rig.SetWorld(alien);
         rig.Stars.Finish();
         Pose(rig, alien, 0.0, 0.1f);
@@ -181,7 +181,7 @@ public partial class SkyTest : Node
         AddChild(stage);
         var rig = new SkyRig { Name = "Sky" };
         stage.AddChild(rig);
-        ulong seed = ulong.TryParse(Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--night-seed="))?["--night-seed=".Length..], out ulong s) ? s : (ulong)System.Random.Shared.NextInt64();
+        ulong seed = ulong.TryParse(Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--night-seed="))?["--night-seed=".Length..], out ulong s) ? s : (ulong)Rolls.Of(nameof(NightClouds)).NextInt64();
         GD.Print($"(nightclouds: seed {seed}; -- --only=nightclouds --night-seed={seed} replays it)");
         PlanetWorld world = Main.StartOf(PlanetSpec.Roll(seed, Archetype.Temperate, 0), Main.Catalog);
         rig.SetWorld(world);
@@ -538,7 +538,7 @@ public partial class SkyTest : Node
     /// </summary>
     async Task Core()
     {
-        ulong seed = (ulong)System.Random.Shared.NextInt64();
+        ulong seed = (ulong)Rolls.Of(nameof(Core)).NextInt64();
         var (g, homes, looks) = await Task.Run(() =>
         {
             Galaxy galaxy = Galaxy.Make(seed);
@@ -680,7 +680,7 @@ public partial class SkyTest : Node
         bool found = false;
         for (int attempt = 0; attempt < 6 && !found; attempt++)
         {
-            PlanetWorld world = Main.StartOf(PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), Archetype.Temperate, 0), Main.Catalog);
+            PlanetWorld world = Main.StartOf(PlanetSpec.Roll((ulong)Rolls.Of(nameof(Eclipse)).NextInt64(), Archetype.Temperate, 0), Main.Catalog);
             rig.SetWorld(world);
             Pose(rig, world, 0.5, 0f);
             var (when, covered) = rig.NextEclipse(240.0);
@@ -846,7 +846,7 @@ public partial class SkyTest : Node
         foreach (StarKind kind in Enum.GetValues<StarKind>())
             for (int i = 0; i < 8; i++)
             {
-                StarSystem system = StarSystem.Generate(kind, (ulong)System.Random.Shared.NextInt64(), Requirements.None);
+                StarSystem system = StarSystem.Generate(kind, (ulong)Rolls.Of(nameof(SunBands)).NextInt64(), Requirements.None);
                 StarModel star = StarModel.Of(kind);
                 double atH1 = 0.0095 * StarSystem.StarSkyScale * star.Radius / Math.Sqrt(star.Brightness);
                 double distance = system.See(system.Star, 0.0, new D3(0, system.Home.Radius, 0)).Distance;
@@ -950,7 +950,7 @@ public partial class SkyTest : Node
         AddChild(stage);
         var rig = new SkyRig { Name = "Sky" };
         stage.AddChild(rig);
-        PlanetWorld world = Main.StartOf(PlanetSpec.Roll((ulong)System.Random.Shared.NextInt64(), Archetype.Temperate, 0), Main.Catalog);
+        PlanetWorld world = Main.StartOf(PlanetSpec.Roll((ulong)Rolls.Of(nameof(Sun)).NextInt64(), Archetype.Temperate, 0), Main.Catalog);
         rig.SetWorld(world);
         Pose(rig, world, 0.5, 0f);
         double time = 0.5;

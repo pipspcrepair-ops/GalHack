@@ -1009,6 +1009,7 @@ public sealed partial class BuildTool
         Vector3 at = v.ToWorld(centre);
         GiveBack(back, v, at);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
+        TakeDecos(v, at);
         // A container gone shrinks storage: what no longer fits is set down, never lost.
         Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
         if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);

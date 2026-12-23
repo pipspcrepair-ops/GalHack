@@ -26,8 +26,9 @@ public enum Surface
 /// <summary>
 /// One contact as a mover found it. The normal points out of what was hit, toward the body. <see cref="Part"/> is the
 /// engine's own handle on what was hit, for the field that owns it (a flora contact's shape, for <see cref="IFloraField"/>).
+/// <see cref="Push"/> is how hard it pushed back, N·s, where the engine worked the contact out (a loose body's).
 /// </summary>
-public readonly record struct Contact(Vector3 Point, Vector3 Normal, Body Other, Surface Surface, object Part = null);
+public readonly record struct Contact(Vector3 Point, Vector3 Normal, Body Other, Surface Surface, object Part = null, float Push = 0f);
 
 /// <summary>
 /// One collision, as the rest of the game hears about it. <see cref="Other"/> is null for the

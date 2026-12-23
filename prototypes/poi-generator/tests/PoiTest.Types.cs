@@ -21,7 +21,7 @@ public partial class PoiTest
     /// </summary>
     void Fresh()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Fresh));
         foreach (PlaceType t in _lib.Types)
         {
             var sketches = Enumerable.Range(0, 6).Select(_ => PlaceTypes.Plan(t, FreshSeed(rand), 16000, 8000)).ToList();
@@ -70,7 +70,7 @@ public partial class PoiTest
     /// </summary>
     void Scale()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Scale));
         var bad = new List<string>();
         int n = 0, tees = 0, airports = 0;
         foreach (PlaceType t in _lib.Types)
@@ -126,7 +126,7 @@ public partial class PoiTest
     /// </summary>
     void Airports()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Airports));
         var bad = new List<string>();
         var kinds = new Dictionary<string, int>();
         var roles = new Dictionary<string, List<int>>();
@@ -203,7 +203,7 @@ public partial class PoiTest
     /// </summary>
     void Yards()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Yards));
         int shared = 0, cut = 0, n = 0;
         var seen = new HashSet<string>();
         foreach (PlaceType t in _lib.Types)
@@ -239,7 +239,7 @@ public partial class PoiTest
     /// </summary>
     void PortTypes()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PortTypes));
         var seen = new Dictionary<string, int>();
         int wrong = 0;
         string first = "";
@@ -271,7 +271,7 @@ public partial class PoiTest
     /// <summary>What each world size gets of each type (for the owner to approve), and what a sketch costs: it is all a type adds to a world's load.</summary>
     void TypeSizes()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(TypeSizes));
         var clock = new Stopwatch();
         int sketches = 0;
         foreach (PlaceType t in _lib.Types)
@@ -319,7 +319,7 @@ public partial class PoiTest
     /// </summary>
     void TypesBuilt()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(TypesBuilt));
         var bad = new List<string>();
         var plans = new Dictionary<string, List<string>>();
         var cost = new Dictionary<string, List<double>>();
@@ -417,7 +417,7 @@ public partial class PoiTest
     /// </summary>
     void FenceRuns()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(FenceRuns));
         var bad = new List<string>();
         int runs = 0, posts = 0, down = 0, sagged = 0, leaned = 0;
         foreach (PlaceType t in _lib.Types)

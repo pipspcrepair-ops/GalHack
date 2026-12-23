@@ -14,7 +14,10 @@
     "restitution": 0.2,
     "scrape": 0.3,
     // Contacts slower than this raise no Impact event (resting, nudging), m/s.
-    "eventSpeed": 2
+    "eventSpeed": 2,
+    // The engine stops a loose body (a wreck, a crate) over several ticks. They are one hit, judged by
+    // all the speed it lost in them, until it has gone hitSeconds without another blow from the same thing.
+    "hitSeconds": 0.1
   },
 
   "craters": {
