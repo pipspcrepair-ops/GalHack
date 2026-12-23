@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 using Slice.Places;
@@ -14,10 +15,11 @@ namespace Slice.Surface;
 
 /// <summary>
 /// Keeps a <see cref="SkyField"/> round each sleeper on its world: what stands in the way (terrain as dug, the places standing,
-/// bases and landed vessels) is gathered on the world's tick and flooded on a worker, taken on its tick (<see cref="TickJob{T}"/>):
-/// the sim's light, the same drawn or not and on any machine (ARCHITECTURE.md rule 12). The local sleeper's goes to the shaders
-/// as one small 3D texture. Each is redone only when something changed: its sleeper moved a few metres, the ground was dug,
-/// a door moved, a structure changed.
+/// bases and landed vessels) is gathered on the world's tick and flooded on a worker of the light's own. Creatures see by it from a
+/// fixed tick on (<see cref="SeenLead"/>): the sim's light, the same drawn or not and on any machine (ARCHITECTURE.md rule 12). The local
+/// sleeper's goes to the shaders as one small 3D texture as soon as it is ready. No tick waits for one: past its tick, creatures go on
+/// by the one before and it is counted (<see cref="Late"/>). Each is redone only when something changed: its sleeper moved a few
+/// metres, the ground was dug, a door moved, a structure changed.
 ///
 /// <see cref="LightAt"/> is the one answer to "how lit is this spot" (creature senses, tests).
 /// </summary>
@@ -31,23 +33,52 @@ public partial class SkyLight : Node
     /// <summary>Where the game finds its standing places (set by whoever owns them).</summary>
     public Func<IEnumerable<Place>> Places;
 
-    /// <summary>One sleeper's field: the one taken, the one its worker fills next, and its job.</summary>
+    /// <summary>A field asked for, till creatures see by it.</summary>
+    sealed class Asked
+    {
+        public SkyField Field;
+        /// <summary>Its worker's, and how long it took, ms.</summary>
+        public Task<double> Job;
+        /// <summary>The first tick it may be drawn on, and the tick creatures see by it from.</summary>
+        public long DrawnFrom, SeenOn;
+        /// <summary>How far the world was moved round while its worker had it, m.</summary>
+        public int ShiftX, ShiftZ;
+        public bool Done, Drawn, Late;
+    }
+
+    /// <summary>One sleeper's fields.</summary>
     sealed class Flood
     {
         public Slice.Player.Sleeper Who;
-        public SkyField Field, Spare = new();
-        /// <summary>The flood's own buffers, used by one job at a time (new ones after a job that threw: it left them part used).</summary>
+        /// <summary>What creatures see by, and the newest one done, which the picture has (each null before its first).</summary>
+        public SkyField Seen, Drawn;
+        /// <summary>Those asked for that creatures don't see by yet, oldest first.</summary>
+        public readonly List<Asked> Asked = new();
+        /// <summary>
+        /// Fields for the next asked for: three in all, one seen by, one done or being done, and one more so that the next can start before
+        /// creatures have that. Given back only as creatures take the one after, so when one may start goes by ticks, not by the worker.
+        /// </summary>
+        public readonly Stack<SkyField> Free = new(new[] { new SkyField(), new SkyField(), new SkyField() });
+        /// <summary>The flood's own buffers, its worker's alone (new ones after a run that threw: it left them part used).</summary>
         public DayFlood Day = new();
-        public TickJob<(SkyField Field, double Ms)> Job;
+        /// <summary>The low corner last asked for (null: none was).</summary>
+        public (int X, int Y, int Z)? Corner;
         public bool Dirty = true, Door;
-        public long Started = long.MinValue / 2;
+        /// <summary>The ticks the last was asked for on, and the last taken by the picture.</summary>
+        public long Started = long.MinValue / 2, DrawnOn = long.MinValue / 2;
     }
+
+    /// <summary>The one thread every world's fields are flooded on, first asked first done: on the pool one stood up to 352 ms behind the game's other work before it began (the minimum spec's stand-in, in flight).</summary>
+    static readonly GalHack.WorkLine _line = new("Sky light");
+
+    /// <summary>Done on the worker before each field (tests: a worker held up).</summary>
+    public Action Held;
 
     /// <summary>The fields of the sleepers on its world, in the order they came.</summary>
     readonly List<Flood> _floods = new();
 
-    /// <summary>The local sleeper's field, the one shown (null before the first).</summary>
-    public SkyField Field => Zone.Game is { } game && FloodOf(game.Local) is { } shown ? shown.Field : null;
+    /// <summary>The local sleeper's field as drawn, the newest done (null before the first).</summary>
+    public SkyField Field => Zone.Game is { } game && FloodOf(game.Local) is { } mine ? mine.Drawn : null;
 
     Flood FloodOf(Slice.Player.Sleeper who)
     {
@@ -60,7 +91,10 @@ public partial class SkyLight : Node
     public double WorstFloodMs { get; private set; }
     public double LastUploadMs { get; private set; }
     public double WorstUploadMs { get; private set; }
+    /// <summary>Fields creatures came to see by, and those not ready on the tick they should have, with the most ticks one was behind it.</summary>
     public int Floods { get; private set; }
+    public int Late { get; private set; }
+    public int WorstLate { get; private set; }
     /// <summary>Fields sent to the shaders (tests).</summary>
     public int Shown { get; private set; }
 
@@ -68,11 +102,20 @@ public partial class SkyLight : Node
     public float EyeOpen { get; private set; } = 1f;
 
     const int MoveCells = 6;
-    /// <summary>Ticks: between floods when something changed and when only the sleeper moved, between looks for a change, and a flood's lead.</summary>
-    const int Spacing = 6, MovingSpacing = 18, Poll = 12, Lead = 15;
-    /// <summary>A door's flood's lead, ticks, and how long the light then takes to turn, s: the two end within the door's own swing (0.4 s), and no flood is taken while the last still turns.</summary>
-    const int DoorLead = 9;
+    /// <summary>
+    /// Ticks: between floods when something changed and when only the sleeper moved, and between looks for a change. While creatures
+    /// haven't the last yet the next waits half its lead, so that no change waits longer than that for a field of its own.
+    /// </summary>
+    const int Spacing = 6, MovingSpacing = 18, Poll = 12;
+    /// <summary>Ticks from a field asked for to creatures seeing by it: 400 ms, where the slowest took 174 in flight on the minimum spec's stand-in (.NET counting its 4 cores, the machine quiet, 24 Dec).</summary>
+    public const int SeenLead = 24;
+    /// <summary>The most a field is set ahead of a sleeper on the move, m, along the ground and up: they stay well inside it if they stop at once.</summary>
+    const float MostAhead = SkyField.SizeX / 4, MostUp = SkyField.SizeY / 4;
+    /// <summary>The ticks a door's flood is held back from the picture, so the light doesn't run ahead of the leaves, and how long the light then takes to turn, s: the two end within the door's own swing (0.4 s).</summary>
+    public const int DoorLead = 9;
     public const float Turn = 0.14f;
+    /// <summary>The same in ticks: the picture takes no field while the last still turns.</summary>
+    const int Turning = 9;
     const int GroundTexels = 96, GroundCell = 16;
 
     Task<(float[] Heights, float X, float Z)> _groundJob;
@@ -89,7 +132,7 @@ public partial class SkyLight : Node
     float _turn = 1f;
     bool _nowhere;
     long _key;
-    /// <summary>The local sleeper's field taken on the tick, still to go to the shaders.</summary>
+    /// <summary>The local sleeper's newest field, still to go to the shaders.</summary>
     SkyField _toShow;
     float _groundX = float.MaxValue, _groundZ;
 
@@ -109,18 +152,22 @@ public partial class SkyLight : Node
         foreach (Flood f in _floods)
         {
             f.Dirty = true;
-            if (f.Field == null) continue;
-            f.Field.MinX += dx;
-            f.Field.MinZ += dz;
+            if (f.Corner is var (x, y, z)) f.Corner = (x + dx, y, z + dz);
+            if (f.Seen != null) Move(f.Seen, dx, dz);
+            foreach (Asked a in f.Asked)
+                if (a.Done) Move(a.Field, dx, dz);
+                else (a.ShiftX, a.ShiftZ) = (a.ShiftX + dx, a.ShiftZ + dz);
         }
         _at += new Vector3(dx, 0f, dz);
         _wasAt += new Vector3(dx, 0f, dz);
         if (_textures[0] != null && !_nowhere) Place(_at, _groundRect);
     }
 
+    static void Move(SkyField f, int dx, int dz) => (f.MinX, f.MinZ) = (f.MinX + dx, f.MinZ + dz);
+
     /// <summary>
-    /// The world's tick: a field for each sleeper on it, round their eye, started when something changed or they moved (in ticks)
-    /// and taken on its tick; none for those gone.
+    /// The world's tick: a field for each sleeper on it, round where their eye will be, asked for when something changed or they moved
+    /// (in ticks), drawn once it is done and seen by from its tick on; none for those gone.
     /// </summary>
     public override void _PhysicsProcess(double delta)
     {
@@ -137,22 +184,73 @@ public partial class SkyLight : Node
         }
         foreach (Flood f in _floods)
         {
-            if (f.Job != null)
-            {
-                if (!f.Job.Taken(tick)) continue;
-                if (f.Job.Task.IsFaulted) { Zone.Fault("the sky light", f.Job.Task.Exception); (f.Job, f.Spare, f.Day) = (null, new SkyField(), new DayFlood()); continue; }
-                var (field, ms) = f.Job.Task.Result;
-                f.Job = null;
-                (f.Spare, f.Field) = (f.Field ?? new SkyField(), field);
-                LastFloodMs = ms;
-                WorstFloodMs = Math.Max(WorstFloodMs, ms);
-                Floods++;
-                if (f.Who == Zone.Game.Local) _toShow = field;
-            }
-            (int x, int y, int z) = Corner(f.Who.Body.WorldEye());
-            bool moved = f.Field == null || Math.Abs(x - f.Field.MinX) >= MoveCells || Math.Abs(y - f.Field.MinY) >= MoveCells || Math.Abs(z - f.Field.MinZ) >= MoveCells;
-            if ((f.Dirty || moved) && tick - f.Started >= (f.Dirty ? Spacing : MovingSpacing)) Start(f, x, y, z, tick);
+            Collect(f);
+            Take(f, tick);
+            (int x, int y, int z) = Corner(f.Who.Body.WorldEye() + Ahead(f.Who.Body));
+            bool moved = f.Corner is not var (wx, wy, wz) || Math.Abs(x - wx) >= MoveCells || Math.Abs(y - wy) >= MoveCells || Math.Abs(z - wz) >= MoveCells;
+            int apart = !f.Dirty ? MovingSpacing : f.Asked.Count > 0 ? SeenLead / 2 : Spacing;
+            if (f.Free.Count > 0 && (f.Dirty || moved) && tick - f.Started >= apart) Start(f, x, y, z, tick);
         }
+    }
+
+    /// <summary>The fields its worker is done with since the last tick; one that threw is told of and asked for again.</summary>
+    void Collect(Flood f)
+    {
+        for (int i = 0; i < f.Asked.Count; i++)
+        {
+            Asked a = f.Asked[i];
+            if (a.Done || !a.Job.IsCompleted) continue;
+            if (!a.Job.IsCompletedSuccessfully)
+            {
+                if (a.Job.IsFaulted) Zone.Fault("the sky light", a.Job.Exception);
+                f.Asked.RemoveAt(i--);
+                f.Free.Push(a.Field);
+                f.Dirty = true;
+                continue;
+            }
+            a.Done = true;
+            Move(a.Field, a.ShiftX, a.ShiftZ);
+            LastFloodMs = a.Job.Result;
+            WorstFloodMs = Math.Max(WorstFloodMs, LastFloodMs);
+        }
+    }
+
+    /// <summary>The picture takes the newest field done, and creatures those whose tick has come: one not done by then is counted, and they go on by the last till it is.</summary>
+    void Take(Flood f, long tick)
+    {
+        int newest = f.Asked.Count - 1;
+        while (newest >= 0 && !(f.Asked[newest].Done && tick >= f.Asked[newest].DrawnFrom)) newest--;
+        if (newest >= 0 && !f.Asked[newest].Drawn && tick - f.DrawnOn >= Turning) Draw(f, newest, tick);
+        while (f.Asked.Count > 0 && tick >= f.Asked[0].SeenOn)
+        {
+            Asked a = f.Asked[0];
+            if (!a.Done)
+            {
+                if (!a.Late) Late++;
+                a.Late = true;
+                return;
+            }
+            if (a.Late) WorstLate = Math.Max(WorstLate, (int)(tick - a.SeenOn));
+            if (!a.Drawn) Draw(f, 0, tick); // (one that came late: the picture lets go of the field given back)
+            f.Asked.RemoveAt(0);
+            if (f.Seen != null) f.Free.Push(f.Seen);
+            f.Seen = a.Field;
+            Floods++;
+        }
+    }
+
+    void Draw(Flood f, int asked, long tick)
+    {
+        for (int i = 0; i <= asked; i++) f.Asked[i].Drawn = true;
+        (f.Drawn, f.DrawnOn) = (f.Asked[asked].Field, tick);
+        if (f.Who == Zone.Game.Local) _toShow = f.Drawn;
+    }
+
+    /// <summary>How far on a sleeper will be when creatures come to see by a field asked for now, going as they go, m.</summary>
+    static Vector3 Ahead(Slice.Player.Survivor who)
+    {
+        Vector3 on = (who.Seated is Vessel seat ? seat.Body.WorldVelocity.ToGodot() : who.OnBike is { } bike ? bike.Velocity : who.Body.WorldVelocity.ToGodot()) * (SeenLead / 60f);
+        return new Vector3(Math.Clamp(on.X, -MostAhead, MostAhead), Math.Clamp(on.Y, -MostUp, MostUp), Math.Clamp(on.Z, -MostAhead, MostAhead));
     }
 
     public override void _Process(double delta)
@@ -170,7 +268,7 @@ public partial class SkyLight : Node
         if (_turn < 1f) GalHack.View.Render.Global(this, "sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
         if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
-        EyeOpen += (Openness(eye) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
+        EyeOpen += ((Field is { } drawn && Open(drawn, eye) is { } v ? v : Land(eye)) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
     }
 
     static (int, int, int) Corner(Vector3 eye) => (
@@ -222,6 +320,7 @@ public partial class SkyLight : Node
     {
         f.Dirty = false;
         f.Started = tick;
+        f.Corner = (x, y, z);
         ChunkStore store = Zone.Planet.Terrain.Store;
         var snap = new Snapshot { X = x, Y = y, Z = z, Base = store.Base, World = Zone.Planet };
         for (int cy = y >> ChunkStore.Shift; cy <= (y + SkyField.SizeY - 1) >> ChunkStore.Shift; cy++)
@@ -252,18 +351,28 @@ public partial class SkyLight : Node
         }
         foreach (Vessel v in Zone.Vessels)
             if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
-        SkyField spare = f.Spare;
-        DayFlood day = f.Day;
-        int lead = f.Door ? DoorLead : Lead;
+        SkyField field = f.Free.Pop();
+        Action held = Held;
+        // (Never before one asked for ahead of it: it has that one's door in it too.)
+        long drawn = Math.Max(tick + (f.Door ? DoorLead : 0), f.Asked.Count > 0 ? f.Asked[^1].DrawnFrom : 0);
         f.Door = false;
-        f.Spare = null;
-        f.Job = Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
+        f.Asked.Add(new Asked
         {
-            long t = System.Diagnostics.Stopwatch.GetTimestamp();
-            Fill(spare, snap);
-            spare.Flood(day);
-            return (spare, (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-        }), lead, "a sleeper's sky light");
+            Field = field, DrawnFrom = drawn, SeenOn = tick + SeenLead,
+            Job = Zone.Generation.Run(_ => GalHack.Testing.AllocMeter.Measure("sky light", () =>
+            {
+                held?.Invoke();
+                long t = System.Diagnostics.Stopwatch.GetTimestamp();
+                Fill(field, snap);
+                try { field.Flood(f.Day); }
+                catch
+                {
+                    f.Day = new DayFlood();
+                    throw;
+                }
+                return (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            }), _line),
+        });
     }
 
     static void Fill(SkyField f, Snapshot s)
@@ -485,12 +594,19 @@ public partial class SkyLight : Node
 
     // ---- Questions ------------------------------------------------------------------------------
 
-    /// <summary>How open to the sky a point in the world is, 0 to 1, whatever the hour: from the first sleeper's field that holds it.</summary>
+    /// <summary>How open to the sky a point in the world is to creatures, 0 to 1, whatever the hour: from the first sleeper's field that holds it.</summary>
     public float Openness(Vector3 p)
     {
-        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
         foreach (Flood f in _floods)
-            if (f.Field?.At(x, y, z) is { } v) return v;
+            if (f.Seen != null && Open(f.Seen, p) is { } v) return v;
+        return Land(p);
+    }
+
+    static float? Open(SkyField f, Vector3 p) => f.At(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z));
+
+    /// <summary>The same past every field: by the land's own height.</summary>
+    float Land(Vector3 p)
+    {
         PlanetSurface.World.PlanetWorld w = Zone?.Planet;
         return w == null || p.Y >= w.Terrain.Natural(p.X, p.Z) - 4f ? 1f : 0f;
     }
@@ -568,7 +684,7 @@ public partial class SkyLight : Node
             Vector3 q = a.Lerp(b, t / d);
             int x = Mathf.FloorToInt(q.X), y = Mathf.FloorToInt(q.Y), z = Mathf.FloorToInt(q.Z);
             foreach (Flood f in _floods)
-                if (f.Field != null && f.Field.IsSolid(x, y, z)) return true;
+                if (f.Seen != null && f.Seen.IsSolid(x, y, z)) return true;
         }
         return false;
     }
