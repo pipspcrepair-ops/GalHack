@@ -470,7 +470,7 @@ Findings. The plan's 100 t line separates the classes well: 78 percent of Empyri
 | 100 to 1,000 t | capital vessels (median 288 t) | 60 / 100 | plan today |
 | over 1,000 t | the top tenth of capital vessels and bases (p90 about 1,000 t) | 50 / 80 | estimate; no Empyrion basis, a gentle step down |
 
-Turn caps (the plan's `SmallVesselMaxTurn` and the gyro-torque-over-mass rule of `handling.json`). The converted gyro ladder of section 1.2 gives torque per tonne of 391 (t1), 627 (t2) and 7,830 (t3) at their own mass; a vessel's turn rate is its total torque over its mass, so the band caps are an upper limit, not a formula. Estimate by band, deg/s: under 20 t 90, 20 to 100 t 60, 100 to 1,000 t 30, over 1,000 t 15, never below the plan's floor of 12 (`handling.json` `turning.floor`). These follow the cube root of mass loosely (each step is 10 times the mass and roughly half the cap); Empyrion gives nothing to check them against.
+**Superseded 23 Dec (F16): no turn cap by mass band.** Kept as a record. Turn caps (the plan's `SmallVesselMaxTurn` and the gyro-torque-over-mass rule of `handling.json`). The converted gyro ladder of section 1.2 gives torque per tonne of 391 (t1), 627 (t2) and 7,830 (t3) at their own mass; a vessel's turn rate is its total torque over its mass, so the band caps are an upper limit, not a formula. Estimate by band, deg/s: under 20 t 90, 20 to 100 t 60, 100 to 1,000 t 30, over 1,000 t 15, never below the plan's floor of 12 (`handling.json` `turning.floor`). These follow the cube root of mass loosely (each step is 10 times the mass and roughly half the cap); Empyrion gives nothing to check them against.
 
 ## 6. Interiors per craft class
 

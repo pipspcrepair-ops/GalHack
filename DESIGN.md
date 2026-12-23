@@ -1180,7 +1180,7 @@ Movement scales with the ladder: feet and jetpack, then hover, then flight, then
 **Flight model**
 
 - Six degrees of freedom with assisted inertial dampening: release the controls and the ship stops while its thrusters are on. "Flight mode holds altitude near the ground" on its thrusters (owner, 4 Dec). Hover mode instead hovers over the ground on hover plates, which costs less power than thrusters and makes a steadier weapons platform.
-- Each axis needs its own thrusters; RCS gyros set turn rate: enough of them turn a ship of any size well, and its weight shows in how it gathers into a turn (section's "Turning").
+- Each axis needs its own thrusters; RCS gyros set turn rate: enough of them turn a ship of any size well, and its weight shows in how it gathers into a turn (the Turning row below).
 - A sizing rule of thumb: thrusters needed per axis = total mass ÷ thrust per thruster, scaled by local gravity. A ship that flies on a light moon may be grounded on a heavy world.
 
 **Ship handling**
@@ -1382,7 +1382,7 @@ Any enemy structure with a core (an outpost, a fortress, a small vessel or a cap
 | Destroy and claim | Destroy the core; the structure goes derelict; place your own core | Whatever survived the fight; intact components can also be pulled out whole and reused | The core room is usually wrecked; other players can claim it first |
 | Destroy | Shoot it apart from outside | Loot, and salvage as construction components; claim the wreck with your own core to take its surviving components whole | Fastest and safest; lowest reward |
 
-**Recovering components.** Once you have claimed a wreck with your own core, its surviving components (thrusters, generators, turrets, shields, seats and the rest) come off whole with the Sleeper tool once repaired, since they are then attached to our core, and can be fitted to the player's own builds (owner, 4 Dec); a wreck's devices start broken (owner, 16 Dec), and a damaged one comes back as components by its health (owner, 6 Dec). Before that, any block taken off it comes back as its construction components. Unlocks are the gate (owner, 12 Nov): a recovered device stays dark, even on a claimed wreck, until it is unlocked; it can still be salvaged or stripped of its plating (progression guardrails below). A device a teammate has unlocked is never dark: any teammate can use it (section 7).
+**Recovering components.** Once you have claimed a wreck with your own core, its surviving components (thrusters, generators, turrets, shields, seats and the rest) come off whole with the Sleeper tool, since they are then attached to our core, once they are repaired, and can be fitted to the player's own builds (owner, 4 Dec); a wreck's devices start broken (owner, 16 Dec), and a damaged one comes back as components by its health (owner, 6 Dec). Before that, any block taken off it comes back as its construction components. Unlocks are the gate (owner, 12 Nov): a recovered device stays dark, even on a claimed wreck, until it is unlocked; it can still be salvaged or stripped of its plating (progression guardrails below). A device a teammate has unlocked is never dark: any teammate can use it (section 7).
 
 **Targets** (reference values for tuning)
 
