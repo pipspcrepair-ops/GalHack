@@ -50,7 +50,6 @@ public partial class FireConeTest : FocusScene
         Playthrough.Clearing(Zone, site, 90f);
         if (Arg("part") is null or "line") foreach (int x in Lines(site)) yield return x;
         if (Arg("part") is null or "fight") foreach (int x in Fight(site)) yield return x;
-        if (Arg("part") == "measure") foreach (int x in Measure(site)) yield return x;
         _game.QueueFree();
         foreach (int x in _drive.Wait(5)) yield return x;
     }
@@ -97,9 +96,6 @@ public partial class FireConeTest : FocusScene
         var half = new Vector3(size.X - 1, size.Y - 1, size.Z - 1) * 0.5f * cat.Grid.CellSize;
         return Vessel.SpawnBase(Zone, s, (mid - half.Rotated(Vector3.Up, heading)).ToNumerics(), heading);
     }
-
-    /// <summary>How a Husk still up does, and how far it has gone.</summary>
-    string Fares(Creature c, Vector3 from) => $"{Now(c).Health:F0} health, {Zone.NearestCopy(Zone.Wildlife.WorldOf(Now(c)), from).DistanceTo(from):F1} m from where it stood";
 
     static float Hp(Vessel v) => v.Structure.Blocks().Sum(b => b.block.Hp);
 
@@ -149,24 +145,21 @@ public partial class FireConeTest : FocusScene
                 foreach (int x in _drive.Wait(20)) yield return x;
                 Creature c = Husk(stand);
                 int was = _game.Arms.MountedFired;
-                var held = (v.Turrets.HeldBefore, v.Turrets.HeldBehind, v.Turrets.HeldUnknown, v.Turrets.Ready);
                 int t = 0;
                 for (; t < 60 * 6 && !Now(c).Dead; t++) { Keep(); yield return 0; if (holds && t >= 60 * 4) break; }
                 int fired = _game.Arms.MountedFired - was;
-                int kept = v.Turrets.HeldBefore + v.Turrets.HeldBehind + v.Turrets.HeldUnknown - held.HeldBefore - held.HeldBehind - held.HeldUnknown;
-                if (!holds) // (what the shots do to the Husk is the guns' own tests': it walks, and spread does the rest)
-                    Check(fired > 0 && kept <= 0.1f * (v.Turrets.Ready - held.Ready), $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : $"still up, {Fares(c, stand)}")}{Why(v, there, held)})");
+                if (!holds)
+                    Check(fired > 0 && Now(c).Dead, $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : "still up")}{Why(v, there)})");
                 else
                 {
                     bool up = !Now(c).Dead;
                     float left = there.Sum(Hp);
                     foreach (Vessel o in there) Zone.Remove(o);
                     there.Clear();
-                    for (t = 0; t < 60 * 20 && !Now(c).Dead; t++) // (a rocket's reload is seconds long)
-                    { Keep(); yield return 0; }
+                    for (t = 0; t < 60 * 10 && !Now(c).Dead; t++) { Keep(); yield return 0; }
                     int after = _game.Arms.MountedFired - was - fired;
-                    Check(fired == 0 && up && left >= whole - 0.01f && after > 0,
-                        $"a {turret} holds its fire for {what} ({fired} rounds in 4 s, {whole - left:F0} hit points off it), and fires once it is gone ({after} rounds, the Husk {(Now(c).Dead ? $"down {t / 60f:F1} s on" : $"still up, {Fares(c, stand)}")})");
+                    Check(fired == 0 && up && left >= whole - 0.01f && Now(c).Dead && after > 0,
+                        $"a {turret} holds its fire for {what} ({fired} rounds in 4 s, {whole - left:F0} hit points off it), and fires once it is gone ({after} rounds, the Husk {(Now(c).Dead ? $"down {t / 60f:F1} s on" : "still up")})");
                 }
                 foreach (Vessel o in there) Zone.Remove(o);
                 if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
@@ -177,8 +170,7 @@ public partial class FireConeTest : FocusScene
         }
     }
 
-    /// <summary>What a turret was held for since a case began.</summary>
-    static string Why(Vessel v, List<Vessel> there, (int Before, int Behind, int Unknown, int Ready) was) => $"; held for ours {v.Turrets.HeldBefore - was.Before} ticks before or beside, {v.Turrets.HeldBehind - was.Behind} behind, {v.Turrets.HeldUnknown - was.Unknown} not yet known, of {v.Turrets.Ready - was.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
+    static string Why(Vessel v, List<Vessel> there) => $"; held for ours {v.Turrets.HeldBefore} ticks before or beside, {v.Turrets.HeldBehind} behind, of {v.Turrets.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
 
     /// <summary>
     /// A fight beside a base: a flat-roofed base of ours and a craft parked by it, turrets on masts round them, and Husks let go from all round, a
@@ -192,10 +184,6 @@ public partial class FireConeTest : FocusScene
             Parked("Base", Claim.Sleepers, At(0f, 0f) + Vector3.Up * 2.5f, 0f, new Int3(17, 5, 13)),
             Parked("Parked craft", Claim.Sleepers, At(22f, 4f) + Vector3.Up * 1.5f, 0.4f, new Int3(5, 3, 9)),
         };
-        // Turrets standing low behind walls of ours on every side: their lines pass just over them.
-        if (int.TryParse(Arg("walls"), out int tall))
-            foreach (var (x, z, size) in new[] { (0f, -30f, new Int3(61, tall, 1)), (0f, 32f, new Int3(61, tall, 1)), (-31f, 1f, new Int3(1, tall, 61)), (31f, 1f, new Int3(1, tall, 61)) })
-                ours.Add(Parked("Wall", Claim.Sleepers, At(x, z) + Vector3.Up * (tall * 0.5f), 0f, size));
         var decks = new List<Vessel>();
         foreach (var (x, z, turret) in new[] { (-20f, -14f, "turret-minigun"), (20f, -16f, "turret-flak"), (-18f, 18f, "turret-pd"), (14f, 22f, "turret-rocket") })
         {
@@ -203,8 +191,6 @@ public partial class FireConeTest : FocusScene
             decks.Add(d);
             ours.Add(d);
         }
-        foreach (Vessel d in decks) // (how far each gun looks over the walls round it)
-            GD.Print($"  ({d.Structure.TypeOf(d.Structure.Get(TurretTest.Gun)).Id}: its gun {string.Join(", ", ours.Where(o => o.Structure.Name == "Wall").Select(o => $"{d.ToWorld(TurretTest.Gun.ToVector3() + N.Vector3.UnitY * 0.7f).Y - o.ToWorld(new N.Vector3(0f, tall - 0.5f, 0f)).Y:F1}"))} m over the walls' tops)");
         _game.Survivor.PlaceOutside((At(0f, 10f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         var whole = ours.ToDictionary(o => o, Hp);
