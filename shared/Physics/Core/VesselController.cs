@@ -32,6 +32,9 @@ public struct FlightMotion
 
     /// <summary>Set by the rules: flight assist is off, so the thrusters hold nothing up; the water buoys it as it would anything.</summary>
     public bool Coasting;
+
+    /// <summary>Set by the rules: nothing drives it, and it isn't to keep its way: it slows as anything adrift does (<see cref="PhysicsWorld.Slowed"/>).</summary>
+    public bool Adrift;
 }
 
 /// <summary>
@@ -295,7 +298,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         var motion = new FlightMotion { Velocity = v0, Rotation = before, LocalSpin = LocalSpin, Parked = Parked };
         Flight.Step(body, ref motion, Zone, dt);
         LocalSpin = motion.LocalSpin;
-        Vector3 v = motion.Velocity;
+        Vector3 v = motion.Adrift ? world.Slowed(body, motion.Velocity, dt) : motion.Velocity;
         Quaternion rotation = motion.Rotation;
 
         if (Hover != null)

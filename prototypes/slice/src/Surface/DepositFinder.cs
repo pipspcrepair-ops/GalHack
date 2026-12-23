@@ -22,7 +22,7 @@ public sealed class DepositFinder
     /// <summary>The deepest an ore body's centre may lie under the ground and still be shown, m.</summary>
     public const float MaxDepth = 9f;
 
-    /// <summary>How far round an ore body's centre its cells are counted, m.</summary>
+    /// <summary>How far round an ore body's centre its cells are looked for, m.</summary>
     const int BodyReach = 6;
 
     readonly List<(string kind, Vector3 at)> _near = new();
@@ -57,16 +57,17 @@ public sealed class DepositFinder
             if (dist < within && ground > 0.5f && ground - at.Y <= MaxDepth) candidates.Add((dist, at, ox, oy, oz));
         }
         candidates.Sort((a, b) => a.dist.CompareTo(b.dist));
-        // The nearest one that still holds ore (only the near ones are ever counted).
+        // The nearest one that still holds ore (only the near ones are ever looked at).
         foreach (var c in candidates)
             if (!Depleted(zone, kind, c.ox, c.oy, c.oz)) return c.at;
         return null;
     }
 
     /// <summary>
-    /// True once a deposit's ore body has been dug out: no ore cell of its kind left round its
-    /// centre. Counted from the voxel store, and only again after the ground round it has been edited
-    /// (a dig or a blast elsewhere leaves its count be: recounting every body near was tens of ms).
+    /// True once a deposit's ore body has been dug out: no ore cell of its kind left round its centre. Nobody has dug in the chunks it
+    /// lies in, as at nearly every deposit in the world: it holds what it was made with, and nothing is looked up (one looked up builds
+    /// its chunk, and the nearest may be 600 m off). Dug there, the ore is looked for from the middle out till a cell of it is found,
+    /// and again only once the ground round it is dug again.
     /// </summary>
     public static bool Depleted(SurfaceZone zone, DepositKind kind, double ox, double oy, double oz)
     {
@@ -74,18 +75,24 @@ public sealed class DepositFinder
         int cx = (int)System.Math.Floor(ox), cy = (int)System.Math.Floor(oy), cz = (int)System.Math.Floor(oz);
         var key = (cx, cy, cz);
         ulong[][] masks = MasksRound(store, cx, cy, cz);
-        if (zone.OreLeft.TryGetValue(key, out var seen) && (seen.Left == 0 || Same(seen.Masks, masks))) return seen.Left == 0;
-        int left = 0;
-        for (int y = -BodyReach; y <= BodyReach; y++)
-        for (int z = -BodyReach; z <= BodyReach; z++)
-        for (int x = -BodyReach; x <= BodyReach; x++)
+        if (System.Array.TrueForAll(masks, m => m == null)) return false;
+        if (zone.OreLeft.TryGetValue(key, out var seen) && (!seen.Left || Same(seen.Masks, masks))) return !seen.Left;
+        bool left = false;
+        foreach (Int3 off in Outward)
         {
-            var cell = new Int3(cx + x, cy + y, cz + z);
-            if (zone.Grounds.Material(cell) == CellMaterial.Ore && zone.Planet.Source.OreKindAt(cell) == kind) left++;
+            var cell = new Int3(cx + off.X, cy + off.Y, cz + off.Z);
+            if (left = zone.Grounds.Material(cell) == CellMaterial.Ore && zone.Planet.Source.OreKindAt(cell) == kind) break;
         }
         zone.OreLeft[key] = (masks, left);
-        return left == 0;
+        return !left;
     }
+
+    /// <summary>The cells an ore body may fill, from its middle out.</summary>
+    static readonly Int3[] Outward = (from y in Enumerable.Range(-BodyReach, 2 * BodyReach + 1)
+                                      from z in Enumerable.Range(-BodyReach, 2 * BodyReach + 1)
+                                      from x in Enumerable.Range(-BodyReach, 2 * BodyReach + 1)
+                                      orderby x * x + y * y + z * z
+                                      select new Int3(x, y, z)).ToArray();
 
     /// <summary>The dug-cell masks of the chunks an ore body lies in: a chunk's mask is a new one whenever a cell in it is dug (copied on write), so the same masks mean the same ore.</summary>
     static ulong[][] MasksRound(ChunkStore store, int cx, int cy, int cz)

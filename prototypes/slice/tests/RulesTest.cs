@@ -103,7 +103,7 @@ public partial class RulesTest : Node
         Vector3 at = near + new Vector3(45f, 0f, -40f);
         at.Y = world.Terrain.Natural(at.X, at.Z);
         Device d = Device.Place(zone, def, "survival-constructor", at, 0f, Claim.Sleepers);
-        ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.Knows(i) && i.Recipe.Inputs.Count > 0);
+        ItemDef item = zone.Data.Items.Items.First(i => d.Constructor.CanMake(i) && i.Recipe.Inputs.Count > 0);
         OrderResult order = d.Constructor.Order(item.Id);
         GD.Print($"  (setup: a survival constructor set down whole on {zone.Name} at {at}, an order for {item.Id} on it with its hopper empty: {order.Status})");
         return d;
