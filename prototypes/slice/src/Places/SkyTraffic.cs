@@ -151,7 +151,7 @@ public partial class SkyTraffic : Node
         Ship = new Skyship(this, v, role, home, _rng.Next());
         v.Wrapped += Ship.Shift; // its route is bound to its ship, round the map with it
         _standIn = new StandIn { Name = "StandIn", Visible = false };
-        v.Node.AddChild(_standIn);
+        v.Drawn.AddChild(_standIn);
         _standIn.Build(s);
         // Its lamps carry at night as a lived-in place's do: far points, its real lights handing off to them.
         v.View.HandOff = true;

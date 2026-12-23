@@ -117,8 +117,8 @@ public sealed partial class Vessel
         var vessel = new Vessel(zone, s, body, id);
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "").Replace(":", "") };
         zone.AddChild(hull);
-        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull));
         vessel.HullShapes = new StructureShapes(hull);
+        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
         vessel.Furnish(hull, drawLater, colliders); // drawn and made solid a chunk at a time later, if it is set adrift in play
         vessel.Binding.Teleport();
         vessel.Attach(zone);

@@ -732,6 +732,27 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         return MathF.Max(0f, best);
     }
 
+    /// <summary>The share of a blast that reaches a creature: the most that comes to the near side of any of its hit spheres, so a head past a wall's end is no safer than its body would be.</summary>
+    static float Reaching(BlastField blast, Creature c, Vector3 simOrigin)
+    {
+        Rig rig = c.Rig;
+        if (rig == null || rig.HitCount == 0) return Near(blast, Centre(c, simOrigin), 0.4f);
+        float best = 0f;
+        for (int i = 0; i < rig.HitCount; i++)
+        {
+            Vector4 h = rig.Hits[i];
+            best = MathF.Max(best, Near(blast, new Vector3(h.X, h.Y, h.Z) + simOrigin, h.W));
+        }
+        return best;
+    }
+
+    static float Near(BlastField blast, Vector3 middle, float radius)
+    {
+        N.Vector3 at = middle.ToNumerics(), to = blast.Centre - at;
+        float gap = to.Length();
+        return blast.Share(gap <= radius ? blast.Centre : at + to * (radius / gap));
+    }
+
     /// <summary>Does any of a creature's hit spheres reach into a wedge? Gives the point of it that does (where the flame lands).</summary>
     static bool BodyInWedge(Creature c, Vector3 simOrigin, N.Vector3 o, N.Vector3 dir, float cos, float range, out Vector3 at)
     {
@@ -823,7 +844,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
-                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Node);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Drawn);
                 break;
             case HitKind.Field:
                 var (fv, ff) = (FieldHit)hit.Thing;
@@ -977,7 +998,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         object shooter = Zone.Whose(s.Source);
         Ovaloid? burst = _burstBy.Set && _burstBy.Shot == s.Id ? _burstBy.Stood : null;
         _burstBy = default;
-        BlastCover cover = Zone.Shields.Blast(at, blast.Radius, blast.Damage * blast.Blocks, burst: burst); // (what a bubble it went off outside of keeps from what is inside)
+        BlastField reaches = Zone.Blast(at, blast.Radius, blast.Damage * blast.Blocks, burst: burst); // (as what stands in its way leaves it)
         if (s.State == ShotState.Armed) Trips++;
         Vector3 p = at.ToGodot(), n = normal.ToGodot();
         float r = blast.Radius;
@@ -992,9 +1013,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (c.Dead || c.Removed) continue;
                 Vector3 centre = Centre(c, so);
                 float d = Gap(c, so, p);
-                if (d < r && cover.Share(centre.ToNumerics()) is > 0f and var reaches)
+                if (d < r && Reaching(reaches, c, so) is > 0f and var share)
                 {
-                    Harm(c, blast.Damage * (1f - d / r) * reaches, centre, (centre - p).Normalized(), shooter, kill: s.Def.Kill);
+                    Harm(c, blast.Damage * share, centre, (centre - p).Normalized(), shooter, kill: s.Def.Kill);
                     c.HitHeavy = MathF.Max(c.HitHeavy, 1f - d / r); // a blast staggers
                     caught++;
                     if (c.Dead) killed++;
@@ -1006,20 +1027,21 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Sleeper sl = Game.Sleepers[si];
             Vector3 middle = sl.Body.WorldFeet + sl.Body.WorldUp() * 1f;
             float pd = p.DistanceTo(middle);
-            if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * (1f - pd / r) * cover.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
+            if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * reaches.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
         }
         bool hulls = false;
         foreach (Vessel v in Zone.Vessels)
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
-            ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks, cover);
+            ForceFields.Blast(v, reaches);
             float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
             if (gap >= r) continue;
             // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
             N.Vector3 nearWorld = v.Body.ToParent(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
-            if (s.Def.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * (1f - gap / r), nearWorld, ForceKind.Other);
+            float push = gap > 1e-3f ? reaches.Share(nearWorld - away * MathF.Min(gap, 0.05f)) : 1f; // (just off its face, on the blast's side)
+            if (s.Def.Recoil > 0f && push > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * push, nearWorld, ForceKind.Other);
             hulls = true;
-            v.Hits.Blast(at, r, blast.Damage * blast.Blocks, cover);
+            if (!v.Hits.Blast(reaches)) continue;
             BlockHits++;
             Dealt?.Invoke(HitKind.Block, v, blast.Damage * blast.Blocks);
         }
@@ -1028,11 +1050,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             foreach (Town.Person person in t.People)
             {
                 if (person.Dead) continue;
-                float d = t.World(person.Pos).DistanceTo(p);
-                if (d < r && cover.Share(t.World(person.Pos).ToNumerics()) * (1f - d / r) is > 0f and var reaches) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), reaches, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * reaches, DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
+                if (reaches.Share((t.World(person.Pos) + Vector3.Up).ToNumerics()) is > 0f and var share) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), share, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * share, DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
             }
         }
-        BlastWorld(p, n, blast, hulls);
+        BlastWorld(p, reaches, hulls);
         if (caught > 0) Confirm(shooter as Sleeper, killed > 0);
         Fx.Blast(p, r * 0.55f);
         Flashes.Impact(p, n, ImpactKind.Ground);

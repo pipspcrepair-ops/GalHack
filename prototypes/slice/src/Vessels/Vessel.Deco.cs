@@ -155,7 +155,7 @@ public sealed partial class Vessel
         Structure.Decos.Remove(r);
     }
 
-    /// <summary>Sets a piece on the grid: its node under the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
+    /// <summary>Sets a piece on the grid: drawn on the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
     public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null, Dir on = Dir.PosY, DecoRecord record = null)
     {
         if (worn == null && record == null) _dressingTouched++;
@@ -332,7 +332,7 @@ public sealed partial class Vessel
     {
         if (_decoRoot != null) return _decoRoot;
         _decoRoot = new Node3D { Name = "Deco" };
-        Node.AddChild(_decoRoot);
+        Drawn.AddChild(_decoRoot);
         return _decoRoot;
     }
 
