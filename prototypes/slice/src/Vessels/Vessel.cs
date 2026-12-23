@@ -623,9 +623,10 @@ public sealed partial class Vessel
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(Body.Rotation.ToGodot()), Body.Position.X, Body.Position.Z);
+        float heading = MathX.Heading(Body.Rotation); // (it is set down level, whichever way it leaned)
+        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), Body.Position.X, Body.Position.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), MathX.Heading(Body.Rotation));
+        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), heading);
         Binding.Teleport();
     }
 
