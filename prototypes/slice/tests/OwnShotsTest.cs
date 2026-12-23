@@ -443,7 +443,9 @@ public partial class OwnShotsTest : FocusScene
         Watch(v);
         foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == cat.Type(turret)).ToList()) v.Bar.Picked.Add(f.Key);
         float high = v.Body.ToLocal(v.Bar.MuzzleOf(at, s.Get(at), 0).From.ToNumerics()).Y + 1f;
-        Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(N.Vector3.UnitX * 300f + N.Vector3.UnitY * high);
+        // Up and off the wall, clear of the deck and the wall by more than any of them strays (a plasma turret's own kick swings a craft this
+        // light by degrees while the shot goes past it: level along the wall it rightly holds, meadow 6683802100961030325).
+        Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(new N.Vector3(1f, 0.4f, 0.3f) * 300f + N.Vector3.UnitY * high);
         int fired = _game.Arms.MountedFired, early = 0, shots = 0, turned = -1;
         for (int t = 0; t < 1500 && shots == 0; t++)
         {
