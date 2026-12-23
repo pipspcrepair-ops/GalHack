@@ -97,6 +97,9 @@ public partial class FlyOnTest : Node
     /// <summary>How high over the ground a craft is flown, m, and how fast it goes when its pilot lets go of it, m/s.</summary>
     const float High = 60f, Fast = 20f;
 
+    /// <summary>How far round where it starts a craft may get before it is taken away, m (the longest flight, a cruise, goes 130).</summary>
+    const float Way = 150f;
+
     static readonly string[] Pilots = { "assist on", "assist off", "cruise" };
 
     /// <summary>The sleeper stood on the ground at a spot, its collision round them.</summary>
@@ -120,14 +123,26 @@ public partial class FlyOnTest : Node
         return v;
     }
 
+    /// <summary>The highest ground a craft may meet on its way from a spot, m: it cruises level, so it starts over that, not over what is
+    /// under it (dune 9047659716671035698: the ground 67 m higher 130 m on).</summary>
+    float Highest(Vector3 at)
+    {
+        const float step = 6f;
+        float top = Zone.Grounds.NaturalAt(at.X, at.Z).Y;
+        for (float x = -Way; x <= Way; x += step)
+            for (float z = -Way; z <= Way; z += step)
+                if (x * x + z * z <= Way * Way) top = MathF.Max(top, Zone.Grounds.NaturalAt(at.X + x, at.Z + z).Y);
+        return top;
+    }
+
     /// <summary>A stock craft in the air over the sleeper (in space: off their side), the sleeper in its chair.</summary>
     IEnumerable<int> Flown(string file, Action<Vessel> made, Action<Structure> fit = null, Func<Vessel, Int3> chair = null)
     {
         _game.Controls.ReleaseAll();
         Vector3 at = _game.Survivor.WorldFeet;
-        at = _game.InOrbit ? at + new Vector3(0f, 80f, 0f) : Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * High;
+        at = _game.InOrbit ? at + new Vector3(0f, 80f, 0f) : new Vector3(at.X, Highest(at) + High, at.Z);
         // Trees reach past where it flies (48 m, volcanic 4159202885477736902), and each craft starts where the last one ended.
-        if (!_game.InOrbit) GD.Print($"  (set-up: {Playthrough.Clearing(Zone, at, 150f)} trees and boulders felled round {at})");
+        if (!_game.InOrbit) GD.Print($"  (set-up: {Playthrough.Clearing(Zone, at, Way)} trees and boulders felled round {at})");
         Vessel v = Craft(file, at, landed: false, fit);
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
         if (!_game.Survivor.Sit(v, chair?.Invoke(v))) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name}");
