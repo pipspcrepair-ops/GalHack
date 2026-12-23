@@ -846,3 +846,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), after picking the thin wall panel: "I'd avoid ship interior walls that look like bricks"
 - To Planning (23 Dec), right after the line on ship interior walls and bricks: "Unless it's for a building"; then: "Wouldn't use bricks for high tech stuff"
 - To Planning (23 Dec), shown the bridge's new shape in grey (F:\Galhack test\frigate\rooms-2\shells\owner\bridge-1-ribs.png) and asked whether they're happy with it, the chairs 1 m up and 2 m nearer the glass and the 3 m door included: "The bridge looks a lot better"
+- To the designer (23 Dec, relayed), shown two rough ideas for the frigate's corridor in grey (F:\Galhack test\frigate\rooms-2\shells\corridor-two-ideas.png): "Why isn't it applyng angle blocks to the right side of the corridor where, opposite the window?"; then: "Ah, actually yeah looks like it is"
