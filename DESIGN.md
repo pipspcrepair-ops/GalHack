@@ -712,7 +712,7 @@ There's no farming. Replicators turn biomass, and meat for the recipes that name
 - A tree gives biomass by its real size, height and trunk (owner, 22 Dec).
 - The survival replicator has no key of its own (owner, 9 Nov): it's set down from a toolbar slot like any placeable, E feeds from it, and the tool's take-down mode packs it up.
 - Each food stack shows its freshness, 100 when made and falling as it ages; at 0 each item becomes 1 biomass, which feeds a replicator but can't be eaten. A fridge slows the fall, and so does cold where the food is (owner, 21 Dec), stopping it at freezing (Planning's reading).
-- Food feeds its full value however old it is, until it rots to biomass (owner, 23 Dec: "I think keep food nutrion values flat. The reason you'd keep something in the fridge is to reduce rot"). Players carry paste for short trips and higher-tier rations for long voyages because paste rots soonest.
+- Food feeds its full value however old it is, until it rots to biomass (owner, 23 Dec: "I think keep food nutrion values flat. The reason you'd keep something in the fridge is to reduce rot"). Players carry paste for short trips and higher-tier rations for long voyages because paste rots soonest. At 20 °C and over raw meat lasts 1 day of 24 minutes, paste 3, a trail ration 15 and a meal 30; a powered fridge makes each last 4 times as long; long-haul rations never rot (owner, 23 Dec).
 - The cryo bunker holds a few ration packs, and foraged fruit can be eaten raw, to cover the minutes before the first survival replicator is built, and any time the player is inside faction territory where it can't be deployed.
 
 **Death and respawn**
