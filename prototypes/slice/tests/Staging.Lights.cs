@@ -51,7 +51,7 @@ public sealed partial class Staging
     /// <summary>
     /// The lamps at night, on a base of two rooms, one lit by each light, with a spotlight outside on a wall ten metres off: --out=DIR,
     /// a picture of each room, each lamp close by, the spotlight, its beam from the side and what it lights. --step=N sets every lamp's
-    /// brightness that many steps from today's (-2 the dimmest, 2 the brightest).
+    /// brightness that many steps from today's (-2 the dimmest, 3 the brightest).
     /// </summary>
     IEnumerable<int> LampsView()
     {
@@ -162,6 +162,58 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(30)) yield return x;
             foreach (int x in Shot($"{dir}/{(char)('a' + k)}-{mounts[m].Name}.png")) yield return x;
             v.FlagBlock(Cell(k, m), BlockFlags.Off, true, t => t.IsSpotlight);
+        }
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
+    }
+
+    /// <summary>
+    /// A big ship's lights at night: --view=hall --out=DIR, the hall under its 12 lamps (--step=N, the brightest unless named) from each
+    /// end and its middle with someone standing in it, the floor's brightness printed along it, then its 20 spotlights from the pilot's
+    /// chair, from outside ahead and from the stern. --file=PATH: a blueprint's own ship instead, looked at from --eyes=x,y,z>x,y,z;...
+    /// </summary>
+    IEnumerable<int> HallView()
+    {
+        string dir = _args.GetValueOrDefault("out", "hall");
+        System.IO.Directory.CreateDirectory(dir);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0f));
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var looks = new List<(string Name, Vector3 Eye, Vector3 To)>
+        {
+            ("end-a", new(-19.6f, 2.2f, -0.5f), new(19f, 3.5f, -0.5f)), ("middle", new(-0.5f, 2.2f, -8.6f), new(6f, 2.5f, 8f)), ("end-b", new(18.6f, 2.2f, -0.5f), new(-20f, 3.5f, -0.5f)),
+            ("chair", LampCraft.Chair + new Vector3(0f, 6f, 0f), LampCraft.Chair + new Vector3(0f, 0f, -22f)), ("ahead", new(16f, 9f, -46f), new(-1f, 5f, -8f)), ("stern", new(24f, 9f, 34f), new(0f, 5f, 8f)),
+        };
+        Structure s;
+        if (_args.TryGetValue("file", out string file))
+        {
+            s = Blueprint.Load(System.IO.File.ReadAllText(file), cat, out var errors);
+            GD.Print($"HALL {file}: {errors.Count} errors {string.Join("; ", errors.Take(3))}");
+            static Vector3 At(string t) { float[] v = t.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new(v[0], v[1], v[2]); }
+            looks = _args["eyes"].Split(';').Select((t, i) => ($"file-{i}", At(t.Split('>')[0]), At(t.Split('>')[1]))).ToList();
+        }
+        else s = LampCraft.Make(cat, new Random(1), step: (int)Num("step", 3f)).S;
+        Vector3 ground = Play.FlatSpot(_game.Start, 90f, span: 50f);
+        float low = s.Blocks().Min(b => b.pos.Y);
+        Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Up * (0.6f - low)).ToNumerics(), 0f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(ground.X, ground.Z + 45f) + Vector3.Up * 0.2f).ToNumerics());
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        _game.Visor.Visible = false;
+        foreach (var (name, eye, to) in looks)
+        {
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            Vector3 at = v.ToWorld(eye.ToNumerics()), look = v.ToWorld(to.ToNumerics());
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((look - at).Normalized(), Vector3.Up), at);
+            foreach (int x in _drive.Wait(90)) yield return x;
+            Image image = _game.GetViewport().GetTexture().GetImage();
+            image.SavePng($"{dir}/{name}.png");
+            var floor = Enumerable.Range(0, 8).Select(i => -17.5f + i * 5f).Select(x => (X: x, Lum: Bright(image, v.ToWorld(new System.Numerics.Vector3(x, 0.5f, -0.5f))))).Where(q => q.Lum != null);
+            var lit = v.View.FindChildren("*", "Light3D", true, false).Cast<Light3D>().Where(l => l.IsVisibleInTree()).ToList();
+            GD.Print($"HALL {name}: powered {v.Powered}, {lit.OfType<OmniLight3D>().Count()} lamps and {lit.OfType<SpotLight3D>().Count()} spotlights lit; floor {string.Join(", ", floor.Select(q => $"x {q.X:F0}: {q.Lum:F3}"))}");
         }
         _game.FixedCamera = null;
         _game.Visor.Visible = true;

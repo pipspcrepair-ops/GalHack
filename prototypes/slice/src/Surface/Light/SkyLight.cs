@@ -36,8 +36,8 @@ public partial class SkyLight : Node
     {
         public Slice.Player.Sleeper Who;
         public SkyField Field, Spare = new();
-        /// <summary>The flood's own buffers, used by one job at a time.</summary>
-        public readonly DayFlood Day = new();
+        /// <summary>The flood's own buffers, used by one job at a time (new ones after a job that threw: it left them part used).</summary>
+        public DayFlood Day = new();
         public TickJob<(SkyField Field, double Ms)> Job;
         public bool Dirty = true, Door;
         public long Started = long.MinValue / 2;
@@ -140,7 +140,7 @@ public partial class SkyLight : Node
             if (f.Job != null)
             {
                 if (!f.Job.Taken(tick)) continue;
-                if (f.Job.Task.IsFaulted) { Zone.Fault("the sky light", f.Job.Task.Exception); (f.Job, f.Spare) = (null, new SkyField()); continue; }
+                if (f.Job.Task.IsFaulted) { Zone.Fault("the sky light", f.Job.Task.Exception); (f.Job, f.Spare, f.Day) = (null, new SkyField(), new DayFlood()); continue; }
                 var (field, ms) = f.Job.Task.Result;
                 f.Job = null;
                 (f.Spare, f.Field) = (f.Field ?? new SkyField(), field);
@@ -369,11 +369,11 @@ public partial class SkyLight : Node
 
     void Finish()
     {
-        if (_groundJob is { IsCompleted: true })
+        if (_groundJob is { IsCompleted: true } ground)
         {
-            var (heights, gx, gz) = _groundJob.Result;
-            _groundJob = null;
-            ShowGround(heights, gx, gz);
+            _groundJob = null; // (first: one that threw must not stand in the way of the next)
+            if (ground.IsFaulted) Zone.Fault("the land under the sky light", ground.Exception);
+            else ShowGround(ground.Result.Heights, ground.Result.X, ground.Result.Z);
         }
         if (_toShow == null) return;
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
