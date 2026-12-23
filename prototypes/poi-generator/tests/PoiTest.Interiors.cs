@@ -56,7 +56,7 @@ public partial class PoiTest
     {
         DecoPoi decor = PoiView.Decor;
         if (decor == null) { Fail("Interiors: the decorations library did not load"); return; }
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Interiors));
         var sw = System.Diagnostics.Stopwatch.StartNew();
         foreach (var (type, families, spawns) in InteriorTypes)
         {

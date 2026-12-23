@@ -28,12 +28,11 @@ namespace PlanetSurface;
 /// all the ground were dug away, once with the real ground, once from a pit really dug round them.
 /// Then ground meeting walls, held to the drawn ground too: no dip at the foot of a wall, at any height.
 ///   godot --headless --path prototypes/planet-surface res://tests/FaceTest.tscn
-/// -- --worlds=N (default 3), --seed=N to replay a world a failure named.
+/// -- --worlds=N (default 3), --seed=N to roll a run's worlds and rays again.
 /// </summary>
 public partial class FaceTest : Node
 {
-    Random _rand = new();
-    ulong? _seed;
+    readonly Random _rand = Rolls.Of(nameof(FaceTest));
 
     public override void _Ready()
     {
@@ -41,12 +40,6 @@ public partial class FaceTest : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--worlds=")) worlds = int.Parse(arg["--worlds=".Length..]);
-            if (arg.StartsWith("--seed="))
-            {
-                // Replaying a failure: the same world, and the same structures of it.
-                _seed = ulong.Parse(arg["--seed=".Length..]);
-                _rand = new Random((int)_seed.Value);
-            }
         }
         var watch = Stopwatch.StartNew();
         try
@@ -360,7 +353,7 @@ public partial class FaceTest : Node
 
     void World(Archetype kind, Tally t)
     {
-        ulong seed = _seed ?? (ulong)_rand.NextInt64();
+        ulong seed = (ulong)_rand.NextInt64();
         GD.Print($"world: seed {seed}, {kind}");
         PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll(seed, kind, 0), Main.Catalog);
         var subjects = new List<Subject>();

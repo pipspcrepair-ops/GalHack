@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using Weather.Model;
 using Archetype = Planets.Gen.Archetype;
@@ -26,7 +27,7 @@ public static class CliffViews
     {
         string[] a = name.Split(':');
         string kind = a.Length > 1 ? a[1] : "mesa";
-        ulong seed = a.Length > 2 ? ulong.Parse(a[2]) : (ulong)Random.Shared.NextInt64(1, int.MaxValue);
+        ulong seed = a.Length > 2 ? ulong.Parse(a[2]) : (ulong)Rolls.Of(nameof(Get)).NextInt64(1, int.MaxValue);
         PlanetSpec spec = kind switch
         {
             "mesa" => With(PlanetSpec.Roll(seed, Archetype.Arid, (int)(seed % 2)), Modifier.Mesas),

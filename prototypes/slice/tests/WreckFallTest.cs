@@ -61,7 +61,7 @@ public partial class WreckFallTest : Node
     }
 
     /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, and how it lay after.</summary>
-    record Fall(float Speed, float Damage, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Clear, bool Still);
+    record Fall(float Speed, float Damage, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Clear, float Still);
 
     IEnumerable<int> Scenario()
     {
@@ -73,16 +73,19 @@ public partial class WreckFallTest : Node
         Zone.Weather.Bridge.Calm = true;
         Zone.Wildlife.Frozen = true;
         Harness.Spare(_game, "the subject is the wreck, not the body");
-        Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f), near = _play.FlatSpot(_game.Start, 150f, 3.1f, span: 14f, dry: 30f);
+        Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f);
         Fall away = null, beside = null;
         foreach (int x in Drop(far, 600f, f => away = f)) yield return x;
+        // (As far off the other way: the flattest ground is the same from both sides of the start, and the second fell on the first where it lay.)
+        Vector3 near = _play.FlatSpot(_game.Start * 2f - far, 6f, span: 14f, dry: 30f);
+        if (near.DistanceTo(far) < 60f) throw new InvalidOperationException($"SET-UP MISS: the two wrecks would fall {near.DistanceTo(far):F0} m from each other");
         foreach (int x in Drop(near, 22f, f => beside = f)) yield return x;
         Check(beside.Strikes > 0 && away.Strikes > 0 && MathF.Abs(away.Speed - beside.Speed) < 1.5f,
             $"a wreck dropped far off strikes the ground as fast as one beside its sleeper ({away.Speed:F1} m/s, {beside.Speed:F1} beside them; {away.Strikes} and {beside.Strikes} strikes)");
         Check(away.Damage > 0f && MathF.Abs(away.Damage - beside.Damage) < 0.15f * beside.Damage,
             $"and takes the same harm ({away.Damage:F1} damage, {beside.Damage:F1} beside them; one hit at that speed is worth {away.Worth:F1} and {beside.Worth:F1}; {away.Left} of {away.Blocks} blocks left, {beside.Left} of {beside.Blocks})");
         foreach (var (where, f) in new[] { ("far off", away), ("beside them", beside) })
-            Check(f.Still && f.Deepest > -0.5f && MathF.Abs(f.Clear) < 1f, $"what is left of the one {where} lies on the ground (still {f.Still}, its lowest corner {f.Clear:F2} m over it, {f.Deepest:F2} at its deepest)");
+            Check(f.Still < 40f && f.Deepest > -0.5f && MathF.Abs(f.Clear) < 1f, $"what is left of the one {where} lies on the ground (still after {f.Still:F0} s, its lowest corner {f.Clear:F2} m over it, {f.Deepest:F2} at its deepest)");
         foreach (int x in Crates(near + Vector3.Back * 12f)) yield return x;
     }
 
@@ -161,6 +164,11 @@ public partial class WreckFallTest : Node
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
         void Struck(ImpactInfo i)
         {
+            if (i.Other != null && (i.Body == v.Body || i.Other == v.Body))
+            {
+                Body other = i.Body == v.Body ? i.Other : i.Body;
+                GD.Print($"  tick {tick}: it met {other.Label} ({other.Kind}, {other.Mass:F0} kg, {other.Motion}) at {i.Speed:F1} m/s, {i.Damage:F1} damage, {Clear():F1} m up");
+            }
             if (i.Body != v.Body || i.Other != null) return;
             speed = MathF.Max(speed, i.Speed);
             damage += i.Damage;
@@ -168,15 +176,16 @@ public partial class WreckFallTest : Node
             GD.Print($"  strike {strikes}, tick {tick}: {i.Speed:F1} m/s on {i.Surface}, {i.Damage:F1} damage, normal {i.Normal:F2}, {(i.Point - v.Body.CenterOfMassPosition):F1} from its middle; it goes at {v.Body.Velocity:F1}, turning {v.Body.AngularVelocity:F2}");
         }
         Zone.Physics.Impact += Struck;
-        for (int t = 0; t < 60 * 14; t++)
+        // (14 s at least; then till it is still, as one can roll on a good way after it has struck. One that isn't by 40 s fails.)
+        for (int t = 0; t < 60 * 14 || t < 60 * 40 && v.Body.Velocity.Length() >= 0.1f; t++)
         {
             yield return 0;
             tick = t;
             deepest = MathF.Min(deepest, Clear());
-            if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
+            if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Body.Velocity.Length():F1} in all, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
         }
         Zone.Physics.Impact -= Struck;
         fell(new Fall(speed, damage, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Clear(),
-            v.Body.Velocity.Length() < 0.1f));
+            v.Body.Velocity.Length() < 0.1f ? (tick + 1) / 60f : float.PositiveInfinity));
     }
 }

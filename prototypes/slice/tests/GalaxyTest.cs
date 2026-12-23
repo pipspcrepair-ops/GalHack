@@ -181,7 +181,7 @@ public partial class GalaxyTest : Node
     /// </summary>
     void Starts()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Starts));
         var stars = new Dictionary<StarKind, int>();
         var worlds = new Dictionary<string, int>();
         int wrong = 0, passedOver = 0, differ = 0, hot = 0, cold = 0, wrongSize = 0;
