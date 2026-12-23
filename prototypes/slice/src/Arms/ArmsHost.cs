@@ -823,7 +823,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
-                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Node);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Drawn);
                 break;
             case HitKind.Field:
                 var (fv, ff) = (FieldHit)hit.Thing;

@@ -233,8 +233,7 @@ public partial class BuildTest
         int overAfter = Overlaps(out int shownAfter);
         Check(overAfter == 0 && overBefore > 0, $"up close at the survival constructor no marker and no use prompt covers its glass ({glass.Size.X:F0} by {glass.Size.Y:F0} px): {overAfter} overlaps with {shownAfter} markers up, {overBefore} before ({shownBefore} up)");
 
-        _game.Zone.Devices.Remove(dev);
-        dev.QueueFree();
+        _game.Zone.TakeDown(dev);
         _game.MachineScreens.Sync();
     }
 }

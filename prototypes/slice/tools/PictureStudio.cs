@@ -59,6 +59,7 @@ public sealed class PictureStudio
         void Model(IconModelKind kind, string id) => all.Add(new Picture(ItemIcons.FileOf(new IconModel(kind, id)), () => Render(new IconModel(kind, id))));
         foreach (DecoPiece p in Decor.Shared.Catalogue.Pieces) Model(IconModelKind.Piece, p.Id);
         foreach (ShapeDef s in _blocks.Shapes) Model(IconModelKind.Shape, s.Id);
+        foreach (var bike in Slice.Vehicles.BikeModel.Styles) Model(IconModelKind.Bike, bike.Id);
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => !t.IsArmor))
             for (int style = 0; style < t.StyleCount; style++) Model(IconModelKind.Block, Catalogue.StyledKey(t, style));
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.IsArmor && t.Transparent))
@@ -141,8 +142,8 @@ public sealed class PictureStudio
         SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
-    public SubViewport Render(IconModel model) => Render(ModelOf(model), null,
-        model.Kind switch { IconModelKind.Piece => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
+    public SubViewport Render(IconModel model) => Render(ModelOf(model), model.Kind == IconModelKind.Bike ? ModelSource.Vehicle : null,
+        model.Kind switch { IconModelKind.Piece or IconModelKind.Bike => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
 
     /// <summary>A model's picture, a block's seen from <paramref name="from"/> (null: no block).</summary>
     static SubViewport Render(Node3D model, ModelSource? source, Vector3? from)
@@ -330,19 +331,25 @@ public sealed class PictureStudio
         if (ItemModels.Build(item) is ItemModel own)
         {
             origin = own.Source;
-            // The picture has its own light: a model's lamps would only wash it out.
-            foreach (Node n in Walk(own.Root).Where(n => n is Light3D).ToList())
-            {
-                n.GetParent().RemoveChild(n);
-                n.Free();
-            }
-            return own.Root;
+            return Unlit(own.Root);
         }
         return Simple(item);
     }
 
+    /// <summary>A model without its lamps: the picture has its own light, and they would only wash it out.</summary>
+    static Node3D Unlit(Node3D root)
+    {
+        foreach (Node n in Walk(root).Where(n => n is Light3D).ToList())
+        {
+            n.GetParent().RemoveChild(n);
+            n.Free();
+        }
+        return root;
+    }
+
     Node3D ModelOf(IconModel model) => model.Kind switch
     {
+        IconModelKind.Bike => Unlit(Slice.Vehicles.BikeModel.Build(model.Id)),
         IconModelKind.Piece => PieceModel(model.Id),
         IconModelKind.Shape => BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(model.Id)),
         _ when _blocks.TryGetFramed(model.Id, out BlockType window, out WindowFrame frame) => BlockModel(window, null, frame: frame),

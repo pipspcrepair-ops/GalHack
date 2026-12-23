@@ -172,7 +172,7 @@ public partial class RespawnTest : FocusScene
         // green to A where it opens to A (A's own), red where it is sealed to A.
         Slice.Vessels.LockerFace Face(CryoPod p) { Slice.Vessels.LockerFace f = ruin.FaceOf(Bunker.LockerOf(p)); f?.Refresh(); return f; }
         Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(Face(bunker.Pods[i])?.Marks, i + 1))
-                && bunker.Pods.All(p => Face(p)?.ShowsOpen == (p == pa)) && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
+                && bunker.Pods.All(p => Face(p)?.ShowsOpen == (p == pa)) && !bunker.Ruin.Drawn.FindChildren("*", "Label3D", true, false).Any(),
             $"the four pods and their lockers show 1 to 4 bars in order, and no numeral; only A's locker's lamp green to A (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Pods.Select(p => $"{Marks(Face(p)?.Marks)} {(Face(p)?.ShowsOpen == true ? "green" : "red")}"))})");
         if (pa == null || pb == null) yield break;
 

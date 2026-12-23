@@ -92,7 +92,7 @@ public static partial class Looks
         /// underside) is never hidden by a neighbour, as a decal on it isn't. Its pieces are drawn in its own (u, v), h high off its back,
         /// none past its face, and each is one part however many it is made of.
         /// </summary>
-        public sealed class Rec
+        public sealed partial class Rec
         {
             readonly Sheet _s;
             readonly string _face;

@@ -47,6 +47,8 @@ public sealed partial class Vessel
     public BodyBinding Binding { get; private set; }
     public Node3D Node => Binding.Node;
     public StructureShapes HullShapes { get; private set; }
+    /// <summary>Everything it draws: its look, its effects, its pods and lockers, its decorations and the marks on it. It hangs in the drawn world, apart from its body, which holds only its shapes and its cabin.</summary>
+    public Drawn Drawn => Binding.Drawn;
     public StructureMesh View { get; private set; }
     public CabinWorld Cabin { get; private set; }
     public VesselFx Fx { get; private set; }
@@ -418,8 +420,8 @@ public sealed partial class Vessel
 
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(hull);
-        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull));
         vessel.HullShapes = new StructureShapes(hull);
+        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
         vessel.Furnish(hull, drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
@@ -469,10 +471,10 @@ public sealed partial class Vessel
         var wreck = new Vessel(zone, s, body, 0); // a structure of its own: its world's next count
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.AddChild(rigid);
+        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
         wreck.MeetWind();
-        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.Binding.Teleport();
         wreck.Attach(zone);
         return wreck;
@@ -491,12 +493,13 @@ public sealed partial class Vessel
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(Collides(hull));
+        Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
-        owner.AddChild(View);
+        Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
-        owner.AddChild(Fx);
+        Drawn.AddChild(Fx);
         Fx.Setup(this);
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);
@@ -504,8 +507,8 @@ public sealed partial class Vessel
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
-        RefreshPods(owner);
-        RefreshLockers(owner);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
         foreach (DecoRecord d in Structure.Decos) _toStand.Enqueue(d);
     }
 
@@ -607,8 +610,8 @@ public sealed partial class Vessel
         RefreshSeat();
         RefreshLegs();
         RefreshMachines();
-        RefreshPods(Node);
-        RefreshLockers(Node);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
@@ -688,9 +691,11 @@ public sealed partial class Vessel
     {
         Seat = SitPoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
-        Part desk = DeviceDetail.Desk(type);
+        Part desk = DeviceDetail.Desk(Structure.LookOf(chair));
         // No console of its own: the chair's front edge at the seat's height.
-        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
+        // (A console may slope up to its top: the edge is where its top starts, not its box's corner.)
+        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f }
+            : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Polygons.SelectMany(p => p.Points).Where(p => p.Y > desk.Max.Y - 1e-4f).Max(p => p.Z));
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
         Seating bare = SeatingOf(Structure.LookOf(chair), Slice.Player.CharacterModel.Sitter, Structure.Grid.CellSize).Value;
@@ -961,18 +966,26 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        Zone.AddChild(rigid);
-        rigid.GlobalTransform = hull.Hull.GlobalTransform;
-        HullShapes.MoveTo(rigid);
+        SwapBody(new FreeBinding(rigid, Body));
         HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
-        foreach (Node child in hull.Hull.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(rigid, false);
-        var free = Zone.Host.Rebind(Body, new FreeBinding(rigid, Body));
-        Binding = free;
         MeetWind();
-        free.Teleport();
-        hull.Hull.GetParent().RemoveChild(hull.Hull);
-        hull.Hull.QueueFree();
+        Binding.Teleport();
+    }
+
+    /// <summary>
+    /// The one way its body changes for another (its mode switched, a wreck made): the new node takes its place in the world, its
+    /// shapes and its cabin (with anyone in it), and the old one goes. Nothing is rebuilt, and what it draws isn't touched.
+    /// </summary>
+    void SwapBody(BodyBinding to)
+    {
+        CollisionObject3D from = Binding.Collider, onto = to.Collider;
+        Zone.AddChild(onto);
+        onto.GlobalTransform = from.GlobalTransform;
+        HullShapes.MoveTo(onto);
+        Cabin.Reparent(onto, false);
+        Binding = Zone.Host.Rebind(Body, to);
+        from.GetParent().RemoveChild(from);
+        from.QueueFree();
     }
 
     // ---- Helpers ----------------------------------------------------------------------------
@@ -1020,7 +1033,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>The structure's frame in the world, interpolated for drawing.</summary>
-    public Transform3D DrawTransform => Node.GetGlobalTransformInterpolated();
+    public Transform3D DrawTransform => Drawn.GetGlobalTransformInterpolated();
 
     /// <summary>The structure's stats now (mass, power, CPU, storage), building's own numbers.</summary>
     public StructureStats StructureStats => StructureStats.Compute(Structure);
