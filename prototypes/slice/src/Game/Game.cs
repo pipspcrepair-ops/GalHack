@@ -590,7 +590,7 @@ public partial class Game : Node3D
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
         }
-        if (Local.Pack.Remove("hover-bike", 1) < 1) return;
+        if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
         world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw, Builder.BikeStyle);
     }
@@ -598,7 +598,7 @@ public partial class Game : Node3D
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
     void PickUp(HoverBike bike)
     {
-        Bill left = Local.Pack.Add("hover-bike", 1);
+        Bill left = Local.Pack.Add(HoverBike.ItemId, 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
         Local.Body.Zone.Bikes.Remove(bike);
     }

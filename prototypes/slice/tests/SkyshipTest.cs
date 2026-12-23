@@ -247,8 +247,7 @@ public partial class SkyshipTest : Node
 
         // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
         Slice.Surface.SurfaceZone z = _game.Zone;
-        double Hour(bool highest) => Enumerable.Range(0, 48).Select(i => i / 48.0)
-            .OrderBy(t => (highest ? -1f : 1f) * z.ToSunAt(v.Body.Position.ToGodot(), Math.Floor(z.Days) + t).Y).First();
+        double Hour(bool highest) => Harness.SunHour(z, highest, v.Body.Position.ToGodot());
         float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.Position.ToGodot()).Y);
         double noon = Hour(true), night = Hour(false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);
