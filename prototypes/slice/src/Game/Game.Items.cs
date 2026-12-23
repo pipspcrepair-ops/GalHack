@@ -220,7 +220,7 @@ public partial class Game
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Booth: return "E  Heal";
-            case UseKind.Replicator: return $"E  Eat  ·  ORGANICS {new StoredOrganics(((Vessel)aim.Thing).StorageGrid).Kg:F0} kg{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
+            case UseKind.Replicator: return $"E  Eat  ·  BIOMASS {((Vessel)aim.Thing).Storage.Count(Replicator.Biomass)}{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return "LOCKER · SEALED";
@@ -237,30 +237,32 @@ public partial class Game
         return true;
     }
 
-    /// <summary>A sleeper fed to full at a survival replicator (the world's), from the organics in their pack.</summary>
-    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, new StoredOrganics(s.Pack.Grid));
+    /// <summary>A sleeper fed to full at a survival replicator (the world's), from the biomass in their pack.</summary>
+    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, LarderOf(s, s.Pack.Grid));
+
+    static Larder LarderOf(Sleeper s, ItemGrid from) => new(from, s.Body.Zone.Data.Items);
 
     /// <summary>
     /// A sleeper fed to full at a replicator built into a structure, by the same rule as the portable one, its tier's figures: from the
-    /// organics in the structure's shared storage (its cargo containers, never a locker) and the energy in its bank. Broken, switched off
+    /// biomass in the structure's shared storage (its cargo containers, never a locker) and the energy in its bank. Broken, switched off
     /// or without power it says so, and takes nothing.
     /// </summary>
     public Outcome Feed(Sleeper s, Vessel v, Int3 cell) =>
-        Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, new StoredOrganics(v.StorageGrid)) : no;
+        Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, LarderOf(s, v.StorageGrid)) : no;
 
-    /// <summary>One of the food a survival replicator makes for carrying, into a sleeper's pack, from the organics in it.</summary>
+    /// <summary>One of the food a survival replicator makes for carrying, into a sleeper's pack, out of what is in it.</summary>
     public Outcome Make(Sleeper s, Device replicator) => Make(s, replicator.Replicator, s.Pack.Grid);
 
     /// <summary>One of the food a built-in replicator makes for carrying, into a sleeper's pack, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>).</summary>
     public Outcome Make(Sleeper s, Vessel v, Int3 cell) => Installed(v, cell, out Outcome no) is { } replicator ? Make(s, replicator, v.StorageGrid) : no;
 
-    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, at the cost of feeding what it is worth; a pack with no room for it, or too little to pay with, says so and takes nothing.</summary>
-    static Outcome Make(Sleeper s, Replicator replicator, ItemGrid organics)
+    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, for its bill and the energy of feeding what it is worth; a pack with no room for it, or too little to pay with, says so and takes nothing.</summary>
+    static Outcome Make(Sleeper s, Replicator replicator, ItemGrid from)
     {
         GameData data = s.Body.Zone.Data;
         string food = replicator.Tier.Makes;
         if (s.Pack.Storage.RoomFor(food) < 1) return Outcome.No("BAG FULL");
-        Outcome made = replicator.Make(data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, new StoredOrganics(organics));
+        Outcome made = replicator.Make(data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, LarderOf(s, from));
         if (made.Ok) s.Pack.Add(food, 1); // (more than its slots show is set down, as anything put in the pack is)
         return made;
     }
@@ -335,10 +337,9 @@ public partial class Game
             return false;
         }
         string name = Local.Body.Zone.Data.Items.Item(s.Item).Name;
-        // Food loses nourishment as it ages (DESIGN.md 8): a unit gives the share of its value its stack has left of its shelf life.
-        double left = 1 - (remote ? Local.Pack.HandSource : Local.Pack.Grid.Storage).SpentOf(s.Item);
+        // (Food feeds its full value until it spoils, whatever its freshness: owner, 23 Dec.)
         if (remote ? Local.Pack.HandSource.Remove(s.Item, 1) != 1 : !Local.Pack.Grid.TakeOne(slot)) return false;
-        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * left * r.Food.Max);
+        if (e.Food > 0) v.Food = Math.Min(r.Food.Max, v.Food + e.Food * r.Food.Max);
         if (e.Health > 0) v.Heal(e.Health);
         if (e.Oxygen > 0) v.Oxygen = Math.Min(Local.Suit.Sim.OxygenCapacity, v.Oxygen + e.Oxygen);
         Stats.Used++;
