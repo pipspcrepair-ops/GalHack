@@ -87,6 +87,8 @@ public static partial class Looks
                 float from = alongU ? p.U : p.V, to = alongU ? q.U : q.V, across = alongU ? p.V : p.U;
                 float On(float t) => from + (to - from) * (t - t0) / (t1 - t0);
                 w = MathF.Max(w, r + (collars.Length > 0 ? 0.01f : 0f) + 0.013f); // clear of the face, its collars too
+                float flat = r * 0.93f; // (its flats stand nearer its axis than its corners)
+                if (Depth - w - flat < Off) w = MathF.Max(w, Depth - flat); // nearer the back than a gap may be: it lies on it
                 var profile = new List<(float T, float R)> { (from, r), (to, r) };
                 foreach (float c in collars) profile.AddRange(new[] { (On(c - 0.022f), r), (On(c - 0.022f), r + 0.01f), (On(c + 0.022f), r + 0.01f), (On(c + 0.022f), r) });
                 // In order along it, each collar's steps out and in again whichever way the side runs.

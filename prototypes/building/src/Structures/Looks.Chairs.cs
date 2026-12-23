@@ -212,7 +212,7 @@ public static partial class Looks
             Vector3 Down(Vector3 p) => p with { Y = 0.58f };
             k.Hull(HOUSING, new[] { On(0, 0), On(1, 0), On(0, ridge), On(1, ridge), On(0, 1), On(1, 1), Down(On(0, 0)), Down(On(1, 0)), Down(On(0, 1)), Down(On(1, 1)) });
             if (i == 2) k.Screen((On(0, 0.05f) + On(1, 0.05f)) / 2f, 0.2f, (On(0, 0.45f) + On(1, 0.45f) - On(0, 0.05f) - On(1, 0.05f)) / 2f);
-            else foreach (float v in new[] { 0.06f, 0.2f, 0.34f }) k.Plate(On(0.16f, v), On(0.84f, v) - On(0.16f, v), On(0.16f, v + 0.1f) - On(0.16f, v), 0.01f, v == 0.2f ? MID : LT);
+            else foreach (float v in new[] { 0.06f, 0.2f, 0.34f }) k.Plate(On(0.16f, v), On(0.84f, v) - On(0.16f, v), On(0.16f, v + 0.14f) - On(0.16f, v), v == 0.2f ? 0.006f : 0.01f, v == 0.2f ? MID : LT); // (they meet, the middle one lower)
         }
         k.Pipe(0.018f, LT, 0.03f, near.Select(p => new Vector3(p.X * 0.96f, 0.61f, p.Z + 0.014f)).ToArray());
         k.Lamps(0.1f, high, -1.475f, -1.425f);
