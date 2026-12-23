@@ -391,7 +391,7 @@ public partial class VesselToolsTest : Node
         if (_shots == null) yield break;
         GD.Print("-- a scout on its capacitors alone, in flight --");
         Structure scout = null;
-        for (int seed = Random.Shared.Next(); scout == null; seed++) scout = SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed, g);
+        for (int seed = Rolls.Of(nameof(BankFlight)).Next(); scout == null; seed++) scout = SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed, g);
         foreach (Int3 p in scout.Blocks().Where(b => scout.TypeOf(b.block).Function == "generator").Select(b => b.pos).ToList()) scout.Clear(p);
         CoreCraft.Bank(scout, cat);
         Vector3 spot = _play.FlatSpot(_game.Start, 40f, span: 12f);
@@ -711,7 +711,7 @@ public partial class VesselToolsTest : Node
     Creature Dead(Vector3 at)
     {
         WildlifePatch patch = _game.Zone.Wildlife;
-        Creature person = Put(patch.Life.People.Person((ulong)Random.Shared.NextInt64(), PersonRole.Worker, Occupancy.Friendly), at);
+        Creature person = Put(patch.Life.People.Person((ulong)Rolls.Of(nameof(Dead)).NextInt64(), PersonRole.Worker, Occupancy.Friendly), at);
         patch.Damage(person, 9999f, _game.Local);
         Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Owner == person) ?? _game.Corpse(_game.Zone, person.Species, new Bill().Add("stone", 1), patch.WorldOf(person), person, () => person.Removed);
         body.Storage.TryTake(body.Storage.Contents);
@@ -861,7 +861,7 @@ public partial class VesselToolsTest : Node
         const float Heading = 0.7f;
         Vessel v = null;
         // (flat ground away from where the drills bored before)
-        Vector3 spot = _play.FlatSpot(_game.Start, 70f, (float)Random.Shared.NextDouble() * MathF.Tau, span: 14f);
+        Vector3 spot = _play.FlatSpot(_game.Start, 70f, (float)Rolls.Of(nameof(Consume)).NextDouble() * MathF.Tau, span: 14f);
         foreach (int x in SetDown(Rig(cat, g), spot, Heading, got => v = got)) yield return x;
         if (v == null) yield break;
         bool Lying(object who) => _game.Zone.Loot.All.Any(l => l.Owner == who);
@@ -972,7 +972,7 @@ public partial class VesselToolsTest : Node
     {
         GD.Print("-- comms: panels and auto-transmit reach as far as the comms --");
         Vector3 feet = _game.Survivor.WorldFeet;
-        float bearing = (float)Random.Shared.NextDouble() * MathF.Tau;
+        float bearing = (float)Rolls.Of(nameof(Comms)).NextDouble() * MathF.Tau;
         Vector3 Out(float far, float turn) => feet + new Vector3(MathF.Cos(bearing + turn), 0f, MathF.Sin(bearing + turn)) * far;
         var bases = new[] { null, "comms-t1", "comms-t2", "comms-t3" }.Select((id, k) => CommsBase(cat, id, Out(300f, k * 0.4f))).ToArray();
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -1036,7 +1036,7 @@ public partial class VesselToolsTest : Node
     {
         GD.Print("-- a generated scout fitted with each part --");
         Structure scout = null;
-        for (int seed = Random.Shared.Next(); scout == null; seed++) scout = SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed, g);
+        for (int seed = Rolls.Of(nameof(Generated)).Next(); scout == null; seed++) scout = SmallCraft.Roll(cat, CraftRole.Scout, CraftStyle.Freeholder, seed, g);
         var fitted = new List<string>();
         foreach (string id in new[] { "drill-t1", "mining-laser-t2", "harvester-t1" })
         {

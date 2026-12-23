@@ -49,9 +49,14 @@ public abstract class BodyBinding
 
     /// <summary>
     /// The body was carried this tick (a landed vessel riding its host): put the node there,
-    /// smoothly, without resetting its interpolation.
+    /// smoothly, without resetting its interpolation. Where it already stands it isn't set again: that would wake it in the
+    /// engine, and with it all that touches it.
     /// </summary>
-    public virtual void Follow() => Node.GlobalTransform = GodotMath.TransformOf(Body);
+    public virtual void Follow()
+    {
+        Transform3D at = GodotMath.TransformOf(Body);
+        if (Node.GlobalTransform != at) Node.GlobalTransform = at;
+    }
 
     /// <summary>Something changed nearby: wake a sleeping engine body.</summary>
     public virtual void Wake() { }
@@ -351,6 +356,12 @@ public sealed class FixedBinding : BodyBinding
 /// hands it the summed force of the one force path each tick, so its acceleration is exactly
 /// force / mass. Impacts are found as velocity changes the forces don't explain, along the
 /// contact normal, and go through the same damage rules as everything else.
+///
+/// <para>The engine alone judges it at rest: bodies that touch settle, sleep and wake as one (its islands), under their full
+/// weight. So its weight stands on the engine's body as a constant force, given again only when it changes: any force handed over
+/// starts the engine's count to sleep again. (Handed over each tick, with each still body put to sleep here by itself, a body
+/// something awake touched woke in the same step without its weight, and was squeezed against what it stood on: things that
+/// touched crept and never slept.)</para>
 /// </summary>
 public sealed class FreeBinding : BodyBinding
 {
@@ -358,14 +369,12 @@ public sealed class FreeBinding : BodyBinding
     Vector3 _expected;
     bool _hasExpected;
     readonly List<Contact> _contacts = new();
-    int _still;
+
+    /// <summary>Its weight as it stands on the engine's body, N.</summary>
+    N.Vector3 _weight;
 
     /// <summary>The friction against the ground a free body is given: the weather and everything else judge "can this push move it" by it.</summary>
     public const float Friction = 0.8f;
-
-    /// <summary>Slower than this (m/s and rad/s) for <see cref="SleepAfter"/> ticks on end, a free body is at rest: it sleeps.</summary>
-    public const float RestSpeed = 0.05f;
-    public const int SleepAfter = 30;
 
     public FreeBinding(RigidBody3D rigid, Body body)
     {
@@ -407,22 +416,6 @@ public sealed class FreeBinding : BodyBinding
         b.Asleep = Rigid.Sleeping;
         b.OnFloor = false;
 
-        // Gravity reaches a free body as a force every tick, and a force keeps the engine's body awake for ever: a prop lying
-        // still would be solved against the ground sixty times a second, creeping and hopping. One that has been still for half
-        // a second is put to sleep instead; anything that really pushes it (a strong enough gust, a hit, ground dug away) wakes it.
-        if (!b.Asleep && Rigid.LinearVelocity.Length() < RestSpeed && Rigid.AngularVelocity.Length() < RestSpeed && !b.Water.InWater)
-        {
-            if (++_still >= SleepAfter)
-            {
-                Rigid.LinearVelocity = Vector3.Zero;
-                Rigid.AngularVelocity = Vector3.Zero;
-                Rigid.Sleeping = true;
-                b.Asleep = true;
-                _still = 0;
-            }
-        }
-        else _still = 0;
-
         if (!_hasExpected) return;
         _hasExpected = false;
         Vector3 unexplained = vcom - _expected;
@@ -436,7 +429,7 @@ public sealed class FreeBinding : BodyBinding
             GodotObject collider = state.GetContactColliderObject(i);
             Body other = host.BodyOf(collider);
             _contacts.Add(new Contact(state.GetContactLocalPosition(i).ToNumerics(), state.GetContactLocalNormal(i).ToNumerics(),
-                other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider)));
+                other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
         host.World.FreeBodyImpact(b, unexplained.ToNumerics(), _contacts);
     }
@@ -444,14 +437,19 @@ public sealed class FreeBinding : BodyBinding
     public override void Flush(PhysicsHost host, float dt)
     {
         Body b = Body;
-        if (b.Asleep && b.PendingTotalForce == N.Vector3.Zero && b.PendingTotalImpulse == N.Vector3.Zero) return;
+        b.Coming = N.Vector3.Zero;
+        if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         if (Rigid.Sleeping) Rigid.Sleeping = false;
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
-        Vector3 force = b.PendingTotalForce.ToGodot(), impulse = b.PendingTotalImpulse.ToGodot();
-        if (force != Vector3.Zero) Rigid.ApplyCentralForce(force);
+        N.Vector3 weight = b.PendingForceFrom(ForceKind.Gravity);
+        Vector3 push = (b.PendingTotalForce - weight).ToGodot(), impulse = b.PendingTotalImpulse.ToGodot();
+        if (weight == N.Vector3.Zero) weight = b.Mass * host.World.GravityAt(b); // (woken since the forces were summed)
+        if (weight != _weight) Rigid.ConstantForce = (_weight = weight).ToGodot();
+        if (push != Vector3.Zero) Rigid.ApplyCentralForce(push);
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
-        _expected = before + force / b.Mass * dt + impulse / b.Mass;
+        _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
+        b.Coming = _expected.ToNumerics();
         _hasExpected = true;
     }
 

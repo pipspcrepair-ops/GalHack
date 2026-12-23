@@ -20,7 +20,7 @@ public partial class PoiTest
     /// </summary>
     void Objects()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Objects));
         string[] notObjects = { "building", "below", "runway", "pad", "fields", "crater", "trench", "camp", "warning", "fence" };
         var kinds = _lib.Sites.Values.Where(s => !s.Space && s.Parts.Count > 0 && s.Parts[0].Kind is not ("plain" or "grand")).SelectMany(s => s.Parts)
             .Where(p => !notObjects.Contains(p.Kind)).GroupBy(p => p.Kind).Select(g => g.First()).OrderBy(p => p.Kind).ToList();

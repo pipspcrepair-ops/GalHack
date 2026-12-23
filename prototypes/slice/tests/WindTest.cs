@@ -258,7 +258,7 @@ public partial class WindTest : Node
     /// <summary>The force module's own run of a body at the base of a tornado of one shape, on flat ground: how high, and how far off it ends up.</summary>
     (float up, float off) Throw(TornadoShape shape, Kind k)
     {
-        var sim = new WeatherSim(Sim.Data, "temperate", (ulong)Random.Shared.NextInt64(), WeatherKind.Clear);
+        var sim = new WeatherSim(Sim.Data, "temperate", (ulong)Rolls.Of(nameof(Throw)).NextInt64(), WeatherKind.Clear);
         var forces = new ForceModule();
         var body = new Point(k.Mass, k.Area) { Position = new Vector3(3f, 0f, 0f) };
         forces.Register(body);

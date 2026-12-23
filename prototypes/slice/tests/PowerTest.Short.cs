@@ -201,7 +201,7 @@ public partial class PowerTest
     void Fleet(GameData data)
     {
         GD.Print("-- a fleet of NPC craft --");
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Fleet));
         var pack = data.Items.Item("fuel-pack");
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
         {

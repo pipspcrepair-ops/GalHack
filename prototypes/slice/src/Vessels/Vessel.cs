@@ -493,7 +493,7 @@ public sealed partial class Vessel
         if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(hull);
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this) };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -583,6 +583,7 @@ public sealed partial class Vessel
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
+        DropDecos();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
         HullShapes.Apply(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders);
         Cabin.Shapes.Apply(colliders);
@@ -950,7 +951,9 @@ public sealed partial class Vessel
             Shape = StructureBridge.ShapeOf(piece),
         });
         piece.DirtyChunks.Clear();
-        return SpawnWreck(Zone, piece, wreckBody);
+        Vessel wreck = SpawnWreck(Zone, piece, wreckBody);
+        MoveDecos(wreck);
+        return wreck;
     }
 
     /// <summary>

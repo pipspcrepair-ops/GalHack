@@ -19,7 +19,7 @@ public partial class PoiTest
     /// </summary>
     void Doors()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Doors));
         int places = 0, doors = 0, offSize = 0, noHead = 0, inWay = 0, low = 0, failed = 0, outlined = 0;
         string first = "";
         var byFamily = new Dictionary<string, int>();
@@ -136,7 +136,7 @@ public partial class PoiTest
     /// </summary>
     void DoorwaySolids()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(DoorwaySolids));
         int places = 0, doorways = 0, loose = 0, old = 0;
         string first = "";
         var kinds = new Dictionary<string, int>();

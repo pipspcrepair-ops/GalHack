@@ -121,9 +121,9 @@ public partial class ChartTest : Node
     /// <summary>Any star's summary: built on demand from its own seed, cached, with bodies.</summary>
     void Profiles()
     {
-        Galaxy galaxy = Galaxy.Make((ulong)new Random().NextInt64());
+        var rng = Rolls.Of(nameof(Profiles));
+        Galaxy galaxy = Galaxy.Make((ulong)rng.NextInt64());
         var profile = new StarProfile(galaxy);
-        var rng = new Random();
         int withBodies = 0;
         for (int i = 0; i < 12; i++)
         {
@@ -138,9 +138,9 @@ public partial class ChartTest : Node
     /// <summary>The route planner: a route uses only legal jumps, and no shorter chain of lanes exists.</summary>
     void Routes()
     {
-        Galaxy galaxy = Galaxy.Make((ulong)new Random().NextInt64());
+        var rng = Rolls.Of(nameof(Routes));
+        Galaxy galaxy = Galaxy.Make((ulong)rng.NextInt64());
         float range = Lanes.Range;
-        var rng = new Random();
         int checkedRoutes = 0, bad = 0, notShortest = 0, longest = 0;
         for (int t = 0; t < 12; t++)
         {
