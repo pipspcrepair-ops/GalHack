@@ -133,8 +133,7 @@ public sealed partial class Staging
                 GD.Print($"(horizon cost at {height:0} m: {cost}, streamer worst {streamer.WorstFrameMs:F1} ms)");
                 if (!_args.ContainsKey("time"))
                 {
-                    var sky = _game.Zone.Sky;
-                    double noon = Enumerable.Range(0, 200).Select(k => k / 200.0).OrderByDescending(t => sky.SunAt(t).Y).First();
+                    double noon = HighSun(_game);
                     time = noon - 0.1 + (noon < 0.1 ? 1 : 0);
                 }
                 foreach (var (way, name) in new[] { (toSea, "sea"), (-toSea, "back") })

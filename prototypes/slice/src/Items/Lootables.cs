@@ -124,11 +124,14 @@ public partial class Lootables : Node3D, ILookTargets
         return loot;
     }
 
-    /// <summary>A bag set down on what is under a point, holding the items: its bottom flat on that face, upright to it.</summary>
+    /// <summary>
+    /// A bag set down on what is under a point, holding the items: its bottom flat on that face, upright to it. One put back from its record
+    /// (<paramref name="id"/>) lies where it lay: its place was found when it was set down, and nothing there changed while its world was away.
+    /// </summary>
     public Lootable Bag(Bill items, Vector3 at, string name, Color colour, Claim claim, object owner, ulong id = 0)
     {
         Lootable bag = NewBag(items, at, name, colour, claim, owner, id);
-        Rest(bag, at);
+        Rest(bag, at, kept: id != 0);
         return bag;
     }
 
@@ -340,14 +343,14 @@ public partial class Lootables : Node3D, ILookTargets
     /// <summary>
     /// Sets a bag down where the world's placement query puts it near a point (in space, where it was let go if that is clear),
     /// lying on the face's height at its middle and round the edge of its bottom where those collide, and the slope they make: its
-    /// bottom flat on that slope, never under any of it.
+    /// bottom flat on that slope, never under any of it. One <paramref name="kept"/> goes back on the very spot.
     /// </summary>
-    void Rest(Lootable l, Vector3 at)
+    void Rest(Lootable l, Vector3 at, bool kept = false)
     {
         l.Flying = null;
         // Where it lies: the world's placement query's spot (clear of every shape, on what is under it, seed and edits, collision or none);
         // tilted to the faces that collide right under it, where they do (with none, in space or far off, it lies level).
-        Vector3 p = Spot(at), up = Vector3.Up;
+        Vector3 p = kept ? at : Spot(at), up = Vector3.Up;
         if (Under(p) is Vector3 mid && MathF.Abs(mid.Y - p.Y) < 0.2f)
         {
             p = mid;
