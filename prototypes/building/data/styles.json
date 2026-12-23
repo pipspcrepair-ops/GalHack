@@ -247,7 +247,8 @@
     "turret-artillery": [{"id": "a", "name": "A", "look": "turret-artillery"}],
     "light": [
       {"id": "a", "name": "A", "look": "lamp-panel", "front": "-y"},
-      {"id": "b", "name": "B", "look": "lamp-cage", "front": "-y"}
+      {"id": "b", "name": "B", "look": "lamp-cage", "front": "-y"},
+      {"id": "c", "name": "C", "look": "lamp-set-in", "front": "-y", "collide": "cell", "attach": ["+z", "+x", "-x", "+y", "-y"]}
     ],
     "spotlight": [
       {"id": "a", "name": "A", "look": "spotlight-drum", "front": "-y"},

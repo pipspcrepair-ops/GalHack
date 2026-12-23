@@ -153,7 +153,7 @@ public static partial class ChunkMesher
     {
         const int Marks = 7 << BlockMaterials.PatternShift | 15 << BlockMaterials.StencilShift | 7 << LightSettings.AnimShift, Surface = 3 << BlockMaterials.TextureShift | 3 << BlockMaterials.MetalShift;
         FaceLook front = face with { Flags = face.Flags & ~Surface | (int)FaceTexture.Smooth << BlockMaterials.TextureShift };
-        FaceLook field = b.Grip ? front with { Flags = front.Flags & ~Surface | BlockMaterials.Grip } : front;
+        FaceLook field = b.Grip ? front with { Flags = front.Flags | BlockMaterials.Grip } : front;
         return (front, field, front with { Flags = front.Flags & ~Marks, Accent = Paint.DefaultAccent });
     }
 

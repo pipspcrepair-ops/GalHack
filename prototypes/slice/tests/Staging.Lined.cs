@@ -16,7 +16,7 @@ public sealed partial class Staging
 {
     /// <summary>
     /// A room whose walls are covered, with every kind of end a sheet has: inside and outside corners, a door's side, a
-    /// window, a lamp on a sheet, a stencil and a stripe, a missing block. --dir=DIR --kind=smooth|heavy --plate=iron-plated.
+    /// window, a lamp on a sheet, a stencil and a stripe, a missing block. --dir=DIR --kind=smooth|heavy --plate=iron-plated --set=1 (its ceiling lamps set into the ceiling).
     /// </summary>
     IEnumerable<int> LinedView()
     {
@@ -50,7 +50,9 @@ public sealed partial class Staging
                 bool window = z == 0 && x is 5 or 6 && y == 2 && z == 0;
                 Put(x, y, z, window ? "glass-plated" : plate, y == 0 ? floor : y == 2 && z == 0 && x is -6 or -5 && y == 2 && z == 0 ? band : light);
             }
-            foreach (int x in new[] { -4, 0, 4 }) Set(s, cat.Type("light"), new Int3(x, 3, -5), Dir.PosZ, Dir.PosY);
+            BlockType lamp = cat.Type("light");
+            bool sunk = Num("set", 0f) > 0f;
+            foreach (int x in new[] { -4, 0, 4 }) Set(s, lamp, new Int3(x, sunk ? 4 : 3, -5), Dir.PosZ, Dir.PosY, sunk ? Array.FindIndex(lamp.Styles, l => l.Look == "lamp-set-in") : 0);
             Set(s, cat.Type("light"), new Int3(0, 2, -1), Dir.PosY, Dir.PosZ);                                 // a lamp on a sheet
             Set(s, cat.Type("door-plain-2x2x1"), new Int3(-3, 1, 0), Dir.PosY, Dir.PosZ);
             var sign = new DecoRecord { Piece = "sign-plate", At = new Int3(-1, 2, -1), On = Dir.NegZ };
@@ -72,10 +74,10 @@ public sealed partial class Staging
             s.DirtyChunks.Clear();
             return s;
         }
-        void Set(Structure s, BlockType t, Int3 at, Dir up, Dir back)
+        void Set(Structure s, BlockType t, Int3 at, Dir up, Dir back, int style = 0)
         {
             int rot = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == back && Orientations.ToWorld(o, Dir.PosY) == up);
-            s.Set(at, Building.Make(s, t, rot: rot));
+            s.Set(at, Building.Make(s, t, rot: rot, style: style));
         }
         Structure made = Room(kind);
         string text = Blueprint.Save(made);
@@ -95,6 +97,7 @@ public sealed partial class Staging
             ("low", new Vector3(-6.8f, 1.7f, -1.3f), new Vector3(2f, 1.9f, -0.5f), 45f),
             ("corner", new Vector3(-4.6f, 2.1f, -3.4f), new Vector3(-7.5f, 2f, -0.5f), 45f),
             ("rib", new Vector3(0.6f, 2.1f, -3.6f), new Vector3(2.4f, 2f, -1.4f), 45f),
+            ("lamp", new Vector3(-1.6f, 2.1f, -7.2f), new Vector3(0f, 3.5f, -5f), 60f),
             ("floor", new Vector3(-5.5f, 2.1f, -7.5f), new Vector3(0.5f, 0.6f, -2.5f), 75f),
             ("feet", new Vector3(-1.5f, 2.1f, -5.2f), new Vector3(-0.6f, 0.5f, -3.4f), 60f),
             ("window", new Vector3(5.5f, 2.1f, -3.2f), new Vector3(5.5f, 2f, 0f), 60f),

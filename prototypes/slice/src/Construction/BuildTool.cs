@@ -1097,6 +1097,9 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
+        // One held by its sides as well (a lamp set into a ceiling) turns its light to whoever places it, whichever side of the gap they aim at.
+        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
+        if (look.AttachFaces != mask && TargetVessel != null) wanted = (Dir)((int)OpenSide() ^ 1);
         bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
         if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
@@ -1109,6 +1112,17 @@ public sealed partial class BuildTool
             int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }
         }
+        return best;
+    }
+
+    /// <summary>The open side of the cell aimed into that faces whoever builds the most; with none open, the way back to the block aimed at from it.</summary>
+    Dir OpenSide()
+    {
+        System.Numerics.Vector3 to = TargetVessel.Body.ToLocal(_survivor.WorldEye().ToNumerics()) / TargetVessel.Structure.Grid.CellSize - PlaceCell.ToVector3();
+        Dir best = Dirs.Closest((PlaceCell - TargetCell).ToVector3());
+        float most = float.NegativeInfinity;
+        foreach (Dir d in Dirs.All)
+            if (!TargetVessel.Structure.Has(PlaceCell + d.Vec()) && System.Numerics.Vector3.Dot(to, d.Normal()) is var faces && faces > most) (best, most) = (d, faces);
         return best;
     }
 

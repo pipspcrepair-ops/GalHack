@@ -713,7 +713,7 @@ public sealed partial class Catalogue
                             Dir local = Orientations.ToLocal(rot, world);
                             byte bit = (byte)(1 << (int)world);
                             Coverage cover = t.IsArmor ? _shapes[shape].Face(local)
-                                : BlockType.Has(t.AttachFaces, local) ? Coverage.Full : Coverage.None;
+                                : BlockType.Has(look.AttachFaces, local) ? Coverage.Full : Coverage.None;
                             if (cover != Coverage.None) _touch[i] |= bit;
                             if (cover == Coverage.Full) _full[i] |= bit;
                             bool occludes = t.IsArmor
@@ -887,7 +887,7 @@ public sealed partial class Catalogue
 
     /// <summary>
     /// A type's styles, from its own rows (by its id: each fabricator tier is its own machine), else its line's (its id less its tier) or its function's: A (itself), then each
-    /// row's, each its own form and seal, and optionally its own collide. A row's form is a drawn look (<see cref="Looks"/>,
+    /// row's, each its own form and seal, and optionally its own collide and the faces it is held by ("attach"). A row's form is a drawn look (<see cref="Looks"/>,
     /// "look", optionally on its own "front"), whose seal comes from its shape unless stated, or its own "parts" (box units, so
     /// it fits every tier), whose seal ("airtight") is required. A row with A's id restyles the type itself, and comes first.
     /// True if it drew A.
@@ -915,11 +915,12 @@ public sealed partial class Catalogue
             else Seals(s, r);
             if (r.TryGetProperty("was", out JsonElement was)) s.StyleWas = was.EnumerateArray().Select(w => w.GetString()).ToArray();
             s.Collide = CollideOf(r, s.Collide);
+            s.AttachFaces = Faces(r, "attach", s.AttachFaces);
             if (t.Living != null)
                 s.Makers = r.TryGetProperty("makers", out JsonElement makers) && makers.GetArrayLength() > 0
                     ? makers.EnumerateArray().Select(m => m.GetString()).ToArray()
                     : throw new InvalidDataException($"{t.Function}: style '{id}' names no makers");
-            foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) form.Collide = s.Collide;
+            foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) (form.Collide, form.AttachFaces) = (s.Collide, s.AttachFaces);
             if (!self) looks.Add(s);
         }
         if (looks.Count * t.FormCount > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles and forms than the block's shape index holds");

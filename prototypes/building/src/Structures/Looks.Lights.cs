@@ -181,6 +181,34 @@ public static partial class Looks
             Finely(() => { for (int i = 0; i < 5; i++) Box(0.28f + i * 0.11f - 0.008f, 0.06f, 0.2f, 0.28f + i * 0.11f + 0.008f, 0.125f, 0.8f, DK); });
         }
 
+        /// <summary>A lamp set into a ceiling: a closed housing that fills its metre, and in its face, well under its frame, a glass in four strips between ribs.</summary>
+        public void LampSetIn()
+        {
+            Box(0, 0, 0, 1, 1, 1, MID);
+            const float edge = 0.11f, deep = 0.06f, glass = 0.04f, rim = 0.03f, rib = 0.024f;
+            Rec face = Face("+y", "a wide lamp set in, four strips of glass between ribs").Cut(edge, edge, 1 - edge, 1 - edge, deep, DK);
+            float from = edge + rim, strip = (1 - 2 * from - 3 * rib) / 4;
+            for (int i = 0; i < 4; i++)
+            {
+                float u = from + i * (strip + rib);
+                face.Stand(R(u, from, u + strip, 1 - from), LAMP, true, glass);
+                if (i < 3) face.Stand(R(u + strip, from, u + strip + rib, 1 - from), LT, false, glass + 0.008f);
+            }
+            Side front = On("+y");
+            foreach (float a in new[] { edge / 2, 1 - edge / 2 }) foreach (float b in new[] { edge / 2, 1 - edge / 2 }) front.Hole(a, b, 0.018f, 0.012f, DP, 12);
+            Side back = Face("-y", "lamp socket, cable way, four screw holes");
+            back.Hole(0.5f, 0.5f, 0.2f, 0.045f).Ring(0.5f, 0.5f, 0.12f, 0.165f, 0.03f, MID).Disc(0.5f, 0.5f, 0.04f, 0.035f, LT);
+            back.Cut(0.46f, 0.76f, 0.54f, 0.88f, 0.045f, DP);
+            foreach (float a in new[] { 0.12f, 0.88f }) foreach (float b in new[] { 0.12f, 0.88f }) back.Hole(a, b, 0.035f, 0.045f, DP, 12);
+            // Its four sides, which a ceiling hides: the cable's gland, the ballast's lid, the vents and the maker's plate.
+            Face("+x", "its cable's gland").Hole(0.5f, 0.5f, 0.14f, 0.05f, DP).Ring(0.5f, 0.5f, 0.07f, 0.11f, 0.04f, LT);
+            Rec lid = Face("-x", "its ballast's lid, four bolts").Cut(0.2f, 0.25f, 0.8f, 0.75f, 0.03f, HB);
+            foreach (float a in new[] { 0.26f, 0.74f }) foreach (float b in new[] { 0.31f, 0.69f }) lid.Disc(a, b, 0.022f, 0.012f, LT);
+            Side vents = Face("+z", "its vents");
+            for (int i = 0; i < 4; i++) vents.Cut(0.25f, 0.29f + i * 0.12f, 0.75f, 0.35f + i * 0.12f, 0.05f, DP);
+            Face("-z", "its maker's plate").Cut(0.32f, 0.38f, 0.68f, 0.62f, 0.02f, LT);
+        }
+
         /// <summary>A lamp for a bulkhead: a glass dome in a cage, on a round foot.</summary>
         public void LampCage()
         {

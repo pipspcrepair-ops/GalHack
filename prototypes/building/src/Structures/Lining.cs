@@ -74,6 +74,14 @@ public sealed partial class Structure
     public Lining LiningAt(Int3 p, Dir d) => _lined ? RecordAt(p).Lined[d] : default;
 
     /// <summary>Covers a face, or bares it. False where no whole plated block stands.</summary>
+    /// <summary>Whether a block's side takes a covering: a whole plated block's, or a closed side of a device that fills its cell and is held by more than its back (a lamp set into a ceiling, all but the side its light leaves by).</summary>
+    public bool TakesLining(in Block b, Dir d)
+    {
+        if (Catalogue.Types[b.Type].IsArmor) return Catalogue.Shapes[b.Shape].IsCube;
+        BlockType look = LookOf(b);
+        return !look.Multi && look.MountFaces == 0 && look.AttachFaces != 0x3f && BlockType.Has(look.AttachFaces, Orientations.ToLocal(b.Rot, d)) && Occludes(b, d);
+    }
+
     public bool SetLining(Int3 p, Dir d, Lining lining)
     {
         if (!TryGet(p, out Block b) || b.IsFiller) return false;
