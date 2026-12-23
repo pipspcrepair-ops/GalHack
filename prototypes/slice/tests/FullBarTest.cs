@@ -61,6 +61,10 @@ public partial class FullBarTest : FocusScene
             Deck(game, v);
             foreach (int x in drive.Wait(30)) yield return x;
         }
+        else
+        {
+            if (bar.Pages < 2) Fail($"SET-UP MISS: {plan} is a craft of one page ({bar.Functions.Count} functions): what a craft of more does can't be told by it");
+        }
         var functions = bar.Functions.ToList();
         int whole = plan == null ? 2 * StructureBar.Slots : StructureBar.Slots;
         if (functions.Count <= whole) throw new InvalidOperationException($"SET-UP MISS: the craft brings only {functions.Count} functions, no more than {whole}");
@@ -111,7 +115,7 @@ public partial class FullBarTest : FocusScene
             bar.Picked.Clear();
             while (bar.Page != 0) foreach (int x in drive.Tap(Key.Y).Concat(drive.Wait(3))) yield return x;
         }
-        else if (plan == null) Fail("SET-UP MISS: the rig's gatlings aren't on its bar");
+        else Fail("SET-UP MISS: no gatling on the craft's bar to pick and turn away from");
 
         // The Core tab: every function in its list, and one of the last page dragged onto the first slot of the first.
         foreach (int x in Listed(game, drive, v, "core-long")) yield return x;
