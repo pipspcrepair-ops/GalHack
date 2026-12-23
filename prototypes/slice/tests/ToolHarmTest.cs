@@ -71,7 +71,7 @@ public partial class ToolHarmTest : FocusScene
         Vessel v = Vessel.SpawnBase(game.Zone, s, at.ToNumerics(), heading);
         v.Storage.Add("biofuel", 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        key = v.Bar.Functions.FirstOrDefault(f => f.Type?.Id == tool)?.Key ?? throw new InvalidOperationException($"SET-UP MISS: the {tool} has no slot on its bar");
+        key = v.Bar.Functions.FirstOrDefault(f => f.Key == (tool == "drill-t1" ? "drills" : "lasers"))?.Key ?? throw new InvalidOperationException($"SET-UP MISS: the {tool} has no slot on its bar");
         return v;
     }
 
