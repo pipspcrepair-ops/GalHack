@@ -54,7 +54,11 @@ public partial class PlaceOnLegsTest
             if (worst > Holds || !v.Controller.Frozen) slid.Add($"{what}: {worst * 1000f:F0} mm, landed again {v.Controller.Frozen}");
 
             // Another of them let down onto its deck and pressed there, its pilot holding "down".
-            foreach (var (_, near, _) in Sites(plan).Take(1)) foreach (int x in Place(plan, near, made => other = made)) yield return x;
+            foreach (var (_, near, _) in Sites(plan).Take(6))
+            {
+                foreach (int x in Place(plan, near, made => other = made)) yield return x;
+                if (other != null) break;
+            }
             if (other == null) throw new InvalidOperationException($"SET-UP MISS: no second craft to press with: {_why}");
             other.Power.ChargeMJ = other.Power.CapacityMJ;
             if (!_game.Survivor.Sit(other)) throw new InvalidOperationException("SET-UP MISS: no sitting in the second craft");
