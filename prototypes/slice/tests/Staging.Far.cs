@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using PhysicsSandbox.Bridges;
 using Slice.Vessels;
 
@@ -132,8 +133,7 @@ public sealed partial class Staging
                 GD.Print($"(horizon cost at {height:0} m: {cost}, streamer worst {streamer.WorstFrameMs:F1} ms)");
                 if (!_args.ContainsKey("time"))
                 {
-                    var sky = _game.Zone.Sky;
-                    double noon = Enumerable.Range(0, 200).Select(k => k / 200.0).OrderByDescending(t => sky.SunAt(t).Y).First();
+                    double noon = HighSun(_game);
                     time = noon - 0.1 + (noon < 0.1 ? 1 : 0);
                 }
                 foreach (var (way, name) in new[] { (toSea, "sea"), (-toSea, "back") })
@@ -204,7 +204,7 @@ public sealed partial class Staging
     (Vector2 Spot, Vector2 Way) HorizonSpot(bool coast)
     {
         var map = _game.Surface.Planet.Map;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(HorizonSpot));
         float Height(double x, double z) => map.Sample(map.Elevation, Planets.Gen.Mathx.WrapX(x, map.WidthMeters), Planets.Gen.Mathx.Wrap(z, map.HeightMeters));
         for (int tries = 0; tries < 20000; tries++)
         {

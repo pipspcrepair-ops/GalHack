@@ -11,8 +11,8 @@ namespace Slice.Tests;
 /// A run past its time limit fails with its own exit code, never a crash: a child run of this scene (--overrun) sets a
 /// 3-second limit and then holds its main thread in managed code; it must end with exit code 1 and the watchdog's line.
 /// And a run in which something threw and nobody caught it fails (<see cref="Thrown"/>), though its own checks all pass and it asks to
-/// quit with 0: a child run (--throws) whose _Process throws a dozen times, a job of whose throws on a worker thread, and which throws
-/// once more in the very frame it quits. One FAIL line for each place, not for each time.
+/// quit with 0: a child run (--throws) whose _Process throws a dozen times, a job of whose throws on a worker thread, which has one thrown inside
+/// the engine's own code, and which throws once more in the very frame it quits. One FAIL line for each place, not for each time.
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BackstopTest.tscn
 /// </summary>
 public partial class BackstopTest : Node
@@ -29,10 +29,11 @@ public partial class BackstopTest : Node
 
         (code, text) = Child("--throws");
         string[] fails = Regex.Matches(text, @"^  FAIL  (.*?)\r?$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToArray();
-        int In(string method) => fails.Count(f => f.StartsWith("an exception nobody caught: InvalidOperationException at BackstopTest." + method + ",") && f.Contains("(BackstopTest.cs:"));
+        int In(string method, string at = "at") => fails.Count(f => f.StartsWith($"an exception nobody caught: InvalidOperationException {at} BackstopTest.{method},") && f.Contains("(BackstopTest.cs:"));
         Check(code == 1 && text.Contains("ALL PASSED"), $"a run that threw where nobody caught it ends with 1, its own checks all passed and 0 asked for (exit {code})");
-        Check(fails.Length == 3 && In(nameof(Tick)) == 1 && In(nameof(Job)) == 1 && In(nameof(Last)) == 1,
-            $"each place that threw is one FAIL line, by exception, method and file: a dozen times in _Process, once on a worker thread, once in the frame it quits ({fails.Length}: {string.Join(" | ", fails)})");
+        Check(fails.Length == 4 && In(nameof(Tick)) == 1 && In(nameof(Job)) == 1 && In(nameof(Last)) == 1,
+            $"each place that threw is one FAIL line, by exception, method and file: a dozen times in _Process, once on a worker thread, once in the frame it quits, once inside the engine's code ({fails.Length}: {string.Join(" | ", fails)})");
+        Check(In(nameof(Engine), "under") == 1, $"one thrown and logged inside the engine's own code names our call into it, from the engine's backtrace ({string.Join(" | ", fails)})");
         Check(text.Contains("(10 times now: an exception nobody caught: InvalidOperationException at BackstopTest.Tick"), "and it says how often, by tens");
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
     }
@@ -51,6 +52,7 @@ public partial class BackstopTest : Node
     {
         if (++_frames == 1) WorkerThreadPool.AddTask(Callable.From(Work));
         if (_frames <= 12) Tick();
+        if (_frames == 13) Call();
         if (_frames != 30) return;
         Check(true, "a check that passes");
         GD.Print("ALL PASSED");
@@ -61,6 +63,13 @@ public partial class BackstopTest : Node
     static void Tick() => throw new InvalidOperationException("planted: in _Process");
     static void Work() => Job();
     static void Job() => throw new InvalidOperationException("planted: on a worker thread");
+    static void Call() => Engine();
+
+    /// <summary>The engine's own code logs one that never passed through ours, as it does for a handle it can't free.</summary>
+    static void Engine() => typeof(GodotObject).Assembly.GetType("Godot.NativeInterop.ExceptionUtils", throwOnError: true)
+        .GetMethod("LogException", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public, [typeof(Exception)])
+        .Invoke(null, [new InvalidOperationException("planted: inside the engine's own code")]);
+
     static void Leave() => Last();
     static void Last() => throw new InvalidOperationException("planted: in the frame it quits");
 

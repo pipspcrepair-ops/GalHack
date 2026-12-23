@@ -212,6 +212,9 @@ public sealed class Body
     /// <summary>Spin, rad/s, in the same frame as the velocity.</summary>
     public Vector3 AngularVelocity;
 
+    /// <summary>A loose body's: the velocity its middle goes into the engine's step with, before anything it hits there changes it, m/s, world axes.</summary>
+    public Vector3 Coming;
+
     public float Integrity { get; set; }
 
     /// <summary>Damage taken so far. Never capped: it can go past <see cref="Integrity"/>.</summary>

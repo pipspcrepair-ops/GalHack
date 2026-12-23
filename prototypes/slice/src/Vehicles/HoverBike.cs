@@ -47,6 +47,12 @@ public sealed class HoverBike
 
     public readonly Node3D Node;
 
+    /// <summary>The item it is in the bag.</summary>
+    public const string ItemId = "hover-bike";
+
+    /// <summary>Its ID (ARCHITECTURE.md 4): made in play, its world's next count.</summary>
+    public readonly ulong Id;
+
     /// <summary>The underside's centre in the zone's world.</summary>
     public Vector3 Position;
     public float Yaw;
@@ -82,9 +88,10 @@ public sealed class HoverBike
     /// <summary>The middle of the rider's seat, in the world.</summary>
     public Vector3 Seat => Position + Vector3.Up * 0.55f;
 
-    internal HoverBike(HoverBikes owner, Vector3 at, float yaw)
+    internal HoverBike(HoverBikes owner, Vector3 at, float yaw, ulong id)
     {
         _owner = owner;
+        Id = id;
         Position = at + Vector3.Up * Hover;
         Yaw = yaw;
         Node = BikeModel.Build();
@@ -457,15 +464,24 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     /// <summary>Sets a bike down on the ground at a point.</summary>
     public HoverBike Place(Vector3 at, float yaw)
     {
-        var bike = new HoverBike(this, at, yaw);
+        var bike = new HoverBike(this, at, yaw, Zone.Game.Worlds.Made(Zone));
         _bikes.Add(bike);
         bike.Settle();
         return bike;
     }
 
+    /// <summary>A bike its record kept, where it stood (its underside's centre) and turned as it was, under its own ID.</summary>
+    internal HoverBike PutBack(Vector3 position, float yaw, ulong id)
+    {
+        var bike = new HoverBike(this, position - Vector3.Up * HoverBike.Hover, yaw, id);
+        _bikes.Add(bike);
+        return bike;
+    }
+
+    /// <summary>A bike taken away for good (picked up into the bag).</summary>
     public void Remove(HoverBike bike)
     {
-        _bikes.Remove(bike);
+        if (_bikes.Remove(bike)) Zone.Gone(bike);
         bike.Weather?.Unregister(bike.Pushed);
         bike.Free();
     }

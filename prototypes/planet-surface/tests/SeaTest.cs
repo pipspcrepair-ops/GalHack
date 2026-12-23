@@ -33,7 +33,7 @@ public partial class SeaTest : Node
 
     void Run()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Run));
         foreach (Archetype kind in new[] { Archetype.Temperate, Archetype.Arid, Archetype.Arid })
         {
             // A world with air: an airless one (an arid world rolls one now and then) has no sea to draw (the vacuum rule).

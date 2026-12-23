@@ -31,9 +31,7 @@ namespace PlanetSurface.Tests;
 /// </summary>
 public partial class PaletteTest : Node
 {
-    static readonly ulong RunSeed = (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
-    ulong _seeds = RunSeed;
-
+    ulong _seeds = Rolls.Seed;
 
     ulong Fresh() => _seeds = Hash.Mix(_seeds + 0x9E37);
 
@@ -49,7 +47,6 @@ public partial class PaletteTest : Node
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            GD.Print($"palette test run seed {RunSeed}");
             Variety("meadow", 24, () => (Archetype.Temperate, (int)(Fresh() % 2), false));
             foreach (Archetype a in new[] { Archetype.Arid, Archetype.Ice, Archetype.Lava, Archetype.Alien })
                 Variety(a.ToString().ToLowerInvariant(), 14, () => (a, (int)(Fresh() % 2), false));

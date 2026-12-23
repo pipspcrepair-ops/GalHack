@@ -151,9 +151,8 @@ public partial class WeatherTest : Node
         // from the run's world seed so a run replays).
         int arrivals = 0, lateFront = 0;
         double leastLead = double.MaxValue;
-        ulong runSeed = OS.GetCmdlineUserArgs().Select(a => a.StartsWith("--seed=") && ulong.TryParse(a[7..], out ulong s) ? s : 0UL).FirstOrDefault(s => s != 0UL);
-        if (runSeed == 0UL) runSeed = (ulong)Random.Shared.NextInt64(1, long.MaxValue); // none given, or not a number: a fresh one
-        var roll = new Random((int)(runSeed ^ (runSeed >> 32)));
+        ulong runSeed = Rolls.Seed;
+        Random roll = Rolls.Of("fronts warned");
         for (int run = 0; run < 4; run++)
         {
             var sim = new WeatherSim(_data, "storm", (ulong)roll.NextInt64(1, long.MaxValue)) { WorldSize = new Vector2(32000f, 16000f) };
@@ -236,11 +235,12 @@ public partial class WeatherTest : Node
     /// </summary>
     void SpeedSetsLife()
     {
-        var sim = new WeatherSim(_data, "temperate", (ulong)Random.Shared.NextInt64(), WeatherKind.Tornado);
+        Random rng = Rolls.Of(nameof(SpeedSetsLife));
+        var sim = new WeatherSim(_data, "temperate", (ulong)rng.NextInt64(), WeatherKind.Tornado);
         var rolled = new List<(float speed, float life, TornadoShape shape)>();
         for (int i = 0; i < 4000; i++)
         {
-            var (rules, shape) = sim.Roll(Random.Shared.NextSingle() * 30f);
+            var (rules, shape) = sim.Roll(rng.NextSingle() * 30f);
             rolled.Add((rules.Speed, rules.Lifetime, shape.Shape));
         }
         float fastest = rolled.Max(x => x.speed);
@@ -265,11 +265,12 @@ public partial class WeatherTest : Node
     {
         int fronts = 20, ruled = 0;
         float worstRun = 0f, leastTurn = float.MaxValue;
+        Random rng = Rolls.Of(nameof(FrontEdgesBillow));
         for (int k = 0; k < fronts; k++)
         {
-            var sim = new WeatherSim(_data, "storm", (ulong)Random.Shared.NextInt64(), WeatherKind.Thunderstorm)
-            { WorldSize = new Vector2(Random.Shared.Next(8, 33) * 1000f, Random.Shared.Next(4, 17) * 1000f) };
-            float a = Random.Shared.NextSingle() * MathF.Tau;
+            var sim = new WeatherSim(_data, "storm", (ulong)rng.NextInt64(), WeatherKind.Thunderstorm)
+            { WorldSize = new Vector2(rng.Next(8, 33) * 1000f, rng.Next(4, 17) * 1000f) };
+            float a = rng.NextSingle() * MathF.Tau;
             Front f = sim.StartFront(FrontKind.Storm, Vector3.Zero, 2000f, new Vector2(MathF.Cos(a), MathF.Sin(a)) * 15f);
             const float step = 25f;
             int samples = (int)MathF.Min(f.Period / step, 1600);
@@ -299,10 +300,11 @@ public partial class WeatherTest : Node
         WorldRules rules = _data.Worlds;
         var dry = new Dictionary<string, string> { ["temp"] = "hot", ["water"] = "none" };
         var wet = new Dictionary<string, string> { ["temp"] = "mild", ["water"] = "wet" };
+        Random rng = Rolls.Of("world weather");
         int n = 60, drier = 0, stormier = 0, differ = 0;
         for (int i = 0; i < n; i++)
         {
-            ulong seed = (ulong)Random.Shared.NextInt64();
+            ulong seed = (ulong)rng.NextInt64();
             WorldWeather d = WorldWeather.Roll(rules, dry, new[] { "dust_storms" }, seed);
             WorldWeather w = WorldWeather.Roll(rules, wet, new[] { "thunderheads" }, seed);
             WorldWeather other = WorldWeather.Roll(rules, wet, new[] { "thunderheads" }, seed + 1);
@@ -313,7 +315,7 @@ public partial class WeatherTest : Node
         Check(drier == n, $"a hot waterless world of dust storms is drier and less wet than a mild wet one ({drier} of {n} rolls)");
         Check(stormier == n, $"a wet world of big storm towers is stormier and more prone to tornadoes ({stormier} of {n})");
         Check(differ > n * 0.9f, $"two worlds with the same layers still lean their own way ({differ} of {n})");
-        ulong s = (ulong)Random.Shared.NextInt64();
+        ulong s = (ulong)rng.NextInt64();
         var plain = new WeatherSim(_data, "temperate", s);
         var towers = new WeatherSim(_data, "temperate", s, world: WorldWeather.Roll(rules, wet, new[] { "thunderheads", "perpetual_storm" }, s));
         Check(towers.Share(WeatherKind.Tornado) > plain.Share(WeatherKind.Tornado) * 1.5f,
@@ -354,7 +356,7 @@ public partial class WeatherTest : Node
     /// <summary>A body at the base of a tornado of one shape, at full strength: how high it goes, and how far from where it stood it ends up.</summary>
     (float peak, float thrown) Pull(TornadoShapeRules shape, float mass, float area)
     {
-        var sim = new WeatherSim(_data, "temperate", (ulong)Random.Shared.NextInt64(), WeatherKind.Clear);
+        var sim = new WeatherSim(_data, "temperate", (ulong)Rolls.Of(nameof(Pull)).NextInt64(), WeatherKind.Clear);
         var forces = new ForceModule();
         var body = new TestBody(mass, area);
         forces.Register(body);
@@ -486,7 +488,7 @@ public partial class WeatherTest : Node
     void StrikesHaveNoTelegraph()
     {
         var warnings = new List<WarningEntry>();
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(StrikesHaveNoTelegraph));
         foreach (var (weather, kind, rules, evKind, maxPerMinute) in new[]
         {
             (WeatherKind.Thunderstorm, HazardKind.Lightning, _data.Lightning, WeatherEventKind.LightningStrike, 0.8),
@@ -542,7 +544,7 @@ public partial class WeatherTest : Node
 
     void LightningHitsHighest()
     {
-        var sim = new WeatherSim(_data, "temperate", (ulong)new Random().NextInt64(), WeatherKind.Clear);
+        var sim = new WeatherSim(_data, "temperate", (ulong)Rolls.Of(nameof(LightningHitsHighest)).NextInt64(), WeatherKind.Clear);
         sim.Snap(WeatherKind.Clear);
         var spire = new StrikePoint { Id = 1, Name = "spire", Position = new Vector3(0, 60, 0) };
         var tree = new StrikePoint { Id = 2, Name = "tree", Position = new Vector3(30, 12, 5) };

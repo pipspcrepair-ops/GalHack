@@ -258,7 +258,7 @@ public partial class WindTest : Node
     /// <summary>The force module's own run of a body at the base of a tornado of one shape, on flat ground: how high, and how far off it ends up.</summary>
     (float up, float off) Throw(TornadoShape shape, Kind k)
     {
-        var sim = new WeatherSim(Sim.Data, "temperate", (ulong)Random.Shared.NextInt64(), WeatherKind.Clear);
+        var sim = new WeatherSim(Sim.Data, "temperate", (ulong)Rolls.Of(nameof(Throw)).NextInt64(), WeatherKind.Clear);
         var forces = new ForceModule();
         var body = new Point(k.Mass, k.Area) { Position = new Vector3(3f, 0f, 0f) };
         forces.Register(body);
@@ -617,7 +617,6 @@ public partial class WindTest : Node
         Structure plan = Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint);
         plan.Name = "Flyer";
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(plan), (at + Vector3.Up * 14f).ToNumerics(), 0f, landed: false);
-        v.Flight.Input = PilotInput.Autopilot;
         foreach (int x in _drive.Wait(60)) yield return x;
         Sim.Snap(WeatherKind.Hurricane);
         Bridge.Calm = false;
@@ -648,7 +647,8 @@ public partial class WindTest : Node
             {
                 released = true;
                 Sim.ClearTornadoes();
-                v.Flight.Input = PilotInput.Hands(new Vector3(0f, 1f, 0f)); // a pilot at the controls: climb
+                v.Roles.Sat("pilot", v.Chairs.First()); // STAGING: a pilot at the controls, not the sleeper: climb
+                v.Flight.Input = PilotInput.Hands(new Vector3(0f, 1f, 0f));
             }
             if (released && tossed && v.Body.Tossed <= 0f && !v.Controller.Frozen) recovered = true;
             if (recovered) recoverTilt = TiltOf(v.Body.Rotation);
@@ -656,7 +656,6 @@ public partial class WindTest : Node
             if (recovered && v.Body.Tossed <= 0f && i % 60 == 0) break;
             if (v.Controller.Frozen) break;
         }
-        v.Flight.Input = PilotInput.Autopilot;
         Check(tossed && tilt > MathF.PI / 2f, $"a tornado's grip beats the same flyer's gyros and thrusters: tossed, it turned {Mathf.RadToDeg(tilt):F0}° from upright");
         Check(recovered ? !v.Controller.Frozen : crashed, recovered
             ? $"let go, the pilot takes it back under power with room to spare ({Mathf.RadToDeg(recoverTilt):F0}° off level, to steer back)"

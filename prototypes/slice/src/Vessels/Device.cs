@@ -55,6 +55,9 @@ public partial class Device : Node3D, IEnergySource
     /// <summary>Fuel units left in what is alight now, not counting the slot.</summary>
     double _units;
 
+    /// <summary>The fuel units burning in it now, not counting its slot's (its record keeps them).</summary>
+    public double Alight => _units;
+
     /// <summary>Fuel units a climate pod burns a second (the game's rules, the same in every world it stands in).</summary>
     double _burn;
 
@@ -68,11 +71,12 @@ public partial class Device : Node3D, IEnergySource
     /// A survival kit device set down (its item's <see cref="ItemDef.Kit"/>), with an empty fuel slot: a fuel item in it is lit one at
     /// a time as fuel is drawn. Picked up, it goes back in the pack with the slot's fuel; what was alight is spent.
     /// </summary>
-    public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim)
+    /// <param name="id">the ID it had, put back from its record; 0 for one set down now</param>
+    public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim, ulong id = 0)
     {
         if (item.Kit == DeviceKit.None) throw new ArgumentException($"{item.Id} is no survival kit device");
         var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom) { Clock = zone.Game.ClockNow };
-        var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
+        var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
         if (item.Kit == DeviceKit.Replicator) d.Replicator = new Replicator { Tier = zone.Data.Food.Portable, Energy = d };
         zone.AddChild(d);
         d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
@@ -98,10 +102,26 @@ public partial class Device : Node3D, IEnergySource
     double IEnergySource.Available => FuelLeft * Replicator.Tier.EnergyPerFuelUnit;
     void IEnergySource.Draw(double amount) => Take(amount / Replicator.Tier.EnergyPerFuelUnit);
 
-    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim)
+    /// <summary>
+    /// A device its record kept put back where it stood, turned as it was, holding what it held (what waited in its tray in its hopper) with its
+    /// fuel still alight. The jobs it had queued aren't kept, as no machine's are.
+    /// </summary>
+    internal static Device PutBack(SurfaceZone zone, string itemId, Transform3D at, Claim claim, ulong id, Bill held, double alight)
+    {
+        ItemCatalogue items = zone.Data.Items;
+        if (!items.TryGet(itemId, out ItemDef item)) { GD.PrintErr($"fold: a {itemId} didn't come back: the game has none"); return null; }
+        Device d = item.Kit != DeviceKit.None ? PlaceKit(zone, item, at.Origin, 0f, claim, id) : Place(zone, items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, 0f, claim, id);
+        d.GlobalTransform = at;
+        d.Storage.AddAll(items.Still(held));
+        d._units = alight;
+        d.Grid.Reconcile();
+        return d;
+    }
+
+    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim, ulong id = 0)
     {
         var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity) { Clock = zone.Game.ClockNow };
-        var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
+        var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
         d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);
         zone.AddChild(d);

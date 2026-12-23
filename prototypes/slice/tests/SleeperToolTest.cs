@@ -47,7 +47,7 @@ public partial class SleeperToolTest : Node
     const int WatchdogMinutes = 12;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(SleeperToolTest));
     Game.Game _game;
     Driver _drive;
     Playthrough _play;
@@ -202,7 +202,7 @@ public partial class SleeperToolTest : Node
         Check(mid >= 1f && core < 0.35f * mid && edge < 1e-4f && nearEdge < 1e-3f && step < 0.01f,
             $"a bolt's band: bright core ({mid:F2}), down to {core:F2} two core-widths out, then fading to nothing at its edge ({edge:F5}; {nearEdge:F5} just inside), no step over {step:F4} a 128th of the way");
         int bad = 0, channels = 0;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(BoltLook));
         Vector3 eye = _game.Survivor.WorldEye();
         foreach (float far in new[] { 3f, 40f, 300f })
             for (int k = 0; k < 10; k++)
