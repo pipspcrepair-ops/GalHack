@@ -7,7 +7,8 @@
 #   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; gate.ps1 reruns it with -Quiet
 #             when the pool run has a failure it does not know
 # Every Godot run goes through the machine-wide queue (godot-q.ps1: at most 4 at once, owner 22 Nov); the scenes run up to 4 at once
-# (jobs), their output kept whole and in the same order in the log. A full run never adds a
+# (jobs), their output kept whole and in the same order in the log. A batch gives way: with other worktrees running or waiting
+# it starts fewer, down to 2 at a time (Get-Width, looked at before each scene). A full run never adds a
 # fifth, and waits while a pause is up. The full output is also written to -Log, as UTF-8.
 # Each run's end is logged as "RESULT <label> exit <code>" (gate.ps1 reads the log). -Only: just those scene names, for proof and
 # confirmation runs (a merge gate runs them all). A scene past $env:GODOT_Q_TIMEOUT (godot-q.ps1) fails with exit 124.
@@ -31,6 +32,21 @@ $ran = 0
 $kinds = Get-Kinds
 $table = @()   # the batch's runs: label, the kind it played, ok or FAIL
 
+# How many scenes this batch may have going now: the 4 slots less one for each other worktree that runs or waits for a run, and never
+# under $least. A worktree holds its turn's lock (godot-q.ps1: "..._Tree_<folder>") from when it asks till its run ends, so the lock
+# is there only while it wants a slot. (Another batch's runs are not counted: two batches share the slots as they come.)
+$others = @(git -C $root worktree list --porcelain | Where-Object { $_ -like 'worktree *' } | ForEach-Object { (Split-Path -Leaf $_.Substring(9)) -replace '[^A-Za-z0-9_-]', '_' } |
+    Where-Object { $_ -ne ((Split-Path -Leaf $root) -replace '[^A-Za-z0-9_-]', '_') } | Select-Object -Unique)
+function Get-Width([int]$most, [int]$least = 2) {
+    if ($most -le $least) { return $most }
+    $asking = 0
+    foreach ($tree in $others) {
+        $lock = $null
+        if ([System.Threading.Mutex]::TryOpenExisting("Global\GalHackQ2_Tree_$tree", [ref]$lock)) { $asking++; $lock.Dispose() }
+    }
+    [math]::Max($least, $most - $asking)
+}
+
 # Runs work items, at most $width at once (each through the queue, whose slots keep the machine-wide cap of 4), and reports them in
 # the order given, each one's output whole in the log. -Lead inside a quiet window. One item: a scene's pass (the plain one, then
 # each pass its .passes file lists).
@@ -44,7 +60,7 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
     }
     $jobs = @{}; $next = 0; $flush = 0
     while ($flush -lt $items.Count) {
-        while ($next -lt $items.Count -and @($jobs.Values | Where-Object { $_.State -eq 'Running' }).Count -lt $width) {
+        while ($next -lt $items.Count -and @($jobs.Values | Where-Object { $_.State -eq 'Running' }).Count -lt (Get-Width $width)) {
             $i = $items[$next]
             $jobs[$next] = Start-Job -ScriptBlock $body -ArgumentList $queue, $Lead.IsPresent, $i
             $next++
