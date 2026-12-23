@@ -80,7 +80,7 @@ public partial class ClaimedWreckTest : FocusScene
         PlanetSurface.Skies.Orbiter best = null;
         for (int i = 0; (Wrecks().Count < want || part == "ours" && round == null) && i < Flight.SystemHere.Bodies.Count; i++)
         {
-            if (Flight.SystemHere.Bodies[i].Spec == null) continue;
+            if (Flight.SystemHere.Bodies[i].Spec is not { HighGravity: false }) continue; // (the test's ship is loaded for flights, not to climb off a heavy world)
             round = Flight.SystemHere.Bodies[i];
             foreach (int x in _drive.Harness.Arrive(round)) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
@@ -160,7 +160,7 @@ public partial class ClaimedWreckTest : FocusScene
         double kept = clock.Elapsed.TotalMilliseconds;
         foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
-        Check(!IsInstanceValid(was), "home again, the other star's system is put away");
+        if (IsInstanceValid(was)) throw new InvalidOperationException("SET-UP MISS: home again, the other star's system wasn't put away");
         foreach (int x in OnDisk(left, kept)) yield return x;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         if (round != null)
@@ -209,7 +209,7 @@ public partial class ClaimedWreckTest : FocusScene
     /// <summary>
     /// Time alone is no change to a wreck: three minutes beside every wreck here, hours of the galaxy's clock and the light going round them,
     /// and each is as its plan made it. Food that rots is a change (PLANNING, 23 Dec: "rotted rations are a change and stay changed"): the
-    /// clock run on past its life, each wreck with any aboard is changed, and so kept, and no other is. Then one's capacitor is mended and
+    /// clock run on past its life, each wreck whose food turned is changed, and so kept, and no other is. Then a device of one is mended and
     /// shot broken again, and one item is taken from another: both are changed, and so kept.
     /// </summary>
     IEnumerable<int> Touched(Vessel ship, List<Vessel> found, List<(Left Was, string What, bool Changed)> left)
@@ -253,19 +253,31 @@ public partial class ClaimedWreckTest : FocusScene
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(moved && nudged.AsPlanned(nudged.Cargo()), $"a wreck shoved 4 m off its place is changed, and set back it isn't ({nudged.Name}: shoved changed {moved}; back {nudged.SincePlanned()})");
         // One still as its plan made it is rammed, before its food rots too.
-        Vessel shot = found.FirstOrDefault(v => Bank(v, out _)) ?? throw new InvalidOperationException("SET-UP MISS: no wreck here has a capacitor");
-        Vessel taken = found.FirstOrDefault(v => v != shot && !v.Storage.Contents.IsEmpty) ?? throw new InvalidOperationException("SET-UP MISS: no other wreck here holds anything");
+        Vessel shot = found.Concat(all).FirstOrDefault(v => Bank(v, out _)) ?? throw new InvalidOperationException("SET-UP MISS: no wreck here has a device that breaks");
+        Vessel taken = found.Concat(all).FirstOrDefault(v => v != shot && !v.Storage.Contents.IsEmpty) ?? throw new InvalidOperationException("SET-UP MISS: no other wreck here holds anything");
         Vessel rammed = all.Where(v => v != shot && v != taken && v.AsPlanned(v.Cargo())).OrderBy(v => v.Body.Mass).FirstOrDefault() ?? throw new InvalidOperationException($"SET-UP MISS: no third wreck here, as its plan made it, to ram ({all.Count} wrecks)");
         foreach (int x in Rammed(ship, rammed)) yield return x;
         double longest = food.Values.SelectMany(f => f).Select(f => f.ShelfSeconds).DefaultIfEmpty(0).Max();
+        // (Food keeps in the cold, owner, 21 Dec, and most wrecks are cold: the food of one lies warm for its life, as beside a hot star, so one's always turns.)
+        int Eaten(Vessel v) => v.Cargo().Where(c => items.Item(c.Key).Spoils).Sum(c => c.Value);
+        var aboard = all.ToDictionary(v => v, Eaten);
+        Vessel warm = all.FirstOrDefault(v => v != rammed && v != shot && v != taken && v.Storage.Spoils) ?? all.FirstOrDefault(v => v != rammed && v.Storage.Spoils);
+        if (warm != null)
+        {
+            warm.Storage.Rate = 1;
+            warm.Storage.Age(longest + 1);
+        }
         _game.ClockScale = longest / 60;
         foreach (int x in _drive.Wait(60 * 60)) yield return x;
         _game.ClockScale = scale;
         var rotted = all.Where(v => !v.AsPlanned(v.Cargo())).ToHashSet();
-        Check(all.Where(v => v != rammed).All(v => rotted.Contains(v) == (food[v].Count > 0)), $"food rotted is a change, and nothing else is: {(_game.Clock - from) / 3600:F1} h on, {rotted.Count} of {all.Count} wrecks are changed and {food.Values.Count(f => f.Count > 0)} had food aboard ({string.Join("; ", all.Where(v => rotted.Contains(v) != food[v].Count > 0).Select(v => $"{v.Name}: {v.SincePlanned()}"))})");
+        var turned = all.Where(v => Eaten(v) < aboard[v]).ToHashSet();
+        if (warm != null && !turned.Contains(warm)) Fail($"SET-UP MISS: the food of {warm.Name}, kept warm past its life, hasn't turned");
+        Check(all.Where(v => v != rammed).All(v => rotted.Contains(v) == turned.Contains(v)), $"food rotted is a change, and nothing else is: {(_game.Clock - from) / 3600:F1} h on, {turned.Count} of the {food.Values.Count(f => f.Count > 0)} wrecks with food aboard have had it turn, the others' kept by the cold, and {rotted.Count} of {all.Count} are changed, the one rammed among them ({string.Join("; ", all.Where(v => v != rammed && rotted.Contains(v) != turned.Contains(v)).Select(v => $"{v.Name}: {v.SincePlanned()}"))})");
         static bool Bank(Vessel v, out Int3 at)
         {
-            var bank = v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2).Charge > 0).Select(d => (Int3?)d.Item1).FirstOrDefault();
+            // (A capacitor, whose charge would show on it, or where it has none any device that breaks.)
+            var bank = v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2).Breaks).OrderByDescending(d => v.Structure.TypeOf(d.Item2).Charge > 0).Select(d => (Int3?)d.Item1).FirstOrDefault();
             at = bank ?? default;
             return bank != null;
         }
@@ -283,9 +295,9 @@ public partial class ClaimedWreckTest : FocusScene
         taken.Binding.Teleport();
         int took = taken.Storage.TryTake(GalHack.Items.Bill.Of((item, 1))) ? 1 : 0;
         foreach (int x in _drive.Wait(30)) yield return x;
-        GD.Print($"  (set-up: {shot.Name}'s capacitor at {cell} mended ({!mended.Broken}) and broken again ({broken.Broken}); {took} {item} taken from {taken.Name})");
-        Check(!shot.AsPlanned(shot.Cargo()) && !taken.AsPlanned(taken.Cargo()), $"a capacitor broken on one wreck and one item taken from another are each a change ({shot.Name}: {shot.SincePlanned()}; {taken.Name}: {taken.SincePlanned()})");
-        left.Add((Of(shot), "the wreck whose capacitor was broken", true));
+        GD.Print($"  (set-up: {shot.Name}'s {shot.Structure.TypeOf(was).Id} at {cell} mended ({!mended.Broken}) and broken again ({broken.Broken}); {took} {item} taken from {taken.Name})");
+        Check(!shot.AsPlanned(shot.Cargo()) && !taken.AsPlanned(taken.Cargo()), $"a device broken on one wreck and one item taken from another are each a change ({shot.Name}: {shot.SincePlanned()}; {taken.Name}: {taken.SincePlanned()})");
+        left.Add((Of(shot), "the wreck whose device was broken", true));
         left.Add((Of(taken), "the wreck one item was taken from", true));
         left.Add((Of(rammed), $"the wreck rammed ({rammed.Name})", true));
         foreach (Vessel v in all.Where(v => v != shot && v != taken && v != rammed)) left.Add((Of(v), rotted.Contains(v) ? $"{v.Name}, its food rotted" : $"{v.Name}, let be", rotted.Contains(v)));
@@ -412,9 +424,11 @@ public partial class ClaimedWreckTest : FocusScene
     IEnumerable<int> OnDisk(List<(Left Was, string What, bool Changed)> left, double ms)
     {
         ZoneLedger ledger = _game.Worlds.Ledger;
-        int landed = ledger.Commits;
         _game.Worlds.Keep();
-        for (int i = 0; i < 1800 && ledger.Commits < landed + 1; i++) yield return 0;
+        // Until nothing is being written or waits to be: a snapshot already on its way when this one was asked for lands first, and the
+        // next one takes files away as they are copied.
+        for (int i = 0; i < 1800 && ledger.Busy; i++) yield return 0;
+        if (ledger.Busy) throw new InvalidOperationException("SET-UP MISS: the ledger was still writing after 30 s");
         string copy = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-read");
         if (Directory.Exists(copy)) Directory.Delete(copy, true);
         foreach (string f in Directory.GetFiles(ledger.Store.Folder, "*", SearchOption.AllDirectories))
