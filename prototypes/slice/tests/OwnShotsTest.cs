@@ -491,7 +491,9 @@ public partial class OwnShotsTest : FocusScene
         foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == cat.Type(turret)).ToList()) v.Bar.Picked.Add(f.Key);
         foreach (var (name, way, want) in new[] { ("ahead", -N.Vector3.UnitZ, new[] { left, right }), ("to its right", N.Vector3.UnitX, new[] { right }), ("to its left", -N.Vector3.UnitX, new[] { left }) })
         {
-            foreach (int x in _drive.Wait(300)) yield return x; // (what was let go before has landed)
+            // What was let go at the mark before has landed or run out first (it flies long in thin air), so only this mark's shots count.
+            for (int t = 0; t < 3600 && _game.Arms.Pool.Shots.Any(q => q.Live); t++) yield return 0;
+            if (_game.Arms.Pool.Shots.Count(q => q.Live) is > 0 and var up) throw new InvalidOperationException($"SET-UP MISS: {up} shots still in the air a minute after the last was let go");
             // Level with the bores, so a turret's line to a side goes through the other.
             float high = v.Bar.MuzzleOf(left, s.Get(left), 0).From is var m ? v.Body.ToLocal(m.ToNumerics()).Y : 0f;
             Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(way * 300f + N.Vector3.UnitY * high);
