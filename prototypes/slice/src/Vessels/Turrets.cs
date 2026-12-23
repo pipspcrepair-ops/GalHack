@@ -38,7 +38,7 @@ public sealed class Turrets
     /// <summary>How many of the closest it tries for a clear line at one look.</summary>
     const int Tries = 6;
     /// <summary>How many lines all its turrets together look along for their own hull in a tick; what is left over waits for the next, its fire held.</summary>
-    public int Lines { get; set; } = 6;
+    public int Lines { get; set; } = 5;
 
     sealed class Gunner
     {
@@ -66,6 +66,35 @@ public sealed class Turrets
     public Rng Spread { get; } = Rng.For(0, "turrets");
 
     public Turrets(Vessel v) => _v = v;
+
+    /// <summary>
+    /// Each kind of turret made and looked along once on a hull no one sees, while the game is still loading: the first look of all costs
+    /// ten times any other (the runtime compiles its code then, and reads each turret's shape), so it is paid here and never in a fight.
+    /// </summary>
+    public static void WarmUp(Game.GameData data)
+    {
+        var s = new Structure(data.Catalogue);
+        var guns = new List<Int3>();
+        foreach (WeaponDef row in data.Mounts.All)
+            if (data.Catalogue.TryGetType(row.Item, out BlockType type) && type.Function == "turret")
+            {
+                Int3 at = new(guns.Count * 6, 0, 0), wall = new(guns.Count * 6, 0, 5);
+                s.Set(at, Building.Make(s, type));
+                s.Set(wall, Building.Make(s, data.Catalogue.Types.First(t => t.IsArmor)));
+                guns.Add(at);
+            }
+        var looks = new Straying(s, guns, 1f / s.Grid.CellSize);
+        foreach (bool cut in new[] { false, true })
+        {
+            if (cut && guns.Count > 0) s.Clear(new Int3(0, 0, 5));
+            foreach (Int3 at in guns)
+                for (int k = 0; k < 6; k++)
+                {
+                    looks.Mouth(at, k, 0.2f);
+                    looks.Strays(at, k, 0.2f, 0.05f);
+                }
+        }
+    }
 
     /// <summary>The gunner's hand for the next tick: who, the point they aim at (world), and their trigger.</summary>
     (Slice.Player.Sleeper By, Vector3 Mark, bool Held, bool Pressed)? _hand;
