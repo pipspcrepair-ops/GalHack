@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// from off its bow, all of it and its spotlights in view; the same with its hall's lamps at the brightest step the build has; and a base of 126 rooms with a lamp in each; all the same ways. --settings=PATH
 /// plays by the owner's settings, --minspec=1 on the 4-core stand-in (<see cref="MinSpec"/>), --shots=DIR keeps a picture of each. A view
 /// whose graphics card's worst frame, or whose middle frame, goes over --limit=MS (one frame at 60 a second) is timed again with each kind of its lights off in turn. It
-/// judges nothing: numbers to compare.
+/// judges nothing: numbers to compare. A whole frame over the limit says what held it. --only="a base" --view="inside day" --frames=3000 times one view for longer.
 /// </summary>
 public partial class ShipPerf : Node
 {
@@ -44,6 +44,11 @@ public partial class ShipPerf : Node
     readonly List<double> _times = new(), _cpu = new(), _gpu = new();
     bool _timing, _warm;
     long _last;
+    /// <summary>What each frame over the limit was doing: its number and time, and in it the collector's stops, the main thread's own time and the ticks that waited for a worker.</summary>
+    readonly List<string> _slow = new();
+    ulong _cycles;
+    double _stopped;
+    int _whole;
     Vessel _lit;
     /// <summary>Where the viewer goes over the frames timed, from 0 to 1 of them.</summary>
     Action<float> _along;
@@ -89,6 +94,13 @@ public partial class ShipPerf : Node
         long now = _clock.ElapsedTicks;
         double ms = (now - _last) * 1000.0 / Stopwatch.Frequency;
         _last = now;
+        ulong cycles = PlanetSurface.FrameProbe.Cycles();
+        double own = PlanetSurface.FrameProbe.CyclesPerMs > 0 ? (cycles - _cycles) / PlanetSurface.FrameProbe.CyclesPerMs : 0, stopped = GC.GetTotalPauseDuration().TotalMilliseconds;
+        int whole = GC.CollectionCount(2);
+        if (_timing && !_warm && ms > Limit)
+            _slow.Add($"frame {_times.Count + 1} took {ms:F1} ms: the collector stopped it for {stopped - _stopped:F1} ms ({whole - _whole} whole collections), the main thread ran for {own:F1} ms, {TickJobs.Report}");
+        (_cycles, _stopped, _whole) = (cycles, stopped, whole);
+        TickJobs.Reset(); // (a frame's own waits)
         if (!_timing) return;
         _times.Add(ms);
         _along?.Invoke(_warm ? 0f : Math.Min(1f, _times.Count / (float)_frames));
@@ -112,9 +124,10 @@ public partial class ShipPerf : Node
         _times.Clear();
         while (_times.Count < Warm) yield return 0;
         _warm = false;
-        _times.Clear(); _cpu.Clear(); _gpu.Clear();
+        _times.Clear(); _cpu.Clear(); _gpu.Clear(); _slow.Clear();
         while (_times.Count < frames) yield return 0;
         _timing = false;
+        foreach (string s in _slow) GD.Print($"SHIPPERF slow | {what} | {s}");
         List<Light3D> lit = Lit();
         int spots = lit.Count(l => l is SpotLight3D), lamps = lit.Count - spots, shadows = lit.Count(l => l.ShadowEnabled);
         // (And every other light lit in the world drawn: the sun, the moon, a torch.)
@@ -193,7 +206,7 @@ public partial class ShipPerf : Node
         string[] eye = _args.GetValueOrDefault("eye", "-20,3,-15.5>19,3.5,-15.5").Split('>');
         foreach (var (name, s) in new[] { ("a small craft with one lamp", Small(cat)), ("the ship", ship), ("the ship with its hall at its brightest", ship == null ? null : Blueprint.Load(System.IO.File.ReadAllText(file), cat, out _)), ("a base of 126 lit rooms", Base(cat)) })
         {
-            if (s == null) continue;
+            if (s == null || !name.StartsWith(_args.GetValueOrDefault("only", ""))) continue;
             var (lo, hi) = s.Bounds();
             Vessel v = _lit = Vessel.SpawnBase(zone, s, (ground + Vector3.Up * (0.6f - lo.Y)).ToNumerics(), 0.6f);
             // (A tall hall's lamps: eight metres clear under them.)
@@ -215,6 +228,7 @@ public partial class ShipPerf : Node
             foreach (bool day in new[] { true, false })
                 foreach (var (where, from, to, run) in new[] { ("inside", inside.From, inside.To, 0f), ("at a run through it", inside.From, inside.To, 0.9f), ("from off its bow, all of it in view", mid + new Vector3(wide * 0.55f, wide * 0.3f, -wide * 1.1f), mid, 0f) })
                 {
+                    if (_args.TryGetValue("view", out string one) && one != $"{where} {(day ? "day" : "night")}") continue;
                     Harness.TimeOfDay(zone, day ? noon : midnight);
                     Vector3 at = v.ToWorld(from.ToNumerics()), look = v.ToWorld(to.ToNumerics());
                     Basis way = Basis.LookingAt((look - at).Normalized(), Vector3.Up);
