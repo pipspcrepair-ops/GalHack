@@ -31,7 +31,7 @@ public partial class LampsTest : Node
     IEnumerator<int> _run;
     Vessel _craft;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(LampsTest));
 
     public override void _Ready()
     {
