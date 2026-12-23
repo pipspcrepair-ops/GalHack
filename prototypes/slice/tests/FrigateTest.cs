@@ -252,6 +252,22 @@ public partial class FrigateTest : FocusScene
         if (sat) got(c); else _game.Zone.Remove(c);
     }
 
+    /// <summary>What hangs from the bay's ceiling (its lamps, its rib) over a craft standing on its legs there, and over its straight way to the field, by the blocks: which, and how far over the craft's own top in that line.</summary>
+    string Room(Vessel c)
+    {
+        var tops = new Dictionary<int, float>(); // across the bay, m: the craft's highest point in that metre
+        float aft = float.NegativeInfinity;
+        foreach (var (cell, _) in c.Structure.Cells())
+        {
+            N.Vector3 p = MathX.Unrotate(_v.Body.Rotation, c.ToWorld(StructureBridge.CellCenter(c.Structure, cell)).ToNumerics() - At(0f, 0f, 0f).ToNumerics());
+            int x = (int)MathF.Round(p.X);
+            tops[x] = MathF.Max(tops.GetValueOrDefault(x, float.NegativeInfinity), p.Y + 0.5f);
+            aft = MathF.Max(aft, p.Z + 0.5f);
+        }
+        var over = _v.Structure.Cells().Where(k => k.pos.Y is 10 or 11 && k.pos.Z > -34 && k.pos.Z < aft && tops.ContainsKey(k.pos.X)).Select(k => (k.pos, Id: _v.Structure.TypeOf(k.block).Id, Clear: k.pos.Y - 0.5f - tops[k.pos.X])).OrderBy(k => k.Clear).ToList();
+        return over.Count == 0 ? "nothing hangs there" : $"{over.Count} hang there ({string.Join(", ", over.GroupBy(o => o.Id).Select(g => $"{g.Count()} {g.Key}"))}), counted as whole metres the lowest leaves {over[0].Clear:F2} m over it ({over[0].Id} {over[0].pos})";
+    }
+
     /// <summary>
     /// A craft that touches the bay's ceiling comes free again when its pilot flies on, and the ship is never parked on it nor moved by it: the Shuttle lifted
     /// into the ceiling, let go of, then flown on, with the ship as PLACE left it, stood on its legs, hovering, and in orbit (the last two with nobody at its
@@ -438,11 +454,33 @@ public partial class FrigateTest : FocusScene
             Check(there && open && through && back, $"a sleeper walks along the bay's {(side < 0 ? "port" : "starboard")} wall to the {what}'s door, it opens whole, and they go through it and back (there {there}, {leaves.Count} door blocks, open {open}, through {through}, back {back})");
         }
 
-        int ship = _v.Structure.BlockCount;
         N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.Rotation, c.Body.Position - At(0f, 0f, 0f).ToNumerics());
+        // The ship on its legs, as a player lands it, and then as PLACE leaves it, its feet off the ground.
+        LandingGear gear = _v.Controller.Gear;
+        N.Vector3 placed = _v.Body.Position;
+        float heading = MathX.Heading(_v.Body.Rotation);
+        for (int i = 0; i < 60 * 20; i++)
+        {
+            gear.Probe(_game.Zone.Physics, _v.Body);
+            if (gear.FootFound.All(f => f)) break;
+            yield return 0;
+        }
+        float gap = gear.FootAltitude;
+        Check(gear.FootFound.All(f => f), $"ground is found under every foot of the ship ({gear.FootFound.Count(f => f)} of {gear.Count}, the nearest {gap:F2} m over it)");
+        foreach (bool onLegs in new[] { true, false })
         foreach (var (name, file) in new[] { ("Rover", "rover"), ("Skiff", "starter"), ("Shuttle", "shuttle") })
         {
             if (only != null && only != name) continue;
+            string how = onLegs ? "the ship on its legs" : "the ship as PLACE left it";
+            // Flown out low, then by a pilot who presses it along the floor, then with one second of full lift where it stands and again just inside the field, then pressed along the ceiling (PLANNING, 23 Dec). Each starts afresh: a craft caught in one mustn't count against the next.
+            foreach (var (full, press) in onLegs ? new[] { (false, 0), (false, -1), (true, 0), (false, 1) } : new[] { (true, 0) })
+            {
+            if (press != 0 && name == "Rover") continue; // (it rides its cushion)
+            int ship = _v.Structure.BlockCount;
+            _v.Controller.PlaceLanded(_v.Body, placed - N.Vector3.UnitY * (onLegs ? gap : 0f), heading); // STAGING: let down till its nearest foot is on the ground, or put back where PLACE left it
+            foreach (int x in _drive.Wait(60)) yield return x;
+            gear.Probe(_game.Zone.Physics, _v.Body);
+            GD.Print($"  (measured: {how}, for the {name}: its nearest foot {gear.FootAltitude:F2} m over the ground, holding {gear.Attached})");
             Vessel c = null;
             foreach (int x in Parked(name, file, v => c = v)) yield return x;
             if (c == null) continue;
@@ -452,7 +490,68 @@ public partial class FrigateTest : FocusScene
             bool flies = c.Structure.Mode == CoreMode.Flight;
             var pilot = new Pilot(_game, _drive);
             pilot.Seated();
-            if (flies)
+            // The gaps between the craft and the ship over and under it, m, by the shapes that collide: from the top and the foot of each column of its blocks.
+            var tops = new Dictionary<(int X, int Z), (int Low, int High)>();
+            foreach (var (cell, _) in c.Structure.Cells()) tops[(cell.X, cell.Z)] = tops.TryGetValue((cell.X, cell.Z), out var q) ? (Math.Min(q.Low, cell.Y), Math.Max(q.High, cell.Y)) : (cell.Y, cell.Y);
+            var ends = new Dictionary<(int Y, int Z), (int Low, int High)>();
+            foreach (var (cell, _) in c.Structure.Cells()) ends[(cell.Y, cell.Z)] = ends.TryGetValue((cell.Y, cell.Z), out var q) ? (Math.Min(q.Low, cell.X), Math.Max(q.High, cell.X)) : (cell.X, cell.X);
+            string Named(N.Vector3 point) // the ship's block at a point on it
+            {
+                N.Vector3 at = MathX.Unrotate(_v.Body.Rotation, point - At(0f, 0f, 0f).ToNumerics());
+                Int3 cell = new((int)MathF.Round(at.X), (int)MathF.Round(at.Y), (int)MathF.Round(at.Z));
+                return $"{(_v.Structure.TryGetBlock(cell, out _, out Block b) ? _v.Structure.TypeOf(b).Id : "something")} {cell}";
+            }
+            (float Port, string AtPort, float Starboard, string AtStarboard) Sides() // the gaps beside it, from the outermost block of each of its rows
+            {
+                (float Port, string AtPort, float Starboard, string AtStarboard) got = (float.PositiveInfinity, "nothing", float.PositiveInfinity, "nothing");
+                foreach (var (yz, q) in ends)
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        N.Vector3 World(float x) => c.ToWorld(new N.Vector3(x, yz.Y, yz.Z) * c.Structure.Grid.CellSize).ToNumerics();
+                        N.Vector3 from = World(side < 0 ? q.Low - 0.5f : q.High + 0.5f), way = N.Vector3.Normalize(World(side) - World(0f));
+                        if (!_game.Zone.Physics.Query.Ray(from - way * 0.02f, from + way * 40f, Layers.ProbeMask, c.Body, out RayHit hit) || hit.Body != _v.Body) continue;
+                        float gap0 = N.Vector3.Dot(hit.Point - from, way);
+                        if (side < 0 && gap0 < got.Port) (got.Port, got.AtPort) = (gap0, Named(hit.Point + way * 0.05f));
+                        if (side > 0 && gap0 < got.Starboard) (got.Starboard, got.AtStarboard) = (gap0, Named(hit.Point + way * 0.05f));
+                    }
+                return got;
+            }
+            (float Over, float Under, string Where) Gap()
+            {
+                float over = float.PositiveInfinity, under = float.PositiveInfinity;
+                string where = "nothing";
+                foreach (var (xz, q) in tops)
+                    foreach (var (ox, oz) in new[] { (0f, 0f), (0.45f, 0.45f), (-0.45f, 0.45f), (0.45f, -0.45f), (-0.45f, -0.45f) })
+                    {
+                        N.Vector3 World(float y) => c.ToWorld(new N.Vector3(xz.X + ox, y, xz.Z + oz) * c.Structure.Grid.CellSize).ToNumerics();
+                        N.Vector3 top = World(q.High + 0.5f), foot = World(q.Low - 0.5f);
+                        if (_game.Zone.Physics.Query.Ray(top - N.Vector3.UnitY * 0.02f, top + N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit up) && up.Body == _v.Body && up.Point.Y - top.Y < over)
+                        {
+                            over = up.Point.Y - top.Y;
+                            where = Named(up.Point + N.Vector3.UnitY * 0.05f);
+                        }
+                        if (_game.Zone.Physics.Query.Ray(foot + N.Vector3.UnitY * 0.02f, foot - N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit down) && down.Body == _v.Body) under = MathF.Min(under, foot.Y - down.Point.Y);
+                    }
+                if (c.Controller.Gear is { Extension: > 0.5f } g && g.FootBody.Any(b => b == _v.Body)) under = MathF.Min(under, g.FootAltitude); // (its legs are out: its feet are its lowest)
+                return (over, under, where);
+            }
+            var legs = Gap();
+            if (!full) GD.Print($"  (measured: the {name} on its legs on its stand: {legs.Over:F2} m clear over it, to {legs.Where}; {legs.Under:F2} m under its {(flies ? "feet" : "hull")})");
+            N.Vector3 berth = _v.Body.Position;
+            var held = new List<string>();
+            IEnumerable<int> Lift(string where) // SPACE held a full second, as far as it takes it
+            {
+                float y0 = In(c).Y, top = 0f;
+                for (int k = 0; k < 180; k++)
+                {
+                    _game.Controls.Hold(Key.Space, k < 60);
+                    top = MathF.Max(top, In(c).Y - y0);
+                    yield return 0;
+                }
+                held.Add($"{where}: {top:F2} m up at most, {c.Body.Carried / 1000f:F0} t counted on it after, can lift off {c.Controller.Stats.CanLiftOff}, the ship moved {(_v.Body.Position - berth).Length():F2} m");
+            }
+            if (full) foreach (int x in Lift("on its stand")) yield return x;
+            else if (flies)
             {
                 _game.Controls.Hold(Key.Space);
                 var way = new List<string>();
@@ -489,49 +588,42 @@ public partial class FrigateTest : FocusScene
             string Hands() => $"pilot {c.Roles.Pilot}, the sleeper seated in it {_game.Survivor.Seated == c}, in chair {c.Chair} of {string.Join(" and ", c.Chairs)}, flying {c.Flight != null}, parked {c.Controller.Frozen}, power {c.Powered}, {c.Power.ChargeMJ:F0} of {c.Power.CapacityMJ:F0} MJ";
             _game.Zone.Physics.Impact += Met;
             if (flies) GD.Print($"  (measured: the {name}, risen: {Hands()}; {Near()})");
-            // The gaps between the craft and the ship over and under it, m, by the shapes that collide: from the top and the foot of each column of its blocks.
-            var tops = new Dictionary<(int X, int Z), (int Low, int High)>();
-            foreach (var (cell, _) in c.Structure.Cells()) tops[(cell.X, cell.Z)] = tops.TryGetValue((cell.X, cell.Z), out var q) ? (Math.Min(q.Low, cell.Y), Math.Max(q.High, cell.Y)) : (cell.Y, cell.Y);
-            (float Over, float Under, string Where) Gap()
-            {
-                float over = float.PositiveInfinity, under = float.PositiveInfinity;
-                string where = "nothing";
-                foreach (var (xz, q) in tops)
-                    foreach (var (ox, oz) in new[] { (0f, 0f), (0.45f, 0.45f), (-0.45f, 0.45f), (0.45f, -0.45f), (-0.45f, -0.45f) })
-                    {
-                        N.Vector3 World(float y) => c.ToWorld(new N.Vector3(xz.X + ox, y, xz.Z + oz) * c.Structure.Grid.CellSize).ToNumerics();
-                        N.Vector3 top = World(q.High + 0.5f), foot = World(q.Low - 0.5f);
-                        if (_game.Zone.Physics.Query.Ray(top - N.Vector3.UnitY * 0.02f, top + N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit up) && up.Body == _v.Body && up.Point.Y - top.Y < over)
-                        {
-                            over = up.Point.Y - top.Y;
-                            N.Vector3 at = MathX.Unrotate(_v.Body.Rotation, up.Point + N.Vector3.UnitY * 0.05f - At(0f, 0f, 0f).ToNumerics());
-                            Int3 cell = new((int)MathF.Round(at.X), (int)MathF.Round(at.Y), (int)MathF.Round(at.Z));
-                            where = $"{(_v.Structure.TryGetBlock(cell, out _, out Block b) ? _v.Structure.TypeOf(b).Id : "something")} {cell}";
-                        }
-                        if (_game.Zone.Physics.Query.Ray(foot + N.Vector3.UnitY * 0.02f, foot - N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit down) && down.Body == _v.Body) under = MathF.Min(under, foot.Y - down.Point.Y);
-                    }
-                if (c.Controller.Gear is { Extension: > 0.5f } g && g.FootBody.Any(b => b == _v.Body)) under = MathF.Min(under, g.FootAltitude); // (its legs are out: its feet are its lowest)
-                return (over, under, where);
-            }
             var least = (Over: float.PositiveInfinity, Under: float.PositiveInfinity, Where: "", Z: 0f);
+            var flank = Sides();
+            float lane = float.PositiveInfinity; // (the free height the craft has in all, over and under it together, whatever height it is flown at)
             void Watch(int tick)
             {
                 if (tick % 6 != 0) return;
                 var g = Gap();
                 if (g.Over < least.Over) (least.Over, least.Where, least.Z) = (g.Over, g.Where, In(c).Z);
                 least.Under = MathF.Min(least.Under, g.Under);
+                lane = MathF.Min(lane, g.Over + g.Under);
+                var beside = Sides();
+                if (beside.Port < flank.Port) (flank.Port, flank.AtPort) = (beside.Port, beside.AtPort);
+                if (beside.Starboard < flank.Starboard) (flank.Starboard, flank.AtStarboard) = (beside.Starboard, beside.AtStarboard);
             }
-            void Level() // held just clear of the floor, by the lift keys
+            void Level() // held just clear of the floor, by the lift keys; or its lift key held the wrong way for as long as it is in the bay, till its tail is out from under the ceiling or its nose over the ramp, and again once it is back in
             {
+                if (press != 0 && In(c).Z > (homeward ? -33f : press > 0 ? -43f : -36f))
+                {
+                    _game.Controls.Hold(Key.Space, press > 0);
+                    _game.Controls.Hold(Key.Ctrl, press < 0);
+                    return;
+                }
                 float off = stood.Y + Low - In(c).Y;
                 _game.Controls.Hold(Key.Space, off > 0.12f && c.Body.Velocity.Y < 0.3f);
                 _game.Controls.Hold(Key.Ctrl, off < -0.12f && c.Body.Velocity.Y > -0.3f);
             }
+            if (full) GD.Print($"  (measured: over the {name} and its way out: {Room(c)})");
             var lifted = Gap();
+            bool again = false, homeward = false;
+            float inside = -33f - c.Structure.Bounds().Item1.Z; // (its nose just past the field)
+            float level = stood.Y;
             Vector3 mouth = At(stood.X, 0f, -58f), home = At(stood.X, 0f, stood.Z);
             for (t = 0; t < 60 * 60 && In(c).Z > -52f; t++)
             {
                 Watch(t);
+                if (!flies && In(c).Z > -31f) level = MathF.Max(level, In(c).Y); // (a hover craft parked is down off its cushion: it comes back riding on it, as it left)
                 if (flies) { pilot.Creep(c, mouth, true); Level(); } else _game.Controls.Hold(Key.W, t % 20 < 10);
                 yield return 0;
             }
@@ -540,9 +632,13 @@ public partial class FrigateTest : FocusScene
             N.Vector3 outside = In(c);
             GD.Print($"  (measured: the {name} after its way out: at {outside:F1} from {stood:F1}; {Hands()}; {Near()}; met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
             bool went = outside.Z < -48f;
+            homeward = true;
+            for (t = 0; flies && t < 60 * 30 && MathF.Abs(stood.Y + Low - In(c).Y) > 0.15f; t++) { Level(); yield return 0; } // (back at the height it goes in at, or a craft that rose outside comes home over the roof)
+            _game.Controls.ReleaseAll();
             for (t = 0; t < 60 * 60 && In(c).Z < stood.Z - 1.5f; t++)
             {
                 Watch(t);
+                if (full && !again && In(c).Z > MathF.Min(inside, stood.Z - 2f)) { again = true; _game.Controls.ReleaseAll(); foreach (int x in Lift("just inside the field")) yield return x; }
                 if (flies) { pilot.Creep(c, home, true); Level(); } else _game.Controls.Hold(Key.S, t % 20 < 10);
                 yield return 0;
             }
@@ -556,13 +652,27 @@ public partial class FrigateTest : FocusScene
             foreach (int x in _drive.Wait(120)) yield return x;
             N.Vector3 end = In(c);
             _game.Zone.Physics.Impact -= Met;
-            GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it; met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
-            Check(went && (end - stood).Length() < 5f && c.Structure.BlockCount == blocks && c.Body.Integrity >= hull - 0.01f && _v.Structure.BlockCount == ship,
-                $"the {name} {(flies ? "flies" : "drives")} out of the bay and back in, whole, and so is the ship ({(went ? "out" : "NOT out")} to {outside.Z:F0}, back {(end - stood).Length():F1} m from where it stood, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship})");
+            GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it, never less than {lane:F2} m in all, and beside it {flank.Port:F2} m to port ({flank.AtPort}) and {flank.Starboard:F2} m to starboard ({flank.AtStarboard}); met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
+            float off = new N.Vector2(end.X - stood.X, end.Z - stood.Z).Length();
+            float moved = (_v.Body.Position - berth).Length(); // (what a knock does to the ship is the ceiling check's, Stick)
+            bool down = MathF.Abs(end.Y - level) < 0.3f;
+            if (press != 0)
+            {
+                float touched = press > 0 ? least.Over : least.Under, shoved = (_v.Body.Position - berth).Length();
+                Check(went && off < 2f && down && touched < 0.1f && shoved < 0.05f && c.Structure.BlockCount == blocks && _v.Structure.BlockCount == ship,
+                    $"{how}: the {name}, pressed against the bay's {(press > 0 ? "ceiling" : "floor")} by its pilot, slides along it out of the bay and back onto its own stand: it never sticks, no block is lost and the ship isn't shoved ({(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood, down {down}, within {touched:F2} m of it, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}, moved {shoved:F2} m)");
+            }
+            else
+            {
+            if (full) GD.Print($"  (measured: {how}, the {name}, a second of full lift {string.Join("; ", held)})");
+            Check(went && off < 2f && down && c.Structure.BlockCount == blocks && c.Body.Integrity >= hull - 0.01f && _v.Structure.BlockCount == ship,
+                $"{how}: the {name} {(flies ? "flies" : "drives")} out of the bay and back onto its own stand{(full ? ", given a second of full lift on its stand and again just inside the field" : "")}, whole, and so is the ship ({(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood, down {down}, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}, moved {moved:F2} m)");
+            }
             _game.Survivor.StandUp();
             _game.Survivor.PlaceAboard(_v, new N.Vector3(0f, 1.55f, -12f));
             _game.Zone.Remove(c);
             foreach (int x in _drive.Wait(30)) yield return x;
+            }
         }
     }
 

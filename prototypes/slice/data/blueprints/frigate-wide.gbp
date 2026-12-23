@@ -7192,8 +7192,8 @@ block -21 11 -36 hardened-plated paint=black,-,black,-,-,-
 block -26 11 -35 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -25..-22 11 -35 hardened-plated paint=-,-,black,-,-,-
 block -21 11 -35 hardened-plated paint=white,-,-,-,-,-
-block -1 11 -35 spotlight b rot=+x-y
-block 0 11 -35 spotlight b rot=-x-y
+block -11 11 -35 spotlight b rot=-x-y
+block 10 11 -35 spotlight b rot=+x-y
 block -26 11 -34 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -25..-22 11 -34 hardened-plated paint=-,-,black,-,-,-
 block -21 11 -34 hardened-plated paint=white,-,-,-,-,-
