@@ -26,7 +26,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task CityChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(CityChecks));
         // A city is asked of the roll before it is rolled (a crowded world), never switched on.
         var crowded = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = CityPlan.CrowdedFrom } };
         int cities = 0, lots = 0, elbows = 0, streets = 0, noStreet = 0, offLine = 0, offStreet = 0, offPad = 0, onRoad = 0, worlds = 0, wrongWorld = 0;

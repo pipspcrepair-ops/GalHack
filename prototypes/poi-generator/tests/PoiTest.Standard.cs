@@ -18,7 +18,7 @@ public partial class PoiTest
     /// </summary>
     void LaysOut()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(LaysOut));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var rows = new List<(string Id, int Tries, int Failed, string Why)>();
         foreach (FamilyDef f in _lib.Laid)
@@ -52,7 +52,7 @@ public partial class PoiTest
     /// </summary>
     void Standard()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Standard));
         var all = new PlaceAudit();
         var byKind = new Dictionary<string, Dictionary<string, int>>();
         int places = 0;

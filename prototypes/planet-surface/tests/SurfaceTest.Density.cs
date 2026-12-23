@@ -17,7 +17,7 @@ public partial class SurfaceTest
 {
     async Task DensityChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(DensityChecks));
         // A new game's population picks reach the profile the world is built from, as a rolled value would.
         int took = 0;
         for (int i = 0; i < 40; i++)
