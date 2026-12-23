@@ -36,7 +36,10 @@ function Say($t) { Write-Host $t; [IO.File]::AppendAllText($gateLog, "$t`n", $ut
 $clock = [Diagnostics.Stopwatch]::StartNew(); $stepAt = 0
 function Step($name) { $t = $script:clock.Elapsed.TotalSeconds; Say ("  [{0}: {1:N0} s]" -f $name, ($t - $script:stepAt)); $script:stepAt = $t }
 function Total { $m = $script:clock.Elapsed.TotalMinutes; $x = "total {0:N1} min" -f $m; if (-not $Full -and $m -gt 15) { $x += ", OVER BUDGET {0:N1} minutes: the reviewer trims the scene list" -f $m }; $x }
-function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; exit 1 }
+# The gate's own time limit for a run goes when it does: whatever its caller starts next in the same process has its own.
+$timeoutBefore = $env:GODOT_Q_TIMEOUT
+function Exit-Gate([int]$code) { $env:GODOT_Q_TIMEOUT = $timeoutBefore; exit $code }
+function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; Exit-Gate 1 }
 Say "gate: branch $(git -C $root rev-parse --abbrev-ref HEAD) at $(git -C $root rev-parse --short HEAD), log $gateLog"
 foreach ($n in $Only) { if (-not (Get-ChildItem (Join-Path $root "prototypes\*\tests\$n.tscn") -ErrorAction SilentlyContinue)) { Stop-Gate "-Only $n names no scene" } }
 if (-not $Full -and -not $Only) { Say "no scenes named: scan and build only" }
@@ -193,7 +196,7 @@ $known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-O
 if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
 Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
 
-if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; exit 0 }
+if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; Exit-Gate 0 }
 
 # ---- 4. (-Full) the frame check against the baseline -----------------------------------------------------------------------------
 # A check's identity is its FAIL line with the numbers taken out; a regression is one the branch fails and the baseline doesn't.
@@ -228,4 +231,4 @@ foreach ($mode in @(@("quiet", @()), @("live", @("--live")))) {
     Say "PASS  frames ($($mode[0])): no regression against the baseline"
 }
 Say "`nFULL GATE PASSED ($(Total)). log: $gateLog"
-exit 0
+Exit-Gate 0
