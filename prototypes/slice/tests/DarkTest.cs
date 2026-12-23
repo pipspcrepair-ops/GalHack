@@ -19,7 +19,8 @@ namespace Slice.Tests;
 /// <summary>
 /// Dark is dark, on a fresh world: with no light source a sealed room and the depths of a cave read
 /// next to nothing at noon and at midnight alike, a lamp lifts them, light rises toward a cave mouth,
-/// the open sky still lights the open ground by day and by night, and digging lets it in.
+/// the open sky still lights the open ground by day and by night, digging lets it in, and a worker of its
+/// that throws is reported and stops nothing.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/DarkTest.tscn
 /// </summary>
@@ -74,6 +75,44 @@ public partial class DarkTest : Node
             Light.Touch();
             yield return 0;
         }
+    }
+
+    /// <summary>
+    /// A worker of the sky light's that throws is reported, once, and the next one runs: first a sleeper's flood, a buffer it keeps between
+    /// runs spoiled, then the job for the land under the wider view. The light at the spots is after it what it was before.
+    /// </summary>
+    IEnumerable<int> Thrown(params Vector3[] spots)
+    {
+        const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+        const string flooding = "the sky light", land = "the land under the sky light";
+        static int Heard(string told) => Checks.Planted.Count(l => l.Contains(told));
+        float[] was = spots.Select(Light.Openness).ToArray();
+        object flood = ((System.Collections.IEnumerable)typeof(SkyLight).GetField("_floods", Any).GetValue(Light)).Cast<object>().First();
+        System.Reflection.FieldInfo Of(string name) => flood.GetType().GetField(name, Any);
+        for (int i = 0; i < 600 && Of("Job").GetValue(flood) != null; i++) yield return 0;
+        if (Of("Job").GetValue(flood) != null) { Fail("set-up: the sleeper's flood never rests"); yield break; }
+        Checks.Plant(flooding);
+        object day = Of("Day").GetValue(flood);
+        day.GetType().GetField("_found", Any).SetValue(day, Array.Empty<int>());
+        for (int i = 0; i < 240 && Heard(flooding) == 0; i++) { Light.Touch(); yield return 0; }
+        int floods = Light.Floods;
+        foreach (int x in Refreshed()) yield return x;
+        float off = spots.Select((p, i) => MathF.Abs(Light.Openness(p) - was[i])).Max();
+        Check(Heard(flooding) == 1 && Light.Floods >= floods + 2 && off < 0.001f && was.Max() > 0.1f,
+            $"a sleeper's flood that throws is reported ({Heard(flooding)} time) and the next ones run ({Light.Floods - floods}), the light as it was (off by {off:F3} of {was.Max():F2})");
+
+        System.Reflection.FieldInfo Land(string name) => typeof(SkyLight).GetField(name, Any);
+        for (int i = 0; i < 1800 && Land("_groundJob").GetValue(Light) != null; i++) yield return 0;
+        if (Land("_groundJob").GetValue(Light) != null) { Fail("set-up: the land's heights are never done"); yield break; }
+        Checks.Plant(land);
+        Land("_groundJob").SetValue(Light, System.Threading.Tasks.Task.FromException<(float[] Heights, float X, float Z)>(new InvalidOperationException("a planted job that throws")));
+        foreach (int x in _drive.Wait(20)) yield return x;
+        // Asked for again as if the sleeper had gone far: its rectangle is shown once the next one is done.
+        Land("_groundRect").SetValue(Light, Vector4.Zero);
+        Land("_groundX").SetValue(Light, 1e9f);
+        bool Shown() => (Vector4)Land("_groundRect").GetValue(Light) != Vector4.Zero;
+        for (int i = 0; i < 1800 && !Shown(); i++) yield return 0;
+        Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
     }
 
     float At(Vector3 p, double time)
@@ -161,6 +200,7 @@ public partial class DarkTest : Node
         float byHole = At(wall, noon), farSide = At(room.ToWorld(new System.Numerics.Vector3(-4.4f, 4f, 0f)), noon);
         Check(byHole > 0.15f, $"a breach lets daylight in ({byHole:F2} beside it)");
         Check(farSide < byHole, $"and it fades across the room ({farSide:F3} on the far side)");
+        foreach (int x in Thrown(wall, centre)) yield return x;
 
         // A dug hole updates as you dig.
         Vector3 ground = zone.Grounds.NaturalAt(outside.X - 16f, outside.Z - 16f);
