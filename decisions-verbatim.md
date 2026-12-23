@@ -879,3 +879,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - Then, of that way out onto the roof (23 Dec): "A door with a window so we can see our through the door though"
 - To Planning (23 Dec), on the frigate: "I think putting hangar-facing glass along the verticality of the grav lift shaft would be helpful"
 - To Planning (24 Dec), asked whether to make a new door style with a tall window for the frigate's roof airlock, today's doors staying as they are: "Yes, make the tall window door style"
+- To Planning (24 Dec): "Should doors be revised to be more detailed?"; then, asked whether to redo all the doors together with the tall-window one, with real depth and the big doors looking bigger, drawings of all four shown first: "Yes, redo all the doors together"
