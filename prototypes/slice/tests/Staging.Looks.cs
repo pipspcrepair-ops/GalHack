@@ -20,7 +20,7 @@ public sealed partial class Staging
     /// <summary>
     /// Every style of the thrusters (all tiers), the command chairs with a sleeper in each, the hover bikes standing and ridden, and the
     /// crates, junction boxes and healing booth, each from more than one side: --dir=folder, --time=hour of the day (0 to 1), --part=thrusters,
-    /// chairs, bikes or pieces (all of them when left out).
+    /// chairs, bikes or pieces, or several joined by a + (all of them when left out), --lamp: at midnight there, by one lit lamp.
     /// </summary>
     IEnumerable<int> LooksView()
     {
@@ -28,10 +28,17 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         _game.ClockScale = 0;
         _game.Visor.Visible = false;
-        string dir = _args.GetValueOrDefault("dir", "looks"), only = _args.GetValueOrDefault("part");
+        string dir = _args.GetValueOrDefault("dir", "looks");
+        string[] only = _args.GetValueOrDefault("part")?.Split('+');
+        bool Wanted(string part) => only == null || only.Contains(part);
         Directory.CreateDirectory(dir);
         Vector3 site = Play.FlatSpot(_game.Survivor.WorldFeet, 40f, span: 26f);
         Fell(site, 34f);
+        if (_args.ContainsKey("lamp"))
+        {
+            double lon = ((site.X / _game.Zone.Planet.Width) % 1.0 + 1.0) % 1.0;
+            Harness.TimeOfDay(_game.Zone, ((0.5 - lon) % 1.0 + 1.0) % 1.0);
+        }
         IEnumerable<int> From(string tag, Vector3 eye, Vector3 at)
         {
             _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
@@ -56,8 +63,26 @@ public sealed partial class Staging
         }
         _game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, -26f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
+        if (_args.ContainsKey("lamp"))
+        {
+            // A lamp on a post, shining to -x across the site, with the power for it behind.
+            var s = new Structure(cat) { Name = "Lamp post", Mode = CoreMode.Base };
+            Block wall = Building.Make(s, cat.Type("base-block"));
+            for (int x = 1; x <= 5; x++) for (int z = -1; z <= 1; z++) s.Set(new Int3(x, 0, z), wall);
+            for (int y = 1; y <= 3; y++) s.Set(new Int3(1, y, 0), wall);
+            Orientations.TryParse("+y-x", out int port);
+            s.Set(new Int3(0, 3, 0), Building.Make(s, cat.Type("light"), null, port));
+            s.SetCore(new Int3(3, 1, -1), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+            s.Set(new Int3(3, 1, 1), Building.Make(s, cat.Type("generator-t1")));
+            s.Set(new Int3(5, 1, 0), Building.Make(s, cat.Type("capacitor-t1")));
+            s.DirtyChunks.Clear();
+            Vector3 foot = site + new Vector3(3.6f, 0f, -1f);
+            Vessel lamp = Vessel.SpawnBase(_game.Zone, s, new N.Vector3(foot.X, _game.Zone.Grounds.Natural(foot.X, foot.Z) + 0.5f, foot.Z), 0f);
+            lamp.Storage.Add("biofuel", 40);
+            foreach (int x in _drive.Wait(60)) yield return x;
+        }
 
-        if (only is null or "thrusters")
+        if (Wanted("thrusters"))
         {
             var tiers = cat.Types.Where(t => t is { Function: "thruster" } && t.Styles != null && t.Styles[0] == t).OrderBy(t => t.Cells).ToList();
             foreach (BlockType t in tiers)
@@ -86,7 +111,7 @@ public sealed partial class Staging
                 foreach (int x in _drive.Wait(3)) yield return x;
             }
         }
-        if (only is null or "chairs")
+        if (Wanted("chairs"))
         {
             foreach (BlockType type in cat.Types.Where(t => t != null && Vessel.IsChair(t) && t.StyleCount > 1 && t.Styles[0] == t).ToList())
                 for (int style = 0; style < type.StyleCount; style++)
@@ -113,7 +138,7 @@ public sealed partial class Staging
                     foreach (int x in _drive.Wait(5)) yield return x;
                 }
         }
-        if (only is null or "bikes")
+        if (Wanted("bikes"))
         {
             var row = BikeModel.Styles.Select((s, i) => _game.Bikes.Place(Ground(site + new Vector3(3f * (i - 1), 0f, 0f)), 0f, s.Id)).ToList();
             foreach (int x in _drive.Wait(60)) yield return x;
@@ -149,7 +174,7 @@ public sealed partial class Staging
                 _game.Bikes.Remove(bike);
             }
         }
-        if (only is null or "pieces")
+        if (Wanted("pieces"))
         {
             Vessel v = Slab("Pieces", 14, 5, s =>
             {
