@@ -22,6 +22,7 @@ param([string]$Log = "", [string[]]$Only = @(), [switch]$Quiet, [string]$Replay 
 
 . "$PSScriptRoot\env.ps1"
 . "$PSScriptRoot\quiet.ps1"
+. "$PSScriptRoot\build.ps1"
 $queue = Join-Path $PSScriptRoot "godot-q.ps1"
 if (-not $Log) { $Log = Join-Path $env:TEMP ("test-all-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log") }
 Write-Host "Log: $Log"
@@ -98,7 +99,7 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
     if (-not $scenes) { continue }
 
     $csproj = Get-ChildItem -Path $proto.FullName -Filter *.csproj | Select-Object -First 1
-    dotnet build $csproj.FullName -nologo -v q | Out-Null
+    Build-Project $csproj.FullName -Quiet
     if ($LASTEXITCODE) {
         Write-Host "BUILD FAILED  $($proto.Name)"
         $failed += "$($proto.Name) (build)"

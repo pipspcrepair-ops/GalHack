@@ -115,7 +115,8 @@ public partial class ZFightTest
         List<TerrainStreamer.PlantSighting> plants = st.FloraNear(feet, 200f).OrderBy(_ => rng.Next()).Take(24).ToList();
         int found = plants.Count(p => FacesOf(st, st.MeshOf(p), p.Root, 8f) > 0);
         var (pairs, seen) = Fights(st, Corners(feet, FarBuilder.Size, 2).Concat(plants.Select(p => p.Root + Vector3.Up * 1.6f)));
-        Check(plants.Count > 0 && found == plants.Count && pairs == 0, $"the far chunks' plants round the start, drawn as the streamer draws them: each found where it is drawn ({found} of {plants.Count}), and none fights another or the ground, round them or the far chunks' corners ({pairs} pairs:{seen})");
+        if (plants.Count == 0) new GalHack.Testing.Wanted("plants on the far chunks round the start").Lacked(_game.World.ToString());
+        Check(found == plants.Count && pairs == 0, $"the far chunks' plants round the start, drawn as the streamer draws them: each found where it is drawn ({found} of {plants.Count}), and none fights another or the ground, round them or the far chunks' corners ({pairs} pairs:{seen})");
     }
 
     /// <summary>
@@ -128,7 +129,8 @@ public partial class ZFightTest
         int found = tufts.Count(t => FacesOf(st, st.PlantMesh(t.Plant, 0), t.Root, 1f) > 0);
         Vector3 cell = new(Mathf.Floor(st.Focus.X / CoverBuilder.CellSize) * CoverBuilder.CellSize, 1.6f, Mathf.Floor(st.Focus.Z / CoverBuilder.CellSize) * CoverBuilder.CellSize);
         var (pairs, seen) = Fights(st, new[] { cell, feet + Vector3.Up * 1.6f }.Concat(tufts.Select(t => t.Root + Vector3.Up * 1.6f)));
-        Check(tufts.Count > 0 && found == tufts.Count && pairs == 0, $"the ground cover round the start, drawn as the streamer draws it: each tuft found where it is drawn ({found} of {tufts.Count}), and none fights another or the ground, round them, the sleeper or the cover's cell ({pairs} pairs:{seen})");
+        if (tufts.Count == 0) new GalHack.Testing.Wanted("ground cover round the start").Lacked(_game.World.ToString());
+        Check(found == tufts.Count && pairs == 0, $"the ground cover round the start, drawn as the streamer draws it: each tuft found where it is drawn ({found} of {tufts.Count}), and none fights another or the ground, round them, the sleeper or the cover's cell ({pairs} pairs:{seen})");
     }
 
     /// <summary>
