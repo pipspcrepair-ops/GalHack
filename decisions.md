@@ -338,6 +338,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Doors come in styles** (12 Dec): one tier, picked like a shape, each style in the door sizes 1×2×1 up to 5×5×1. "SAme with doors, which should also come as styles" → T7.34, §12
 - **A door style with a tall window** (24 Dec): "Yes, make the tall window door style" A fourth style beside the three; first used on the frigate's roof airlock → T7.34a, T7.39
 - **All the doors are redone together, more detailed** (24 Dec): "Should doors be revised to be more detailed?" Then: "Yes, redo all the doors together" Drawings of all four styles go to the owner before the game changes → T7.34a
+- **The other furniture and fittings on a ship get a detail pass too** (24 Dec): "Wouldn't hurt to do a detail pass on the other ship-board decos" → T7.40
 - **Open doors show recesses in the frame** (17 Dec, in the designer's session): "When the doors are open, there should be some hint of recesses on the innerside of the door frame" → root-fix-tasks.md F8b
 - **A door's lamp tells its power** (17 Dec): "That light, does it serve any purpose? Perhaps have it green when powered (has a forcefield), red when not (no forcefield)" → T7.34 "A door is one model, shut, moving and open"
 - **A door always keeps its top frame** (17 Dec): "the door should NOT lose the entirety of the top frame under any circumstance". It may be thin, never gone → T7.34 "A door is one model, shut, moving and open"
