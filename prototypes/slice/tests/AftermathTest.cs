@@ -102,6 +102,7 @@ public partial class AftermathTest : Node
         foreach (int x in Toss()) yield return x;
         foreach (int x in Husk()) yield return x;
         Rests();
+        Harness.Gathered(_game);
         _game.QueueFree();
         yield return 0;
     }
@@ -402,7 +403,7 @@ public partial class AftermathTest : Node
         GD.Print("-- every bag rests on what is under it --");
         var bad = new List<string>();
         int n = 0;
-        foreach (Lootable l in _bags.Where(l => l.Kind == LootKind.Bag && GodotObject.IsInstanceValid(l.Node)))
+        foreach (Lootable l in _bags.Where(l => l.Kind == LootKind.Bag && GodotObject.IsInstanceValid(l.Collider)))
         {
             n++;
             var (gap, sink, overlap) = Fit(l);
@@ -410,7 +411,7 @@ public partial class AftermathTest : Node
         }
         // (The sleeper's bags and the tossed bundle: the dead keep their things on their bodies.)
         Check(n >= 3 && bad.Count == 0, $"{n} bags, each on the ground: no gap, no overlap ({string.Join("; ", bad.Take(4))})");
-        Check(_bags.All(l => !GodotObject.IsInstanceValid(l.Node) || l.Node.GetNode<StaticBody3D>("Body").CollisionLayer == GalHack.Physics.Layers.Props), "each has a body of its own shape on the props' layer: real collision");
+        Check(_bags.All(l => !GodotObject.IsInstanceValid(l.Collider) || l.Collider.CollisionLayer == GalHack.Physics.Layers.Props), "each has a body of its own shape on the props' layer: real collision");
     }
 
     /// <summary>
@@ -421,7 +422,7 @@ public partial class AftermathTest : Node
     (float Gap, float Sink, bool Overlap) Fit(Lootable l)
     {
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
-        Transform3D t = l.Node.GlobalTransform;
+        Transform3D t = l.Collider.GlobalTransform;
         float gap = float.MaxValue, sink = 0f;
         foreach (Vector3 p in new[] { Vector3.Zero, new(0.15f, 0f, 0f), new(-0.15f, 0f, 0f), new(0f, 0f, 0.12f), new(0f, 0f, -0.12f) })
         {
@@ -443,8 +444,8 @@ public partial class AftermathTest : Node
     ConvexPolygonShape3D Shrunk()
     {
         if (_shrunk != null) return _shrunk;
-        Lootable any = _bags.First(l => GodotObject.IsInstanceValid(l.Node));
-        var hull = (ConvexPolygonShape3D)any.Node.GetNode<StaticBody3D>("Body").GetChild<CollisionShape3D>(0).Shape;
+        Lootable any = _bags.First(l => GodotObject.IsInstanceValid(l.Collider));
+        var hull = (ConvexPolygonShape3D)any.Collider.GetChild<CollisionShape3D>(0).Shape;
         Vector3 middle = Vector3.Up * Lootables.BagHeight * 0.5f;
         return _shrunk = new ConvexPolygonShape3D { Points = hull.Points.Select(p => middle + (p - middle) * 0.92f).ToArray() };
     }
