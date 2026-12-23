@@ -35,7 +35,7 @@ public sealed class Pilot
     static float Ask(Vessel v, float off) => v.Stats is { } s ? Mathf.RadToDeg(s.Toward(Mathf.DegToRad(off), 1f / 0.45f)) / MathF.Max(1f, s.TurnRate) : off / 27f;
 
     /// <summary>Moves the mouse so the stick sits at a place next tick (x yaws right, y pitches down).</summary>
-    void Stick(Vector2 wanted)
+    public void Stick(Vector2 wanted)
     {
         wanted = wanted.Clamp(new Vector2(-1, -1), new Vector2(1, 1));
         C.Look = (wanted - _stick * 0.85f) / 0.012f;
