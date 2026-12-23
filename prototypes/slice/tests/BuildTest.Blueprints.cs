@@ -79,7 +79,7 @@ public partial class BuildTest
     {
         Structure s = BlueprintLibrary.Design(plan, "Round Trip");
         // Wear one block, open a door, restyle a light: the design keeps all but the wear.
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(RoundTrip));
         var cells = s.Blocks().Select(b => b.pos).ToList();
         Int3 worn = cells[rng.Next(cells.Count)];
         Block w = s.Get(worn);
@@ -249,7 +249,7 @@ public partial class BuildTest
             foreach (int x in _drive.ClickWidget("bp:save")) yield return x;
             Check(Tab.Saving && ItemViews.Focused == BlueprintsSection.NameBox && ItemViews.Get(BlueprintsSection.NameBox).Text == own.Name,
                 "SAVE asks for a name, the structure's own in the box");
-            string name = $"Test Skiff {new Random().Next(100, 999)}";
+            string name = $"Test Skiff {Rolls.Of(nameof(Blueprints)).Next(100, 999)}";
             _game.Controls.Backspaces = 40;
             _game.Controls.Type(name);
             foreach (int x in _drive.Wait(2)) yield return x;

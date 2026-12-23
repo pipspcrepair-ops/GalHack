@@ -230,7 +230,7 @@ public partial class SystemsTest : Node
                 ofMoons++;
                 double hill = p.Orbit * p.Radius / p.Parent.Radius / Math.Cbrt(3.0);
                 if (p.Parent.Kind != OrbiterKind.GasGiant || b.Orbit > hill * 0.5 + 1.0 || b.Orbit < p.Radius + b.Radius) ofMoonsWrong++;
-                double day = Random.Shared.NextDouble() * 400.0;
+                double day = Rolls.Of(nameof(Moons)).NextDouble() * 400.0;
                 if (Math.Abs((s.Position(b, day) - s.Position(p, day)).Length - b.Orbit) > 1.0) farApart++;
             }
         Check(notSmaller == 0 && smallHolds == 0, $"moons: all {moons} are smaller than the world they orbit ({notSmaller} were not), and no 8 km world has one ({smallHolds} did)");
@@ -250,7 +250,7 @@ public partial class SystemsTest : Node
         foreach (StarSystem s in systems)
             foreach (Orbiter b in s.Bodies.Where(b => b.Kind == OrbiterKind.Moon && b.Parent.Kind == OrbiterKind.Moon && b.Parent != s.Home))
             {
-                double day = Random.Shared.NextDouble() * 400.0;
+                double day = Rolls.Of(nameof(SameFromEverywhere)).NextDouble() * 400.0;
                 var eye = new D3(0, s.Home.Radius + 2.0, 0);
                 StarSystem.Orientation o = s.Orient(day);
                 D3 fromGround = o.ToSystem(s.See(b, day, eye).Direction);
@@ -598,7 +598,7 @@ public partial class SystemsTest : Node
 
         // Ships on the ground: every family tagged ship, many seeds.
         int ships = 0, withWarp = 0, withHyper = 0;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Loot));
         foreach (var family in library.Families.Where(f => f.Tags.Contains("ship")))
             for (int i = 0; i < 40; i++)
             {

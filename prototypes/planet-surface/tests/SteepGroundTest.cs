@@ -48,7 +48,7 @@ public partial class SteepGroundTest : Node
     static readonly bool FlatFaces = FileAccess.GetFileAsString("res://shaders/terrain.gdshader").Contains("dFdx(wpos)");
 
     Main _main;
-    readonly Random _rand = new();
+    readonly Random _rand = Rolls.Of(nameof(SteepGroundTest));
     readonly Tally _tally = new();
 
     public override async void _Ready()

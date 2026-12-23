@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Testing;
 using Planets.Gen;
 using Slice.Game;
 using Slice.Places;
@@ -93,5 +94,5 @@ public sealed partial class Staging
         GD.Print(off == 0 && samples > 50 ? $"FEET ok  {line}" : $"FEET FAIL  {line}{(examples.Count > 0 ? "; e.g. " + string.Join("; ", examples) : "")}");
     }
 
-    readonly System.Random _rngFeet = new();
+    readonly System.Random _rngFeet = Rolls.Of(nameof(Staging));
 }

@@ -41,8 +41,6 @@ public partial class Screenshot : Node
         }
         // Its own time limit: a shot that stalls ends itself and says so (the house shots take longer).
         GalHack.Testing.Backstop.Limit(_view == "houses" ? 15 : 4);
-        foreach (string arg in OS.GetCmdlineUserArgs())
-            if (arg.StartsWith("--seed=")) _seed = ulong.Parse(arg["--seed=".Length..]);
         ProcessPhysicsPriority = 100;
         // Debanding dithers every pixel, which PNG can't compress; screenshots don't need it.
         GetViewport().UseDebanding = false;
@@ -449,7 +447,8 @@ public partial class Screenshot : Node
         {
             string[] a = view.Split(':');
             FamilyDef fam = m.Library.Families.First(f => f.Id == a[1]);
-            m.Inspect(a[1], (int)(System.Random.Shared.NextInt64() % fam.Variants.Count), Rarity.Common, System.Enum.Parse<PoiState>(a.Length > 2 ? a[2] : "Abandoned", true), (ulong)System.Random.Shared.NextInt64(), (ulong)System.Random.Shared.NextInt64());
+            System.Random rand = Rolls.Of("door");
+            m.Inspect(a[1], rand.Next(fam.Variants.Count), Rarity.Common, System.Enum.Parse<PoiState>(a.Length > 2 ? a[2] : "Abandoned", true), (ulong)rand.NextInt64(), (ulong)rand.NextInt64());
             Layout l = m.Stage.Poi.Layout;
             var cells = l.ExitCells.Count > 0 ? l.ExitCells : l.Doorways.First(d => d.ModuleA == l.EntranceModule || d.ModuleB == l.EntranceModule).Cells;
             Int3 lo = cells.Aggregate(Int3.Min), hi = cells.Aggregate(Int3.Max), o = l.EntranceFacing.Vec();
@@ -529,7 +528,7 @@ public partial class Screenshot : Node
         }
     }
 
-    ulong _seed = (ulong)System.Random.Shared.NextInt64();
+    readonly ulong _seed = Rolls.Seed;
 
     /// <summary>
     /// Frames the place on stage: "out", three-quarters on from the front and above, close enough to see into

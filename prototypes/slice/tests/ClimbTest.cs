@@ -449,7 +449,7 @@ public partial class ClimbTest : Node
         // The tallest roll walks in upright (coordinator, 14 Dec): each style's opening, from what it steps over to the lowest part over
         // it, stands clear of the tallest grown human the people code rolls.
         S.BlockType liftType = game.Zone.Data.Catalogue.Type("grav-lift");
-        float tallest = SeatedTest.End(SeatedTest.Person(new Random(), Wildlife.Sex.Male), true, 1f).Figure.Height;
+        float tallest = SeatedTest.End(SeatedTest.Person(Rolls.Of(nameof(Lift)), Wildlife.Sex.Male), true, 1f).Figure.Height;
         var openings = (liftType.Styles ?? new[] { liftType }).Select(style =>
         {
             float Y(float u) => (u + 0.5f) * style.Size.Y * v.Structure.Grid.CellSize;

@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.Poi;
 
@@ -30,7 +31,7 @@ public sealed partial class Staging
         var streamer = _game.Zone.Streamer;
         Vector3 at = _game.Survivor.WorldFeet;
         float Ground(Vector3 p) => MathF.Max(world.Terrain.Natural(p.X, p.Z), 0f);
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(PopInView));
         Vector3 goal = at;
         if (forest)
         {

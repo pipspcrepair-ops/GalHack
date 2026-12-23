@@ -43,7 +43,7 @@ public partial class AftermathTest : Node
     const int WatchdogMinutes = 16;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(AftermathTest));
     Game.Game _game;
     Driver _drive;
     string _shots;
