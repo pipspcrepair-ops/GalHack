@@ -53,7 +53,7 @@ public partial class ShotFeelTest
             {
                 Vector3 o = eye + side * 10f + Vector3.Up * up - way * (reach * 0.92f);
                 Vector3 low = way.Rotated(side, -d.Spread * MathF.PI / 180f);
-                if (Ground(o).Y > o.Y - 3f) continue;
+                if (Ground(o).Y > o.Y - 3f || !Over(o, low, reach)) continue;
                 if (arms.Sweep(o.ToNumerics(), (o + way * reach).ToNumerics(), null, 0, 1f, out _) || arms.Sweep(o.ToNumerics(), (o + low * reach).ToNumerics(), null, 0, 1f, out _)) continue;
                 if (seen && arms.Sweep(eye.ToNumerics(), (o + way * (reach * 0.93f)).ToNumerics(), game.Local, game.Local.Id, 1f, out _)) continue;
                 (dir, from, clear) = (way, o, true);
@@ -106,6 +106,14 @@ public partial class ShotFeelTest
         bool landed = shots[slot].Id != id || !shots[slot].Live, met = Struck(arms) != was;
         Check(landed && (log[^1].Up < 2f || met) && age < d.Life + d.Spent.Fall - 0.1f,
             $"it ends on the ground, never in the air: {(landed ? "gone" : "still flying")} {log[^1].Along:F0} m out, {log[^1].Up:F1} m off the ground where it was last{(met ? " (it met something)" : "")}, {age:F2} s after it left (its life {d.Life:F2} s)");
+    }
+
+    /// <summary>Is a line a metre or more over the ground all along it? (A sweep asks only at its two ends where the ground has no collision: a crest between stops the round.)</summary>
+    bool Over(Vector3 from, Vector3 way, float far)
+    {
+        for (float s = 0f; s <= far; s += 3f)
+            if (from.Y + way.Y * s < Ground(from + way * s).Y + 1f) return false;
+        return true;
     }
 
     /// <summary>A rocket fired up into open sky goes off where its burn ends, in the air.</summary>

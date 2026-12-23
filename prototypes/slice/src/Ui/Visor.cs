@@ -477,7 +477,7 @@ public partial class Visor : CanvasLayer
         if (string.IsNullOrEmpty(label)) label = Game.Builder.Projecting ? Game.Builder.Verdict : Game.Pack.Hand switch
         {
             HandKind.Tool => Game.Tool.TargetLabel,
-            HandKind.Plater => Game.Builder.Verdict,
+            HandKind.Plater or HandKind.Painter => Game.Builder.Verdict,
             HandKind.Block or HandKind.Core or HandKind.Device or HandKind.Blueprint => Game.Builder.Verdict,
             HandKind.Consumable => "[LMB] USE",
             HandKind.Vehicle => "[LMB] SET DOWN",
@@ -572,6 +572,8 @@ public partial class Visor : CanvasLayer
                 return Game.Tool.Mode == ToolMode.Repair ? $"{toolName} · REPAIR" : $"{toolName} · GATHER";
             case HandKind.Plater:
                 return $"{items.Item(pack.HandItem).Name.ToUpperInvariant()} · {Game.Builder.PlateOf(Game.Builder.Plating).Name}";
+            case HandKind.Painter:
+                return $"{items.Item(pack.HandItem).Name.ToUpperInvariant()} · {Slice.Construction.BuildTool.Named(Game.Builder.Coat)}";
             case HandKind.Vehicle:
                 return $"HOVER BIKE, {Slice.Vehicles.BikeModel.Styles.First(s => s.Id == Game.Builder.BikeStyle).Name}";
             case HandKind.Weapon when Game.Zone.Data.Arms.OfItem(pack.HandItem) is GalHack.Arms.WeaponDef w:

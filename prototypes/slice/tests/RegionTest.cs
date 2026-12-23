@@ -35,7 +35,7 @@ public partial class RegionTest : Node
         try { Run(); }
         catch (Exception e) { Check(false, $"threw: {e}"); }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
 
@@ -328,7 +328,7 @@ public partial class RegionTest : Node
         var clouds = PlanetSurface.Skies.CloudCoverage.Of(image);
         var scale = new Vector2(8000f, 8000f);
         const float cloudBase = 1600f, thick = 900f;
-        var random = new Random();
+        var random = Rolls.Of(nameof(CloudGrain));
         float worst = 0f, prism = 1f, worstCover = 0f;
         int edges = 0;
         foreach (float cover in new[] { 0.15f, 0.3f, 0.5f })

@@ -21,7 +21,7 @@ public partial class SurfaceTest
 {
     async Task PlanChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PlanChecks));
         int worlds = 0, planned = 0, sited = 0, sewageWorks = 0, unserved = 0, rails = 0, loose = 0, plants = 0, unfed = 0, inWild = 0, ruinsTotal = 0, breaks = 0;
         double emptyShare = 0, slowest = 0;
         int worstStar = 0, junctions = 0, served = 0, wobbles = 0, streets = 0;

@@ -537,6 +537,66 @@ void fragment() {
 ";
 
     /// <summary>
+    /// <see cref="Surface"/> with a coat of paint over what the piece is made of: one for each of its six sides (told by which way the
+    /// surface faces, in the piece's own frame), the grain, the weave and the wear of what is under it still showing through.
+    /// <paramref name="livery"/> is the code that draws patterns, numerals and stencils on a face, a block's own (BlockMaterials.Livery).
+    /// A pattern runs a metre to the repeat as on a block, or less on a smaller piece; a stencil stands once, in the middle of its side.
+    /// </summary>
+    public static string Painted(string livery)
+    {
+        static string With(string code, string at, string more) =>
+            code.Split(at).Length == 2 ? code.Replace(at, at + more) : throw new System.InvalidOperationException($"the deco surface shader has no one place for: {at}");
+        string code = With(Surface, "const int PLAIN = 15;\n", @"
+// A side's coat (DecoPaint.Packed): painted 1, pattern 3 bits, grime 2, glow 3, then its stencil: 1 to 10 a numeral, from 16 one of the set's.
+uniform int coats[6];
+uniform int coat_base[6];
+uniform int coat_accent[6];
+uniform vec3 box_at;
+uniform vec3 box_size;
+const vec3 SIDE_RIGHT[6] = { vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0) };
+const vec3 SIDE_UP[6] = { vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0) };
+vec3 coat_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0; }
+");
+        code = With(code, "float aastep(float edge, float x) { float w = max(fwidth(x) * 0.7, 1e-6); return smoothstep(edge - w, edge + w, x); }\n", livery);
+        code = With(code, "    int code = int(COLOR.a * 255.0 + 0.5);\n    float rough = flat_rough;\n", @"
+    // The coat: over what the piece is made of, but never its glass, its dead screens or its living parts.
+    vec3 gp_x = dFdx(v_obj), gp_y = dFdy(v_obj), facing = abs(v_objn), coat_glow = vec3(0.0);
+    int side = facing.x > facing.y && facing.x > facing.z ? (v_objn.x > 0.0 ? 0 : 1) : facing.y > facing.z ? (v_objn.y > 0.0 ? 2 : 3) : (v_objn.z > 0.0 ? 4 : 5);
+    int coat = coats[side], made_of = code & 15;
+    bool coated = (coat & 1) == 1 && !(code < 128 && (made_of == SCREEN || made_of == GLASS || made_of == ORGANIC));
+    vec3 right = SIDE_RIGHT[side], up_side = SIDE_UP[side];
+    vec2 over = vec2(dot(box_size, abs(right)), dot(box_size, abs(up_side)));
+    float cell = clamp(min(over.x, over.y), 0.05, 1.0);
+    vec2 on = vec2(dot(v_obj - box_at, right), dot(v_obj - box_at, up_side)) / cell + 0.5;
+    vec2 on_x = vec2(dot(gp_x, right), dot(gp_x, up_side)) / cell, on_y = vec2(dot(gp_y, right), dot(gp_y, up_side)) / cell;
+    float band = livery((coat >> 1) & 7, on);
+    if (coated) {
+        vec3 second = coat_rgb(coat_accent[side]);
+        vec3 c = mix(coat_rgb(coat_base[side]), second, band);
+        int stencil = coat >> 9, lit = (coat >> 6) & 7;
+        if (stencil > 0 && all(greaterThanEqual(on, vec2(0.0))) && all(lessThanEqual(on, vec2(1.0)))) {
+            float part = max(length(on_x), length(on_y));
+            c = mix(c, second, stencil < 16 ? digit(stencil - 1, on) : stencilled(stencil - 16, on, on_x, on_y, max(part, 1e-5)));
+        }
+        col = to_linear(c);
+        float dirt = float((coat >> 4) & 3) / 3.0;
+        float low_down = 1.0 - clamp((v_obj.y - box_at.y) / max(box_size.y, 0.01) + 0.5, 0.0, 1.0);
+        col = mix(col, vec3(0.045, 0.035, 0.026), dirt * clamp(smoothstep(0.35, 0.75, fbm3(v_obj * 4.0) + low_down * 0.25) * 0.75, 0.0, 1.0));
+        if (lit > 0) {
+            vec2 mid = abs(on - 0.5) * cell / over * 2.0; // 0 at the side's middle, 1 at its edges
+            float shine = lit == 1 ? 1.0 : lit == 2 ? 1.0 - step(0.24, mid.y) : lit == 3 ? 1.0 - step(0.7, max(mid.x, mid.y)) : step(0.8, max(mid.x, mid.y));
+            coat_glow = to_linear(coat_rgb(coat_base[side])) * shine * 3.2;
+            col = mix(vec3(0.02), col, shine);
+        }
+    }
+");
+        return With(code, "    ALBEDO = col;\n", @"
+    if (coated) metal *= 0.35;
+    EMISSION = coat_glow;
+");
+    }
+
+    /// <summary>
     /// Glow: unshaded and pushed past 1 so the environment's glow catches it; a per-instance
     /// <c>energy</c> lets one screen flicker while the others hold. A lit screen shows scan lines and
     /// a darker border; a lamp's diffuser is brightest in the middle.

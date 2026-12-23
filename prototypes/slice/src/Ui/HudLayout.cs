@@ -162,16 +162,6 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
         return result.Count <= lines ? result.ToArray() : null;
     }
 
-    public static string Fit(Font font, int size, string text, float width)
-    {
-        if (string.IsNullOrEmpty(text) || Paint.TextWidth(font, size, text) <= width) return text ?? "";
-        int low = 0, high = text.Length;
-        while (low < high)
-        {
-            int mid = (low + high + 1) / 2;
-            if (Paint.TextWidth(font, size, text[..mid].TrimEnd() + "...") <= width) low = mid;
-            else high = mid - 1;
-        }
-        return text[..low].TrimEnd() + "...";
-    }
+    /// <summary>Text cut to a width at its own size.</summary>
+    public static string Fit(Font font, int size, string text, float width) => Paint.Fit(font, size, size, text, width).Text;
 }

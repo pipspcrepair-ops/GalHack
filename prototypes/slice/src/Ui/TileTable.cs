@@ -9,10 +9,11 @@ using Palette = DiegeticUi.Theme.Palette;
 namespace Slice.Ui;
 
 /// <summary>
-/// One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals (null: it is no block); and whether it is picked
-/// beside the table's own pick (a window's frame beside its shape).
+/// One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals (null: it is no block, or says
+/// nothing of sealing); whether it is picked beside the table's own pick (a window's frame beside its shape); and what draws its icon where that is no
+/// model (a paint).
 /// </summary>
-public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal, bool Also = false);
+public sealed record Tile(string Id, string Label, IconModel Icon, IReadOnlyList<Coverage> Seal, bool Also = false, Action<Gui, Rect2> Draw = null);
 
 /// <summary>A page of tiles: one family (a shape family, a door's sizes).</summary>
 public sealed record TilePage(string Name, IReadOnlyList<Tile> Tiles);
@@ -62,6 +63,8 @@ public partial class TileTable : MenuPanel
 
     IReadOnlyList<TilePage> _pages = Array.Empty<TilePage>();
     string _table, _picked;
+    /// <summary>How many times a table has been shown: the same one shown again may have other tiles lit.</summary>
+    int _shown;
     Action<string> _pick;
     readonly Dictionary<string, int> _lastPage = new();
 
@@ -76,6 +79,7 @@ public partial class TileTable : MenuPanel
         _pages = pages;
         _picked = picked;
         _pick = pick;
+        _shown++;
         int holding = 0;
         for (int i = 0; i < pages.Count; i++)
             foreach (Tile t in pages[i].Tiles)
@@ -92,7 +96,7 @@ public partial class TileTable : MenuPanel
         _lastPage[_table] = Page;
     }
 
-    protected override string Signature() => $"{Page}|{_picked}|{_table}";
+    protected override string Signature() => $"{Page}|{_picked}|{_table}|{_shown}";
 
     static float TabWidth(string name) => Paint.TextWidth(UiTheme.Label, (int)TabFont, name) + 24;
 
@@ -131,10 +135,12 @@ public partial class TileTable : MenuPanel
             {
                 _picked = t.Id;
                 _lastPage[_table] = Page;
-                _pick?.Invoke(t.Id);
                 Visible = false;
+                _pick?.Invoke(t.Id); // (it may show the table again, for the next pick)
             }
-            g.Image(ItemIcons.Shared.GetModel(t.Icon), new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon)), Colors.White);
+            var icon = new Rect2(r.Position + new Vector2((Side - Icon) / 2f, 4), new Vector2(Icon, Icon));
+            if (t.Draw != null) t.Draw(g, icon);
+            else g.Image(ItemIcons.Shared.GetModel(t.Icon), icon, Colors.White);
             if (t.Seal != null) SealPictogram(g, r.Position + new Vector2(Side - 4 * Net - 6, 6), t.Seal, lit ? C.Glass : C.Text);
             var (lines, size) = Label(t.Label);
             for (int k = 0; k < lines.Length; k++)

@@ -25,7 +25,7 @@ public partial class OcclusionTest : Node
         try { Run(); }
         catch (Exception e) { GD.PushError(e.ToString()); Fail($"the test threw: {e.GetType().Name}: {e.Message}"); }
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
-        GetTree().Quit(Checks.Failures == 0 ? 0 : 1);
+        Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
     void Run()
@@ -88,7 +88,7 @@ public partial class OcclusionTest : Node
     /// </summary>
     void Seams()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Seams));
         var s = new Structure(_cat);
         const int Lo = -9, Hi = 11;
         for (int x = Lo; x <= Hi; x++)

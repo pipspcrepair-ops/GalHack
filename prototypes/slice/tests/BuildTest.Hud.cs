@@ -32,7 +32,7 @@ public partial class BuildTest
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(site.X, site.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in _play.Tool(Slice.Player.ToolMode.Repair)) yield return x;
-        Vessel v = TestRows.Row(_game, Claim.Sleepers, true, (float)new Random().NextDouble() * MathF.Tau, out GalHack.Structures.Int3[] cells);
+        Vessel v = TestRows.Row(_game, Claim.Sleepers, true, (float)Rolls.Of(nameof(HudBlockHealth)).NextDouble() * MathF.Tau, out GalHack.Structures.Int3[] cells);
         foreach (int x in _drive.Wait(30)) yield return x;
         Vector3 aim = TestRows.FaceOf(_game, v, cells[1]); // one aim throughout: whichever block it meets is the one shown
         foreach (int x in _drive.LookAt(aim, 8)) yield return x;

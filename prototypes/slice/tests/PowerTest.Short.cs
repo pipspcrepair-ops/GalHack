@@ -41,9 +41,10 @@ public partial class PowerTest
     Structure Shielded(GameData data)
     {
         double g = _game.Zone.Physics.Zone.Strength;
+        Random rolled = Rolls.From(_game.World.Seed); // (the run's own, so --seed replays them)
         for (int roll = 0; roll < 60; roll++)
         {
-            Structure s = Craft(data, Random.Shared.Next(), banked: true);
+            Structure s = Craft(data, rolled.Next(), banked: true);
             Fit(s, "shield-t1");
             foreach (Int3 p in s.Blocks().Where(b => s.TypeOf(b.block).Function == "generator").Select(b => b.pos).ToList())
             {
@@ -67,7 +68,8 @@ public partial class PowerTest
     {
         Controls c = _game.Controls;
         _stood = _game.Survivor.WorldFeet;
-        Vessel v = SetDown(s, distance);
+        Vessel v = null;
+        foreach (int x in SetDown(s, distance, set => v = set)) yield return x;
         v.Storage.Add("energy-cell", 200);
         v.Storage.Add("fold-crystal", 20);
         Full(v);
@@ -199,7 +201,7 @@ public partial class PowerTest
     void Fleet(GameData data)
     {
         GD.Print("-- a fleet of NPC craft --");
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Fleet));
         var pack = data.Items.Item("fuel-pack");
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
         {

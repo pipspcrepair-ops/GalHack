@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.Poi;
 
@@ -27,7 +28,7 @@ public partial class PlacePerf
         var city = world.Infra?.City is { Sites.Count: > 0 } c ? c : null;
         GD.Print($"PERF audit on {_game.World}: {world.Pois.Count} places, city {(city != null ? $"{city.Sites.Count} buildings, radius {city.Radius:F0} m" : $"none ({world.Infra?.City?.Why})")}");
         Vector3 start = _game.Survivor.WorldFeet;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Audit));
 
         // Open country: the spot round the start furthest from any place, looking at the horizon.
         Vector3 country = start;

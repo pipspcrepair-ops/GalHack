@@ -149,6 +149,8 @@ public partial class ClimateTest : Node
         sky.ClearCells();
         sky.Snap(WeatherKind.Thunderstorm);
         foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (StormCell c in sky.Cells)
+            GD.Print($"  (a storm cell {Zone.Planet.NearestCopy(c.Position, Me.WorldFeet).DistanceTo(Me.WorldFeet with { Y = c.Position.Y }):F0} m from the sleeper, {c.Radius:F0} m its radius, {c.Strength:F2} strong)");
         Check(sky.Cells.Count > 0 && sky.CellCover(Me.WorldFeet) > 0.2f, $"a storm that arrives at once has its first cell overhead ({sky.Cells.Count} in the sky)");
         StormCell over = sky.Cells[0];
         Vector3 outside = over.Position + Vector3.Right * (over.Radius + 1500f);
@@ -338,7 +340,10 @@ public partial class ClimateTest : Node
         _game.Suit.Vitals.Normalise();
     }
 
-    /// <summary>Dry open ground out of every place, the nearest of a spiral round a point within 400 m (or the ground at the point).</summary>
+    /// <summary>
+    /// Dry open ground out of every place, the nearest of a spiral round a point within 400 m (or the ground at the point), however it
+    /// slopes: a spot to stand a sleeper on. A structure goes on <see cref="Playthrough.FlatSpot"/>, or a hillside runs through it.
+    /// </summary>
     public static Vector3 OpenGround(Game.Game game, Vector3 near)
     {
         SurfaceZone zone = game.Zone;

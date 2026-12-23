@@ -124,7 +124,7 @@ public partial class FoldTest
     {
         Harness harness = _drive.Harness;
         _game.Mode = GameMode.Creative;
-        GD.Print("  (set-up: the sleeper's vitals kept full through every trip)");
+        Harness.Spare(_game, "the trips are about what is left behind, never the body on whatever world they reach");
         foreach (int x in harness.Ship(v => _ship = v)) yield return x;
         foreach (int x in harness.ToOrbit()) yield return x;
         int home = Worlds.HomeStar;
@@ -217,12 +217,6 @@ public partial class FoldTest
         GD.Print("  (set-up: the fold crystal and warp cells made up for the next trip)");
         _ship.Storage.Add("fold-crystal", Math.Max(0, 80 - _ship.Storage.Count("fold-crystal")));
         _ship.Storage.Add("warp-cell", Math.Max(0, 20 - _ship.Storage.Count("warp-cell")));
-    }
-
-    /// <summary>SETUP SHORTCUT (printed in <see cref="LevelScenario"/>): the sleeper's vitals full every tick; the trips are about what is left behind, not about a suit on a lava world.</summary>
-    void Spare()
-    {
-        if (_game is { Phase: Phase.Playing, Suit: { } suit }) suit.Vitals.ResetForRespawn(suit.Sim.OxygenCapacity);
     }
 
     /// <summary>A world of a system the Skiff lands on and lifts off: the start world's nearest light moon, else the nearest light planet or moon but the start's own.</summary>

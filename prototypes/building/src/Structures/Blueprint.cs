@@ -47,8 +47,12 @@ public sealed class BlueprintData
     public readonly List<string> Off = new();
     public readonly List<(string name, Paint paint, int line)> Paints = new();
     public readonly List<BlueprintBlock> Blocks = new();
+    /// <summary>The deco pieces ("deco"): each, its six paint names (null when bare) and its line.</summary>
+    public readonly List<(DecoRecord Piece, string[] Paint, int Line)> Decos = new();
     /// <summary>The holes harm left beside glass ("shattered", <see cref="Structure.ShatteredCells"/>): a window block as it stood, or (no type) the faces it hid.</summary>
     public readonly List<(BlueprintBlock Was, byte Hid)> Shattered = new();
+    /// <summary>The force fields ("field"), each with its line; their emitters are blocks of their own.</summary>
+    public readonly List<(ForceField Field, int Line)> Fields = new();
     public readonly List<string> Errors = new();
 }
 
@@ -70,6 +74,8 @@ public sealed class BlueprintData
 ///   block 2 1 0 generator-t1 b       # a component's style after its id, as armour's shape (A, the type itself, when left out)
 ///   block 0 1 2 cryopod alt id=9f3c0a51d2e47b68   # in its other mode (a dead pod); its own ID, its structure's record's only
 ///   block 3 1 0 locker rot=+y+x owner=00000000000a0002 held=iron-plate:12   # whose it is and what it holds, its structure's record's only
+///   field 2..5 1..3 0 force-field-t1   # a force field: its cells, one of them deep, and its component; an emitter block stands in each corner
+///   field 2..5 1..3 0 force-field-t1 strength=480 wait=12 up   # what is left of it, seconds until it regrows, and up: its structure's record's only
 ///
 /// Coordinates are cells (x right, y up, -z forward) and a..b is an inclusive range. rot gives
 /// where the block's up and forward point (default +y-z). paint is one name for all faces or six
@@ -151,6 +157,8 @@ public static class Blueprint
                     }
                     break;
                 case "block": total += ParseBlock(t, line, data, Error, total); break;
+                case "deco": ParseDeco(t, line, data, Error); break;
+                case "field": ParseField(t, line, data, Error); break;
                 default: Error($"unknown statement '{t[0]}'"); break;
             }
         }
@@ -181,8 +189,12 @@ public static class Blueprint
                     break;
                 case "texture": break; // old paint lines named a surface; the plating owns that now
                 case "stencil":
-                    if (v.Length == 1 && char.IsAsciiDigit(v[0])) p = p with { Stencil = (byte)v[0] };
-                    else error($"stencil must be one digit, not '{v}'");
+                    // A name, then how far it is turned clockwise: stencil=arrow:90.
+                    string[] on = v.Split(':', 2);
+                    int turn = on.Length < 2 ? 0 : on[1] switch { "90" => 1, "180" => 2, "270" => 3, _ => -1 };
+                    if (!Stencils.TryFind(on[0], out ushort stencil)) error($"unknown stencil '{on[0]}' (a digit, or a name in Stencils.cs)");
+                    else if (turn < 0 || turn > 0 && stencil < Stencils.First) error($"bad stencil turn '{v}' (90, 180 or 270, and a digit never turns)");
+                    else p = p with { Stencil = stencil, StencilTurn = (byte)turn };
                     break;
                 case "lamp":
                     if (Enum.TryParse(v, true, out LampShape shape) && shape != LampShape.None && !int.TryParse(v, out _)) p = p with { Shape = shape };
@@ -202,6 +214,54 @@ public static class Blueprint
         if (baseColor == null) { error("paint needs base=rrggbb"); return; }
         if (data.Paints.Any(x => x.name == t[1])) { error($"paint '{t[1]}' defined twice"); return; }
         data.Paints.Add((t[1], p with { Base = baseColor.Value }, line));
+    }
+
+    static void ParseField(List<string> t, int line, BlueprintData data, Action<string> error)
+    {
+        if (t.Count < 5 || !IsName(t[4])) { error("field needs x y z and a force field component"); return; }
+        if (!TryRange(t[1], out int x0, out int x1) || !TryRange(t[2], out int y0, out int y1) || !TryRange(t[3], out int z0, out int z1))
+        {
+            error("bad coordinate (use an integer or a..b)");
+            return;
+        }
+        var (min, max) = (new Int3(x0, y0, z0), new Int3(x1, y1, z1));
+        int[] deep = Enumerable.Range(0, 3).Where(a => min[a] == max[a]).ToArray();
+        if (deep.Length != 1) { error("a field is flat: one cell deep one way, two or more each other way"); return; }
+        var field = new ForceField(min, max, deep[0], t[4]) { Strength = ForceField.Full };
+        foreach (string token in t.Skip(5))
+        {
+            string[] kv = token.Split('=', 2);
+            float n = 0f;
+            bool number = kv.Length == 2 && float.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out n) && float.IsFinite(n) && n >= 0f;
+            if (kv[0] == "strength" && number) field.Strength = n;
+            else if (kv[0] == "wait" && number) field.Wait = n;
+            else if (token == "up") field.Holding = true;
+            else error($"unexpected '{token}' (a field takes strength=, wait= and up)");
+        }
+        data.Fields.Add((field, line));
+    }
+
+    /// <summary>deco PIECE X Y Z [on=SIDE] [turn=90|180|270] [paint=...]: a piece the game doesn't know is the game's to say, as it stands it up.</summary>
+    static void ParseDeco(List<string> t, int line, BlueprintData data, Action<string> error)
+    {
+        if (t.Count < 5 || !IsName(t[1])) { error("deco needs a piece and x y z"); return; }
+        if (!TryRange(t[2], out int x, out int x1) || !TryRange(t[3], out int y, out int y1) || !TryRange(t[4], out int z, out int z1) || (x, y, z) != (x1, y1, z1))
+        {
+            error("bad coordinate (a deco takes one integer each way)");
+            return;
+        }
+        var deco = new DecoRecord { Piece = t[1], At = new Int3(x, y, z) };
+        string[] paint = null;
+        foreach (string token in t.Skip(5))
+        {
+            string[] kv = token.Split('=', 2);
+            string v = kv.Length == 2 ? kv[1] : "";
+            if (kv[0] == "on" && Dirs.TryParse(v, out Dir on)) deco.On = on;
+            else if (kv[0] == "turn" && v is "90" or "180" or "270") deco.Turns = v == "90" ? 1 : v == "180" ? 2 : 3;
+            else if (kv[0] == "paint" && v.Split(',') is { Length: 1 or 6 } names) paint = names.Length == 6 ? names : Enumerable.Repeat(v, 6).ToArray();
+            else error($"unexpected '{token}' (a deco takes on=SIDE, turn=90, 180 or 270, and paint=NAME or six names)");
+        }
+        data.Decos.Add((deco, paint, line));
     }
 
     static int ParseBlock(List<string> t, int line, BlueprintData data, Action<string> error, int total)
@@ -381,6 +441,26 @@ public static class Blueprint
             scratch.Set(b.Pos, block);
         }
 
+        for (int i = 0; i < data.Fields.Count; i++)
+        {
+            var (field, line) = data.Fields[i];
+            var corners = Enumerable.Range(0, 4).Select(field.Corner).ToList();
+            foreach (Int3 c in corners)
+                if (!scratch.TryGet(c, out Block b) || !scratch.TypeOf(b).IsFieldEmitter) errors.Add($"line {line}: the field has no emitter in its corner {c}");
+            foreach (var (cell, by) in cellLine)
+                if (field.Contains(cell) && !corners.Contains(cell)) { errors.Add($"line {line}: the field runs through the block from line {by}"); break; }
+            foreach (var (other, by) in data.Fields.Take(i))
+                if (Meet(field, other)) { errors.Add($"line {line}: the field runs through the one from line {by}"); break; }
+        }
+
+        var stood = new HashSet<Int3>();
+        foreach (var (deco, paint, line) in data.Decos)
+        {
+            foreach (string name in (paint ?? Array.Empty<string>()).Where(n => n != "-" && !paintNames.Contains(n)).Distinct()) errors.Add($"line {line}: unknown paint '{name}'");
+            if (cellLine.TryGetValue(deco.At, out int by)) errors.Add($"line {line}: the deco at {deco.At} is inside the block from line {by}");
+            else if (!stood.Add(deco.At)) errors.Add($"line {line}: a second deco at {deco.At}");
+        }
+
         if (cores == 0) errors.Add("no core: every structure needs exactly one core block");
         if (cores > 1) errors.Add($"{cores} cores: a structure has exactly one");
         if (cores == 1)
@@ -400,6 +480,9 @@ public static class Blueprint
         }
         return errors;
     }
+
+    /// <summary>Do two fields share a cell?</summary>
+    static bool Meet(ForceField a, ForceField b) => Enumerable.Range(0, 3).All(i => a.Min[i] <= b.Max[i] && b.Min[i] <= a.Max[i]);
 
     /// <summary>
     /// A block statement's form: armour's shape (the cube when it names none; an old id that is a shape now, that shape), a
@@ -441,6 +524,12 @@ public static class Blueprint
             else s.Set(b.Pos, block);
             s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield));
         }
+        foreach (var (deco, paint, _) in data.Decos)
+        {
+            DecoRecord kept = deco.Copy();
+            if (paint != null) foreach (Dir d in Dirs.All) kept.Paint[d] = slots[paint[(int)d]];
+            s.Decos.Add(kept);
+        }
         foreach (var (was, hid) in data.Shattered)
         {
             if (hid != 0) { s.Remember(was.Pos, new Shattered(default, hid)); continue; }
@@ -449,6 +538,12 @@ public static class Blueprint
             Block stood = Building.Make(s, catalogue.Type(was.Type), shape, rot, style);
             (stood.Flags, stood.Hp) = (was.Flags, 0f);
             s.Remember(was.Pos, new Shattered(stood, 0));
+        }
+        foreach (var (f, _) in data.Fields)
+        {
+            ForceField field = f.Fresh();
+            (field.Strength, field.Wait, field.Holding) = (f.Strength, f.Wait, f.Holding);
+            s.Fields.Add(field);
         }
         // Old small-grid blueprints said "capital" with hover pads aboard, and those craft rode them.
         if (data.Grid == "small" && data.Mode == CoreMode.Flight && s.Blocks().Any(x => s.TypeOf(x.block).Function == "hover"))
@@ -521,6 +616,8 @@ public static class Blueprint
         Line("# GalHack blueprint. One statement per line; '#' starts a comment.");
         Line("# block <x> <y> <z> <type> [shape | style] [frame=slim | splayed] [rot=<up><forward>] [paint=<name> | paint=<+x>,<-x>,<+y>,<-y>,<+z>,<-z>] [hp=<n>] [open] [off] [alt] [broken=<draw>[:<MJ>]] [id=<hex>] [owner=<hex>] [held=<item>:<n>,...] [light=<rrggbb[+rrggbb]>:<mode>:<hz>:<seed>]");
         Line("# Cells: x right, y up, -z forward; a..b is an inclusive range. rot defaults to +y-z; '-' is bare metal.");
+        if (s.Fields.Count > 0) Line("# field <x> <y> <z> <component> [strength=<n>] [wait=<seconds>] [up]: a force field over those cells, an emitter block in each corner.");
+        if (s.Decos.Count > 0) Line("# deco <piece> <x> <y> <z> [on=<side>, +y left out] [turn=90 | 180 | 270] [paint=as a block's, in its own frame]");
         Line($"schema {SchemaName}");
         Line($"version {CurrentVersion}");
         Line($"name {Quote(s.Name)}");
@@ -536,6 +633,9 @@ public static class Blueprint
         foreach (var (_, b) in blocks)
             foreach (Dir d in Dirs.All)
                 if (b.Paint[d] != 0) used.Add(b.Paint[d]);
+        foreach (DecoRecord deco in s.Decos)
+            foreach (Dir d in Dirs.All)
+                if (deco.Paint[d] != 0) used.Add(deco.Paint[d]);
         if (used.Count > 0) Line("");
         foreach (ushort slot in used) Line(PaintLine(s.Palette.NameOf(slot), s.Palette[slot]));
 
@@ -553,6 +653,13 @@ public static class Blueprint
             Line($"block {x} {I(start.Y)} {I(start.Z)} {tails[i]}");
             i = j;
         }
+        foreach (ForceField f in s.Fields.OrderBy(f => f.Min.Y).ThenBy(f => f.Min.Z).ThenBy(f => f.Min.X).ThenBy(f => f.Axis))
+        {
+            string Span(int a) => f.Min[a] == f.Max[a] ? I(f.Min[a]) : $"{I(f.Min[a])}..{I(f.Max[a])}";
+            Line($"field {Span(0)} {Span(1)} {Span(2)} {f.Tier}{(float.IsFinite(f.Strength) ? $" strength={Num(f.Strength)}" : "")}{(f.Wait > 0.0005f ? $" wait={Num(f.Wait)}" : "")}{(f.Holding ? " up" : "")}");
+        }
+        foreach (DecoRecord d in s.Decos.OrderBy(d => d.At.Y).ThenBy(d => d.At.Z).ThenBy(d => d.At.X))
+            Line($"deco {d.Piece} {I(d.At.X)} {I(d.At.Y)} {I(d.At.Z)}{(d.On == Dir.PosY ? "" : $" on={d.On.Name()}")}{(d.Turns == 0 ? "" : $" turn={d.Turns * 90}")}{PaintTail(s, d.Paint)}");
         foreach (var (p, was) in s.ShatteredCells.OrderBy(x => x.Key.Y).ThenBy(x => x.Key.Z).ThenBy(x => x.Key.X))
             Line($"shattered {I(p.X)} {I(p.Y)} {I(p.Z)} {(was.IsGlass ? GlassTail(s, was.Glass) : $"hid={was.Hid:x2}")}");
         return sb.ToString();
@@ -563,7 +670,7 @@ public static class Blueprint
         var sb = new StringBuilder($"paint {name} base={Paint.Hex(p.Base)}");
         if (p.Accent != Paint.DefaultAccent) sb.Append($" accent={Paint.Hex(p.Accent)}");
         if (p.Pattern != Pattern.None) sb.Append($" pattern={p.Pattern.ToString().ToLowerInvariant()}");
-        if (p.Stencil != 0) sb.Append($" stencil={(char)p.Stencil}");
+        if (p.Stencil != 0) sb.Append($" stencil={Stencils.NameOf(p.Stencil)}{(p.StencilTurn == 0 ? "" : $":{p.StencilTurn * 90}")}");
         if (p.Grime != 0) sb.Append($" grime={p.Grime}");
         if (p.IsLamp) sb.Append($" lamp={p.Shape.ToString().ToLowerInvariant()} light={p.Lamp.Value.ToText()}");
         return sb.ToString();
@@ -573,6 +680,9 @@ public static class Blueprint
     static string GlassTail(Structure s, Block b) =>
         s.TypeOf(b).Id + (b.Shape != 0 ? $" {s.ShapeOf(b).Id}" : "") + (b.Frame != default ? $" frame={b.Frame.ToString().ToLowerInvariant()}" : "") + (b.Rot != Orientations.Identity ? $" rot={Orientations.Name(b.Rot)}" : "");
 
+    static string PaintTail(Structure s, FacePaint paint) =>
+        !paint.Uniform ? " paint=" + string.Join(",", Dirs.All.Select(d => s.Palette.NameOf(paint[d]))) : paint.PX != 0 ? " paint=" + s.Palette.NameOf(paint.PX) : "";
+
     /// <summary>Everything on a block line after its coordinates.</summary>
     static string BlockTail(Structure s, Block b, Int3 pos)
     {
@@ -581,11 +691,7 @@ public static class Blueprint
         if (b.Shape != 0) sb.Append(' ').Append(t.IsArmor ? s.ShapeOf(b).Id : s.LookOf(b).StyleId);
         if (b.Frame != default) sb.Append(" frame=").Append(b.Frame.ToString().ToLowerInvariant());
         if (b.Rot != Orientations.Identity) sb.Append(" rot=").Append(Orientations.Name(b.Rot));
-        if (b.Paint.Uniform)
-        {
-            if (b.Paint.PX != 0) sb.Append(" paint=").Append(s.Palette.NameOf(b.Paint.PX));
-        }
-        else sb.Append(" paint=").Append(string.Join(",", Dirs.All.Select(d => s.Palette.NameOf(b.Paint[d]))));
+        sb.Append(PaintTail(s, b.Paint));
         if (b.Hp < s.StatsOf(b).MaxHp - 0.05f) sb.Append(" hp=").Append(Num(Math.Round(b.Hp, 1)));
         if (b.Open) sb.Append(" open");
         if (b.Off) sb.Append(" off");

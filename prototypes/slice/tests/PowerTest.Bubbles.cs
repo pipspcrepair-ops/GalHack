@@ -32,40 +32,144 @@ public partial class PowerTest
         v.Hits.Shot(at, point, N.Vector3.UnitY, damage, DamageType.Kinetic);
     }
 
-    /// <summary>The meeting of two ovaloids, against a fine net of points over one's surface seen from the other.</summary>
+    /// <summary>
+    /// Which bubbles' edges meet, and which lie one inside the other, against the test's own sum (<see cref="Span"/>): pairs of any size, turn
+    /// and place, then pairs all but touching, from outside and from inside, a gap or a bite of a few centimetres between their surfaces. All
+    /// from the run's seed; one told wrong is printed whole. The game reckons in floats, so a pair within a millimetre of touching isn't judged.
+    /// </summary>
     void Edges()
     {
         GD.Print("-- shield bubbles: where edges meet --");
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Edges));
         float F(float lo, float hi) => lo + rng.NextSingle() * (hi - lo);
         N.Quaternion Turn() => N.Quaternion.Normalize(new(F(-1, 1), F(-1, 1), F(-1, 1), F(-1, 1)));
-        Ovaloid Any()
+        // A ball or an oval along one axis, as a generator is set.
+        N.Vector3 Half()
         {
-            float r = F(4f, 40f);
-            return new(new(F(-40, 40), F(-40, 40), F(-40, 40)), Turn(), new(0.6f * r, 0.6f * r, r));
+            float r = F(4f, 40f), n = 0.6f * r;
+            return rng.Next(4) switch { 0 => new(r, r, r), 1 => new(r, n, n), 2 => new(n, r, n), _ => new(n, n, r) };
         }
-        int wrong = 0, met = 0, apart = 0, inside = 0;
-        const int Pairs = 3000;
+        N.Vector3 Middle() => new(F(-40, 40), F(-40, 40), F(-40, 40));
+        const int Pairs = 20000;
+        const double Told = 0.001; // m
+        int wrong = 0, met = 0, clear = 0, inside = 0, close = 0;
+        void Judge(in Ovaloid a, in Ovaloid b)
+        {
+            // From b's surface to a's, along the way out of a's middle: under 0 inside a. Edges meet where one point is in and another out.
+            var (near, far) = Span(a, b);
+            double wide = Math.Max(a.Half.X, Math.Max(a.Half.Y, a.Half.Z));
+            if (Math.Abs(near - 1) * wide < Told || Math.Abs(far - 1) * wide < Told) { close++; return; }
+            bool meets = near < 1 && far > 1, nested = far < 1 || near > 1 && b.Holds(a.Centre);
+            if (meets) met++;
+            else if (nested) inside++;
+            else clear++;
+            bool ab = a.Meets(b), ba = b.Meets(a), within = a.Nested(b), around = b.Nested(a);
+            if (ab == meets && ba == meets && within == nested && around == nested) return;
+            if (wrong++ < 5)
+                GD.Print($"   told wrong: {Whole(a)} and {Whole(b)}: the game says they {(ab ? "meet" : "don't meet")} ({(ba ? "meet" : "don't meet")} asked the other way), one inside the other {within} ({around}); the test's sum says the second's surface runs from {near:R} to {far:R} of the way from the first's middle to its surface, so they {(meets ? "meet" : nested ? "lie one inside the other" : "are clear of each other")}");
+        }
+        for (int i = 0; i < Pairs; i++) Judge(new(Middle(), Turn(), Half()), new(Middle(), Turn(), Half()));
+        (int anyMet, int anyClear, int anyInside) = (met, clear, inside);
+        (met, clear, inside) = (0, 0, 0);
         for (int i = 0; i < Pairs; i++)
         {
-            Ovaloid a = Any(), b = Any();
-            float near = float.MaxValue, far = 0f;
-            for (int u = 0; u <= 48; u++)
-                for (int w = 0; w < 96; w++)
-                {
-                    float lat = MathF.PI * u / 48f, lon = MathF.Tau * w / 96f;
-                    var on = new N.Vector3(MathF.Sin(lat) * MathF.Cos(lon), MathF.Sin(lat) * MathF.Sin(lon), MathF.Cos(lat)) * b.Half;
-                    float d = a.Unit(b.Centre + N.Vector3.Transform(on, b.Turn)).Length();
-                    (near, far) = (MathF.Min(near, d), MathF.Max(far, d));
-                }
-            bool meets = near <= 1f && far >= 1f, close = MathF.Abs(near - 1f) < 0.02f || MathF.Abs(far - 1f) < 0.02f; // (the net is no finer)
-            if (meets) met++;
-            else if (near > 1f) apart++;
-            else inside++;
-            if (!close && (a.Meets(b) != meets || b.Meets(a) != meets)) wrong++;
+            // The second set against a point of the first's surface, its own surface facing the same way there (inside) or the other (outside).
+            Ovaloid a = new(Middle(), Turn(), Half());
+            N.Quaternion turn = i % 4 < 2 ? Turn() : a.Turn; // (one craft's bubbles stand square to each other)
+            N.Vector3 half = Half(), point = a.Centre + N.Vector3.Transform(N.Vector3.Normalize(new(F(-1, 1), F(-1, 1), F(-1, 1))) * a.Half, a.Turn), way = a.Out(point);
+            bool from = i % 2 == 0; // outside
+            float gap = F(0.002f, 0.05f) * (rng.Next(2) == 0 ? 1f : -1f);
+            N.Vector3 facing = N.Vector3.Transform(from ? -way : way, N.Quaternion.Conjugate(turn)), on = facing * half;
+            Judge(a, new(point + way * (from ? gap : -gap) - N.Vector3.Transform(on * half / on.Length(), turn), turn, half));
         }
-        Check(wrong == 0 && met > 0 && apart > 0 && inside > 0, $"of {Pairs} pairs of bubbles of any size and turn, {met} meet, {apart} are clear of each other or round one another and {inside} lie one inside the other: {wrong} told wrong");
+        Check(wrong == 0 && anyMet > 0 && anyClear > 0 && anyInside > 0 && met > 0 && clear > 0 && inside > 0,
+            $"which bubbles' edges meet, and which lie one inside the other: {wrong} told wrong of {Pairs} pairs of any size, turn and place ({anyMet} meet, {anyClear} are clear, {anyInside} one inside the other) and {Pairs} within 5 cm of touching ({met}, {clear} and {inside}); {close} within a millimetre of it not judged");
     }
+
+    /// <summary>A bubble, to the last digit.</summary>
+    static string Whole(in Ovaloid o) => FormattableString.Invariant($"a bubble at ({o.Centre.X:R}, {o.Centre.Y:R}, {o.Centre.Z:R}) turned ({o.Turn.X:R}, {o.Turn.Y:R}, {o.Turn.Z:R}, {o.Turn.W:R}), its radii {o.Half.X:R}, {o.Half.Y:R} and {o.Half.Z:R} m");
+
+    /// <summary>
+    /// The nearest and the farthest point of <paramref name="b"/>'s surface from <paramref name="a"/>'s middle, as shares of the way out to
+    /// <paramref name="a"/>'s surface: by search, in doubles, apart from the game's own reckoning. A net of points over the surface, then from
+    /// the best of each eighth of it, step by step to where no step does better (a net alone missed a small bubble's touch between its points).
+    /// </summary>
+    static (double Near, double Far) Span(in Ovaloid a, in Ovaloid b)
+    {
+        static (double X, double Y, double Z) Turned(N.Quaternion q, double x, double y, double z)
+        {
+            double tx = 2 * (q.Y * z - q.Z * y), ty = 2 * (q.Z * x - q.X * z), tz = 2 * (q.X * y - q.Y * x);
+            return (x + q.W * tx + q.Y * tz - q.Z * ty, y + q.W * ty + q.Z * tx - q.X * tz, z + q.W * tz + q.X * ty - q.Y * tx);
+        }
+        // A way out of b's middle to its surface point, seen with a as a ball of radius 1: c + x u.X + y u.Y + z u.Z.
+        N.Quaternion back = N.Quaternion.Conjugate(a.Turn);
+        N.Vector3 h = a.Half;
+        (double X, double Y, double Z) Seen((double X, double Y, double Z) p)
+        {
+            var q = Turned(back, p.X, p.Y, p.Z);
+            return (q.X / h.X, q.Y / h.Y, q.Z / h.Z);
+        }
+        var c = Seen(((double)b.Centre.X - a.Centre.X, (double)b.Centre.Y - a.Centre.Y, (double)b.Centre.Z - a.Centre.Z));
+        var x = Seen(Turned(b.Turn, b.Half.X, 0, 0));
+        var y = Seen(Turned(b.Turn, 0, b.Half.Y, 0));
+        var z = Seen(Turned(b.Turn, 0, 0, b.Half.Z));
+        double Away(in (double X, double Y, double Z) u)
+        {
+            double px = c.X + x.X * u.X + y.X * u.Y + z.X * u.Z, py = c.Y + x.Y * u.X + y.Y * u.Y + z.Y * u.Z, pz = c.Z + x.Z * u.X + y.Z * u.Y + z.Z * u.Z;
+            return px * px + py * py + pz * pz;
+        }
+        static (double X, double Y, double Z) Unit(double ux, double uy, double uz)
+        {
+            double l = Math.Sqrt(ux * ux + uy * uy + uz * uz);
+            return (ux / l, uy / l, uz / l);
+        }
+        double Best(double sign)
+        {
+            Span<double> top = stackalloc double[8];
+            Span<(double X, double Y, double Z)> from = stackalloc (double, double, double)[8];
+            top.Fill(double.PositiveInfinity);
+            foreach (var u in Net)
+            {
+                int part = (u.X < 0 ? 1 : 0) | (u.Y < 0 ? 2 : 0) | (u.Z < 0 ? 4 : 0);
+                double d = sign * Away(u);
+                if (d < top[part]) (top[part], from[part]) = (d, u);
+            }
+            double best = double.PositiveInfinity;
+            for (int part = 0; part < 8; part++)
+            {
+                var u = from[part];
+                double at = top[part];
+                for (double step = 0.25; step > 1e-7;)
+                {
+                    // Eight ways across the surface from here.
+                    var s = Math.Abs(u.X) < 0.6 ? Unit(0, u.Z, -u.Y) : Unit(-u.Z, 0, u.X);
+                    (double X, double Y, double Z) t = (u.Y * s.Z - u.Z * s.Y, u.Z * s.X - u.X * s.Z, u.X * s.Y - u.Y * s.X);
+                    var next = u;
+                    double least = at;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        var (sin, cos) = Math.SinCos(k * Math.PI / 4);
+                        (cos, sin) = (cos * step, sin * step);
+                        var to = Unit(u.X + cos * s.X + sin * t.X, u.Y + cos * s.Y + sin * t.Y, u.Z + cos * s.Z + sin * t.Z);
+                        double d = sign * Away(to);
+                        if (d < least) (least, next) = (d, to);
+                    }
+                    if (least < at) (at, u) = (least, next);
+                    else step *= 0.5;
+                }
+                best = Math.Min(best, at);
+            }
+            return Math.Sqrt(sign * best);
+        }
+        return (Best(1), Best(-1));
+    }
+
+    /// <summary>200 points spread evenly over a ball.</summary>
+    static readonly (double X, double Y, double Z)[] Net = Enumerable.Range(0, 200).Select(i =>
+    {
+        double y = 1 - (i + 0.5) / 100, r = Math.Sqrt(1 - y * y), a = i * Math.PI * (3 - Math.Sqrt(5));
+        return (r * Math.Cos(a), y, r * Math.Sin(a));
+    }).ToArray();
 
     /// <summary>A keel of plates along z, held in the air, with shield generators at places along it: enough bank to raise them all.</summary>
     public static Vessel Keel(Game.Game game, Vector3 at, int length, params (string Id, int Z)[] shields)
@@ -173,7 +277,8 @@ public partial class PowerTest
         {
             p.ShieldHp = p.ShieldMaxHp; // STAGING: whole, then drained by hits to so much
             v.Hits.Absorb(fore, (float)(fore.Block.Hp * (1 - left)), top);
-            foreach (int x in _drive.Wait(1)) yield return x;
+            // (Its look is set once a drawn frame, and a slow machine goes several ticks between two.)
+            for (ulong drawn = Engine.GetProcessFrames(); Engine.GetProcessFrames() < drawn + 2;) yield return 0;
             seen.Add((fore.Health, (float)((ShaderMaterial)shell.MaterialOverride).GetShaderParameter("health")));
         }
         Check(seen[0].Shown > seen[1].Shown && seen[1].Shown > seen[2].Shown && seen[2].Shown > 0f && seen.All(h => MathF.Abs(h.Shown - (0.12f + 0.88f * (float)h.Health)) < 0.01f),
@@ -213,7 +318,9 @@ public partial class PowerTest
         heard = Shatters;
         int flashFrames = 0;
         bool gone = false;
-        foreach (int x in Round(v, near, 40f, (float)figures.Hp + 100f, () => { if (GodotObject.IsInstanceValid(shell) && shell.Flashing) flashFrames++; }))
+        // Half as much again as the bubble holds: a round's harm falls with its speed as it flies (its row's "spent"), so one given only
+        // 100 more than the bubble's 8000 met it with 7995 and left it standing on 5.
+        foreach (int x in Round(v, near, 40f, 1.5f * (float)figures.Hp, () => { if (GodotObject.IsInstanceValid(shell) && shell.Flashing) flashFrames++; }))
             yield return x;
         for (int t = 0; t < 20 && !gone; t++)
         {

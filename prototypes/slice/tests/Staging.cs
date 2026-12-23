@@ -113,6 +113,8 @@ public sealed partial class Staging
             "lamps" => LampsView(),
             "warmup" => WarmUpView(),
             "windows" => WindowsView(),
+            "stencils" => StencilsView(),
+            "paints" => PaintsView(),
             "spots" => SpotsView(),
             "natural" => Natural(),
             "barren" => BarrenView(),
