@@ -80,7 +80,7 @@ public sealed class Turrets
             {
                 Int3 at = new(guns.Count * 6, 0, 0), wall = new(guns.Count * 6, 0, 5);
                 s.Set(at, Building.Make(s, type));
-                s.Set(wall, Building.Make(s, data.Catalogue.Types.First(t => t.IsArmor)));
+                s.Set(wall, Building.Make(s, data.Catalogue.Types.First(t => t is { IsArmor: true })));
                 guns.Add(at);
             }
         var looks = new Straying(s, guns, 1f / s.Grid.CellSize);
