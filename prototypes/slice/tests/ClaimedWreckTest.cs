@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Items.Bridge;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -474,6 +475,8 @@ public partial class ClaimedWreckTest : FocusScene
         Claim(mine);
         GD.Print($"  (set-up: {mine.Name} claimed and fitted: {string.Join(", ", new[] { "command-chair", "generator-t1", "container-t1", "fold-drive-t1", "warp-drive-t1", "capacitor-t2", "capacitor-t2", "gyro-t1" }.Select(Fit))})");
         mine.ApplyEdits();
+        void Holds() => mine.Storage.CapacitySu = BuildingBridge.StorageCapacity(s); // (as the building tool has it, a block put on)
+        Holds();
         foreach (int x in _drive.Wait(30)) yield return x;
         // (A wreck may hold more already than one container takes: as many as its fuel needs.)
         var fuel = new Bill().Add(mine.Power.Rules.Fuels[^1].Id, 100).Add("fold-crystal", 300).Add("warp-cell", 60);
@@ -483,6 +486,7 @@ public partial class ClaimedWreckTest : FocusScene
         {
             Fit("container-t1");
             mine.ApplyEdits();
+            Holds();
             foreach (int x in _drive.Wait(5)) yield return x;
         }
         int short_ = mine.Storage.AddAll(fuel).Total;
