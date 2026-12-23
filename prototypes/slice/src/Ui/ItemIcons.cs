@@ -39,14 +39,14 @@ public sealed class ItemIcons
         {
             _shared ??= new ItemIcons(Load().GetAwaiter().GetResult());
             if (_shared._waiting.Count == 0) return _shared;
-            LeftWhenAsked += _shared._waiting.Count;
+            _shared.LeftWhenAsked = _shared._waiting.Count;
             _shared.Make(double.MaxValue);
             return _shared;
         }
     }
 
     /// <summary>How many textures were still to be made when the set was first asked for: made there and then, in one frame (0: the loading had made them all).</summary>
-    public static int LeftWhenAsked { get; private set; }
+    public int LeftWhenAsked { get; private set; }
 
     /// <summary>A frame's share of the set's textures, while a world loads: all 900 in one frame hold it for about 80 ms.</summary>
     public static void Step()

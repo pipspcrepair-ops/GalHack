@@ -41,7 +41,7 @@ public partial class ItemListTest : FocusScene
         foreach (int x in Begin()) yield return x;
         _game = Play.Game;
         // (Their textures are made on the main thread, all 900 in about 80 ms: a frozen frame, had the world's loading not made them a few a frame.)
-        Check(ItemIcons.LeftWhenAsked == 0, $"the pictures' textures are made a few a frame while the world loads, none left to make in one frame when play begins ({ItemIcons.LeftWhenAsked} left)");
+        Check(ItemIcons.Shared.LeftWhenAsked == 0, $"the pictures' textures are made a few a frame while the world loads, none left to make in one frame when play begins ({ItemIcons.LeftWhenAsked} left)");
         Quiet(_game);
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 10f))) yield return x;
         Vessel v = SetUp();
