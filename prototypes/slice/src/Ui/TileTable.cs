@@ -9,7 +9,7 @@ using Palette = DiegeticUi.Theme.Palette;
 namespace Slice.Ui;
 
 /// <summary>
-/// One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals (null: it says
+/// One tile: what it picks, its label, its icon's model and how much of each face (by <see cref="Dir"/>) seals (null: it is no block, or says
 /// nothing of sealing); whether it is picked beside the table's own pick (a window's frame beside its shape); and what draws its icon where that is no
 /// model (a paint).
 /// </summary>

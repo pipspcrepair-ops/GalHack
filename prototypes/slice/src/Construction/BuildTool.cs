@@ -190,6 +190,13 @@ public sealed partial class BuildTool
     public WindowFrame Frame { get; set; }
     const string FrameTile = "frame:";
 
+    /// <summary>The look the next hover bike is set down in, picked on the tile table (the default to start).</summary>
+    public string BikeStyle { get; set; } = Slice.Vehicles.BikeModel.Styles[0].Id;
+
+    /// <summary>The tile table's page for the hover bike in hand: its looks, which seal nothing.</summary>
+    public IReadOnlyList<Slice.Ui.TilePage> BikePages() =>
+        new[] { new Slice.Ui.TilePage("Hover bike", Slice.Vehicles.BikeModel.Styles.Select(s => new Slice.Ui.Tile(s.Id, s.Name, new(Slice.Ui.IconModelKind.Bike, s.Id), null)).ToList()) };
+
     /// <summary>The table every weapon shares.</summary>
     const string Weapons = "weapons";
 
