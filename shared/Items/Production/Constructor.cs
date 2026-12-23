@@ -125,6 +125,9 @@ public sealed class Constructor
     public IEnumerable<Job> AllJobs => _subParts.Concat(_orders).Concat(_restock);
     /// <summary>Products waiting for room in storage.</summary>
     public Bill Tray => _tray.Clone();
+
+    /// <summary>What the run in progress has taken out of storage: what a cancel would give back.</summary>
+    public Bill InWork => Rules.Survival && Current is { } j ? j.Recipe.InputsFor(1) : new Bill();
     /// <summary>The job running now, if any (asked every tick by every machine: no allocation).</summary>
     public Job Current => Running(_subParts) ?? Running(_orders) ?? Running(_restock);
 

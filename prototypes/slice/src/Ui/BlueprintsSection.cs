@@ -282,7 +282,7 @@ public sealed class BlueprintsSection : IMenuSection
         g.TextIn(Creative ? "FREE" : $"{cost.Sum(kv => kv.Value):N0} BLOCKS", new Rect2(r.Position.X, y - 4, r.Size.X, 22), Creative ? C.Good : C.Dim, 13, HorizontalAlignment.Right, UiTheme.Mono);
         y += 34;
         List<string> locked = Creative ? new List<string>() : Locked(e);
-        float bottom = r.End.Y - 96;
+        float bottom = r.End.Y - 134;
         int shown = 0, rowsFit = (int)((bottom - y) / 23f);
         foreach (var (blockId, count) in e.Families)
         {
@@ -304,9 +304,24 @@ public sealed class BlueprintsSection : IMenuSection
             shown++;
         }
 
-        // PLACE.
-        if (_why != null) g.TextIn(_why, new Rect2(r.Position.X, r.End.Y - 90, r.Size.X, 24), C.Warn, 14, HorizontalAlignment.Right);
+        // How it comes, then PLACE.
+        if (Creative)
+        {
+            float half = (r.Size.X - 6) / 2;
+            bool stocked = _game.Settings.Stocked;
+            if (g.Tab("bp:stocked", new Rect2(r.Position.X, r.End.Y - 98, half, 30), "STOCKED", stocked, C.Accent2)) Comes(true);
+            if (g.Tab("bp:empty", new Rect2(r.Position.X + half + 6, r.End.Y - 98, half, 30), "EMPTY", !stocked, C.Accent2)) Comes(false);
+        }
+        if (_why != null) g.TextIn(_why, new Rect2(r.Position.X, r.End.Y - 126, r.Size.X, 24), C.Warn, 14, HorizontalAlignment.Right);
         if (g.Button("bp:place", new Rect2(r.Position.X, r.End.Y - 60, r.Size.X, 58), Busy ? "PLACING" : "PLACE", C.Good, enabled: locked.Count == 0 && !Busy, size: 22)) Place(e);
+    }
+
+    /// <summary>With its fuel and ammunition aboard or empty, kept for the next one.</summary>
+    void Comes(bool stocked)
+    {
+        if (_game.Settings.Stocked == stocked) return;
+        _game.Settings.Stocked = stocked;
+        _game.SaveSettings();
     }
 
     /// <summary>Creative: the whole of it, set down over the next few ticks (the menu closes once it stands). Survival: the projector, block by block from your bag.</summary>
@@ -316,7 +331,7 @@ public sealed class BlueprintsSection : IMenuSection
         if (Creative)
         {
             if (Busy) return;
-            WholePlacement job = _game.Builder.PlaceWhole(e.Plan);
+            WholePlacement job = _game.Builder.PlaceWhole(e.Plan, _game.Settings.Stocked);
             job.Finished += j =>
             {
                 if (j.Vessel != null) _game.Menu.Close();
