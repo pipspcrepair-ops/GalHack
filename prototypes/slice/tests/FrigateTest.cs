@@ -619,12 +619,18 @@ public partial class FrigateTest : FocusScene
             var lifted = Gap();
             bool again = false;
             float inside = -33f - c.Structure.Bounds().Item1.Z; // (its nose just past the field)
-            float level = stood.Y;
+            if (!flies) // (a hover craft parked is down off its cushion: a touch of its throttle wakes it, and it goes out and comes back riding at the height it rises to)
+            {
+                _game.Controls.Hold(Key.W);
+                foreach (int x in _drive.Wait(5)) yield return x;
+                _game.Controls.ReleaseAll();
+                foreach (int x in _drive.Wait(180)) yield return x;
+            }
+            float level = flies ? stood.Y : In(c).Y;
             Vector3 mouth = At(stood.X, 0f, -58f), home = At(stood.X, 0f, stood.Z);
             for (t = 0; t < 60 * 60 && In(c).Z > -52f; t++)
             {
                 Watch(t);
-                if (!flies && In(c).Z > -31f) level = MathF.Max(level, In(c).Y); // (a hover craft parked is down off its cushion: it comes back riding on it, as it left)
                 if (flies) { pilot.Creep(c, mouth, true); Level(); } else _game.Controls.Hold(Key.W, t % 20 < 10);
                 yield return 0;
             }
@@ -653,7 +659,7 @@ public partial class FrigateTest : FocusScene
             foreach (int x in _drive.Wait(120)) yield return x;
             N.Vector3 end = In(c);
             _game.Zone.Physics.Impact -= Met;
-            GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it, never less than {lane:F2} m in all, and beside it {flank.Port:F2} m to port ({flank.AtPort}) and {flank.Starboard:F2} m to starboard ({flank.AtStarboard}); met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
+            GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it, never less than {lane:F2} m in all, and beside it {flank.Port:F2} m to port ({flank.AtPort}) and {flank.Starboard:F2} m to starboard ({flank.AtStarboard}); back {end.Y - level:F2} m over the height it left at; met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
             float off = new N.Vector2(end.X - stood.X, end.Z - stood.Z).Length();
             float moved = (_v.Body.Position - berth).Length(); // (what a knock does to the ship is the ceiling check's, Stick)
             bool down = MathF.Abs(end.Y - level) < 0.3f;
