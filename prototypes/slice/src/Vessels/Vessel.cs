@@ -490,7 +490,6 @@ public sealed partial class Vessel
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
             DragArea = StructureBridge.DragArea(s),
-            DragBox = StructureBridge.DragBox(s),
             Shape = StructureBridge.ShapeOf(s),
             Position = at,
             Rotation = rotation,
