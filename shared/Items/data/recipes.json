@@ -74,7 +74,6 @@
     { "make": "force-field-t3",   "count": 1, "from": { "fold-crystal": 4, "logic-module": 4, "winding": 4, "power-unit": 2, "control-unit": 2 }, "seconds": 30, "tier": 3 },
 
     // ---- Consumables --------------------------------------------------------------------------
-    { "make": "o2-bottle",        "count": 1, "from": { "iron-bar": 1 },                    "seconds": 2,   "tier": 0 },
     { "make": "medkit",           "count": 1, "from": { "biomass": 2, "polymer": 1 },     "seconds": 3,   "tier": 0 },
     { "make": "biofuel",          "count": 1, "from": { "biomass": 3 },                   "seconds": 2,   "tier": 0 },
     // Warp fuel is gathered: one pentaxite makes two cells (Empyrion's pentaxid ore to crystals). Both

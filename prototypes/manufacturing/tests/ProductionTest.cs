@@ -142,14 +142,14 @@ public partial class ProductionTest : TestBase
 
     void TestFifo()
     {
-        SharedStorage storage = Storage(contents: Bill.Of(("iron-bar", 20), ("ice", 20), ("copper-bar", 10), ("graphite", 10)));
+        SharedStorage storage = Storage(contents: Bill.Of(("biomass", 20), ("ice", 20), ("copper-bar", 10), ("graphite", 10)));
         Constructor fab = Fab("survival", storage);
-        Check(fab.Order("o2-bottle", 3).Ok && fab.Order("energy-cell", 4).Ok, "two orders queue up");
+        Check(fab.Order("biofuel", 3).Ok && fab.Order("energy-cell", 4).Ok, "two orders queue up");
         List<(string Item, Lane Lane)> starts = RunUntilIdle(fab);
-        int lastO2 = starts.FindLastIndex(s => s.Item == "o2-bottle"), firstCell = starts.FindIndex(s => s.Item == "energy-cell");
-        Check(lastO2 >= 0 && firstCell > lastO2, "the first order finishes before the second starts");
-        Check(storage.Count("o2-bottle") == 3 && storage.Count("energy-cell") == 4, "both orders are delivered");
-        Check(Math.Abs(fab.RunSeconds(_items.Item("o2-bottle").Recipe) - 2) < 1e-9, "the survival constructor runs at the recipe's own speed (a 2 s recipe takes 2 s)");
+        int lastFuel = starts.FindLastIndex(s => s.Item == "biofuel"), firstCell = starts.FindIndex(s => s.Item == "energy-cell");
+        Check(lastFuel >= 0 && firstCell > lastFuel, "the first order finishes before the second starts");
+        Check(storage.Count("biofuel") == 3 && storage.Count("energy-cell") == 4, "both orders are delivered");
+        Check(Math.Abs(fab.RunSeconds(_items.Item("biofuel").Recipe) - 2) < 1e-9, "the survival constructor runs at the recipe's own speed (a 2 s recipe takes 2 s)");
     }
 
     void TestMissing()
