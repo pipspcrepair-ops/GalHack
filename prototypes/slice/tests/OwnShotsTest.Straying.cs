@@ -17,7 +17,7 @@ public partial class OwnShotsTest
 {
     void SameAnswers()
     {
-        int asked = 0, both = 0, more = 0, far = 0, less = 0, steps = 0, stale = 0, shut = 0, looks = 0;
+        int asked = 0, both = 0, more = 0, far = 0, less = 0, steps = 0, stale = 0, shut = 0, looks = 0, opened = 0, closed = 0;
         string first = "";
         var plans = new List<Structure> { Deck(Rolled.Next(2) == 0 ? "turret-minigun" : "turret-flak") };
         foreach (string f in System.IO.Directory.GetFiles(System.IO.Path.GetDirectoryName(Game.GameData.Own("data/blueprints/shuttle.gbp")), "*.gbp").Order().Concat(Arg("plan") is { } more_ ? new[] { more_ } : Array.Empty<string>()))
@@ -49,45 +49,77 @@ public partial class OwnShotsTest
                 if (!quick && slow) { less++; if (first == "") first = $"{s.Name}, {at} aimed {yaw:F3}, {pitch:F3} within {most:F3}: let through, and a line meets something"; }
             }
 
-            // Kept: each turret's aim drifting now this way, now that, as it follows a mark; blocks shot away and set back.
+            // Kept: each turret's aim drifting now this way, now that, as it follows a mark; blocks shot away and set back,
+            // and one set out in a turret's clear line and taken away again, so changes that turn its answer come round on any craft.
+            bool Afresh(Int3 at, (float Yaw, float Pitch) aimed, float most) => new Straying(s, guns, apart).Strays(at, aimed.Yaw, aimed.Pitch, most) == true;
+            (float Yaw, float Pitch) Held(Int3 at, float most)
+            {
+                (float Yaw, float Pitch) aimed = Any(at);
+                for (int k = 0; k < 20 && !Afresh(at, aimed, most); k++) aimed = Any(at);
+                return aimed;
+            }
             var kept = new Straying(s, guns, apart);
             var plain = s.Blocks().Where(b => s.TypeOf(b.block).Function == "" && !s.TypeOf(b.block).Multi).Select(b => (b.pos, b.block)).ToList();
             var gone = new List<(Int3 At, Block Was)>();
+            Int3? barring = null;
             var on = turrets.Take(4).ToDictionary(t => t, t => (Aim: Any(t), By: (Yaw: 0f, Pitch: 0f)));
             for (int i = 0; i < 400; i++)
             {
+                float most = Mathf.DegToRad(0.5f + 12f * (0.5f + 0.5f * MathF.Sin(i * 0.05f)));
                 if (i % 7 == 0 && plain.Count > 0)
                 {
-                    if (gone.Count > 6 || gone.Count > 0 && Rolled.Next(3) == 0) { var (p, was) = gone[0]; gone.RemoveAt(0); s.Set(p, was); }
+                    Int3 by = on.Keys.ElementAt(Rolled.Next(on.Count));
+                    bool bar = barring == null && Rolled.Next(2) == 0;
+                    if (bar)
+                    {
+                        var clear = Any(by);
+                        for (int k = 0; k < 40 && Afresh(by, clear, most); k++) clear = Any(by);
+                        on[by] = (clear, default); // (held still, so what it knows of that line is what the block makes untrue)
+                        kept.Strays(by, clear.Yaw, clear.Pitch, most);
+                    }
+                    var before = on.Where(t => s.Has(t.Key)).ToDictionary(t => t.Key, t => Afresh(t.Key, t.Value.Aim, most));
+                    if (barring is { } set) { s.Clear(set); barring = null; }
+                    else if (bar)
+                    {
+                        var (from, way) = kept.Mouth(by, on[by].Aim.Yaw, on[by].Aim.Pitch);
+                        Int3 out_ = Int3.Round(from + way * (3 + Rolled.Next(5)));
+                        if (!s.TryGetBlock(out_, out _, out _)) { s.Set(out_, plain[0].block); barring = out_; }
+                    }
+                    else if (gone.Count > 6 || gone.Count > 0 && Rolled.Next(3) == 0)
+                    {
+                        int last = Rolled.Next(2) == 0 ? 0 : gone.Count - 1;
+                        var (p, was) = gone[last]; gone.RemoveAt(last); s.Set(p, was);
+                    }
                     else
                     {
                         // Near a turret as often as not, where one block is a wide angle of its sky.
-                        Int3 by = turrets[Rolled.Next(turrets.Count)];
-                        var (p, was) = Rolled.Next(2) == 0 ? plain[Rolled.Next(plain.Count)] : plain.OrderBy(b => (b.pos - by).ToVector3().LengthSquared()).ElementAt(Rolled.Next(Math.Min(40, plain.Count)));
+                        var (p, was) = Rolled.Next(2) == 0 ? plain[Rolled.Next(plain.Count)] : plain.OrderBy(q => (q.pos - by).ToVector3().LengthSquared()).ElementAt(Rolled.Next(Math.Min(40, plain.Count)));
                         if (s.Has(p)) { gone.Add((p, was)); s.Clear(p); }
                     }
+                    foreach (var (at, held) in before)
+                        if (s.Has(at) && Afresh(at, on[at].Aim, most) != held) { if (held) opened++; else closed++; }
                 }
                 foreach (Int3 at in on.Keys.ToList())
                 {
                     if (!s.Has(at)) continue;
-                    var (now, by) = on[at];
-                    if (Rolled.Next(40) == 0) now = Any(at);
-                    if (Rolled.Next(20) == 0) by = ((float)(Rolled.NextDouble() - 0.5) * 0.03f, (float)(Rolled.NextDouble() - 0.5) * 0.02f);
+                    var (now, drift) = on[at];
+                    if (Rolled.Next(40) == 0) now = Rolled.Next(2) == 0 ? Any(at) : Held(at, most);
+                    if (Rolled.Next(20) == 0) drift = ((float)(Rolled.NextDouble() - 0.5) * 0.03f, (float)(Rolled.NextDouble() - 0.5) * 0.02f);
                     aim = Aiming.Of(s.LookOf(s.Get(at))).Value;
-                    now = (MathF.IEEERemainder(now.Yaw + by.Yaw, MathF.Tau), Math.Clamp(now.Pitch + by.Pitch, aim.Least, aim.Most));
-                    on[at] = (now, by);
-                    float most = Mathf.DegToRad(0.5f + 12f * (0.5f + 0.5f * MathF.Sin(i * 0.05f)));
+                    now = (MathF.IEEERemainder(now.Yaw + drift.Yaw, MathF.Tau), Math.Clamp(now.Pitch + drift.Pitch, aim.Least, aim.Most));
+                    on[at] = (now, drift);
                     bool a = kept.Strays(at, now.Yaw, now.Pitch, most) == true, b = new Straying(s, guns, apart).Strays(at, now.Yaw, now.Pitch, most) == true;
                     steps++;
                     if (b) shut++;
                     if (a != b) { stale++; if (first == "") first = $"{s.Name}, {at} aimed {now.Yaw:F3}, {now.Pitch:F3} within {most:F3}: kept {a}, afresh {b}"; }
                 }
             }
+            if (barring is { } left) s.Clear(left);
             looks += kept.Looked;
             foreach (var (p, was) in gone) s.Set(p, was);
         }
         Check(asked > 0 && both > 0 && less == 0 && far == 0, $"a turret holds its fire for every aim a straying shot could meet its own ship from, and for no other ({asked} aims on {plans.Count} craft held against lines looked along one by one: {both} shut by both, {more} by the quick look alone, {far} of them by more than a hair, {less} let through; {first})");
-        Check(steps > 0 && shut > 0 && shut < steps && stale == 0, $"what it keeps from tick to tick stays true while it turns, its straying changes and its ship loses blocks and has them set back ({steps} answers, {shut} shut, {stale} not the ones worked out afresh; {looks} looks for them; {first})");
+        Check(opened > 0 && closed > 0 && stale == 0, $"what it keeps from tick to tick stays true while it turns, its straying changes and its ship loses blocks and has them set back ({steps} answers, {shut} shut, a block lost cleared {opened} lines and one set back shut {closed}, {stale} not the ones worked out afresh; {looks} looks for them; {first})");
     }
 
     /// <summary>The slow way: the line itself, and rings of lines round it out to the most, no two half a cell apart at the structure's far end, each followed cell by cell.</summary>
