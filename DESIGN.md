@@ -699,7 +699,7 @@ The player is a fragile body in a hostile place. Six vitals and planet-specific 
 
 **Food and replicators**
 
-There's no farming. Replicators turn **organics** (plant matter, creature meat and other biomass the player harvests and keeps in storage) plus energy into food. Every replicator can feed the player straight to full on demand; its tier sets the nourishment and shelf life of the food items it makes for carrying.
+There's no farming. Replicators turn biomass, and meat for the recipes that name it, plus energy into food. The two are never interchangeable: each food has its own recipe, like anything else that is made (owner, 23 Dec). Every replicator can feed the player straight to full on demand; its tier sets the nourishment and shelf life of the food items it makes for carrying.
 
 | Tier | Device | Where | Food it makes | Nourishment | Shelf life |
 | --- | --- | --- | --- | --- | --- |
@@ -708,7 +708,7 @@ There's no farming. Replicators turn **organics** (plant matter, creature meat a
 | T3 | Advanced replicator | Bases and capital vessels | Long-haul rations | High | Never spoils |
 
 - Feeding to full costs energy and organics in proportion to how hungry the player is. Higher tiers get more nourishment from each unit of organics.
-- The survival replicator runs on its own fuel and draws organics from the player's inventory; installed replicators use the structure's power, its shared storage and its fridges' cold store: meat first, since it rots, the oldest before the fresher, then biomass (owner, 23 Dec). In the galley and advanced replicators meat makes food that feeds more than biomass alone does, by a fixed figure whatever its freshness, and is never needed (owner, 23 Dec). All the fridges of a structure make one cold store, as its cargo containers make one shared storage; food made to carry goes to the pack, else the cold store, else the shared storage.
+- The survival replicator runs on its own fuel and draws organics from the player's inventory; installed replicators use the structure's power, its shared storage and its fridges' cold store (owner, 23 Dec). A meat meal is a recipe of its own, with meat on its bill, and feeds more than a food of biomass alone; feeding to full on the spot takes biomass only (Planning's reading). All the fridges of a structure make one cold store, as its cargo containers make one shared storage; food made to carry goes to the pack, else the cold store, else the shared storage.
 - A tree gives biomass by its real size, height and trunk (owner, 22 Dec).
 - The survival replicator has no key of its own (owner, 9 Nov): it's set down from a toolbar slot like any placeable, E feeds from it, and the tool's take-down mode packs it up.
 - Each food stack shows its freshness, 100 when made and falling as it ages; at 0 each item becomes 1 biomass, which feeds a replicator but can't be eaten. A fridge slows the fall, and so does cold where the food is (owner, 21 Dec), stopping it at freezing (Planning's reading).

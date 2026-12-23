@@ -856,3 +856,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (23 Dec), on replicators taking biomass before meat, in the cold store just agreed: "Shouldn't meat go first, since it rots?"
 - To Planning (23 Dec): "What does meat offer that biomass doesn't?"; then, told that it offers only a raw bite, and offered that the better replicators use fresh meat for food that feeds more, never needing it: "Yes, add meat meals to the list."
 - To Planning (23 Dec), told that meat would add more to a meal the fresher it is: "I think keep food nutrion values flat. The reason you'd keep something in the fridge is to reduce rot"
+- To Planning (23 Dec), told that meat would add a fixed figure to replicator food, which took meat or biomass alike: "well, biomass and meat shouldn't be interchangeable. It should works like any other recipe in the game"
