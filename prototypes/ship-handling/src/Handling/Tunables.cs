@@ -71,7 +71,6 @@ public sealed class Tunables
         public float EaseRate { get; set; }
         public float StopBelow { get; set; }
         public float CruiseRate { get; set; }
-        public float DeadBrake { get; set; }
     }
 
     public sealed class BoostData
