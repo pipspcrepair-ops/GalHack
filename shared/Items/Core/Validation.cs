@@ -26,6 +26,11 @@ public static class Validation
                 if (item.IsRaw && item.Rarity == Rarity.Unique) problems.Add($"{item.Id}: unique rarity can't be mined");
                 continue;
             }
+            if (item.Source == ItemSource.Replicated)
+            {
+                if (item.Category != ItemCategory.Consumable || item.Recipe != null) problems.Add($"{item.Id}: a replicator's food is a consumable with no recipe");
+                continue;
+            }
             if (item.Recipe == null)
             {
                 problems.Add($"{item.Id}: a {item.Category} item needs a recipe");
