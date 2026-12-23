@@ -229,11 +229,11 @@ public partial class DeviceRoomPerf : Node
 
         // ---- The frames ----------------------------------------------------------------------------------------------
         // The same view in the same world without the room first: what is over it is the room's own cost.
-        v.Node.Visible = false;
+        v.Drawn.Visible = false;
         foreach (int x in Timed()) yield return x;
         double alone = At(_times, 0.5), aloneCpu = At(_cpu, 0.5), aloneGpu = At(_gpu, 0.5);
         GD.Print($"PERF the same view, the room hidden: frame p50 {alone:F2} ms, p95 {At(_times, 0.95):F2} ms; renderer CPU p50 {aloneCpu:F2} ms, GPU p50 {aloneGpu:F2} ms");
-        v.Node.Visible = true;
+        v.Drawn.Visible = true;
         foreach (int x in Timed()) yield return x;
         double p50 = At(_times, 0.5), p95 = At(_times, 0.95), worst = _times.Max();
         GD.Print($"PERF device room{(bare ? " bare" : "")} ({placed.Count} moving devices in view, {window.X} x {window.Y}, {(_args.ContainsKey("settings") ? "owner's settings" : "vsync off")}): " +

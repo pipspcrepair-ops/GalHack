@@ -480,6 +480,7 @@ public partial class BuildTest : Node
             else if (slot == 6) _hover = v;
             else _capital = v;
         }
+        Harness.Gathered(_game); // (each made a base and switched)
         if (_craft == null || _capital == null) yield break;
 
         // No block is limited to a mode: what used to be for one class goes on the other.
