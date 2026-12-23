@@ -108,23 +108,14 @@ public partial class ForceFieldTest
         string late = "";
         int frames = 0;
         ulong from = FrameProbe.Cycles();
-        TimeSpan paused = GC.GetTotalPauseDuration();
-        double collecting = 0; // how much of the frame the collector held everything still for
         void Frame(ref double most)
         {
             ulong now = FrameProbe.Cycles();
-            (collecting, paused) = ((GC.GetTotalPauseDuration() - paused).TotalMilliseconds, GC.GetTotalPauseDuration());
             double ms = (now - from) / FrameProbe.CyclesPerMs;
             most = Math.Max(most, ms);
             sum += ms;
             frames++;
             from = FrameProbe.Cycles();
-        }
-        // The last full collection that stopped everything, and how full the machine was: the runtime does one when memory runs short.
-        static string Stopped()
-        {
-            GCMemoryInfo last = GC.GetGCMemoryInfo(GCKind.FullBlocking), any = GC.GetGCMemoryInfo(GCKind.Any);
-            return $"; the last to stop everything {last.Index} of {any.Index}, {(last.Index > 0 ? last.PauseDurations[0].TotalMilliseconds : 0):F0} ms, compacting {last.Compacted}, memory {100.0 * last.MemoryLoadBytes / Math.Max(1, last.TotalAvailableMemoryBytes):F0}% full (from {100.0 * last.HighMemoryLoadThresholdBytes / Math.Max(1, last.TotalAvailableMemoryBytes):F0}% it collects hard), heap {last.HeapSizeBytes / 1048576} MB";
         }
         for (int i = 0; i < 120; i++) { yield return 0; Frame(ref quiet); }
         string mean = $"{sum / frames:F1}";
@@ -140,7 +131,7 @@ public partial class ForceFieldTest
                     yield return 0;
                     double before = worst;
                     Frame(ref worst);
-                    if (worst > before) late = $"{Named(at)} {(open ? "opening" : "shutting")}, frame {i}, {collecting:F1} of it the collector's, {GC.CollectionCount(2)} full collections by then{Stopped()}";
+                    if (worst > before) late = $"{Named(at)} {(open ? "opening" : "shutting")}, frame {i}";
                     if (i != 12 && i != 29) continue;
                     Dictionary<ulong, ulong> now = Stands();
                     if (open && i == 29) Measure(at);

@@ -49,7 +49,8 @@ public partial class PictureLoadTest : Node
             catch (System.Exception e) { wrong.Add($"{e.GetType().Name}: {e.Message}"); }
         }
         Task.WaitAll(reading, 20000);
-        Check(wrong.Count == 0 && sets >= Workers, $"the item pictures load on workers beside a busy main thread and no object loses its handle ({sets} sets of {files}, {rounds} rounds beside them, {longest:F0} ms for a set's textures; {string.Join("; ", wrong)})");
+        // (The engine logs a lost handle and goes on, so it is the listener that sees it, not this thread's catch.)
+        Check(wrong.Count == 0 && Thrown.Count == 0 && sets >= Workers, $"the item pictures load on workers beside a busy main thread and no object loses its handle ({sets} sets of {files}, {rounds} rounds beside them, {longest:F0} ms for a set's textures; {string.Join("; ", wrong)})");
         GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
     }
