@@ -53,6 +53,8 @@ public sealed class Turrets
         public bool Moving;
         /// <summary>Turning the long way round: the short way is shut by its own structure.</summary>
         public bool Round;
+        /// <summary>At its target's highest part: its middle is behind a block of ours.</summary>
+        public bool High;
     }
 
     readonly Vessel _v;
@@ -67,6 +69,8 @@ public sealed class Turrets
 
     /// <summary>What of ours stands in its turrets' cones of fire.</summary>
     public FireCone Cone { get; }
+    /// <summary>MEASURING ONLY: with a target's middle shut off by ours, its highest part is tried before the next target.</summary>
+    public bool Higher { get; set; }
     /// <summary>Ticks a turret with a target, on it and its line clear, held its fire for a block of ours: nearer than its target or beside it, or behind it (tests).</summary>
     public int HeldBefore { get; private set; }
     public int HeldBehind { get; private set; }
@@ -231,23 +235,33 @@ public sealed class Turrets
     {
         float reach = def.Speed * def.Life;
         object was = g.Target;
+        Block block = b;
         g.Target = null;
         int tries = 0;
         foreach (var (who, mark, _) in _hostile.Select(h => h with { Far = h.At.DistanceTo(from) }).Where(h => h.Far <= reach).OrderBy(h => h.Far))
         {
             if (tries++ >= Tries) break;
-            bool? points = CanPoint(at, b, aim, def, mark - from);
-            if (points == null)
-            {
-                g.Target = was != null && Stands(was, arms, out _) ? was : null;
-                return false;
-            }
-            if (points == false || !Clear(who, at, def, from, mark, arms) || Cone.Shut(at, def, from, mark - from, arms, out _) == true) continue;
-            g.Target = who;
-            if (who != was) (g.Moving, g.Round) = (false, false);
-            return true;
+            if (Aims(who, mark) is { } aims) { if (aims) return true; continue; }
+            g.Target = was != null && Stands(was, arms, out _) ? was : null;
+            return false;
         }
         return true;
+
+        // Onto that one? Null: not known this tick.
+        bool? Aims(object who, Vector3 mark)
+        {
+            for (int part = 0; part < (Higher ? 2 : 1); part++)
+            {
+                if (part == 1) { if (!arms.Top(who, out N.Vector3 top)) return false; mark = top.ToGodot(); }
+                bool? points = CanPoint(at, block, aim, def, mark - from);
+                if (points == null) return null;
+                if (points == false || !Clear(who, at, def, from, mark, arms) || Cone.Shut(at, def, from, mark - from, arms, out _) == true) continue;
+                if (who != was || g.High != (part == 1)) (g.Moving, g.Round) = (false, false);
+                (g.Target, g.High) = (who, part == 1);
+                return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>
@@ -326,6 +340,7 @@ public sealed class Turrets
     bool Follow(Gunner g, Int3 at, in Block b, Aiming aim, WeaponDef def, Vector3 from, ArmsHost arms, float dt)
     {
         if (!Stands(g.Target, arms, out Vector3 mark)) return false;
+        if (g.High && arms.Top(g.Target, out N.Vector3 top)) mark = top.ToGodot();
         Vector3 moves = g.Moving ? (mark - g.At) / dt : Vector3.Zero;
         g.Moves = g.Moving ? g.Moves.Lerp(moves, MathF.Min(1f, dt * 5f)) : Vector3.Zero;
         (g.At, g.Moving) = (mark, true);

@@ -43,6 +43,8 @@ public sealed class FireCone
         /// <summary>The blocks still to be looked at, the structure's frame, m; null till they are listed.</summary>
         public List<N.Vector3> Cells;
         public int Next;
+        /// <summary>Those a shot could reach (<see cref="Share"/>).</summary>
+        public readonly List<N.Vector3> Open = new();
         /// <summary>In the way, or not; null while it is being worked out.</summary>
         public bool? Shuts;
         /// <summary>How far off the block met is, m.</summary>
@@ -53,6 +55,9 @@ public sealed class FireCone
     readonly List<Look> _looks = new();
     double _now;
     int _lines, _lists;
+
+    /// <summary>MEASURING ONLY: 0, any block of ours in the cone holds its fire; above 0, one dead ahead or this share of the spread; below 0, none does.</summary>
+    public float Share { get; set; }
 
     /// <summary>How many lines its turrets may look along together in a tick, and how many structures' blocks may be listed.</summary>
     public int Lines { get; set; } = 6;
@@ -87,7 +92,8 @@ public sealed class FireCone
     bool? Weigh(Int3 at, WeaponDef def, Vector3 from, Vector3 dir, ArmsHost arms, out float far)
     {
         far = 0f;
-        float stray = Mathf.DegToRad(def.Spread + (def.Pellets is { Count: > 1 } p ? p.Spread : 0f)) + Grain, burst = def.Blast?.Radius ?? 0f;
+        if (Share < 0f) return false;
+        float stray = Mathf.DegToRad(def.Spread + (def.Pellets is { Count: > 1 } p ? p.Spread : 0f)), burst = def.Blast?.Radius ?? 0f;
         Vector3 flies = dir.Normalized() * def.Speed + _v.Body.Velocity.ToGodot();
         bool known = true;
         foreach (Vessel o in _v.Zone.Vessels)
@@ -116,6 +122,20 @@ public sealed class FireCone
         if (along < -ball - burst || along > reach + burst + ball) return false;
         float off = MathF.Sqrt(MathF.Max(0f, to.LengthSquared() - along * along));
         return off <= MathF.Tan(stray) * Math.Clamp(along + ball, 0f, reach) + burst + ball;
+    }
+
+    /// <summary>The same of one block, met as the box it is: the corner of it nearest the way out is looked for along the cone.</summary>
+    static bool Meets(N.Vector3 to, N.Vector3 way, float reach, float stray, float burst, float cell)
+    {
+        N.Vector3 half = new(cell * 0.5f);
+        float wide = MathF.Tan(stray), along = Math.Clamp(N.Vector3.Dot(to, way), 0f, reach);
+        for (int i = 0; i < 3; i++)
+        {
+            N.Vector3 near = N.Vector3.Clamp(way * along, to - half, to + half);
+            along = Math.Clamp(N.Vector3.Dot(near, way), 0f, reach);
+            if ((near - way * along).Length() <= wide * along + burst + 0.02f) return true;
+        }
+        return false;
     }
 
     /// <summary>The same of its blocks, by a look kept from before if one still answers.</summary>
@@ -154,8 +174,25 @@ public sealed class FireCone
             Looked++;
             Vector3 cell = o.ToWorld(had.Cells[had.Next]);
             if (!Reaches(from, cell, arms)) continue;
+            if (Share > 0f) { had.Open.Add(had.Cells[had.Next]); continue; }
             (had.Shuts, had.Far, far) = (true, from.DistanceTo(cell), from.DistanceTo(cell));
             return true;
+        }
+        if (Share > 0f && had.Open.Count > 0)
+        {
+            // Nineteen ways a shot may stray, evenly over its spread, the first dead ahead.
+            N.Vector3 side = N.Vector3.Normalize(N.Vector3.Cross(along, MathF.Abs(along.Y) < 0.9f ? N.Vector3.UnitY : N.Vector3.UnitX)), up = N.Vector3.Cross(side, along);
+            int met = 0;
+            bool ahead = false;
+            float near = float.MaxValue;
+            for (int i = 0; i < 19; i++)
+            {
+                float off = i == 0 ? 0f : MathF.Tan(stray) * (i < 7 ? 0.45f : 0.86f), turn = i < 7 ? i * MathF.Tau / 6f : i * MathF.Tau / 12f;
+                N.Vector3 goes = N.Vector3.Normalize(along + (side * MathF.Cos(turn) + up * MathF.Sin(turn)) * off);
+                foreach (N.Vector3 c in had.Open)
+                    if (Meets(c - start, goes, reach, 0f, burst, o.Structure.Grid.CellSize)) { met++; ahead |= i == 0; near = MathF.Min(near, (c - start).Length()); break; }
+            }
+            if (ahead || met >= Share * 19f) { (had.Shuts, had.Far, far) = (true, near, near); return true; }
         }
         had.Shuts = false;
         return false;
@@ -178,7 +215,7 @@ public sealed class FireCone
             foreach (ushort i in chunk.Filled)
             {
                 N.Vector3 at = (first + Chunk.At(i).ToVector3()) * cell, to = at - from;
-                if (!Within(to, way, reach, stray, burst, 0.87f * cell)) continue;
+                if (!Within(to, way, reach, stray, burst, 0.87f * cell) || !Meets(to, way, reach, stray, burst, cell)) continue;
                 float far = to.Length();
                 if (far < cell) return null; // (at its very muzzle)
                 // (As wide as a block looks from there, a way each.)

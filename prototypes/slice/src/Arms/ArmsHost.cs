@@ -722,6 +722,18 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         return true;
     }
 
+    /// <summary>The middle of a creature's highest part (its head, most often), or false for what has none.</summary>
+    public bool Top(object target, out N.Vector3 at)
+    {
+        at = default;
+        if (target is not Creature { Rig: { HitCount: > 0 } rig } c || c.Dead || c.Removed) return false;
+        Zone.Wildlife.SimOf(c, out Vector3 so);
+        Vector4 top = rig.Hits[0];
+        for (int i = 1; i < rig.HitCount; i++) if (rig.Hits[i].Y > top.Y) top = rig.Hits[i];
+        at = (new Vector3(top.X, top.Y, top.Z) + so).ToNumerics();
+        return true;
+    }
+
     /// <summary>
     /// How far a point is from a creature's body: the nearest of its hit spheres' surfaces (0 inside
     /// one), so a long neck or tail doesn't reach where the body isn't. Falls back to its middle.
