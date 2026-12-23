@@ -98,6 +98,12 @@ public interface IStuckField
     /// <summary>Something to stand on just under these feet.</summary>
     bool Supports(Body body, Vector3 feet);
 
+    /// <summary>
+    /// Whether what is at this point is in the structure (<see cref="PhysicsWorld.IsWithin"/>): in a room, a bay or on a deck of it,
+    /// whatever mouth or door of it stands open. Terrain holds nothing.
+    /// </summary>
+    bool Holds(Vector3 point) => false;
+
     /// <summary>The top of the highest solid matter in this column, or negative infinity.</summary>
     float TopAt(Body body, float x, float z);
 
