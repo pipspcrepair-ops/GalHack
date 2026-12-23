@@ -273,6 +273,10 @@ public sealed class Body
     // ---- The force path ---------------------------------------------------------------
 
     internal Vector3 PendingForce, PendingImpulse, PendingAngularImpulse;
+
+    /// <summary>What a loose body's spin changes by this tick, rad/s (world): adrift, it dies away (<see cref="PhysicsWorld.Slowed"/>).</summary>
+    public Vector3 PendingSpin { get; internal set; }
+
     readonly Vector3[] _forceBy = new Vector3[ForceKinds];
     readonly Vector3[] _lastForceBy = new Vector3[ForceKinds];
     internal const int ForceKinds = 7;
@@ -317,6 +321,7 @@ public sealed class Body
         PendingForce = Vector3.Zero;
         PendingImpulse = Vector3.Zero;
         PendingAngularImpulse = Vector3.Zero;
+        PendingSpin = Vector3.Zero;
         Array.Clear(_forceBy);
     }
 

@@ -24,6 +24,7 @@ public sealed class PhysicsRules
     public WalkingData Walking { get; set; } = new();
     public WaterData Water { get; set; } = new();
     public FloraData Flora { get; set; } = new();
+    public DriftData Drift { get; set; } = new();
 
     static readonly JsonSerializerOptions Options = new()
     {
@@ -296,6 +297,12 @@ public sealed class PhysicsRules
         }
 
         float Breaking(in FloraTree tree) => BreakEnergy * tree.Mass * tree.Left;
+    }
+
+    public sealed class DriftData
+    {
+        /// <summary>How fast what is adrift slows to a stop, m/s² (<see cref="PhysicsWorld.Slowed"/>).</summary>
+        public float Brake { get; set; } = 2f;
     }
 
     public sealed class StuckData

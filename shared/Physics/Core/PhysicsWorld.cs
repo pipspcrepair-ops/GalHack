@@ -433,6 +433,7 @@ public sealed class PhysicsWorld
             if (b.Asleep || b.Motion == Motion.Fixed) continue;
             AddForce(b, b.Mass * GravityAt(b), ForceKind.Gravity);
             if (b.Water.InWater) AddForce(b, WaterForce(b, dt), ForceKind.Water);
+            if (b.Kind == BodyKind.Wreck) Slow(b, dt);
         }
 
         foreach (IForceProvider p in ForceProviders) p.ApplyForces(this, dt);
@@ -453,6 +454,46 @@ public sealed class PhysicsWorld
     }
 
 
+    // ---- Adrift ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// The one rule for what is adrift, a wreck, a piece broken off or a ship with no power: with nothing pulling on it where it is, it
+    /// slows gradually to a stop (<see cref="PhysicsRules.DriftData.Brake"/>), so nothing drifts off for good (owner, 4 Dec). It comes to
+    /// rest by what it is in (loose in the bay of a ship that flies on, it goes with the ship), else in the zone, where what is in a
+    /// moon's reach goes with the moon. Gives the velocity it has left of <paramref name="velocity"/>, its centre of mass's, after this tick.
+    /// </summary>
+    public Vector3 Slowed(Body body, Vector3 velocity, float dt) => Slowed(body, velocity, Around(body), dt);
+
+    Vector3 Slowed(Body body, Vector3 velocity, Body around, float dt)
+    {
+        if (!IsAdrift(body)) return velocity;
+        Vector3 rest = around?.PointVelocity(body.CenterOfMassPosition) ?? Vector3.Zero;
+        return velocity - MathX.LimitLength(velocity - rest, Rules.Drift.Brake * dt);
+    }
+
+    /// <summary>In the zone's own world, carried by nothing, where nothing pulls: not weightless in a grav lift, whose world still does.</summary>
+    bool IsAdrift(Body b) => b.Motion != Motion.Fixed && b.Frame == null && b.ParkedOn == null && Zone.At(b.Position) == Vector3.Zero;
+
+    void Slow(Body b, float dt)
+    {
+        if (!IsAdrift(b)) return;
+        Body around = Around(b);
+        Vector3 velocity = b.PointVelocity(b.CenterOfMassPosition);
+        AddForce(b, (Slowed(b, velocity, around, dt) - velocity) * (b.Mass / dt), ForceKind.Other);
+        // Its outermost point loses as much of its turning as the whole does of its way.
+        float reach = MathF.Max(0.5f, MathF.Sqrt(b.Shape.Radius * b.Shape.Radius + b.Shape.Height * b.Shape.Height * 0.25f));
+        b.PendingSpin = -MathX.LimitLength(b.AngularVelocity - (around?.AngularVelocity ?? Vector3.Zero), Rules.Drift.Brake / reach * dt);
+    }
+
+    /// <summary>The structure a body is in (<see cref="IsWithin"/>), the innermost of several (a crate in a craft in a ship's bay is in the craft), or null.</summary>
+    Body Around(Body body)
+    {
+        Body around = null;
+        foreach (IStuckField f in StuckFields)
+            if (f.Owner is { } o && o != body && (around == null || Room(o) < Room(around)) && f.Holds(Middle(body)) && IsWithin(body, o)) around = o;
+        return around;
+    }
+
     /// <summary>
     /// Kinematic bodies: velocity += ΣF/m·dt + ΣJ/m, a flown vessel's impulses taken by its controller first (its mode's rule, and
     /// the turn). Free bodies are integrated by the engine from the same sums.
@@ -465,6 +506,7 @@ public sealed class PhysicsWorld
             Vector3 impulse = b.PendingImpulse;
             (b.Controller as VesselController)?.Take(b, ref impulse, b.PendingAngularImpulse);
             b.Velocity += b.PendingForce / b.Mass * dt + impulse / b.Mass;
+            b.AngularVelocity += b.PendingSpin;
         }
     }
 
