@@ -1,31 +1,32 @@
-// Replicators. There is no farming: replicators turn organics plus energy into food.
+// Replicators. There is no farming: replicators turn biomass plus energy into food.
 //
-// Every replicator can feed the player straight to full. Feeding costs organics and energy in
-// proportion to how hungry the player is; higher tiers get more nourishment from each kilogram.
-// Each tier also makes a food of its own for carrying ("makes", an item id), one at a time, at the cost of
-// feeding that much nourishment; the food's nourishment and shelf life are its item's (slice/data/items.json).
+// Every replicator can feed the player straight to full. Feeding costs biomass and energy in
+// proportion to how hungry the player is; higher tiers get more nourishment from each unit. Nothing stands
+// in for biomass (owner, 23 Dec: "biomass and meat shouldn't be interchangeable. It should works like any other recipe").
+// Each tier also makes a food of its own for carrying ("makes", an item id), one at a time, for its bill ("from": items and counts)
+// and the energy of feeding that much; the food's nourishment and shelf life are its item's (slice/data/items.json).
 {
   "replicators": [
     {
       // Portable: built and set down in the field. Runs on fuel put in its own storage (one
-      // unit gives this much energy) and draws organics from the player's inventory.
+      // unit gives this much energy) and draws biomass from the player's inventory.
       "tier": 1, "id": "survival", "name": "Survival replicator", "portable": true,
-      "nourishmentPerOrganic": 50, "energyPerNourishment": 0.2,
+      "nourishmentPerBiomass": 25, "energyPerNourishment": 0.2,
       "energyPerFuelUnit": 50,
-      "makes": "ration-paste"
+      "makes": "ration-paste", "from": { "biomass": 4 }
     },
     {
-      // Small vessels, bases and capital vessels. Built in ("block"), it takes organics from its structure's shared storage and
+      // Small vessels, bases and capital vessels. Built in ("block"), it takes biomass from its structure's shared storage and
       // its energy off the structure's bank; a unit of energy is worth what the portable's fuel gives it, in the generators' MJ.
       "tier": 2, "id": "galley", "block": "replicator-galley", "name": "Galley replicator", "portable": false,
-      "nourishmentPerOrganic": 80, "energyPerNourishment": 0.15,
-      "makes": "meal"
+      "nourishmentPerBiomass": 40, "energyPerNourishment": 0.15,
+      "makes": "meal", "from": { "biomass": 5 }
     },
     {
       // Bases and capital vessels.
       "tier": 3, "id": "advanced", "block": "replicator-advanced", "name": "Advanced replicator", "portable": false,
-      "nourishmentPerOrganic": 120, "energyPerNourishment": 0.1,
-      "makes": "long-haul-ration"
+      "nourishmentPerBiomass": 60, "energyPerNourishment": 0.1,
+      "makes": "long-haul-ration", "from": { "biomass": 5 }
     }
   ]
 }

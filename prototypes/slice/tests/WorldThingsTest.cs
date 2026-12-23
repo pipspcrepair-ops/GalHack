@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// the survival replicator is a device item, built from its recipe in a survival constructor, set down from a toolbar slot, fuelled
 /// through its storage tab, fed from with E and packed up with the Sleeper tool's take-down as the climate pod is; it is held by the world it stands in, so two sleepers use the
 /// same one and what one takes is gone for the other, deaths and respawns leave it as it was, and set down past the map's edge it goes
-/// round with the world and is used there. What the survival model carried is the pack's now: a sleeper carrying organics and air dies
+/// round with the world and is used there. What the survival model carried is the pack's now: a sleeper carrying biomass and air dies
 /// and the bag holds them, taken back from the bag they are theirs again, and the suit plugs in air from the pack by itself. Charts
 /// are the Sleepers' record, each mark on its own world's map: one made on the moon is shown there, not on the start world. Every
 /// situation is set up here; a world with no dry stretch across its east edge is rolled again (another of its kind), three times at most.
@@ -211,7 +211,7 @@ public partial class WorldThingsTest : FocusScene
         Check(shown && rep.Storage.Count(Fuel) == 1 && A.Pack[Fuel] == 0,
             $"in reach it is a storage tab, and a fuel pack dragged onto the tab goes into its slot (tab shown {shown}, {rep.Storage.Count(Fuel)} in it, {A.Pack[Fuel]} left in the bag)");
 
-        // E feeds: organics from the pack, energy from its fuel.
+        // E feeds: biomass from the pack, energy from its fuel.
         A.Suit.Vitals.Food = FoodMax - 300;
         int biomass = A.Pack["biomass"];
         double fuel = rep.FuelLeft;
@@ -303,8 +303,8 @@ public partial class WorldThingsTest : FocusScene
 
     IEnumerable<int> CarriedToTheBag()
     {
-        GD.Print("-- organics and air carried die with the sleeper into their bag, and come back from it --");
-        var carried = new (string, int)[] { ("biomass", 7), ("meat", 3), ("air-cell", 2), ("o2-bottle", 2) };
+        GD.Print("-- biomass and air carried die with the sleeper into their bag, and come back from it --");
+        var carried = new (string, int)[] { ("biomass", 7), ("meat", 3), ("air-cell", 4) };
         foreach (var (id, _) in carried) A.Pack.Remove(id, A.Pack[id]);
         Give(A, carried);
         bool offBelt = carried.All(c => Enumerable.Range(0, A.Pack.Grid.Toolbar).All(i => A.Pack.Grid[i].Item != c.Item1));
@@ -333,9 +333,8 @@ public partial class WorldThingsTest : FocusScene
     {
         GD.Print("-- the suit plugs in air from the pack --");
         Suit suit = A.Suit;
-        int cells = A.Pack["air-cell"] + A.Pack["o2-bottle"];
-        if (cells == 0) Give(A, ("air-cell", 1));
-        cells = A.Pack["air-cell"] + A.Pack["o2-bottle"];
+        if (A.Pack["air-cell"] == 0) Give(A, ("air-cell", 1));
+        int bottles = A.Pack["air-cell"];
         // Out in the open: a room holds its own air whatever is outside it (the bunker's, where A wakes, fills the suit).
         Vector3 from = A.Body.WorldFeet;
         for (int k = 0; k < 8 && suit.Room != Slice.Player.RoomKind.None; k++)
@@ -349,13 +348,13 @@ public partial class WorldThingsTest : FocusScene
         GD.Print("  (set-up: no air round the suit, the helmet sealed, suit air low)");
         suit.Vitals.Oxygen = suit.Sim.OxygenCapacity * 0.1;
         double low = suit.Vitals.Oxygen;
-        for (int i = 0; i < 20 && A.Pack["air-cell"] + A.Pack["o2-bottle"] == cells; i++) yield return 0;
+        for (int i = 0; i < 20 && A.Pack["air-cell"] == bottles; i++) yield return 0;
         double after = suit.Vitals.Oxygen;
         Slice.Player.RoomKind room = suit.Room;
         suit.Zone.SpaceStandIn = null;
         foreach (int x in Ticks(5)) yield return x;
-        Check(A.Pack["air-cell"] + A.Pack["o2-bottle"] == cells - 1 && after > low + 50,
-            $"one air item from the pack plugged in by itself ({cells} to {A.Pack["air-cell"] + A.Pack["o2-bottle"]} carried, suit air {low:F0} to {after:F0}; {(room == Slice.Player.RoomKind.None ? "in no room" : $"in a {room} room")})");
+        Check(A.Pack["air-cell"] == bottles - 1 && after > low + 50,
+            $"one air item from the pack plugged in by itself ({bottles} to {A.Pack["air-cell"]} carried, suit air {low:F0} to {after:F0}; {(room == Slice.Player.RoomKind.None ? "in no room" : $"in a {room} room")})");
     }
 
     // ---- Across the map's edge --------------------------------------------------------------------------------------------------

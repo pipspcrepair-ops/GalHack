@@ -5,9 +5,9 @@
 
 param([switch]$All)
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 $slice = Join-Path $root "prototypes\slice"
-dotnet build (Join-Path $slice "Slice.csproj") -nologo -v q
+Build-Project (Join-Path $slice "Slice.csproj")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $extra = @(); if ($All) { $extra = @("--all") }
 & (Join-Path $PSScriptRoot "godot-q.ps1") -Console -After $extra --resolution 320x180 --path $slice res://tools/ItemPictures.tscn
