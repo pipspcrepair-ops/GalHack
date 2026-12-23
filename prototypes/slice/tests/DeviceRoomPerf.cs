@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// With --settings (the owner's), full screen and vsync on, as he plays; without, vsync off and no cap. --shot=PATH saves the view;
 /// --bare=1 times the same deck and tower with no devices on it, the baseline; --devices=50 goes round the looks again till so many stand
 /// there; --kind=constructor fills it with every tier of one function instead, the fabricators making something; --minspec=1 is the 4-core stand-in (<see cref="MinSpec"/>).
-/// --lamps=1 times a room of lamps and spotlights instead (DeviceRoomPerf.Lamps).
+/// --lamps=1 times a room of lamps and spotlights instead, --hall=1 a big ship's 113 lamps and 20 spotlights (DeviceRoomPerf.Lamps).
 /// Prints p50, p95 and the worst frame, and the renderer's own CPU and GPU time, beside the same view with the room hidden.
 /// </summary>
 public partial class DeviceRoomPerf : Node
@@ -142,9 +142,9 @@ public partial class DeviceRoomPerf : Node
             Check(DisplayServer.GetName() != "headless" && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen && window.X >= asked.X && window.Y >= asked.Y,
                 $"windowed at {window.X} x {window.Y} (the project's {asked.X} x {asked.Y}), vsync off, on the {DisplayServer.GetName()} display");
 
-        if (_args.ContainsKey("lamps"))
+        if (_args.ContainsKey("lamps") || _args.ContainsKey("hall"))
         {
-            foreach (int x in Lamps(play)) yield return x;
+            foreach (int x in _args.ContainsKey("hall") ? Hall(play) : Lamps(play)) yield return x;
             yield break;
         }
 
