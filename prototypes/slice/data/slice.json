@@ -183,6 +183,8 @@
 
   // The head torch (L): a cone from the helmet.
   "torch": { "range": 60, "angle": 32, "energy": 6.5, "attenuation": 0.85 },
+  // A hover bike's headlamps and tail lamp, on while it is ridden: a little under a craft's spotlight (60 m, 9).
+  "bikeLamps": { "range": 50, "angle": 30, "energy": 7, "attenuation": 0.9, "tailRange": 3, "tailEnergy": 0.6 },
 
   // Force fields (design section 12). A field draws drawPerTile MW from the capacitors for each 1 m
   // tile while it is up, so 4 tiles (2 x 2) cost 0.04 MW, under 2% of a Generator T1's 2.8; a 6 x 4
