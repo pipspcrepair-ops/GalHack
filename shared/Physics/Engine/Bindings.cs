@@ -417,7 +417,7 @@ public sealed class FreeBinding : BodyBinding
             GodotObject collider = state.GetContactColliderObject(i);
             Body other = host.BodyOf(collider);
             _contacts.Add(new Contact(state.GetContactLocalPosition(i).ToNumerics(), state.GetContactLocalNormal(i).ToNumerics(),
-                other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider)));
+                other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
         host.World.FreeBodyImpact(b, unexplained.ToNumerics(), _contacts);
     }
@@ -425,6 +425,7 @@ public sealed class FreeBinding : BodyBinding
     public override void Flush(PhysicsHost host, float dt)
     {
         Body b = Body;
+        b.Coming = N.Vector3.Zero;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         if (Rigid.Sleeping) Rigid.Sleeping = false;
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
@@ -436,6 +437,7 @@ public sealed class FreeBinding : BodyBinding
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
         _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
+        b.Coming = _expected.ToNumerics();
         _hasExpected = true;
     }
 

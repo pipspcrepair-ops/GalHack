@@ -77,6 +77,8 @@ public sealed class PhysicsWorld
     readonly List<Body> _bodies = new();
     readonly List<(Body cause, Vector3 center, float radius)> _craters = new();
     readonly HashSet<(int, int)> _pairs = new();
+    readonly Dictionary<(int, int), Hit> _hits = new();
+    readonly List<(int, int)> _over = new();
     int _nextId = 1;
 
     public PhysicsWorld(PhysicsRules rules)
@@ -442,6 +444,7 @@ public sealed class PhysicsWorld
     public void EndTick(float dt)
     {
         for (int i = 0; i < _bodies.Count; i++) _bodies[i].Controller?.AfterMove(this, _bodies[i], dt);
+        EndHits(dt);
 
         // Craters are cut after everything has moved, in the order they happened, so a hole
         // never opens under a body halfway through the tick.
@@ -722,52 +725,111 @@ public sealed class PhysicsWorld
     /// A hit on something fixed (the ground, a rock, a landing foot slamming down): damage
     /// from the body's own mass, and a fast hit on the ground queues a real, capped crater.
     /// </summary>
-    public void ResolveImpact(Body body, Body other, Vector3 point, Vector3 normal, float closing, Surface surface)
-    {
-        if (other != null)
-        {
-            if (!_pairs.Add(Pair(body, other))) return;
-            float mu = Impacts.ReducedMass(body.Mass, MassOf(other));
-            float both = Impacts.Damage(mu, closing, Rules.Contacts, body.Kind);
-            Hurt(body, both, point, normal);
-            Hurt(other, Impacts.Damage(mu, closing, Rules.Contacts, other.Kind), point, -normal);
-            if (closing > Rules.Contacts.EventSpeed)
-                Impact?.Invoke(new ImpactInfo(body, other, point, normal, closing, both, Surface.Body, 0f));
-            return;
-        }
+    public void ResolveImpact(Body body, Body other, Vector3 point, Vector3 normal, float closing, Surface surface) =>
+        Judge(body, other, point, normal, closing, 0f, surface, other == null ? Crater(body, point, normal, closing, surface) : 0f);
 
-        float damage = Impacts.Damage(body.Mass, closing, Rules.Contacts, body.Kind);
+    /// <summary>What a hit at <paramref name="closing"/> does beyond what the same hit did at <paramref name="judged"/>, the speed it was last judged at (0 for a new one).</summary>
+    void Judge(Body body, Body other, Vector3 point, Vector3 normal, float closing, float judged, Surface surface, float crater)
+    {
+        if (other != null && !_pairs.Add(Pair(body, other))) return;
+        float mass = other != null ? Impacts.ReducedMass(body.Mass, MassOf(other)) : body.Mass;
+        float More(BodyKind kind) => Impacts.Damage(mass, closing, Rules.Contacts, kind) - Impacts.Damage(mass, judged, Rules.Contacts, kind);
+        float damage = More(body.Kind);
         Hurt(body, damage, point, normal);
-        float crater = 0f;
-        if (surface == Surface.Ground && normal.Y > 0.5f && Terrain != null)
-        {
-            crater = Impacts.CraterRadius(body.Mass, closing, Rules.Craters);
-            if (crater > 0f) _craters.Add((body, point + normal * crater * Rules.Craters.Lift, crater));
-        }
+        if (other != null) Hurt(other, More(other.Kind), point, -normal);
         if (closing > Rules.Contacts.EventSpeed)
-            Impact?.Invoke(new ImpactInfo(body, null, point, normal, closing, damage, surface, crater));
+            Impact?.Invoke(new ImpactInfo(body, other, point, normal, closing, damage, other != null ? Surface.Body : surface, crater));
     }
+
+    /// <summary>Queues the crater a hit on the ground cuts, and says how big it is (0: none).</summary>
+    float Crater(Body body, Vector3 point, Vector3 normal, float closing, Surface surface)
+    {
+        if (surface != Surface.Ground || normal.Y <= 0.5f || Terrain == null) return 0f;
+        float crater = Impacts.CraterRadius(body.Mass, closing, Rules.Craters);
+        if (crater > 0f) _craters.Add((body, point + normal * crater * Rules.Craters.Lift, crater));
+        return crater;
+    }
+
+    /// <summary>One hit of a loose body on one thing, however many ticks the engine takes to stop it.</summary>
+    sealed class Hit
+    {
+        public Body Body;
+        public Vector3 Point, Normal;
+        public Surface Surface;
+
+        /// <summary>The speed it has lost in it so far, the fastest it came at the thing, and the hardest single tick, m/s.</summary>
+        public float Lost, Came, Hardest;
+
+        /// <summary>How long it has gone without another blow, s.</summary>
+        public float Quiet;
+
+        /// <summary>The speed the hit is judged at: all it lost, and never more than it came with (what it loses beyond that, its own spin gave back to it).</summary>
+        public float Speed => MathF.Min(Lost, Came);
+    }
+
+    /// <summary>The hits that are over: each cuts its one crater, sized by the whole of it.</summary>
+    void EndHits(float dt)
+    {
+        foreach (var (key, hit) in _hits)
+            if ((hit.Quiet += dt) > Rules.Contacts.HitSeconds) _over.Add(key);
+        foreach (var key in _over) End(key);
+        _over.Clear();
+    }
+
+    void End((int, int) key)
+    {
+        if (_hits.Remove(key, out Hit hit)) Crater(hit.Body, hit.Point, hit.Normal, hit.Speed, hit.Surface);
+    }
+
+    /// <summary>The velocity a body meets another with: a loose one's from before the engine's step, which its hit has already changed.</summary>
+    static Vector3 Meets(Body b, Vector3 at) => b.Motion == Motion.Free ? b.Coming : b.Frame == null ? b.PointVelocity(at) : b.WorldVelocity;
 
     /// <summary>
     /// A free body's velocity changed by more than its forces explain: something stopped it.
-    /// The closing speed is that change along the contact normal (free bodies don't bounce,
-    /// so it is the full closing speed). Hits between two registered bodies count once.
+    /// The speed it lost is that change along the contact normal (free bodies don't bounce).
+    /// The engine takes several ticks over one hit, so the ticks add up, and each deals what the
+    /// hit has now come to beyond what it dealt before: judged each for itself, every tick would
+    /// take the safe speed off again. Another face struck is another hit. Hits between two
+    /// registered bodies count once.
     /// </summary>
     public void FreeBodyImpact(Body body, Vector3 unexplained, IReadOnlyList<Contact> contacts)
     {
         if (contacts.Count == 0) return;
-        Vector3 n = Vector3.Zero;
+        // What stopped it is what pushed back hardest, a body before the ground where nothing says: a wreck's own broken piece touches it as it lands, and stops nothing.
         Contact main = contacts[0];
+        float most = -1f;
         foreach (Contact c in contacts)
         {
-            n += c.Normal;
-            if (c.Other != null && main.Other == null) main = c;
+            float push = 0f;
+            foreach (Contact o in contacts) if (o.Other == c.Other) push += o.Push;
+            if (push < most || push == most && (c.Other == null || main.Other != null) && (c.Other != main.Other || c.Push <= main.Push)) continue;
+            (main, most) = (c, push);
         }
+        Vector3 n = Vector3.Zero;
+        foreach (Contact c in contacts) if (c.Other == main.Other) n += c.Normal;
         n = MathX.SafeNormalize(n, main.Normal);
         float closing = Vector3.Dot(unexplained, n);
         if (closing <= Rules.Contacts.EventSpeed) return;
         if (main.Other == null && main.Surface == Surface.Ground && n.Y > 0.6f) body.OnFloor = true;
-        ResolveImpact(body, main.Other, main.Point, n, closing, main.Other != null ? Surface.Body : main.Surface);
+
+        (int, int) key = main.Other != null ? Pair(body, main.Other) : (0, body.Id);
+        if (main.Other != null && _pairs.Contains(key)) return; // already resolved from the other side this tick
+        if (_hits.TryGetValue(key, out Hit hit))
+        {
+            if (hit.Body != body) return; // the other side of a hit that is judged by the first
+            if (Vector3.Dot(hit.Normal, n) < 0.7f)
+            {
+                End(key);
+                hit = null;
+            }
+        }
+        if (hit == null) _hits[key] = hit = new Hit { Body = body };
+        float judged = hit.Speed;
+        hit.Lost += closing;
+        hit.Came = MathF.Max(hit.Came, MathF.Max(closing, Vector3.Dot((main.Other != null ? Meets(main.Other, main.Point) : Vector3.Zero) - body.Coming, n)));
+        hit.Quiet = 0f;
+        if (closing > hit.Hardest) (hit.Hardest, hit.Point, hit.Normal, hit.Surface) = (closing, main.Point, n, main.Surface);
+        if (hit.Speed > judged) Judge(body, main.Other, main.Point, n, hit.Speed, judged, main.Surface, 0f);
     }
 
     /// <summary>Applies damage in full: to the body's own count, or through its sink (a player's health).</summary>
