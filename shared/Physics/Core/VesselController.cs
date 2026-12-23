@@ -144,6 +144,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
+    // Knocked awake while it stood on its gear: until a pilot asks for thrust or no foot of it touches, its legs hold it (<see cref="OnItsLegs"/>).
+    bool _stood;
+
     // Where its hull last rested, on a floor or on another structure's (then in that one's own frame, as a deck may be moving):
     // still there, it still rests on it, though the assist holding a craft let go there presses it on nothing any more (no
     // contact is met without a move). As near as a foot of its gear counts as on (LandingGear.Touch): the assist catches it a few
@@ -180,7 +183,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         _lowering = false;
         _idle = 0f;
         _lookForHost = false;
-        _footingGone = false;
+        _footingGone = _stood = false;
         _rest = null;
         Parked = false;
         Hover?.Reset();
@@ -229,6 +232,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (Held) return;
         // Only what stood on something can lose it: one put down landed where nothing touches it yet is as it was.
         _footingGone |= footingGone && (Frozen || Settling) && (Gear is { Contact: true } || _rest != null);
+        _stood |= (Frozen || Settling) && Gear is { Attached: true };
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
@@ -324,9 +328,29 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
                         && GroundDistance < body.Shape.FeetBelowOrigin + DropReach;
         if (dropping) v.Y = v0.Y;
         Vector3 gravity = world.GravityAt(body);
-        bool holding = !dropping && !motion.Coasting && (Stats.CanLiftOff || Zone.Gravity <= 0f);
+        // Knocked where it stands, its legs answer: they carry it and grip what they stand on, its engines are not asked.
+        if (_stood && (Flight.Seated && Flight.AnyThrust || dropping || Zone.Gravity <= 0f || Gear is not { Attached: true })) _stood = false;
+        if (_stood) v = OnItsLegs(world, body, v0, v, dt);
+        bool holding = _stood || !dropping && !motion.Coasting && (Stats.CanLiftOff || Zone.Gravity <= 0f);
         Vector3 buoyed = holding ? world.BuoyancyOn(body) : Vector3.Zero;
         world.AddForce(body, body.Mass * ((v - v0) / dt - (dropping ? Vector3.Zero : gravity)) - buoyed, ForceKind.Thrust);
+    }
+
+    /// <summary>
+    /// The velocity its legs leave a craft that was landed and has been knocked awake (<paramref name="v0"/> with the knock in it, <paramref name="v"/>
+    /// what its engines alone would make of it). It goes no lower than it stands: what presses it down goes into what is under it. Along the
+    /// ground its feet grip by the load on them, its own weight and whatever presses on it, so a small knock ends at once and a hard one still
+    /// shoves it, for as far as the grip takes to stop it. Pushed up, it rises as it would have. All against what it stands on, which may be moving.
+    /// </summary>
+    Vector3 OnItsLegs(PhysicsWorld world, Body body, Vector3 v0, Vector3 v, float dt)
+    {
+        Vector3 under = Gear.StandingOn is Body deck ? deck.PointVelocity(body.Position) : Vector3.Zero;
+        Vector3 off = v0 - under;
+        float load = Zone.Gravity + MathF.Max(-off.Y, 0f) / dt;
+        var along = new Vector3(off.X, 0f, off.Z);
+        float speed = along.Length(), kept = MathF.Max(speed - world.Rules.Gear.Grip * load * dt, 0f);
+        Vector3 left = under + (speed > 1e-6f ? along * (kept / speed) : Vector3.Zero);
+        return new Vector3(left.X, off.Y > 0f ? v.Y : under.Y, left.Z);
     }
 
     public void AfterMove(PhysicsWorld world, Body body, float dt)
@@ -359,6 +383,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     bool Tossed(PhysicsWorld world, Body body, float dt)
     {
         _tossedFor += dt;
+        _stood = false;
         if (Flight.Seated && Flight.AnyThrust && body.Tossed <= TossSeconds - RecoverAfter && GroundDistance > 3f)
         {
             body.Tossed = 0f;

@@ -20,7 +20,8 @@ namespace Slice.Tests;
 /// <summary>
 /// A craft set down whole by PLACE stands as a flown one lands: every foot on its own ground, its hull out of it, and nothing drops or slides
 /// once it wakes (T4.5). The Skiff, the Hover Rover and any blueprint given, each on flat ground, on uneven ground and on the most uneven
-/// PLACE takes near the start; those with legs are then flown up and landed again on the same spot.
+/// PLACE takes near the start; those with legs are then flown up and landed again on the same spot. And its legs hold a landed craft that is
+/// knocked awake (--part=hold runs only this): small knocks don't slide it, another craft pressing on its deck doesn't push it down.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceOnLegsTest.tscn [-Extra '--seed=N','--type=K','--plan=file.gbp'] [-Window]
 /// </summary>
@@ -44,6 +45,8 @@ public partial class PlaceOnLegsTest : FocusScene
         Harness.Spare(_game, "the subject is the craft and the ground, never the sleeper's body");
         _game.Mode = GameMode.Creative;
         foreach (int x in Harness.Noon(Zone)) yield return x;
+        if (Arg("part") is null or "hold") foreach (int x in LegsHold(TestRows.Ours(_game.StarterPlan))) yield return x;
+        if (Arg("part") == "hold") yield break;
         var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
         if (Arg("plan") is { } file)
         {

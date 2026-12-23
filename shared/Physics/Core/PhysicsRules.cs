@@ -162,6 +162,9 @@ public sealed class PhysicsRules
         public float LandSpeed { get; set; } = 3f;
         public float IdleBeforeLanding { get; set; } = 0.3f;
         public float SettleTime { get; set; } = 0.5f;
+
+        /// <summary>How hard its feet grip, against the load on them: a landed craft knocked awake.</summary>
+        public float Grip { get; set; } = 0.8f;
     }
 
     /// <summary>Riding a structure's cabin world out on its hull: letting go, rejoining and mag boots (see <see cref="GalHack.Physics.Riding"/>).</summary>
