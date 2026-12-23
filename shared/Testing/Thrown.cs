@@ -27,6 +27,11 @@ public partial class Thrown : Logger
     /// <summary>How many exceptions nobody caught, so far.</summary>
     public static int Count => Times.Values.Sum();
 
+    static int _noNumbers;
+
+    /// <summary>How often the engine was handed a direction that is no number, so far: it draws on with none, and warns with its whole call stack each time.</summary>
+    public static int NoNumbers => Volatile.Read(ref _noNumbers);
+
     /// <summary>The exit code of a run that would end with this one: a run that threw never ends with 0.</summary>
     public static int Code(int exitCode) => exitCode == 0 && !Times.IsEmpty ? 1 : exitCode;
 
@@ -39,6 +44,7 @@ public partial class Thrown : Logger
     /// <summary>Any thread, inside the engine's own logging: nothing is printed from here.</summary>
     public override void _LogError(string function, string file, int line, string code, string rationale, bool editorNotify, int errorType, Godot.Collections.Array<ScriptBacktrace> scriptBacktraces)
     {
+        if (code.Contains("the elements must be finite", StringComparison.Ordinal) || rationale.Contains("the elements must be finite", StringComparison.Ordinal)) Interlocked.Increment(ref _noNumbers);
         if (!function.Contains("ExceptionUtils.", StringComparison.Ordinal)) return;
         string what = Name(rationale.Length > 0 ? rationale : code, scriptBacktraces);
         int times = Times.AddOrUpdate(what, 1, (_, n) => n + 1);

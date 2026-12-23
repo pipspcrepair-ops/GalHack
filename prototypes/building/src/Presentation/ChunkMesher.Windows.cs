@@ -162,8 +162,9 @@ public static partial class ChunkMesher
                 NVec n0 = against ? -r.In : Way(section[k].N0), n1 = against ? -r.In : Way(section[k].N1), n = NVec.Normalize(n0 + n1);
                 NVec[] side = Within(new[] { a[k], b[k], b[next], a[next] }, r.Of, past, beyond);
                 if (side == null) continue;
-                // Each corner's normal by how far across the side it lies, from the one edge to the other.
-                NVec from = a[k], along = NVec.Normalize(b[k] - a[k]), over = a[next] - from;
+                // Each corner's normal by how far across the side it lies, from the one edge to the other. (The way along is the rim's: a side
+                // of its own can come to a point, where the mitres of a thin pane's short edge meet.)
+                NVec from = a[k], along = NVec.Normalize(r.B - r.A), over = a[next] - from;
                 over -= along * NVec.Dot(over, along);
                 float wide = over.LengthSquared();
                 Vector3[] sideCorners = side.Select(World).ToArray();
