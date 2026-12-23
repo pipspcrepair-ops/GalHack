@@ -57,6 +57,7 @@ public partial class FullBarTest : FocusScene
             Check(had <= StructureBar.Slots && bar.Pages == 1 && bar.Page == 0 && bar.Arranged().Length == StructureBar.Slots && bar.Arranged().Select(f => f?.Key).SequenceEqual(before) && !bar.IsOn(bar.Arranged()[0]),
                 $"a craft whose functions fit one page has only that one: its page key turns to no other ({had} functions, {bar.Pages} page; after the key, number 1 works {before[0]})");
             foreach (int x in drive.Tap(Key.Key1)) yield return x;
+            foreach (int x in Listed(game, drive, v, "core-short")) yield return x;
             Deck(game, v);
             foreach (int x in drive.Wait(30)) yield return x;
         }
@@ -113,6 +114,7 @@ public partial class FullBarTest : FocusScene
         else if (plan == null) Fail("SET-UP MISS: the rig's gatlings aren't on its bar");
 
         // The Core tab: every function in its list, and one of the last page dragged onto the first slot of the first.
+        foreach (int x in Listed(game, drive, v, "core-long")) yield return x;
         BarSlot far = bar.Arranged().Last(f => f != null && f.Act != BarAct.Run), near = bar.Arranged()[0];
         int from = Array.FindIndex(bar.Arranged(), f => f?.Key == far.Key);
         foreach (int x in Play(game).OpenMenu(MenuTab.Core)) yield return x;
@@ -144,6 +146,21 @@ public partial class FullBarTest : FocusScene
     }
 
     static Playthrough Play(Game.Game game) => new(game);
+
+    /// <summary>The Core tab's manufacturing, under the bar's list however long it is: how many recipes a page shows, and the room left for the orders under them.</summary>
+    IEnumerable<int> Listed(Game.Game game, Driver drive, Vessel v, string shot)
+    {
+        if (v.Machines.Count == 0) throw new InvalidOperationException("SET-UP MISS: the craft has no constructor");
+        foreach (int x in Play(game).OpenMenu(MenuTab.Core)) yield return x;
+        foreach (int x in drive.Wait(10)) yield return x;
+        foreach (int x in Shot(shot)) yield return x;
+        int rows = game.Menu.Root.WidgetIds.Count(id => id.StartsWith("order:core:") && id.EndsWith(":10"));
+        float under = game.Menu.RectOf("core:down") is Rect2 down ? Gui.Height - down.End.Y : -1f;
+        const float Orders = 8 + 32 + 4 * 26; // its heading and four orders
+        Check(rows >= 4 && under >= Orders, $"under a bar of {(v.Bar.Pages == 1 ? "one page" : "more pages")} the Core tab's manufacturing shows four recipes or more, and four orders fit under them ({v.Bar.Functions.Count} functions, {rows} recipes, {under:F0} px under the list, {Orders:F0} wanted)");
+        foreach (int x in Play(game).CloseMenu()) yield return x;
+        foreach (int x in drive.Wait(3)) yield return x;
+    }
 
     /// <summary>A craft of the blueprint given, set down at a place.</summary>
     static Vessel Given(Game.Game game, string file, Vector3 site)
