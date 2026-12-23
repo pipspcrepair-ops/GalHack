@@ -71,7 +71,7 @@ Building by hand, block by block, is the game. Blueprints are in the menu, nowhe
 | Q | Sleeper tool: gather / repair | Roll |
 | Wheel (plating) | The plating to spray | |
 | R / T, X, wheel | A block in hand: turn it, mirror, its shape (the visor shows the shape picker) | |
-| E | Open a container, a body, a backpack, a locker, a place's cache; a constructor, standalone or on a structure, opens its full panel (hopper, recipes, queue); open or shut a door | Roll |
+| E | Open a container, a body, a backpack, a locker, a place's cache; a constructor, standalone or on a structure, opens its full panel (hopper, recipes, queue); open or shut a door; a replicator feeds you, and **Shift+E** at one makes its food for carrying | Roll |
 | F | Sit in the command chair within reach | Get up |
 | C | | Cruise |
 | L | Head torch | |

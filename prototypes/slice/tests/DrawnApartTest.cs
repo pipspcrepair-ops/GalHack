@@ -120,6 +120,9 @@ public partial class DrawnApartTest : FocusScene
         Check(MetAboard(_bag), "a look aboard the deck meets the bag's body where it lies");
         Check(Driver.InDrawnWorld(_fab.GetNode<Node3D>("Look")), "the constructor is in the world drawn");
         Check(MetAboard(_fab), "a look aboard the deck meets the constructor's body where it stands");
+        double bagC = zone.TemperatureAt(_bag), bagTrueC = zone.TemperatureAt(bagAt, _bag.Up), fabC = zone.TemperatureAt(_fab), fabTrueC = zone.TemperatureAt(stand, Vector3.Up);
+        Check(Math.Abs(bagC - bagTrueC) < 1e-3 && Math.Abs(fabC - fabTrueC) < 1e-3,
+            $"what a bag and a constructor aboard hold is as cold as where they truly are ({bagC:F3} and {fabC:F3} °C, {bagTrueC:F3} and {fabTrueC:F3} there)");
         float says = _craft.DrawTransform.Origin.DistanceTo(craftAt.ToGodot());
         Check(says < 0.01f, $"the craft says it is drawn where it is ({says:F2} m from its true place)");
         Image after = Picture("3-in-the-cabin");

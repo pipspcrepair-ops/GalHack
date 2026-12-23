@@ -284,7 +284,7 @@ public sealed partial class Vessel
             Spec = new StructureVessel(structure, zone.Data.Handling);
             Flight = new HandlingFlight(Spec, zone.Data.Handling);
         }
-        Storage = new SharedStorage(zone.Data.Items, structure.Name, BuildingBridge.StorageCapacity(structure));
+        Storage = new SharedStorage(zone.Data.Items, structure.Name, BuildingBridge.StorageCapacity(structure)) { Clock = zone.Game?.ClockNow };
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;

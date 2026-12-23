@@ -184,35 +184,59 @@ public sealed class CoreSection : IMenuSection
         }
     }
 
-    /// <summary>A slot of the structure's bar picked up in the strip.</summary>
+    /// <summary>A function of the structure's bar picked up, in the strip or the list under it: the slot it is on.</summary>
     sealed record BarDrag(Vessel Vessel, int Slot);
 
     /// <summary>
-    /// The structure's toolbar as the pilot arranges it: its nine slots, each function's label and state; drag one onto
-    /// another and they swap, the arrangement kept with the structure. Returns its height (0 with nothing on the bar).
+    /// The structure's toolbar as the pilot arranges it: a page of nine slots, each function's label and state; drag one onto
+    /// another and they swap, the arrangement kept with the structure. With more functions than a page holds, a button for
+    /// each page and, under the slots, every function with the page and number it is on, to drag onto any slot. Returns its
+    /// height (0 with nothing on the bar).
     /// </summary>
     float BarStrip(Gui g, Vessel v, Vector2 at, float width)
     {
         StructureBar bar = v.Bar;
         if (bar.Functions.Count == 0) return 0;
         g.Caption("BAR", at, width);
+        for (int p = 0; bar.Pages > 1 && p < bar.Pages; p++)
+            if (g.Button($"core:bar:page:{p}", new Rect2(at + new Vector2(width - (bar.Pages - p) * 40 + 4, -4), new Vector2(36, 24)), $"{p + 1}", C.Accent2, lit: p == bar.Page, size: 14)) bar.Show(p);
         BarSlot[] slots = bar.Arranged();
+        int first = bar.Page * StructureBar.Slots;
         float cell = (width - (StructureBar.Slots - 1) * 6) / StructureBar.Slots;
         for (int i = 0; i < StructureBar.Slots; i++)
         {
             var r = new Rect2(at + new Vector2(i * (cell + 6), 34), new Vector2(cell, 50));
-            BarSlot f = slots[i];
+            BarSlot f = slots[first + i];
             bool on = f != null && bar.IsOn(f);
-            Color tone = f == null ? C.Dim : f.Act switch { BarAct.Select => C.Accent, BarAct.Run => C.Holo, _ => C.Good };
-            g.Draggable($"core:bar:{i}", r, f == null ? null : new BarDrag(v, i), f?.Label ?? "", tone);
-            if (g.DropTarget($"core:bar:{i}", r, out object dropped) && dropped is BarDrag d && d.Vessel == v) bar.Move(d.Slot, i);
+            Color tone = Tone(f);
+            g.Draggable($"core:bar:{first + i}", r, f == null ? null : new BarDrag(v, first + i), f?.Label ?? "", tone);
+            if (g.DropTarget($"core:bar:{first + i}", r, out object dropped) && dropped is BarDrag d && d.Vessel == v) bar.Move(d.Slot, first + i);
             g.Fill(r, new Color(on ? tone : C.Glass, on ? 0.85f : 0.55f));
             g.Outline(r, new Color(tone, f == null ? 0.3f : 0.8f), 1.5f);
             g.Text($"{i + 1}", r.Position + new Vector2(4, 2), on ? C.Glass : C.Dim, 12, UiTheme.Mono);
             if (f != null) g.TextIn(HudLayout.Fit(UiTheme.Label, 13, f.Label, cell - 6), new Rect2(r.Position + new Vector2(2, 22), new Vector2(cell - 4, 22)), on ? C.Glass : C.Text, 13, HorizontalAlignment.Center);
         }
-        return 96;
+        if (bar.Pages == 1) return 96;
+        const int Across = 5;
+        const float High = 26;
+        float wide = (width - (Across - 1) * 6) / Across;
+        for (int k = 0; k < bar.Functions.Count; k++)
+        {
+            BarSlot f = bar.Functions[k];
+            int slot = Array.IndexOf(slots, f);
+            var r = new Rect2(at + new Vector2(k % Across * (wide + 6), 94 + k / Across * (High + 4)), new Vector2(wide, High));
+            bool here = slot / StructureBar.Slots == bar.Page;
+            g.Draggable($"core:function:{f.Key}", r, new BarDrag(v, slot), f.Label, Tone(f));
+            g.Fill(r, new Color(C.Glass, 0.55f));
+            g.Outline(r, new Color(Tone(f), here ? 0.8f : 0.35f), 1.5f);
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 12, f.Label, wide - 34), new Rect2(r.Position + new Vector2(6, 4), new Vector2(wide - 34, 18)), C.Text, 12);
+            g.TextIn($"{slot / StructureBar.Slots + 1}·{slot % StructureBar.Slots + 1}", new Rect2(r.Position + new Vector2(0, 4), new Vector2(wide - 6, 18)), here ? C.Text : C.Dim, 12, HorizontalAlignment.Right, UiTheme.Mono);
+        }
+        return 104 + (bar.Functions.Count + Across - 1) / Across * (High + 4);
     }
+
+    /// <summary>A bar slot's colour, by what its number does.</summary>
+    static Color Tone(BarSlot f) => f == null ? C.Dim : f.Act switch { BarAct.Select => C.Accent, BarAct.Run => C.Holo, _ => C.Good };
 
     void DeviceStorage(Gui g, Rect2 r, Device d) =>
         StorageColumn(g, r, d.Grid, $"{d.Label} hopper", () => _game.Open(new OpenContainer { Title = $"{d.Label} hopper", Grid = d.Grid, Device = d, Where = () => d.GlobalPosition }));
@@ -324,11 +348,13 @@ public sealed class StructureSection : IMenuSection
         g.Fill(inner, new Color(C.Glass, 0.92f));
         CoreMode[] modes = ModeFit.Modes;
         float each = (inner.Size.X - 6 * (modes.Length + 1)) / modes.Length;
+        int size = 16; // (or as large as lets the longest name stand whole on its button)
+        while (size > 10 && modes.Any(m => DiegeticUi.Theme.Paint.TextWidth(UiTheme.Label, size, ModeFit.Name(m)) > each - 16)) size--;
         for (int i = 0; i < modes.Length; i++)
         {
             CoreMode m = modes[i];
             var r = new Rect2(inner.Position.X + 6 + i * (each + 6), inner.Position.Y + 6, each, 32);
-            if (g.Button($"core:mode:{m.ToString().ToLowerInvariant()}", r, ModeFit.Name(m), C.Warn, lit: s.Mode == m, size: 16) && s.Mode != m) Switch(v, m);
+            if (g.Button($"core:mode:{m.ToString().ToLowerInvariant()}", r, ModeFit.Name(m), C.Warn, lit: s.Mode == m, size: size) && s.Mode != m) Switch(v, m);
         }
         float y = inner.Position.Y + 44;
         foreach (CoreMode m in modes)

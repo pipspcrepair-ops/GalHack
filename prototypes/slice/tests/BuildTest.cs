@@ -926,7 +926,7 @@ public partial class BuildTest : Node
         Bill ores = Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10));
         _base.Storage.TryAdd(ores);
         Pack.Add("iron-ore", 40);
-        Pack.Add("biomass", 4);
+        Pack.Add("biomass", 8); // (a trail ration's)
         Bill bag = Pack.Storage.Contents;
         string steel = Item("steel");
         int before = _base.Storage.Count(steel);
