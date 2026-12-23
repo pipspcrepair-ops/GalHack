@@ -259,6 +259,8 @@ public sealed class ReplicatorTier
     public string Block { get; set; }
     public double NourishmentPerOrganic { get; set; }
     public double EnergyPerNourishment { get; set; }
+    /// <summary>The food it makes for carrying: an item's id (its nourishment and shelf life are the item's own).</summary>
+    public string Makes { get; set; }
     /// <summary>Energy from one unit of fuel drawn from its own storage, for replicators that carry their own (0: a structure's power).</summary>
     public double EnergyPerFuelUnit { get; set; }
 }

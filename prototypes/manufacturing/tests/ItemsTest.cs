@@ -165,7 +165,7 @@ public partial class ItemsTest : TestBase
     /// T7.34's rules (docs/device-sizes-table.md, the owner's sizes of 12 Dec), read from the data rather than copied from the table: a
     /// ladder is a T1 and the tiers its unlock chain hangs on it (the drill T1, then the mining laser T2 and T3); up it each tier holds
     /// more cells than the one below, puts out 1.25 times as much per cell (a range, which is no sum, 2.5 times; comms reach a wider
-    /// scope; a warp drive winds up in half the time: owner, 21 Dec), and weighs and draws 0.9 times as much per cell. What a shield and a drive draw is T4.11's, set by how fast they empty a
+    /// scope; warp drives, which all reach the whole system, wind up in half the time: owner, 21 Dec), and weighs and draws 0.9 times as much per cell. What a shield and a drive draw is T4.11's, set by how fast they empty a
     /// bank: more a tier, on no ratio. A working part's ladder (slice.json "working": drills, mining lasers,
     /// harvesters) runs 2.5 times faster and hungrier a tier (owner, 7 Dec), its size the owner's, so the drill's laser T2 is smaller than T1. Flat parts are one cell thick; weapons, turrets, landing
     /// gear, doors and seats have no tiers; no cockpit is left; Fabricator T1 is 2x2x2 and Container T1 1x1x2. A style family (doors, landing
@@ -175,7 +175,7 @@ public partial class ItemsTest : TestBase
     {
         PowerRules power = PowerRules.LoadDirectory(DataPaths.Items, _items);
         JsonNode slice = JsonNode.Parse(File.ReadAllText(Path.Combine(DataPaths.Repo, "prototypes", "slice", "data", "slice.json")), documentOptions: DataJson.Options);
-        // A range (scanner reach, fold reach); a warp drive's wind-up, for any reaches every body of its system; anything else a device gives, by its function.
+        // A range (scanner reach, fold reach), or a warp drive's wind-up; anything else a device gives, by its function.
         var scopes = new[] { "zone", "world", "system" };
         double Range(BlockType t) => t.Function switch
         {
@@ -184,7 +184,7 @@ public partial class ItemsTest : TestBase
             "comms" => Array.IndexOf(scopes, (string)slice["comms"][t.Id]["scope"]) + 1, // a scope, not a distance: each tier's is wider
             _ => 0,
         };
-        double WindUp(BlockType t) => t.Function == "warp-drive" ? power.Drives[t.Function].Spools.GetValueOrDefault(t.Id, power.Drives[t.Function].Spool) : 0;
+        double WindUp(BlockType t) => t.Function == "warp-drive" ? power.Drives[t.Function].Spools.GetValueOrDefault(t.Id, power.Drives[t.Function].Spool) : 0; // s
         JsonNode Working(BlockType t) => slice["working"][t.Id];
         double Output(BlockType t) => t.Function switch
         {
@@ -216,18 +216,23 @@ public partial class ItemsTest : TestBase
             for (int i = 1; i < rungs.Count; i++)
             {
                 BlockType lo = rungs[i - 1], hi = rungs[i];
-                bool range = Range(lo) > 0, winds = WindUp(lo) > 0;
-                bool output = working ? Close(Output(hi), Output(lo) * 2.5) : winds ? Close(WindUp(hi), WindUp(lo) * 0.5) : range ? (lo.Function == "comms" ? Range(hi) > Range(lo) : Close(Range(hi), Range(lo) * 2.5))
+                bool range = Range(lo) > 0, windUp = WindUp(lo) > 0;
+                bool output = working ? Close(Output(hi), Output(lo) * 2.5) : windUp ? Close(WindUp(hi), WindUp(lo) / 2) : range ? (lo.Function == "comms" ? Range(hi) > Range(lo) : Close(Range(hi), Range(lo) * 2.5))
                     : Close(Per(Output(hi), hi), Per(Output(lo), lo) * 1.25);
                 bool recharge = hi.Function != "shield" || Close(Per(power.Shields[hi.Id].Recharge, hi), Per(power.Shields[lo.Id].Recharge, lo) * 1.25);
                 bool mass = Close(Per(hi.Mass, hi), Per(lo.Mass, lo) * 0.9);
                 bool drains = hi.Function is "shield" or "warp-drive" or "fold-drive"; // (T4.11: sized against the bank)
                 bool draw = lo.Power >= 0 && hi.Power >= 0 || drains && hi.Power < lo.Power || (working ? Close(-hi.Power, -lo.Power * 2.5) : Close(Per(-hi.Power, hi), Per(-lo.Power, lo) * 0.9));
                 Check((working || hi.Cells > lo.Cells) && output && recharge && mass && draw,
-                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : winds ? $"wind-up {WindUp(lo):G4} to {WindUp(hi):G4} s (half)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
+                    $"{hi.Id} over {lo.Id}: {lo.Cells} to {hi.Cells} cells, {(working ? $"output {Output(lo):G4} to {Output(hi):G4} (x2.5)" : windUp ? $"wind-up {WindUp(lo):G4} to {WindUp(hi):G4} s (half)" : range ? $"range {Range(lo):G4} to {Range(hi):G4} (x2.5, a comms' scope wider)" : $"output a cell {Per(Output(lo), lo):G4} to {Per(Output(hi), hi):G4} (x1.25)")}, " +
                     $"mass a cell {Per(lo.Mass, lo):G4} to {Per(hi.Mass, hi):G4} (x0.9), draw {(working ? $"{-lo.Power:G4} to {-hi.Power:G4} (x2.5)" : $"a cell {Per(-lo.Power, lo):G4} to {Per(-hi.Power, hi):G4} ({(drains ? "more in all" : "x0.9 where it draws")})")}");
             }
         }
+        // Warp drives differ by wind-up, not reach (owner, 21 Dec: "there should be no limit to the in-system range of the warp drives").
+        DriveFuel warp = power.Drives["warp-drive"];
+        List<BlockType> warps = ladders.Single(l => l[0].Function == "warp-drive");
+        Check(warp.Reach.Count == 0 && warps.Count == 2 && Close(WindUp(warps[1]), WindUp(warps[0]) / 2),
+            $"warp drives differ by wind-up, not reach: {string.Join(", ", warps.Select(t => $"{t.Id} {WindUp(t):G4} s"))}, the second half the first, and {warp.Reach.Count} of them held to a reach");
         // Every tier costs more (owner, 16 Dec: "high tier components require more ore, and rare ore or rare parts"): about 2.5 times the
         // ore of the tier below, and from T3 up something rare in it. A container T3 holds none: its machine frame is the step (the review's table C).
         double Ore(BlockType t) => _items.Graph.RawCost(_items.Blocks.For(t.Id)).Sum(kv => kv.Value);
