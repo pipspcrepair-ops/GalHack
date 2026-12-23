@@ -73,7 +73,7 @@ def dressing(m, a, trim, turn, cat, full):
             if o is not None and not o['fills'] and tuple(-v for v in w) in touches(m, o, turn[trim[n]['rot']]) or o is None and n in full: continue
             open_.append((c, w))
     row('every pipe runs from a wall or a machine to another', not open_, str(open_[:3]))
-    said_ = [l.split() for l in open(a.file, encoding='utf-8') if l.startswith('deco ')]
+    said_ = [l.split() for l in open(a.file, encoding='utf-8') if l.startswith('deco ') and not l.startswith('deco sign-plate')]
     decos = [d for r in D.rooms for d in r.deco]; got = [(t[1], frozenset(stands(t)[0]), stands(t)[1]) for t in said_]; lost = [d['id'] for d in decos if (d['id'], frozenset(X.cells(d['b'])), d['turns']) not in got]
     row('every decoration in its drawn cells, turned as drawn, none in a block', not lost and len(got) == len(decos) and not any(c in full for _, cs, _ in got for c in cs), f'{len(got)} pieces {lost[:3]}')
     # on foot: with every piece in, each room is still reached, nothing is cut off, and each piece can be stood at

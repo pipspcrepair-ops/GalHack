@@ -315,15 +315,17 @@ def anchor(cat_t, turn, low):
 
 # ---- the ship ---------------------------------------------------------------------------------------------------------------------
 class Ship:
-    def __init__(self, m, signs=False, levels=False):
+    def __init__(self, m, signs=False, levels=False, lined=False):
         self.m, self.cat, self.hull = m, catalogue(), Hull()
         self.core = next(d for d in m.s.dev if d['id'] == 'core')['b']
         self.blocks, self.fields, self.paints = {}, [], {}
-        self.levels = levels
+        self.levels, self.lined, self.plates = levels, lined, []
         self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.coats()
         if signs: self.lines(); self.signs()
         else: CHOICES.append(('signs, direction signs and floor lines are off (--signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
         if m.dress: m.dress.place(self)
+        if lined: self.linings()
+        else: CHOICES.append(('the walls\' covering is off until it merges (--lined)', 'off', 1))
         if not levels: CHOICES.append(('lamp brightness is off until its setting merges (proto/daylit); every lamp is at today\'s one level', 'off', len(m.lamps)))
 
     def game(self, c): return int(c[0]), int(c[1]), int(self.core[4] - c[2])
@@ -616,10 +618,34 @@ class Ship:
                 way = next(w for w in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (d[0][0] + w[0], d[0][1], d[0][2] + w[1]) not in void and not m.has(m.body, (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) and not any(inside(q['b'], (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) for q in m.s.dev))
                 side = (way[1], way[0]); spots = [(c[0] + i * side[0], c[1] - 1, c[2] + i * side[1]) for i in (1, -1)] + [c]      # beside it at a standing sleeper's eyes, or over it where something hangs there
                 c, face = next(((q, self.free(q, way)) for q in spots if q not in void and self.free(q, way)), (c, None))
-                if face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
+                if face and self.lined: self.plates.append((self.game((c[0] + way[0], c[1], c[2] + way[1])), face)); self.signed[(c, face)] = 'radiation'      # a small plate of its own, so no sheet's edge cuts it
+                elif face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
                 else: gone.append(f'the radiation sign at the hatch of crawlway {n}: that wall is taken')
         if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
         for g in gone: NOTES.append('NOT BUILT, sign: ' + g)
+
+    # ---- the covering
+    def linings(self):
+        """The covering on the crawlways' plated walls (heavy) and overhead (smooth), and heavy round the stub wall by the lift: each whole plated face with open air before it. Level joints come 1 m above the floor."""
+        m = self.m; ways = [(m.crawl.void[n], {m.crawl.T(c) for c in m.crawl.WAYS[n]['door']}) for n in m.crawl.WAYS] if m.crawl else []; n_ = [0, 0]; held = {c for d in m.s.dev if d['id'] not in ('light', 'ladder') for c in cells(d['b'])}
+        def cover(c, w, kind, across, up):
+            b = self.by.get((c[0] + w[0], c[1] + w[1], c[2] + w[2])); face = closest(np.array((-w[0], -w[1], -w[2])) * FLIP)
+            if not b or b['form'] or b['type'] == PLATING[5]: return
+            b.setdefault('lined', {})[face] = f'{face}:{kind}{across}{up}'; n_[kind != 'h'] += 1
+        for void, door in ways:
+            low = min(c[1] for c in void); span = [max(c[k] for c in void) - min(c[k] for c in void) for k in (0, 2)]
+            for c in sorted(void - door):
+                for w in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)):
+                    if tuple(np.add(c, w)) in void: continue
+                    if w[1]: cover(c, w, 'c' if span[0] > span[1] else 's', 0, 0)
+                    else: cover(c, w, 'h', 0, (low + 1) % 3)
+        for room, q in m.s.solid:
+            if room not in ('Plant passage', 'Lift lobby'): continue
+            for c in cells(q):
+                for w in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
+                    front = tuple(np.subtract(c, w))
+                    if not m.has(m.body, front) and front not in held: cover(front, w, 'h', 0, (q[2] + 1) % 3)
+        CHOICES.append(('faces covered with heavy sheets', 'heavy', n_[0])); CHOICES.append(('faces covered with smooth sheets, overhead', 'smooth', n_[1]))
 
     # ---- the text
     def paint_name(self, coat):
@@ -642,12 +668,13 @@ class Ship:
             n = [self.paint_name(b['paint'][f]) if f in b['paint'] else '-' for f in FACES]
             if len(set(n)) > 1: t += ' paint=' + ','.join(n)
             elif n[0] != '-': t += ' paint=' + n[0]
-            tails.append(t + (f" {b['tail']}" if b['tail'] else ''))
+            tails.append(t + (f" {b['tail']}" if b['tail'] else '') + (' lined=' + ','.join(b['lined'][f] for f in FACES if f in b['lined']) if b.get('lined') else ''))
         src = open(os.path.join(REPO, 'prototypes/building/src/Structures/Blueprint.cs'), encoding='utf-8-sig').read()
         head = re.findall(r'Line\("(# .*?)"\);', src)                         # the game's own first lines, so its save of this file is this file
         out = list(head)
         out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', 'bar ' + ' '.join(BAR), '']
         if self.m.dress: self.m.dress.lines(self)                               # (their paints are named with the rest)
+        LV = self.m.LV; ink = '-' if not self.plates else self.paint_name(((0xd8, 0xd3, 0xc6), LV.BLACK, LV.NONE, 'radiation', 0))
         out += [self.paints[k] for k in self.paints] + ['']
         i = 0
         while i < len(order):
@@ -658,6 +685,7 @@ class Ship:
             r = [f'{min(a[k], e[k])}' if a[k] == e[k] else f'{min(a[k], e[k])}..{max(a[k], e[k])}' for k in range(3)]
             out.append(f"field {' '.join(r)} {tier}")
         if self.m.dress: out += self.m.dress.lines(self)
+        out += [f'deco sign-plate {c[0]} {c[1]} {c[2]} on={face} paint={ink}' for c, face in sorted(self.plates, key=lambda q: (q[0][1], q[0][2], q[0][0]))]
         return '\n'.join(out) + '\n'
 
 
@@ -691,11 +719,12 @@ def main():
     a.add_argument('--out', default=os.path.join(REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp'))
     a.add_argument('--signs', action='store_true', help='the signs and floor lines')
     a.add_argument('--levels', action='store_true', help='each lamp at its drawn brightness')
+    a.add_argument('--lined', action='store_true', help='the walls\' covering and the small sign plates')
     a.add_argument('--test', help='where to write what the game\'s test holds it against (prototypes/slice/tests/FrigateTest.json)')
     a = a.parse_args()
     if a.test: a.test = os.path.abspath(a.test)
     out = os.path.abspath(a.out)
-    m = Model(a.model); s = Ship(m, a.signs, a.levels); t = ABOUT + s.text()
+    m = Model(a.model); s = Ship(m, a.signs, a.levels, a.lined); t = ABOUT + s.text()
     with open(out, 'w', encoding='utf-8', newline='\n') as f: f.write(t)
     if a.test:
         with open(os.path.abspath(a.test), 'w', encoding='utf-8', newline='\n') as f: f.write(told(s))
