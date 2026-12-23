@@ -434,7 +434,7 @@ public partial class VitalsTest : Node
         Pos start = d.Planet.Start.Position, valley = d.Planet.Zone("frozen-valley").Center;
         Pos crater = d.Planet.Zone("radiation-crater").Center, sink = d.Planet.Zone("airless-sinkhole").Center;
         Replicator t1 = Portable(d, 1500);
-        var larder = new Larder { Kg = 6 };
+        var larder = new Larder { Biomass = 12 };
         var legs = new (double seconds, Pos to, Pace pace, bool mining)[]
         {
             (30, start, Pace.Idle, true),
