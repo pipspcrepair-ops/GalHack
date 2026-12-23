@@ -27,7 +27,8 @@ public sealed record BarSlot(string Key, BarKind Kind, BlockType Type)
 /// <summary>
 /// A structure's toolbar in a command chair (design: Visor HUD layout; Empyrion's seated toolbar). Its slots fill from
 /// the device catalogue (data/slice.json's structureBar): a kind shows once the structure has a block of one of its
-/// functions, one slot for the kind or one per block type. Equipment fills from the left end and core systems from the
+/// functions, one slot for the kind or one per block type. What doesn't fit its nine slots goes on to more pages of nine
+/// (<see cref="Pages"/>), turned with a key; the Core tab lists every function, to drag onto any slot. Equipment fills from the left end and core systems from the
 /// right; the pilot's arrangement (<see cref="Structure.Bar"/>) wins and travels with the structure and its blueprint.
 /// A toggle switches its blocks' lamps, the core's gravity or one of the structure's systems (<see cref="Vessel.SystemOn"/>);
 /// a gun slot is picked for the trigger, and its guns fire along their blocks' facing with core storage's ammo; a working part's
@@ -36,7 +37,24 @@ public sealed record BarSlot(string Key, BarKind Kind, BlockType Type)
 /// </summary>
 public sealed class StructureBar
 {
+    /// <summary>The slots of one page, one to a number key.</summary>
     public const int Slots = Slice.Items.PlayerInventory.ToolbarSlots;
+
+    /// <summary>The bar's pages: as many as its functions fill, so none is ever left off; one for a craft of nine or fewer.</summary>
+    public int Pages => Math.Max(1, (Functions.Count + Slots - 1) / Slots);
+
+    int _page;
+    /// <summary>The page the number keys work now, and the visor shows (the pilot's, not saved).</summary>
+    public int Page => Math.Min(_page, Pages - 1);
+
+    /// <summary>Turns to a page.</summary>
+    public void Show(int page) => _page = Math.Clamp(page, 0, Pages - 1);
+
+    /// <summary>Turns to the next page, and from the last back to the first.</summary>
+    public void Turn() => _page = (Page + 1) % Pages;
+
+    /// <summary>Whether anything on a page is picked for the trigger.</summary>
+    public bool PickedOn(int page) => Arranged().Skip(page * Slots).Take(Slots).Any(f => f != null && Picked.Contains(f.Key));
 
     /// <summary>The systems the game itself reads by name: the core's gravity, life support, the fabricators and the shield.</summary>
     public const string Gravity = "gravity", LifeSupport = "life-support", Fabricators = "fabricators", Shields = "shields";
@@ -141,14 +159,14 @@ public sealed class StructureBar
         }
     }
 
-    /// <summary>The bar's slots, left to right (null: empty): the pilot's arrangement first, then the rest from their ends.</summary>
+    /// <summary>The bar's slots, every page of nine after the last, left to right (null: empty): the pilot's arrangement first, then the rest from their ends.</summary>
     public BarSlot[] Arranged()
     {
-        var slots = new BarSlot[Slots];
+        var slots = new BarSlot[Pages * Slots];
         IReadOnlyList<BarSlot> functions = Functions;
         var placed = new HashSet<string>(StringComparer.Ordinal);
         string[] saved = _v.Structure.Bar;
-        for (int i = 0; saved != null && i < Math.Min(saved.Length, Slots); i++)
+        for (int i = 0; saved != null && i < Math.Min(saved.Length, slots.Length); i++)
             if (saved[i] != null && functions.FirstOrDefault(f => f.Key == saved[i]) is BarSlot f && placed.Add(f.Key)) slots[i] = f;
         foreach (BarSlot f in functions.Where(f => !Right(f.Kind) && !placed.Contains(f.Key)))
             if (Array.IndexOf(slots, null) is int free and >= 0) slots[free] = f;
@@ -157,11 +175,11 @@ public sealed class StructureBar
         return slots;
     }
 
-    /// <summary>The pilot moves a slot's function to another slot (the two swap), and the arrangement is kept with the structure.</summary>
+    /// <summary>The pilot moves a slot's function to another slot, on any page (the two swap), and the arrangement is kept with the structure.</summary>
     public void Move(int from, int to)
     {
-        if (from == to || from < 0 || to < 0 || from >= Slots || to >= Slots) return;
         string[] keys = Arranged().Select(f => f?.Key).ToArray();
+        if (from == to || from < 0 || to < 0 || from >= keys.Length || to >= keys.Length) return;
         (keys[from], keys[to]) = (keys[to], keys[from]);
         _v.Structure.Bar = keys;
     }
@@ -183,10 +201,10 @@ public sealed class StructureBar
     /// <summary>A kind whose blocks have switches of their own (spotlights, turrets): its state is their Off flags.</summary>
     bool Switched(BarKind k) => _v.Structure.Catalogue.Types.Any(t => t != null && t.Switches && Brings(k, t));
 
-    /// <summary>A slot's number pressed: a toggle switches, a gun is picked or let go, a working part steps through its modes and back to let go, a scanner scans.</summary>
+    /// <summary>A slot worked (counted over every page): a toggle switches, a gun is picked or let go, a working part steps through its modes and back to let go, a scanner scans.</summary>
     public void Press(Game.Game game, int slot)
     {
-        if (slot < 0 || slot >= Slots || Arranged()[slot] is not BarSlot f) return;
+        if (Arranged().ElementAtOrDefault(slot) is not BarSlot f) return;
         switch (f.Act)
         {
             case BarAct.Select when f.Kind.Modes.Count > 1 && Picked.Contains(f.Key) && Mode(f) == f.Kind.Modes[0]:
