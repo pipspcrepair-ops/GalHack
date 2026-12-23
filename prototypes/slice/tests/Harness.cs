@@ -294,6 +294,7 @@ public sealed class Harness
         if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.InParentPosition.ToGodot()):F0} m up, in {Game.Zone.Name})");
         foreach (int x in SetDown(_ship, pad ?? Pad(_ship.Body.InParentPosition.ToGodot(), 40f))) yield return x;
         foreach (int x in StepOut(_ship, 7f)) yield return x;
+        foreach (int x in Until(() => Game.WorldStanding)) yield return x; // (what is only drawn round them, places and the roads' tiles, is made on workers too: a waking waits for it, a landing doesn't)
     }
 
     /// <summary>
@@ -596,7 +597,8 @@ public sealed class Harness
     /// The world probe (ARCHITECTURE.md 8): every system of a world is present (made: nothing of a kind is the same system holding
     /// empty data, never none), attached (acting on this world, not another) and ready (set up for this world and running).
     /// One check a system, through the shared <see cref="Checks"/>. What a world's ground carries (its planet, terrain, sky and the
-    /// rest) is there wherever its facts say it has ground; every other system is there on every world, space too.
+    /// rest) is there wherever its facts say it has ground; every other system is there on every world, space too. What is the view's
+    /// (rule 12: the howl and what the eye is closed in by, heard, and the camera) hangs in no world: it is attached to the one it reads.
     /// </summary>
     public void Probe(SurfaceZone w)
     {
@@ -606,6 +608,8 @@ public sealed class Harness
             Check(system != null && attached && ready, $"{on}: {name} {(system == null ? "missing" : !attached ? "not attached to this world" : !ready ? "not ready" : "present, attached and ready")}");
         // A node system: running in the tree, and under this world.
         void Part(string name, Node n, bool ready = true) => Sys(name, n, ready && n?.CanProcess() == true, n != null && w.IsAncestorOf(n));
+        // The view's: running in the tree, and reading this world.
+        void Seen(string name, Node n, Func<SurfaceZone> reads) => Sys(name, n, n?.CanProcess() == true, n != null && reads() == w);
         // A missing system throws (ARCHITECTURE.md 8): the probe reports it as missing.
         static object Of(Func<object> read)
         {
@@ -659,8 +663,8 @@ public sealed class Harness
         Part("arms", Of(() => w.Arms) as Node);
         Part("creature bodies", w.Wildlife.Bodies);
         Part("shots", Of(() => w.Arms.Flashes) as Node);
-        Part("wind howl", g.Howl);
-        Part("exposure", g.Exposure);
-        Part("camera", g.Camera);
+        Seen("wind howl", g.Howl, () => g.Howl.World());
+        Seen("exposure", g.Exposure, () => g.Exposure.World());
+        Seen("camera", g.Camera, () => g.Drawn);
     }
 }
