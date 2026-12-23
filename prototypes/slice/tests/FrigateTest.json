@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3777.1, "craft": 45, "full": 4133.3, "liftEmpty": 2.846, "liftFull": 2.601, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3779.8, "craft": 45, "full": 4136.0, "liftEmpty": 2.844, "liftFull": 2.599, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -22,7 +22,7 @@
     {"name": "Port hold", "deck": 1, "box": [-27, -22, 2, 5, -13, -6]},
     {"name": "Airlock", "deck": 1, "box": [21, 26, 2, 4, -5, -4]},
     {"name": "Suit room", "deck": 1, "box": [21, 25, 2, 5, -11, -7]},
-    {"name": "Armoury", "deck": 1, "box": [21, 26, 2, 5, -18, -13]},
+    {"name": "Armoury", "deck": 1, "box": [21, 26, 2, 5, -22, -17]},
     {"name": "Bay gallery", "deck": 2, "box": [-20, 19, 7, 9, -7, -5]},
     {"name": "Medbay", "deck": 2, "box": [-18, -13, 7, 9, -3, 0]},
     {"name": "Core room", "deck": 2, "box": [-11, -6, 7, 9, -3, 0]},

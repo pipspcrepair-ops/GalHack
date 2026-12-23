@@ -219,7 +219,7 @@ class Dress:
         """The shapes and decorations, once the hull, its signs and its lines are there. Nothing covers a sign, a floor line, a lamp, a device or a doorway."""
         X, m = self.X, self.m; g = ship.game; told = []; self.taken = {}
         whole = lambda c: m.has(m.body, c); stood = {c for d in m.s.dev for c in X.cells(d['b'])} | {tuple(l['c']) for l in m.lamps}
-        door = {c for d in m.s.doors for c in X.cells(d['b'])}; shut = {c for d in m.s.doors if d['shut'] for c in X.cells(d['b'])}
+        door = {c for d in m.s.doors for c in X.cells(d['b'])}; shut = {c for d in m.s.doors if d['shut'] for c in X.cells(d.get('leaf', d['b']))}
         signs = {tuple(int(v) for v in np.array(c) + np.array(X.VEC[f]) * X.FLIP) for c, f in getattr(ship, 'signed', {})}; lines = {(c[0], c[1] + 1, c[2]) for c in getattr(ship, 'laid', {})}
 
         def bad(c, fit=False):

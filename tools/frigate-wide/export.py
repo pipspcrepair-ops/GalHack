@@ -101,6 +101,8 @@ class Model:
             self.sig, self.nozzle = cutaway.S, fits.J
         self.O = form.LO
         self.lamps = self._lamps()
+        self.crawl = sys.modules.get('crawl')             # the crawlways to the thrusters: plating.py cuts them last, their lamps come after the rooms'
+        if self.crawl: self.lamps += self.crawl.lamps(self.best, self.body)
         self.scene, self.decks = self._paint()
         self.dress = dress.Dress(self, sys.modules[__name__]) if dressed else None
         sys.argv = argv
@@ -401,7 +403,7 @@ class Ship:
             if t.get('function') == 'door' and i.startswith('door-plain'): have[tuple(t['size'][:2])] = i
         self.open = []
         for d in self.m.s.doors:
-            b = d['b']; along = 0 if self.through(b) else 2
+            b = d.get('leaf', d['b']); along = 0 if self.through(d['b']) else 2   # (the door block's own part of the doorway)
             w, h = (b[5] - b[4], b[3] - b[2]) if along == 0 else (b[1] - b[0], b[3] - b[2])
             deep = b[1] - b[0] if along == 0 else b[5] - b[4]
             if not d['shut']: self.open.append((d['deck'], b, d['why'])); continue
@@ -579,7 +581,7 @@ class Ship:
 
     def signs(self):
         """Each sign on the wall and the spot signs.py gives it, a face a symbol, side by side as drawn or one over another where the wall is too narrow."""
-        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d['b'])}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
+        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d.get('leaf', d['b']))}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
         along = lambda n: (-n[1], n[0])                                       # to the right of whoever reads it
         def spot(w, i, row): a = along(w['n']); return (w['c'][0] + a[0] * i, S.fy[w['deck']] + row, w['c'][1] + a[1] * i)
         def put(w, i, row, name, turn=0):
@@ -608,6 +610,14 @@ class Ship:
                 put(w, s + inn[g], low + n - 1 - g, 'arrow', int(a // 90) - 1)          # (the set's arrow points right; 0 is straight on, up)
                 for i, k in enumerate(q): put(w, s + inn[g] + 1 + i, low + n - 1 - g, k, w.get('turn', {}).get(k, 0))      # (a symbol with an arrow of its own turns to point the sign's way)
         CHOICES.append(('signs and symbols painted on the walls the drawing gives them, in black (white on a dark wall): a stencil has one colour and is a metre across; drawn in their own colours, 0.6 to 0.8 m', 'sign', len(self.signed)))
+        if m.crawl:                                                            # the radiation sign over each crawlway's hatch, on the room's side: the one side of its door that isn't the crawlway
+            for n in m.crawl.WAYS:
+                d = np.array(sorted(m.crawl.T(c) for c in m.crawl.WAYS[n]['door'])); c = tuple(int(v) for v in d[-1] + (0, 1, 0)); void = m.crawl.void[n]
+                way = next(w for w in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (d[0][0] + w[0], d[0][1], d[0][2] + w[1]) not in void and not m.has(m.body, (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) and not any(inside(q['b'], (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) for q in m.s.dev))
+                side = (way[1], way[0]); spots = [c] + [(c[0] + i * side[0], c[1] + j, c[2] + i * side[1]) for j in (-1, 0) for i in (1, -1)]      # over it, or beside it where something hangs there
+                c, face = next(((q, self.free(q, way)) for q in spots if q not in void and self.free(q, way)), (c, None))
+                if face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
+                else: gone.append(f'the radiation sign at the hatch of crawlway {n}: that wall is taken')
         if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
         for g in gone: NOTES.append('NOT BUILT, sign: ' + g)
 

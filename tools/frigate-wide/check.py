@@ -193,7 +193,7 @@ def main():
     nav = {tuple(b['box'][::2]): b['light'] for b in dev if b['light'] and tuple(b['box'][::2]) not in {tuple(l['c']) for l in m.lamps}}; row('the navigation lamps\' colours', nav == {tuple(c): f"{h[1:]}:steady:0.5:0" for c, h in s.nav}, str(len(nav)))
     shut = [take(b['type'], b['box']) for b in list(left) if b['type'].startswith('door-')]
     way = {tuple(d['b']) for d in s.doors}
-    want = {tuple(d['b']) for d in s.doors if d['shut']}; row('a door in every doorway drawn as one, none in an open way', {b['box'] for b in shut} == want and len(shut) == len(want), f'{len(shut)} doors, {len(way) - len(want)} open ways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
+    want = {tuple(d.get('leaf', d['b'])) for d in s.doors if d['shut']}; row('a door in every doorway drawn as one, none in an open way', {b['box'] for b in shut} == want and len(shut) == len(want), f'{len(shut)} doors, {len(way) - len(want)} open ways'); row('no device that isn\'t drawn', not left, str([(b['type'], b['box']) for b in left[:4]]))
 
     # 3. it holds together: a face with area on both sides, a device only by the sides it takes hold with (Building.Refusals)
     def grips(b, c, w):
@@ -333,6 +333,12 @@ def main():
         for w in m.sig.shows:
             fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
+        hatch = []                                                                                                                        # each crawlway's hatch has the radiation sign over it, or beside it
+        for n in (m.crawl.WAYS if m.crawl else ()):
+            top = max(m.crawl.T(c) for c in m.crawl.WAYS[n]['door']); ks = [k for k, v in left_.items() if v == 'radiation' and max(abs(a - b) for a, b in zip(k[0], top)) == 1]
+            if ks: left_.pop(ks[0])
+            else: hatch.append(n)
+        row('the radiation sign at every crawlway\'s hatch', not hatch, str(hatch))
         blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
         bar_ = next((l.split()[1:] for l in open(a.file, encoding='utf-8') if l.startswith('bar ')), []); has_ = {l.split()[4] for l in open(a.file, encoding='utf-8') if l.startswith('block ')}
         row('the bar it starts with has nine slots, the mining laser on one, and a block aboard for every gun and turret on it', len(bar_) == 9 and 'lasers' in bar_ and all('.' not in k or k.split('.')[1] in has_ for k in bar_), ' '.join(bar_))

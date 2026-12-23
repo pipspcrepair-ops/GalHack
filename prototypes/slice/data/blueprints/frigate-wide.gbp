@@ -19,11 +19,12 @@ paint white base=f4f1e8
 paint black base=1b1b1b
 paint slate base=2b2d42
 paint yellow base=f4a100
-paint 5b6068-cobalt_main-1-blue base=5b6068 accent=1d5fa8 stencil=cobalt_main:90
 paint 5b6068-cobalt_main-1-yellow base=5b6068 accent=f4a100 stencil=cobalt_main:90
 paint 5b6068-cobalt_main-1-orange base=5b6068 accent=e85d04 stencil=cobalt_main:90
+paint 5b6068-cobalt_main-1-blue base=5b6068 accent=1d5fa8 stencil=cobalt_main:90
 paint 747a82 base=747a82
 paint yellow-black-hazard base=f4a100 accent=1b1b1b pattern=hazard
+paint 5b6068-arrow-1-yellow base=5b6068 accent=f4a100 stencil=arrow:90
 paint 5b6068-arrow-2-blue base=5b6068 accent=1d5fa8 stencil=arrow:180
 paint 5b6068-line_corner-1-blue base=5b6068 accent=1d5fa8 stencil=line_corner:90
 paint 5b6068-line_corner-3-orange base=5b6068 accent=e85d04 stencil=line_corner:270
@@ -31,26 +32,23 @@ paint 5b6068-cobalt_main-orange base=5b6068 accent=e85d04 stencil=cobalt_main
 paint 5b6068-line_t-2-orange base=5b6068 accent=e85d04 stencil=line_t:180
 paint 5b6068-line_t-orange base=5b6068 accent=e85d04 stencil=line_t
 paint 5b6068-line_corner-2-orange base=5b6068 accent=e85d04 stencil=line_corner:180
-paint 5b6068-arrow-1-yellow base=5b6068 accent=f4a100 stencil=arrow:90
 paint 5b6068-line_corner-3-yellow base=5b6068 accent=f4a100 stencil=line_corner:270
 paint 5b6068-cobalt_main-yellow base=5b6068 accent=f4a100 stencil=cobalt_main
 paint 5b6068-line_corner-1-yellow base=5b6068 accent=f4a100 stencil=line_corner:90
 paint 5b6068-arrow-orange base=5b6068 accent=e85d04 stencil=arrow
 paint 5b6068-line_corner-3-blue base=5b6068 accent=1d5fa8 stencil=line_corner:270
 paint 5b6068-cobalt_main-blue base=5b6068 accent=1d5fa8 stencil=cobalt_main
-paint slate-cobalt_main-1-red base=2b2d42 accent=c1121f stencil=cobalt_main:90
 paint slate-cobalt_main-1-blue base=2b2d42 accent=1d5fa8 stencil=cobalt_main:90
-paint slate-arrow-3-orange base=2b2d42 accent=e85d04 stencil=arrow:270
-paint slate-cobalt_main-1-orange base=2b2d42 accent=e85d04 stencil=cobalt_main:90
+paint slate-cobalt_main-1-red base=2b2d42 accent=c1121f stencil=cobalt_main:90
 paint 5b6068-line_corner-red base=5b6068 accent=c1121f stencil=line_corner
 paint 5b6068-cobalt_main-red base=5b6068 accent=c1121f stencil=cobalt_main
 paint slate-cobalt_main-red base=2b2d42 accent=c1121f stencil=cobalt_main
 paint 747a82-cobalt_main-red base=747a82 accent=c1121f stencil=cobalt_main
-paint 747a82-line_t-1-red base=747a82 accent=c1121f stencil=line_t:90
 paint 747a82-cobalt_main-1-blue base=747a82 accent=1d5fa8 stencil=cobalt_main:90
-paint 747a82-line_corner-3-orange base=747a82 accent=e85d04 stencil=line_corner:270
-paint 747a82-cobalt_main-orange base=747a82 accent=e85d04 stencil=cobalt_main
+paint 747a82-cobalt_main-1-red base=747a82 accent=c1121f stencil=cobalt_main:90
+paint 747a82-arrow-2-orange base=747a82 accent=e85d04 stencil=arrow:180
 paint slate-cobalt_main-orange base=2b2d42 accent=e85d04 stencil=cobalt_main
+paint 747a82-cobalt_main-orange base=747a82 accent=e85d04 stencil=cobalt_main
 paint 747a82-line_corner-1-orange base=747a82 accent=e85d04 stencil=line_corner:90
 paint 747a82-line_corner-blue base=747a82 accent=1d5fa8 stencil=line_corner
 paint slate-arrow-blue base=2b2d42 accent=1d5fa8 stencil=arrow
@@ -58,11 +56,9 @@ paint slate-arrow-2-blue base=2b2d42 accent=1d5fa8 stencil=arrow:180
 paint 5b6068-cobalt_main-1-red base=5b6068 accent=c1121f stencil=cobalt_main:90
 paint slate-cobalt_main-blue base=2b2d42 accent=1d5fa8 stencil=cobalt_main
 paint 747a82-cobalt_main-blue base=747a82 accent=1d5fa8 stencil=cobalt_main
-paint 747a82-cobalt_main-1-red base=747a82 accent=c1121f stencil=cobalt_main:90
 paint 747a82-line_t-2-blue base=747a82 accent=1d5fa8 stencil=line_t:180
 paint 747a82-line_t-1-blue base=747a82 accent=1d5fa8 stencil=line_t:90
-paint 747a82-line_corner-3-red base=747a82 accent=c1121f stencil=line_corner:270
-paint 747a82-line_corner-1-red base=747a82 accent=c1121f stencil=line_corner:90
+paint 747a82-line_corner-3-orange base=747a82 accent=e85d04 stencil=line_corner:270
 paint 747a82-line_corner-3-blue base=747a82 accent=1d5fa8 stencil=line_corner:270
 paint 5b6068-arrow-1-red base=5b6068 accent=c1121f stencil=arrow:90
 paint 747a82-arrow-1-red base=747a82 accent=c1121f stencil=arrow:90
@@ -71,6 +67,8 @@ paint blue base=1d5fa8
 paint red base=c1121f
 paint orange-white-chevrons base=e85d04 accent=f4f1e8 pattern=chevrons
 paint white-hangar-black base=f4f1e8 accent=1b1b1b stencil=hangar
+paint white-arrow-black base=f4f1e8 accent=1b1b1b stencil=arrow
+paint white-storage-black base=f4f1e8 accent=1b1b1b stencil=storage
 paint orange-hangar-black base=e85d04 accent=1b1b1b stencil=hangar
 paint white-arrow-2-black base=f4f1e8 accent=1b1b1b stencil=arrow:180
 paint white-life_support-black base=f4f1e8 accent=1b1b1b stencil=life_support
@@ -80,21 +78,20 @@ paint white-lift-black base=f4f1e8 accent=1b1b1b stencil=lift
 paint white-command-black base=f4f1e8 accent=1b1b1b stencil=command
 paint white-medical-black base=f4f1e8 accent=1b1b1b stencil=medical
 paint white-teleporter-black base=f4f1e8 accent=1b1b1b stencil=teleporter
-paint white-storage-black base=f4f1e8 accent=1b1b1b stencil=storage
 paint white-fuel-black base=f4f1e8 accent=1b1b1b stencil=fuel
 paint b9b4a6 base=b9b4a6
 paint b9b4a6-storage-black base=b9b4a6 accent=1b1b1b stencil=storage
+paint white-radiation-black base=f4f1e8 accent=1b1b1b stencil=radiation
 paint white-workshop-black base=f4f1e8 accent=1b1b1b stencil=workshop
-paint white-arrow-black base=f4f1e8 accent=1b1b1b stencil=arrow
 paint white-armoury-black base=f4f1e8 accent=1b1b1b stencil=armoury
 paint white-suit-black base=f4f1e8 accent=1b1b1b stencil=suit
 paint white-arrow-3-black base=f4f1e8 accent=1b1b1b stencil=arrow:270
 paint white-airlock-black base=f4f1e8 accent=1b1b1b stencil=airlock
 paint white-exit-black base=f4f1e8 accent=1b1b1b stencil=exit
-paint white-radiation-black base=f4f1e8 accent=1b1b1b stencil=radiation
 paint white-generator-black base=f4f1e8 accent=1b1b1b stencil=generator
 paint white-high_voltage-black base=f4f1e8 accent=1b1b1b stencil=high_voltage
 paint black-yellow-chevrons base=1b1b1b accent=f4a100 pattern=chevrons
+paint b9b4a6-radiation-black base=b9b4a6 accent=1b1b1b stencil=radiation
 paint 7a4a2a base=7a4a2a
 paint 747a82-line_corner-teal base=747a82 accent=0a9396 stencil=line_corner
 paint 747a82-cobalt_main-teal base=747a82 accent=0a9396 stencil=cobalt_main
@@ -267,13 +264,11 @@ block -27 1 -33 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,slate
 block -26..-24 1 -33 hardened-plated paint=-,-,-,white-black-hazard,black,-
 block -23 1 -33 hardened-plated paint=-,-,-,white-black-hazard,-,-
 block -22..-21 1 -33 hardened-plated paint=-,-,-,slate,-,-
-block -20 1 -33 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,-
-block -19..-11 1 -33 hardened-plated paint=-,-,5b6068,slate,-,-
+block -20..-11 1 -33 hardened-plated paint=-,-,5b6068,slate,-,-
 block -10 1 -33 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
 block -9..8 1 -33 hardened-plated paint=-,-,5b6068,slate,-,-
 block 9 1 -33 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
-block 10..18 1 -33 hardened-plated paint=-,-,5b6068,slate,-,-
-block 19 1 -33 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
+block 10..19 1 -33 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20..21 1 -33 hardened-plated paint=-,-,-,slate,-,-
 block 22 1 -33 hardened-plated paint=-,-,-,white-black-hazard,-,-
 block 23..25 1 -33 hardened-plated paint=-,-,-,white-black-hazard,yellow,-
@@ -326,7 +321,7 @@ block 27 1 -30 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,slate
 block -27 1 -29 hardened-plated slope rot=-y-x paint=yellow,-,-,slate,yellow,slate
 block -23 1 -29 hardened-plated paint=-,yellow,-,white-black-hazard,-,-
 block -22..-21 1 -29 hardened-plated paint=-,-,-,slate,-,-
-block -20 1 -29 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,-
+block -20 1 -29 hardened-plated paint=-,-,5b6068,slate,-,-
 block -19 1 -29 hardened-plated paint=-,-,white,slate,-,-
 block -18..-12 1 -29 hardened-plated paint=-,-,5b6068,slate,-,-
 block -11 1 -29 hardened-plated paint=-,-,white,slate,-,-
@@ -336,7 +331,7 @@ block -8..7 1 -29 hardened-plated paint=-,-,5b6068,slate,-,-
 block 8 1 -29 hardened-plated paint=-,-,white,slate,-,-
 block 9 1 -29 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 10..18 1 -29 hardened-plated paint=-,-,white,slate,-,-
-block 19 1 -29 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
+block 19 1 -29 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20..21 1 -29 hardened-plated paint=-,-,-,slate,-,-
 block 22 1 -29 hardened-plated paint=slate,-,-,white-black-hazard,-,-
 block 26 1 -29 hardened-plated paint=-,slate,-,white-black-hazard,-,-
@@ -405,7 +400,7 @@ block 26 1 -26 hardened-plated paint=-,-,-,white-black-hazard,-,-
 block 27 1 -26 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -25 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-21 1 -25 hardened-plated paint=-,-,-,slate,-,-
-block -20 1 -25 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,-
+block -20 1 -25 hardened-plated paint=-,-,5b6068,slate,-,-
 block -19 1 -25 hardened-plated paint=-,-,white,slate,-,-
 block -18..-12 1 -25 hardened-plated paint=-,-,5b6068,slate,-,-
 block -11 1 -25 hardened-plated paint=-,-,white,slate,-,-
@@ -417,7 +412,7 @@ block 9 1 -25 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 10 1 -25 hardened-plated paint=-,-,white,slate,-,-
 block 11..17 1 -25 hardened-plated paint=-,-,5b6068,slate,-,-
 block 18 1 -25 hardened-plated paint=-,-,white,slate,-,-
-block 19 1 -25 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
+block 19 1 -25 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20..26 1 -25 hardened-plated paint=-,-,-,slate,-,-
 block 27 1 -25 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -24 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
@@ -452,12 +447,12 @@ block 10 1 -23 hardened-plated paint=-,-,white,slate,-,-
 block 11..17 1 -23 hardened-plated paint=-,-,5b6068,slate,-,-
 block 18 1 -23 hardened-plated paint=-,-,white,slate,-,-
 block 19 1 -23 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20..26 1 -23 hardened-plated paint=-,-,-,slate,-,-
-block 27 1 -23 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20..26 1 -23 combat-plated paint=-,-,-,slate,-,-
+block 27 1 -23 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -22 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -22 hardened-plated paint=-,-,747a82,slate,-,-
 block -21 1 -22 hardened-plated paint=-,-,-,slate,-,-
-block -20 1 -22 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,-
+block -20 1 -22 hardened-plated paint=-,-,5b6068,slate,-,-
 block -19 1 -22 hardened-plated paint=-,-,white,slate,-,-
 block -18..-12 1 -22 hardened-plated paint=-,-,5b6068,slate,-,-
 block -11 1 -22 hardened-plated paint=-,-,white,slate,-,-
@@ -470,8 +465,9 @@ block 10 1 -22 hardened-plated paint=-,-,white,slate,-,-
 block 11..17 1 -22 hardened-plated paint=-,-,5b6068,slate,-,-
 block 18 1 -22 hardened-plated paint=-,-,white,slate,-,-
 block 19 1 -22 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20..26 1 -22 hardened-plated paint=-,-,-,slate,-,-
-block 27 1 -22 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20 1 -22 combat-plated paint=-,-,-,slate,-,-
+block 21..26 1 -22 combat-plated paint=-,-,5b6068,slate,-,-
+block 27 1 -22 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -21 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -21 hardened-plated paint=-,-,747a82,slate,-,-
 block -21 1 -21 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -487,9 +483,10 @@ block 9 1 -21 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 10 1 -21 hardened-plated paint=-,-,white,slate,-,-
 block 11..17 1 -21 hardened-plated paint=-,-,5b6068,slate,-,-
 block 18 1 -21 hardened-plated paint=-,-,white,slate,-,-
-block 19 1 -21 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20..26 1 -21 hardened-plated paint=-,-,-,slate,-,-
-block 27 1 -21 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 19 1 -21 hardened-plated paint=-,-,5b6068,slate,-,-
+block 20 1 -21 combat-plated paint=-,-,-,slate,-,-
+block 21..26 1 -21 combat-plated paint=-,-,5b6068,slate,-,-
+block 27 1 -21 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -20 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -20 hardened-plated paint=-,-,747a82,slate,-,-
 block -21 1 -20 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -506,8 +503,9 @@ block 10 1 -20 hardened-plated paint=-,-,white,slate,-,-
 block 11..17 1 -20 hardened-plated paint=-,-,5b6068,slate,-,-
 block 18 1 -20 hardened-plated paint=-,-,white,slate,-,-
 block 19 1 -20 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20..26 1 -20 hardened-plated paint=-,-,-,slate,-,-
-block 27 1 -20 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20 1 -20 combat-plated paint=-,-,-,slate,-,-
+block 21..26 1 -20 combat-plated paint=-,-,5b6068,slate,-,-
+block 27 1 -20 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -19 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -19 hardened-plated paint=-,-,747a82,slate,-,-
 block -21 1 -19 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -519,8 +517,9 @@ block -8..7 1 -19 hardened-plated paint=-,-,5b6068,slate,-,-
 block 8 1 -19 hardened-plated paint=-,-,white,slate,-,-
 block 9 1 -19 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 10..18 1 -19 hardened-plated paint=-,-,white,slate,-,-
-block 19 1 -19 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20..26 1 -19 combat-plated paint=-,-,-,slate,-,-
+block 19 1 -19 hardened-plated paint=-,-,5b6068-arrow-1-yellow,slate,-,-
+block 20 1 -19 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
+block 21..26 1 -19 combat-plated paint=-,-,5b6068,slate,-,-
 block 27 1 -19 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -18 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -18 hardened-plated paint=-,-,747a82,slate,-,-
@@ -533,9 +532,8 @@ block -13..-11 1 -18 hardened-plated paint=-,-,5b6068,slate,-,-
 block -10 1 -18 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
 block -9..8 1 -18 hardened-plated paint=-,-,white,slate,-,-
 block 9 1 -18 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
-block 10..18 1 -18 hardened-plated paint=-,-,5b6068,slate,-,-
-block 19 1 -18 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20 1 -18 combat-plated paint=-,-,-,slate,-,-
+block 10..19 1 -18 hardened-plated paint=-,-,5b6068,slate,-,-
+block 20 1 -18 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
 block 21..26 1 -18 combat-plated paint=-,-,5b6068,slate,-,-
 block 27 1 -18 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -17 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
@@ -551,8 +549,7 @@ block -9..-7 1 -17 hardened-plated paint=-,-,5b6068,slate,-,-
 block -6 1 -17 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block -5..8 1 -17 hardened-plated paint=-,-,5b6068,slate,-,-
 block 9 1 -17 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
-block 10..18 1 -17 hardened-plated paint=-,-,5b6068,slate,-,-
-block 19 1 -17 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
+block 10..19 1 -17 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20 1 -17 combat-plated paint=-,-,-,slate,-,-
 block 21..26 1 -17 combat-plated paint=-,-,5b6068,slate,-,-
 block 27 1 -17 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
@@ -569,10 +566,8 @@ block -9..-7 1 -16 hardened-plated paint=-,-,5b6068,slate,-,-
 block -6 1 -16 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block -5..8 1 -16 hardened-plated paint=-,-,5b6068,slate,-,-
 block 9 1 -16 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
-block 10..18 1 -16 hardened-plated paint=-,-,5b6068,slate,-,-
-block 19 1 -16 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
-block 20 1 -16 combat-plated paint=-,-,-,slate,-,-
-block 21..26 1 -16 combat-plated paint=-,-,5b6068,slate,-,-
+block 10..19 1 -16 hardened-plated paint=-,-,5b6068,slate,-,-
+block 20..26 1 -16 combat-plated paint=-,-,-,slate,-,-
 block 27 1 -16 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -15 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -15 hardened-plated paint=-,-,747a82,slate,-,-
@@ -587,11 +582,9 @@ block -5..2 1 -15 hardened-plated paint=-,-,5b6068-cobalt_main-orange,slate,-,-
 block 3 1 -15 hardened-plated paint=-,-,5b6068-line_t-orange,slate,-,-
 block 4..8 1 -15 hardened-plated paint=-,-,5b6068-cobalt_main-orange,slate,-,-
 block 9 1 -15 hardened-plated paint=-,-,5b6068-line_corner-2-orange,slate,-,-
-block 10..18 1 -15 hardened-plated paint=-,-,5b6068,slate,-,-
-block 19 1 -15 hardened-plated paint=-,-,5b6068-arrow-1-yellow,slate,-,-
-block 20 1 -15 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
-block 21..26 1 -15 combat-plated paint=-,-,5b6068,slate,-,-
-block 27 1 -15 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 10..19 1 -15 hardened-plated paint=-,-,5b6068,slate,-,-
+block 20..26 1 -15 hardened-plated paint=-,-,-,slate,-,-
+block 27 1 -15 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -14 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-25 1 -14 combat-plated paint=-,-,-,slate,-,-
 block -24..-22 1 -14 combat-plated paint=-,-,slate,slate,-,-
@@ -603,9 +596,8 @@ block -10 1 -14 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
 block -9..2 1 -14 hardened-plated paint=-,-,5b6068,slate,-,-
 block 3 1 -14 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 4..19 1 -14 hardened-plated paint=-,-,5b6068,slate,-,-
-block 20 1 -14 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
-block 21..26 1 -14 combat-plated paint=-,-,5b6068,slate,-,-
-block 27 1 -14 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20..26 1 -14 hardened-plated paint=-,-,-,slate,-,-
+block 27 1 -14 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -13 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -13 combat-plated paint=-,-,5b6068,slate,-,-
 block -21 1 -13 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -616,9 +608,8 @@ block -10 1 -13 hardened-plated paint=-,-,5b6068-cobalt_main-1-yellow,slate,-,-
 block -9..2 1 -13 hardened-plated paint=-,-,5b6068,slate,-,-
 block 3 1 -13 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 4..19 1 -13 hardened-plated paint=-,-,5b6068,slate,-,-
-block 20 1 -13 combat-plated paint=-,-,-,slate,-,-
-block 21..26 1 -13 combat-plated paint=-,-,5b6068,slate,-,-
-block 27 1 -13 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20..26 1 -13 hardened-plated paint=-,-,-,slate,-,-
+block 27 1 -13 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -12 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -12 combat-plated paint=-,-,5b6068,slate,-,-
 block -21 1 -12 combat-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -631,8 +622,8 @@ block 3 1 -12 hardened-plated paint=-,-,5b6068-cobalt_main-1-orange,slate,-,-
 block 4 1 -12 hardened-plated paint=-,-,5b6068,slate,-,-
 block 5..9 1 -12 hardened-plated paint=-,-,-,slate,-,-
 block 10..19 1 -12 hardened-plated paint=-,-,5b6068,slate,-,-
-block 20..26 1 -12 combat-plated paint=-,-,-,slate,-,-
-block 27 1 -12 combat-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
+block 20..26 1 -12 hardened-plated paint=-,-,-,slate,-,-
+block 27 1 -12 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -11 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-22 1 -11 combat-plated paint=-,-,5b6068,slate,-,-
 block -21 1 -11 combat-plated paint=-,-,-,slate,-,-
@@ -674,9 +665,9 @@ block -20..-7 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
 block -6 1 -9 hardened-plated paint=-,-,5b6068-arrow-1-yellow,slate,-,-
 block -5..4 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
 block 5 1 -9 hardened-plated paint=-,-,-,slate,-,-
-block 6 1 -9 hardened-plated paint=-,-,slate-cobalt_main-1-red,slate,-,-
+block 6 1 -9 hardened-plated paint=-,-,slate,slate,-,-
 block 7 1 -9 hardened-plated paint=-,-,slate-cobalt_main-1-blue,slate,-,-
-block 8 1 -9 hardened-plated paint=-,-,slate-arrow-3-orange,slate,-,-
+block 8 1 -9 hardened-plated paint=-,-,slate-cobalt_main-1-red,slate,-,-
 block 9 1 -9 hardened-plated paint=-,-,-,slate,-,-
 block 10..19 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20 1 -9 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
@@ -693,9 +684,9 @@ block -4..-1 1 -8 combat-plated paint=-,-,-,slate,-,-
 block 0..1 1 -8 hardened-plated paint=-,-,-,slate,-,-
 block 2..3 1 -8 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
 block 4..5 1 -8 hardened-plated paint=-,-,-,slate,-,-
-block 6 1 -8 hardened-plated paint=-,-,slate-cobalt_main-1-red,slate,-,-
+block 6 1 -8 hardened-plated paint=-,-,slate,slate,-,-
 block 7 1 -8 hardened-plated paint=-,-,slate-cobalt_main-1-blue,slate,-,-
-block 8 1 -8 hardened-plated paint=-,-,slate-cobalt_main-1-orange,slate,-,-
+block 8 1 -8 hardened-plated paint=-,-,slate-cobalt_main-1-red,slate,-,-
 block 9..13 1 -8 hardened-plated paint=-,-,-,slate,-,-
 block 14..15 1 -8 hardened-plated paint=-,-,yellow-black-hazard,slate,-,-
 block 16..20 1 -8 hardened-plated paint=-,-,-,slate,-,-
@@ -712,11 +703,10 @@ block -11..-4 1 -7 combat-plated paint=-,-,5b6068,slate,-,-
 block -3 1 -7 combat-plated paint=-,-,5b6068-line_corner-red,slate,-,-
 block -2 1 -7 combat-plated paint=-,-,5b6068-cobalt_main-red,slate,-,-
 block -1 1 -7 combat-plated paint=-,-,slate-cobalt_main-red,slate,-,-
-block 0..5 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-red,slate,-,-
-block 6 1 -7 hardened-plated paint=-,-,747a82-line_t-1-red,slate,-,-
+block 0..6 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-red,slate,-,-
 block 7 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-1-blue,slate,-,-
-block 8 1 -7 hardened-plated paint=-,-,747a82-line_corner-3-orange,slate,-,-
-block 9 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-orange,slate,-,-
+block 8 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-1-red,slate,-,-
+block 9 1 -7 hardened-plated paint=-,-,747a82-arrow-2-orange,slate,-,-
 block 10 1 -7 hardened-plated paint=-,-,slate-cobalt_main-orange,slate,-,-
 block 11..16 1 -7 hardened-plated paint=-,-,747a82-cobalt_main-orange,slate,-,-
 block 17 1 -7 hardened-plated paint=-,-,747a82-line_corner-1-orange,slate,-,-
@@ -736,8 +726,7 @@ block -11..-4 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,-
 block -3 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,-
 block -2 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,-
 block -1 1 -6 combat-plated paint=-,-,slate-cobalt_main-blue,slate,-,-
-block 0..5 1 -6 hardened-plated paint=-,-,747a82-cobalt_main-blue,slate,-,-
-block 6 1 -6 hardened-plated paint=-,-,747a82-cobalt_main-1-red,slate,-,-
+block 0..6 1 -6 hardened-plated paint=-,-,747a82-cobalt_main-blue,slate,-,-
 block 7 1 -6 hardened-plated paint=-,-,747a82-line_t-2-blue,slate,-,-
 block 8..9 1 -6 hardened-plated paint=-,-,747a82-cobalt_main-blue,slate,-,-
 block 10 1 -6 hardened-plated paint=-,-,slate-cobalt_main-blue,slate,-,-
@@ -754,10 +743,9 @@ block -11..-4 1 -5 combat-plated paint=-,-,5b6068,slate,-,-
 block -3 1 -5 combat-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,-
 block -2 1 -5 combat-plated paint=-,-,5b6068,slate,-,-
 block -1 1 -5 combat-plated paint=-,-,-,slate,-,-
-block 0..5 1 -5 hardened-plated paint=-,-,747a82,slate,-,-
-block 6 1 -5 hardened-plated paint=-,-,747a82-line_corner-3-red,slate,-,-
-block 7 1 -5 hardened-plated paint=-,-,747a82-cobalt_main-red,slate,-,-
-block 8 1 -5 hardened-plated paint=-,-,747a82-line_corner-1-red,slate,-,-
+block 0..6 1 -5 hardened-plated paint=-,-,747a82,slate,-,-
+block 7 1 -5 hardened-plated paint=-,-,-,slate,-,-
+block 8 1 -5 hardened-plated paint=-,-,747a82-cobalt_main-1-red,slate,-,-
 block 9 1 -5 hardened-plated paint=-,-,747a82,slate,-,-
 block 10 1 -5 hardened-plated paint=-,-,-,slate,-,-
 block 11..16 1 -5 hardened-plated paint=-,-,747a82,slate,-,-
@@ -777,7 +765,7 @@ block -2 1 -4 combat-plated paint=-,-,5b6068,slate,-,-
 block -1 1 -4 combat-plated paint=-,-,-,slate,-,-
 block 0..1 1 -4 combat-plated paint=-,-,slate,slate,-,-
 block 2..6 1 -4 combat-plated paint=-,-,-,slate,-,-
-block 7 1 -4 hardened-plated paint=-,-,slate,slate,-,-
+block 7 1 -4 hardened-plated paint=-,-,-,slate,-,-
 block 8 1 -4 hardened-plated paint=-,-,slate-cobalt_main-1-red,slate,-,-
 block 9 1 -4 hardened-plated paint=-,-,slate,slate,-,-
 block 10 1 -4 hardened-plated paint=-,-,-,slate,-,-
@@ -801,7 +789,7 @@ block -2 1 -3 combat-plated paint=-,-,5b6068,slate,-,-
 block -1 1 -3 combat-plated paint=-,-,-,slate,-,-
 block 0..5 1 -3 combat-plated paint=-,-,5b6068,slate,-,-
 block 6 1 -3 combat-plated paint=-,-,-,slate,-,-
-block 7 1 -3 hardened-plated paint=-,-,747a82,slate,-,-
+block 7 1 -3 hardened-plated paint=-,-,-,slate,-,-
 block 8 1 -3 hardened-plated paint=-,-,747a82-cobalt_main-1-red,slate,-,-
 block 9 1 -3 hardened-plated paint=-,-,747a82,slate,-,-
 block 10..17 1 -3 hardened-plated paint=-,-,-,slate,-,-
@@ -1150,7 +1138,7 @@ block 27 2 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 2 -31 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,slate
 block -27 2 -31 hardened-plated paint=black,-,-,-,-,-
 block -23 2 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 2 -31 base-block
+block -22 2 -31 ladder rot=+y-x
 block -21 2 -31 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -31 hardened-plated paint=-,orange,-,-,-,-
 block 21 2 -31 hardened-plated paint=-,-,black,-,-,-
@@ -1160,7 +1148,6 @@ block 27 2 -31 hardened-plated paint=black,-,-,-,-,-
 block -28 2 -30 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,slate
 block -27 2 -30 hardened-plated paint=black,-,-,-,-,-
 block -23 2 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 2 -30 base-block
 block -21 2 -30 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -30 hardened-plated paint=-,orange,-,-,-,-
 block 21 2 -30 hardened-plated paint=-,-,yellow,-,-,-
@@ -1170,7 +1157,6 @@ block 27 2 -30 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -29 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,slate
 block -27 2 -29 hardened-plated paint=yellow,-,-,-,-,-
 block -23 2 -29 hardened-plated paint=-,yellow,-,-,-,-
-block -22 2 -29 base-block
 block -21 2 -29 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -29 hardened-plated paint=-,orange,-,-,-,-
 block 21 2 -29 hardened-plated
@@ -1180,20 +1166,16 @@ block 27 2 -29 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -28 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,slate
 block -27 2 -28 hardened-plated paint=yellow,-,-,-,-,-
 block -23 2 -28 hardened-plated paint=-,yellow,-,-,-,-
-block -22 2 -28 base-block
 block -21 2 -28 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -28 iron-plated paint=-,orange,-,-,-,-
-block 21 2 -28 base-block
 block 22 2 -28 hardened-plated paint=slate,-,-,-,-,-
 block 26 2 -28 hardened-plated paint=-,slate,-,-,-,-
 block 27 2 -28 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -27 hardened-plated slope rot=-y-x paint=-,-,-,slate,-,slate
 block -27 2 -27 hardened-plated paint=black,-,-,-,-,-
 block -23 2 -27 hardened-plated paint=-,black,-,-,-,-
-block -22 2 -27 base-block
 block -21 2 -27 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -27 iron-plated paint=-,orange,-,-,-,-
-block 21 2 -27 base-block
 block 22 2 -27 hardened-plated paint=slate,-,-,-,-,-
 block 26 2 -27 hardened-plated paint=-,slate,-,-,-,-
 block 27 2 -27 hardened-plated paint=slate,-,-,-,-,-
@@ -1201,95 +1183,98 @@ block -28 2 -26 hardened-plated paint=-,slate,-,-,-,yellow
 block -27 2 -26 hardened-plated
 block -26..-24 2 -26 hardened-plated paint=-,-,-,-,-,yellow
 block -23 2 -26 hardened-plated
-block -22 2 -26 base-block
 block -21 2 -26 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -26 iron-plated paint=-,orange,-,-,-,-
-block 21 2 -26 base-block
 block 22 2 -26 hardened-plated
 block 23..25 2 -26 hardened-plated paint=-,-,-,-,-,yellow
 block 26 2 -26 hardened-plated
 block 27 2 -26 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -25 hardened-plated paint=-,slate,-,-,-,-
-block -27..-22 2 -25 base-block
+block -27..-24 2 -25 base-block
+block -23 2 -25 iron-plated
 block -21 2 -25 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -25 iron-plated paint=-,orange,-,-,-,-
-block 21 2 -25 base-block
-block 22..23 2 -25 hardened-plated
+block 22 2 -25 ladder rot=+y-x
+block 23 2 -25 hardened-plated
 block 24..26 2 -25 base-block
 block 27 2 -25 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -24 hardened-plated paint=-,slate,-,-,-,-
-block -27..-22 2 -24 base-block
+block -27..-24 2 -24 base-block
+block -23 2 -24 iron-plated
 block -21 2 -24 iron-plated paint=orange,-,-,-,-,-
 block 20 2 -24 iron-plated paint=-,orange,-,-,-,-
-block 21..26 2 -24 base-block
+block 22 2 -24 iron-plated
+block 23..26 2 -24 base-block
 block 27 2 -24 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -23 hardened-plated paint=-,slate,-,-,-,-
-block -27..-22 2 -23 iron-plated paint=-,-,-,-,blue,-
+block -27..-23 2 -23 iron-plated paint=-,-,-,-,blue,-
+block -22 2 -23 door-plain-1x2x1
 block -21 2 -23 iron-plated paint=orange,-,-,-,-,-
-block 20 2 -23 iron-plated paint=-,orange,-,-,-,-
-block 21..26 2 -23 base-block
-block 27 2 -23 hardened-plated paint=slate,-,-,-,-,-
+block 20 2 -23 combat-plated paint=-,orange,-,-,-,-
+block 21 2 -23 door-plain-1x2x1
+block 22..26 2 -23 combat-plated paint=-,-,-,-,yellow,-
+block 27 2 -23 combat-plated paint=slate,-,-,-,-,-
 block -28 2 -22 hardened-plated paint=blue,slate,-,-,-,-
 block -27 2 -22 factory rot=+y+x
 block -24 2 -22 counter-2x1x1 rot=+y+z
-block -22 2 -22 counter-2x1x1 rot=+y+z
+block -23 2 -22 counter-1x1x1 rot=+y+z
 block -21 2 -22 iron-plated paint=orange,blue,-,-,orange,-
-block 20 2 -22 iron-plated paint=-,orange,-,-,-,-
-block 21..26 2 -22 base-block
-block 27 2 -22 hardened-plated paint=slate,-,-,-,-,-
+block 20 2 -22 combat-plated paint=yellow,orange,-,-,-,-
+block 23 2 -22 counter-2x1x1 rot=+y+z
+block 24 2 -22 shelf rot=+y+z
+block 25 2 -22 container-t2
+block 27 2 -22 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -21 hardened-plated paint=blue,slate,-,-,-,-
 block -21 2 -21 door-plain-5x5x1 rot=+y+x
-block 20 2 -21 iron-plated paint=-,orange,-,-,-,-
-block 21..26 2 -21 base-block
-block 27 2 -21 hardened-plated paint=slate,-,-,-,-,-
+block 20 2 -21 combat-plated paint=yellow,orange,-,-,-,-
+block 27 2 -21 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -20 hardened-plated paint=blue,slate,-,-,-,-
 block -26 2 -20 decon rot=+y+x
-block 20 2 -20 iron-plated paint=-,orange,-,-,-,-
-block 21..26 2 -20 base-block
-block 27 2 -20 hardened-plated paint=slate,-,-,-,-,-
+block 20 2 -20 combat-plated paint=yellow,orange,-,-,orange,-
+block 27 2 -20 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -19 hardened-plated paint=blue,slate,-,-,-,-
-block 20 2 -19 combat-plated paint=-,orange,-,-,-,-
-block 21..26 2 -19 combat-plated paint=-,-,-,-,yellow,-
-block 27 2 -19 combat-plated paint=slate,-,-,-,-,-
+block 20 2 -19 door-plain-2x2x1 rot=+y+x
+block 25 2 -19 container-t2
+block 27 2 -19 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -18 hardened-plated paint=blue,slate,-,-,-,-
-block 20 2 -18 combat-plated paint=yellow,orange,-,-,-,-
-block 23 2 -18 counter-2x1x1 rot=+y+z
-block 24 2 -18 shelf rot=+y+z
-block 25 2 -18 container-t2
 block 27 2 -18 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -17 hardened-plated paint=blue,slate,-,-,-,-
 block -25 2 -17 fabricator-t2 rot=+y+x
-block 20 2 -17 combat-plated paint=yellow,orange,-,-,-,-
+block 20 2 -17 combat-plated paint=yellow,orange,-,-,-,orange
 block 27 2 -17 combat-plated paint=slate,yellow,-,-,-,-
 block -28 2 -16 hardened-plated paint=blue,slate,-,-,-,-
 block -21 2 -16 iron-plated paint=orange,blue,-,-,-,orange
 block -20 2 -16 base-block quarter-post rot=+y+x paint=slate
-block 20 2 -16 combat-plated paint=yellow,orange,-,-,orange,-
-block 27 2 -16 combat-plated paint=slate,yellow,-,-,-,-
+block 20 2 -16 combat-plated paint=-,orange,-,-,-,-
+block 21..26 2 -16 combat-plated paint=-,-,-,-,-,yellow
+block 27 2 -16 combat-plated paint=slate,-,-,-,-,-
 block -28 2 -15 hardened-plated paint=blue,slate,-,-,-,-
 block -21 2 -15 iron-plated paint=orange,blue,-,-,-,-
-block 20 2 -15 door-plain-2x2x1 rot=+y+x
-block 25 2 -15 container-t2
-block 27 2 -15 combat-plated paint=slate,yellow,-,-,-,-
+block 20 2 -15 iron-plated paint=-,orange,-,-,-,-
+block 21..26 2 -15 base-block
+block 27 2 -15 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -14 combat-plated paint=-,slate,-,-,-,-
 block -27..-26 2 -14 combat-plated paint=-,-,-,-,yellow,blue
 block -25 2 -14 combat-plated paint=orange,-,-,-,yellow,blue
 block -21 2 -14 combat-plated paint=orange,orange,-,-,orange,-
-block 27 2 -14 combat-plated paint=slate,yellow,-,-,-,-
+block 20 2 -14 iron-plated paint=-,orange,-,-,-,-
+block 21..26 2 -14 base-block
+block 27 2 -14 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -13 combat-plated paint=yellow,slate,-,-,-,-
 block -27 2 -13 container-t3
 block -21 2 -13 door-plain-2x2x1 rot=+y+x
 block 19 2 -13 base-block quarter-post rot=+y+z paint=slate
-block 20 2 -13 combat-plated paint=yellow,orange,-,-,-,orange
-block 27 2 -13 combat-plated paint=slate,yellow,-,-,-,-
+block 20 2 -13 iron-plated paint=-,orange,-,-,-,-
+block 21..26 2 -13 base-block
+block 27 2 -13 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -12 combat-plated paint=yellow,slate,-,-,-,-
 block 5 2 -12 iron-plated paint=-,orange,-,-,orange,orange
 block 6..8 2 -12 iron-plated paint=-,-,-,-,yellow,orange
 block 9 2 -12 iron-plated paint=orange,-,-,-,-,orange
-block 20 2 -12 combat-plated paint=-,orange,-,-,-,-
-block 21..25 2 -12 combat-plated paint=-,-,-,-,blue,yellow
-block 26 2 -12 combat-plated paint=-,-,-,-,-,yellow
-block 27 2 -12 combat-plated paint=slate,-,-,-,-,-
+block 20 2 -12 iron-plated paint=-,orange,-,-,-,-
+block 21..25 2 -12 iron-plated paint=-,-,-,-,blue,-
+block 26 2 -12 iron-plated
+block 27 2 -12 hardened-plated paint=slate,-,-,-,-,-
 block -28 2 -11 combat-plated paint=yellow,slate,-,-,-,-
 block -21 2 -11 combat-plated paint=orange,yellow,-,-,-,orange
 block 5 2 -11 door-plain-2x2x1 rot=+y+x
@@ -1340,6 +1325,7 @@ block 1 2 -8 iron-plated paint=orange,-,-,-,orange,orange
 block 2 2 -8 door-plain-2x2x1
 block 4 2 -8 iron-plated paint=-,orange,-,-,orange,orange
 block 5 2 -8 iron-plated paint=orange,-,-,-,orange,-
+block 6 2 -8 door-plain-3x3x1
 block 9 2 -8 iron-plated paint=-,orange,-,-,orange,-
 block 10..12 2 -8 iron-plated paint=-,-,-,-,orange,orange
 block 13 2 -8 iron-plated paint=orange,-,-,-,orange,orange
@@ -1369,26 +1355,33 @@ block 21..25 2 -6 iron-plated paint=-,-,-,-,orange,blue
 block 26 2 -6 iron-plated paint=-,-,-,-,orange,-
 block 27 2 -6 hardened-plated paint=white-black-hazard,-,-,-,orange,-
 block -28 2 -5 combat-plated paint=-,slate,-,-,-,-
-block -27..-22 2 -5 combat-plated paint=-,-,-,-,-,yellow
+block -27..-23 2 -5 combat-plated paint=-,-,-,-,-,yellow
+block -22 2 -5 door-plain-1x2x1
 block -21 2 -5 combat-plated
 block -20 2 -5 base-block
 block -19 2 -5 iron-plated paint=blue,-,-,-,-,-
 block -18 2 -5 life-support-t3
 block -12 2 -5 combat-plated paint=yellow,blue,-,-,-,orange
 block -1 2 -5 combat-plated paint=orange,yellow,-,-,-,orange
+block 7 2 -5 iron-plated paint=orange,orange,-,-,-,orange
 block 10 2 -5 iron-plated paint=orange,orange,-,-,-,orange
 block 12 2 -5 teleporter rot=+y+x
 block 20 2 -5 door-plain-2x2x1 rot=+y+x
 block 27 2 -5 door-plain-2x2x1 rot=+y+x
 block -28 2 -4 hardened-plated paint=-,slate,-,-,-,-
-block -27..-20 2 -4 base-block
+block -27..-25 2 -4 base-block
+block -24 2 -4 iron-plated
+block -23 2 -4 ladder rot=+y+x
+block -21 2 -4 iron-plated
+block -20 2 -4 base-block
 block -19 2 -4 iron-plated paint=blue,-,-,-,-,-
 block -14 2 -4 life-support-t2
 block -12 2 -4 combat-plated paint=yellow,blue,-,-,-,-
 block -1 2 -4 combat-plated paint=orange,yellow,-,-,-,-
 block 2 2 -4 combat-plated paint=-,orange,-,-,yellow,orange
 block 3..5 2 -4 combat-plated paint=-,-,-,-,yellow,orange
-block 6 2 -4 combat-plated paint=orange,-,-,-,-,orange
+block 6 2 -4 combat-plated paint=-,-,-,-,-,orange
+block 7 2 -4 iron-plated paint=orange,-,-,-,-,-
 block 10 2 -4 iron-plated paint=orange,orange,-,-,-,-
 block 14..16 2 -4 bench
 block 17 2 -4 counter-2x1x1
@@ -1396,70 +1389,91 @@ block -28 2 -3 hardened-plated paint=-,slate,-,-,-,-
 block -27 2 -3 hardened-plated
 block -26..-24 2 -3 hardened-plated paint=-,-,-,-,yellow,-
 block -23 2 -3 hardened-plated
-block -22..-21 2 -3 base-block
+block -21 2 -3 iron-plated
 block -20 2 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 2 -3 iron-plated paint=blue,-,-,-,-,-
 block -12 2 -3 combat-plated paint=yellow,blue,-,-,-,-
 block -11 2 -3 container-t3
 block -8 2 -3 container-t3
 block -1 2 -3 combat-plated paint=yellow,yellow,-,-,-,-
-block 6 2 -3 combat-plated paint=orange,yellow,-,-,-,-
+block 6 2 -3 combat-plated paint=-,yellow,-,-,-,-
+block 7 2 -3 iron-plated paint=orange,-,-,-,orange,-
 block 10 2 -3 iron-plated paint=-,orange,-,-,-,-
-block 11..17 2 -3 iron-plated paint=-,-,-,-,-,orange
+block 11..12 2 -3 iron-plated paint=-,-,-,-,-,orange
+block 13 2 -3 door-plain-1x2x1
+block 14..17 2 -3 iron-plated paint=-,-,-,-,-,orange
 block 18..19 2 -3 hardened-plated paint=-,-,-,-,slate,orange
-block 20..26 2 -3 iron-plated paint=-,-,-,-,-,orange
+block 20 2 -3 iron-plated paint=-,-,-,-,-,orange
+block 21 2 -3 door-plain-1x2x1
+block 22..26 2 -3 iron-plated paint=-,-,-,-,-,orange
 block 27 2 -3 hardened-plated paint=white-black-hazard,-,-,-,-,orange
 block -28 2 -2 hardened-plated paint=-,slate,-,-,-,-
 block -27 2 -2 hardened-plated paint=slate,-,-,-,-,-
 block -23 2 -2 hardened-plated paint=-,slate,-,-,-,-
-block -22 2 -2 base-block
 block -21 2 -2 hardened-plated paint=slate,-,-,-,-,-
 block -19 2 -2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 2 -2 iron-plated paint=-,-,-,-,-,blue
+block -18..-16 2 -2 iron-plated paint=-,-,-,-,-,blue
+block -15 2 -2 door-plain-1x2x1
+block -14..-13 2 -2 iron-plated paint=-,-,-,-,-,blue
 block -12 2 -2 combat-plated paint=yellow,-,-,-,-,-
 block -1 2 -2 combat-plated paint=yellow,yellow,-,-,-,-
 block 6 2 -2 combat-plated paint=orange,yellow,-,-,-,-
 block 10 2 -2 iron-plated paint=-,orange,-,-,-,-
-block 11..16 2 -2 base-block
+block 11 2 -2 base-block
+block 12 2 -2 iron-plated
+block 14 2 -2 iron-plated
+block 15..16 2 -2 base-block
 block 17 2 -2 hardened-plated paint=slate,-,-,-,-,-
 block 20 2 -2 hardened-plated paint=-,slate,-,-,-,-
-block 21..26 2 -2 base-block
+block 22 2 -2 iron-plated
+block 23..26 2 -2 base-block
 block 27 2 -2 hardened-plated paint=slate,-,-,-,-,-
 block -29 2 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28 2 -1 base-block
 block -27 2 -1 hardened-plated paint=black,-,-,-,-,-
 block -23 2 -1 hardened-plated paint=-,black,-,-,-,-
-block -22 2 -1 base-block
 block -21 2 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 2 -1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 2 -1 base-block
+block -18 2 -1 base-block
+block -17 2 -1 iron-plated
+block -14 2 -1 iron-plated
+block -13 2 -1 base-block
 block -12 2 -1 combat-plated paint=yellow,-,-,-,-,-
 block -1 2 -1 combat-plated paint=yellow,yellow,-,-,-,-
 block 2 2 -1 container-t3 rot=+y-x
 block 6 2 -1 combat-plated paint=orange,yellow,-,-,-,-
 block 10 2 -1 iron-plated paint=-,orange,-,-,-,-
-block 11..16 2 -1 base-block
+block 11 2 -1 base-block
+block 12 2 -1 iron-plated
+block 15 2 -1 iron-plated
+block 16 2 -1 base-block
 block 17 2 -1 hardened-plated paint=slate,-,-,-,-,-
 block 20 2 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 2 -1 base-block
+block 22 2 -1 ladder rot=+y-x
+block 23 2 -1 iron-plated
+block 24..27 2 -1 base-block
 block 28 2 -1 hardened-plated hip-45 rot=+x-y paint=-,-,yellow,slate,yellow,yellow
 block -30 2 0 hardened-plated hip-45 rot=-x-z paint=-,-,black,slate,black,black
 block -29..-28 2 0 base-block
 block -27 2 0 hardened-plated paint=black,-,-,-,-,-
 block -23 2 0 hardened-plated paint=-,black,-,-,-,-
-block -22 2 0 base-block
 block -21 2 0 hardened-plated paint=black,-,-,-,-,-
 block -19 2 0 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 2 0 base-block
+block -18 2 0 base-block
+block -17 2 0 iron-plated
+block -15 2 0 iron-plated
+block -14..-13 2 0 base-block
 block -12 2 0 combat-plated paint=yellow,-,-,-,-,-
 block -1 2 0 combat-plated paint=-,yellow,-,-,-,-
 block 0..5 2 0 combat-plated paint=-,-,-,-,-,yellow
 block 6 2 0 combat-plated paint=orange,-,-,-,-,-
 block 10 2 0 iron-plated paint=-,orange,-,-,-,-
-block 11..16 2 0 base-block
+block 11..12 2 0 base-block
+block 13 2 0 iron-plated
+block 15 2 0 iron-plated
+block 16 2 0 base-block
 block 17 2 0 hardened-plated paint=slate,-,-,-,-,-
 block 20 2 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21 2 0 base-block
 block 22 2 0 hardened-plated
 block 23..25 2 0 hardened-plated paint=-,-,-,-,yellow,-
 block 26 2 0 hardened-plated
@@ -1469,10 +1483,10 @@ block -30 2 1 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -29..-28 2 1 base-block
 block -27 2 1 hardened-plated paint=yellow,-,-,-,-,-
 block -23 2 1 hardened-plated paint=-,yellow,-,-,-,-
-block -22 2 1 base-block
 block -21 2 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 2 1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 2 1 base-block
+block -18 2 1 base-block
+block -17 2 1 iron-plated
 block -15 2 1 combat-plated
 block -14..-12 2 1 combat-plated paint=-,-,-,-,red,-
 block -11..-6 2 1 combat-plated paint=-,-,-,-,red,yellow
@@ -1486,10 +1500,10 @@ block 7 2 1 door-plain-2x2x1
 block 9 2 1 iron-plated paint=-,orange,-,-,red,orange
 block 10..12 2 1 iron-plated paint=-,-,-,-,red,-
 block 13 2 1 iron-plated
-block 14..16 2 1 base-block
+block 15 2 1 iron-plated
+block 16 2 1 base-block
 block 17 2 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 2 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21 2 1 base-block
 block 22 2 1 hardened-plated paint=yellow,-,-,-,-,-
 block 26 2 1 hardened-plated paint=-,yellow,-,-,-,-
 block 27 2 1 base-block
@@ -1498,17 +1512,16 @@ block -30 2 2 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -29..-28 2 2 base-block
 block -27 2 2 hardened-plated paint=yellow,-,-,-,-,-
 block -23 2 2 hardened-plated paint=-,yellow,-,-,-,-
-block -22 2 2 base-block
 block -21 2 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 2 2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 2 2 base-block
+block -18 2 2 base-block
+block -17 2 2 iron-plated
 block -15 2 2 combat-plated paint=red,-,-,-,-,-
 block -1 2 2 combat-plated paint=red,red,-,-,-,-
 block 13 2 2 hardened-plated paint=-,red,-,-,-,-
 block 14..16 2 2 hardened-plated paint=-,-,-,-,slate,-
 block 17 2 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 2 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21 2 2 base-block
 block 22 2 2 hardened-plated paint=yellow,-,-,-,-,-
 block 26 2 2 hardened-plated paint=-,yellow,-,-,-,-
 block 27 2 2 base-block
@@ -1517,17 +1530,16 @@ block -30 2 3 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29..-28 2 3 base-block
 block -27 2 3 hardened-plated paint=black,-,-,-,-,-
 block -23 2 3 hardened-plated paint=-,black,-,-,-,-
-block -22 2 3 base-block
 block -21 2 3 hardened-plated paint=black,-,-,-,-,-
 block -19 2 3 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 2 3 base-block
+block -18 2 3 base-block
+block -17 2 3 iron-plated
 block -15 2 3 combat-plated paint=red,-,-,-,-,-
 block -1 2 3 combat-plated paint=red,red,-,-,-,-
 block 0 2 3 capacitor-t2
 block 13 2 3 hardened-plated paint=slate,red,-,-,-,-
 block 17 2 3 hardened-plated paint=slate,slate,-,-,-,-
 block 20 2 3 hardened-plated paint=-,black,-,-,-,-
-block 21 2 3 base-block
 block 22 2 3 hardened-plated paint=black,-,-,-,-,-
 block 26 2 3 hardened-plated paint=-,black,-,-,-,-
 block 27 2 3 base-block
@@ -1536,17 +1548,18 @@ block -30 2 4 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 2 4 base-block
 block -28..-27 2 4 hardened-plated
 block -26..-24 2 4 hardened-plated paint=-,-,-,-,-,black
-block -23..-22 2 4 hardened-plated
+block -23 2 4 hardened-plated
 block -21 2 4 hardened-plated paint=black,-,-,-,-,-
 block -19 2 4 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 2 4 base-block
+block -18 2 4 base-block
+block -17 2 4 iron-plated
 block -15 2 4 combat-plated paint=red,-,-,-,-,-
 block -4 2 4 capacitor-t2
 block -1 2 4 combat-plated paint=red,red,-,-,-,-
 block 13 2 4 hardened-plated paint=slate,red,-,-,-,-
 block 17 2 4 hardened-plated paint=slate,slate,-,-,-,-
 block 20 2 4 hardened-plated paint=-,black,-,-,-,-
-block 21..22 2 4 hardened-plated
+block 22 2 4 hardened-plated
 block 23..25 2 4 hardened-plated paint=-,-,-,-,-,black
 block 26..27 2 4 hardened-plated
 block 28 2 4 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
@@ -1554,7 +1567,6 @@ block -30 2 5 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 2 5 base-block
 block -28 2 5 hardened-plated
 block -27..-23 2 5 hardened-plated paint=-,-,black,-,-,-
-block -22 2 5 hardened-plated
 block -21 2 5 hardened-plated paint=black,-,-,-,-,-
 block -19 2 5 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 2 5 hardened-plated paint=-,-,-,-,slate,-
@@ -1564,7 +1576,6 @@ block 4 2 5 warp-drive-t2
 block 13 2 5 hardened-plated paint=slate,red,-,-,-,-
 block 17 2 5 hardened-plated paint=slate,slate,-,-,-,-
 block 20 2 5 hardened-plated paint=-,black,-,-,-,-
-block 21 2 5 hardened-plated
 block 22..26 2 5 hardened-plated paint=-,-,black,-,-,-
 block 27 2 5 hardened-plated
 block 28 2 5 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
@@ -1572,7 +1583,6 @@ block -30 2 6 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 2 6 base-block
 block -28 2 6 hardened-plated
 block -27..-23 2 6 hardened-plated paint=-,-,black,-,-,-
-block -22 2 6 hardened-plated
 block -21 2 6 hardened-plated paint=black,-,-,-,-,-
 block -19 2 6 hardened-plated paint=slate,slate,-,-,-,-
 block -15 2 6 combat-plated paint=red,slate,-,-,-,-
@@ -1583,7 +1593,6 @@ block 12 2 6 capacitor-t4 rot=+y+z
 block 13 2 6 hardened-plated paint=slate,red,-,-,-,-
 block 17 2 6 hardened-plated paint=slate,slate,-,-,-,-
 block 20 2 6 hardened-plated paint=-,black,-,-,-,-
-block 21 2 6 hardened-plated
 block 22..26 2 6 hardened-plated paint=-,-,black,-,-,-
 block 27 2 6 hardened-plated
 block 28 2 6 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
@@ -1803,24 +1812,20 @@ block 26 3 -32 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -31 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -31 hardened-plated paint=black,-,-,-,-,-
-block -23 3 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 3 -31 base-block
+block -22 3 -31 ladder rot=+y-x
 block -21 3 -31 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -31 hardened-plated paint=black,orange-white-chevrons,-,-,-,-
 block 26 3 -31 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -31 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -30 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -30 hardened-plated paint=black,-,-,-,-,-
-block -23 3 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 3 -30 base-block
 block -21 3 -30 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -30 hardened-plated paint=black,orange-white-chevrons,-,-,-,-
 block 26 3 -30 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -30 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -29 hardened-plated paint=-,yellow,-,-,-,-
 block -27 3 -29 hardened-plated paint=yellow,-,-,-,-,-
-block -23 3 -29 hardened-plated paint=-,yellow,-,-,-,-
-block -22 3 -29 base-block
+block -22 3 -29 light b rot=+y-x
 block -21 3 -29 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -29 hardened-plated paint=-,orange-white-chevrons,-,-,-,-
 block 21 3 -29 hardened-plated paint=-,-,-,-,-,slate
@@ -1829,112 +1834,107 @@ block 26 3 -29 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -29 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -28 hardened-plated paint=-,yellow,-,-,-,-
 block -27 3 -28 hardened-plated paint=yellow,-,-,-,-,-
-block -23 3 -28 hardened-plated paint=-,yellow,-,-,-,-
-block -22 3 -28 base-block
+block -22 3 -28 light b rot=+y-x
 block -21 3 -28 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -28 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21 3 -28 base-block
-block 22 3 -28 hardened-plated paint=black,-,-,-,-,-
+block 21 3 -28 light b rot=+y+z
 block 26 3 -28 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -28 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -27 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -27 hardened-plated paint=black,-,-,-,-,-
-block -23 3 -27 hardened-plated paint=-,black,-,-,-,-
-block -22 3 -27 base-block
 block -21 3 -27 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -27 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21 3 -27 base-block
-block 22 3 -27 hardened-plated paint=black,-,-,-,-,-
 block 26 3 -27 hardened-plated paint=-,black,-,-,-,-
 block 27 3 -27 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -26 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -26 hardened-plated
 block -26..-24 3 -26 hardened-plated paint=-,-,-,-,-,yellow
 block -23 3 -26 hardened-plated
-block -22 3 -26 base-block
 block -21 3 -26 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -26 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21 3 -26 base-block
 block 22 3 -26 hardened-plated
 block 23..25 3 -26 hardened-plated paint=-,-,-,-,-,yellow
 block 26 3 -26 hardened-plated
 block 27 3 -26 hardened-plated paint=black,-,-,-,-,-
 block -29 3 -25 hardened-plated hip-45 rot=-x-z paint=-,-,black,slate,black,black
-block -28..-22 3 -25 base-block
+block -28..-24 3 -25 base-block
+block -23 3 -25 iron-plated
 block -21 3 -25 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -25 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21 3 -25 base-block
-block 22..23 3 -25 hardened-plated
+block 22 3 -25 ladder rot=+y-x
+block 23 3 -25 hardened-plated
 block 24..26 3 -25 base-block
 block 27 3 -25 hardened-plated paint=black,-,-,-,-,-
 block -29 3 -24 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
-block -28..-22 3 -24 base-block
+block -28..-24 3 -24 base-block
+block -23 3 -24 iron-plated
 block -21 3 -24 iron-plated paint=orange-white-chevrons,-,-,-,-,-
 block 20 3 -24 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -24 base-block
+block 22 3 -24 iron-plated
+block 23..26 3 -24 base-block
 block 27 3 -24 hardened-plated paint=black,-,-,-,-,-
 block -29 3 -23 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -28 3 -23 iron-plated
-block -27..-22 3 -23 iron-plated paint=-,-,-,-,white,-
+block -27..-23 3 -23 iron-plated paint=-,-,-,-,white,-
 block -21 3 -23 iron-plated paint=orange-white-chevrons,-,-,-,-,-
-block 20 3 -23 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -23 base-block
-block 27 3 -23 hardened-plated paint=black,-,-,-,-,-
+block 20 3 -23 combat-plated paint=-,orange-white-chevrons,-,-,-,-
+block 22..26 3 -23 combat-plated paint=-,-,-,-,white,-
+block 27 3 -23 combat-plated paint=black,-,-,-,-,-
 block -29 3 -22 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -28 3 -22 iron-plated paint=white,-,-,-,-,-
-block -21 3 -22 iron-plated paint=orange-white-chevrons,white,-,-,orange,-
-block 20 3 -22 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -22 base-block
-block 27 3 -22 hardened-plated paint=black,-,-,-,-,-
+block -21 3 -22 iron-plated paint=orange-white-chevrons,white-hangar-black,-,-,orange,-
+block 20 3 -22 combat-plated paint=white,orange-white-chevrons,-,-,-,-
+block 27 3 -22 combat-plated paint=black,white,-,-,-,-
 block -29 3 -21 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -28 3 -21 iron-plated paint=white,-,-,-,-,-
-block 20 3 -21 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -21 base-block
-block 27 3 -21 hardened-plated paint=black,-,-,-,-,-
+block 20 3 -21 combat-plated paint=white,orange-white-chevrons,-,-,-,-
+block 27 3 -21 combat-plated paint=black,white,-,-,-,-
 block -29 3 -20 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -28 3 -20 iron-plated paint=white,-,-,-,-,-
-block 20 3 -20 iron-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -20 base-block
-block 27 3 -20 hardened-plated paint=black,-,-,-,-,-
+block 20 3 -20 combat-plated paint=white-hangar-black,orange-white-chevrons,-,-,orange,-
+block 27 3 -20 combat-plated paint=black,white,-,-,-,-
 block -29 3 -19 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -28 3 -19 iron-plated paint=white,-,-,-,-,-
-block 20 3 -19 combat-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..26 3 -19 combat-plated paint=-,-,-,-,white,-
-block 27 3 -19 combat-plated paint=black,-,-,-,-,-
+block 27 3 -19 combat-plated paint=black,white,-,-,-,-
 block -29 3 -18 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -28 3 -18 iron-plated paint=white,-,-,-,-,-
-block 20 3 -18 combat-plated paint=white,orange-white-chevrons,-,-,-,-
 block 27 3 -18 combat-plated paint=black,white,-,-,-,-
 block -29 3 -17 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -28 3 -17 iron-plated paint=white,-,-,-,-,-
-block 20 3 -17 combat-plated paint=white,orange-white-chevrons,-,-,-,-
+block 20 3 -17 combat-plated paint=white,orange-white-chevrons,-,-,-,orange
 block 27 3 -17 combat-plated paint=black,white,-,-,-,-
 block -29 3 -16 hardened-plated hip-45 rot=-x-y paint=-,-,yellow,slate,yellow,yellow
 block -28 3 -16 iron-plated paint=white,-,-,-,-,-
-block -21 3 -16 iron-plated paint=orange-white-chevrons,white-hangar-black,-,-,-,orange
+block -21 3 -16 iron-plated paint=orange-white-chevrons,white-arrow-black,-,-,-,orange
 block -20 3 -16 base-block quarter-post rot=+y+x paint=slate
-block 20 3 -16 combat-plated paint=white-hangar-black,orange-white-chevrons,-,-,orange,-
-block 27 3 -16 combat-plated paint=black,white,-,-,-,-
+block 20 3 -16 combat-plated paint=-,orange-white-chevrons,-,-,-,-
+block 21..26 3 -16 combat-plated paint=-,-,-,-,-,white
+block 27 3 -16 combat-plated paint=black,-,-,-,-,-
 block -28 3 -15 hardened-plated paint=white,black,-,-,-,-
-block -21 3 -15 iron-plated paint=orange-white-chevrons,white,-,-,-,-
-block 27 3 -15 combat-plated paint=black,white,-,-,-,-
+block -21 3 -15 iron-plated paint=orange-white-chevrons,white-storage-black,-,-,-,-
+block 20 3 -15 iron-plated paint=-,orange-white-chevrons,-,-,-,-
+block 21..26 3 -15 base-block
+block 27 3 -15 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -14 combat-plated paint=-,black,-,-,-,-
 block -27..-26 3 -14 combat-plated paint=-,-,-,-,white,white
 block -25 3 -14 combat-plated paint=orange,-,-,-,white,white
 block -21 3 -14 combat-plated paint=orange-white-chevrons,orange,-,-,orange,-
-block 27 3 -14 combat-plated paint=black,white,-,-,-,-
+block 20 3 -14 iron-plated paint=-,orange-white-chevrons,-,-,-,-
+block 21..26 3 -14 base-block
+block 27 3 -14 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -13 combat-plated paint=white,black,-,-,-,-
 block 19 3 -13 base-block quarter-post rot=+y+z paint=slate
-block 20 3 -13 combat-plated paint=white,orange-white-chevrons,-,-,-,orange
-block 27 3 -13 combat-plated paint=black,white,-,-,-,-
+block 20 3 -13 iron-plated paint=-,orange-white-chevrons,-,-,-,-
+block 21..26 3 -13 base-block
+block 27 3 -13 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -12 combat-plated paint=white,black,-,-,-,-
 block 5 3 -12 iron-plated paint=-,orange-white-chevrons,-,-,orange,orange-white-chevrons
-block 6..8 3 -12 iron-plated paint=-,-,-,-,white,orange-white-chevrons
+block 6..8 3 -12 glass-plated
 block 9 3 -12 iron-plated paint=orange-white-chevrons,-,-,-,-,orange-white-chevrons
-block 20 3 -12 combat-plated paint=-,orange-white-chevrons,-,-,-,-
-block 21..25 3 -12 combat-plated paint=-,-,-,-,white,white
-block 26 3 -12 combat-plated paint=-,-,-,-,-,white
-block 27 3 -12 combat-plated paint=black,-,-,-,-,-
+block 20 3 -12 iron-plated paint=-,orange-white-chevrons,-,-,-,-
+block 21..25 3 -12 iron-plated paint=-,-,-,-,white,-
+block 26 3 -12 iron-plated
+block 27 3 -12 hardened-plated paint=black,-,-,-,-,-
 block -28 3 -11 combat-plated paint=white,black,-,-,-,-
 block -21 3 -11 combat-plated paint=orange-white-chevrons,white-hangar-black,-,-,-,orange
 block 9 3 -11 iron-plated paint=orange-white-chevrons,white,-,-,-,-
@@ -1997,88 +1997,113 @@ block 21..25 3 -6 iron-plated paint=-,-,-,-,white,white
 block 26 3 -6 iron-plated paint=-,-,-,-,white,-
 block 27 3 -6 hardened-plated paint=white-black-hazard,-,-,-,orange,-
 block -28 3 -5 combat-plated paint=-,black,-,-,-,-
-block -27..-22 3 -5 combat-plated paint=-,-,-,-,-,white
+block -27..-23 3 -5 combat-plated paint=-,-,-,-,-,white
 block -21 3 -5 combat-plated
 block -20 3 -5 base-block
 block -19 3 -5 iron-plated paint=white,-,-,-,-,-
 block -12 3 -5 combat-plated paint=white-life_support-black,white-storage-black,-,-,-,orange
 block -1 3 -5 combat-plated paint=white-storage-black,white,-,-,-,orange
+block 7 3 -5 iron-plated paint=white,white,-,-,-,white
 block 10 3 -5 iron-plated paint=white,white-teleporter-black,-,-,-,orange
 block -28 3 -4 hardened-plated paint=-,black,-,-,-,-
-block -27..-20 3 -4 base-block
+block -27..-25 3 -4 base-block
+block -24 3 -4 iron-plated
+block -23 3 -4 ladder rot=+y+x
+block -21 3 -4 iron-plated
+block -20 3 -4 base-block
 block -19 3 -4 iron-plated paint=white,-,-,-,-,-
 block -12 3 -4 combat-plated paint=white,white,-,-,-,-
 block -1 3 -4 combat-plated paint=orange,white,-,-,-,-
 block 2 3 -4 combat-plated paint=-,orange,-,-,white,white-fuel-black
 block 3..5 3 -4 combat-plated paint=-,-,-,-,white,white
-block 6 3 -4 combat-plated paint=orange,-,-,-,-,white
+block 6 3 -4 combat-plated paint=-,-,-,-,-,white
+block 7 3 -4 iron-plated paint=orange,-,-,-,-,-
 block 10 3 -4 iron-plated paint=white,orange,-,-,-,-
 block -28 3 -3 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -3 hardened-plated
 block -26..-24 3 -3 hardened-plated paint=-,-,-,-,yellow,-
 block -23 3 -3 hardened-plated
-block -22..-21 3 -3 base-block
+block -21 3 -3 iron-plated
 block -20 3 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 3 -3 iron-plated paint=white,-,-,-,-,-
 block -12 3 -3 combat-plated paint=white,white,-,-,-,-
 block -1 3 -3 combat-plated paint=white,white,-,-,-,-
-block 6 3 -3 combat-plated paint=white,white,-,-,-,-
+block 6 3 -3 combat-plated paint=-,white,-,-,-,-
+block 7 3 -3 iron-plated paint=white,-,-,-,white,-
 block 10 3 -3 iron-plated paint=-,white,-,-,-,-
-block 11..17 3 -3 iron-plated paint=-,-,-,-,-,white
+block 11..12 3 -3 iron-plated paint=-,-,-,-,-,white
+block 14..17 3 -3 iron-plated paint=-,-,-,-,-,white
 block 18..19 3 -3 hardened-plated paint=-,-,-,-,slate,white
 block 20 3 -3 iron-plated paint=-,-,-,-,-,orange
-block 21..26 3 -3 iron-plated paint=-,-,-,-,-,white
+block 22..26 3 -3 iron-plated paint=-,-,-,-,-,white
 block 27 3 -3 hardened-plated paint=white-black-hazard,-,-,-,-,orange
 block -28 3 -2 hardened-plated paint=-,black,-,-,-,-
 block -27 3 -2 hardened-plated paint=black,-,-,-,-,-
-block -23 3 -2 hardened-plated paint=-,black,-,-,-,-
-block -22 3 -2 base-block
+block -22 3 -2 light b rot=+y-x
 block -21 3 -2 hardened-plated paint=black,-,-,-,-,-
 block -19 3 -2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 3 -2 iron-plated paint=-,-,-,-,-,white
+block -18..-16 3 -2 iron-plated paint=-,-,-,-,-,white
+block -14..-13 3 -2 iron-plated paint=-,-,-,-,-,white
 block -12 3 -2 combat-plated paint=white,-,-,-,-,-
 block -1 3 -2 combat-plated paint=white,white,-,-,-,-
 block 6 3 -2 combat-plated paint=white,white,-,-,-,-
 block 10 3 -2 iron-plated paint=-,white,-,-,-,-
-block 11..16 3 -2 base-block
+block 11 3 -2 base-block
+block 12 3 -2 iron-plated
+block 14 3 -2 iron-plated
+block 15..16 3 -2 base-block
 block 17 3 -2 hardened-plated paint=slate,-,-,-,-,-
 block 20 3 -2 hardened-plated paint=-,black,-,-,-,-
-block 21..26 3 -2 base-block
+block 22 3 -2 iron-plated
+block 23..26 3 -2 base-block
 block 27 3 -2 hardened-plated paint=black,-,-,-,-,-
 block -29 3 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28 3 -1 base-block
 block -27 3 -1 hardened-plated paint=black,-,-,-,-,-
-block -23 3 -1 hardened-plated paint=-,black,-,-,-,-
-block -22 3 -1 base-block
 block -21 3 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 3 -1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 3 -1 base-block
+block -18 3 -1 base-block
+block -17 3 -1 iron-plated
+block -16 3 -1 light b rot=+y+z
+block -14 3 -1 iron-plated
+block -13 3 -1 base-block
 block -12 3 -1 combat-plated paint=white,-,-,-,-,-
 block -1 3 -1 combat-plated paint=white,white,-,-,-,-
 block 6 3 -1 combat-plated paint=white,white,-,-,-,-
 block 10 3 -1 iron-plated paint=-,white,-,-,-,-
-block 11..16 3 -1 base-block
+block 11 3 -1 base-block
+block 12 3 -1 iron-plated
+block 13 3 -1 light b rot=+y+x
+block 14 3 -1 light b rot=+y+z
+block 15 3 -1 iron-plated
+block 16 3 -1 base-block
 block 17 3 -1 hardened-plated paint=slate,-,-,-,-,-
 block 20 3 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 3 -1 base-block
+block 22 3 -1 ladder rot=+y-x
+block 23 3 -1 iron-plated
+block 24..27 3 -1 base-block
 block 28 3 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 3 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -29..-28 3 0 base-block
 block -27 3 0 hardened-plated paint=black,-,-,-,-,-
-block -23 3 0 hardened-plated paint=-,black,-,-,-,-
-block -22 3 0 base-block
 block -21 3 0 hardened-plated paint=black,-,-,-,-,-
 block -19 3 0 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 3 0 base-block
+block -18 3 0 base-block
+block -17 3 0 iron-plated
+block -16 3 0 light b rot=+y+x
+block -15 3 0 iron-plated
+block -14..-13 3 0 base-block
 block -12 3 0 combat-plated paint=white,-,-,-,-,-
 block -1 3 0 combat-plated paint=-,white,-,-,-,-
 block 0..5 3 0 combat-plated paint=-,-,-,-,-,white
 block 6 3 0 combat-plated paint=white,-,-,-,-,-
 block 10 3 0 iron-plated paint=-,white,-,-,-,-
-block 11..16 3 0 base-block
+block 11..12 3 0 base-block
+block 13 3 0 iron-plated
+block 15 3 0 iron-plated
+block 16 3 0 base-block
 block 17 3 0 hardened-plated paint=slate,-,-,-,-,-
 block 20 3 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21 3 0 base-block
 block 22 3 0 hardened-plated
 block 23..25 3 0 hardened-plated paint=-,-,-,-,yellow,-
 block 26 3 0 hardened-plated
@@ -2087,11 +2112,10 @@ block 29 3 0 hardened-plated hip-45 rot=+x-y paint=-,-,yellow,slate,yellow,yello
 block -31 3 1 hardened-plated hip-45 rot=-x-z paint=-,-,yellow,slate,yellow,yellow
 block -30..-28 3 1 base-block
 block -27 3 1 hardened-plated paint=yellow,-,-,-,-,-
-block -23 3 1 hardened-plated paint=-,yellow,-,-,-,-
-block -22 3 1 base-block
 block -21 3 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 3 1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 3 1 base-block
+block -18 3 1 base-block
+block -17 3 1 iron-plated
 block -15 3 1 combat-plated
 block -14..-12 3 1 combat-plated paint=-,-,-,-,b9b4a6,-
 block -11..-6 3 1 combat-plated paint=-,-,-,-,b9b4a6,white
@@ -2103,48 +2127,44 @@ block 6 3 1 iron-plated paint=orange,-,-,-,b9b4a6,-
 block 9 3 1 iron-plated paint=-,orange,-,-,b9b4a6,white
 block 10..12 3 1 iron-plated paint=-,-,-,-,b9b4a6,-
 block 13 3 1 iron-plated
-block 14..16 3 1 base-block
+block 15 3 1 iron-plated
+block 16 3 1 base-block
 block 17 3 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 3 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21 3 1 base-block
-block 22 3 1 hardened-plated paint=yellow,-,-,-,-,-
+block 21 3 1 light b rot=+y+x
 block 26 3 1 hardened-plated paint=-,yellow,-,-,-,-
 block 27..28 3 1 base-block
 block 29 3 1 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -31 3 2 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -30..-28 3 2 base-block
 block -27 3 2 hardened-plated paint=yellow,-,-,-,-,-
-block -23 3 2 hardened-plated paint=-,yellow,-,-,-,-
-block -22 3 2 base-block
+block -22 3 2 light b rot=+y-x
 block -21 3 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 3 2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 3 2 base-block
+block -18 3 2 base-block
+block -17 3 2 iron-plated
 block -15 3 2 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 3 2 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 3 2 hardened-plated paint=-,b9b4a6,-,-,-,-
-block 14..16 3 2 hardened-plated paint=-,-,-,-,slate,-
+block 15..16 3 2 hardened-plated paint=-,-,-,-,slate,-
 block 17 3 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 3 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21 3 2 base-block
-block 22 3 2 hardened-plated paint=yellow,-,-,-,-,-
+block 21 3 2 light b rot=+y+x
 block 26 3 2 hardened-plated paint=-,yellow,-,-,-,-
 block 27..28 3 2 base-block
 block 29 3 2 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -31 3 3 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -30..-28 3 3 base-block
 block -27 3 3 hardened-plated paint=black,-,-,-,-,-
-block -23 3 3 hardened-plated paint=-,black,-,-,-,-
-block -22 3 3 base-block
 block -21 3 3 hardened-plated paint=black,-,-,-,-,-
 block -19 3 3 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 3 3 base-block
+block -18 3 3 base-block
+block -17 3 3 iron-plated
 block -15 3 3 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 3 3 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 3 3 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 3 3 hardened-plated paint=slate,slate,-,-,-,-
 block 20 3 3 hardened-plated paint=-,black,-,-,-,-
-block 21 3 3 base-block
-block 22 3 3 hardened-plated paint=black,-,-,-,-,-
 block 26 3 3 hardened-plated paint=-,black,-,-,-,-
 block 27..28 3 3 base-block
 block 29 3 3 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
@@ -2154,16 +2174,15 @@ block -28 3 4 hardened-plated
 block -27 3 4 hardened-plated paint=-,-,-,-,black,-
 block -26..-24 3 4 hardened-plated paint=-,-,-,-,black,black
 block -23 3 4 hardened-plated paint=-,-,-,-,black,-
-block -22 3 4 hardened-plated
 block -21 3 4 hardened-plated paint=black,-,-,-,-,-
 block -19 3 4 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 3 4 base-block
+block -18 3 4 base-block
+block -17 3 4 iron-plated
 block -15 3 4 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 3 4 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 3 4 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 3 4 hardened-plated paint=slate,slate,-,-,-,-
 block 20 3 4 hardened-plated paint=-,black,-,-,-,-
-block 21 3 4 hardened-plated
 block 22 3 4 hardened-plated paint=-,-,-,-,black,-
 block 23..25 3 4 hardened-plated paint=-,-,-,-,black,black
 block 26 3 4 hardened-plated paint=-,-,-,-,black,-
@@ -2174,16 +2193,14 @@ block -31 3 5 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -30..-29 3 5 base-block
 block -28 3 5 hardened-plated paint=black,-,-,-,-,-
 block -27 3 5 thruster-t5
-block -22 3 5 hardened-plated paint=-,black,-,-,-,-
 block -21 3 5 hardened-plated paint=black,-,-,-,-,-
 block -19 3 5 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 3 5 hardened-plated paint=-,-,-,-,slate,-
+block -18..-17 3 5 hardened-plated paint=-,-,-,-,slate,-
 block -15 3 5 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 3 5 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 3 5 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 3 5 hardened-plated paint=slate,slate,-,-,-,-
 block 20 3 5 hardened-plated paint=-,black,-,-,-,-
-block 21 3 5 hardened-plated paint=black,-,-,-,-,-
 block 22 3 5 thruster-t5
 block 27 3 5 hardened-plated paint=-,black,-,-,-,-
 block 28 3 5 base-block
@@ -2191,7 +2208,6 @@ block 29 3 5 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
 block -31 3 6 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -30..-29 3 6 base-block
 block -28 3 6 hardened-plated paint=black,-,-,-,-,-
-block -22 3 6 hardened-plated paint=-,black,-,-,-,-
 block -21 3 6 hardened-plated paint=black,-,-,-,-,-
 block -19 3 6 hardened-plated paint=slate,slate,-,-,-,-
 block -15 3 6 combat-plated paint=b9b4a6,slate,-,-,-,-
@@ -2199,7 +2215,6 @@ block -1 3 6 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 3 6 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 3 6 hardened-plated paint=slate,slate,-,-,-,-
 block 20 3 6 hardened-plated paint=-,black,-,-,-,-
-block 21 3 6 hardened-plated paint=black,-,-,-,-,-
 block 27 3 6 hardened-plated paint=-,black,-,-,-,-
 block 28 3 6 base-block
 block 29 3 6 hardened-plated slope rot=-y+x paint=-,-,-,slate,black,black
@@ -2211,7 +2226,7 @@ block -21 3 7 hardened-plated paint=black,-,-,-,-,-
 block -19 3 7 hardened-plated paint=slate,slate,-,-,-,-
 block -15 3 7 combat-plated paint=b9b4a6,slate,-,-,-,-
 block -1 3 7 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
-block 13 3 7 hardened-plated paint=slate,b9b4a6,-,-,-,-
+block 13 3 7 door-plain-1x2x1 rot=+y+x
 block 17 3 7 hardened-plated paint=slate,slate,-,-,-,-
 block 20 3 7 hardened-plated paint=-,black,-,-,-,-
 block 21 3 7 hardened-plated paint=black,-,-,-,-,-
@@ -2417,7 +2432,7 @@ block 27 4 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -31 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -31 hardened-plated paint=black,-,-,-,-,-
 block -23 4 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 4 -31 base-block
+block -22 4 -31 ladder rot=+y-x
 block -21 4 -31 iron-plated paint=white,-,-,-,-,-
 block 20 4 -31 hardened-plated paint=-,white,-,-,-,-
 block 21 4 -31 hardened-plated paint=-,-,-,slate,-,-
@@ -2427,7 +2442,6 @@ block 27 4 -31 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -30 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -30 hardened-plated paint=black,-,-,-,-,-
 block -23 4 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 4 -30 base-block
 block -21 4 -30 iron-plated paint=white,-,-,-,-,-
 block 20 4 -30 hardened-plated paint=-,white,-,-,-,-
 block 21 4 -30 hardened-plated paint=-,-,-,slate,-,-
@@ -2437,7 +2451,7 @@ block 27 4 -30 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -29 hardened-plated paint=-,yellow,-,-,-,-
 block -27 4 -29 hardened-plated paint=yellow,-,-,-,-,-
 block -23 4 -29 hardened-plated paint=-,yellow,-,-,-,-
-block -22 4 -29 base-block
+block -22 4 -29 iron-plated
 block -21 4 -29 iron-plated paint=white,-,-,-,-,-
 block 20 4 -29 hardened-plated paint=-,white,-,-,-,-
 block 21 4 -29 hardened-plated
@@ -2447,20 +2461,20 @@ block 27 4 -29 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -28 hardened-plated paint=-,yellow,-,-,-,-
 block -27 4 -28 hardened-plated paint=yellow,-,-,-,-,-
 block -23 4 -28 hardened-plated paint=-,yellow,-,-,-,-
-block -22 4 -28 base-block
+block -22 4 -28 iron-plated
 block -21 4 -28 iron-plated paint=white,-,-,-,-,-
 block 20 4 -28 iron-plated paint=-,white,-,-,-,-
-block 21 4 -28 base-block
+block 21 4 -28 iron-plated
 block 22 4 -28 hardened-plated paint=black,-,-,-,-,-
 block 26 4 -28 hardened-plated paint=-,black,-,-,-,-
 block 27 4 -28 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -27 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -27 hardened-plated paint=black,-,-,-,-,-
 block -23 4 -27 hardened-plated paint=-,black,-,-,-,-
-block -22 4 -27 base-block
+block -22 4 -27 iron-plated
 block -21 4 -27 iron-plated paint=white,-,-,-,-,-
 block 20 4 -27 iron-plated paint=-,white,-,-,-,-
-block 21 4 -27 base-block
+block 21 4 -27 iron-plated
 block 22 4 -27 hardened-plated paint=black,-,-,-,-,-
 block 26 4 -27 hardened-plated paint=-,black,-,-,-,-
 block 27 4 -27 hardened-plated paint=black,-,-,-,-,-
@@ -2468,65 +2482,67 @@ block -28 4 -26 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -26 hardened-plated
 block -26..-24 4 -26 hardened-plated paint=-,-,-,-,-,yellow
 block -23 4 -26 hardened-plated
-block -22 4 -26 base-block
+block -22 4 -26 iron-plated
 block -21 4 -26 iron-plated paint=white,-,-,-,-,-
 block 20 4 -26 iron-plated paint=-,white,-,-,-,-
-block 21 4 -26 base-block
+block 21 4 -26 iron-plated
 block 22 4 -26 hardened-plated
 block 23..25 4 -26 hardened-plated paint=-,-,-,-,-,yellow
 block 26 4 -26 hardened-plated
 block 27 4 -26 hardened-plated paint=black,-,-,-,-,-
 block -29 4 -25 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
-block -28..-22 4 -25 base-block
+block -28..-23 4 -25 base-block
+block -22 4 -25 iron-plated
 block -21 4 -25 iron-plated paint=white,-,-,-,-,-
 block 20 4 -25 iron-plated paint=-,white,-,-,-,-
-block 21 4 -25 base-block
-block 22..23 4 -25 hardened-plated
+block 21 4 -25 iron-plated
+block 22 4 -25 ladder rot=+y-x
+block 23 4 -25 hardened-plated
 block 24..26 4 -25 base-block
 block 27 4 -25 hardened-plated paint=black,-,-,-,-,-
 block -30 4 -24 hardened-plated hip-45 rot=-x-z paint=-,-,black,slate,black,black
-block -29..-22 4 -24 base-block
+block -29..-23 4 -24 base-block
+block -22 4 -24 iron-plated
 block -21 4 -24 iron-plated paint=white,-,-,-,-,-
 block 20 4 -24 iron-plated paint=-,white,-,-,-,-
-block 21..26 4 -24 base-block
+block 21..22 4 -24 iron-plated
+block 23..26 4 -24 base-block
 block 27 4 -24 hardened-plated paint=black,-,-,-,-,-
 block -30 4 -23 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 4 -23 base-block
 block -28 4 -23 iron-plated
-block -27..-22 4 -23 iron-plated paint=-,-,-,-,white,-
+block -27..-23 4 -23 iron-plated paint=-,-,-,-,white,-
+block -22 4 -23 iron-plated paint=-,-,-,-,white-radiation-black,-
 block -21 4 -23 iron-plated paint=white,-,-,-,-,-
-block 20 4 -23 iron-plated paint=-,white,-,-,-,-
-block 21..26 4 -23 base-block
-block 27 4 -23 hardened-plated paint=black,-,-,-,-,-
+block 20 4 -23 combat-plated paint=-,white,-,-,-,-
+block 21 4 -23 combat-plated paint=-,-,-,-,white-radiation-black,-
+block 22..26 4 -23 combat-plated paint=-,-,-,-,white,-
+block 27 4 -23 combat-plated paint=black,-,-,-,-,-
 block -30 4 -22 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -29 4 -22 base-block
 block -28 4 -22 iron-plated paint=white,-,-,-,-,-
 block -21 4 -22 iron-plated paint=white-workshop-black,white,-,-,orange,-
-block 20 4 -22 iron-plated paint=-,white,-,-,-,-
-block 21..26 4 -22 base-block
-block 27 4 -22 hardened-plated paint=black,-,-,-,-,-
+block 20 4 -22 combat-plated paint=white,white,-,-,-,-
+block 27 4 -22 combat-plated paint=black,white,-,-,-,-
 block -30 4 -21 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -29 4 -21 base-block
 block -28 4 -21 iron-plated paint=white,-,-,-,-,-
-block 20 4 -21 iron-plated paint=-,white,-,-,-,-
-block 21..26 4 -21 base-block
-block 27 4 -21 hardened-plated paint=black,-,-,-,-,-
+block 20 4 -21 combat-plated paint=white,white,-,-,-,-
+block 27 4 -21 combat-plated paint=black,white,-,-,-,-
 block -30 4 -20 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -29 4 -20 base-block
 block -28 4 -20 iron-plated paint=white,-,-,-,-,-
-block 20 4 -20 iron-plated paint=-,white,-,-,-,-
-block 21..26 4 -20 base-block
-block 27 4 -20 hardened-plated paint=black,-,-,-,-,-
+block 20 4 -20 combat-plated paint=white,white-armoury-black,-,-,-,-
+block 27 4 -20 combat-plated paint=black,white,-,-,-,-
 block -30 4 -19 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 4 -19 base-block
 block -28 4 -19 iron-plated paint=white,-,-,-,-,-
-block 20 4 -19 combat-plated paint=-,white,-,-,-,-
-block 21..26 4 -19 combat-plated paint=-,-,-,-,white,-
-block 27 4 -19 combat-plated paint=black,-,-,-,-,-
+block 20 4 -19 combat-plated paint=white,white,-,yellow-black-hazard,-,-
+block 27 4 -19 combat-plated paint=black,white,-,-,-,-
 block -30 4 -18 hardened-plated slope rot=-y-x paint=-,-,-,slate,black,black
 block -29 4 -18 base-block
 block -28 4 -18 iron-plated paint=white,-,-,-,-,-
-block 20 4 -18 combat-plated paint=white,white,-,-,-,-
+block 20 4 -18 combat-plated paint=white,white,-,yellow-black-hazard,-,-
 block 27 4 -18 combat-plated paint=black,white,-,-,-,-
 block -30 4 -17 hardened-plated hip-45 rot=-x-y paint=-,-,black,slate,black,black
 block -29 4 -17 base-block
@@ -2535,36 +2551,38 @@ block 20 4 -17 combat-plated paint=white,white,-,-,-,-
 block 27 4 -17 combat-plated paint=black,white,-,-,-,-
 block -29 4 -16 hardened-plated slope rot=-x+z paint=-,-,yellow,slate,yellow,-
 block -28 4 -16 iron-plated paint=white,-,-,-,-,-
-block -21 4 -16 iron-plated paint=white,white-arrow-black,-,-,-,orange
+block -21 4 -16 iron-plated paint=white,white,-,-,-,orange
 block -20 4 -16 base-block quarter-post rot=+y+x paint=slate
-block 20 4 -16 combat-plated paint=white,white-armoury-black,-,-,-,-
-block 27 4 -16 combat-plated paint=black,white,-,-,-,-
+block 20 4 -16 combat-plated paint=-,white,-,-,-,-
+block 21..26 4 -16 combat-plated paint=-,-,-,-,-,white
+block 27 4 -16 combat-plated paint=black,-,-,-,-,-
 block -28 4 -15 hardened-plated paint=white,black,-,-,-,-
-block -21 4 -15 iron-plated paint=white,white-storage-black,-,-,-,-
-block 20 4 -15 combat-plated paint=white,white,-,yellow-black-hazard,-,-
-block 27 4 -15 combat-plated paint=black,white,-,-,-,-
+block -21 4 -15 iron-plated paint=white,white,-,-,-,-
+block 20 4 -15 iron-plated paint=-,white,-,-,-,-
+block 21..26 4 -15 base-block
+block 27 4 -15 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -14 combat-plated paint=-,black,-,-,-,-
 block -27..-26 4 -14 combat-plated paint=-,-,-,-,white,white
 block -25 4 -14 combat-plated paint=orange,-,-,-,white,white
 block -21 4 -14 combat-plated paint=white-storage-black,orange,-,-,-,-
-block 20 4 -14 combat-plated paint=white,white,-,yellow-black-hazard,-,-
-block 27 4 -14 combat-plated paint=black,white,-,-,-,-
+block 20 4 -14 iron-plated paint=-,white,-,-,-,-
+block 21..26 4 -14 base-block
+block 27 4 -14 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -13 combat-plated paint=white,black,-,-,-,-
 block -21 4 -13 combat-plated paint=white,white-arrow-2-black,-,yellow-black-hazard,-,-
 block 19 4 -13 base-block quarter-post rot=+y+z paint=slate
-block 20 4 -13 combat-plated paint=white,white,-,-,-,-
-block 27 4 -13 combat-plated paint=black,white,-,-,-,-
+block 20 4 -13 iron-plated paint=-,white,-,-,-,-
+block 21..26 4 -13 base-block
+block 27 4 -13 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -12 combat-plated paint=white,black,-,-,-,-
 block -21 4 -12 combat-plated paint=white,white-workshop-black,-,yellow-black-hazard,-,-
-block 5 4 -12 iron-plated paint=-,white-lift-black,-,-,-,white
-block 6 4 -12 iron-plated paint=-,-,-,-,white,white-ladder-black
-block 7 4 -12 iron-plated paint=-,-,-,-,white,white-lift-black
-block 8 4 -12 iron-plated paint=-,-,-,-,white,white-arrow-black
+block 5 4 -12 iron-plated paint=-,white-lift-black,-,-,-,white-lift-black
+block 6..8 4 -12 glass-plated
 block 9 4 -12 iron-plated paint=white,-,-,-,-,white
-block 20 4 -12 combat-plated paint=-,white,-,-,-,-
-block 21..25 4 -12 combat-plated paint=-,-,-,-,white,white
-block 26 4 -12 combat-plated paint=-,-,-,-,-,white
-block 27 4 -12 combat-plated paint=black,-,-,-,-,-
+block 20 4 -12 iron-plated paint=-,white,-,-,-,-
+block 21..25 4 -12 iron-plated paint=-,-,-,-,white,-
+block 26 4 -12 iron-plated
+block 27 4 -12 hardened-plated paint=black,-,-,-,-,-
 block -28 4 -11 combat-plated paint=white,black,-,-,-,-
 block -21 4 -11 combat-plated paint=white,white,-,-,-,-
 block 5 4 -11 iron-plated paint=white,white-ladder-black,-,yellow-black-hazard,-,-
@@ -2640,25 +2658,32 @@ block 21..25 4 -6 iron-plated paint=-,-,-,-,white,white
 block 26 4 -6 iron-plated paint=-,-,-,-,white,-
 block 27 4 -6 hardened-plated paint=white-black-hazard,-,-,-,-,-
 block -28 4 -5 combat-plated paint=-,black,-,-,-,-
-block -27..-22 4 -5 combat-plated paint=-,-,-,-,-,white
+block -27..-23 4 -5 combat-plated paint=-,-,-,-,-,white
+block -22 4 -5 combat-plated paint=-,-,-,-,-,white-radiation-black
 block -21 4 -5 combat-plated
 block -20 4 -5 base-block
 block -19 4 -5 iron-plated paint=white,-,-,-,-,-
 block -12 4 -5 combat-plated paint=white,white,-,-,-,-
 block -1 4 -5 combat-plated paint=white,white,-,-,-,-
+block 7 4 -5 iron-plated paint=white,white,-,-,-,white
 block 10 4 -5 iron-plated paint=white,white,-,-,-,-
 block 20 4 -5 iron-plated paint=white-teleporter-black,white-exit-black,-,yellow-black-hazard,-,-
 block 22 4 -5 light rot=+z-y
 block 25 4 -5 light rot=+z-y
 block 27 4 -5 hardened-plated paint=slate,white,-,yellow-black-hazard,-,-
 block -28 4 -4 hardened-plated paint=-,black,-,-,-,-
-block -27..-20 4 -4 base-block
+block -27..-25 4 -4 base-block
+block -24 4 -4 iron-plated
+block -23 4 -4 ladder rot=+y+x
+block -22 4 -4 iron-plated
+block -21..-20 4 -4 base-block
 block -19 4 -4 iron-plated paint=white,-,-,-,-,-
 block -12 4 -4 combat-plated paint=white,white,-,-,-,-
 block -1 4 -4 combat-plated paint=-,white,-,-,-,-
 block 0..1 4 -4 combat-plated paint=-,-,-,slate,white,white
 block 2..5 4 -4 combat-plated paint=-,-,-,-,white,white
-block 6 4 -4 combat-plated paint=orange,-,-,-,-,white
+block 6 4 -4 combat-plated paint=-,-,-,-,-,white
+block 7 4 -4 iron-plated paint=orange,-,-,-,-,-
 block 10 4 -4 iron-plated paint=white,orange,-,-,-,-
 block 20 4 -4 iron-plated paint=white,white,-,yellow-black-hazard,-,-
 block 22 4 -4 light rot=+z-y
@@ -2668,68 +2693,89 @@ block -28 4 -3 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -3 hardened-plated
 block -26..-24 4 -3 hardened-plated paint=-,-,-,-,yellow,-
 block -23 4 -3 hardened-plated
-block -22..-21 4 -3 base-block
+block -22 4 -3 iron-plated
+block -21 4 -3 base-block
 block -20 4 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 4 -3 iron-plated paint=white,-,-,-,-,-
 block -12 4 -3 combat-plated paint=white,white,-,-,-,-
 block -1 4 -3 combat-plated paint=white,white,-,-,-,-
-block 6 4 -3 combat-plated paint=white,white,-,-,-,-
+block 6 4 -3 combat-plated paint=-,white,-,-,-,-
+block 7 4 -3 iron-plated paint=white,-,-,-,white,-
 block 10 4 -3 iron-plated paint=-,white,-,-,-,-
-block 11..17 4 -3 iron-plated paint=-,-,-,-,-,white
+block 11..12 4 -3 iron-plated paint=-,-,-,-,-,white
+block 13 4 -3 iron-plated paint=-,-,-,-,-,white-radiation-black
+block 14..17 4 -3 iron-plated paint=-,-,-,-,-,white
 block 18..19 4 -3 hardened-plated paint=-,-,-,-,slate,white
 block 20 4 -3 iron-plated
-block 21..26 4 -3 iron-plated paint=-,-,-,-,-,white
+block 21 4 -3 iron-plated paint=-,-,-,-,-,white-radiation-black
+block 22..26 4 -3 iron-plated paint=-,-,-,-,-,white
 block 27 4 -3 hardened-plated paint=white-black-hazard,-,-,-,-,-
 block -28 4 -2 hardened-plated paint=-,black,-,-,-,-
 block -27 4 -2 hardened-plated paint=black,-,-,-,-,-
 block -23 4 -2 hardened-plated paint=-,black,-,-,-,-
-block -22 4 -2 base-block
+block -22 4 -2 iron-plated
 block -21 4 -2 hardened-plated paint=black,-,-,-,-,-
 block -19 4 -2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 4 -2 iron-plated paint=-,-,-,-,-,white
+block -18..-16 4 -2 iron-plated paint=-,-,-,-,-,white
+block -15 4 -2 iron-plated paint=-,-,-,-,-,white-radiation-black
+block -14..-13 4 -2 iron-plated paint=-,-,-,-,-,white
 block -12 4 -2 combat-plated paint=white,-,-,-,-,-
 block -1 4 -2 combat-plated paint=white,white,-,-,-,-
 block 6 4 -2 combat-plated paint=white,white,-,-,-,-
 block 10 4 -2 iron-plated paint=-,white,-,-,-,-
-block 11..16 4 -2 base-block
+block 11..12 4 -2 base-block
+block 13 4 -2 iron-plated
+block 14..16 4 -2 base-block
 block 17 4 -2 hardened-plated paint=slate,-,-,-,-,-
 block 20 4 -2 hardened-plated paint=-,black,-,-,-,-
-block 21..26 4 -2 base-block
+block 21..22 4 -2 iron-plated
+block 23..26 4 -2 base-block
 block 27 4 -2 hardened-plated paint=black,-,-,-,-,-
 block -29 4 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28 4 -1 base-block
 block -27 4 -1 hardened-plated paint=black,-,-,-,-,-
 block -23 4 -1 hardened-plated paint=-,black,-,-,-,-
-block -22 4 -1 base-block
+block -22 4 -1 iron-plated
 block -21 4 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 4 -1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 4 -1 base-block
+block -18..-17 4 -1 base-block
+block -16..-15 4 -1 iron-plated
+block -14..-13 4 -1 base-block
 block -12 4 -1 combat-plated paint=white,-,-,-,-,-
 block -1 4 -1 combat-plated paint=white,white,-,-,-,-
 block 6 4 -1 combat-plated paint=white,white,-,-,-,-
 block 10 4 -1 iron-plated paint=-,white,-,-,-,-
-block 11..16 4 -1 base-block
+block 11..12 4 -1 base-block
+block 13..14 4 -1 iron-plated
+block 15..16 4 -1 base-block
 block 17 4 -1 hardened-plated paint=slate,-,-,-,-,-
 block 20 4 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 4 -1 base-block
+block 21 4 -1 iron-plated
+block 22 4 -1 ladder rot=+y-x
+block 23 4 -1 iron-plated
+block 24..27 4 -1 base-block
 block 28 4 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 4 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -29..-28 4 0 base-block
 block -27 4 0 hardened-plated paint=black,-,-,-,-,-
 block -23 4 0 hardened-plated paint=-,black,-,-,-,-
-block -22 4 0 base-block
+block -22 4 0 iron-plated
 block -21 4 0 hardened-plated paint=black,-,-,-,-,-
 block -19 4 0 hardened-plated paint=-,slate,-,-,-,-
-block -18..-13 4 0 base-block
+block -18..-17 4 0 base-block
+block -16 4 0 iron-plated
+block -15..-13 4 0 base-block
 block -12 4 0 combat-plated paint=white,-,-,-,-,-
 block -1 4 0 combat-plated paint=-,white,-,-,-,-
 block 0..5 4 0 combat-plated paint=-,-,-,-,-,white
 block 6 4 0 combat-plated paint=white,-,-,-,-,-
 block 10 4 0 iron-plated paint=-,white,-,-,-,-
-block 11..16 4 0 base-block
+block 11..13 4 0 base-block
+block 14 4 0 iron-plated
+block 15..16 4 0 base-block
 block 17 4 0 hardened-plated paint=slate,-,-,-,-,-
 block 20 4 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21 4 0 base-block
+block 21 4 0 iron-plated
 block 22 4 0 hardened-plated
 block 23..25 4 0 hardened-plated paint=-,-,-,-,yellow,-
 block 26 4 0 hardened-plated
@@ -2739,10 +2785,11 @@ block -31 4 1 hardened-plated slope rot=-x-z paint=-,-,yellow,slate,-,yellow
 block -30..-28 4 1 base-block
 block -27 4 1 hardened-plated paint=yellow,-,-,-,-,-
 block -23 4 1 hardened-plated paint=-,yellow,-,-,-,-
-block -22 4 1 base-block
+block -22 4 1 iron-plated
 block -21 4 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 4 1 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 4 1 base-block
+block -18..-17 4 1 base-block
+block -16 4 1 iron-plated
 block -15 4 1 combat-plated
 block -14..-12 4 1 combat-plated paint=-,-,-,-,b9b4a6,-
 block -11..-5 4 1 combat-plated paint=-,-,-,-,b9b4a6,white
@@ -2755,11 +2802,11 @@ block 7 4 1 iron-plated paint=-,-,-,yellow-black-hazard,b9b4a6,white
 block 8 4 1 iron-plated paint=-,-,-,yellow-black-hazard,b9b4a6,white-high_voltage-black
 block 9 4 1 iron-plated paint=-,-,-,-,b9b4a6,white-radiation-black
 block 10..12 4 1 iron-plated paint=-,-,-,-,b9b4a6,-
-block 13 4 1 iron-plated
-block 14..16 4 1 base-block
+block 13..14 4 1 iron-plated
+block 15..16 4 1 base-block
 block 17 4 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 4 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21 4 1 base-block
+block 21 4 1 iron-plated
 block 22 4 1 hardened-plated paint=yellow,-,-,-,-,-
 block 26 4 1 hardened-plated paint=-,yellow,-,-,-,-
 block 27..28 4 1 base-block
@@ -2768,17 +2815,18 @@ block -31 4 2 hardened-plated paint=-,yellow,-,-,-,-
 block -30..-28 4 2 base-block
 block -27 4 2 hardened-plated paint=yellow,-,-,-,-,-
 block -23 4 2 hardened-plated paint=-,yellow,-,-,-,-
-block -22 4 2 base-block
+block -22 4 2 iron-plated
 block -21 4 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 4 2 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 4 2 base-block
+block -18..-17 4 2 base-block
+block -16 4 2 iron-plated
 block -15 4 2 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 4 2 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 4 2 hardened-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 4 2 hardened-plated paint=-,-,-,-,slate,-
 block 17 4 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 4 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21 4 2 base-block
+block 21 4 2 iron-plated
 block 22 4 2 hardened-plated paint=yellow,-,-,-,-,-
 block 26 4 2 hardened-plated paint=-,yellow,-,-,-,-
 block 27..28 4 2 base-block
@@ -2787,16 +2835,17 @@ block -31 4 3 hardened-plated paint=-,black,-,-,-,-
 block -30..-28 4 3 base-block
 block -27 4 3 hardened-plated paint=black,-,-,-,-,-
 block -23 4 3 hardened-plated paint=-,black,-,-,-,-
-block -22 4 3 base-block
+block -22 4 3 iron-plated
 block -21 4 3 hardened-plated paint=black,-,-,-,-,-
 block -19 4 3 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 4 3 base-block
+block -18..-17 4 3 base-block
+block -16 4 3 iron-plated
 block -15 4 3 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 4 3 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 4 3 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 4 3 hardened-plated paint=slate,slate,-,-,-,-
 block 20 4 3 hardened-plated paint=-,black,-,-,-,-
-block 21 4 3 base-block
+block 21 4 3 iron-plated
 block 22 4 3 hardened-plated paint=black,-,-,-,-,-
 block 26 4 3 hardened-plated paint=-,black,-,-,-,-
 block 27..28 4 3 base-block
@@ -2810,7 +2859,8 @@ block -23 4 4 hardened-plated paint=-,-,-,-,black,-
 block -22 4 4 hardened-plated
 block -21 4 4 hardened-plated paint=black,-,-,-,-,-
 block -19 4 4 hardened-plated paint=-,slate,-,-,-,-
-block -18..-16 4 4 base-block
+block -18..-17 4 4 base-block
+block -16 4 4 iron-plated
 block -15 4 4 combat-plated paint=b9b4a6,-,-,-,-,-
 block -1 4 4 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
 block 13 4 4 hardened-plated paint=slate,b9b4a6,-,-,-,-
@@ -2862,7 +2912,6 @@ block -21 4 7 hardened-plated paint=black,-,-,-,-,-
 block -19 4 7 hardened-plated paint=slate,slate,-,-,-,-
 block -15 4 7 combat-plated paint=b9b4a6,slate,-,-,-,-
 block -1 4 7 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
-block 13 4 7 hardened-plated paint=slate,b9b4a6,-,-,-,-
 block 17 4 7 hardened-plated paint=slate,slate,-,-,-,-
 block 20 4 7 hardened-plated paint=-,black,-,-,-,-
 block 21 4 7 hardened-plated paint=black,-,-,-,-,-
@@ -3039,10 +3088,8 @@ block 24..26 5 -34 base-block
 block 27 5 -34 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -33 hardened-plated paint=-,black,-,-,-,-
 block -27 5 -33 hardened-plated paint=-,-,-,-,-,slate
-block -26..-25 5 -33 hardened-plated paint=-,-,-,-,black,slate
-block -24 5 -33 hardened-plated paint=-,-,-,-,black,-
-block -23 5 -33 hardened-plated
-block -22 5 -33 base-block
+block -26 5 -33 hardened-plated paint=-,-,-,-,black,slate
+block -22 5 -33 iron-plated
 block -21 5 -33 hardened-plated paint=white,-,-,-,-,-
 block -20 5 -33 base-block half-wall rot=+y+x paint=slate
 block 19 5 -33 base-block half-wall rot=+y-x paint=slate
@@ -3055,8 +3102,6 @@ block 27 5 -33 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -32 hardened-plated paint=-,black,-,-,-,-
 block -27 5 -32 hardened-plated paint=black,-,-,-,-,-
 block -26 5 -32 thruster-t3 rot=+z+y
-block -23 5 -32 hardened-plated paint=-,black,-,-,-,-
-block -22 5 -32 base-block
 block -21 5 -32 iron-plated paint=white,-,-,-,-,-
 block -20 5 -32 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -32 base-block quarter-post rot=+z-x paint=slate
@@ -3069,7 +3114,7 @@ block 27 5 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 5 -31 hardened-plated paint=-,white-black-hazard,-,-,-,-
 block -27 5 -31 hardened-plated paint=black,-,-,-,-,-
 block -23 5 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 5 -31 base-block
+block -22 5 -31 ladder rot=+y-x
 block -21 5 -31 iron-plated paint=white,-,-,-,-,-
 block -20 5 -31 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -31 base-block quarter-post rot=+z-x paint=slate
@@ -3081,13 +3126,12 @@ block 27 5 -31 hardened-plated paint=black,-,-,-,-,-
 block -28 5 -30 hardened-plated paint=-,white-black-hazard,black,-,-,-
 block -27 5 -30 hardened-plated paint=black,-,white-black-hazard,-,-,-
 block -23 5 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 5 -30 base-block
+block -22 5 -30 iron-plated
 block -21 5 -30 iron-plated paint=white,-,-,-,-,-
 block -20 5 -30 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -30 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -30 iron-plated paint=-,white,-,-,-,-
-block 21 5 -30 base-block
-block 22 5 -30 hardened-plated paint=yellow,-,-,-,-,-
+block 21 5 -30 iron-plated
 block 26 5 -30 hardened-plated paint=-,yellow,-,-,-,-
 block 27 5 -30 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -29 hardened-plated paint=-,white-black-hazard,yellow,-,-,-
@@ -3148,8 +3192,9 @@ block -21 5 -25 iron-plated paint=white,-,-,-,-,-
 block -20 5 -25 base-block half-wall rot=+y+x paint=slate
 block 19 5 -25 base-block half-wall rot=+y-x paint=slate
 block 20 5 -25 iron-plated paint=-,white,-,-,-,-
-block 21 5 -25 base-block
-block 22..23 5 -25 hardened-plated
+block 21 5 -25 iron-plated
+block 22 5 -25 ladder rot=+y-x
+block 23 5 -25 hardened-plated
 block 24..26 5 -25 base-block
 block 27 5 -25 hardened-plated paint=yellow,-,-,-,-,-
 block -30 5 -24 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
@@ -3158,7 +3203,9 @@ block -21 5 -24 iron-plated paint=white,-,-,-,-,-
 block -20 5 -24 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -24 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -24 iron-plated paint=-,white,-,-,-,-
-block 21..26 5 -24 base-block
+block 21 5 -24 base-block
+block 22 5 -24 iron-plated
+block 23..26 5 -24 base-block
 block 27 5 -24 hardened-plated paint=yellow,-,-,-,-,-
 block -30 5 -23 hardened-plated paint=-,black,-,-,-,-
 block -29 5 -23 base-block
@@ -3167,101 +3214,101 @@ block -27..-22 5 -23 iron-plated paint=-,-,-,-,white,-
 block -21 5 -23 iron-plated paint=white,-,-,-,-,-
 block -20 5 -23 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -23 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -23 iron-plated paint=-,white,-,-,-,-
-block 21..26 5 -23 base-block
-block 27 5 -23 hardened-plated paint=yellow,-,-,-,-,-
+block 20 5 -23 combat-plated paint=-,white,-,-,-,-
+block 21..26 5 -23 combat-plated paint=-,-,-,-,white,-
+block 27 5 -23 combat-plated paint=yellow,-,-,-,-,-
 block -30 5 -22 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -22 base-block
 block -28 5 -22 iron-plated paint=white,-,-,-,-,-
 block -21 5 -22 iron-plated paint=white,white,-,-,orange,-
 block -20 5 -22 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -22 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -22 iron-plated paint=-,white,-,-,-,-
-block 21..26 5 -22 base-block
-block 27 5 -22 hardened-plated paint=yellow,-,-,-,-,-
+block 20 5 -22 combat-plated paint=white,white,-,-,-,-
+block 27 5 -22 combat-plated paint=yellow,white,-,-,-,-
 block -31 5 -21 turret-minigun rot=-x-z paint=yellow
 block -30 5 -21 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -21 base-block
 block -28 5 -21 iron-plated paint=white,-,-,-,-,-
 block 19 5 -21 base-block half-wall rot=+y-x paint=slate
-block 20 5 -21 iron-plated paint=-,white,-,-,-,-
-block 21..26 5 -21 base-block
-block 27 5 -21 hardened-plated paint=yellow,-,-,-,-,-
+block 20 5 -21 combat-plated paint=white,white,-,-,-,-
+block 22 5 -21 light rot=+z-y
+block 25 5 -21 light rot=+z-y
+block 27 5 -21 combat-plated paint=yellow,white,-,-,-,-
 block -30 5 -20 hardened-plated paint=-,yellow,-,-,-,-
 block -29 5 -20 base-block
 block -28 5 -20 iron-plated paint=white,-,-,-,-,-
 block 19 5 -20 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -20 iron-plated paint=-,white,-,-,-,-
-block 21..26 5 -20 base-block
-block 27 5 -20 hardened-plated paint=yellow,-,-,-,-,-
+block 20 5 -20 combat-plated paint=white,white,-,-,-,-
+block 27 5 -20 combat-plated paint=yellow,white,-,-,-,-
 block -30 5 -19 hardened-plated paint=-,black,-,-,-,-
 block -29 5 -19 base-block
 block -28 5 -19 iron-plated paint=white,-,-,-,-,-
 block 19 5 -19 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -19 combat-plated paint=-,white,-,-,-,-
-block 21..26 5 -19 combat-plated paint=-,-,-,-,white,-
-block 27 5 -19 combat-plated paint=yellow,-,-,-,-,-
+block 20 5 -19 combat-plated paint=white,white,-,-,-,-
+block 27 5 -19 combat-plated paint=yellow,white,-,-,-,-
 block -30 5 -18 hardened-plated paint=-,black,-,-,-,-
 block -29 5 -18 base-block
 block -28 5 -18 iron-plated paint=white,-,-,-,-,-
 block 19 5 -18 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -18 combat-plated paint=white,white,-,-,-,-
+block 22 5 -18 light rot=+z-y
+block 25 5 -18 light rot=+z-y
 block 27 5 -18 combat-plated paint=yellow,white,-,-,-,-
 block -30 5 -17 hardened-plated slope rot=-x+z paint=-,-,black,slate,black,-
 block -29 5 -17 base-block
 block -28 5 -17 iron-plated paint=white,-,-,-,-,-
 block 19 5 -17 base-block half-wall rot=+y-x paint=slate
 block 20 5 -17 combat-plated paint=white,white,-,-,-,-
-block 22 5 -17 light rot=+z-y
-block 25 5 -17 light rot=+z-y
 block 27 5 -17 combat-plated paint=yellow,white,-,-,-,-
 block -29 5 -16 hardened-plated slope rot=-x+z paint=-,-,yellow,slate,yellow,-
 block -28 5 -16 iron-plated paint=white,-,-,-,-,-
 block -21 5 -16 iron-plated paint=white,white,-,-,-,orange
 block -20 5 -16 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -16 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -16 combat-plated paint=white,white,-,-,-,-
-block 27 5 -16 combat-plated paint=yellow,white,-,-,-,-
+block 20 5 -16 combat-plated paint=-,white,-,-,-,-
+block 21..26 5 -16 combat-plated paint=-,-,-,-,-,white
+block 27 5 -16 combat-plated paint=yellow,-,-,-,-,-
 block -28 5 -15 hardened-plated paint=white,yellow,-,-,-,-
 block -21 5 -15 iron-plated paint=white,white,-,-,-,-
 block -20 5 -15 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -15 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -15 combat-plated paint=white,white,-,-,-,-
-block 27 5 -15 combat-plated paint=yellow,white,-,-,-,-
+block 20 5 -15 iron-plated paint=-,white,-,-,-,-
+block 21..26 5 -15 base-block
+block 27 5 -15 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -14 combat-plated paint=-,yellow,-,-,-,-
 block -27..-26 5 -14 combat-plated paint=-,-,-,-,white,white
 block -25 5 -14 combat-plated paint=orange,-,-,-,white,white
 block -21 5 -14 combat-plated paint=white,orange,-,-,-,-
 block -20 5 -14 base-block quarter-post rot=+z+y paint=slate
 block 19 5 -14 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -14 combat-plated paint=white,white,-,-,-,-
-block 22 5 -14 light rot=+z-y
-block 25 5 -14 light rot=+z-y
-block 27 5 -14 combat-plated paint=yellow,white,-,-,-,-
+block 20 5 -14 iron-plated paint=-,white,-,-,-,-
+block 21..26 5 -14 base-block
+block 27 5 -14 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -13 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -13 combat-plated paint=white,white,-,-,-,-
 block -20 5 -13 base-block half-wall rot=+y+x paint=slate
 block 19 5 -13 base-block half-wall rot=+y-x paint=slate
-block 20 5 -13 combat-plated paint=white,white,-,-,-,-
-block 27 5 -13 combat-plated paint=yellow,white,-,-,-,-
+block 20 5 -13 iron-plated paint=-,white,-,-,-,-
+block 21..26 5 -13 base-block
+block 27 5 -13 hardened-plated paint=yellow,-,-,-,-,-
 block 28 5 -13 light rot=+y+x light=20e050:steady:0.5:0
 block -28 5 -12 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -12 combat-plated paint=white,white,-,-,-,-
 block -20 5 -12 base-block quarter-post rot=+z+y paint=slate
 block 5 5 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 5 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 5 -12 glass-plated
 block 9 5 -12 iron-plated paint=white,-,-,-,-,white
 block 19 5 -12 base-block quarter-post rot=+z-x paint=slate
-block 20 5 -12 combat-plated paint=-,white,-,-,-,-
-block 21..25 5 -12 combat-plated paint=-,-,-,-,white,white
-block 26 5 -12 combat-plated paint=-,-,-,-,-,white
-block 27 5 -12 combat-plated paint=yellow,-,-,-,-,-
+block 20 5 -12 iron-plated paint=-,white,-,-,-,-
+block 21..25 5 -12 iron-plated paint=-,-,-,-,white,-
+block 26 5 -12 iron-plated
+block 27 5 -12 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -11 combat-plated paint=white,yellow,-,-,-,-
 block -26 5 -11 light rot=+z-y
 block -23 5 -11 light rot=+z-y
 block -21 5 -11 combat-plated paint=white,white,-,-,-,-
 block -20 5 -11 base-block quarter-post rot=+z+y paint=slate
-block 5 5 -11 iron-plated paint=white,white,-,-,-,-
+block 5 5 -11 glass-plated
 block 9 5 -11 iron-plated paint=white,white,-,-,-,-
 block 19 5 -11 base-block quarter-post rot=+z-x paint=slate
 block 20 5 -11 iron-plated paint=white,white,-,-,-,-
@@ -3270,7 +3317,7 @@ block 27 5 -11 hardened-plated paint=yellow,-,-,-,-,-
 block -28 5 -10 combat-plated paint=white,yellow,-,-,-,-
 block -21 5 -10 combat-plated paint=white,white,-,-,-,-
 block -20 5 -10 base-block quarter-post rot=+z+y paint=slate
-block 5 5 -10 iron-plated paint=white,white,-,-,-,-
+block 5 5 -10 glass-plated
 block 8 5 -10 ladder rot=+y-x
 block 9 5 -10 iron-plated paint=white,white,-,-,-,-
 block 19 5 -10 base-block quarter-post rot=+z-x paint=slate
@@ -3305,8 +3352,9 @@ block -1 5 -8 combat-plated paint=-,-,-,-,-,white-command-black
 block 0 5 -8 iron-plated paint=-,-,-,-,white,white-lift-black
 block 1 5 -8 iron-plated paint=-,-,-,-,white,white-arrow-2-black
 block 2..4 5 -8 iron-plated paint=-,-,-,-,white,white
-block 5 5 -8 iron-plated paint=orange,-,-,-,white,-
-block 9 5 -8 iron-plated paint=-,orange,-,-,white,-
+block 5 5 -8 iron-plated paint=-,-,-,-,white,-
+block 6..8 5 -8 iron-plated paint=-,-,-,orange,white,white
+block 9 5 -8 iron-plated paint=-,-,-,-,white,-
 block 10 5 -8 iron-plated paint=-,-,-,-,-,white
 block 11..15 5 -8 iron-plated paint=-,-,-,-,white,white
 block 16 5 -8 iron-plated paint=-,-,-,-,white-arrow-2-black,white
@@ -3349,19 +3397,25 @@ block -12 5 -5 combat-plated paint=white,white,-,-,-,-
 block -9 5 -5 light rot=+z-y
 block -4 5 -5 light rot=+z-y
 block -1 5 -5 combat-plated paint=white,white,-,-,-,-
+block 7 5 -5 iron-plated paint=white,white,-,-,-,white
 block 10 5 -5 iron-plated paint=white,white,-,-,-,-
 block 15 5 -5 light rot=+z-y
 block 20 5 -5 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -5 iron-plated paint=-,-,-,white,-,-
 block 27 5 -5 hardened-plated paint=white-black-hazard,-,-,-,-,-
 block -28 5 -4 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-20 5 -4 base-block
+block -27..-25 5 -4 base-block
+block -24 5 -4 iron-plated
+block -23 5 -4 ladder rot=+y+x
+block -22 5 -4 iron-plated
+block -21..-20 5 -4 base-block
 block -19 5 -4 iron-plated paint=white,-,-,-,-,-
 block -14 5 -4 light rot=+z-y
 block -12 5 -4 combat-plated paint=white,white,-,-,-,-
 block -1 5 -4 combat-plated paint=-,white,-,-,-,-
 block 0..5 5 -4 combat-plated paint=-,-,-,-,white,white
-block 6 5 -4 combat-plated paint=orange,-,-,-,-,white
+block 6 5 -4 combat-plated paint=-,-,-,-,-,white
+block 7 5 -4 iron-plated paint=orange,-,-,-,-,-
 block 10 5 -4 iron-plated paint=white,orange,-,-,-,-
 block 20 5 -4 iron-plated paint=-,white,-,-,-,-
 block 21..26 5 -4 iron-plated paint=-,-,-,white,-,-
@@ -3375,7 +3429,8 @@ block -20 5 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 5 -3 iron-plated paint=white,-,-,-,-,-
 block -12 5 -3 combat-plated paint=white,white,-,-,-,-
 block -1 5 -3 combat-plated paint=white,white,-,-,-,-
-block 6 5 -3 combat-plated paint=white,white,-,-,-,-
+block 6 5 -3 combat-plated paint=-,white,-,-,-,-
+block 7 5 -3 iron-plated paint=white,-,-,-,white,-
 block 10 5 -3 iron-plated paint=-,white,-,-,-,-
 block 11..17 5 -3 iron-plated paint=-,-,-,-,-,white
 block 18..19 5 -3 hardened-plated paint=-,-,-,-,slate,white
@@ -3401,7 +3456,9 @@ block 10 5 -2 iron-plated paint=-,white,-,-,-,-
 block 11..16 5 -2 base-block
 block 17 5 -2 hardened-plated paint=slate,-,-,-,-,-
 block 20 5 -2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 5 -2 base-block
+block 21 5 -2 base-block
+block 22 5 -2 iron-plated
+block 23..26 5 -2 base-block
 block 27 5 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -29 5 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28 5 -1 base-block
@@ -3419,7 +3476,10 @@ block 10 5 -1 iron-plated paint=-,white,-,-,-,-
 block 11..16 5 -1 base-block
 block 17 5 -1 hardened-plated paint=slate,-,-,-,-,-
 block 20 5 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 5 -1 base-block
+block 21 5 -1 iron-plated
+block 22 5 -1 ladder rot=+y-x
+block 23 5 -1 iron-plated
+block 24..27 5 -1 base-block
 block 28 5 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 5 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -29..-28 5 0 hardened-plated
@@ -3569,7 +3629,7 @@ block -21 5 7 hardened-plated paint=black,-,-,-,-,-
 block -19 5 7 hardened-plated paint=slate,slate,-,-,-,-
 block -15 5 7 combat-plated paint=b9b4a6,slate,-,-,-,-
 block -1 5 7 combat-plated paint=b9b4a6,b9b4a6,-,-,-,-
-block 13 5 7 hardened-plated paint=slate,b9b4a6,-,-,-,-
+block 13 5 7 hardened-plated paint=slate,b9b4a6-radiation-black,-,-,-,-
 block 17 5 7 hardened-plated paint=slate,slate,-,-,-,-
 block 20 5 7 hardened-plated paint=-,black,-,-,-,-
 block 21 5 7 hardened-plated paint=black,-,-,-,-,-
@@ -3759,8 +3819,8 @@ block 24..25 6 -34 hardened-plated paint=-,-,yellow,-,-,-
 block 26 6 -34 hardened-plated
 block 27 6 -34 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -33 hardened-plated paint=-,black,-,-,-,-
-block -27..-23 6 -33 hardened-plated
-block -22 6 -33 base-block
+block -27..-24 6 -33 hardened-plated
+block -22 6 -33 iron-plated
 block -21 6 -33 hardened-plated paint=white,-,-,-,-,-
 block -20 6 -33 base-block quarter-post rot=+y+x paint=slate
 block 19 6 -33 base-block quarter-post rot=+y+z paint=slate
@@ -3772,8 +3832,6 @@ block 27 6 -33 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -32 hardened-plated paint=-,black,-,-,-,-
 block -27 6 -32 hardened-plated
 block -26..-24 6 -32 hardened-plated paint=-,-,-,slate,-,-
-block -23 6 -32 hardened-plated
-block -22 6 -32 base-block
 block -21 6 -32 iron-plated paint=white,-,-,-,-,-
 block 20 6 -32 hardened-plated paint=black,white,-,-,-,-
 block 22 6 -32 hardened-plated paint=-,black,-,-,-,slate
@@ -3784,7 +3842,7 @@ block -28 6 -31 hardened-plated paint=-,white-black-hazard,-,-,black,-
 block -27 6 -31 hardened-plated paint=-,-,-,-,black,-
 block -26..-24 6 -31 hardened-plated paint=-,-,-,slate,black,-
 block -23 6 -31 hardened-plated
-block -22 6 -31 base-block
+block -22 6 -31 ladder rot=+y-x
 block -21 6 -31 iron-plated paint=white,-,-,-,-,-
 block 20 6 -31 hardened-plated paint=-,white,-,-,-,-
 block 21 6 -31 hardened-plated paint=-,-,-,-,-,slate
@@ -3794,11 +3852,10 @@ block 26 6 -31 hardened-plated
 block 27 6 -31 hardened-plated paint=white-black-hazard,-,-,-,-,-
 block -24 6 -30 thruster-t3 rot=+y+x
 block -23 6 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 6 -30 base-block
+block -22 6 -30 iron-plated
 block -21 6 -30 iron-plated paint=white,-,-,-,-,-
 block 20 6 -30 iron-plated paint=-,white,-,-,-,-
-block 21 6 -30 base-block
-block 22 6 -30 hardened-plated
+block 21 6 -30 iron-plated
 block 23..25 6 -30 hardened-plated paint=-,-,yellow,slate,-,-
 block 26 6 -30 hardened-plated paint=-,-,yellow,-,-,-
 block 27 6 -30 hardened-plated paint=white-black-hazard,-,yellow,-,-,-
@@ -3808,7 +3865,7 @@ block -21 6 -29 iron-plated paint=white,-,-,-,-,-
 block -20 6 -29 base-block quarter-post rot=+y+x paint=slate
 block 19 6 -29 base-block quarter-post rot=+y+z paint=slate
 block 20 6 -29 iron-plated paint=-,white,-,-,-,-
-block 21 6 -29 base-block
+block 21 6 -29 iron-plated
 block 22 6 -29 hardened-plated
 block 23..25 6 -29 hardened-plated paint=-,-,yellow,slate,-,-
 block 26 6 -29 hardened-plated paint=-,-,yellow,-,-,-
@@ -3817,7 +3874,7 @@ block -23 6 -28 hardened-plated paint=-,yellow,-,-,-,-
 block -22 6 -28 base-block
 block -21 6 -28 iron-plated paint=white,-,-,-,-,-
 block 20 6 -28 iron-plated paint=-,white,-,-,-,-
-block 21 6 -28 base-block
+block 21 6 -28 iron-plated
 block 22 6 -28 hardened-plated
 block 23..25 6 -28 hardened-plated paint=-,-,yellow,slate,-,-
 block 26 6 -28 hardened-plated paint=-,-,yellow,-,-,-
@@ -3829,7 +3886,7 @@ block -23 6 -27 hardened-plated
 block -22 6 -27 base-block
 block -21 6 -27 iron-plated paint=white,-,-,-,-,-
 block 20 6 -27 iron-plated paint=-,white,-,-,-,-
-block 21 6 -27 base-block
+block 21 6 -27 iron-plated
 block 22 6 -27 hardened-plated
 block 23..25 6 -27 hardened-plated paint=-,-,-,slate,-,-
 block 26 6 -27 hardened-plated
@@ -3839,7 +3896,7 @@ block -27..-23 6 -26 hardened-plated
 block -22 6 -26 base-block
 block -21 6 -26 iron-plated paint=white,-,-,-,-,-
 block 20 6 -26 iron-plated paint=-,white,-,-,-,-
-block 21 6 -26 base-block
+block 21 6 -26 iron-plated
 block 22..26 6 -26 hardened-plated
 block 27 6 -26 hardened-plated paint=yellow,-,-,-,-,-
 block -29 6 -25 hardened-plated slope rot=-x-z paint=-,-,yellow,slate,-,yellow
@@ -3848,8 +3905,9 @@ block -21 6 -25 iron-plated paint=white,-,-,-,-,-
 block -20 6 -25 base-block quarter-post rot=+y+x paint=slate
 block 19 6 -25 base-block quarter-post rot=+y+z paint=slate
 block 20 6 -25 iron-plated paint=-,white,-,-,-,-
-block 21 6 -25 base-block
-block 22..23 6 -25 hardened-plated
+block 21 6 -25 iron-plated
+block 22 6 -25 ladder rot=+y-x
+block 23 6 -25 hardened-plated
 block 24..26 6 -25 base-block
 block 27 6 -25 hardened-plated paint=yellow,-,-,-,-,-
 block -30 6 -24 hardened-plated slope rot=-x-z paint=-,-,yellow,slate,-,yellow
@@ -3863,48 +3921,48 @@ block -29 6 -23 base-block
 block -28 6 -23 iron-plated
 block -27..-22 6 -23 iron-plated paint=-,-,-,-,white,-
 block -21 6 -23 iron-plated paint=white,-,-,-,-,-
-block 20 6 -23 iron-plated paint=-,white,-,-,-,-
-block 21..22 6 -23 iron-plated paint=-,-,747a82,-,-,-
-block 23 6 -23 iron-plated
-block 24..26 6 -23 iron-plated paint=-,-,7a4a2a,-,-,-
-block 27 6 -23 hardened-plated paint=yellow,-,-,-,-,-
+block 20 6 -23 combat-plated paint=-,white,-,-,-,-
+block 21..22 6 -23 combat-plated paint=-,-,747a82,-,-,-
+block 23 6 -23 combat-plated
+block 24..26 6 -23 combat-plated paint=-,-,7a4a2a,-,-,-
+block 27 6 -23 combat-plated paint=yellow,-,-,-,-,-
 block -30 6 -22 hardened-plated paint=-,black,-,-,-,-
 block -29 6 -22 base-block
 block -28 6 -22 iron-plated paint=white,-,-,-,-,-
 block -21 6 -22 iron-plated paint=white,white,-,-,orange,-
-block 20 6 -22 iron-plated paint=-,white,-,-,-,-
-block 21..22 6 -22 iron-plated paint=-,-,747a82,-,-,-
-block 23 6 -22 iron-plated
-block 24..26 6 -22 iron-plated paint=-,-,7a4a2a,-,-,-
-block 27 6 -22 hardened-plated paint=yellow,-,-,-,-,-
+block 20 6 -22 combat-plated paint=-,white,-,-,-,-
+block 21..22 6 -22 combat-plated paint=-,-,747a82,white,-,-
+block 23 6 -22 combat-plated paint=-,-,-,white,-,-
+block 24..26 6 -22 combat-plated paint=-,-,7a4a2a,white,-,-
+block 27 6 -22 combat-plated paint=yellow,-,-,-,-,-
 block -30 6 -21 hardened-plated paint=-,black,-,-,-,-
 block -29 6 -21 base-block
 block -28 6 -21 iron-plated paint=white,-,-,-,-,-
 block 19 6 -21 base-block quarter-post rot=+y+z paint=slate
-block 20 6 -21 iron-plated paint=-,white,-,-,-,-
-block 21 6 -21 iron-plated paint=-,-,747a82-line_corner-teal,-,-,-
-block 22 6 -21 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
-block 23 6 -21 iron-plated paint=-,-,slate-arrow-teal,-,-,-
-block 24..26 6 -21 iron-plated paint=-,-,7a4a2a,-,-,-
-block 27 6 -21 hardened-plated paint=yellow,-,-,-,-,-
+block 20 6 -21 combat-plated paint=-,white,-,-,-,-
+block 21 6 -21 combat-plated paint=-,-,747a82-line_corner-teal,white,-,-
+block 22 6 -21 combat-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
+block 23 6 -21 combat-plated paint=-,-,slate-arrow-teal,white,-,-
+block 24..26 6 -21 combat-plated paint=-,-,7a4a2a,white,-,-
+block 27 6 -21 combat-plated paint=yellow,-,-,-,-,-
 block -30 6 -20 hardened-plated paint=-,black,-,-,-,-
 block -29 6 -20 base-block
 block -28 6 -20 iron-plated paint=white,-,-,-,-,-
 block -26 6 -20 light rot=+z-y
 block -23 6 -20 light rot=+z-y
-block 20 6 -20 iron-plated paint=-,white,-,-,-,-
-block 21 6 -20 iron-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
-block 22 6 -20 iron-plated paint=-,-,747a82,-,-,-
-block 23 6 -20 iron-plated
-block 24..26 6 -20 iron-plated paint=-,-,7a4a2a,-,-,-
-block 27 6 -20 hardened-plated paint=yellow,-,-,-,-,-
+block 20 6 -20 combat-plated paint=-,white,-,-,-,-
+block 21 6 -20 combat-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
+block 22 6 -20 combat-plated paint=-,-,747a82,white,-,-
+block 23 6 -20 combat-plated paint=-,-,-,white,-,-
+block 24..26 6 -20 combat-plated paint=-,-,7a4a2a,white,-,-
+block 27 6 -20 combat-plated paint=yellow,-,-,-,-,-
 block -30 6 -19 hardened-plated paint=-,yellow,-,-,-,-
 block -29 6 -19 base-block
 block -28 6 -19 iron-plated paint=white,-,-,-,-,-
 block 20 6 -19 combat-plated paint=-,white,-,-,-,-
-block 21 6 -19 combat-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
-block 22 6 -19 combat-plated paint=-,-,747a82,-,-,-
-block 23..26 6 -19 combat-plated
+block 21 6 -19 combat-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
+block 22 6 -19 combat-plated paint=-,-,747a82,white,-,-
+block 23..26 6 -19 combat-plated paint=-,-,-,white,-,-
 block 27 6 -19 combat-plated paint=yellow,-,-,-,-,-
 block 28 6 -19 turret-minigun rot=+x-z paint=yellow
 block -31 6 -18 light rot=+y-x light=ff2a1a:steady:0.5:0
@@ -3932,55 +3990,55 @@ block -29 6 -16 hardened-plated slope rot=-x+z paint=-,-,black,slate,black,-
 block -28 6 -16 iron-plated paint=white,-,-,-,-,-
 block -21 6 -16 iron-plated paint=white,white,-,-,-,orange
 block 20 6 -16 combat-plated paint=-,white,-,-,-,-
-block 21 6 -16 combat-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
-block 22 6 -16 combat-plated paint=-,-,747a82,white,-,-
-block 23 6 -16 combat-plated paint=-,-,-,white,-,-
-block 24..26 6 -16 combat-plated paint=-,-,7a4a2a,white,-,-
+block 21 6 -16 combat-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
+block 22 6 -16 combat-plated paint=-,-,747a82,-,-,-
+block 23 6 -16 combat-plated
+block 24..26 6 -16 combat-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -16 combat-plated paint=yellow,-,-,-,-,-
 block -28 6 -15 hardened-plated paint=white,yellow,-,-,-,-
 block -21 6 -15 iron-plated paint=white,white,-,-,-,-
-block 20 6 -15 combat-plated paint=-,white,-,-,-,-
-block 21 6 -15 combat-plated paint=-,-,747a82-line_t-3-teal,white,-,-
-block 22 6 -15 combat-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
-block 23 6 -15 combat-plated paint=-,-,slate-arrow-teal,white,-,-
-block 24..26 6 -15 combat-plated paint=-,-,7a4a2a,white,-,-
-block 27 6 -15 combat-plated paint=yellow,-,-,-,-,-
+block 20 6 -15 iron-plated paint=-,white,-,-,-,-
+block 21 6 -15 iron-plated paint=-,-,747a82-line_t-3-teal,-,-,-
+block 22 6 -15 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
+block 23 6 -15 iron-plated paint=-,-,slate-arrow-teal,-,-,-
+block 24..26 6 -15 iron-plated paint=-,-,7a4a2a,-,-,-
+block 27 6 -15 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -14 combat-plated paint=-,yellow,-,-,-,-
 block -27..-25 6 -14 combat-plated paint=-,-,-,-,-,white
 block -24..-22 6 -14 combat-plated paint=-,-,-,orange,-,white
 block -21 6 -14 combat-plated paint=white,-,-,-,-,-
-block 20 6 -14 combat-plated paint=-,white,-,-,-,-
-block 21 6 -14 combat-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
-block 22 6 -14 combat-plated paint=-,-,747a82,white,-,-
-block 23 6 -14 combat-plated paint=-,-,-,white,-,-
-block 24..26 6 -14 combat-plated paint=-,-,7a4a2a,white,-,-
-block 27 6 -14 combat-plated paint=yellow,-,-,-,-,-
+block 20 6 -14 iron-plated paint=-,white,-,-,-,-
+block 21 6 -14 iron-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
+block 22 6 -14 iron-plated paint=-,-,747a82,-,-,-
+block 23 6 -14 iron-plated
+block 24..26 6 -14 iron-plated paint=-,-,7a4a2a,-,-,-
+block 27 6 -14 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -13 combat-plated paint=-,yellow,-,-,-,-
 block -27..-22 6 -13 combat-plated paint=-,-,-,white,-,-
 block -21 6 -13 combat-plated paint=white,-,-,-,-,-
 block -20 6 -13 base-block quarter-post rot=+y+x paint=slate
 block 19 6 -13 base-block quarter-post rot=+y+z paint=slate
-block 20 6 -13 combat-plated paint=-,white,-,-,-,-
-block 21 6 -13 combat-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
-block 22 6 -13 combat-plated paint=-,-,747a82,white,-,-
-block 23..26 6 -13 combat-plated paint=-,-,-,white,-,-
-block 27 6 -13 combat-plated paint=yellow,-,-,-,-,-
+block 20 6 -13 iron-plated paint=-,white,-,-,-,-
+block 21 6 -13 iron-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
+block 22 6 -13 iron-plated paint=-,-,747a82,-,-,-
+block 23..26 6 -13 iron-plated
+block 27 6 -13 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -12 combat-plated paint=-,yellow,-,-,-,-
 block -27..-22 6 -12 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -12 combat-plated paint=white,-,-,-,-,-
 block 5 6 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 6 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 6 -12 glass-plated
 block 9 6 -12 iron-plated paint=white,-,-,-,-,white
-block 20 6 -12 combat-plated paint=-,white,-,-,-,-
-block 21 6 -12 combat-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
-block 22 6 -12 combat-plated paint=-,-,747a82,-,-,-
-block 23 6 -12 combat-plated
-block 24..26 6 -12 combat-plated paint=-,-,7a4a2a,-,-,-
-block 27 6 -12 combat-plated paint=yellow,-,-,-,-,-
+block 20 6 -12 iron-plated paint=-,white,-,-,-,-
+block 21 6 -12 iron-plated paint=-,-,747a82-cobalt_main-1-teal,-,-,-
+block 22 6 -12 iron-plated paint=-,-,747a82,-,-,-
+block 23 6 -12 iron-plated
+block 24..26 6 -12 iron-plated paint=-,-,7a4a2a,-,-,-
+block 27 6 -12 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -11 combat-plated paint=-,yellow,-,-,-,-
 block -27..-22 6 -11 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -11 combat-plated paint=white,-,-,-,-,-
-block 5 6 -11 iron-plated paint=white,white,-,-,-,-
+block 5 6 -11 glass-plated
 block 6 6 -11 grav-lift
 block 9 6 -11 iron-plated paint=white,white,-,-,-,-
 block 20 6 -11 iron-plated paint=-,white,-,-,-,-
@@ -3993,7 +4051,7 @@ block 27 6 -11 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -10 combat-plated paint=-,yellow,-,-,-,-
 block -27..-22 6 -10 combat-plated paint=-,-,7a4a2a,white,-,-
 block -21 6 -10 combat-plated paint=white,-,-,-,-,-
-block 5 6 -10 iron-plated paint=white,white,-,-,-,-
+block 5 6 -10 glass-plated
 block 8 6 -10 ladder rot=+y-x
 block 9 6 -10 iron-plated paint=white,white,-,-,-,-
 block 20 6 -10 iron-plated paint=-,white,-,-,-,-
@@ -4041,9 +4099,9 @@ block 0 6 -8 iron-plated paint=-,-,-,-,-,white-storage-black
 block 1 6 -8 iron-plated paint=-,-,-,-,-,white-arrow-3-black
 block 2..4 6 -8 iron-plated paint=-,-,-,-,-,white
 block 5 6 -8 iron-plated
-block 6 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-red,orange,-,-
-block 7 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-3f7d2c,orange,-,-
-block 8 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-teal,orange,-,-
+block 6 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-red,-,-,-
+block 7 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-3f7d2c,-,-,-
+block 8 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-teal,-,-,-
 block 9 6 -8 iron-plated
 block 10..19 6 -8 iron-plated paint=-,-,-,-,-,white
 block 20 6 -8 iron-plated
@@ -4115,7 +4173,8 @@ block -15..-13 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
 block -12 6 -5 combat-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
 block -11..-2 6 -5 combat-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
 block -1 6 -5 combat-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
-block 0..7 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
+block 0..6 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
+block 7 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
 block 8 6 -5 iron-plated paint=-,-,747a82-line_t-1-teal,white,-,-
 block 9 6 -5 iron-plated paint=-,-,747a82,white,-,-
 block 10 6 -5 iron-plated paint=-,-,747a82,-,-,-
@@ -4129,8 +4188,10 @@ block 23 6 -5 iron-plated paint=-,-,slate-arrow-teal,-,-,-
 block 24..26 6 -5 iron-plated paint=-,-,7a4a2a,-,-,-
 block 27 6 -5 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -4 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 6 -4 base-block
-block -21..-19 6 -4 iron-plated
+block -27..-25 6 -4 base-block
+block -24 6 -4 iron-plated
+block -23 6 -4 ladder rot=+y+x
+block -22..-19 6 -4 iron-plated
 block -18 6 -4 iron-plated paint=-,-,-,white,-,-
 block -17 6 -4 iron-plated paint=-,-,slate-cobalt_main-1-red,white,-,-
 block -16 6 -4 iron-plated paint=-,-,slate-arrow-1-3f7d2c,white,-,-
@@ -4140,7 +4201,7 @@ block -11..-4 6 -4 combat-plated paint=-,-,-,white,-,-
 block -3..-2 6 -4 combat-plated paint=-,-,slate,white,-,-
 block -1..2 6 -4 combat-plated
 block 3..6 6 -4 combat-plated paint=-,-,slate,-,-,-
-block 7 6 -4 iron-plated paint=-,-,slate,orange,-,-
+block 7 6 -4 iron-plated paint=-,-,slate,-,-,-
 block 8 6 -4 iron-plated paint=-,-,slate-arrow-1-teal,orange,-,-
 block 9 6 -4 iron-plated paint=-,-,slate,orange,-,-
 block 10 6 -4 iron-plated
@@ -4169,7 +4230,8 @@ block 0 6 -3 combat-plated paint=-,-,7a4a2a,white,-,-
 block 1 6 -3 combat-plated paint=-,-,-,white,-,-
 block 2..5 6 -3 combat-plated paint=-,-,7a4a2a,white,-,-
 block 6 6 -3 combat-plated paint=-,-,7a4a2a,-,-,-
-block 7..9 6 -3 iron-plated paint=-,-,7a4a2a,white,-,-
+block 7 6 -3 iron-plated paint=-,-,7a4a2a,-,-,-
+block 8..9 6 -3 iron-plated paint=-,-,7a4a2a,white,-,-
 block 10 6 -3 iron-plated paint=-,-,7a4a2a,-,-,-
 block 11 6 -3 iron-plated
 block 12..16 6 -3 iron-plated paint=-,-,7a4a2a,-,-,-
@@ -4200,7 +4262,9 @@ block 11 6 -2 iron-plated
 block 12..16 6 -2 iron-plated paint=-,-,7a4a2a,-,-,-
 block 17 6 -2 hardened-plated paint=slate,-,-,-,-,-
 block 20 6 -2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 6 -2 base-block
+block 21 6 -2 base-block
+block 22 6 -2 iron-plated
+block 23..26 6 -2 base-block
 block 27 6 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -29 6 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -28 6 -1 base-block
@@ -4226,7 +4290,10 @@ block 11 6 -1 iron-plated
 block 12..16 6 -1 iron-plated paint=-,-,7a4a2a,-,-,-
 block 17 6 -1 hardened-plated paint=slate,-,-,-,-,-
 block 20 6 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 6 -1 base-block
+block 21 6 -1 iron-plated
+block 22 6 -1 ladder rot=+y-x
+block 23 6 -1 iron-plated
+block 24..27 6 -1 base-block
 block 28 6 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 6 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,black,black
 block -29..-27 6 0 hardened-plated paint=-,-,-,-,black,-
@@ -4564,7 +4631,9 @@ block 26 7 -34 hardened-plated paint=-,yellow,-,-,-,-
 block 27 7 -34 hardened-plated paint=yellow,-,-,-,-,-
 block -29 7 -33 spotlight d rot=+z-x
 block -28 7 -33 hardened-plated paint=-,black,-,-,-,-
-block -27..-22 7 -33 base-block
+block -27..-24 7 -33 base-block
+block -23 7 -33 iron-plated
+block -22 7 -33 base-block
 block -21 7 -33 hardened-plated paint=white,-,-,-,-,-
 block -20 7 -33 base-block quarter-post rot=+y+x paint=slate
 block 19 7 -33 base-block quarter-post rot=+y+z paint=slate
@@ -4575,7 +4644,8 @@ block 26 7 -33 hardened-plated paint=-,yellow,-,-,-,-
 block 27 7 -33 hardened-plated paint=yellow,-,-,-,-,-
 block 28 7 -33 spotlight d rot=+y+x
 block -28 7 -32 hardened-plated paint=-,black,-,-,-,-
-block -27..-22 7 -32 base-block
+block -27..-24 7 -32 base-block
+block -23..-22 7 -32 iron-plated
 block -21 7 -32 iron-plated paint=white,-,-,-,-,-
 block 20 7 -32 hardened-plated paint=-,white,-,-,-,-
 block 21 7 -32 hardened-plated paint=-,-,-,slate,-,-
@@ -4585,33 +4655,28 @@ block 27 7 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 7 -31 hardened-plated paint=-,white-black-hazard,-,-,black,-
 block -27..-24 7 -31 hardened-plated paint=-,-,-,-,black,-
 block -23 7 -31 hardened-plated
-block -22 7 -31 base-block
+block -22 7 -31 ladder rot=+y-x
 block -21 7 -31 iron-plated paint=white,-,-,-,-,-
 block 20 7 -31 hardened-plated paint=-,white,-,-,-,-
-block 21 7 -31 hardened-plated
 block 22 7 -31 hardened-plated paint=black,-,-,-,-,-
 block 25 7 -31 thruster-t3 rot=+y+z
 block 26 7 -31 hardened-plated paint=-,black,-,-,white-black-hazard,-
 block 27 7 -31 hardened-plated paint=white-black-hazard,-,-,-,black,-
 block -23 7 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 7 -30 base-block
+block -22 7 -30 iron-plated
 block -21 7 -30 iron-plated paint=white,-,-,-,-,-
 block 20 7 -30 iron-plated paint=-,white,-,-,-,-
-block 21 7 -30 base-block
-block 22 7 -30 hardened-plated paint=yellow,-,-,-,-,-
 block -23 7 -29 hardened-plated paint=-,yellow,-,-,-,-
-block -22 7 -29 base-block
+block -22 7 -29 iron-plated
 block -21 7 -29 iron-plated paint=white,-,-,-,-,-
 block -20 7 -29 base-block quarter-post rot=+y+x paint=slate
 block 19 7 -29 base-block quarter-post rot=+y+z paint=slate
 block 20 7 -29 iron-plated paint=-,white,-,-,-,-
-block 21 7 -29 base-block
 block 22 7 -29 hardened-plated paint=yellow,-,-,-,-,-
 block -23 7 -28 hardened-plated paint=-,yellow,-,-,-,-
-block -22 7 -28 base-block
+block -22 7 -28 iron-plated
 block -21 7 -28 iron-plated paint=white,-,-,-,-,-
 block 20 7 -28 iron-plated paint=-,white,-,-,-,-
-block 21 7 -28 base-block
 block 22 7 -28 hardened-plated paint=yellow,-,-,-,-,-
 block 23 7 -28 thruster-t3 rot=+y-x
 block -28 7 -27 hardened-plated paint=-,white-black-hazard,-,-,-,slate
@@ -4620,7 +4685,6 @@ block -23 7 -27 hardened-plated
 block -22 7 -27 base-block
 block -21 7 -27 iron-plated paint=white,-,-,-,-,-
 block 20 7 -27 iron-plated paint=-,white,-,-,-,-
-block 21 7 -27 base-block
 block 22 7 -27 hardened-plated
 block 23..24 7 -27 hardened-plated paint=-,-,-,-,-,slate
 block 25..26 7 -27 hardened-plated paint=-,-,yellow,-,-,slate
@@ -4629,7 +4693,6 @@ block -28 7 -26 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 7 -26 base-block
 block -21 7 -26 iron-plated paint=white,-,-,-,-,-
 block 20 7 -26 iron-plated paint=-,white,-,-,-,-
-block 21 7 -26 base-block
 block 22..24 7 -26 hardened-plated
 block 25..26 7 -26 hardened-plated paint=-,-,yellow,-,-,-
 block 27 7 -26 hardened-plated paint=yellow,-,-,-,-,-
@@ -4639,8 +4702,7 @@ block -21 7 -25 iron-plated paint=white,-,-,-,-,-
 block -20 7 -25 base-block quarter-post rot=+y+x paint=slate
 block 19 7 -25 base-block quarter-post rot=+y+z paint=slate
 block 20 7 -25 iron-plated paint=-,white,-,-,-,-
-block 21 7 -25 base-block
-block 22..26 7 -25 hardened-plated
+block 23..26 7 -25 hardened-plated
 block 27 7 -25 hardened-plated paint=yellow,-,-,-,-,-
 block -30 7 -24 hardened-plated slope rot=-x-z paint=-,-,yellow,slate,-,yellow
 block -29..-22 7 -24 base-block
@@ -4756,7 +4818,7 @@ block -27 7 -12 planter rot=+y+z
 block -22 7 -12 bench rot=+y-x
 block -21 7 -12 iron-plated paint=white,teal,-,-,-,-
 block 5 7 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 7 -12 iron-plated paint=-,-,-,-,yellow,white
+block 6..8 7 -12 glass-plated
 block 9 7 -12 iron-plated paint=white,-,-,-,-,white
 block 20 7 -12 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -12 iron-plated paint=teal,orange,-,-,-,-
@@ -4766,7 +4828,7 @@ block 27 7 -12 hardened-plated paint=yellow,teal,-,-,-,-
 block -28 7 -11 glass-plated
 block -22 7 -11 bench rot=+y-x
 block -21 7 -11 iron-plated paint=white,teal,-,-,-,-
-block 5 7 -11 iron-plated paint=yellow,white,-,-,-,-
+block 5 7 -11 glass-plated
 block 9 7 -11 iron-plated paint=white,yellow,-,-,-,-
 block 20 7 -11 iron-plated paint=orange,white,-,-,-,-
 block 23 7 -11 iron-plated paint=teal,orange,-,-,orange,-
@@ -4775,7 +4837,7 @@ block -28 7 -10 glass-plated
 block -25 7 -10 table-1x1x1
 block -22 7 -10 bench rot=+y-x
 block -21 7 -10 iron-plated paint=white,teal,-,-,-,-
-block 5 7 -10 iron-plated paint=yellow,white,-,-,-,-
+block 5 7 -10 glass-plated
 block 8 7 -10 ladder rot=+y-x
 block 9 7 -10 iron-plated paint=white,yellow,-,-,-,-
 block 20 7 -10 iron-plated paint=orange,white,-,-,-,-
@@ -4806,6 +4868,7 @@ block -4..-1 7 -8 glass-plated
 block 0 7 -8 iron-plated paint=-,-,-,-,orange,white
 block 1..4 7 -8 glass-plated
 block 5 7 -8 iron-plated paint=orange,-,-,-,orange,-
+block 6 7 -8 door-plain-3x3x1
 block 9 7 -8 iron-plated paint=-,orange,-,-,orange,-
 block 10..13 7 -8 glass-plated
 block 14 7 -8 iron-plated paint=-,-,-,-,orange,white
@@ -4838,8 +4901,10 @@ block 26 7 -5 bed
 block 27 7 -5 hardened-plated paint=yellow,teal,-,-,-,-
 block -29 7 -4 spotlight b rot=+y-x
 block -28 7 -4 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 7 -4 base-block
-block -21 7 -4 iron-plated
+block -27..-25 7 -4 base-block
+block -24 7 -4 iron-plated
+block -23 7 -4 ladder rot=+y+x
+block -22..-21 7 -4 iron-plated
 block -20..-19 7 -4 iron-plated paint=-,-,-,-,-,orange
 block -18 7 -4 iron-plated paint=orange,-,-,-,3f7d2c,orange
 block -17 7 -4 door-plain-2x2x1
@@ -4867,7 +4932,9 @@ block 25 7 -4 planter paint=blue
 block 27 7 -4 hardened-plated paint=yellow,teal,-,-,-,-
 block 28 7 -4 spotlight b rot=+y+x
 block -28 7 -3 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-21 7 -3 base-block
+block -27..-24 7 -3 base-block
+block -23..-22 7 -3 iron-plated
+block -21 7 -3 base-block
 block -20 7 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 7 -3 iron-plated paint=3f7d2c,-,-,-,-,-
 block -18 7 -3 healing-booth rot=+y+x
@@ -4888,7 +4955,8 @@ block 23 7 -3 iron-plated
 block 24..26 7 -3 iron-plated paint=-,-,-,-,-,teal
 block 27 7 -3 hardened-plated paint=yellow,-,-,-,-,-
 block -28 7 -2 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 7 -2 base-block
+block -27..-23 7 -2 base-block
+block -22 7 -2 iron-plated
 block -21 7 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 7 -2 hardened-plated paint=3f7d2c,slate,-,-,-,-
 block -5 7 -2 combat-plated paint=teal,red,-,-,-,-
@@ -4903,10 +4971,13 @@ block 12 7 -2 toilet rot=+y+x
 block 15 7 -2 shower rot=+y-x
 block 17 7 -2 hardened-plated paint=slate,teal,-,-,-,-
 block 20 7 -2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 7 -2 base-block
+block 21 7 -2 base-block
+block 22 7 -2 iron-plated
+block 23..26 7 -2 base-block
 block 27 7 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -29 7 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
-block -28..-22 7 -1 base-block
+block -28..-23 7 -1 base-block
+block -22 7 -1 iron-plated
 block -21 7 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 7 -1 hardened-plated paint=3f7d2c,slate,-,-,-,-
 block -18 7 -1 desk-2x1x1 rot=+y+x
@@ -4920,12 +4991,16 @@ block 10 7 -1 bench rot=+y-x
 block 11 7 -1 iron-plated paint=teal,teal,-,-,-,-
 block 17 7 -1 hardened-plated paint=slate,teal,-,-,-,-
 block 20 7 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 7 -1 base-block
+block 21 7 -1 iron-plated
+block 22 7 -1 ladder rot=+y-x
+block 23 7 -1 iron-plated
+block 24..27 7 -1 base-block
 block 28 7 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 7 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,black,black
 block -29..-27 7 0 hardened-plated paint=-,-,-,-,black,-
 block -26 7 0 hardened-plated
-block -25..-22 7 0 base-block
+block -25..-23 7 0 base-block
+block -22 7 0 iron-plated
 block -21 7 0 hardened-plated paint=black,-,-,-,-,-
 block -19 7 0 hardened-plated paint=3f7d2c,slate,-,-,-,-
 block -12 7 0 combat-plated paint=red,3f7d2c,-,-,-,-
@@ -4945,10 +5020,12 @@ block 13..15 7 0 basin
 block 16 7 0 locker
 block 17 7 0 hardened-plated paint=slate,teal,-,-,-,-
 block 20 7 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21..28 7 0 base-block
+block 21..22 7 0 iron-plated
+block 23..28 7 0 base-block
 block 29 7 0 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -26 7 1 hardened-plated paint=-,yellow,-,-,-,-
-block -25..-22 7 1 base-block
+block -25..-23 7 1 base-block
+block -22 7 1 iron-plated
 block -21 7 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 7 1 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 7 1 iron-plated paint=-,-,-,-,-,3f7d2c
@@ -4967,12 +5044,13 @@ block 12 7 1 iron-plated paint=-,-,-,-,b9b4a6,teal
 block 13..16 7 1 iron-plated paint=-,-,-,-,-,teal
 block 17 7 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 7 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 7 1 base-block
+block 21 7 1 iron-plated
+block 22..23 7 1 base-block
 block 24 7 1 hardened-plated
 block 25..28 7 1 hardened-plated paint=-,-,-,-,yellow,-
 block 29 7 1 hardened-plated paint=white-black-hazard,-,-,-,yellow,-
 block -26 7 2 hardened-plated paint=-,yellow,-,-,-,-
-block -25..-22 7 2 base-block
+block -25..-22 7 2 iron-plated
 block -21 7 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 7 2 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 7 2 base-block
@@ -4982,10 +5060,12 @@ block 13 7 2 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 7 2 base-block
 block 17 7 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 7 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 7 2 base-block
+block 21 7 2 iron-plated
+block 22..23 7 2 base-block
 block 24 7 2 hardened-plated paint=yellow,-,-,-,-,-
 block -26 7 3 hardened-plated paint=-,black,-,-,-,-
-block -25..-22 7 3 base-block
+block -25..-23 7 3 base-block
+block -22 7 3 iron-plated
 block -21 7 3 hardened-plated paint=black,-,-,-,-,-
 block -19 7 3 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 7 3 base-block
@@ -4995,7 +5075,7 @@ block 13 7 3 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 7 3 base-block
 block 17 7 3 hardened-plated paint=slate,-,-,-,-,-
 block 20 7 3 hardened-plated paint=-,black,-,-,-,-
-block 21..23 7 3 base-block
+block 21..23 7 3 iron-plated
 block 24 7 3 hardened-plated paint=black,-,-,-,-,-
 block -31 7 4 hardened-plated paint=-,white-black-hazard,-,-,-,black
 block -30..-28 7 4 hardened-plated paint=-,-,-,-,-,black
@@ -5266,10 +5346,10 @@ block -27 8 -32 base-block
 block -26 8 -32 hardened-plated
 block -25..-24 8 -32 hardened-plated paint=-,-,black,-,-,-
 block -23 8 -32 hardened-plated
-block -22 8 -32 base-block
+block -22 8 -32 iron-plated
 block -21 8 -32 iron-plated paint=white,-,-,-,-,-
 block 20 8 -32 iron-plated paint=-,white,-,-,-,-
-block 21 8 -32 base-block
+block 21 8 -32 iron-plated
 block 22 8 -32 hardened-plated paint=black,-,-,-,-,-
 block 26 8 -32 hardened-plated paint=-,black,-,-,-,-
 block 27 8 -32 hardened-plated paint=black,-,-,-,-,-
@@ -5277,50 +5357,31 @@ block -28 8 -31 hardened-plated paint=-,white-black-hazard,-,-,black,-
 block -27..-26 8 -31 hardened-plated paint=-,-,-,-,black,-
 block -25..-24 8 -31 hardened-plated paint=-,-,black,-,black,-
 block -23 8 -31 hardened-plated
-block -22 8 -31 base-block
 block -21 8 -31 iron-plated paint=white,-,-,-,-,-
 block 20 8 -31 iron-plated paint=-,white,-,-,-,-
-block 21 8 -31 base-block
-block 22 8 -31 hardened-plated paint=black,-,-,-,-,-
 block 26 8 -31 hardened-plated paint=-,black,-,-,white-black-hazard,-
 block 27 8 -31 hardened-plated paint=white-black-hazard,-,-,-,black,-
-block -23 8 -30 hardened-plated paint=-,black,-,-,-,-
-block -22 8 -30 base-block
 block -21 8 -30 iron-plated paint=white,-,-,-,-,-
 block 20 8 -30 iron-plated paint=-,white,-,-,-,-
-block 21 8 -30 base-block
-block 22 8 -30 hardened-plated paint=yellow,-,-,-,-,-
-block -23 8 -29 hardened-plated paint=-,yellow,-,-,-,-
-block -22 8 -29 base-block
 block -21 8 -29 iron-plated paint=white,-,-,-,-,-
 block -20 8 -29 base-block quarter-post rot=+y+x paint=slate
 block 19 8 -29 base-block quarter-post rot=+y+z paint=slate
 block 20 8 -29 iron-plated paint=-,white,-,-,-,-
-block 21 8 -29 base-block
-block 22 8 -29 hardened-plated paint=yellow,-,-,-,-,-
-block -23 8 -28 hardened-plated paint=-,yellow,-,-,-,-
-block -22 8 -28 base-block
 block -21 8 -28 iron-plated paint=white,-,-,-,-,-
 block 20 8 -28 iron-plated paint=-,white,-,-,-,-
-block 21 8 -28 base-block
-block 22 8 -28 hardened-plated paint=yellow,-,-,-,-,-
 block -28 8 -27 hardened-plated paint=-,white-black-hazard,-,-,-,slate
 block -27..-24 8 -27 hardened-plated paint=-,-,-,-,-,slate
 block -23 8 -27 hardened-plated
-block -22 8 -27 base-block
+block -22 8 -27 iron-plated
 block -21 8 -27 iron-plated paint=white,-,-,-,-,-
 block 20 8 -27 iron-plated paint=-,white,-,-,-,-
-block 21 8 -27 base-block
-block 22 8 -27 hardened-plated
-block 23 8 -27 hardened-plated paint=-,-,-,-,-,slate
-block 24 8 -27 hardened-plated paint=yellow,-,-,-,-,slate
+block 21 8 -27 light b rot=+y+x
 block 26 8 -27 thruster-t2 rot=+z-y
 block 27 8 -27 hardened-plated paint=white-black-hazard,yellow,-,-,-,slate
 block -28 8 -26 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 8 -26 base-block
 block -21 8 -26 iron-plated paint=white,-,-,-,-,-
 block 20 8 -26 iron-plated paint=-,white,-,-,-,-
-block 21 8 -26 base-block
 block 22..23 8 -26 hardened-plated
 block 24 8 -26 hardened-plated paint=yellow,-,-,-,-,-
 block 27 8 -26 hardened-plated paint=yellow,yellow,-,-,-,-
@@ -5330,8 +5391,7 @@ block -21 8 -25 iron-plated paint=white,-,-,-,-,-
 block -20 8 -25 base-block quarter-post rot=+y+x paint=slate
 block 19 8 -25 base-block quarter-post rot=+y+z paint=slate
 block 20 8 -25 iron-plated paint=-,white,-,-,-,-
-block 21 8 -25 base-block
-block 22..24 8 -25 hardened-plated
+block 23..24 8 -25 hardened-plated
 block 25..26 8 -25 hardened-plated paint=-,-,-,-,-,yellow
 block 27 8 -25 hardened-plated paint=yellow,-,-,-,-,-
 block -30 8 -24 hardened-plated hip-45 rot=-x+y paint=-,-,yellow,slate,yellow,yellow
@@ -5424,14 +5484,14 @@ block 27 8 -13 hardened-plated paint=yellow,-,-,-,-,-
 block -28 8 -12 glass-plated
 block -21 8 -12 iron-plated paint=white,bone,-,-,-,-
 block 5 8 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 8 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 8 -12 glass-plated
 block 9 8 -12 iron-plated paint=white,-,-,-,-,white
 block 20 8 -12 iron-plated paint=white,white,-,-,-,-
 block 23 8 -12 iron-plated paint=bone,white,-,-,-,-
 block 27 8 -12 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 8 -11 glass-plated
 block -21 8 -11 iron-plated paint=white,bone,-,-,-,-
-block 5 8 -11 iron-plated paint=white,white,-,-,-,-
+block 5 8 -11 glass-plated
 block 6 8 -11 grav-lift
 block 9 8 -11 iron-plated paint=white,white,-,-,-,-
 block 20 8 -11 iron-plated paint=white,white,-,-,-,-
@@ -5439,7 +5499,7 @@ block 23 8 -11 iron-plated paint=bone,white-quarters-black,-,-,orange,-
 block 27 8 -11 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 8 -10 glass-plated
 block -21 8 -10 iron-plated paint=white,bone,-,-,-,-
-block 5 8 -10 iron-plated paint=white,white,-,-,-,-
+block 5 8 -10 glass-plated
 block 8 8 -10 ladder rot=+y-x
 block 9 8 -10 iron-plated paint=white,white,-,-,-,-
 block 20 8 -10 iron-plated paint=white,white,-,-,-,-
@@ -5490,7 +5550,8 @@ block -27..-22 8 -5 iron-plated paint=-,-,-,-,-,bone
 block -21 8 -5 iron-plated paint=white,-,-,-,-,orange
 block 27 8 -5 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 8 -4 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 8 -4 base-block
+block -27..-25 8 -4 base-block
+block -24 8 -4 iron-plated
 block -21 8 -4 iron-plated
 block -20..-19 8 -4 iron-plated paint=-,-,-,-,-,white
 block -18 8 -4 iron-plated paint=orange,-,-,-,white,white
@@ -5515,7 +5576,9 @@ block 20 8 -4 iron-plated paint=white,-,-,-,-,orange
 block 23 8 -4 iron-plated paint=bone,white-count_1-black,-,-,-,orange
 block 27 8 -4 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 8 -3 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-21 8 -3 base-block
+block -27..-24 8 -3 base-block
+block -23 8 -3 iron-plated
+block -21 8 -3 iron-plated
 block -20 8 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 8 -3 iron-plated paint=white,-,-,-,-,-
 block -5 8 -3 combat-plated paint=bone,dfe3e6,-,-,-,-
@@ -5529,17 +5592,20 @@ block 23 8 -3 iron-plated
 block 24..26 8 -3 iron-plated paint=-,-,-,-,-,bone
 block 27 8 -3 hardened-plated paint=yellow,-,-,-,-,-
 block -28 8 -2 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 8 -2 base-block
+block -27..-24 8 -2 base-block
+block -23 8 -2 iron-plated
 block -21 8 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 8 -2 hardened-plated paint=white,slate,-,-,-,-
 block -5 8 -2 combat-plated paint=bone,dfe3e6,-,-,-,-
 block 11 8 -2 iron-plated paint=bone,bone,-,-,-,-
 block 17 8 -2 hardened-plated paint=slate,bone,-,-,-,-
 block 20 8 -2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 8 -2 base-block
+block 21..22 8 -2 iron-plated
+block 23..26 8 -2 base-block
 block 27 8 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -29 8 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
-block -28..-22 8 -1 base-block
+block -28..-24 8 -1 base-block
+block -23 8 -1 iron-plated
 block -21 8 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 8 -1 hardened-plated paint=white,slate,-,-,-,-
 block -12 8 -1 combat-plated paint=dfe3e6-cryo-black,white,-,-,-,orange
@@ -5547,12 +5613,14 @@ block -5 8 -1 combat-plated paint=bone,dfe3e6,-,-,-,-
 block 11 8 -1 iron-plated paint=bone,bone,-,-,-,-
 block 17 8 -1 hardened-plated paint=slate,bone,-,-,-,-
 block 20 8 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 8 -1 base-block
+block 23 8 -1 iron-plated
+block 24..27 8 -1 base-block
 block 28 8 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 8 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,black,black
 block -29..-27 8 0 hardened-plated paint=-,-,-,-,black,-
 block -26 8 0 hardened-plated
-block -25..-22 8 0 base-block
+block -25..-24 8 0 base-block
+block -23 8 0 iron-plated
 block -21 8 0 hardened-plated paint=black,-,-,-,-,-
 block -19 8 0 hardened-plated paint=white,slate,-,-,-,-
 block -12 8 0 combat-plated paint=dfe3e6-medical-black,white,-,-,-,-
@@ -5561,10 +5629,11 @@ block -1 8 0 base-block pipe-flange rot=+x+y paint=grey
 block 11 8 0 iron-plated paint=bone,bone,-,-,-,-
 block 17 8 0 hardened-plated paint=slate,bone,-,-,-,-
 block 20 8 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21..28 8 0 base-block
+block 22 8 0 iron-plated
+block 23..28 8 0 base-block
 block 29 8 0 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -26 8 1 hardened-plated paint=-,yellow,-,-,-,-
-block -25..-22 8 1 base-block
+block -25..-23 8 1 iron-plated
 block -21 8 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 8 1 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 1 iron-plated paint=-,-,-,-,-,white
@@ -5583,12 +5652,11 @@ block 12 8 1 iron-plated paint=-,-,-,-,b9b4a6,bone
 block 13..16 8 1 iron-plated paint=-,-,-,-,-,bone
 block 17 8 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 8 1 base-block
+block 22 8 1 iron-plated
+block 23 8 1 base-block
 block 24 8 1 hardened-plated
 block 25..28 8 1 hardened-plated paint=-,-,-,-,yellow,-
 block 29 8 1 hardened-plated paint=white-black-hazard,-,-,-,yellow,-
-block -26 8 2 hardened-plated paint=-,yellow,-,-,-,-
-block -25..-22 8 2 base-block
 block -21 8 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 8 2 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 2 base-block
@@ -5598,10 +5666,10 @@ block 13 8 2 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 2 base-block
 block 17 8 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 8 2 base-block
+block 22..23 8 2 iron-plated
 block 24 8 2 hardened-plated paint=yellow,-,-,-,-,-
 block -26 8 3 hardened-plated paint=-,black,-,-,-,-
-block -25..-22 8 3 base-block
+block -25..-23 8 3 iron-plated
 block -21 8 3 hardened-plated paint=black,-,-,-,-,-
 block -19 8 3 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 3 base-block
@@ -5611,11 +5679,9 @@ block 13 8 3 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 3 base-block
 block 17 8 3 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 3 hardened-plated paint=-,black,-,-,-,-
-block 21..23 8 3 base-block
-block 24 8 3 hardened-plated paint=black,-,-,-,-,-
 block -31 8 4 hardened-plated paint=-,white-black-hazard,-,-,-,black
 block -30..-27 8 4 hardened-plated paint=-,-,-,-,-,black
-block -26..-22 8 4 hardened-plated
+block -26..-23 8 4 hardened-plated
 block -21 8 4 hardened-plated paint=black,-,-,-,-,-
 block -19 8 4 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 4 base-block
@@ -5625,13 +5691,12 @@ block 13 8 4 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 4 base-block
 block 17 8 4 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 4 hardened-plated paint=-,black,-,-,-,-
-block 21..23 8 4 hardened-plated
+block 22..23 8 4 hardened-plated
 block 24 8 4 hardened-plated paint=black,-,-,-,-,-
 block -31 8 5 hardened-plated paint=-,black,-,-,-,-
 block -30..-29 8 5 base-block
 block -28 8 5 hardened-plated
 block -27..-23 8 5 hardened-plated paint=-,-,-,slate,-,-
-block -22 8 5 hardened-plated
 block -21 8 5 hardened-plated paint=black,-,-,-,-,-
 block -19 8 5 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 5 base-block
@@ -5641,7 +5706,6 @@ block 13 8 5 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 5 base-block
 block 17 8 5 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 5 hardened-plated paint=-,black,-,-,-,-
-block 21 8 5 hardened-plated
 block 22..24 8 5 hardened-plated paint=-,-,-,slate,-,-
 block 25..26 8 5 hardened-plated paint=-,-,-,slate,-,black
 block 27..28 8 5 hardened-plated paint=-,-,-,-,-,black
@@ -5650,7 +5714,6 @@ block -31 8 6 hardened-plated paint=-,black,-,-,-,-
 block -30..-29 8 6 base-block
 block -28 8 6 hardened-plated
 block -27..-23 8 6 hardened-plated paint=-,-,-,slate,-,-
-block -22 8 6 hardened-plated
 block -21 8 6 hardened-plated paint=black,-,-,-,-,-
 block -19 8 6 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 6 base-block
@@ -5660,7 +5723,6 @@ block 13 8 6 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 6 base-block
 block 17 8 6 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 6 hardened-plated paint=-,black,-,-,-,-
-block 21 8 6 hardened-plated
 block 22..26 8 6 hardened-plated paint=-,-,-,slate,-,-
 block 27 8 6 hardened-plated
 block 28 8 6 base-block
@@ -5669,7 +5731,6 @@ block -31 8 7 hardened-plated paint=-,black,-,-,-,-
 block -30..-29 8 7 base-block
 block -28 8 7 hardened-plated
 block -27..-23 8 7 hardened-plated paint=-,-,-,slate,-,-
-block -22 8 7 hardened-plated
 block -21 8 7 hardened-plated paint=black,-,-,-,-,-
 block -19 8 7 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 7 base-block
@@ -5679,7 +5740,6 @@ block 13 8 7 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 7 base-block
 block 17 8 7 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 7 hardened-plated paint=-,black,-,-,-,-
-block 21 8 7 hardened-plated
 block 22..26 8 7 hardened-plated paint=-,-,-,slate,-,-
 block 27 8 7 hardened-plated
 block 28 8 7 base-block
@@ -5688,7 +5748,6 @@ block -31 8 8 hardened-plated paint=-,black,-,-,-,-
 block -30..-29 8 8 base-block
 block -28 8 8 hardened-plated
 block -27..-23 8 8 hardened-plated paint=-,-,-,slate,-,-
-block -22 8 8 hardened-plated
 block -21 8 8 hardened-plated paint=black,-,-,-,-,-
 block -19 8 8 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 8 8 base-block
@@ -5698,7 +5757,6 @@ block 13 8 8 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 8 8 base-block
 block 17 8 8 hardened-plated paint=slate,-,-,-,-,-
 block 20 8 8 hardened-plated paint=-,black,-,-,-,-
-block 21 8 8 hardened-plated
 block 22..23 8 8 hardened-plated paint=-,-,black,slate,-,-
 block 24..26 8 8 hardened-plated paint=-,-,-,slate,-,-
 block 27 8 8 hardened-plated
@@ -5912,7 +5970,7 @@ block -27 9 -32 base-block
 block -26 9 -32 hardened-plated paint=black,-,-,-,-,-
 block -24 9 -32 thruster-t2 rot=+z-y
 block -23 9 -32 hardened-plated paint=-,black,-,-,-,-
-block -22 9 -32 base-block
+block -22 9 -32 iron-plated
 block -21 9 -32 iron-plated paint=white,-,-,-,-,-
 block 20 9 -32 iron-plated paint=-,white,-,-,-,-
 block 21 9 -32 base-block
@@ -5922,11 +5980,10 @@ block 27 9 -32 hardened-plated paint=black,-,-,-,-,-
 block -28 9 -31 hardened-plated slope rot=+y-x paint=-,-,black,-,black,slate
 block -27 9 -31 hardened-plated
 block -26 9 -31 hardened-plated paint=black,-,-,-,-,-
-block -23 9 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 9 -31 base-block
+block -22 9 -31 light b rot=+y+z
 block -21 9 -31 iron-plated paint=white,-,-,-,-,-
 block 20 9 -31 iron-plated paint=-,white,-,-,-,-
-block 21 9 -31 base-block
+block 21 9 -31 iron-plated
 block 22 9 -31 hardened-plated paint=black,-,-,-,-,-
 block 26 9 -31 hardened-plated paint=-,black,-,-,white-black-hazard,-
 block 27 9 -31 hardened-plated paint=white-black-hazard,-,-,-,black,-
@@ -5934,35 +5991,32 @@ block -28 9 -30 hardened-plated slope rot=+y-x paint=-,-,black,slate,black,slate
 block -27..-26 9 -30 hardened-plated paint=-,-,-,slate,-,-
 block -25..-24 9 -30 hardened-plated paint=-,-,-,slate,-,slate
 block -23 9 -30 hardened-plated
-block -22 9 -30 base-block
 block -21 9 -30 iron-plated paint=white,-,-,-,-,-
 block 20 9 -30 iron-plated paint=-,white,-,-,-,-
-block 21 9 -30 base-block
+block 21 9 -30 iron-plated
 block 22 9 -30 hardened-plated paint=yellow,-,-,-,-,-
 block -28 9 -29 hardened-plated slope rot=+y-x paint=-,-,yellow,slate,yellow,slate
 block -27..-24 9 -29 hardened-plated paint=-,-,-,slate,-,-
 block -23 9 -29 hardened-plated
-block -22 9 -29 base-block
 block -21 9 -29 iron-plated paint=white,-,-,-,-,-
 block -20 9 -29 base-block quarter-post rot=+y+x paint=slate
 block 19 9 -29 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -29 iron-plated paint=-,white,-,-,-,-
-block 21 9 -29 base-block
+block 21 9 -29 iron-plated
 block 22 9 -29 hardened-plated paint=yellow,-,-,-,-,-
 block -28 9 -28 hardened-plated slope rot=+y-x paint=-,-,yellow,slate,yellow,slate
 block -27..-24 9 -28 hardened-plated paint=-,-,-,slate,-,-
 block -23 9 -28 hardened-plated
-block -22 9 -28 base-block
 block -21 9 -28 iron-plated paint=white,-,-,-,-,-
 block 20 9 -28 iron-plated paint=-,white,-,-,-,-
-block 21 9 -28 base-block
+block 21 9 -28 iron-plated
 block 22 9 -28 hardened-plated paint=yellow,-,-,-,-,-
 block -28 9 -27 hardened-plated slope rot=+y-x paint=-,-,black,-,-,slate
 block -27..-23 9 -27 hardened-plated
-block -22 9 -27 base-block
+block -22 9 -27 iron-plated
 block -21 9 -27 iron-plated paint=white,-,-,-,-,-
 block 20 9 -27 iron-plated paint=-,white,-,-,-,-
-block 21 9 -27 base-block
+block 21 9 -27 iron-plated
 block 22 9 -27 hardened-plated
 block 23 9 -27 hardened-plated paint=-,-,-,-,-,slate
 block 24 9 -27 hardened-plated paint=yellow,-,-,-,-,slate
@@ -5971,7 +6025,7 @@ block -28 9 -26 hardened-plated paint=-,yellow,-,-,-,yellow
 block -27..-22 9 -26 base-block
 block -21 9 -26 iron-plated paint=white,-,-,-,-,-
 block 20 9 -26 iron-plated paint=-,white,-,-,-,-
-block 21 9 -26 base-block
+block 21 9 -26 iron-plated
 block 22..23 9 -26 hardened-plated
 block 24 9 -26 hardened-plated paint=yellow,-,-,-,-,-
 block 27 9 -26 hardened-plated paint=yellow,yellow,-,-,-,-
@@ -5981,7 +6035,7 @@ block -21 9 -25 iron-plated paint=white,-,-,-,-,-
 block -20 9 -25 base-block quarter-post rot=+y+x paint=slate
 block 19 9 -25 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -25 iron-plated paint=-,white,-,-,-,-
-block 21 9 -25 base-block
+block 21 9 -25 iron-plated
 block 22..24 9 -25 hardened-plated
 block 25..26 9 -25 hardened-plated paint=-,-,-,-,-,yellow
 block 27 9 -25 hardened-plated paint=yellow,-,-,-,-,-
@@ -6093,7 +6147,7 @@ block 27 9 -13 hardened-plated paint=yellow,-,-,-,-,-
 block -28 9 -12 glass-plated
 block -21 9 -12 iron-plated paint=white,bone,-,-,-,-
 block 5 9 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 9 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 9 -12 glass-plated
 block 9 9 -12 iron-plated paint=white,-,-,-,-,white
 block 20 9 -12 iron-plated paint=white,white,-,-,-,-
 block 23 9 -12 iron-plated paint=bone,white,-,-,-,-
@@ -6102,7 +6156,7 @@ block 26 9 -12 base-block slope-2-low rot=-y-x paint=orange
 block 27 9 -12 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 9 -11 glass-plated
 block -21 9 -11 iron-plated paint=white,bone,-,-,-,-
-block 5 9 -11 iron-plated paint=white,white,-,-,-,-
+block 5 9 -11 glass-plated
 block 9 9 -11 iron-plated paint=white,white,-,-,-,-
 block 20 9 -11 iron-plated paint=white,white,-,-,-,-
 block 21..22 9 -11 light rot=+z-y
@@ -6113,7 +6167,7 @@ block 26 9 -11 light b rot=+y-x light=ffcf8f:steady:0.5:0:-1
 block 27 9 -11 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 9 -10 glass-plated
 block -21 9 -10 iron-plated paint=white,bone,-,-,-,-
-block 5 9 -10 iron-plated paint=white,white,-,-,-,-
+block 5 9 -10 glass-plated
 block 8 9 -10 ladder rot=+y-x
 block 9 9 -10 iron-plated paint=white,white,-,-,-,-
 block 20 9 -10 iron-plated paint=white,white,-,-,-,-
@@ -6183,7 +6237,9 @@ block 25 9 -5 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
 block 26 9 -5 base-block slope-2-low rot=-y-x paint=blue
 block 27 9 -5 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 9 -4 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 9 -4 base-block
+block -27..-25 9 -4 base-block
+block -24 9 -4 iron-plated
+block -22 9 -4 light b rot=+y+z
 block -21 9 -4 iron-plated
 block -20..-19 9 -4 iron-plated paint=-,-,-,-,-,white
 block -18 9 -4 iron-plated paint=-,-,-,-,white,white
@@ -6210,7 +6266,9 @@ block 24 9 -4 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -4 light b rot=+y-x light=ffcf8f:steady:0.5:0:-1
 block 27 9 -4 hardened-plated paint=yellow,bone,-,-,-,-
 block -28 9 -3 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-21 9 -3 base-block
+block -27..-24 9 -3 base-block
+block -23 9 -3 iron-plated
+block -21 9 -3 iron-plated
 block -20 9 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 9 -3 iron-plated paint=white,-,-,-,-,-
 block -15 9 -3 light rot=+z-y
@@ -6228,7 +6286,8 @@ block 23 9 -3 iron-plated
 block 24..26 9 -3 iron-plated paint=-,-,-,-,-,bone
 block 27 9 -3 hardened-plated paint=yellow,-,-,-,-,-
 block -28 9 -2 hardened-plated paint=-,yellow,-,-,-,-
-block -27..-22 9 -2 base-block
+block -27..-24 9 -2 base-block
+block -23 9 -2 iron-plated
 block -21 9 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 9 -2 hardened-plated paint=white,slate,-,-,-,-
 block -15 9 -2 light rot=+z-y
@@ -6243,10 +6302,13 @@ block 11 9 -2 iron-plated paint=bone,bone,-,-,-,-
 block 14 9 -2 light rot=+z-y
 block 17 9 -2 hardened-plated paint=slate,bone,-,-,-,-
 block 20 9 -2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 9 -2 base-block
+block 21..22 9 -2 iron-plated
+block 23..26 9 -2 base-block
 block 27 9 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -29 9 -1 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
-block -28..-22 9 -1 base-block
+block -28..-24 9 -1 base-block
+block -23 9 -1 iron-plated
+block -22 9 -1 light b rot=+y+x
 block -21 9 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 9 -1 hardened-plated paint=white,slate,-,-,-,-
 block -12 9 -1 combat-plated paint=dfe3e6,white,-,-,-,-
@@ -6260,11 +6322,14 @@ block 11 9 -1 iron-plated paint=bone,bone,-,-,-,-
 block 14 9 -1 light rot=+z-y
 block 17 9 -1 hardened-plated paint=slate,bone,-,-,-,-
 block 20 9 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..27 9 -1 base-block
+block 21 9 -1 light b rot=+y+z
+block 23 9 -1 iron-plated
+block 24..27 9 -1 base-block
 block 28 9 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 9 0 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -29..-26 9 0 hardened-plated
-block -25..-22 9 0 base-block
+block -25..-24 9 0 base-block
+block -23 9 0 iron-plated
 block -21 9 0 hardened-plated paint=black,-,-,-,-,-
 block -19 9 0 hardened-plated paint=white,slate,-,-,-,-
 block -12 9 0 combat-plated paint=dfe3e6,white,-,-,-,-
@@ -6284,12 +6349,14 @@ block 15 9 0 base-block pipe rot=+x-z paint=teal
 block 16 9 0 base-block pipe-flange rot=+y-x paint=grey
 block 17 9 0 hardened-plated paint=slate,bone,-,-,-,-
 block 20 9 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21..28 9 0 base-block
+block 22 9 0 iron-plated
+block 23..28 9 0 base-block
 block 29 9 0 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -31 9 1 hardened-plated hip-45 rot=-x+y paint=-,-,yellow,slate,yellow,yellow
 block -30..-27 9 1 hardened-plated paint=-,-,-,slate,-,-
 block -26 9 1 hardened-plated
-block -25..-22 9 1 base-block
+block -25..-24 9 1 base-block
+block -23 9 1 iron-plated
 block -21 9 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 9 1 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 1 iron-plated paint=-,-,-,-,-,white
@@ -6308,14 +6375,15 @@ block 12 9 1 iron-plated paint=-,-,-,-,b9b4a6,bone
 block 13..16 9 1 iron-plated paint=-,-,-,-,-,bone
 block 17 9 1 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 9 1 base-block
+block 22 9 1 iron-plated
+block 23 9 1 base-block
 block 24 9 1 hardened-plated
 block 25..28 9 1 hardened-plated paint=-,-,-,-,yellow,-
 block 29 9 1 hardened-plated paint=white-black-hazard,-,-,-,yellow,-
 block -31 9 2 hardened-plated slope rot=+y-x paint=-,-,yellow,slate,yellow,yellow
 block -30..-27 9 2 hardened-plated paint=-,-,-,slate,-,-
 block -26 9 2 hardened-plated
-block -25..-22 9 2 base-block
+block -25..-23 9 2 iron-plated
 block -21 9 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 9 2 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 2 base-block
@@ -6325,12 +6393,14 @@ block 13 9 2 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 2 base-block
 block 17 9 2 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 9 2 base-block
+block 22 9 2 iron-plated
+block 23 9 2 base-block
 block 24 9 2 hardened-plated paint=yellow,-,-,-,-,-
 block -31 9 3 hardened-plated slope rot=+y-x paint=-,-,black,slate,black,black
 block -30..-27 9 3 hardened-plated paint=-,-,-,slate,-,-
 block -26 9 3 hardened-plated
-block -25..-22 9 3 base-block
+block -25..-24 9 3 base-block
+block -23 9 3 iron-plated
 block -21 9 3 hardened-plated paint=black,-,-,-,-,-
 block -19 9 3 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 3 base-block
@@ -6340,11 +6410,12 @@ block 13 9 3 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 3 base-block
 block 17 9 3 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 3 hardened-plated paint=-,black,-,-,-,-
-block 21..23 9 3 base-block
+block 22..23 9 3 iron-plated
 block 24 9 3 hardened-plated paint=black,-,-,-,-,-
 block -31 9 4 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -30..-26 9 4 hardened-plated
-block -25..-22 9 4 base-block
+block -25..-24 9 4 base-block
+block -23 9 4 iron-plated
 block -21 9 4 hardened-plated paint=black,-,-,-,-,-
 block -19 9 4 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 4 base-block
@@ -6354,10 +6425,13 @@ block 13 9 4 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 4 base-block
 block 17 9 4 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 4 hardened-plated paint=-,black,-,-,-,-
-block 21..23 9 4 base-block
+block 21 9 4 light b rot=+y+x
+block 22 9 4 iron-plated
+block 23 9 4 base-block
 block 24 9 4 hardened-plated paint=black,-,-,-,-,-
 block -31 9 5 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -30..-22 9 5 base-block
+block -30..-24 9 5 base-block
+block -23 9 5 iron-plated
 block -21 9 5 hardened-plated paint=black,-,-,-,-,-
 block -19 9 5 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 5 base-block
@@ -6367,12 +6441,14 @@ block 13 9 5 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 5 base-block
 block 17 9 5 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 5 hardened-plated paint=-,black,-,-,-,-
-block 21..23 9 5 base-block
+block 22 9 5 iron-plated
+block 23 9 5 base-block
 block 24 9 5 hardened-plated
 block 25..28 9 5 hardened-plated paint=-,-,-,-,-,black
 block 29 9 5 hardened-plated paint=white-black-hazard,-,-,-,-,black
 block -31 9 6 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -30..-22 9 6 base-block
+block -30..-24 9 6 base-block
+block -23 9 6 iron-plated
 block -21 9 6 hardened-plated paint=black,-,-,-,-,-
 block -19 9 6 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 6 base-block
@@ -6388,14 +6464,15 @@ block 13 9 6 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 6 base-block
 block 17 9 6 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 6 hardened-plated paint=-,black,-,-,-,-
-block 21..24 9 6 base-block
+block 22 9 6 iron-plated
+block 23..24 9 6 base-block
 block 25..26 9 6 hardened-plated
 block 27..28 9 6 base-block
 block 29 9 6 hardened-plated paint=black,-,-,-,-,-
 block -31 9 7 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -30..-28 9 7 base-block
 block -27..-24 9 7 hardened-plated
-block -23..-22 9 7 base-block
+block -23 9 7 iron-plated
 block -21 9 7 hardened-plated paint=black,-,-,-,-,-
 block -19 9 7 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 7 base-block
@@ -6405,7 +6482,6 @@ block 13 9 7 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 7 base-block
 block 17 9 7 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 7 hardened-plated paint=-,black,-,-,-,-
-block 21 9 7 hardened-plated
 block 22..23 9 7 hardened-plated paint=-,-,-,-,black,-
 block 24..26 9 7 hardened-plated
 block 27..28 9 7 base-block
@@ -6414,8 +6490,7 @@ block -31 9 8 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -30..-28 9 8 base-block
 block -27 9 8 hardened-plated
 block -26..-25 9 8 hardened-plated paint=-,-,black,-,-,-
-block -24 9 8 hardened-plated
-block -23..-22 9 8 base-block
+block -22 9 8 light b
 block -21 9 8 hardened-plated paint=black,-,-,-,-,-
 block -19 9 8 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 8 base-block
@@ -6425,7 +6500,6 @@ block 13 9 8 iron-plated paint=-,b9b4a6,-,-,-,-
 block 14..16 9 8 base-block
 block 17 9 8 hardened-plated paint=slate,-,-,-,-,-
 block 20 9 8 hardened-plated paint=-,black,-,-,-,-
-block 21 9 8 hardened-plated paint=black,-,-,-,-,-
 block 23 9 8 thruster-t2 rot=+z-y
 block 24 9 8 hardened-plated paint=-,black,-,-,-,-
 block 25..28 9 8 base-block
@@ -6435,7 +6509,7 @@ block -30..-28 9 9 base-block
 block -27 9 9 hardened-plated
 block -26..-25 9 9 hardened-plated paint=-,-,black,-,-,-
 block -24 9 9 hardened-plated
-block -23..-22 9 9 base-block
+block -23..-22 9 9 iron-plated
 block -21 9 9 hardened-plated paint=black,-,-,-,-,-
 block -19 9 9 hardened-plated paint=-,slate,-,-,-,-
 block -18..-16 9 9 base-block
@@ -6567,7 +6641,7 @@ block 27 10 -32 hardened-plated slope rot=+y+x paint=-,-,black,-,black,slate
 block -27 10 -31 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -26 10 -31 hardened-plated paint=black,-,-,-,-,-
 block -23 10 -31 hardened-plated paint=-,black,-,-,-,-
-block -22 10 -31 base-block
+block -22 10 -31 iron-plated
 block -21 10 -31 iron-plated paint=white,-,-,-,-,-
 block 20 10 -31 iron-plated paint=-,white,-,-,-,-
 block 21..22 10 -31 hardened-plated paint=-,-,black,-,-,-
@@ -6578,14 +6652,15 @@ block -27 10 -30 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -26 10 -30 hardened-plated
 block -25..-24 10 -30 hardened-plated paint=-,-,-,-,-,black
 block -23 10 -30 hardened-plated
-block -22 10 -30 base-block
+block -22 10 -30 iron-plated
 block -21 10 -30 iron-plated paint=white,-,-,-,-,-
 block 20 10 -30 iron-plated paint=-,white,-,-,-,-
 block 21..22 10 -30 hardened-plated paint=-,-,yellow,-,-,-
 block 23..26 10 -30 hardened-plated paint=-,-,yellow,slate,-,-
 block 27 10 -30 hardened-plated slope rot=+y+x paint=-,-,yellow,slate,yellow,slate
 block -27 10 -29 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
-block -26..-22 10 -29 base-block
+block -26..-23 10 -29 base-block
+block -22 10 -29 iron-plated
 block -21 10 -29 iron-plated paint=white,-,-,-,-,-
 block -20 10 -29 base-block quarter-post rot=+y+x paint=slate
 block 19 10 -29 base-block quarter-post rot=+y+z paint=slate
@@ -6594,7 +6669,8 @@ block 21..22 10 -29 hardened-plated paint=-,-,yellow,-,-,-
 block 23..26 10 -29 hardened-plated paint=-,-,yellow,slate,-,-
 block 27 10 -29 hardened-plated slope rot=+y+x paint=-,-,yellow,slate,yellow,slate
 block -27 10 -28 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
-block -26..-22 10 -28 base-block
+block -26..-23 10 -28 base-block
+block -22 10 -28 iron-plated
 block -21 10 -28 iron-plated paint=white,-,-,-,-,-
 block 20 10 -28 iron-plated paint=-,white,-,-,-,-
 block 21..22 10 -28 hardened-plated paint=-,-,yellow,-,-,-
@@ -6746,7 +6822,7 @@ block -28 10 -12 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -27..-22 10 -12 hardened-plated paint=-,-,yellow,bone,-,-
 block -21 10 -12 iron-plated paint=white,-,-,-,-,-
 block 5 10 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 10 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 10 -12 glass-plated
 block 9 10 -12 iron-plated paint=white,-,-,-,-,white
 block 20 10 -12 iron-plated paint=-,white,-,-,-,-
 block 21 10 -12 hardened-plated paint=-,-,yellow,white,-,-
@@ -6757,7 +6833,7 @@ block 27 10 -12 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow
 block -28 10 -11 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -27..-22 10 -11 hardened-plated paint=-,-,yellow,bone,-,-
 block -21 10 -11 iron-plated paint=white,-,-,-,-,-
-block 5 10 -11 iron-plated paint=white,white,-,-,-,-
+block 5 10 -11 glass-plated
 block 6 10 -11 grav-lift
 block 9 10 -11 iron-plated paint=white,white,-,-,-,-
 block 20 10 -11 iron-plated paint=-,white,-,-,-,-
@@ -6769,7 +6845,7 @@ block 27 10 -11 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow
 block -28 10 -10 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -27..-22 10 -10 hardened-plated paint=-,-,yellow,bone,-,-
 block -21 10 -10 iron-plated paint=white,-,-,-,-,-
-block 5 10 -10 iron-plated paint=white,white,-,-,-,-
+block 5 10 -10 glass-plated
 block 8 10 -10 ladder rot=+y-x
 block 9 10 -10 iron-plated paint=white,white,-,-,-,-
 block 20 10 -10 iron-plated paint=-,white,-,-,-,-
@@ -6909,11 +6985,13 @@ block 11 10 -1 hardened-plated
 block 12..16 10 -1 hardened-plated paint=-,-,slate,bone,-,-
 block 17 10 -1 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 -1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..26 10 -1 base-block
+block 21..22 10 -1 iron-plated
+block 23..26 10 -1 base-block
 block 27 10 -1 base-block paint=-,-,-,-,-,yellow
 block 28 10 -1 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,yellow
 block -30 10 0 hardened-plated hip-45 rot=-x+y paint=-,-,black,slate,black,black
-block -29..-22 10 0 base-block
+block -29..-23 10 0 base-block
+block -22 10 0 iron-plated
 block -21 10 0 hardened-plated paint=black,-,-,-,-,-
 block -19 10 0 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-15 10 0 hardened-plated paint=-,-,slate,white,-,-
@@ -6930,10 +7008,12 @@ block 12..13 10 0 hardened-plated paint=-,-,-,bone,-,-
 block 14..16 10 0 hardened-plated paint=-,-,slate,bone,-,-
 block 17 10 0 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 0 hardened-plated paint=-,yellow,-,-,-,-
-block 21..28 10 0 base-block
+block 21 10 0 iron-plated
+block 22..28 10 0 base-block
 block 29 10 0 hardened-plated hip-45 rot=+x-z paint=-,-,yellow,slate,yellow,yellow
 block -30 10 1 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
-block -29..-22 10 1 base-block
+block -29..-23 10 1 base-block
+block -22 10 1 iron-plated
 block -21 10 1 hardened-plated paint=yellow,-,-,-,-,-
 block -19 10 1 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 1 hardened-plated paint=-,-,slate,-,-,-
@@ -6947,11 +7027,13 @@ block 10..11 10 1 hardened-plated
 block 12..16 10 1 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 1 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 1 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 10 1 base-block
+block 21 10 1 iron-plated
+block 22..23 10 1 base-block
 block 24..28 10 1 hardened-plated
 block 29 10 1 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow
 block -30 10 2 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
-block -29..-22 10 2 base-block
+block -29..-23 10 2 base-block
+block -22 10 2 iron-plated
 block -21 10 2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 10 2 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 2 hardened-plated paint=-,-,slate,-,-,-
@@ -6967,12 +7049,14 @@ block 12 10 2 hardened-plated paint=-,-,slate,b9b4a6,-,-
 block 13..16 10 2 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 2 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 2 hardened-plated paint=-,yellow,-,-,-,-
-block 21..23 10 2 base-block
+block 21 10 2 iron-plated
+block 22..23 10 2 base-block
 block 24 10 2 hardened-plated
 block 25..28 10 2 hardened-plated paint=-,-,-,slate,-,-
 block 29 10 2 hardened-plated slope rot=+y+x paint=-,-,yellow,slate,yellow,yellow
 block -30 10 3 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -29..-22 10 3 base-block
+block -29..-23 10 3 base-block
+block -22 10 3 iron-plated
 block -21 10 3 hardened-plated paint=black,-,-,-,-,-
 block -19 10 3 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 3 hardened-plated paint=-,-,slate,-,-,-
@@ -6988,12 +7072,14 @@ block 12 10 3 hardened-plated paint=-,-,slate,b9b4a6,-,-
 block 13..16 10 3 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 3 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 3 hardened-plated paint=-,black,-,-,-,-
-block 21..23 10 3 base-block
+block 21 10 3 iron-plated
+block 22..23 10 3 base-block
 block 24 10 3 hardened-plated
 block 25..28 10 3 hardened-plated paint=-,-,-,slate,-,-
 block 29 10 3 hardened-plated slope rot=+y+x paint=-,-,black,slate,black,black
 block -30 10 4 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -29..-22 10 4 base-block
+block -29..-23 10 4 base-block
+block -22 10 4 iron-plated
 block -21 10 4 hardened-plated paint=black,-,-,-,-,-
 block -19 10 4 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 4 hardened-plated paint=-,-,slate,-,-,-
@@ -7009,12 +7095,14 @@ block 12 10 4 hardened-plated paint=-,-,slate,b9b4a6,-,-
 block 13..16 10 4 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 4 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 4 hardened-plated paint=-,black,-,-,-,-
-block 21..23 10 4 base-block
+block 21 10 4 iron-plated
+block 22..23 10 4 base-block
 block 24 10 4 hardened-plated
 block 25..28 10 4 hardened-plated paint=-,-,-,slate,-,-
 block 29 10 4 hardened-plated slope rot=+y+x paint=-,-,black,slate,black,black
 block -30 10 5 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -29..-22 10 5 base-block
+block -29..-23 10 5 base-block
+block -22 10 5 iron-plated
 block -21 10 5 hardened-plated paint=black,-,-,-,-,-
 block -19 10 5 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 5 hardened-plated paint=-,-,slate,-,-,-
@@ -7030,11 +7118,13 @@ block 12 10 5 hardened-plated paint=-,-,slate,b9b4a6,-,-
 block 13..16 10 5 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 5 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 5 hardened-plated paint=-,black,-,-,-,-
-block 21..23 10 5 base-block
+block 21 10 5 iron-plated
+block 22..23 10 5 base-block
 block 24..28 10 5 hardened-plated
 block 29 10 5 hardened-plated slope rot=+y+x paint=-,-,black,-,black,black
 block -30 10 6 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
-block -29..-22 10 6 base-block
+block -29..-23 10 6 base-block
+block -22 10 6 iron-plated
 block -21 10 6 hardened-plated paint=black,-,-,-,-,-
 block -19 10 6 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 6 hardened-plated paint=-,-,slate,-,-,-
@@ -7050,7 +7140,8 @@ block 12 10 6 hardened-plated paint=-,-,slate,b9b4a6,-,-
 block 13..16 10 6 hardened-plated paint=-,-,slate,-,-,-
 block 17 10 6 hardened-plated paint=slate,-,slate,-,-,-
 block 20 10 6 hardened-plated paint=-,black,-,-,-,-
-block 21..24 10 6 base-block
+block 21 10 6 iron-plated
+block 22..24 10 6 base-block
 block 25..26 10 6 hardened-plated
 block 27..28 10 6 base-block
 block 29 10 6 hardened-plated slope rot=+y+x paint=-,-,black,-,black,black
@@ -7059,7 +7150,7 @@ block -29..-28 10 7 base-block
 block -27 10 7 hardened-plated
 block -26..-25 10 7 hardened-plated paint=-,-,-,-,black,-
 block -24 10 7 hardened-plated
-block -23..-22 10 7 base-block
+block -23..-22 10 7 iron-plated
 block -21 10 7 hardened-plated paint=black,-,-,-,-,-
 block -19 10 7 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 7 hardened-plated paint=-,-,slate,-,-,-
@@ -7082,8 +7173,7 @@ block -30 10 8 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -29..-28 10 8 base-block
 block -27 10 8 hardened-plated paint=black,-,-,-,-,-
 block -25 10 8 thruster-t2 rot=+z-y
-block -24 10 8 hardened-plated paint=-,black,-,-,-,-
-block -23..-22 10 8 base-block
+block -22 10 8 iron-plated
 block -21 10 8 hardened-plated paint=black,-,-,-,-,-
 block -19 10 8 hardened-plated paint=-,slate,slate,-,-,-
 block -18..-16 10 8 hardened-plated paint=-,-,slate,-,-,-
@@ -7107,7 +7197,8 @@ block -30 10 9 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -29..-28 10 9 base-block
 block -27 10 9 hardened-plated paint=black,-,-,-,-,-
 block -24 10 9 hardened-plated paint=-,black,-,-,-,-
-block -23..-22 10 9 base-block
+block -23 10 9 iron-plated
+block -22 10 9 base-block
 block -21 10 9 hardened-plated paint=black,-,-,-,-,-
 block -19..-17 10 9 hardened-plated slope rot=+y+z paint=slate,slate,slate,-,-,-
 block -16 10 9 hardened-plated slope rot=+y+z paint=-,slate,slate,-,-,-
@@ -7312,19 +7403,19 @@ block 23..25 11 -13 base-block paint=-,-,red,-,-,-
 block 26 11 -13 base-block paint=red,-,red,-,-,-
 block -21 11 -12 hardened-plated paint=white,slate,-,-,-,-
 block 5 11 -12 iron-plated paint=-,white,-,-,-,white
-block 6..8 11 -12 iron-plated paint=-,-,-,-,white,white
+block 6..8 11 -12 glass-plated
 block 9 11 -12 iron-plated paint=white,-,-,-,-,white
 block 20 11 -12 hardened-plated paint=slate,white,-,-,-,-
 block 22 11 -12 base-block paint=-,red,red,-,-,-
 block 23..25 11 -12 base-block paint=-,-,red,-,-,-
 block 26 11 -12 base-block paint=red,-,red,-,-,-
 block -21 11 -11 hardened-plated paint=white,slate,-,-,-,-
-block 5 11 -11 iron-plated paint=white,white,-,-,-,-
+block 5 11 -11 glass-plated
 block 9 11 -11 iron-plated paint=white,white,-,-,-,-
 block 20 11 -11 hardened-plated paint=slate,white,-,-,-,-
 block 22..26 11 -11 base-block slope rot=+y+z paint=red,red,red,-,-,-
 block -21 11 -10 hardened-plated paint=white,slate,-,-,-,-
-block 5 11 -10 iron-plated paint=white,white,-,-,-,-
+block 5 11 -10 glass-plated
 block 8 11 -10 ladder rot=+y-x
 block 9 11 -10 iron-plated paint=white,white,-,-,-,-
 block 20 11 -10 hardened-plated paint=slate,white,-,-,-,-
@@ -7544,7 +7635,8 @@ block -29 11 8 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -28 11 8 base-block
 block -27 11 8 hardened-plated paint=black,-,-,-,-,-
 block -24 11 8 hardened-plated paint=-,black,-,-,-,-
-block -23..-22 11 8 base-block
+block -23 11 8 iron-plated
+block -22 11 8 base-block
 block -21 11 8 hardened-plated paint=black,-,-,-,-,-
 block -15 11 8 base-block paint=-,black,-,-,black,black
 block -14..-6 11 8 base-block
@@ -8529,6 +8621,7 @@ block -6 13 -12 base-block paint=black,-,-,-,-,-
 block 2 13 -12 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 13 -12 base-block
 block 5 13 -12 iron-plated paint=orange,-,-,-,-,-
+block 6 13 -12 door-plain-3x3x1
 block 9 13 -12 iron-plated paint=-,orange,-,-,-,-
 block 10..17 13 -12 base-block
 block 18 13 -12 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow

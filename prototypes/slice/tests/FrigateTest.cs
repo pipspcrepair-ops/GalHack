@@ -97,6 +97,13 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Decos()) yield return x;
             yield break;
         }
+        if (Arg("part") == "crawl")
+        {
+            if (_shots != null) { foreach (int x in CrawlViews()) yield return x; yield break; }
+            foreach (int x in LiftPane()) yield return x;
+            foreach (int x in Crawl()) yield return x;
+            yield break;
+        }
         if (Arg("part") == "use")
         {
             foreach (int x in Use()) yield return x;
@@ -186,26 +193,52 @@ public partial class FrigateTest : FocusScene
 
     /// <summary>
     /// The bay empty of air and one pane of the gallery's glass shot out: the rooms behind a shut door keep their own air. The gallery and what stands
-    /// open to it lose theirs. The pane is put back after.
+    /// open to it lose theirs. Then the same with a pane of the lift's shaft (owner, 23 Dec: hangar-facing glass along it): its doors keep every
+    /// deck's air, so only the bay and the shaft lose theirs. Each pane is put back after.
     /// </summary>
     IEnumerable<int> Pane()
     {
-        ForceField f = _v.Structure.Fields.SingleOrDefault();
+        foreach (int x in GalleryPane()) yield return x;
+        foreach (int x in LiftPane()) yield return x;
+    }
+
+    IEnumerable<int> GalleryPane()
+    {
         int[] b = _drawn.Rooms.Single(r => r.Name == "Bay gallery").Box;
         Int3 pane = Cells(new[] { b[0], b[1], b[2] + 1, b[2] + 1, b[4] - 1, b[4] - 1 }).FirstOrDefault(c => _v.Structure.TryGetBlock(c, out _, out Block g) && _v.Structure.TypeOf(g).Transparent);
+        var leak = new List<string>();
+        foreach (int x in Smashed(pane, "the gallery has glass on the bay", leak)) yield return x;
+        if (leak.Count == 0) yield break;
+        var keep = new[] { "Bridge", "Bridge landing", "Cabin 1", "Cabin 2", "Cabin 3", "Cabin 4", "Cabin passage", "Medbay", "Core room" };
+        Check(leak.Contains("Bay gallery") && !leak.Any(keep.Contains),
+            $"with the bay empty and a gallery pane broken the bridge, the cabins, the medbay and the core room keep their own air ({leak.Count} of {_drawn.Rooms.Count} rooms lose theirs: {string.Join(", ", leak)}; "
+            + $"{_drawn.Rooms.Count - leak.Count} keep it: {string.Join(", ", _drawn.Rooms.Select(d => d.Name).Except(leak))})");
+    }
+
+    IEnumerable<int> LiftPane()
+    {
+        int[] b = _drawn.Rooms.Single(r => r.Name == "Grav shaft 2").Box;
+        Int3 pane = Cells(new[] { b[0], b[1], b[2] + 1, b[2] + 1, b[4] - 1, b[4] - 1 }).FirstOrDefault(c => _v.Structure.TryGetBlock(c, out _, out Block g) && _v.Structure.TypeOf(g).Transparent);
+        var leak = new List<string>();
+        foreach (int x in Smashed(pane, "the lift's shaft has glass on the bay", leak)) yield return x;
+        if (leak.Count == 0) yield break;
+        Check(leak.All(r => r == "Open bay" || r.StartsWith("Grav shaft")) && leak.Count == 4, $"with the bay empty and a pane of the lift's shaft broken only the bay and the shaft lose their air{Said(leak)}");
+    }
+
+    /// <summary>The bay's field down and one pane broken: the rooms that have no air (<paramref name="leak"/>, none if there is no pane to break). Then the pane put back and the field up again.</summary>
+    IEnumerable<int> Smashed(Int3 pane, string has, List<string> leak)
+    {
+        ForceField f = _v.Structure.Fields.SingleOrDefault();
         bool glass = _v.Structure.TryGet(pane, out Block was) && _v.Structure.TypeOf(was).Transparent;
-        if (!Check(glass && f != null, $"the gallery has glass on the bay ({(glass ? $"a pane at {pane}" : "none found")})")) yield break;
+        if (!Check(glass && f != null, $"{has} ({(glass ? $"a pane at {pane}" : "none found")})")) yield break;
         _game.Fields.TimeScale = 0f; // STAGING: no regrowth while it is looked at
         ForceFields.Hit(_v, f, 1e9f);
         foreach (int x in _drive.Wait(30)) yield return x;
         _v.Hits.Shot(pane, At(pane.X, pane.Y, pane.Z - 0.5f).ToNumerics(), N.Vector3.Transform(-N.Vector3.UnitZ, _v.Body.Rotation), 1e6f, DamageType.Kinetic, wear: true); // STAGING: one shot that breaks it
         for (int i = 0; i < 120 && _v.Structure.Has(pane); i++) yield return 0;
         foreach (int x in _drive.Wait(30)) yield return x;
-        var leak = Leaking();
-        var keep = new[] { "Bridge", "Bridge landing", "Cabin 1", "Cabin 2", "Cabin 3", "Cabin 4", "Cabin passage", "Medbay", "Core room" };
-        Check(!_v.Structure.Has(pane) && !f.Holding && leak.Contains("Bay gallery") && !leak.Any(keep.Contains),
-            $"with the bay empty and a gallery pane broken the bridge, the cabins, the medbay and the core room keep their own air ({leak.Count} of {_drawn.Rooms.Count} rooms lose theirs: {string.Join(", ", leak)}; "
-            + $"{_drawn.Rooms.Count - leak.Count} keep it: {string.Join(", ", _drawn.Rooms.Select(d => d.Name).Except(leak))})");
+        Check(!_v.Structure.Has(pane) && !f.Holding, $"one shot breaks the pane at {pane}, the bay's field down");
+        leak.AddRange(Leaking());
         _v.Structure.Set(pane, was); // STAGING: the pane put back, and the field let grow
         _game.Fields.TimeScale = 1f;
         for (int i = 0; i < 60 * 180 && !(f.Holding && Leaking().Count == 0); i++) yield return 0;
@@ -434,7 +467,7 @@ public partial class FrigateTest : FocusScene
     /// </summary>
     IEnumerable<int> Bay(string only)
     {
-        foreach (var (what, z, z1, side, from) in new[] { ("port hold", 25, 27, -1, 23.6f), ("vehicle workshop", 30, 35, -1, 23.6f), ("armoury", 27, 29, 1, 23f), ("suit room", 22, 24, 1, 30.5f) })
+        foreach (var (what, z, z1, side, from) in new[] { ("port hold", 25, 27, -1, 23.6f), ("vehicle workshop", 30, 35, -1, 23.6f), ("armoury", 31, 33, 1, 23f), ("suit room", 22, 24, 1, 30.5f) })
         {
             if (only != null) break;
             float mid = (z + z1) / 2f, lane = side < 0 ? -18.3f : 18.2f, wall = side < 0 ? -20.5f : 20.5f;
