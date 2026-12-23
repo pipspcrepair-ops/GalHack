@@ -23,13 +23,18 @@ namespace Slice.Tests;
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ShipPerf.tscn -Window -Extra --ship=FRIGATE.gbp,--seed=N,--type=KIND
 /// Timed, each by day and by night: a small craft with one lamp; the blueprint --ship from the end of its bay (--eye=x,y,z>x,y,z in its cells), at a run down it, and
 /// from off its bow, all of it and its spotlights in view; the same with its hall's lamps at the brightest step the build has; and a base of 126 rooms with a lamp in each; all the same ways. --settings=PATH
-/// plays by the owner's settings, --minspec=1 on the 4-core stand-in (<see cref="MinSpec"/>), --shots=DIR keeps a picture of each. It
+/// plays by the owner's settings, --minspec=1 on the 4-core stand-in (<see cref="MinSpec"/>), --shots=DIR keeps a picture of each. A view
+/// whose graphics card's worst frame, or whose middle frame, goes over --limit=MS (one frame at 60 a second) is timed again with each kind of its lights off in turn. It
 /// judges nothing: numbers to compare.
 /// </summary>
 public partial class ShipPerf : Node
 {
     const int Warm = 60;
+    /// <summary>Frames timed of a view with some of its lights off.</summary>
+    const int Few = 100;
     int Frames => int.Parse(_args.GetValueOrDefault("frames", "300"));
+    double Limit => double.Parse(_args.GetValueOrDefault("limit", "16.7"), System.Globalization.CultureInfo.InvariantCulture);
+    int _frames;
 
     Game.Game _game;
     Driver _drive;
@@ -86,7 +91,7 @@ public partial class ShipPerf : Node
         _last = now;
         if (!_timing) return;
         _times.Add(ms);
-        _along?.Invoke(_warm ? 0f : Math.Min(1f, _times.Count / (float)Frames));
+        _along?.Invoke(_warm ? 0f : Math.Min(1f, _times.Count / (float)_frames));
         Rid vp = GetViewport().GetViewportRid();
         _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp) + RenderingServer.GetFrameSetupTimeCpu());
         _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp));
@@ -94,8 +99,12 @@ public partial class ShipPerf : Node
 
     static double At(List<double> l, double q) => l.Count == 0 ? 0 : l.OrderBy(t => t).ElementAt(Math.Min(l.Count - 1, (int)(q * l.Count)));
 
-    IEnumerable<int> Frame(string what)
+    /// <summary>The lit lights of the structure timed.</summary>
+    List<Light3D> Lit() => _lit.View.FindChildren("*", "Light3D", true, false).OfType<Light3D>().Where(l => l.LightEnergy > 0f && l.IsVisibleInTree()).ToList();
+
+    IEnumerable<int> Frame(string what, int frames)
     {
+        _frames = frames;
         // (Settings played by may hold frames to the screen's own rate: that would hide what one costs.)
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
@@ -104,12 +113,13 @@ public partial class ShipPerf : Node
         while (_times.Count < Warm) yield return 0;
         _warm = false;
         _times.Clear(); _cpu.Clear(); _gpu.Clear();
-        while (_times.Count < Frames) yield return 0;
+        while (_times.Count < frames) yield return 0;
         _timing = false;
-        int lamps = 0, spots = 0;
-        foreach (Node n in _lit.View.FindChildren("*", "Light3D", true, false))
-            if (n is Light3D { LightEnergy: > 0f } l && l.IsVisibleInTree()) { if (l is SpotLight3D) spots++; else lamps++; }
-        GD.Print($"SHIPPERF frame | {what} | {lamps} lamps, {spots} spotlights lit | frame p50 {At(_times, 0.5):F2} p95 {At(_times, 0.95):F2} p99 {At(_times, 0.99):F2} worst {_times.Max():F2} | GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} p99 {At(_gpu, 0.99):F2} | renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} p99 {At(_cpu, 0.99):F2} ms");
+        List<Light3D> lit = Lit();
+        int spots = lit.Count(l => l is SpotLight3D), lamps = lit.Count - spots, shadows = lit.Count(l => l.ShadowEnabled);
+        // (And every other light lit in the world drawn: the sun, the moon, a torch.)
+        var others = GetTree().Root.FindChildren("*", "Light3D", true, false).OfType<Light3D>().Where(l => l.LightEnergy > 0f && l.IsVisibleInTree() && l.ShadowEnabled).Except(lit).Select(l => l.Name.ToString()).ToList();
+        GD.Print($"SHIPPERF frame | {what} | {lamps} lamps, {spots} spotlights lit, {shadows} of them cast shadows, others that do: {(others.Count == 0 ? "none" : string.Join(" ", others))} | frame p50 {At(_times, 0.5):F2} p95 {At(_times, 0.95):F2} p99 {At(_times, 0.99):F2} worst {_times.Max():F2} | GPU p50 {At(_gpu, 0.5):F2} p95 {At(_gpu, 0.95):F2} p99 {At(_gpu, 0.99):F2} worst {_gpu.Max():F2} | renderer CPU p50 {At(_cpu, 0.5):F2} p95 {At(_cpu, 0.95):F2} p99 {At(_cpu, 0.99):F2} ms");
     }
 
     static int Hung => Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == Dir.PosY && Orientations.ToWorld(o, Dir.PosY) == Dir.PosZ);
@@ -186,10 +196,12 @@ public partial class ShipPerf : Node
             if (s == null) continue;
             var (lo, hi) = s.Bounds();
             Vessel v = _lit = Vessel.SpawnBase(zone, s, (ground + Vector3.Up * (0.6f - lo.Y)).ToNumerics(), 0.6f);
+            // (A tall hall's lamps: eight metres clear under them.)
+            var tall = s.Devices().Where(d => s.TypeOf(d.block).IsLight && Enumerable.Range(1, 8).All(k => !s.Has(d.pos - new Int3(0, k, 0)))).Select(d => d.pos).ToList();
+            var hall = tall.Select(p => new Vector3(p.X, p.Y, p.Z) * s.Grid.CellSize).ToList();
             if (name.EndsWith("brightest"))
             {
-                // Its tall hall's lamps, eight metres clear under them, at the last step this build has.
-                var tall = s.Devices().Where(d => s.TypeOf(d.block).IsLight && Enumerable.Range(1, 8).All(k => !s.Has(d.pos - new Int3(0, k, 0)))).Select(d => d.pos).ToList();
+                // Its tall hall's lamps at the last step this build has.
                 foreach (Int3 p in tall) v.StyleLights(p, l => l.WithStep(LightSettings.Levels.Length));
                 GD.Print($"SHIPPERF {tall.Count} lamps of its hall at {(tall.Count == 0 ? 0f : s.LightAt(tall[0]).Level)} times a new one's light");
                 if (tall.Count == 0) Fail("set-up: no lamp over a tall hall");
@@ -209,7 +221,22 @@ public partial class ShipPerf : Node
                     _game.FixedCamera = new Transform3D(way, at);
                     // (So far of the way at so many frames, the same spots on both sides however fast each draws.)
                     _along = run == 0f ? null : f => _game.FixedCamera = new Transform3D(way, at.Lerp(look, run * f));
-                    foreach (int x in Frame($"{name}, {where}, {(day ? "day" : "night")}")) yield return x;
+                    string view = $"{name}, {where}, {(day ? "day" : "night")}";
+                    foreach (int x in Frame(view, Frames)) yield return x;
+                    double all = At(_gpu, 0.5), worst = _gpu.Max(), middle = At(_times, 0.5);
+                    if (worst > Limit || middle > Limit)
+                    {
+                        GD.Print($"SHIPPERF over | {view} | the graphics card's worst {worst:F2}, the middle frame {middle:F2}, over {Limit} ms");
+                        foreach (var (kind, of) in new (string, Func<Light3D, bool>)[] { ("its spotlights", l => l is SpotLight3D), ("its hall's lamps", l => l is not SpotLight3D && hall.Any(p => p.DistanceTo(l.Position) < 1f)), ("its other lamps", l => l is not SpotLight3D && !hall.Any(p => p.DistanceTo(l.Position) < 1f)) })
+                        {
+                            List<Light3D> off = Lit().Where(of).ToList();
+                            if (off.Count == 0) continue;
+                            foreach (Light3D l in off) l.Visible = false;
+                            foreach (int x in Frame($"{view}, {kind} off", Few)) yield return x;
+                            GD.Print($"SHIPPERF cost | {view} | {kind} ({off.Count}, {off.Count(l => IsInstanceValid(l) && l.Visible)} lit again by themselves) | the graphics card's middle frame {all - At(_gpu, 0.5):F2} ms less without, its worst {worst - _gpu.Max():F2} less");
+                            foreach (Light3D l in off) if (IsInstanceValid(l)) l.Visible = true;
+                        }
+                    }
                     _along = null;
                     if (_args.TryGetValue("shots", out string dir))
                     {
