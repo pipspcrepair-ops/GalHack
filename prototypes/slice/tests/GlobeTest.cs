@@ -85,7 +85,7 @@ public partial class GlobeTest : Node
     void SheetLooksUpTheMap(double width, double height)
     {
         var globe = new GlobeMap(width, height, width / Math.Tau);
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(SheetLooksUpTheMap));
         double worst = 0;
         for (int i = 0; i < 400; i++)
         {
@@ -143,7 +143,7 @@ public partial class GlobeTest : Node
         const double width = 16000;
         double radius = PlanetSurface.Skies.StarSystem.RadiusOf(width); // the model's one rule (owner, 22 Nov: as wide as its map)
         var map = new GlobeMap(16000, 8000, radius);
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(OneSystem));
         double worstFrame = 0, worstSight = 0, worstNoon = 0;
         int bodies = 0, fewest = int.MaxValue, moved = 0, moving = 0, unresolved = 0;
         string unfitWorld = "";
@@ -290,7 +290,7 @@ public partial class GlobeTest : Node
     void RingsFromTheRecord()
     {
         Slice.Boot.ResourceMount.Mount();
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(RingsFromTheRecord));
         // Crystal worlds fixed on the rim G and K stars of a fresh galaxy (the stars a warm giant comes round), the first that fits each case.
         var galaxy = GalHack.Stars.Galaxy.Make((ulong)rng.NextInt64(1, long.MaxValue));
         var crystal = PlanetSurface.Skies.Requirements.Start(0f).OfKind(Planets.Gen.Archetype.Alien, 0) with { WidthKm = Planets.Gen.PlanetSpec.StartWidthKm };
@@ -429,7 +429,7 @@ public partial class GlobeTest : Node
     /// </summary>
     void RingsCrossInOrder()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(RingsCrossInOrder));
         int wrong = 0, front = 0, behind = 0;
         for (int i = 0; i < 40000; i++)
         {
@@ -461,7 +461,7 @@ public partial class GlobeTest : Node
     /// </summary>
     void TheWeatherShows()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(TheWeatherShows));
         var data = Weather.Model.WeatherData.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://") + "../weather/data/weather.json"));
         var kinds = new[] { Planets.Gen.Archetype.Temperate, Planets.Gen.Archetype.Alien, Planets.Gen.Archetype.Arid };
         // Its world from one seed, kind and variant too, so -- --weather-seed=N replays it.

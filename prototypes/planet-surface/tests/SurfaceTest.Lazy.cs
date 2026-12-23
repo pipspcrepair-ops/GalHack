@@ -19,7 +19,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task LazyChecks()
     {
-        var spec = PlanetSpec.Roll((ulong)new Random().NextInt64(), Archetype.Temperate, 0);
+        var spec = PlanetSpec.Roll((ulong)Rolls.Of(nameof(LazyChecks)).NextInt64(), Archetype.Temperate, 0);
         PlanetWorld a = await Task.Run(() => PlanetWorld.Build(spec, Main.Catalog));
         int builtAtLoad = a.Pois.Count(p => p.Built != null);
         GD.Print($"      {spec}: {a.Pois.Count} places; {a.Context.Times}");

@@ -16,7 +16,7 @@ public partial class SurfaceTest
 {
     async Task ShadeChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(ShadeChecks));
         PlanetWorld world = null;
         // A world with relief to shade: the first of a few rolls whose land stands over 150 m between its high and low ground.
         for (int tries = 0; tries < 6 && world == null; tries++)
