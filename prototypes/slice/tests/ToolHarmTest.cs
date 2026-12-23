@@ -58,14 +58,14 @@ public partial class ToolHarmTest : FocusScene
         BlockType t = cat.Type(tool);
         int rot = Ahead();
         Int3 size = Footprint.WorldSize(t, rot);
-        for (int x = -4; x <= 4; x++) for (int z = 0; z <= size.Z + 8; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        for (int x = -4; x <= 4; x++) for (int z = 0; z <= size.Z + 15; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         var (min, _) = Footprint.Box(t, rot);
         s.Set(new Int3(-(size.X / 2), 1, 0) - min, Building.Make(s, t, null, rot));
         for (int x = 0; x < size.X; x++) for (int y = 1; y <= size.Y; y++) s.Set(new Int3(x - size.X / 2, y, size.Z), Building.Make(s, cat.Type("iron-plated"))); // (what a drill hangs from, at its back)
         s.SetCore(new Int3(-4, 1, size.Z + 8), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.Set(new Int3(3, 1, size.Z + 2), Building.Make(s, cat.Type("generator-t1")));
         s.Set(new Int3(0, 1, size.Z + 6), Building.Make(s, cat.Type("container-t1")));
-        CoreCraft.Bank(s, cat, Enumerable.Range(2, 7).SelectMany(z => new[] { -4, -3, -2 }.Select(x => new Int3(x, 1, size.Z + z))).Where(c => !s.Has(c)));
+        s.Set(new Int3(-2, 1, size.Z + 10), Building.Make(s, cat.Type("capacitor-t4"))); // (a bank that gives any of these tools its whole draw)
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(game.Zone, s, at.ToNumerics(), heading);
         v.Storage.Add("biofuel", 40);
@@ -121,6 +121,7 @@ public partial class ToolHarmTest : FocusScene
             void Hold() { v.Power.ChargeMJ = v.Power.CapacityMJ; v.Bar.Fire(null, _game.Arms, 1f / 60f, true, false); }
             float own = Hp(v.Structure);
             for (int t = 0; t < 240; t++) { Hold(); yield return 0; } // (up to its full turn)
+            if (v.Power.Supply < 0.999) throw new InvalidOperationException($"SET-UP MISS: the {tool} gets {v.Power.Supply:P1} of its draw, so its pace says nothing");
             Check(Hp(v.Structure) >= own - 0.01f, $"a {tool} with a clear line harms nothing of its own ship in 4 s ({own - Hp(v.Structure):F1} hit points)");
             var cases = new List<(string Plating, Claim Whose)> { ("iron-plated", theirs), ("combat-plated", theirs), ("iron-plated", Claim.None) };
             if (tool == "drill-t1") cases.AddRange(new[] { ("base-block", theirs), ("hardened-plated", theirs) });
