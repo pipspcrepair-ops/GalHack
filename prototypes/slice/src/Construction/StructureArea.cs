@@ -44,6 +44,22 @@ public static class StructureArea
         return d.Length();
     }
 
+    /// <summary>The square on the map (x and z, its zone's frame, m) that holds the whole of a structure as it is turned now.</summary>
+    public static (Vector2 Min, Vector2 Max) Outline(Vessel v)
+    {
+        var (min, max) = v.Structure.Bounds();
+        N.Vector3 half = new(v.Structure.Grid.CellSize * 0.5f);
+        N.Vector3 lo = StructureBridge.CellCenter(v.Structure, min) - half, hi = StructureBridge.CellCenter(v.Structure, max) + half;
+        Vector2 least = new(float.PositiveInfinity, float.PositiveInfinity), most = -least;
+        for (int k = 0; k < 8; k++)
+        {
+            N.Vector3 p = v.Body.ToParent(new N.Vector3((k & 1) == 0 ? lo.X : hi.X, (k & 2) == 0 ? lo.Y : hi.Y, (k & 4) == 0 ? lo.Z : hi.Z));
+            Vector2 at = new(p.X, p.Z);
+            (least, most) = (least.Min(at), most.Max(at));
+        }
+        return (least, most);
+    }
+
     /// <summary>Is a point inside the structure's area?</summary>
     public static bool Contains(Vessel v, Vector3 world, SliceRules.AreaRules rules) =>
         v.Structure.Count > 0 && Distance(v, world) <= Margin(v, rules);
