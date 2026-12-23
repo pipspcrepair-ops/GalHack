@@ -412,6 +412,8 @@ A place passes when:
 
 What separates a high-tech place (Empyrion) from a low-tech one (7 Days to Die), measured.
 
+**Brick is for buildings, never for high-tech ones** (owner, 23 Dec, on walls that look like bricks: "Unless it's for a building"; "Wouldn't use bricks for high tech stuff"). Planning's reading: it goes by the building's own tech, and iron or combat plate left bare on an inside wall counts, since it reads as brick close up.
+
 | | Low tech | High tech |
 |---|---|---|
 | **Materials** | Wood 55 to 59% in houses and settlements; concrete 50 to 78% in civic, office, hospital, police and military; corrugated metal sheet 33 to 39% in industry and mines; brick 7 to 20% in towns and schools; steel 0 to 4%; armoured glass 1 to 2% only in police, offices and hospitals | Steel hull 22 to 41%, armoured 13 to 38%, combat steel 4 to 32% (military 32%), concrete 6 to 30% (settlements 30%); alien materials 44% of alien sites, 15 to 17% of labs and wrecks; wood under 5% |
