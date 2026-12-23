@@ -294,15 +294,43 @@ public sealed class PhysicsWorld
 
     /// <summary>
     /// Whether <paramref name="body"/> may park on <paramref name="host"/>: any structure (a base or a
-    /// vessel, whatever its size or mode) hosts any craft, one way only. Two craft never park on each
-    /// other, and no chain loops back: A on B on C, C can't park on A.
+    /// vessel, whatever its size or mode) hosts any craft, one way only. A craft never parks on what is in it or
+    /// carried by it (<see cref="IsWithin"/>), so two never park on each other, and no chain loops back: A on B on C, C can't park on A.
     /// </summary>
-    public static bool CanHost(Body host, Body body)
+    public bool CanHost(Body host, Body body) => host is { Kind: BodyKind.Base or BodyKind.Vessel } && !IsWithin(host, body);
+
+    /// <summary>
+    /// The one test of whether a thing is inside another or carried by it, however long the chain (a craft in a craft in a craft, a crate,
+    /// a sleeper): a craft never rests on such a thing, whatever touches it from below (its ceiling knocked from inside faces up, as if it
+    /// stood there). Carried is parked on it or riding in its cabin. Inside is where the thing is, parked or hovering: its middle is in the structure
+    /// (<see cref="IStuckField.Holds"/>), or, half out of a mouth, the part of a smaller one that <paramref name="touched"/> is. Of two whose
+    /// middles lie in each other (a craft fills the hold of its carrier) the smaller is the one inside. Asked only of two that touch.
+    /// </summary>
+    public bool IsWithin(Body thing, Body body, Vector3? touched = null)
     {
-        if (host == null || host.Kind is not (BodyKind.Base or BodyKind.Vessel)) return false;
-        for (Body h = host; h != null; h = h.ParkedOn)
-            if (h == body) return false;
-        return true;
+        for (Body t = thing; t != null; t = t.ParkedOn ?? t.Frame)
+        {
+            if (t == body) return true;
+            if (FieldOf(body) is not { } field) continue;
+            bool smaller = Room(t) < Room(body);
+            Vector3 middle = Middle(t);
+            if (field.Holds(middle) && (smaller || FieldOf(t)?.Holds(Middle(body)) != true)) return true;
+            // (A hair into the thing from where they touch: on the face itself, which side it is on is the rounding's.)
+            if (smaller && t == thing && touched is { } at && field.Holds(at + MathX.LimitLength(middle - at, 0.25f))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Its centre of mass, in the world.</summary>
+    static Vector3 Middle(Body b) => b.Frame == null ? b.CenterOfMassPosition : b.Frame.ToParent(b.CenterOfMassPosition);
+
+    /// <summary>How big a body is, m3 (its upright cylinder).</summary>
+    static float Room(Body b) => b.Shape.Height * b.Shape.Radius * b.Shape.Radius;
+
+    IStuckField FieldOf(Body body)
+    {
+        foreach (IStuckField f in StuckFields) if (f.Owner == body) return f;
+        return null;
     }
 
     /// <summary>
@@ -512,7 +540,7 @@ public sealed class PhysicsWorld
             Contact c = contacts[i];
             if (c.Other != null && c.Other != body)
             {
-                if (c.Normal.Y > 0.6f) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                if (c.Normal.Y > 0.6f && !IsWithin(c.Other, body, c.Point)) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
                 velocity = Ram(body, c.Other, c, before, velocity);
                 continue;
             }
@@ -651,7 +679,7 @@ public sealed class PhysicsWorld
     /// The first thing under a structure's foot it can stand on (<see cref="Layers.GearMask"/>): the ground, a deck, rock,
     /// or a tree that takes its weight and the blow it is coming down with (<paramref name="tree"/>: which, or 0), by the
     /// hull's own rule (<see cref="Breaks"/>). A tree that can't is looked through: coming down on it, the hull breaks it,
-    /// so the gear never stands on what won't hold the craft.
+    /// so the gear never stands on what won't hold the craft. So is anything in the craft or carried by it (<see cref="IsWithin"/>).
     /// </summary>
     public bool Footing(Body body, Vector3 from, Vector3 to, out RayHit hit, out long tree)
     {
@@ -660,11 +688,14 @@ public sealed class PhysicsWorld
         for (int i = 0; i < 8; i++)
         {
             if (!Query.Ray(from, to, Layers.GearMask, body, out hit)) return false;
-            if (hit.Surface != Surface.Flora || Flora == null || !Flora.TreeAt(hit.Part, out FloraTree met)) return true;
-            if (!Breaks(body, met, hit.Point, Vector3.UnitY, down, out _))
+            if (hit.Body == null || !IsWithin(hit.Body, body, hit.Point))
             {
-                tree = met.Id;
-                return true;
+                if (hit.Surface != Surface.Flora || Flora == null || !Flora.TreeAt(hit.Part, out FloraTree met)) return true;
+                if (!Breaks(body, met, hit.Point, Vector3.UnitY, down, out _))
+                {
+                    tree = met.Id;
+                    return true;
+                }
             }
             from = hit.Point + along * 0.05f; // (a ray from inside a crown passes out of it)
         }

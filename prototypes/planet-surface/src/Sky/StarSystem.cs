@@ -656,7 +656,13 @@ public sealed class StarSystem
     // ---- The recipe (docs/solar-systems.md, sections 4 and 6) ------------------------------------
 
     /// <summary>The chart's spread for a star of this brightness: chart distance = spread × h^0.7 AU.</summary>
-    static double SpreadOf(double brightness) => Math.Clamp(Math.Pow(brightness, 0.1), 0.75, 1.6);
+    static double SpreadOf(double brightness) => Math.Clamp(Math.Pow(brightness, 0.1), 0.75, WidestSpread);
+
+    /// <summary>The widest a chart spreads, and the farthest out a world is placed, in h.</summary>
+    const double WidestSpread = 1.6, FarthestWorld = 18.0;
+
+    /// <summary>The farthest apart two worlds of one system are ever charted, AU: the farthest out, on either side of the widest chart's star.</summary>
+    public static double WidestAcross => 2 * WidestSpread * Math.Pow(FarthestWorld, 0.7);
 
     /// <summary>
     /// A star's radius as its system draws it, m (docs/solar-systems.md section 6, "Stars"): at h = 1 its disc's radius is
@@ -777,7 +783,7 @@ public sealed class StarSystem
         var outer = new List<double>();
         // Past the home world, and with the belt that comes of it clear of any home outside the temperate band.
         double oh = Math.Max(3.4 + 2.1 * next(), homeH > 1.7 ? homeH * 2.75 : homeH * LeastOrbitStep);
-        for (int i = 0, n = 1 + rng.Below(model.OuterMost); i < n && oh <= 18.0; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
+        for (int i = 0, n = 1 + rng.Below(model.OuterMost); i < n && oh <= FarthestWorld; i++, oh *= 1.5 + 0.7 * next()) outer.Add(oh);
         // The first outer slot is a giant at its star's chance (step 5), and the later ones only after it.
         bool firstGiant = next() < model.GiantChance;
 

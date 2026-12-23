@@ -36,6 +36,51 @@ public partial class BuildTest
     static HashSet<string> Printed(ChunkMeshData d) =>
         Faces(d.Opaque).Concat(Faces(d.Glass)).Select(f => string.Join(";", new[] { f.A, f.B, f.C }.Select(p => $"{Mathf.RoundToInt(p.X * 1e4f)},{Mathf.RoundToInt(p.Y * 1e4f)},{Mathf.RoundToInt(p.Z * 1e4f)}"))).ToHashSet();
 
+    /// <summary>
+    /// Every direction a mesh hands the engine is a number, and one long: every block in every style, every armour in every shape, windows of
+    /// both glass blocks in every frame and turn, alone and side by side. (One that is none is drawn unlit, and the engine logs a warning with
+    /// its whole call stack for each corner that has it.)
+    /// </summary>
+    void TestDirections()
+    {
+        var bad = new List<string>();
+        int meshes = 0, looked = 0;
+        void Look(string what, Structure s)
+        {
+            foreach (Int3 c in s.Chunks.Keys.ToArray())
+            {
+                ChunkMeshData d = ChunkMesher.Build(s, c, colliders: false);
+                foreach (MeshBuffers m in new[] { d.Opaque, d.Glass }.Concat(d.Own.Values.SelectMany(o => new[] { o, o.Panes })))
+                {
+                    if (m == null) continue;
+                    meshes++;
+                    looked += m.Normals.Count;
+                    int off = m.Normals.Count(n => !n.IsFinite() || Mathf.Abs(n.Length() - 1f) > 0.01f);
+                    if (off > 0) bad.Add($"{what} {off} of {m.Normals.Count}");
+                }
+            }
+        }
+        void Alone(string what, Func<Structure, Block> make)
+        {
+            var s = new Structure(_cat);
+            s.Set(new Int3(8, 8, 8), make(s));
+            Look(what, s);
+        }
+        foreach (BlockType t in _cat.Types.Skip(1))
+            if (!t.IsArmor) for (int k = 0; k < t.StyleCount; k++) { int style = k; Alone($"{t.Id} style {k}", s => Building.Make(s, t, null, 0, style)); }
+            else if (!t.Transparent) foreach (ShapeDef shape in _cat.Shapes) Alone($"{t.Id} {shape.Id}", s => Block(s, t, shape.Id));
+            else
+                foreach (ShapeDef shape in _cat.Shapes)
+                    foreach (WindowFrame frame in Frames)
+                    {
+                        for (int rot = 0; rot < Orientations.Count; rot++) { int turn = rot; Alone($"{t.Id} {shape.Id} {Orientations.Name(rot)} {frame}", s => Window(s, frame, shape.Id, turn, t)); }
+                        var row = new Structure(_cat);
+                        for (int x = 0; x < 3; x++) for (int y = 0; y < 2; y++) row.Set(new Int3(x, y, 0), Window(row, frame, shape.Id, 0, t));
+                        Look($"{t.Id} {shape.Id} {frame}, six together", row);
+                    }
+        Check(bad.Count == 0 && looked > 0, $"every direction in every block's mesh is a number and one long ({looked} in {meshes} meshes; {bad.Count} meshes with others: {string.Join(", ", bad.Take(5))})");
+    }
+
     void TestWindows()
     {
         // Every shape, every way round, in every frame: glass drawn, and it and its frame inside its own cell.

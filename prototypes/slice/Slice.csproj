@@ -110,6 +110,7 @@
     <!-- Test helpers, used where they live: planet-surface's per-frame timing probe and world fingerprint. -->
     <Compile Include="..\planet-surface\tests\FrameProbe.cs" />
     <Compile Include="..\planet-surface\tests\WorldPrint.cs" />
+    <Compile Include="..\planet-surface\tests\SunRule.cs" />
     <Compile Include="..\building\tests\OcclusionCheck.cs" />
   </ItemGroup>
 </Project>

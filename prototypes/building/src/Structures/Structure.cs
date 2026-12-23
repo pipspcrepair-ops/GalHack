@@ -372,12 +372,21 @@ public sealed partial class Structure
     /// <summary>
     /// The cells held fields stand in, each one's sheet and its emitters' brackets: while a field holds (up and powered) they
     /// seal and cover like a wall (owner, 12 Dec); down or unpowered, none of them does. The rooms and the sky read this.
+    /// One whose emitters don't all stand holds nothing from that moment: its corners cut away, its sheet would lie outside what is left.
     /// </summary>
     public IEnumerable<Int3> HeldCells()
     {
         foreach (ForceField f in Fields)
-            if (f.Holding)
+            if (f.Holding && Hung(f))
                 foreach (Int3 c in f.Cells()) yield return c;
+    }
+
+    /// <summary>Does an emitter stand in each of a field's four corners?</summary>
+    bool Hung(ForceField f)
+    {
+        for (int i = 0; i < 4; i++)
+            if (!TryGet(f.Corner(i), out Block b) || !TypeOf(b).IsFieldEmitter) return false;
+        return true;
     }
 
     /// <summary>A field went up or down, or the door fields switched: what the air does changed, no block did.</summary>
