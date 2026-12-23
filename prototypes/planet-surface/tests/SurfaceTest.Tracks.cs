@@ -24,7 +24,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task TrackChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(TrackChecks));
         int worlds = 0, junctions = 0, samples = 0, flared = 0, oldFlared = 0, painted = 0, outside = 0, oldOutside = 0;
         float worstRatio = 0f, oldWorst = 0f;
         string first = "";

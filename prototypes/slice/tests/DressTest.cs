@@ -260,9 +260,10 @@ public partial class DressTest : Node
         // The rule on its own: a drift as wide as a timber set gets sets across it, a post at each wall, spaced
         // along it; a wide gallery none (there is no wall-to-wall span a set could hold up, and none stands against a wall).
         int across = 0, against = 0, wideSets = 0;
+        Random drifts = Rolls.Of("drifts");
         for (int n = 0; n < 12; n++)
         {
-            ulong seed = (ulong)(System.Environment.TickCount64 + n * 7919);
+            ulong seed = (ulong)drifts.NextInt64();
             var drift = new DecoRoom { Width = 2.2f, Depth = 14f, Height = 2.9f, RoomId = "drift", Seed = seed, State = "abandoned" };
             drift.Doors.Add(new DecoDoor(DecoWall.North, 1.1f, 2f));
             drift.Doors.Add(new DecoDoor(DecoWall.South, 1.1f, 2f));

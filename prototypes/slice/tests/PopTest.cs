@@ -98,7 +98,7 @@ public partial class PopTest : Node
         var world = _game.Surface.Planet;
         GD.Print($"-- pop-in on {_game.World}: {world.Pois.Count(s => s.Instance != null)} places, {world.Pois.Count(s => s.Siting == "city")} of them a city's --");
 
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Scenario));
         var places = world.Pois.Where(s => s.Instance != null).ToList();
         if (places.Count == 0)
         {
@@ -149,7 +149,7 @@ public partial class PopTest : Node
             goal = world.NearestCopy(new Vector3(site.Origin.X, site.Origin.Y, site.Origin.Z), at);
         }
         else goal = at + new Vector3(from, 0f, 0f);
-        float angle = (float)(new Random().NextDouble() * Math.Tau);
+        float angle = (float)(Rolls.Of(nameof(Route)).NextDouble() * Math.Tau);
         Vector3 way = new(MathF.Cos(angle), 0f, MathF.Sin(angle));
         Vector3 start = goal - way * from, end = goal - way * to;
         float Ground(Vector3 p) => world.Terrain.Natural(p.X, p.Z);

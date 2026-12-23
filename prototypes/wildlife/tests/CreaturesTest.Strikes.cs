@@ -34,7 +34,7 @@ public partial class CreaturesTest
     void StrikesLand()
     {
         var log = new StrikeLog();
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(StrikesLand));
         CombatRules r = _data.Combat;
         int species = 0;
         foreach (float size in new[] { 0.6f, 1.4f, 3f, 6f, 9f })

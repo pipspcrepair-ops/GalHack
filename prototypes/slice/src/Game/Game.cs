@@ -1021,6 +1021,7 @@ public partial class Game : Node3D
 
     public override void _Process(double delta)
     {
+        Slice.Ui.ItemIcons.Step();
         if (Zone == null) return; // the start screen is up
         KeepSettingsApplied();
         if (Interactive)

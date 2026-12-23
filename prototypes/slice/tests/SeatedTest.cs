@@ -98,7 +98,9 @@ public partial class SeatedTest : Node
             foreach (S.BlockType seat in seats) Bare(cat, seat, rng.Next(4), person);
             Desk(cat, person);
         }
-        Packed(cat, chairs.Concat(seats.Where(t => t.Id == "seat")).Distinct(), Person(rng));
+        Wildlife.Species carrier = Person(rng);
+        GD.Print($"the sitter with a pack: {carrier.Id}, {carrier.Figure.Height:F2} m, build {carrier.Figure.Build:F2}, padding {carrier.Figure.Padding:F2}");
+        Packed(cat, chairs.Concat(seats.Where(t => t.Id == "seat")).Distinct(), carrier);
         Tally();
     }
 

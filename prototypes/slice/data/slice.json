@@ -215,7 +215,7 @@
       { "id": "gunner", "functions": ["turret"], "act": "select", "icon": "turret", "end": "left", "perType": true },
       { "id": "scanner", "label": "SCAN", "functions": ["scanner"], "act": "run", "icon": "scanner", "end": "left" },
       { "id": "drills", "label": "DRILL", "functions": ["drill"], "act": "select", "icon": "drill", "end": "left" },
-      { "id": "lasers", "label": "LASER", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
+      { "id": "lasers", "label": "MINING", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
       { "id": "harvesters", "label": "HARVEST", "functions": ["harvester"], "act": "select", "icon": "harvester", "end": "left" },
       { "id": "shields", "label": "SHIELD", "functions": ["shield"], "act": "toggle", "icon": "shield", "end": "right" },
       { "id": "fabricators", "label": "FAB", "functions": ["constructor", "factory", "deconstructor"], "act": "toggle", "icon": "fabricator", "end": "right" },
@@ -265,6 +265,12 @@
   },
   // A working weather forecast block warns everyone this near its structure, comms or not (device-sizes-table.md), m.
   "forecastRange": 5000,
+
+  // What a blueprint set down stocked comes with, worked out from its own devices (Construction/Stores.cs; owner, 22 Dec: "ample fuel,
+  // fold, warp fuel, ammo for the weapons on the ship"; the amounts Planning's, to tune): its generators' fuel for so many hours at full
+  // output, so many trips by warp across the widest system and back, so many folds at its drive's reach, so many minutes of its guns firing
+  // on, with this share of its hold left free.
+  "stores": { "fuelHours": 4, "warpTrips": 5, "folds": 10, "fireMinutes": 10, "freeShare": 0.5 },
 
   // Containers in the world, slots across and down (Empyrion's loot container is 8 x 8). The bag is
   // the one bag: the sleeper's on death or set down, a person's when they fall, a frightened one's offer.

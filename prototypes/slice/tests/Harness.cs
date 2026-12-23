@@ -102,18 +102,27 @@ public sealed class Harness
     /// </summary>
     public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
 
-    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour, tried a tick an hour (pictures in daylight).</summary>
-    public static IEnumerable<int> Noon(SurfaceZone world)
+    /// <summary>
+    /// The hour of this day a world's sun stands highest, or lowest, as a share of the day: worked out from where its star will be, with no
+    /// clock moved and no tick waited for (the sky drawn follows the clock only by the next frame). The one search for noon or midnight
+    /// there is: every scene asks here. Over <paramref name="at"/>, or, with none given, over where its sky is seen from now: a scene that
+    /// then goes far east or west names the place it goes to, whose hour is another.
+    /// </summary>
+    public static double SunHour(SurfaceZone world, bool highest = true, Vector3? at = null)
+    {
+        const int Steps = 480;
+        double day = Math.Floor(world.Days);
+        float Up(double t) => at is { } p ? world.ToSunAt(p, day + t).Y : world.Sky.SunAt(t).Y;
+        var hours = Enumerable.Range(0, Steps).Select(k => k / (double)Steps);
+        return highest ? hours.MaxBy(Up) : hours.MinBy(Up);
+    }
+
+    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour (<see cref="SunHour"/>), for pictures in daylight.</summary>
+    public static IEnumerable<int> Noon(SurfaceZone world, Vector3? at = null)
     {
         world.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        double noon = 0.5, brightest = -1;
-        for (int k = 0; k < 24; k++)
-        {
-            TimeOfDay(world, k / 24.0);
-            yield return 0;
-            if (world.Sky.ToSun.Y > brightest) { brightest = world.Sky.ToSun.Y; noon = k / 24.0; }
-        }
-        TimeOfDay(world, noon - 0.04);
+        TimeOfDay(world, SunHour(world, at: at) - 0.04);
+        yield return 0;
     }
 
     /// <summary>The same shortcut to a moment in days on its system's clock (printed).</summary>
@@ -140,16 +149,7 @@ public sealed class Harness
     {
         if (_ship == null)
         {
-            GameData data = Game.Zone.Data;
-            // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
-            string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
-                + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
-            Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
-            if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
-            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
-                throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
-            for (int i = 0; i < 2; i++) // the two whose charge starts the fold
-                if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+            Structure s = Skiff(Game.Zone.Data);
             // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
             // up, boarding by walking failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
@@ -166,6 +166,24 @@ public sealed class Harness
         }
         set(_ship);
     }
+
+    /// <summary>The build of the test's ship (<see cref="Ship"/>): the Skiff with both drives, what starts them and more lift.</summary>
+    public Structure Skiff(GameData data)
+    {
+        // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
+        string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
+            + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
+        Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
+        if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+            throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+        for (int i = 0; i < 2; i++) // the two whose charge starts the fold
+            if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+        return s;
+    }
+
+    /// <summary>A vessel a scene set down itself, for this harness to travel in from now on.</summary>
+    public void Use(Vessel v) => _ship = v;
 
     /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
     bool Fit(Structure s, string type, IEnumerable<int> zs, int[] ys, int[] xs)

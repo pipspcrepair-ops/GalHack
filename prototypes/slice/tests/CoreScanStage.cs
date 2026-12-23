@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using PlanetSurface.Poi;
 using Slice.Places;
 
@@ -72,7 +73,7 @@ public sealed class CoreScanStage
     public static PlanetSurface.Skies.PlaceWant CoreWant()
     {
         var families = Slice.Surface.SurfaceZone.PoiCatalog.Library.Laid.Where(f => f.Core == PoiGenerator.Gen.CoreRule.Owned).ToList();
-        return new PlanetSurface.Skies.PlaceWant(families[Random.Shared.Next(families.Count)].Id) { State = PoiGenerator.Gen.PoiState.Active };
+        return new PlanetSurface.Skies.PlaceWant(families[Rolls.Of(nameof(CoreWant)).Next(families.Count)].Id) { State = PoiGenerator.Gen.PoiState.Active };
     }
 
     /// <summary>The item in the bag put on a toolbar slot, and that slot in hand (the slot, or -1 if it would not go).</summary>

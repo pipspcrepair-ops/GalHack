@@ -63,8 +63,9 @@ public partial class ForceFields : Node3D
         foreach (Look l in _fields.Values) l.Seen = false;
         foreach (Look l in _doors.Values) l.Seen = false;
         _doorFields.Clear();
-        foreach (Vessel v in Zone.Vessels)
+        for (int n = 0; n < Zone.Vessels.Count; n++) // (by count: a field ending can drop a piece that hung on its emitter)
         {
+            Vessel v = Zone.Vessels[n];
             if (!IsInstanceValid(v.Node)) continue;
             Structure s = v.Structure;
             bool powered = PoweredFor(v);
@@ -132,8 +133,9 @@ public partial class ForceFields : Node3D
             for (int i = 0; i < 4; i++)
                 if (s.TryGet(f.Corner(i), out Block b) && s.TypeOf(b).IsFieldEmitter)
                 {
-                    Building.Remove(s, f.Corner(i), null);
+                    RemoveResult r = Building.Remove(s, f.Corner(i), null);
                     v.ReleaseGround(f.Corner(i));
+                    foreach (Structure piece in r.Wrecks) v.Sever(piece); // (what hung on it alone falls)
                 }
             s.Fields.Remove(f);
             s.AirChanged();
@@ -244,6 +246,7 @@ public partial class ForceFields : Node3D
             v.Node.AddChild(mesh);
             looks[key] = l = new Look { Mesh = mesh, Material = material };
         }
+        if (l.Mesh.GetParent() != v.Node) l.Mesh.Reparent(v.Node, false); // (gone with a section cut off)
         l.Seen = true;
         return l;
     }

@@ -55,9 +55,10 @@ public partial class HulkTest
         var sites = lib.Sites.Values.Where(s => s.Parts.Count > 0 && s.Parts[0].Arg("what") == "capital").ToList();
         var specs = sites.Select(s => (Site: s, Spec: CapitalHull.SpecOf(s.Parts[0]))).ToList();
         string[] roles = { "freighter", "warship", "liner", "miner", "carrier" }, sizes = { "medium", "large", "huge" }, crashes = { "broken", "nose", "scattered", "long" };
+        Random rng = Rolls.Of(nameof(Fresh));
         for (int i = 0; i < 2; i++)
-            specs.Add((sites[0], new CapitalHull.Spec(roles[Random.Shared.Next(roles.Length)], sizes[Random.Shared.Next(sizes.Length)], crashes[Random.Shared.Next(crashes.Length)])));
-        specs.Add((sites[0], new CapitalHull.Spec(roles[Random.Shared.Next(roles.Length)], sizes[Random.Shared.Next(sizes.Length)], "broken"))); // one in two halves, always
+            specs.Add((sites[0], new CapitalHull.Spec(roles[rng.Next(roles.Length)], sizes[rng.Next(sizes.Length)], crashes[rng.Next(crashes.Length)])));
+        specs.Add((sites[0], new CapitalHull.Spec(roles[rng.Next(roles.Length)], sizes[rng.Next(sizes.Length)], "broken"))); // one in two halves, always
         var problems = new List<string>();
         var within = new List<string>();
         int bad = 0, hulls = 0, parted = 0;
@@ -68,7 +69,7 @@ public partial class HulkTest
         var byPurpose = new Dictionary<string, (int Floor, int Corridor, int Taken)>();
         foreach (var (site, spec) in specs)
         {
-            ulong seed = (ulong)Random.Shared.NextInt64();
+            ulong seed = (ulong)rng.NextInt64();
             CapitalHull.HullPlan plan = CapitalHull.Plan(lib.Kits[site.Style], WorldProfile.Parse(site.Parts[0].Arg("tech", "mid")), spec, seed);
             var clock = Stopwatch.StartNew();
             List<HullVessel.Result> wrecks = Hulks.Build(plan, cat, PoiState.Abandoned, seed, deco);
@@ -200,7 +201,7 @@ public partial class HulkTest
         ulong seed = 0;
         for (int i = 0; i < 12 && ship == null; i++)
         {
-            seed = (ulong)Random.Shared.NextInt64();
+            seed = (ulong)Rolls.Of(nameof(Adrift)).NextInt64();
             ship = Of(seed);
             yield return 0;
         }

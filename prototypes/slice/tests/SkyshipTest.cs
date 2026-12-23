@@ -87,7 +87,7 @@ public partial class SkyshipTest : Node
         var stock = BlueprintSet.All.Select(d => d.Make(cat)).Select(t => Blueprint.Load(t, cat, out _)).Where(s => s != null).ToList();
         var stockText = stock.Select(Blueprint.Save).ToHashSet();
         var stockNames = stock.Select(s => s.Name).ToHashSet();
-        var rng = new Random();
+        var rng = GalHack.Testing.Rolls.Of(nameof(Rolls));
         int rolls = int.TryParse(_args.GetValueOrDefault("rolls"), out int n) ? n : 10; // per body plan
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
         foreach (CraftForm form in SmallCraft.FormsOf[role])
@@ -180,7 +180,7 @@ public partial class SkyshipTest : Node
     void Losses(GameData data)
     {
         float g = GalHack.Physics.Units.StandardGravity;
-        Structure s = SmallCraft.Roll(data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, new Random().Next(), g);
+        Structure s = SmallCraft.Roll(data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, GalHack.Testing.Rolls.Of(nameof(Losses)).Next(), g);
         if (!Check(s != null, "a trader to shoot thrusters off")) return;
         HandlingStats Stats() => HandlingModel.Compute(new StructureVessel(s, data.Handling), new FlightConditions(g, true), data.Handling);
         foreach (Dir push in new[] { Dir.PosY, Dir.NegZ })
@@ -247,8 +247,7 @@ public partial class SkyshipTest : Node
 
         // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
         Slice.Surface.SurfaceZone z = _game.Zone;
-        double Hour(bool highest) => Enumerable.Range(0, 48).Select(i => i / 48.0)
-            .OrderBy(t => (highest ? -1f : 1f) * z.ToSunAt(v.Body.Position.ToGodot(), Math.Floor(z.Days) + t).Y).First();
+        double Hour(bool highest) => Harness.SunHour(z, highest, v.Body.Position.ToGodot());
         float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.Position.ToGodot()).Y);
         double noon = Hour(true), night = Hour(false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);

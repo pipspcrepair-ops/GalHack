@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Terrain;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.World;
 using Archetype = Planets.Gen.Archetype;
@@ -32,7 +33,7 @@ public partial class SurfaceTest
         }
         (Archetype, int)[] kinds = { (Archetype.Temperate, 0), (Archetype.Alien, 1), (Archetype.Ice, 0), (Archetype.Arid, 0), (Archetype.Lava, 0) };
         string[] names = { "temperate", "swamp", "ice", "arid", "lava" };
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(DugChecks));
         int dug = 0;
         var wet = new System.Collections.Generic.List<string>();
         if (replay != null) worlds = replay.Length;
