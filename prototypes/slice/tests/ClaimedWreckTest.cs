@@ -39,10 +39,11 @@ public partial class ClaimedWreckTest : FocusScene
     Spaceflight Flight => _game.Spaceflight;
 
     /// <summary>A wreck as it stands: whose, its blocks, its dressing and where it is.</summary>
-    sealed record Left(ulong Id, string Name, bool Ours, bool Core, Dictionary<Int3, string> Blocks, List<string> Dressing, GalHack.Items.Bill Cargo, N.Vector3 At, N.Quaternion Turn);
+    sealed record Left(ulong Id, string Name, bool Ours, bool Core, Dictionary<Int3, string> Blocks, List<string> Dressing, GalHack.Items.Bill Cargo, N.Vector3 At, N.Quaternion Turn, Func<Vector3, Vector3, Vector3> Copy);
 
-    /// <summary>How far a wreck lies from where another look at it had it, m, and how far turned, degrees, each in the frame of the body it goes along with.</summary>
-    static (float Off, float Turned) Apart(Left a, Left b) => (N.Vector3.Distance(a.At, b.At), Mathf.RadToDeg(a.Turn.ToGodot().Normalized().AngleTo(b.Turn.ToGodot().Normalized())));
+    /// <summary>How far a wreck lies from where another look at it had it, m, and how far turned, degrees, each in the frame of the body it goes along with. A place on a world
+    /// and the same place a lap round it are one.</summary>
+    static (float Off, float Turned) Apart(Left a, Left b) => (a.Copy(b.At.ToGodot(), a.At.ToGodot()).DistanceTo(a.At.ToGodot()), Mathf.RadToDeg(a.Turn.ToGodot().Normalized().AngleTo(b.Turn.ToGodot().Normalized())));
 
     /// <summary>What comes back lies within this of where it was left, m and degrees.</summary>
     const float Off = 0.05f, Askew = 0.1f;
@@ -52,7 +53,7 @@ public partial class ClaimedWreckTest : FocusScene
 
     static Left Of(Vessel v) => new(v.Id, v.Name, v.IsPlayers, v.Structure.Core != null, v.Structure.Blocks().ToDictionary(b => b.pos, b => Said(v.Structure, b.block)),
         v.Decos.Select(d => $"{d.Piece} at {d.Anchor}, {string.Join(" ", d.Coats.Select(c => c?.Base.ToString("x6") ?? "-"))}").OrderBy(x => x, StringComparer.Ordinal).ToList(), v.Cargo(),
-        v.Lies().At, v.Lies().Turn);
+        v.Lies().At, v.Lies().Turn, v.Zone.NearestCopy);
 
     protected override IEnumerable<int> Scenario()
     {
