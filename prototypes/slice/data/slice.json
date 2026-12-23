@@ -244,10 +244,9 @@
   // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
   // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
   // harvester's (93.75 and 234 a second against 100 and 250). The drill consumes nothing (owner, 12 Dec): it kills at its harm.
-  // "shot": into a block that isn't ours, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
+  // "shot": into a block or a shield, whoever's, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
   // effect of what they are, they aren't weapons"): the lasers 2.5 times it a tier; the drill 9 a second, of which an iron plated block's
-  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool. Our own
-  // takes the whole harm.
+  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool.
   // "as": the same part on another mount: the salvage laser and the mining and salvage turret are the mining laser T2 (owner, 12 Dec).
   "working": {
     "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150,   "shot": 1.8, "bite": 27 },

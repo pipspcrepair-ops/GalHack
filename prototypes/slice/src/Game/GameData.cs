@@ -454,10 +454,10 @@ public sealed class SliceRules
         public float Radius { get; set; } = 1.42f;
         /// <summary>How far past its working face it works, m.</summary>
         public float Reach { get; set; } = 2f;
-        /// <summary>Hit points a second into the living and our own blocks, and into plants.</summary>
+        /// <summary>Hit points a second into the living and plants.</summary>
         public float Harm { get; set; }
         public float Wear { get; set; }
-        /// <summary>Into a block that isn't ours, times <see cref="LightningRules.BlockPerSecond"/>.</summary>
+        /// <summary>Into a block or a shield, whoever's, times <see cref="LightningRules.BlockPerSecond"/>.</summary>
         public float Shot { get; set; }
         /// <summary>How hard a pulse of a drill's bit bites, against a block's armour and resistance as a shot of so many points; 0 is a beam's, which passes armour.</summary>
         public float Bite { get; set; }
