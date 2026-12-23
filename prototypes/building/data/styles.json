@@ -134,7 +134,8 @@
     "door": [
       {"id": "a", "name": "A", "look": "door-a"},
       {"id": "b", "name": "B", "look": "door-b"},
-      {"id": "c", "name": "C", "look": "door-c"}
+      {"id": "c", "name": "C", "look": "door-c"},
+      {"id": "d", "name": "D", "look": "door-d"}
     ],
     "life-support-t1": [
       {"id": "a", "name": "A", "look": "life-support-c", "was": ["b", "c"]}

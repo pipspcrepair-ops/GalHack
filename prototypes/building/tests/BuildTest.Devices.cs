@@ -266,7 +266,7 @@ public partial class BuildTest
     {
         var styles = new Dictionary<string, int>
         {
-            ["gear"] = 1, ["door"] = 3,
+            ["gear"] = 1, ["door"] = 4,
             ["deconstructor"] = 2,
             ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
