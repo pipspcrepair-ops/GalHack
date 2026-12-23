@@ -38,6 +38,19 @@ public partial class TerrainStreamer
         /// <summary>Where it will be a <see cref="LookAhead"/> on at this speed: its columns are asked for round here too.</summary>
         public Vector3 Ahead => At + new Vector3(Moving.X, 0f, Moving.Z) * LookAhead;
 
+        /// <summary>The square of ground it keeps (x and z, m): its own column, and so many each way.</summary>
+        public (Vector2 Min, Vector2 Max) Kept
+        {
+            get
+            {
+                var (cx, cz) = ColumnOf(At);
+                return (new Vector2(cx - Radius, cz - Radius) * S, new Vector2(cx + Radius + 1, cz + Radius + 1) * S);
+            }
+        }
+
+        /// <summary>How far apart points a column each way may stand and leave no ground between them out: each keeps a whole column past its own, wherever in it it stands.</summary>
+        public const float Apart = 2f * S;
+
         /// <summary>How far <see cref="Ahead"/> is from it, m.</summary>
         public float AheadBy => new Vector2(Moving.X, Moving.Z).Length() * LookAhead;
     }

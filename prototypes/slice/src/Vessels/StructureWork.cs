@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Arms;
-using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -28,8 +27,8 @@ namespace Slice.Vessels;
 /// A vessel's working parts at work (drills, mining lasers, harvesters; slice.json "working"), run from the chair bar: each works a
 /// pulse every tool.digInterval, by how far it has spun up and the share of its draw the bank gives, along its front from its working
 /// face out to its reach. Digging wears the ground as the hand tools do, its ore into core storage, and harms the blocks it meets, its
-/// own craft's among them (owner, 22 Dec: "Shots should hit any blocks in the way, ours included no exception"): slowly those that
-/// aren't ours, for tools aren't weapons. Every
+/// own craft's among them (owner, 22 Dec: "Shots should hit any blocks in the way, ours included no exception"): slowly, for tools aren't
+/// weapons. Every
 /// part kills the living and wears plants; a harvester, and less well a mining laser, consumes them where they are, what they give (a
 /// body's things, a tree's wood, a plant's biomass) into core storage; a drill takes nothing of them. A harvester mows all its width
 /// wide. A mining laser in its other mode mends the block it meets, paid from core storage.
@@ -182,7 +181,7 @@ public sealed class StructureWork
                 Zone.Dust.Puff(hit.Point.ToGodot(), Flesh, 0.5f);
                 return;
             case HitKind.Block when !mow && hit.Thing is Vessel v && v.Structure.TryGetBlock(new Int3(hit.CellX, hit.CellY, hit.CellZ), out Int3 anchor, out Block block):
-                float worn = Pace(part, v.Structure.Claim) * seconds * Bites(part, v.Structure.StatsOf(block), seconds);
+                float worn = Pace(part) * seconds * Bites(part, v.Structure.StatsOf(block), seconds);
                 v.Hits.Shot(anchor, hit.Point, hit.Normal, worn, part.Bite > 0f ? DamageType.Kinetic : DamageType.Energy, wear: true);
                 Harmed += worn;
                 // What a laser works off a block that isn't ours, a wreck's or a stranger's, goes to core storage, as the Sleeper tool's to the bag: all its components, as its hit points go.
@@ -192,8 +191,9 @@ public sealed class StructureWork
                 foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, v.Structure, block)) _ground.Earn(id, n * dealt / whole, Give);
                 return;
             case HitKind.Shield when hit.Thing is Vessel sv && sv.Power.BubbleAt(new Int3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell:
-                sv.Hits.Absorb(shell, harm, hit.Point);
-                Harmed += harm;
+                float drained = Pace(part) * seconds; // (as off a block, with no armour to get through)
+                sv.Hits.Absorb(shell, drained, hit.Point);
+                Harmed += drained;
                 return;
             case HitKind.Ground when !mow && hit.Thing is GodotObject solid && Building(part, solid, hit, seconds):
                 return;
@@ -209,7 +209,7 @@ public sealed class StructureWork
     /// </summary>
     bool Building(SliceRules.WorkingPart part, GodotObject solid, ShotHit hit, float seconds)
     {
-        float worn = Pace(part, Claim.None) * seconds;
+        float worn = Pace(part) * seconds;
         _ground ??= new GroundWork(() => Zone);
         if (!Zone.Places.WornBy(solid, hit.Point.ToGodot(), hit.Normal.ToGodot(), hit.CellX, worn, (id, n) =>
             {
@@ -221,11 +221,10 @@ public sealed class StructureWork
     }
 
     /// <summary>
-    /// Hit points a second a part works off a block (owner, 23 Dec: tools "damage blocks as side effect of what they are, they aren't
-    /// weapons"): one on a core of ours at its harm, any other, whoever's, slowly, by the one pace of every tool.
+    /// Hit points a second a part works off a block, whoever's it is, our own too, or a shield: slowly, by the one pace of every tool (owner, 23 Dec:
+    /// tools "damage blocks as side effect of what they are, they aren't weapons").
     /// </summary>
-    float Pace(SliceRules.WorkingPart part, Claim whose) =>
-        whose.Ours ? part.Harm : Zone.Data.Rules.Tool.Lightning.BlockPerSecond * part.Shot;
+    float Pace(SliceRules.WorkingPart part) => Zone.Data.Rules.Tool.Lightning.BlockPerSecond * part.Shot;
 
     /// <summary>
     /// The share of a pulse that gets into a block: all of a laser's, which cuts through armour as the Sleeper tool does; of a drill's

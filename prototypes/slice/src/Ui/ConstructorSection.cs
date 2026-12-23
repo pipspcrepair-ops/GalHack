@@ -45,9 +45,9 @@ public sealed class ConstructorSection : IMenuSection
         c.Items.Items.Where(i => c.Knows(i) && p.ItemAllowed(i) && i.IsListed // deco pieces come from the universal deco block, a field's emitters with the field
                 && !(c.Def.Tier <= 0 && ItemView.GroupOf(i) == ItemGroup.Deco)) // survival-tier machines and the suit fabricator never make deco
             .OrderBy(i => !c.Knows(i))
-            .ThenBy(i => i.Recipe.Inputs.Count > 0) // anything free (the Sleeper tool) first
+            .ThenBy(i => i.Ordered.Inputs.Count > 0) // anything free (the Sleeper tool) first
             .ThenBy(i => Rank(i))
-            .ThenBy(i => i.Recipe.Tier)
+            .ThenBy(i => i.Ordered.Tier)
             .ThenBy(i => i.Name, StringComparer.Ordinal);
 
     static int Rank(ItemDef i) => ItemView.GroupOf(i) switch
@@ -107,16 +107,16 @@ public sealed class ConstructorSection : IMenuSection
             if (ItemIcons.Shared.Get(item) is Texture2D icon)
                 g.Image(icon, new Rect2(row.Position + new Vector2(7, 2), new Vector2(RowH - 4, RowH - 4)), new Color(1, 1, 1, known && allowed ? 1f : 0.45f));
             float x = row.Position.X + RowH + 8;
-            g.TextIn(HudLayout.Fit(UiTheme.Label, 14, $"{item.Name}{(item.Recipe.Count > 1 ? $" ×{item.Recipe.Count}" : "")}", nameW), new Rect2(x, y, nameW, RowH), known && allowed ? C.Text : C.Dim, 14);
+            g.TextIn(HudLayout.Fit(UiTheme.Label, 14, $"{item.Name}{(item.Ordered.Count > 1 ? $" ×{item.Ordered.Count}" : "")}", nameW), new Rect2(x, y, nameW, RowH), known && allowed ? C.Text : C.Dim, 14);
             x += nameW + 6;
             float buttons = row.End.X - 3 * (ButtonW + 3);
             float inputsW = buttons - TimeW - 6 - x;
             // The row's tooltip first: an input's own, over its icon, wins.
             g.SetTip(new Rect2(row.Position, new Vector2(buttons - row.Position.X, row.Size.Y)), () => Tooltips.For(_game, item, 0));
             if (!known || !allowed)
-                g.TextIn(HudLayout.Fit(UiTheme.Label, 12, !known ? $"{c.Items.Machines.TierName(item.Recipe.Tier).ToUpperInvariant()} CONSTRUCTOR" : $"LV {p.Node(item.Id)?.Level}", inputsW), new Rect2(x, y, inputsW, RowH), C.Warn, 12);
-            else Ingredients.Draw(g, _game, new Rect2(x, y, inputsW, RowH), item.Recipe.Inputs, slot, input => c.Storage.Count(input.Id), c.Knows);
-            g.TextIn($"{c.RunSeconds(item.Recipe):0.#}s", new Rect2(buttons - TimeW - 4, y, TimeW, RowH), C.Dim, 12, HorizontalAlignment.Right, UiTheme.Mono);
+                g.TextIn(HudLayout.Fit(UiTheme.Label, 12, !known ? $"{c.Items.Machines.TierName(item.Ordered.Tier).ToUpperInvariant()} CONSTRUCTOR" : $"LV {p.Node(item.Id)?.Level}", inputsW), new Rect2(x, y, inputsW, RowH), C.Warn, 12);
+            else Ingredients.Draw(g, _game, new Rect2(x, y, inputsW, RowH), item.Ordered.Inputs, slot, input => c.Storage.Count(input.Id), i => i.Recipe != null && c.Knows(i));
+            g.TextIn($"{c.RunSeconds(item.Ordered):0.#}s", new Rect2(buttons - TimeW - 4, y, TimeW, RowH), C.Dim, 12, HorizontalAlignment.Right, UiTheme.Mono);
             int[] counts = { 1, 5, 10 };
             for (int n = 0; n < counts.Length; n++)
             {
