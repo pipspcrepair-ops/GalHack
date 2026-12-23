@@ -215,7 +215,7 @@
       { "id": "gunner", "functions": ["turret"], "act": "select", "icon": "turret", "end": "left", "perType": true },
       { "id": "scanner", "label": "SCAN", "functions": ["scanner"], "act": "run", "icon": "scanner", "end": "left" },
       { "id": "drills", "label": "DRILL", "functions": ["drill"], "act": "select", "icon": "drill", "end": "left" },
-      { "id": "lasers", "label": "LASER", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
+      { "id": "lasers", "label": "MINING", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
       { "id": "harvesters", "label": "HARVEST", "functions": ["harvester"], "act": "select", "icon": "harvester", "end": "left" },
       { "id": "shields", "label": "SHIELD", "functions": ["shield"], "act": "toggle", "icon": "shield", "end": "right" },
       { "id": "fabricators", "label": "FAB", "functions": ["constructor", "factory", "deconstructor"], "act": "toggle", "icon": "fabricator", "end": "right" },
