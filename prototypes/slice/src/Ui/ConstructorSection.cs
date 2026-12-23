@@ -62,6 +62,9 @@ public sealed class ConstructorSection : IMenuSection
     /// <summary>A recipe row's height and the gap under it.</summary>
     public const float RowH = 30, RowGap = 2;
 
+    /// <summary>The list's fewest rows, however little room the page leaves it (a long bar over it): the orders then start lower.</summary>
+    public const int LeastRows = 4;
+
     /// <summary>The room the orders and what blocks them keep under the list.</summary>
     const float QueueH = 200;
 
@@ -84,7 +87,7 @@ public sealed class ConstructorSection : IMenuSection
         var list = view.Apply(Recipes(c, p), i => c.Storage.Count(i.Id));
         if (view.Sort == ItemSort.Slot) list = list.OrderBy(i => !c.Knows(i)).ThenBy(i => !p.ItemAllowed(i)).ToList();
         float listTop = o.Y + 54 + FilterBar.Height;
-        int perPage = Math.Max(3, (int)((area.End.Y - QueueH - 40 - listTop) / (RowH + RowGap)));
+        int perPage = Math.Max(LeastRows, (int)((area.End.Y - QueueH - 40 - listTop) / (RowH + RowGap)));
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, (list.Count - 1) / perPage));
         float y = listTop;
         const float ButtonW = 42, TimeW = 44;

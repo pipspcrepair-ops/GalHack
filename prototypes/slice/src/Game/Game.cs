@@ -93,6 +93,10 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
+    /// <summary>The same, to be read by what keeps its own time by it (a store's food: <see cref="SharedStorage.Clock"/>).</summary>
+    public Func<double> ClockNow => _clockNow ??= () => Clock;
+    Func<double> _clockNow;
+
     /// <summary>STAGING: tests' marked speed-up of the game clock (rooms' air, power and fuel, every sky), 1 in play; 0 holds the time.</summary>
     public double ClockScale = 1;
 
@@ -590,7 +594,7 @@ public partial class Game : Node3D
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
         }
-        if (Local.Pack.Remove("hover-bike", 1) < 1) return;
+        if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
         world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
     }
@@ -598,7 +602,7 @@ public partial class Game : Node3D
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
     void PickUp(HoverBike bike)
     {
-        Bill left = Local.Pack.Add("hover-bike", 1);
+        Bill left = Local.Pack.Add(HoverBike.ItemId, 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
         Local.Body.Zone.Bikes.Remove(bike);
     }
@@ -1021,6 +1025,7 @@ public partial class Game : Node3D
 
     public override void _Process(double delta)
     {
+        Slice.Ui.ItemIcons.Step();
         if (Zone == null) return; // the start screen is up
         KeepSettingsApplied();
         if (Interactive)

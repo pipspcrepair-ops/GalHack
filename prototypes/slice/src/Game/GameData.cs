@@ -71,7 +71,7 @@ public sealed class GameData
         var catalogue = Catalogue.LoadGameFrom(Path.GetFullPath(Path.Combine(PrototypesRoot, "..")));
         // Block items are named after building's blocks: "Steel block (large)".
         GalHack.Items.Bridge.BuildingBridge.NameBlockItems(items, catalogue);
-        return new GameData(survival)
+        var data = new GameData(survival)
         {
             Physics = PhysicsRules.FromJson(File.ReadAllText(SharedPath("Physics", "physics.json"))),
             Handling = Tunables.FromJson(File.ReadAllText(Proto("ship-handling", "data", "handling.json"))),
@@ -89,6 +89,10 @@ public sealed class GameData
             Arms = LoadArms(items),
             Mounts = LoadMounts(items, catalogue),
         };
+        foreach (ReplicatorTier t in data.Food.Replicators)
+            if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
+                throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");
+        return data;
     }
 
     /// <summary>shared/Arms' weapon rows, each checked against the items: the weapon is a weapon item, and its ammo is an item.</summary>
@@ -161,6 +165,7 @@ public sealed class SliceRules
     public MaterialRules Materials { get; set; } = new();
     public PlanetSurface.World.ClimateRules Climate { get; set; } = new();
     public ClimateNodeRules ClimateNode { get; set; } = new();
+    public FoodRules Food { get; set; } = new();
     public ToolRules Tool { get; set; } = new();
     public PlantRules Plants { get; set; } = new();
     public BuildRules Build { get; set; } = new();
@@ -169,6 +174,20 @@ public sealed class SliceRules
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
+    public StoreRules Stores { get; set; } = new();
+
+    /// <summary>How long a blueprint set down stocked is stocked for (<see cref="Slice.Construction.Stores"/>).</summary>
+    public sealed class StoreRules
+    {
+        /// <summary>Hours its generators run at full output, and minutes its guns fire on.</summary>
+        public double FuelHours { get; set; }
+        public double FireMinutes { get; set; }
+        /// <summary>Trips by warp across the widest system there is and back, and folds as far as its drive goes.</summary>
+        public double WarpTrips { get; set; }
+        public double Folds { get; set; }
+        /// <summary>The share of its hold that stays free, at least.</summary>
+        public double FreeShare { get; set; }
+    }
     /// <summary>A vessel's working parts, by block id (<see cref="Slice.Vessels.StructureWork"/>).</summary>
     public Dictionary<string, WorkingPart> Working { get; set; } = new();
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>
@@ -210,6 +229,7 @@ public sealed class SliceRules
     public static SliceRules Parse(string json)
     {
         SliceRules rules = JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+        if (rules.Food.RoomC <= rules.Food.FrozenC) throw new InvalidDataException("slice.json food: roomC must be warmer than frozenC");
         foreach (var (id, part) in rules.Working.Where(w => w.Value.As != null).ToList())
             rules.Working[id] = rules.Working.TryGetValue(part.As, out WorkingPart same) && same.As == null ? same
                 : throw new InvalidDataException($"working part '{id}': 'as' names no part of its own ('{part.As}')");
@@ -245,6 +265,18 @@ public sealed class SliceRules
 
         /// <summary>Fuel units it burns a second: a burnstone pack (30) lasts about a day and night (1,440 s, survival.json).</summary>
         public double BurnPerSecond { get; set; } = 0.02;
+    }
+
+    /// <summary>How the cold where food lies keeps it (F36; owner, 21 Dec).</summary>
+    public sealed class FoodRules
+    {
+        /// <summary>At this or colder, °C, food doesn't age.</summary>
+        public double FrozenC { get; set; }
+        /// <summary>At this or warmer, °C, it ages at its shelf life's own rate; between the two, evenly from none to all of it.</summary>
+        public double RoomC { get; set; } = 20;
+
+        /// <summary>The share of its rate food ages at, by the temperature where it lies.</summary>
+        public double RateAt(double c) => Math.Clamp((c - FrozenC) / (RoomC - FrozenC), 0, 1);
     }
 
     public sealed class ToolRules
