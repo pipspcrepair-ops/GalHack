@@ -146,12 +146,17 @@ public partial class OcclusionTest : Node
     /// <summary>What honest culling costs: a hull with thrusters set into it, meshed.</summary>
     void Cost()
     {
-        var s = new Structure(_cat);
-        for (int x = 0; x < 16; x++)
-            for (int y = 0; y < 16; y++)
-                for (int z = 0; z < 16; z++)
-                    if (x == 0 || y == 0 || z == 0 || x == 15 || y == 15 || z == 15)
-                        s.Set(new Int3(x, y, z), Building.Make(s, _cat.Type((x + y + z) % 5 == 0 ? "thruster-t1" : "iron-plated")));
+        Structure Hull(string device)
+        {
+            var hull = new Structure(_cat);
+            for (int x = 0; x < 16; x++)
+                for (int y = 0; y < 16; y++)
+                    for (int z = 0; z < 16; z++)
+                        if (x == 0 || y == 0 || z == 0 || x == 15 || y == 15 || z == 15)
+                            hull.Set(new Int3(x, y, z), Building.Make(hull, _cat.Type((x + y + z) % 5 == 0 ? device : "iron-plated")));
+            return hull;
+        }
+        Structure s = Hull("thruster-t1"), generators = Hull("generator-t1");
         // The same chunk with plain steel where the thrusters are, turn about in the same run: what a
         // thruster costs to mesh at all, whatever else the machine is doing.
         var plain = new Structure(_cat);
@@ -168,11 +173,11 @@ public partial class OcclusionTest : Node
             best = Math.Min(best, clock.Elapsed.TotalMilliseconds / 5);
         }
         GD.Print($"      plain steel shell {bestPlain:F2} ms; {data.Opaque.VertexCount} vertices with thrusters {best:F2} ms");
-        // Vertices are the cost that doesn't depend on who else is using the machine. Before this
-        // fix the chunk drew 52692; since devices carry detail (a thruster's flange, bell and vents, hidden with the
-        // face each sits on) it draws 95908, and 101796 since the bell's lip glows (a ring on each nozzle that shows).
-        // The time is printed for reference (12 to 18 ms under load, as before).
-        Check(data.Opaque.VertexCount <= 102000, $"honest culling costs little: a chunk one block in five a thruster draws {data.Opaque.VertexCount} vertices, 101796 with device detail");
+        // Vertices are the cost that doesn't depend on who else is using the machine. A thruster shows works on every side since 22 Dec
+        // (owner: "very under detailed"), as the other devices do: the measure is one of those, of its size, in the same places.
+        int drawn = data.Opaque.VertexCount;
+        ChunkMesher.Build(generators, Int3.Zero, data, colliders: false);
+        Check(drawn <= data.Opaque.VertexCount * 1.1, $"honest culling costs little: a chunk one block in five a thruster draws {drawn} vertices, no more than a tenth over one of generators T1 ({data.Opaque.VertexCount})");
         Check(bestPlain < 2.0, $"and real cubes keep the whole optimisation: a plain steel shell meshes in {bestPlain:F2} ms (best of five)");
     }
 }

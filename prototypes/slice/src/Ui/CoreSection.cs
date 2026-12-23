@@ -511,7 +511,7 @@ public sealed class StructureSection : IMenuSection
         {
             Row("ACCEL F / B", $"{h.Accel(Direction.Forward):F1} / {h.Accel(Direction.Back):F1} m/s²", C.Text);
             Row("ACCEL UP / SIDE", $"{h.Accel(Direction.Up):F1} / {h.Accel(Direction.Right):F1} m/s²", C.Text);
-            Row("TURN", h.TurnCapped ? $"{h.TurnRate:F0} °/s · CAPPED" : $"{h.TurnRate:F0} °/s", C.Text);
+            Row("TURN", h.TurnText, C.Text);
             Row("TOP SPEED", $"{h.TopSpeed:F0} m/s", C.Text);
             // Too heavy says so in the row itself: a line of its own ran the page onto the alerts' row.
             Row("LIFT MARGIN", h.CanLiftOff ? $"{h.LiftMargin:+0;-0} kN · {h.SpareLift:F1} t SPARE" : $"{h.LiftMargin:+0;-0} kN · TOO HEAVY", h.CanLiftOff ? C.Good : C.Danger);

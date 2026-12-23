@@ -575,7 +575,7 @@ public partial class Visor : CanvasLayer
             case HandKind.Painter:
                 return $"{items.Item(pack.HandItem).Name.ToUpperInvariant()} · {Slice.Construction.BuildTool.Named(Game.Builder.Coat)}";
             case HandKind.Vehicle:
-                return "HOVER BIKE";
+                return $"HOVER BIKE, {Slice.Vehicles.BikeModel.Styles.First(s => s.Id == Game.Builder.BikeStyle).Name}";
             case HandKind.Weapon when Game.Zone.Data.Arms.OfItem(pack.HandItem) is GalHack.Arms.WeaponDef w:
                 // The gun's name and mode, then what's in it and what's left to load.
                 GalHack.Arms.Gun held = Game.Local.Guns.InHand?.Base == w ? Game.Local.Guns.InHand : null;

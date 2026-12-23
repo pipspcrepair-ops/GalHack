@@ -33,6 +33,9 @@ public sealed class PartSet
         public readonly Vector3 Centre, X, Y, Z, Half, Lo, Hi;
         public readonly long Owner;
 
+        /// <summary>Its axis that stands upright, the other two lying level (0 X, 1 Y, 2 Z); -1 where it leans.</summary>
+        readonly sbyte _upright;
+
         public Box(Vector3 centre, Vector3 x, Vector3 y, Vector3 z, Vector3 half, long owner)
         {
             Centre = centre; X = x; Y = y; Z = z; Half = half; Owner = owner;
@@ -42,7 +45,11 @@ public sealed class PartSet
                 MathF.Abs(x.Z) * half.X + MathF.Abs(y.Z) * half.Y + MathF.Abs(z.Z) * half.Z);
             Lo = centre - e;
             Hi = centre + e;
+            _upright = (sbyte)(Stands(y, z, x) ? 1 : Stands(x, y, z) ? 0 : Stands(z, x, y) ? 2 : -1);
         }
+
+        /// <summary>Whether an axis stands upright and the other two lie level, to less than a hundredth of a millimetre a metre.</summary>
+        static bool Stands(Vector3 up, Vector3 a, Vector3 b) => MathF.Abs(a.Y) < 1e-5f && MathF.Abs(b.Y) < 1e-5f && MathF.Abs(up.X) < 1e-5f && MathF.Abs(up.Z) < 1e-5f;
 
         /// <summary>Signed distance from a point to the box: negative inside. <paramref name="thick"/>: no thinner than this either way.</summary>
         public float Distance(Vector3 p, float thick = 0f)
@@ -70,9 +77,26 @@ public sealed class PartSet
             return MathF.Sqrt(x * x + y * y + z * z) - 1e-5f;
         }
 
-        /// <summary>Signed distance from a segment to the box (it is convex along the segment, so a golden-section search finds it).</summary>
+        /// <summary>
+        /// Signed distance from a segment to the box. A standing body's (the segment upright) from a part that stands square on its floor,
+        /// as nearly all do, is one sum: along the segment only the height over the box changes, so its nearest point is the one nearest
+        /// the box's middle in height. Any other is searched for (it is convex along the segment, so a golden-section search finds it).
+        /// </summary>
         public float Distance(Vector3 a, Vector3 b)
         {
+            if (_upright >= 0 && a.X == b.X && a.Z == b.Z)
+            {
+                float x = a.X - Centre.X, z = a.Z - Centre.Z, lo0 = MathF.Min(a.Y, b.Y) - Centre.Y, hi0 = MathF.Max(a.Y, b.Y) - Centre.Y;
+                float up = MathF.Max(0f, MathF.Max(lo0, -hi0)), p, q;
+                (p, q, up) = _upright switch
+                {
+                    1 => (MathF.Abs(x * X.X + z * X.Z) - Half.X, MathF.Abs(x * Z.X + z * Z.Z) - Half.Z, up - Half.Y),
+                    0 => (MathF.Abs(x * Y.X + z * Y.Z) - Half.Y, MathF.Abs(x * Z.X + z * Z.Z) - Half.Z, up - Half.X),
+                    _ => (MathF.Abs(x * X.X + z * X.Z) - Half.X, MathF.Abs(x * Y.X + z * Y.Z) - Half.Y, up - Half.Z),
+                };
+                float op = MathF.Max(p, 0f), oq = MathF.Max(q, 0f), ou = MathF.Max(up, 0f);
+                return MathF.Sqrt(op * op + oq * oq + ou * ou) + MathF.Min(MathF.Max(up, MathF.Max(p, q)), 0f);
+            }
             if ((b - a).LengthSquared() < 1e-8f) return Distance(a);
             const float G = 0.618034f;
             float lo = 0f, hi = 1f;
@@ -333,7 +357,7 @@ public sealed class PartSet
     /// <see cref="Gap"/>, and how far the body is sure to be clear of every part it would be asked against (<paramref name="sure"/>,
     /// m, negative where it is in one): moved that little along its floor, its gap is still no less than the hair a fit allows
     /// (it changes no faster than the body moves), so it fits there unasked. Each part asked is held a <see cref="SlackOf"/>
-    /// under what was found (the search along the body is that close); one passed over by its box beside the body, by that
+    /// under what was found (a search along the body, for one that leans, is that close); one passed over by its box beside the body, by that
     /// box's distance; and one no cell along its middle knows, by the reach less the half step between those cells.
     /// </summary>
     float Gap(Vector3 feet, float radius, float height, long ignore, out float sure)

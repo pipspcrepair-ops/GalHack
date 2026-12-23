@@ -688,9 +688,11 @@ public sealed partial class Vessel
     {
         Seat = SitPoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
-        Part desk = DeviceDetail.Desk(type);
+        Part desk = DeviceDetail.Desk(Structure.LookOf(chair));
         // No console of its own: the chair's front edge at the seat's height.
-        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
+        // (A console may slope up to its top: the edge is where its top starts, not its box's corner.)
+        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f }
+            : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Polygons.SelectMany(p => p.Points).Where(p => p.Y > desk.Max.Y - 1e-4f).Max(p => p.Z));
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
         Seating bare = SeatingOf(Structure.LookOf(chair), Slice.Player.CharacterModel.Sitter, Structure.Grid.CellSize).Value;
