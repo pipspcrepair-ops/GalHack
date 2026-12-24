@@ -39,7 +39,7 @@ public static class StructureBridge
     /// <summary>The cell a structure-frame point falls in.</summary>
     public static Int3 CellAt(Structure s, N.Vector3 local) => Int3.Round(local / s.Grid.CellSize);
 
-    /// <summary>Total mass (kg) and centre of mass, from every block's own mass at its cell, plus cargo at the containers.</summary>
+    /// <summary>Total mass (kg) and centre of mass, from every block's own mass at its cell, plus cargo at the containers and what each locker and fridge holds where it stands.</summary>
     public static MassProperties Mass(Structure s)
     {
         var sums = new MassSums();
@@ -50,9 +50,11 @@ public static class StructureBridge
             sums.Add(own.Blocks);
             containers.AddRange(own.Containers);
         }
-        float cargo = Units.Kilograms((float)(s.CargoSu * s.Catalogue.CargoMassPerSu));
+        float cargo = Units.Kilograms((float)s.CargoMass);
         if (cargo > 0f)
             foreach (N.Vector3 c in containers) sums.Add(c, cargo / containers.Count);
+        foreach (var (at, held) in s.HeldMass)
+            if (held > 0 && s.TryGet(at, out Block b)) sums.Add(BlockCenter(s, at, b), Units.Kilograms((float)held));
         return sums.About(s.Grid.CellSize);
     }
 
@@ -340,7 +342,8 @@ public sealed class StructureVessel : IVesselStructure
 
     public bool HoverMode { get { Refresh(); return _hoverMode; } }
     public float HullMass { get { Refresh(); return _mass; } }
-    public float CargoMass => 0f;
+    /// <summary>What it holds, as it is now: things go in and out with no change to its blocks (<see cref="Revision"/>).</summary>
+    public float CargoMass => (float)_s.CarriedMass;
     public IReadOnlyList<ThrusterSpec> Thrusters { get { Refresh(); return _thrusters; } }
     public IReadOnlyList<GyroSpec> Gyros { get { Refresh(); return _gyros; } }
     public IReadOnlyList<HoverEngineSpec> HoverEngines { get { Refresh(); return _hover; } }
@@ -367,7 +370,7 @@ public sealed class StructureVessel : IVesselStructure
         _gear.Clear();
 
         StructureStats stats = StructureStats.Compute(_s);
-        _mass = (float)stats.Mass;
+        _mass = (float)stats.BlockMass;
         float cell = _s.Grid.CellSize;
         // Base Mode leaves its thrusters idle; hover plates lift in Hover Mode and do nothing in any other. Both need a
         // core with power that can fly it (StructureStats.PoweredForFlight: never the core's own charge): with its generator gone and
