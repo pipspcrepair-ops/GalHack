@@ -152,14 +152,33 @@ public sealed class ZoneLedger
         return r with { ZoneId = zone.Record, ShipId = null, Payload = JsonSerializer.Serialize(p, Json) };
     }
 
-    static SaveRecord Make(Holder h)
+    /// <summary>
+    /// What a holder's payload was last written from: its blueprint, and all the rest of it. The same again, and the payload is the one written
+    /// then: a big wreck's is some megabytes, and nothing on most of what lies about a system changes between two jumps.
+    /// </summary>
+    readonly Dictionary<string, (string Beside, string Blueprint, string Payload)> _written = new(StringComparer.Ordinal);
+
+    string Written(string id, Payload p)
+    {
+        if (p.Place?.Blueprint is not string blueprint) return JsonSerializer.Serialize(p, Json);
+        Placing place = p.Place;
+        p.Place = place with { Blueprint = null };
+        string rest = JsonSerializer.Serialize(p, Json);
+        p.Place = place;
+        if (_written.TryGetValue(id, out var last) && last.Beside == rest && last.Blueprint == blueprint) return last.Payload;
+        string payload = JsonSerializer.Serialize(p, Json);
+        _written[id] = (rest, blueprint, payload);
+        return payload;
+    }
+
+    SaveRecord Make(Holder h)
     {
         var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place };
         p.List(h.Place?.Blueprint != null && h.Rest != null ? h.Rest : h.Items); // (nothing twice: its blueprint says what its blocks hold)
         return new SaveRecord
         {
             Id = h.Id, Type = h.Type, Version = h.Type == "structure" ? StructureVersion : 1, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
-            Items = h.Items.Total, Blocks = h.Blocks, Payload = JsonSerializer.Serialize(p, Json),
+            Items = h.Items.Total, Blocks = h.Blocks, Payload = Written(h.Id, p),
         };
     }
 
@@ -187,6 +206,7 @@ public sealed class ZoneLedger
             if (Table.TryGet(r.Id, out SaveRecord old) && old == r) continue;
             Table.Put(r);
         }
+        foreach (string id in _written.Keys.Where(id => !seen.Contains(id)).ToList()) _written.Remove(id); // (out of play: its record is the table's alone)
         foreach (SaveRecord r in Table.All)
             if (!seen.Contains(r.Id)) (items, blocks) = (items + r.Items, blocks + r.Blocks);
         var (expectItems, expectBlocks) = Table.ExpectedTotals;
