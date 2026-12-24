@@ -23,9 +23,9 @@
 
   // Salvage: the Sleeper tool (gather mode) takes a place apart for materials. Each block has
   // the POI generator's own hit points (BlockInfo.HitPoints: a breakable wall 60, glass 80,
-  // timber 120, most 600, concrete and rock 900, armour 3000); each dig pulse does this much.
+  // timber 120, most 600, concrete and rock 900, armour 3000); the tool works
+  // through them at its one pace for a block that isn't ours (slice.json, tool.lightning.blockPerSecond).
   "salvage": {
-    "toolDamage": 60,
     // What a whole 1 m cube of each material gives back before the return rate (a steel cube is
     // an eighth of a large steel block, shared/Items' 8 hull plates' worth of iron): raw and
     // primary materials, the early game's other source besides mining. Smaller shapes give a

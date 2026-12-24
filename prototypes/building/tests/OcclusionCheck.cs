@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -50,19 +51,28 @@ public static class OcclusionCheck
         }
     }
 
-    /// <summary>Every block in every orientation against a cube on every side.</summary>
+    /// <summary>Every block in every orientation against a cube on every side, four orientations at a time: it is some 150,000 meshes.</summary>
     public static Result Run(Catalogue cat, string cubeType = "iron-plated")
     {
         var result = new Result();
         BlockType cube = cat.Type(cubeType);
         foreach (var (name, proto) in EveryBlock(cat))
-            for (int rot = 0; rot < Orientations.Count; rot++)
-                foreach (Dir d in Dirs.All)
-                {
-                    Block b = proto;
-                    b.Rot = (byte)rot;
-                    One(cat, cube, name, b, d, result);
-                }
+        {
+            var turned = new Result[Orientations.Count];
+            Parallel.For(0, turned.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, rot =>
+            {
+                Block b = proto;
+                b.Rot = (byte)rot;
+                turned[rot] = new Result();
+                foreach (Dir d in Dirs.All) One(cat, cube, name, b, d, turned[rot]);
+            });
+            foreach (Result r in turned)
+            {
+                (result.Cases, result.Culled, result.Holes) = (result.Cases + r.Cases, result.Culled + r.Culled, result.Holes + r.Holes);
+                result.Worst.AddRange(r.Worst.Take(12 - result.Worst.Count));
+                result.Hiders.UnionWith(r.Hiders);
+            }
+        }
         return result;
     }
 

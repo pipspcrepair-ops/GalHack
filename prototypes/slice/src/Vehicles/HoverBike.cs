@@ -88,20 +88,61 @@ public sealed class HoverBike
     /// <summary>The middle of the rider's seat, in the world.</summary>
     public Vector3 Seat => Position + Vector3.Up * 0.55f;
 
-    internal HoverBike(HoverBikes owner, Vector3 at, float yaw, ulong id)
+    /// <summary>Which of its looks it wears (<see cref="BikeModel.Styles"/>).</summary>
+    public readonly string Style;
+
+    /// <summary>What shows only while it is driven (a racer's jets), or null.</summary>
+    readonly Node3D _jets;
+
+    /// <summary>Its lamps, and the air their beams light up: on while it is ridden, as they run off its plates' power and it has no other switch.</summary>
+    readonly Node3D _lamps;
+    readonly List<GeometryInstance3D> _beams = new();
+    /// <summary>How much air there was at its lamps when last asked, and ticks till it is asked again.</summary>
+    float _air = float.NaN;
+    int _airIn;
+
+    /// <summary>Are its lamps on?</summary>
+    public bool Lit => _lamps.Visible;
+
+    internal HoverBike(HoverBikes owner, Vector3 at, float yaw, ulong id, string style)
     {
+        Style = style;
         _owner = owner;
         Id = id;
         Position = at + Vector3.Up * Hover;
         Yaw = yaw;
-        Node = BikeModel.Build();
+        Node = BikeModel.Build(style);
+        _jets = Node.GetNodeOrNull<Node3D>(BikeModel.Jets);
+        _lamps = BikeModel.Fit(Node, style, owner.Zone.Data.Rules.BikeLamps);
+        foreach (Node n in _lamps.GetChildren()) if (n is GeometryInstance3D g && n.Name.ToString().StartsWith("Beam")) _beams.Add(g);
         Node.Name = "HoverBike";
         owner.AddChild(Node);
         Place();
         Node.ResetPhysicsInterpolation();
     }
 
-    void Place() => Node.GlobalTransform = new Transform3D(Attitude, Position);
+    void Place()
+    {
+        Node.GlobalTransform = new Transform3D(Attitude, Position);
+        if (_jets != null) _jets.Visible = Ridden && !Toppled && Throttle > 0f;
+        if (_lamps.Visible != Ridden) _lamps.Visible = Ridden;
+        if (Ridden) Breathe();
+    }
+
+    /// <summary>Its beams as bright as there is air at its lamps to show them, none without: asked four times a second, as a craft's are.</summary>
+    void Breathe()
+    {
+        if (_airIn-- > 0) return;
+        _airIn = 15;
+        float air = _owner.Zone.AirShareAt(Position + Vector3.Up);
+        if (air == _air) return;
+        _air = air;
+        foreach (GeometryInstance3D b in _beams)
+        {
+            b.Visible = air > 0f;
+            b.SetInstanceShaderParameter("share", air);
+        }
+    }
 
     /// <summary>How it sits in the world: the weather's tumble, its heading, and its lean to the slope and into a turn.</summary>
     public Basis Attitude => _tumble * new Basis(Vector3.Up, Yaw) * new Basis(Vector3.Right, _pitch) * new Basis(Vector3.Forward, _roll);
@@ -461,19 +502,19 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
     /// <summary>The hover cushion's rules, shared with the hover vessels.</summary>
     internal PhysicsRules.HoverData Rules => Zone.Physics.Rules.Hover;
 
-    /// <summary>Sets a bike down on the ground at a point.</summary>
-    public HoverBike Place(Vector3 at, float yaw)
+    /// <summary>Sets a bike down on the ground at a point, in a look (<see cref="BikeModel.Styles"/>).</summary>
+    public HoverBike Place(Vector3 at, float yaw, string style = "a")
     {
-        var bike = new HoverBike(this, at, yaw, Zone.Game.Worlds.Made(Zone));
+        var bike = new HoverBike(this, at, yaw, Zone.Game.Worlds.Made(Zone), style);
         _bikes.Add(bike);
         bike.Settle();
         return bike;
     }
 
-    /// <summary>A bike its record kept, where it stood (its underside's centre) and turned as it was, under its own ID.</summary>
-    internal HoverBike PutBack(Vector3 position, float yaw, ulong id)
+    /// <summary>A bike its record kept, where it stood (its underside's centre) and turned as it was, in its look, under its own ID.</summary>
+    internal HoverBike PutBack(Vector3 position, float yaw, ulong id, string style)
     {
-        var bike = new HoverBike(this, position - Vector3.Up * HoverBike.Hover, yaw, id);
+        var bike = new HoverBike(this, position - Vector3.Up * HoverBike.Hover, yaw, id, style ?? BikeModel.Styles[0].Id);
         _bikes.Add(bike);
         return bike;
     }
@@ -621,43 +662,6 @@ public sealed partial class HoverBikes : Node3D, ILookTargets
         if (!Zone.Query.Ray(from, from + dir * length, Mask.Rules(Layers.PlayerMask), out QueryHit hit)) return false;
         // A gentle slope is ridden up, not a wall.
         return hit.Normal.Y < 0.55f;
-    }
-}
-
-/// <summary>The bike's look, built from primitives (one mesh through the rule against z-fighting: <see cref="Slice.Game.Assembled"/>): a slate hull, a nose, a seat, bars and two glowing pads.</summary>
-static class BikeModel
-{
-    public static Node3D Build()
-    {
-        var root = new Node3D();
-        var parts = new List<Slice.Game.Assembled.Part>();
-        Material Paint(Color c, float metal = 0.4f, float rough = 0.5f) => new StandardMaterial3D { AlbedoColor = c, Metallic = metal, Roughness = rough };
-        void Part(Mesh mesh, Vector3 at, Material m, Vector3? rot = null)
-        {
-            parts.Add(new(mesh, m, new Transform3D(rot is Vector3 r ? Basis.FromEuler(r) : Basis.Identity, at)));
-        }
-        Material shell = Paint(new Color(0.26f, 0.32f, 0.4f)), trim = Paint(new Color(0.95f, 0.55f, 0.12f), 0.2f, 0.6f), dark = Paint(new Color(0.1f, 0.11f, 0.13f), 0.2f, 0.8f);
-        var glow = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.2f, 0.9f, 1f), EmissionEnabled = true, Emission = new Color(0.2f, 0.9f, 1f), EmissionEnergyMultiplier = 2.2f,
-        };
-        Part(new BoxMesh { Size = new Vector3(0.62f, 0.26f, 1.9f) }, new Vector3(0f, 0.22f, 0f), shell);
-        Part(new BoxMesh { Size = new Vector3(0.5f, 0.18f, 0.6f) }, new Vector3(0f, 0.3f, -1.0f), shell, new Vector3(-0.28f, 0f, 0f));
-        Part(new BoxMesh { Size = new Vector3(0.5f, 0.3f, 0.55f) }, new Vector3(0f, 0.5f, -0.45f), trim);
-        Part(new BoxMesh { Size = new Vector3(0.36f, 0.12f, 0.75f) }, new Vector3(0f, 0.42f, 0.4f), dark);
-        Part(new BoxMesh { Size = new Vector3(0.5f, 0.34f, 0.14f) }, new Vector3(0f, 0.62f, 0.85f), shell);
-        Part(new BoxMesh { Size = new Vector3(0.06f, 0.4f, 0.06f) }, new Vector3(0f, 0.78f, -0.2f), dark);
-        Part(new BoxMesh { Size = new Vector3(0.82f, 0.05f, 0.07f) }, new Vector3(0f, 0.98f, -0.2f), dark);
-        Part(new BoxMesh { Size = new Vector3(0.05f, 0.4f, 0.55f) }, new Vector3(0f, 0.55f, 0.92f), trim);
-        foreach (float side in new[] { -1f, 1f })
-        {
-            Part(new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 1.5f }, new Vector3(side * 0.44f, 0.14f, 0.1f), shell, new Vector3(MathF.PI / 2f, 0f, 0f));
-            Part(new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.26f, Height = 0.04f }, new Vector3(side * 0.44f, -0.02f, -0.35f), glow);
-            Part(new CylinderMesh { TopRadius = 0.26f, BottomRadius = 0.26f, Height = 0.04f }, new Vector3(side * 0.44f, -0.02f, 0.55f), glow);
-        }
-        root.AddChild(Slice.Game.Assembled.Bake(parts));
-        root.AddChild(new OmniLight3D { Position = new Vector3(0f, -0.25f, 0f), LightColor = new Color(0.3f, 0.9f, 1f), LightEnergy = 1.1f, OmniRange = 4.5f, ShadowEnabled = false });
-        return root;
     }
 }
 

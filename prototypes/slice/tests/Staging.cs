@@ -93,6 +93,8 @@ public sealed partial class Staging
             "facades" => FacadeView(),
             "salvage" => Salvage(),
             "hoverbike" => HoverBikeView(),
+            "looks" => LooksView(),
+            "bikelamps" => BikeLampsView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
             "locker" => LockerView(),

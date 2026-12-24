@@ -191,8 +191,7 @@ public partial class WorldThingsTest : FocusScene
         if (fab.Storage.Remove(Replicator, 1) == 0) GD.Print("  (set-up: none made, so one given to go on with)");
         A.Pack.Add(Replicator, 1);
         A.Pack.Grid.Reconcile();
-        Z.Devices.Remove(fab);
-        fab.QueueFree();
+        Z.TakeDown(fab);
 
         Device rep = null;
         foreach (int x in SetDown(Z.Grounds.NaturalAt(site.X - 3f, site.Z), d => rep = d)) yield return x;

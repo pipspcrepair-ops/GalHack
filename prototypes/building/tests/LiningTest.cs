@@ -35,7 +35,7 @@ public partial class LiningTest : Node
         _cat = GameData.Catalogue;
         Random rand = Rolls.Of(nameof(LiningTest));
         int through = 0, twice = 0, deep = 0, met = 0, walls = 0, covered = 0, stale = 0, changes = 0, lost = 0;
-        string first = null, second2 = null, third = null;
+        string first = null, second2 = null, third = null, left = null;
         for (int r = 0; r < Rooms; r++)
         {
             var (s, air, core) = Room(rand);
@@ -56,7 +56,7 @@ public partial class LiningTest : Node
                 bool Glass(Vector3 of) => s.TryGet(new Int3((int)MathF.Round(of.X), (int)MathF.Round(of.Y), (int)MathF.Round(of.Z)), out Block o) && s.TypeOf(o).Id == "glass-plated";
                 if (Glass(at) || Glass(at - t.Out * 0.05f) || Glass(at + t.Out * 0.05f)) continue; // (a window's own frame, set in its block)
                 walls++;
-                if (t.Out.Dot(way) > 1e-4f && Enumerable.Range(0, 3).All(_ => Behind(tris, from + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 1e-4f, way))) { through++; first ??= $"room {r}, an open edge at {at}"; }
+                if (t.Out.Dot(way) > 1e-4f && Enumerable.Range(0, 3).All(_ => Behind(tris, from + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 1e-4f, way))) { through++; first ??= $"room {r}, an open edge at {at}, on a face looking {t.Out}, seen along {way}: {About(s, at)}"; }
                 if (second.Tri >= 0 && second.Far - near.Far < 2e-4f && tris[second.Tri].Out.Dot(t.Out) > 0.999f && tris[second.Tri].Look != t.Look && MathF.Abs(way.Dot(t.Out)) > 0.05f && Enumerable.Range(0, 3).All(_ => Both(tris, from + new Vector3(Roll(rand), Roll(rand), Roll(rand)) * 2e-3f, way)))
                 { twice++; second2 ??= $"room {r}, two faces at {at}"; }
                 // How far from the nearest cell border it was met: a covering keeps within its depth and a bolt's.
@@ -72,6 +72,7 @@ public partial class LiningTest : Node
 
             // Blocks taken out and put back, faces covered and bared: the chunks it names redrawn alone come to the whole drawn afresh.
             var blocks = s.Blocks().Select(b => b.pos).ToList();
+            var changed = new List<string>();
             for (int n = 0; n < 10; n++)
             {
                 s.DirtyChunks.Clear();
@@ -82,16 +83,39 @@ public partial class LiningTest : Node
                 else foreach (Dir d in Dirs.All) s.SetLining(p, d, default);
                 foreach (Int3 c in s.DirtyChunks) drawn[c] = ChunkMesher.Build(s, c, colliders: false);
                 changes++;
+                changed.Add($"{p} {(n % 3) switch { 0 => "out", 1 => "dented", _ => "bared" }}");
             }
-            foreach (Int3 c in s.Chunks.Keys) if (!Same(drawn.GetValueOrDefault(c), ChunkMesher.Build(s, c, colliders: false))) stale++;
+            foreach (Int3 c in s.Chunks.Keys)
+            {
+                ChunkMeshData was = drawn.GetValueOrDefault(c), now = ChunkMesher.Build(s, c, colliders: false);
+                if (Same(was, now)) continue;
+                stale++;
+                Vector3[] Only(ChunkMeshData a, ChunkMeshData b) => a == null ? Array.Empty<Vector3>() : a.Opaque.Vertices.Except(b?.Opaque.Vertices ?? new()).Take(4).ToArray();
+                left ??= $"room {r}, chunk {c}: drawn {string.Join(" ", Only(was, now))}, now {string.Join(" ", Only(now, was))}; changed: {string.Join(", ", changed)}";
+            }
         }
         if (covered < Rooms * 100 || walls < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {walls} looks met a wall");
         Check(through == 0, $"no look at a covered wall goes in through an open edge ({through} of {walls}, {covered} faces covered; {first ?? "-"})");
         Check(twice == 0, $"no two faces of a covering share a plane ({twice} of {walls}; {second2 ?? "-"})");
         Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {walls}; {third ?? "-"})");
         Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not)");
-        Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were)");
+        Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were; {left ?? "-"})");
         Bare(rand);
+    }
+
+    /// <summary>The blocks round a spot, each with the sides it has covered: what a corner is made of.</summary>
+    string About(Structure s, Vector3 at)
+    {
+        var said = new List<string>();
+        for (int x = (int)MathF.Round(at.X - 0.6f); x <= (int)MathF.Round(at.X + 0.6f); x++)
+            for (int y = (int)MathF.Round(at.Y - 0.6f); y <= (int)MathF.Round(at.Y + 0.6f); y++)
+                for (int z = (int)MathF.Round(at.Z - 0.6f); z <= (int)MathF.Round(at.Z + 0.6f); z++)
+                {
+                    var p = new Int3(x, y, z);
+                    if (!s.TryGet(p, out Block b)) continue;
+                    said.Add($"{x},{y},{z} {s.TypeOf(b).Id}{(b.Hp < _cat.MaxHp(b) ? " worn" : "")}{string.Concat(Dirs.All.Where(d => s.LiningAt(p, d).Kind != LiningKind.None).Select(d => $" {d}:{s.LiningAt(p, d).Kind}"))}");
+                }
+        return string.Join("; ", said);
     }
 
     /// <summary>What is no whole plated block takes no covering, and a wall without any is drawn as it always was.</summary>
@@ -100,7 +124,9 @@ public partial class LiningTest : Node
         var s = new Structure(_cat);
         s.Set(Int3.Zero, Building.Make(s, _cat.Type("generator-t1")));
         bool device = s.SetLining(Int3.Zero, Dir.PosZ, new Lining(LiningKind.Heavy)), nothing = s.SetLining(new Int3(40, 0, 0), Dir.PosZ, new Lining(LiningKind.Heavy));
-        Check(!device && !nothing && !s.AnyLined, $"a device and an empty cell take no covering (device {device}, empty {nothing})");
+        s.Set(new Int3(8, 0, 0), Building.Make(s, _cat.Type("glass-plated")));
+        bool window = s.SetLining(new Int3(8, 0, 0), Dir.PosZ, new Lining(LiningKind.Smooth)); // (its glass is drawn whole: a sheet beside it ends at it)
+        Check(!device && !nothing && !window && !s.AnyLined, $"a device, a window and an empty cell take no covering (device {device}, window {window}, empty {nothing})");
         var (a, _, _) = Room(rand);
         foreach (var (p, _) in a.Blocks().ToList()) foreach (Dir d in Dirs.All) a.SetLining(p, d, default);
         Structure b = Blueprint.Load(Blueprint.Save(a), _cat, out _);

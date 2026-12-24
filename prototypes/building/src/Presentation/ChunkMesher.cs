@@ -340,6 +340,7 @@ public static partial class ChunkMesher
         Int3 origin = Structure.ChunkOrigin(chunk);
         float size = s.Grid.CellSize;
         Border(s, origin, own);
+        _corners = default; // (damage uncovers a wall and leaves the structure's version as it was)
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
         Windows(s, origin, size, data);

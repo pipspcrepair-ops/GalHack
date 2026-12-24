@@ -389,7 +389,7 @@ public sealed class StructureVessel : IVesselStructure
                 _thrusters.Add(new ThrusterSpec(t.Id, at, new GVector3(push.X, push.Y, push.Z),
                     running ? t.Thrust : 0f, 0f));
             }
-            else if (t.Function == "gyro") _gyros.Add(new GyroSpec(t.Id, at, t.Torque, 0f));
+            else if (t.Function == "gyro") _gyros.Add(new GyroSpec(t.Id, at, t.Torque, 0f, _s.StatsOf(b).Mass));
             else if (t.Function == "hover" && hovering) _hover.Add(new HoverEngineSpec(t.Id, underside, running ? t.Lift : 0f, t.RideHeight, 0f));
             else if (t.Function == "gear") _gear.Add(new GearSpec(t.Id, underside, t.LegLength, 0f));
             else if (t.IsCommandChair)

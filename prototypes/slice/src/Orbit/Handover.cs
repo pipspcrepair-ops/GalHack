@@ -14,7 +14,8 @@ namespace Slice.Orbit;
 /// rides in its cabin (the sleeper in its seat or aboard), or the sleeper alone. Each thing that goes leaves the old world by
 /// its handle and joins the new one by its <c>Attach</c>, so no list of steps is kept here. The bodies keep their identity
 /// (shared physics' <see cref="PhysicsWorld.Release"/> and <see cref="PhysicsWorld.Adopt"/>: riders stay aboard, nothing lets
-/// go) and their nodes move under the new zone (a vessel's cabin, and anyone in it, inside its hull), so nothing is ever in
+/// go) and their nodes move under the new zone (a vessel's cabin, and anyone in it, inside its hull; what it draws is hung there as its
+/// body is bound), so nothing is ever in
 /// both zones' worlds or in neither: there is no tick between leaving one and arriving in the other. The ledger's
 /// <see cref="ZoneLedger.Move"/> runs the two halves (<see cref="Leave"/>, then <see cref="Join"/>) after auditing the move, and
 /// marks the crosser's record dirty after them; a join that fails is joined back where it left.
@@ -73,7 +74,6 @@ public static class Handover
             vessel.Attach(to);
             vessel.Node.Reparent(to, false);
             vessel.Binding.Teleport();
-            vessel.Node.ResetPhysicsInterpolation();
         }
         if (l.Sleeper)
         {

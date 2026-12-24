@@ -68,7 +68,7 @@ public static partial class ChunkMesher
             Side a = Beside(s, p, d, f, own), b = Beside(s, q, d, f, next);
             if (a == Side.Outer && !Closes(s, p, d, f)) a = Side.End;
             if (b == Side.Outer && !Closes(s, q, d, f)) b = Side.End;
-            if (a == Side.Outer && b == Side.End || a == Side.End && b == Side.Outer) return Side.End;
+            if (a == Side.Outer && b is Side.End or Side.Inner || b == Side.Outer && a is Side.End or Side.Inner) return Side.End;
         }
         return side;
     }
@@ -182,6 +182,20 @@ public static partial class ChunkMesher
                 int cell = c0 + i * Stride[u] + j * Stride[v];
                 float u0 = origin[u] + i - 0.5f, v0 = origin[v] + j - 0.5f;
                 FaceLook look = Look(s, _pad[cell], d, PartStyle.Body, _damage[cell]);
+                if (build.Inner > build.Gap)
+                {
+                    // Where it runs on beside a cell that ends further in, at a wall that stops here, the step between their ends is closed.
+                    Int3 first = origin + Int3.Zero.With(a, k).With(u, i).With(v, j), last = first.With(u, first[u] + w - 1).With(v, first[v] + h - 1);
+                    var on = new Plate(a, u, v, d, origin[a] + k + d.Sign() * 0.5f, size);
+                    for (int n = 0; n < 4; n++)
+                    {
+                        bool high = n % 2 == 1, far = n >= 2;
+                        if ((high ? right : c.U0) == Side.End && (far ? top : c.V0) == Side.On && Narrows(s, high ? last : first, far ? last : first, d, u, v, high, far))
+                            Step(data.Opaque, on, build, false, high ? u0 + w : u0, high ? -1 : 1, far ? v0 + h : v0, far ? 1 : -1, look);
+                        if ((high ? top : c.V0) == Side.End && (far ? right : c.U0) == Side.On && Narrows(s, high ? last : first, far ? last : first, d, v, u, high, far))
+                            Step(data.Opaque, on, build, true, high ? v0 + h : v0, high ? -1 : 1, far ? u0 + w : u0, far ? 1 : -1, look);
+                    }
+                }
                 if (c.Nicked)
                 {
                     // In quarters, each with its own corner.
@@ -200,6 +214,30 @@ public static partial class ChunkMesher
                 }
                 Sheet(data.Opaque, new Plate(a, u, v, d, origin[a] + k + d.Sign() * 0.5f, size), build, u0, u0 + w, v0, v0 + h, c.U0, right, c.V0, top, look);
             }
+    }
+
+    /// <summary>
+    /// Does the sheet, going on past its end along <paramref name="t"/>, end further in along <paramref name="u"/> there than it does here: at a
+    /// covered wall that meets it? (The cell asked is <paramref name="across"/>'s along u and <paramref name="along"/>'s next one along t.)
+    /// </summary>
+    static bool Narrows(Structure s, Int3 across, Int3 along, Dir d, int u, int t, bool high, bool far)
+    {
+        Int3 q = across.With(t, along[t] + (far ? 1 : -1));
+        return SideOf(s, q, d, (Dir)(2 * u + (high ? 0 : 1)), Shown(s, q, d)) == Side.Inner;
+    }
+
+    /// <summary>The small face that closes a sheet's end between its own joint and where it goes on further in, from the wall to its front.</summary>
+    static void Step(MeshBuffers m, in Plate p, in SheetBuild b, bool turned, float edge, float inward, float at, float way, in FaceLook face)
+    {
+        Plate q = p;
+        FaceLook side = Faces(face, b).Side;
+        float g0 = edge + inward * b.Gap, g1 = edge + inward * b.Inner, cut = inward * b.Cut, mid = b.Out - b.Cut;
+        Vector3 P(float s, float o) => turned ? q.At(at, s, o) : q.At(s, at, o);
+        Vector3 facing = turned ? q.Way(way, 0, 0) : q.Way(0, way, 0);
+        Span<Vector3> to = stackalloc Vector3[] { P(g0, 0), P(g1, 0), P(g1, mid), P(g0, mid) };
+        m.AddPolygon(to, facing, q.D, q.Size, side);
+        (to[0], to[1], to[2], to[3]) = (P(g0, mid), P(g1, mid), P(g1 + cut, b.Out), P(g0 + cut, b.Out));
+        m.AddPolygon(to, facing, q.D, q.Size, side);
     }
 
     /// <summary>The plane a sheet lies on, and the way out of it.</summary>

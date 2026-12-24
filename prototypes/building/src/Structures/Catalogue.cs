@@ -301,6 +301,12 @@ public sealed class BlockType
     public Collide Collide = Collide.Cell;
     public List<Part> Parts = new();
 
+    /// <summary>Its parts as its data gives them, before a drawn look takes their place: what every style of it keeps (a thruster's nozzle).</summary>
+    internal List<Part> Given;
+
+    /// <summary>Its data seals it cell by cell (a thruster's body, not its nozzle): so does every style of it, whatever is drawn.</summary>
+    internal bool SealGiven;
+
     /// <summary>
     /// Looks only: the bolts, vents, screens, fins and trim that make a device read as a machine
     /// (<see cref="DeviceDetail"/>). Never solid, never covering a face, never sealing one.
@@ -644,8 +650,8 @@ public sealed partial class Catalogue
         return ToWorld(b.Rot, (b.Open ? look.CoverOpen : look.Cover).Hides[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
     }
 
-    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove.</summary>
-    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
+    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove. A cell its body doesn't fill (a thruster's nozzle) has none.</summary>
+    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped && OccludeMask(b) != 0 ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
 
     /// <summary>World faces the cell fills to their edges but for a crimp: those it hides its neighbours behind, and a crimped box's own inner ones.</summary>
     public byte FillMask(in Block b) => (byte)(OccludeMask(b) | (RimMask(b) is byte rim and not 0 ? ~rim & 0x3f : 0));
@@ -895,6 +901,8 @@ public sealed partial class Catalogue
     bool Restyle(BlockType t, JsonElement[] rows)
     {
         bool drawn = false;
+        t.Given = t.Parts;
+        t.SealGiven = t.AirtightCells != null;
         Dir? front = t.Front; // the type's own, before A's row may turn it: each row's look stands on it unless the row names its own
         var looks = new List<BlockType> { t };
         foreach (JsonElement r in rows)
@@ -937,15 +945,16 @@ public sealed partial class Catalogue
     static BlockType Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront, int form = 0)
     {
         if (!Looks.Exists(look)) throw new InvalidDataException($"{s.Id}: no look '{look}'");
-        Dir front = r.TryGetProperty("front", out JsonElement f)
+        bool none = r.TryGetProperty("front", out JsonElement f) && f.GetString() == "none"; // drawn on -z, but it faces nobody
+        Dir front = f.ValueKind == JsonValueKind.String && !none
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
         (s.Parts, s.Detail, s.Sides, s.Beam) = Looks.Make(look, s, front, form);
         s.Look = look;
-        s.Front = front;
+        s.Front = none ? null : front;
         s.Redrawn();
         if (r.TryGetProperty("airtight", out _)) Seals(s, r);
-        else
+        else if (!s.SealGiven)
         {
             byte[] cells = SealGeometry.Derive(s);
             s.AirtightCells = cells.All(m => m == cells[0]) ? null : cells;

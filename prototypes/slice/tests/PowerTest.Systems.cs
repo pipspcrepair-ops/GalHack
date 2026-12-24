@@ -280,7 +280,7 @@ public partial class PowerTest
         string ShieldSlot() => _game.Visor.BarSlots(v).FirstOrDefault(x => x?.Icon == Slice.Ui.HudIcon.Shield)?.Value;
         Check(p.ShieldHp >= shield - 160 && p.ShieldHp < shield && v.Structure.Get(at).Hp == before && ShieldSlot() == $"{100 * p.ShieldHp / p.ShieldMaxHp:F0}%",
             $"a 160 round on the hull is the shield's: {shield:F0} to {p.ShieldHp:F0} five ticks on, already building up again, the plate untouched; the bar's SHIELD slot reads {ShieldSlot()}");
-        ShieldShell shell = v.Node.GetChildren().OfType<ShieldShell>().FirstOrDefault();
+        ShieldShell shell = v.Drawn.GetChildren().OfType<ShieldShell>().FirstOrDefault();
         Check(shell is { Visible: true, Rippling: true }, "the shield ripples where it was struck");
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(shell is { Visible: true, Rippling: false }, "and is still again within a second, its bubble showing all the while it is up");
