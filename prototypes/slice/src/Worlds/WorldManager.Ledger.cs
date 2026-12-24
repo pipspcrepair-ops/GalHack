@@ -177,7 +177,13 @@ public partial class WorldManager
                 if (reading.Result is not { } s) continue;
                 Vessel w = SetDown(zone, s, kept, items, drawLater: true);
                 yield return "a structure left here set down";
-                if (kept.Base) w.ClearGround(); // the ground meets its blocks as it did
+                // A base's ground meets its blocks as it did, a 16 m column of it a step. (A hulk lies in ground that was never cut for it.)
+                if (kept.Base && !kept.Grounded)
+                    foreach (var column in w.GroundParts())
+                    {
+                        zone.Edits?.ClearForStructure(column);
+                        yield return "the ground under a structure left here";
+                    }
             }
             // A container comes back with its claim and ID; its label (an object reference) is lost until T3.1b names things by ID.
             else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, At(zone, kept), claim, null, kept.Id);
@@ -223,7 +229,7 @@ public partial class WorldManager
     {
         if (Read(zone, record, kept) is not { } s) return null;
         Vessel w = SetDown(zone, s, kept, items, drawLater: false);
-        if (kept.Base) w.ClearGround();
+        if (kept.Base && !kept.Grounded) w.ClearGround();
         return w;
     }
 
@@ -271,7 +277,7 @@ public partial class WorldManager
         return thing switch
         {
             Vessel v when v.Lies() is var (by, at, t) => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(at), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
-                Beside: by is { IsOrbitBody: false } ? by.Body.Anchor.Key : 0, FromPlan: v.FromPlan, Grounded: v.GroundWreck, Dressing: v.KeepDressing()),
+                Beside: by is { IsOrbitBody: false } ? by.Body.Anchor.Key : 0, FromPlan: v.FromPlan, Grounded: v.LiesAsItFell, Dressing: v.KeepDressing()),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
             Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId, Look: b.Style),
             Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.Position.ToNumerics())), null),

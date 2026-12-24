@@ -61,7 +61,7 @@ public partial class ClaimedWreckTest : FocusScene
     {
         string part = Arg("part");
         if (World.WithNeighbour().FirstOrDefault() is not { } world) { Fail("no start with a star in the fold drive's reach"); yield break; }
-        _game = new Game.Game { Interactive = false, SkipIntro = true, World = part is null or "ground" ? world with { Places = new[] { HulkTest.Want() } } : world, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-zones") };
+        _game = new Game.Game { Interactive = false, SkipIntro = true, World = part is null or "ground" ? world with { Places = new[] { HulkTest.Want(Arg("variant") is string pose ? int.Parse(pose) : null) } } : world, LedgerFolder = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-zones") };
         AddChild(_game);
         _drive = new Driver(_game);
         foreach (int x in _drive.UntilPlaying()) yield return x;
@@ -137,8 +137,12 @@ public partial class ClaimedWreckTest : FocusScene
             foreach (int x in Touched(ship, found, left)) yield return x;
         }
         var gone = new List<ulong>();
+        var ground = new Dictionary<ulong, (float[] Tops, HashSet<Int3> Clear)>();
+        Int3 root = default;
+        HashSet<Int3> keptOff = new();
         if (hulk != null)
         {
+            hulk = Seated(hulk);
             gone = DestroyUnmet(hulk);
             foreach (int x in SetDown(hulk)) yield return x;
             List<Vessel> lying = Ground.Hulks.Down[hulk];
@@ -147,6 +151,8 @@ public partial class ClaimedWreckTest : FocusScene
             foreach (Vessel v in lying) TakeOut(v, 4);
             // A base of ours beside it, its core gone: it stands where it stood, nobody's.
             Vessel stood = Base(lying[0]);
+            stood.ClearGround(); // (as the building tool sets a base down)
+            Int3 rooted = Root(lying[0]);
             foreach (int x in _drive.Wait(30)) yield return x;
             Int3 heart = stood.Structure.Core.Value;
             // (Taken out as a shot leaves it: the ground isn't run while the sleeper is up in its orbit, and a hit waits for its world's tick.)
@@ -156,6 +162,13 @@ public partial class ClaimedWreckTest : FocusScene
             if (stood.Structure.Core != null || !stood.IsBase || stood.Structure.Count == 0) throw new InvalidOperationException($"SET-UP MISS: the base's core still stands, or the base doesn't ({stood.Structure.Count} blocks, {stood.Body.Kind})");
             left.Add((Of(stood), "a base of ours with its core shot out", true));
             foreach (Vessel v in lying) left.Add((Of(v), v == lying[0] ? "the hulk on the ground claimed" : "the hulk on the ground cut and not claimed", true));
+            foreach (Vessel v in lying.Append(stood)) ground.Add(v.Id, GroundOf(v));
+            GD.Print($"  (set-up: {lying[0].Structure.Count} blocks, {lying[0].Structure.Blocks().Count(b => InGround(lying[0], b.pos))} of them in the ground)");
+            GD.Print($"  (set-up: a block put on the hulk at {rooted}, under the ground, the ground cleared for it as the tool does)");
+            if (Bare(lying[0], rooted)) throw new InvalidOperationException($"SET-UP MISS: the block put on the hulk stands in no ground, or its cell isn't clear ({Lies(lying[0], rooted)})");
+            root = rooted;
+            keptOff = KeptOff(lying[0]);
+            if (!keptOff.Contains(root) || keptOff.Count > 2) throw new InvalidOperationException($"SET-UP MISS: the ground is kept off {keptOff.Count} cells of the hulk, not its core and the block put on it");
         }
         SurfaceZone was = _game.Orbit;
 
@@ -176,8 +189,22 @@ public partial class ClaimedWreckTest : FocusScene
         {
             foreach (int x in SetDown(hulk)) yield return x;
             StaysGone(hulk, gone);
+            foreach (var (id, before) in ground)
+            {
+                Vessel v = Ground.Vessels.Find(w => w.Id == id);
+                var now = v == null ? default : GroundOf(v);
+                int dug = v == null ? 0 : now.Clear.Count(c => !before.Clear.Contains(c)), filled = v == null ? 0 : before.Clear.Count(c => !now.Clear.Contains(c));
+                float worst = v == null ? 0f : now.Tops.Zip(before.Tops, (a, b) => Math.Abs(a - b)).Max();
+                string what = left.Find(l => l.Was.Id == id).What;
+                Check(v != null && dug == 0 && filled == 0 && worst < 0.01f,
+                    $"the ground round and inside {what} is as it was left ({v?.Structure.Count} blocks: {dug} of their cells cut out of it since and {filled} filled in, of {before.Clear.Count} clear; {before.Tops.Length} heights round it, the worst {worst:F2} m off)");
+            }
+            Vessel hull = Ground.Vessels.Find(w => w.Id == ground.Keys.First());
+            HashSet<Int3> keeps = hull == null ? new() : KeptOff(hull);
+            Check(hull != null && !Bare(hull, root) && keeps.Contains(root) && keeps.IsSubsetOf(keptOff),
+                $"the block of ours put on the hulk under the ground is one the ground there keeps off still, and nothing of the hulk's own is ({keeps.Count} cells, {keptOff.Count} as it was left)");
         }
-        foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a piece a tick)
+        foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a few pieces a tick)
         foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
         if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
         foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
@@ -185,7 +212,40 @@ public partial class ClaimedWreckTest : FocusScene
     }
 
     /// <summary>A second crash of the same hulk, laid 600 m from it.</summary>
-    static PoiSite Second(PoiSite hulk) => new() { Id = hulk.Id + 1, Name = hulk.Name, Family = hulk.Family, State = hulk.State, Layout = hulk.Layout, Origin = hulk.Origin + new TerrainDigging.Terrain.Int3(600, 0, 0) };
+    PoiSite Second(PoiSite hulk) => At(hulk, hulk.Id + 1, hulk.Origin.X + 600, hulk.Origin.Z);
+
+    /// <summary>From a hulk's origin to the middle of its footprint, m.</summary>
+    static (int X, int Z) Middle(PoiSite hulk) => ((hulk.Footprint.Min.X + hulk.Footprint.Max.X) / 2 - hulk.Origin.X, (hulk.Footprint.Min.Z + hulk.Footprint.Max.Z) / 2 - hulk.Origin.Z);
+
+    /// <summary>A hulk's place on the ground here at a spot, its middle at the ground's height.</summary>
+    PoiSite At(PoiSite hulk, ulong id, int x, int z)
+    {
+        var (dx, dz) = Middle(hulk);
+        TerrainDigging.Terrain.Int3 by = new(x - hulk.Origin.X, 0, z - hulk.Origin.Z);
+        return new() { Id = id, Name = hulk.Name, Family = hulk.Family, State = hulk.State, Layout = hulk.Layout, Footprint = new(hulk.Footprint.Min + by, hulk.Footprint.Max + by), Origin = new(x, Mathf.RoundToInt(Ground.Grounds.Natural(x + dx, z + dz)), z) };
+    }
+
+    /// <summary>
+    /// The start world's hulk given a place on the ground it is set down on here: across a slope, where the ground stands high up one side of it
+    /// (or, with --flat=1, where it lies the flattest, as a world seats its own). At its old height it would hang in the air here, or lie inside a hill.
+    /// </summary>
+    PoiSite Seated(PoiSite hulk)
+    {
+        const int Far = 40;
+        (int X, int Z, float Rise) Spot()
+        {
+            int x = hulk.Origin.X + Rolled.Next(-3000, 3000), z = hulk.Origin.Z + Rolled.Next(-3000, 3000);
+            var (dx, dz) = Middle(hulk);
+            var (mx, mz) = (x + dx, z + dz);
+            float[] h = { Ground.Grounds.Natural(mx, mz), Ground.Grounds.Natural(mx - Far, mz), Ground.Grounds.Natural(mx + Far, mz), Ground.Grounds.Natural(mx, mz - Far), Ground.Grounds.Natural(mx, mz + Far) };
+            return (x, z, h.Max() - h.Min());
+        }
+        float wanted = Arg("flat") != null ? 0f : 12f;
+        var (atX, atZ, rise) = Enumerable.Range(0, 300).Select(_ => Spot()).MinBy(p => Math.Abs(p.Rise - wanted));
+        PoiSite seated = At(hulk, hulk.Id, atX, atZ);
+        GD.Print($"  (set-up: the hulk's place moved to {seated.Origin} on {Ground.Name}, where the ground rises {rise:F0} m across {2 * Far} m)");
+        return seated;
+    }
 
     /// <summary>
     /// A second hulk set down on the ground here and destroyed at once, before the ledger was ever brought up to date with it there: its wrecks. (All
@@ -431,7 +491,67 @@ public partial class ClaimedWreckTest : FocusScene
         Ground.Hulks.DressAll();
     }
 
-    /// <summary>A small base on the open ground by a hulk.</summary>
+    /// <summary>The ground round and inside a structure: its height at every second metre round it, and which of the structure's own cells stand clear of it.</summary>
+    (float[] Tops, HashSet<Int3> Clear) GroundOf(Vessel v)
+    {
+        var tops = new List<float>();
+        N.Vector3 mid = v.Body.Position;
+        float r = v.Body.Shape.Radius + 6f;
+        for (float x = -r; x <= r; x += 2f) for (float z = -r; z <= r; z += 2f) tops.Add(Ground.Grounds.Top(mid.X + x, mid.Z + z));
+        return (tops.ToArray(), v.Structure.Cells().Select(c => c.pos).Where(c => !InGround(v, c)).ToHashSet());
+    }
+
+    /// <summary>The cells of a structure the ground is cut out for and kept off.</summary>
+    HashSet<Int3> KeptOff(Vessel v) => Ground.Planet.Terrain.Store.Volumes.Keys.Where(k => k.Owner == v.Body.Id && k.Copy == 0).Select(k => new Int3(k.X, k.Y, k.Z)).ToHashSet();
+
+    /// <summary>Is the middle of a structure's cell in solid ground?</summary>
+    bool InGround(Vessel v, Int3 c)
+    {
+        Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
+        return Ground.Planet.Terrain.Store.IsSolid(new TerrainDigging.Terrain.Int3((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z)));
+    }
+
+    /// <summary>Does a structure's cell hold the middle of the ground's own cell there? (Only such a cell of the ground is dug out for a block: a hulk lies turned to them.)</summary>
+    static bool Whole(Vessel v, Int3 c)
+    {
+        Vector3 mid = StructureBridge.CellCenter(v.Structure, c).ToGodot(), at = v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
+        N.Vector3 off = v.Body.ToLocal(new N.Vector3(MathF.Floor(at.X) + 0.5f, MathF.Floor(at.Y) + 0.5f, MathF.Floor(at.Z) + 0.5f)) - mid.ToNumerics();
+        return Math.Max(MathF.Abs(off.X), Math.Max(MathF.Abs(off.Y), MathF.Abs(off.Z))) < 0.45f;
+    }
+
+    /// <summary>A cell of a structure in the ground, or one that stands over it: not one the ground was cleared for.</summary>
+    bool Bare(Vessel v, Int3 c)
+    {
+        Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
+        return !v.Structure.Has(c) || InGround(v, c) || at.Y > Ground.Grounds.Natural(at.X, at.Z) - 1f;
+    }
+
+    string Lies(Vessel v, Int3 c)
+    {
+        Vector3 at = v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
+        var cell = new TerrainDigging.Terrain.Int3((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), (int)MathF.Floor(at.Z));
+        TerrainDigging.Terrain.ChunkStore store = Ground.Planet.Terrain.Store;
+        return $"there {v.Structure.Has(c)}, {at.Y - Ground.Grounds.Natural(at.X, at.Z):F1} m over the ground, its ground {store.MaterialAt(cell)}, dug {store.IsRemoved(Ground.Planet.Terrain.Canonical(cell))}, its volume {store.Volumes.ContainsKey(v.GroundKey(c))}, whole {Whole(v, c)}, a base {v.IsBase}";
+    }
+
+    /// <summary>A block of ours put on a hulk in the ground it lies in, by the building tool's own steps: placed, and the ground cleared for it.</summary>
+    Int3 Root(Vessel v)
+    {
+        Structure s = v.Structure;
+        Block plate = Building.Make(s, Ground.Data.Catalogue.Type("iron-plated"));
+        float Deep(Int3 p) => v.ToWorld(StructureBridge.CellCenter(s, p)) is var at ? Ground.Grounds.Natural(at.X, at.Z) - at.Y : 0f;
+        foreach (Int3 p in s.Blocks().Select(b => b.pos).SelectMany(p => Dirs.All.Select(d => p + d.Vec())).Where(p => !s.Has(p)).Distinct().Where(p => InGround(v, p) && Whole(v, p)
+            && Deep(p) > 1.5f).OrderBy(Deep).ToList()) // (the shallowest: a great hulk's foot lies in bedrock, which nothing digs)
+        {
+            if (Building.Place(s, p, plate, GalHack.Claims.Claim.Sleepers) != PlaceError.None) continue;
+            v.ClearGround(p);
+            v.ApplyEdits();
+            return p;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no block fits on {v.Name} under the ground");
+    }
+
+    /// <summary>A small base on the open ground by a hulk, its floor in it.</summary>
     Vessel Base(Vessel by)
     {
         Catalogue cat = Ground.Data.Catalogue;
@@ -441,7 +561,7 @@ public partial class ClaimedWreckTest : FocusScene
         s.DirtyChunks.Clear();
         N.Vector3 at = by.Body.Position + new N.Vector3(by.Body.Shape.Radius + 30f, 0f, 0f);
         float highest = Enumerable.Range(0, 36).Max(i => Ground.Grounds.Natural(at.X + i % 6, at.Z + i / 6));
-        return Vessel.SpawnBase(Ground, s, new N.Vector3(at.X, highest + 0.2f, at.Z), 0f);
+        return Vessel.SpawnBase(Ground, s, new N.Vector3(at.X, highest - 0.3f, at.Z), 0f);
     }
 
     /// <summary>A core set in a wreck by the claim's own rule, in the first cell on its hull that takes one.</summary>
@@ -576,7 +696,7 @@ public partial class ClaimedWreckTest : FocusScene
             $"{what}: {(was.Ours ? "still the sleepers', its core in it" : "still nobody's")}, where it was (theirs {now.Ours}, a core {now.Core}, {Apart(now, was).Off:F4} m off and turned {Apart(now, was).Turned:F3}°)");
         int missing = was.Blocks.Count(b => !now.Blocks.TryGetValue(b.Key, out string t) || t != b.Value), back = now.Blocks.Keys.Count(k => !was.Blocks.ContainsKey(k));
         Check(missing == 0 && back == 0, $"{what}: every block as it was left ({was.Blocks.Count} then, {now.Blocks.Count} now: {missing} missing or changed, {back} that were gone back again)");
-        Check(now.Dressing.SequenceEqual(was.Dressing), $"{what}: its dressing as it was, paint and all ({was.Dressing.Count} pieces then, {now.Dressing.Count} now, {was.Dressing.Except(now.Dressing).Count()} not the same)");
+        Check(now.Dressing.SequenceEqual(was.Dressing), $"{what}: its dressing as it was, paint and all ({was.Dressing.Count} pieces then, {now.Dressing.Count} now, {was.Dressing.Except(now.Dressing).Count()} not the same, {there[0].PendingDecos} still to come)");
         Check(now.Cargo.Equals(was.Cargo), $"{what}: what it holds as it was ({was.Cargo.Total} items then, {now.Cargo.Total} now)");
     }
 

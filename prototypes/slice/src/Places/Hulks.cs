@@ -106,7 +106,11 @@ public partial class Hulks : Node
     {
         var pieces = plan.Pieces.Select((piece, i) => HullVessel.Build(plan, piece, catalogue, state, seed + (ulong)i * 7919UL, decor.Poi)).ToList();
         foreach (HullVessel.Dressing d in pieces.SelectMany(p => p.Decor)) decor.Meshes.Prepare(d.Look);
-        foreach (HullVessel.Result r in pieces) r.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(r.Structure);
+        foreach (HullVessel.Result r in pieces)
+        {
+            r.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(r.Structure);
+            r.Stood = r.Structure.Cells().Select(c => c.Item1).ToHashSet();
+        }
         return pieces;
     }
 
@@ -161,6 +165,7 @@ public partial class Hulks : Node
             {
                 if (v == null) continue;
                 v.Derelict = plan;
+                if (v.LiesAsItFell) v.ClearGround(v.Structure.Cells().Select(c => c.Item1).Where(c => !r.Stood.Contains(c))); // what was built on it since meets the ground as it did
             }
             else
             {

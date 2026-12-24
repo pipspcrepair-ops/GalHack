@@ -140,7 +140,8 @@ public sealed partial class Vessel
     {
         if (!_toStand.TryDequeue(out DecoRecord r))
         {
-            if (_dressOnTick) DressNext();
+            if (!_dressOnTick) return;
+            for (int i = 0; i < DressATick && DressNext(); i++) { }
             return;
         }
         if (!Structure.Decos.Contains(r)) return;
@@ -212,8 +213,10 @@ public sealed partial class Vessel
     /// <summary>A wreck's dressing still to be set on its grid, and the library its pieces are drawn from.</summary>
     readonly Queue<HullVessel.Dressing> _toDress = new();
     Decor _dressFrom;
-    /// <summary>Its world's tick sets it down, a piece a tick (<see cref="StandNextDeco"/>), nothing else stepping it (<see cref="DressSteps"/>).</summary>
+    /// <summary>Its world's tick sets it down, a few pieces a tick (<see cref="StandNextDeco"/>), nothing else stepping it (<see cref="DressSteps"/>).</summary>
     bool _dressOnTick;
+    /// <summary>How many of a kept wreck's pieces go back a tick (a hulk has over a thousand): a count, never a clock's, so every player's game has the same ones down.</summary>
+    const int DressATick = 8;
     /// <summary>Moves on with every piece taken off it, painted or set on it by hand (<see cref="AsPlanned"/>).</summary>
     int _dressingTouched;
 

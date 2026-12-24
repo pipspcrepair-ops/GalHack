@@ -165,6 +165,7 @@ public sealed partial class Vessel
         {
             v = SpawnGroundWreck(zone, s, at, rotation, id: kept.Id);
             if (s.Core != null) v.CorePulls();
+            if (s.Core != null && s.Mode != CoreMode.Base) v.TakeFlight(); // switched to fly and not lifted yet: held where it lies till it does
         }
         else if (kept.Base)
         {

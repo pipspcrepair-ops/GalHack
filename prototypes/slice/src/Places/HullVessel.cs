@@ -59,6 +59,8 @@ public sealed partial class HullVessel
     public sealed class Result
     {
         public Structure Structure;
+        /// <summary>Its cells as the plan left them. (The wreck that comes down is <see cref="Structure"/> itself: what is shot off it or built on it changes that.)</summary>
+        public HashSet<Int3> Stood;
         public readonly List<Space> Spaces = new();
         public readonly List<Dressing> Decor = new();
         /// <summary>The hull door from outside (its anchor), the empty seat for a core.</summary>
