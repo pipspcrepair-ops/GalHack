@@ -919,3 +919,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), next, on the same room: "Hell, medical bay,over a life support unit there, have a spare bunk, etc"
 - To Planning (24 Dec), on the multipurpose room's new plan: "Expand it out to the armoury, no reason to include it in the same space"; then, asked whether the armoury becomes part of the room or stays behind its wall: "Yes, part of the same room;"
 - To Planning (24 Dec), with a picture of the bridge's floor plan, asked whether its window changes go ahead: "I wish you guys weren't so stupid at this stuff. Remove the interior walls, have the holonap with the comms area is."
+- To Planning (24 Dec), after the bridge became one open room: "I guess a lesson here is don't dedicate a room to tropes when they don't serve a purpose"

@@ -297,6 +297,7 @@ The hull is settled, so a smaller room must not leave a window facing a void. Sp
 - **Signs:** general storage. Fuel and ammunition at their own stores.
 
 ### Airlock and suit room
+- **Since 24 Dec:** a room films have isn't a reason to give our ship one (craft-design-rules.md section 12, step 4); the frigate's suit room is a multipurpose room.
 - **References:** the Rocinante's ready room. The Sulaco's locker ranks. Alien: Isolation's personal lockers.
 - **Take:** dressing in order, from locker to bench to door.
 - **Size:** suit room about **4×5** (now 6×8). Airlock about **3×3**, so four can stand in it (now 6×2).
