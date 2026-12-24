@@ -250,6 +250,24 @@ public partial class BlueprintTest : Node
             $"{name}: its guns' kick is held: {pushed:F3} m/s² of push against {braked:F1} braked, {turned:F3} rad/s² of turn against {gyros:F2} its gyros hold");
     }
 
+    /// <summary>Each foot's gap to the ground's own top and to what its leg finds, its leg full out, m; how it lies.</summary>
+    string Feet(Vessel v)
+    {
+        if (v.Controller is not VesselController c) return "no controller";
+        c.Gear?.Probe(_game.Zone.Physics, v.Body);
+        GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
+        return $"at {v.Body.Position:F2}, up {N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation):F3}, frozen {c.Frozen}, short {c.Gear?.Short:F2}; " + string.Join("; ", legs.Select((l, i) =>
+        {
+            Vector3 hip = v.Body.ToParent(l.Hip).ToGodot();
+            return $"{hip.X:F1} {hip.Z:F1} (natural {hip.Y - _game.Zone.Grounds.Natural(hip.X, hip.Z) - l.Length:F2}): top {hip.Y - _game.Zone.Grounds.Top(hip.X, hip.Z) - l.Length:F2}, leg {(c.Gear?.FootFound[i] == true ? $"{hip.Y - c.Gear.FootGround[i].Y - l.Length:F2}" : "finds none")} of {l.Length:F2}";
+        })) + "; lowest over the ground: " + string.Join("; ", v.Structure.Cells().Where(c => !v.Structure.Has(c.pos - Int3.UnitY)).SelectMany(c => Enumerable.Range(0, 5).Select(k =>
+        {
+            float half = v.Structure.Grid.CellSize * 0.5f;
+            Vector3 p = v.ToWorld(StructureBridge.CellCenter(v.Structure, c.pos) + new N.Vector3(k == 4 ? 0f : (k & 1) * 2 - 1, -1f, k == 4 ? 0f : (k & 2) - 1) * half);
+            return (Over: p.Y - _game.Zone.Grounds.Top(p.X, p.Z), Text: $"{v.Structure.TypeOf(c.block).Id} at {c.pos} {p.Y - _game.Zone.Grounds.Top(p.X, p.Z):F2} (natural {p.Y - _game.Zone.Grounds.Natural(p.X, p.Z):F2}, in the ground just under it {_game.Zone.Grounds.Solid(p + Vector3.Down * 0.05f)})");
+        })).OrderBy(x => x.Over).Take(5).Select(x => x.Text));
+    }
+
     IEnumerable<int> InWorld(Structure plan, bool starter)
     {
         string name = plan.Name;
@@ -262,6 +280,7 @@ public partial class BlueprintTest : Node
         GD.Print($"    ({name}: {CrownsOver(v)} crown(s) over it above PLACE's head room)");
         // Woken where it stands, as anything near it changing wakes it: hanging over the ground, it would fall now.
         float placedAt = v.Body.Position.Y;
+        GD.Print($"    ({name} as placed: {Feet(v)})");
         v.Controller?.Wake(v.Body);
         foreach (int x in _drive.Wait(30)) yield return x;
         for (int t = 0, still = 0; t < 300 && still < 10; t++)
@@ -271,6 +290,7 @@ public partial class BlueprintTest : Node
         }
         // PLACE fells the plants under it before setting it down on the ground's collision: it drops nowhere, loses nothing.
         float drop = placedAt - v.Body.Position.Y;
+        if (MathF.Abs(drop) > 0.05f) GD.Print($"    ({name} after it woke: {Feet(v)})");
         Check(drop < 0.3f && v.Structure.BlockCount == plan.BlockCount && plan.Blocks().All(b => v.Structure.Has(b.pos)) && v.Chairs.Any(),
             $"{name}: stands where PLACE set it down ({drop:F2} m lower), every block and its chair kept ({v.Structure.BlockCount} of {plan.BlockCount})");
 
