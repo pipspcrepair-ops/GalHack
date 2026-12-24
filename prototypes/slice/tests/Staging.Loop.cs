@@ -232,7 +232,7 @@ public sealed partial class Staging
         Vector3 pad = Play.FlatSpot(_game.Start, 20f, 2.0f, 0.3f);
         foreach (int x in Play.StandOff(pad, _game.Start, 5f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, pad)) yield return x;
-        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x != _game.Bunker?.Ruin);
+        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x.IsPlayers && x != _game.Bunker?.Ruin);
         if (v == null) yield break;
         v.SwitchMode(CoreMode.Flight);
         foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, _ => { })) yield return x;

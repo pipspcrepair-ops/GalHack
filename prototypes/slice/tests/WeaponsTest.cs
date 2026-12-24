@@ -37,6 +37,7 @@ public partial class WeaponsTest : Node
     Driver _drive;
     IEnumerator<int> _run;
     string _shots;
+    bool _alone; // (from when the world is up)
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public override void _Ready()
@@ -49,6 +50,7 @@ public partial class WeaponsTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_alone) Harness.Alone(_game.Zone); // (its turret is live: it turned on a Husk 439 m off, held still but there)
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -108,6 +110,7 @@ block 3 1 -4 rocketpod
         GD.Print($"-- {_game.World} --");
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        _alone = true;
         Catalogue cat = _game.Zone.Data.Catalogue;
 
         // ---- An old blueprint -------------------------------------------------------------------------------

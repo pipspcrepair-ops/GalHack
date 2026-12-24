@@ -86,14 +86,20 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// Its lockers' contents and faces in play, as it is set down and after every edit; what a locker taken down, destroyed or replaced held
-    /// (its structure's <see cref="Structure.Dropped"/>) is set down where it stood as its owner's, by the path any container's
-    /// overflow takes (<see cref="Lootables.Spill"/>): never deleted, never put in shared storage.
+    /// Its lockers' contents and faces in play, as it is set down and after every edit; what a locker or a container taken down, destroyed or
+    /// replaced held (its structure's <see cref="Structure.Dropped"/>) is set down where it stood: a locker's as its owner's
+    /// (<see cref="Lootables.Spill"/>), a container's in a bag of its own, under its structure's claim. Never deleted, never put in shared storage.
     /// </summary>
     void RefreshLockers(Node3D at)
     {
         foreach (var (anchor, record) in Structure.Dropped)
         {
+            if (record.Held is StoragePart or Bill)
+            {
+                if (new Bill(record.Held) is { IsEmpty: false } cargo)
+                    Zone.Loot.Kept(cargo, ToWorld(StructureBridge.CellCenter(Structure, anchor)), Structure.Claim, null, 0);
+                continue;
+            }
             var items = new Bill(record.Held);
             if (record.Held is LockerHold gone && gone.Storage.TryTake(items)) gone.Grid.Reconcile(); // emptied: a grid still open on it shows nothing to take twice
             SetDown(items, anchor, record.Owner);
@@ -101,10 +107,8 @@ public sealed partial class Vessel
         Structure.Dropped.Clear();
         var present = new HashSet<Int3>();
         _holds.Clear();
-        _containers.Clear();
         foreach (var (cell, b) in Structure.Devices())
         {
-            if (Structure.TypeOf(b).IsContainer) _containers.Add(cell);
             if (!Structure.TypeOf(b).HoldsOwn) continue;
             Hold(cell);
             _holds.Add(cell);
@@ -122,46 +126,27 @@ public sealed partial class Vessel
     /// <summary>Where its blocks that hold things of their own are anchored (its lockers and fridges), as of its last edit.</summary>
     readonly List<Int3> _holds = new();
 
-    /// <summary>Where its containers are anchored, broken ones too, as of its last edit.</summary>
-    readonly List<Int3> _containers = new();
-
-    /// <summary>Its stores with food in them now: its shared storage, and each locker and fridge by where it is anchored.</summary>
-    public IEnumerable<(SharedStorage Store, Int3 Anchor)> FoodStores()
+    /// <summary>What on it has food in it now, by where it is anchored: each of its containers, lockers and fridges.</summary>
+    public IEnumerable<(StoragePart Store, Int3 Anchor)> FoodStores()
     {
-        if (Storage.Spoils) yield return (Storage, default);
+        if (Storage.Spoils)
+            foreach (StoragePart p in Storage.Parts)
+                if (p.Spoils) yield return (p, new Int3(p.At.X, p.At.Y, p.At.Z));
         foreach (Int3 cell in _holds)
-            if (Hold(cell) is { Storage.Spoils: true } hold) yield return (hold.Storage, cell);
+            if (Hold(cell) is { Storage.Spoils: true } hold) yield return (hold.Storage.Parts[0], cell);
     }
 
     /// <summary>
-    /// The rate food in one of its stores (<see cref="FoodStores"/>) ages at now (F36), by the temperature where it stands: a locker's by
-    /// its own cell's; a fridge's by its cold while it works (whole, the structure powered) or by its place's, whichever is slower; its
-    /// shared storage's by its containers' (<see cref="StorageRate"/>). As it was for a locker no longer there.
+    /// The rate food in one of its stores (<see cref="FoodStores"/>) ages at now (F36), by the temperature where it stands: a container's
+    /// or a locker's by its own cells'; a fridge's by its cold while it works (whole, the structure powered) or by its place's, whichever is
+    /// slower. As it was for one no longer there.
     /// </summary>
-    public double FoodRate(SharedStorage store, Int3 anchor)
+    public double FoodRate(StoragePart store, Int3 anchor)
     {
-        if (store == Storage) return StorageRate();
         if (!Structure.TryGet(anchor, out Block b)) return store.Rate;
         BlockType type = Structure.TypeOf(b);
         double there = RateAt(anchor, b);
         return type.Cold > 0 && !b.Broken && Powered ? Math.Min(type.Cold, there) : there;
-    }
-
-    /// <summary>
-    /// The rate its shared storage's food ages at: the mean of its working containers', each by its room, as a stack lies in all of them
-    /// alike, by the room each has; its core's with none. (One stock for them all until each holds its own, root-fix T3.3c.)
-    /// </summary>
-    double StorageRate()
-    {
-        double sum = 0, su = 0;
-        foreach (Int3 cell in _containers)
-        {
-            if (!Structure.TryGet(cell, out Block b) || b.Broken) continue;
-            double room = Structure.TypeOf(b).Storage;
-            sum += room * RateAt(cell, b);
-            su += room;
-        }
-        return su > 0 ? sum / su : RateAt(Structure.Core ?? default, Structure.Core is Int3 core && Structure.TryGet(core, out Block c) ? c : default);
     }
 
     /// <summary>The sealed room a block of it stands in, or null: its own cells', or, for one solid to air (a container), the one a face of it is in.</summary>

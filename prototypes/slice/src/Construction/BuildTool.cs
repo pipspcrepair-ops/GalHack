@@ -955,13 +955,12 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>A block goes in: its storage, its ground, its shapes, a sound.</summary>
+    /// <summary>A block goes in: its ground, its shapes and its storage (<see cref="Vessel.ApplyEdits"/>), a sound.</summary>
     void Set(Vessel v, Int3 cell, Block block)
     {
         Structure s = v.Structure;
         Building.Place(s, cell, block, Claim.Sleepers);
         MadeYours(s, cell, block);
-        _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         Changed(v);
@@ -1011,12 +1010,10 @@ public sealed partial class BuildTool
         v.Hits.Worked.Remove(cell);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
-        GiveBack(back, v, at);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
+        Containers.Fit(s, v.Storage); // (what comes back goes in a container that still stands; what this one held is set down where it stood)
+        GiveBack(back, v, at);
         TakeDecos(v, at);
-        // A container gone shrinks storage: what no longer fits is set down, never lost.
-        Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
-        if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);
         Changed(v);
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
@@ -1100,6 +1097,9 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
+        // One held by its sides as well (a lamp set into a ceiling) turns its light to whoever places it, whichever side of the gap they aim at.
+        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
+        if (look.AttachFaces != mask && TargetVessel != null) wanted = (Dir)((int)OpenSide() ^ 1);
         bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
         if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
@@ -1112,6 +1112,17 @@ public sealed partial class BuildTool
             int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }
         }
+        return best;
+    }
+
+    /// <summary>The open side of the cell aimed into that faces whoever builds the most; with none open, the way back to the block aimed at from it.</summary>
+    Dir OpenSide()
+    {
+        System.Numerics.Vector3 to = TargetVessel.Body.ToLocal(_survivor.WorldEye().ToNumerics()) / TargetVessel.Structure.Grid.CellSize - PlaceCell.ToVector3();
+        Dir best = Dirs.Closest((PlaceCell - TargetCell).ToVector3());
+        float most = float.NegativeInfinity;
+        foreach (Dir d in Dirs.All)
+            if (!TargetVessel.Structure.Has(PlaceCell + d.Vec()) && System.Numerics.Vector3.Dot(to, d.Normal()) is var faces && faces > most) (best, most) = (d, faces);
         return best;
     }
 

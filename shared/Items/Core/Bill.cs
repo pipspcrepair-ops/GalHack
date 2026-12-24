@@ -78,8 +78,8 @@ public sealed class Bill : IEnumerable<KeyValuePair<string, int>>, IEquatable<Bi
 
     /// <summary>
     /// What is left of this bill's mean ages once <paramref name="part"/>, at its own ages, is taken out of them: the ages of
-    /// <c>Minus(part)</c> when this bill was that rest and the part added together (a structure's record holds its shared storage and its
-    /// lockers as one bill; the lockers come back holding their own).
+    /// <c>Minus(part)</c> when this bill was that rest and the part added together (a structure's record from before its containers held
+    /// their own has everything in it as one bill, and its lockers' own once more on their blocks).
     /// </summary>
     public Bill Without(Bill part)
     {

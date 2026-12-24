@@ -140,7 +140,7 @@ public partial class DecoGoesTest : FocusScene
 
         var before = _game.Zone.Vessels.ToList();
         foreach (int x in Shoot(v, neck)) yield return x;
-        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o)) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
+        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o) && o.IsWreck) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
         foreach (int x in _drive.Wait(240)) yield return x;
         var now = piece.Decos.Select(Of).ToList();
         int moved = piece.Decos.Count(d => was.IndexOf(Of(d)) is var i && (i < 0 || !d.Node.IsInsideTree() || !d.Node.Transform.IsEqualApprox(places[i])));
@@ -195,7 +195,7 @@ public partial class DecoGoesTest : FocusScene
         var before = _game.Zone.Vessels.ToList();
         float strength = f.Strength;
         foreach (int x in Shoot(v, cut)) yield return x;
-        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o)) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
+        Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o) && o.IsWreck) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
         foreach (int x in _drive.Wait(240)) yield return x;
         int fields = piece.Structure.Fields.Count, left = v.Structure.Fields.Count;
         string Told() => $"the section has {fields} fields and {Corners(piece)} corners, what stays {left} and {Corners(v)}";

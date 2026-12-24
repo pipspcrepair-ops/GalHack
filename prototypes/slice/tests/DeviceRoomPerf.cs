@@ -188,6 +188,7 @@ public partial class DeviceRoomPerf : Node
                 for (int z = -5; z <= -4; z++)
                     s.Set(new Int3(x, y, z), plate);
         s.SetCore(new Int3(0, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        if (kind == "constructor") TestRows.Contain(s, "container-t3");
         s.DirtyChunks.Clear();
         Vector3 ground = play.FlatSpot(_game.Start, 40f, span: 34f);
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
@@ -196,7 +197,6 @@ public partial class DeviceRoomPerf : Node
         if (kind == "constructor")
         {
             // STAGING: an order each, long enough to outlast the frames, and what it takes.
-            v.Storage.CapacitySu = 1e6;
             v.Storage.Add("iron-bar", 20000);
             v.Storage.Add("graphite", 20000);
             foreach (Constructor c in v.Machines.Values) c.Order("iron-plate", 2000);

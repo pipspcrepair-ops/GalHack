@@ -53,12 +53,12 @@ public partial class InventoryHandsTest : FocusScene
         yield return 0;
     }
 
-    /// <summary>One of the world's walking animals set down 5 m ahead, held still, shot with the tool until it falls: its body, or null (a failed check says why).</summary>
+    /// <summary>One of the world's walking animals (a head of stock where it has none) set down 5 m ahead, held still, shot with the tool until it falls: its body, or null (a failed check says why).</summary>
     IEnumerable<int> Kill(Action<Lootable> body)
     {
         WildlifePatch w = _game.Zone.Wildlife;
         var walkers = w.Fauna.Species.Where(s => !s.Flies && !s.Mechanical && s.Figure == null && s.Plan is BodyPlan.Walker or BodyPlan.Hopper && s.Drops.Meat > 0).ToList();
-        if (walkers.Count == 0) { new Wanted("walking animal with meat in the world's fauna").Lacked(World.ToString()); yield break; }
+        if (walkers.Count == 0) walkers.Add(w.Life.Domestic(DomesticKind.Stock)); // (nothing of its own on a lifeless world: a settlement's stock, which any world may have)
         Species prey = Pick(walkers);
         foreach (int x in WildlifeHere(_game)) yield return x;
         Creature c = SpawnNear(w, prey, _game.Survivor.WorldFeet, 5f);

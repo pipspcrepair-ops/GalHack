@@ -80,6 +80,19 @@ public sealed class Harness
     }
 
     /// <summary>
+    /// STAGING: every creature of the world is taken away, but those born to the marks kept: a live turret shoots at any hostile in its
+    /// reach, half a kilometre for some, and held still is not gone. Called each tick, as the land goes on filling where a sleeper goes.
+    /// </summary>
+    public static void Alone(SurfaceZone world, ICollection<ulong> keep = null)
+    {
+        for (int i = 0; i < world.Wildlife.SimCount; i++)
+        {
+            Wildlife.WildSim sim = world.Wildlife.SimAt(i, out _);
+            foreach (Wildlife.Creature c in sim.Creatures.ToList()) if (!c.Removed && (keep == null || !keep.Contains(c.Born))) sim.Remove(c);
+        }
+    }
+
+    /// <summary>
     /// God mode for a test's sleepers (U1; owner, 21 Dec): they take no harm and need nothing (<see cref="SurvivalVitals.Model.Vitals.Spared"/>),
     /// for a scene whose subject is not the body (mining, building, travel, vehicles); what it spares is kept for the scene to tell. Set
     /// in a scene's set-up only, and printed with why; a game being played refuses it. Survival scenes never turn it on: the body

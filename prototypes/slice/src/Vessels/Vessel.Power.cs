@@ -120,7 +120,7 @@ public sealed partial class Vessel
         PowerState.Turning => Flying ? Flight.Turning : 0,
         PowerState.Hovering => Flying ? Flight.Hovering : 0,
         PowerState.Lit => b.Off ? 0 : 1,
-        PowerState.Working => Machines.TryGetValue(cell, out Constructor c) && c.Current != null ? 1 : 0,
+        PowerState.Working => Machines.TryGetValue(cell, out Constructor c) && c.Works ? 1 : 0,
         PowerState.Seated => SeatTaken(cell) ? 1 : 0,
         PowerState.On or PowerState.Airing => 1,
         PowerState.Firing => Bar.Firing(cell) ? 1 : 0,
@@ -166,7 +166,7 @@ public sealed partial class Vessel
     /// <summary>A device at work now: powered, whole, switched on; and a fabricator only while it makes something.</summary>
     public bool Works(Int3 cell, in Block b) => Powered && !b.Broken && !b.Off && Structure.TypeOf(b).Function switch
     {
-        "constructor" => SystemOn(StructureBar.Fabricators) && Machines.TryGetValue(cell, out Constructor c) && c.Current != null,
+        "constructor" => SystemOn(StructureBar.Fabricators) && Machines.TryGetValue(cell, out Constructor c) && c.Works,
         "life-support" => SystemOn(StructureBar.LifeSupport),
         "shield" => SystemOn(StructureBar.Shields),
         _ => true,

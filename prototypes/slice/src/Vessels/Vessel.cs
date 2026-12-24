@@ -284,7 +284,7 @@ public sealed partial class Vessel
             Spec = new StructureVessel(structure, zone.Data.Handling);
             Flight = new HandlingFlight(Spec, zone.Data.Handling);
         }
-        Storage = new SharedStorage(zone.Data.Items, structure.Name, BuildingBridge.StorageCapacity(structure)) { Clock = zone.Game?.ClockNow };
+        Storage = Containers.StoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
@@ -301,17 +301,17 @@ public sealed partial class Vessel
         {
             if (def.Kind != MachineKind.Constructor) continue;
             present.Add(cell);
-            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules);
+            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules) { SetDown = left => SetDownAt(cell, left) };
         }
         foreach (Int3 gone in Machines.Keys.Where(c => !present.Contains(c)).ToList())
         {
-            // A machine taken down: its run in progress and tray go back to storage (nothing lost).
-            Constructor c = Machines[gone];
-            foreach (Job j in c.Orders.ToList()) c.Cancel(j);
-            Storage.AddAll(c.Tray);
+            Machines[gone].Clear(); // what its run held goes back to storage (nothing lost)
             Machines.Remove(gone);
         }
     }
+
+    /// <summary>Things of its own no container of it has room for, set down in a bag at a cell of it, under its claim.</summary>
+    internal void SetDownAt(Int3 cell, Bill left) => Zone.Loot.Spill(left, ToWorld(StructureBridge.CellCenter(Structure, cell)), Structure.Claim, null);
 
     bool _hasForecast;
     int _forecastVersion = -1;
@@ -599,6 +599,7 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
+        Containers.Fit(Structure, Storage);
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
@@ -940,9 +941,11 @@ public sealed partial class Vessel
         return new Region(min, max);
     }
 
-    /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks.</summary>
+    /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
     public Vessel Sever(Structure piece)
     {
+        Containers.Fit(Structure, Storage);
+        piece.CargoSu = Containers.UsedSu(piece);
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);
         Body wreckBody = Zone.Physics.Sever(Body, remaining.Mass, remaining.CenterOfMass, new BodySpec

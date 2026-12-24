@@ -32,8 +32,8 @@ public partial class Hands : Node3D
     public float PeakBuzz { get; private set; }
     float _kick, _bob, _strength = 1f, _camKick, _shake, _shakeTime;
 
-    /// <summary>Where the barrel's tip is now, in the world, or null when the hands aren't showing: flashes and bolts begin here, riding the hand and its recoil.</summary>
-    public Vector3? BarrelTip => Visible && _shown?.Tip != null ? _shown.Tip.GlobalPosition : null;
+    /// <summary>Where the barrel's tip is now, in the world, or null when the hands aren't showing: flashes and bolts begin here, riding the hand and its recoil (of a hand lowered to reload, where it comes back up to: a shell cut short fires at once).</summary>
+    public Vector3? BarrelTip => Visible && _shown?.Tip != null ? _shown.Tip.GlobalPosition + _rig.GetParentNode3D().GlobalBasis * (Vector3.Up * Lowered) : null;
 
     /// <summary>The model in the glove now (tests compare it with the item's icon model), or null when the hands aren't showing.</summary>
     public ItemModel Shown => Visible ? _shown : null;
@@ -206,14 +206,17 @@ public partial class Hands : Node3D
             _tint = tint;
             foreach (ShaderMaterial lens in _shown.Lenses) lens.SetShaderParameter("tint", tint);
         }
-        // A gun in hand: its charge rings light by stage and a reload dips it out of line.
-        if (hand == HandKind.Weapon) Slice.Arms.GunModel.Animate(_shown.Root, g.Local.Guns.InHand, dt);
+        // A gun in hand: its charge rings light by stage, and a reload lowers it with the hand, out of view.
+        GalHack.Arms.Gun gun = hand == HandKind.Weapon ? g.Local.Guns.InHand : null;
+        if (hand == HandKind.Weapon) Slice.Arms.GunModel.Animate(_shown.Root, gun);
+        Lower(gun, now, dt);
         float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.Velocity.X, g.Survivor.Body.Velocity.Z).Length() : 0f;
         _bob += dt * speed * 1.6f;
         float sway = MathF.Min(speed, 6f) / 6f;
         // A snappy kick: back and up at once, then easing home over about 0.15 s.
         float k = _kick * _kick * _strength;
         _rig.Position = new Vector3(0.05f + MathF.Sin(_bob) * 0.008f * sway, -0.03f + MathF.Abs(MathF.Cos(_bob)) * 0.01f * sway + k * 0.012f, k * 0.06f);
+        _rig.Position += Vector3.Down * Lowered;
         _rig.RotationDegrees = new Vector3(k * 7f, 0f, 0f);
         // The Sleeper tool's shake: a tight vibration on three axes at once, dying away.
         if (Buzz > 0f && buzz != null)
@@ -222,6 +225,63 @@ public partial class Hands : Node3D
             _rig.Position += new Vector3(MathF.Sin(w), MathF.Sin(w * 1.37f + 1f), 0.5f * MathF.Sin(w * 0.83f + 2f)) * a;
         }
     }
+
+    /// <summary>How far hand and gun are lowered now, m (0 up in view), for a reload (owner, 24 Dec: "the hand and gun should be lowered off screen for the reload").</summary>
+    public float Lowered { get; private set; }
+
+    /// <summary>The hand's way down and its way back up, s, at most, and the share of a short reload each of them may take; and up again when a shot or a swap cuts the reload short.</summary>
+    const float LowerSeconds = 0.25f, LowerShare = 0.4f, RaiseSeconds = 0.08f;
+
+    float _low, _drop, _dropFov;
+    ItemModel _dropOf;
+
+    /// <summary>
+    /// The hand goes down as a reload starts and comes back up so that it is in place as the gun can fire: both inside the
+    /// gun's own reload time. A gun loaded round by round stays down until its last. The next thing taken in hand is up at once.
+    /// </summary>
+    void Lower(GalHack.Arms.Gun gun, ItemModel now, float dt)
+    {
+        if (now != _dropOf) _low = 0f;
+        if (gun is { Reloading: true })
+        {
+            float way = MathF.Min(LowerSeconds, gun.Def.Reload * LowerShare);
+            _low = gun.LastLoad && gun.ReloadLeft <= way ? MathF.Min(_low, gun.ReloadLeft / way) : MathF.Min(1f, _low + dt / way);
+        }
+        else _low = MathF.Max(0f, _low - dt / RaiseSeconds);
+        float fov = Game.Camera.Fov;
+        if (now != _dropOf || fov != _dropFov)
+        {
+            _drop = DropOf(now, fov);
+            (_dropOf, _dropFov) = (now, fov);
+        }
+        Lowered = _drop * _low * _low * (3f - 2f * _low);
+    }
+
+    /// <summary>
+    /// How far down the hand goes for nothing of it or of what it holds to be left in the view, m: a point leaves the picture's
+    /// lower edge as far down as its distance ahead times the edge's slope, so a long barrel goes further than the glove.
+    /// </summary>
+    float DropOf(ItemModel held, float fov)
+    {
+        float slope = MathF.Tan(Mathf.DegToRad(fov) * 0.5f), drop = 0f;
+        Transform3D view = Game.Camera.GlobalTransform.AffineInverse() * _rig.GetParentNode3D().GlobalTransform * new Transform3D(Basis.FromScale(_rig.Scale), new Vector3(0.05f, -0.03f, 0f));
+        Transform3D rig = _rig.GlobalTransform.AffineInverse();
+        foreach (Node n in Walk(_rig))
+        {
+            if (n is not MeshInstance3D { Mesh: not null } m || !m.IsVisibleInTree() || n != held.Root && !held.Root.IsAncestorOf(n) && n.GetParent() != _rig) continue;
+            Aabb box = m.Mesh.GetAabb();
+            Transform3D at = view * rig * m.GlobalTransform;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 p = at * box.GetEndpoint(i);
+                drop = MathF.Max(drop, p.Y + MathF.Max(0f, -p.Z) * slope);
+            }
+        }
+        return drop + LowerSpare;
+    }
+
+    /// <summary>What the walk's sway and a kick still dying away may lift the lowered hand by, m.</summary>
+    const float LowerSpare = 0.05f;
 
     /// <summary>
     /// Tilts the camera a hair after the game has set it for the frame (the game sets it afresh every

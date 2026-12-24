@@ -408,7 +408,7 @@ public partial class Game : Node3D
         Local.Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n);
         Slice.Items.ItemViews.Reset();
         _ = Slice.Ui.ItemIcons.Shared; // (loading since Begin: in by now, and before play whatever)
-        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
+        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules) { SetDown = left => SetDown(left, Local.Body.WorldFeet) };
         Builder = new BuildTool(Local, this);
         Builder.Said += Say;
         Builder.Spilled += SetDown;

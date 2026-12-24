@@ -80,7 +80,7 @@ public sealed class ConstructorSection : IMenuSection
         }
         Progress p = _game.Progress;
         g.Text($"{c.Def.Tag}  ×{c.Def.Speed:0.##}{(_game.CraftTimeScale != 1 ? $"  TEST ×{_game.CraftTimeScale:0}" : "")}", o + new Vector2(0, 30), C.Dim, 13, UiTheme.Mono);
-        g.TextIn(c.Status, new Rect2(o.X + 200, o.Y + 28, area.Size.X - 200, 20), c.Current != null ? C.Good : C.Accent2, 14, HorizontalAlignment.Right, UiTheme.Mono);
+        g.TextIn(c.Status, new Rect2(o.X + 200, o.Y + 28, area.Size.X - 200, 20), c.Works ? C.Good : C.Accent2, 14, HorizontalAlignment.Right, UiTheme.Mono);
 
         // ---- What it can make: a dense list, one line a recipe ------------------------------------
         ItemView view = FilterBar.Build(g, $"recipes:{_key}", new Rect2(o.X, o.Y + 54, area.Size.X, FilterBar.Height), readOnly: _key == "screen");

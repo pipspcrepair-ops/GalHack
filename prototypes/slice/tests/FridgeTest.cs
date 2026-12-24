@@ -368,6 +368,7 @@ public partial class FridgeTest : FocusScene
         SharedStorage warmRoom = Of(warm, "locker"), coldRoom = Of(cold, "locker"), warmFridge = Of(warm, Fridges[0].Id), coldFridge = Of(cold, Fridges[0].Id);
         SharedStorage[] stores = { warmRoom, coldRoom, warmFridge, coldFridge, warm.Storage };
         foreach (SharedStorage s in stores) { Empty(s); s.Add(Meat, Ten); }
+        foreach (StoragePart p in warm.Storage.Parts.Skip(1)) warm.Storage.AddAll(Bill.Of((Meat, Ten)), p); // (as much in each of its containers)
         Lootable bag = _game.Zone.Loot.Spill(Bill.Of((Meat, Ten)), ground, Claim.Sleepers, A);
         // With --shots= the four are opened (E) where they lie and pictured, fresh and then aged.
         IEnumerable<int> Side(string when)
@@ -512,7 +513,7 @@ public partial class FridgeTest : FocusScene
         locker.Add(Meat, Ten);
         double put = _game.Clock;
         foreach (int x in Pass(3, 1, _ => Charge())) yield return x;
-        double rate = locker.Rate, played = locker.SpentOf(Meat), playedFor = (_game.Clock - put) / shelf;
+        double rate = locker.Parts[0].Rate, played = locker.SpentOf(Meat), playedFor = (_game.Clock - put) / shelf;
         second.Connected = false;
         for (int i = 0; i < 120 && !Driver.Parked(orbit); i++) yield return 0;
         bool parked = Driver.Parked(orbit);
@@ -577,7 +578,7 @@ public partial class FridgeTest : FocusScene
         try { took = taken.TryTake(bill); }
         catch (InvalidOperationException e) { threw = e.Message; }
         warm.Add(Meat, 1, 0.999);
-        (warm.Rate, frozen.Rate) = (1, 0);
+        (warm.Parts[0].Rate, frozen.Parts[0].Rate) = (1, 0);
         now += 1;
         Check(took && threw == null && told is > 0.999 and < 1 && bill.SpentOf(Meat) < 1 && warm.Count(Meat) == 0 && warm.Count(Into) == 4 && frozen.Count(Meat) == 3,
             $"food put in a store a moment from spoiling doesn't spoil before how cold it is there is found: told {told:F4} spent, 3 taken whole {took}{(threw != null ? $" ({threw})" : "")}; found warm, {warm.Count(Into)} biomass of 4 meat; found frozen, {frozen.Count(Meat)} meat of 3");
@@ -605,7 +606,7 @@ public partial class FridgeTest : FocusScene
             shown.Add($"made {age:F3} through shows {f}");
             if (_shots != null) foreach (int x in Pictured($"fresh-{want:000}.png")) yield return x;
         }
-        pack.Rate = 1; // (at room temperature, whatever the world outside)
+        pack.Parts[0].Rate = 1; // (at room temperature, whatever the world outside)
         pack.Age(meat.ShelfSeconds * 0.01);
         A.Pack.Grid.Reconcile();
         int left = Slots.Freshness(_game.Zone.Data.Items.Item(Into), pack);

@@ -67,7 +67,8 @@ public sealed partial class Staging
         Vessel b0 = _game.Zone.Vessels.FirstOrDefault(v => v.IsBase && v != _game.Bunker?.Ruin);
         if (b0 == null) yield break;
         _game.FixedCamera = null;
-        b0.Storage.CapacitySu = 2_000_000; // STAGING: a very big base
+        for (int i = 0; i < 2; i++) TestRows.Contain(b0.Structure, "container-t4"); // STAGING: a very big base
+        b0.ApplyEdits();
         var rng = new Random(7);
         foreach (ItemDef i in _game.Zone.Data.Items.Items) b0.Storage.Add(i.Id, 1 + rng.Next(i.StackSize * 3));
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;

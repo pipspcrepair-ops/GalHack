@@ -83,7 +83,7 @@ public sealed class ItemDef
     public int FuelUnits { get; init; }
     /// <summary>
     /// Food that spoils (data: <c>spoils</c>, F36): s of play it keeps at room temperature, longer in the cold and for as long as it is
-    /// frozen (<see cref="SharedStorage.Rate"/>), 0 for one that never spoils; a stack that has spent it turns into <see cref="SpoilsInto"/>.
+    /// frozen (<see cref="StoragePart.Rate"/>), 0 for one that never spoils; a stack that has spent it turns into <see cref="SpoilsInto"/>.
     /// </summary>
     public double ShelfSeconds { get; init; }
     /// <summary>What a stack of it turns into when its shelf life is spent, unit for unit (data: <c>spoils.into</c>).</summary>
