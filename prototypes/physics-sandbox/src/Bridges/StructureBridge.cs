@@ -137,10 +137,10 @@ public static class StructureBridge
                 if (!s.IsSolid(b))
                 {
                     if (!fittings || t.IsArmor || t.Parts == null) continue;
-                    foreach (Part part in t.Parts)
+                    if (b.IsFiller) continue;
+                    foreach (SolidBox x in Solids.Of(t, b)) // as the block stands (a cryopod's lid, a mode's piece)
                     {
-                        if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
-                        N.Vector3 a = rot.Apply(part.Min), z = rot.Apply(part.Max);
+                        N.Vector3 a = rot.Apply(x.Min), z = rot.Apply(x.Max);
                         N.Vector3 min = N.Vector3.Min(a, z), max = N.Vector3.Max(a, z);
                         result.Boxes.Add(new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell));
                     }
@@ -172,10 +172,9 @@ public static class StructureBridge
                 {
                     // A block spanning several cells: its parts, stretched over all of them, from the anchor only.
                     if (b.IsFiller) continue;
-                    foreach (Part part in t.Parts)
+                    foreach (SolidBox x in Solids.Of(t, b)) // as the block stands (a cryopod's lid, a mode's piece)
                     {
-                        if (!part.Shows(b)) continue; // as the block stands (a door's leaf, a cryopod's lid, a mode's piece)
-                        N.Vector3 a = rot.Apply(Footprint.PartPoint(t, part.Min)), z = rot.Apply(Footprint.PartPoint(t, part.Max));
+                        N.Vector3 a = rot.Apply(x.Min), z = rot.Apply(x.Max);
                         N.Vector3 min = N.Vector3.Min(a, z), max = N.Vector3.Max(a, z);
                         result.Boxes.Add(new BoxCollider((p.ToVector3() + (min + max) * 0.5f) * cell, (max - min) * cell));
                     }
