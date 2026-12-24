@@ -502,7 +502,8 @@ public partial class OrbitTest : Node
         // In cells, the middle of the body: past the door's inner face, and not out by the far side.
         Vector3 inside = _wreck.Body.ToLocal((_game.Survivor.WorldFeet + HalfUp).ToNumerics()).ToGodot() / ship.Grid.CellSize;
         var (min, max) = ship.Bounds();
-        Check((_door.X - inside.X) * sx > 0.5f && inside.X > min.X && inside.X < max.X && _game.Survivor.Binding.Floating && _game.Surface.Physics != null,
+        bool within = (_door.X - inside.X) * sx > 0.5f && inside.X > min.X && inside.X < max.X;
+        Check(within && _game.Survivor.Binding.Floating && _game.Surface.Physics != null,
             $"in through the door and floating: no core, no gravity in a dead hull (at cell {inside}, hull x {min.X}..{max.X}, door {_door}, floating {_game.Survivor.Binding.Floating}, in space {_game.Surface.Physics != null})");
         foreach (int x in _drive.Tap(Key.L)) yield return x;
         Check(_game.Torch.Visible, "dark in there: the head torch on");
@@ -607,7 +608,7 @@ public partial class OrbitTest : Node
         foreach (int x in _pilot.FloatTo(() => Door - Outward * 2f + HalfUp, 0.25f, 25f)) yield return x;
         foreach (int x in _pilot.FloatTo(() => Door + Outward * 3f + HalfUp, 0.7f, 25f)) yield return x;
         foreach (int x in _pilot.Stop()) yield return x;
-        Check(_game.Survivor.WorldEye() is var eyes && eyes.DistanceTo(Door) < 5f && (eyes - Door).Dot(Outward) > 1f, "back out through its door");
+        Check(_game.Survivor.WorldEye() is var eyes && eyes.DistanceTo(Door) < 5f && (eyes - Door).Dot(Outward) > 1f, $"back out through its door{(within ? "" : " (never in by it)")}");
         int coreSlot = _game.Pack.Grid.Slots.FindIndex(sl => sl.Item == "core");
         ItemGrid.Move(_game.Pack.Grid, coreSlot, _game.Pack.Grid, 4);
         foreach (int x in _drive.Tap(Key.Key5)) yield return x;
