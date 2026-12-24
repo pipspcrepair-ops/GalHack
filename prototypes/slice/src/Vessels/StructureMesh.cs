@@ -88,15 +88,22 @@ public partial class StructureMesh : Node3D
         }
         Fx.Setup(structure);
         _opaque = BlockMaterials.OwnOpaque();
-        Lit(new Slice.Surface.StructureSky().Flood(new CellMap(structure)));
-        _flood = null;
+        _lampOwn = Slice.Surface.LampSight.NumberFor(this);
+        _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
+        (_flood, _unlit) = (null, false);
         (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
         _edited.Clear();
         _editedOnes.Remove(this);
         foreach (Lamp l in _lamps.Concat(_spots)) l.Node?.QueueFree(); // (the last structure's, if this drew another)
         _lamps.Clear();
+        _out.Clear();
         _spots.Clear();
-        _lampsVersion = -1;
+        ListLamps();
+        // The daylight in it is there from its first frame; which cells each lamp is seen from follows from the worker, and its lamps wait for that.
+        var cells = new CellMap(structure);
+        _sky = new Slice.Surface.StructureSky().Flood(cells);
+        _sky.Light(_opaque);
+        if (_lamps.Count + _out.Count > 0) Flood(cells);
         if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
         else _waiting.UnionWith(structure.Chunks.Keys);
         UpdateLights();
@@ -120,6 +127,8 @@ public partial class StructureMesh : Node3D
             _flood = null; // (first: one that threw must not stand in the way of the next)
             if (_unlit = done.IsFaulted) Fault?.Invoke("the daylight in its rooms", done.Exception); // (lit as it was till it next changes)
             else if (Lit(done.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
+            if (_unlit) Number();
+            UpdateLights(); // (a lamp just set down has waited for this)
         }
         if (Structure != null && Structure.Headings != _litHeadings) Relight(); // a door moves: its light with it
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
@@ -140,7 +149,12 @@ public partial class StructureMesh : Node3D
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
     }
 
-    bool Lit(Slice.Surface.StructureSky sky) => (_sky = sky).Light(_opaque);
+    bool Lit(Slice.Surface.StructureSky sky)
+    {
+        bool changed = (_sky = sky).Light(_opaque);
+        Number();
+        return changed;
+    }
 
     static ulong _drawFrame;
     static double _drawSpent;
@@ -198,9 +212,16 @@ public partial class StructureMesh : Node3D
         _sinceLit = 0;
         if (_flood != null || _turned < 1f || Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings) return;
         (_litVersion, _litHeadings) = (Structure.Version, Structure.Headings);
+        if (_lampsVersion != Structure.Version) ListLamps();
+        Flood(new CellMap(Structure));
+    }
+
+    /// <summary>Its light, its lamps' with it, on a worker.</summary>
+    void Flood(CellMap cells)
+    {
         Slice.Surface.StructureSky lit = _sky;
-        var cells = new CellMap(Structure);
-        _flood = Task.Run(() => lit.Flood(cells));
+        List<Slice.Surface.LampAt> lamps = LampsAt();
+        _flood = Task.Run(() => lit.Flood(cells, lamps));
     }
 
     /// <summary>The chunks edited since a frame was last drawn, and the structures they are of: drawn together before the next is (<see cref="DrawEdited"/>).</summary>

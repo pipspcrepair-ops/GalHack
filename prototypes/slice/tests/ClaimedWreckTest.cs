@@ -73,28 +73,32 @@ public partial class ClaimedWreckTest : FocusScene
         if (Arg("part") == "ours") Overfill();
         GetTree().PhysicsFrame += Watch;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
-        List<Vessel> Wrecks() => _game.Orbit.Wrecks.Where(w => w.Structure.Count > 30).OrderBy(w => w.Id).ToList();
+        // (Where the wrecks are cut, one with a shut door is left out: it is let be but for that door.)
+        bool doors = part is null or "orbit";
+        Vessel Doored() => _game.Orbit.Wrecks.Where(w => ShutDoor(w) != null).OrderBy(w => w.Structure.Count).ThenBy(w => w.Id).FirstOrDefault();
+        List<Vessel> Wrecks() => _game.Orbit.Wrecks.Where(w => w.Structure.Count > 30 && !(doors && w == Doored())).OrderBy(w => w.Id).ToList();
         PlanetSurface.Skies.Orbiter round = null;
         PoiSite hulk = part is null or "ground" ? _game.Surface.Planet.Pois.FirstOrDefault(p => p.Layout != null && PoiGenerator.Gen.CapitalHull.Of(p.Layout) != null) : null;
         GD.Print($"  at {Flight.Stars.Galaxy.Name(star)}: {_game.Orbit.Name} holds {_game.Orbit.Wrecks.Count()} wrecks");
         // Four, for one of them to be let be beside the three that are changed; where no orbit here has as many, the one with the most.
         int want = part is null or "orbit" ? 4 : part == "touch" ? 3 : 2, most = Wrecks().Count;
         PlanetSurface.Skies.Orbiter best = null;
-        for (int i = 0; (Wrecks().Count < want || part == "ours" && round == null) && i < Flight.SystemHere.Bodies.Count; i++)
+        for (int i = 0; (Wrecks().Count < want || doors && Doored() == null || part == "ours" && round == null) && i < Flight.SystemHere.Bodies.Count; i++)
         {
             if (Flight.SystemHere.Bodies[i].Spec is not { HighGravity: false }) continue; // (the test's ship is loaded for flights, not to climb off a heavy world)
             round = Flight.SystemHere.Bodies[i];
             foreach (int x in _drive.Harness.Arrive(round)) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
             GD.Print($"  round {round.Name}: {_game.Orbit.Name} holds {_game.Orbit.Wrecks.Count()} wrecks");
-            if (Wrecks().Count > most) (most, best) = (Wrecks().Count, round);
+            if (Wrecks().Count > most && (!doors || Doored() != null)) (most, best) = (Wrecks().Count, round);
         }
-        if (Wrecks().Count < want && best != null && best != round)
+        if ((Wrecks().Count < want || doors && Doored() == null) && best != null && best != round)
         {
             round = best;
             foreach (int x in _drive.Harness.Arrive(round)) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         }
+        Vessel forced = doors ? Doored() : null; // (chosen once, before any is cut)
         var found = Wrecks();
         if (found.Count < Math.Min(want, 3)) throw new InvalidOperationException($"SET-UP MISS: no orbit round {Flight.Stars.Galaxy.Name(star)} holds {Math.Min(want, 3)} wrecks worth cutting");
         if (Arg("part") == "ours")
@@ -122,12 +126,20 @@ public partial class ClaimedWreckTest : FocusScene
                 if (pieces > 1) emptied.PaintDeco(emptied.Decos[0], Dir.PosY, Paint.Solid(0xd8452e));
                 GD.Print($"  (set-up: {emptied.Name} emptied of {held - emptied.Cargo().Total} of {held} items, a piece of its {pieces} taken off and one painted)");
             }
-            foreach (int x in _drive.Wait(60)) yield return x;
+            // And one let be but for a door of it, forced by hand (E's own way).
+            if (forced == null) throw new InvalidOperationException($"SET-UP MISS: no wreck round {_game.Orbit.Name} has a shut door");
+            if (!forced.AsPlanned(forced.Cargo())) throw new InvalidOperationException($"SET-UP MISS: {forced.Name}, let be for its door, isn't as its plan made it ({forced.SincePlanned()})");
+            Int3 door = ShutDoor(forced).Value;
+            _forced = (forced.Id, door);
+            if (!forced.Zone.Doors.Use(forced, door) || !BlockDoors.IsOpen(forced, door)) throw new InvalidOperationException($"SET-UP MISS: the door of {forced.Name} at {door} didn't open");
+            foreach (int x in _drive.Wait(120)) yield return x;
+            Check(!forced.AsPlanned(forced.Cargo()), $"a wreck's door forced open is a change to it ({forced.Name}, the door at {door}: {forced.SincePlanned()})");
             foreach (var (v, name) in new[] { (mine, "claimed"), (cut, "cut") }) foreach (int x in Shoot(v, $"{name}-1-left")) yield return x;
             left.Add((Of(mine), "the wreck claimed and changed", true));
             left.Add((Of(cut), "the wreck cut and not claimed", true));
             if (emptied != null) left.Add((Of(emptied), "the wreck emptied and undressed", true));
-            foreach (Vessel v in _game.Orbit.Wrecks.Where(v => v != cut && v != emptied)) {
+            left.Add((Of(forced), "the wreck whose door was forced", true));
+            foreach (Vessel v in _game.Orbit.Wrecks.Where(v => v != cut && v != emptied && v != forced)) {
                 left.Add((Of(v), $"{v.Name}, let be", false));
                 GD.Print($"  ({v.Name}, let be, since its plan made it: {v.SincePlanned()})");
             }
@@ -188,6 +200,7 @@ public partial class ClaimedWreckTest : FocusScene
         if (hulk != null) foreach (int x in HulkAgain()) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a few pieces a tick)
         foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
+        if (doors) Check(All(_forced.Id) is [var opened] && BlockDoors.IsOpen(opened, _forced.Door), $"the door forced open on a wreck is open still when its system is entered again (at {_forced.Door} of {(All(_forced.Id) is [var o] ? o.Name : "a wreck that isn't there")})");
         if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
         foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
             if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
@@ -305,6 +318,11 @@ public partial class ClaimedWreckTest : FocusScene
         Check(crept.All(c => c.Now is { Item1: < Off, Item2: < Askew }), $"three times there and back, none of {crept.Count} wrecks has crept or turned from where it was left ({string.Join("; ", crept.Select(c => $"{c.What}: {c.Now.Item1:F4} m, {c.Now.Item2:F3}°"))})");
         Check(!All(lost.Id).Any(), $"the wreck destroyed is gone for good ({what}: {All(lost.Id).Count} of it)");
     }
+
+    /// <summary>The wreck whose door was forced, and the door.</summary>
+    (ulong Id, Int3 Door) _forced;
+
+    static Int3? ShutDoor(Vessel v) => v.Structure.Blocks().Where(b => v.Structure.TypeOf(b.block).IsDoor && !b.block.Open).Select(b => (Int3?)b.pos).FirstOrDefault();
 
     /// <summary>
     /// Time alone is no change to a wreck: three minutes beside every wreck here, hours of the galaxy's clock and the light going round them,

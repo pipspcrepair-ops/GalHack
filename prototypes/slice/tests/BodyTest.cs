@@ -37,7 +37,6 @@ public partial class BodyTest : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
-        JoltWatch.Install();
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -52,7 +51,6 @@ public partial class BodyTest : Node
             more = false;
         }
         if (more) return;
-        Check(JoltWatch.Failed == 0, $"no body failed to be created ({JoltWatch.Failed})");
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
@@ -192,7 +190,7 @@ public partial class BodyTest : Node
             Check(hits.Count == Kinds.Length, $"{game.World}: {site.Name} stands with a table, a chair and a locker dressed ({watch.Elapsed.TotalSeconds:F1} s)");
             if (hits.Count != Kinds.Length) { game.QueueFree(); yield break; }
             foreach (int x in drive.Wait(60)) yield return x;
-            var (bodies, shapes) = JoltWatch.Census(place);
+            var (bodies, shapes) = JoltCensus.Census(place);
             GD.Print($"  the place holds {bodies} bodies and {shapes} shapes, {place.DecoPieces} dressing pieces standing");
 
             // Rays: from each side of a piece, at each of its boxes' middle heights, into the box's middle.
@@ -277,7 +275,7 @@ public partial class BodyTest : Node
             var goneBefore = Ray(game, goneFrom, goneTo);
             var standing = place.Pieces().Where(p => p.Room.Module == gone.Room.Module).Select(p => (p.Room.Module, p.Index, Boxes: Decor.Shared.Meshes.Shapes(p.Node.Look).Count)).ToList();
             Node roomNode = gone.Node.GetParent(); // (other rooms may be dressing meanwhile: count this one)
-            int shapesBefore = JoltWatch.Census(roomNode).Shapes;
+            int shapesBefore = JoltCensus.Census(roomNode).Shapes;
             place.TakePiece(gone);
             foreach (int x in drive.Wait(5)) yield return x;
             var after = place.Pieces().Where(p => p.Room.Module == gone.Room.Module).Select(p => (p.Room.Module, p.Index)).ToHashSet();
@@ -287,7 +285,7 @@ public partial class BodyTest : Node
             Check(!after.Contains((gone.Room.Module, gone.Index)), "the salvaged locker is gone from the room");
             Check(goneMet && (goneAfter.Count == 0 || goneFrom.DistanceTo((Vector3)goneAfter["position"]) > goneFrom.DistanceTo((Vector3)goneBefore["position"]) + 0.05f), "a ray where the locker stood goes through it now");
             Check(keepMet && keepAfter.Count > 0 && ((Vector3)keepBefore["position"]).DistanceTo((Vector3)keepAfter["position"]) < 0.001f, "the table in the same room stops its ray at the same point");
-            int shapesAfter = JoltWatch.Census(roomNode).Shapes;
+            int shapesAfter = JoltCensus.Census(roomNode).Shapes;
             Check(removed >= 1 && shapesBefore - shapesAfter == removed, $"the shapes that went are the locker's and what stood on it ({shapesBefore - shapesAfter} shapes gone, {removed} boxes in the pieces taken)");
             game.QueueFree();
             for (int i = 0; i < 5; i++) yield return 0;

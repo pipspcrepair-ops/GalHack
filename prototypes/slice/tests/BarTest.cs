@@ -145,15 +145,17 @@ public partial class BarTest : Node
 
     /// <summary>
     /// Of 32 headings from a site, the one along which a turret on a deck there (its gun 3.5 m up) has the clearest line to the chest of someone
-    /// standing <paramref name="far"/> metres off, and how far that line clears the ground at its lowest (a rise between them takes every round).
+    /// standing <paramref name="far"/> metres off, and how far that line clears the ground at its lowest (a rise between them takes every round); of
+    /// those <paramref name="but"/> lets pass, if it is given (none: it clears by the least number there is).
     /// </summary>
-    public static (float Heading, float Clears) Sighted(Game.Game game, Vector3 site, float far)
+    public static (float Heading, float Clears) Sighted(Game.Game game, Vector3 site, float far, Func<Vector3, bool> but = null)
     {
         float Ground(Vector3 at) => game.Zone.Grounds.Natural(at.X, at.Z);
         float best = 0f, most = float.MinValue;
         for (int k = 0; k < 32; k++)
         {
             float h = k * MathF.Tau / 32f, least = float.MaxValue;
+            if (but != null && !but(Ahead(h))) continue;
             Vector3 to = site + Ahead(h) * far, from = site with { Y = Ground(site) + 3.5f };
             to.Y = Ground(to) + 1f;
             for (float d = 1f; d < far; d += 0.5f)
