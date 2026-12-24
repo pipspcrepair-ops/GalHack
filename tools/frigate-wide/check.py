@@ -150,7 +150,8 @@ def main():
     wrong = [c for c, i in body.items() if c in hull and armour[hull[c]['type']] != int(m.P[tuple(i)])]
     n = Counter(hull[c]['type'] for c in body if c in hull); row('every hull block in its drawn plating', not wrong, ', '.join(f'{k} {v}' for k, v in sorted(n.items())))
     win = {c for w in m.PL.WINDOWS for c in X.cells(w) if c in body}
-    row('glass on the windows of plating.py and nowhere else', {c for c in hull if hull[c]['type'] == X.PLATING[5]} == win, f'{len(win)} blocks')
+    if 'deck3glass' in sys.modules: DG = sys.modules['deck3glass']; win = win - DG.solid() | {c for w in DG.panes() for c in X.cells(w)}   # deck 3's, the cabins' and the lounge's own
+    row('glass on the windows of plating.py and deck3glass.py and nowhere else', {c for c in hull if hull[c]['type'] == X.PLATING[5]} == win, f'{len(win)} blocks')
     frame = {tuple(d['b'][::2]) for d in s.dev if d['id'].startswith('forcefield')}
     ramp = {c for x0, x1, z0, z1, _ in s.ramps for c in X.cells((x0, x1, s.fields[0]['b'][2] - (z1 - z0) // 2, s.fields[0]['b'][2], z0, z1))}
     extra = [c for c in hull if c not in body]; stray = [c for c in extra if c not in frame and c not in ramp]
