@@ -421,6 +421,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public bool Sweep(N.Vector3 from, N.Vector3 to, object ignore, ulong source, float age, ShieldsPassed through, out ShotHit hit)
     {
         hit = default;
+        ColumnsRead = 0;
         Vector3 a = from.ToGodot(), b = to.ToGodot();
         Vector3 seg = b - a;
         float len = seg.Length();
@@ -603,6 +604,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public bool Stops(Vector3 from, Vector3 dir, float len, Vessel own, out ShotHit hit)
     {
         hit = default;
+        ColumnsRead = 0;
         return SolidHit(from, dir, len, 0, ref hit, 0, own);
     }
 

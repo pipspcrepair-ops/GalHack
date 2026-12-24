@@ -6,6 +6,7 @@ using GalHack.Arms;
 using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface;
 using PlanetSurface.Terrain;
 using Slice.Game;
 using Slice.Player;
@@ -142,36 +143,63 @@ public partial class LongLookTest : FocusScene
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
-    /// <summary>What a base full of turrets asks: two dozen, each on a mark of its own on the run 60 to 400 m off, each looking along its line every tick for ten seconds.</summary>
+    /// <summary>
+    /// What a base full of turrets asks: two dozen, each on a mark of its own on the run 60 to 400 m off, each looking along its line every tick as
+    /// a turret does, on new ground every three seconds, till the land stored for lines has been dropped and filled again. By count, not by the clock.
+    /// </summary>
     IEnumerable<int> Fight()
     {
-        const int Guns = 24;
-        Vector3 home = _game.Survivor.WorldFeet, middle = Around(home, 700f, 900f);
+        const int Guns = 24, Rounds = 12, Ticks = 180, Soon = 60;
+        Vector3 home = _game.Survivor.WorldFeet;
         var marks = new (Vector3 From, Vector3 At, Vector3 Way)[Guns];
-        for (int i = 0; i < Guns; i++)
+        var looks = new List<double>();
+        var slow = new List<(double Ms, string What)>();
+        int most = 0, latest = 0, late = 0, waits = 0, heights = 0, settled = 0, met = 0;
+        for (int round = 0; round < Rounds; round++)
         {
-            Vector3 from = Ground(middle + new Vector3(i % 6 * 6f, 0f, i / 6 * 6f)) + Vector3.Up * 6f, at = Around(from, 60f, 400f);
-            marks[i] = (from, at, (Around(at, 5f, 6f) - at) with { Y = 0f });
-            marks[i].Way = marks[i].Way.Normalized() * 8f; // (m/s, a Husk on the run)
-        }
-        var ticks = new List<double>();
-        int met = 0;
-        for (int t = 0; t < 600; t++)
-        {
-            MinSpec.Hold();
-            long began = Stopwatch.GetTimestamp();
-            foreach (var (from, at, way) in marks)
+            Vector3 middle = Around(home, 700f, 2500f);
+            for (int i = 0; i < Guns; i++)
             {
-                Vector3 on = at + way * (t / 60f);
-                on.Y = Zone.Grounds.Natural(on.X, on.Z) + 1f;
-                if (_game.Arms.Sweep(from.ToNumerics(), on.ToNumerics(), null, 0, 0f, out _)) met++;
+                Vector3 from = Ground(middle + new Vector3(i % 6 * 6f, 0f, i / 6 * 6f)) + Vector3.Up * 6f, at = Around(from, 60f, 400f);
+                marks[i] = (from, at, ((Around(at, 5f, 6f) - at) with { Y = 0f }).Normalized() * 8f); // (m/s, a Husk on the run)
             }
-            ticks.Add(Stopwatch.GetElapsedTime(began).TotalMilliseconds);
-            yield return 0;
+            var known = new bool[Guns];
+            for (int t = 0; t < Ticks; t++)
+            {
+                MinSpec.Hold();
+                int read = 0;
+                TimeSpan stopped = GC.GetTotalPauseDuration(), compiled = System.Runtime.JitInfo.GetCompilationTime();
+                ulong own = FrameProbe.Cycles();
+                long began = Stopwatch.GetTimestamp();
+                for (int k = 0; k < Guns; k++)
+                {
+                    int i = (t + k) % Guns; // (each first in its turn, as a structure's turrets are)
+                    Vector3 on = marks[i].At + marks[i].Way * (t / 60f);
+                    on.Y = Zone.Grounds.Natural(on.X, on.Z) + 1f;
+                    bool? hit = _game.Arms.Look(marks[i].From.ToNumerics(), on.ToNumerics(), null, out _);
+                    read += _game.Arms.ColumnsRead;
+                    if (hit == true) met++;
+                    if (hit != null && !known[i]) (known[i], latest) = (true, Math.Max(latest, t));
+                    else if (hit == null && known[i]) waits++;
+                }
+                double ms = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+                looks.Add(ms);
+                double work = FrameProbe.CyclesPerMs > 0 ? (FrameProbe.Cycles() - own) / FrameProbe.CyclesPerMs : ms;
+                slow.Add((ms, $"its thread's own work {work:F1} ms, round {round} tick {t}, {read} heights, the collector {(GC.GetTotalPauseDuration() - stopped).TotalMilliseconds:F1} ms, compiling {(System.Runtime.JitInfo.GetCompilationTime() - compiled).TotalMilliseconds:F1}"));
+                most = Math.Max(most, read);
+                heights += read;
+                if (t >= Soon) settled += read;
+                if (t == Soon) late += known.Count(k => !k);
+                yield return 0;
+            }
         }
-        double first = ticks[0];
-        ticks.Sort();
-        GD.Print($"  ({Guns} turrets on marks on the run, 60 to 400 m off, {met * 100 / (600 * Guns)}% hidden: a tick's looks {ticks[300]:F3} ms the middle, {ticks[570]:F3} the 95th of 100, {ticks[594]:F3} the 99th, {ticks[^1]:F3} the worst, {first:F3} the first; {(MinSpec.On ? MinSpec.Report : "all cores")})");
+        // (The last line of a tick may be a few over: a point's four corners are asked for together, and none is begun with none left.)
+        Check(most <= Arms.ArmsHost.HeightsATick, $"{Guns} turrets' looks work out no more than {Arms.ArmsHost.HeightsATick} new heights together in any tick, on new ground every {Ticks / 60} s ({most} the most, {heights} in all)");
+        Check(late == 0, $"each of {Guns} turrets on new ground knows its line within a second ({late} of {Guns * Rounds} don't; the last by tick {latest}; known once, not known on {waits} of {Guns * Rounds * Ticks} looks)");
+        double first = looks[0];
+        looks.Sort();
+        GD.Print($"  ({Guns} turrets' looks a tick, {met * 100 / (Rounds * Ticks * Guns)}% hidden: {looks[looks.Count / 2]:F3} ms the middle, {looks[(int)(looks.Count * 0.95)]:F3} the 95th of 100, {looks[(int)(looks.Count * 0.99)]:F3} the 99th, {looks[^1]:F3} the worst, {first:F3} the first; {settled / (float)(Rounds * (Ticks - Soon)):F0} new heights a tick after the first second)");
+        foreach (var (ms, what) in slow.OrderByDescending(s => s.Ms).Take(5)) GD.Print($"  (a slow tick: {ms:F1} ms, {what})"); // (the rest it waited for a core)
     }
 
     /// <summary>STAGING: only what the scene puts near is near.</summary>

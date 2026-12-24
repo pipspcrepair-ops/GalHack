@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using GalHack.Arms;
 using Godot;
+using Slice.Vessels;
+using N = System.Numerics;
 
 namespace Slice.Arms;
 
@@ -25,14 +28,55 @@ public partial class ArmsHost
     /// <summary>Columns of the height map worked out for the last line, for what it costs (tests): the ones no line had asked for before.</summary>
     public int ColumnsRead { get; private set; }
 
-    const int TileBits = 4, Tile = 1 << TileBits, MostTiles = 2048;
-    readonly Dictionary<long, float[]> _land = new();
+    /// <summary>
+    /// How many heights no line had asked for before all the turrets' looks in this world may work out together in a tick (a few microseconds
+    /// each). What is stored costs next to nothing, so a line once known is answered however little is left; a new one is known in a tick or a few.
+    /// </summary>
+    public const int HeightsATick = 512;
+
+    int _left;
+    ulong _tick;
+    bool _sparing, _unknown; // (a look within what is left; one that ran out)
+
+    /// <summary>What a turret's look along a line meets first (<see cref="Sweep(N.Vector3, N.Vector3, object, ulong, float, out ShotHit)"/>), within <see cref="HeightsATick"/>. Null: not known yet, to be asked again next tick.</summary>
+    public bool? Look(N.Vector3 from, N.Vector3 to, object ignore, out ShotHit hit)
+    {
+        Spare();
+        bool met = Sweep(from, to, ignore, 0, 0f, out hit);
+        return Known(met);
+    }
+
+    /// <summary>The same of <see cref="Stops"/>.</summary>
+    public bool? LookStops(Vector3 from, Vector3 dir, float len, Vessel own, out ShotHit hit)
+    {
+        Spare();
+        bool met = Stops(from, dir, len, own, out hit);
+        return Known(met);
+    }
+
+    void Spare()
+    {
+        ulong tick = Engine.GetPhysicsFrames();
+        if (tick != _tick) (_tick, _left) = (tick, HeightsATick);
+        (_sparing, _unknown) = (true, false);
+    }
+
+    bool? Known(bool met)
+    {
+        _sparing = false;
+        return _unknown ? null : met;
+    }
+
+    // Tiles of land, in two halves: where the newer is full the older is dropped, and a tile asked for again goes back into the newer. So what
+    // lines are using stays (emptied all at once, every turret's line was to be worked out again in one tick).
+    const int TileBits = 4, Tile = 1 << TileBits, HalfTiles = 4096;
+    Dictionary<long, float[]> _land = new(), _landBefore = new();
     float[] _landTile;
     long _landKey = long.MinValue;
 
     /// <summary>
     /// The undug land's height at a metre's corner, kept once worked out (a height costs microseconds, and a turret on its target looks along
-    /// nearly the same line every tick). The land doesn't change under it: what is dug has its collision streamed, where this isn't asked.
+    /// nearly the same line every tick); no number where a look may work out no more this tick. The land doesn't change under it: what is dug has its collision streamed, where this isn't asked.
     /// </summary>
     float Corner(int x, int z)
     {
@@ -41,17 +85,28 @@ public partial class ArmsHost
         {
             if (!_land.TryGetValue(key, out _landTile))
             {
-                if (_land.Count >= MostTiles) _land.Clear();
-                _land[key] = _landTile = new float[Tile * Tile];
-                Array.Fill(_landTile, float.NaN);
+                if (_land.Count >= HalfTiles)
+                {
+                    (_land, _landBefore) = (_landBefore, _land);
+                    _land.Clear();
+                }
+                if (!_landBefore.Remove(key, out _landTile))
+                {
+                    _landTile = new float[Tile * Tile];
+                    Array.Fill(_landTile, float.NaN);
+                }
+                _land[key] = _landTile;
             }
             _landKey = key;
         }
         ref float h = ref _landTile[((x & (Tile - 1)) << TileBits) | (z & (Tile - 1))];
         if (!float.IsNaN(h)) return h;
-        ColumnsRead++;
+        if (_sparing && _left <= 0) { _unknown = true; return h; }
         float land = Zone.Grounds.Natural(x, z);
-        return float.IsFinite(land) ? h = land : land; // (no ground there: asked again, a body may come)
+        if (!float.IsFinite(land)) return land; // (no ground there: asked again, a body may come)
+        _left--;
+        ColumnsRead++;
+        return h = land;
     }
 
     /// <summary>Over the nearest corner by more than this, m, a line isn't yet at the land between them.</summary>
@@ -67,13 +122,12 @@ public partial class ArmsHost
 
     /// <summary>
     /// How far along a line (zone frame, unit direction) it goes into the undug land where that has no collision streamed (where it has, the
-    /// collision has had its say); false if it doesn't. Its start is over the land.
+    /// collision has had its say); false if it doesn't, or if a look ran out of heights on its way. Its start is over the land.
     /// </summary>
     bool IntoLand(Vector3 a, Vector3 dir, float len, float overStart, float overEnd, out float at)
     {
         at = 0f;
         float before = 0f, over = overStart;
-        ColumnsRead = 0;
         while (before < len)
         {
             float step = MathF.Max(over * StepOfHeight, MathF.Max(LeastStep, before * StepOfWay));
@@ -86,6 +140,7 @@ public partial class ArmsHost
                 over = p.Y - Corner(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
                 if (over < WellOver) over = p.Y - LandAt(p);
             }
+            if (_unknown) return false;
             if (over <= 0f)
             {
                 float clear = before, inside = next;
@@ -95,6 +150,7 @@ public partial class ArmsHost
                     Vector3 m = a + dir * mid;
                     if (m.Y > LandAt(m)) clear = mid; else inside = mid;
                 }
+                if (_unknown) return false;
                 at = (clear + inside) * 0.5f;
                 return true;
             }
