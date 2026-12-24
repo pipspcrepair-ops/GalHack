@@ -16,7 +16,7 @@ public sealed partial class Staging
 {
     /// <summary>
     /// The thin shapes as windows: a shelf of all eleven, each alone in front and two together behind, in glass-plated, and one of window-block, by day.
-    /// --dir=DIR --name=NAME: NAME-left.png, NAME-right.png and NAME-steel.png.
+    /// --dir=DIR --name=NAME: NAME-left.png, NAME-right.png and NAME-steel.png; and a sheet of plates and one of frames, each with a hole in it (NAME-hole.png, NAME-hole-frame.png).
     /// </summary>
     IEnumerable<int> ThinPanesView()
     {
@@ -42,6 +42,14 @@ public sealed partial class Staging
             foreach (int z in new[] { 3, 4 }) s.Set(new Int3(x, 1, z), Building.Make(s, cat.Type("glass-plated"), cat.Shape(shapes[i])));
             s.Set(new Int3(x, 2, 7), Building.Make(s, cat.Type("window-block"), cat.Shape(shapes[i])));
         }
+        // Two sheets, 5 m by 4 m, a hole of an L of three cells in each: its corners turn in and out.
+        foreach (var (shape, x0) in new[] { ("plate", 3), ("frame-face", 13) })
+            for (int x = -1; x <= 5; x++)
+                for (int z = 11; z <= 17; z++)
+                {
+                    s.Set(new Int3(x0 + x, 0, z), plate);
+                    if (x is >= 0 and < 5 && z is >= 13 and < 17 && (x, z) is not ((2, 14) or (2, 15) or (3, 14))) s.Set(new Int3(x0 + x, 1, z), Building.Make(s, cat.Type("glass-plated"), cat.Shape(shape)));
+                }
         s.SetCore(new Int3(1, 2, 10), Building.Make(s, cat.CoreType), Claim.Sleepers);
         s.DirtyChunks.Clear();
         Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 24f);
@@ -53,6 +61,7 @@ public sealed partial class Staging
         {
             ("left", new Vector3(6f, 3.6f, -2.6f), new Vector3(6f, 0.9f, 2.4f)), ("right", new Vector3(17f, 3.6f, -2.6f), new Vector3(17f, 0.9f, 2.4f)),
             ("steel", new Vector3(11f, 6.5f, 0.5f), new Vector3(11f, 1.6f, 7f)),
+            ("hole", new Vector3(5f, 4.2f, 11.6f), new Vector3(5.4f, 0.7f, 14.6f)), ("hole-frame", new Vector3(15f, 4.2f, 11.6f), new Vector3(15.4f, 0.7f, 14.6f)),
         })
         {
             Vector3 e = v.ToWorld(eye.ToNumerics()), l = v.ToWorld(to.ToNumerics());

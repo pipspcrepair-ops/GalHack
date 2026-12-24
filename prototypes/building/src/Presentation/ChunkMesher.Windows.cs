@@ -210,7 +210,7 @@ public static partial class ChunkMesher
             // (one of the next chunk's too, where this chunk's meets it)
             if (r.Of.Gone || !r.Of.Own && !ends[Key(r.A)].Concat(ends[Key(r.B)]).Any(o => o.Of.Own)) continue;
             List<Rim> over = Over(r);
-            SectionPoint[] section = Fitted(r, about[r.Of.Cell], over);
+            SectionPoint[] section = Fitted(r, about[r.Of.Cell], over, faces[Key(-r.Of.N)]);
             if (section.Length < 3) continue;
             var (a, b) = Ends(r, section, ends, Round, out Pane past, out Pane beyond);
             bool open = r.Of.Own && !Walled(r);
@@ -502,9 +502,10 @@ public static partial class ChunkMesher
     /// A rim's frame section as it fits its glass (<paramref name="about"/>: the rims of its block; <paramref name="over"/>: those of other faces
     /// along its own edge). Where another frame comes from the other way the two meet halfway: the one round the edge on the plane between the two
     /// faces, the one on the far side of a thin pane at half its depth, the one along the other side of a narrow face at half its width; a side
-    /// such a cut makes is never drawn. Where the glass ends with no frame there, the frame is cut off at it, and that side shows.
+    /// such a cut makes is never drawn. Where the glass ends with no frame there, the frame is cut off at it, and that side shows; and where that end is
+    /// more of the sheet (<paramref name="behind"/>: the faces looking the other way), it stops at the glass there, set back as that is, not out on its face.
     /// </summary>
-    static SectionPoint[] Fitted(Rim r, IEnumerable<Rim> about, List<Rim> over)
+    static SectionPoint[] Fitted(Rim r, IEnumerable<Rim> about, List<Rim> over, IEnumerable<Pane> behind)
     {
         SectionPoint[] section = Sections[(int)r.Of.Frame].Points;
         NVec at = (r.A + r.B) * 0.5f - r.Of.Cell.ToVector3(), n = r.Of.N;
@@ -522,6 +523,7 @@ public static partial class ChunkMesher
             float a = NVec.Dot(pn, r.In), b = -NVec.Dot(pn, n), c = pd - NVec.Dot(pn, at);
             bool met = b > 0.999f && about.Any(o => NVec.Dot(o.Of.N, n) < -0.999f && Beside(r, o, c * -n))
                 || a > 0.999f && about.Any(o => NVec.Dot(o.In, r.In) < -0.999f && NVec.Dot(o.Of.N, n) > 0.999f && Beside(r, o, c * r.In));
+            if (!met && b > 0.999f && behind.FirstOrDefault(p => p.Cell == r.Of.Cell && Covers(p, r.Of.Cell.ToVector3() + at + r.In * 0.01f - n * c)) is { } far) c -= far.Recess;
             limits.Add((a, b, met ? c * 0.5f : c, !met));
         }
         foreach (var (a, b, c, shows) in limits)
@@ -544,6 +546,19 @@ public static partial class ChunkMesher
             if (section.Length < 3) return Array.Empty<SectionPoint>();
         }
         return section;
+    }
+
+    /// <summary>Whether a point lies on a pane's face.</summary>
+    static bool Covers(Pane p, NVec at)
+    {
+        if (MathF.Abs(NVec.Dot(p.N, at - p.P[0])) > 1e-3f) return false;
+        NVec middle = p.P.Aggregate(NVec.Zero, (sum, q) => sum + q) / p.P.Length;
+        for (int i = 0; i < p.P.Length; i++)
+        {
+            NVec q = p.P[i], off = NVec.Cross(p.P[(i + 1) % p.P.Length] - q, p.N);
+            if (NVec.Dot(at - q, off) * NVec.Dot(middle - q, off) < -1e-7f) return false;
+        }
+        return true;
     }
 
     /// <summary>Whether a point lies in the glass a pane is a face of.</summary>
