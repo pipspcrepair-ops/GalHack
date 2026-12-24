@@ -107,20 +107,6 @@ public sealed class Shields
         return v.Shells[b] = ShieldShell.On(v, b);
     }
 
-    (long Tick, N.Vector3 At) _bolt = (-1, default);
-    BlastCover _boltCover;
-
-    /// <summary>Lightning that struck at a point, from the sky, as the bubbles leave it: every structure near hears of the one strike, and the bubbles take it once.</summary>
-    public BlastCover Lightning(N.Vector3 at, float radius, float amount)
-    {
-        if (_bolt == (_zone.Tick, at)) return _boltCover;
-        _bolt = (_zone.Tick, at);
-        return _boltCover = Blast(at, radius, amount, from: at + N.Vector3.UnitY * Sky);
-    }
-
-    /// <summary>How far up lightning comes from, m: over any bubble.</summary>
-    const float Sky = 1000f;
-
     /// <summary>
     /// A blast a point gives off, as its world's bubbles leave it: each it reaches from outside takes it, the widest first, and nothing of it
     /// reaches what is inside, whatever is left of the bubble, even one it bursts (owner, 21 Dec: "Incoming shots with a blast radius do not

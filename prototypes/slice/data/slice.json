@@ -274,6 +274,10 @@
   // A working weather forecast block warns everyone this near its structure, comms or not (device-sizes-table.md), m.
   "forecastRange": 5000,
 
+  // What a metre of ground takes off a blast going through it, in hit points of a block: what a place's own blocks of the like stand
+  // (BlockInfo.HitPoints: timber 120, rock 900). A bolt of lightning is 86 where it strikes.
+  "blast": { "soil": 120, "rock": 900 },
+
   // What a blueprint set down stocked comes with, worked out from its own devices (Construction/Stores.cs; owner, 22 Dec: "ample fuel,
   // fold, warp fuel, ammo for the weapons on the ship"; the amounts Planning's, to tune): its generators' fuel for so many hours at full
   // output, so many trips by warp across the widest system and back, so many folds at its drive's reach, so many minutes of its guns firing
