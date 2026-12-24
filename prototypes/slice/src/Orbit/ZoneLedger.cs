@@ -165,18 +165,19 @@ public sealed class ZoneLedger
     /// A holder is gone for good (ARCHITECTURE.md 4c): a structure's last block gone, a container emptied and taken away, a body
     /// gone (what was left on it in a bag of its own), a device taken down. Its record goes with what it still held, declared.
     /// The only way a record leaves the ledger. One its world's plan makes (<paramref name="planned"/>, a wreck) leaves an empty record
-    /// that says so: the plan would make it again otherwise.
+    /// that says so, whether it had one yet or not (it was made since the last were brought up to date): the plan would make it again otherwise.
     /// </summary>
-    public void Gone(string id, bool planned = false)
+    public void Gone(string id, Holder? planned = null)
     {
-        if (!Table.TryGet(id, out SaveRecord r)) return;
-        Table.Declare(-r.Items, -r.Blocks);
-        if (planned)
+        bool known = Table.TryGet(id, out SaveRecord r);
+        if (known) Table.Declare(-r.Items, -r.Blocks);
+        if (planned is { } h)
         {
-            Payload was = Read(r);
-            Table.Put(r with { Items = 0, Blocks = 0, ShipId = null, Payload = JsonSerializer.Serialize(new Payload { Name = was.Name, Zone = was.Zone, Destroyed = true }, Json) });
+            r = known ? r : Make(h); // (one never recorded was never counted: nothing to declare)
+            Table.Put(r with { Items = 0, Blocks = 0, ShipId = null, Payload = JsonSerializer.Serialize(new Payload { Name = h.Name, Zone = h.Zone, Destroyed = true }, Json) });
             return;
         }
+        if (!known) return;
         Table.Put(r with { Items = 0, Blocks = 0, Payload = JsonSerializer.Serialize(new Payload { Name = "gone" }, Json) });
         Table.Remove(id);
     }

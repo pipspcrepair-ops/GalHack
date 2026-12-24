@@ -25,7 +25,8 @@ namespace Slice.Tests;
 /// and not claimed; a third is emptied, a piece of its dressing taken off and one painted; the rest are let be.
 /// The sleeper folds home, that system is put away, and folds back: each is there once as it was left, and only
 /// what was changed is kept by a record, whole on the disk. A crashed hulk on the ground there the same, one piece claimed and one cut
-/// (<c>--part=ground</c> alone); wrecks changed by one touch each, there and back three times, one of them destroyed (<c>--part=touch</c> alone); and a claimed wreck flown off isn't made again where it was found (<c>--part=flown</c> alone).
+/// (<c>--part=ground</c> alone); wrecks changed by one touch each, there and back three times, one of them destroyed (<c>--part=touch</c> alone); a second hulk destroyed before
+/// there was any record of it, with the first; and a claimed wreck flown off isn't made again where it was found (<c>--part=flown</c> alone).
 ///
 /// The shortcuts, printed: the ship set down whole (Harness); the core set by the claim's own rule, with no hand on it; the blocks taken
 /// out and added by the structure's, the cargo and the dressing by the wreck's; the hulk set down where it is by its world's own rule.
@@ -135,8 +136,10 @@ public partial class ClaimedWreckTest : FocusScene
         {
             foreach (int x in Touched(ship, found, left)) yield return x;
         }
+        var gone = new List<ulong>();
         if (hulk != null)
         {
+            gone = DestroyUnmet(hulk);
             foreach (int x in SetDown(hulk)) yield return x;
             List<Vessel> lying = Ground.Hulks.Down[hulk];
             GD.Print($"  (set-up: {hulk.Family.Name} set down on {Ground.Name}: {string.Join(", ", lying.Select(v => $"{v.Name}, {v.Structure.Count} blocks, {v.Decos.Count} pieces"))}; the first claimed and cut, the others cut)");
@@ -162,19 +165,51 @@ public partial class ClaimedWreckTest : FocusScene
         foreach (int x in _drive.Harness.FoldTo(home)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
         if (IsInstanceValid(was)) throw new InvalidOperationException("SET-UP MISS: home again, the other star's system wasn't put away");
-        foreach (int x in OnDisk(left, kept)) yield return x;
+        foreach (int x in OnDisk(left, kept, gone)) yield return x;
         foreach (int x in _drive.Harness.FoldTo(star)) yield return x;
         if (round != null)
         {
             foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         }
-        if (hulk != null) foreach (int x in SetDown(hulk)) yield return x;
+        if (hulk != null)
+        {
+            foreach (int x in SetDown(hulk)) yield return x;
+            StaysGone(hulk, gone);
+        }
         foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a piece a tick)
         foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
         if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
         foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
             if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
+    }
+
+    /// <summary>A second crash of the same hulk, laid 600 m from it.</summary>
+    static PoiSite Second(PoiSite hulk) => new() { Id = hulk.Id + 1, Name = hulk.Name, Family = hulk.Family, State = hulk.State, Layout = hulk.Layout, Origin = hulk.Origin + new TerrainDigging.Terrain.Int3(600, 0, 0) };
+
+    /// <summary>
+    /// A second hulk set down on the ground here and destroyed at once, before the ledger was ever brought up to date with it there: its wrecks. (All
+    /// of them: they are built of the very blocks the hulk's own then are.)
+    /// </summary>
+    List<ulong> DestroyUnmet(PoiSite hulk)
+    {
+        List<Vessel> lying = Ground.Hulks.SetDown(Second(hulk)).ToList();
+        Ground.Hulks.DressAll();
+        if (lying.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no second {hulk.Name} was set down on {Ground.Name}");
+        if (lying.Find(v => _game.Worlds.Met(v.Id)) is { } met) throw new InvalidOperationException($"SET-UP MISS: {met.Name} has a record the moment it is set down");
+        GD.Print($"  (set-up: a second {hulk.Name} set down on {Ground.Name}, and its {lying.Count} wrecks destroyed with no record of them yet)");
+        foreach (Vessel v in lying) v.Zone.Remove(v);
+        return lying.Select(v => v.Id).ToList();
+    }
+
+    /// <summary>How many of them the records on the disk, opened afresh, know as destroyed.</summary>
+    int _goneRead;
+
+    /// <summary>A wreck destroyed before the ledger ever had it is not made again with its hulk, and its record on the disk says it is gone.</summary>
+    void StaysGone(PoiSite hulk, List<ulong> gone)
+    {
+        int back = Ground.Hulks.SetDown(Second(hulk)).Count, there = gone.Sum(id => All(id).Count);
+        Check(gone.Count > 0 && back == 0 && there == 0 && _goneRead == gone.Count, $"a wreck destroyed before there was a record of it stays gone when its system is entered again, and on the disk ({there} of a hulk's {gone.Count} there, {_goneRead} read back as destroyed)");
     }
 
     /// <summary>
@@ -422,7 +457,7 @@ public partial class ClaimedWreckTest : FocusScene
     /// The records as the disk has them, the ledger's folder opened afresh (a copy: the game's own stays its own): each wreck changed is kept whole,
     /// and one let be has no blueprint of its own (what keeps a fold fast).
     /// </summary>
-    IEnumerable<int> OnDisk(List<(Left Was, string What, bool Changed)> left, double ms)
+    IEnumerable<int> OnDisk(List<(Left Was, string What, bool Changed)> left, double ms, List<ulong> gone)
     {
         ZoneLedger ledger = _game.Worlds.Ledger;
         _game.Worlds.Keep();
@@ -439,9 +474,15 @@ public partial class ClaimedWreckTest : FocusScene
             File.Copy(f, to);
         }
         var read = new ZoneLedger(copy, fresh: false);
+        _goneRead = gone.Count(id => read.Knows(Seeds.Record(id), out var g) && g.Destroyed);
         foreach (var (was, what, _) in left.Where(l => l.Changed))
         {
-            if (read.Table.TryGet(Seeds.Record(was.Id), out var disk)) GD.Print($"  ({what}: {was.Blocks.Count} blocks, its record {GalHack.Persistence.RecordFile.Encode(disk).Length / 1024.0:F1} KB on the disk)");
+            if (read.Table.TryGet(Seeds.Record(was.Id), out var disk))
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(disk.Payload);
+                string Part(string name) => json.RootElement.TryGetProperty("place", out var place) && place.TryGetProperty(name, out var it) ? it.GetRawText() : "";
+                GD.Print($"  ({what}: {was.Blocks.Count} blocks, its record {GalHack.Persistence.RecordFile.Encode(disk).Length} bytes on the disk; of its text's {System.Text.Encoding.UTF8.GetByteCount(disk.Payload)}, its {was.Dressing.Count} pieces of dressing {System.Text.Encoding.UTF8.GetByteCount(Part("dressing"))}, its blueprint {System.Text.Encoding.UTF8.GetByteCount(Part("blueprint"))})");
+            }
             Structure s = read.Knows(Seeds.Record(was.Id), out var kept) && kept.Place?.Blueprint is { } text ? Blueprint.LoadKept(text, _game.Orbit.Data.Catalogue, out _) : null;
             if (s != null)
             {

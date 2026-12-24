@@ -115,7 +115,12 @@ public partial class WorldManager
     /// when destroyed): a structure taken out of the world, a container emptied and taken away or a body gone, a device taken down.
     /// A world parked, freed or loading reports nothing: its records wait as they are.
     /// </summary>
-    internal void Report(SurfaceZone zone) => zone.HolderGone += id => Ledger?.Gone(Slice.Game.Seeds.Record(id), planned: zone.Vessels.Exists(v => v.Id == id && v.FromPlan));
+    internal void Report(SurfaceZone zone) => zone.HolderGone += id =>
+    {
+        Vessel planned = zone.Vessels.Find(v => v.Id == id && v.FromPlan);
+        string record = Slice.Game.Seeds.Record(id);
+        Ledger?.Gone(record, planned == null ? null : new Holder(record, "structure", WorldKeyOf(zone), null, planned.Name, new Bill(), 0, planned.Structure.Claim));
+    };
 
     /// <summary>Every record brought up to date and a snapshot asked for, before a world goes (a park, a free): nothing waits on the disk.</summary>
     internal void Keep()
