@@ -86,7 +86,7 @@ public static partial class Looks
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["ladder"] = At(Ladder, 1, 1, 1),
         ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),
-        ["lamp-panel"] = Own((s, _, _, _) => s.LampPanel()), ["lamp-cage"] = Own((s, _, _, _) => s.LampCage()), ["lamp-set-in"] = Own((s, _, _, _) => s.LampSetIn()),
+        ["lamp-panel"] = Own((s, _, _, _) => s.LampPanel()), ["lamp-cage"] = Own((s, _, _, _) => s.LampCage()), ["lamp-set-in"] = Own((s, _, _, _) => s.LampSetIn()), ["lamp-strip"] = Own((s, _, _, _) => s.LampStrip()),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 2),

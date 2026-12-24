@@ -59,6 +59,7 @@ public partial class SetInLampTest : FocusScene
         Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * 3f).ToNumerics(), rand.NextSingle() * MathF.Tau);
         game.Survivor.PlaceOutside((site + new Vector3(16f, 0.3f, 12f)).ToNumerics());
         foreach (int x in drive.UntilSettled(30)) yield return x;
+        GD.Print($"  (set-up: {Playthrough.Clearing(game.Zone, site, 40f)} more trees and boulders felled round it, streamed in since)"); // (a crown over the site stood inside the room)
 
         var air = new Int3(1, 1, 1);
         Check(v.Rooms.At(air) is { Sealed: true } room && room.Cells.Count == size.X * size.Y * size.Z, $"a room of {size.X} by {size.Y} by {size.Z} m with {lamps.Count} of its ceiling's blocks lamps set in is airtight ({v.Rooms.At(air)?.Sealed}, {v.Rooms.At(air)?.Cells.Count} m³)");
@@ -69,7 +70,11 @@ public partial class SetInLampTest : FocusScene
         {
             Vector3 from = v.ToWorld(new System.Numerics.Vector3(at.X + (rand.NextSingle() - 0.5f) * 0.7f, 1f, at.Z + (rand.NextSingle() - 0.5f) * 0.7f));
             Vector3 up = (v.ToWorld(new System.Numerics.Vector3(at.X, at.Y, at.Z)) - v.ToWorld(new System.Numerics.Vector3(at.X, 0f, at.Z))).Normalized();
-            if (!game.Zone.Look(from, up, 40f, Mask.ShotStop, out var hit) || hit.Vessel != v || hit.Cell != at) continue;
+            if (!game.Zone.Look(from, up, 40f, Mask.ShotStop, out var hit) || hit.Vessel != v || hit.Cell != at)
+            {
+                GD.Print($"  (the shot at the lamp at {at} met {(hit.Vessel == v ? $"{hit.Cell}" : hit.Vessel?.Name ?? $"{hit.Thing?.GetType().Name ?? "no thing"} on {(hit.Collider as Node)?.GetPath()}, normal {hit.Normal}")} {hit.Distance:F2} m up, at {hit.Point}; from {from}, up {up})");
+                continue;
+            }
             stopped++;
             (least, most) = (MathF.Min(least, hit.Distance), MathF.Max(most, hit.Distance));
         }

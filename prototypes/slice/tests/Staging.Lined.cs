@@ -53,7 +53,9 @@ public sealed partial class Staging
             BlockType lamp = cat.Type("light");
             bool sunk = Num("set", 0f) > 0f;
             foreach (int x in new[] { -4, 0, 4 }) Set(s, lamp, new Int3(x, sunk ? 4 : 3, -5), Dir.PosZ, Dir.PosY, sunk ? Array.FindIndex(lamp.Styles, l => l.Look == "lamp-set-in") : 0);
-            Set(s, cat.Type("light"), new Int3(0, 2, -1), Dir.PosY, Dir.PosZ);                                 // a lamp on a sheet
+            int strip = Array.FindIndex(lamp.Styles, l => l.Look == "lamp-strip");
+            Set(s, lamp, new Int3(0, 2, -1), sunk ? Dir.PosX : Dir.PosY, Dir.PosZ, sunk ? strip : 0);      // a lamp on a sheet (a strip upright, with the lamps set in)
+            if (sunk) foreach (int x in new[] { -6, -5 }) Set(s, lamp, new Int3(x, 3, -1), Dir.PosY, Dir.PosZ, strip); // and two in a line
             Set(s, cat.Type("door-plain-2x2x1"), new Int3(-3, 1, 0), Dir.PosY, Dir.PosZ);
             var sign = new DecoRecord { Piece = "sign-plate", At = new Int3(-1, 2, -1), On = Dir.NegZ };
             sign.Paint[Dir.NegZ] = s.Palette.Intern(Paint.Solid(0xe8b828).WithStencil("radiation", 0x1f2226));
@@ -98,6 +100,9 @@ public sealed partial class Staging
             ("corner", new Vector3(-4.6f, 2.1f, -3.4f), new Vector3(-7.5f, 2f, -0.5f), 45f),
             ("rib", new Vector3(0.6f, 2.1f, -3.6f), new Vector3(2.4f, 2f, -1.4f), 45f),
             ("lamp", new Vector3(-1.6f, 2.1f, -7.2f), new Vector3(0f, 3.5f, -5f), 60f),
+            ("strip", new Vector3(-1.6f, 2.1f, -2.6f), new Vector3(0f, 2f, -0.5f), 45f),
+            ("strips", new Vector3(-4f, 2.1f, -2.4f), new Vector3(-5.5f, 2.9f, -0.5f), 50f),
+            ("along", new Vector3(-6.6f, 2.1f, -1.35f), new Vector3(0f, 2f, -0.8f), 60f),
             ("floor", new Vector3(-5.5f, 2.1f, -7.5f), new Vector3(0.5f, 0.6f, -2.5f), 75f),
             ("feet", new Vector3(-1.5f, 2.1f, -5.2f), new Vector3(-0.6f, 0.5f, -3.4f), 60f),
             ("window", new Vector3(5.5f, 2.1f, -3.2f), new Vector3(5.5f, 2f, 0f), 60f),

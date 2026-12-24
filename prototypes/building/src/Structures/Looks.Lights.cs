@@ -185,7 +185,7 @@ public static partial class Looks
         public void LampSetIn()
         {
             Box(0, 0, 0, 1, 1, 1, MID);
-            const float edge = 0.11f, deep = 0.06f, glass = 0.04f, rim = 0.03f, rib = 0.024f;
+            const float edge = 0.11f, deep = 0.06f, glass = 0.04f, rim = 0.045f, rib = 0.024f;
             Rec face = Face("+y", "a wide lamp set in, four strips of glass between ribs").Cut(edge, edge, 1 - edge, 1 - edge, deep, DK);
             float from = edge + rim, strip = (1 - 2 * from - 3 * rib) / 4;
             for (int i = 0; i < 4; i++)
@@ -201,12 +201,24 @@ public static partial class Looks
             back.Cut(0.46f, 0.76f, 0.54f, 0.88f, 0.045f, DP);
             foreach (float a in new[] { 0.12f, 0.88f }) foreach (float b in new[] { 0.12f, 0.88f }) back.Hole(a, b, 0.035f, 0.045f, DP, 12);
             // Its four sides, which a ceiling hides: the cable's gland, the ballast's lid, the vents and the maker's plate.
-            Face("+x", "its cable's gland").Hole(0.5f, 0.5f, 0.14f, 0.05f, DP).Ring(0.5f, 0.5f, 0.07f, 0.11f, 0.04f, LT);
-            Rec lid = Face("-x", "its ballast's lid, four bolts").Cut(0.2f, 0.25f, 0.8f, 0.75f, 0.03f, HB);
+            Face("+x", "its cable's way, a gland at its middle").Cut(0.08f, 0.38f, 0.92f, 0.62f, 0.05f, DP).Ring(0.5f, 0.5f, 0.06f, 0.1f, 0.04f, LT);
+            Rec lid = Face("-x", "its ballast's lid, four bolts").Cut(0.2f, 0.25f, 0.8f, 0.75f, 0.05f, HB);
             foreach (float a in new[] { 0.26f, 0.74f }) foreach (float b in new[] { 0.31f, 0.69f }) lid.Disc(a, b, 0.022f, 0.012f, LT);
             Side vents = Face("+z", "its vents");
             for (int i = 0; i < 4; i++) vents.Cut(0.25f, 0.29f + i * 0.12f, 0.75f, 0.35f + i * 0.12f, 0.05f, DP);
-            Face("-z", "its maker's plate").Cut(0.32f, 0.38f, 0.68f, 0.62f, 0.02f, LT);
+            Face("-z", "its maker's plate, low on it").Cut(0.18f, 0.1f, 0.82f, 0.36f, 0.045f, LT);
+        }
+
+        /// <summary>A strip along a wall or overhead where there is no room for a lamp that stands out: a slim bar as long as its block, so that several end to end make one line, its glass 6 cm out: 3 over a heavy wall panel, whose raised edge it passes.</summary>
+        public void LampStrip()
+        {
+            Box(0, 0, 0.44f, 1, 0.04f, 0.56f, DK);
+            Side back = On("-y", "a slim bar: its cable's way, two screw holes");
+            back.Cut(0.42f, 0.03f, 0.58f, 0.09f, 0.015f, DP);
+            foreach (float a in new[] { 0.1f, 0.9f }) back.Hole(a, 0.06f, 0.018f, 0.015f, DP, 12);
+            Tells("a strip of glass between two caps", "edge on", "edge on", "edge on", "edge on");
+            Box(0.03f, 0.04f, 0.465f, 0.97f, 0.06f, 0.535f, LAMP, true);
+            foreach (float x in new[] { 0f, 0.97f }) Box(x, 0.04f, 0.455f, x + 0.03f, 0.06f, 0.545f, LT);
         }
 
         /// <summary>A lamp for a bulkhead: a glass dome in a cage, on a round foot.</summary>

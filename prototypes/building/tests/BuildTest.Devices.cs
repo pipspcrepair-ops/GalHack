@@ -264,7 +264,7 @@ public partial class BuildTest
         {
             ["gear"] = 1, ["door"] = 4,
             ["deconstructor"] = 2,
-            ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
+            ["light"] = 4, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
         // Each tier its own look (owner, 17 Dec: "keep the look between tiers distinct"); warp A and fold C stay, second styles of their tier 2.
         var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2,
@@ -311,7 +311,8 @@ public partial class BuildTest
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
-                "scanner" or "comms" or "light" or "ladder" => m == 0,
+                "light" => m == (t.Look == "lamp-set-in" ? all : 0), // (one set into a ceiling fills its metre)
+                "scanner" or "comms" or "ladder" => m == 0,
                 "cryopod" => m == 0 && some == Bit(Dir.NegY), // its base, under its back cell alone: the one before it is open
                 "healing-booth" => m == (t.StyleName == "C" ? 0 : Bit(Dir.NegY)), // its foot; C's two runners cover none
                 "constructor" => (m & ~Bit(Dir.NegY)) == 0, // open to the room (owner, 17 Dec): its foot at most
