@@ -468,23 +468,6 @@ public sealed class InteriorMap
         return IsInterior(c) || _s.TryGet(c, out Block b) && _s.IsSolid(b);
     }
 
-
-    /// <summary>
-    /// Whether a structure-frame point is in the structure by what is under it: over one of its blocks, no higher than its top. A bay whose
-    /// mouths stand open is in it to the end of its floor, and so is a deck with no roof, a ledge or a walled yard, where
-    /// <see cref="Contains"/>, which is about whose gravity and air there is, wants three walls. What a vessel holds up (<c>PhysicsWorld.IsWithin</c>).
-    /// </summary>
-    public static bool Over(Structure s, N.Vector3 local)
-    {
-        if (s.Count == 0) return false;
-        Int3 c = StructureBridge.CellAt(s, local);
-        var (min, max) = s.Bounds();
-        if (c.X < min.X || c.X > max.X || c.Z < min.Z || c.Z > max.Z || c.Y > max.Y) return false;
-        for (Int3 q = c - Int3.UnitY; q.Y >= min.Y; q -= Int3.UnitY)
-            if (s.Has(q)) return true;
-        return false;
-    }
-
     /// <summary>Is there a block somewhere along this axis ray within the structure's bounds?</summary>
     bool Hits(Int3 p, Dir d, Int3 lo, Int3 hi)
     {
@@ -522,7 +505,7 @@ public sealed class StructureField : IStuckField
     public bool Applies(Body body) =>
         body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == Body.Frame ? body != Body : body.IsIn(Body));
 
-    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.FromWorld(point));
+    public bool Holds(N.Vector3 point) => Structure.Inside.Has(Body.FromWorld(point));
 
     public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.FromWorld(point) / Structure.Grid.CellSize);
 

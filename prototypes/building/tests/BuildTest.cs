@@ -65,6 +65,7 @@ public partial class BuildTest : Node
         Run("Directions", TestDirections);
         Run("Stencils", TestStencils);
         Run("Device detail", TestDeviceDetail);
+        InsideTests();
         MultiCellTests();
         DeviceTests();
 
