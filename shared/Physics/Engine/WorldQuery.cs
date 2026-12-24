@@ -414,3 +414,15 @@ public partial class WorldQuery : RefCounted
         return space.IntersectPoint(_point, 1).Count > 0;
     }
 }
+
+/// <summary>A node whose static bodies are one solid thing cut up for streaming: the ground's columns, a place's blocks. Every other body is a thing of its own.</summary>
+public interface IOneSolid
+{
+    /// <summary>The thing a body belongs to: the node whose bodies are one, or the body itself (by its rid).</summary>
+    static object Of(GodotObject collider, Rid body)
+    {
+        for (Node n = collider as Node; n != null; n = n.GetParent())
+            if (n is IOneSolid) return n;
+        return body;
+    }
+}

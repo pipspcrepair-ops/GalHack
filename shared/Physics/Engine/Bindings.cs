@@ -66,18 +66,6 @@ public abstract class BodyBinding
     public virtual void Wake() { }
 }
 
-/// <summary>A node whose static bodies are one solid thing cut up for streaming: the ground's columns, a place's blocks. Every other body is a thing of its own.</summary>
-public interface IOneSolid
-{
-    /// <summary>The thing a body belongs to: the node whose bodies are one, or the body itself (by its rid).</summary>
-    static object Of(GodotObject collider, Rid body)
-    {
-        for (Node n = collider as Node; n != null; n = n.GetParent())
-            if (n is IOneSolid) return n;
-        return body;
-    }
-}
-
 /// <summary>
 /// A structure's hull flown kinematically (vessels): one CharacterBody3D whose shapes are the
 /// structure's per-chunk colliders, swept with MoveAndCollide so it slides and glances off what
