@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// validation and flight standards (lift, push, brake, slide, turn, power, fuel) with a positive lift margin, in the
 /// Freeholder look, never a stock blueprint; losing a thruster costs it what it would cost a player. Then on a fresh
 /// random start world whose own roll gives it a ship (settled, with two stops or more; rolled again while it gives none, or not the role
-/// --role asks for): the ship is there, generated, flying under its own thrust between at least three places and
+/// --role asks for): the ship comes in from the sky and lands by its home, generated, flying under its own thrust between at least three places and
 /// landing at one, above the ground and clear of structures, its lights on at night; shot at, it runs; destroyed, it
 /// leaves a wreck with its cargo; and what it costs stays within the frame budget.
 ///
@@ -219,7 +219,7 @@ public partial class SkyshipTest : Node
             foreach (int x in _drive.UntilPlaying()) yield return x;
             GD.Print($"-- world: {world} (the same again: --seed={world.Seed} --type={world.Kind}) --");
             sky = _game.Zone.Traffic;
-            for (int i = 0; i < 600 && !sky.Rolled; i++) yield return 0;
+            for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
             if (sky.Missing != null || sky.Ship != null && (role == null || sky.Ship.Role == role)) break;
             lacked.Add($"{world}: {(sky.Ship != null ? $"a {sky.Ship.Role}" : $"none ({(_game.Zone.Planet.Reading.Settled ? "settled" : "unsettled")}, {sky.StopCount} stops)")}");
             if (lacked.Count >= Tries)
@@ -236,7 +236,33 @@ public partial class SkyshipTest : Node
         if (!Check(ship != null, $"its roll gives the world a ship (settled, {sky.StopCount} stops), and it is in the sky{(sky.Missing != null ? ": " + sky.Missing : "")}")) yield break;
         Vessel v = ship.Vessel;
         Structure s = v.Structure;
-        GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name} --");
+        // It comes in from where nobody sees it turn up, and lands by its home: it never stands there of a sudden.
+        float Off() => MathX.Flat(v.Body.Position - _game.Zone.Places.NearestPoint(v.Body.Position.ToGodot()).ToNumerics()).Length();
+        float farthest = MathF.Min(sky.RouteReach, 0.45f * (float)Math.Min(_game.Zone.Planet.Width, _game.Zone.Planet.Height));
+        SkyPhase first = ship.Phase;
+        float firstOff = Off(), firstUp = v.AboveGround, stride = 0f;
+        PlanetSurface.Poi.PoiSite home = ship.Bound ?? ship.At;
+        int overlaps = 0, looked = 0, landedClear = 0, came = 0, wraps = _game.Zone.Wraps;
+        string overlapWhat = "";
+        N.Vector3 was_ = v.Body.Position;
+        for (; came < 60 * 60 * 8 && ship.Phase is not (SkyPhase.Landed or SkyPhase.Wrecked); came++)
+        {
+            yield return 0;
+            if (_game.Zone.Wraps == wraps) stride = MathF.Max(stride, (v.Body.Position - was_).Length());
+            (wraps, was_) = (_game.Zone.Wraps, v.Body.Position);
+            if (came % 60 == 0 && ship.Phase is SkyPhase.Descending or SkyPhase.Approaching && Overlap(v, sky) is int n0)
+            {
+                looked++;
+                if (n0 > 0) { overlaps += n0; overlapWhat = $"{ship.Phase} by {home?.Family.Name}"; }
+            }
+            if (came % 1800 == 0) GD.Print($"  coming in, {came / 60} s: {ship.Phase}, {Off():F0} m off, {v.AboveGround:F0} m up, {v.Body.Velocity.Length():F0} m/s");
+        }
+        Check(first == SkyPhase.Cruising && firstOff >= farthest * 0.98f && firstUp > 30f && stride < 2f && ship.Phase == SkyPhase.Landed && ship.At == home && ship.Landings == 1,
+            $"it is seen flying in and lands by its home: {first} {firstOff:F0} m off (its stops lie within {farthest:F0}) and {firstUp:F0} m up as it turned up, {ship.Phase} by {ship.At?.Family.Name ?? "nowhere"} (bound for {home?.Family.Name}) {came / 60f:F0} s later, the most it moved in a tick {stride:F2} m");
+        if (ship.Phase == SkyPhase.Landed && sky.Clear(v.Body.Position, v)) landedClear++;
+        for (int i = 0; i < 60 && v.Stats == null; i++) yield return 0;
+        GD.Print($"  (its world's ticks so far: {Slice.Surface.TickJobs.ByName})");
+        GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name}, trees up to {sky.Growth:F0} m --");
         Check(_game.Zone.Vessels.Count(x => x.Roles.Pilot == SkyTraffic.PilotName || x.Structure.Claim == CraftStyle.Freeholder.Claim) == 1, "one such ship on the world");
         Check(Freeholder(s) && BlueprintSet.All.All(d => d.Make(s.Catalogue) != Blueprint.Save(s)), "generated in the Freeholder style, no stock blueprint");
         Check(v.Stats is { CanLiftOff: true } && v.Stats.LiftMargin > 0f && v.MissingFor(CoreMode.Flight).Count == 0,
@@ -259,21 +285,20 @@ public partial class SkyshipTest : Node
         Check(!v.LightsOn && Lit() == 0, $"and go off by day (daylight {Daylight():F2} where it stands)");
 
         // Its business: under its own thrust between places, landing at them.
-        var places = new HashSet<PlanetSurface.Poi.PoiSite> { ship.At };
+        var places = new HashSet<PlanetSurface.Poi.PoiSite>();
+        if (ship.At != null) places.Add(ship.At);
         int shifts = _game.Zone.Wraps, flying = 0, thrusting = 0, under = 0;
         float jump = 0f, top = v.Stats?.TopSpeed ?? 70f;
         N.Vector3 last = v.Body.Position;
         var frames = new List<double>();
         var window = new List<double>();
-        int overlaps = 0, looked = 0, landedClear = 0;
-        string overlapWhat = "";
         double skyMs = 0, skyWorst = 0;
         var skyTimes = new List<double>();
         int skyTicks = 0, collected = 0;
         double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
         SkyPhase lastPhase = ship.Phase;
         if (ship.Phase != SkyPhase.Landed) tookOff = v.Power.FuelUnits; // already off the ground when the watch began
-        bool Done() => places.Count >= 3 && ship.Landings >= 1 && ship.Departures >= 2;
+        bool Done() => places.Count >= 3 && ship.Landings >= 2 && ship.Departures >= 2;
         for (int t = 0; t < 60 * 60 * 18 && !Done() && ship.Phase != SkyPhase.Wrecked; t++)
         {
             yield return 0;
@@ -330,6 +355,7 @@ public partial class SkyshipTest : Node
             if (probe.LastMs > 0) window.Add(probe.LastMs);
         }
         Report("the ship flying", window);
+        GD.Print($"  (the ticks by now: {Slice.Surface.TickJobs.ByName})");
         Check(landedWith < tookOff, $"its generators burn the fuel in its hold as it flies: {tookOff:F0} fuel units at take-off, {landedWith:F0} on landing");
         // (Pushing several ways at once can ask more than its bank gives: its pushes ease then, never its lift.)
         Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
