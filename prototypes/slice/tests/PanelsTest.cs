@@ -105,6 +105,14 @@ public partial class PanelsTest : FocusScene
         Check(named.Contains("Heavy panels") && picked == LiningKind.Heavy && S.LiningAt(one.At, one.Side).Kind == LiningKind.None && S.LiningAt(far[1].At, far[1].Side).Kind == LiningKind.Heavy && Building.PaintOf(S, one.At, one.Side) == Coat(one.At),
             $"the gun names what is there, the pick key takes it, and the other button takes the panel off that side alone and leaves its paint (\"{named}\", then {picked}, then {S.LiningAt(one.At, one.Side).Kind})");
 
+        // Turned a quarter, a floor's plates lie the other way; the ones beside it stay as they lie.
+        (Int3 At, Dir Side) tile = floor.First(c => Open(c.At, c.Side) && c.At.X == 0 && c.At.Z == 0), next = (tile.At + new Int3(1, 0, 0), Dir.PosY);
+        foreach (int x in _drive.Tap(Key.R)) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(tile.At, tile.Side)), 6)) yield return x;
+        Check(gun.PanelTurned && S.LiningAt(tile.At, tile.Side).Kind == LiningKind.Cross && S.LiningAt(next.At, next.Side).Kind == LiningKind.Smooth,
+            $"the turning key turns the plate laid on a floor a quarter, and only that one ({S.LiningAt(tile.At, tile.Side).Kind}, {S.LiningAt(next.At, next.Side).Kind} beside it)");
+
         // A colour picked puts the gun back to paint: sprayed over a panel, both are there.
         foreach (int x in Set("base:0a9396")) yield return x;
         foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(far[1].At, far[1].Side)), 6)) yield return x;
