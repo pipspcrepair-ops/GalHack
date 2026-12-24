@@ -59,7 +59,7 @@ public sealed partial class Vessel
     /// <summary>
     /// Where a piece would go: the cells it takes, its place in the structure's frame, or why it can't
     /// go there. The aimed block is <paramref name="target"/> and <paramref name="place"/> the empty cell
-    /// against its face.
+    /// against its face. A floor piece that belongs at a wall stands back against the one behind it.
     /// </summary>
     public (List<Int3> Cells, Transform3D Local, int Yaw, string Why) PlanDeco(DecoPiece piece, Int3 target, Int3 place, int turns)
     {
@@ -109,6 +109,14 @@ public sealed partial class Vessel
             float y = ceiling ? a.Y + cell * 0.5f - s.LiningOut(target, Dir.NegY) - piece.Height : a.Y - cell * 0.5f;
             centre = new Vector3(a.X + (fx - 1) * 0.5f * cell, y, a.Z + (fz - 1) * 0.5f * cell);
             yawDeg = turns * 90f;
+            // A piece thinner than its cells that belongs at a wall, with a wall right behind all of it, stands against that wall: in the middle
+            // of its cells its back would hang off it.
+            var back = new Int3((turns & 3) switch { 1 => 1, 3 => -1, _ => 0 }, 0, (turns & 3) switch { 0 => 1, 2 => -1, _ => 0 });
+            Dir facing = Dirs.Closest(new System.Numerics.Vector3(-back.X, 0, -back.Z));
+            float spare = (D * cell - piece.Depth) * 0.5f;
+            var behind = cells.Where(c => c.Y == y0cell && !cells.Contains(c + back)).Select(c => c + back).ToList();
+            if (floor && spare > 0.001f && Decor.Shared.Poi.Arrangements.BacksOnWall(piece) && behind.All(c => s.TryGetBlock(c, out _, out Block w) && s.Occludes(w, facing)))
+                centre += new Vector3(back.X, 0, back.Z) * (spare - behind.Max(c => s.LiningOut(c, facing)));
         }
         var local = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), centre);
         foreach (Int3 c in cells)

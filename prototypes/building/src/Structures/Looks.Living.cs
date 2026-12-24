@@ -417,8 +417,8 @@ public static partial class Looks
     }
 
     // ==================================================================== WASHING
-    /// <summary>A toilet: a ceramic pan and cistern, its seat down and its lid up; its waste and water pipes run back to the wall it hangs on.</summary>
-    static void Toilet(Sheet s, float W, float H, float D)
+    /// <summary>A toilet: a ceramic pan and cistern, its seat down and its lid up, its cistern's back on the wall it hangs on.</summary>
+    static void Toilet(Sheet s, float W, float H, float D) => Wall(s, 0.285f, () =>
     {
         // A round-fronted outline (x, z) out to rx either side and to the front, its back straight.
         static (float X, float Z)[] Round(float rx, float back, float front)
@@ -445,9 +445,7 @@ public static partial class Looks
         s.Rim("+y", Up(Round(0.13f, 0.58f, 0.925f)), Up(Round(0.2f, 0.51f, 1.0f)), 0.03f, WOOD);
         s.Recess(new Sheet.Hollow("+y", Up(Round(0.13f, 0.58f, 0.925f)), 0.11f, CERAMIC, WATER));
         s.Hull(WOOD, new[] { 0.48f, 0.5f }.SelectMany(z => Round(0.19f, 0.4f, 0.715f).Select(p => new Vector3(p.X, p.Z, z))).ToArray()); // the lid, up
-        Pipe(s, 2, 0.5f, 0.18f, 0.05f, 0, 0.3f, CERAMIC, 12);
-        Pipe(s, 2, 0.36f, 0.52f, 0.01f, 0, 0.3f, CHROME);
-    }
+    });
 
     /// <summary>A ceramic basin hung on its wall, its trap under it; like neighbours join into one trough, its side walls only at the ends, a tap and a drain a unit.</summary>
     static void Basin(Sheet s, float W, float H, float D) => Wall(s, 0.55f, () =>
@@ -587,7 +585,7 @@ public static partial class Looks
     });
 
     /// <summary>A footlocker: a painted steel trunk, panels pressed into its sides, its lid's edge lapping over, two latches, a hasp with no lock, corners and a handle at each end.</summary>
-    static void Chest(Sheet s, float W, float H, float D)
+    static void Chest(Sheet s, float W, float H, float D) => Wall(s, 0.55f, () =>
     {
         Painted(s, () => s.Box(0.1f, 0, 0.56f, 0.9f, 0.37f, 0.97f, OLIVE));
         foreach (string face in new[] { "+z", "-z" })
@@ -606,7 +604,7 @@ public static partial class Looks
             s.Box(x0, 0.27f, 0.66f, x0 + 0.04f, 0.3f, 0.69f, DARK); s.Box(x0, 0.27f, 0.84f, x0 + 0.04f, 0.3f, 0.87f, DARK);
             Pipe(s, 2, k == 0 ? 0.072f : 0.928f, 0.262f, 0.01f, 0.65f, 0.88f, CHROME);
         }
-    }
+    });
 
     /// <summary>A shelf, oak boards on steel ends, top board within reach; like neighbours join into one range, ends only at its ends. Books with blank spines, and a box or two.</summary>
     static void Shelf(Sheet s, float W, float H, float D) => Wall(s, 0.6f, () =>
@@ -829,7 +827,7 @@ public static partial class Looks
     }
 
     /// <summary>A drip stand: five feet on castors, a steel pole, two bags on its crossbar and their lines down to a pump clamped to the pole.</summary>
-    static void MedStand(Sheet s, float W, float H, float D)
+    static void MedStand(Sheet s, float W, float H, float D) => Wall(s, 0.46f, () =>
     {
         const float cx = 0.5f, cz = 0.7f;
         for (int i = 0; i < 5; i++)
@@ -856,7 +854,7 @@ public static partial class Looks
             float line = x < 0.5f ? 0.445f : 0.555f;
             Trim(s, () => { Pipe(s, 1, x + 0.05f, 0.7f, 0.008f, 1.5f, 1.57f, CHROME); s.Hull(SOFT, new[] { -1, 1 }.SelectMany(k => new[] { -1, 1 }.SelectMany(q => new Vector3[] { new(x + 0.05f + k * 0.004f, 1.505f, 0.7f + q * 0.004f), new(line + k * 0.004f, 1.195f, 0.74f + q * 0.004f) })).ToArray()); });
         }
-    }
+    });
 
     // ==================================================================== ANY ROOM
     /// <summary>
