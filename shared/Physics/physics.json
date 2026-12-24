@@ -89,10 +89,12 @@
   "riding": {
     // Whose child a body is: what it stands on decides, and with nothing under it the innermost
     // structure its middle is in (its inside-set: over any of it up to its top, or in a yard walled
-    // round). It is in at the set's edge and out only edge (m) past it. A walker in the air no more
+    // round). It is in at the set's edge and out only edge (m) past it, or step (m) past it once it
+    // stands on something else (the ground beside a deck). A walker in the air no more
     // than hop (m) over what holds it is still its: its own jump's height where that is more (little
     // gravity), up to hopMost.
     "edge": 1,
+    "step": 0.35,
     "hop": 1.25,
     "hopMost": 8,
     // Out on the hull, down is the gravity the rider is in, as inside: the ship's core gravity,

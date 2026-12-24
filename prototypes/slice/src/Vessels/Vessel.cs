@@ -37,7 +37,6 @@ public sealed partial class Vessel
     public ulong Id { get; }
     public readonly Structure Structure;
     public readonly Body Body;
-    public readonly InteriorMap Interior;
     public readonly StructureField Field;
 
     public StructureVessel Spec { get; private set; }
@@ -275,7 +274,6 @@ public sealed partial class Vessel
         Zone = zone;
         Structure = structure;
         Body = body;
-        Interior = new InteriorMap(structure);
         Field = new StructureField(body, structure);
         Hits = new VesselDamage(this);
         body.DamageSink = Hits;

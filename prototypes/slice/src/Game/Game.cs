@@ -419,7 +419,7 @@ public partial class Game : Node3D
         SetUpHusks();
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
-        Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
+        Zone.Weather.Enclosed = () => Local.Body.Body.Roofed && Local.Body.Aboard is { } ship && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
         Zone.DrawnRoot.AddChild(Console);
@@ -592,7 +592,7 @@ public partial class Game : Node3D
         }
         if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Heading);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>

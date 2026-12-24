@@ -201,7 +201,7 @@ public sealed partial class BuildTool
         bool isBase = plan.Mode == CoreMode.Base;
         float feet = Feet(plan);
 
-        float look = _survivor.Yaw + YawOfFrame();
+        float look = _survivor.Heading;
         float quarter = Mathf.Pi * 0.5f;
         var basis = new Basis(Vector3.Up, MathF.Round(look / quarter) * quarter);
         var lookBasis = new Basis(Vector3.Up, look);

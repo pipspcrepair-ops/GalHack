@@ -137,7 +137,7 @@ public partial class Game
     /// </summary>
     public bool UnderCover(Survivor body)
     {
-        if (Sheltered(body.WorldFeet) || body.Seated != null || (body.Aboard != null && !body.OnOuterHull)) return true;
+        if (Sheltered(body.WorldFeet) || body.Seated != null || body.Body.Roofed) return true;
         return body.Zone.Look(body.WorldEye(), Vector3.Up, 20f, Mask.Cover, out _, body.Aboard);
     }
 
@@ -152,13 +152,15 @@ public partial class Game
         {
             s.Legs.Climb = ClimbMode.Ladder;
             s.Legs.Ladder = built;
-            if (s.Body.Frame == null) foreach (Place p in s.Zone.Places.Standing) p.Ride(-1, 0f);
+            foreach (Place p in s.Zone.Places.Standing) p.Ride(-1, 0f);
             return;
         }
-        s.Legs.Ladder = default;
-        if (s.Body.Frame != null) { s.Legs.Climb = ClimbMode.None; return; }
+        // A place's ladder or shaft, from the ground, a base, or a craft standing by it.
         PoiPlaces places = s.Zone.Places;
-        ClimbMode mode = places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out Place place, out int lift, out LadderHold ladder);
+        (Place place, int lift, LadderHold ladder, ClimbMode mode) = (null, -1, default, ClimbMode.None);
+        if (PhysicsWorld.AtRest(s.Body)) mode = places.ClimbAt(s.WorldFeet, s.Body.Shape.Height, out place, out lift, out ladder);
+        if (s.Body.Frame is Body on) (ladder.Out, ladder.Centre) = (Riding.DirectionToLocal(on, ladder.Out), on.FromWorld(ladder.Centre));
+        s.Legs.LadderOf = null;
         s.Legs.Climb = mode;
         s.Legs.Ladder = ladder;
         foreach (Place p in places.Standing) p.Ride(p == place && mode == ClimbMode.Shaft ? lift : -1, place == p ? p.FromWorld(s.WorldFeet).Y : 0f);
@@ -196,6 +198,7 @@ public partial class Game
             var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
             System.Numerics.Vector3 outward = System.Numerics.Vector3.Transform(o, v.Body.WorldRotation), centre = v.Body.WorldPoint(mid);
             Body on = s.Body.Frame;
+            s.Legs.LadderOf = v.Body;
             ladder = new LadderHold
             {
                 Out = riding ? o : on == null ? outward : Riding.DirectionToLocal(on, outward),

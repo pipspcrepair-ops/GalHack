@@ -58,6 +58,8 @@ public sealed class Survivor
         a.OnDetach(() => bridge.Untrack(Body));
         world.BodyWrapped += OnWrapped;
         a.OnDetach(() => world.BodyWrapped -= OnWrapped);
+        world.Physics.Crossed += OnCrossed;
+        a.OnDetach(() => world.Physics.Crossed -= OnCrossed);
         return a;
     }
 
@@ -67,11 +69,18 @@ public sealed class Survivor
         if (HeldAt is N.Vector3 at) HeldAt = at + by.ToNumerics(); // the hold goes round with the body
     }
 
-    /// <summary>A vessel about to be taken out of the world: held by it (in its seat, in a pod of its) or aboard, the sleeper is let go and set out of it first, so their body stays theirs.</summary>
+    /// <summary>A vessel about to be taken out of the world: whoever it holds (in its seat, in a pod of its) is let go first, so their body stays theirs. Out of its cabin they go as it does.</summary>
     void SetOutOf(Vessel vessel)
     {
         if (HeldIn?.Vessel == vessel) LetGo();
-        if (Aboard == vessel) Leave();
+    }
+
+    /// <summary>The body went into another space: the view goes on looking where it looked in the world (it turns in the axes of what holds the body).</summary>
+    void OnCrossed(Body body, Body was)
+    {
+        if (body != Body) return;
+        N.Quaternion view = was == null ? ViewFrame : was.WorldRotation * ViewFrame;
+        ViewFrame = N.Quaternion.Normalize(Body.Frame == null ? view : N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
     }
     public readonly Body Body;
     public readonly CharacterBinding Binding;
@@ -125,31 +134,32 @@ public sealed class Survivor
     /// <summary>How high the eye is above the feet now: it eases between standing and crouched, so the view glides.</summary>
     public float EyeAbove => _eye;
 
-    /// <summary>The structure whose cabin world the survivor is in (inside or on its hull), or null.</summary>
+    /// <summary>The structure that holds the survivor, a ship or a base, inside or out on its hull, or null: the world itself does (<see cref="PhysicsWorld.Belongs"/>).</summary>
     public Vessel Aboard => Body.Frame == null ? null : Zone.VesselOf(Body.Frame);
 
-    public bool OnOuterHull => Body.Frame != null && Body.OnOuterHull;
+    /// <summary>
+    /// Out where what lives in the world can come at them: on the ground, on or in a base, or out on the hull of a craft as good as still. In a seat, under
+    /// a craft's roof, or aboard one under way, nothing does.
+    /// </summary>
+    public bool Afoot => Seated == null && (Body.Outermost.Motion == Motion.Fixed || Body.Frame == null || !Body.Roofed && PhysicsWorld.AtRest(Body));
 
     /// <summary>
-    /// The structure the survivor is in, and the room of it (sealed or leaking) their chest is in: the one they sit in or ride (no room
-    /// out on its hull or in a hollow of it), else the fixed one with a core in one of whose rooms they stand, as nothing rides a base. Null with none.
+    /// The structure the survivor is in, and the room of it (sealed or leaking) their chest is in: the one that holds them if a room of it does, else the innermost
+    /// they are in that has one there (a carrier's bay, round the craft they stand on). In no room, the one that holds them or they are in, and null. Null with none.
     /// </summary>
     public Vessel Within(out Room room)
     {
         N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.WorldPoint(seat) : (WorldFeet + WorldUp()).ToNumerics();
-        room = null;
-        if ((Seated ?? Aboard) is Vessel v)
+        Vessel holder = Seated ?? Aboard;
+        if ((room = holder?.RoomAt(chest)) != null) return holder;
+        foreach (Body b in Body.Inside)
         {
-            room = v.RoomAt(chest);
-            return v;
+            Vessel v = Zone.VesselOf(b);
+            if (v != null && (room = v.RoomAt(chest)) != null) return v;
+            holder ??= v;
         }
-        foreach (Vessel fixedOne in Zone.Vessels)
-            if (!Rides(fixedOne.Body) && fixedOne.Structure.Core != null && (room = fixedOne.RoomAt(chest)) != null) return fixedOne;
-        return null;
+        return holder;
     }
-
-    /// <summary>Joined or let go of a structure, or passed through its doorway.</summary>
-    public event Action<string> Moved;
 
     /// <summary>
     /// How fast the body would hit the ground, m/s: its speed while it is airborne and coming down
@@ -167,12 +177,6 @@ public sealed class Survivor
     public static float FallShare(PhysicsRules rules, float speed) =>
         Impacts.Damage(Mass, speed, rules.Contacts, BodyKind.Player) / Impacts.Integrity(BodyKind.Player, Mass, rules.Integrity);
 
-    /// <summary>Times the survivor walked off a structure straight onto the ground (tests).</summary>
-    public int StepsOff { get; private set; }
-
-    Body _letGoOf;
-    float _rejoinBlocked;
-    bool _wasOutside;
     float _eye = EyeHeight;
     readonly CollisionShape3D _shape;
     readonly CapsuleShape3D _capsule;
@@ -204,6 +208,7 @@ public sealed class Survivor
         c.AddChild(shape);
         zone.AddChild(c);
         var survivor = new Survivor(body, zone.Host.Bind(body, new CharacterBinding(c)), shape);
+        zone.Host.Draws(body, new Drawn { Name = "Survivor" }); // (where the eye stands and the figure is drawn, whatever holds the body)
         // Sprinting tops out just under the safe impact speed, so running into a rock never hurts;
         // only airborne speed (falls, flings, the jetpack) can, and the visor warns of that.
         survivor.Legs.SprintSpeed = MathF.Min(survivor.Legs.SprintSpeed, zone.Physics.Rules.Contacts.SafeSpeed - 0.1f);
@@ -217,7 +222,6 @@ public sealed class Survivor
     public void AfterPhysics(float dt)
     {
         PhysicsRules.RidingData rules = Zone.Physics.Rules.Riding;
-        _rejoinBlocked -= dt;
         UpdateCrouch(dt);
         Hold();
 
@@ -259,45 +263,9 @@ public sealed class Survivor
             return;
         }
 
-        if (Body.Frame == null)
-        {
-            if (Binding.TouchedHull is Body hull && Rides(hull) && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
-                && !(hull == _letGoOf && _rejoinBlocked > 0f) && Zone.VesselOf(hull) is Vessel vessel)
-                Join(vessel, Binding.TouchedHullNormal);
-        }
-        else
-        {
-            Vessel vessel = Aboard;
-            Body.OnOuterHull = !vessel.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
-            float distance = vessel.DistanceFromHull(Body.InParentPosition, rules.LetGoDistance + 0.5f);
-            // Walked out of the door and off its floor, over the ground: back in the zone's world at
-            // once (shared riding's step-off).
-            // No block right under the middle of its feet (the character controller still calls the
-            // floor's edge "floor" while it slides off it), so it isn't standing on the hull.
-            bool hullUnder = vessel.DistanceFromHull(Body.InParentPosition - Body.InParentUp * 0.1f, 0.3f) < 0.02f;
-            N.Vector3 ground = default;
-            bool steppedOff = !hullUnder && Riding.StepsOntoGround(Body, hullUnder, Zone.Physics.Query, Zone.Physics.Rules.Walking.StepHeight * 2f, out ground);
-            if (steppedOff || Riding.LetGo(rules, Body, Legs.Jumped, Binding.Touching, distance, dt))
-            {
-                _letGoOf = vessel.Body;
-                _rejoinBlocked = rules.RejoinAfter;
-                Leave();
-                if (steppedOff)
-                {
-                    // Onto the ground it stepped over, never into it.
-                    ground = Here(ground);
-                    if (Body.InParentPosition.Y < ground.Y) Body.InParentPosition = Body.InParentPosition with { Y = ground.Y + 0.02f };
-                    Binding.Teleport();
-                    StepsOff++;
-                }
-            }
-            else if (Body.OnOuterHull != _wasOutside)
-                Moved?.Invoke(Body.OnOuterHull ? $"out on the {vessel.Name}'s hull" : $"inside the {vessel.Name}");
-        }
-        _wasOutside = Body.Frame != null && Body.OnOuterHull;
-
+        // Whose they are, and what pulls on them, the world has said (PhysicsWorld.Belongs): here they only follow.
         // Mag boots hold you to the face underfoot out on a hull; anywhere without gravity you float.
-        Binding.MagBoots = _wasOutside && rules.MagBoots;
+        Binding.MagBoots = rules.MagBoots && Body.Frame != null && !Body.Roofed;
         Binding.Floating = !Binding.MagBoots && Zone.Physics.GravityAt(Body).LengthSquared() < 1e-6f;
         Legs.Floating = Binding.Floating;
         Legs.Yaw = Yaw;
@@ -346,38 +314,23 @@ public sealed class Survivor
 
     // ---- Changing frames ----------------------------------------------------------------------
 
-    /// <summary>Into a structure's cabin world: world position, velocity and orientation are kept.</summary>
-    public void Join(Vessel vessel, N.Vector3? worldNormal = null)
-    {
-        N.Quaternion view = WorldView();
-        Riding.Move(Body, vessel.Body);
-        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
-        Body.OnOuterHull = !vessel.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
-        if (Body.OnOuterHull && Zone.Physics.Rules.Riding.MagBoots && worldNormal is N.Vector3 n)
-            Riding.SetUp(Body, Riding.DirectionToLocal(vessel.Body, n));
-        _wasOutside = Body.OnOuterHull;
-        Binding.MagBoots = _wasOutside && Zone.Physics.Rules.Riding.MagBoots;
-        Binding.Teleport();
-        Moved?.Invoke(Body.OnOuterHull ? $"on the {vessel.Name}'s hull" : $"aboard the {vessel.Name}");
-    }
+    /// <summary>Out of every structure they are in, into the zone's world, where they are and as they go there.</summary>
+    public void LeaveAll() => Riding.Move(Body, null);
 
-    /// <summary>Lets go of the structure: into the space it is in (the zone's world, or the cabin of what holds it) with its velocity there plus your own.</summary>
-    public void Leave()
+    /// <summary>
+    /// The one way a body is put somewhere: upright and at rest at a spot in a structure's frame (<paramref name="holder"/>), or in the world's (null). That is
+    /// where it starts: from its next step the world says what holds it (<see cref="PhysicsWorld.Belongs"/>). <paramref name="glide"/>: drawn moving there.
+    /// </summary>
+    void Put(Vessel holder, N.Vector3 at, bool glide = false)
     {
-        Vessel vessel = Aboard;
-        N.Quaternion view = WorldView();
-        Riding.Move(Body, Body.Frame.Frame);
-        ViewFrame = Body.Frame == null ? view : N.Quaternion.Normalize(N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
-        _wasOutside = false;
-        Binding.MagBoots = false;
-        Binding.Teleport();
-        Moved?.Invoke($"off the {vessel?.Name}");
-    }
-
-    /// <summary>Lets go of every structure it is in, the innermost first: into the zone's world.</summary>
-    public void LeaveAll()
-    {
-        while (Body.Frame != null) Leave();
+        Riding.Move(Body, holder?.Body);
+        Body.InParentPosition = at;
+        Body.InParentVelocity = N.Vector3.Zero;
+        Body.InParentRotation = ViewFrame = N.Quaternion.Identity;
+        Body.InParentUp = N.Vector3.UnitY;
+        Zone.Physics.Placed(Body);
+        if (glide) Binding.Glide();
+        else Binding.Teleport();
     }
 
     /// <summary>A place in the world, in the space the body is in.</summary>
@@ -387,6 +340,16 @@ public sealed class Survivor
 
     /// <summary>The frame the view's yaw and pitch turn in, in the world (the eased walk frame, and the ship's turn aboard).</summary>
     public N.Quaternion WorldViewFrame => Seated is Vessel seat ? seat.Body.WorldRotation : WorldView();
+
+    /// <summary>Which way they look in the world, as a heading, radians.</summary>
+    public float Heading => MathX.Heading(WorldViewFrame) + Yaw;
+
+    /// <summary>The <see cref="Yaw"/> that looks along a direction of the world.</summary>
+    public float YawTo(Vector3 way)
+    {
+        N.Vector3 d = MathX.Unrotate(WorldViewFrame, way.ToNumerics());
+        return MathF.Atan2(-d.X, -d.Z);
+    }
 
     /// <summary>
     /// Sits in a command chair (<paramref name="chair"/>, else the one in use): the body stops simulating and the controls fly the
@@ -413,7 +376,8 @@ public sealed class Survivor
     /// <summary>Gets on a hover bike: the body sleeps and the bike carries it (the camera rides the bike's seat).</summary>
     public bool Mount(HoverBike bike)
     {
-        if (OnBike != null || HeldIn != null || Body.Frame != null) return false;
+        if (OnBike != null || HeldIn != null || !PhysicsWorld.AtRest(Body)) return false;
+        Put(null, Body.WorldPosition); // (a bike goes in the world itself)
         if (bike.Toppled) bike.SetUpright(); // the rider sets it back on its plates first
         OnBike = bike;
         bike.Ridden = true;
@@ -464,23 +428,18 @@ public sealed class Survivor
         return vessel.StandSpots.Length > 0 ? vessel.StandSpots[0] : new N.Vector3(0f, 0.05f, 1f);
     }
 
-    /// <summary>A structure a body on it rides (joins its cabin world): one that moves. A base never moves, so there is nothing to ride: it is walked on in the zone's world.</summary>
-    static bool Rides(Body hull) => hull.Motion != Motion.Fixed;
-
     /// <summary>
-    /// Stands the survivor in what holds them (a cryopod), at rest where it holds them and held there (<see cref="HoldIn"/>): on its
-    /// structure as anyone stands on it, aboard it, in its cabin world (<see cref="PlaceAboard"/>), if it is one a body rides
-    /// (<see cref="Rides"/>), else in the zone's world (<see cref="PlaceOutside"/>).
+    /// Stands the survivor in what holds them (a cryopod), at rest where it holds them and held there (<see cref="HoldIn"/>), aboard its
+    /// structure as anyone who stands on it is (<see cref="PlaceAboard"/>).
     /// </summary>
     public void StandIn(Holder holder)
     {
         // (owner, 18 Dec: "the lurch when going into and out of cryo booths needs to smooth out into a lerp"): a body that steps in
         // eases from where it stands to its place; one put there from elsewhere (a respawn) is put there.
-        N.Vector3? from = Body.Frame == null || Body.Frame == holder.Vessel.Body ? (Body.Frame == null ? holder.Vessel.Body.FromWorld(Body.InParentPosition) : Body.InParentPosition) : null;
+        N.Vector3? from = Body.Frame == holder.Vessel.Body ? Body.InParentPosition : holder.Vessel.Body.FromWorld(Body.WorldPosition);
         if (from is { } f && N.Vector3.Distance(f, holder.At) > 1.5f) from = null;
         N.Vector3 start = from ?? holder.At;
-        if (Rides(holder.Vessel.Body)) PlaceAboard(holder.Vessel, start);
-        else PlaceOutside(holder.Vessel.Body.WorldPoint(start));
+        PlaceAboard(holder.Vessel, start);
         _ease = from is { } go ? (go, holder.At, 0f, false) : null;
         _turn = null;
         HoldIn(holder);
@@ -606,6 +565,7 @@ public sealed class Survivor
         HoldIn(null);
         Body.InParentPosition = In(h, at);
         Body.InParentVelocity = N.Vector3.Zero;
+        Zone.Physics.Placed(Body);
         Binding.Teleport();
     }
 
@@ -617,23 +577,9 @@ public sealed class Survivor
     {
         if (Seated != null) StandUp();
         HoldIn(null);
+        if (HeldAt != null) Body.Asleep = false;
         HeldAt = null;
-        if (Aboard != vessel)
-        {
-            LeaveAll();
-            Body.InParentPosition = vessel.Body.WorldPoint(local);
-            Body.InParentVelocity = vessel.Body.WorldPointVelocity(Body.InParentPosition);
-            Join(vessel);
-        }
-        Body.InParentPosition = local;
-        Body.InParentVelocity = N.Vector3.Zero;
-        Body.InParentRotation = N.Quaternion.Identity;
-        Body.InParentUp = N.Vector3.UnitY;
-        ViewFrame = Body.InParentRotation;
-        Body.OnOuterHull = !vessel.Interior.Contains(local + Body.InParentUp * 0.9f);
-        _wasOutside = Body.OnOuterHull;
-        Binding.MagBoots = _wasOutside && Zone.Physics.Rules.Riding.MagBoots;
-        Binding.Teleport();
+        Put(vessel, local);
     }
 
     /// <summary>
@@ -660,16 +606,7 @@ public sealed class Survivor
         if (Seated != null) StandUp();
         HoldIn(null);
         if (OnBike != null) Dismount();
-        LeaveAll();
-        Body.InParentPosition = feet;
-        Body.InParentVelocity = N.Vector3.Zero;
-        Body.InParentRotation = N.Quaternion.Identity;
-        Body.InParentUp = N.Vector3.UnitY;
-        ViewFrame = N.Quaternion.Identity;
-        Body.OnFloor = false;
-        _letGoOf = null;
-        if (glide) Binding.Glide();
-        else Binding.Teleport();
+        Put(null, feet, glide);
         HeldAt = feet;
         Hold();
     }
@@ -704,13 +641,10 @@ public sealed class Survivor
         var look = new Basis(Vector3.Up, ViewYaw) * new Basis(Vector3.Right, ViewPitch);
         if (Seated is Vessel seat)
             return seat.DrawTransform * new Transform3D(seat.ChairBasis * look, seat.Eye.ToGodot());
-        Vector3 feet = Node.GetGlobalTransformInterpolated().Origin;
         if (OnBike != null)
             return new Transform3D(look, OnBike.Node.GetGlobalTransformInterpolated() * HoverBike.EyeAt);
-        Basis frame = ViewFrame.ToBasis();
-        var local = new Transform3D(frame * look, feet + frame.Y * _eye);
-        Vessel aboard = Aboard;
-        return aboard == null ? local : aboard.DrawTransform * local;
+        Basis frame = (Aboard is Vessel aboard ? aboard.DrawTransform.Basis : Basis.Identity) * ViewFrame.ToBasis();
+        return new Transform3D(frame * look, Binding.Drawn.GetGlobalTransformInterpolated().Origin + frame.Y * _eye);
     }
 
     /// <summary>Feet in the zone's world.</summary>

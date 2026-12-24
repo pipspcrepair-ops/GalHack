@@ -220,7 +220,6 @@ public partial class SandboxWorld : Node3D
     public void Remove(Ship ship)
     {
         if (Player?.Seated == ship) Player.StandUp();
-        if (Player?.Body.Frame == ship.Body) Player.Leave();
         Physics.Unregister(ship.Body);
         Physics.StuckFields.Remove(ship.Field);
         Weather.Untrack(ship.Body);

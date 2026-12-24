@@ -48,7 +48,7 @@ public partial class Game
         Species s = Slice.Player.CharacterModel.Corpse(dead.Suit.Sim.Player.Gear.HelmetOn);
         Creature body = killer?.Space != null ? sim.SpawnIn(s, killer.Space, feet - origin) : sim.Spawn(s, feet - origin);
         body.BodyOf = dead;
-        body.Yaw = dead.Body.Yaw;
+        body.Yaw = dead.Body.Heading;
         body.HitDir = fall;
         sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
         // Nobody goes on fighting a body.

@@ -418,7 +418,7 @@ public partial class Visor : CanvasLayer
         }
         // Your own: your structures, the bunker among them, each at its core (owner, 17 Nov: "we should always show the bag, our structures and the bunker if it's in the world we're on"; 16 Dec: the bunker is a core of ours like any other).
         foreach (StructureMarks.Mark m in StructureMarks.Of(Game.Zone))
-            if (survivor.Aboard != m.Vessel) marks.Add(new(m.Name.ToUpperInvariant(), m.At, C.Good, 1f, m.Vessel.IsBase ? "base" : "vessel"));
+            if (survivor.Aboard != m.Vessel || m.Vessel.IsBase) marks.Add(new(m.Name.ToUpperInvariant(), m.At, C.Good, 1f, m.Vessel.IsBase ? "base" : "vessel"));
         // Every bag of theirs (labelled with them) until it is emptied: whatever a sleeper drops follows the death bag's rule (DESIGN.md 705).
         foreach (Slice.Items.Lootable l in Game.Zone.Loot.All)
             if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.WorldPosition, C.Danger, 1f, "bag"));

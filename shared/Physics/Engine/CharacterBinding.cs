@@ -245,6 +245,11 @@ public sealed class CharacterBinding : BodyBinding
         {
             KinematicCollision3D hit = Character.GetSlideCollision(i);
             holder = host.HolderOf(hit.GetCollider(), out bool loose);
+            if (!loose && holder != null && host.World.Rules.Riding.MagBoots)
+            {
+                Riding.SetUp(Body, hit.GetNormal().ToNumerics()); // (boots hold it by any face of a hull, and that face is its floor)
+                return true;
+            }
             if (loose || holder?.Core is not { On: true } core) continue;
             N.Vector3 down = Riding.DirectionToLocal(Body.Frame, Riding.DirectionToWorld(holder, core.Local));
             if (N.Vector3.Dot(hit.GetNormal().ToNumerics(), N.Vector3.Normalize(down)) < -0.64f) return true;

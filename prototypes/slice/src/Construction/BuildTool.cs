@@ -499,7 +499,7 @@ public sealed partial class BuildTool
             if (place && from == null && TakeHand(itemId, slotIndex))
             {
                 ItemDef item = Items.Item(itemId);
-                float yaw = _survivor.Yaw + YawOfFrame();
+                float yaw = _survivor.Heading;
                 Device d = item.Kit != DeviceKit.None ? Device.PlaceKit(Zone, item, at.Origin, yaw, Claim.Sleepers)
                     : Device.Place(Zone, Items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, yaw, Claim.Sleepers);
                 Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.8f, -2f);
@@ -594,9 +594,7 @@ public sealed partial class BuildTool
 
     /// <summary>The frame of a new structure standing on the ground at a point, facing away from the survivor.</summary>
     Transform3D GroundFrame(Vector3 ground, float lift) =>
-        new(new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame()), ground + Vector3.Up * lift);
-
-    float YawOfFrame() => _survivor.Body.Frame == null ? 0f : MathX.Heading(_survivor.Body.Frame.WorldRotation);
+        new(new Basis(Vector3.Up, _survivor.Heading), ground + Vector3.Up * lift);
 
     // ---- Blueprints (the projector) ---------------------------------------------------------------
 
@@ -753,7 +751,7 @@ public sealed partial class BuildTool
         float feet = StructureBridge.ShapeOf(Plan).FeetBelowOrigin;
         var spec = new StructureVessel(Plan, Zone.Data.Handling);
         foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-        var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
+        var basis = new Basis(Vector3.Up, _survivor.Heading);
         float top = float.MinValue;
         for (int i = 0; i < 9; i++)
         {

@@ -166,6 +166,9 @@ public sealed class PhysicsRules
         /// <summary>What is in a structure is out of it once its middle is this far past the edge of its inside-set, m; what isn't, in at the edge itself: nothing flickers there.</summary>
         public float Edge { get; set; } = 1f;
 
+        /// <summary>The same for one that stands on something else, m: the pull of a deck stepped off ends within a step of it.</summary>
+        public float Step { get; set; } = 0.35f;
+
         /// <summary>
         /// In the air no higher than this over what holds it, a walker is still its, m: a hop, a stumble or a drop off a step changes nothing. Where
         /// its jump carries it higher (little gravity) that counts, up to <see cref="HopMost"/>.

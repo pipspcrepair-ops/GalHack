@@ -174,6 +174,7 @@ public sealed class PhysicsWorld
             _bodies.Remove(b);
             b.In = null;
             b.Sets.RemoveAll(s => !leaving.Contains(s));
+            if (b.StandsOn != null && !leaving.Contains(b.StandsOn)) (b.Support, b.StandsOn) = (Support.None, null);
             Stuck.Forget(b);
             Unpark(b);
             (b.Controller as VesselController)?.LeaveRest();
@@ -353,7 +354,8 @@ public sealed class PhysicsWorld
             Body s = field.Owner;
             if (s == null || s == body || s.IsIn(body)) continue;
             int at = body.Sets.IndexOf(s);
-            float edge = at >= 0 || body.IsIn(s) ? Rules.Riding.Edge : 0f, reach = field.Reach + edge;
+            // Standing on something that isn't its (the ground at its side), it is out a step past the edge.
+            float edge = at < 0 && !body.IsIn(s) ? 0f : body.Support == Support.On && !body.IsIn(s) ? Rules.Riding.Step : Rules.Riding.Edge, reach = field.Reach + edge;
             bool holds = Vector3.DistanceSquared(middle, s.WorldPosition) <= reach * reach && field.Holds(middle, edge);
             if (holds) body.Roofed |= field.Roofed(middle);
             if (holds == at >= 0) continue;
@@ -384,7 +386,15 @@ public sealed class PhysicsWorld
     /// Whether what stands in the world outside can come against a body: it is in no structure, or out in the open on one, or what holds it all is as good as still
     /// (landed, fixed, hovering), its ground at the door.
     /// </summary>
-    public static bool Outdoors(Body body) => body.Frame == null || !body.Roofed || body.Outermost.InParentVelocity.LengthSquared() < Still * Still;
+    public static bool Outdoors(Body body) => body.Frame == null || !body.Roofed || AtRest(body);
+
+    /// <summary>What holds a body, all the way out, is as good as still: landed, fixed or hovering (<see cref="Still"/>). True in the world itself.</summary>
+    public static bool AtRest(Body body)
+    {
+        foreach (Body h in body.Holders)
+            if (h.InParentVelocity.LengthSquared() >= Still * Still) return false;
+        return true;
+    }
 
     /// <summary>Slower than this past the world, m/s, a structure's cabin has the world's ground in it.</summary>
     public const float Still = 2f;
