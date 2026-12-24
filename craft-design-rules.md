@@ -22,7 +22,7 @@ Every rule for designing a ship, hovercraft or base is in this file: the stock b
   - **Sources:** floorplan-refs/09-empyrion-ship-plans.md, the asset viewer, empyrion-refs and ship-forms.md.
   - **Style:** DESIGN's chunky, asymmetric Foss-style hulls, heavy industrial detail, oversized engines and bold livery.
   - **Form first:** shaped blocks, never a plain box.
-- **Three owner gates** (player blueprints; a faction's ships go by section 12):
+- **Three owner gates** (player blueprints; a faction's ships go by section 12, Planning's reading of the owner's 24 Dec ruling there):
   - 2D floor plans, every deck and a side cut, before anything in 3D (owner, 22 Dec);
   - greyed silhouettes, before any detail;
   - a detail and livery sheet, before the merge.
@@ -67,7 +67,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
   - full head height and clear floor width kept.
   - **A gate, not a wish** (owner, 23 Dec, on the wide frigate's corridor: "You didn't even have my recommendation for corridors either!"): the picture shown had slopes along the ceiling only and its lamp hung below it. A corridor isn't pictured for the owner until all four corners have their slopes and the lamp sits in the ceiling, checked against ship-forms/corridor-dressed.png.
 - **Rooms are dressed too** (owner, 14 Dec: "Rooms can have dressing too."): slopes, lights and trim by purpose.
-- **The interior gets the same care as the exterior** (owner, 22 Dec, on the wide frigate: "But yeah, the interior definitely needs the same amount of care as the exterior to make it aesthetically pleasing and like a real place"). How, and that it holds for every craft (Planning's readings): it goes through the same three steps to the owner, flat plans, then the form of its rooms, then their detail and livery, and no room is built from the plan alone. Each room is judged from where a person stands in its doorway: what it is for is plain at a glance, something in it draws the eye, and it shows that people work or live there.
+- **The interior gets the same care as the exterior** (owner, 22 Dec, on the wide frigate: "But yeah, the interior definitely needs the same amount of care as the exterior to make it aesthetically pleasing and like a real place"). How, and that it holds for every craft (Planning's readings): it goes through the same three steps to the owner (a faction's ship to the fresh judge instead, section 12), flat plans, then the form of its rooms, then their detail and livery, and no room is built from the plan alone. Each room is judged from where a person stands in its doorway: what it is for is plain at a glance, something in it draws the eye, and it shows that people work or live there.
 - **A room is composed, not filled** (owner, 23 Dec, turning down the wide frigate's rooms: "no consideration for tasteful aesthetics or Feng Shui", "poorly aligned furniture", "The furniture doesn't look very suitable, either", "very poorly detailed", "very little coordination and synergy"). How to meet it is Planning's reading:
   - **A centre line first.** The room's window, main piece and lamp share one line, and seats and tables stand evenly about it. No column in the middle of a view; an unavoidable post goes between groups, never before a seat.
   - **Every seat faces something:** a view, a table, a screen or another seat. Never a post, a wall or the side of a cabinet.
@@ -260,7 +260,16 @@ Every issue a core structure's design turns up is added here the day it's found,
 | A planter, an armchair and a tall shelf came back in the cabins, because they were on the ship already | What the ship has today is no reason to keep it: each piece answers for its job again |
 | Pages were drawn from a ship file older than her last changes, so a beam already taken out came back | Draw from the ship as she stands, and say on the page which file that is |
 | Headroom and sizes in the words didn't match the drawing | Take every figure on a page from the model, by script |
-| Someone in the shower was in plain view from the door | Check what can be seen from a washroom's door |
+| Someone in the shower was in plain view from the door: 3 tenths of them from its middle, 9 from one edge | Look into a washroom from both edges of its open door and from the corridor |
+| Hiding the toilets put the shower in view: a cure for one thing opened another | After any move, check again everything that was right before |
+| A page said the shower could be turned no other way, which was true of that corner only; the judge found another place for it | Write "nothing else fits" only after a script has tried every place in the room |
+| The shower can be turned but not mirrored, and the toilet stands 0.3 m off its wall | Look up each fixed piece's sides, door and gaps before placing it |
+| Left and right differ in the cabins and the washroom because the door isn't in the middle of its wall | Set each door on the line its room is built along while the plans are flat |
+| The mess was briefed as having a deck above it; there is only the hull and open sky, so no lamp could be cut into its ceiling | Note what is above, below and behind each room before drawing it |
+| A picture of the bay showed the old corridor through its windows, and sky through inner doorways | Draw every room and its neighbours from one shared model of the ship |
+| The mess changed the corridor, which was already agreed, and its page didn't say so | A page says when it changes a room already settled |
+| Panel joints broken into dashes, and the pods' small lights, were the drawing's faults and not the room's | Check the drawing against the game's own piece before changing the room |
+| The wall covering went through four pages, and the floor came later still, with rooms already drawn, so pages were drawn again | Settle the ship's own set of parts before her first room (section 12, step 5) |
 | The bare plates of the floor looked like paving beside the new wall panels | Choose wall, floor and ceiling together |
 | Thrusters could be repaired only from outside until the owner asked for crawlways and hatches | Show the way to every thruster on the first plans |
 | No way out onto the roof, and no view of the hangar from the lift or the deck above it (owner) | On the first plans: a way out to the roof for repairs, and glass onto the ship's best view from where people pass |
@@ -273,28 +282,32 @@ Every issue a core structure's design turns up is added here the day it's found,
 
 1. **The ship's sheet.** Whose ship it is, her role, crew, where she flies, and what it should feel like to live aboard, in a few lines. For a faction's ship, that faction's interior sheet beside it (below).
 2. **Pictures to aim at.** Two or three for each kind of room, from different fictional ships, with what each one teaches in a line; and what Empyrion's interiors measure (floorplan-refs/25-empyrion-interiors-lessons.md). Layout and feeling only, never copied.
-3. **Flat plans of every deck.** Section 11's layout rows are walked first. Each room is sized from what stands in it and the way round it, with the share of its floor left open.
-4. **One room at a time, its shape first, in grey.** Walls, ceiling, floor levels, hollows and beams make the room; the devices stand as plain shapes of their real size. Try several rough shapes and take the best one further. With the furniture out it must still not be a box.
-5. **The page.** Views from where people stand and sit, at the game's own field of view, a plan, and what changes. Every figure comes from the model.
-6. **The fresh judge,** by ship-room-judge.md. A page goes round again until nothing is left that the owner would turn down; most of the frigate's took two to four rounds. Then the coordinator looks at it too.
-7. **The rooms side by side,** once all are shaped: the same joints, panels and beam heights through the ship, and each room still told from the next.
-8. **Furniture and fittings,** by section 4: built for this ship, lined up with the room, only what its job calls for. Judged again.
-9. **Colour and light last,** as one set for the whole ship. Judged again, in the game.
-10. **Walk her in the game,** from the ramp to every room and every device, and add what went wrong to section 11.
+3. **The hull first.** Her body plan and greyed form, by ship-forms.md. Rooms are fitted inside it, and it never grows to fit them.
+4. **Flat plans of every deck.** Section 11's layout rows are walked first. Each room is sized from what stands in it and the way round it. Figures to aim at, proposals and not rulings: 45 to 70% of the floor bare in crew rooms and 35 to 60% in holds and plant rooms, a rib, frame or slope at least every 4 m (research/starship-interiors.md section 5), and 2.5 m of headroom over any floor one walks on (Planning's call). Each door is set on its room's line, and what is above, below and behind each room is noted.
+5. **The ship's own set of parts,** before her first room: wall covering, floor, the lamp set into the ceiling, the section of her frames and beams, the small sign. For a faction this set is most of its look.
+6. **One room at a time, its shape first, in grey.** Walls, ceiling, floor levels, hollows and beams make the room; the devices stand as plain shapes of their real size, and where they stand is part of the shape: a piece may move within its room, and the page lists every move. Try several rough shapes and take the best one further. With the furniture out it must still not be a box.
+7. **The page.** Views from where people stand and sit, at the game's own field of view, a plan, and what changes. Every figure comes from the model. The frigate's scripts are there to reuse (F:\Galhack test\frigate\rooms-2\shells\scripts: ship.py stops on an out-of-date ship file, through.py finds sky showing through and rooms not settled).
+8. **The fresh judge,** by ship-room-judge.md. A page goes round again until nothing is left that the owner would turn down; most of the frigate's took two to four rounds. Then Planning looks at it too.
+9. **The rooms side by side,** once all are shaped: the same joints, panels and beam heights through the ship, and each room still told from the next.
+10. **Furniture and fittings,** by section 4: built for this ship, lined up with the room, only what its job calls for. Judged again.
+11. **Colour and light last,** as one set for the whole ship. Judged again, in the game.
+12. **Walk her in the game,** from the ramp to every room and every device, and add what went wrong to section 11.
 
-**Not proved yet (24 Dec):** steps 8 to 10. The frigate has her shapes only. When her furniture and colours are done, what they teach is added here, and no faction interior is taken past its shapes before that.
+**Not proved yet (24 Dec):** steps 9 to 12, and everything below on generating ships. The frigate has the shapes of most of her rooms only. When her furniture and colours are done, what they teach is added here. A faction's sheet, parts and room shapes may be worked on before that; none of its rooms is furnished or coloured.
 
 **Each faction has its own interior look, unlike the player blueprints'** (owner, 24 Dec, above).
-- **An interior sheet for each faction, before its first ship:** its room shapes, wall covering, floor, ceiling line, doors, light, colours, furniture and what its people leave lying about, with pictures to aim at. "Styles change the form" (decisions.md) holds inside too: a faction differs by its shapes first, not only its paint.
-- **Where to start:** DESIGN.md 5's faction table for shapes and colours, and research/starship-interiors.md section 9 for ideas a faction's inside could follow. Those ideas are suggestions; nothing in them is ruled.
-- **Told apart:** one room from each faction and one from the player's frigate, in grey, side by side. A fresh judge who hasn't read the sheets sorts them by whose they are. If two get mixed up, their sheets change.
-- **What the owner turned down holds for a faction too** (seats facing posts, filler, clusters of signs, plain boxes, walls like brick), unless its sheet breaks one on purpose and says why.
+- **An interior sheet for each faction, before its first ship:** its room shapes, set of parts (step 5), ceiling line, doors, light, colours, furniture and what its people leave lying about, with pictures to aim at. "Styles change the form" (decisions.md) holds inside too: a faction differs by its shapes first, not only its paint. Planning passes each sheet, after a fresh judge.
+- **Six sheets:** Freeholders, Meridian Combine, Ledger Exchange, Carrion Reavers, Kessari Clans, Vharn Dominion. Husks have none: they foul the ship they took. The Kessari are machines that don't sleep, eat or wash (living-fittings-list.md, a default), so their berths are docking cradles, and they have no galley or washroom (Planning's reading).
+- **Where to start:** DESIGN.md 5's faction table for shapes and colours, living-fittings-list.md's table of each maker's furniture, and research/starship-interiors.md section 9 for ideas a faction's inside could follow. Those ideas are suggestions; nothing in them is ruled.
+- **Told apart, before any whole ship is made:** the same kind of room (the bridge) from each faction and from the player's frigate, in grey, side by side. A fresh judge who hasn't read the sheets sorts them by whose they are. If two get mixed up, their sheets change.
+- **What the owner turned down holds for a faction too** (furniture out of line, seats facing posts, filler, clusters of signs, plain boxes, ship walls like brick). A sheet may set aside one of Planning's readings on purpose, saying why; setting aside the owner's own words needs the owner.
 
-**Faction ships are generated from rooms made by hand** (generated: owner, 15 Nov, ship-forms.md; the rooms by hand: owner, 24 Dec, "I'm with your pick"):
+**Faction ships are generated from rooms made by hand** (generated: owner, 15 Nov, DESIGN.md 5 "Everything you meet is generated"; the rooms by hand: owner, 24 Dec, "I'm with your pick"):
 - **By hand:** a set of good rooms for each faction, several of each kind, by the steps above and through the fresh judge.
 - **By the generator:** the hull, which rooms a ship has and where they go, the corridors between them, and the wear, colours, cargo and clutter. A room may be mirrored, or stretched where it was built for it (Planning's proposal, as shown to the owner).
 - **Checked on every roll,** and rolled again if it fails: every room and device can be reached, no line ends in mid-air, no seat faces a post, headroom, what is seen from a washroom's door, and that she flies.
 - **Known cost:** with few rooms to a faction, players will know them again, soonest on the biggest ships; more rooms are the cure.
+- **No two alike** (owner, 16 Nov, ship-forms.md "Variety everywhere, inside and out"): several rooms of each kind, several body plans a size, and the judge lays rolls beside each other for sameness as well as faults. ship-forms.md's fourth gate, 50 fresh rolls by role, is run as well.
 - Fresh rolls, several a faction, go to the fresh judge as pictures. A fault in one roll is mended in the rule or in the room it came from, never in that ship alone.
 
-**What the owner sees** (Planning's reading of "without handholding"): not each room, nor a question at each step. The rolls that passed go to them once, as a finished set they can turn down. A question goes to them only when their rulings pull two ways.
+**What the owner sees** (Planning's reading of "without handholding"): not each room, nor a question at each step. The outsides' forms sheet still goes to them once (ship-forms.md, first gate). The rolls that passed go to them once, as a finished set they can turn down. A question goes to them only when their rulings pull two ways.
