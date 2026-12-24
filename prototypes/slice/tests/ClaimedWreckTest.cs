@@ -78,7 +78,7 @@ public partial class ClaimedWreckTest : FocusScene
         PoiSite hulk = part is null or "ground" ? _game.Surface.Planet.Pois.FirstOrDefault(p => p.Layout != null && PoiGenerator.Gen.CapitalHull.Of(p.Layout) != null) : null;
         GD.Print($"  at {Flight.Stars.Galaxy.Name(star)}: {_game.Orbit.Name} holds {_game.Orbit.Wrecks.Count()} wrecks");
         // Four, for one of them to be let be beside the three that are changed; where no orbit here has as many, the one with the most.
-        int want = part is null or "orbit" ? 4 : part == "touch" ? 3 : 2, most = Wrecks().Count;
+        int want = part is null or "orbit" or "touch" ? 4 : 2, most = Wrecks().Count;
         PlanetSurface.Skies.Orbiter best = null;
         for (int i = 0; (Wrecks().Count < want || part == "ours" && round == null) && i < Flight.SystemHere.Bodies.Count; i++)
         {
@@ -188,7 +188,11 @@ public partial class ClaimedWreckTest : FocusScene
         if (hulk != null) foreach (int x in HulkAgain()) yield return x;
         foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a few pieces a tick)
         foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
-        if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
+        if (part == "touch")
+        {
+            Check(All(_forced.Id) is [var opened] && BlockDoors.IsOpen(opened, _forced.Door), $"the door forced open on a wreck is open still when its system is entered again (at {_forced.Door} of {(All(_forced.Id) is [var o] ? o.Name : "a wreck that isn't there")})");
+            foreach (int x in Again(home, star, round, left)) yield return x;
+        }
         foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
             if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
 
@@ -306,6 +310,11 @@ public partial class ClaimedWreckTest : FocusScene
         Check(!All(lost.Id).Any(), $"the wreck destroyed is gone for good ({what}: {All(lost.Id).Count} of it)");
     }
 
+    /// <summary>The wreck whose door was forced, and the door.</summary>
+    (ulong Id, Int3 Door) _forced;
+
+    static Int3? ShutDoor(Vessel v) => v.Structure.Blocks().Where(b => v.Structure.TypeOf(b.block).IsDoor && !b.block.Open).Select(b => (Int3?)b.pos).FirstOrDefault();
+
     /// <summary>
     /// Time alone is no change to a wreck: three minutes beside every wreck here, hours of the galaxy's clock and the light going round them,
     /// and each is as its plan made it. Food that rots is a change (PLANNING, 23 Dec: "rotted rations are a change and stay changed"): the
@@ -397,10 +406,18 @@ public partial class ClaimedWreckTest : FocusScene
         foreach (int x in _drive.Wait(30)) yield return x;
         GD.Print($"  (set-up: {shot.Name}'s {shot.Structure.TypeOf(was).Id} at {cell} mended ({!mended.Broken}) and broken again ({broken.Broken}); {took} {item} taken from {taken.Name})");
         Check(!shot.AsPlanned(shot.Cargo()) && !taken.AsPlanned(taken.Cargo()), $"a device broken on one wreck and one item taken from another are each a change ({shot.Name}: {shot.SincePlanned()}; {taken.Name}: {taken.SincePlanned()})");
+        // And one let be but for a door of it, forced by hand (E's own way).
+        Vessel forced = all.Where(v => v != shot && v != taken && v != rammed && v.AsPlanned(v.Cargo())).FirstOrDefault(v => ShutDoor(v) != null)
+            ?? throw new InvalidOperationException($"SET-UP MISS: no fourth wreck here, as its plan made it, has a shut door ({all.Count} wrecks)");
+        _forced = (forced.Id, ShutDoor(forced).Value);
+        if (!forced.Zone.Doors.Use(forced, _forced.Door) || !BlockDoors.IsOpen(forced, _forced.Door)) throw new InvalidOperationException($"SET-UP MISS: the door of {forced.Name} at {_forced.Door} didn't open");
+        foreach (int x in _drive.Wait(120)) yield return x;
+        Check(!forced.AsPlanned(forced.Cargo()), $"a wreck's door forced open is a change to it ({forced.Name}, the door at {_forced.Door}: {forced.SincePlanned()})");
+        left.Add((Of(forced), "the wreck whose door was forced", true));
         left.Add((Of(shot), "the wreck whose device was broken", true));
         left.Add((Of(taken), "the wreck one item was taken from", true));
         left.Add((Of(rammed), $"the wreck rammed ({rammed.Name})", true));
-        foreach (Vessel v in all.Where(v => v != shot && v != taken && v != rammed)) left.Add((Of(v), rotted.Contains(v) ? $"{v.Name}, its food rotted" : $"{v.Name}, let be", rotted.Contains(v)));
+        foreach (Vessel v in all.Where(v => v != shot && v != taken && v != rammed && v != forced)) left.Add((Of(v), rotted.Contains(v) ? $"{v.Name}, its food rotted" : $"{v.Name}, let be", rotted.Contains(v)));
     }
 
     /// <summary>
