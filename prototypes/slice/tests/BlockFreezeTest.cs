@@ -59,6 +59,8 @@ public partial class BlockFreezeTest : FocusScene
 
         Pieces();
         foreach (int x in Timed()) yield return x;
+        if (Arg("only") is null or "doors") foreach (int x in ByDoors()) yield return x;
+        if (Arg("only") == "doors") yield break;
         foreach (int x in AtOnce()) yield return x;
         if (Arg("only") != null) yield break;
         foreach (int x in Ring()) yield return x;
@@ -131,6 +133,68 @@ public partial class BlockFreezeTest : FocusScene
             Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
         var (packed, plain) = (typical["a base packed with devices"], typical["the same in plain blocks"]);
         Check(packed < plain + 4, $"an edit beside devices costs what it does with plain blocks in their place ({packed:F1} ms, {plain:F1} ms)");
+    }
+
+    /// <summary>A block put down against each door there is, every size in every style: the chunk it is in is drawn again, that door's frame and all.</summary>
+    IEnumerable<int> ByDoors()
+    {
+        foreach (int x in Site(14f)) yield return x;
+        var (s, doors) = Doors();
+        Vessel v = Base(s);
+        foreach (int x in Still(120)) yield return x;
+        BlockType steel = Cat.Type("steel");
+        var worst = new List<(string Door, double Ms)>();
+        foreach (Int3 door in doors)
+        {
+            Block d = s.Get(door);
+            BlockType type = s.TypeOf(d);
+            Int3 over = door + Footprint.Box(type, d.Rot).min + new Int3(0, type.Size.Y, 0);
+            var of = new List<double>();
+            IEnumerable<int> Open() // (a try that was spoilt left its block there)
+            {
+                if (!s.Has(over)) yield break;
+                _game.Builder.Remove(v, over);
+                foreach (int x in Still(Settled)) yield return x;
+            }
+            foreach (int x in Judged($"place a block by {type.Id} {(char)('a' + d.Shape)}", () =>
+            {
+                if (_problem.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel) }) != null) return null;
+                _game.Pack.Add(Play.BlockItem(steel.Id), 1);
+                return () => { if (!(bool)_tryPlace.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel), true, -1 })) Fail($"set-up: no block goes over the door at {door}"); };
+            }, of, ready: Open)) yield return x;
+            if (of.Count > 0) worst.Add(($"{type.Id} {(char)('a' + d.Shape)}", of[0]));
+        }
+        Check(worst.Count == doors.Count && worst.Count >= 20 && worst.All(w => w.Ms < Frame), $"nor does a block put down beside a door hold a frame, whatever the door's size and style ({worst.Count} doors; worst frames {string.Join(", ", worst.OrderByDescending(w => w.Ms).Take(5).Select(w => $"{w.Door} {w.Ms:F1}"))} ms)");
+        _game.Zone.Remove(v);
+    }
+
+    /// <summary>A wall for each style, every size of door in it between steel posts, open above.</summary>
+    (Structure S, List<Int3> Doors) Doors()
+    {
+        var s = new Structure(Cat) { Name = "Doors", Mode = CoreMode.Base };
+        Block steel = Building.Make(s, Cat.Type("steel"));
+        List<BlockType> sizes = Cat.Types.Skip(1).Where(t => t.IsDoor).ToList();
+        int wide = sizes.Sum(t => t.Size.X + 1), styles = sizes.Max(t => t.StyleCount);
+        for (int x = 0; x <= wide; x++) for (int z = 0; z <= styles * 6; z++) s.Set(new Int3(x, -1, z), steel);
+        s.SetCore(new Int3(0, 0, styles * 6), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        var doors = new List<Int3>();
+        for (int k = 0; k < styles; k++)
+        {
+            int x = 0;
+            foreach (BlockType t in sizes)
+            {
+                for (int y = 0; y <= t.Size.Y; y++) { s.Set(new Int3(x, y, k * 6), steel); s.Set(new Int3(x + t.Size.X + 1, y, k * 6), steel); }
+                if (k < t.StyleCount)
+                {
+                    Int3 at = new Int3(x + 1, 0, k * 6) - Footprint.Box(t, Orientations.Identity).min;
+                    s.Set(at, Building.Make(s, t, rot: Orientations.Identity, style: k));
+                    doors.Add(at);
+                }
+                x += t.Size.X + 1;
+            }
+        }
+        s.DirtyChunks.Clear();
+        return (s, doors);
     }
 
     /// <summary>Four structures, four edits, one tick.</summary>
