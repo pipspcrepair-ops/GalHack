@@ -4,6 +4,8 @@ Cells are the ship file's (x starboard, y up, z to the stern); a side is the way
 
   nosign "Main hold" -2 2 1               the drawing's sign of that name on that wall block goes (y is its deck's floor); its side too, where the block has two
   sign "Main hold" 1 3 1 -z storage       a sign: the block its leftmost symbol is on, the side, the symbols from left to right
+  nosigns                                 none of the drawing's own door signs and deck marks is painted
+  plate "Medbay" -15 8 -4 -z medical       a door's sign: a small plate of its own, 0.4 m, hung before that wall block on that side (with --lined; painted on the block without it)
   board C -4 5 -8 +z "< hangar workshop" "lift command >"      direction sign C: its top left block, the side, its rows from the top; an arrow (< > or ^ for straight on)
                                           stands on the side it points to
   noboard G                               that direction sign goes
@@ -27,7 +29,7 @@ def read(path=FILE):
 
 def apply(m, K, path=FILE):
     """The file into the drawings' own lists (signs.py's tiles and shows, lines.py's R). K: the drawing's z of the ship's 0."""
-    S, LN = m.sig, m.LN; deck = {y: k for k, y in S.fy.items()}
+    S, LN = m.sig, m.LN; deck = {y: k for k, y in S.fy.items()}; S.plates = []
     for where, t in read(path):
         try:
             if t[0] == 'nosign':
@@ -37,6 +39,10 @@ def apply(m, K, path=FILE):
             elif t[0] == 'sign':
                 y = int(t[3]); k = deck[max(v for v in deck if v <= y)]
                 S.tiles.append(dict(deck=k, c=(int(t[2]), K - int(t[4])), n=SIDE[t[5]], sym=t[6:], over=False, num=0, of=t[1], row=y - S.fy[k]))
+            elif t[0] == 'nosigns': S.tiles.clear()
+            elif t[0] == 'plate':
+                if len(t) != 7: raise ValueError('one symbol a plate')
+                S.plates.append(dict(of=t[1], c=(int(t[2]), int(t[3]), K - int(t[4])), n=SIDE[t[5]], sym=t[6], where=where))
             elif t[0] == 'noboard': S.shows.remove(next(q for q in S.shows if q['key'] == t[1]))
             elif t[0] == 'board':
                 w = next(q for q in S.shows if q['key'] == t[1]); y, n = int(t[3]), SIDE[t[5]]; k = deck[max(v for v in deck if v <= y)]; x, z = int(t[2]), K - int(t[4])

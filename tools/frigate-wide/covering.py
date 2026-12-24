@@ -5,7 +5,7 @@
   at "Open bay" -14..-11 2..11 -8 wall=h@-13,3,1                 the same for these blocks of that room alone
   wall 3..4 13..14 -36                   base blocks that are a room's wall, floor or ceiling and not its frame: covered like the plating beside them
 
-What is covered: each side of a whole plated block with open air before it, looked for from the rooms outward: past what stands or hangs there, up to a slope or a door, whose own reveals
+What is covered: each side of a whole plated block with open air before it, looked for from the rooms outward: past what stands or hangs there, up to a slope, a window or a door, whose own reveals
 are the first of the two rooms' in the file; the doorway of a room with no covering stays bare with it. Bare: glass, frames, slopes and every other shape (the game's own rule: Lining.cs, TakesLining), and a crawlway's floor and ceiling.
 """
 import os, shlex
@@ -56,8 +56,8 @@ class Cover:
         return w and w.code(face)
 
 
-def reach(boxes, stops, ends, open_, far=3):
-    """Each open cell's room: from every room's own box outward, a step at a time, the first room in the list first. A door's cells, and a slope's or a half block's, are
+def reach(boxes, stops, ends, open_, panes=frozenset(), far=3):
+    """Each open cell's room: from every room's own box outward, a step at a time, the first room in the list first. A door's cells, a window's (one sees the sides of its opening through the pane), and a slope's or a half block's, are
     reached and not gone through (`ends`); the cells of `stops` are not reached. No room goes further than `far` metres past its box: one that would is open to somewhere it shouldn't be, and is said."""
     own = {}; q = deque(); room = {n: [f(c[i] for c in cells) + d for i in range(3) for f, d in ((min, -far), (max, far))] for n, cells in boxes.items()}; leaks = {}
     for n, cells in boxes.items():
@@ -65,11 +65,20 @@ def reach(boxes, stops, ends, open_, far=3):
             if open_(c) and c not in stops and c not in own: own[c] = n; q.append(c)
     while q:
         c = q.popleft()
-        if c in ends: continue
+        if c in ends and c not in panes: continue
         for w in WAYS.values():
             e = (c[0] + w[0], c[1] + w[1], c[2] + w[2])
-            if e in own or e in stops or not open_(e): continue
+            if e in own or e in stops or not open_(e) or c in panes and e not in panes: continue
             b = room[own[c]]
             if all(b[2 * i] <= e[i] <= b[2 * i + 1] for i in range(3)): own[e] = own[c]; q.append(e)
             else: leaks.setdefault(own[c], e)
+    order = list(boxes); left = {c for c in own if c in panes}                  # a window is one room's from end to end, the first in the list of those it looks into
+    while left:
+        run = [left.pop()]
+        for c in run:
+            for w in WAYS.values():
+                e = (c[0] + w[0], c[1] + w[1], c[2] + w[2])
+                if e in left: left.remove(e); run.append(e)
+        n = min((own[c] for c in run), key=order.index)
+        for c in run: own[c] = n
     return own, leaks

@@ -156,6 +156,62 @@ def sheets(m, blocks, back):
     row('nothing covered in the ready room, on the bay\'s floor or under a carpet to come', not still, str(still[:5]))
 
 
+def unclad(m, blocks, back, S, fields):
+    """Any flat plate still bare that a standing sleeper sees from a covered room, by lines from their eyes: past slopes, posts and pieces, and through panes. The hull's own outside is not it."""
+    at = {b['at']: b for b in blocks}; plate = {v for k, v in X.PLATING.items() if k in (2, 3, 4)}; any_ = set(X.PLATING.values()); turn = dict(X.TURNS)
+    whole = lambda b: b is not None and b['type'] in any_ and not b['form']; glass = lambda b: b is not None and b['type'] == X.PLATING[5]
+    shut = {back(c) for d in m.s.doors if d['shut'] for c in X.cells(d.get('leaf', d['b']))}; held = {(x, y, z) for (xs, ys, zs), _ in fields for x in xs for y in ys for z in zs}
+    full_ = lambda c: c in shut or whole(at.get(c)) and not glass(at[c]) or c in at and at[c]['type'] == 'light' and at[c]['form'] == 'c'      # (a lamp set in fills its cell)
+    lo, hi = [f(b['at'][k] for b in blocks) + d for f, d in ((min, -2), (max, 2)) for k in range(3)][:3], [f(b['at'][k] for b in blocks) + d for f, d in ((min, -2), (max, 2)) for k in range(3)][3:]
+    out = {tuple(lo)}; q = [tuple(lo)]
+    while q:                                                                    # the open air round the ship
+        c = q.pop()
+        for w in X.VEC.values():
+            e = (c[0] + w[0], c[1] + w[1], c[2] + w[2])
+            if e not in out and all(lo[k] <= e[k] <= hi[k] for k in range(3)) and not full_(e) and not glass(at.get(e)) and e not in held: out.add(e); q.append(e)
+    ends = [(x0, x1, z0, z1) for x0, x1, z0, z1, _ in m.s.ramps]; crawl = {back(c) for n in m.crawl.WAYS for c in list(m.crawl.void[n]) + [m.crawl.T(c) for c in m.crawl.WAYS[n]['door']]} if m.crawl else set()
+    room, eyes, carpet = {}, [], set()
+    for r in sorted(m.s.rooms, key=lambda r: r['kind'] == 'bay'):
+        low = r['b'][2]
+        for c in X.cells(r['b']):
+            p = back(c); room.setdefault(p, r)
+            if c[1] == low and r['name'] not in ASBUILT and not full_(p) and not full_((p[0], p[1] + 1, p[2])) and full_((p[0], p[1] - 1, p[2])) and (r['kind'] != 'bay' or (p[0] + p[2]) % 3 == 0): eyes.append((p[0], p[1] + 1.1, p[2]))       # (eyes 1.6 m over the floor)
+    eyes = np.array(eyes, float); bare = {}
+    kept_ = {back(c) for r in m.s.rooms if r['name'] in ASBUILT for c in X.cells(r['b'])}; kept_ |= {tuple(np.add(c, w)) for c in kept_ for w in X.VEC.values()} & shut; run = list(kept_)      # the room that stays as built, its door and its windows
+    for c in run:
+        for w in X.VEC.values():
+            e = tuple(int(v) for v in np.add(c, w))
+            if e not in kept_ and glass(at.get(e)): kept_.add(e); run.append(e)
+    turned = {}
+    def inside_(b, p):
+        k = (b['form'], b['rot'])
+        if k not in turned: turned[k] = S.turned(b['form'], turn[b['rot']])
+        return any(bool((e[:, :3] @ p + e[:, 3] <= -1e-6).all()) for e in turned[k])
+    for a, b in at.items():
+        if b['type'] not in plate or b['form']: continue
+        for f, w in X.VEC.items():
+            p = tuple(a[k] + w[k] for k in range(3))
+            if f in b['lined'] or (a, f) in FACED or full_(p) or p in out or p in crawl or p in kept_ or p in held: continue
+            r = room.get(p) or next((room[e] for v in X.VEC.values() for e in [tuple(p[k] + v[k] for k in range(3))] if e in room), None)
+            if f == '+y' and (r is None or r['name'] in CARPET or r['kind'] == 'bay' or a[1] >= r['b'][2] and not glass(at.get(p))): continue      # (a floor that waits for its carpet, the bay's, the top of a bank)
+            n = np.array(w, float); u = np.array([n[1], n[2], n[0]]); v = np.cross(n, u); spots = [np.array(a) + n * .53 + u * i + v * j for i, j in ((0, 0), (.35, .35), (-.35, .35), (.35, -.35), (-.35, -.35))]
+            c_ = at.get(p); spots = [t for t in spots if not (c_ is not None and c_['form'] and c_['type'] in any_ and inside_(c_, t - p))]
+            near = eyes[(np.abs(eyes - a) <= 14).all(1) & ((eyes - np.array(a)) @ n > .5)]
+            for e in near[np.argsort(((near - a) ** 2).sum(1))][:60]:
+                hit = False
+                for t in spots:
+                    k = int(np.linalg.norm(t - e) / .08) + 1; line = e + (t - e) * np.linspace(0, 1, k)[:, None]; cs = np.round(line).astype(int); prev = None; stop = False
+                    for i in range(k):
+                        c = (int(cs[i][0]), int(cs[i][1]), int(cs[i][2]))
+                        if c != prev and full_(c): stop = True; break
+                        prev = c; o = at.get(c)
+                        if o is not None and o['form'] and o['type'] in any_ and inside_(o, line[i] - cs[i]): stop = True; break
+                    if not stop: hit = True; break
+                if hit: bare[(a, f)] = (r['name'] if r else '?', tuple(float(v) for v in e)); break
+    row('no flat plate left bare that one sees from inside a covered room', not bare, f'{len(eyes)} places to stand; {len(bare)} bare {[(k, v) for k, v in list(bare.items())[:6]]}')
+    if len(bare) > 6: print('    ' + ' '.join(f'{k[0]}{k[1]}/{v[0]}' for k, v in bare.items()))
+
+
 FACED = set()                                                               # sides a room's file says for itself (check_rooms.py holds them)
 
 
@@ -416,9 +472,18 @@ def main():
                 continue
             fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
+        hung = {}
         for t in (l.split() for l in open(a.file, encoding='utf-8') if l.startswith('deco sign-plate')):                                  # (on a covered wall it is a small plate of its own: its cell is the one before the wall)
             on = next(v[3:] for v in t if v.startswith('on=')); w = back(tuple(int(t[2 + k]) - X.VEC[on][k] for k in range(3)))
-            if paints[next(v[6:] for v in t if v.startswith('paint='))].get('stencil') == 'radiation' and hull.get(w, {'form': 1})['form'] == '' and back(tuple(int(v) for v in t[2:5])) not in full: left_[(w, on)] = 'radiation'
+            name = paints[next(v[6:] for v in t if v.startswith('paint='))].get('stencil'); sound = hull.get(w, {'form': 1})['form'] == '' and hull[w]['type'] != X.PLATING[5] and back(tuple(int(v) for v in t[2:5])) not in full and (w, on) not in left_
+            if sound and name == 'radiation': left_[(w, on)] = name
+            else: hung[(w, on)] = name if sound else f'{name}: nothing behind it, or something before it'
+        ask = {(t['c'], X.closest(np.array((t['n'][0], 0, t['n'][1])) * X.FLIP)): t for t in m.sig.plates}; ways_ = {c for d in s.doors for c in X.cells(d['b'])}; high = []
+        for (c, on), t in ask.items():                                          # at eye height, or straight over its door; one a door
+            low_ = max(y for y in m.sig.fy.values() if y <= c[1])
+            if c[1] != low_ + 1 and not ((c[0], c[1] - 1, c[2]) in ways_ and c[1] <= low_ + 6): high.append(t['of'])
+            if any(o != (c, on) and o[1] == on and o[0][1] // 5 == c[1] // 5 and sum(abs(o[0][k] - c[k]) for k in range(3)) == 1 for o in ask): high.append(t['of'] + ', two side by side')
+        row('every door sign a small plate of its own, where wayfinding.txt has it, at eye height beside the door or straight over it', hung == {k: t['sym'] for k, t in ask.items()} and not high, f'{len(hung)} plates; missing {[t["of"] for k, t in ask.items() if hung.get(k) != t["sym"]][:4]}, not asked for {[k for k in hung if k not in ask][:4]}; placed otherwise {high[:4]}')
         hatch = []                                                                                                                        # each crawlway's hatch has the radiation sign over it, beside it, or over the lamp that hangs over it
         for n in (m.crawl.WAYS if m.crawl else ()):
             top = max(m.crawl.T(c) for c in m.crawl.WAYS[n]['door']); ks = [k for k, v in left_.items() if v == 'radiation' and max(abs(a - b) for a, b in zip(k[0], top)) == 1] or [k for k, v in left_.items() if v == 'radiation' and (k[0][0], k[0][2]) == (top[0], top[2]) and k[0][1] == top[1] + 2]
@@ -429,7 +494,7 @@ def main():
         bar_ = next((l.split()[1:] for l in open(a.file, encoding='utf-8') if l.startswith('bar ')), []); has_ = {l.split()[4] for l in open(a.file, encoding='utf-8') if l.startswith('block ')}
         row('the bar it starts with has nine slots, the mining laser on one, and a block aboard for every gun and turret on it', len(bar_) == 9 and 'lasers' in bar_ and all('.' not in k or k.split('.')[1] in has_ for k in bar_), ' '.join(bar_))
         row('every wall sign one of the drawing\'s or of wayfinding.txt, on its wall, none missing, none behind a door or a device', not left_ and not blind and not lost and len(shown) == len(m.sig.shows), f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
-        stores = {t['of'] for t in m.sig.tiles} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', stores == {r['name'] for r in s.rooms if r['kind'] == 'store'} and 'ready_room' in wall.values(), str(sorted(stores)))
+        stores = {t['of'] for t in [*m.sig.tiles, *m.sig.plates]} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', stores == {r['name'] for r in s.rooms if r['kind'] == 'store'} and 'ready_room' in [*wall.values(), *(t['sym'] for t in m.sig.plates)], str(sorted(stores)))
     # the ramp's top: each drawn mark on the blocks under it, the plain grey on the rest
     n0 = len(m.scene['at']); marks, plain = {}, set()
     for x0, x1, z0, z1, _ in s.ramps:
@@ -446,7 +511,7 @@ def main():
                     else: plain.add(want)
     wrong = [c for c, b in hull.items() if c in ramp and b['form'] and {coat(c, '+y')} != marks.get((c[0], c[2]), plain)]
     row('the ramp\'s hazard strips, white bars and grey as drawn', not wrong and len(marks) > 0, f'{len(marks)} marked blocks {wrong[:4]}')
-    sheets(m, blocks, back)
+    sheets(m, blocks, back); unclad(m, blocks, back, RM.S, fields) if any(b['lined'] for b in blocks) else None
     row('no glass painted', all(set(b['paint']) == {'-'} for b in hull.values() if b['type'] == X.PLATING[5]))
 
     # sides one can see with no paint on them, and what they look into: said, not failed (the drawings leave some bare)

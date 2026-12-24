@@ -630,6 +630,12 @@ class Ship:
             for i, q in enumerate(sym[:high]): put(t, 0, high - i, q)
             if high: up.append(say)
             if high < n: gone.append(say + (f": no room for {'+'.join(sym[high:])}" if high else ': ' + ('nothing over the doorway to paint' if t['over'] else 'a door stands against that face')))
+        for t in S.plates:                                                         # a door's sign, a small plate hung before its wall
+            c, n = t['c'], t['n']; b = self.by.get(c); front = (c[0] + n[0], c[1], c[2] + n[1]); face = closest(np.array((n[0], 0, n[1])) * FLIP)
+            why = 'no whole wall there' if not b or b['form'] or b['type'] == PLATING[5] else 'something stands or hangs there' if m.has(m.body, front) or front in self.stood else 'a sign is on that wall' if (c, face) in self.signed else None
+            if why: gone.append(f"{t['where']}: {why}"); continue
+            if self.lined: self.plates.append((self.game(front), face, t['sym'])); self.signed[(c, face)] = t['sym']
+            else: mark(c, face, t['sym'])
         for w in S.shows:
             if 'cells' in w:                                                    # wayfinding.txt has its every block
                 bad = [self.game(c) for c, _ in w['cells'] if not self.free(c, w['n'])]
@@ -654,7 +660,7 @@ class Ship:
                 way = next(w for w in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (d[0][0] + w[0], d[0][1], d[0][2] + w[1]) not in void and not m.has(m.body, (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) and not any(inside(q['b'], (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) for q in m.s.dev))
                 side = (way[1], way[0]); spots = [(c[0] + i * side[0], c[1] - 1, c[2] + i * side[1]) for i in (1, -1)] + [c, (c[0], c[1] + 1, c[2])]      # beside it at a standing sleeper's eyes, or over it where something hangs there, or over the lamp that hangs over it
                 c, face = next(((q, self.free(q, way)) for q in spots if q not in void and self.free(q, way)), (c, None))
-                if face and self.lined: self.plates.append((self.game((c[0] + way[0], c[1], c[2] + way[1])), face)); self.signed[(c, face)] = 'radiation'      # a small plate of its own, so no sheet's edge cuts it
+                if face and self.lined: self.plates.append((self.game((c[0] + way[0], c[1], c[2] + way[1])), face, 'radiation')); self.signed[(c, face)] = 'radiation'      # a small plate of its own, so no sheet's edge cuts it
                 elif face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
                 else: gone.append(f'the radiation sign at the hatch of crawlway {n}: that wall is taken')
         if up: CHOICES.append(('one over another, as the wall is a block wide', 'sign', up))
@@ -667,6 +673,7 @@ class Ship:
         void = {n: {self.game(c) for c in m.crawl.void[n]} for n in m.crawl.WAYS} if m.crawl else {}
         hatch = {self.game(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set()
         whole = lambda c: c in self.blocks and self.blocks[c]['type'] in PLATING.values() and not self.blocks[c]['form']
+        glass = lambda c: c in self.blocks and self.blocks[c]['type'] == PLATING[5]
         set_in = {self.game(tuple(l['c'])) for l in m.lamps if l.get('style') == 'c'}                    # a lamp set into a ceiling fills its cell
         leaf = {self.game(c) for d in m.s.doors if d['shut'] for c in cells(d.get('leaf', d['b']))}
         field = {(x, y, z) for a, e, _ in self.fields for x in range(min(a[0], e[0]), max(a[0], e[0]) + 1) for y in range(min(a[1], e[1]), max(a[1], e[1]) + 1) for z in range(min(a[2], e[2]), max(a[2], e[2]) + 1)}
@@ -674,7 +681,7 @@ class Ship:
         names = [r['name'] for r in m.s.rooms]; lost = [n for n in C.rooms if n not in names] + [n for n, _, _ in C.at if n not in C.rooms]
         if lost: raise SystemExit(f'covering.txt: no room {lost}')
         boxes = {n: [self.game(c) for r in m.s.rooms if r['name'] == n for c in cells(r['b'])] for n in [*C.rooms, *(n for n in names if n not in C.rooms)]}
-        self.sees, self.leaks = covering.reach(boxes, set_in | hatch | field | {c for v in void.values() for c in v}, leaf | {c for c, b in self.blocks.items() if b['type'] in PLATING.values() and b['form'] and b['form'] not in thin}, lambda c: not whole(c))
+        self.sees, self.leaks = covering.reach(boxes, set_in | hatch | field | {c for v in void.values() for c in v}, leaf | {c for c, b in self.blocks.items() if b['type'] == PLATING[5] or b['type'] in PLATING.values() and b['form'] and b['form'] not in thin}, lambda c: not whole(c) or glass(c), {c for c in self.blocks if glass(c)})
         if self.leaks: raise SystemExit(f'covering: open to somewhere outside its box: {self.leaks}')
         for c in leaf:                                                          # the doorway of a room with no covering stays as it is too, so its neighbour's sheets end at their own side's corner
             for w in VEC.values():
@@ -751,7 +758,7 @@ class Ship:
         out = list(head)
         out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', 'bar ' + ' '.join(BAR), '']
         if self.m.dress: self.m.dress.lines(self)                               # (their paints are named with the rest)
-        LV = self.m.LV; ink = '-' if not self.plates else self.paint_name(((0xd8, 0xd3, 0xc6), LV.BLACK, LV.NONE, 'radiation', 0))
+        LV = self.m.LV; ink = {n: self.paint_name(((0xd8, 0xd3, 0xc6), LV.BLACK, LV.NONE, n, 0)) for n in sorted({q[2] for q in self.plates})}
         out += [self.paints[k] for k in self.paints] + ['']
         i = 0
         while i < len(order):
@@ -762,7 +769,7 @@ class Ship:
             r = [f'{min(a[k], e[k])}' if a[k] == e[k] else f'{min(a[k], e[k])}..{max(a[k], e[k])}' for k in range(3)]
             out.append(f"field {' '.join(r)} {tier}")
         if self.m.dress: out += self.m.dress.lines(self)
-        out += [f'deco sign-plate {c[0]} {c[1]} {c[2]} on={face} paint={ink}' for c, face in sorted(self.plates, key=lambda q: (q[0][1], q[0][2], q[0][0]))]
+        out += [f'deco sign-plate {c[0]} {c[1]} {c[2]} on={face} paint={ink[n]}' for c, face, n in sorted(self.plates, key=lambda q: (q[0][1], q[0][2], q[0][0]))]
         return '\n'.join(out) + '\n'
 
 

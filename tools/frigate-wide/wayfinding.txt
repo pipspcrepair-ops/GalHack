@@ -1,59 +1,65 @@
-# What the agreed rooms change of the signs and floor lines (PLANNING's rule, 25 Dec: one small sign beside or over the door it names, a junction's board back at its junction, the arrow on
-# the side it points to, no clusters). The words are in wayfinding.py. The bay's walls wear a stripe at eye height, which leaves a face no colour for a sign: there they stand a metre higher.
+# What the agreed rooms change of the signs and floor lines. The words are in wayfinding.py. A door's sign is a small plate at eye height beside it, over it where no wall is free, one a door and one symbol
+# on it (the owner, 23 Dec: craft-design-rules.md, "Signs are small and few on a wall"; the coordinator, 25 Dec). The boards at the junctions stay painted until there is a framed board.
+nosigns
 
-# the bay, look A: its ribs stand before five of the old places
-nosign "Main hold" -4 2 -8
-sign "Main hold" -11 4 -8 -z storage                # (a pipe comes down at x -10)
-nosign "Boarding hall" 16 2 -8
-sign "Boarding hall" 17 4 -8 -z teleporter
+# the bay, look A
+plate "Main hold" -11 3 -8 -z storage           # (a rib stands on either side of the door, and a pipe comes down at x -10)
+plate "Boarding hall" 17 3 -8 -z teleporter
+plate "shaft" 5 3 -12 -x lift
+plate "Vehicle workshop" -21 3 -23 +x workshop
+plate "Port hold" -21 4 -13 +x workshop         # the workshop's second door: over it, a rib and the gas cylinders stand beside it
+plate "Utility" 20 4 -10 -x life_support        # over it: the suit racks hang beside it. What one meets first in the multipurpose room is the life support unit
+plate "Utility" 20 3 -20 -x life_support
 board B -1 5 -8 -z "< lift teleporter" "storage generator >"
-nosign "shaft" 5 2 -12 -z                       # the lift's second sign, on the tower's bow face: a rib stands there now; the one beside its door stays
 
-# the workshop and the port hold are one room, the workshop, with two doors to the bay
-nosign "Vehicle workshop" -21 2 -22
-sign "Vehicle workshop" -21 4 -23 +x workshop
-nosign "Port hold" -21 2 -14
-sign "Port hold" -21 4 -13 +x workshop
+# out to the bay
+plate "Open bay" -4 3 -8 +z hangar
+plate "Open bay" 4 3 -8 +z hangar
+plate "Open bay" 5 3 -9 +x hangar
+plate "Open bay" 13 3 -8 +z hangar
+plate "Open bay" -21 3 -22 -x hangar
+plate "Open bay" -21 3 -11 -x hangar
+plate "Open bay" 20 3 -20 +x hangar
+plate "Open bay" 20 4 -10 +x hangar            # over it, and the next one too: one block of wall parts the two doors
+
+# deck 1's rooms. The workshop and the port hold are one room, and the air plant and the main hold are another
+plate "Main hold" -1 3 -5 +x storage
+plate "Fuel store" 2 3 -4 -z fuel
+plate "Boarding hall" 10 3 -5 -x teleporter
+plate "Boarding hall" 20 4 -7 +x teleporter
+plate "Reactor room" -2 3 1 -z generator
+plate "Main hold" -5 3 1 +z storage
+plate "Drive room" 9 3 1 -z high_voltage
+plate "Airlock" 20 4 -5 -x airlock              # over it, and the next one too, for the same reason
+plate "Utility" 20 4 -7 -x life_support
+plate "shaft" 9 3 -8 +z lift
 noboard H
-
-# the air plant and the main hold are one room, the hold
-nosign "Air plant" -12 2 -5
-nosign "Main hold" -12 2 -5
 board C -4 5 -8 +z "< hangar workshop" "lift command >"
-nosign "Main hold" -2 2 1
-sign "Main hold" -5 3 1 +z storage
+board A 16 3 -8 +z "< lift command medical"     # in from the airlock
 
-# the multipurpose room: suits are kept elsewhere, so the suit sign goes (decisions.md, 23 Dec); what one meets first in it is the life support unit
-nosign "Utility" 20 2 -11
-sign "Utility" 20 4 -10 -x life_support
-nosign "Utility" 20 2 -7
-sign "Utility" 20 4 -7 -x life_support
-sign "Utility" 20 4 -20 -x life_support
-nosign "Open bay" 20 2 -11
-sign "Open bay" 20 4 -10 +x hangar
+# deck 2: the corridor's slopes leave one row
+plate "Medbay" -15 8 -4 -z medical
+plate "Medbay" -12 8 -1 +x medical
+plate "Core room" -12 8 -1 -x terminal
+plate "Observation lounge" -21 8 -7 +x lounge
+plate "Galley" -4 8 -4 -z galley                # on the far side of its doorway, so that it isn't read as board G's next word
+plate "Washroom" 14 8 -4 -z washroom
+plate "Cabin 1" 23 8 -4 -x count_1
+plate "Cabin 2" 23 8 -9 -x count_2
+plate "Cabin 3" 23 8 -14 -x count_3
+plate "Cabin 4" 23 8 -20 -x count_4
+plate "shaft" 9 8 -8 +z lift
+board D 11 8 -4 -z "< quarters"                 # out of the lift
 
-# the boarding hall, in from the airlock
-board A 16 3 -8 +z "< lift command medical"
-nosign "Boarding hall" 20 2 -5                  # in the airlock: its inner door fills that end to the ceiling
-
-# out of the lift, deck 2: the corridor's slopes leave one row, and one block at the lift
-board D 11 8 -4 -z "< quarters"
-nosign "shaft" 9 7 -8
-sign "shaft" 9 8 -8 +z lift
-nosign "shaft" 5 7 -8
-
-# deck 2 to port: the slopes leave one row of floor, the medbay's green, which leads to the core too: its own sign is over its door, in sight from the medbay's (PLANNING, 25 Dec). Teal starts where
-# green turns in. The board that says so is G, its old place gone with the wall there; three blocks in a row are free only with the mess's own sign gone, whose room lies open beside it
+# deck 2 to port: the slopes leave one row of floor, the medbay's green, which leads to the core too: its own sign is at its door, in sight from the medbay's (PLANNING, 25 Dec). Teal starts where
+# green turns in. The board that says so is G, its old place gone with the wall there; the mess has no sign, whose room lies open beside it
 noline 2 "core room, through the medbay"
-nosign "Mess" 2 7 -4
 board G 2 8 -4 -z "medical terminal >"
-nosign "Galley" -1 7 -4                         # beside its doorway on the board's side it read as the board's next word: on the far side now
-sign "Galley" -4 8 -4 -z galley
 line 2 teal "observation lounge" -17 -6 -21 -6
 
 # deck 3: the bridge, with the landing and the comms room in it
-nosign "Bridge" 6 13 -30
-sign "Bridge" 9 14 -25 -x command
+plate "Ready room" 9 14 -23 -x ready_room
+plate "Bridge" 9 14 -25 -x command
 board E 9 15 -17 -x "galley quarters medical >" "< ready_room command"
 noline 3 "sensor and comms room"
 line 3 blue "bridge" 7 -12 7 -26
