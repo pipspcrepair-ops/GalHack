@@ -106,7 +106,7 @@ public partial class FrigateTest : FocusScene
         }
         if (Arg("part") == "roof")
         {
-            foreach (int x in _shots != null ? RoofViews() : Roof()) yield return x;
+            foreach (int x in _shots != null ? RoofViews() : Arg("case") == "space" ? RoofInSpace() : Roof()) yield return x;
             yield break;
         }
         if (Arg("part") == "use")
@@ -344,17 +344,8 @@ public partial class FrigateTest : FocusScene
         if (!cases.Contains("orbit")) yield break;
 
         if (second != null) _drive.Harness.MoveSleeper(second, _game.Zone, beside); // (left on the ground for the climb)
-        _v.Controller.Place(_v.Body, placed + N.Vector3.UnitY * 500f, heading); // STAGING: level again, whatever the last knock did
-        if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the climb")) yield break;
-        _v.Power.ChargeMJ = _v.Power.CapacityMJ;
-        foreach (int x in _drive.Wait(60)) yield return x;
-        _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 150 && !_game.InOrbit; i++) yield return 0;
-        for (int i = 0; i < 60 * 8 && _game.InOrbit; i++) yield return 0;
-        _game.Controls.ReleaseAll();
-        if (!Check(_game.InOrbit, $"it climbs into orbit ({_v.Controller.ConsoleMessage})")) yield break;
-        for (int i = 0; i < 60 * 60 && _v.Body.Velocity.Length() > 0.05f; i++) yield return 0;
-        _game.Survivor.StandUp();
+        foreach (int x in ToSpace(placed + N.Vector3.UnitY * 500f, heading)) yield return x; // (level again, whatever the last knock did)
+        if (!_game.InOrbit) yield break;
         _game.Survivor.PlaceAboard(_v, new N.Vector3(0f, 1.55f, -12f));
         Vector3 off = At(60f, 0f, 0f);
         if (second == null) foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), off, s => second = s)) yield return x;
