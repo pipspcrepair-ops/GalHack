@@ -614,7 +614,8 @@ public partial class WeaponTest : Node
     {
         WeaponDef d = Arm("shoulder-tube");
         Vector3 dir = Bearing(16f, true, 0f);
-        Creature front = Animal(Feet + dir * 14f), behind = Animal(Feet - dir * 2.2f);
+        // (4 m behind, where the jet has opened: at 2 m it passes over a small animal and under a tall one's body.)
+        Creature front = Animal(Feet + dir * 14f), behind = Animal(Feet - dir * 4f);
         foreach (int x in _drive.Wait(4)) yield return x;
         int blasts = Arms.Blasts;
         foreach (int x in Shoot(d, Centre(front))) yield return x;
