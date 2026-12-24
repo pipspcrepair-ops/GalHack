@@ -1,0 +1,45 @@
+# The workshop with the port hold: one room, a step in the ceiling between them, the stores under a low vault.
+# shells\shop-2-stores.png; paper.md 31, page 2; shop2.py clear. Both big containers face the bow, as the page has them (the coordinator, 24 Dec)
+in "Vehicle workshop"
+box "Port hold" -27..-22 2..5 -14..-6
+joined "Vehicle workshop" "Port hold"
+view "Vehicle workshop" -21 2 -19 -26 3.6 -14
+view "Port hold" -23 2 -15 -25 3.4 -6
+
+out -27 2 -22 factory
+out -24 2 -22 counter-2x1x1
+out -23 2 -22 counter-1x1x1
+out -27..-25 2 -14 combat-plated
+out -27..-25 3 -14 combat-plated
+out -27..-25 4 -14 combat-plated
+out -27..-25 5 -14 combat-plated
+out -26 5 -11 light
+out -23 5 -11 light
+out -26 5 -8 light
+out -23 5 -8 light
+out -26 6 -20 light
+out -26 6 -17 light
+
+block -27..-26 2 -22..-21 base-block
+block -27..-26 2 -18 base-block
+block -27..-26 3 -22..-21 base-block
+block -27..-26 3 -18 base-block
+block -27..-26 4 -22..-21 base-block
+block -27 4 -20 base-block pipe-flange rot=+x+y
+block -27..-26 4 -18 base-block
+block -27..-26 5 -22..-21 base-block
+block -27 5 -20 base-block pipe-elbow
+block -27 5 -19 base-block pipe-flange rot=+x-z
+block -27..-26 5 -18 base-block
+block -27 5 -17 base-block pipe-flange rot=+x+z
+block -26 5 -16 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -27 5 -16..-15 base-block pipe rot=+z+x
+block -27 5 -14 base-block pipe-flange rot=+x-z
+block -27..-25 5 -13..-6 base-block
+block -24 5 -13..-6 base-block slope rot=-y+x
+block -22 5 -13..-6 base-block slope rot=-y-x
+block -23 5 -12 light rot=+z-y
+block -23 5 -7 light rot=+z-y
+block -27..-26 6 -22..-15 base-block
+block -25 6 -18 base-block slope rot=+x-z
+block -25 6 -17..-15 base-block
