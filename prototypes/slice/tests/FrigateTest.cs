@@ -72,9 +72,10 @@ public partial class FrigateTest : FocusScene
         _v.Controller?.Wake(_v.Body);
         foreach (int x in _drive.Wait(300)) yield return x;
         float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.Rotation).Y, -1f, 1f)));
-        List<float> gaps = Feet("as PLACE set it down");
-        Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && gaps.All(g => g <= LandingGear.Touch),
-            $"PLACE leaves it whole and standing, each leg's foot within {LandingGear.Touch} m of the ground (the widest gap {gaps.Max():F2} m; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+        Feet("as PLACE set it down");
+        PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v); // (a stiff ship on uneven ground stands on the feet it can)
+        Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && !PlaceOnLegsTest.Hangs(on),
+            $"PLACE leaves it whole and standing, no foot hanging while the ship could come lower ({PlaceOnLegsTest.Said(on)}; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
 
         _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -1086,7 +1087,7 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>How far over the ground each leg's underside and the ramp's foot are, as it stands now.</summary>
-    List<float> Feet(string when)
+    void Feet(string when)
     {
         float over(Vector3 p) => p.Y - _game.Zone.Grounds.Top(p.X, p.Z);
         LandingGear gear = _v.Controller.Gear;
@@ -1095,7 +1096,6 @@ public partial class FrigateTest : FocusScene
         var gaps = legs.Select(l => MathF.Max(0f, l.Face - l.Length)).ToList();
         var foot = Enumerable.Range(-20, 40).Select(x => over(At(x, -1.5f, -31))).ToList();
         GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' faces {string.Join(", ", legs.Select(l => l.Face.ToString("F2")))} m up, so {string.Join(", ", gaps.Select(l => l.ToString("F2")))} m under its feet, {(gear.Attached ? "attached" : "not attached")})");
-        return gaps;
     }
 
     static string Said(List<string> l) => l.Count == 0 ? "" : $" (leaking: {string.Join(", ", l)})";

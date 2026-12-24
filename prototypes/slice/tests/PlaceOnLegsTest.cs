@@ -36,7 +36,7 @@ public partial class PlaceOnLegsTest : FocusScene
     Game.Game _game;
     SurfaceZone Zone => _game.Zone;
 
-    sealed record Stood(float Over, List<float> Gaps, float Belly, Vector3 Lowest);
+    internal sealed record Stood(float Over, List<float> Gaps, float Belly, Vector3 Lowest);
 
     protected override IEnumerable<int> Scenario()
     {
@@ -123,17 +123,19 @@ public partial class PlaceOnLegsTest : FocusScene
 
     static string All(List<string> l) => l.Count == 0 ? "" : $"; {l.Count} not: {string.Join("; ", l)}";
 
-    static string Said(Stood s) => $"its feet {(s.Gaps.Count == 0 ? "none" : string.Join(", ", s.Gaps.Select(g => g.ToString("F2"))))} m off the ground, its hull's lowest {s.Belly:F2} m over it, its middle {s.Over:F2}";
+    internal static string Said(Stood s) => $"its feet {(s.Gaps.Count == 0 ? "none" : string.Join(", ", s.Gaps.Select(g => g.ToString("F2"))))} m off the ground, its hull's lowest {s.Belly:F2} m over it, its middle {s.Over:F2}";
 
     /// <summary>A foot hangs though the craft could come lower, its hull and its first pad still over the ground; without legs, its hull does.</summary>
-    static bool Hangs(Stood s) => (s.Gaps.Count == 0 ? s.Belly : MathF.Min(s.Gaps.Max(), s.Belly)) > LandingGear.Touch;
+    internal static bool Hangs(Stood s) => (s.Gaps.Count == 0 ? s.Belly : MathF.Min(s.Gaps.Max(), s.Belly)) > LandingGear.Touch;
 
     Structure Starter(string name) => _game.Menu.Root.Blueprints.Library.Starters.FirstOrDefault(e => e.Name == name)?.Plan ?? throw new InvalidOperationException($"SET-UP MISS: no stock {name}");
 
     /// <summary>How it stands against the ground's own shape: each foot's gap with its leg full out, its hull's lowest underside over the ground, its origin over the mean ground under its feet (or middle).</summary>
-    Stood Look(Vessel v)
+    Stood Look(Vessel v) => Look(Zone, v);
+
+    internal static Stood Look(SurfaceZone zone, Vessel v)
     {
-        float Over(N3 local) { Vector3 p = v.Body.ToParent(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
+        float Over(N3 local) { Vector3 p = v.Body.ToParent(local).ToGodot(); return p.Y - zone.Grounds.Top(p.X, p.Z); }
         Vector3 lowest = default;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
         var gaps = legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
@@ -148,7 +150,7 @@ public partial class PlaceOnLegsTest : FocusScene
             }
         }
         N3 at = v.Body.Position;
-        float ground = legs.Length > 0 ? legs.Average(l => v.Body.ToParent(l.Hip).ToGodot() is var p ? Zone.Grounds.Top(p.X, p.Z) : 0f) : Zone.Grounds.Top(at.X, at.Z);
+        float ground = legs.Length > 0 ? legs.Average(l => v.Body.ToParent(l.Hip).ToGodot() is var p ? zone.Grounds.Top(p.X, p.Z) : 0f) : zone.Grounds.Top(at.X, at.Z);
         return new Stood(at.Y - ground, gaps, belly, lowest);
     }
 
