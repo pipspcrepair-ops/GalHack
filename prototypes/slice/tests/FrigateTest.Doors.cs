@@ -15,12 +15,13 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// The frigate's doors, walked and told, with nothing claimed: both parts only print what happens (GD.Print, no Check).
+/// The frigate's doors, walked and told, with nothing claimed: all three parts only print what happens (GD.Print, no Check).
 /// --part=doors: through every door aboard and back, on the keys a player has, the ship as set down.
 /// --part=airlock: in orbit with the power off, out by the boarding hall's airlock three ways (straight through, with a stop in its middle until the
 /// door behind is shut, with a stop just inside the first door), and then with the outer door shot away; the air of the hall, the airlock and the
 /// multipurpose room before and after each. Without power there is no weight aboard: they float, on the suit's jets. --case=flat: W held all the way, on
 /// the slow jets and on the fast.
+/// --part=walk: through the joined air plant and main hold, in by each of its three doors, to both life support units and both containers, E at each, and in at the hatch.
 /// </summary>
 public partial class FrigateTest
 {
@@ -70,6 +71,39 @@ public partial class FrigateTest
         }
         _v.PowerOn = true;
         GD.Print($"  DOORS {walked} of {doors.Count} walked both ways{(not.Count > 0 ? $"; not: {string.Join("; ", not)}" : "")}");
+    }
+
+    /// <summary>The joined air plant and main hold: a straight walk from spot to spot, and E at what one stands before.</summary>
+    IEnumerable<int> HoldWalk()
+    {
+        _game.Mode = GameMode.Survival;
+        for (int i = 0; i < 600 && Leaking().Count > 0; i++) yield return 0;
+        var way = new (string To, Int3 At, Int3? Use)[]
+        {
+            ("in from the bay", new(-7, 2, -6), null), ("the starboard container", new(-7, 2, -5), new(-7, 3, -3)), ("the port container", new(-10, 2, -5), new(-10, 3, -3)),
+            ("the small life support", new(-13, 2, -6), new(-13, 3, -4)), ("the big life support", new(-17, 2, -7), new(-17, 3, -5)), ("back", new(-15, 2, -6), null), ("the hatch", new(-15, 2, -4), null),
+            ("in at the hatch", new(-15, 2, -1), null), ("out of it", new(-15, 2, -6), null), ("before the way to the reactor room", new(-3, 2, -6), null), ("into the reactor room", new(-3, 2, 3), null),
+            ("back out of it", new(-3, 2, -6), null), ("into the lobby", new(1, 2, -6), null), ("in from the lobby", new(-7, 2, -6), null), ("out to the bay", new(-7, 2, -11), null),
+        };
+        var stops = new List<string>();
+        _game.Survivor.PlaceAboard(_v, Feet(new(-7, 2, -11)));
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (var (to, at, use) in way)
+        {
+            foreach (int x in Step(at, to, stops)) yield return x;
+            if (stops.Count > 0) break;
+            if (use is not { } u) { GD.Print($"  WALK {to}: at {at}"); continue; }
+            foreach (int x in _drive.LookAt(At(u.X, u.Y, u.Z), 20)) yield return x;
+            _game.Survivor.Suit.Vitals.Oxygen *= 0.5f; // STAGING: half the suit's air breathed
+            double had = _game.Survivor.Suit.Vitals.Oxygen;
+            string prompt = _game.UsePrompt();
+            foreach (int x in _drive.Tap(Key.E)) yield return x;
+            foreach (int x in _drive.Wait(10)) yield return x;
+            GD.Print($"  WALK {to}: at {at}, \"{prompt}\"; opened {_game.Opened?.Title ?? "nothing"}; the suit's air {had:F0} to {_game.Survivor.Suit.Vitals.Oxygen:F0}");
+            if (_game.Opened != null) foreach (int x in _drive.Tap(Key.Escape)) yield return x;
+            foreach (int x in _drive.Wait(10)) yield return x;
+        }
+        GD.Print($"  WALK {(stops.Count == 0 ? "whole" : $"STOPPED {string.Join("; ", stops)}")}");
     }
 
     IEnumerable<int> AirlockWays()

@@ -17,7 +17,7 @@ block -13 7 -1 desk-1x1x1 rot=+y-x
 block -14..-13 7 0 base-block
 block -14..-13 8 0 base-block
 block -17 9 -3 light rot=+z-y light=ffffff:steady:0.5:0:1
-block -14 9 -3 light rot=+z-y light=ffffff:steady:0.5:0:1
+block -14 9 -3 light rot=+z-y light=ffffff:steady:0.5:0
 block -18..-13 9 -2 base-block half rot=-y-z
 block -14..-13 9 0 base-block
 

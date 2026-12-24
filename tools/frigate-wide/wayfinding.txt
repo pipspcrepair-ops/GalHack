@@ -32,14 +32,14 @@ plate "Main hold" -1 3 -5 +x storage
 plate "Fuel store" 2 3 -4 -z fuel
 plate "Boarding hall" 10 3 -5 -x teleporter
 plate "Boarding hall" 20 4 -7 +x teleporter
-plate "Reactor room" -2 3 1 -z generator
+plate "Reactor room" -2 3 0 -x generator         # on the wall of the way in, right beside the door: no wall is left beside it on its own side, and the lamps hang over it
 plate "Main hold" -5 3 1 +z storage
 plate "Drive room" 9 3 1 -z high_voltage
 plate "Airlock" 20 4 -5 -x airlock              # over it, and the next one too, for the same reason
 plate "Utility" 20 4 -7 -x life_support
 plate "shaft" 9 3 -8 +z lift
 noboard H
-board C -4 5 -8 +z "< hangar workshop" "lift command >"
+noboard C                                       # the ceiling's round edge covers its wall now; the framed board hangs lower
 board A 16 3 -8 +z "< lift command medical"     # in from the airlock
 
 # deck 2: the corridor's slopes leave one row

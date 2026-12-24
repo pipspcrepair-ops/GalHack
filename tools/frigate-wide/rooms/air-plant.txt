@@ -1,12 +1,65 @@
-# The air plant open to the main hold: the wall between them comes out with its door.
-# The owner, 25 Dec: "It can come out, and it's fine that people can look in". The room's own walls and ceiling follow when its page is agreed (paper.md 32).
+# The air plant and the main hold, one room: the wall between them out, one round air main over the life support and the stores.
+# shells\owner\air-2-main.png; paper.md 32, page 2; airroom.py shut. The main is there for the look only. The owner, 25 Dec: "It can come out, and it's fine that people can look in"; the page: "Yes, they both look good."
+# Not as drawn: the lamp (-3,5,-6) is a step higher, so that the ways to the lobby and the reactor room have 0.22 on the floor (the coordinator, 25 Dec); as drawn they had 0.11 to 0.16.
 in "Air plant"
 box "Air plant" -18..-12 2..5 -7..-3
 joined "Air plant" "Main hold"
 view "Air plant" -9 2 -5 -17 3.4 -4
+view "Main hold" -7 2 -7 -9.4 3.1 -2.9
+view "Main hold" -2 2 -6 -10 3.2 -4
+view "Main hold" -3 2 0 -4.6 3.35 -6.5
 
 out -12 2 -7 door-plain-2x2x1
 out -12 2 -5..-3 combat-plated
 out -12 3 -5..-3 combat-plated
 out -12 4 -7..-3 combat-plated
 out -12 5 -7..-3 combat-plated
+out -14 5 -6 light
+out -9 5 -5 light
+out -4 5 -5 light
+out -14 5 -4 light
+out -9 5 -2 light
+out -4 5 -2 light
+
+block -12 2 -4 base-block cylinder rot=+y+x
+block -5 2 -4 base-block cylinder rot=+y+x
+block -2 2 -4 base-block cylinder rot=+y+x
+block -12 2 -3 base-block
+block -5 2 -3..0 base-block
+block -2 2 -3..0 base-block
+block -12 3 -4 base-block cylinder rot=+y+x
+block -5 3 -4 base-block cylinder rot=+y+x
+block -2 3 -4 base-block cylinder rot=+y+x
+block -12 3 -3 base-block
+block -5 3 -3..0 base-block
+block -2 3 -3..0 base-block
+block -12 4 -4 base-block cylinder rot=+y+x
+block -5 4 -4 base-block cylinder rot=+y+x
+block -2 4 -4 base-block cylinder rot=+y+x
+block -15 4 -3 light light=ffe2b0:steady:0.5:0:-1
+block -12 4 -3 base-block
+block -5 4 -3..0 base-block
+block -2 4 -3..0 base-block
+block -4 4 0 light light=ffe2b0:steady:0.5:0:-1
+block -3 4 0 light light=ffe2b0:steady:0.5:0:-1
+block -18..-9 5 -7 base-block cove rot=-y+z
+block -4..-2 5 -7 base-block cove rot=-y+z
+block -17 5 -6 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -13 5 -6 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -10 5 -6 light rot=+z-y
+block -7 5 -6 light rot=+z-y
+block -3 5 -6 light rot=+z-y
+block -15..-14 5 -4 base-block cylinder rot=+x+y
+block -13..-12 5 -4 base-block cylinder-tee rot=+x+y
+block -11..-6 5 -4 base-block cylinder rot=+x+y
+block -5 5 -4 base-block cylinder-tee rot=+x+y
+block -4..-3 5 -4 base-block cylinder rot=+x+y
+block -2 5 -4 base-block cylinder-elbow rot=+x+y
+block -14..-5 5 -3 base-block
+block -4 5 -3..0 base-block cove rot=-y+x
+block -3 5 -3..0 base-block cove rot=-y-x
+block -2 5 -3..0 base-block
+block -11..-5 5 -2..0 base-block
+
+# behind the container's side, where the two rooms' colours of today met
+face -12 2 -3 +x paint=yellow lined=+x:h11

@@ -115,6 +115,11 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Arg("part") == "doors" ? Doors() : AirlockWays()) yield return x;
             yield break;
         }
+        if (Arg("part") == "walk")
+        {
+            foreach (int x in HoldWalk()) yield return x;
+            yield break;
+        }
         if (Arg("part") == "use")
         {
             foreach (int x in Use()) yield return x;

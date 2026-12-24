@@ -42,9 +42,6 @@ block -22 7 -8 bench rot=+y+x
 block -22 7 -7 bench rot=+y+x
 block -27..-26 7 -6 base-block slope-2-low
 block -27..-26 7 -5 base-block half
-block -24 7 -5 cabinet
-block -23 7 -5 cabinet
-block -22 7 -5 cabinet
 block -27..-25 7 -4 iron-plated
 block -27..-26 8 -14 iron-plated
 block -27..-25 8 -4 iron-plated
