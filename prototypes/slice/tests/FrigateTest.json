@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3779.8, "craft": 45, "full": 4136.0, "liftEmpty": 2.844, "liftFull": 2.599, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3779.2, "craft": 45, "full": 4135.4, "liftEmpty": 2.845, "liftFull": 2.6, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -39,7 +39,8 @@
     {"name": "Ready room", "deck": 3, "box": [10, 16, 13, 15, -24, -17]},
     {"name": "Sensor and comms room", "deck": 3, "box": [10, 14, 13, 15, -29, -26]},
     {"name": "Bridge", "deck": 3, "box": [3, 14, 13, 15, -37, -31]},
-    {"name": "Observation lounge", "deck": 2, "box": [-27, -22, 7, 9, -12, -6]}
+    {"name": "Observation lounge", "deck": 2, "box": [-27, -22, 7, 9, -12, -6]},
+    {"name": "Roof airlock", "deck": 3, "box": [3, 4, 13, 15, -22, -20]}
   ],
   "decos": 25,
   "views": [

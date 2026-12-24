@@ -41,8 +41,9 @@ PARTS = ('prototypes/building/data/components.json', 'shared/Items/data/building
 
 
 def styles(id_):
-    """The looks this tree's game has for a device, by their letters."""
-    return [q['id'] for v in load('prototypes/building/data/styles.json').values() if isinstance(v, dict) for q in v.get(id_, []) if isinstance(q, dict)]
+    """The looks this tree's game has for a device, by their letters: its own row, or its kind's (the doors have one for all sizes)."""
+    kind = catalogue().get(id_, {}).get('function')
+    return [q['id'] for v in load('prototypes/building/data/styles.json').values() if isinstance(v, dict) for q in v.get(id_) or v.get(kind) or [] if isinstance(q, dict)]
 
 
 def catalogue():
@@ -103,6 +104,7 @@ class Model:
         self.lamps = self._lamps()
         self.crawl = sys.modules.get('crawl')             # the crawlways to the thrusters: plating.py cuts them last, their lamps come after the rooms'
         if self.crawl: self.lamps += self.crawl.lamps(self.best, self.body)
+        if 'roofdoor' in sys.modules: self.lamps += [dict(l) for l in sys.modules['roofdoor'].LAMPS]        # and the roof airlock's, inside it and beside its outer door
         self.scene, self.decks = self._paint()
         self.dress = dress.Dress(self, sys.modules[__name__]) if dressed else None
         sys.argv = argv
@@ -412,7 +414,8 @@ class Ship:
             i = have.get((w, h))
             if not i or deep != 1: raise SystemExit(f"doorway {b} is drawn as a door ({d['why']}), and no door is {w} by {h} and a block deep")
             turn = next(n for n, q in TURNS if tuple(q[:, 1]) == (0, 1, 0) and abs(q[along, 2]) == 1)
-            self.put(anchor(self.cat[i], turn, self.low(b)), i, turn=turn, src='door', cell=(b[0], b[2], b[4]))
+            if (form := d.get('style', '')) and form not in styles(i): raise SystemExit(f"doorway {b} asks for style {form.upper()}, and {i} hasn't got it")
+            self.put(anchor(self.cat[i], turn, self.low(b)), i, form, turn, src='door', cell=(b[0], b[2], b[4]))
         for w in sorted({o[2] for o in self.open}): CHOICES.append((f'an open way, no door: {w}', 'door', [o[:2] for o in self.open if o[2] == w]))
         CHOICES.append(('every doorway drawn as a door has one, shut', 'door', len(self.m.s.doors) - len(self.open)))
 

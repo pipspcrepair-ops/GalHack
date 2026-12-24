@@ -80,9 +80,9 @@ def rooms(LV, box):
     # The corridor to the bridge, deck 3. Focus: the bridge's door at its end, framed on the way. The port side works; the starboard side is for walking and the signs.
     r = Room('Corridor'); out.append(r)
     r.frame(6, 9, 13, 16, 31, RIB, legs=(-1,)); r.frame(6, 9, 13, 16, 37, RIB)                                                         # (the starboard floor line runs where the first one's leg would stand)
-    r.eave([(6, 15, z) for z in (*range(26, 31), 32, 33, 35, 36, 38)], 'x-', plain(LV.WHITE)); r.eave([(8, 15, z) for z in (*range(32, 37), 38)], 'x+', plain(LV.WHITE))
+    r.eave([(6, 15, z) for z in (*range(26, 31), 32, 38)], 'x-', plain(LV.WHITE)); r.eave([(8, 15, z) for z in (*range(32, 37), 38)], 'x+', plain(LV.WHITE))
     r.F('bench', 6, 13, 28, 'x+'); r.F('bench', 6, 13, 29, 'x+'); r.F('planter', 6, 13, 27)                                            # a seat facing the way signs
-    r.F('screen', 6, 14, 34, 'x+'); r.F('cabinet', 6, 13, 33, 'x+'); r.F('cabinet', 6, 13, 35, 'x+')                                    # the ship's state, across from the ready room's door
+    r.F('screen', 6, 14, 36, 'x+'); r.F('cabinet', 6, 13, 32, 'x+'); r.F('cabinet', 6, 13, 36, 'x+')                                    # the ship's state, either side of the roof airlock's door
     r.D('junction-box', 6, 14, 32, 'x+'); r.F('bin', 6, 13, 38); r.see(7, 13, 26, (7.5, 14.2, 39))
 
     # The bridge. Focus: the pilot's chair under its own warm lamp, before the long window. One crew: a gunner at each shoulder, the chart at their backs.

@@ -104,6 +104,11 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Crawl()) yield return x;
             yield break;
         }
+        if (Arg("part") == "roof")
+        {
+            foreach (int x in _shots != null ? RoofViews() : Roof()) yield return x;
+            yield break;
+        }
         if (Arg("part") == "use")
         {
             foreach (int x in Use()) yield return x;
