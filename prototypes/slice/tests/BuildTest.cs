@@ -472,7 +472,7 @@ public partial class BuildTest : Node
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;
             foreach (int x in _play.PlaceOnGround(slot, spot)) yield return x;
-            Vessel v = _game.Zone.Vessels.FirstOrDefault(n => !before.Contains(n));
+            Vessel v = _game.Zone.Vessels.FirstOrDefault(n => !before.Contains(n) && n.IsPlayers); // (a trader's ship may fly in meanwhile)
             v?.SwitchMode(mode);
             Check(v != null && v.Structure.Mode == mode,
                 $"{Items.Item(core).Name} set to {mode} Mode: {v?.Name}");

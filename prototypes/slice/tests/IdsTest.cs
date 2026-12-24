@@ -120,7 +120,7 @@ public partial class IdsTest : FocusScene
         var before = game.Zone.Vessels.ToHashSet();
         game.Builder.Remove(v, new SInt3(3, 0, 0));
         for (int i = 0; i < 5; i++) yield return 0;
-        List<Vessel> cut = game.Zone.Vessels.Where(w => !before.Contains(w)).ToList();
+        List<Vessel> cut = game.Zone.Vessels.Where(w => !before.Contains(w) && w.IsWreck).ToList();
         var ids = worlds.Holders().Where(h => h.Type == "structure").Select(h => h.Id).ToList();
         Check(cut.Count == 1 && cut[0].Id != 0 && cut[0].Id != id && v.Id == id && worlds.CabinKeyOf(cut[0]) != cabin && ids.Distinct().Count() == ids.Count,
             $"a section cut off it is a structure of its own with a new ID: {cut.Count} cut off ({string.Join(", ", cut.Select(c => Seeds.Record(c.Id)))}), the rest {Seeds.Record(v.Id)}, {ids.Count} structures on record, {ids.Distinct().Count()} IDs");

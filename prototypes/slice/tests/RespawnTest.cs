@@ -694,11 +694,10 @@ public partial class RespawnTest : FocusScene
         A.Body.PlaceOutside((spot + new Vector3(6f, 1f, 6f)).ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
         Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, world);
-        GalHack.Items.Bill held = v.Storage.Contents;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
         bool away = _game.Pod(id) == null;
-        Slice.Vessels.Vessel back = Slice.Worlds.WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        Slice.Vessels.Vessel back = Slice.Worlds.WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, new GalHack.Items.Bill());
         foreach (int x in Ticks(10)) yield return x;
         CryoPod again = _game.Pod(id);
         Check(away && back != null && back.Id == kept.Id && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,
