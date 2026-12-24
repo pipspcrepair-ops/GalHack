@@ -143,7 +143,13 @@ public sealed partial class BuildTool
         }
     }
 
-    /// <summary>The height a base's foot is set down at, from the lowest and the highest ground under it: null, half a cell under the highest (T4.5: how high it sits is the owner's to say, from pictures).</summary>
+    /// <summary>
+    /// The height a base's foot is set down at, from the lowest and the highest ground under it (T4.5, the owner, 25 Dec): its lowest cells' middles half way between the two, and its foot
+    /// never under the lowest, where it is on level ground.
+    /// </summary>
+    internal static float FootOf(float low, float top, float cell) => MathF.Max(low, (low + top - cell) * 0.5f);
+
+    /// <summary>Tests' own height for a base's foot, in place of <see cref="FootOf"/>.</summary>
     internal Func<float, float, float> BaseFoot;
 
     /// <summary>Head room kept clear over a structure set down whole, m: a crown hanging lower would stop a vessel lifting off.</summary>
@@ -270,7 +276,7 @@ public sealed partial class BuildTool
                 {
                     off = MathF.Max(0f, top - low - uneven);
                     if (off >= least) continue;
-                    origin.Y = (BaseFoot?.Invoke(low, top) ?? MathF.Max(low, top - cell * 0.5f)) + feet;
+                    origin.Y = (BaseFoot?.Invoke(low, top) ?? FootOf(low, top, cell)) + feet;
                 }
                 else if (stands.On(ground, basis, origin.X, origin.Z, under: under ? null : least) is var (y, gap)) (origin.Y, off) = (y, gap);
                 else continue;
