@@ -110,9 +110,6 @@ paint 747a82-line_corner-3-teal base=747a82 accent=0a9396 stencil=line_corner:27
 paint slate-arrow-1-3f7d2c base=2b2d42 accent=3f7d2c stencil=arrow:90
 paint slate-arrow-1-teal base=2b2d42 accent=0a9396 stencil=arrow:90
 paint c9cdd1 base=c9cdd1
-paint c9cdd1-line_corner-3-red base=c9cdd1 accent=c1121f stencil=line_corner:270
-paint c9cdd1-cobalt_main-red base=c9cdd1 accent=c1121f stencil=cobalt_main
-paint slate-arrow-red base=2b2d42 accent=c1121f stencil=arrow
 paint b9b4a6-radiation-black base=b9b4a6 accent=1b1b1b stencil=radiation
 paint teal base=0a9396
 paint 3f7d2c base=3f7d2c
@@ -125,11 +122,11 @@ paint white-lounge-black base=f4f1e8 accent=1b1b1b stencil=lounge
 paint white-cryo-black base=f4f1e8 accent=1b1b1b stencil=cryo
 paint dfe3e6 base=dfe3e6
 paint white-galley-black base=f4f1e8 accent=1b1b1b stencil=galley
+paint white-terminal-black base=f4f1e8 accent=1b1b1b stencil=terminal
 paint white-washroom-black base=f4f1e8 accent=1b1b1b stencil=washroom
 paint white-count_1-black base=f4f1e8 accent=1b1b1b stencil=count_1
 paint dfe3e6-cryo-black base=dfe3e6 accent=1b1b1b stencil=cryo
 paint dfe3e6-medical-black base=dfe3e6 accent=1b1b1b stencil=medical
-paint white-terminal-black base=f4f1e8 accent=1b1b1b stencil=terminal
 paint 3a4150 base=3a4150
 paint 3a4150-arrow-3-blue base=3a4150 accent=1d5fa8 stencil=arrow:270
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
@@ -4370,8 +4367,7 @@ block -28 6 -5 combat-plated paint=-,yellow,-,-,-,-
 block -27..-22 6 -5 combat-plated paint=-,-,7a4a2a,-,-,-
 block -21 6 -5 combat-plated
 block -20..-19 6 -5 iron-plated paint=-,-,747a82,-,-,-
-block -18 6 -5 iron-plated paint=-,-,747a82,white,-,-
-block -17 6 -5 iron-plated paint=-,-,747a82-cobalt_main-1-red,white,-,-
+block -18..-17 6 -5 iron-plated paint=-,-,747a82,white,-,-
 block -16 6 -5 iron-plated paint=-,-,747a82-cobalt_main-1-3f7d2c,white,-,-
 block -15..-13 6 -5 iron-plated paint=-,-,747a82,white,-,-
 block -12..-2 6 -5 combat-plated paint=-,-,747a82,white,-,-
@@ -4398,7 +4394,7 @@ block -23 6 -4 hardened-plated
 block -22 6 -4 base-block
 block -21..-19 6 -4 iron-plated
 block -18 6 -4 iron-plated paint=-,-,-,white,-,-
-block -17 6 -4 iron-plated paint=-,-,slate-cobalt_main-1-red,white,-,-
+block -17 6 -4 iron-plated paint=-,-,slate,white,-,-
 block -16 6 -4 iron-plated paint=-,-,slate-arrow-1-3f7d2c,white,-,-
 block -15..-13 6 -4 iron-plated paint=-,-,-,white,-,-
 block -12..-4 6 -4 combat-plated paint=-,-,-,white,-,-
@@ -4425,11 +4421,8 @@ block -22 6 -3 iron-plated
 block -21 6 -3 base-block
 block -20 6 -3 hardened-plated paint=-,-,-,-,slate,-
 block -19 6 -3 iron-plated
-block -18 6 -3 iron-plated paint=-,-,c9cdd1,white,-,-
-block -17 6 -3 iron-plated paint=-,-,c9cdd1-line_corner-3-red,white,-,-
-block -16..-13 6 -3 iron-plated paint=-,-,c9cdd1-cobalt_main-red,white,-,-
-block -12 6 -3 combat-plated paint=-,-,slate-arrow-red,white,-,-
-block -11..-6 6 -3 combat-plated paint=-,-,slate,white,-,-
+block -18..-13 6 -3 iron-plated paint=-,-,c9cdd1,white,-,-
+block -12..-6 6 -3 combat-plated paint=-,-,slate,white,-,-
 block -5 6 -3 combat-plated paint=-,-,-,white,-,-
 block -4..-2 6 -3 combat-plated paint=-,-,7a4a2a,white,-,-
 block -1 6 -3 combat-plated paint=-,-,7a4a2a,-,-,-
@@ -5909,9 +5902,9 @@ block -11..-6 8 -4 combat-plated paint=-,-,-,-,dfe3e6,white
 block -5 8 -4 combat-plated paint=-,-,-,-,-,white
 block -4 8 -4 iron-plated paint=orange,-,-,-,bone,white
 block -1 8 -4 iron-plated paint=-,orange,-,-,bone,white-galley-black
-block 0 8 -4 iron-plated paint=-,-,-,-,bone,white
-block 1 8 -4 iron-plated paint=-,-,-,-,orange,white
-block 2 8 -4 iron-plated paint=orange,-,-,-,bone,white-galley-black
+block 0 8 -4 iron-plated paint=-,-,-,-,bone,white-arrow-black
+block 1 8 -4 iron-plated paint=-,-,-,-,orange,white-terminal-black
+block 2 8 -4 iron-plated paint=orange,-,-,-,bone,white-medical-black
 block 10 8 -4 iron-plated paint=-,orange,-,-,bone,white-quarters-black
 block 11 8 -4 iron-plated paint=-,-,-,-,-,white-arrow-2-black
 block 12 8 -4 iron-plated paint=orange,-,-,-,bone,white
