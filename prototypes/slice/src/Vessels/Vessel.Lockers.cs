@@ -15,8 +15,7 @@ namespace Slice.Vessels;
 /// A personal locker's contents in play (owner: "personal lockers per player"; DESIGN.md, Storage and logistics): a storage of its
 /// own, its type's SU, outside its structure's one shared storage, so no constructor, replicator, repair or turret draws from it and
 /// the structure's total never counts it; opened as a grid. Its block's record holds it (<see cref="BlockRecord.Held"/>), so it goes
-/// wherever the block goes; read as a record's contents it is what it holds, with its stacks' ages (<see cref="IAged"/>). A fridge holds
-/// its things the same way (F36: <see cref="BlockType.HoldsOwn"/>), anyone's to open, its food ageing slower while it works or where it is cold.
+/// wherever the block goes; read as a record's contents it is what it holds, with its stacks' ages (<see cref="IAged"/>).
 /// </summary>
 public sealed class LockerHold : IEnumerable<KeyValuePair<string, int>>, IAged
 {
@@ -76,7 +75,7 @@ public sealed partial class Vessel
         SetDown(refused, anchor, owner);
     }
 
-    /// <summary>Everything its lockers and fridges hold, with its ages: their own, never its shared storage's.</summary>
+    /// <summary>Everything its lockers hold, with its ages: their own, never its shared storage's or its cold store's.</summary>
     public Bill InLockers()
     {
         var all = new Bill();
@@ -86,9 +85,9 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// Its lockers' contents and faces in play, as it is set down and after every edit; what a locker or a container taken down, destroyed or
+    /// Its lockers' contents and faces in play, as it is set down and after every edit; what a locker, a container or a fridge taken down, destroyed or
     /// replaced held (its structure's <see cref="Structure.Dropped"/>) is set down where it stood: a locker's as its owner's
-    /// (<see cref="Lootables.Spill"/>), a container's in a bag of its own, under its structure's claim. Never deleted, never put in shared storage.
+    /// (<see cref="Lootables.Spill"/>), a container's or a fridge's in a bag of its own, under its structure's claim. Never deleted, never put in shared storage.
     /// </summary>
     void RefreshLockers(Node3D at)
     {
@@ -123,15 +122,16 @@ public sealed partial class Vessel
         }
     }
 
-    /// <summary>Where its blocks that hold things of their own are anchored (its lockers and fridges), as of its last edit.</summary>
+    /// <summary>Where its blocks that hold things of their own are anchored (its lockers), as of its last edit.</summary>
     readonly List<Int3> _holds = new();
 
     /// <summary>What on it has food in it now, by where it is anchored: each of its containers, lockers and fridges.</summary>
     public IEnumerable<(StoragePart Store, Int3 Anchor)> FoodStores()
     {
-        if (Storage.Spoils)
-            foreach (StoragePart p in Storage.Parts)
-                if (p.Spoils) yield return (p, new Int3(p.At.X, p.At.Y, p.At.Z));
+        foreach (SharedStorage store in new[] { Storage, ColdStore })
+            if (store.Spoils)
+                foreach (StoragePart p in store.Parts)
+                    if (p.Spoils) yield return (p, new Int3(p.At.X, p.At.Y, p.At.Z));
         foreach (Int3 cell in _holds)
             if (Hold(cell) is { Storage.Spoils: true } hold) yield return (hold.Storage.Parts[0], cell);
     }

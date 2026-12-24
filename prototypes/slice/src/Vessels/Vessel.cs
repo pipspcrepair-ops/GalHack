@@ -70,6 +70,20 @@ public sealed partial class Vessel
     public SharedStorage Storage { get; private set; }
     public ItemGrid StorageGrid { get; private set; }
 
+    /// <summary>
+    /// Its one cold store beside that (F36, owner, 23 Dec): every fridge on it adds to it, and each ages its food by its own cold. Sleepers
+    /// and its replicators use it; no other machine does. <see cref="ColdGrid"/> is how it shows in the inventory view.
+    /// </summary>
+    public SharedStorage ColdStore { get; private set; }
+    public ItemGrid ColdGrid { get; private set; }
+
+    /// <summary>Its shared storage and its cold store matched to the containers and fridges it has now: the one way, whatever changed its blocks.</summary>
+    internal void FitStores()
+    {
+        Containers.Fit(Structure, Storage);
+        Containers.Fit(Structure, ColdStore, cold: true);
+    }
+
     /// <summary>Its production machines (constructors), one per machine block, by cell.</summary>
     public readonly SortedDictionary<Int3, Constructor> Machines = new(CellOrder);
 
@@ -286,6 +300,8 @@ public sealed partial class Vessel
         }
         Storage = Containers.StoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
+        ColdStore = Containers.ColdStoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
+        ColdGrid = new ItemGrid(ColdStore, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
         ReadyChairs(structure);
@@ -599,7 +615,7 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
-        Containers.Fit(Structure, Storage);
+        FitStores();
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
@@ -632,17 +648,17 @@ public sealed partial class Vessel
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
 
-    /// <summary>What it held as it was last weighed: its shared storage and its lockers and fridges, by how often each has changed.</summary>
-    (int Store, int Holds) _weighed = (-1, -1);
+    /// <summary>What it held as it was last weighed: its shared storage, its cold store and its lockers, by how often each has changed.</summary>
+    (int Store, int Cold, int Holds) _weighed = (-1, -1, -1);
 
-    (int Store, int Holds) Holding
+    (int Store, int Cold, int Holds) Holding
     {
         get
         {
             int holds = 0;
             foreach (Int3 at in _holds)
                 if (Structure.RecordAt(at).Held is LockerHold hold) holds = HashCode.Combine(holds, at, hold.Storage.Version);
-            return (Storage.Version, holds);
+            return (Storage.Version, ColdStore.Version, holds);
         }
     }
 
@@ -670,6 +686,8 @@ public sealed partial class Vessel
         Structure.HeldMass.Clear();
         foreach (Int3 at in _holds)
             if (Structure.RecordAt(at).Held is LockerHold { Storage.MassKg: > 0 } hold) Structure.HeldMass[at] = hold.Storage.MassKg / 1000;
+        foreach (StoragePart p in ColdStore.Parts)
+            if (p.MassKg > 0) Structure.HeldMass[new Int3(p.At.X, p.At.Y, p.At.Z)] = p.MassKg / 1000;
         MassProperties mass = StructureBridge.Mass(Structure);
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
@@ -985,7 +1003,7 @@ public sealed partial class Vessel
     /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
     public Vessel Sever(Structure piece)
     {
-        Containers.Fit(Structure, Storage);
+        FitStores();
         piece.CargoMass = Containers.MassKg(piece) / 1000;
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);

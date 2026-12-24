@@ -367,6 +367,13 @@ public sealed class ItemGrid
         return Slots.FindIndex(s => s.Item == itemId);
     }
 
+    /// <summary>Whether one more of an item goes in: its store has the room and a slot shows it.</summary>
+    public bool Takes(string itemId)
+    {
+        Reconcile();
+        return Storage.RoomFor(itemId) >= 1 && (Growable || Slots.Exists(s => s.IsEmpty || s.Item == itemId && s.Count < Items.Item(itemId).StackSize));
+    }
+
     /// <summary>Slots in use.</summary>
     public int Used => Slots.Count(s => !s.IsEmpty);
 

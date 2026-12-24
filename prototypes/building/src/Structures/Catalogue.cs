@@ -409,9 +409,11 @@ public sealed class BlockType
     public bool IsLocker => Function == "locker";
     /// <summary>
     /// A block that holds things of its own (<see cref="Storage"/> of them), outside its structure's one shared storage, kept on its
-    /// block's record: one with storage that isn't a container, the personal locker and the fridges (F36).
+    /// block's record: one with storage that is neither a container nor a fridge, the personal locker.
     /// </summary>
-    public bool HoldsOwn => Storage > 0 && !IsContainer;
+    public bool HoldsOwn => Storage > 0 && !IsContainer && !IsFridge;
+    /// <summary>A fridge (F36): what it holds is its share of its structure's one cold store (owner, 23 Dec), as a container's is of the cargo.</summary>
+    public bool IsFridge => Cold > 0;
     /// <summary>
     /// A fridge's cold (data: <c>cold</c>, F36): while it works (whole, its structure powered) the food it holds ages at this share of its
     /// rate, or slower where the place is colder still; 0 for a block that keeps nothing cold.
@@ -445,7 +447,7 @@ public sealed class BlockType
     public bool Opens => IsDoor || IsCryopod;
     /// <summary>
     /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
-    /// containers, ladders, chairs, lights, gear and living fittings (all but the replicators, which feed you) never break: they are whole until they are destroyed.
+    /// containers, ladders, chairs, lights, gear and living fittings (all but the replicators, which feed you, and the fridges, which keep food cold) never break: they are whole until they are destroyed.
     /// </summary>
     public bool Breaks => Breaking.Contains(Function ?? "");
 
@@ -453,6 +455,7 @@ public sealed class BlockType
     {
         "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
         "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth", "replicator",
+        "refrigeration", "fridge",
     };
 
     /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>

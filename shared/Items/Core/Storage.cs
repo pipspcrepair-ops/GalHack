@@ -11,7 +11,8 @@ namespace GalHack.Items;
 /// (its cargo's containers one, its cold store another); a pack, a bag, a locker or a device's hopper is a store of one part.
 ///
 /// Which container a thing lies in follows one rule. What goes in goes to the first container, by its cell (x, then y, then z), with room
-/// for it, and splits on to the next; what is taken comes out of the last that holds it. A container joins with what it holds
+/// for it, and splits on to the next; what is taken comes out of the last that holds it. A store may be told which of its containers come
+/// after the others in that order (<see cref="Later"/>). What already lies in one stays there. A container joins with what it holds
 /// (<see cref="Put"/>) and leaves with exactly that (<see cref="TakeOut"/>). Capacity is in storage units; an item's volume says how much
 /// one unit takes.
 ///
@@ -46,6 +47,12 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     /// <summary>The game's clock, s of play, its ages are kept by; null for a store with no time of its own (<see cref="Age"/> alone runs it on).</summary>
     public Func<double> Clock { get; init; }
 
+    /// <summary>
+    /// Whether a part comes after the others in the one order things go in by, and so is the first they are taken from (a fridge that keeps
+    /// nothing cold); asked at each fill and take, so it is never out of date. Null for a store filled by its parts' cells alone.
+    /// </summary>
+    public Func<StoragePart, bool> Later { get; init; }
+
     /// <summary>Total storage units: its parts' room together, up to its most. Infinite for a spill crate.</summary>
     public double CapacitySu => _capacity;
     public double FreeSu { get { CatchUp(); return Math.Max(0, _capacity - _used); } }
@@ -53,8 +60,15 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     int UpToMost(ItemDef item) => Whole((_most - _used + Epsilon) / item.VolumeSu);
     public ItemCatalogue Catalogue => _items;
 
-    /// <summary>Its parts, in the order they fill.</summary>
+    /// <summary>Its parts, by their cells.</summary>
     public IReadOnlyList<StoragePart> Parts => _parts;
+
+    /// <summary>Its parts in the order they fill now: by their cells, any that come <see cref="Later"/> after the rest.</summary>
+    IReadOnlyList<StoragePart> Filling()
+    {
+        if (Later == null || !_parts.Exists(p => Later(p))) return _parts;
+        return _parts.OrderBy(p => Later(p)).ToList(); // (a stable sort: by cell among themselves)
+    }
 
     SharedStorage(double mostSu, ItemCatalogue items, string name)
     {
@@ -67,7 +81,7 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     public SharedStorage(ItemCatalogue items, string name, double capacitySu) : this(double.PositiveInfinity, items, name) => Put(new StoragePart(items, capacitySu));
 
     /// <summary>A structure's store, to be given its containers (<see cref="Put"/>): together they hold <paramref name="mostSu"/> at most.</summary>
-    public static SharedStorage OfContainers(ItemCatalogue items, string name, double mostSu, Func<double> clock = null) => new(mostSu, items, name) { Clock = clock };
+    public static SharedStorage OfContainers(ItemCatalogue items, string name, double mostSu, Func<double> clock = null, Func<StoragePart, bool> later = null) => new(mostSu, items, name) { Clock = clock, Later = later };
 
     public static SharedStorage Unbounded(ItemCatalogue items, string name, Func<double> clock = null) => new(items, name, double.PositiveInfinity) { Clock = clock };
 
@@ -273,7 +287,7 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         if (volume > _most - _used + Epsilon) return false;
         foreach (StoragePart p in _parts)
             if (p.RoomSu - p.Used + Epsilon >= volume) return true; // (a container that takes it all has its room left when the fill reaches it)
-        double[] free = _parts.Select(p => Math.Max(0, p.RoomSu - p.Used)).ToArray();
+        double[] free = Filling().Select(p => Math.Max(0, p.RoomSu - p.Used)).ToArray();
         foreach (var (id, n) in bill)
         {
             double v = _items.Item(id).VolumeSu;
@@ -304,9 +318,10 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     int Lay(ItemDef item, int count, double spent, StoragePart only = null)
     {
         int most = Math.Min(count, UpToMost(item)), laid = 0;
-        for (int i = 0; i < _parts.Count && laid < most; i++)
+        IReadOnlyList<StoragePart> parts = Filling();
+        for (int i = 0; i < parts.Count && laid < most; i++)
         {
-            StoragePart p = _parts[i];
+            StoragePart p = parts[i];
             if (only != null && p != only) continue;
             int n = Math.Min(most - laid, p.Fits(item));
             if (n == 0) continue;
@@ -351,10 +366,11 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         to.CatchUp();
         int n = to.Room(item, Math.Min(count, Count(id)));
         if (n <= 0) return 0;
-        int from = _parts.Count - 1;
+        IReadOnlyList<StoragePart> parts = Filling();
+        int from = parts.Count - 1;
         for (int left = n; left > 0;)
         {
-            var (units, spent) = Lot(item, left, ref from);
+            var (units, spent) = Lot(item, left, parts, ref from);
             to.Lay(item, units, spent);
             left -= units;
         }
@@ -363,12 +379,12 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         return n;
     }
 
-    /// <summary>Up to <paramref name="count"/> units taken from the last part that holds them, of those up to <paramref name="from"/>, and their age.</summary>
-    (int Units, double Spent) Lot(ItemDef item, int count, ref int from)
+    /// <summary>Up to <paramref name="count"/> units taken from the last of its parts (<see cref="Filling"/>) that holds them, of those up to <paramref name="from"/>, and their age.</summary>
+    (int Units, double Spent) Lot(ItemDef item, int count, IReadOnlyList<StoragePart> parts, ref int from)
     {
         for (; from >= 0; from--)
         {
-            StoragePart p = _parts[from];
+            StoragePart p = parts[from];
             int n = p.IsEmpty ? 0 : Math.Min(count, p.Has(item.Id));
             if (n == 0) continue;
             double spent = item.Spoils ? p.Spent(item.Id, Now) : 0;
@@ -382,10 +398,11 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     double Draw(ItemDef item, int count)
     {
         double sum = 0;
-        int from = _parts.Count - 1;
+        IReadOnlyList<StoragePart> parts = Filling();
+        int from = parts.Count - 1;
         for (int left = count; left > 0;)
         {
-            var (units, spent) = Lot(item, left, ref from);
+            var (units, spent) = Lot(item, left, parts, ref from);
             sum += units * spent;
             left -= units;
         }
@@ -421,6 +438,19 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         int removed = Math.Min(count, Count(id));
         if (removed <= 0) return 0;
         Draw(_items.Item(id), removed);
+        return removed;
+    }
+
+    /// <summary>Removes up to <paramref name="count"/> out of one of its parts alone, and returns how many came out.</summary>
+    public int Remove(string id, int count, StoragePart only)
+    {
+        if (only.Store != this) throw new InvalidOperationException($"{Name}: the container at {only.At} is none of its own");
+        CatchUp();
+        ItemDef item = _items.Item(id);
+        int removed = Math.Min(count, only.Has(item.Id));
+        if (removed <= 0) return 0;
+        Change(only, item, -removed, 0);
+        Told(item, -removed);
         return removed;
     }
 
