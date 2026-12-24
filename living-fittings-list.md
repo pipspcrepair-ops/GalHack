@@ -54,7 +54,7 @@ The refrigeration device (1×2×1) and the galley replicator (T2, 1×2×1; owner
 |---|---|---|---|---|
 | Toilet | 1×1×1 | 0.4 × 0.75 × 0.7, seat 0.4 | Sits facing out with feet flat. Use cell in front | ceramic, wall-hung steel, squat, long-drop, high-tech |
 | Basin | 1×1×1, wall, joins into a trough | 0.55 wide, rim 0.85 | Washes standing. Use cell in front | ceramic, steel trough, high-tech, salvage bowl |
-| Shower | 2×3×2 (owner, 12 Dec), set side by side into a row | stall 2 × 2 m, head 2.1 | Stands and turns under it, room to wash. Stood in, like the cryopod | cubicle (glass door), ship stall, open row (no sides), drum and rose (low tech) |
+| Shower | 2×3×2 (owner, 12 Dec), set side by side into a row | stall 2 × 2 m, head 2.1 | Stands and turns under it, room to wash. Stood in, like the cryopod. Used, it runs for a moment and cleanses radiation at once (owner, 24 Dec) | cubicle (glass door), ship stall, open row (no sides), drum and rose (low tech) |
 | Bath | 1×1×2 | 0.75 × 0.55 × 1.7 | Lies back, knees up | tub, sunk, steel |
 
 Stalls and cubicles are built from shape-list.md's thin parts and a 1×2×1 door, never as a piece.
