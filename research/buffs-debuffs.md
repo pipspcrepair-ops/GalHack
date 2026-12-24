@@ -101,6 +101,8 @@ Also useful: in Kingdom Come, dirty gear affects how people see you and can rais
 | B14 | Toilet | **Relieved:** your next sprint is free | One sprint | A joke that still works; never a need or a penalty | Stamina use; using a toilet | New |
 | B15 | Sitting on any seat | **Breather:** stamina fills at once and being winded ends | At once | Benches along a long base mean something | Stamina is there; sitting on seats | New |
 
+No sleep, tiredness or use of a bed is in the game or ruled. The owner asked of B11 (24 Dec): "I saw rested on the buff list. We don't rest though? How would that work?" So B11, B12, B27 and B43 each need a rest of some kind decided first.
+
 ### Food and drink
 
 One food buff at a time; a new one replaces the old. Only food you carry and eat gives one. Feeding to full at a replicator gives none, so food stays worth making.

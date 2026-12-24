@@ -893,3 +893,7 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), an idea for later: "I was thinking at some point, we could have buffs from using things like medibay, cryopods, showers, different foods, a bunch of things."; then: "And debuffs from certain weapons."
 - To Planning (24 Dec): "We're the weapons getting an appearance touch up, too?"; then, told the ship guns had their detail pass on 17 Dec: "Are the ship guns in recent screenshots the redone set? Their base shape still looks sharply boxy"
 - To Planning (24 Dec), on buffs and debuffs: "Have an agent research and list suitable buff/debuffs ideas, for future reference."
+- To Planning (24 Dec), shown the frigate's core room in grey (core-1-pillar.png) and asked whether its shape goes ahead: "I'd use a cube blocks above the core block. Do we have any pipe series blocks that resemble wire conduits? We could use those here."
+- To Planning (24 Dec), asked whether the hand guns should get a detail pass too: "Guns held by hands need a detail passm when we reload a gun, the hand and gun should be lowered off screen for the reload, rather than the tilt in hand we have now."
+- To Planning (24 Dec): "The new doors look great."
+- To Planning (24 Dec), on the buff ideas: "I saw rested on the buff list. We don't rest though? How would that work?"
