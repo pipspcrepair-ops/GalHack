@@ -988,7 +988,8 @@ public partial class WeaponTest : Node
             int ground0 = Arms.GroundHits, block0 = Arms.BlockHits, creature0 = Arms.CreatureHits;
             float onWall = DealtTo(wall);
             float wallHp = wall.Structure.Blocks().Sum(b => b.block.Hp);
-            Vector3 wm = WallMiddle(wall);
+            // (A mine goes a block lower: at the middle, 2.9 m up, it is out of a small animal's reach.)
+            Vector3 wm = d.Placed != null ? wall.ToWorld(StructureBridge.CellCenter(wall.Structure, new Int3(2, 1, 0))) : WallMiddle(wall);
             Creature tripper = null;
             if (d.Placed != null)
             {
