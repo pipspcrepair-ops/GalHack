@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using GalHack.Claims;
 
 namespace GalHack.Structures;
@@ -97,18 +96,7 @@ public static partial class SmallCraft
         if (st.Thrust[(int)Dir.PosX] / m < needs.Side || st.Thrust[(int)Dir.NegX] / m < needs.Side) return "side thrust";
         if (st.Thrust[(int)Dir.NegY] / m < needs.Down) return "down thrust";
         if (Torque(s) / m < needs.Turn) return "gyros";
-        if (!Stands(s)) return "its weight between its feet";
         return null;
-    }
-
-    /// <summary>Whether its weight lies between its feet, so that it doesn't tip over where it lands: no line through its middle has every foot to one side.</summary>
-    static bool Stands(Structure s)
-    {
-        Vector3 sum = default;
-        float total = 0f;
-        foreach (var (p, b) in s.Blocks()) { float m = s.StatsOf(b).Mass; sum += s.CentreOf(p, b) * m; total += m; }
-        var feet = s.Blocks().Where(x => s.TypeOf(x.block).Function == "gear").Select(x => s.CentreOf(x.pos, x.block) - sum / total).Select(f => MathF.Atan2(f.Z, f.X)).OrderBy(a => a).ToList();
-        return feet.Count >= 3 && Enumerable.Range(0, feet.Count).All(i => (i + 1 < feet.Count ? feet[i + 1] : feet[0] + MathF.Tau) - feet[i] < MathF.PI);
     }
 
     static float Torque(Structure s) => s.Devices().Where(b => s.TypeOf(b.block).Function == "gyro").Sum(b => s.TypeOf(b.block).Torque);

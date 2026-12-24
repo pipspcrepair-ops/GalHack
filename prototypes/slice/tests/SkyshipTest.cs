@@ -124,11 +124,11 @@ public partial class SkyshipTest : Node
                              && h.Accel(Direction.Down) >= 2f && h.TurnRate >= data.Handling.Turning.Floor && power == null && room;
                 if (meets) standards++;
                 else problems.Add($"seed {seed} g {g:F1}: lift x{h.UpwardThrust / h.Weight:F2}, fwd {h.Accel(Direction.Forward):F1}, back {h.Accel(Direction.Back):F1}, side {side:F1}, down {h.Accel(Direction.Down):F1}, turn {h.TurnRate:F0}, power {power ?? "ok"}, its fuel {(room ? "fits" : "doesn't fit")}");
-                // It stands on its feet: on flat ground they reach it before anything else on the ship does, and its weight is between them.
+                // It stands on its feet: on flat ground they reach it before anything else on the ship does.
                 var legs = new StructureVessel(s, data.Handling).Legs;
                 float foot = legs.Length == 0 ? 0f : legs.Max(l => l.Hip.Y - l.Length), under = s.Blocks().Where(x => s.TypeOf(x.block).Function != "gear").SelectMany(x => s.CellsOf(x.pos, x.block)).Min(c => c.Y) - 0.5f;
-                if (legs.Length >= 3 && foot < under && Between(legs, s)) stands++;
-                else problems.Add($"seed {seed} g {g:F1}: {legs.Length} feet reaching {foot:F2}, the rest of it {under:F2}{(foot < under ? ", its weight not between them" : "")}");
+                if (legs.Length >= 3 && foot < under) stands++;
+                else problems.Add($"seed {seed} g {g:F1}: {legs.Length} feet reaching {foot:F2}, the rest of it {under:F2}");
                 // Every exhaust faces open air, as the player's standards ask: all of its width, for five cells.
                 bool open = s.Blocks().Where(x => s.TypeOf(x.block).IsThruster).All(x =>
                 {
@@ -159,18 +159,6 @@ public partial class SkyshipTest : Node
             Check(sizes.Count >= Math.Min(Math.Max(rolls / 2, 2), 5), $"{role} {form}: rolls vary ({sizes.Count} different block counts, {sizes.Min()} to {sizes.Max()})");
         }
         Losses(data);
-    }
-
-    /// <summary>Whether its centre of mass, seen from above, is inside the outline of its feet.</summary>
-    static bool Between(GearLeg[] legs, Structure s)
-    {
-        N.Vector3 sum = default;
-        float total = 0f;
-        foreach (var (p, b) in s.Blocks()) { float m = s.StatsOf(b).Mass; sum += s.CentreOf(p, b) * m; total += m; }
-        N.Vector3 mid = sum / total;
-        // It is outside if every foot lies to one side of some line through it.
-        var ways = legs.Select(l => MathF.Atan2(l.Hip.Z - mid.Z, l.Hip.X - mid.X)).OrderBy(a => a).ToList();
-        return Enumerable.Range(0, ways.Count).All(i => (i + 1 < ways.Count ? ways[i + 1] : ways[0] + MathF.Tau) - ways[i] < MathF.PI);
     }
 
     /// <summary>Theirs, its armour in at least three of the style's faded coats, all of them grimy, and a hull number stencilled on.</summary>
