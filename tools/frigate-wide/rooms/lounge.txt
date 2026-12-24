@@ -1,0 +1,65 @@
+# The observation lounge: the window's surround carried on round the floor.
+# shells\lounge-2-floor.png; paper.md 3, 9 and 28; windows.py lounge(True). NOT AS DRAWN: the built-in sofa is not a piece of the game yet, so its five metres hold the five benches of today, turned to lie flat on the wall behind them (a bench has no back: PLANNING, 25 Dec); the three screens over the cabinets are left out: the game's screen is 2 m high and the ceiling's slope hangs there
+in "Observation lounge"
+view "Observation lounge" -21 7 -6 -27 8.4 -8
+
+out -27..-26 7 -13 iron-plated
+out -27 7 -12 planter
+out -22 7 -12 bench
+out -25 7 -11 deco armchair
+out -22 7 -11 bench
+out -27 7 -10 deco floor-rug
+out -25 7 -10 table-1x1x1
+out -22 7 -10 bench
+out -25 7 -9 deco armchair
+out -22 7 -9 bench
+out -22 7 -8 bench
+out -27 7 -6 planter
+out -26 7 -6 shelf
+out -25 7 -6 counter-2x1x1
+out -27..-22 7 -5 iron-plated
+out -27..-25 7 -4 base-block
+out -27..-26 8 -14 base-block
+out -27..-26 8 -13 iron-plated
+out -27..-22 8 -5 iron-plated
+out -27..-25 8 -4 base-block
+out -27..-26 9 -14 base-block
+out -27..-26 9 -13 iron-plated
+out -26 9 -9 light
+out -23 9 -9 light
+out -27..-22 9 -5 iron-plated
+out -27..-25 9 -4 base-block
+
+block -27..-26 7 -13 base-block half
+block -27..-26 7 -12 base-block slope-2-low rot=+y+z
+block -25..-22 7 -12 base-block half
+block -22 7 -11 bench rot=+y+x
+block -22 7 -10 bench rot=+y+x
+block -22 7 -9 bench rot=+y+x
+block -24 7 -8 table-3x1x1 rot=+y-x
+block -22 7 -8 bench rot=+y+x
+block -22 7 -7 bench rot=+y+x
+block -27..-26 7 -6 base-block slope-2-low
+block -27..-26 7 -5 base-block half
+block -24 7 -5 cabinet
+block -23 7 -5 cabinet
+block -22 7 -5 cabinet
+block -27..-25 7 -4 iron-plated
+block -27..-26 8 -14 iron-plated
+block -27..-25 8 -4 iron-plated
+block -27..-26 9 -14 iron-plated
+block -26 9 -13 base-block
+block -26 9 -12 base-block slope-2-high rot=-y+z
+block -25..-22 9 -12 base-block slope-3-mid rot=-y+z
+block -22 9 -11 light rot=+z-y light=ffcf8f:steady:0.5:0
+block -26 9 -11..-7 base-block half rot=-y-z
+block -25..-23 9 -11..-7 base-block panel rot=-y-z
+block -22 9 -10 base-block panel rot=-y-z
+block -22 9 -9 light rot=+z-y light=ffcf8f:steady:0.5:0
+block -22 9 -8 base-block panel rot=-y-z
+block -22 9 -7 light rot=+z-y light=ffcf8f:steady:0.5:0
+block -26 9 -6 base-block slope-2-high rot=-y-z
+block -25..-22 9 -6 base-block slope-3-mid rot=-y-z
+block -26 9 -5 base-block
+block -25..-22 9 -5 base-block slope-3-high rot=-y-z
+block -27..-25 9 -4 iron-plated
