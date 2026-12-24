@@ -29,6 +29,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - Does it change a room already agreed, and does it say so?
 - Is the page plain to read on a phone, and does it ask one question that can be answered from what it shows?
 - Does it look like the same ship as her other rooms, and still like its own room?
+- Does it look like what it is for? A working room should look like a place where machines work (owner, 24 Dec: "Mechanical and industrial rooms should look like it").
 
 A faction may break one of these on purpose, if its interior sheet says so (a Reaver ship's bad joins, for example). The page then says it is meant. It may not set aside the owner's own words.
 
@@ -39,6 +40,7 @@ A faction may break one of these on purpose, if its interior sheet says so (a Re
 
 **Once there is colour and light** (step 11, in the game):
 - Do walls, floor, furniture and trim look picked together, a few colours, each with a job?
+- Is a medical room clean and white, and a living room warm and homely (owner, 24 Dec)?
 - Is the brightest place the one that matters, and is no part black?
 - Can the rooms be told apart in a thumbnail-sized picture?
 

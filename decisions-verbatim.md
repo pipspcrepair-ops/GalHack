@@ -900,3 +900,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec): "When in third person, and for NPCs, how does it look when reloading their weapons?" Then, told the sleeper's hands are empty in third person and people have no reload movement, and offered two jobs (the sleeper seen holding its gun or tool; a visible reload for everyone): "Yes add both"
 - To the designer, relayed (24 Dec): "Again, the engine room can be decorated with conduits"
 - To the designer, relayed (24 Dec), after the engine room's conduits: "Conduits and pipes  in the Jeffries tubes/maintenance corridors where they can fit that doesn't interfere with movement, too."
+- To the designer, relayed (24 Dec): "Mechanical and industrial rooms should look like it"; then, on the same: "Medial looks clean and white, living feels warm.ans homely"
