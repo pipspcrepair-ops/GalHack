@@ -635,14 +635,14 @@ public partial class WeaponTest : Node
     {
         WeaponDef d = Arm("stage-rifle");
         Gun gun = GunOf(d);
-        Vector3 dir = Bearing(18f);
-        Creature first = Animal(Feet + dir * 14f);
+        Vector3 dir = Bearing(22f);
+        Creature first = Animal(Feet + dir * 18f);
         foreach (int x in _drive.Wait(6)) yield return x;
-        // The second stands on the line from the eye through the first, where that line meets its body's height: both far out, as a line down
-        // from the eye into a low body at 9 m is under its fellow's at 12.
+        // The second stands on the line from the eye through the first, where that line meets its body's height: both far out, and no further
+        // apart than their size asks, as a line down from the eye into a low body is soon under its fellow's, and one up into a tall one over it.
         Vector3 c1 = Centre(first), line = (c1 - Eye).Normalized();
-        float lift = c1.Y - Zone.Grounds.Natural(c1.X, c1.Z), bestOff = float.MaxValue, bestAt = 17f;
-        for (float r = 17f; r <= 21f; r += 0.5f)
+        float lift = c1.Y - Zone.Grounds.Natural(c1.X, c1.Z), bestOff = float.MaxValue, near = 18f + MathF.Max(1.5f, 2f * first.Radius + 0.6f), bestAt = near;
+        for (float r = near; r <= near + 4f; r += 0.5f)
         {
             Vector3 p = Eye + line * (r / MathF.Max(0.2f, new Vector2(line.X, line.Z).Length()));
             float off = MathF.Abs(p.Y - (Zone.Grounds.Natural(p.X, p.Z) + lift));
