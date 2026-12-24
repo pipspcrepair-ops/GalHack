@@ -74,14 +74,16 @@ public partial class SolidsTest : FocusScene
             for (int i = 0; i < 200; i++)
             {
                 SolidBox part = drawn[rand.Next(drawn.Count)];
-                N.Vector3 to = part.Min + (part.Max - part.Min) * new N.Vector3(rand.NextSingle(), rand.NextSingle(), rand.NextSingle());
+                // (2 cm in from its faces, or its middle where it is thinner: a line that only brushes a block's very edge is passed on by the game.)
+                N.Vector3 mid = (part.Min + part.Max) * 0.5f, half = N.Vector3.Max((part.Max - part.Min) * 0.5f - new N.Vector3(0.02f), N.Vector3.Zero);
+                N.Vector3 to = mid + half * (new N.Vector3(rand.NextSingle(), rand.NextSingle(), rand.NextSingle()) * 2f - N.Vector3.One);
                 float turn = rand.NextSingle() * MathF.Tau;
                 N.Vector3 from = it.Middle + new N.Vector3(MathF.Cos(turn) * 3.5f, 0.2f + rand.NextSingle() * 2.5f, MathF.Sin(turn) * 3.5f), way = N.Vector3.Normalize(to - from);
                 shots++;
                 if (!game.Zone.Look(v.ToWorld(from), v.ToWorld(from + way) - v.ToWorld(from), 8f, Mask.ShotStop, out var hit)) { others.Add("nothing"); continue; }
                 if (hit.Vessel != v || v.Structure.AnchorOf(hit.Cell) != it.At)
                 {
-                    others.Add(hit.Vessel == v ? $"{v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.ToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
+                    others.Add(hit.Vessel == v ? $"{(v.Structure.Has(hit.Cell) ? v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id : "no block")} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.ToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
                     continue;
                 }
                 met++;
