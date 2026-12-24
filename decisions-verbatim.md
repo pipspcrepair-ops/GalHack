@@ -898,3 +898,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec): "The new doors look great."
 - To Planning (24 Dec), on the buff ideas: "I saw rested on the buff list. We don't rest though? How would that work?"
 - To Planning (24 Dec): "When in third person, and for NPCs, how does it look when reloading their weapons?" Then, told the sleeper's hands are empty in third person and people have no reload movement, and offered two jobs (the sleeper seen holding its gun or tool; a visible reload for everyone): "Yes add both"
+- To the designer, relayed (24 Dec): "Again, the engine room can be decorated with conduits"
