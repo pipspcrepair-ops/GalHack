@@ -21,6 +21,8 @@ public partial class BuildTest : Node
     Catalogue _cat;
     BlockType _base, _steel, _hardened, _combat, _window, _glass, _core, _thruster, _generator, _container, _door, _ladder;
 
+    readonly string _only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..].Replace('_', ' ');
+
     public override void _Ready()
     {
         _cat = GameData.Catalogue;
@@ -63,6 +65,8 @@ public partial class BuildTest : Node
         Run("Meshing performance", TestMeshing);
         Run("Windows", TestWindows);
         Run("Directions", TestDirections);
+        Run("Window frames", TestFramesClose);
+        Run("Window frames on a floor", TestFramesOnAFloor);
         Run("Stencils", TestStencils);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
@@ -232,7 +236,7 @@ public partial class BuildTest : Node
         Place(s, 4, 1, 0, _container);
         Place(s, 3, 0, 1, _thruster);
         Building.PaintFace(s, new Int3(4, 0, 0), Dir.PosX, Paint.Solid(0xc1121f).WithPattern(Pattern.Hazard, 0x2b2d42));
-        s.CargoSu = 5000;
+        s.CargoMass = 5;
         int before = s.Count;
 
         var report = new DamageReport();
@@ -245,7 +249,7 @@ public partial class BuildTest : Node
             $"total block count is conserved ({s.Count} + {wreck.Count} + 1 destroyed = {before})");
         Check(s.Claim == Claim.Sleepers && s.Core == Int3.Zero, "the core side keeps its claim");
         Check(wreck.Claim == Claim.None && wreck.Core == null && wreck.IsWreck, "the wreck has no core, so no claim");
-        Check(Math.Abs(s.CargoSu + wreck.CargoSu - 5000) < 1e-9 && wreck.CargoSu == 5000,
+        Check(Math.Abs(s.CargoMass + wreck.CargoMass - 5) < 1e-9 && wreck.CargoMass == 5,
             "cargo is conserved: it went with the container that broke away");
         Check(Building.PaintOf(wreck, new Int3(4, 0, 0), Dir.PosX)?.Pattern == Pattern.Hazard, "the wreck keeps its paint");
         Check(!StructureStats.Compute(wreck).Flies, "the wreck's components stop working (no core)");
@@ -278,9 +282,9 @@ public partial class BuildTest : Node
 
         double mass = _core.Mass + 10 * _steel.Mass + 2 * _hardened.Mass * 0.5 + _thruster.Mass + _generator.Mass + _container.Mass;
         Check(Near(st.Mass, mass, 1e-5), $"mass is the sum of the blocks ({st.Mass:0.###} t, expected {mass:0.###} t)");
-        s.CargoSu = 2000;
-        Check(Near(StructureStats.Compute(s).Mass, mass + 2, 1e-5), "cargo adds to the mass (2000 SU = 2 t)");
-        s.CargoSu = 0;
+        s.CargoMass = 2;
+        Check(Near(StructureStats.Compute(s).Mass, mass + 2, 1e-5), "cargo adds its own mass (2 t)");
+        s.CargoMass = 0;
         Check(Near(st.Thrust[(int)Dir.NegZ], _thruster.Thrust) && Near(st.ThrustToWeightForward, _thruster.Thrust / (mass * 9.81)),
             $"thrust-to-mass is right ({st.ThrustToWeightForward:0.00} g forward)");
 
@@ -643,9 +647,9 @@ public partial class BuildTest : Node
         var hit = new DamageReport();
         Damage.Hit(s, new Int3(2, 0, 0), DamageType.Kinetic, 123.456f, hit);
         Damage.Hit(s, new Int3(3, 0, 0), DamageType.Kinetic, 123.43f, hit);
-        s.CargoSu = 1234.5;
+        s.CargoMass = 1234.5;
         string a = Blueprint.Save(s), b = Blueprint.Save(Blueprint.Load(a, _cat, out _));
-        Check(a == b && a.Contains("open") && a.Contains("hp=") && a.Contains("cargo 1234.5"),
+        Check(a == b && a.Contains("open") && a.Contains("hp=") && a.Contains("cargo-t 1234.5"),
             "damage, open doors and cargo round-trip byte for byte");
 
         // A core's claim rides in its blueprint (a structure's record): a crossing or a fold brings it back the same.
@@ -884,8 +888,10 @@ public partial class BuildTest : Node
 
     static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) <= eps * Math.Max(1, Math.Abs(b));
 
+    /// <summary>One part of the whole, or with --only=NAME that one alone.</summary>
     void Run(string name, Action test)
     {
+        if (_only != null && _only != name) return;
         GD.Print($"\n== {name}");
         try { test(); }
         catch (Exception e) { Fail($"{name} threw {e}"); }

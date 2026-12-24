@@ -489,7 +489,6 @@ public sealed partial class Catalogue
     public bool HasSky => _hasSky ??= _types.Any(t => t?.Sky == true);
     public ShapeDef Cube => _shapes[0];
     public BlockType CoreType { get; private set; }
-    public double CargoMassPerSu { get; private set; } = 0.001;
 
     /// <summary>A placed block's look: its type in the style it was placed in (the type itself when it has no styles).</summary>
     public BlockType Look(in Block b)
@@ -765,7 +764,6 @@ public sealed partial class Catalogue
     {
         JsonElement g = root.GetProperty("grids").EnumerateArray().Single();
         Grid = new GridDef { Id = Str(g, "id"), CellSize = Num(g, "cellSize"), StorageCap = Num(g, "storageCap") };
-        CargoMassPerSu = Num(root, "cargoMassPerSu", 0.001f);
     }
 
     void LoadMaterials(JsonElement root)
