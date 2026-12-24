@@ -42,6 +42,7 @@ public partial class ItemListTest : FocusScene
         _game = Play.Game;
         // (Their textures are made on the main thread, all 900 in about 80 ms: a frozen frame, had the world's loading not made them a few a frame.)
         Check(ItemIcons.Shared.LeftWhenAsked == 0, $"the pictures' textures are made a few a frame while the world loads, none left to make in one frame when play begins ({ItemIcons.Shared.LeftWhenAsked} left)");
+        OwnPictures();
         Quiet(_game);
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 10f))) yield return x;
         Vessel v = SetUp();
@@ -49,6 +50,23 @@ public partial class ItemListTest : FocusScene
         Check(_opened.Count >= 12 && _late.Count == 0, $"every list opens, scrolls and filters with every picture there the first time it draws ({_opened.Count} lists{(_late.Count == 0 ? "" : "; not: " + string.Join("; ", _late))})");
         _game.QueueFree();
         yield return 0;
+    }
+
+    /// <summary>What an item's picture is drawn from, for each of them: none is the crystal that once stood in for whatever had no picture of its own; a decoration's is its piece's.</summary>
+    void OwnPictures()
+    {
+        const string StandIn = "723EAEAA71735526"; // that crystal's shape, as the pictures' prints have it
+        var prints = Tools.PictureStudio.Prints();
+        List<ItemDef> all = _game.Zone.Data.Items.Items.ToList();
+        string Name(ItemDef i) { var (folder, id) = ItemIcons.FileOf(i); return $"{folder}/{id}"; }
+        var bare = all.Where(i => !prints.TryGetValue(Name(i), out Tools.PicturePrint p) || p.Exact == StandIn).Select(i => i.Id).ToList();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var read = ItemIcons.Read();
+        double reading = clock.Elapsed.TotalMilliseconds;
+        new ItemIcons(read).Make(double.MaxValue);
+        GD.Print($"  ({read.Count} pictures: read in {reading:F0} ms, their textures made in {clock.Elapsed.TotalMilliseconds - reading:F0} ms; {all.Count(i => i.IsDecoPiece)} of {all.Count} items are decorations)");
+        Check(bare.Count == 0 && all.Where(i => i.IsDecoPiece).All(i => Name(i) == $"pieces/{i.BlockId}"),
+            $"every item has a picture of its own, a decoration its piece's ({all.Count} items; {bare.Count} without: {string.Join(", ", bare.Take(6))})");
     }
 
     /// <summary>A base with the best fabricator and a storage of one of everything, the bag as full as it goes, what each table opens on on the toolbar (set-up, printed).</summary>
@@ -109,7 +127,7 @@ public partial class ItemListTest : FocusScene
         foreach (int x in Click("box:close")) yield return x;
 
         foreach (int x in Judged("tech", Play.OpenMenu(MenuTab.Tech))) yield return x;
-        foreach (string tab in menu.Root.WidgetIds.Where(w => w.StartsWith("tech:tab:")).ToList()) foreach (int x in Judged("tech's tabs", Click(tab))) yield return x;
+        foreach (string tab in menu.Root.WidgetIds.Where(w => w.StartsWith("tech:tab:")).ToList()) foreach (int x in Judged("tech's tabs", Click(tab), tab.Replace(':', '-'))) yield return x;
         foreach (int x in Judged("blueprints", Play.OpenMenu(MenuTab.Blueprints))) yield return x;
         foreach (int x in Judged("a blueprint's bill", Click("bp:entry:1"))) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;

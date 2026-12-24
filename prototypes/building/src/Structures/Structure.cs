@@ -63,10 +63,10 @@ public enum WindowFrame : byte { Rounded, Slim, Splayed }
 /// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
 /// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null)
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null, Linings Lined = default)
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
-    public BlockRecord Settings => new(Light: Light, Shield: Shield);
+    public BlockRecord Settings => new(Light: Light, Shield: Shield, Lined: Lined);
 }
 
 /// <summary>
@@ -662,10 +662,12 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
+        if (!record.Lined.None && !(t.IsArmor && !t.Transparent && Catalogue.Shapes[b.Shape].IsCube)) record = record with { Lined = default };
         BlockRecord was = RecordAt(anchor);
+        _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
-        if (record.Light != was.Light || record.Shield != was.Shield) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
+        if (record.Light != was.Light || record.Shield != was.Shield || record.Lined != was.Lined) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
 
@@ -683,8 +685,8 @@ public sealed partial class Structure
 
     /// <summary>
     /// Changes only a block's hit points: damage that doesn't destroy it, or a repair. Nothing
-    /// about its shape changes, so only its own chunk redraws (never a neighbour across a chunk
-    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A device brought down to a
+    /// about its shape changes, so only its own chunk redraws (a neighbour across a chunk edge only where a wall's covering
+    /// comes or goes) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A device brought down to a
     /// quarter breaks, and a broken one brought to full works again (<see cref="Break"/>): a change like any other.
     /// </summary>
     public void SetHp(Int3 p, float hp)
@@ -704,8 +706,11 @@ public sealed partial class Structure
             Break(p, hp);
             return;
         }
+        // A covered wall dented so far that its covering goes, or mended so that it is back, turns the edges of the sheets beside it.
+        bool uncovers = _lined && Damage.Bucket(cell.Hp, MaxHp(cell)) >= 2 != Damage.Bucket(hp, MaxHp(cell)) >= 2 && !RecordAt(p).Lined.None;
         cell.Hp = hp;
         DirtyChunks.Add(c);
+        if (uncovers) MarkSheets(p);
     }
 
     /// <summary>The share of its health a device breaks at.</summary>
@@ -768,6 +773,7 @@ public sealed partial class Structure
         Version++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
+        if (_lined) MarkSheets(p);
         // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).
         for (int x = -1; x <= 1; x++)
             for (int y = -1; y <= 1; y++)
@@ -779,6 +785,12 @@ public sealed partial class Structure
                     // of its cells can hide or show its faces there.
                     if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
                 }
+    }
+
+    /// <summary>A covering's sheets turn their edges on what stands two cells off (ChunkMesher.Lining's corners): the chunks they may be in.</summary>
+    void MarkSheets(Int3 p)
+    {
+        for (int i = 0; i < 8; i++) DirtyChunks.Add(ChunkOf(p + new Int3((i & 1) * 4 - 2, (i & 2) * 2 - 2, (i & 4) - 2)));
     }
 
     /// <summary>

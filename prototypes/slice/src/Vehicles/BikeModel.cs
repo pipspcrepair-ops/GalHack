@@ -13,7 +13,7 @@ namespace Slice.Vehicles;
 /// approved drawings, F:\Galhack test\chair-bike-looks\hover-bike.png): A the work bike, a lift fan at each end and the engine bare between
 /// them; B the racer, a long wedge over two side turbines; C the trail bike, a tube frame on four lift pads. All keep one seat, one pair of
 /// grips and footrests, one box (<see cref="HoverBike.HullMin"/>) and one way of riding. What glows is its lift, which works as long as it
-/// stands there, and the racer's jets while it is driven; its lamps are lenses, unlit. One mesh through the rule against z-fighting
+/// stands there, the racer's jets while it is driven, and its lamps while it is ridden (<see cref="Lamps"/>). One mesh through the rule against z-fighting
 /// (<see cref="Slice.Game.Assembled"/>), -z ahead, metres.
 /// </summary>
 static class BikeModel
@@ -26,28 +26,43 @@ static class BikeModel
 
     /// <summary>The node holding what only shows while it is driven, where a style has any.</summary>
     public const string Jets = "Jets";
+    /// <summary>The node holding its lamps lit: their lenses, their light and the air their beams light up.</summary>
+    public const string Lamps = "Lamps";
+
+    /// <summary>How far a headlamp points down, as a slope: the middle of its light meets flat ground some 20 m ahead.</summary>
+    const float Dip = 0.075f;
+    /// <summary>How far a beam is seen in the air, m.</summary>
+    const float BeamLength = 7f;
+
+    /// <summary>A lens a light leaves by: its middle just off the glass, and its edge, in order round it (a tail lamp's has none: it only glows on what is near it).</summary>
+    readonly record struct Lens(Vector3 At, Vector3[] Rim);
+
+    /// <summary>What a style is made of: its body, what only shows while it is driven (none: it has no jets), its lit lenses, and where its lights leave them.</summary>
+    sealed record Drawn(Surfaces Body, Surfaces Jets, Surfaces Lit, IReadOnlyList<Lens> Heads, IReadOnlyList<Lens> Tails);
 
     const uint DK = 0x26292f, MID = 0x585f68, LT = 0xa8aeb4, CREAM = 0xe2d8be, BLK = 0x16171a, ORANGE = 0xec961c, RED = 0xc41e24, GREEN = 0x3a7860,
-        YELLOW = 0xf2ba22, CANVAS = 0x5c624a, LEATHER = 0x96805c, STRAP = 0x54402c, ROLL = 0x783c28, LENS = 0xf0ecdc, TAIL = 0x9c1a14, SPRING = 0xe6aa28, GLASS = 0x223442;
+        YELLOW = 0xf2ba22, CANVAS = 0x5c624a, LEATHER = 0x96805c, STRAP = 0x54402c, ROLL = 0x783c28, LENS = 0xf0ecdc, TAIL = 0x9c1a14, SPRING = 0xe6aa28, GLASS = 0x223442,
+        BEAM = 0xfff1d6, STOP = 0xff2a18;
 
     /// <summary>
     /// Each style's surfaces, its own and its jets' (none: it has no jets), worked out once on a worker, as every bike of a style draws the same ones.
     /// Some take a tenth of a second, so they start while the world is loading (<see cref="WarmUp"/>).
     /// </summary>
-    static readonly IReadOnlyDictionary<string, Lazy<Task<(Surfaces Body, Surfaces Jets)>>> Worked =
-        Styles.ToDictionary(s => s.Id, s => new Lazy<Task<(Surfaces, Surfaces)>>(() =>
+    static readonly IReadOnlyDictionary<string, Lazy<Task<Drawn>>> Worked =
+        Styles.ToDictionary(s => s.Id, s => new Lazy<Task<Drawn>>(() =>
         {
             Kit.Ready();
             return Task.Run(() => Work(s.Id, s.Name));
         }));
 
     /// <summary>Each style's meshes (null: it has no jets), handed to the graphics card once (<see cref="Finish"/>).</summary>
-    static readonly IReadOnlyDictionary<string, Lazy<(Mesh Body, Mesh Jets)>> Meshes = Styles.ToDictionary(s => s.Id, s => new Lazy<(Mesh, Mesh)>(() =>
+    static readonly IReadOnlyDictionary<string, Lazy<(Mesh Body, Mesh Jets, Mesh Lit, Mesh[] Beams)>> Meshes = Styles.ToDictionary(s => s.Id, s => new Lazy<(Mesh, Mesh, Mesh, Mesh[])>(() =>
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var (body, jets) = Worked[s.Id].Value.GetAwaiter().GetResult();
+        Drawn d = Worked[s.Id].Value.GetAwaiter().GetResult();
         double waited = clock.Elapsed.TotalMilliseconds;
-        (Mesh, Mesh) made = (Slice.Game.Assembled.Made(body), jets.Count > 0 ? Slice.Game.Assembled.Made(jets) : null);
+        (Mesh, Mesh, Mesh, Mesh[]) made = (Slice.Game.Assembled.Made(d.Body), d.Jets.Count > 0 ? Slice.Game.Assembled.Made(d.Jets) : null, Slice.Game.Assembled.Made(d.Lit),
+            d.Heads.Select(h => (Mesh)Slice.Vessels.StructureMesh.Shaft(h.Rim, Ahead, BeamLength)).ToArray());
         GD.Print($"hover bikes: {s.Name}'s mesh handed over in {clock.Elapsed.TotalMilliseconds - waited:F2} ms, after {waited:F2} ms waiting for its worker");
         return made;
     }));
@@ -58,7 +73,7 @@ static class BikeModel
     /// <summary>Every style's meshes there, before the first picture of the world: handing the first over takes tens of milliseconds, and no bike is drawn without its look.</summary>
     public static void Finish() { foreach (var (id, _) in Styles) _ = Meshes[id].Value; }
 
-    static (Surfaces Body, Surfaces Jets) Work(string style, string name)
+    static Drawn Work(string style, string name)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var k = new Kit();
@@ -69,15 +84,19 @@ static class BikeModel
             case "c": Trail(k); break;
             default: throw new ArgumentException($"no hover bike style '{style}'");
         }
-        var made = (Slice.Game.Assembled.Joined(k.Parts), Slice.Game.Assembled.Joined(k.Driven));
+        var made = new Drawn(Slice.Game.Assembled.Joined(k.Parts), Slice.Game.Assembled.Joined(k.Driven), Slice.Game.Assembled.Joined(k.Lit), k.Heads, k.Tails);
         GD.Print($"hover bikes: {name} worked out in {clock.Elapsed.TotalMilliseconds:F1} ms on a worker");
         return made;
     }
 
+    /// <summary>The way a headlamp points.</summary>
+    static readonly Vector3 Ahead = new Vector3(0f, -Dip, -1f).Normalized();
+
+    /// <summary>A bike of a style, unlit: in the world it gets its lamps (<see cref="Fit"/>), in the hand and in its picture it has none to light.</summary>
     public static Node3D Build(string style = "a")
     {
         if (!Meshes.TryGetValue(style, out var made)) throw new ArgumentException($"no hover bike style '{style}'");
-        var (body, jets) = made.Value;
+        var (body, jets, _, _) = made.Value;
         var root = new Node3D();
         root.AddChild(new MeshInstance3D { Mesh = body });
         if (jets != null) root.AddChild(new MeshInstance3D { Name = Jets, Mesh = jets, Visible = false });
@@ -85,7 +104,33 @@ static class BikeModel
         return root;
     }
 
+    /// <summary>
+    /// The lamps of a bike of a style as the rules say, out: each headlamp a light of its own from its own lens, the style's light shared
+    /// among them, and the tail lamp's glow on what is near.
+    /// </summary>
+    public static Node3D Fit(Node3D bike, string style, Slice.Game.SliceRules.BikeLampRules lamps)
+    {
+        var (_, _, lit, beams) = Meshes[style].Value;
+        Drawn d = Worked[style].Value.Result;
+        var lights = new Node3D { Name = Lamps, Visible = false };
+        lights.AddChild(new MeshInstance3D { Mesh = lit, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        for (int i = 0; i < d.Heads.Count; i++)
+        {
+            lights.AddChild(new SpotLight3D
+            {
+                LightColor = Of(BEAM), LightEnergy = lamps.Energy / d.Heads.Count, SpotRange = lamps.Range, SpotAngle = lamps.Angle, SpotAttenuation = lamps.Attenuation, SpotAngleAttenuation = 0.45f,
+                ShadowEnabled = false, Transform = new Transform3D(Basis.LookingAt(Ahead, Vector3.Up), d.Heads[i].At),
+            });
+            lights.AddChild(new MeshInstance3D { Name = $"Beam{i}", Mesh = beams[i], MaterialOverride = Slice.Vessels.StructureMesh.ShaftLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+        foreach (Lens t in d.Tails)
+            lights.AddChild(new OmniLight3D { Position = t.At, LightColor = Of(STOP), LightEnergy = lamps.TailEnergy, OmniRange = lamps.TailRange, ShadowEnabled = false });
+        bike.AddChild(lights);
+        return lights;
+    }
+
     static Vector3 V(float x, float y, float z) => new(x, y, z);
+    static Color Of(uint col) => Color.Color8((byte)(col >> 16), (byte)(col >> 8), (byte)col);
 
     // ---- What all three share ----------------------------------------------------------------------
 
@@ -149,12 +194,13 @@ static class BikeModel
         k.Pair(s => k.Hull(DK, from x in new[] { 0.06f, 0.1f } from q in new[] { (Y: 0.3f, Z: -0.62f), (Y: 0.3f, Z: -0.56f), (Y: 0.47f, Z: -0.7f), (Y: 0.47f, Z: -0.6f) } select V(s * x, q.Y, q.Z)));
         k.Cyl(V(0, 0.60f, -0.73f), V(0, 0.60f, -0.79f), 0.10f, LT);
         k.Cyl(V(0, 0.60f, -0.785f), V(0, 0.60f, -0.797f), 0.085f, LENS);
+        k.Head(V(0, 0.60f, -0.797f), 0.085f);
         k.Pair(s => k.Tube(0.016f, LT, V(s * 0.13f, 0.47f, 0.60f), V(s * 0.17f, 0.585f, 0.84f), V(s * 0.17f, 0.585f, 1.10f)));
         k.Cyl(V(-0.18f, 0.585f, 1.10f), V(0.18f, 0.585f, 1.10f), 0.016f, LT);
         k.Box(-0.26f, 0.26f, 0.598f, 0.80f, 0.84f, 1.08f, CANVAS, 0.04f);
         foreach (float x in new[] { -0.14f, 0.14f }) k.Box(x - 0.02f, x + 0.02f, 0.594f, 0.805f, 0.834f, 1.086f, BLK, 0.041f);
         k.Box(-0.12f, 0.12f, 0.53f, 0.585f, 1.085f, 1.117f, DK, 0.004f);
-        k.Box(-0.10f, 0.10f, 0.538f, 0.572f, 1.115f, 1.125f, TAIL, 0.002f);
+        k.Tail(-0.10f, 0.10f, 0.538f, 0.572f, 1.115f, 1.125f, 0.002f);
         k.Hazard(V(-0.151f, 0.425f, 0.04f), V(0, 0, 0.30f), V(0, 0.045f, 0), V(-1, 0, 0));
         k.Hazard(V(0.151f, 0.425f, 0.34f), V(0, 0, -0.30f), V(0, 0.045f, 0), V(1, 0, 0));
         Bars(k, -0.42f, 0.72f);
@@ -195,10 +241,11 @@ static class BikeModel
                 k.Box(a - 0.08f, a + 0.08f, -0.048f, -0.038f, z - 0.14f, z + 0.14f, Kit.Glow, 0.001f);
             }
             k.Hull(LENS, V(s * 0.10f, 0.40f, -0.92f), V(s * 0.17f, 0.36f, -0.92f), V(s * 0.12f, 0.525f, -0.68f), V(s * 0.21f, 0.48f, -0.68f), V(s * 0.10f, 0.36f, -0.90f), V(s * 0.17f, 0.40f, -0.70f));
+            k.Head(V(s * 0.10f, 0.40f, -0.92f), V(s * 0.17f, 0.36f, -0.92f), V(s * 0.21f, 0.48f, -0.68f), V(s * 0.12f, 0.525f, -0.68f));
         });
         // The windscreen, one bent sheet of dark glass.
         k.Pair(s => k.Hull(GLASS, V(s * 0.10f, 0.58f, -0.52f), V(s * 0.23f, 0.52f, -0.50f), V(0, 0.58f, -0.56f), V(0, 0.90f, -0.34f), V(s * 0.17f, 0.84f, -0.31f), V(0, 0.58f, -0.53f), V(0, 0.90f, -0.32f), V(s * 0.22f, 0.52f, -0.47f)));
-        k.Box(-0.14f, 0.14f, 0.44f, 0.48f, 1.175f, 1.192f, TAIL, 0.003f);
+        k.Tail(-0.14f, 0.14f, 0.44f, 0.48f, 1.175f, 1.192f, 0.003f);
         Bars(k, -0.27f, 0.70f);
         Pegs(k, 0.165f, DK);
     }
@@ -241,11 +288,12 @@ static class BikeModel
         {
             k.Cyl(V(s * 0.085f, 0.60f, -0.53f), V(s * 0.085f, 0.60f, -0.62f), 0.062f, DK);
             k.Cyl(V(s * 0.085f, 0.60f, -0.615f), V(s * 0.085f, 0.60f, -0.627f), 0.05f, LENS);
+            k.Head(V(s * 0.085f, 0.60f, -0.627f), 0.05f);
             foreach (float y in new[] { 0.56f, 0.61f }) k.Cyl(V(s * 0.13f, y, -0.44f), V(s * 0.13f, y, -0.53f), 0.014f, LT);
         });
         k.Hazard(V(0.15f, 0.69f, -0.5185f), V(-0.30f, 0, 0), V(0, 0.07f, 0.0175f), V(0, 0.2425f, -0.9701f));
         k.Tube(0.02f, LT, V(-0.15f, 0.30f, -0.42f), V(-0.22f, 0.34f, -0.72f), V(0.22f, 0.34f, -0.72f), V(0.15f, 0.30f, -0.42f));
-        k.Box(-0.08f, 0.08f, 0.497f, 0.535f, 1.095f, 1.12f, TAIL, 0.003f);
+        k.Tail(-0.08f, 0.08f, 0.497f, 0.535f, 1.095f, 1.12f, 0.003f);
         Bars(k, -0.38f, 0.72f);
         Pegs(k, 0.155f);
     }
@@ -256,9 +304,10 @@ static class BikeModel
         /// <summary>The colour of lift at work, lit.</summary>
         public const uint Glow = 0x33e6ff;
 
-        public readonly List<Slice.Game.Assembled.Part> Parts = new(), Driven = new();
+        public readonly List<Slice.Game.Assembled.Part> Parts = new(), Driven = new(), Lit = new();
+        public readonly List<Lens> Heads = new(), Tails = new();
         /// <summary>A material for each colour, and a ball 1 m in radius: made with the game, before any worker draws with them.</summary>
-        static readonly Dictionary<uint, Material> Materials = new[] { DK, MID, LT, CREAM, BLK, ORANGE, RED, GREEN, YELLOW, CANVAS, LEATHER, STRAP, ROLL, LENS, TAIL, SPRING, GLASS, Glow }.ToDictionary(c => c, Paint);
+        static readonly Dictionary<uint, Material> Materials = new[] { DK, MID, LT, CREAM, BLK, ORANGE, RED, GREEN, YELLOW, CANVAS, LEATHER, STRAP, ROLL, LENS, TAIL, SPRING, GLASS, Glow, BEAM, STOP }.ToDictionary(c => c, Paint);
         static readonly Godot.Collections.Array[] Ball = { new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 10, Rings = 5 }.GetMeshArrays() };
 
         /// <summary>Makes them now, on the thread that asks.</summary>
@@ -269,8 +318,8 @@ static class BikeModel
         static Material Paint(uint col)
         {
             var c = Color.Color8((byte)(col >> 16), (byte)(col >> 8), (byte)col);
-            return col == Glow
-                ? new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 2.2f }
+            return col is Glow or BEAM or STOP
+                ? new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = col == BEAM ? 4f : 2.2f }
                 : col is LT or MID ? new StandardMaterial3D { AlbedoColor = c, Metallic = 0.7f, Roughness = 0.4f }
                 : col is LENS or TAIL ? new StandardMaterial3D { AlbedoColor = c, Metallic = 0f, Roughness = 0.12f }
                 : col is BLK or CANVAS or LEATHER or STRAP or ROLL ? new StandardMaterial3D { AlbedoColor = c, Metallic = 0f, Roughness = 0.85f }
@@ -280,7 +329,9 @@ static class BikeModel
         public void Pair(Action<float> draw) { draw(1f); draw(-1f); }
 
         /// <summary>A solid from its corners: flat faces.</summary>
-        public void Hull(uint col, IEnumerable<Vector3> points)
+        public void Hull(uint col, IEnumerable<Vector3> points) => Hull(Parts, col, points);
+
+        static void Hull(List<Slice.Game.Assembled.Part> to, uint col, IEnumerable<Vector3> points)
         {
             var b = new Faces();
             foreach (GalHack.Structures.Polygon p in GalHack.Structures.Geometry.ConvexHull(points.Select(v => new NV3(v.X, v.Y, v.Z)).ToList()))
@@ -289,7 +340,7 @@ static class BikeModel
                 var n = new Vector3(p.Normal.X, p.Normal.Y, p.Normal.Z);
                 for (int i = 1; i + 1 < q.Length; i++) b.Tri(q[0], q[i], q[i + 1], n, n, n);
             }
-            Parts.Add(new(b.Surfaces(), Of(col), Transform3D.Identity));
+            to.Add(new(b.Surfaces(), Of(col), Transform3D.Identity));
         }
         public void Hull(uint col, params Vector3[] points) => Hull(col, (IEnumerable<Vector3>)points);
 
@@ -342,6 +393,39 @@ static class BikeModel
 
         /// <summary>A lit disc that only shows while it is driven.</summary>
         public void Drive(Vector3 a, Vector3 b, float r) => Driven.Add(new(Round(a, b, r, r, 24).Surfaces(), Of(Glow), Transform3D.Identity));
+
+        /// <summary>The edge a beam leaves its lens by, in order round it: round, square to the beam and of many sides, so neither an edge nor a side shows in the beam.</summary>
+        static Vector3[] Mouth(Vector3 mid, float r)
+        {
+            Vector3 up = Vector3.Right.Cross(Ahead);
+            return Enumerable.Range(0, 64).Select(i => mid + (Vector3.Right * MathF.Cos(MathF.Tau * i / 64) + up * MathF.Sin(MathF.Tau * i / 64)) * r).ToArray();
+        }
+
+        /// <summary>A round headlamp's glass lit, over the middle of its glass: 3 mm proud and just inside its edge.</summary>
+        public void Head(Vector3 at, float r)
+        {
+            Lit.Add(new(Round(at + Vector3.Back * 0.004f, at + Vector3.Forward * 0.003f, r - 0.003f, r - 0.003f, 16).Surfaces(), Of(BEAM), Transform3D.Identity));
+            Heads.Add(new(at + Vector3.Forward * 0.01f, Mouth(at + V(0f, 0f, -0.004f), r)));
+        }
+
+        /// <summary>A four-sided headlamp's glass lit, its corners in order round it.</summary>
+        public void Head(params Vector3[] glass)
+        {
+            Vector3 mid = glass.Aggregate(Vector3.Zero, (a, p) => a + p) / glass.Length, off = (glass[2] - glass[0]).Cross(glass[3] - glass[1]).Normalized();
+            if (off.Z > 0f) off = -off;
+            Vector3[] lit = glass.Select(p => mid + (p - mid) * 0.95f).ToArray();
+            Hull(Lit, BEAM, lit.Select(p => p + off * 0.004f).Concat(lit.Select(p => p - off * 0.004f)));
+            Heads.Add(new(mid + off * 0.012f, Mouth(mid + off * 0.005f, MathF.Min((glass[1] + glass[2] - glass[0] - glass[3]).Length(), (glass[2] + glass[3] - glass[0] - glass[1]).Length()) / 4f)));
+        }
+
+        /// <summary>A tail lamp facing aft: its glass, and lit over it.</summary>
+        public void Tail(float x0, float x1, float y0, float y1, float z0, float z1, float cut)
+        {
+            Box(x0, x1, y0, y1, z0, z1, TAIL, cut);
+            const float In = 0.004f;
+            Hull(Lit, STOP, from x in new[] { x0 + In, x1 - In } from y in new[] { y0 + In, y1 - In } from z in new[] { z1 - 0.004f, z1 + 0.003f } select V(x, y, z));
+            Tails.Add(new(V((x0 + x1) / 2, (y0 + y1) / 2, z1 + 0.05f), Array.Empty<Vector3>()));
+        }
 
         /// <summary>A bent tube, a ball at each corner.</summary>
         public void Tube(float r, uint col, params Vector3[] path)

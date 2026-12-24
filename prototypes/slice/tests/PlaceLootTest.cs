@@ -204,7 +204,16 @@ public partial class PlaceLootTest : FocusScene
         if (wallCell is not Int3 wall) { Fail($"a built wall beside a floor of the {seat.Site.Family.Id} the crosshair meets ({walls.Count} looked at; {inst.Layout.Family.Id} may be cut from the rock)"); yield break; }
         Block was = inst.Blocks.Get(wall);
         int had = game.Pack.Storage.Contents.Total;
-        foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 1200, () => inst.Blocks.Get(wall).IsAir)) yield return x;
+        // Slowly, as any block that isn't ours (owner, 23 Dec: "we can slowly consume them"), whoever lives here: a peaceful place's first pulse is
+        // taken as an attack. Then the rest of it but the last few pulses' worth, as set-up.
+        foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 30)) yield return x;
+        float before = place.Memory.BlockDamage.GetValueOrDefault(wall);
+        foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 240, () => inst.Blocks.Get(wall).IsAir)) yield return x;
+        float worn = place.Memory.BlockDamage.GetValueOrDefault(wall) - before;
+        Check(!inst.Blocks.Get(wall).IsAir && worn is >= 17f and <= 23f, $"held 4 s on a wall of the {seat.Site.Family.Id} the Sleeper tool wears it about 5 hit points a second ({worn:F1} of {BlockInfo.HitPoints(was):F0}, {place.Memory.Town?.People.Count ?? 0} people there, core {place.Claim})");
+        GD.Print("  (set-up: the rest of it worked off, all but two pulses)");
+        place.Memory.BlockDamage[wall] = BlockInfo.HitPoints(was) - 1.5f;
+        foreach (int x in drive.HoldPrimary(place.WorldOf(wall), 120, () => inst.Blocks.Get(wall).IsAir)) yield return x;
         Check(inst.Blocks.Get(wall).IsAir && place.Memory.Modified, $"and a {was.Material.ToString().ToLowerInvariant()} block of the wall comes away, finite: {BlockInfo.HitPoints(was)} hit points worked through ({game.Pack.Storage.Contents.Total - had} items, {game.Zone.Places.Salvaged} pieces salvaged)");
     }
 
@@ -214,7 +223,7 @@ public partial class PlaceLootTest : FocusScene
         (Game.Game game, Driver drive) = (seat.Game, seat.Drive);
         game.Survivor.PlaceOutside((game.Bunker.Outside + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in drive.UntilSettled()) yield return x;
-        GD.Print("  (set-up: a registered wreck's hull set down in front of the sleeper)");
+        GD.Print("  (set-up: a registered wreck's hull set down in front of the sleeper, each share of it a second and a half's work)");
         var hull = new StaticBody3D { Name = "Hull", CollisionLayer = Layers.World, CollisionMask = 0 };
         hull.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(2f, 2f, 2f) } });
         hull.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(2f, 2f, 2f) } });
@@ -222,7 +231,7 @@ public partial class PlaceLootTest : FocusScene
         Vector3 hullAt = game.Survivor.WorldEye() + game.Survivor.WorldLook() with { Y = 0f } * 3.5f;
         hull.GlobalPosition = hullAt;
         bool emptied = false;
-        var wreck = new SalvageSite { Name = "Hauler", Body = hull, Left = new GalHack.Items.Bill().Add("iron-bar", 12).Add("copper-wire", 6), Shares = 3, HitPoints = 120f, Emptied = _ => emptied = true };
+        var wreck = new SalvageSite { Name = "Hauler", Body = hull, Left = new GalHack.Items.Bill().Add("iron-bar", 12).Add("copper-wire", 6), Shares = 3, HitPoints = game.Zone.Data.Rules.Tool.Lightning.BlockPerSecond * 1.5f, Emptied = _ => emptied = true };
         game.Zone.Places.AddSalvage(wreck);
         foreach (int x in drive.Wait(5)) yield return x;
         int had = game.Pack.Storage.Contents.Total, bars = game.Pack["iron-bar"], wire = game.Pack["copper-wire"];

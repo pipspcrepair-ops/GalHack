@@ -94,6 +94,7 @@ public sealed partial class Staging
             "salvage" => Salvage(),
             "hoverbike" => HoverBikeView(),
             "looks" => LooksView(),
+            "bikelamps" => BikeLampsView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
             "locker" => LockerView(),
@@ -217,6 +218,7 @@ public sealed partial class Staging
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),
+            "lined" => LinedView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

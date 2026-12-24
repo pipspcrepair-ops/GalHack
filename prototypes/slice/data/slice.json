@@ -100,13 +100,13 @@
       "personDamage": 4,
       "stunSeconds": 1.1,
       "restunSeconds": 1.5,
-      // A block on a core that isn't a sleeper's: hit points a second held on it (taken whole, armour or none; a blast is this times shotInterval and the tier's shot), and the share of its bill that
-      // comes away as its hit points do (a block blasted to nothing gives this share of its bill).
+      // Any block that isn't on a core of ours, a stranger's ship's, a wreck's, a building's, lived in or not: hit points a second held on it
+      // (owner, 23 Dec: "we pick up our blocks (if they are undamaged), salvaging a wreck or whatever follows the same rule across the board,
+      // we can slowly consume them"; "like 5 per second", 17 Nov), taken whole, armour or none, times the tool's shot (tiers and working
+      // parts, below). The one figure for them all.
       "blockPerSecond": 5,
+      // The share of its bill a place's door or piece of dressing gives as it is worn; a structure's block gives all its components.
       "extractShare": 0.3,
-      // A block on no core (a wreck's): hit points a second worked through, times the tier's rate, of its full hit points however
-      // worn it is; worked through, it comes apart into its components (an iron plated block, 158, in about 2 s).
-      "apartPerSecond": 80,
       // The tool shakes in the hand with each bolt (owner: a shake, not a kick; the view stays still):
       // seconds, metres, Hz, and a gathering pulse's (every digInterval) as a share of a blast's.
       "shakeSeconds": 0.12,
@@ -183,6 +183,8 @@
 
   // The head torch (L): a cone from the helmet.
   "torch": { "range": 60, "angle": 32, "energy": 6.5, "attenuation": 0.85 },
+  // A hover bike's headlamps and tail lamp, on while it is ridden: a little under a craft's spotlight (60 m, 9).
+  "bikeLamps": { "range": 50, "angle": 30, "energy": 7, "attenuation": 0.9, "tailRange": 3, "tailEnergy": 0.6 },
 
   // Force fields (design section 12). A field draws drawPerTile MW from the capacitors for each 1 m
   // tile while it is up, so 4 tiles (2 x 2) cost 0.04 MW, under 2% of a Generator T1's 2.8; a 6 x 4
@@ -244,13 +246,16 @@
   // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
   // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
   // harvester's (93.75 and 234 a second against 100 and 250). The drill consumes nothing (owner, 12 Dec): it kills at its harm.
+  // "shot": into a block or a shield, whoever's, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
+  // effect of what they are, they aren't weapons"): the lasers 2.5 times it a tier; the drill 9 a second, of which an iron plated block's
+  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool.
   // "as": the same part on another mount: the salvage laser and the mining and salvage turret are the mining laser T2 (owner, 12 Dec).
   "working": {
-    "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150 },
-    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 2.5,  "reach": 10,   "harm": 375,   "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
+    "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150,   "shot": 1.8, "bite": 27 },
+    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 2.5,  "reach": 10,   "harm": 375,   "shot": 6.25, "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
     "gun-salvage":     { "as": "mining-laser-t2" },
     "turret-salvage":  { "as": "mining-laser-t2" },
-    "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },
+    "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "shot": 15.6, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },
     "harvester-t1":    { "work": "mow", "wear": 20,  "harm": 40,  "reach": 1.5, "consume": 1 },
     "harvester-t2":    { "work": "mow", "wear": 50,  "harm": 100, "reach": 2,   "consume": 1 },
     "harvester-t3":    { "work": "mow", "wear": 125, "harm": 250, "reach": 2.5, "consume": 1 }

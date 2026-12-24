@@ -44,6 +44,34 @@ public sealed class Generation
         return true;
     }, on);
 
+    /// <summary>
+    /// A job of the world's on a line of its own threads, counted till it ends as <see cref="Run{T}(Func{CancellationToken, T}, TaskScheduler)"/>:
+    /// one whose world has gone by its turn is cancelled unbegun, and one that throws faults its task and the line goes on.
+    /// </summary>
+    public Task<T> Run<T>(Func<CancellationToken, T> job, GalHack.WorkLine on)
+    {
+        CancellationToken token = _stop.Token;
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Increment(ref _running);
+        on.Ask(() =>
+        {
+            try
+            {
+                if (token.IsCancellationRequested) done.SetCanceled(token);
+                else done.SetResult(job(token));
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _running);
+            }
+        });
+        return done.Task;
+    }
+
     /// <summary>The world goes: every job begun drops its result, and is cancelled.</summary>
     public void Stop()
     {
