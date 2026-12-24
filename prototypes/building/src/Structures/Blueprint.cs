@@ -101,6 +101,17 @@ public static class Blueprint
         return errors.Count > 0 ? null : Build(data, catalogue);
     }
 
+    /// <summary>
+    /// One a world kept as it stood (a wreck with no core, a ship shot half away): what stood stands again, so neither a core nor the
+    /// placement check is asked of it. Null (and the errors) only where the text itself is bad.
+    /// </summary>
+    public static Structure LoadKept(string text, Catalogue catalogue, out List<string> errors)
+    {
+        BlueprintData data = Parse(text);
+        errors = Validate(data, catalogue, kept: true);
+        return errors.Count > 0 ? null : Build(data, catalogue);
+    }
+
     public static BlueprintData Parse(string text)
     {
         var data = new BlueprintData();
@@ -388,7 +399,8 @@ public static class Blueprint
     /// ids, and blocks the one placement check refuses (<see cref="Building.Refusals"/>), each with its rule.
     /// An old grid's data is first made to fit the 1 m grid, in place: see <see cref="OldGrids"/>.
     /// </summary>
-    public static List<string> Validate(BlueprintData data, Catalogue catalogue)
+    /// <param name="kept">As it stood in a world (<see cref="LoadKept"/>): it needn't have a core, and what it stood with isn't refused.</param>
+    public static List<string> Validate(BlueprintData data, Catalogue catalogue, bool kept = false)
     {
         var errors = new List<string>(data.Errors);
         if (data.Schema != SchemaName) errors.Add($"schema must be '{SchemaName}' (found '{data.Schema ?? "nothing"}')");
@@ -467,9 +479,9 @@ public static class Blueprint
             else if (!stood.Add(deco.At)) errors.Add($"line {line}: a second deco at {deco.At}");
         }
 
-        if (cores == 0) errors.Add("no core: every structure needs exactly one core block");
+        if (cores == 0 && !kept) errors.Add("no core: every structure needs exactly one core block");
         if (cores > 1) errors.Add($"{cores} cores: a structure has exactly one");
-        if (cores == 1)
+        if (cores == 1 && !kept)
         {
             // The one placement check (Building.Refusals), each refused block with its rule.
             var refused = Building.Refusals(scratch).OrderBy(r => lineOf[r.At]).ToList();
