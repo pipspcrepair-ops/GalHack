@@ -52,8 +52,11 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     const int StepsPerTick = 2;
 
-    /// <summary>Ticks from a place's blocks and collision mesh asked for on a worker to the tick they are taken (and it starts standing).</summary>
-    const int MeshLead = 60;
+    /// <summary>
+    /// Ticks from a place's blocks and collision mesh asked for on a worker to the tick they are taken (and it starts standing), by the
+    /// cells its plan fills (<see cref="LeadOf"/>): a shed's, the most any has, and the cells a tick more is given for.
+    /// </summary>
+    const int LeastLead = 60, MostLead = 300, CellsATick = 300;
 
     /// <summary>Ticks between looks round for places to stand and to drop.</summary>
     const int ScanTicks = 30;
@@ -268,8 +271,24 @@ public partial class PoiPlaces : Node3D
         return next;
     }
 
+    /// <summary>
+    /// The ticks a place is given on a worker: by the cells its plan fills (<see cref="PoiSite.Filled"/>), so it is known before anything of the
+    /// place is made and comes out the same on every machine. One figure for all (a second) left the tick waiting up to two for a great tower.
+    /// </summary>
+    internal static int LeadOf(PoiSite site) => LeadOf(site.Filled);
+
+    /// <summary>The ticks a place of so many cells is given.</summary>
+    internal static int LeadOf(int cells) => Math.Min(LeastLead + cells / CellsATick, MostLead);
+
+    /// <summary>How much further off than a shed a place is asked for, m, at a speed: what is travelled in the ticks it is given past a shed's.</summary>
+    static float Sooner(PoiSite site, float speed) => speed * (LeadOf(site) - LeastLead) / Engine.PhysicsTicksPerSecond;
+
     /// <summary>How far off a place is started at the speed a point is going.</summary>
-    float Reach(Interest p) => MathF.Min(BuildRadius * Stand + p.Moving.Length() * AheadSeconds, MostReach * Stand);
+    float Reach(Interest p, PoiSite site)
+    {
+        float speed = p.Moving.Length();
+        return MathF.Min(BuildRadius * Stand + speed * AheadSeconds, MostReach * Stand) + Sooner(site, speed);
+    }
 
     /// <summary>How far places stand as structures, as a multiple of their own radii: the detail distance takes them further (DetailReach).</summary>
     static float Stand => PlanetSurface.Terrain.DetailReach.StandScale;
@@ -286,7 +305,7 @@ public partial class PoiPlaces : Node3D
     float? Urgency(PoiSite site, Interest p)
     {
         float d = DistanceTo(site, p.At);
-        if (d >= Reach(p)) return null;
+        if (d >= Reach(p, site)) return null;
         Vector3 heading = p.Moving;
         float speed = heading.Length();
         if (speed < 3f) return d;
@@ -295,7 +314,7 @@ public partial class PoiPlaces : Node3D
         Vector3 to = Zone.Planet.NearestCopy(new Vector3((lo.X + hi.X + 1) * 0.5f, 0f, (lo.Z + hi.Z + 1) * 0.5f), p.At) - p.At;
         float along = (to.X * heading.X + to.Z * heading.Z) / speed;
         if (along < 0f && d > BuildRadius * Stand * 0.5f) return null;
-        return d - along * 0.5f;
+        return d - along * 0.5f - Sooner(site, speed);
     }
 
     /// <summary>The site to start next, leaving out one (the place the worker is ahead on).</summary>
@@ -314,7 +333,7 @@ public partial class PoiPlaces : Node3D
 
     /// <summary>
     /// Starts the most urgent place within a point's reach that isn't standing; drops the ones out of every point's reach. A place's blocks
-    /// (built there if the builder hasn't yet) and collision mesh come from a worker on their tick (<see cref="MeshLead"/>), so which
+    /// (built there if the builder hasn't yet) and collision mesh come from a worker on their tick (<see cref="LeadOf"/>), so which
     /// place stands next and when is the seed's, never how far a worker has got.
     /// </summary>
     void Scan(List<Interest> points, bool now = false)
@@ -347,7 +366,7 @@ public partial class PoiPlaces : Node3D
     bool InReach(PoiSite site, List<Interest> points)
     {
         foreach (Interest p in points)
-            if (DistanceTo(site, p.At) <= MathF.Max(DropRadius * Stand, Reach(p) + 140f)) return true;
+            if (DistanceTo(site, p.At) <= MathF.Max(DropRadius * Stand, Reach(p, site) + 140f)) return true;
         return false;
     }
 
@@ -371,7 +390,7 @@ public partial class PoiPlaces : Node3D
             BlockGrid g = memory.Inst.Blocks;
             return new Worked(GalHack.Testing.AllocMeter.Measure("  its collision mesh", () => Mesher.Build(g, memory.Inst.Layout.Occupied, Place.Solid(g.Min))),
                 GalHack.Testing.AllocMeter.Measure("  its water", () => StandingWater.Of(memory.Inst, Place.DressingFaces(memory.Rooms.Values, memory.DecoTaken, decor.Forge))));
-        }), MeshLead, "a place's blocks and collision mesh");
+        }), LeadOf(memory.Site), "a place's blocks and collision mesh");
     }
 
     void Begin(PoiSite site)
@@ -452,6 +471,7 @@ public partial class PoiPlaces : Node3D
             AddChild(place);
             Keep(place);
             _placeOf[j.Site] = place;
+            j.Memory.Town?.Roll(this, j.Now);
             j.Steps = Build(j, j.Meshing.Task.Result).GetEnumerator();
         }
         if (j.Steps.MoveNext()) return true;
