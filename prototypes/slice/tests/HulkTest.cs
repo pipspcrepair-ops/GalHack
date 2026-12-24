@@ -105,6 +105,7 @@ public partial class HulkTest : Node
         _game.Zone.Wildlife.Frozen = true;
         string only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..];
         if (only is null or "fresh") foreach (int x in Fresh()) yield return x;
+        if (only is null or "fresh" or "doors") foreach (int x in HullDoors()) yield return x;
         if (only is null or "crashed") foreach (int x in Crashed()) yield return x;
         if (only is null or "adrift") foreach (int x in Adrift()) yield return x;
     }
