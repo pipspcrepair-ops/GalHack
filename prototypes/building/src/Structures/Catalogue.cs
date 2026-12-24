@@ -364,7 +364,7 @@ public sealed class BlockType
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null));
+    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null));
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided

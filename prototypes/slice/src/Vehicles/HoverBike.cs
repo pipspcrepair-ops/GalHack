@@ -94,6 +94,16 @@ public sealed class HoverBike
     /// <summary>What shows only while it is driven (a racer's jets), or null.</summary>
     readonly Node3D _jets;
 
+    /// <summary>Its lamps, and the air their beams light up: on while it is ridden, as they run off its plates' power and it has no other switch.</summary>
+    readonly Node3D _lamps;
+    readonly List<GeometryInstance3D> _beams = new();
+    /// <summary>How much air there was at its lamps when last asked, and ticks till it is asked again.</summary>
+    float _air = float.NaN;
+    int _airIn;
+
+    /// <summary>Are its lamps on?</summary>
+    public bool Lit => _lamps.Visible;
+
     internal HoverBike(HoverBikes owner, Vector3 at, float yaw, ulong id, string style)
     {
         Style = style;
@@ -103,6 +113,8 @@ public sealed class HoverBike
         Yaw = yaw;
         Node = BikeModel.Build(style);
         _jets = Node.GetNodeOrNull<Node3D>(BikeModel.Jets);
+        _lamps = BikeModel.Fit(Node, style, owner.Zone.Data.Rules.BikeLamps);
+        foreach (Node n in _lamps.GetChildren()) if (n is GeometryInstance3D g && n.Name.ToString().StartsWith("Beam")) _beams.Add(g);
         Node.Name = "HoverBike";
         owner.AddChild(Node);
         Place();
@@ -113,6 +125,23 @@ public sealed class HoverBike
     {
         Node.GlobalTransform = new Transform3D(Attitude, Position);
         if (_jets != null) _jets.Visible = Ridden && !Toppled && Throttle > 0f;
+        if (_lamps.Visible != Ridden) _lamps.Visible = Ridden;
+        if (Ridden) Breathe();
+    }
+
+    /// <summary>Its beams as bright as there is air at its lamps to show them, none without: asked four times a second, as a craft's are.</summary>
+    void Breathe()
+    {
+        if (_airIn-- > 0) return;
+        _airIn = 15;
+        float air = _owner.Zone.AirShareAt(Position + Vector3.Up);
+        if (air == _air) return;
+        _air = air;
+        foreach (GeometryInstance3D b in _beams)
+        {
+            b.Visible = air > 0f;
+            b.SetInstanceShaderParameter("share", air);
+        }
     }
 
     /// <summary>How it sits in the world: the weather's tumble, its heading, and its lean to the slope and into a turn.</summary>
