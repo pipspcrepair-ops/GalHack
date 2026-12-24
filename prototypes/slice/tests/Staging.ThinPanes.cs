@@ -16,6 +16,7 @@ public sealed partial class Staging
 {
     /// <summary>
     /// The thin shapes as windows: a shelf of all eleven, each alone in front and two together behind, in glass-plated, and one of window-block, by day.
+    /// --set=slant: the slanted and round shapes whose corners reach furthest in, on the same shelf.
     /// --dir=DIR --name=NAME: NAME-left.png, NAME-right.png and NAME-steel.png; and a sheet of plates and one of frames, each with a hole in it (NAME-hole.png, NAME-hole-frame.png).
     /// </summary>
     IEnumerable<int> ThinPanesView()
@@ -31,6 +32,8 @@ public sealed partial class Staging
         Harness.TimeOfDay(zone, HighSun(_game));
         Catalogue cat = zone.Data.Catalogue;
         string[] shapes = { "plate", "plate-l", "plate-tri", "plate-round", "pipe-flange", "frame", "frame-face", "truss", "truss-panel", "rail", "rail-corner" };
+        if (_args.GetValueOrDefault("set") == "slant")
+            shapes = new[] { "slope", "slope-to-steep", "slope-to-steep-mirrored", "valley-45", "valley-1-2-low", "valley-1-3-low", "round-valley", "cylinder-cube", "slope-to-round-corner", "slope-to-round-corner-mirrored", "invcorner" };
         var s = new Structure(cat) { Name = "Thin panes", Mode = CoreMode.Base };
         Block plate = Building.Make(s, cat.Type("iron-plated"));
         int long_ = shapes.Length * 2;
