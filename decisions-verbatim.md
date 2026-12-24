@@ -939,3 +939,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (25 Dec), asked whether the boarding hall and airlock go ahead or something changes: "Looks like the bench just needs to be rotated"
 - To Planning (25 Dec), told that was taken as a yes with that one change: "Yes, the boarding hall and airlock look find otherwise"
 - To Planning (21 Dec; written down 25 Dec), on "Should their be symbols to indicate a core, or location of a core, in a core structure?", offered the core's sign on the core block alone, its state shown there, no sign elsewhere pointing to it, and asked whether to record it that way: "Nuh"
+- To Planning (25 Dec), shown the carpet in the lounge and a cabin, and the joined air plant and main hold as drawn (air-2-main-phone.jpg), asked whether both go ahead: "Yes, they both look good.", then, of the lounge's stand-in table: "What's under the table in this picture?"
