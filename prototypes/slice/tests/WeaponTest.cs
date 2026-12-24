@@ -78,7 +78,11 @@ public partial class WeaponTest : Node
     Vector3 Feet => _game.Survivor.WorldFeet;
     Vector3 Eye => _game.Survivor.WorldEye();
 
-    /// <summary>A heading from the player along which the ground is open and near level out to a distance.</summary>
+    /// <summary>
+    /// A heading from the player along which the ground is open and near level out to a distance, with nothing of a base under it
+    /// (wildlife counts a base's whole box as solid, buried rooms too, and what stands over it is put aside once a second: T4.9, "The
+    /// base box goes") and no hole of an earlier shot's (what stands in a crater is behind its rim). None is a SET-UP MISS.
+    /// </summary>
     Vector3 Bearing(float distance, float from = 0f, params Vector3[] avoid) => Bearing(distance, false, from, avoid);
 
     /// <summary>The same, and open behind as well when <paramref name="both"/> (a backblast needs room).</summary>
@@ -92,11 +96,14 @@ public partial class WeaponTest : Node
             var d = new Vector3(MathF.Sin(a), 0f, MathF.Cos(a));
             if (avoid.Any(v => v.Dot(d) > 0.5f)) continue; // 60 degrees clear of the others' headings
             float worst = 0f;
-            for (float r = 2f; r <= distance + 4f; r += 2f)
+            bool spoilt = false;
+            for (float r = 1f; r <= distance + 4f; r += 1f)
             {
-                Vector3 p = Feet + d * r;
-                worst = MathF.Max(worst, MathF.Abs(Zone.Grounds.Natural(p.X, p.Z) - Feet.Y));
+                Vector3 p = Zone.Grounds.NaturalAt(Feet.X + d.X * r, Feet.Z + d.Z * r);
+                worst = MathF.Max(worst, MathF.Abs(p.Y - Feet.Y));
+                spoilt |= Wild.Sim.SolidAt(Wild.PatchLocal(p + Vector3.Up * 0.4f)) || Zone.Grounds.Top(p.X, p.Z) < p.Y - 0.3f;
             }
+            if (spoilt) continue;
             Vector3 end = Zone.Grounds.NaturalAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
             bool blocked = Arms.Sweep(Eye.ToNumerics(), end.ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit h) && h.Kind is HitKind.Ground or HitKind.Block && h.Distance < Eye.DistanceTo(end) - 1f;
             float score = worst + (blocked ? 100f : 0f);
@@ -107,6 +114,7 @@ public partial class WeaponTest : Node
             }
             if (score < bestScore) { bestScore = score; best = d; }
         }
+        if (bestScore == float.MaxValue) throw new InvalidOperationException($"SET-UP MISS: no heading from {Feet} has {distance + 4f:F0} m of ground neither dug nor over a base");
         return best;
     }
 
@@ -268,6 +276,36 @@ public partial class WeaponTest : Node
         return $"{to.Length():F1} m at {deg(to):F0} deg (rig bounds {rb.Length():F1} m at {deg(rb):F0} deg, r {c.Rig?.BoundsRadius:F2}, {c.Rig?.HitCount} spheres)";
     }
 
+    /// <summary>How far a point is from the nearest part of a creature a weapon counts (its hit spheres' skins), m; under 0 inside one.</summary>
+    float Nearest(Creature c, Vector3 p)
+    {
+        Wild.SimOf(c, out Vector3 o);
+        float best = float.MaxValue;
+        for (int i = 0; i < c.Rig.HitCount; i++)
+        {
+            Vector4 s = c.Rig.Hits[i];
+            best = MathF.Min(best, p.DistanceTo(new Vector3(s.X, s.Y, s.Z) + o) - s.W);
+        }
+        return best;
+    }
+
+    /// <summary>How far outside a rocket's backblast the nearest part of a creature a weapon counts is, m; 0 or under reached by it.</summary>
+    float OutsideJet(Creature c, BackblastPart jet, Vector3 muzzle, Vector3 dir)
+    {
+        Wild.SimOf(c, out Vector3 o);
+        Vector3 from = muzzle - dir * 0.6f;
+        float tan = MathF.Tan(Mathf.DegToRad(jet.Angle)), best = float.MaxValue;
+        for (int i = 0; i < c.Rig.HitCount; i++)
+        {
+            Vector4 s = c.Rig.Hits[i];
+            Vector3 to = new Vector3(s.X, s.Y, s.Z) + o - from;
+            float along = -to.Dot(dir);
+            float past = MathF.Max(-along, along - jet.Length), aside = (to + dir * along).Length() - Mathf.Clamp(along, 0f, jet.Length) * tan;
+            best = MathF.Min(best, MathF.Max(past, aside) - s.W);
+        }
+        return best;
+    }
+
     float DealtTo(object thing) => _dealt.Where(h => h.Thing == thing).Sum(h => h.Amount);
     int HitsOn(object thing) => _dealt.Count(h => h.Thing == thing);
 
@@ -298,6 +336,8 @@ public partial class WeaponTest : Node
         Wild.Frozen = true;
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
+        // STAGING: to flat, open ground off the bunker, with room for every weapon's own heading (Bearing).
+        foreach (int x in FocusScene.StandAt(_game, new Playthrough(_game).FlatSpot(Feet, 60f, span: 24f))) yield return x;
         // Clear the near field of anything wild, so only the test's animals are hit or sought.
         foreach (Creature c in Wild.Sim.Creatures.ToList()) if (c.Position.DistanceTo(Wild.PatchLocal(Feet)) < 70f) Wild.Sim.Remove(c);
         Arms.Dealt += (k, t, a) => _dealt.Add((k, t, a));
@@ -567,10 +607,11 @@ public partial class WeaponTest : Node
         foreach (int x in Shoot(d, Centre(front))) yield return x;
         int slot = Array.FindIndex(Arms.Pool.Shots, s => s.Live && s.Def.Base.Id == d.Id);
         float speed = slot >= 0 ? Arms.Pool.Shots[slot].Vel.Length() : 0f;
+        float outside = slot >= 0 ? OutsideJet(behind, d.Backblast, _game.Arms.Muzzle(_game.Local), Arms.Pool.Shots[slot].Vel.ToGodot().Normalized()) : 0f;
         foreach (int x in Until(() => Arms.Blasts > blasts, 120)) yield return x;
         foreach (int x in _drive.Wait(4)) yield return x;
         Check(speed is > 40f and < 90f && Arms.Blasts > blasts && DealtTo(front) >= 100f, $"a slow rocket ({speed:F0} m/s) with a smoke trail bursts on the creature ({DealtTo(front):F0} damage)");
-        Check(DealtTo(behind) > 0f, $"the backblast hurts what stands behind the tube ({DealtTo(behind):F0}; {Arms.Probe(_game.Arms.Muzzle(_game.Local), Centre(behind))})");
+        Check(DealtTo(behind) > 0f, $"the backblast hurts what stands behind the tube ({DealtTo(behind):F0}; {Arms.Probe(_game.Arms.Muzzle(_game.Local), Centre(behind))}; its nearest part {outside:F1} m outside the jet)");
         Gone(front);
         Gone(behind);
     }
@@ -811,7 +852,7 @@ public partial class WeaponTest : Node
         Check(Arms.Pool.Shots[slot].Live && Arms.Trips == 0, "not yet armed: it waits");
         int trips = Arms.Trips;
         foreach (int x in Until(() => Arms.Trips > trips, 240)) yield return x;
-        Check(Arms.Trips > trips && DealtTo(c) > 50f, $"armed after {d.Placed.Arm} s, it goes off with something {d.Placed.Radius} m away ({DealtTo(c):F0} damage)");
+        Check(Arms.Trips > trips && DealtTo(c) > 50f, $"armed after {d.Placed.Arm} s, it goes off with something {d.Placed.Radius} m away ({DealtTo(c):F0} damage; it went off {Arms.Trips - trips} times, its nearest part {Nearest(c, at):F1} m off)");
         Gone(c);
 
         // On a structure that moves, it moves with it.
@@ -881,14 +922,13 @@ public partial class WeaponTest : Node
 
     IEnumerable<int> Targets()
     {
-        Vector3 cd = Bearing(12f);
-        Vector3 wd = Bearing(12f, 0f, cd);
-        Vector3 vd = Bearing(18f, 0f, cd, wd);
         foreach (int x in _drive.Wait(10)) yield return x;
         GD.Print($"      targets: player at {Feet} aboard {_game.Survivor.Aboard?.Name ?? "nothing"}, hand {_game.Pack.Hand}, dead {_game.Suit.Dead}, menu {_game.Menu.IsOpen}");
         foreach (WeaponDef d in Crafted)
         {
             int fired0 = Arms.Fired;
+            // Fresh headings for each: a rocket and a mine leave a crater where the last one's animal stood.
+            Vector3 cd = Bearing(12f), wd = Bearing(12f, 0f, cd), vd = Bearing(18f, 0f, cd, wd);
             Arm(d.Id, 30);
             Gun gun = GunOf(d);
             // A fresh wall and vessel for each (a blast takes a small wall apart).
@@ -904,6 +944,9 @@ public partial class WeaponTest : Node
             foreach (int x in _drive.Wait(4)) yield return x;
 
             // A creature.
+            string mine = "";
+            int trips0 = Arms.Trips;
+            Vector3 beside = Feet;
             if (d.Placed != null)
             {
                 // Thrown in front of it; once it is down, the animal steps up beside it.
@@ -915,13 +958,15 @@ public partial class WeaponTest : Node
                 if (m >= 0)
                 {
                     foreach (int x in _drive.Wait(60 * 3)) yield return x;
-                    Vector3 mp = Arms.Pool.Shots[m].Pos.ToGodot() + cd * 1.2f;
+                    beside = Arms.Pool.Shots[m].Pos.ToGodot();
+                    Vector3 mp = beside + cd * 1.2f;
                     c.Position = Wild.PatchLocal(Zone.Grounds.NaturalAt(mp.X, mp.Z));
                 }
             }
             else foreach (int x in Shoot(d, Lead(d, Centre(c)))) yield return x;
             foreach (int x in Until(() => DealtTo(c) > 0f, 60 * 6)) yield return x;
             bool hitCreature = DealtTo(c) > 0f;
+            if (d.Placed != null) mine = $" (the mine beside it went off {Arms.Trips - trips0} times, its nearest part {Nearest(c, beside):F1} m off)";
             foreach (int x in Ready(gun)) yield return x;
 
             // A block.
@@ -972,7 +1017,7 @@ public partial class WeaponTest : Node
             bool blocks = d.Blocks > 0f && (d.Swarm == null);
             string expect = blocks ? "harms" : "leaves alone";
             Check(hitCreature && hitWall == blocks && hitShip == blocks,
-                $"{d.Code} {d.Name}: the creature takes {DealtTo(c):F0}; it {expect} blocks: the wall takes {DealtTo(wall) - onWall:F0} ({wallLoss:F0} after armour), the vessel {DealtTo(ship) - onShip:F0} (hull {ship.Body.Damage - shipDamage:F2}; hits on {where}){(hitCreature && hitWall == blocks && hitShip == blocks ? "" : $"; creature {Where(c, cd)}, wall {Where(c, WallMiddle(wall) - Eye)} off the wall's line, wall {Eye.DistanceTo(WallMiddle(wall)):F1} m; last struck: " + Arms.Recent())}");
+                $"{d.Code} {d.Name}: the creature takes {DealtTo(c):F0}; it {expect} blocks: the wall takes {DealtTo(wall) - onWall:F0} ({wallLoss:F0} after armour), the vessel {DealtTo(ship) - onShip:F0} (hull {ship.Body.Damage - shipDamage:F2}; hits on {where}){(hitCreature && hitWall == blocks && hitShip == blocks ? "" : $"; creature {Where(c, cd)}{mine}, wall {Where(c, WallMiddle(wall) - Eye)} off the wall's line, wall {Eye.DistanceTo(WallMiddle(wall)):F1} m; last struck: " + Arms.Recent())}");
             Gone(c);
             foreach (int x in Until(() => !gun.Reloading, 400)) yield return x;
             foreach (int x in _drive.Wait(20)) yield return x;
