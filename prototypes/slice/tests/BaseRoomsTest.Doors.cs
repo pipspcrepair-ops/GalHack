@@ -76,8 +76,8 @@ public partial class BaseRoomsTest
     /// <summary>The most earth standing over a door's foot in the three metres before it, m.</summary>
     float Bank(Way w) => (from o in new[] { 0.5f, 1.5f, 2.5f } from a in new[] { -w.Half + 0.5f, 0f, w.Half - 0.5f } select Natural(w.At(o, a)) - w.Sill.Y).Max();
 
-    /// <summary>Whether a point of a base's outside is in a door's way as the rule has it: its width and a metre each side (and what a ground cell there reaches), 15 m out, over its foot.</summary>
-    static bool InWay(Way w, Vector3 p, float reach) => (p - w.Sill) is var d && d.Dot(w.Out) is var o && o > -0.1f && o < 15f + reach && MathF.Abs(d.Dot(w.Aside)) < w.Half + 1f + reach && d.Y > -0.01f - reach;
+    /// <summary>Whether a point of a base's outside is in a door's way as the rule has it: its width and a metre each side (and what a ground cell there reaches), 15 m out, or three against a hill, over its foot.</summary>
+    bool InWay(Way w, Vector3 p, float reach) => (p - w.Sill) is var d && d.Dot(w.Out) is var o && o > -0.1f && o < (Against(w) ? 3f : 15f) + reach && MathF.Abs(d.Dot(w.Aside)) < w.Half + 1f + reach && d.Y > -0.01f - reach;
 
     /// <summary>What is dug of the ground round a base that is in none of its blocks and rooms: how many cells, and the first that is in no way out of a door with earth before it.</summary>
     (int Dug, string Stray) DugRound(Vessel v, List<Way> ways)
@@ -102,6 +102,15 @@ public partial class BaseRoomsTest
 
     /// <summary>A door with earth before it that can't go: less than half a metre over its foot.</summary>
     bool Left(Way w) => Bank(w) is > 0.12f and <= AStep;
+
+    /// <summary>
+    /// A door whose way out can never reach the surface, by the hill as the world made it (never by how the walk went): behind the three level metres the ground rises at least as steeply as a way out
+    /// does, a metre for each metre, all along the twelve it goes on for.
+    /// </summary>
+    bool Against(Way w) => Enumerable.Range(4, 13).All(k => new[] { -w.Half + 0.5f, 0f, w.Half - 0.5f }.Max(a => Natural(w.At(k - 0.5f, a))) > w.Sill.Y + k - 4 + 1.5f);
+
+    /// <summary>Of the doors with the ground at their foot or over it: how many somebody walked out of, and how many were left out as <see cref="Against"/> a hill.</summary>
+    int _walked, _leftOut;
 
     IEnumerable<int> Stood(Vector3 at, float yaw)
     {
@@ -133,6 +142,7 @@ public partial class BaseRoomsTest
         Structure plan = Doored();
         foreach (int x in OnSlope(plan, 2.6f, made)) yield return x;
         foreach (int x in OnSlope(plan, 6f, made)) yield return x;
+        Check(_walked > 0, $"not every door the hill stands over is left out of the walk ({_walked} walked out of; {_leftOut} left out, against a hill that rises as steeply as a way out can)");
         if (Arg("only") == "slope") yield break;
         foreach (int x in Before(plan)) yield return x;
         foreach (int x in ByRoad(plan)) yield return x;
@@ -186,7 +196,7 @@ public partial class BaseRoomsTest
     {
         var stuck = new List<string>();
         int walked = 0, most = 0;
-        foreach (Way w in ways.Where(w => Natural(w.At(1f)) > w.Sill.Y - 0.1f && !Left(w)))
+        foreach (Way w in ways.Where(w => Natural(w.At(1f)) > w.Sill.Y - 0.1f && !Left(w) && !Against(w)))
         {
             // As far as the open ground past what was cleared.
             float far = 4f;
@@ -210,7 +220,8 @@ public partial class BaseRoomsTest
             if (left > 0.6f || MathF.Abs(feet.Y - inside.Y) > 0.3f) stuck.Add($"{w.Name}: {left:F1} m short of its room on the way back");
             walked++;
         }
-        Check(stuck.Count == 0 && (walked > 0 || ways.All(w => Bank(w) <= AStep)), $"somebody walks out of every door the ground was over, a jump at most where the way out meets the hill, and back in with none ({walked} doors, the deepest {ways.Max(Bank):F1} m under it, {most} jumps; {ways.Count(Left)} more left with less than half a metre before them, to be crouched over{All(stuck)})");
+        (_walked, _leftOut) = (_walked + walked, _leftOut + ways.Count(Against));
+        Check(stuck.Count == 0 && (walked > 0 || ways.All(w => Bank(w) <= AStep || Against(w))), $"somebody walks out of every door the ground was over, a jump at most where the way out meets the hill, and back in with none ({walked} doors, the deepest {ways.Max(Bank):F1} m under it, {most} jumps; {ways.Count(Left)} more left with less than half a metre before them, to be crouched over, {ways.Count(Against)} against a hill too steep to walk out onto{All(stuck)})");
     }
 
     /// <summary>Straight to a point with W held, a tap of the jump where something stops them.</summary>

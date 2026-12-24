@@ -28,7 +28,7 @@ namespace Slice.Tests;
 /// which of the three kinds of spot each ship takes: clear, one with trees on it, the best of rough ground; and how many stand on a road, on a bridge, or have a spot only
 /// because roads are ground to land on now. (What a landing asks of the world's plan is held against what stands there in RoughGroundSweep.Ground.cs.)
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|cost']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|doors|cost']
 /// </summary>
 public partial class RoughGroundSweep : FocusScene
 {
@@ -77,6 +77,7 @@ public partial class RoughGroundSweep : FocusScene
                 if (Part("pieces")) foreach (int x in Pieces(game, world)) yield return x;
                 if (craft != null && Part("yards")) foreach (int x in Yards(game, world, craft)) yield return x;
                 if (Part("place")) foreach (int x in Places(game, drive, world)) yield return x;
+                if (Part("doors")) foreach (int x in Doors(game, world)) yield return x;
                 Cells(game.Zone);
                 if (Part("maps") && _mapped < MapsWorlds) foreach (int x in Maps(game, world)) yield return x; // (last: it builds every place there is)
             }
@@ -91,6 +92,7 @@ public partial class RoughGroundSweep : FocusScene
         GD.Print($"sweep | PLACE {_tries}: before {_placedBefore}, now {_placedNow}, {_fitsNow} of them fitting");
         GD.Print($"sweep | landings in a place {_inPlace} ({_inPlaceNew} where main's rule had none; {_inOther.Count} of them not the one it was bound for, {_inOther.DefaultIfEmpty().Max():F0} m off that one's edge at most), on a road {_onRoad}, on a bridge {_onDeck}; places with a spot only because roads are ground now: {_byRoads.Count}{All(_byRoads)}");
         Told();
+        ToldDoors();
         if (Arg("part") is { } part)
         {
             foreach (var (what, list) in new[] { ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
@@ -108,7 +110,7 @@ public partial class RoughGroundSweep : FocusScene
         if (_none.Count > 0) GD.Print($"sweep | no spot at all: {string.Join("; ", _none)}");
     }
 
-    /// <summary>--part=land|roads|pieces|yards|maps|place|cost: only those of its counts (what a place costs to build is told alone).</summary>
+    /// <summary>--part=land|roads|pieces|yards|maps|place|doors|cost: only those of its counts (what a place costs to build is told alone).</summary>
     bool Part(string name) => Arg("part") is not { } only || only.Contains(name);
 
     static string Kinds(SortedDictionary<string, int> k) => string.Join(", ", k.Select(e => $"{e.Value} {e.Key}"));
