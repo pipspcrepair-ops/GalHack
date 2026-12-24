@@ -138,7 +138,7 @@ public partial class FrigateTest
                 foreach (Int3 d in steps)
                     foreach (float up in new[] { -0.3f, 0f, 0.3f })
                         foreach (float side in new[] { -0.3f, 0f, 0.3f })
-                            if (!s.Has(cell + d) || s.TypeOf(s.TryGet(cell + d, out Block by) ? by : default)?.Function == "door")
+                            if (!s.TryGet(cell + d, out Block by) || !s.IsSolid(by) || s.TypeOf(by).IsDoor) // (a lamp on the wall beside it is passed by: the look below says what it stops)
                                 sides.Add((cell + d, d, d.X != 0 ? new Vector3(0.5f * d.X, up, side) : d.Y != 0 ? new Vector3(up, 0.5f * d.Y, side) : new Vector3(up, side, 0.5f * d.Z)));
         foreach (Way w in Ways)
         {
@@ -156,7 +156,7 @@ public partial class FrigateTest
                             foreach (Int3 t in thrusters)
                                 foreach (var (open, d, on0) in shows[t])
                                 {
-                                    if (!own.Contains(open) && (open.X != w.Hatch.X || open.Z != w.Hatch.Z)) continue;
+                                    if (!own.Contains(open) && !(s.Has(open) && steps.Any(q => own.Contains(open + q))) && (open.X != w.Hatch.X || open.Z != w.Hatch.Z)) continue;
                                     Int3 face = open - d;
                                     Vector3 on = At(face.X + on0.X, face.Y + on0.Y, face.Z + on0.Z);
                                     float off = on.DistanceTo(eye);
