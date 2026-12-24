@@ -68,7 +68,7 @@ public sealed class ChunkStore
     int _nextStructureId = 1;
 
     // Structure volumes (rule 4), and per chunk the ones near enough to change its mesh: a sorted
-    // key set, and an immutable array snapshot that mesh workers are handed.
+    // key set, and an immutable array snapshot that mesh workers are handed, made when it is asked for (Near).
     readonly Dictionary<VolumeKey, StructureVolume> _volumes = new();
     readonly Dictionary<Int3, SortedSet<VolumeKey>> _volumeKeys = new();
     readonly Dictionary<Int3, StructureVolume[]> _volumeSnapshots = new();
@@ -222,7 +222,7 @@ public sealed class ChunkStore
     /// </summary>
     public bool IsCovered(Int3 cell)
     {
-        if (!_volumeSnapshots.TryGetValue(ChunkOf(cell), out StructureVolume[] near)) return false;
+        if (Near(ChunkOf(cell)) is not { } near) return false;
         foreach (StructureVolume v in near)
             if (v.ContainsCell(cell)) return true;
         return false;
@@ -315,7 +315,7 @@ public sealed class ChunkStore
         {
             if (!_volumeKeys.TryGetValue(c, out SortedSet<VolumeKey> keys)) _volumeKeys[c] = keys = new SortedSet<VolumeKey>();
             keys.Add(key);
-            Snapshot(c, keys);
+            _volumeSnapshots.Remove(c);
             dirty.Add(c);
         }
     }
@@ -325,23 +325,25 @@ public sealed class ChunkStore
         foreach (Int3 c in ChunksNear(volume))
         {
             if (!_volumeKeys.TryGetValue(c, out SortedSet<VolumeKey> keys) || !keys.Remove(key)) continue;
-            if (keys.Count == 0)
-            {
-                _volumeKeys.Remove(c);
-                _volumeSnapshots.Remove(c);
-            }
-            else Snapshot(c, keys);
+            if (keys.Count == 0) _volumeKeys.Remove(c);
+            _volumeSnapshots.Remove(c);
             dirty.Add(c);
         }
     }
 
-    /// <summary>A fresh array, never changed afterwards: workers may still hold the old one.</summary>
-    void Snapshot(Int3 chunk, SortedSet<VolumeKey> keys)
+    /// <summary>
+    /// The volumes near enough to a chunk to change its mesh, in their keys' order; null when there are none. Made once for all that changed since it
+    /// was last asked for: made at every change, a structure of twice the blocks took four times the work to set into the ground or let go of it.
+    /// A fresh array, never changed afterwards: workers may still hold the old one. (Asked for only on the thread that edits.)
+    /// </summary>
+    StructureVolume[] Near(Int3 chunk)
     {
-        var array = new StructureVolume[keys.Count];
+        if (_volumeSnapshots.TryGetValue(chunk, out StructureVolume[] array)) return array;
+        if (!_volumeKeys.TryGetValue(chunk, out SortedSet<VolumeKey> keys)) return null;
+        array = new StructureVolume[keys.Count];
         int i = 0;
         foreach (VolumeKey k in keys) array[i++] = _volumes[k];
-        _volumeSnapshots[chunk] = array;
+        return _volumeSnapshots[chunk] = array;
     }
 
     // ---- Edits ------------------------------------------------------------------------
@@ -622,8 +624,7 @@ public sealed class ChunkStore
                     _removed.TryGetValue(new Int3(chunk.X + dx, chunk.Y + dy, chunk.Z + dz), out ulong[] mask);
                     masks[ChunkNeighborhood.NeighborIndex(dx, dy, dz)] = mask;
                 }
-        _volumeSnapshots.TryGetValue(chunk, out StructureVolume[] volumes);
-        return new ChunkNeighborhood(chunk, Base, masks, volumes);
+        return new ChunkNeighborhood(chunk, Base, masks, Near(chunk));
     }
 
     // ---- Lookups for gameplay ---------------------------------------------------------

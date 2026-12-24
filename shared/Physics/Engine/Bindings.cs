@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using N = System.Numerics;
 
@@ -19,6 +20,12 @@ public abstract class BodyBinding
     /// <summary>The collision object the engine sees (for ray exclusion and collider lookups).</summary>
     public abstract CollisionObject3D Collider { get; }
 
+    /// <summary>What the body draws, given to its host (<see cref="PhysicsHost.Draws"/>), or null: a body whose look its view places itself.</summary>
+    public Drawn Drawn { get; internal set; }
+
+    /// <summary>The host it is bound in, null in none.</summary>
+    internal PhysicsHost Host;
+
     /// <summary>Kinematic bodies move in this order: hulls first, then creatures, then characters (riders need their hull moved first).</summary>
     public virtual int MoveOrder => 0;
 
@@ -34,8 +41,15 @@ public abstract class BodyBinding
     /// <summary>After the tick: free bodies hand their summed force and impulse to the engine.</summary>
     public virtual void Flush(PhysicsHost host, float dt) { }
 
-    /// <summary>The body was moved by the rules (a rescue, a placement): put the node there, at rest.</summary>
-    public abstract void Teleport();
+    /// <summary>The body was moved by the rules (a rescue, a placement): its node is put there, at rest, and what it draws with it, at once.</summary>
+    public void Teleport()
+    {
+        Put();
+        Host?.Put(this);
+    }
+
+    /// <summary>Puts the node where the body is, at rest.</summary>
+    protected abstract void Put();
 
     /// <summary>
     /// The body was carried this tick (a landed vessel riding its host): put the node there,
@@ -60,12 +74,15 @@ public abstract class BodyBinding
 public sealed class HullBinding : BodyBinding
 {
     public readonly CharacterBody3D Hull;
+    readonly StructureShapes _shapes;
     readonly List<Contact> _contacts = new();
     readonly HashSet<(ulong, int)> _seen = new();
 
-    public HullBinding(CharacterBody3D hull)
+    /// <param name="shapes">the structure's shapes, on the hull now or about to be moved onto it: a turn goes by them as they stand</param>
+    public HullBinding(CharacterBody3D hull, StructureShapes shapes)
     {
         Hull = hull;
+        _shapes = shapes;
         hull.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
         hull.CollisionLayer = Layers.Hull;
         hull.CollisionMask = Layers.VesselMask;
@@ -181,7 +198,7 @@ public sealed class HullBinding : BodyBinding
             collider == null ? GodotQuery.PartOf(surface, hit.GetColliderRid(k), hit.GetColliderShapeIndex(k)) : null));
     }
 
-    public override void Teleport()
+    protected override void Put()
     {
         _turned = Body.Rotation; // set, not turned: nothing to sweep
         Hull.GlobalTransform = GodotMath.TransformOf(Body);
@@ -195,7 +212,7 @@ public sealed class HullBinding : BodyBinding
     /// </summary>
     void BreakTrees(IFloraField flora)
     {
-        if (!Hull.IsInsideTree() || !Gather()) return;
+        if (!Hull.IsInsideTree() || !Bounds()) return;
         WorldQuery world = WorldQuery.Of(Hull);
         Rid self = Hull.GetRid();
         // Nothing near at all (in the air): one query of its bounds, and done.
@@ -203,9 +220,9 @@ public sealed class HullBinding : BodyBinding
         _near.Size = _local.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, Hull.GlobalTransform * new Transform3D(Basis.Identity, _local.GetCenter()), Mask.Trees, self)) return;
         Vector3 middle = Hull.GlobalTransform * _local.GetCenter();
-        foreach (CollisionShape3D cs in _shapes)
+        foreach (CollisionShape3D cs in _shapes.All)
         {
-            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
+            if (cs.Disabled) continue;
             foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, cs.GlobalTransform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
@@ -219,13 +236,14 @@ public sealed class HullBinding : BodyBinding
 
     /// <summary>
     /// The turn from <paramref name="from"/> to <paramref name="to"/> where the hull stands, swept: taken whole if it leaves
-    /// every shape clear (resting contact) or no deeper into anything solid than it already was, else the largest share of it
-    /// that does (half, a quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep
-    /// holds a move. Nothing is moved out of anything.
+    /// every shape clear (resting contact) or no deeper into any one solid thing than it already was in that thing (so what it is
+    /// stuck in lets it into nothing else, and it can still turn its way out), else the largest share of it that does (half, a
+    /// quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep holds a move. Nothing is
+    /// moved out of anything.
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
     {
-        if (!Hull.IsInsideTree() || !Gather()) return to;
+        if (!Hull.IsInsideTree() || !Bounds()) return to;
         WorldQuery world = WorldQuery.Of(Hull);
         Rid self = Hull.GetRid();
         Mask solid = Mask.Of(Hull).Without(Mask.Trees); // trees break when a hull meets them: they never hold a turn
@@ -235,14 +253,13 @@ public sealed class HullBinding : BodyBinding
         _near ??= new BoxShape3D();
         _near.Size = _local.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, Pose(to) * new Transform3D(Basis.Identity, _local.GetCenter()), solid, self)) return to;
-        float was = -1f;
+        Dictionary<object, float> was = null;
         foreach (float share in TurnShares)
         {
             N.Quaternion q = share >= 1f ? to : N.Quaternion.Slerp(from, to, share);
-            float deep = Depth(world, Pose(q), solid, self);
-            if (deep <= TurnSlop) return Stop(q, share);
-            if (was < 0f) was = Depth(world, Pose(from), solid, self);
-            if (deep <= was) return Stop(q, share); // no deeper than it was: never a little more each tick
+            Dictionary<object, float> deep = Depths(world, Pose(q), solid, self);
+            if (deep.Count > 0) was ??= Depths(world, Pose(from), solid, self);
+            if (deep.All(d => d.Value <= was.GetValueOrDefault(d.Key))) return Stop(q, share); // no deeper than it was: never a little more each tick
         }
         return Stop(from, 0f);
 
@@ -257,45 +274,61 @@ public sealed class HullBinding : BodyBinding
         }
     }
 
-    /// <summary>How deep the hull's deepest shape lies in anything solid with the hull at a pose, m.</summary>
-    float Depth(WorldQuery world, Transform3D pose, Mask mask, Rid self)
+    /// <summary>
+    /// How deep the hull lies, at a pose, in each solid thing it is more than touching (<see cref="TurnSlop"/>), m: its deepest shape in
+    /// it. A thing is a body, or what several of them make up (<see cref="IOneSolid"/>).
+    /// </summary>
+    Dictionary<object, float> Depths(WorldQuery world, Transform3D pose, Mask mask, Rid self)
     {
-        float most = 0f;
-        foreach (CollisionShape3D cs in _shapes)
+        var deep = new Dictionary<object, float>();
+        foreach (CollisionShape3D cs in _shapes.All)
         {
-            if (!GodotObject.IsInstanceValid(cs) || cs.GetParent() != Hull || cs.Disabled || cs.Shape == null) continue;
-            Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, pose * cs.Transform, mask, 8, self);
-            for (int i = 0; i + 1 < points.Count; i += 2) most = Mathf.Max(most, points[i].DistanceTo(points[i + 1]));
+            if (cs.Disabled) continue;
+            Transform3D at = pose * cs.Transform;
+            float most = Deepest(null);
+            if (most <= TurnSlop) continue;
+            // Asked of each thing it is in on its own, with the others left out: the contacts don't say whose they are.
+            var things = world.Overlaps(cs.Shape, at, mask, 32, self).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
+            foreach (object of in things.Select(t => t.Of).Distinct().ToList())
+            {
+                var others = things.Where(t => !t.Of.Equals(of)).Select(t => t.Rid).ToList();
+                float into = others.Count == 0 ? most : Deepest(others);
+                if (into > TurnSlop) deep[of] = Mathf.Max(into, deep.GetValueOrDefault(of));
+            }
+
+            float Deepest(List<Rid> without)
+            {
+                float far = 0f;
+                Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, at, mask, 8, self, without);
+                for (int i = 0; i + 1 < points.Count; i += 2) far = Mathf.Max(far, points[i].DistanceTo(points[i + 1]));
+                return far;
+            }
         }
-        return most;
+        return deep;
     }
 
-    /// <summary>Its shapes, and their bounds in its frame, gathered again only when they change (an edit swaps chunks). False if it has none.</summary>
-    bool Gather()
+    /// <summary>The bounds of its shapes in its frame, taken again only when they change (an edit swaps chunks). False if it has none.</summary>
+    bool Bounds()
     {
-        if (Hull.GetChildCount() != _childCount)
+        if (_shapes.Version != _boundsOf)
         {
-            _childCount = Hull.GetChildCount();
-            _shapes.Clear();
+            _boundsOf = _shapes.Version;
             bool first = true;
-            foreach (Node n in Hull.GetChildren())
-                if (n is CollisionShape3D cs && cs.Shape != null)
-                {
-                    _shapes.Add(cs);
-                    Aabb box = cs.Transform * BoundsOf(cs.Shape);
-                    _local = first ? box : _local.Merge(box);
-                    first = false;
-                }
+            foreach (CollisionShape3D cs in _shapes.All)
+            {
+                Aabb box = cs.Transform * BoundsOf(cs.Shape);
+                _local = first ? box : _local.Merge(box);
+                first = false;
+            }
         }
-        return _shapes.Count > 0;
+        return _shapes.ShapeCount > 0;
     }
 
     /// <summary>What it touched in its last move (for tests): a hull at rest still has what holds it.</summary>
     public int Contacts => _contacts.Count;
 
     BoxShape3D _near;
-    readonly List<CollisionShape3D> _shapes = new();
-    int _childCount = -1;
+    int _boundsOf = -1;
     Aabb _local;
     readonly Dictionary<Shape3D, Aabb> _bounds = new();
 
@@ -335,7 +368,7 @@ public sealed class FixedBinding : BodyBinding
     public override Node3D Node => Static;
     public override CollisionObject3D Collider => Static;
 
-    public override void Teleport()
+    protected override void Put()
     {
         Static.GlobalTransform = GodotMath.TransformOf(Body);
         Static.ResetPhysicsInterpolation();
@@ -454,7 +487,7 @@ public sealed class FreeBinding : BodyBinding
         _hasExpected = true;
     }
 
-    public override void Teleport()
+    protected override void Put()
     {
         Body b = Body;
         Rigid.GlobalTransform = GodotMath.TransformOf(b);

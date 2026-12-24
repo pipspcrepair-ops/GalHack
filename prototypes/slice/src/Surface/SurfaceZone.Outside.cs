@@ -92,6 +92,16 @@ public partial class SurfaceZone
     /// <summary>The rate food lying at a point ages at now, by the temperature there (<see cref="TemperatureAt"/>).</summary>
     public double FoodRate(Vector3 at, Vector3 up) => Data.Rules.Food.RateAt(TemperatureAt(at, up));
 
+    /// <summary>The same, for what a bag, a body or a device holds.</summary>
+    public double FoodRate(IPlaced thing) => Data.Rules.Food.RateAt(TemperatureAt(thing));
+
+    /// <summary>The temperature that reaches a thing, °C, by its true place, whatever holds it.</summary>
+    public double TemperatureAt(IPlaced thing)
+    {
+        Transform3D at = TruePlace(thing);
+        return TemperatureAt(at.Origin, at.Basis.Y);
+    }
+
     /// <summary>The cell a spot's light is read for (<see cref="WarmthAt"/>): metres across and up.</summary>
     public const double WarmthCell = 32, WarmthCellUp = 4;
 

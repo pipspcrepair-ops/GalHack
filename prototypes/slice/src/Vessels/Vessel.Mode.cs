@@ -128,7 +128,7 @@ public sealed partial class Vessel
         {
             if (_refused > 0) _refused--;
             if (Lifting == null) TickHeld(1f / 60f);
-            else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) Controller.Held = _held = false; // cut free: it climbs
+            else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) (Controller.Held, _held, _moved) = (false, false, true); // cut free: it climbs
         }
         TickLift(1f / 60f);
         if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.Position, from) > LetGoAfter * LetGoAfter)
@@ -153,9 +153,7 @@ public sealed partial class Vessel
         if (Binding is FreeBinding) return;
         if (Binding is FixedBinding anchored)
         {
-            var hull = new CharacterBody3D { Name = anchored.Static.Name };
-            MoveNodes(anchored.Static, hull);
-            Binding = Zone.Host.Rebind(Body, new HullBinding(hull));
+            SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
             _liftedFrom = Body.Position;
         }
         Body.Kind = BodyKind.Vessel;
@@ -171,6 +169,7 @@ public sealed partial class Vessel
         // Switching mode never moves it (T1.16). Keyed into the ground, it stays held there until it lifts off.
         (Lifting, _cut, _cutLast, _cutDone) = (null, null, null, 0);
         Controller.Held = _held = KeyedIn();
+        _moved |= !_held;
         Binding.Teleport();
         FollowPilot();
         Fx.Setup(this);
@@ -181,34 +180,20 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         Zone.Physics.Unpark(Body);
-        var node = new StaticBody3D { Name = hull.Hull.Name };
-        MoveNodes(hull.Hull, node);
+        SwapBody(new FixedBinding(new StaticBody3D { Name = hull.Hull.Name }));
         Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
         Body.Controller = null;
         Body.Velocity = N.Vector3.Zero;
         Body.AngularVelocity = N.Vector3.Zero;
         Body.Asleep = false;
-        Binding = Zone.Host.Rebind(Body, new FixedBinding(node));
         Binding.Teleport();
         Spec = null;
         Flight = null;
         _liftedFrom = null;
-        _held = false;
+        (_held, _moved) = (false, true);
         ClearGround();
         Fx.Setup(this);
-    }
-
-    /// <summary>Moves the hull's shapes, looks and cabin (with anyone in it) onto a new node, and frees the old one.</summary>
-    void MoveNodes(CollisionObject3D from, CollisionObject3D to)
-    {
-        Zone.AddChild(to);
-        to.GlobalTransform = from.GlobalTransform;
-        HullShapes.MoveTo(to);
-        foreach (Node child in from.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(to, false);
-        from.GetParent().RemoveChild(from);
-        from.QueueFree();
     }
 
     /// <summary>Every block anchored at or under the ground meets it flush (terrain-digging's rule 4).</summary>
@@ -219,15 +204,37 @@ public sealed partial class Vessel
         if (parts.Count > 0) Zone.Edits.ClearForStructure(parts); // one edit for them all
     }
 
+    /// <summary>The same for some of its cells (those put on a hulk where it lies: the rest of it lies in the ground as it fell).</summary>
+    public void ClearGround(IEnumerable<Int3> cells)
+    {
+        if (Zone.Edits == null) return;
+        var parts = cells.Where(AtGround).Select(p => (GroundKey(p), VolumeOf(p))).ToList();
+        if (parts.Count > 0) Zone.Edits.ClearForStructure(parts);
+    }
+
+    /// <summary>Does a cell of it stand at or under the ground's natural height?</summary>
+    bool AtGround(Int3 p)
+    {
+        Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, p));
+        return at.Y - Structure.Grid.CellSize <= Zone.Grounds.Natural(at.X, at.Z);
+    }
+
     /// <summary>The blocks at and under the ground, grouped by the 16 m column of ground they stand in (so clearing can go a column a tick).</summary>
     public List<List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>> GroundParts()
     {
-        float cell = Structure.Grid.CellSize;
         var groups = new SortedDictionary<(int, int), List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>>();
+        // (Standing upright, the cells one over another stand on one spot of ground: its height is asked for once.)
+        bool upright = N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation).Y > 0.999999f;
+        var heights = new Dictionary<(int, int), float>();
         foreach (var (p, _) in Structure.Cells())
         {
             Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, p));
-            if (at.Y - cell > Zone.Grounds.Natural(at.X, at.Z)) continue;
+            if (!upright || !heights.TryGetValue((p.X, p.Z), out float height))
+            {
+                height = Zone.Grounds.Natural(at.X, at.Z);
+                if (upright) heights[(p.X, p.Z)] = height;
+            }
+            if (at.Y - Structure.Grid.CellSize > height) continue;
             var key = ((int)MathF.Floor(at.X / 16f), (int)MathF.Floor(at.Z / 16f));
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
             list.Add((GroundKey(p), VolumeOf(p)));

@@ -163,9 +163,7 @@ public partial class OrbitZone : SurfaceZone
         Physics.Zone.Ceiling = float.NegativeInfinity;
         // How far over the crossing of the body whose reach a craft is in: what its cap goes by (HandlingStats.TopAt).
         Physics.Zone.Above = p => { Vector3 at = p.ToGodot(); Celestial c = OwnerOf(at); return c.Height(at) - c.Ceiling; };
-        Host = new PhysicsHost(Physics);
-        AddChild(Host);
-        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+        MakeHost();
         Sfx = new PlanetSurface.Fx.Sfx { Name = "Sfx" };
         AddChild(Sfx);
         // A world's systems, as every world has them (ARCHITECTURE.md 8): its facts give no weather (no air) and nothing living out in it yet.
@@ -232,15 +230,20 @@ public partial class OrbitZone : SurfaceZone
         foreach (DerelictPlan p in wrecks)
         {
             yield return 0;
-            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater,
-                Derelicts.IdOf(Game.Worlds.WorldKeyOf(this), p));
-            wreck.Derelict = p;
-            foreach (int x in wreck.DressSteps(p.Hull?.Decor, Decor)) yield return x;
-            if (!p.Loot.IsEmpty)
+            ulong id = Derelicts.IdOf(Game.Worlds.WorldKeyOf(this), p);
+            if (Game.Worlds.KeptOf(this, id, out Vessel kept)) // changed since it was made: as it was left, or not here at all
             {
-                GalHack.Items.Bill left = wreck.Storage.AddAll(p.Loot);
-                if (!left.IsEmpty) Loot.Spill(left, ToWorld(p.Position).ToGodot(), wreck.Structure.Claim, null); // the wreck's: no core, no one's
+                if (kept == null) continue;
+                kept.Derelict = p;
+                foreach (int x in kept.DressSteps(null, Decor)) yield return x;
+                continue;
             }
+            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater, id);
+            GalHack.Items.Bill left = p.Loot.IsEmpty ? p.Loot : wreck.Storage.AddAll(p.Loot);
+            // The wreck's: no core, no one's. Once: a bag that lay here when the orbit was left has a record of its own.
+            if (!left.IsEmpty && !Game.Worlds.Met(id)) Loot.Spill(left, ToWorld(p.Position).ToGodot(), wreck.Structure.Claim, null);
+            wreck.MadeBy(p);
+            foreach (int x in wreck.DressSteps(p.Hull?.Decor, Decor)) yield return x;
         }
     }
 

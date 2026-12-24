@@ -426,7 +426,7 @@ public partial class Game : Node3D
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
-        Zone.AddChild(Console);
+        Zone.DrawnRoot.AddChild(Console);
         MachineScreens = new MachineScreens { Name = "MachineScreens", Game = this };
         AddChild(MachineScreens);
         Hands = new Hands { Name = "Hands", Game = this };
@@ -457,6 +457,7 @@ public partial class Game : Node3D
         AddChild(Figure);
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
         Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
+        Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
     }
 
     /// <summary>A creature of a world winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
@@ -597,7 +598,7 @@ public partial class Game : Node3D
         }
         if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw, Builder.BikeStyle);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
@@ -676,14 +677,20 @@ public partial class Game : Node3D
     void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
 
     /// <summary>
-    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes, a force field's emitters),
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes, a force field's emitters) or the hover bike (its looks),
     /// a tile clicked picked for it.
     /// </summary>
     public void ToggleTiles()
     {
         if (Menu.Tiles.Visible) { Menu.Close(); return; }
         if (!Menu.IsOpen && Local?.Pack.Hand == HandKind.Painter) { ShowPaint(); return; }
-        if (Menu.IsOpen || Local == null || Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
+        if (Menu.IsOpen || Local == null) return;
+        if (Local.Pack.Hand == HandKind.Vehicle)
+        {
+            Menu.OpenTiles("hover-bike", Builder.BikePages(), Builder.BikeStyle, id => Builder.BikeStyle = id);
+            return;
+        }
+        if (Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
         var pages = Builder.Pages(t);
         if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }
@@ -921,11 +928,22 @@ public partial class Game : Node3D
         else world.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
-    /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>
+    /// <summary>
+    /// Lightning or flung debris lands in a world: the thunder, and every sleeper there hurt by what of the bolt reaches them
+    /// (<see cref="SurfaceZone.Lightning"/>), or by the debris in its reach and out of cover.
+    /// </summary>
     void OnWeather(SurfaceZone world, WeatherEvent e)
     {
         if (e.Kind is not (WeatherEventKind.LightningStrike or WeatherEventKind.DebrisImpact)) return;
-        if (e.Kind == WeatherEventKind.LightningStrike) world.Weather.Thunder(e.Position);
+        if (e.Kind == WeatherEventKind.LightningStrike)
+        {
+            world.Weather.Thunder(e.Position);
+            if (e.DamageRadius <= 0f) return;
+            GalHack.Structures.BlastField bolt = world.Lightning(e);
+            foreach (Sleeper s in _sleepers)
+                if (s.Body.Zone == world && bolt.Share((s.Body.WorldFeet + Vector3.Up).ToNumerics()) is > 0f and var share) s.Hurt(e.Damage * share, DamageKind.Hit, e.Position, "storm");
+            return;
+        }
         foreach (Sleeper s in _sleepers)
             if (s.Body.Zone == world && s.Body.WorldFeet.DistanceTo(e.Position) < e.DamageRadius && !UnderCover(s.Body))
                 s.Hurt(e.Damage, DamageKind.Hit, e.Position, "storm");

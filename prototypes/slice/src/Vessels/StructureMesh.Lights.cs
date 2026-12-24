@@ -283,7 +283,8 @@ public partial class StructureMesh
     float WarmedAt(Int3 cell) =>
         _warming.Count > 0 && _chunks.TryGetValue(GalHack.Structures.Structure.ChunkOf(cell), out var drawn) && drawn.Devices.Warm.TryGetValue(cell, out double from) ? LightSettings.Warmed(DeviceDraws.Since(from)) : 1f;
 
-    static readonly ShaderMaterial ShaftLook = new()
+    /// <summary>The air a beam lights up; its share of light an instance's own.</summary>
+    public static readonly ShaderMaterial ShaftLook = new()
     {
         Shader = new Shader
         {

@@ -39,11 +39,12 @@ public sealed class ZoneLedger
     /// Where a holder in a freed zone was, to be put back with its ID: a structure's blueprint and its turn (x, y, z, w), its place in
     /// its zone's world, and its rooms' air. The ID is kept as a number, field by field like the zone's key: the record's id is only
     /// its string form (<see cref="Seeds.Record"/>), never read back. <paramref name="Base"/>: a structure standing fixed on its ground, <paramref name="Landed"/>
-    /// one set down with its engines off, <paramref name="Charge"/> what its bank holds, MJ; <paramref name="Item"/> what a thing set down on its own is, and <paramref name="Alight"/> the fuel units burning in it.
+    /// one set down with its engines off, <paramref name="Charge"/> what its bank holds, MJ; <paramref name="Item"/> what a thing set down on its own is, <paramref name="Look"/> which of its looks it wears (null: its first), and <paramref name="Alight"/> the fuel units burning in it.
     /// <paramref name="Beside"/>: the moon whose reach a structure adrift was in, by its anchor's key: its place and turn are in that moon's frame, which carried it; 0 for the orbit's own body.
+    /// <paramref name="FromPlan"/>: its world's plan made it (a wreck), <paramref name="Grounded"/> a hulk lying where it came down, <paramref name="Dressing"/> what is left of a wreck's.
     /// </summary>
     public sealed record Placing(ulong Id, string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null, bool Base = false, bool Landed = false,
-        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0);
+        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0, bool FromPlan = false, bool Grounded = false, Slice.Vessels.KeptDressing[] Dressing = null, string Look = null);
 
     public static readonly string[] Types = { "sleeper", "structure", "container", "device" };
 
@@ -89,6 +90,8 @@ public sealed class ZoneLedger
         public Dictionary<string, double> Spent { get; set; }
         public int Blocks { get; set; }
         public Placing Place { get; set; }
+        /// <summary>Gone for good, a thing its world's plan makes: remembered, so the plan makes no other (<see cref="Gone"/>).</summary>
+        public bool Destroyed { get; set; }
     }
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
@@ -161,12 +164,20 @@ public sealed class ZoneLedger
     /// <summary>
     /// A holder is gone for good (ARCHITECTURE.md 4c): a structure's last block gone, a container emptied and taken away, a body
     /// gone (what was left on it in a bag of its own), a device taken down. Its record goes with what it still held, declared.
-    /// The only way a record leaves the ledger.
+    /// The only way a record leaves the ledger. One its world's plan makes (<paramref name="planned"/>, a wreck) leaves an empty record
+    /// that says so, whether it had one yet or not (it was made since the last were brought up to date): the plan would make it again otherwise.
     /// </summary>
-    public void Gone(string id)
+    public void Gone(string id, Holder? planned = null)
     {
-        if (!Table.TryGet(id, out SaveRecord r)) return;
-        Table.Declare(-r.Items, -r.Blocks);
+        bool known = Table.TryGet(id, out SaveRecord r);
+        if (known) Table.Declare(-r.Items, -r.Blocks);
+        if (planned is { } h)
+        {
+            r = known ? r : Make(h); // (one never recorded was never counted: nothing to declare)
+            Table.Put(r with { Items = 0, Blocks = 0, ShipId = null, Payload = JsonSerializer.Serialize(new Payload { Name = h.Name, Zone = h.Zone, Destroyed = true }, Json) });
+            return;
+        }
+        if (!known) return;
         Table.Put(r with { Items = 0, Blocks = 0, Payload = JsonSerializer.Serialize(new Payload { Name = "gone" }, Json) });
         Table.Remove(id);
     }
@@ -355,6 +366,23 @@ public sealed class ZoneLedger
     /// <summary>Every zone the ledger has a record in.</summary>
     public IEnumerable<WorldKey> Zones() => Table.All.Select(ZoneOf).Distinct();
 
+    /// <summary>What the ledger knows of one thing: whether it has a record, the zone it is in, its place if that is kept, what it holds, and whether it is gone for good.</summary>
+    public bool Knows(string id, out (WorldKey Zone, Placing Place, Bill Items, bool Destroyed) kept)
+    {
+        kept = default;
+        if (!Table.TryGet(id, out SaveRecord r)) return false;
+        Payload p = Read(r);
+        kept = (p.Zone, p.Place, ItemsOf(p), p.Destroyed);
+        return true;
+    }
+
+    static Bill ItemsOf(Payload p)
+    {
+        var bill = new Bill();
+        foreach (var (id, n) in p.Items) bill.Add(id, n, p.Spent?.GetValueOrDefault(id) ?? 0);
+        return bill;
+    }
+
     /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and items (to be put back there).</summary>
     public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(WorldKey zone)
     {
@@ -363,9 +391,7 @@ public sealed class ZoneLedger
             Payload p = Read(r);
             if (p.Place == null) continue;
             if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
-            var bill = new Bill();
-            foreach (var (id, n) in p.Items) bill.Add(id, n, p.Spent?.GetValueOrDefault(id) ?? 0);
-            yield return (r.Id, r.Type, claim, p.Place, bill);
+            yield return (r.Id, r.Type, claim, p.Place, ItemsOf(p));
         }
     }
 

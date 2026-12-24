@@ -19,8 +19,8 @@ namespace Slice.Places;
 /// <summary>
 /// A world's sky (design, "The journey to the core"). How much traffic a
 /// world has is its own (T2.6; F6 replaces this ruling): one lone ship where its roll is settled and it has stops (two at
-/// least, somewhere to fly between), none anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), takes off
-/// from a settlement or port near the world's start or first point, flies between the world's places and lands at the
+/// least, somewhere to fly between), none anywhere else. That ship, one generated Freeholder vessel (<see cref="SmallCraft"/>, never a stock blueprint), comes in
+/// from out of sight to a settlement or port near the world's start or first point, flies between the world's places and lands at the
 /// inhabited ones for a while, a scout circling the places it looks at on the way. Its lights are on at night; far off it is
 /// drawn as a cheap stand-in. Trading at its stops waits for the trade system: <see cref="Stopped"/> is where that hooks in.
 /// </summary>
@@ -111,7 +111,7 @@ public partial class SkyTraffic : Node
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
-        if (Ship == null) { Spawn(); what = "spawn"; }
+        if (Ship == null) { Coming(); what = "spawn"; }
         else
         {
             what = Ship.Phase.ToString();
@@ -126,9 +126,24 @@ public partial class SkyTraffic : Node
 
     // ---- The ship ---------------------------------------------------------------------------------------------
 
-    void Spawn()
+    /// <summary>Its ship on the way in: what it is, whose place it stands by, and the spot being looked for there. Null before its roll.</summary>
+    (Structure Craft, CraftRole Role, PoiSite Home, SpotSearch Spot)? _coming;
+
+    /// <summary>The world's roll, once, then its ship's spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
+    void Coming()
     {
-        Rolled = true;
+        if (_coming is not { } c) Roll();
+        else if (Advance(c.Spot))
+        {
+            Rolled = true;
+            if (c.Spot.Spot is N.Vector3 at) FlyIn(c.Craft, c.Role, c.Home, at);
+            else Missing = "no clear ground by its home";
+        }
+    }
+
+    void Roll()
+    {
+        Rolled = true; // (until a ship of its own is found to be coming)
         _rng = new Rng(Slice.Game.Seeds.Seed(Zone.Game.Worlds.WorldKeyOf(Zone), 0, Slice.Game.Roll.Traffic)); // the world's own: site 0
         _start = Zone.Places.NearestPoint(Zone.Start); // where the world's sleeper is (its start's own point before play)
         Stops();
@@ -141,23 +156,34 @@ public partial class SkyTraffic : Node
         // Its home: the nearest inhabited place to the start that isn't on top of it.
         PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
         SpotSearch q = Search(home, s, null);
-        q.Now = true;
-        Advance(q, int.MaxValue);
-        if (q.Spot is not N.Vector3 at) { Missing = "no clear ground by its home"; return; }
-        Vessel v = Vessel.Spawn(Zone, s, at + N.Vector3.UnitY * 3f, (float)(_rng.Float() * Math.Tau), landed: true);
-        v.Settle();
+        q.From = Zone.Tick + ComingLead;
+        _coming = (s, role, home, q);
+        Rolled = false;
+    }
+
+    /// <summary>
+    /// In the air on its way to its spot, on the far side of it from the sleeper: as far from them as its stops lie, or half its world round, where
+    /// it is too small to be seen turning up.
+    /// </summary>
+    void FlyIn(Structure s, CraftRole role, PoiSite home, N.Vector3 spot)
+    {
+        N.Vector3 off = MathX.Flat(spot - Zone.Places.NearestPoint(spot.ToGodot()).ToNumerics());
+        float d = off.Length(), far = MathF.Min(RouteReach, 0.45f * (float)Math.Min(Zone.Planet.Width, Zone.Planet.Height));
+        N.Vector3 out_ = d > 1f ? off / d : N.Vector3.UnitX, from = spot + out_ * MathF.Max(far - d, 600f);
+        from.Y = Skyship.Height(this, from, -out_, role);
+        Vessel v = Vessel.Spawn(Zone, s, from, SkyPilot.HeadingOf(-out_), landed: false);
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
-        Ship = new Skyship(this, v, role, home, _rng.Next());
+        Ship = new Skyship(this, v, role, home, spot, _rng.Next());
         v.Wrapped += Ship.Shift; // its route is bound to its ship, round the map with it
         _standIn = new StandIn { Name = "StandIn", Visible = false };
-        v.Node.AddChild(_standIn);
+        v.Drawn.AddChild(_standIn);
         _standIn.Build(s);
         // Its lamps carry at night as a lived-in place's do: far points, its real lights handing off to them.
         v.View.HandOff = true;
         _lamps = s.Blocks().Where(b => s.TypeOf(b.block).IsLight).Select(b => b.pos).ToList();
         _firstLamp = Zone.Pois?.Far?.AddLamps(_lamps.Count) ?? -1;
-        GD.Print($"skyship: a {role} ({s.BlockCount} blocks, {StructureStats.Compute(s).Mass:F0} t) landed by {home.Family.Name}, {Distance(home, _start):F0} m from the start");
+        GD.Print($"skyship: a {role} ({s.BlockCount} blocks, {StructureStats.Compute(s).Mass:F0} t) on its way in to {home.Family.Name}, {Distance(home, _start):F0} m from the start, from {MathX.Flat(from - spot).Length():F0} m off it");
     }
 
     /// <summary>Its holds: usable goods for a trader, a little for a scout; its generator fuel (CraftNeeds' minutes of its own hover) in core storage, its capacitor charged.</summary>
@@ -205,6 +231,7 @@ public partial class SkyTraffic : Node
     /// <summary>The inhabited places (or towns, ports and cities), the places a scout looks at (anything bigger than a shed), and the stops it puts down at.</summary>
     void Stops()
     {
+        Growth = Zone.Planet.Flora.Book.Plants.Select(p => Zone.Planet.Flora.HeightRange(p)?.Max ?? 0f).DefaultIfEmpty().Max();
         var wholes = new HashSet<object>();
         var sites = Zone.Planet.Pois.Where(p => p.Whole == null || wholes.Add(p.Whole)).Where(p => p.Stamp != null).ToList();
         _settled = sites.Where(p => p.Occupancy != null || p.Tier >= PoiTier.Town).ToList();
@@ -251,8 +278,8 @@ public partial class SkyTraffic : Node
         public bool Done;
         public N.Vector3? Spot;
         internal IEnumerator<bool> Steps;
-        /// <summary>Worked out at once (a ship set down as the world starts): the trees round a spot waited for there and then.</summary>
-        internal bool Now;
+        /// <summary>No spot's trees are read before this tick of the world.</summary>
+        internal long From;
     }
 
     /// <summary>Starts looking for a spot by a place: flat, dry, off every place's and road's ground, away from other hulls and trees.</summary>
@@ -268,8 +295,17 @@ public partial class SkyTraffic : Node
     /// <summary>Candidate spots a search looks at in a tick: a count, never a time (T1.11), so where a ship sets down is the seed's.</summary>
     const int StepsPerTick = 24;
 
-    /// <summary>Ticks from a spot's trees asked for to the tick they are read on.</summary>
-    const int WoodsLead = 4;
+    /// <summary>
+    /// Ticks from a spot's trees asked for to the tick they are read on. They come of the ground's own finest build, up to four chunks of it, and
+    /// nobody waits the lead out: a ship stands at its stop, or holds over it, while it looks.
+    /// </summary>
+    const int WoodsLead = 120;
+
+    /// <summary>The same as a world lets its ship in: every worker is on the ground and the places round whoever has just come.</summary>
+    const int ComingLead = 600;
+
+    /// <summary>Spots whose trees are asked for together, so a wooded place's many are not each waited out in turn.</summary>
+    const int SpotsAhead = 8;
 
     /// <summary>Works a search on by this many steps (a tick's); true once it is done (found, or nowhere fits).</summary>
     public bool Advance(SpotSearch q, int steps = StepsPerTick)
@@ -277,7 +313,7 @@ public partial class SkyTraffic : Node
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         for (int i = 0; i < steps && !q.Done; i++)
             if (!q.Steps.MoveNext()) q.Done = true;
-        if (!q.Now) SearchWorstMs = Math.Max(SearchWorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        SearchWorstMs = Math.Max(SearchWorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         return q.Done;
     }
 
@@ -286,6 +322,9 @@ public partial class SkyTraffic : Node
         N.Vector3 c = CentreOf(site, self?.Body.Position ?? _start.ToNumerics());
         float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
         float turn = (float)(_rng.Float() * Math.Tau);
+        // What the scatter grows at each spot that fits, worked out for its chunks as the terrain does, never streamed in: read on its
+        // tick, a fixed lead on, whether its chunks were worked out already or not, and in the order the spots were looked at.
+        var asked = new Queue<(N.Vector3 At, TickJob<List<PlanetSurface.Terrain.FloraSolid>> Woods)>();
         for (float ring = half + r + 10f; ring < half + 260f; ring += 14f)
             for (int k = 0; k < 16; k++)
             {
@@ -296,17 +335,30 @@ public partial class SkyTraffic : Node
                     yield return false;
                     continue;
                 }
-                // What the scatter grows there, worked out for its chunks as the terrain does, never streamed in: read on its tick,
-                // a fixed lead on, whether its chunks were worked out already or not.
-                var woods = new TickJob<List<PlanetSurface.Terrain.FloraSolid>>(Zone.Scatter.Later(p, r + CrownReach), Zone.Tick + WoodsLead, "a landing spot's trees");
-                while (!woods.Taken(q.Now ? woods.Due : Zone.Tick)) yield return false;
-                if (Unwooded(p, r, woods.Task.Result))
-                {
-                    q.Spot = p with { Y = y };
-                    yield break;
-                }
+                asked.Enqueue((p with { Y = y }, new(Zone.Scatter.Later(p, r + CrownReach), Math.Max(q.From, Zone.Tick + WoodsLead), "a landing spot's trees")));
                 yield return false;
+                while (asked.Count == SpotsAhead)
+                {
+                    if (First()) yield break;
+                    yield return false;
+                }
             }
+        while (asked.Count > 0)
+        {
+            if (First()) yield break;
+            yield return false;
+        }
+
+        // The first of those asked for, once its tick has come: the spot if nothing grows there, else it is passed over.
+        bool First()
+        {
+            var (at, woods) = asked.Peek();
+            if (!woods.Taken(Zone.Tick)) return false;
+            asked.Dequeue();
+            if (!Unwooded(at, r, woods.Task.Result)) return false;
+            q.Spot = at;
+            return true;
+        }
     }
 
     /// <summary>Whether a spot it means to put down on is still clear of other hulls (its trees and rocks were known when it was picked).</summary>
@@ -368,7 +420,7 @@ public partial class SkyTraffic : Node
         return 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length() * s.Grid.CellSize + 1.5f;
     }
 
-    /// <summary>The highest thing on the way ahead: the ground (or the sea) every 40 m, and over a place its buildings' allowance.</summary>
+    /// <summary>The highest thing on the way ahead but for what grows there (<see cref="Growth"/>): the ground (or the sea) every 40 m, and over a place its buildings' allowance.</summary>
     public float HighestAhead(N.Vector3 from, N.Vector3 dir, float ahead)
     {
         float top = float.MinValue, sea = Zone.Planet.Source.WaterLevel;
@@ -393,6 +445,9 @@ public partial class SkyTraffic : Node
 
     /// <summary>Every place's middle (canonical), its reach and how high its buildings may stand: what the way ahead is held over.</summary>
     (double X, double Z, float Reach, float Roof)[] _roofs;
+
+    /// <summary>How high its tallest tree may stand over the ground, m: whatever flies low over land it doesn't know keeps over that.</summary>
+    public float Growth { get; private set; }
 
     /// <summary>The height a place's buildings may reach over its pad, m: a city's towers stand tall.</summary>
     static float Buildings(PoiSite s) => s.Tier >= PoiTier.City ? 90f : s.Tier >= PoiTier.Town ? 40f : 25f;

@@ -30,6 +30,8 @@ public static partial class Looks
 
     /// <summary>A clear lid of one sheet of glass, with no frame (a working cryopod's; a door's window): its finish plates, which the glass draws unframed.</summary>
     public const uint LidGlass = 0x8cd9ff;
+    /// <summary>A door's pane: the window block's own glass, its tint, its streaks and its rim (owner, 22 Dec: "We need some indication it's there").</summary>
+    public const uint WindowGlass = 0xa8e0ee;
 
     public delegate void Builder(Sheet s, float W, float H, float D);
 
@@ -57,13 +59,15 @@ public static partial class Looks
 
     static readonly Dictionary<string, Look> All = new()
     {
+        ["chair-a"] = Own(ChairPilot), ["chair-b"] = Own(ChairCaptain), ["chair-c"] = Own(ChairSalvage),
+        ["thruster-a"] = Own(ThrusterFinned), ["thruster-b"] = Own(ThrusterOpen), ["thruster-c"] = Own(ThrusterPlated),
         ["generator-a"] = At(GenA, 2, 2, 3), ["generator-b"] = At(GenB, 2, 2, 3), ["generator-c"] = At(GenC, 2, 2, 3), ["generator-d"] = Own(GenD),
         ["capacitor-a"] = At(CapA, 3, 3, 2), ["capacitor-b"] = At(CapB, 3, 3, 2), ["capacitor-c"] = At(CapC, 3, 3, 2), ["capacitor-d"] = Own(CapD),
         ["solar-b"] = Own(SolarB), ["solar-a"] = Own(SolarA), ["solar-c"] = Own(SolarC),
         ["gyro-a"] = At(GyroA, 2, 2, 2), ["gyro-b"] = Own(GyroB), ["gyro-d"] = Own(GyroD),
         ["hover-b"] = Own(HovB), ["hover-a"] = Own(HovA), ["hover-c"] = Own(HovC),
         ["gear"] = Own(Gear),
-        ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1),
+        ["door-a"] = At(DoorA, 2, 2, 1), ["door-b"] = At(DoorB, 2, 2, 1), ["door-c"] = At(DoorC, 2, 2, 1), ["door-d"] = At(DoorD, 2, 2, 1),
         ["life-support-a"] = At(LsA, 2, 3, 2), ["life-support-b"] = At(LsB, 2, 3, 2), ["life-support-c"] = At(LsC, 2, 3, 2),
         ["container-a"] = Own(CargoA), ["container-b"] = Own(CargoB), ["container-c"] = Own(CargoC), ["container-d"] = Own(CargoD),
         ["fabricator-press"] = Own(FabPress), ["fabricator-carousel"] = Own(FabCarousel), ["fabricator-cell"] = Own(FabCell), ["fabricator-portable"] = Own(FabPortable),
@@ -194,67 +198,8 @@ public static partial class Looks
         CapacitorSides(s, 'C');
     }
 
-    // ==================================================================== CONTROL (red)
-    /// <summary>
-    /// A door: jambs, lintel and a 3 mm sill frame the leaf, set back <paramref name="depth"/> from each face, both faces alike,
-    /// a lamp on the lintel. The leaf is two halves, its <paramref name="inlays"/> laid across both, that part where the look says: at
-    /// the middle, each sliding into the jamb on its side, or at <paramref name="seam"/> metres up, the upper into the head and the
-    /// lower into the sill, both there together (<see cref="PartMotion.Leaf"/>): the one thing drawn shut, moving and open. A
-    /// <paramref name="window"/> is an opening right through the half it lies in, framed, with one clear sheet in it. The leaf closes
-    /// the doorway only while the door is shut; the sill is a plate lying flat on the deck, which nothing walking through meets. The frame stays thin on every size (owner, 17 Dec:
-    /// "thin the frames on the bigger doors too"): the head is a fiftieth of the door's height, right across, which on a 2 m door leaves just the
-    /// tallest person's height under it, and a side is <paramref name="jamb"/> in true metres, less on a door narrower than the sheet. What is on
-    /// the leaf is laid out over the opening that leaves. The lamp sits in the middle of the head: green while the structure has power, so a force
-    /// field across the open door, and red while it hasn't.
-    /// </summary>
-    static void DoorFrame(Sheet s, float W, float H, uint leaf, (float U0, float V0, float U1, float V1, uint Col)[] inlays, uint frame = DP, float jamb = 0.12f, float depth = 0.3f,
-        float? seam = null, (float X0, float Y0, float X1, float Y1)? window = null)
-    {
-        // (The sheet's own leaf is drawn jamb to jamb, and up to a head of a jamb and 10 cm.)
-        float side = MathF.Min(jamb, s.TrueX(jamb)), head = H / 50f, sill = s.TrueY(0.003f), top = H - head, taller = top / (H - jamb - 0.1f), wider = (W / 2 - side) / (W / 2 - jamb);
-        float Wide(float x) => W / 2 + (x - W / 2) * wider;
-        inlays = inlays.Select(i => i with { U0 = Wide(i.U0), V0 = i.V0 * taller, U1 = Wide(i.U1), V1 = i.V1 * taller }).ToArray();
-        if (seam is float drawnAt) seam = drawnAt * taller;
-        if (window is { } was) window = (Wide(was.X0), was.Y0 * taller, Wide(was.X1), was.Y1 * taller);
-        // Each half slides into a slot in the frame (owner, 17 Dec: "some hint of recesses on the innerside of the door frame"), a little narrower than it, so it covers it.
-        float jambed = side * s.TrueW / W, headed = s.TrueH / 50f, open = s.TrueH - headed;
-        // (What takes the slots runs past the other pieces at the corners, so a half's edge lies inside it there.)
-        float post = seam == null ? H : top, beam = seam == null ? side : 0;
-        s.Box(0, 0, 0, side, post, 1, frame); if (seam == null) LeafSlot(s.On("+x"), 0.003f, open, depth, jambed);
-        s.Box(W - side, 0, 0, W, post, 1, frame); if (seam == null) LeafSlot(s.On("-x"), 0.003f, open, depth, jambed);
-        s.Box(side, 0, 0, W - side, sill, 1, frame); if (seam != null) s.Rect("+y", side, depth + 0.03f, W - side, 1 - depth - 0.03f, SlotBack); // (the sill is too thin to cut)
-        s.Box(beam, top, 0, W - beam, H, 1, frame); if (seam != null) LeafSlot(s.On("-y"), jambed, s.TrueW - jambed, depth, headed, along: true);
-        s.Plane(0, 0, 0, W, H, 1);
-        foreach (string f in new[] { "+z", "-z" }) s.Rect(f, W / 2 - 0.15f, H - 0.73f * head, W / 2 + 0.15f, H - 0.27f * head, GRN, true).Finish = DoorLamp;
-        // A half reaches the back of its slot and is cut away there; at the sill, too thin for one, it stands on it and is cut away half way in.
-        float slot = seam != null ? s.TrueY(SlotDepth(headed)) : s.TrueX(SlotDepth(jambed));
-        s.Leaf = true;
-        foreach (bool far in new[] { false, true })
-        {
-            var (x0, y0, x1, y1) = seam is float v ? (side, far ? v : sill, W - side, far ? top + slot : v) : (far ? W / 2 : side - slot, sill, far ? W - side + slot : W / 2, top);
-            float end = seam != null ? far ? y1 : y0 - sill / 2 : far ? x1 : x0, reach = end - (seam != null ? far ? y0 : y1 : far ? x0 : x1);
-            s.Moving = seam != null ? PartMotion.Leaf(s.Point(0, end, 0), s.Vector(0, reach, 0)) : PartMotion.Leaf(s.Point(end, 0, 0), s.Vector(reach, 0, 0));
-            s.Panel(x0, y0, depth, x1, y1, 1 - depth, leaf, inlays, window is { } w && w.X0 > x0 && w.X1 < x1 && w.Y0 > y0 && w.Y1 < y1 ? w : null);
-        }
-        s.Moving = null;
-        s.Leaf = false;
-        DoorSides(s, jambed, headed);
-    }
-
-    static readonly PartFinish DoorLamp = new() { Color = GRN, Unpowered = RED, Texture = FaceTexture.Smooth };
-
-    static void DoorA(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x8b93a3, new[] { (0.12f, 0.9f, W - 0.12f, 0.98f, RED), (W / 2 - 0.02f, 0, W / 2 + 0.02f, H, DP) });
-
-    static void DoorB(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x7d8697, new[] { (0.12f, 0.6f, W - 0.12f, 0.65f, DP), (0.2f, 0.1f, 0.34f, 0.5f, RED) }, seam: 0.625f, window: (0.5f, 1.05f, 1.5f, 1.55f));
-
-    static void DoorC(Sheet s, float W, float H, float D) =>
-        DoorFrame(s, W, H, 0x8a8f97, new[]
-        {
-            (0.2f, 0.4f, W - 0.2f, 0.52f, DK), (0.2f, 0.9f, W - 0.2f, 1.02f, DK), (0.2f, 1.4f, W - 0.2f, 1.52f, DK),
-            (0.86f, 0.2f, 1.14f, 1.62f, DP), (0.93f, 0.8f, 1.07f, 1.1f, RED),
-        }, 0x5d646f, 0.2f, 0.15f);
+    /// <summary>The stripe along each side of a turret's head: amber while it holds its fire for a block of our own.</summary>
+    static readonly PartFinish ReadyLamp = new() { Color = CYN, Holding = AMB, Texture = FaceTexture.Smooth };
 
     // ==================================================================== LIFE (green)
     /// <summary>Life Support's display, over its working front.</summary>
@@ -744,6 +689,7 @@ public static partial class Looks
             }
             _off = (_true - _drawn * _k) * 0.5f;
             _tier = TierOf(t);
+            _type = t;
             _warnings = Warnings(t).ToArray();
         }
 
@@ -804,7 +750,7 @@ public static partial class Looks
         {
             var points = polygons.SelectMany(p => p.Points).ToArray();
             bool body = (col == ST || Coat) && !glow;
-            bool glass = col is Glazing or Frosted or LidGlass;
+            bool glass = col is Glazing or Frosted or LidGlass or WindowGlass;
             var part = new Part
             {
                 Polygons = polygons, Min = points.Aggregate(Vector3.Min), Max = points.Aggregate(Vector3.Max),
@@ -885,51 +831,6 @@ public static partial class Looks
             float cu = Crimp / Vector3.Dot(Vector3.Abs(eu), _k), cv = Crimp / Vector3.Dot(Vector3.Abs(ev), _k);
             float wide = Vector3.Dot(Vector3.Abs(eu), _drawn), high = Vector3.Dot(Vector3.Abs(ev), _drawn);
             return CoverGeometry.Clip(outline.Select(p => new Vector2(p.U, p.V)).ToList(), cu, cv, wide - cu, high - cv).Select(p => (p.X, p.Y)).ToArray();
-        }
-
-        /// <summary>
-        /// A box in the block's paint with rectangles inlaid on its front and back, each in its place on the whole face (u from its left
-        /// seen from that side, sheet metres), the later over the earlier and what is past the box left off, and a window through it if
-        /// given one. The two faces are laid out as a grid of rectangles, so nothing lies on anything and a straight cut across the box
-        /// leaves every colour in its place.
-        /// </summary>
-        public void Panel(float x0, float y0, float z0, float x1, float y1, float z1, uint col, (float U0, float V0, float U1, float V1, uint Col)[] inlays, (float X0, float Y0, float X1, float Y1)? window)
-        {
-            const float Rim = 0.05f; // the window's frame, round its own edge
-            Coat = true;
-            Part box = Box(x0, y0, z0, x1, y1, z1, col);
-            Coat = false;
-            void Flat(uint? paint, Dir facing, params Vector3[] at)
-            {
-                Polygon piece = Relief.Flat(at, facing.Normal());
-                if (paint is uint p) Add(new List<Polygon> { piece }, p, false, detail: true);
-                else box.Polygons.Add(piece);
-            }
-            foreach (string face in new[] { "+z", "-z" })
-            {
-                Dir d = FaceDir(face);
-                box.Polygons.RemoveAll(p => Vector3.Dot(p.Normal, d.Normal()) > 0.999f);
-                var laid = inlays.Select(i => face == "+z" ? (X0: i.U0, X1: i.U1, i.V0, i.V1, i.Col) : (X0: W - i.U1, X1: W - i.U0, i.V0, i.V1, i.Col)).ToList();
-                if (window is { } r) laid.Add((r.X0 - Rim, r.X1 + Rim, r.Y0 - Rim, r.Y1 + Rim, DP));
-                if (window is { } o) laid.Add((o.X0, o.X1, o.Y0, o.Y1, LidGlass)); // (the opening: no face)
-                static float[] Lines(IEnumerable<float> at, float lo, float hi) => at.Select(a => Math.Clamp(a, lo, hi)).Append(lo).Append(hi).Order().Aggregate(new List<float>(), (l, a) => { if (l.Count == 0 || a - l[^1] > 1e-4f) l.Add(a); return l; }).ToArray();
-                float[] xs = Lines(laid.SelectMany(i => new[] { i.X0, i.X1 }), x0, x1), ys = Lines(laid.SelectMany(i => new[] { i.V0, i.V1 }), y0, y1);
-                float z = face == "+z" ? z1 : z0;
-                for (int a = 0; a + 1 < xs.Length; a++)
-                    for (int b = 0; b + 1 < ys.Length; b++)
-                    {
-                        float x = (xs[a] + xs[a + 1]) / 2, y = (ys[b] + ys[b + 1]) / 2;
-                        int on = laid.FindLastIndex(i => x > i.X0 && x < i.X1 && y > i.V0 && y < i.V1);
-                        if (on >= 0 && laid[on].Col == LidGlass) continue;
-                        Flat(on < 0 ? null : laid[on].Col, d, Point(xs[a], ys[b], z), Point(xs[a + 1], ys[b], z), Point(xs[a + 1], ys[b + 1], z), Point(xs[a], ys[b + 1], z));
-                    }
-            }
-            if (window is not { } w) return;
-            // The opening's four sides, facing into it, and its one sheet at their middle.
-            foreach (var (facing, ax, ay, bx, by) in new[] { ("+x", w.X0, w.Y0, w.X0, w.Y1), ("-x", w.X1, w.Y0, w.X1, w.Y1), ("+y", w.X0, w.Y0, w.X1, w.Y0), ("-y", w.X0, w.Y1, w.X1, w.Y1) })
-                Flat(DP, FaceDir(facing), Point(ax, ay, z0), Point(bx, by, z0), Point(bx, by, z1), Point(ax, ay, z1));
-            float mid = (z0 + z1) / 2;
-            Box(w.X0, w.Y0, mid - 0.01f, w.X1, w.Y1, mid + 0.01f, LidGlass);
         }
 
         /// <summary>A whole body of plain steel, the box's size, with hollows cut in it.</summary>

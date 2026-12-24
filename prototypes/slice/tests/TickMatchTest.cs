@@ -302,6 +302,8 @@ public partial class TickMatchTest : Node
             stop = true;
         }
 
+        // The routes go straight on whatever lies ahead (a lava world's walk east ended in the lava, and nobody was left to get on a bike).
+        Harness.Spare(_game, "a walk, a ride and a flight gone blind, twice over: whether the two match, not whether a body lives");
         Vector3 start = _game.Survivor.WorldFeet;
         // The walk: out of the bunker, then east, digging and hopping through what stands in the way.
         IEnumerable<int> Out()
@@ -473,7 +475,7 @@ public partial class TickMatchTest : Node
             + $"build latency in ticks: {Latencies()} (leads: {SolidQueue.Lead}, an infra tile's 180); most put back by the cap {q.WorstLate} ticks; "
             + $"put live: {string.Join(", ", q.Applied.Select(a => $"{a.Key} {a.Value.Count} (worst {a.Value.Worst:F2} ms, mean {a.Value.Total / Math.Max(1, a.Value.Count):F2} ms)"))}; "
             + $"edits on their tick {streamer.Edits - edits0} (worst {streamer.EditWorstMs:F2} ms, mean {(streamer.EditTotalMs - editMs0) / Math.Max(1, streamer.Edits - edits0):F2} ms), {streamer.Redone - redone0} chunks rebuilt (worst {streamer.RedoWorstMs:F2} ms a chunk); waited worst for {q.WorstWaitFor} (the routes began on the world's tick {tick0}); the builder thread busy {(streamer.ColumnBuildMs - busy0) / Math.Max(1, _clock.Elapsed.TotalMilliseconds - wall0):P1} of the run; crossings {string.Join(", ", crossed.Select(c => $"{c.Key} {c.Value}"))}; by route: {string.Join("; ", held.Values)}");
-        GD.Print($"  structures' collision built: {zone.ShapesWorstTickMs:F2} ms a tick at most ({zone.ShapesWorstChunksMs:F2} ms without a compound put in, {SurfaceZone.ShapesPerTick} chunks a tick)");
+        GD.Print($"  structures' collision built: {zone.ShapesWorstTickMs:F2} ms a tick at most ({zone.ShapesWorstChunksMs:F2} ms without a compound put in, {SurfaceZone.ShapesPerTick} chunks a tick); the sleeper's light late for creatures {zone.Light.Late} times, the most {zone.Light.WorstLate} ticks behind (a late one is seen by later than in the other run)");
         _entered.Add($"{(disturbed ? "under load" : "paced normally")} {streamer.EnteredUnlive - entered0} (put live ahead of their tick as it came near: {q.Hurried})");
         _enteredTicks += streamer.EnteredUnlive - entered0;
         if (disturbed) StopLoad();
@@ -488,10 +490,11 @@ public partial class TickMatchTest : Node
     {
         var p = new Print { Phase = phase, Solids = new(), Rider = new(), World = new(), Bodies = new(), Creatures = new(), People = new() };
         SurvivalVitals.Model.Vitals vitals = _game.Suit.Vitals;
-        p.Rider.Add(Of("the sleeper's vitals", VitalFields, (float)vitals.Health, (float)vitals.Food, (float)vitals.Stamina, (float)vitals.Oxygen, (float)vitals.BodyTemperature, (float)vitals.Breath));
+        double health = vitals.WouldBeHealth, food = vitals.Food - vitals.SparedFood; // (spared, their own figures stand still: what it would have come to is matched)
+        p.Rider.Add(Of("the sleeper's vitals", VitalFields, (float)health, (float)food, (float)vitals.Stamina, (float)vitals.Oxygen, (float)vitals.BodyTemperature, (float)vitals.Breath));
         p.World.Add(Of("the time of day", TimeFields, (float)zone.Sky.TimeOfDay));
         p.World.Add(Of("the wind", WindFields, zone.Weather.Wind2D.X, zone.Weather.Wind2D.Y));
-        p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {vitals.Health:F3}, food {vitals.Food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
+        p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {health:F3}, food {food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
         foreach (var s in zone.Streamer.LiveSolids()) p.Solids.Add(s);
         foreach (var s in zone.Infra.LiveSolids()) p.Solids.Add(s);
         foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois)

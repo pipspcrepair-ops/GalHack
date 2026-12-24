@@ -6,7 +6,7 @@
 // tier taking them, in tile order:
 //   id, name   its id in a blueprint and its name on a tile; a row with id a is A, the type itself, and comes first
 //   look       a drawn look (building's Looks.cs: the approved device sheet's scripts, followed closely), the sheet's front on
-//              the type's front unless the row gives its own "front"; its seal comes from its shape (SealGeometry: a face seals
+//              the type's front unless the row gives its own "front" ("none": drawn on -z, and it faces nobody); its seal comes from its shape (SealGeometry: a face seals
 //              where its solid parts lay it whole and no open path runs through the block from it to another face)
 //   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
 //              size), with "airtight" required as a component's
@@ -18,6 +18,16 @@
   "schema": "galhack.styles",
   "version": 1,
   "styles": {
+    "chair": [
+      {"id": "a", "name": "Pilot seat", "look": "chair-a", "airtight": "none"},
+      {"id": "b", "name": "Captain's chair", "look": "chair-b", "airtight": "none"},
+      {"id": "c", "name": "Salvager's seat", "look": "chair-c", "airtight": "none"}
+    ],
+    "thruster": [
+      {"id": "a", "name": "Finned", "look": "thruster-a", "front": "none", "collide": "cell"},
+      {"id": "b", "name": "Open works", "look": "thruster-b", "front": "none", "collide": "cell"},
+      {"id": "c", "name": "Plated", "look": "thruster-c", "front": "none", "collide": "cell"}
+    ],
     "grav-lift": [
       {"id": "a", "name": "Open", "airtight": "none", "collide": "parts"},
       {"id": "b", "name": "Full frame", "airtight": "none", "collide": "parts", "parts": [
@@ -134,7 +144,8 @@
     "door": [
       {"id": "a", "name": "A", "look": "door-a"},
       {"id": "b", "name": "B", "look": "door-b"},
-      {"id": "c", "name": "C", "look": "door-c"}
+      {"id": "c", "name": "C", "look": "door-c"},
+      {"id": "d", "name": "D", "look": "door-d"}
     ],
     "life-support-t1": [
       {"id": "a", "name": "A", "look": "life-support-c", "was": ["b", "c"]}

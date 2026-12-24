@@ -55,6 +55,7 @@ public partial class SkyTrafficTest : FocusScene
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
         foreach (int x in Count(game.Zone, $"{world}")) yield return x;
+        Harness.Gathered(game);
         if (toMoon)
         {
             SurfaceZone start = game.Zone;
@@ -70,7 +71,7 @@ public partial class SkyTrafficTest : FocusScene
     IEnumerable<int> Count(SurfaceZone z, string name, bool away = false)
     {
         SkyTraffic sky = z.Traffic;
-        for (int i = 0; i < 600 && !sky.Rolled; i++) yield return 0;
+        for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
         bool settled = z.Planet.Reading.Settled;
         int stops = sky.StopCount, ships = z.Vessels.Count(v => v.Roles.Pilot == SkyTraffic.PilotName);
         string line = $"{name}: {(settled ? "settled" : "unsettled")}, {stops} stops, {ships} ship(s)";

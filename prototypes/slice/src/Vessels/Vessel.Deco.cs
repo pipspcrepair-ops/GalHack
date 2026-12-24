@@ -30,8 +30,20 @@ public sealed class DecoPlaced
     public readonly Paint?[] Coats = new Paint?[6];
     /// <summary>What its structure keeps of it (a blueprint, a world folded away); null for a wreck's dressing, which its hull's plan makes again.</summary>
     public DecoRecord Record;
+    /// <summary>A wreck's dressing as its plan (or its record) set it; null for a piece set by hand.</summary>
+    public HullVessel.Dressing Dressing;
     /// <summary>The cells of the blocks it was set against: it stands while more than half of them do (<see cref="Vessel.Stands"/>).</summary>
     public List<Int3> Footing = new();
+}
+
+/// <summary>A piece of a wreck's dressing as the ledger keeps it (<see cref="HullVessel.Dressing"/>, its cells and place as plain numbers).</summary>
+public sealed record KeptDressing(GalHack.Deco.DecoLook Look, int[] Anchor, int[] Cells, float[] At, float Yaw, Paint?[] Coats)
+{
+    public static KeptDressing Of(HullVessel.Dressing d, Paint?[] coats) => new(d.Look, new[] { d.Anchor.X, d.Anchor.Y, d.Anchor.Z },
+        d.Cells.SelectMany(c => new[] { c.X, c.Y, c.Z }).ToArray(), new[] { d.At.X, d.At.Y, d.At.Z }, d.Yaw, coats != null && coats.Any(c => c != null) ? coats : null);
+
+    public HullVessel.Dressing Piece() => new(Look, new Int3(Anchor[0], Anchor[1], Anchor[2]),
+        Cells.Chunk(3).Select(c => new Int3(c[0], c[1], c[2])).ToList(), new(At[0], At[1], At[2]), Yaw, Coats);
 }
 
 public sealed partial class Vessel
@@ -80,7 +92,7 @@ public sealed partial class Vessel
             Vector3 nv = new(n.X, 0, n.Z), tv = new(t.X, 0, t.Z);
             Vector3 wallPoint = anchorCentre - nv * (cell * 0.5f) + tv * ((W - 1) * 0.5f * cell);
             float y0 = anchorCentre.Y - cell * 0.5f + Math.Clamp(piece.MountY, 0f, Math.Max(0f, H * cell - piece.Height));
-            centre = wallPoint + nv * (piece.Depth * 0.5f);
+            centre = wallPoint + nv * (piece.Depth * 0.5f + s.LiningOut(target, Dirs.Closest(nv.ToNumerics())));
             centre.Y = y0;
             yawDeg = Mathf.RadToDeg(MathF.Atan2(-nv.X, -nv.Z));
             yawOut = -1;
@@ -94,7 +106,7 @@ public sealed partial class Vessel
                     for (int h = 0; h < H; h++)
                         cells.Add(new Int3(place.X + x, y0cell + h, place.Z + z));
             Vector3 a = StructureBridge.CellCenter(s, place).ToGodot();
-            float y = ceiling ? a.Y + cell * 0.5f - piece.Height : a.Y - cell * 0.5f;
+            float y = ceiling ? a.Y + cell * 0.5f - s.LiningOut(target, Dir.NegY) - piece.Height : a.Y - cell * 0.5f;
             centre = new Vector3(a.X + (fx - 1) * 0.5f * cell, y, a.Z + (fz - 1) * 0.5f * cell);
             yawDeg = turns * 90f;
         }
@@ -118,7 +130,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>Pieces still to be stood up.</summary>
-    public int PendingDecos => _toStand.Count;
+    public int PendingDecos => _toStand.Count + (_dressOnTick ? _toDress.Count : 0);
 
     /// <summary>
     /// Stands up the next piece its structure came with, where its record says (its world's tick's, one a tick: a big piece's first model takes
@@ -126,7 +138,13 @@ public sealed partial class Vessel
     /// </summary>
     public void StandNextDeco()
     {
-        if (!_toStand.TryDequeue(out DecoRecord r) || !Structure.Decos.Contains(r)) return;
+        if (!_toStand.TryDequeue(out DecoRecord r))
+        {
+            if (!_dressOnTick) return;
+            for (int i = 0; i < DressATick && DressNext(); i++) { }
+            return;
+        }
+        if (!Structure.Decos.Contains(r)) return;
         string why = "no such piece";
         if (Decor.Shared.Catalogue.TryGet(r.Piece, out DecoPiece piece))
         {
@@ -138,9 +156,10 @@ public sealed partial class Vessel
         Structure.Decos.Remove(r);
     }
 
-    /// <summary>Sets a piece on the grid: its node under the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
+    /// <summary>Sets a piece on the grid: drawn on the hull at <paramref name="local"/> (structure frame), the cells it takes marked. Set by hand it is as made; a wreck's is worn as its world's library has it.</summary>
     public DecoPlaced AddDeco(string piece, Int3 anchor, int yaw, IEnumerable<Int3> cells, Transform3D local, (DecoLook Look, Decor Library)? worn = null, Dir on = Dir.PosY, DecoRecord record = null)
     {
+        if (worn == null && record == null) _dressingTouched++;
         Decor decor = worn?.Library ?? Decor.Shared;
         if (!decor.Catalogue.TryGet(piece, out DecoPiece def)) return null;
         DecoLook look = worn?.Look ?? new DecoLook(piece, DecoState.Intact, DecoFall.None, true, DecoCover.Vines, def.Palette);
@@ -170,18 +189,63 @@ public sealed partial class Vessel
 
     /// <summary>
     /// Sets a wreck's dressing on its grid (HullVessel): each piece as its room's plan left it, worn as the wreck is, a
-    /// step at a time inside a slice of the frame (yielding between), so hundreds of pieces never stall a frame.
+    /// step at a time inside a slice of the frame (yielding between), so hundreds of pieces never stall a frame. Those still to
+    /// come are its own meanwhile (<see cref="KeepDressing"/>).
     /// </summary>
     public IEnumerable<int> DressSteps(IEnumerable<HullVessel.Dressing> pieces, Decor decor, double budgetMs = 1.5)
     {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (HullVessel.Dressing d in pieces ?? Enumerable.Empty<HullVessel.Dressing>())
+        DressLater(pieces, decor);
+        _dressOnTick = false;
+        return Steps();
+
+        IEnumerable<int> Steps()
         {
-            AddDeco(d.Look.Piece, d.Anchor, -1, d.Cells, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(d.Yaw)), new Vector3(d.At.X, d.At.Y, d.At.Z)), (d.Look, decor));
-            if (clock.Elapsed.TotalMilliseconds < budgetMs) continue;
-            yield return 0;
-            clock.Restart();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (DressNext())
+            {
+                if (clock.Elapsed.TotalMilliseconds < budgetMs) continue;
+                yield return 0;
+                clock.Restart();
+            }
         }
+    }
+
+    /// <summary>A wreck's dressing still to be set on its grid, and the library its pieces are drawn from.</summary>
+    readonly Queue<HullVessel.Dressing> _toDress = new();
+    Decor _dressFrom;
+    /// <summary>Its world's tick sets it down, a few pieces a tick (<see cref="StandNextDeco"/>), nothing else stepping it (<see cref="DressSteps"/>).</summary>
+    bool _dressOnTick;
+    /// <summary>How many of a kept wreck's pieces go back a tick (a hulk has over a thousand): a count, never a clock's, so every player's game has the same ones down.</summary>
+    const int DressATick = 8;
+    /// <summary>Moves on with every piece taken off it, painted or set on it by hand (<see cref="AsPlanned"/>).</summary>
+    int _dressingTouched;
+
+    /// <summary>Gives it a wreck's dressing, set down over the next ticks.</summary>
+    internal void DressLater(IEnumerable<HullVessel.Dressing> pieces, Decor decor)
+    {
+        foreach (HullVessel.Dressing d in pieces ?? Enumerable.Empty<HullVessel.Dressing>()) _toDress.Enqueue(d);
+        (_dressFrom, _dressOnTick) = (decor, true);
+    }
+
+    /// <summary>Sets the next piece of its dressing on its grid; false with none left.</summary>
+    bool DressNext()
+    {
+        if (!_toDress.TryDequeue(out HullVessel.Dressing d)) return false;
+        DecoPlaced placed = AddDeco(d.Look.Piece, d.Anchor, -1, d.Cells, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(d.Yaw)), new Vector3(d.At.X, d.At.Y, d.At.Z)), (d.Look, _dressFrom));
+        if (placed == null) return true;
+        placed.Dressing = d;
+        if (d.Coats == null) return true;
+        d.Coats.CopyTo(placed.Coats, 0);
+        DecoPaint.Show(placed);
+        return true;
+    }
+
+    /// <summary>A wreck's dressing as it stands now, for its record: each piece still on it with its paint, and those not set down yet. Null for a structure with none.</summary>
+    internal KeptDressing[] KeepDressing()
+    {
+        var kept = Decos.Where(d => d.Dressing != null).Select(d => KeptDressing.Of(d.Dressing, d.Coats.ToArray()))
+            .Concat(_toDress.Select(d => KeptDressing.Of(d, d.Coats))).ToArray();
+        return kept.Length > 0 ? kept : null;
     }
 
     /// <summary>Is enough left of what a piece was set against to hold it?</summary>
@@ -252,6 +316,8 @@ public sealed partial class Vessel
         foreach (DecoPlaced d in Decos.Where(d => !Stands(d) && HeldBy(d, piece) * 2 >= d.Footing.Count).ToList())
         {
             Decos.Remove(d);
+            _dressingTouched++;
+            to._dressingTouched++;
             EnterHeld(d, false);
             foreach (Int3 c in d.Cells) { _decoCells.Remove(c); to._decoCells[c] = d; }
             d.Footing.RemoveAll(c => !piece.Has(c)); // (what of it stayed behind holds it no more)
@@ -269,7 +335,7 @@ public sealed partial class Vessel
     {
         if (_decoRoot != null) return _decoRoot;
         _decoRoot = new Node3D { Name = "Deco" };
-        Node.AddChild(_decoRoot);
+        Drawn.AddChild(_decoRoot);
         return _decoRoot;
     }
 
@@ -277,6 +343,7 @@ public sealed partial class Vessel
     public bool RemoveDeco(DecoPlaced placed)
     {
         if (!Decos.Remove(placed)) return false;
+        _dressingTouched++;
         EnterHeld(placed, false);
         if (placed.Record != null) Structure.Decos.Remove(placed.Record);
         foreach (Int3 c in placed.Cells) _decoCells.Remove(c);
@@ -289,6 +356,7 @@ public sealed partial class Vessel
     {
         if (placed.Coats[(int)side] == coat) return false;
         placed.Coats[(int)side] = coat;
+        _dressingTouched++;
         if (placed.Record != null) placed.Record.Paint[side] = coat is Paint p ? Structure.Palette.Intern(p) : (ushort)0;
         DecoPaint.Show(placed);
         return true;

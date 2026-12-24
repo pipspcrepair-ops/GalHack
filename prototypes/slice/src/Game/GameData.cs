@@ -32,6 +32,8 @@ public sealed class GameData
 
     /// <summary>shared/Items' catalogue with the slice's additions (data/items.json): items, recipes, block bills, machines and tech-tree nodes.</summary>
     public GalHack.Items.ItemCatalogue Items { get; private init; }
+    /// <summary>shared/Items' deposits: what an ore's cell takes to dig, among the rest.</summary>
+    public GalHack.Items.Deposits.DepositRules Deposits { get; private init; }
 
     /// <summary>Structure power (shared/Items/data/power.json): fuel energy, the core's capacitor, what each device draws by.</summary>
     public GalHack.Items.Bridge.PowerRules Power { get; private init; }
@@ -80,6 +82,7 @@ public sealed class GameData
             // extra armour, all read in place.
             Catalogue = catalogue,
             Items = items,
+            Deposits = GalHack.Items.Deposits.DepositRules.LoadDirectory(SharedPath("Items", "data")),
             Power = GalHack.Items.Bridge.PowerRules.LoadDirectory(SharedPath("Items", "data"), items),
             Consumables = consumables,
             Progress = Slice.Items.ProgressRules.Parse(File.ReadAllText(Own("data/progress.json"))),
@@ -89,6 +92,7 @@ public sealed class GameData
             Arms = LoadArms(items),
             Mounts = LoadMounts(items, catalogue),
         };
+        data.Deposits.CheckHardness(items, Enum.GetNames<Planets.Gen.DepositKind>());
         foreach (ReplicatorTier t in data.Food.Replicators)
             if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
                 throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");
@@ -171,6 +175,7 @@ public sealed class SliceRules
     public BuildRules Build { get; set; } = new();
     public WildlifeRules Wildlife { get; set; } = new();
     public TorchRules Torch { get; set; } = new();
+    public BikeLampRules BikeLamps { get; set; } = new();
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
@@ -198,6 +203,15 @@ public sealed class SliceRules
 
     /// <summary>How near its structure a working weather forecast block warns everyone, comms or not, m.</summary>
     public float ForecastRange { get; set; }
+
+    /// <summary>What a metre of ground takes off a blast going through it, in hit points of a block (slice.json blast).</summary>
+    public GroundTakes Blast { get; set; } = new();
+
+    public sealed class GroundTakes
+    {
+        public float Soil { get; set; }
+        public float Rock { get; set; }
+    }
 
     public sealed class CommsReach
     {
@@ -306,9 +320,10 @@ public sealed class SliceRules
         public float PersonDamage { get; set; } = 4f;
         public float StunSeconds { get; set; } = 1.1f;
         public float RestunSeconds { get; set; } = 1.5f;
+        /// <summary>Hit points a second off any block not on a core of ours, times the tool's shot: every tool's one pace.</summary>
         public float BlockPerSecond { get; set; } = 5f;
+        /// <summary>The share of its bill a place's door or piece of dressing gives as it is worn.</summary>
         public float ExtractShare { get; set; } = 0.3f;
-        public float ApartPerSecond { get; set; } = 80f;
         /// <summary>The tool's shake in the hand with each bolt (the view stays still): how long, how far (m), how fast (Hz), and a gathering pulse's as a share of a blast's.</summary>
         public float ShakeSeconds { get; set; } = 0.12f;
         public float ShakeAmplitude { get; set; } = 0.004f;
@@ -347,13 +362,12 @@ public sealed class SliceRules
         public float Shot { get; set; } = 1f;
     }
 
-    /// <summary>How much work each thing takes before it is gone (damage units; a pulse does rate x interval of them).</summary>
+    /// <summary>How much work each kind of ground takes before it is gone (damage units; a pulse does rate x interval of them); an ore's is its hardness (shared/Items/data/deposits.json).</summary>
     public sealed class DurabilityRules
     {
         public float Soil { get; set; } = 1f;
         public float Rock { get; set; } = 2f;
         public float DeepRock { get; set; } = 3f;
-        public float Ore { get; set; } = 3f;
     }
 
     /// <summary>Plants' hit points at scale 1 (a tree's by its trunk against <see cref="Trunk"/> m), worn by the tool's blast and by weapons alike; and what they give, by the share taken.</summary>
@@ -393,6 +407,17 @@ public sealed class SliceRules
         public float Angle { get; set; } = 32f;
         public float Energy { get; set; } = 5.5f;
         public float Attenuation { get; set; } = 1f;
+    }
+
+    /// <summary>A hover bike's lamps: its headlamps' light (shared where it has two), and the tail lamp's glow on what is near it.</summary>
+    public sealed class BikeLampRules
+    {
+        public float Range { get; set; }
+        public float Angle { get; set; }
+        public float Energy { get; set; }
+        public float Attenuation { get; set; }
+        public float TailRange { get; set; }
+        public float TailEnergy { get; set; }
     }
 
     /// <summary>Force fields: each tier by its component's item id, the draw on the capacitors, and the sizes a field may be drawn.</summary>
@@ -453,9 +478,13 @@ public sealed class SliceRules
         public float Radius { get; set; } = 1.42f;
         /// <summary>How far past its working face it works, m.</summary>
         public float Reach { get; set; } = 2f;
-        /// <summary>Hit points a second into the living and blocks, and into plants.</summary>
+        /// <summary>Hit points a second into the living and plants.</summary>
         public float Harm { get; set; }
         public float Wear { get; set; }
+        /// <summary>Into a block or a shield, whoever's, times <see cref="LightningRules.BlockPerSecond"/>.</summary>
+        public float Shot { get; set; }
+        /// <summary>How hard a pulse of a drill's bit bites, against a block's armour and resistance as a shot of so many points; 0 is a beam's, which passes armour.</summary>
+        public float Bite { get; set; }
         /// <summary>
         /// How well it consumes what it kills, a harvester's 1 (owner, 12 Dec: a mining laser does too, "but not as effective"): its
         /// harm into the living and wear into plants, and what it takes of them, all scale by it. 0 consumes nothing (a drill: it
