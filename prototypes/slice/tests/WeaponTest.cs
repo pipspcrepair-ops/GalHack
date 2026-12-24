@@ -85,8 +85,13 @@ public partial class WeaponTest : Node
     /// </summary>
     Vector3 Bearing(float distance, float from = 0f, params Vector3[] avoid) => Bearing(distance, false, from, avoid);
 
+    /// <summary>The same, clear to so many metres either side of it as well (what stands beside the heading).</summary>
+    Vector3 Bearing(float distance, int wide) => Bearing(distance, false, 0f, wide);
+
     /// <summary>The same, and open behind as well when <paramref name="both"/> (a backblast needs room).</summary>
-    Vector3 Bearing(float distance, bool both, float from, params Vector3[] avoid)
+    Vector3 Bearing(float distance, bool both, float from, params Vector3[] avoid) => Bearing(distance, both, from, 0, avoid);
+
+    Vector3 Bearing(float distance, bool both, float from, int wide, params Vector3[] avoid)
     {
         Vector3 best = Vector3.Forward;
         float bestScore = float.MaxValue;
@@ -99,9 +104,12 @@ public partial class WeaponTest : Node
             bool spoilt = false;
             for (float r = 1f; r <= distance + 4f; r += 1f)
             {
-                Vector3 p = Zone.Grounds.NaturalAt(Feet.X + d.X * r, Feet.Z + d.Z * r);
-                worst = MathF.Max(worst, MathF.Abs(p.Y - Feet.Y));
-                spoilt |= Wild.Sim.SolidAt(Wild.PatchLocal(p + Vector3.Up * 0.4f)) || Zone.Grounds.Top(p.X, p.Z) < p.Y - 0.3f;
+                for (int w = -wide; w <= wide; w++)
+                {
+                    Vector3 p = Zone.Grounds.NaturalAt(Feet.X + d.X * r - d.Z * w, Feet.Z + d.Z * r + d.X * w);
+                    if (w == 0) worst = MathF.Max(worst, MathF.Abs(p.Y - Feet.Y));
+                    spoilt |= Wild.Sim.SolidAt(Wild.PatchLocal(p + Vector3.Up * 0.4f)) || Zone.Grounds.Top(p.X, p.Z) < p.Y - 0.3f;
+                }
             }
             if (spoilt) continue;
             Vector3 end = Zone.Grounds.NaturalAt(Feet.X + d.X * distance, Feet.Z + d.Z * distance) + Vector3.Up * 1.2f;
@@ -680,7 +688,7 @@ public partial class WeaponTest : Node
     IEnumerable<int> ForkGun()
     {
         WeaponDef d = Arm("fork-gun");
-        Vector3 dir = Bearing(16f);
+        Vector3 dir = Bearing(16f, wide: 4);
         Vector3 side = dir.Cross(Vector3.Up).Normalized();
         Creature a = Animal(Feet + dir * 12f), b = Animal(Feet + dir * 14f + side * 3f), c = Animal(Feet + dir * 15f - side * 3f), far = Animal(Feet + dir * 12f + side * 16f);
         foreach (int x in _drive.Wait(6)) yield return x;
