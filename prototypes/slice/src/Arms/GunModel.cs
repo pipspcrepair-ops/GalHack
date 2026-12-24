@@ -98,16 +98,13 @@ public static class GunModel
         return true;
     }
 
-    /// <summary>A held gun's life in the hand: charge rings lit by stage, and a reload dips it out of line and back.</summary>
-    public static void Animate(Node3D root, Gun gun, float dt)
+    /// <summary>A held gun's life in the hand: its charge rings lit by stage. (A reload lowers hand and gun together: Hands.)</summary>
+    public static void Animate(Node3D root, Gun gun)
     {
         Built b = Of(root);
         if (b == null) return;
         if (gun != null && gun.Base.Id != b.Id) gun = null;
         if (b.Rings.Count > 0) LightRings(b, gun != null && gun.Charging ? Math.Max(1, gun.Stage) : 0);
-        b.Dip = Mathf.MoveToward(b.Dip, gun != null && gun.Reloading ? 1f : 0f, dt * 5f);
-        b.Root.RotationDegrees = new Vector3(-28f * b.Dip, 0f, 12f * b.Dip);
-        b.Root.Position = new Vector3(0f, -0.08f * b.Dip, 0f);
     }
 
     static readonly List<Built> _kicking = new();
@@ -153,9 +150,8 @@ public static class GunModel
     {
         public Node3D Root;
         public Node3D Muzzle;
-        /// <summary>The weapon row's id, and how far a reload has dipped it (0..1).</summary>
+        /// <summary>The weapon row's id.</summary>
         public string Id;
-        public float Dip;
         /// <summary>How much of a shot's kick is left (1 just fired, 0 settled), and the full kick: metres back, degrees of muzzle rise.</summary>
         public float Kick, KickBack, KickDegrees;
         public GunModelSpec Spec;
