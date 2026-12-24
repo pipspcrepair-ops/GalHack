@@ -58,10 +58,29 @@ public partial class PhysicsTest
             }
             ship.Body.Position = at;
         }
+        // Is the ground under the slab, and a metre round it, level within half a metre and whole? (A cell is solid when its middle is under the surface.)
+        bool Level(float x, float z)
+        {
+            if (MathF.Abs(x) < 40f && MathF.Abs(z) < 40f || MathF.Abs(z - SandboxTerrain.LaneZ) < 20f) return false;
+            float middle = _w.Ground(x, z).Y;
+            for (int i = -3; i <= 3; i++)
+                for (int j = -6; j <= 6; j++)
+                {
+                    float made = _w.Ground(x + i, z + j).Y;
+                    if (MathF.Abs(made - middle) > 0.25f || _w.GroundTop(x + i, z + j) < made - 0.6f) return false;
+                }
+            return true;
+        }
         float Degrees(Ship ship) => 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(ship.Body.Rotation.W))) * 180f / MathF.PI;
 
-        // Beside a mast it stands half a metre in, level ground 30 cm under it: its nose turned down.
-        N.Vector3 field = _w.Ground(-12f, -10f);
+        // Beside a mast it stands half a metre in, level ground 30 cm under it: its nose turned down. The checks before this one leave the ground
+        // round the parked craft full of holes: it stands where the ground is as it was made.
+        N.Vector3? level = null;
+        for (float x = -100f; x <= 40f && level == null; x += 4f)
+            for (float z = -100f; z <= 100f && level == null; z += 4f)
+                if (Level(x, z)) level = _w.Ground(x, z);
+        if (level is not N.Vector3 field) { Fail("SET-UP MISS: no level ground in the sandbox that nothing has dug"); yield break; }
+        GD.Print($"  (set-up: the hull stands over level ground at {field.X:F0}, {field.Z:F0}, not dug)");
         float high = 0f;
         for (int x = -4; x <= 4; x++)
             for (int z = -6; z <= 6; z++) high = MathF.Max(high, _w.Ground(field.X + x, field.Z + z).Y);
