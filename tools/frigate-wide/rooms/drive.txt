@@ -1,0 +1,63 @@
+# The drive room: two trusses over the warp drive, conduits and pipes.
+# shells\drive-1-trusses.png; paper.md 24; drive.py pair
+in "Drive room"
+view "Drive room" 9 2 1 5 4 8
+
+out 0 2 3 capacitor-t2
+out 4 2 5 warp-drive-t2
+out 2 2 6 capacitor-t2
+out 12 2 6 capacitor-t4
+out 0 2 8 gyro-t3
+out 10 2 8 fold-drive-t1
+out 2 9 6 light
+out 6 9 6 light
+out 10 9 6 light
+
+block 2 2 3 capacitor-t2 rot=+y+z
+block 10 2 4 gyro-t3 rot=+y-x
+block 5 2 5 warp-drive-t2
+block 0 2 6 capacitor-t4
+block 12 2 6 capacitor-t2 rot=+y+z
+block 10 2 10 fold-drive-t1 rot=+y-x
+block 6 5 2 light rot=+y+z
+block 1 5 3 base-block pipe-flange rot=+x+y
+block 11 5 3 base-block pipe-flange rot=+x+y
+block 0 5 5 light rot=+y+x
+block 6 5 5 base-block pipe-flange rot=+x+y
+block 11 5 5 base-block pipe-flange rot=+x+y
+block 6 5 7 base-block pipe-flange rot=+x+y
+block 12 5 7 light rot=+y-x light=ffe2b0:steady:0.5:0:-1
+block 11 5 8 base-block pipe-flange rot=+x+y
+block 6 5 9 base-block pipe-flange rot=+x+y
+block 4 5 10 light light=ffe2b0:steady:0.5:0:-1
+block 8 5 10 light
+block 4 6 2 base-block slope rot=-y+z
+block 8 6 2 base-block slope rot=-y+z
+block 1 6 3 base-block pipe rot=+y+x
+block 11 6 3 base-block pipe-elbow
+block 11 6 4 base-block pipe rot=+z+x
+block 6 6 5 base-block pipe-elbow
+block 11 6 5 base-block pipe-tee rot=+z+y
+block 6 6 6 base-block pipe rot=+z+x
+block 11 6 6..7 base-block pipe rot=+z+x
+block 6 6 7 base-block pipe-tee rot=+z+y
+block 4 6 8 base-block pipe-flange rot=+y+x
+block 5 6 8 base-block pipe rot=+x+y
+block 6 6 8 base-block pipe-cross rot=+y+x
+block 7..10 6 8 base-block pipe rot=+x+y
+block 11 6 8 base-block pipe-bend-3d rot=+x+y
+block 6 6 9 base-block pipe-elbow rot=+y+z
+block 4 6 10 base-block slope rot=-y-z
+block 8 6 10 base-block slope rot=-y-z
+block 4 7 2..10 base-block truss
+block 5 7 2..10 base-block beam
+block 7 7 2..10 base-block beam
+block 8 7 2..10 base-block truss
+block 1 7 3 base-block pipe rot=+y+x
+block 2 7 6 base-block pipe-flange rot=+x+y
+block 1 8 3 base-block pipe-elbow rot=+x+y
+block 0 8 3..4 base-block pipe-flange rot=+y+x
+block 1 8 4 base-block pipe rot=+x+y
+block 2 8 4 base-block pipe-elbow rot=+x-z
+block 2 8 5 base-block pipe rot=+z+x
+block 2 8 6 base-block pipe-elbow rot=+y+z
