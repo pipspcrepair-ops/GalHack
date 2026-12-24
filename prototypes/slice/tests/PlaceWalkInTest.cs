@@ -54,6 +54,7 @@ public partial class PlaceWalkInTest : FocusScene
         Game.Game game = seat.Game;
         GD.Print($"  (set-up: a {climbs} seated near the start, its places have ladders, and a {string.Join(", ", more)} beside it, all empty; creatures held still on every walk)");
         game.Zone.Wildlife.Frozen = true;
+        Harness.Spare(game, "it is about the walks, on worlds that freeze or choke a sleeper before the last");
         foreach (int x in BuiltDoor(game, seat.Drive)) yield return x;
 
         // Rescues on the walks (not while the sleeper is put at a way in): each printed.
