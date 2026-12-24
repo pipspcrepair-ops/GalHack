@@ -78,7 +78,7 @@ public partial class BunkerTest
         PersonView Put(Sitter who, Transform3D place)
         {
             var view = new PersonView();
-            Ruin.Node.AddChild(view);
+            Ruin.Drawn.AddChild(view);
             view.Build(who.Rig, byPiece: true);
             view.Sync();
             view.Transform = place;

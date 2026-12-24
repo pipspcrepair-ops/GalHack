@@ -392,7 +392,7 @@ public partial class ShotFx : Node3D
 
     public static readonly Color BeamColour = new(0.3f, 0.6f, 1f);
 
-    /// <summary>The impact where a shot landed: sparks, a flash, and a scorch on ground or blocks (on a structure, riding its node). Without <paramref name="lit"/> no flash of its own (lightning brings its own light, rising and fading).</summary>
+    /// <summary>The impact where a shot landed: sparks, a flash, and a scorch on ground or blocks (on a structure, among what it draws). Without <paramref name="lit"/> no flash of its own (lightning brings its own light, rising and fading).</summary>
     public void Impact(Vector3 at, Vector3 normal, ImpactKind kind, Node3D onto = null, bool lit = true)
     {
         if (kind == ImpactKind.Nothing) return;

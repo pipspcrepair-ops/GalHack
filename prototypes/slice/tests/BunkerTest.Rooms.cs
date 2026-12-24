@@ -135,10 +135,10 @@ public partial class BunkerTest
     void Lit(string label = "")
     {
         Structure s = Ruin.Structure;
-        bool OfPod(Node n) => n != null && n != Ruin.Node && (n is CryoPod || OfPod(n.GetParent()));
-        var burning = Ruin.Node.FindChildren("*", nameof(Light3D), true, false).Cast<Light3D>().Where(l => !l.IsQueuedForDeletion() && l.IsVisibleInTree() && l.LightEnergy > 0f && !OfPod(l)).ToList();
+        bool OfPod(Node n) => n != null && n != Ruin.Drawn && (n is CryoPod || OfPod(n.GetParent()));
+        var burning = Ruin.Drawn.FindChildren("*", nameof(Light3D), true, false).Cast<Light3D>().Where(l => !l.IsQueuedForDeletion() && l.IsVisibleInTree() && l.LightEnergy > 0f && !OfPod(l)).ToList();
         var blocks = s.Blocks().Where(q => s.TypeOf(q.block).IsLight && !q.block.Off).Select(q => q.pos).ToList();
-        Vector3 In(Node3D n) => Ruin.Node.ToLocal(n.GlobalPosition);
+        Vector3 In(Node3D n) => Ruin.Drawn.ToLocal(n.GlobalPosition);
         var stray = burning.Where(l => !blocks.Any(b => In(l).DistanceTo(new Vector3(b.X, b.Y, b.Z)) < 0.7f && l.LightColor.IsEqualApprox(ChunkMesher.Rgb(s.LightAt(b).Color)))).Select(l => $"{l.Name} at {In(l)}").ToList();
         Check(blocks.Count == 8 && stray.Count == 0 && burning.Count == (Ruin.Powered ? blocks.Count : 0),
             $"{label}{(Ruin.Powered ? "its power on, each of its" : "its power gone, none of its")} {blocks.Count} light blocks burns, and no other light does ({burning.Count} burning{(stray.Count == 0 ? "" : $"; of no block: {string.Join(", ", stray)}")})");
@@ -149,8 +149,8 @@ public partial class BunkerTest
     {
         Structure s = Ruin.Structure;
         var bare = BuriedPlan.Rooms.SelectMany(r => r.Cells()).Select(c => new Int3(c.X, 1, c.Z)).Where(c => !s.TryGet(c, out Block b) || s.Catalogue.KeptClear(b)).ToHashSet();
-        var sheets = Ruin.Node.FindChildren("Dust", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().ToList();
-        var faces = sheets.SelectMany(m => Sitter.Faces(m.Mesh, Ruin.Node.GlobalTransform.AffineInverse() * m.GlobalTransform)).ToList();
+        var sheets = Ruin.Drawn.FindChildren("Dust", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().ToList();
+        var faces = sheets.SelectMany(m => Sitter.Faces(m.Mesh, Ruin.Drawn.GlobalTransform.AffineInverse() * m.GlobalTransform)).ToList();
         var under = faces.Select(t => (t[0] + t[1] + t[2]) / 3f).Select(c => new Int3(Mathf.RoundToInt(c.X), 1, Mathf.RoundToInt(c.Z))).ToList();
         float area = faces.Sum(t => (t[1] - t[0]).Cross(t[2] - t[0]).Length() * 0.5f);
         float low = faces.SelectMany(t => t).Min(v => v.Y) - BuriedPlan.Floor, high = faces.SelectMany(t => t).Max(v => v.Y) - BuriedPlan.Floor;
