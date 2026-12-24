@@ -115,6 +115,7 @@ public sealed partial class Staging
             "beam" => BeamView(),
             "warmup" => WarmUpView(),
             "windows" => WindowsView(),
+            "thinpanes" => ThinPanesView(),
             "stencils" => StencilsView(),
             "paints" => PaintsView(),
             "spots" => SpotsView(),
