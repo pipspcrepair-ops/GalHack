@@ -94,6 +94,7 @@ public sealed partial class Staging
             "salvage" => Salvage(),
             "hoverbike" => HoverBikeView(),
             "looks" => LooksView(),
+            "bikelamps" => BikeLampsView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
             "locker" => LockerView(),

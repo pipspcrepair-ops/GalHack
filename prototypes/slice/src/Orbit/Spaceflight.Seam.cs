@@ -359,14 +359,15 @@ public partial class Spaceflight
                 ((Node3D)n).Visible = true;
                 break;
             case Step.Hide:
-                // A big branch goes a twig at a time (two levels down), each before the branch it hangs on.
+                // A big branch goes a twig at a time (two levels down, the drawn world's root not counted as one), each before the branch it hangs on.
                 work.Push(p with { Step = Step.Hidden });
-                if (p.Depth < 2 && n.GetChildCount() > ManyKids)
+                bool root = n.GetParent() is SurfaceZone z && n == z.DrawnRoot;
+                if (root || n is Drawn || p.Depth < 2 && n.GetChildCount() > ManyKids)
                     foreach (Node k in n.GetChildren())
                         if (k is Node3D kid && kid.Visible)
                         {
                             p.Noted.Add(kid);
-                            work.Push(new Piece(kid, Step.Hide, p.Depth + 1, p.Noted));
+                            work.Push(new Piece(kid, Step.Hide, root ? p.Depth : p.Depth + 1, p.Noted));
                         }
                 break;
             case Step.Hidden:
@@ -611,7 +612,7 @@ public partial class Spaceflight
             float was = _wreckFadeOf.TryGetValue(w, out float f) ? f : -1f;
             if (fade == was || (Mathf.Abs(fade - was) < 0.04f && fade is > 0f and < 1f)) continue;
             Fade(w, fade);
-            w.Node.Visible = fade > 0.01f;
+            w.Drawn.Visible = fade > 0.01f;
             foreach (Node n in w.View.GetChildren())
                 if (n is GeometryInstance3D g) g.Transparency = 1f - fade;
             if (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < WreckFadeMs) continue;

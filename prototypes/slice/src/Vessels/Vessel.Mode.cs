@@ -153,9 +153,7 @@ public sealed partial class Vessel
         if (Binding is FreeBinding) return;
         if (Binding is FixedBinding anchored)
         {
-            var hull = new CharacterBody3D { Name = anchored.Static.Name };
-            MoveNodes(anchored.Static, hull);
-            Binding = Zone.Host.Rebind(Body, new HullBinding(hull));
+            SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
             _liftedFrom = Body.Position;
         }
         Body.Kind = BodyKind.Vessel;
@@ -181,15 +179,13 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         Zone.Physics.Unpark(Body);
-        var node = new StaticBody3D { Name = hull.Hull.Name };
-        MoveNodes(hull.Hull, node);
+        SwapBody(new FixedBinding(new StaticBody3D { Name = hull.Hull.Name }));
         Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
         Body.Controller = null;
         Body.Velocity = N.Vector3.Zero;
         Body.AngularVelocity = N.Vector3.Zero;
         Body.Asleep = false;
-        Binding = Zone.Host.Rebind(Body, new FixedBinding(node));
         Binding.Teleport();
         Spec = null;
         Flight = null;
@@ -197,18 +193,6 @@ public sealed partial class Vessel
         _held = false;
         ClearGround();
         Fx.Setup(this);
-    }
-
-    /// <summary>Moves the hull's shapes, looks and cabin (with anyone in it) onto a new node, and frees the old one.</summary>
-    void MoveNodes(CollisionObject3D from, CollisionObject3D to)
-    {
-        Zone.AddChild(to);
-        to.GlobalTransform = from.GlobalTransform;
-        HullShapes.MoveTo(to);
-        foreach (Node child in from.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(to, false);
-        from.GetParent().RemoveChild(from);
-        from.QueueFree();
     }
 
     /// <summary>Every block anchored at or under the ground meets it flush (terrain-digging's rule 4).</summary>

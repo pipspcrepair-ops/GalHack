@@ -458,12 +458,21 @@ public partial class CombatTest : Node
         // A blast outside a shield bubble one of them stands in, holding half of what is coming: it bursts, and none of the blast reaches
         // them (owner, 21 Dec: "Incoming shots with a blast radius do not damage anything inside the shield when exploding on the outside
         // of the shield"); then, the bubble gone, the same blast reaches them.
-        if (town.People.FirstOrDefault(p => !p.Dead && p.Looks != null) is not { } held) { new Wanted("one of the gang alive after the fight").Lacked(world.ToString()); yield break; }
+        // It goes off two metres to their side at the height of their waist, nothing solid between: a floor or a wall there would stop it (T4.1).
+        var space = game.Zone.GetWorld3D().DirectSpaceState;
+        Vector3 Middle(Town.Person p) => town.World(p.Pos) + Vector3.Up * 0.9f;
+        var open = (from p in town.People
+                    where !p.Dead && p.Looks != null
+                    from side in new[] { Vector3.Right, Vector3.Left, Vector3.Back, Vector3.Forward }
+                    let to = (side + Vector3.Up * 0.25f).Normalized()
+                    where space.IntersectRay(PhysicsRayQueryParameters3D.Create(Middle(p) - to * 3f, Middle(p), GalHack.Physics.Layers.World)).Count == 0
+                    select (Person: p, Off: to)).FirstOrDefault();
+        if (open.Person is not { } held) { new Wanted("one of the gang alive after the fight, with an open side").Lacked(world.ToString()); yield break; }
         Vessel over = PowerTest.Keel(game, town.World(held.Pos) + Vector3.Up * 30f, 4, ("shield-t1", 2));
         for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
         ShieldBubble bubble = over.Power.Bubbles[0];
-        Vector3 at = town.World(held.Pos), off = new Vector3(0.8f, 0.6f, 0f);
-        over.Body.Position += at.ToNumerics() + off.ToNumerics() * (bubble.Full.X - 1f) - over.Body.ToParent(bubble.Centre); // STAGING: its edge a metre past them
+        Vector3 at = Middle(held), off = open.Off;
+        over.Body.Position += at.ToNumerics() + off.ToNumerics() * ((MathF.Abs(off.X) > 0.5f ? bubble.Full.X : bubble.Full.Z) - 1f) - over.Body.ToParent(bubble.Centre); // STAGING: its edge a metre past them
         WeaponDef shell = game.Arms.Table.All.First(w => w.Blast != null);
         var blast = new BlastPart(6f, 40f, 10f);
         over.Power.ShieldHp = blast.Damage * blast.Blocks * 0.5; // STAGING: up, and holding half of what is coming

@@ -112,6 +112,31 @@ public partial class Place : Node3D
         return new Int3(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z));
     }
 
+    /// <summary>Whether any of its cells' box lies within so far of a point.</summary>
+    public bool Within(Vector3 world, float reach)
+    {
+        Vector3 p = world - WorldOrigin, lo = new(Inst.Blocks.Min.X, Inst.Blocks.Min.Y, Inst.Blocks.Min.Z), size = new(Inst.Blocks.Size.X, Inst.Blocks.Size.Y, Inst.Blocks.Size.Z);
+        return p.DistanceTo(p.Clamp(lo, lo + size)) < reach;
+    }
+
+    /// <summary>What a blast going through a point must break there: the hit points left of the block, or of the shut door, in its cell. 0 with nothing there.</summary>
+    public float Stands(Vector3 world)
+    {
+        Int3 c = CellAt(world);
+        if (!Inst.Blocks.InBounds(c)) return 0f;
+        Block b = Inst.Blocks.Get(c);
+        if (b.IsAir || b.Type == BlockType.Door && DoorAt(c) is not { IsShut: true }) return 0f;
+        return MathF.Max(0f, BlockInfo.HitPoints(b) - Memory.BlockDamage.GetValueOrDefault(c));
+    }
+
+    /// <summary>The door hung in a cell, or null.</summary>
+    public Door DoorAt(Int3 cell)
+    {
+        foreach (Door d in _doors)
+            if (d.Cells.Contains(cell)) return d;
+        return null;
+    }
+
     /// <summary>In the place's rooms, under a roof.</summary>
     public bool Roofed(Vector3 world)
     {

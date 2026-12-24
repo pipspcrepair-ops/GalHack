@@ -193,7 +193,7 @@ public sealed class SleeperTool
             if (Mode != ToolMode.Gather || v.Structure.Claim != Claim.None) return (b.Hp, max);
             // A wreck's: what is left to work through, of the piece on it or of the block.
             if (Builder.TargetVessel == v && Builder.AimedDeco() is { } deco) return (DecoHp(deco.Piece) - deco.Worn, DecoHp(deco.Piece));
-            return (max - v.Hits.Worked.GetValueOrDefault(anchor), max);
+            return (MathF.Max(0f, b.Hp - v.Hits.Worked.GetValueOrDefault(anchor)), max);
         }
         if (Places.Resolve(look.Collider, look.Point, look.Normal, out PoiPlaces.Hit h, look.Shape)) return Places.Health(h);
         return PlantOn();
@@ -367,7 +367,7 @@ public sealed class SleeperTool
     {
         _cooldown = _rules.DigInterval;
         _suit.Worked();
-        float damage = Places.Rules.Salvage.ToolDamage * Tier.Rate;
+        float damage = Bolt.BlockPerSecond * _rules.DigInterval * Tier.Shot;
         var (got, message) = _wreck != null ? Places.Work(_wreck, damage) : Places.Work(_placeHit.Value, damage);
         Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
         Debris.Puff(_placePoint, new Color(0.55f, 0.52f, 0.48f, 0.6f), 0.5f);
@@ -646,8 +646,9 @@ public sealed class SleeperTool
 
     /// <summary>
     /// A structure's block or a piece set on it, by whose core holds it (what it gives is <see cref="GalHack.Items.Bridge.BuildingBridge"/>'s
-    /// one rule): ours comes away at once; on no core (a wreck's) it is worked through its full hit points, however worn it is, and then
-    /// comes apart; on anyone else's it takes damage, arcs crawling over it, and gives up a share as its hit points go.
+    /// one rule): ours comes away at once; any other is worn away at the one slow pace (owner, 23 Dec) for the components left in it. On no core (a
+    /// wreck's) it is worked through the hit points it has left, and then comes apart; on anyone else's it takes the harm, arcs
+    /// crawling over it, and gives up its components as its hit points go, a piece set on it all at the end.
     /// </summary>
     void Blocks(Slice.Vessels.Vessel v, SInt3 cell, Vector3 at, Vector3 normal)
     {
@@ -658,12 +659,11 @@ public sealed class SleeperTool
         if (s.Claim == Claim.None)
         {
             _suit.Worked();
-            Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+            Fx.Impact(at, normal, ImpactKind.Block, v.Drawn, lit: false);
             Strike(centre, Vector3.One * size * 0.5f, 3);
-            float work = Bolt.ApartPerSecond * _rules.ShotInterval * Tier.Rate;
             bool through = Builder.TargetVessel == v && Builder.AimedDeco() is { } piece
-                ? (piece.Worn += work) >= DecoHp(piece.Piece)
-                : (v.Hits.Worked[anchor] = v.Hits.Worked.GetValueOrDefault(anchor) + work) >= s.StatsOf(b).MaxHp;
+                ? (piece.Worn += BlastWear) >= DecoHp(piece.Piece)
+                : (v.Hits.Worked[anchor] = v.Hits.Worked.GetValueOrDefault(anchor) + BlastWear) >= b.Hp;
             if (through) Builder.TakeDown(v, cell);
             return;
         }
@@ -680,21 +680,17 @@ public sealed class SleeperTool
         if (Builder.AimedDeco() is { } deco && Builder.TargetVessel == v)
         {
             // A piece set on it: worn the same, and it comes away as a piece does.
-            float hp = DecoHp(deco.Piece);
-            deco.Worn += amount;
-            foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.Gives(s, Zone.Data.Items.Item(DecoCatalogue.UniversalItem)))
-                Earn(id, n * Bolt.ExtractShare * MathF.Min(amount, hp) / hp, got);
-            if (deco.Worn >= hp) Builder.RemoveDecoNear(v);
+            if ((deco.Worn += amount) >= DecoHp(deco.Piece)) Builder.RemoveDecoNear(v);
         }
         else
         {
             v.Hits.Shot(cell, at.ToNumerics(), normal.ToNumerics(), amount, GalHack.Structures.DamageType.Energy, wear: true);
             if (max > 0f && dealt > 0f)
                 foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, s, b))
-                    Earn(id, n * Bolt.ExtractShare * dealt / max, got);
+                    Earn(id, n * dealt / max, got);
         }
         Extracted++;
-        Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+        Fx.Impact(at, normal, ImpactKind.Block, v.Drawn, lit: false);
         Strike(centre, Vector3.One * size * 0.5f, 5, attack: true);
     }
 
