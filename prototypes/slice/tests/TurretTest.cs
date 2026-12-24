@@ -339,6 +339,15 @@ public partial class TurretTest : Node
         off = Now(off); // (as it is now: see Now)
         Check(held && off.Dead && Fired() - was >= 1 && v.Structure.Blocks().All(b => !b.block.Broken),
             $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and brings one 30 m off down with its pairs ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
+        // ---- Left alone for its own wait, nothing to fire at: it is ready for the next (T7.55) ----------------
+        WeaponDef pairs = zone.Data.Mounts.OfItem("turret-rocket");
+        float alone = MathF.Max(pairs.Pause, pairs.Reload);
+        for (int t = 0; t < (int)(alone * 60f) + 20; t++) { v.Power.ChargeMJ = v.Power.CapacityMJ; yield return 0; }
+        was = Fired();
+        Creature next = Husk(Open(ahead, 30f, Mathf.Pi / 2f)); // (off to one side: the first one's rockets left a hole, and its rim hides who stands in it)
+        int ready = 0;
+        while (ready < 900 && Fired() == was) { ready++; yield return 0; }
+        Check(ready <= 120, $"a rocket turret left with nothing to fire at for its own wait, {alone:F1} s, fires by its own aim {ready / 60f:F1} s after the next Husk stands there{Why(next)}");
         zone.Remove(v);
 
         // ---- A gunner's hand (F40): a sleeper in the chair takes the turret group, aims it and fires it; standing up hands it back --

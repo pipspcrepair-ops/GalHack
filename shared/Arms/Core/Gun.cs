@@ -231,6 +231,9 @@ public sealed class Gun
         return shots;
     }
 
+    /// <summary>A shot building at its muzzle is lost (the gun switched off, broken or without power before it left).</summary>
+    public void Lose() => BuildLeft = 0f;
+
     void Shoot(int shots, WeaponDef d)
     {
         Loaded -= shots;
