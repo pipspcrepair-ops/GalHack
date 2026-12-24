@@ -198,10 +198,11 @@ public partial class WreckFallTest : Node
     /// </summary>
     IEnumerable<int> Slope(Vector3 at)
     {
-        Vector3 stand = at + Vector3.Back * 60f;
+        const float Away = 80f; // (ground once solid stays so within three columns of 16 m each way, 64 m at the most: at 60 m one spot in four was solid still)
+        Vector3 stand = at + Vector3.Back * Away;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
-        if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper 60 m off");
+        if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper {Away:F0} m off");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;
         Playthrough.Clearing(Zone, up, 15f);
