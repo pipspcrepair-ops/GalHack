@@ -2,10 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using Slice.Game;
+using Slice.Player;
 using Slice.Vessels;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
 
 namespace Slice.Tests;
 
@@ -14,7 +19,8 @@ namespace Slice.Tests;
 /// --part=doors: through every door aboard and back, on the keys a player has, the ship as set down.
 /// --part=airlock: in orbit with the power off, out by the boarding hall's airlock three ways (straight through, with a stop in its middle until the
 /// door behind is shut, with a stop just inside the first door), and then with the outer door shot away; the air of the hall, the airlock and the
-/// multipurpose room before and after each.
+/// multipurpose room before and after each. Without power there is no weight aboard: they float, on the suit's jets. --case=flat: W held all the way, on
+/// the slow jets and on the fast.
 /// </summary>
 public partial class FrigateTest
 {
@@ -70,17 +76,42 @@ public partial class FrigateTest
         _v.Controller.Place(_v.Body, _v.Body.Position, 0f); // STAGING: her up the zone's, as the walk's steps are written
         foreach (int x in _drive.Wait(60)) yield return x;
         Structure s = _v.Structure;
-        Int3 hall = new(17, 2, -5), first = new(21, 2, -5), middle = new(23, 2, -5), last = new(26, 2, -5), sill = new(27, 2, -5), multi = new(23, 2, -9);
+        Int3 hall = new(17, 2, -5), first = new(21, 2, -5), middle = new(24, 2, -5), last = new(26, 2, -5), outAt = new(27, 2, -5), multi = new(23, 2, -9);
         Int3 Door(Int3 c) => s.TryGetBlock(c, out Int3 of, out _) ? of : throw new InvalidOperationException($"no door at {c}");
-        Int3 inner = Door(new Int3(20, 2, -5)), outer = Door(sill);
+        Int3 inner = Door(new Int3(20, 2, -5)), outer = Door(outAt);
         string Of(string name, Int3 c)
         {
             Room r = _v.Rooms.At(c);
             return $"{name} {(_v.AirOf(r) is { } a ? $"{a.Oxygen:F1}% oxygen, sealed, {r.Cells.Count} m³" : "open to space")}";
         }
-        string Air() => $"{Of("hall", hall)}; {Of("airlock", middle)}; {Of("multipurpose room", multi)}; doors: inner {(BlockDoors.IsOpen(_v, inner) ? "open" : "shut")}, outer {(s.TryGet(outer, out _) ? BlockDoors.IsOpen(_v, outer) ? "open" : "shut" : "gone")}";
+        Int3 wide = Door(new Int3(20, 2, -10)); // (the Utility's door to the bay: the hall has the Utility's air)
+        string Air() => $"{Of("hall", hall)}; {Of("airlock", middle)}; {Of("multipurpose room", multi)}; doors: inner {(BlockDoors.IsOpen(_v, inner) ? "open" : "shut")}, outer {(s.TryGet(outer, out _) ? BlockDoors.IsOpen(_v, outer) ? "open" : "shut" : "gone")}, the Utility's to the bay {(BlockDoors.IsOpen(_v, wide) ? "open" : "shut")}";
         s.TryGet(outer, out Block leaf);
-        foreach (string way in new[] { "straight through both doors", "with a stop in the middle until the door behind is shut", "with a stop just inside the first door", "the outer door shot away, the inner one shut" })
+        N.Vector3 Here() => _v.Body.ToLocal((_game.Survivor.WorldFeet + Vector3.Up * 0.9f).ToNumerics());
+        // Without power there is no weight aboard and a sleeper floats on the suit's jets, keeping their way when no key is held: W toward the spot, S to brake, as one plays it.
+        IEnumerable<int> Float(Int3 to, string how, List<string> stops, float most = 1.6f)
+        {
+            if (stops.Count > 0) yield break;
+            Vector3 aim = Eye(to, 0.9f), was = _v.ToWorld(Here()), face = Eye(to, Survivor.EyeHeight) + (Eye(outAt, 0f) - Eye(hall, 0f)); // (looks out along the way, past the spot)
+            int still = 0;
+            for (int i = 0; i < 60 * 25 && still < 20; i++)
+            {
+                Vector3 at = _v.ToWorld(Here()), go = (at - was) * 60f, along = (Eye(outAt, 0f) - Eye(hall, 0f)).Normalized();
+                was = at;
+                float left = (aim - at).Dot(along), want = Math.Clamp(left * 1.2f, -most, most), now = go.Dot(along);
+                Vector3 off = (aim - at) - along * left;
+                _drive.Face(face with { Y = _game.Survivor.WorldEye().Y } + off);
+                _game.Controls.Hold(Key.W, want - now > 0.15f);
+                _game.Controls.Hold(Key.S, want - now < -0.15f);
+                still = MathF.Abs(left) < 0.25f && MathF.Abs(now) < 0.2f ? still + 1 : 0;
+                if (i % 30 == 0) GD.Print($"      ({how}, {i / 60f:F1} s: at x {Here().X:F1}, y {Here().Y:F1}, z {Here().Z:F1}, {now:F1} m/s; inner {(BlockDoors.IsOpen(_v, inner) ? "open" : "shut")}, outer {(BlockDoors.IsOpen(_v, outer) ? "open" : "shut")})");
+                yield return 0;
+            }
+            _game.Controls.Hold(Key.W, false);
+            _game.Controls.Hold(Key.S, false);
+            if (still < 20) stops.Add($"{how}, on the way to {to}: {Here():F2}");
+        }
+        foreach (string way in (Arg("case") == "flat" ? new[] { "flat out", "flat out on the fast jets" } : new[] { "straight through both doors", "with a stop in the middle until the door behind is shut", "with a stop just inside the first door", "the outer door shot away, the inner one shut" }))
         {
             _v.PowerOn = true;
             _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -91,7 +122,27 @@ public partial class FrigateTest
             foreach (int x in _drive.Wait(60)) yield return x;
             GD.Print($"  AIRLOCK, power off, {way}: before: {Air()}");
             var stops = new List<string>();
-            if (way.StartsWith("the outer"))
+            if (way.StartsWith("flat"))
+            {
+                // W held from the hall till well outside, no key let go: whether the first door has met before the second parts.
+                int both = 0, ticks = 0;
+                float fastest = 0f, was = Here().X;
+                for (; ticks < 60 * 20 && Here().X < 29f; ticks++)
+                {
+                    _drive.Face(Eye(new Int3(60, 2, -5), 0f) with { Y = _game.Survivor.WorldEye().Y });
+                    _game.Controls.Hold(Key.W);
+                    _game.Controls.Hold(Key.Shift, way.EndsWith("jets"));
+                    yield return 0;
+                    if (BlockDoors.IsOpen(_v, inner) && BlockDoors.IsOpen(_v, outer)) both++;
+                    fastest = MathF.Max(fastest, (Here().X - was) * 60f);
+                    was = Here().X;
+                }
+                _game.Controls.Hold(Key.W, false);
+                _game.Controls.Hold(Key.Shift, false);
+                GD.Print($"    out at x {Here().X:F1} after {ticks / 60f:F1} s, {fastest:F1} m/s at the most, both doors open together {both / 60f:F2} s: {Air()}");
+                foreach (int x in _drive.Wait(60)) yield return x;
+            }
+            else if (way.StartsWith("the outer"))
             {
                 s.Clear(outer); // STAGING: gone, as one shot out is
                 _v.ApplyEdits();
@@ -101,21 +152,21 @@ public partial class FrigateTest
             {
                 if (way.Contains("just inside"))
                 {
-                    foreach (int x in Step(first, "just inside the first door", stops)) yield return x;
+                    foreach (int x in Float(first, "just inside the first door", stops)) yield return x;
                     foreach (int x in _drive.Wait(180)) yield return x;
                     GD.Print($"    stopped there 3 s: {Air()}");
                 }
                 if (way.Contains("in the middle"))
                 {
-                    foreach (int x in Step(middle, "to the middle", stops)) yield return x;
+                    foreach (int x in Float(middle, "to the middle", stops)) yield return x;
                     int waited = 0;
                     for (; waited < 600 && BlockDoors.IsOpen(_v, inner); waited++) yield return 0;
                     foreach (int x in _drive.Wait(20)) yield return x;
                     GD.Print($"    in the middle, the door behind {(BlockDoors.IsOpen(_v, inner) ? "still open" : "shut")} after {waited / 60f:F1} s: {Air()}");
                 }
-                foreach (int x in Step(last, "to the outer door", stops)) yield return x;
+                foreach (int x in Float(last, "to the outer door", stops, way.StartsWith("straight") ? 4f : 1.6f)) yield return x;
                 for (int i = 0; i < 240 && !BlockDoors.IsOpen(_v, outer); i++) yield return 0;
-                foreach (int x in Step(sill, "onto its sill", stops)) yield return x;
+                foreach (int x in Float(outAt, "onto its sill", stops)) yield return x;
                 foreach (int x in _drive.Wait(30)) yield return x;
             }
             GD.Print($"  AIRLOCK, power off, {way}: after: {Air()}{(stops.Count > 0 ? $"; stopped {string.Join("; ", stops)}" : "")}");
