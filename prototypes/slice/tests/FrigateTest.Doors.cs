@@ -59,6 +59,7 @@ public partial class FrigateTest
         foreach (var (at, id) in doors)
         {
             if (Lane(at) is not (var from, _, var to)) { not.Add($"{id} {at}: no straight lane two metres high on both sides"); continue; }
+            _v.PowerOn = !new[] { from, to, new Int3((from.X + to.X) / 2, from.Y, (from.Z + to.Z) / 2) }.Any(c => s.TryGetBlock(c, out _, out Block b) && s.TypeOf(b).IsGravLift); // (inside a running lift a sleeper floats: its doors are walked with the power out)
             var stops = new List<string>();
             _game.Survivor.PlaceAboard(_v, Feet(from));
             foreach (int x in _drive.Wait(60)) yield return x;
@@ -67,6 +68,7 @@ public partial class FrigateTest
             GD.Print($"  DOOR {id} {at}: {from} to {to} and back: {(stops.Count == 0 ? "walked" : $"STOPPED {string.Join("; ", stops)}")}");
             if (stops.Count == 0) walked++; else not.Add($"{id} {at}: {stops[0]}");
         }
+        _v.PowerOn = true;
         GD.Print($"  DOORS {walked} of {doors.Count} walked both ways{(not.Count > 0 ? $"; not: {string.Join("; ", not)}" : "")}");
     }
 
