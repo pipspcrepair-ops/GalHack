@@ -944,3 +944,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (25 Dec), told that lockers on a placed ship open only to whoever placed it, and asked whether players claim them or the builder hands them out: "Eh, the simplest thing to do is make them available to everyone."
 - To Planning (25 Dec), told that placed lockers will open to everyone: "Lockers have a light on them, right? I suggest only having their light lit green when something is inside it, red when not."
 - To Planning (25 Dec): "We're almost out quota limit. I suggest pausing designer Activities to prioritise the director, especially it's 2.7 work"
+- To Planning (25 Dec), told the Director's second agent was stopping: "You can keep both of the directors agents going, if that's the case"
