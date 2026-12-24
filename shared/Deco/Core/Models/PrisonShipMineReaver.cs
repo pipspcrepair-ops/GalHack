@@ -209,6 +209,16 @@ public static partial class DecoModels
             b.Light(0, 0.25f, -0.3f, Lamp);
         };
 
+        // A blank plate for any of the paint gun's stencils: 0.4 m square, 3 cm thick, its rim folded forward round it.
+        r["sign-plate"] = b =>
+        {
+            b.Box(-0.2f, 0, 0.232f, 0.2f, 0.4f, 0.25f, Body);
+            b.Box(-0.2f, 0, 0.22f, 0.2f, 0.022f, 0.232f, Body);
+            b.Box(-0.2f, 0.378f, 0.22f, 0.2f, 0.4f, 0.232f, Body);
+            b.Box(-0.2f, 0.022f, 0.22f, -0.178f, 0.378f, 0.232f, Body);
+            b.Box(0.178f, 0.022f, 0.22f, 0.2f, 0.378f, 0.232f, Body);
+        };
+
         r["galley-unit"] = b =>
         {
             b.Box(-0.48f, 0, -0.2f, 0.48f, 0.88f, 0.24f, Body);
