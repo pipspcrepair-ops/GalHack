@@ -20,7 +20,10 @@
     "rollFactor": 1.5,
     "gatherTime": 0.25,
     "gatherMass": 20,
-    "_note": "Turn rate in °/s is total gyro torque / mass, whatever the ship's size: never below the floor, never over the top. Roll is rollFactor times faster. Its weight shows in how it gathers into a turn and out of it (owner, 23 Dec): gatherTime seconds from rest to its full rate up to gatherMass tonnes, and from there longer as the cube root of its mass (1.4 s at 3,800 t). Top and gather are first figures, for the owner to fly."
+    "gatherLoad": 1,
+    "gatherMost": 4,
+    "settleTime": 0.25,
+    "_note": "Turn rate in °/s is total gyro torque / the ship's own mass, whatever its size and whatever it carries: never below the floor, never over the top. Roll is rollFactor times faster. Its weight shows in how it gathers into a turn (owner, 23 Dec): gatherTime seconds from rest to its full rate up to gatherMass tonnes, and from there longer as the cube root of its own mass (1.4 s at 3,800 t); what it carries, cargo and parked craft, stretches that by gatherLoad times the share it adds to its weight (1: twice the weight, twice as long), never past gatherMost seconds. It comes out of a turn in settleTime seconds, longer by its own mass in the same way and never by its load: let go at its full rate it turns on by half the rate times that (64° at 3,800 t and 90 °/s; settleTime 0.175 makes it 45°, 0.117 makes it 30°). Top, gatherTime, gatherMass, gatherLoad, gatherMost and settleTime are first figures, for the owner to fly."
   },
 
   "assist": {
