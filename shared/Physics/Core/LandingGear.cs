@@ -59,6 +59,23 @@ public sealed class LandingGear
     /// <summary>The lowest foot's height above the surface under it with its leg fully out, m.</summary>
     public float FootAltitude { get; private set; } = float.PositiveInfinity;
 
+    /// <summary>
+    /// How much lower the craft must come for every foot that can to stand on its own ground, m: a leg already standing folds as it does,
+    /// so no lower than the first pad's own face on its ground, and a foot over ground lower than that hangs.
+    /// </summary>
+    public float Short
+    {
+        get
+        {
+            float room = float.PositiveInfinity, most = 0f;
+            for (int i = 0; i < _legs.Length; i++)
+                if (FootFound[i]) room = MathF.Min(room, _drop[i]);
+            for (int i = 0; i < _legs.Length; i++)
+                if (FootFound[i] && _drop[i] - _legs[i].Length is var gap && gap <= room) most = MathF.Max(most, gap);
+            return most;
+        }
+    }
+
     /// <summary>The surface under each foot at the last probe (valid where <see cref="FootFound"/>).</summary>
     public Vector3[] FootGround { get; }
     public bool[] FootFound { get; }

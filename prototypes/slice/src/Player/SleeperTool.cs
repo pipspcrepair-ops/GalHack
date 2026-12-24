@@ -546,8 +546,10 @@ public sealed class SleeperTool
         {
             // A door or a piece of dressing: worn at the blast's rate, giving up its bill's share as it goes.
             var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            foreach (var (id, n) in Places.Wear(dressed, BlastWear))
+            var worked = Places.Work(dressed, BlastWear, out bool turned);
+            foreach (var (id, n) in worked)
                 if (Zone.Data.Items.Has(id)) Earn(id, n * Bolt.ExtractShare, got);
+            if (turned) Said?.Invoke(PoiPlaces.Provoked, Tones.Caution);
             Sfx.Play(Sfx.Sound.Clank, _placePoint, 1.25f, -12f);
             Strike(_placePoint, Vector3.One * 0.35f, 4, attack: true);
         }

@@ -43,6 +43,9 @@ public partial class ToolBuildingTest : FocusScene
         foreach (int x in seat.AtWanted(family)) yield return x;
         if (seat.Place is not { } place) { Fail($"set-up: no {family} stands"); yield break; }
         place.Memory.Mood = Mood.Peaceful;
+        foreach (int x in Hand(seat, place, family)) yield return x;
+        if (Arg("part") == "hand") { game.QueueFree(); yield return 0; yield break; }
+        place.Memory.Mood = Mood.Peaceful;
         var used = new HashSet<Int3>();
         foreach (string tool in new[] { "mining-laser-t2", "drill-t1", "mining-laser-t3" })
         {
@@ -117,6 +120,81 @@ public partial class ToolBuildingTest : FocusScene
         foreach (int x in Hulls(seat)) yield return x;
         game.QueueFree();
         yield return 0;
+    }
+
+    /// <summary>
+    /// The Sleeper tool in a town at peace: one pulse on a wall, on a door and on a piece of dressing is taken as an attack, and that same pulse
+    /// wears what it met. Each is tried from a spot of open floor with a clear look at it, the town made peaceful again before each.
+    /// </summary>
+    IEnumerable<int> Hand(PlaceSeat seat, Place place, string family)
+    {
+        Game.Game game = seat.Game;
+        foreach (int x in ToolInHand(new Playthrough(game))) yield return x;
+        PlaceMemory m = place.Memory;
+        foreach (string what in new[] { "a wall", "a door", "a piece of dressing" })
+        {
+            bool Is(PoiPlaces.Hit h) => ReferenceEquals(h.Place, place) && (what == "a door" ? h.Door is { Lift: < 0 } : what == "a wall"
+                ? h.Door == null && h.Piece == null && place.SecretAt(h.Cell) == null && game.Zone.Places.Yield(place.Inst.Blocks.Get(h.Cell)) != null
+                : h.Piece is { Piece.Blast: null });
+            IEnumerable<Vector3> marks = what == "a door" ? place.Doors.Where(d => d.Lift < 0).Select(d => place.WorldOrigin + d.Centre)
+                : what == "a wall" ? place.Inst.Blocks.Cells().Where(c => place.Inst.Blocks.Get(c).Type == BlockType.Cube).Select(c => place.WorldOf(c))
+                : place.Pieces().Select(d => d.Node.GlobalPosition + Vector3.Up * 0.4f);
+            PoiPlaces.Hit? Met()
+            {
+                Vector3 eye = game.Survivor.WorldEye();
+                return game.Zone.Look(game.Survivor, game.Zone.Data.Rules.Tool.Reach, Mask.Work, out LookHit hit) && hit.Collider is { } solid
+                    && game.Zone.Places.Resolve(solid, hit.Point, hit.Normal, out PoiPlaces.Hit h, hit.Shape) ? h : null;
+            }
+            float Worn(PoiPlaces.Hit h) => h.Piece != null ? m.DecoDamage.GetValueOrDefault((h.Piece.Room.Module, h.Piece.Index)) : h.Door != null
+                ? m.DoorDamage.GetValueOrDefault(h.Door.Index) : m.BlockDamage.GetValueOrDefault(h.Cell);
+            PoiPlaces.Hit? before = null;
+            Vector3 at = default;
+            int tried = 0;
+            foreach (Vector3 mark in marks.OrderBy(_ => Rolled.Next()).Take(400))
+            {
+                if (before != null || tried >= 40) break;
+                foreach (int k in Enumerable.Range(0, 8))
+                {
+                    // Open floor 2 m off, headroom over it, and nothing of the town's in between.
+                    Vector3 off = Vector3.Forward.Rotated(Vector3.Up, k * MathF.Tau / 8f) * 2f, over = mark + off;
+                    if (!game.Zone.Look(over, Vector3.Down, 2.5f, Mask.Solid, out LookHit floor) || floor.Normal.Y < 0.9f) continue;
+                    if (game.Zone.Look(floor.Point + Vector3.Up * 0.2f, Vector3.Up, 2f, Mask.Solid, out _)) continue;
+                    if (game.Zone.Look(over, -off.Normalized(), 1.2f, Mask.Solid, out _)) continue;
+                    tried++;
+                    game.Survivor.PlaceOutside((floor.Point + Vector3.Up * 0.05f).ToNumerics());
+                    foreach (int x in seat.Drive.LookAt(mark, 20)) yield return x;
+                    if (Met() is not { } seen || !Is(seen)) continue;
+                    (before, at) = (seen, mark);
+                    break;
+                }
+            }
+            if (before is not { } target) throw new InvalidOperationException($"SET-UP MISS: {what} of the {family} with open floor before it ({tried} spots tried)");
+            m.Mood = Mood.Peaceful;
+            foreach (int x in seat.Drive.LookAt(at, 30)) yield return x; // (the tool's last pulse well over)
+            bool calm = m.Mood == Mood.Peaceful;
+            if (Met() is not { } now || !Is(now)) throw new InvalidOperationException($"SET-UP MISS: {what} still before the tool");
+            target = now;
+            float was = Worn(target);
+            string said = null;
+            void Hear(string message, Color _) => said ??= message;
+            game.Tool.Said += Hear;
+            float done = 0f;
+            int ticks = 0;
+            for (; ticks < 10 && done <= 0f && m.Mood == Mood.Peaceful; ticks++)
+            {
+                seat.Drive.Face(at);
+                seat.Drive.Controls.Primary = true;
+                yield return 0;
+                done = Worn(target) - was;
+            }
+            seat.Drive.Controls.Primary = false;
+            done = Worn(target) - was;
+            game.Tool.Said -= Hear;
+            yield return 0;
+            string name = target.Piece?.Piece.Name ?? what;
+            Check(calm && m.Mood == Mood.Hostile, $"the Sleeper tool on {what} of a town at peace is taken as an attack ({name} of a {family}: {(calm ? "at peace" : "not at peace")} before, now {m.Mood}, '{said}', {ticks} ticks)");
+            Check(done > 0f, $"and that same pulse wears {what} ({done:F2} hit points off {name})");
+        }
     }
 
     /// <summary>A wrecked vehicle before a T2 laser: a share at a time into the ship's hold, till it is stripped.</summary>

@@ -164,7 +164,16 @@ public partial class PoiPlaces : ILookTargets
     public (Bill Got, string Message) Work(Hit h, float damage)
     {
         PlaceMemory m = h.Place.Memory;
-        if (Provokes(h)) return (null, "TOWN · PROVOKED");
+        bool turned = Provokes(h);
+        var (got, message) = Worn(m, h, damage);
+        return (got, turned ? Provoked : message);
+    }
+
+    /// <summary>What the Sleeper tool's holder is told when a town at peace turns on them for what they work on.</summary>
+    public const string Provoked = "TOWN · PROVOKED";
+
+    (Bill Got, string Message) Worn(PlaceMemory m, Hit h, float damage)
+    {
         if (h.Place.SecretAt(h.Cell) is SecretRoom secret)
         {
             Hurt(h.Place, secret, float.PositiveInfinity); // (made to be found and opened)
@@ -189,7 +198,7 @@ public partial class PoiPlaces : ILookTargets
         return (Pay(m, yield.Select(kv => (kv.Key, kv.Value))), $"Salvaged: {b.Material.ToString().ToLowerInvariant()} {b.Type.ToString().ToLowerInvariant()}");
     }
 
-    /// <summary>Taking a tool to a town that is at peace: its people take it as an attack, and the pulse does nothing more.</summary>
+    /// <summary>Taking a tool to a town that is at peace: its people take it as an attack (true: this pulse turned them; it wears what it meets all the same).</summary>
     static bool Provokes(Hit h)
     {
         PlaceMemory m = h.Place.Memory;
@@ -216,8 +225,8 @@ public partial class PoiPlaces : ILookTargets
             Shot(h, damage); // (a faction's core is shot out)
             Whole(Work(h, damage).Got);
         }
-        else if (!Provokes(h))
-            foreach (var (id, n) in Wear(h, damage)) give(id, n * Zone.Data.Rules.Tool.Lightning.ExtractShare);
+        else
+            foreach (var (id, n) in Work(h, damage, out _)) give(id, n * Zone.Data.Rules.Tool.Lightning.ExtractShare);
         return true;
 
         void Whole(Bill got)
@@ -225,6 +234,16 @@ public partial class PoiPlaces : ILookTargets
             if (got == null) return;
             foreach (var (id, n) in got) give(id, n);
         }
+    }
+
+    /// <summary>
+    /// A tool's pulse on a place's door or piece of dressing, the Sleeper tool's or a structure's: <see cref="Wear"/>, and a town at peace takes
+    /// it as an attack, as it does a pulse on its walls (<paramref name="turned"/>: this one turned them).
+    /// </summary>
+    public IEnumerable<(string Id, double Amount)> Work(Hit h, float damage, out bool turned)
+    {
+        turned = Provokes(h);
+        return Wear(h, damage);
     }
 
     internal static float HpOf(DecoPiece piece) => piece.Hp > 0 ? piece.Hp : 120f;

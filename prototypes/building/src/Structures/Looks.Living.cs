@@ -471,6 +471,12 @@ public static partial class Looks
     });
 
     /// <summary>
+    /// Where a shower's water comes from and lands, sheet metres: the middle of its rose's face (across from the left, up, out from the back wall), how
+    /// far round it the water starts, and its tray's floor. The look is drawn from these, so its water comes from its head whatever the look.
+    /// </summary>
+    public const float ShowerRoseX = 1.0f, ShowerRoseY = 2.115f, ShowerRoseZ = 0.45f, ShowerRoseWide = 0.085f, ShowerTray = 0.06f;
+
+    /// <summary>
     /// A shower stall, 2 by 2: tray and its drain, tiled back and side walls, top rails and a corner post; glass in front and at the side, the
     /// front's half by the post a door leaf (stepped through, so drawn on the frame's face, not solid), its hinge line; mixer, pipe, arm and rose.
     /// </summary>
@@ -483,7 +489,7 @@ public static partial class Looks
             for (float v = 0.4f; v < 2.2f; v += 0.4f) s.Rect(face, 0, v - 0.004f, wide, v + 0.004f, GROUT);
             for (float u = 0.4f; u < wide - 0.05f; u += 0.4f) s.Rect(face, u - 0.004f, 0, u + 0.004f, 2.24f, GROUT);
         }
-        Painted(s, () => s.Box(0, 0, 0, 2, 0.06f, 2, CERAMIC));
+        Painted(s, () => s.Box(0, 0, 0, 2, ShowerTray, 2, CERAMIC));
         s.Recess(new Sheet.Hollow("+y", s.Disc("+y", 1.0f, 1.0f, 0.09f), 0.03f, CHROME, BOREHOLE)).Pad(0.91f, 0.99f, 1.09f, 1.01f, 0.018f, CHROME).Pad(0.99f, 1.01f, 1.01f, 1.08f, 0.018f, CHROME).Pad(0.99f, 0.92f, 1.01f, 0.99f, 0.018f, CHROME);
         Painted(s, () => s.Box(0, 0.06f, 0, 2, 2.3f, 0.04f, CERAMIC)); Tiles("+z", 2);
         Painted(s, () => s.Box(0, 0.06f, 0.04f, 0.04f, 2.3f, 1.995f, CERAMIC)); Tiles("+x", 1.955f);
@@ -498,12 +504,12 @@ public static partial class Looks
         s.Rect("+z", 0.95f, 0.04f, 0.97f, 2.16f, FRAME);
         s.Box(0.88f, 1.02f, 0.04f, 1.12f, 1.1f, 0.1f, CHROME);                                      // the mixer, a knob at each end
         Pipe(s, 1, 1.0f, 0.07f, 0.016f, 1.1f, 2.2f, CHROME); s.Box(0.98f, 2.2f, 0.04f, 1.02f, 2.24f, 0.5f, CHROME);
-        s.Frustum(1, 1.0f, 0.45f, 0.1f, 0.03f, 2.12f, 2.2f, CHROME, 12);
+        s.Frustum(1, ShowerRoseX, ShowerRoseZ, 0.1f, 0.03f, ShowerRoseY + 0.005f, 2.2f, CHROME, 12);
         Trim(s, () =>
         {
             foreach (var (x0, x1) in new[] { (0.83f, 0.88f), (1.12f, 1.17f) }) Pipe(s, 0, 1.06f, 0.07f, 0.025f, x0, x1, RUBBER, 8);
             foreach (float y in new[] { 1.45f, 1.85f }) s.Box(0.975f, y, 0.04f, 1.025f, y + 0.02f, 0.09f, CHROME); // the pipe's clips
-            Pipe(s, 1, 1.0f, 0.45f, 0.085f, 2.115f, 2.12f, RUBBER, 12);
+            Pipe(s, 1, ShowerRoseX, ShowerRoseZ, ShowerRoseWide, ShowerRoseY, ShowerRoseY + 0.005f, RUBBER, 12);
         });
     }
 

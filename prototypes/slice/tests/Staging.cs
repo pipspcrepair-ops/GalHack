@@ -103,6 +103,7 @@ public sealed partial class Staging
             "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
             "shipbar" => ShipBarView(),
+            "holdfire" => HoldFireView(),
             "shield" => ShieldView(),
             "bubbles" => BubblesView(),
             "decogallery" => DecoGalleryView(),
@@ -217,6 +218,7 @@ public sealed partial class Staging
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),
+            "lined" => LinedView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

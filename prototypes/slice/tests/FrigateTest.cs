@@ -51,7 +51,7 @@ public partial class FrigateTest : FocusScene
     {
         _drawn = JsonSerializer.Deserialize<Drawing>(File.ReadAllText(ProjectSettings.GlobalizePath("res://tests/FrigateTest.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         var cat = GameData.Shared.Catalogue;
-        string text = File.ReadAllText(GameData.Own("data/blueprints/frigate-wide.gbp"));
+        string text = File.ReadAllText(Arg("file") ?? GameData.Own("data/blueprints/frigate-wide.gbp")); // (--file=: a copy with a change to try, before it is drawn into the ship)
         Structure plan = Blueprint.Load(text, cat, out List<string> errors);
         if (!Check(plan != null && errors.Count == 0, $"the blueprint loads, no block refused{(errors.Count > 0 ? $": {errors.Count}, {string.Join("; ", errors.Take(6))}" : $" ({plan?.BlockCount} blocks)")}")) yield break;
         string saved = Blueprint.Save(plan), again = Blueprint.Save(Blueprint.Load(saved, cat, out _));

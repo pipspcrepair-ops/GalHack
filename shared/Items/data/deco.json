@@ -269,6 +269,7 @@
     { "id": "nav-table", "name": "Star chart table", "set": "ship", "roles": ["map", "table", "console"], "size": [3, 2, 3], "surface": 0.95, "fixed": true, "light": { "range": 2.5, "energy": 0.7 }, "anim": "pulse", "also": ["military"], "bill": { "circuit-board": 2, "glass": 2, "iron-plate": 2 } },
     { "id": "netted-cargo", "name": "Netted cargo", "set": "ship", "roles": ["crate"], "size": [3, 2, 2], "fixed": true, "also": ["spaceport", "industrial"], "bill": { "polymer": 1, "iron-plate": 2 } },
     { "id": "bulkhead-lamp", "name": "Bulkhead lamp", "set": "ship", "roles": ["lamp"], "size": [1, 1, 1], "mount": "wall", "mountY": 1.9, "fall": ["front"], "light": { "range": 3.5, "energy": 0.8 }, "also": ["industrial", "prison", "mine", "military"], "bill": { "glass": 1, "copper-wire": 1 } },
+    { "id": "sign-plate", "name": "Sign plate", "set": "ship", "roles": ["sign-plate"], "size": [1, 1, 1], "mount": "wall", "mountY": 0.3, "bill": { "iron-plate": 1 } },
     { "id": "galley-unit", "name": "Galley unit", "set": "ship", "roles": ["counter", "machine"], "size": [2, 3, 1], "surface": 0.9, "fixed": true, "light": { "range": 1, "energy": 0.3 }, "also": ["canteen", "aviation"], "bill": { "iron-plate": 2, "polymer": 1, "winding": 1 } },
     { "id": "suit-rack", "name": "Suit rack", "set": "ship", "roles": ["rack", "suit"], "size": [2, 4, 1], "fall": ["front", "side"], "also": ["military", "mine"], "bill": { "iron-bar": 2, "polymer": 2 } },
 

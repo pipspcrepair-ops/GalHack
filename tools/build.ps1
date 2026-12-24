@@ -34,6 +34,7 @@ function Build-Project([Parameter(Mandatory)][string]$Csproj, [switch]$Quiet) {
     if ($LASTEXITCODE) { return }
     $new = $dates.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
     $dll = Get-ChildItem (Join-Path $temp "bin\Debug") -Filter "$([IO.Path]::GetFileNameWithoutExtension($Csproj)).dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $null = [IO.Directory]::CreateDirectory($temp) # (a project that isn't Godot's builds elsewhere: a fresh tree has no such folder)
     [IO.File]::WriteAllLines($kept, [string[]]@($dates.GetEnumerator() | ForEach-Object { "$($_.Value)`t$($_.Key)" }))
     if ($dll) { Write-Host "build: $($dll.Name) of $($dll.LastWriteTime.ToString('d MMM HH:mm:ss')); the tree's newest source is $($new.Key), $(([datetime]::new($new.Value, 'Utc')).ToLocalTime().ToString('d MMM HH:mm:ss'))" }
 }

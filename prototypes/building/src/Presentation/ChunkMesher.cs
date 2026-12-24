@@ -340,6 +340,7 @@ public static partial class ChunkMesher
         Int3 origin = Structure.ChunkOrigin(chunk);
         float size = s.Grid.CellSize;
         Border(s, origin, own);
+        _corners = default; // (damage uncovers a wall and leaves the structure's version as it was)
         GreedyCubes(s, origin, size, data);
         Parts(s, origin, size, data);
         Windows(s, origin, size, data);
@@ -433,7 +434,7 @@ public static partial class ChunkMesher
             Vector3 normal = MeshBuffers.ToGodot(d.Normal());
             for (int k = 0; k < S; k++)
             {
-                bool anyFace = false;
+                bool anyFace = false, lined = false;
                 for (int j = 0; j < S; j++)
                 {
                     int row = base0 + k * sa + j * sv;
@@ -451,12 +452,23 @@ public static partial class ChunkMesher
                                 continue;
                             }
                             key = 1 + b.Type + ((long)b.Paint[d] << 16) + ((long)_damage[c] << 32);
+                            if (s.AnyLined)
+                            {
+                                Int3 at = origin + Int3.Zero.With(a, k).With(u, i).With(v, j);
+                                if (s.LiningAt(at, d) is { Kind: not LiningKind.None } l)
+                                {
+                                    if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
+                                    Line(s, at, d, u, v, i + j * S, key, l);
+                                    key = JointKey; // (behind the sheets, dark: it shows in their joints)
+                                }
+                            }
                             anyFace = true;
                         }
                         _mask[i + j * S] = key;
                     }
                 }
                 if (!anyFace) continue;
+                if (lined) Sheets(s, data, origin, d, a, u, v, k, size);
 
                 for (int j = 0; j < S; j++)
                     for (int i = 0; i < S;)
@@ -483,7 +495,9 @@ public static partial class ChunkMesher
                         quad[1] = Corner(a, u, v, plane, u1, v0) * size;
                         quad[2] = Corner(a, u, v, plane, u1, v1) * size;
                         quad[3] = Corner(a, u, v, plane, u0, v1) * size;
-                        data.Opaque.AddPolygon(quad, normal, d, size, Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
+                        data.Opaque.AddPolygon(quad, normal, d, size, key == JointKey
+                            ? new FaceLook(Rgb(JointColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, 0, false, 0, 0, true, default, false))
+                            : Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
                         i += w;
                     }
             }
@@ -976,6 +990,7 @@ public static partial class ChunkMesher
         int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
             | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
         if (finish?.Unpowered is uint without) return new FaceLook(Rgb(colour), without, flags | (BlockMaterials.TwoStateLamp << LightSettings.AnimShift));
+        if (finish?.Holding is uint held) return new FaceLook(Rgb(colour), held, flags | (BlockMaterials.HoldLamp << LightSettings.AnimShift));
         if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
             return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
         // Each device keeps its own time, so neighbouring devices don't blink in step: by its cell, where one stands (BlockMaterials.KeepsOwnTime).

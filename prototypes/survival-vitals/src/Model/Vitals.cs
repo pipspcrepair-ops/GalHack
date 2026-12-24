@@ -254,6 +254,9 @@ public sealed class Vitals : Breather
         return Health - before;
     }
 
+    /// <summary>Washes the body's radiation off, all of it at once; where it is still radiated it climbs again from nothing.</summary>
+    public void Cleanse() => Radiation = 0;
+
     /// <summary>Clears every exposure the body carries: what healing does besides health.</summary>
     public void Normalise()
     {

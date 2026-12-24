@@ -24,7 +24,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class BuildOnSlopeTest : FocusScene
 {
-    protected override double WatchdogMinutes => 10;
+    protected override double WatchdogMinutes => 20; // (six worlds of eight pads, on a busy machine)
 
     /// <summary>How steep the ground is under a pad, degrees, how far from an even slope any of it lies, m, and how far from the start one is looked for, m.</summary>
     const float Least = 6f, Most = 14f, Even = 0.35f, Within = 320f;
@@ -35,6 +35,10 @@ public partial class BuildOnSlopeTest : FocusScene
         + "block -3 -1 0 gear-standard\nblock 3 -1 0 gear-standard\nblock 0 -1 -3 gear-standard\nblock 0 -1 3 gear-standard\n";
 
     Game.Game _game;
+
+    /// <summary>Plants stood round every pad a craft could have had: the world lacks a clear one.</summary>
+    bool _wooded;
+
     SurfaceZone Zone => _game.Zone;
 
     protected override IEnumerable<int> Scenario()
@@ -49,23 +53,27 @@ public partial class BuildOnSlopeTest : FocusScene
             Quiet(_game);
             Harness.Spare(_game, "BuildOnSlopeTest's subject is the craft and the ground, never the builder's body");
             List<(Vector3 Pad, Vector3 Along, float Steep)> pads = Slopes();
-            if (pads.Count >= 2)
+            _wooded = pads.Count < 2;
+            if (!_wooded)
             {
-                wanted.Have();
                 foreach (int x in Play.MakeTool()) yield return x;
                 _game.Progress.AllOpen = true;
                 Structure cross = Blueprint.Load(Cross, Zone.Data.Catalogue, out var errors);
                 if (cross == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: the cross doesn't load: {string.Join("; ", errors)}");
                 foreach (int x in Grow(_game.StarterPlan, pads, lastOn: 0)) yield return x;
-                foreach (int x in Grow(cross, pads, lastOn: 4)) yield return x;
+                if (!_wooded) foreach (int x in Grow(cross, pads, lastOn: 4)) yield return x;
             }
-            else wanted.Lacked($"{world}");
+            if (_wooded) wanted.Lacked($"{world}");
+            else wanted.Have();
             _game.QueueFree();
             yield return 0;
         }
     }
 
-    /// <summary>A blueprint projected on the next pad that takes it and built whole. <paramref name="lastOn"/>: how many legs go on after all the rest (0: not asked).</summary>
+    /// <summary>
+    /// A blueprint projected on the next pad that takes it and built whole; <see cref="_wooded"/> when plants stand round them all (their solids are there only near
+    /// somebody, so each is looked at from beside it). A pad the tool itself turns down is a miss. <paramref name="lastOn"/>: how many legs go on after all the rest (0: not asked).
+    /// </summary>
     IEnumerable<int> Grow(Structure plan, List<(Vector3 Pad, Vector3 Along, float Steep)> pads, int lastOn)
     {
         foreach (var (item, n) in _game.Builder.TotalCost(plan)) _game.Pack.Add(item, n);
@@ -74,6 +82,7 @@ public partial class BuildOnSlopeTest : FocusScene
         _game.Builder.Started += Down;
         Vessel craft = null;
         float steep = 0f;
+        bool refused = false;
         while (craft == null && pads.Count > 0)
         {
             var (pad, along, slope) = pads[0];
@@ -89,8 +98,14 @@ public partial class BuildOnSlopeTest : FocusScene
             foreach (int x in Play.Drive.Click()) yield return x;
             craft = _game.Builder.Underway;
             if (craft == null) GD.Print($"  (nothing set down at {pad}: {_game.Builder.Verdict})");
+            refused |= craft == null;
         }
         _game.Builder.Started -= Down;
+        if (craft == null && !refused)
+        {
+            _wooded = true;
+            yield break;
+        }
         if (craft == null) throw new InvalidOperationException($"SET-UP MISS: no pad on a slope took the {plan.Name}");
         // Set down, it builds from anywhere: you stand well clear of all of it.
         Vector3 away = (_game.Survivor.WorldFeet - craft.Body.Position.ToGodot()) with { Y = 0f };

@@ -198,6 +198,9 @@ public static partial class Looks
         CapacitorSides(s, 'C');
     }
 
+    /// <summary>The stripe along each side of a turret's head: amber while it holds its fire for a block of our own.</summary>
+    static readonly PartFinish ReadyLamp = new() { Color = CYN, Holding = AMB, Texture = FaceTexture.Smooth };
+
     // ==================================================================== LIFE (green)
     /// <summary>Life Support's display, over its working front.</summary>
     static void AirDisplay(Sheet s) => s.Display(0.7f, 2.56f, 1.85f, 2.76f).Gauge(Reading.Air, 0.75f, 2.61f, 1.8f, 2.71f, GRN);

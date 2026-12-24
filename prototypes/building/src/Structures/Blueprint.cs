@@ -19,6 +19,7 @@ public sealed class BlueprintBlock
     public LightSettings? Light;
     /// <summary>A shield generator's bubble shape (shield=sphere|oval-x|oval-y|oval-z), null when left out (a sphere).</summary>
     public ShieldShape? Shield;
+    public Linings Lined;
     /// <summary>A core's claim (claim=), none when left out.</summary>
     public Claim Claim;
     /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
@@ -348,6 +349,11 @@ public static class Blueprint
                 if (ShieldShapes.TryParse(v, out ShieldShape sh)) proto.Shield = sh;
                 else error($"bad shield '{v}' (use sphere, oval-x, oval-y or oval-z)");
             }
+            else if (key == "lined")
+            {
+                if (Linings.TryParse(v, out Linings lined)) proto.Lined = lined;
+                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02)");
+            }
             else if (key == "paint")
             {
                 string[] names = v.Split(',');
@@ -372,7 +378,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Shield = proto.Shield, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Shield = proto.Shield, Lined = proto.Lined, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
@@ -522,7 +528,7 @@ public static class Blueprint
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
-            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield));
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield, b.Lined));
         }
         foreach (var (deco, paint, _) in data.Decos)
         {
@@ -710,6 +716,7 @@ public static class Blueprint
             sb.Append(" held=").Append(string.Join(",", held));
         if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
         if (record.Shield is ShieldShape shape) sb.Append(" shield=").Append(ShieldShapes.Text(shape));
+        if (!record.Lined.None) sb.Append(" lined=").Append(record.Lined.Text());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }

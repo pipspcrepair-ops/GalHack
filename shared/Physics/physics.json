@@ -76,14 +76,17 @@
     // (m/s), and goes in again past them plus hysteresis; there is no button. A craft attached by
     // its gear or resting on its hull, slower than landSpeed, with nobody touching the controls for
     // idleBeforeLanding (s), settles over settleTime (s) and stops simulating. Each telescoping leg
-    // reaches its own ground, so it lands as it is on uneven or dug ground.
+    // reaches its own ground, so it lands as it is on uneven or dug ground. A landed craft knocked
+    // awake is held by its feet: they carry whatever presses it down, and grip along the ground by
+    // grip x the load on them (rubber on rock is about 0.8).
     "deployAltitude": 15,
     "deploySpeed": 20,
     "hysteresis": 5,
     "extendTime": 0.8,
     "landSpeed": 3,
     "idleBeforeLanding": 0.3,
-    "settleTime": 0.5
+    "settleTime": 0.5,
+    "grip": 0.8
   },
 
   "riding": {

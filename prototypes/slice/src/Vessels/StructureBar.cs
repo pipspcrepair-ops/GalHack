@@ -201,6 +201,9 @@ public sealed class StructureBar
     /// <summary>A kind whose blocks have switches of their own (spotlights, turrets): its state is their Off flags.</summary>
     bool Switched(BarKind k) => _v.Structure.Catalogue.Types.Any(t => t != null && t.Switches && Brings(k, t));
 
+    /// <summary>Does a turret of a slot's hold its fire for a block of ours (<see cref="Turrets.Holding"/>)?</summary>
+    public bool Holding(BarSlot f) => _v.Turrets.AllHolding.Any(at => _v.Structure.TryGet(at, out Block b) && _v.Structure.TypeOf(b) is var t && (f.Type == t || f.Type == null && Brings(f.Kind, t)));
+
     /// <summary>A slot worked (counted over every page): a toggle switches, a gun is picked or let go, a working part steps through its modes and back to let go, a scanner scans.</summary>
     public void Press(Game.Game game, int slot)
     {
