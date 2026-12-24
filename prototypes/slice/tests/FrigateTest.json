@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3734.3, "craft": 45, "full": 4090.6, "liftEmpty": 2.879, "liftFull": 2.628, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3734.5, "craft": 45, "full": 4090.8, "liftEmpty": 2.879, "liftFull": 2.628, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -21,7 +21,7 @@
     {"name": "Vehicle workshop", "deck": 1, "box": [-27, -22, 2, 6, -22, -15]},
     {"name": "Port hold", "deck": 1, "box": [-27, -22, 2, 5, -14, -6]},
     {"name": "Airlock", "deck": 1, "box": [21, 26, 2, 4, -5, -4]},
-    {"name": "Suit room", "deck": 1, "box": [21, 26, 2, 5, -22, -7]},
+    {"name": "Utility", "deck": 1, "box": [21, 26, 2, 5, -22, -7]},
     {"name": "Bay gallery", "deck": 2, "box": [-20, 19, 7, 9, -7, -5]},
     {"name": "Medbay", "deck": 2, "box": [-18, -13, 7, 9, -3, 0]},
     {"name": "Core room", "deck": 2, "box": [-11, -6, 7, 9, -3, 0]},
@@ -52,8 +52,8 @@
     {"name": "Cabin 3", "stand": [23, 7, -15], "look": [26.5, 7.3, -15.9]},
     {"name": "Cabin 4", "stand": [23, 7, -21], "look": [26.5, 7.3, -21.9]},
     {"name": "Observation lounge", "stand": [-21, 7, -6], "look": [-27.5, 7.9, -8.5]},
-    {"name": "Open bay", "stand": [3, 2, -10], "look": [-5.5, 4.5, -33.5]},
-    {"name": "Open bay", "stand": [2, 2, -31], "look": [-6.5, 4.0, -8.5]},
+    {"name": "Open bay", "stand": [-4, 2, -33], "look": [11.5, 5.1, -10.5]},
+    {"name": "Open bay", "stand": [8, 2, -33], "look": [15.9, 4.7, -17.5]},
     {"name": "Air plant", "stand": [-9, 2, -5], "look": [-17.5, 2.9, -4.5]},
     {"name": "Airlock", "stand": [21, 2, -5], "look": [25.5, 2.8, -4.5]},
     {"name": "Boarding hall", "stand": [19, 2, -5], "look": [14.4, 2.2, -4.1]},
@@ -63,7 +63,7 @@
     {"name": "Drive room", "stand": [9, 2, 1], "look": [4.5, 3.5, 7.5]},
     {"name": "Galley", "stand": [1, 7, -2], "look": [-4.5, 7.7, -2.0]},
     {"name": "Medbay", "stand": [-17, 7, -4], "look": [-15.5, 7.5, -0.5]},
-    {"name": "Suit room", "stand": [22, 2, -6], "look": [23.0, 2.9, -14.5]},
+    {"name": "Utility", "stand": [22, 2, -6], "look": [23.0, 2.9, -14.5]},
     {"name": "Reactor room", "stand": [-4, 2, 1], "look": [-9.5, 3.5, 7.5]},
     {"name": "Vehicle workshop", "stand": [-21, 2, -19], "look": [-26.5, 3.1, -14.5]},
     {"name": "Port hold", "stand": [-23, 2, -15], "look": [-25.5, 2.9, -6.5]}
