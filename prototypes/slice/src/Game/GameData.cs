@@ -92,6 +92,7 @@ public sealed class GameData
             Arms = LoadArms(items),
             Mounts = LoadMounts(items, catalogue),
         };
+        data.Deposits.CheckHardness(items, Enum.GetNames<Planets.Gen.DepositKind>());
         foreach (ReplicatorTier t in data.Food.Replicators)
             if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
                 throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");

@@ -97,9 +97,21 @@ public sealed class DepositRules
         foreach (JsonProperty ore in root.GetProperty("ores").EnumerateObject())
             r._ores[ore.Name] = ore.Value.EnumerateObject().Select(s => (ParseShape(s.Name), s.Value.GetDouble())).ToList();
         foreach (JsonProperty ore in root.GetProperty("hardness").EnumerateObject())
-            r._hardness[ore.Name] = r._ores.ContainsKey(ore.Name) && ore.Value.GetDouble() is > 0 and double h ? h : throw new InvalidDataException($"deposits.json: the hardness of {ore.Name} is no ore's, or not above zero");
+            r._hardness[ore.Name] = ore.Value.GetDouble() is > 0 and double h ? h : throw new InvalidDataException($"deposits.json: the hardness of {ore.Name} is not above zero");
         foreach (string ore in r._ores.Keys) r.Hardness(ore); // (each has one)
         return r;
+    }
+
+    /// <summary>
+    /// Holds the figures against the items: every kind of deposit a world can have gives an item with a hardness (a signature's too, such as
+    /// resin, which gives biomass and is no ore), and every hardness is an item's.
+    /// </summary>
+    public void CheckHardness(ItemCatalogue items, IEnumerable<string> depositKinds)
+    {
+        foreach (string kind in depositKinds)
+            Hardness(OreForKind(items, kind) ?? throw new InvalidDataException($"items.json: nothing comes from a {kind} deposit"));
+        foreach (string id in _hardness.Keys)
+            if (!items.Has(id)) throw new InvalidDataException($"deposits.json: a hardness for {id}, which is no item");
     }
 
     static DepositShape ParseShape(string s) => s switch

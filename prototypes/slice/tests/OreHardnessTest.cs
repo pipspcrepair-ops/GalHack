@@ -31,7 +31,7 @@ public partial class OreHardnessTest : FocusScene
     /// <summary>What a kind of ground or ore should take (what main has for every ore: 3).</summary>
     static readonly Dictionary<string, float> Due = new()
     {
-        ["soil"] = 1, ["rock"] = 2, ["deep rock"] = 3, ["ice"] = 2, ["carbon-ore"] = 3, ["burnstone"] = 3, ["copper-ore"] = 3, ["gold-ore"] = 3, ["iron-ore"] = 4,
+        ["soil"] = 1, ["rock"] = 2, ["deep rock"] = 3, ["ice"] = 2, ["biomass"] = 2, ["carbon-ore"] = 3, ["burnstone"] = 3, ["copper-ore"] = 3, ["gold-ore"] = 3, ["iron-ore"] = 4,
         ["magnesium-ore"] = 4, ["cobalt-ore"] = 5, ["neodymium-ore"] = 5, ["silicon-ore"] = 5, ["pentaxite"] = 5, ["starsilver-ore"] = 6, ["emberite-ore"] = 6,
         ["gravium-ore"] = 6, ["fold-crystal-raw"] = 8, ["voidglass-shard"] = 8, ["stormcore-nodule"] = 8, ["rimefire-crystal"] = 8,
     };
@@ -53,6 +53,9 @@ public partial class OreHardnessTest : FocusScene
         var cells = Find();
         GD.Print($"  (this world's: {string.Join(", ", cells.Select(c => $"{c.Kind} {Deep(c.Cell):F0} m down"))})");
         if (cells.Count(c => c.Ore) < 3) throw new InvalidOperationException("SET-UP MISS: fewer than three kinds of ore on this world");
+        DepositKind known = Archetypes.For(_game.Zone.Planet.Map.Spec).Signature;
+        string own = _game.Tool.OreOf(known)?.Id;
+        if (cells.All(c => c.Kind != own)) throw new InvalidOperationException($"SET-UP MISS: no {known} deposit on this world a tool reaches, and it is the one it is known for");
         float pulse = _game.Zone.Data.Rules.Tool.DigInterval, rate = _game.Zone.Data.Rules.Tool.GatherRate;
 
         // ---- The Sleeper tool, standing over it ----------------------------------------------------------------------------------
@@ -89,6 +92,7 @@ public partial class OreHardnessTest : FocusScene
             foreach (int x in Play.Drive.Wait(20)) yield return x;
         }
         Judge("the Sleeper tool", hand, rate, pulse);
+        Check(hand.Any(h => h.Kind == own && h.Took < 6f), $"the deposit this world is known for digs like any other: {known}, which gives {own}");
 
         // ---- A ship's drill, its bit at the foot of a cutting ---------------------------------------------------------------------
         var drill = new List<(string Kind, float Took)>();
@@ -232,7 +236,7 @@ public partial class OreHardnessTest : FocusScene
                 }
             }
         float world = (float)Math.Max(_game.Zone.Planet.Width, _game.Zone.Planet.Height);
-        foreach (DepositKind kind in DepositFinder())
+        foreach (DepositKind kind in DepositField.Holds(_game.Zone.Planet.Map.Spec).Distinct())
         {
             if (_game.Tool.OreOf(kind) is not ItemDef ore || found.Any(f => f.Item1 == ore.Id)) continue;
             foreach (Vector3 at in Play.Deposits(kind, world).Take(8))
@@ -240,8 +244,6 @@ public partial class OreHardnessTest : FocusScene
         }
         return found;
     }
-
-    static IEnumerable<DepositKind> DepositFinder() => Slice.Surface.DepositFinder.Kinds;
 
     bool Ordinary(TInt3 c) => Deep(c) < 14f && _game.Zone.Planet.Terrain.Check(c, EditKind.Tool) == Verdict.Removable
         && (_game.Zone.Water == null || !_game.Zone.Water.LiquidAt(c.X + 0.5f, c.Z + 0.5f, out float top) || top < c.Y - 2f);
