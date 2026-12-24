@@ -17,7 +17,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - What stands in front of a view, a seat, a door or the way through?
 - Does each seat face something, with room to sit and to walk behind? Is the table on the middle of the room's own shape?
 - With the furniture taken out, is it a plain box?
-- Is anything there only to fill space?
+- Is anything there only to fill space? (A hangar is meant to be empty: owner, 24 Dec. Ask instead whether its floor is clear for the craft it takes.)
 - Does a slope, line, beam or frame stop? Does it stop for a reason one can see, or does it end in mid-air?
 - Do neighbouring faces that should carry the same lines or panels carry them?
 - Does any wall look like bricks? Is there a column in the middle of a view?
