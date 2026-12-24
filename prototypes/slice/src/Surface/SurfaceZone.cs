@@ -1072,7 +1072,8 @@ public partial class SurfaceZone : Node3D
                     v.Binding.Teleport();
                     continue;
                 }
-                b.Position += System.Numerics.Vector3.UnitY * dy;
+                if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
+                else b.Position += System.Numerics.Vector3.UnitY * dy; // as it lies
                 Held.Add(b);
                 v.Binding.Teleport();
             }

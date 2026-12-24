@@ -103,6 +103,7 @@ public sealed partial class Staging
             "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
             "shipbar" => ShipBarView(),
+            "holdfire" => HoldFireView(),
             "shield" => ShieldView(),
             "bubbles" => BubblesView(),
             "decogallery" => DecoGalleryView(),
