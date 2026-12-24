@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Claims;
+using GalHack.Structures;
+using Godot;
+using GalHack.Physics.Engine;
+using WeatherKind = Weather.Model.WeatherKind;
+using Slice.Vessels;
+using Block = GalHack.Structures.Block;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>--view=furniture: the ship's furniture beside today's (T7.40), in a lined room in a living room's colours, from a sleeper's eye height.</summary>
+public sealed partial class Staging
+{
+    IEnumerable<int> FurnitureView()
+    {
+        string dir = _args.GetValueOrDefault("dir", "furniture");
+        System.IO.Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1920, 1080));
+        Harness.TimeOfDay(_game.Zone, 0f);
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        _game.Zone.Weather.Bridge.Calm = true;
+        _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        Vector3 ground = Play.FlatSpot(_game.Start, 70f, span: 24f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(ground.X, ground.Z + 30f) + Vector3.Up * 0.2f).ToNumerics());
+        _game.Visor.Visible = false;
+        float fov = _game.Camera.Fov;
+
+        void Set(Structure s, string type, Int3 at, Dir front, string style)
+        {
+            BlockType t = cat.Type(type);
+            int rot = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.NegZ) == front && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY);
+            Block b = Building.Make(s, t, rot: rot, style: Math.Max(0, Array.FindIndex(t.Styles, l => l.StyleId == style)));
+            s.Set(at - Footprint.Box(t, rot).min, b);
+        }
+        // A room x 0..w-1, z 0..4, y 1..3: bone over a brown band, a wood-dark floor; its near side open to the camera, which stands in the room's own depth.
+        Structure Room(int w, IEnumerable<(string Type, int X, int Z, Dir Front, string Style)> things)
+        {
+            var s = new Structure(cat) { Name = "Room", Mode = CoreMode.Base };
+            Paint wall = Paint.Solid(0xd8cfb6), band = Paint.Solid(0x64493a), floor = Paint.Solid(0x7a5040), frame = Paint.Solid(0x5b6068), shell = Paint.Solid(0xc9c2b0);
+            for (int x = -1; x <= w; x++) for (int y = 0; y <= 4; y++) for (int z = -1; z <= 8; z++)
+            {
+                if (x >= 0 && x < w && y is >= 1 and <= 3 && z is >= 0 and < 8) continue;
+                var at = new Int3(x, y, z);
+                s.Set(at, Building.Make(s, cat.Type("iron-plated")));
+                foreach (Dir d in Dirs.All) Building.PaintFace(s, at, d, y == 0 ? floor : y == 1 ? band : wall);
+                foreach (Dir d in Dirs.All)
+                {
+                    Int3 q = at + d.Vec();
+                    if (q.X >= 0 && q.X < w && q.Y is >= 1 and <= 3 && q.Z is >= 0 and < 8) s.SetLining(at, d, new Lining(LiningKind.Smooth, d.Axis() == 0 ? 1 : 0, d.Axis() == 1 ? 1 : 2));
+                }
+            }
+            BlockType lamp = cat.Type("light");
+            for (int x = 1; x < w; x += 2) foreach (int z in new[] { 1, 4 }) Lamp(new Int3(x, 4, z));
+            void Lamp(Int3 at)
+            {
+                int rot = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.PosZ) == Dir.PosY && Orientations.ToWorld(o, Dir.PosY) == Dir.PosZ);
+                s.Set(at, Building.Make(s, lamp, rot: rot, style: Array.FindIndex(lamp.Styles, l => l.Look == "lamp-set-in")));
+            }
+            s.SetCore(new Int3(w / 2, 5, 1), Building.Make(s, cat.CoreType), Claim.Sleepers);
+            Set(s, "generator-t1", new Int3(0, 5, 0), Dir.NegZ, "a");
+            Set(s, "capacitor-t1", new Int3(w - 1, 5, 1), Dir.NegZ, "a");
+            foreach (var (type, x, z, front, style) in things)
+            {
+                Set(s, type, new Int3(x, 1, z), front, style);
+            }
+            s.DirtyChunks.Clear();
+            return s;
+        }
+        var rows = new List<(string Name, int Wide, (string, int, int, Dir, string)[] Things, Vector3 Eye, Vector3 To, float Fov)>();
+        foreach (string k in new[] { "a", "b", "c" })
+        {
+            rows.Add(($"table-{k}", 7, new (string, int, int, Dir, string)[] { ("table-3x1x1", 2, 3, Dir.PosZ, k), ("seat", 2, 4, Dir.NegZ, k), ("seat", 4, 4, Dir.NegZ, k), ("seat", 2, 2, Dir.PosZ, k), ("seat", 4, 2, Dir.PosZ, k) }, new(5.3f, 1.1f, 6.1f), new(3f, -0.15f, 3f), 44f));
+            rows.Add(($"berth-{k}", 7, new (string, int, int, Dir, string)[] { ("bed", 1, 0, Dir.PosZ, k), ("desk-1x1x1", 3, 0, Dir.PosZ, k), ("seat", 3, 1, Dir.NegZ, k), ("shelf", 5, 0, Dir.PosZ, k) }, new(3.9f, 1.1f, 4.4f), new(3.1f, 0.1f, 0.6f), 58f));
+        }
+        rows.Add(("walls", 7, new (string, int, int, Dir, string)[] { ("shelf", 0, 0, Dir.PosZ, "a"), ("shelf", 2, 0, Dir.PosZ, "b"), ("shelf", 4, 0, Dir.PosZ, "c"), ("shelf", 6, 0, Dir.PosZ, "d") }, new(3f, 1.1f, 4.6f), new(3f, 0.45f, 0f), 50f));
+        rows.Add(("chairs", 7, new (string, int, int, Dir, string)[] { ("seat", 1, 2, Dir.PosZ, "a"), ("seat", 3, 2, Dir.PosZ, "b"), ("seat", 5, 2, Dir.PosZ, "c") }, new(4.0f, 1.1f, 4.6f), new(3f, -0.1f, 2f), 52f));
+        string only = _args.GetValueOrDefault("only", "");
+        int n = 0;
+        foreach (var (name, wide, things, eye, to, wideness) in rows)
+        {
+            if (only != "" && !only.Split('+').Contains(name)) continue;
+            Vessel v = Vessel.SpawnBase(_game.Zone, Room(wide, things), (ground + Vector3.Up * (45f + 12f * n++)).ToNumerics(), 0f);
+            v.Storage.Add("biofuel", 100);
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            foreach (int x in _drive.UntilSettled(60)) yield return x;
+            for (int i = 0; i < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+            Vector3 At(Vector3 p) => v.ToWorld((p + new Vector3(0f, 1f, 0f)).ToNumerics() * v.Structure.Grid.CellSize);
+            _game.Camera.Fov = wideness;
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((At(to) - At(eye)).Normalized(), Vector3.Up), At(eye));
+            foreach (int x in _drive.Wait(90)) yield return x;
+            _game.Camera.Fov = wideness;
+            foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
+            _game.Zone.Remove(v);
+        }
+        _game.Camera.Fov = fov;
+        _game.FixedCamera = null;
+    }
+}
