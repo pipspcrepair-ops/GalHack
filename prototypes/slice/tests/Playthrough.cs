@@ -1372,8 +1372,26 @@ public sealed class Playthrough
             _ruinSaid = true;
             return true;
         }
+        // Where the ground isn't solid yet, nobody being near, nor is what the roads and the ground lay on it: the world's plan says where it will stand.
+        if (!Game.Zone.Streamer.CollidesAt(ground) && WorksPlanned(Game.Zone, ground, span))
+        {
+            if (!_ruinSaid) GD.Print($"  (no pad near {ground}: the world's plan has a ruin, a wreck site or a road's works there)");
+            _ruinSaid = true;
+            return true;
+        }
         PoiPlaces places = Game.Zone.Places;
         return Game.Zone.Planet.Pois.Any(s => places.PlaceOf(s) is not { Ready: true } && places.DistanceTo(s, ground) <= span);
+    }
+
+    /// <summary>
+    /// Whether the world's plan has a ruin, a wreck site, a pole or any of a road's works within a reach of a point, built yet or not: its middle that
+    /// near, and as much again as its own half may be (the room a hull setting down in the game's sky traffic leaves it: SkyTraffic).
+    /// </summary>
+    public static bool WorksPlanned(Slice.Surface.SurfaceZone zone, Vector3 ground, float reach)
+    {
+        const float Works = 14f;
+        Vector3 c = zone.Planet.Canonical(ground);
+        return zone.Infra?.PieceNear(c.X, c.Z, reach + Works) == true;
     }
 
     /// <summary>A body of a place, a ruin or a road's works (whatever it is named: its own node holds it) in an upright round about this middle, or null.</summary>
