@@ -10870,6 +10870,7 @@ deco sign-plate 4 3 -12 on=-x paint=d8d3c6-lift-black
 deco sign-plate -22 3 -11 on=-x paint=d8d3c6-hangar-black
 deco sign-plate -11 3 -9 on=-z paint=d8d3c6-storage-black
 deco sign-plate 6 3 -9 on=+x paint=d8d3c6-hangar-black
+deco sign-plate 8 3 -9 on=-x paint=d8d3c6-count_1-black
 deco sign-plate 17 3 -9 on=-z paint=d8d3c6-teleporter-black
 deco sign-plate -4 3 -7 on=+z paint=d8d3c6-hangar-black
 deco sign-plate 4 3 -7 on=+z paint=d8d3c6-hangar-black
@@ -10895,6 +10896,7 @@ deco sign-plate -15 4 -3 on=-z paint=d8d3c6-radiation-black
 deco sign-plate 12 6 7 on=-x paint=d8d3c6-radiation-black
 deco sign-plate 22 8 -20 on=-x paint=d8d3c6-count_4-black
 deco sign-plate 22 8 -14 on=-x paint=d8d3c6-count_3-black
+deco sign-plate 8 8 -9 on=-x paint=d8d3c6-count_2-black
 deco sign-plate 22 8 -9 on=-x paint=d8d3c6-count_2-black
 deco sign-plate -20 8 -7 on=+x paint=d8d3c6-lounge-black
 deco sign-plate 9 8 -7 on=+z paint=d8d3c6-lift-black
@@ -10906,3 +10908,4 @@ deco sign-plate -13 8 -1 on=-x paint=d8d3c6-terminal-black
 deco sign-plate -11 8 -1 on=+x paint=d8d3c6-medical-black
 deco sign-plate 8 14 -25 on=-x paint=d8d3c6-command-black
 deco sign-plate 8 14 -23 on=-x paint=d8d3c6-ready_room-black
+deco sign-plate 8 14 -11 on=-x paint=d8d3c6-count_3-black

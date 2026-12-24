@@ -22,6 +22,11 @@ plate "Open bay" -21 3 -11 -x hangar
 plate "Open bay" 20 3 -20 +x hangar
 plate "Open bay" 20 4 -10 +x hangar            # over it, and the next one too: one block of wall parts the two doors
 
+# which deck one is on: its number inside the lift's shaft, beside the way out
+plate "shaft" 9 3 -9 -x count_1
+plate "shaft" 9 8 -9 -x count_2
+plate "shaft" 9 14 -11 -x count_3
+
 # deck 1's rooms. The workshop and the port hold are one room, and the air plant and the main hold are another
 plate "Main hold" -1 3 -5 +x storage
 plate "Fuel store" 2 3 -4 -z fuel
