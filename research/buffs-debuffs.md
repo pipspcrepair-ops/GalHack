@@ -93,7 +93,7 @@ Also useful: in Kingdom Come, dirty gear affects how people see you and can rais
 | # | Trigger | What it does | How long | Why bother | Value used or needed | Mark |
 | --- | --- | --- | --- | --- | --- | --- |
 | B8 | Shower | **Scrubbed:** animals that hunt by smell notice you only when much closer | 10 min, or until you butcher something | Clean means stealthy; a choice before a hunt | Smell range, per sleeper | New |
-| B9 | Shower | **Warmed through:** body heat goes to normal at once, then drifts half as fast | 5 min | A shower by the airlock on an ice world earns its place | Body temperature is there; the drift rate needs a per-sleeper figure | New |
+| B9 | Shower | **Warmed through:** body heat goes to normal at once, then drifts half as fast | 5 min | A shower by the airlock on an ice world earns its place | DESIGN.md:687 already lists showers for body temperature, not built, and not in the shower's own job; the drift rate needs a per-sleeper figure | New |
 | B10 | Bath, a longer sit than a shower | **Loose limbs:** stamina returns twice as fast | 15 min | The slow choice beats the quick one | Stamina refill rate | New |
 | B11 | Sleeping in a bed | **Rested:** running costs a third less stamina | 24 min in a room, 12 in a tent | The classic, and felt with every sprint | Stamina use; sleeping in beds | New |
 | B12 | Sleeping in your own cabin (your locker is in the room) | Rested lasts half as long again | 36 min | Makes a cabin yours | Knowing whose locker is where | New |
