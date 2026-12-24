@@ -70,6 +70,8 @@ The faction comes from the region: the world's place on the journey to the core 
 
 ## Interiors that work
 
+**How the rooms are designed** is craft-design-rules.md section 12: each faction has its own interior look, unlike the player blueprints', and its ships are made without the owner guiding each step (owner, 24 Dec).
+
 Owner, 26 Nov: every ship, of every size and faction, is laid out as a working vessel, with crew and passenger living quarters, operational areas, and storage and drive spaces, arranged the way a real crew would need them. The reference is the Traveller deck plans at https://www.ace-dog.com/Traveller/DeckPlans/DECKPLAN.HTM (free traders, scouts, liners, escorts, mercenary cruisers and troop carriers, deck by deck): for layout ideas only, with GalHack's own names and figures, as DESIGN.md asks of Traveller ideas.
 
 - **Space by role and size, before rooms.** A hull's volume is budgeted by its role first, then fitted inside the body plan: a freighter is mostly cargo hold, a liner mostly staterooms and lounges, a warship mostly weapons, armour, magazines and crew, a carrier mostly hangar and launch bays, a miner mostly ore holds and processing. Small craft get the same rule scaled down: a cockpit, a bunk or two, a galley corner, a hold and the drive.
