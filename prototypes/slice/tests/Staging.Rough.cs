@@ -364,7 +364,7 @@ public sealed partial class Staging
                     foreach (int x in _drive.Wait(90)) yield return x;
                     string what = $"{plan.Name} door {(downhill ? "downhill" : "uphill")}, {name}";
                     Vector3 middle = v.Body.ToParent(centre.ToNumerics()).ToGodot();
-                    GD.Print($"rough: {what}: the ground falls {top - low:F1} m under it (a {slope.Grade * 100f:F0}% slope); before its door the ground is {zone.Grounds.Top(before.X, before.Z) - sill:F2} m over the door's foot{(dug ? $", and past what was cleared before it {bank:F2} m" : "")}");
+                    GD.Print($"rough: {what}: the ground falls {top - low:F1} m under it (a {slope.Grade * 100f:F0}% slope); before its door the ground is {zone.Grounds.Top(before.X, before.Z) - sill:F2} m over the door's foot{(dug ? $", and past what was cleared before it {bank:F2} m" : "")}; {zone.Planet.Palette.BiomeAt(Planets.Gen.Mathx.WrapX(slope.Site.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(slope.Site.Z, zone.Planet.Height))}, {slope.Site.Y:F0} m up");
                     float ceiling = RoughRooms(v, rooms, door - faces * 2.5f, what);
 
                     string file = $"{dir}/base-{Slug(plan.Name)}-{(downhill ? "downhill" : "uphill")}-{name}";
@@ -569,6 +569,7 @@ public sealed partial class Staging
 
     IEnumerable<int> RoughShot(Vector3 eye, Vector3 look, float clear, string file)
     {
+        if (_args.TryGetValue("only", out string ends) && !file.EndsWith($"-{ends}.png")) yield break; // --only=out: these pictures again, and no others
         if (clear > 0f)
             foreach (long id in _game.Zone.Streamer.FloraNear(eye.Lerp(look, 0.4f), clear * 0.7f).Select(p => p.Id).ToList()) // STAGING: nothing between
             {

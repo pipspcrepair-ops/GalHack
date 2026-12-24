@@ -257,23 +257,40 @@ public sealed partial class Vessel
     {
         var by = openings.SelectMany(c => from x in Enumerable.Range(-1, 3) from y in Enumerable.Range(-1, 3) from z in Enumerable.Range(-1, 3) select c + new Int3(x, y, z)).Where(c => _emptied.Contains(c) && !Structure.Has(c)).Distinct().ToList();
         var go = new HashSet<Int3>();
+        var cut = new Dictionary<Int3, TerrainDigging.Terrain.StructureVolume>();
         var store = Zone.Planet.Terrain.Store;
         foreach (Int3 c in by)
-            foreach (TerrainDigging.Terrain.Int3 dug in Zone.Edits.Held(GroundKey(c)))
+            foreach (TerrainDigging.Terrain.Int3 dug in Zone.Edits.Held(GroundKey(c))?.CellsInside() ?? new())
                 foreach (Int3 d in Dirs.All.Select(d => d.Vec()))
                 {
                     TerrainDigging.Terrain.Int3 beside = new(dug.X + d.X, dug.Y + d.Y, dug.Z + d.Z);
                     if (!store.IsSolid(Zone.Planet.Terrain.Canonical(beside))) continue;
                     N.Vector3 face = (dug.Center + beside.Center) * 0.5f, half = new(0.45f);
                     if (Structure.Has(StructureBridge.CellAt(Structure, Body.ToLocal(face)))) continue; // (a wall stands between)
-                    go.Add(c);
                     go.UnionWith(by.Where(o => VolumeOf(o).BoundsOverlap(face - half, face + half)));
+                    // The rest of the cell goes on holding the ground a floor's own blocks cleared from being drawn over the floor: it draws back past the dug cell, no more.
+                    if (Back(cut.TryGetValue(c, out var less) ? less : Zone.Edits.Held(GroundKey(c)).Value, dug.Center, beside.Center - dug.Center) is { } rest) cut[c] = rest;
+                    else go.Add(c);
                 }
         foreach (Int3 c in go)
         {
             _emptied.Remove(c);
+            cut.Remove(c);
             Zone.Edits.ReleaseStructure(GroundKey(c));
         }
+        if (cut.Count > 0) Zone.Edits.ClearForStructure(cut.Select(c => (GroundKey(c.Key), c.Value)).ToList());
+    }
+
+    /// <summary>A volume with its side towards <paramref name="way"/> drawn back to just past a point in it, or null where that leaves none of it.</summary>
+    TerrainDigging.Terrain.StructureVolume? Back(TerrainDigging.Terrain.StructureVolume v, N.Vector3 past, N.Vector3 way)
+    {
+        N.Vector3 to = v.Local(v.Center + way), at = v.Local(past), lo = -v.Half, hi = v.Half;
+        int k = MathF.Abs(to.X) >= MathF.Max(MathF.Abs(to.Y), MathF.Abs(to.Z)) ? 0 : MathF.Abs(to.Y) >= MathF.Abs(to.Z) ? 1 : 2;
+        if (to[k] > 0f) hi[k] = MathF.Min(hi[k], at[k] - Hair);
+        else lo[k] = MathF.Max(lo[k], at[k] + Hair);
+        if (hi[k] - lo[k] < 0.1f) return null;
+        N.Vector3 mid = (lo + hi) * 0.5f;
+        return new TerrainDigging.Terrain.StructureVolume(v.Center + v.AxisX * mid.X + v.AxisY * mid.Y + v.AxisZ * mid.Z, Body.Rotation, hi - lo);
     }
 
     /// <summary>All the ground it held off its faces and out of its rooms let go of: it has lifted away, or is gone.</summary>

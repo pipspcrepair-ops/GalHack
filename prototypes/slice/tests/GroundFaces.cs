@@ -67,6 +67,26 @@ sealed class GroundFaces
         return heights;
     }
 
+    /// <summary>Whether the ground has a face between two points a few metres apart.</summary>
+    public bool Meets(Vector3 from, Vector3 to)
+    {
+        N.Vector3 o = from.ToNumerics(), way = to.ToNumerics() - o;
+        for (int cx = Mathf.FloorToInt(MathF.Min(from.X, to.X)); cx <= Mathf.FloorToInt(MathF.Max(from.X, to.X)); cx++)
+            for (int cz = Mathf.FloorToInt(MathF.Min(from.Z, to.Z)); cz <= Mathf.FloorToInt(MathF.Max(from.Z, to.Z)); cz++)
+            {
+                if (!_by.TryGetValue((cx, cz), out var faces)) continue;
+                foreach (var (A, B, C) in faces)
+                {
+                    N.Vector3 u = B - A, v = C - A, p = N.Vector3.Cross(way, v), t = o - A, q = N.Vector3.Cross(t, u);
+                    float d = N.Vector3.Dot(u, p);
+                    if (MathF.Abs(d) < 1e-9f) continue;
+                    float a = N.Vector3.Dot(t, p) / d, b = N.Vector3.Dot(way, q) / d, at = N.Vector3.Dot(v, q) / d;
+                    if (a >= 0f && b >= 0f && a + b <= 1f && at is >= 0f and <= 1f) return true;
+                }
+            }
+        return false;
+    }
+
     /// <summary>
     /// The ground's density at a point as its mesh and its collision are made from it: a cell a standing block cleared counts as the ground it was unless dug ground lies open beside it
     /// (ChunkNeighborhood.ShowCleared).

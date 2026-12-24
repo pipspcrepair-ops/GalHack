@@ -85,6 +85,7 @@ public partial class BaseRoomsTest : FocusScene
         List<Case> cases = Cases().Where(c => Arg("cases") is not { } only || only.Split(',').Contains(c.Name)).ToList();
         var (earth, past, round) = (new List<string>(), new List<string>(), new List<string>());
         int emptied = 0;
+        (_sheer, _against) = (new(), 0);
         foreach (Case c in cases)
         {
             foreach (int x in Placed(c, earth, past, round, n => emptied += n)) yield return x;
@@ -94,6 +95,7 @@ public partial class BaseRoomsTest : FocusScene
         Check(earth.Count == 0, $"a base set down by PLACE on a slope has no earth in its rooms ({cases.Count} bases, {emptied} cells of their rooms in the ground before{All(earth)})");
         Check(past.Count == 0, $"no ground is gone but what a base's blocks and rooms stand in, whatever is open or unbuilt in its walls ({cases.Count} bases{All(past)})");
         Check(round.Count == 0, $"the ground outside its walls and over a buried roof lies as it did, but for its edge at an opening ({cases.Count} bases{All(round)})");
+        if (_against > 0) Check(_sheer.Count == 0, $"earth against an opening in a room has its face there: nobody sees or walks in under the ground ({_against} open cells with earth before them{All(_sheer)})");
         if (cases.FirstOrDefault(c => c.Name == "shut") is { } shut) foreach (int x in Inside(shut)) yield return x;
         if (!trip) yield break;
 
@@ -158,7 +160,7 @@ public partial class BaseRoomsTest : FocusScene
         yield return new Case { Name = "Outpost", Plan = outpost, Deep = 1.5f };
         Structure workshop = Blueprint.Load(File.ReadAllText(ProjectSettings.GlobalizePath("res://../manufacturing/data/blueprints/workshop.gbp")), Zone.Data.Catalogue, out _);
         yield return new Case { Name = "Workshop, buried", Plan = TestRows.Ours(workshop), Deep = workshop.Bounds().max.Y - workshop.Bounds().min.Y + 2f };
-        foreach (var (name, deep) in new[] { ("shut", 1.5f), ("shot", 1.5f), ("wall gone", 1.5f), ("doorway", 1.5f), ("window", 1.5f), ("gap", 1.5f), ("porch", 1.5f), ("half built", 1.5f) })
+        foreach (var (name, deep) in new[] { ("shut", 1.5f), ("shot", 1.5f), ("wall gone", 1.5f), ("doorway", 2.5f), ("window", 2.5f), ("gap", 2.5f), ("porch", 2.5f), ("half built", 1.5f) })
             yield return Box(name, deep);
     }
 
@@ -207,9 +209,14 @@ public partial class BaseRoomsTest : FocusScene
         return null;
     }
 
+    /// <summary>The openings with earth before them that have no face of it, and how many have earth before them.</summary>
+    List<string> _sheer = new();
+    int _against, _turned;
+
     IEnumerable<int> Placed(Case c, List<string> earth, List<string> past, List<string> round, Action<int> stood)
     {
-        float yaw = Rolled.NextSingle() * MathF.Tau;
+        // Each a quarter turn on from the last: whose a ground cell between two of its cells is goes by the way it is turned.
+        float yaw = (_turned++ + Rolled.NextSingle() * 0.8f - 0.4f) * MathF.PI * 0.5f;
         if (Stand(c.Plan, yaw) is not { } from) { Fail($"SET-UP MISS: no slope near the start for {c.Name}"); yield break; }
         _game.Survivor.PlaceOutside((from + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled(20)) yield return x;
@@ -262,11 +269,21 @@ public partial class BaseRoomsTest : FocusScene
             if (within) over++;
             float off = now.At(p.X, p.Z) is { Count: > 0 } after ? MathF.Abs(after[^1] - before[^1]) : 99f;
             if (off <= 0.02f) continue;
-            // The earth's edge at an opening slopes into it a little: from a metre before it, and a hand's breadth or so.
-            float gapTo = mouths.Count == 0 ? 99f : mouths.Min(m => MathF.Max(MathF.Abs(i * 0.5f + 0.25f - m.X), MathF.Abs(j * 0.5f + 0.25f - m.Z)) - 0.5f);
-            if (gapTo > 1f || off > 0.25f) { apart++; most = MathF.Max(most, off); }
+            // The earth's edge at an opening slopes into it a little, half a metre out from the wall at most and beside it.
+            float u = i * 0.5f + 0.25f, w = j * 0.5f + 0.25f;
+            bool brink = off < 0.25f && mouths.Any(m => MathF.Abs(u - m.X) < 3f && MathF.Abs(w - m.Z) < 3f) && columns.Any(c => MathF.Abs(u - c.X) < 1f && MathF.Abs(w - c.Z) < 1f);
+            if (!brink) { apart++; most = MathF.Max(most, off); }
             else (edges, edge) = (edges + 1, MathF.Max(edge, off));
         }
+        foreach (Int3 m in mouths)
+            foreach (Dir d in Dirs.All)
+            {
+                if (m + d.Vec() is var p && (v.Structure.Has(p) || rooms.Contains(p))) continue;
+                Vector3 Along(float by) => v.ToWorld(StructureBridge.CellCenter(v.Structure, m) + new N.Vector3(d.Vec().X, d.Vec().Y, d.Vec().Z) * by);
+                if (new[] { 0.6f, 1.2f }.Any(by => !Zone.Planet.Terrain.Store.IsSolid(Zone.Planet.Terrain.Canonical(TerrainDigging.Terrain.Int3.Floor(Along(by).ToNumerics()))))) continue;
+                _against++;
+                if (!now.Meets(Along(-1.4f), Along(1.2f))) _sheer.Add($"{c.Name}: {m}");
+            }
         if (apart > 0) round.Add($"{c.Name}: the ground's top not as it was at {apart} of {points} points, {most:F2} m the most");
         GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.Position.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");
         foreach (int x in Shots(c, "placed")) yield return x;
@@ -441,6 +458,15 @@ public partial class BaseRoomsTest : FocusScene
             var lamp = new OmniLight3D { OmniRange = 20f, LightEnergy = 2.5f, Position = eye + Vector3.Up * 0.3f }; // STAGING: the boxes have no lights
             Zone.AddChild(lamp);
             foreach (int x in Snap(eye, Cell(far), $"{dir}/{World.Kind}-{Slug(c.Name)}-{when}-room.png")) yield return x;
+            // What is open in its front wall, from 3 m inside it.
+            var open = c.Room.Where(p => Mouth(c, v, p) && !v.Structure.Has(p + Dir.NegZ.Vec())).ToList();
+            if (open.Count > 0)
+            {
+                N.Vector3 middle = new(open.Average(p => (float)p.X), open.Min(p => p.Y) + 0.9f, open[0].Z);
+                Vector3 In(float z, float y) => v.ToWorld((middle + new N.Vector3(0f, y, z)) * v.Structure.Grid.CellSize);
+                lamp.Position = In(3f, 1f);
+                foreach (int x in Snap(In(3.4f, 0.4f), In(0f, 0f), $"{dir}/{World.Kind}-{Slug(c.Name)}-{when}-opening.png")) yield return x;
+            }
             lamp.QueueFree();
         }
         Vector3 off = Zone.Grounds.NaturalAt(hi.X + 9f, hi.Z + 9f) + Vector3.Up * 3f;
