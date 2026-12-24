@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Items;
+using GalHack.Plants;
 using GalHack.Testing;
 using Godot;
 using Planets.Gen;
@@ -260,15 +261,43 @@ public partial class GatherTest : FocusScene
     /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass.</summary>
     IEnumerable<int> Plant()
     {
-        var wanted = new Wanted("plant to cut within 40 m of a flat spot", 3);
+        // Three flat spots looked round; where nothing of the world's own grows by any (a cold world's plants stand far apart), its lightest tree stood for it.
+        const int Own = 3;
+        Herbarium book = _game.Zone.Planet.Palette.Flora.Book;
+        int bare = 0;
+        var wanted = new Wanted("plant to cut within 40 m of a flat spot", Own + 1);
         for (int roll = 0; wanted.Again; roll++)
         {
-            Vector3 spot = Play.FlatSpot(_game.Start, 30f + 60f * roll, Rolled.Next(6));
-            foreach (int x in StandAt(_game, spot)) yield return x;
+            Vector3 spot;
+            if (roll < Own)
+            {
+                spot = Play.FlatSpot(_game.Start, 30f + 60f * roll, Rolled.Next(6));
+                foreach (int x in StandAt(_game, spot)) yield return x;
+            }
+            else
+            {
+                List<Grove.Kind> kinds = Grove.Kinds(_game);
+                if (kinds.Count == 0)
+                {
+                    wanted.Lacked($"{World}, at {_game.Survivor.WorldFeet}, no trees on it: {string.Join(", ", book.Plants.Select(p => p.Family).Distinct())}");
+                    continue;
+                }
+                (spot, Vector3 way) = Grove.Strip(_game, 12f, 4f);
+                List<Grove.Stood> tree = Grove.Plant(_game, new[] { (spot + way * 6f, kinds[0]) });
+                foreach (int x in StandAt(_game, spot)) yield return x;
+                bool stands = false;
+                foreach (int x in Grove.Wait(_game, tree, 3f, () => { }, r => stands = r)) yield return x;
+                GD.Print($"  (setup: none of its own by {Own} flat spots; a {kinds[0]} stood at {tree[0].Root}, standing {stands})");
+            }
             Vector3 feet = _game.Survivor.WorldFeet;
             var plant = _game.Zone.Streamer.FloraNear(feet, 40f)
                 .Where(p => !SurfaceZone.IsBoulder(p.Kind) && p.Root.Y > 0.6f && MathF.Abs(p.Root.Y - feet.Y) < 3f && !_game.Zone.Planet.Felled.Contains(p.Id))
                 .OrderBy(p => p.Root.DistanceTo(feet)).FirstOrDefault();
+            if (book.Barren && (plant.Id != 0 || ++bare == Own))
+            {
+                Check(plant.Id == 0, $"on a world where nothing grows, no plant stands by any of its flat spots ({(plant.Id == 0 ? $"{bare} looked round" : $"a {plant.Kind} at {plant.Root}")})");
+                yield break;
+            }
             if (plant.Id == 0) { wanted.Lacked($"{World}, at {spot}"); continue; }
             wanted.Have();
             Vector3 away = new Vector3(feet.X - plant.Root.X, 0f, feet.Z - plant.Root.Z);
