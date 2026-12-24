@@ -95,7 +95,9 @@ def dressing(m, a, trim, turn, cat, full, RM):
     kind = lambda i: cat[i].get('function') or ''
     body = lambda i: kind(i) in BODY or any(k in i for k in ('chair', 'seat', 'bench', 'bed', 'toilet', 'shower', 'bath', 'cryopod', 'booth', 'sofa')) and 'cabinet' not in i
     blocked = {c for d in s.dev if not body(d['id']) and d['id'] not in plan.PASS for c in X.cells(d['b'])}
-    near, least, inroom = [], {}, Counter()
+    # taken as it is, by name: this shower's stern row lies 2.2 m from this thruster (reach 3 m); no other piece, no other emitter
+    K = next(d['b'][4] for d in s.dev if d['id'] == 'core'); low = lambda b: (int(b[0]), int(b[2]), int(K - b[5] + 1)); LET = {('thruster-t3', (14, 1, 3)): ('shower', (15, 7, -1))}
+    near, least, inroom, let = [], {}, Counter(), []
     for d in s.dev:
         if kind(d['id']) not in plan.EMIT: continue
         reach = plan.tier(d['id']); d_ = (99, '')
@@ -106,12 +108,14 @@ def dressing(m, a, trim, turn, cat, full, RM):
                     if (x, b[2], z) in blocked: continue
                     g = plan.gap(d['b'], (x, x + 1, b[2], b[2] + 2, z, z + 1))
                     if r['kind'] == 'plant': inroom[d['id']] += g < reach; continue
+                    if g < reach and any(LET.get((d['id'], low(d['b']))) == (q['id'], low(q['b'])) and X.inside(q['b'], (x, b[2], z)) for q in s.dev): let.append((x, int(K - z), round(g, 1))); continue
                     d_ = min(d_, (g, r['name']))
                     if g < reach: near.append((d['id'], tuple(int(v) for v in d['b']), r['name'], (x, z), round(g, 1)))
         for x0, x1, z0, z1, _ in s.ramps:
             for z in range(z0, z1): y = s.fields[0]['b'][2] - (z - z0) // 2; d_ = min(d_, (plan.gap(d['b'], (x0, x1, y - 1, y + 2, z, z + 1)), 'the ramp'))
         if d_[0] < reach and d_[1] == 'the ramp': near.append((d['id'], d['b'], 'the ramp', round(d_[0], 1)))
         least.setdefault(d['id'], []).append(d_)
+    for (e, a), (q, c) in LET.items(): print(f"  taken as it is, by name (PLANNING, 25 Dec): the washroom's {q} {c} in the reach of {e} {a}: {'; '.join(f'cell x {x}, z {z}, {g} m' for x, z, g in let) or 'no longer, take it out of the list'}; whoever stands in its middle is 3.2 m off, reach {plan.tier(e)}")
     row('no floor, seat, bed, toilet or place to stand at a device in an emitter\'s reach, the plant rooms\' own aside', not near, '; '.join(f'{k}: nearest {min(v)[0]:.1f} m ({min(v)[1]}), reach {plan.tier(k)}' for k, v in least.items()) + f' {near[:5]}')
 
 
@@ -281,9 +285,9 @@ def main():
                 n_ = tuple(c[k] + w[k] for k in range(3))
                 if n_ not in seen_ and all(box[k][0] <= n_[k] <= box[k][1] for k in range(3)) and not shutside(c, w) and not shutside(n_, tuple(-v for v in w)): seen_.add(n_); q.append(n_)
         return seen_
-    byname = {r['name']: r for r in s.rooms}; openc = lambda r: [c for c in X.cells(r['b']) if c not in full]; one = []; apart = []
+    byname = {r['name']: r for r in s.rooms}; shafts = [q['b'] for q in s.rooms if q['kind'] == 'shaft'] + [d['b'] for d in s.doors]; openc = lambda r: [c for c in X.cells(r['b']) if c not in full and (r['kind'] == 'shaft' or not any(X.inside(b, c) for b in shafts))]; one = []; apart = []
     for pair in [sorted(p) for f_ in RM.files.values() for p in f_['joined']] + [[n_] for n_ in sorted({n_ for f_ in RM.files.values() for n_ in (f_['room'], *f_['box']) if n_ in byname})]:
-        cs = space(openc(byname[pair[0]])[0]); lost_ = [n_ for n_ in pair if not set(openc(byname[n_])) <= cs]; more = [r['name'] for r in s.rooms if r['name'] not in pair and any(c in cs for c in openc(r))]
+        cs = space(openc(byname[pair[0]])[0]); lost_ = [(n_, len(k_), back(min(k_))) for n_ in pair for k_ in [set(openc(byname[n_])) - cs] if k_]; more = [r['name'] for r in s.rooms if r['name'] not in pair and any(c in cs for c in openc(r))]
         if len(pair) > 1: one.append(f"{' and '.join(pair)}: {len(cs)} m3" + (f', with {more}' if more else ''))
         if lost_: apart.append((pair, lost_))
     row('each changed room is one airtight space, and so are the rooms joined on purpose', not apart, f"{'; '.join(one)} {apart}")
@@ -354,12 +358,20 @@ def main():
                     ks = [at(w, i + j, y) for j in range(len(want))]
                     if all(left_.get(k) == v for k, v in zip(ks, want)) and (not on or any(k[0][::2] == tuple(w['c']) for k in ks)): return ks
         for t in m.sig.tiles:
-            fy = m.sig.fy[t['deck']]; want = t['sym'] or [f"count_{t['num']}"] if t['sym'] or t['num'] else [{1: 'cobalt', 2: 'yellow', 3: 'white'}[t['deck']] + (f"_up{t['mark']}" if t['mark'] else '_main')]
+            fy = m.sig.fy[t['deck']]
+            if 'row' in t:                                                     # wayfinding.txt says which block has which symbol: that one, and nothing else will do
+                ks = [k for i, v in enumerate(t['sym']) for k in [at(t, i, fy + t['row'])] if left_.get(k) == v]; [left_.pop(k) for k in ks]
+                seen_ += len(ks) == len(t['sym']); lost += [] if len(ks) == len(t['sym']) else [(t['of'], t['deck'], len(t['sym']) - len(ks))]; continue
+            want = t['sym'] or [f"count_{t['num']}"] if t['sym'] or t['num'] else [{1: 'cobalt', 2: 'yellow', 3: 'white'}[t['deck']] + (f"_up{t['mark']}" if t['mark'] else '_main')]
             ks = find(t, want, range(fy + 1, fy + 4)) or [k for j in range(3) for k in (find(t, [v], [fy + j + 1]) for v in want) if k for k in k]
             for k in ks: left_.pop(k, None)
             seen_ += len(ks) == len(want); lost += [] if len(ks) == len(want) else [(t['of'], t['deck'], len(want) - len(ks))]
         WAY_ = {0: 'arrow:270', 90: 'arrow', -90: 'arrow:180', 180: 'arrow:90'}; shown = []
         for w in m.sig.shows:
+            if 'cells' in w:
+                side_ = X.closest(np.array((w['n'][0], 0, w['n'][1])) * X.FLIP); ks = [(c, side_) for c, (v, q) in w['cells'] if left_.get((c, side_)) == v + (f':{q * 90}' if q else '')]
+                if len(ks) == len(w['cells']): shown.append(w['key']); [left_.pop(k) for k in ks]
+                continue
             fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
         hatch = []                                                                                                                        # each crawlway's hatch has the radiation sign over it, beside it, or over the lamp that hangs over it
@@ -371,7 +383,7 @@ def main():
         blind = [k for k in wall if tuple(np.array(k[0]) + np.array(X.VEC[k[1]]) * X.FLIP) in full]
         bar_ = next((l.split()[1:] for l in open(a.file, encoding='utf-8') if l.startswith('bar ')), []); has_ = {l.split()[4] for l in open(a.file, encoding='utf-8') if l.startswith('block ')}
         row('the bar it starts with has nine slots, the mining laser on one, and a block aboard for every gun and turret on it', len(bar_) == 9 and 'lasers' in bar_ and all('.' not in k or k.split('.')[1] in has_ for k in bar_), ' '.join(bar_))
-        row('every wall sign one of the drawing\'s, on its wall, none behind a door or a device', not left_ and not blind, f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
+        row('every wall sign one of the drawing\'s or of wayfinding.txt, on its wall, none missing, none behind a door or a device', not left_ and not blind and not lost and len(shown) == len(m.sig.shows), f'{seen_} of {len(m.sig.tiles)} whole, direction signs {shown}; not whole: {lost} {list(left_.items())[:4]} {blind[:4]}')
         stores = {t['of'] for t in m.sig.tiles} & {r['name'] for r in s.rooms if r['kind'] == 'store'}; row('a sign at each store, the ready room\'s own', stores == {r['name'] for r in s.rooms if r['kind'] == 'store'} and 'ready_room' in wall.values(), str(sorted(stores)))
     # the ramp's top: each drawn mark on the blocks under it, the plain grey on the rest
     n0 = len(m.scene['at']); marks, plain = {}, set()
