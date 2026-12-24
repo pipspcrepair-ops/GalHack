@@ -17,10 +17,10 @@ def main():
     m = X.Model(a.model); s, O = m.s, np.array(m.O); cat = X.catalogue(); pts = X.shapes(); turn = dict(X.TURNS); K = next(d['b'][4] for d in s.dev if d['id'] == 'core')
     back = lambda p: (p[0], p[1], K - p[2]); armour = {v: k for k, v in X.PLATING.items()}; NAME = {1: 'bare', 2: 'iron', 3: 'hardened', 4: 'combat', 5: 'glass'}
     P = np.zeros(m.P.shape, int); solid = np.zeros(m.best.shape, m.best.dtype); dev = []; half = []
-    thin = {q['c'] for r in m.dress.rooms for q in r.shape}                   # the rooms' ribs and pipes, bare and part of a block each: nothing here counts on them to stop a line
+    thin = {q['c'] for r in m.dress.rooms for q in r.shape}                   # the rooms' ribs, posts and pipes, bare and part of a block each: nothing here counts on them to stop a line
     for b in blocks:
         if b['type'] in armour:
-            if back(b['at']) in thin: continue
+            if back(b['at']) in thin or armour[b['type']] == 1 and ((b['form'] or 'cube') not in pts or X.corners(pts[b['form'] or 'cube']) is None and not b['form'].startswith('slope-2')): continue
             i = tuple(np.array(back(b['at'])) - O); half += [i] if b['form'].startswith('slope-2') and any(x0 <= i[0] + O[0] < x1 and z0 <= i[2] + O[2] < z1 for x0, x1, z0, z1, _ in s.ramps) else []; P[i] = armour[b['type']]; solid[i] = X.corners(pts[b['form'] or 'cube'] @ turn[b['rot']].T * X.FLIP) or 1; continue   # (the ramp's half slopes stand on no corners)
         cs = [back(tuple(np.array(b['at']) + turn[b['rot']] @ np.array(k))) for k in np.ndindex(*X.size_of(cat[b['type']]))]
         box = tuple(int(v) for k in range(3) for v in (min(c[k] for c in cs), max(c[k] for c in cs) + 1))
