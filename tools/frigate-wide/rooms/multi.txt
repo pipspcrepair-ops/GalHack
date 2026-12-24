@@ -1,0 +1,90 @@
+# The multipurpose room: suit room and armoury in one, with life support, booth, shower and a spare bunk before one long window.
+# shells\multi-1-frames.png, shower and bunk as owner\multi-3-turns.png; paper.md 30; multi3.py: both turned to the wall, the 2 m wall behind the bunk's head
+in "Suit room"
+gone "Armoury" "Suit room"
+box "Suit room" 21..26 2..5 -22..-7
+view "Suit room" 22 2 -6 23.5 3.4 -14
+
+out 23 2 -22 counter-2x1x1
+out 24 2 -22 shelf
+out 25 2 -22 container-t2
+out 27 2 -22..-16 combat-plated
+out 25 2 -19 container-t2
+out 21..26 2 -16 combat-plated
+out 21..26 2 -15 base-block
+out 27 2 -15..-7 hardened-plated
+out 22..26 2 -14..-13 base-block
+out 21..26 2 -12 iron-plated
+out 25 2 -11 locker
+out 26 2 -11..-7 iron-plated
+out 23 2 -10 bench
+out 25 2 -10 locker
+out 23 2 -9 bench
+out 25 2 -9 locker
+out 25 2 -8 locker
+out 22 2 -7 shelf
+out 27 3 -22..-16 combat-plated
+out 21..26 3 -16 combat-plated
+out 21..26 3 -15 base-block
+out 27 3 -15..-7 hardened-plated
+out 22..26 3 -14..-13 base-block
+out 21..26 3 -12 iron-plated
+out 26 3 -11..-7 iron-plated
+out 21..26 4 -16 combat-plated
+out 21..26 4 -15 base-block
+out 22..26 4 -14..-13 base-block
+out 21..26 4 -12 iron-plated
+out 26 4 -11..-7 iron-plated
+out 22 5 -21 light
+out 25 5 -21 light
+out 22 5 -18 light
+out 25 5 -18 light
+out 21..26 5 -16 combat-plated
+out 21..26 5 -15 base-block
+out 23..26 5 -14 base-block
+out 21..26 5 -12 iron-plated
+out 26 5 -11..-7 iron-plated
+out 23 5 -9 light
+
+block 25 2 -22..-20 combat-plated
+block 27 2 -22..-7 glass-plated
+block 22 2 -21 container-t2 rot=+y-x
+block 22..24 2 -20 combat-plated
+block 23 2 -19 bed rot=+y-x
+block 25 2 -19 base-block
+block 22 2 -16 shower rot=+y+x
+block 22 2 -14 healing-booth rot=+y+z
+block 21 2 -12 base-block
+block 21 2 -11 life-support-t1 rot=+y+z
+block 22 2 -7 locker
+block 23 2 -7 locker
+block 24 2 -7 locker
+block 25 2 -7 locker
+block 25 3 -22..-20 combat-plated
+block 27 3 -22..-7 glass-plated
+block 22..24 3 -20 combat-plated
+block 25 3 -19 base-block
+block 21 3 -12 base-block
+block 25 4 -22..-20 combat-plated
+block 22 4 -21 container-t2 rot=+y-x
+block 26 4 -21 base-block slope rot=-y-x
+block 22..24 4 -20 combat-plated
+block 26 4 -17 base-block slope rot=-y-x
+block 26 4 -13 base-block slope rot=-y-x
+block 21 4 -12..-11 base-block
+block 26 4 -9 base-block slope rot=-y-x
+block 25 5 -22..-20 combat-plated
+block 21 5 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 26 5 -21 base-block
+block 22..24 5 -20 combat-plated
+block 23 5 -19 light rot=+z-y
+block 24 5 -19 light rot=+z-y
+block 21..26 5 -17 base-block
+block 23 5 -15 light rot=+z-y
+block 24 5 -15 light rot=+z-y
+block 21 5 -12..-11 base-block
+block 23 5 -11 light rot=+z-y
+block 24 5 -11 light rot=+z-y
+block 21..26 5 -9 base-block
+block 23 5 -7 light rot=+z-y
+block 24 5 -7 light rot=+z-y
