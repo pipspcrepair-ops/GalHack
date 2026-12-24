@@ -34,6 +34,16 @@ public sealed class InsideSet
     /// <summary>How many cells harm destroyed that still count as standing.</summary>
     public int Lost => _lost.Chunks.Values.Sum(c => c.Count);
 
+    /// <summary>The smallest and largest cell anything inside can be in: its blocks', what harm destroyed, its fields'.</summary>
+    public (Int3 Min, Int3 Max) Box
+    {
+        get
+        {
+            Refresh();
+            return (_min, _max);
+        }
+    }
+
     /// <summary>Is a cell inside? One the structure itself fills is as the cells over it are: inside if there is something of it below.</summary>
     public bool Has(Int3 p)
     {
@@ -81,6 +91,9 @@ public sealed class InsideSet
             if (_s.Chunks.TryGetValue(at, out Chunk c) && Taken(c).High[Column(p)] > (at.Y == p.Y >> Chunk.Bits ? p.Y & Chunk.Mask : -1)) return true;
         return false;
     }
+
+    /// <summary>Is a point (structure frame, metres) inside with something of the structure over it?</summary>
+    public bool Roofed(Vector3 local) => _s.Count > 0 && Roofed(Int3.Round(local / _s.Grid.CellSize));
 
     // ---- Told by the structure ------------------------------------------------------------------------------------------------------
 

@@ -34,6 +34,9 @@ public partial class PhysicsHost : Node
     public int DrawnWrites { get; private set; }
     public int DrawnHanded { get; private set; }
 
+    /// <summary>What stands outside each cabin, near who is in it.</summary>
+    public Twins Twins { get; private set; }
+
     readonly List<BodyBinding> _bindings = new();
     readonly List<BodyBinding> _moveOrder = new();
     readonly Dictionary<ulong, BodyBinding> _byCollider = new();
@@ -56,6 +59,7 @@ public partial class PhysicsHost : Node
         World = world;
         Query = new GodotQuery(this);
         world.Query = Query;
+        Twins = new Twins(this);
         world.Rescued += r => BindingOf(r.Body)?.Teleport();
         world.RegionChanged += WakeIn;
         world.Unregistered += b => Unbind(b);
@@ -128,6 +132,25 @@ public partial class PhysicsHost : Node
     public Body BodyOf(GodotObject collider) =>
         collider != null && _byCollider.TryGetValue(collider.GetInstanceId(), out BodyBinding b) ? b.Body : null;
 
+    /// <summary>
+    /// The structure that holds up what stands on a thing that was met: itself, or the one in whose cabin it stands. Null: the world's own (its ground, a tree, a place).
+    /// <paramref name="loose"/>: cargo, a bag, a creature, which holds up nothing of its own: whatever it stands on does.
+    /// </summary>
+    public Body HolderOf(GodotObject met, out bool loose)
+    {
+        loose = false;
+        if (BodyOf(met) is Body b)
+        {
+            if (b.Kind is BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck) return b;
+            loose = true;
+            return b.Frame;
+        }
+        if (met is not Node n) return null;
+        CabinWorld cabin = OwnWorld.Of(n) as CabinWorld;
+        loose = cabin != null ? n != cabin.Cabin : n is CollisionObject3D o && (o.CollisionLayer & Layers.Props) != 0;
+        return cabin == null ? null : BodyOf(cabin.Hull);
+    }
+
     public IReadOnlyList<BodyBinding> Bindings => _bindings;
 
     // ---- What the bodies draw -------------------------------------------------------------
@@ -188,12 +211,16 @@ public partial class PhysicsHost : Node
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Sync(this, dt);
         World.ApplyForces(dt);
         World.Integrate(dt);
-        for (int i = 0; i < _moveOrder.Count; i++)
-            if (_moveOrder[i].Body.Motion == Motion.Kinematic) _moveOrder[i].Move(this, dt);
-        // Landed vessels parked on a host ride it: placed by the host's motion this tick, now that it has moved.
+        Twins.Tick();
+        int next = 0;
+        for (; next < _moveOrder.Count && _moveOrder[next].MoveOrder == 0; next++)
+            if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
+        // Landed vessels parked on a host ride it: placed by the host's motion this tick, now that it has moved, and before whoever walks beside them does.
         World.CarryParked();
         for (int i = 0; i < _bindings.Count; i++)
             if (_bindings[i].Body.ParkedOn != null && _bindings[i].Body.Asleep) _bindings[i].Follow();
+        for (; next < _moveOrder.Count; next++)
+            if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
         World.EndTick(dt);
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Flush(this, dt);
         World.FinishTick();

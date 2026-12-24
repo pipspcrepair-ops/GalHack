@@ -131,7 +131,10 @@ public sealed class PhysicsWorld
         Unpark(body);
         (body.Controller as VesselController)?.LeaveRest();
         foreach (Body b in _bodies)
+        {
             if (b.Frame == body) Riding.Move(b, body.Frame); // (with whatever is in it, into the space the body was in)
+            b.Sets.Remove(body);
+        }
         HostGone(body);
         body.In = null;
         Unregistered?.Invoke(body);
@@ -145,6 +148,7 @@ public sealed class PhysicsWorld
             bool parked = b.ParkedOn == host;
             if (parked) Unpark(b);
             if (b.Underfoot == host) b.Underfoot = null;
+            if (b.StandsOn == host) (b.Support, b.StandsOn) = (Support.None, null);
             (b.Controller as VesselController)?.HostGone(b, host, parked);
         }
     }
@@ -169,6 +173,7 @@ public sealed class PhysicsWorld
         {
             _bodies.Remove(b);
             b.In = null;
+            b.Sets.RemoveAll(s => !leaving.Contains(s));
             Stuck.Forget(b);
             Unpark(b);
             (b.Controller as VesselController)?.LeaveRest();
@@ -238,35 +243,41 @@ public sealed class PhysicsWorld
     public System.Func<Body, bool> Weightless;
 
     /// <summary>
-    /// The acceleration gravity gives this body. Held in a zero-g volume (<see cref="Weightless"/>), none. In the zone's world, the
-    /// zone's. Riding a structure: on its outer hull in mag boots, toward the face underfoot; otherwise its core's (ship-down), or,
-    /// that core off, the core's of the nearest structure it is itself in; with none on, the zone's. In the axes of the body's frame.
+    /// The acceleration gravity gives this body, in the axes of what holds it. Held in a zero-g volume (<see cref="Weightless"/>), none; out on a hull
+    /// in mag boots, toward the face underfoot. Otherwise the core's of the innermost structure that holds it or has its middle inside
+    /// (<see cref="Body.Inside"/>) and whose core is on: its down is that structure's. With none, the zone's (none in space).
     /// </summary>
     public Vector3 GravityAt(Body body)
     {
         if (Weightless?.Invoke(body) == true) return Vector3.Zero;
-        if (body.Frame == null) return Zone.At(body.InParentPosition);
         // Out on a hull in mag boots, down is the face under the feet, whatever the core does.
-        if (body.OnOuterHull && Rules.Riding.MagBoots) return -body.InParentUp * Rules.Riding.MagBootGravity;
+        if (Rules.Riding.MagBoots && body.Frame != null && !body.Roofed) return -body.InParentUp * Rules.Riding.MagBootGravity;
+        Body by = null;
         foreach (Body h in body.Holders)
-            if (h.Core is { On: true } core) return h == body.Frame ? core.Local : Riding.DirectionToLocal(body.Frame, Riding.DirectionToWorld(h, core.Local));
-        // No core's gravity on: the zone's, turned into the structure's frame (none in space).
-        return Riding.DirectionToLocal(body.Frame, Zone.At(body.WorldPosition));
+            if (h.Core is { On: true }) { by = h; break; }
+        foreach (Body s in body.Sets)
+            if (s.Core is { On: true })
+            {
+                if (by == null || Inner(s, by)) by = s;
+                break;
+            }
+        if (by != null) return by == body.Frame ? by.Core.Local : Riding.DirectionToLocal(body.Frame, Riding.DirectionToWorld(by, by.Core.Local));
+        return body.Frame == null ? Zone.At(body.InParentPosition) : Riding.DirectionToLocal(body.Frame, Zone.At(body.WorldPosition));
     }
 
     // ---- Water ------------------------------------------------------------------------
 
     /// <summary>
     /// How a body sits in water right now, from its pose: the share of its height (feet to top,
-    /// upright) under the surface over it. Only bodies in the zone's world are in water; riders
-    /// live in their ship's cabin world, and a base is fixed whatever laps at it.
+    /// upright) under the surface over it. Under a structure's roof (<see cref="Body.Roofed"/>) it is dry, out on its deck it isn't;
+    /// and a base is fixed whatever laps at it.
     /// </summary>
     public WaterState WaterStateOf(Body b)
     {
-        if (Water == null || b.Frame != null || b.Motion == Motion.Fixed) return WaterState.Dry;
-        Vector3 p = b.InParentCenterOfMass;
+        if (Water == null || b.Roofed || b.Motion == Motion.Fixed) return WaterState.Dry;
+        Vector3 p = b.WorldCenterOfMass;
         if (!Water.SurfaceAt(p, out float surface)) return WaterState.Dry;
-        float feet = b.InParentPosition.Y - b.Shape.FeetBelowOrigin;
+        float feet = b.WorldPosition.Y - b.Shape.FeetBelowOrigin;
         return new WaterState(surface, WaterForces.SubmergedFraction(feet, b.WaterHeight ?? b.Shape.Height, surface));
     }
 
@@ -284,7 +295,7 @@ public sealed class PhysicsWorld
     Vector3 WaterForce(Body b, float dt)
     {
         float fraction = b.Water.Fraction;
-        Vector3 v = b.Motion == Motion.Free ? b.InParentPointVelocity(b.InParentCenterOfMass) : b.InParentVelocity;
+        Vector3 v = b.Frame != null ? Riding.DirectionToLocal(b.Frame, b.WorldVelocity) : b.Motion == Motion.Free ? b.InParentPointVelocity(b.InParentCenterOfMass) : b.InParentVelocity;
         return WaterForces.Buoyancy(b.Mass, b.Density, fraction, GravityAt(b), Rules.Water)
                + WaterForces.Drag(b.Mass, b.DragArea, v, fraction, Rules.Water, dt);
     }
@@ -298,12 +309,85 @@ public sealed class PhysicsWorld
     /// - a structure in base mode: nothing ever moves a base;
     /// - a vessel parked on another structure (attached by its gear, resting on it, docked to it): it
     ///   rides its host and feels no wind of its own (the host's own push is the host's);
-    /// - a rider inside a structure's interior.
+    /// - whatever has a structure's roof over it (<see cref="Body.Roofed"/>).
     /// Everything else is pushed by its own mass and drag: players, creatures, crates, wrecks and
     /// hover, small and capital vessels, a capital ship included.
     /// </summary>
     public bool IsSheltered(Body body) =>
-        body.Kind == BodyKind.Base || body.ParkedOn != null || body.Frame != null && !body.OnOuterHull;
+        body.Kind == BodyKind.Base || body.ParkedOn != null || body.Roofed;
+
+    // ---- Whose child a body is --------------------------------------------------------
+
+    /// <summary>
+    /// The one test of what a body is a child of (ARCHITECTURE.md 2, "Who is a child"), as each tick ends. <b>What it stands on decides</b>: the structure
+    /// that is or holds that, or the world for the world's own ground, wherever that lies. In the air a hop over what holds it changes nothing.
+    /// <b>Only what nothing holds up goes by where it is</b>: the innermost structure its middle is in, once inside until it is
+    /// <see cref="PhysicsRules.RidingData.Edge"/> past the edge; else it is the world's. What is held still (in a seat or a pod, or waiting
+    /// for its ground) stays where it was put. Nothing else decides it, and only a change of it moves the body (<see cref="Riding.Move"/>).
+    /// </summary>
+    void Belongs(Body body)
+    {
+        Enclose(body);
+        if (body.Kind != BodyKind.Player || body.Asleep) return; // (the rest follow in their own pieces: T2.7)
+        Body holder = body.Support switch
+        {
+            Support.On => body.StandsOn,
+            Support.Over => body.Frame,
+            _ => body.Sets.Count > 0 ? body.Sets[0] : null,
+        };
+        if (holder != body.Frame) Riding.Move(body, holder);
+    }
+
+    /// <summary>The structures a body's middle is in now (<see cref="Body.Inside"/>), and whether any has something over it.</summary>
+    void Enclose(Body body)
+    {
+        body.Roofed = false;
+        if (body.Kind != BodyKind.Player && body.Frame == null)
+        {
+            body.Sets.Clear();
+            return;
+        }
+        Vector3 middle = Middle(body);
+        foreach (IStuckField field in StuckFields)
+        {
+            Body s = field.Owner;
+            if (s == null || s == body || s.IsIn(body)) continue;
+            int at = body.Sets.IndexOf(s);
+            float edge = at >= 0 || body.IsIn(s) ? Rules.Riding.Edge : 0f, reach = field.Reach + edge;
+            bool holds = Vector3.DistanceSquared(middle, s.WorldPosition) <= reach * reach && field.Holds(middle, edge);
+            if (holds) body.Roofed |= field.Roofed(middle);
+            if (holds == at >= 0) continue;
+            if (!holds) { body.Sets.RemoveAt(at); continue; }
+            for (at = 0; at < body.Sets.Count && !Inner(s, body.Sets[at]); at++) { }
+            body.Sets.Insert(at, s);
+        }
+    }
+
+    /// <summary>
+    /// A body was put somewhere by the game, in the space <see cref="Riding.Move"/> put it in: what bore it up where it was is behind it, and what it is in is
+    /// found here at once, for the tick that comes. That space is only where it starts: from its next move the one test says.
+    /// </summary>
+    public void Placed(Body body)
+    {
+        (body.Support, body.StandsOn, body.OnFloor) = (Support.None, null, false);
+        body.Sets.Clear();
+        Enclose(body);
+    }
+
+    /// <summary>A body's middle in the world: a walker's place is its feet.</summary>
+    static Vector3 Middle(Body body) => body.Kind is BodyKind.Player or BodyKind.Creature ? body.WorldPosition + body.WorldUp * (body.Shape.Height * 0.5f) : body.WorldCenterOfMass;
+
+    /// <summary>Of two structures a thing is in, whether the first is the inner one: it is in the other, or, both in one space, the smaller.</summary>
+    static bool Inner(Body a, Body b) => a.IsIn(b) || !b.IsIn(a) && Room(a) < Room(b);
+
+    /// <summary>
+    /// Whether what stands in the world outside can come against a body: it is in no structure, or out in the open on one, or what holds it all is as good as still
+    /// (landed, fixed, hovering), its ground at the door.
+    /// </summary>
+    public static bool Outdoors(Body body) => body.Frame == null || !body.Roofed || body.Outermost.InParentVelocity.LengthSquared() < Still * Still;
+
+    /// <summary>Slower than this past the world, m/s, a structure's cabin has the world's ground in it.</summary>
+    public const float Still = 2f;
 
     /// <summary>
     /// Whether <paramref name="body"/> may park on <paramref name="host"/>: any structure (a base or a
@@ -483,6 +567,7 @@ public sealed class PhysicsWorld
     {
         for (int i = 0; i < _bodies.Count; i++) _bodies[i].Controller?.AfterMove(this, _bodies[i], dt);
         EndHits(dt);
+        for (int i = 0; i < _bodies.Count; i++) Belongs(_bodies[i]);
 
         // Craters are cut after everything has moved, in the order they happened, so a hole
         // never opens under a body halfway through the tick.
@@ -763,10 +848,18 @@ public sealed class PhysicsWorld
     }
 
     /// <summary>
-    /// How fast the thing a body touches goes where they touch, in the space the touch is in, the body's own: two in one space touch, or
-    /// a body touches what holds it, which is still in its own cabin.
+    /// How fast the thing a body touches goes where they touch, in the space the touch is in, the body's own: what holds the body is still in its own
+    /// cabin, one in the same space goes as it does there, and one in another (met as its twin, <see cref="Engine.Twins"/>; null: the world's own ground)
+    /// as it goes past what holds the body.
     /// </summary>
-    static Vector3 Going(Body other, Body body, Vector3 at) => other == body.Frame ? Vector3.Zero : other.InParentPointVelocity(at);
+    public static Vector3 Going(Body other, Body body, Vector3 at)
+    {
+        if (other == body.Frame) return Vector3.Zero;
+        if (other != null && other.Frame == body.Frame) return other.InParentPointVelocity(at);
+        if (body.Frame == null) return other.WorldPointVelocity(at);
+        Vector3 there = body.Frame.WorldPoint(at);
+        return Riding.DirectionToLocal(body.Frame, (other?.WorldPointVelocity(there) ?? Vector3.Zero) - body.Frame.WorldPointVelocity(there));
+    }
 
     /// <summary>A touch as whoever is told of it is told: its place and its normal in the world, from the space of the body that felt it.</summary>
     static (Vector3 Point, Vector3 Normal) InWorld(Body body, Vector3 point, Vector3 normal) =>
@@ -798,6 +891,7 @@ public sealed class PhysicsWorld
     float Crater(Body body, Vector3 point, Vector3 normal, float closing, Surface surface)
     {
         if (surface != Surface.Ground || normal.Y <= 0.5f || Terrain == null) return 0f;
+        (point, normal) = InWorld(body, point, normal);
         float crater = Impacts.CraterRadius(body.Mass, closing, Rules.Craters);
         if (crater > 0f) _craters.Add((body, point + normal * crater * Rules.Craters.Lift, crater));
         return crater;

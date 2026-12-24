@@ -145,11 +145,12 @@ public sealed class StuckGuard
     {
         Vector3 from = body.WorldPosition;
         float closing = IsStructure(body) ? -body.WorldVelocity.Y : 0f;
-        Vector3 feet = IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape);
+        Vector3 feet = IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape, inside);
         while (body.Frame != null && inside?.Owner != body.Frame) Riding.Move(body, body.Frame.Frame);
         body.InParentPosition = (body.Frame != null ? body.Frame.FromWorld(feet) : feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin;
         body.InParentVelocity = Vector3.Zero;
         body.InParentAngularVelocity = Vector3.Zero;
+        _world.Placed(body);
         body.Asleep = false;
         if (body.Controller is VesselController vessel) vessel.Wake(body);
         Rescues++;
@@ -184,12 +185,13 @@ public sealed class StuckGuard
     /// spot with something to stand on, then any open spot. If nothing fits nearby, it goes on
     /// top of its column.
     /// </summary>
-    public Vector3 FindOpen(Body body, Vector3 feet, StuckShape shape)
+    /// <param name="inside">what it is stuck in, whose own word on what is open counts whatever holds the body</param>
+    public Vector3 FindOpen(Body body, Vector3 feet, StuckShape shape, IStuckField inside = null)
     {
         List<IStuckField> fields = Applicable(body);
         // A rider aboard is rescued within its own structure, near where it is: never to a spot the ground offers far
-        // below the ship (in orbit, the terrain's open space is hundreds of metres down).
-        bool Ours(IStuckField f) => body.Frame == null || f.Owner == body.Frame;
+        // below the ship (in orbit, the terrain's open space is hundreds of metres down), unless it is the ground it is stuck in.
+        bool Ours(IStuckField f) => body.Frame == null || f.Owner == body.Frame || f == inside;
         foreach (IStuckField field in fields)
             if (Ours(field) && field.TryFindOpen(body, feet, shape, out Vector3 open) && FitsAll(body, fields, open, shape))
                 return open;

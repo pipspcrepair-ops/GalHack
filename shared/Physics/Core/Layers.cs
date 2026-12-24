@@ -43,6 +43,12 @@ public static class Layers
     /// </summary>
     public const uint Canopy = 1u << 7;
 
+    /// <summary>
+    /// A twin (<see cref="Engine.Twins"/>): in a cabin's space, what really stands in a space outside it. Only what lives in that cabin collides with it,
+    /// and no ray sees it: a look meets the real thing, in its own space.
+    /// </summary>
+    public const uint Twin = 1u << 8;
+
     /// <summary>In-world screens' glass: what the aim picks a screen by.</summary>
     public const uint Screens = 1u << 9;
 
@@ -101,6 +107,6 @@ public static class Layers
     /// <summary>Everything solid in the main world.</summary>
     public const uint Solid = World | Hull;
 
-    /// <summary>Inside a cabin world everything is on the one interior layer.</summary>
-    public const uint CabinMask = Interior;
+    /// <summary>What a body meets in a cabin's space besides what it meets anywhere: the structure's still copy, and the twins of what stands outside.</summary>
+    public const uint CabinMask = Interior | Twin;
 }

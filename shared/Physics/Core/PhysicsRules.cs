@@ -160,20 +160,18 @@ public sealed class PhysicsRules
         public float SettleTime { get; set; } = 0.5f;
     }
 
-    /// <summary>Riding a structure's cabin world out on its hull: letting go, rejoining and mag boots (see <see cref="GalHack.Physics.Riding"/>).</summary>
+    /// <summary>Whose child a body is (<see cref="PhysicsWorld.Belongs"/>), and mag boots.</summary>
     public sealed class RidingData
     {
-        /// <summary>An outer-hull rider out of contact this long lets go of the ship, s. A jump lets go at once.</summary>
-        public float LetGoAfter { get; set; } = 0.4f;
+        /// <summary>What is in a structure is out of it once its middle is this far past the edge of its inside-set, m; what isn't, in at the edge itself: nothing flickers there.</summary>
+        public float Edge { get; set; } = 1f;
 
-        /// <summary>Out of contact counts toward letting go only this far off the hull, m: dropping off a block beside a deck is no letting go.</summary>
-        public float LetGoNear { get; set; } = 0.5f;
-
-        /// <summary>An outer-hull rider farther than this from any block lets go at once, m.</summary>
-        public float LetGoDistance { get; set; } = 1.5f;
-
-        /// <summary>After letting go, a body can't join the same ship again for this long, s (no flicker at the hull).</summary>
-        public float RejoinAfter { get; set; } = 0.5f;
+        /// <summary>
+        /// In the air no higher than this over what holds it, a walker is still its, m: a hop, a stumble or a drop off a step changes nothing. Where
+        /// its jump carries it higher (little gravity) that counts, up to <see cref="HopMost"/>.
+        /// </summary>
+        public float Hop { get; set; } = 1.25f;
+        public float HopMost { get; set; } = 8f;
 
         /// <summary>
         /// Mag boots on the outer hull, switched off: out on the hull, down is the gravity the rider

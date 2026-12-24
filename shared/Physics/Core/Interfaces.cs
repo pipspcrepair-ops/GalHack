@@ -102,7 +102,17 @@ public interface IStuckField
     /// Whether what is at this point is in the structure (<see cref="PhysicsWorld.IsWithin"/>): in a room, a bay or on a deck of it,
     /// whatever mouth or door of it stands open. Terrain holds nothing.
     /// </summary>
-    bool Holds(Vector3 point) => false;
+    /// <param name="margin">how far outside it a point still counts, m: what is in it already isn't out until it is clear of its edge</param>
+    bool Holds(Vector3 point, float margin = 0f) => false;
+
+    /// <summary>What is at this point is in the structure, with something of it standing over it.</summary>
+    bool Roofed(Vector3 point) => false;
+
+    /// <summary>
+    /// How far from its owner's <see cref="Body.InParentPosition"/> a point it <see cref="Holds"/> can be, m: nothing further off is in it, which
+    /// one distance tells without asking its blocks.
+    /// </summary>
+    float Reach => float.PositiveInfinity;
 
     /// <summary>The top of the highest solid matter in this column, or negative infinity.</summary>
     float TopAt(Body body, float x, float z);

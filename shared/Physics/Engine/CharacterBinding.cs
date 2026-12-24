@@ -25,7 +25,7 @@ public sealed class CharacterBinding : BodyBinding
 {
     public readonly CharacterBody3D Character;
 
-    /// <summary>The game sets this while the body rides a structure's outer hull and boots are on.</summary>
+    /// <summary>The game sets this while the body is out on a structure's hull and boots are on.</summary>
     public bool MagBoots;
 
     /// <summary>
@@ -33,16 +33,6 @@ public sealed class CharacterBinding : BodyBinding
     /// body's world. While it is set the body's up is the holder's and it leans with it, whatever its gravity; null, the rule below.
     /// </summary>
     public N.Vector3? HeldUp;
-
-    /// <summary>In the zone's world: the registered hull this move touched, if any, and whether it held the body up.</summary>
-    public Body TouchedHull { get; private set; }
-    public bool TouchedHullUnderfoot { get; private set; }
-
-    /// <summary>The touched hull face's normal, in the world.</summary>
-    public N.Vector3 TouchedHullNormal { get; private set; }
-
-    /// <summary>Touching anything this move (in a cabin world, that is its structure).</summary>
-    public bool Touching { get; private set; }
 
     /// <summary>How many times the boots have carried the body round an outside edge / onto a wall. For tests and the HUD.</summary>
     public int EdgesCrossed { get; private set; }
@@ -68,12 +58,12 @@ public sealed class CharacterBinding : BodyBinding
         }
     }
 
-    /// <summary>On the layers of the space it is in.</summary>
+    /// <summary>On the layers of the space it is in: in a cabin it meets that structure and the twins of what is outside, besides all it meets anywhere.</summary>
     void Collide()
     {
         bool cabin = Body.Frame != null;
         Character.CollisionLayer = _carried ? 0u : cabin ? Layers.Interior : _layer;
-        Character.CollisionMask = _carried ? 0u : cabin ? Layers.CabinMask : _mask;
+        Character.CollisionMask = _carried ? 0u : cabin ? _mask | Layers.CabinMask : _mask;
     }
 
     internal override void Cross(Node space)
@@ -109,9 +99,6 @@ public sealed class CharacterBinding : BodyBinding
     public override void Move(PhysicsHost host, float dt)
     {
         Body b = Body;
-        TouchedHull = null;
-        TouchedHullUnderfoot = false;
-        Touching = false;
         if (b.Asleep) return;
 
         // Up: the holder's while something holds the body (HeldUp); else gravity's, unless mag boots hold the body to the face
@@ -141,8 +128,9 @@ public sealed class CharacterBinding : BodyBinding
             if (lift > 0f && lift < 0.5f) b.InParentVelocity -= b.InParentUp * lift;
         }
         Vector3 before = b.InParentVelocity.ToGodot();
-        N.Vector3 worldBefore = b.WorldVelocity;
         float step = host.World.Rules.Walking.StepHeight;
+        // What stands outside is met in here: all it could reach this tick, a step up, down or on from its way.
+        if (b.Frame != null && !_carried) host.Twins.Around(b, _mask, b.Shape.Height * 0.5f + step + Radius + b.InParentVelocity.Length() * dt);
         Character.FloorSnapLength = step + 0.05f; // steps down a ledge up to a step deep without leaving the floor
         Character.Velocity = before;
         Character.MoveAndSlide();
@@ -176,31 +164,101 @@ public sealed class CharacterBinding : BodyBinding
             Body other = host.BodyOf(collider);
             N.Vector3 n = hit.GetNormal().ToNumerics(), point = hit.GetPosition().ToNumerics();
             _touching.Add(n);
-            if (other != null && (other.Kind is BodyKind.Vessel or BodyKind.Wreck))
-            {
-                bool underfoot = N.Vector3.Dot(n, up) > 0.7f;
-                if (TouchedHull == null || underfoot && !TouchedHullUnderfoot)
-                {
-                    TouchedHull = other;
-                    TouchedHullUnderfoot = underfoot;
-                    TouchedHullNormal = n;
-                }
-            }
             if (stepped && Steps.Blocks(Character, n.ToGodot(), up.ToGodot())) continue; // the step's riser or edge: stepped up, not hit
-            N.Vector3 otherVelocity = other == null || b.Frame != null ? N.Vector3.Zero : other.InParentPointVelocity(point);
-            N.Vector3 mine = b.Frame != null ? before.ToNumerics() : worldBefore;
-            float closing = -N.Vector3.Dot(mine - otherVelocity, n);
+            float closing = -N.Vector3.Dot(before.ToNumerics() - PhysicsWorld.Going(other ?? host.HolderOf(collider, out _), b, point), n);
             if (WasTouching(n)) closing = System.MathF.Min(closing, N.Vector3.Dot(change, n));
             if (closing <= hardest) continue;
             hardest = closing;
             strongest = new Contact(point, n, other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider));
         }
         (_touched, _touching) = (_touching, _touched);
-        Touching = count > 0 || b.OnFloor;
         if (hardest > host.World.Rules.Contacts.EventSpeed && (!wasOnFloor || N.Vector3.Dot(strongest.Normal, up) < 0.7f))
             host.World.ResolveImpact(b, strongest.Other, strongest.Point, strongest.Normal, hardest, strongest.Surface);
 
         if (MagBoots) Boots(host, before.ToNumerics(), dt, stepped);
+        Feel(host);
+    }
+
+    // ---- What bears it up ----------------------------------------------------------------------
+
+    /// <summary>What it stands on is no further under the middle of its feet than this, m: over a slope, or a step's edge.</summary>
+    const float Standing = 0.25f;
+
+    /// <summary>
+    /// What bears the body up now that it has moved (<see cref="Body.Support"/>), for the one test of whose it is. On its feet, what is under their middle, or, over
+    /// an edge, what they touch. A ladder it hangs on bears it up like a floor, and so does the face of a structure whose own gravity presses it there, weightless.
+    /// In the air it is over what it is in already while that is the first thing under it, no more than a hop down.
+    /// </summary>
+    void Feel(PhysicsHost host)
+    {
+        Body b = Body, stood = b.Support == Support.On ? b.StandsOn : b.Frame;
+        bool On(Body what)
+        {
+            (b.Support, b.StandsOn) = (Support.On, what);
+            return true;
+        }
+        if (b.OnFloor && On(Under(host, Standing, out Body floor) || Touched(host, out floor) ? floor : stood)) return;
+        if (b.Controller is WalkController { OnLadder: true } climber && On(climber.LadderOf)) return;
+        if (Floating && Pressed(host, out Body face) && On(face)) return;
+        b.Support = !Floating && Under(host, Hop(host), out Body below) && below == b.Frame ? Support.Over : Support.None;
+        b.StandsOn = null;
+    }
+
+    /// <summary>The first thing under the feet that could hold them up, within reach (m): whose it is. What is loose is looked through, down to what holds it.</summary>
+    bool Under(PhysicsHost host, float reach, out Body holder)
+    {
+        holder = null;
+        if (!Character.IsInsideTree()) return false;
+        WorldQuery world = WorldQuery.Of(Character);
+        Mask mask = Mask.Of(Character);
+        Vector3 down = -Body.InParentUp.ToGodot(), from = Character.GlobalPosition - down * 0.3f, to = Character.GlobalPosition + down * reach;
+        for (int i = 0; i < 8; i++)
+        {
+            if (!world.Ray(from, to, mask, out QueryHit hit, Character.GetRid())) return i > 0;
+            holder = host.HolderOf(hit.Collider, out bool loose);
+            if (!loose) return true;
+            (from, to) = (hit.Point + down * 0.02f, hit.Point + down * 4f);
+        }
+        return true;
+    }
+
+    /// <summary>Whose the floor is that the feet touched in this move, with none under their middle: what holds the body now, if it is any of it.</summary>
+    bool Touched(PhysicsHost host, out Body holder)
+    {
+        holder = null;
+        bool any = false;
+        for (int i = 0; i < Character.GetSlideCollisionCount(); i++)
+        {
+            KinematicCollision3D hit = Character.GetSlideCollision(i);
+            if (hit.GetNormal().Dot(Character.UpDirection) < 0.64f) continue; // (as steep as a floor can be: FloorMaxAngle)
+            Body of = host.HolderOf(hit.GetCollider(), out _);
+            if (!any || of == Body.Frame) holder = of;
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>The structure whose own gravity presses the body onto the face it touches.</summary>
+    bool Pressed(PhysicsHost host, out Body holder)
+    {
+        for (int i = 0; i < Character.GetSlideCollisionCount(); i++)
+        {
+            KinematicCollision3D hit = Character.GetSlideCollision(i);
+            holder = host.HolderOf(hit.GetCollider(), out bool loose);
+            if (loose || holder?.Core is not { On: true } core) continue;
+            N.Vector3 down = Riding.DirectionToLocal(Body.Frame, Riding.DirectionToWorld(holder, core.Local));
+            if (N.Vector3.Dot(hit.GetNormal().ToNumerics(), N.Vector3.Normalize(down)) < -0.64f) return true;
+        }
+        holder = null;
+        return false;
+    }
+
+    /// <summary>How high over what holds it a body is still over it, m (<see cref="PhysicsRules.RidingData.Hop"/>).</summary>
+    float Hop(PhysicsHost host)
+    {
+        PhysicsRules.RidingData rules = host.World.Rules.Riding;
+        float g = host.World.GravityAt(Body).Length(), jump = Body.Controller is WalkController legs ? legs.JumpSpeed : 0f;
+        return System.Math.Clamp(jump * jump / (2f * System.MathF.Max(g, 0.01f)) * 1.05f, rules.Hop, rules.HopMost);
     }
 
     /// <summary>
@@ -319,7 +377,6 @@ public sealed class CharacterBinding : BodyBinding
         Character.ApplyFloorSnap();
         b.InParentPosition = Character.GlobalPosition.ToNumerics();
         b.OnFloor = true;
-        Touching = true;
     }
 
     bool Ray(N.Vector3 from, N.Vector3 to, out N.Vector3 point, out N.Vector3 normal)
