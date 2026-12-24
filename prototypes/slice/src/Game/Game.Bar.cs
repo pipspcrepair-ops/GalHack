@@ -6,16 +6,17 @@ namespace Slice.Game;
 
 /// <summary>
 /// The structure's toolbar from a command chair (<see cref="StructureBar"/>): a number toggles a toggle slot, picks a gun
-/// slot or runs a scan, and the trigger fires the picked guns. Standing up hands the bottom of the visor back to BAG.
+/// slot or runs a scan, Y turns the bar to its next page, and the trigger fires the picked guns. Standing up hands the bottom of the visor back to BAG.
 /// </summary>
 public partial class Game
 {
-    /// <summary>The numbers, seated: each presses its slot of the structure's bar.</summary>
+    /// <summary>The numbers, seated: each presses its slot on the page shown of the structure's bar; the toolbar key turns the page.</summary>
     void StepBar(Vessel v, Controls c)
     {
         if (Menu.IsOpen) return;
         for (int i = 0; i < StructureBar.Slots; i++)
-            if (c.WasPressed(Godot.Key.Key1 + i)) v.Bar.Press(this, i);
+            if (c.WasPressed(Godot.Key.Key1 + i)) v.Bar.Press(this, v.Bar.Page * StructureBar.Slots + i);
+        if (c.WasPressed(Godot.Key.Y)) v.Bar.Turn();
     }
 
     /// <summary>After the physics, seated: the pilot's trigger on the picked guns (the other guns finish their reloads).</summary>

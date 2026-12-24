@@ -35,7 +35,7 @@ public partial class StrideTest : Node
     int _round;
     Wanted _town;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = new();
+    readonly System.Random _rng = Rolls.Of(nameof(StrideTest));
     readonly string _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=")) is { } d ? d[8..] : null;
     Game.Game _game;
     Driver _drive;

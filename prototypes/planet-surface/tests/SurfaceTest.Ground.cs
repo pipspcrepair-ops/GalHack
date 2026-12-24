@@ -24,7 +24,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task GroundChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(GroundChecks));
         var crowded = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = CityPlan.CrowdedFrom } }; // a city is asked of the roll, never switched on
         int heavy = 0, onSand = 0, sandSeated = 0, cityHeavy = 0, citySand = 0, places = 0, unpainted = 0, bareDoor = 0, patches = 0, worlds = 0, lanes = 0;
         string first = "";

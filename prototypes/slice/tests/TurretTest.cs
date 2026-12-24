@@ -250,14 +250,19 @@ public partial class TurretTest : Node
         hidden = Now(hidden); // (as it is now: see Now)
         Check(Fired() == was && !hidden.Dead && v.Turrets.TargetOf(Gun) == null, $"a Husk behind a wall: it can't see it, and doesn't fire ({Fired() - was} rounds, {(hidden.Dead ? "the Husk down" : "the Husk up")}, its target {v.Turrets.TargetOf(Gun)?.ToString() ?? "none"})");
         zone.Remove(wall);
-        Vector3 toward = wild.WorldOf(Now(hidden)) + Vector3.Up * 0.9f - eyes;
         v.SwitchBlocks(t => t.Function == "turret", false);
-        _game.Survivor.PlaceOutside(Ground(eyes + toward * 0.9f).ToNumerics());
+        // Stood where its line to the Husk's middle meets them nearest the chest (they stop it from 0.3 m over their feet to the top of their head, 1.95 m): on rough ground a fixed share of the way can put them in a dip, the line over their head.
+        if (!_game.Arms.Where(Now(hidden), out N.Vector3 middle)) throw new InvalidOperationException("SET-UP MISS: the Husk behind the wall is gone");
+        Vector3 toward = middle.ToGodot() - eyes;
+        (Vector3 At, float High) stand = Enumerable.Range(0, 46).Select(k => eyes + toward * (0.95f - 0.01f * k)).Select(on => (At: Ground(on), High: on.Y - Ground(on).Y)).MinBy(p => MathF.Abs(p.High - 1.1f));
+        if (MathF.Abs(stand.High - 1.1f) > 0.65f) throw new InvalidOperationException($"SET-UP MISS: nowhere on its line to the Husk does it cross a standing sleeper (nearest {stand.High:F2} m over the ground)");
+        _game.Survivor.PlaceOutside(stand.At.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(s.Get(Gun).Off && Fired() == was, "switched off, the wall gone: it doesn't fire");
         v.SwitchBlocks(t => t.Function == "turret", true);
         foreach (int x in _drive.Wait(150)) yield return x;
         hidden = Now(hidden); // (as it is now: see Now)
+        GD.Print($"  (measured: its line {stand.High:F2} m over the sleeper's feet, {stand.At.DistanceTo(eyes):F0} m off; {Fired() - was} rounds)");
         Check(Fired() == was && !hidden.Dead, "on again, a sleeper standing in its line to the Husk: it holds its fire");
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         for (int t = 0; t < 60 * 6 && !Now(hidden).Dead; t++) yield return 0;

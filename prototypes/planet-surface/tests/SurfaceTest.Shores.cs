@@ -160,7 +160,7 @@ public partial class SurfaceTest
 
     async Task ShoreChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(ShoreChecks));
         // A replay: --shoreseed=N [--shorekind=Temperate] [--shorevariant=0|1] builds that one world (its kind and variant rolled when not named).
         ulong? fixedSeed = null;
         int? fixedVariant = null;

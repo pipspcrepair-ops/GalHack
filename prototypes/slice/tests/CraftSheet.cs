@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
 using Slice.Game;
 using Structure = GalHack.Structures.Structure;
 
@@ -49,7 +50,7 @@ public partial class CraftSheet : Node
     IEnumerable<int> Run()
     {
         GameData data = GameData.Shared;
-        var rng = new Random();
+        var rng = GalHack.Testing.Rolls.Of(nameof(Run));
         var rows = new List<(CraftRole Role, CraftForm Form)>();
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
             foreach (CraftForm form in SmallCraft.FormsOf[role]) rows.Add((role, form));

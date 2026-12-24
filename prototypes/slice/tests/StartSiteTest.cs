@@ -417,7 +417,7 @@ public partial class StartSiteTest : Node
             Check(tool.Spec == game.Zone?.Spec && toolSite != null && toolSite.Buried.Origin == site?.Buried.Origin,
                 $"{world}: a tool's build of its start sets the bunker where the game's build does (game {site?.Buried.Origin}, tool {toolSite?.Buried.Origin})");
             // Thick air, as a world of the biggest size class has it, is made as any world is (parked, its air read at once): the fade under the ceiling reaches where its air stops being free.
-            var thickSpec = place.Body.Spec with { Air = new Planets.Gen.Air(Planets.Gen.AirKind.Breathable, 1.2f + 1.2f * System.Random.Shared.NextSingle()) };
+            var thickSpec = place.Body.Spec with { Air = new Planets.Gen.Air(Planets.Gen.AirKind.Breathable, 1.2f + 1.2f * Rolls.Of(nameof(Scenario)).NextSingle()) };
             var thick = new Surface.SurfaceZone { Name = "Thick", Settings = game.Settings, Game = game, Data = game.Zone.Data, Spec = thickSpec, MakeLater = true, Visible = false };
             AddChild(thick);
             foreach (Surface.SurfaceZone zone in new[] { game.Zone, thick })

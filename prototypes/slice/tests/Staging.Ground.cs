@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using PlanetSurface.Terrain;
 
 namespace Slice.Tests;
@@ -189,7 +190,7 @@ public sealed partial class Staging
         }
         foreach (int x in Read()) yield return x;
         var (corner, cell, toward) = s.ShadeSquare;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(FarShadeCheck));
         double worst = 0, sum = 0;
         int n = 0, shaded = 0;
         for (int k = 0; k < 400; k++)

@@ -5,7 +5,8 @@
 #   .\tools\gate.ps1 -Full          steps 1 to 4 with every scene. Only when the owner asks; nothing calls it.
 #   1. Diff scan: the lines this branch adds against main (origin/main: the local main moves only when the main checkout is updated), for ARCHITECTURE.md section 10's patterns (below). Every hit is
 #      printed and fails the gate unless the reviewer accepts it by id (-Accept id,id); accepted hits are echoed. Then the test bar
-#      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way. Then start-identity.ps1 (F66): no code
+#      (test-bar.ps1, T1.15) on the branch's test diff, its hits accepted the same way. Then test-dice.ps1 (U1): every roll in every
+#      project's tests comes from the run's seed. Then start-identity.ps1 (F66): no code
 #      outside the tests asks whether a world or system is the start, but for its allow-list.
 #   2. Rebuild every project's csproj, so a stale DLL can't fake a result.
 #   3. test-all.ps1 (up to 4 scenes at once through the queue, each on the batch's next kind, a .quiet scene that fails there rerun
@@ -26,7 +27,7 @@ param(
     [int]$FrameTimeout = 2400    # one side of the A/B takes about 13 minutes
 )
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $gateLog = Join-Path $env:TEMP "gate-$stamp.log"
 $testLog = Join-Path $env:TEMP "gate-$stamp-tests.log"
@@ -35,7 +36,10 @@ function Say($t) { Write-Host $t; [IO.File]::AppendAllText($gateLog, "$t`n", $ut
 $clock = [Diagnostics.Stopwatch]::StartNew(); $stepAt = 0
 function Step($name) { $t = $script:clock.Elapsed.TotalSeconds; Say ("  [{0}: {1:N0} s]" -f $name, ($t - $script:stepAt)); $script:stepAt = $t }
 function Total { $m = $script:clock.Elapsed.TotalMinutes; $x = "total {0:N1} min" -f $m; if (-not $Full -and $m -gt 15) { $x += ", OVER BUDGET {0:N1} minutes: the reviewer trims the scene list" -f $m }; $x }
-function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; exit 1 }
+# The gate's own time limit for a run goes when it does: whatever its caller starts next in the same process has its own.
+$timeoutBefore = $env:GODOT_Q_TIMEOUT
+function Exit-Gate([int]$code) { $env:GODOT_Q_TIMEOUT = $timeoutBefore; exit $code }
+function Stop-Gate($why) { Say "`nGATE FAILED: $why ($(Total))"; Say "log: $gateLog"; Exit-Gate 1 }
 Say "gate: branch $(git -C $root rev-parse --abbrev-ref HEAD) at $(git -C $root rev-parse --short HEAD), log $gateLog"
 foreach ($n in $Only) { if (-not (Get-ChildItem (Join-Path $root "prototypes\*\tests\$n.tscn") -ErrorAction SilentlyContinue)) { Stop-Gate "-Only $n names no scene" } }
 if (-not $Full -and -not $Only) { Say "no scenes named: scan and build only" }
@@ -101,6 +105,8 @@ Say "PASS  diff scan against main ($($hits.Count) hit(s), all accepted)"
 & (Join-Path $PSScriptRoot "test-bar.ps1") -Base $base -Accept $Accept *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "the test bar refuses the branch's test diff (a reviewer accepts a false hit by id: -Accept <id>)" }
 Say "PASS  test bar"
+& (Join-Path $PSScriptRoot "test-dice.ps1") *>&1 | ForEach-Object { Say "$_" }
+if ($LASTEXITCODE) { Stop-Gate "a test rolls dice of its own, so its seed can't replay it (Rolls.Of, shared\Testing\Rolls.cs; tools\test-dice.ps1)" }
 & (Join-Path $PSScriptRoot "start-identity.ps1") *>&1 | ForEach-Object { Say "$_" }
 if ($LASTEXITCODE) { Stop-Gate "code outside the tests asks whether a world or system is the start (F66: tools\start-identity.ps1 -List shows every read)" }
 $layers = Join-Path $root "prototypes\poi-generator\tools\layers_from_doc.py"
@@ -113,7 +119,7 @@ Step "scan"
 $pause = Join-Path $queueState "pause"; $told = $false
 while (Test-Path $pause) { if (-not $told) { Say "queue: paused; holding the builds until the pause lifts..."; $told = $true }; Start-Sleep -Seconds 5 }
 foreach ($proj in Get-ChildItem -Path (Join-Path $root "prototypes") -Filter *.csproj -Recurse) {
-    dotnet build $proj.FullName -nologo -v q | Out-Null
+    Build-Project $proj.FullName -Quiet
     if ($LASTEXITCODE) { Stop-Gate "BUILD FAILED  $($proj.Name)" }
 }
 Say "PASS  every project builds"; Step "build"
@@ -190,7 +196,7 @@ $known | Where-Object { -not $_.Used -and $seen -contains $_.Scene } | ForEach-O
 if ($unlisted) { $unlisted | ForEach-Object { Say "UNLISTED  $_" }; Stop-Gate "$($unlisted.Count) failure line(s) not on the known-failure list" }
 Say "PASS  tests: every failure is on the known-failure list"; Step "tests"
 
-if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; exit 0 }
+if (-not $Full) { Say "`nQUICK GATE PASSED ($(Total)). log: $gateLog"; Exit-Gate 0 }
 
 # ---- 4. (-Full) the frame check against the baseline -----------------------------------------------------------------------------
 # A check's identity is its FAIL line with the numbers taken out; a regression is one the branch fails and the baseline doesn't.
@@ -225,4 +231,4 @@ foreach ($mode in @(@("quiet", @()), @("live", @("--live")))) {
     Say "PASS  frames ($($mode[0])): no regression against the baseline"
 }
 Say "`nFULL GATE PASSED ($(Total)). log: $gateLog"
-exit 0
+Exit-Gate 0

@@ -22,12 +22,10 @@ namespace PlanetSurface.Tests;
 /// </summary>
 public partial class FloraTest : Node
 {
-    static readonly ulong RunSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)System.Random.Shared.NextInt64(1, long.MaxValue);
-    ulong _seeds = RunSeed;
+    ulong _seeds = Rolls.Seed;
 
     /// <summary>The body-size limits every species keeps to, so forests stay cheap.</summary>
     const int NearBudget = 400, FarBudget = 160, CoverBudget = 75, CropBudget = 240;
-
 
     ulong Fresh() => _seeds = Hash.Mix(_seeds + 0x9E37);
 
@@ -43,7 +41,6 @@ public partial class FloraTest : Node
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            GD.Print($"flora test run seed {RunSeed}");
             FarBuilder.Solids ??= FloraSolidRules.Load(ProjectSettings.GlobalizePath("res://data/flora-solids.json"));
             if (OS.GetEnvironment("FLORA_ONLY") == "canopy") await Canopies();
             else if (OS.GetCmdlineUserArgs().Contains("--openings")) NothingOverOpenings(); // that check alone

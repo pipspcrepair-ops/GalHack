@@ -22,7 +22,7 @@ public partial class GenTest
 
     void BarrenWorlds()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(BarrenWorlds));
         var weather = new[] { Landform.DuneSea, Landform.Mesas, Landform.Canyonlands, Landform.Delta, Landform.Wetlands, Landform.LakeDistrict,
             Landform.RiverValleys, Landform.Fjords, Landform.Badlands, Landform.Karst, Landform.CoastalCliffs, Landform.Archipelago };
         long barrenMs = 0, livingMs = 0;

@@ -32,6 +32,10 @@ public sealed class GameSettings
     /// <summary>The spawn distance: the lively ring before it was a setting, the default, and the most, m.</summary>
     public const float SpawnOld = 250f, SpawnDefault = 400f, SpawnMost = 1200f;
 
+    // ---- Building ----
+    /// <summary>The BLUEPRINTS tab's last choice: a blueprint comes with its fuel and ammunition aboard, or empty.</summary>
+    public bool Stocked = true;
+
     // ---- Sound ----
     /// <summary>The four volumes and the sound direction marker.</summary>
     public readonly AudioSettings Audio = new();
@@ -125,6 +129,7 @@ public sealed class GameSettings
         s.TreeDistance = Math.Clamp(Float(file, "graphics", "tree_distance", s.TreeDistance), DetailReach.LeastTrees, DetailReach.Most);
         s.ShadowDistance = Math.Clamp(Float(file, "graphics", "shadow_distance", s.ShadowDistance), SunShadows.DefaultReach, SunShadows.MostReach);
         s.SpawnDistance = Math.Clamp(Float(file, "simulation", "spawn_distance", s.SpawnDistance), SpawnDefault, SpawnMost);
+        s.Stocked = Bool(file, "building", "stocked", s.Stocked);
         foreach (string key in AudioSettings.Volumes) s.Audio.Set(key, Float(file, "audio", key, s.Audio.Get(key)));
         s.Audio.SoundDirection = Bool(file, "audio", AudioSettings.Direction, s.Audio.SoundDirection);
         s.Gamma = Math.Clamp(Float(file, "graphics", "gamma", s.Gamma), MinGamma, MaxGamma);
@@ -154,6 +159,7 @@ public sealed class GameSettings
         file.SetValue("graphics", "detail_distance", DetailDistance);
         file.SetValue("graphics", "tree_distance", TreeDistance);
         file.SetValue("simulation", "spawn_distance", SpawnDistance);
+        file.SetValue("building", "stocked", Stocked);
         foreach (string key in AudioSettings.Volumes) file.SetValue("audio", key, Audio.Get(key));
         file.SetValue("audio", AudioSettings.Direction, Audio.SoundDirection);
         file.SetValue("graphics", "shadow_distance", ShadowDistance);

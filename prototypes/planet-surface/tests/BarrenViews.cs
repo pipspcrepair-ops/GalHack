@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Stars;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.Skies;
 using PlanetSurface.World;
@@ -33,7 +34,7 @@ public static class BarrenViews
     /// <summary>A fresh start world whose system holds a barren body of the variant: a small moon of the start world for regolith, else any, a moon first.</summary>
     static (StartPlace Start, Orbiter Body) Find(int variant)
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Find));
         for (int tries = 0; tries < 40; tries++)
         {
             StartPlace start = StartPlace.Of((ulong)rng.NextInt64(1, long.MaxValue), Requirements.Start(0f));

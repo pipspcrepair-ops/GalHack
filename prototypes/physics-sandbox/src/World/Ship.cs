@@ -85,8 +85,8 @@ public sealed class Ship
 
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "") };
         world.AddChild(hull);
-        ship.Binding = world.Host.Bind(body, new HullBinding(hull));
         ship.HullShapes = new StructureShapes(hull);
+        ship.Binding = world.Host.Bind(body, new HullBinding(hull, ship.HullShapes));
         ship.Furnish(hull);
 
         if (landed) controller.PlaceLanded(body, at, heading);

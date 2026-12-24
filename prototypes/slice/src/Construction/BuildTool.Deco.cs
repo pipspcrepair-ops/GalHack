@@ -156,6 +156,14 @@ public sealed partial class BuildTool
     /// <summary>Does a survivor stand in one of these cells?</summary>
     bool InSurvivorAny(Vessel v, List<Int3> cells) => cells.Any(c => InSurvivor(v, c));
 
+    /// <summary>A block taken down by hand takes the pieces standing on it down too: their deco blocks come back as if each had been.</summary>
+    void TakeDecos(Vessel v, Vector3 at)
+    {
+        int gone = v.DropDecos();
+        if (gone == 0 || Creative || !Items.TryGet(DecoCatalogue.UniversalItem, out ItemDef block)) return;
+        GiveBack(BuildingBridge.Gives(v.Structure, block).Times(gone), v, at);
+    }
+
     /// <summary>
     /// A piece standing on the face under the crosshair (or in the cell against it) comes down: its
     /// deco block (off no core of ours, its components) goes to your bag (the core's storage when you build from the remote bar).

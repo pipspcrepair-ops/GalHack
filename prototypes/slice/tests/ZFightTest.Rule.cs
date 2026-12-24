@@ -118,6 +118,48 @@ static class CoplanarCases
     }
 
     /// <summary>How far a point lies outside a triangle, in its plane, m; under nought inside it.</summary>
+    /// <summary>
+    /// A squashed part's sliver, its tip under a tenth of a millimetre off the edge across from it, beside a face that something laid on it cuts
+    /// at that very edge: the corners the cut leaves there are the sliver's too, and set on it, it is only a line. It goes, and all else is cut as ever; a
+    /// stouter one in its place stays, cut at the same corners. (An old piece of furniture could not be built for one.)
+    /// </summary>
+    public static (string Name, bool Ok) Slivers(Random rng)
+    {
+        const int Of = 200;
+        float Between(float low, float high) => low + (high - low) * rng.NextSingle();
+        int thrown = 0, gone = 0, stout = 0, cut = 0;
+        string first = "";
+        for (int i = 0; i < Of; i++)
+        {
+            float wide = Between(0.4f, 1.5f), high = Between(3e-5f, 8e-5f), along = Between(0.3f, 0.8f) * wide * high / 1e-4f, patch = Between(0.85f, 0.9f) * wide;
+            Matrix at = Matrix.CreateFromYawPitchRoll(Between(0f, 6f), Between(0f, 6f), Between(0f, 6f)) * Matrix.CreateTranslation(Between(-1f, 1f), Between(-1f, 1f), Between(-1f, 1f));
+            NV3 b = new(0f, 0f, 0f), c = new(wide, 0f, 0f), z = NV3.UnitZ;
+            foreach (bool thin in new[] { true, false })
+            {
+                var faces = new List<Coplanar.Face>
+                {
+                    Face(at, new NV3(along, thin ? high : 0.05f, 0f), b, c, z, 1),
+                    Face(at, b, new NV3(wide * 0.5f, -0.5f, 0f), c, z, 1),
+                    Face(at, new NV3(patch, -0.05f, 0.001f), new NV3(patch + 0.04f, -0.05f, 0.001f), new NV3(patch + 0.02f, 0.005f, 0.001f), z, 2),
+                };
+                try
+                {
+                    Dictionary<int, List<Coplanar.Piece>> cuts = Coplanar.Cut(faces, Parts(faces.Count));
+                    if (!thin) { if (cuts.TryGetValue(0, out List<Coplanar.Piece> kept) && kept.Count > 1) stout++; continue; }
+                    if (cuts.TryGetValue(0, out List<Coplanar.Piece> left) && left.Count == 0) gone++;
+                    if (cuts.TryGetValue(1, out List<Coplanar.Piece> beside) && beside.Count > 1) cut++;
+                }
+                catch (Exception e)
+                {
+                    thrown++;
+                    if (first == "") first = $": {e.Message}";
+                }
+            }
+        }
+        return ($"a sliver thinner than a tenth of a millimetre beside a cut face goes, and the face is cut; a stouter one stays ({gone} of {Of} gone, {cut} cut beside them, {stout} of {Of} stouter kept; {thrown} threw{first})",
+            thrown == 0 && gone == Of && cut == Of && stout == Of);
+    }
+
     static float Out(NV3 q, NV3 a, NV3 b, NV3 c)
     {
         NV3 n = NV3.Normalize(NV3.Cross(b - a, c - a));

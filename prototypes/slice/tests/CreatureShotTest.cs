@@ -165,7 +165,7 @@ public partial class CreatureShotTest : FocusScene
         foreach (int x in _drive.Wait(60)) yield return x;
         Slice.Items.Lootable body = _game.Zone.Loot.All.FirstOrDefault(l => l.Creature == flyer);
         if (swarm) Check(flyer.Dead && flyer.Removed && body == null, $"shot down, a swarm goes in a burst and leaves no body ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}, {(flyer.Removed ? "gone" : "still there")})");
-        else Check(flyer.Dead && body != null && body.Node.GetNodeOrNull("Ring") == null, $"shot down, it lies where it fell, a container with nothing drawn round it ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}; {body?.Name}, {body?.Storage.Contents.Total} items)");
+        else Check(flyer.Dead && body != null && body.Drawn == null, $"shot down, it lies where it fell, a container with nothing drawn round it ({(flyer.Dead ? "dead" : $"{flyer.Health:F0} health left")}; {body?.Name}, {body?.Storage.Contents.Total} items)");
     }
 
     /// <summary>The walkers: the biggest stands in capsules and is solid across its torso; a head hit counts more; one you can't walk under blocks you; a vessel knocks a small one aside.</summary>

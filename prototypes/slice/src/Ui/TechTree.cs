@@ -196,22 +196,12 @@ public sealed class TechSection : IMenuSection
         if (n.Group != null) Group = n.Group;
     }
 
-    /// <summary>Text shrunk (down to <paramref name="min"/>) and then cut with an ellipsis until it fits the width.</summary>
-    static (string Text, int Size) Fit(string text, int size, int min, float width, Font font)
-    {
-        int s = size;
-        while (s > min && Paint.TextWidth(font, s, text) > width) s--;
-        if (Paint.TextWidth(font, s, text) <= width) return (text, s);
-        while (text.Length > 1 && Paint.TextWidth(font, s, text + "…") > width) text = text[..^1];
-        return (text.TrimEnd() + "…", s);
-    }
-
     /// <summary>A lane's colour bar and name down the left edge.</summary>
     static void LaneLabel(Gui g, string name, float x, float y, float h, Color? holo = null)
     {
         Color tone = holo ?? name switch { "HOVER" or "DECO" => C.Holo, "FLIGHT" => C.Accent, _ => C.Accent2 };
         g.Fill(new Rect2(x, y, 4, h), tone);
-        var (text, size) = Fit(name, 12, 8, LaneW - 12, UiTheme.Display);
+        var (text, size) = Paint.Fit(UiTheme.Display, 12, 8, name, LaneW - 12);
         g.TextIn(text, new Rect2(x + 8, y, LaneW - 12, Math.Min(h, 22)), tone, size, HorizontalAlignment.Left, UiTheme.Display);
     }
 
@@ -382,7 +372,7 @@ public sealed class TechSection : IMenuSection
             while (k < words.Length && Paint.TextWidth(font, s, one + " " + words[k]) <= width) one += " " + words[k++];
             string two = string.Join(" ", words.Skip(k));
             if (Paint.TextWidth(font, s, one) <= width && Paint.TextWidth(font, s, two) <= width) return (one, two, s);
-            if (s == min) return (Fit(one, s, s, width, font).Text, Fit(two, s, s, width, font).Text, s);
+            if (s == min) return (Paint.Fit(font, s, s, one, width).Text, Paint.Fit(font, s, s, two, width).Text, s);
         }
         return (text, "", min);
     }
@@ -411,13 +401,13 @@ public sealed class TechSection : IMenuSection
         // Tall: the name on two lines, the status and the cost under it. Short: the name on one line, the level it waits for and the cost beside it.
         string waits = !tall && state == UnlockState.NeedsLevel ? $"LV {n.Level}" : "";
         float waitsW = waits == "" ? 0 : Paint.TextWidth(UiTheme.Mono, 10, waits) + 6, nameW = textW - BadgeW - 4 - waitsW;
-        var (one, two, ns) = tall ? Wrap(name, 12, 9, textW, UiTheme.Label) : (Fit(name, 12, 9, nameW, UiTheme.Label).Text, "", Fit(name, 12, 9, nameW, UiTheme.Label).Size);
+        var (one, two, ns) = tall ? Wrap(name, 12, 9, textW, UiTheme.Label) : (Paint.Fit(UiTheme.Label, 12, 9, name, nameW).Text, "", Paint.Fit(UiTheme.Label, 12, 9, name, nameW).Size);
         var badge = tall ? new Rect2(r.End.X - BadgeW - 3, r.End.Y - BadgeH - 3, BadgeW, BadgeH) : new Rect2(r.End.X - BadgeW - 3, r.Position.Y + (r.Size.Y - BadgeH) / 2f, BadgeW, BadgeH);
         var line1 = new Rect2(textX, r.Position.Y + 2, tall ? textW : nameW, tall ? 14 : r.Size.Y - 4);
         var waitsAt = new Rect2(badge.Position.X - 4 - waitsW, r.Position.Y, waitsW, r.Size.Y);
         var line2 = new Rect2(textX, r.Position.Y + 15, textW, 14);
         var line3 = new Rect2(textX, r.End.Y - BadgeH - 3, badge.Position.X - 4 - textX, BadgeH);
-        var (st, ss) = Fit(status, 10, 8, line3.Size.X, UiTheme.Label);
+        var (st, ss) = Paint.Fit(UiTheme.Label, 10, 8, status, line3.Size.X);
         if (!g.Drawing)
         {
             // Laid out in the input pass too, so the tests can measure it.

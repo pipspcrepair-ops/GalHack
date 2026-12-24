@@ -115,15 +115,7 @@ public sealed partial class Staging
     /// </summary>
     double LocalDay()
     {
-        var sky = _game.Zone.Sky;
-        double noon = 0.5;
-        float top = -2f;
-        for (int k = 0; k < 240; k++)
-        {
-            float y = sky.SunAt(k / 240.0).Y;
-            if (y > top) { top = y; noon = k / 240.0; }
-        }
-        double t = noon + (Num("day", 0.42) - 0.5);
+        double t = HighSun(_game) + (Num("day", 0.42) - 0.5);
         return t - Math.Floor(t);
     }
 }

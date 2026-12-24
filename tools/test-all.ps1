@@ -7,7 +7,8 @@
 #   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; gate.ps1 reruns it with -Quiet
 #             when the pool run has a failure it does not know
 # Every Godot run goes through the machine-wide queue (godot-q.ps1: at most 4 at once, owner 22 Nov); the scenes run up to 4 at once
-# (jobs), their output kept whole and in the same order in the log. A full run never adds a
+# (jobs), their output kept whole and in the same order in the log. A batch gives way: with other worktrees running or waiting
+# it starts fewer, down to 2 at a time (Get-Width, looked at before each scene). A full run never adds a
 # fifth, and waits while a pause is up. The full output is also written to -Log, as UTF-8.
 # Each run's end is logged as "RESULT <label> exit <code>" (gate.ps1 reads the log). -Only: just those scene names, for proof and
 # confirmation runs (a merge gate runs them all). A scene past $env:GODOT_Q_TIMEOUT (godot-q.ps1) fails with exit 124.
@@ -15,12 +16,14 @@
 # Worlds (T1.15): a batch is a fresh cycle of the kinds (env.ps1: one Step-Kinds as it starts), its runs given the list in order from
 # there (--type; the queue adds each a fresh --seed), so no kind repeats until all have run. Each result names the world its run played
 # (its first "world: seed N, kind" line), logged as "WORLD <label> on <kind>, seed <N>", and the batch ends with its table of scene by
-# kind, also written beside the log (-worlds.md). -Replay: a batch's log whose runs this one plays again, each on its world there.
+# kind, also written beside the log (-worlds.md). A scene that names no world is logged by the seed it rolled from and the kind it was
+# given (its "(run seed N" line: Rolls prints it). -Replay: a batch's log whose runs this one plays again, each on its world or seed there.
 #   .\tools\test-all.ps1 [-Log path] [-Only SceneName,...] [-Quiet] [-Replay log]
 param([string]$Log = "", [string[]]$Only = @(), [switch]$Quiet, [string]$Replay = "")
 
 . "$PSScriptRoot\env.ps1"
 . "$PSScriptRoot\quiet.ps1"
+. "$PSScriptRoot\build.ps1"
 $queue = Join-Path $PSScriptRoot "godot-q.ps1"
 if (-not $Log) { $Log = Join-Path $env:TEMP ("test-all-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log") }
 Write-Host "Log: $Log"
@@ -28,6 +31,21 @@ $failed = @()
 $ran = 0
 $kinds = Get-Kinds
 $table = @()   # the batch's runs: label, the kind it played, ok or FAIL
+
+# How many scenes this batch may have going now: the 4 slots less one for each other worktree that runs or waits for a run, and never
+# under $least. A worktree holds its turn's lock (godot-q.ps1: "..._Tree_<folder>") from when it asks till its run ends, so the lock
+# is there only while it wants a slot. (Another batch's runs are not counted: two batches share the slots as they come.)
+$others = @(git -C $root worktree list --porcelain | Where-Object { $_ -like 'worktree *' } | ForEach-Object { (Split-Path -Leaf $_.Substring(9)) -replace '[^A-Za-z0-9_-]', '_' } |
+    Where-Object { $_ -ne ((Split-Path -Leaf $root) -replace '[^A-Za-z0-9_-]', '_') } | Select-Object -Unique)
+function Get-Width([int]$most, [int]$least = 2) {
+    if ($most -le $least) { return $most }
+    $asking = 0
+    foreach ($tree in $others) {
+        $lock = $null
+        if ([System.Threading.Mutex]::TryOpenExisting("Global\GalHackQ2_Tree_$tree", [ref]$lock)) { $asking++; $lock.Dispose() }
+    }
+    [math]::Max($least, $most - $asking)
+}
 
 # Runs work items, at most $width at once (each through the queue, whose slots keep the machine-wide cap of 4), and reports them in
 # the order given, each one's output whole in the log. -Lead inside a quiet window. One item: a scene's pass (the plain one, then
@@ -42,7 +60,7 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
     }
     $jobs = @{}; $next = 0; $flush = 0
     while ($flush -lt $items.Count) {
-        while ($next -lt $items.Count -and @($jobs.Values | Where-Object { $_.State -eq 'Running' }).Count -lt $width) {
+        while ($next -lt $items.Count -and @($jobs.Values | Where-Object { $_.State -eq 'Running' }).Count -lt (Get-Width $width)) {
             $i = $items[$next]
             $jobs[$next] = Start-Job -ScriptBlock $body -ArgumentList $queue, $Lead.IsPresent, $i
             $next++
@@ -59,7 +77,8 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
             # The world the run played: its first "world: seed N, kind" line (WorldChoice.Tested prints it), replayed by --seed=N --type=kind.
             $w = $out | Select-String -Pattern '^world: seed (\d+), ([a-z_]+)' | Select-Object -First 1
             $kind = if ($w) { $w.Matches[0].Groups[2].Value } else { "" }
-            $on = if ($w) { "on $kind, seed $($w.Matches[0].Groups[1].Value)" } else { "on no world it named" }
+            $rolled = $out | Select-String -Pattern '^\(run seed (\d+):' | Select-Object -First 1
+            $on = if ($w) { "on $kind, seed $($w.Matches[0].Groups[1].Value)" } elseif ($rolled) { "on no world it named, rolled from $($rolled.Matches[0].Groups[1].Value) as $($i.Kind)" } else { "on no world it named" }
             if ($w -and $kind -ne $i.Kind) { $on += " (given $($i.Kind): it chose its own world)" }
             "WORLD $($i.Label) $on" | Add-Content -Path $Log -Encoding UTF8
             "RESULT $($i.Label) exit $code" | Add-Content -Path $Log -Encoding UTF8
@@ -96,7 +115,7 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
     if (-not $scenes) { continue }
 
     $csproj = Get-ChildItem -Path $proto.FullName -Filter *.csproj | Select-Object -First 1
-    dotnet build $csproj.FullName -nologo -v q | Out-Null
+    Build-Project $csproj.FullName -Quiet
     if ($LASTEXITCODE) {
         Write-Host "BUILD FAILED  $($proto.Name)"
         $failed += "$($proto.Name) (build)"
@@ -128,7 +147,12 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
 
 # The batch's kinds: a fresh cycle from the counter's next step, the list in order; a replayed run on its world again.
 $again = @{}
-if ($Replay) { Get-Content $Replay -Encoding UTF8 | ForEach-Object { if ($_ -match '^WORLD (.*) on ([a-z_]+), seed (\d+)') { $again[$Matches[1]] = @("--type=$($Matches[2])", "--seed=$($Matches[3])") } } }
+if ($Replay) {
+    Get-Content $Replay -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^WORLD (.*) on ([a-z_]+), seed (\d+)') { $again[$Matches[1]] = @("--type=$($Matches[2])", "--seed=$($Matches[3])") }
+        elseif ($_ -match '^WORLD (.*) on no world it named, rolled from (\d+) as (\w+)') { $again[$Matches[1]] = @("--type=$($Matches[3])", "--seed=$($Matches[2])") }
+    }
+}
 $first = Step-Kinds
 for ($k = 0; $k -lt $work.Count; $k++) {
     $i = $work[$k]

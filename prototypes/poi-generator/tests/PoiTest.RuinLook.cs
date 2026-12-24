@@ -17,7 +17,7 @@ public partial class PoiTest
     /// </summary>
     void RuinLook()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(RuinLook));
         int spawns = 0, places = 0, stray = 0, flat = 0, hanging = 0;
         var flatBy = new Dictionary<string, int>();
         string first = "";

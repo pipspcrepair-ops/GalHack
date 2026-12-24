@@ -37,7 +37,7 @@ public partial class CrowdTest : Node
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     /// <summary>The staging's dice, rolled from each world's seed (so --seed rolls the same staging again).</summary>
-    System.Random _rng = new();
+    System.Random _rng = Rolls.Of(nameof(CrowdTest));
     readonly string _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots=")) is { } d ? d[8..] : null;
     bool _snapping;
     Game.Game _game;
@@ -458,7 +458,7 @@ public partial class CrowdTest : Node
     {
         FieldInfo keep = typeof(PersonalSpace.Body).GetField("Keep");
         if (keep == null) return float.NaN;
-        var rng = new System.Random();
+        var rng = Rolls.Of(nameof(Added));
         float Time(float k)
         {
             var space = new PersonalSpace();

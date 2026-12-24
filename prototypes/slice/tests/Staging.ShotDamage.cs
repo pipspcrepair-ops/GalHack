@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using PoiGenerator.Gen;
 using Slice.Places;
 
@@ -18,7 +19,7 @@ public sealed partial class Staging
     {
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         _game.Visor.Visible = false;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(ShotDamage));
         Vector3 from = _game.Survivor.WorldFeet;
         var site = _game.Zone.Planet.Pois.Where(s => s.Instance != null && !s.Family.Tags.Contains("underground"))
             .OrderBy(s => _game.Zone.Planet.NearestCopy(new Vector3(s.Entrance.X, s.Entrance.Y, s.Entrance.Z), from).DistanceTo(from)).FirstOrDefault();

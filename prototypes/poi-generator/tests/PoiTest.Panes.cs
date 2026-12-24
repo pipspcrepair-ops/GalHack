@@ -181,7 +181,7 @@ public partial class PoiTest
     /// </summary>
     void Panes()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Panes));
         var rng = new Rng((ulong)rand.NextInt64());
         var byFamily = new SortedDictionary<string, PaneStats>(StringComparer.Ordinal);
         var meshed = new PaneStats();

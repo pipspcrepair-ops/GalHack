@@ -709,7 +709,7 @@ void fragment() {
     // A lamp's brightness step (LightSettings.PackStep) rides in its stencil bits, which a glowing face never draws: not a status light's, not a symbol's.
     bool lampFace = glow == 1 && !status && pattern != 7;
     int step = lampFace ? ((stencil & 7) >= 4 ? (stencil & 7) - 8 : (stencil & 7)) : 0;
-    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step >= 2 ? 2.0 : 1.0;
+    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step == 2 ? 2.0 : step >= 3 ? 3.4 : 1.0;
     // A steady lamp just switched on (LightSettings.Warming): its accent says when, in hundredths of the lamp clock's hour, and it warms up.
     if (lampFace && lamp == 0 && (stencil & 8) != 0) {
         float since = mod(TIME - float(accent_rgb & 524287) / 100.0 + 3600.0, 3600.0);

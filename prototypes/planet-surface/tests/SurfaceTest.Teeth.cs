@@ -23,7 +23,7 @@ public partial class SurfaceTest
 {
     async Task TeethChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(TeethChecks));
         const int Half = 32;
         const float Cell = 0.25f;
         int n = (int)(2 * Half / Cell) + 1;

@@ -26,7 +26,7 @@ public partial class DamageTest : Node
         _cat = GameData.Catalogue;
 
         // A check that throws still ends the run: a test never outlives itself.
-        foreach (Action test in new Action[] { Buckets, ShotsShowInTheMesh, Materials, FacesStayInTheirCell, OnlyTheAffectedChunk, Deterministic, Crashes, Repairs, Devices, NothingPiles, RemeshCost })
+        foreach (Action test in new Action[] { Buckets, ShotsShowInTheMesh, Materials, FacesStayInTheirCell, OnlyTheAffectedChunk, Deterministic, Crashes, Blasts, Repairs, Devices, NothingPiles, RemeshCost })
         {
             try { test(); }
             catch (Exception e) { Check(false, $"{test.Method.Name} threw {e.Message}"); }
@@ -109,10 +109,19 @@ public partial class DamageTest : Node
         Check(_cat.Type("glass-plated").DamageLook == DamageLook.Glass, "glass wears as glass");
 
         Structure pane = Plate(3, 1, "glass-plated");
-        int before = ChunkMesher.Build(pane, Int3.Zero).Glass.VertexCount;
+        ChunkMeshData clean = ChunkMesher.Build(pane, Int3.Zero);
         Wear(pane, new Int3(1, 0, 0), 0.1f);
         ChunkMeshData cracked = ChunkMesher.Build(pane, Int3.Zero);
-        Check(cracked.Opaque.VertexCount == 0 && cracked.Glass.VertexCount > before && Worst(cracked.Glass) == 3, "glass stays in the glass surface, its block's damage in its own faces (the shader shatters it)");
+        // All that is solid of a window is its frame, by its colour and within its breadth of the window's edges; the rest is glass.
+        var solid = Solids(clean.Opaque).Concat(Solids(cracked.Opaque)).ToList();
+        int stray = solid.Count(t => t.Colour.ToHtml(false) != $"{ChunkMesher.WindowFrameColor:x6}" || t.Off > 0.2f), shattered = cracked.Glass.UV2s.Count(uv => DamageOf(uv) == 3);
+        Check(solid.Count > 0 && stray == 0 && Worst(clean.Glass) == 0 && shattered > 0 && shattered < cracked.Glass.VertexCount,
+            $"glass stays in the glass surface, its block's damage in its own faces (the shader shatters it; {stray} of {solid.Count} solid triangles not the frame's, {shattered} of {cracked.Glass.VertexCount} glass vertices hurt)");
+        // The solid part of a window is its frame alone: never dented or holed, as its pane is what breaks, but worn along the hurt pane's own length.
+        List<Vector3> frame = cracked.Opaque.Vertices;
+        int hurt = Enumerable.Range(0, frame.Count).Count(i => DamageOf(cracked.Opaque.UV2s[i]) == 3);
+        Check(frame.Count > 0 && frame.SequenceEqual(clean.Opaque.Vertices) && Worst(clean.Opaque) == 0 && hurt > 0 && hurt < frame.Count && cracked.Opaque.UV2s.All(uv => WearOf(uv) == 0),
+            $"a window's frame keeps its shape as its pane breaks, and shows the damage along that pane only ({clean.Opaque.VertexCount} to {frame.Count} vertices, {hurt} of them worn)");
 
         BlockType steel = _cat.Type("iron-plated");
         DamageLook kept = steel.DamageLook;
@@ -121,6 +130,21 @@ public partial class DamageTest : Node
         Wear(alloy, Int3.Zero, 0.4f);
         Check(ChunkMesher.Build(alloy, Int3.Zero).Opaque.UV2s.All(uv => WearOf(uv) == (int)DamageLook.Alien), "alien alloy wears its own way");
         steel.DamageLook = kept;
+    }
+
+    /// <summary>Each triangle of a mesh: its colour, its area, and how far its middle lies from the nearest edge of the box the mesh fills (a window's frame runs along those).</summary>
+    static List<(Color Colour, float Area, float Off)> Solids(MeshBuffers m)
+    {
+        var list = new List<(Color, float, float)>();
+        if (m.VertexCount == 0) return list;
+        Vector3 low = m.Vertices.Aggregate((a, b) => a.Min(b)), high = m.Vertices.Aggregate((a, b) => a.Max(b));
+        for (int i = 0; i < m.Indices.Count; i += 3)
+        {
+            Vector3 a = m.Vertices[m.Indices[i]], b = m.Vertices[m.Indices[i + 1]], c = m.Vertices[m.Indices[i + 2]], mid = (a + b + c) / 3f, off = (mid - low).Min(high - mid);
+            // On an edge two of the three are nought: the middle one of the three is how far off it.
+            list.Add((m.Colors[m.Indices[i]], (b - a).Cross(c - a).Length() / 2f, off.X + off.Y + off.Z - MathF.Min(off.X, MathF.Min(off.Y, off.Z)) - MathF.Max(off.X, MathF.Max(off.Y, off.Z))));
+        }
+        return list;
     }
 
     void FacesStayInTheirCell()
@@ -233,6 +257,68 @@ public partial class DamageTest : Node
 
         Damage.Crash(new Structure(_cat), point, N.Vector3.UnitY, 100f, new DamageReport());
         Check(true, "an empty structure takes a crash without complaint");
+    }
+
+    /// <summary>A blast is stopped by what stands between (T4.1): a skin keeps it from what is behind, a hole lets it in, and it falls with distance.</summary>
+    void Blasts()
+    {
+        const float Radius = 5f, Amount = 150f;
+        // A plate one block thick over a pane of glass two cells under it, joined at a corner; the blast a hair over the plate's middle.
+        var over = new N.Vector3(4f, 0.6f, 4f);
+        var under = new Int3(4, -2, 4);
+        Structure Deck(bool plate, bool hole)
+        {
+            Structure s = plate ? Plate(9, 9) : new Structure(_cat);
+            if (hole) s.Destroy(new Int3(4, 0, 4));
+            foreach (int y in new[] { 0, -1 }) s.Set(new Int3(0, y, 0), Building.Make(s, _cat.Type("iron-plated")));
+            for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) s.Set(new Int3(x, -2, z), Building.Make(s, _cat.Type("glass-plated")));
+            s.DirtyChunks.Clear();
+            return s;
+        }
+        float Lost(Structure s, Int3 p) => s.Has(p) ? s.MaxHp(s.Get(p)) - s.Get(p).Hp : s.MaxHp(Building.Make(s, _cat.Type("glass-plated")));
+        Structure shut = Deck(true, false), open = Deck(false, false), holed = Deck(true, true);
+        foreach (Structure s in new[] { shut, open, holed }) Damage.Blast(s, over, Radius, DamageType.Explosive, Amount);
+        float skin = shut.Has(new Int3(4, 0, 4)) ? shut.MaxHp(shut.Get(new Int3(4, 0, 4))) - shut.Get(new Int3(4, 0, 4)).Hp : 0f;
+        float all = shut.Cells().Where(c => c.pos.Y == -2).Sum(c => Lost(shut, c.pos));
+        Check(skin > 0f && all == 0f && Lost(open, under) > 0f, $"a skin a block thick keeps a blast from what is under it ({skin:F0} off the skin, {all:F0} off the glass; {Lost(open, under):F0} off the glass with no skin)");
+        Check(MathF.Abs(Lost(holed, under) - Lost(open, under)) < 0.5f, $"and a hole in the skin lets it in ({Lost(holed, under):F0} of {Lost(open, under):F0} off the glass under it)");
+        float Off(int cells, float nearer = 0f) // a pane alone, so many cells out, the blast so much nearer it
+        {
+            var pane = new Structure(_cat);
+            pane.Set(new Int3(cells, 0, 0), Building.Make(pane, _cat.Type("glass-plated")));
+            Damage.Blast(pane, new N.Vector3(nearer, 0f, 0f), 10f, DamageType.Explosive, 60f);
+            return Lost(pane, new Int3(cells, 0, 0));
+        }
+        float mid = Off(3), far = Off(9), beyond = Off(11);
+        Check(mid > far && far > 12f && beyond == 0f, $"a quarter of a blast is left for a block at its radius, and none past it ({mid:F1} off a pane a third of the way out, {far:F1} off one at nine tenths, {beyond:F1} off one past it, of 60)");
+        BlastField bare = BlastField.Fill(N.Vector3.Zero, 10f, 60f, _ => 0f);
+        float body = bare.At(new N.Vector3(3f, 0f, 0f)), rim = bare.At(new N.Vector3(9.9f, 0f, 0f));
+        Check(MathF.Abs(body - 42f) < 0.1f && rim < 1f, $"whoever isn't made of blocks takes it falling evenly to nothing there ({body:F1} a third of the way out, {rim:F1} at its edge, of 60)");
+        var steps = Enumerable.Range(0, 11).Select(i => Off(4, i * 0.1f)).ToList(); // a metre nearer, a tenth at a time
+        Check(steps.Zip(steps.Skip(1)).All(p => p.Second > p.First + 0.1f), $"what a block takes goes by its own distance from the blast, however little that changes ({string.Join(", ", steps.Select(x => x.ToString("F1")))} as it comes a metre nearer)");
+
+        // The walls of a turned hull lie across the field's cells: a slab a block thick, any way it faces, leaves no way round through its corners.
+        Random rng = Rolls.Of("a slab any way it faces");
+        int leaks = 0, met = 0;
+        for (int k = 0; k < 400; k++)
+        {
+            var n = N.Vector3.Normalize(new N.Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f));
+            float at = 1f + rng.NextSingle();
+            BlastField f = BlastField.Fill(N.Vector3.Zero, 6f, 1000f, p => MathF.Abs(N.Vector3.Dot(p, n) - at) <= 0.501f ? 5000f : 0f);
+            for (int j = 0; j < 40; j++)
+            {
+                var p = new N.Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f) * 10f;
+                float past = N.Vector3.Dot(p, n) - at;
+                if (past > 1.5f && f.At(p) > 0f) leaks++;
+                else if (past < -1.5f && f.At(p) > 0f) met++;
+            }
+        }
+        Check(leaks == 0 && met > 1000, $"and a wall a block thick keeps it out whichever way it faces ({leaks} points behind 400 walls reached, {met} before them)");
+
+        // A bomb too big for a wall to stop does less behind it than before it, at any distance.
+        BlastField big = BlastField.Fill(N.Vector3.Zero, 4f, 1000f, p => p.X is > 0.5f and < 1.5f ? 300f : 0f);
+        Check(big.At(new N.Vector3(3f, 0f, 0f)) is > 0f and var behind && behind < 0.75f * big.At(new N.Vector3(-3f, 0f, 0f)),
+            $"a wall that can't stop a blast still takes its share off it all the way out ({big.At(new N.Vector3(3f, 0f, 0f)):F0} behind the wall, {big.At(new N.Vector3(-3f, 0f, 0f)):F0} as far before it)");
     }
 
     void Repairs()

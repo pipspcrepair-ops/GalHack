@@ -245,6 +245,8 @@ public partial class WorldManager
             orbit.BuildStep();
             yield return false;
         }
+        Doing = "its things put back";
+        foreach (string _ in PutBackIn(orbit)) yield return false;
         // Its wrecks made solid before you arrive (nothing there can touch them yet), a tick's chunks a step (SurfaceZone.BuildShapes).
         int solidChunks = orbit.Wrecks.Sum(w => w.PendingShapes), solidSteps = 0;
         long solidFrom = System.Diagnostics.Stopwatch.GetTimestamp();

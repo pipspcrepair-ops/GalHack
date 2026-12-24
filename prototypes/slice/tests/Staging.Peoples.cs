@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using Slice.Places;
 using Wildlife;
 using Mood = PoiGenerator.Gen.Mood;
@@ -81,7 +82,7 @@ public sealed partial class Staging
         WorldLife life = _game.Zone.Wildlife.Life;
         PeopleGenerator g = life.People;
         // Five folk rolled from this world's conditions at their strangest (fresh each run), and the Vharn.
-        var rng = new Rng((ulong)DateTime.UtcNow.Ticks);
+        var rng = new Rng((ulong)Rolls.Of(nameof(PeoplesView)).NextInt64());
         var folks = new List<Folk>();
         var w = new WorldConditions { Seed = life.World.Seed, Alienness = 0.95f, TempC = 18f, Oxygen = 21f, Backdrop = life.World.Backdrop };
         for (int tries = 0; folks.Count < 5 && tries < 80; tries++)
@@ -141,7 +142,7 @@ public sealed partial class Staging
         foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         foreach (int x in NoonLight()) yield return x;
         WorldLife life = _game.Zone.Wildlife.Life;
-        var rng = new Rng((ulong)DateTime.UtcNow.Ticks);
+        var rng = new Rng((ulong)Rolls.Of(nameof(OutfitsView)).NextInt64());
         // One world's people in each climate (and on a hazard world, and where the air is bad): the same job, dressed for where they are.
         var climates = new (string Name, WorldConditions W)[]
         {

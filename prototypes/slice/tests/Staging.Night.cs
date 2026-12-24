@@ -197,18 +197,7 @@ public sealed partial class Staging
     }
 
     /// <summary>The hour it is midnight at a point (the sky is the real one).</summary>
-    double MidnightAt()
-    {
-        var sky = _game.Zone.Sky;
-        double low = 0;
-        float bottom = 2f;
-        for (int k = 0; k < 240; k++)
-        {
-            float y = sky.SunAt(k / 240.0).Y;
-            if (y < bottom) { bottom = y; low = k / 240.0; }
-        }
-        return low;
-    }
+    double MidnightAt() => HighSun(_game, highest: false);
 
     /// <summary>Stands there at midnight and waits for the ground, the places in reach and what <paramref name="ready"/> asks.</summary>
     IEnumerable<int> Midnight(Vector3 eye, Vector3 look, Func<bool> ready, int most = 1800)

@@ -28,9 +28,6 @@ public sealed class Tunables
     public static Tunables FromJson(string json) =>
         JsonSerializer.Deserialize<Tunables>(json, Options) ?? throw new InvalidOperationException("empty tunables file");
 
-    /// <summary>The mass band a structure of this many tonnes is in: the first it is below, else the last.</summary>
-    public BandData Band(float tonnes) => Speeds.Bands.Find(b => b.Below > 0f && tonnes < b.Below) ?? Speeds.Bands[^1];
-
     public sealed class PlanetData
     {
         public float Gravity { get; set; } = 9.8f;
@@ -42,7 +39,6 @@ public sealed class Tunables
         public SpeedData Hover { get; set; } = new();
         public SpeedData Flight { get; set; } = new();
         public float Brake { get; set; }
-        public List<BandData> Bands { get; set; } = new();
     }
 
     public class SpeedData
@@ -51,18 +47,16 @@ public sealed class Tunables
         public float TopSpeedSpace { get; set; }
     }
 
-    /// <summary>One mass band, tonnes: its turn cap (°/s).</summary>
-    public sealed class BandData
-    {
-        public float Below { get; set; }
-        public float MaxTurn { get; set; }
-    }
-
     public sealed class TurningData
     {
         public float Floor { get; set; }
+        public float Top { get; set; }
         public float RollFactor { get; set; }
-        public float SpinUpTime { get; set; }
+        public float GatherTime { get; set; }
+        public float GatherMass { get; set; }
+
+        /// <summary>How long a ship of this many tonnes takes from rest to its full turn rate, and from it to rest, seconds: a heavier one longer, as the cube root of its mass.</summary>
+        public float Gather(float tonnes) => GatherTime * MathF.Max(1f, MathF.Cbrt(tonnes / GatherMass));
     }
 
     public sealed class AssistData

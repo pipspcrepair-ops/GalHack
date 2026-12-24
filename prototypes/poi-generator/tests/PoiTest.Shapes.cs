@@ -62,7 +62,7 @@ public partial class PoiTest
     /// </summary>
     void Coherent()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Coherent));
         string[] names = { "places", "shaped", "runs", "orphans", "loose ends", "corners missing", "corners alone", "profile changes", "frames cut", "unsupported", "stepped panels" };
         var tally = new SortedDictionary<string, long[]>();
         int rerolled = 0;

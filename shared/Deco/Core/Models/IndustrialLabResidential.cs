@@ -149,37 +149,6 @@ public static partial class DecoModels
             b.Box(0.35f, 0.6f, -0.11f, 0.45f, 0.7f, -0.1f, Hazard).Ghost();
         };
 
-        r["cargo-crate"] = b =>
-        {
-            b.Box(-0.48f, 0, -0.48f, 0.48f, 0.09f, 0.48f, Wood);
-            foreach (float z in new[] { -0.35f, 0.0f, 0.35f }) b.Box(-0.48f, 0.0f, z - 0.03f, 0.48f, 0.06f, z + 0.03f, Dark).Ghost();
-            b.Box(-0.46f, 0.09f, -0.46f, 0.46f, 0.9f, 0.46f, Body);
-            foreach (float x in new[] { -0.46f, 0.42f })
-                foreach (float z in new[] { -0.46f, 0.42f })
-                    b.Box(x, 0.09f, z, x + 0.04f, 0.92f, z + 0.04f, Dark).Ghost();
-            b.Box(-0.47f, 0.48f, -0.47f, 0.47f, 0.52f, 0.47f, Dark).Ghost();
-            b.Box(-0.47f, 0.9f, -0.47f, 0.47f, 0.95f, 0.47f, Body).Loose();
-            b.Box(-0.3f, 0.6f, -0.465f, 0.1f, 0.8f, -0.46f, Paper).Ghost();
-            b.Box(0.15f, 0.6f, -0.465f, 0.35f, 0.75f, -0.46f, Trim).Ghost();
-        };
-
-        r["junction-box"] = b =>
-        {
-            b.Box(-0.2f, 0.1f, 0.05f, 0.2f, 0.8f, 0.25f, Metal);
-            b.Box(-0.19f, 0.12f, 0.02f, 0.19f, 0.78f, 0.05f, Metal).Loose().Door(-0.19f, 0.035f, 100);
-            b.Wedge(-0.08f, 0.55f, 0.015f, 0.08f, 0.02f, 0.68f, 0.68f, Hazard).Ghost();
-            b.Box(0.1f, 0.3f, 0.01f, 0.14f, 0.34f, 0.02f, Signal).Lit().Ghost();
-            b.Box(0.1f, 0.22f, 0.01f, 0.14f, 0.26f, 0.02f, Alert).Ghost();
-            b.Tube(-0.1f, 0.8f, 0.15f, -0.1f, 0.94f, 0.15f, 0.03f, Dark).Ghost();
-            b.Tube(-0.1f, 0.94f, 0.12f, -0.1f, 0.94f, 0.25f, 0.03f, Dark).Ghost();
-            b.Tube(0.08f, 0.8f, 0.15f, 0.08f, 0.9f, 0.15f, 0.025f, Dark).Ghost();
-            b.Tube(0.08f, 0.9f, 0.125f, 0.08f, 0.9f, 0.25f, 0.025f, Dark).Ghost();
-            b.Tube(0, 0.04f, 0.15f, 0, 0.1f, 0.15f, 0.03f, Dark).Ghost();
-            b.Tube(0, 0.04f, 0.12f, 0, 0.04f, 0.25f, 0.03f, Dark).Ghost();
-            b.Spark(0, 0.45f, 0.0f);
-            b.Light(0.12f, 0.3f, -0.2f, Signal);
-        };
-
         // A flat panel light fixed to the ceiling: a frame on the ceiling with a glowing diffuser under it.
         r["ceiling-light"] = b =>
         {

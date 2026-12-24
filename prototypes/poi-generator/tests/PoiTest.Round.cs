@@ -77,7 +77,7 @@ public partial class PoiTest
                 $"{what} is round in section: its outside within {Round.Tolerance} m of its profile at every course ({o:0.000} m over {oRays} rays{oAt}), its inside too ({i:0.000} m over {iRays}{iAt}) (Round)");
         }
 
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(RoundCheck));
         int places = 0, bodies = 0, courses = 0, teeth = 0, opened = 0, ladders = 0, unlanded = 0, rails = 0, offEdge = 0, railPosts = 0, postsOff = 0, bareEnds = 0, emptyRails = 0;
         int sloped = 0, sectionRays = 0;
         double sectionWorst = 0;

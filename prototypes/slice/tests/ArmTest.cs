@@ -28,7 +28,7 @@ public partial class ArmTest : Node
     const float Dt = 1f / 60f, Pop = 60f, Calm = 30f, Flick = 0.04f, Sudden = 3f;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = new();
+    readonly System.Random _rng = Rolls.Of(nameof(ArmTest));
     static readonly string[] Args = OS.GetCmdlineUserArgs();
     readonly ulong[] _seeds = Args.FirstOrDefault(a => a.StartsWith("--seeds=")) is { } s ? s[8..].Split(':').Select(ulong.Parse).ToArray() : Array.Empty<ulong>();
     /// <summary>--trace: the joints about the body (its root's frame) printed for the ticks round the first flip or flick of each kind.</summary>

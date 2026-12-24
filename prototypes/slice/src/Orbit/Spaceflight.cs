@@ -134,7 +134,11 @@ public partial class Spaceflight : Node
         GameNode g = Game;
         if (g.Phase != Phase.Playing || g.Local == null) return;
         OrbitComing();
-        if (g.Local.Suit.Dead) return;
+        if (g.Local.Suit.Dead)
+        {
+            HoldOthersAtTheEdge(); // a craft with a dead sleeper in it crosses nothing: the edges hold it as any left alone
+            return;
+        }
         if (++_chartTick % 30 == 0) Chart();
         // Afloat in a structure you right yourself with its decks, so a door in a tilted hull fits you.
         Survivor s = g.Local.Body;
@@ -162,7 +166,7 @@ public partial class Spaceflight : Node
         // Its wrecks wait hidden, as they are left on every way down: they fade in up the band, never all at once at the crossing.
         foreach (Vessel w in Orbit.Wrecks)
         {
-            w.Node.Visible = false;
+            w.Drawn.Visible = false;
             Fade(w, 0f);
         }
     }
@@ -475,7 +479,7 @@ public partial class Spaceflight : Node
     void HoldOthersAtTheEdge()
     {
         GameNode g = Game;
-        Vessel carrier = Carrier();
+        Vessel carrier = g.Local.Suit.Dead ? null : Carrier();
         foreach (Vessel v in g.Zone.Vessels)
         {
             if (v == carrier && v.Structure.Mode != CoreMode.Hover || v.Flight == null || v.Controller?.Frozen != false) continue;

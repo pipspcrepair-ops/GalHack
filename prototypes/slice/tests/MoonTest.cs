@@ -747,7 +747,7 @@ sealed class ClimbWatch
 }
 
 /// <summary>
-/// As a sleeper out in vacuum does on a long trip (the Skiff's cockpit is open to space): air cells in the pack (a
+/// As a sleeper out in vacuum does on a long trip (the Skiff's cockpit is open to space): air bottles in the pack (a
 /// printed setup shortcut), and one used from it whenever the suit runs low. MoonTest and the moon shots.
 /// </summary>
 public partial class AirCells : Node
@@ -758,13 +758,13 @@ public partial class AirCells : Node
     {
         game.Pack.Storage.Add("air-cell", cells);
         game.AddChild(new AirCells { _game = game });
-        GD.Print($"  (setup: {cells} air cells for the trip, the Skiff's cockpit being open to space)");
+        GD.Print($"  (setup: {cells} air bottles for the trip, the Skiff's cockpit being open to space)");
     }
 
     public override void _PhysicsProcess(double delta)
     {
         if (_game.Phase != Phase.Playing || _game.Suit.Dead || _game.Suit.OxygenShare > 0.35) return;
         int slot = _game.Pack.Grid.IndexOf("air-cell");
-        if (slot >= 0 && _game.Consume(slot)) GD.Print($"  (an air cell from the pack: the suit back to {_game.Suit.OxygenShare:P0})");
+        if (slot >= 0 && _game.Consume(slot)) GD.Print($"  (an air bottle from the pack: the suit back to {_game.Suit.OxygenShare:P0})");
     }
 }

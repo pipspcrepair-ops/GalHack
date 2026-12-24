@@ -30,7 +30,6 @@ public sealed class PlaceRules
 
     public sealed class SalvageRules
     {
-        public float ToolDamage { get; set; } = 60f;
         public double ReturnRate { get; set; } = 0.5;
         public Dictionary<string, Dictionary<string, double>> Materials { get; set; } = new();
     }
@@ -158,21 +157,19 @@ public partial class PoiPlaces : ILookTargets
     }
 
     /// <summary>
-    /// One dig pulse of the Sleeper tool on a place: a hidden room's wall breaks (60 points, one
-    /// pulse), a piece of the room's dressing or a block comes away once its hit points are worked
+    /// One dig pulse of the Sleeper tool on a place: a hidden room's wall breaks at once, a piece of the room's dressing or a block comes away once its hit points are worked
     /// through, giving its materials (the piece's salvage class or bill, the block's material). In
     /// a town that is anyone's but yours, the people take it badly.
     /// </summary>
     public (Bill Got, string Message) Work(Hit h, float damage)
     {
         PlaceMemory m = h.Place.Memory;
-        if (m.Town != null && m.Town.Covers(h.Place.WorldOf(h.Cell)) && m.Mood != Mood.Hostile)
-        {
-            m.Town.Provoked(h.Place.WorldOf(h.Cell));
-            return (null, "TOWN · PROVOKED");
-        }
+        if (Provokes(h)) return (null, "TOWN · PROVOKED");
         if (h.Place.SecretAt(h.Cell) is SecretRoom secret)
-            return (null, Hurt(h.Place, secret, damage) ? "PANEL BROKEN · HIDDEN ROOM" : "PANEL CRACKED");
+        {
+            Hurt(h.Place, secret, float.PositiveInfinity); // (made to be found and opened)
+            return (null, "PANEL BROKEN · HIDDEN ROOM");
+        }
         if (h.Piece != null) return WorkPiece(h, damage);
         if (h.Door != null) return (null, "");
         Block b = h.Place.Inst.Blocks.Get(h.Cell);
@@ -190,6 +187,44 @@ public partial class PoiPlaces : ILookTargets
         Removed(h.Place, new List<Int3> { h.Cell });
         Salvaged++;
         return (Pay(m, yield.Select(kv => (kv.Key, kv.Value))), $"Salvaged: {b.Material.ToString().ToLowerInvariant()} {b.Type.ToString().ToLowerInvariant()}");
+    }
+
+    /// <summary>Taking a tool to a town that is at peace: its people take it as an attack, and the pulse does nothing more.</summary>
+    static bool Provokes(Hit h)
+    {
+        PlaceMemory m = h.Place.Memory;
+        Vector3 at = h.Place.WorldOf(h.Cell);
+        if (m.Town == null || !m.Town.Covers(at) || m.Mood == Mood.Hostile) return false;
+        m.Town.Provoked(at);
+        return true;
+    }
+
+    /// <summary>
+    /// A pulse of a structure's drill or laser on what it met, if that is a place's (a block, a door, a piece of its dressing), a flavour ruin
+    /// or a wrecked vehicle: worn as the Sleeper tool wears it, and a town at peace takes it as an attack. What it gives goes to
+    /// <paramref name="give"/> (an item, an amount) as it comes away. False for anything else.
+    /// </summary>
+    public bool WornBy(GodotObject solid, Vector3 at, Vector3 normal, int shape, float damage, Action<string, double> give)
+    {
+        if (!Resolve(solid, at, normal, out Hit h, shape))
+        {
+            if (SalvageOf(solid) is not { } wreck) return false;
+            Whole(Work(wreck, damage).Got);
+        }
+        else if (h.Piece == null && h.Door == null)
+        {
+            Shot(h, damage); // (a faction's core is shot out)
+            Whole(Work(h, damage).Got);
+        }
+        else if (!Provokes(h))
+            foreach (var (id, n) in Wear(h, damage)) give(id, n * Zone.Data.Rules.Tool.Lightning.ExtractShare);
+        return true;
+
+        void Whole(Bill got)
+        {
+            if (got == null) return;
+            foreach (var (id, n) in got) give(id, n);
+        }
     }
 
     internal static float HpOf(DecoPiece piece) => piece.Hp > 0 ? piece.Hp : 120f;
@@ -326,10 +361,10 @@ public partial class PoiPlaces : ILookTargets
     }
 
     /// <summary>
-    /// A hazard went up: its heart (zone frame), its reach and its damage at the heart. The place's own
+    /// A hazard went up: its blast, as what stood in its way left it. The place's own
     /// blocks have taken it already; the game hurts the survivor, the creatures and the structures round it.
     /// </summary>
-    public event Action<Vector3, float, float> Exploded;
+    public event Action<GalHack.Structures.BlastField> Exploded;
 
     /// <summary>How long after one hazard goes up a neighbour in its reach follows: a ripple, not one bang.</summary>
     public const float ChainDelay = 0.35f;
@@ -353,8 +388,9 @@ public partial class PoiPlaces : ILookTargets
         p.Memory.DecoDamage.Remove((hit.Room.Module, hit.Index));
         p.TakePiece(hit);
         Explosions++;
-        Blast(at, blast.Radius, blast.Damage);
-        Exploded?.Invoke(at, blast.Radius, blast.Damage);
+        GalHack.Structures.BlastField went = Zone.Blast(at.ToNumerics(), blast.Radius, blast.Damage);
+        Blast(went);
+        Exploded?.Invoke(went);
     }
 
     /// <summary>Lights the fuses whose time has come (each frame).</summary>

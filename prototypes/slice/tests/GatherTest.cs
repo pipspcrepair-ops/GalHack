@@ -20,8 +20,8 @@ namespace Slice.Tests;
 /// its few pulses of ore, then it breaks and the tool digs on through. Then the sleeper stood on the ground beside a deposit of each ore every
 /// planet holds (of the twelve nearest the tool can dig, anywhere on the world, the shallowest on gentle ground): the tool digs it,
 /// and the bag gains that kind's own ore, every cell taken paying its whole share (then taken out of the bag again, printed). The
-/// nearest iron deposit on the compass, dug out at once (printed), leaves it. Then beside a plant: cut down, it gives biomass and
-/// organics. Weather calm, creatures held still and the sleeper's health kept full (printed).
+/// nearest iron deposit on the compass, dug out at once (printed), leaves it. Then beside a plant: cut down, it gives
+/// biomass. Weather calm, creatures held still and the sleeper's health kept full (printed).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/GatherTest.tscn [-Extra '--seed=N']
 /// </summary>
@@ -256,7 +256,7 @@ public partial class GatherTest : FocusScene
         }
     }
 
-    /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass and organics.</summary>
+    /// <summary>Beside a plant that isn't a boulder (the sleeper stood on the ground 1.5 m from it): cut down with the tool, it gives biomass.</summary>
     IEnumerable<int> Plant()
     {
         var wanted = new Wanted("plant to cut within 40 m of a flat spot", 3);

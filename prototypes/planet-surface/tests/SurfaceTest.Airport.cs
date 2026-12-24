@@ -25,7 +25,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task TypedChecks(string family, params string[] types)
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(TypedChecks));
         int worlds = 0, rolled = 0, sited = 0, loadLayouts = 0, roads = 0, shared = 0, onGround = 0, walks = 0, walked = 0, junctions = 0, joined = 0;
         float worstOff = 0f, worstGrade = 0f;
         string worstAt = "", firstOn = "", offAt = "";

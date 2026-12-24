@@ -310,7 +310,7 @@ public sealed class CharacterBinding : BodyBinding
         return false;
     }
 
-    public override void Teleport() => Place(true);
+    protected override void Put() => Place(true);
 
     /// <summary>Puts the character where its body was set this tick, drawn moving there from where it was (a script carrying it along a path).</summary>
     public void Glide() => Place(false);

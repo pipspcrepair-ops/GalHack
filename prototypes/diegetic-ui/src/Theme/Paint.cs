@@ -30,10 +30,38 @@ public static class Paint
 
     public static float TextWidth(Font font, int size, string text) => font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
 
+    /// <summary>Text made to fit a width: smaller, down to <paramref name="min"/>, and then cut with an ellipsis.</summary>
+    public static (string Text, int Size) Fit(Font font, int size, int min, string text, float width)
+    {
+        text ??= "";
+        while (size > min && TextWidth(font, size, text) > width) size--;
+        if (TextWidth(font, size, text) <= width) return (text, size);
+        int low = 0, high = text.Length;
+        while (low < high)
+        {
+            int mid = (low + high + 1) / 2;
+            if (TextWidth(font, size, text[..mid].TrimEnd() + "...") <= width) low = mid;
+            else high = mid - 1;
+        }
+        return (text[..low].TrimEnd() + "...", size);
+    }
+
     public static void Block(this CanvasItem ci, Rect2 rect, Color color) => ci.DrawRect(rect, color);
 
     public static void Frame(this CanvasItem ci, Rect2 rect, Color color, float width = 3) =>
         ci.DrawRect(rect.Grow(-width / 2), color, false, width);
+
+    /// <summary>Where things stand along a title band: the title as it fits, from <paramref name="Left"/>; the left edge of the first stripe; and the tag's block.</summary>
+    public readonly record struct Band(string Title, int Size, float Left, float Stripes, float Tag, float TagWidth);
+
+    /// <summary>A title band this wide: the title has the room left of the stripes, and is drawn smaller, then cut, to keep to it.</summary>
+    public static Band BandOf(float width, string title, string tag)
+    {
+        const float left = 30, gap = 16;
+        float tagWidth = Mathf.Max(170, TextWidth(UiTheme.Display, 30, tag) + 48), at = width - tagWidth, stripes = at - 22 * 3;
+        (string text, int size) = Fit(UiTheme.Display, UiTheme.SizeTitle, UiTheme.SizeLabel, title, Mathf.Max(0, stripes - gap - left));
+        return new Band(text, size, left, stripes, at, tagWidth);
+    }
 
     /// <summary>
     /// A screen's title band: a solid block of the faction colour with the title knocked out of
@@ -43,16 +71,14 @@ public static class Paint
     {
         Color main = colour ?? C.Accent;
         ci.Block(new Rect2(0, 0, width, height), main);
-        ci.TextIn(UiTheme.Display, UiTheme.SizeTitle, new Rect2(0, 0, width, height), title, C.Glass, padX: 30);
-
-        float tagWidth = Mathf.Max(170, TextWidth(UiTheme.Display, 30, tag) + 48);
-        float x = width - tagWidth;
-        ci.Block(new Rect2(x, 0, tagWidth, height), C.Text);
-        ci.TextIn(UiTheme.Display, 30, new Rect2(x, 0, tagWidth, height), tag, C.Glass, HorizontalAlignment.Center);
+        Band band = BandOf(width, title, tag);
+        ci.TextIn(UiTheme.Display, band.Size, new Rect2(band.Left, 0, width - band.Left, height), band.Title, C.Glass);
+        ci.Block(new Rect2(band.Tag, 0, band.TagWidth, height), C.Text);
+        ci.TextIn(UiTheme.Display, 30, new Rect2(band.Tag, 0, band.TagWidth, height), tag, C.Glass, HorizontalAlignment.Center);
 
         Color[] stripes = { C.Accent2, C.Danger, C.Good };
         for (int i = 0; i < stripes.Length; i++)
-            ci.Block(new Rect2(x - 22 - i * 22, 0, 12, height), stripes[stripes.Length - 1 - i]);
+            ci.Block(new Rect2(band.Stripes + i * 22, 0, 12, height), stripes[i]);
         ci.Block(new Rect2(0, height, width, 4), C.Glass);
     }
 

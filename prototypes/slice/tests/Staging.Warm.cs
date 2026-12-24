@@ -54,7 +54,7 @@ public sealed partial class Staging
         for (int i = 0; i < 14; i++)
         {
             yield return 0;
-            float energy = v.Node.FindChildren("*", "OmniLight3D", true, false).OfType<OmniLight3D>().Select(l => l.LightEnergy).DefaultIfEmpty(0f).Max();
+            float energy = v.Drawn.FindChildren("*", "OmniLight3D", true, false).OfType<OmniLight3D>().Select(l => l.LightEnergy).DefaultIfEmpty(0f).Max();
             frames.Add(((BlockMaterials.LampClock - from + 3600.0) % 3600.0, _game.GetViewport().GetTexture().GetImage(), energy));
         }
         for (int i = 0; i < frames.Count; i++)

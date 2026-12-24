@@ -42,7 +42,7 @@ public partial class StartleTest : Node
     const float DrawnMove = 0.5f, RunPace = TickMove * 60f;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly System.Random _rng = new();
+    readonly System.Random _rng = Rolls.Of(nameof(StartleTest));
     /// <summary>--notes=N: how many of each kind of fault are described (default 3).</summary>
     readonly int _notes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--notes=")) is { } n ? int.Parse(n[8..]) : 3;
     int _round;

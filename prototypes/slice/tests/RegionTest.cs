@@ -328,7 +328,7 @@ public partial class RegionTest : Node
         var clouds = PlanetSurface.Skies.CloudCoverage.Of(image);
         var scale = new Vector2(8000f, 8000f);
         const float cloudBase = 1600f, thick = 900f;
-        var random = new Random();
+        var random = Rolls.Of(nameof(CloudGrain));
         float worst = 0f, prism = 1f, worstCover = 0f;
         int edges = 0;
         foreach (float cover in new[] { 0.15f, 0.3f, 0.5f })

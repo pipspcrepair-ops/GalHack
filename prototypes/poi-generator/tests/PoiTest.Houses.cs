@@ -18,7 +18,7 @@ public partial class PoiTest
     /// </summary>
     void Houses()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Houses));
         FamilyDef fam = _lib.Families.First(f => f.Id == "flavour_house");
         var sw = System.Diagnostics.Stopwatch.StartNew();
         int houses = 0, garages = 0, badSize = 0, noDrive = 0, unreached = 0, floating = 0, noService = 0, badService = 0, lowHatch = 0, lowDoor = 0, framed = 0;

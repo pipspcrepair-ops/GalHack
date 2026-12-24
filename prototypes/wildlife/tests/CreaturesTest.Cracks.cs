@@ -8,8 +8,6 @@ namespace Wildlife;
 
 public partial class CreaturesTest
 {
-    static readonly ulong CrackSeed = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)DateTime.UtcNow.Ticks;
-
     static bool Harmless(Creature c) => c.Species.Passive || c.Species.Role == DeepRole.Subsister;
 
     /// <summary>
@@ -19,12 +17,11 @@ public partial class CreaturesTest
     /// </summary>
     void NoWallCracks()
     {
-        GD.Print($"  (wall cracks: --seed={CrackSeed})");
         int cracks = 0, places = 0, into = 0, rescues = 0;
         float inside = 0f;
         for (ulong i = 0; i < 4; i++)
         {
-            ulong seed = CrackSeed + i * 7919;
+            ulong seed = Rolls.Seed + i * 7919;
             BlockPlace place = i % 2 == 0 ? BlockPlace.Hold(seed) : BlockPlace.Outpost(seed);
             PoiPopulation pop = PoiFauna.Populate(place.Plan, new DeepFauna(_data, seed, 0.5f), _data.Deep);
             places++;

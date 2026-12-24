@@ -13,7 +13,7 @@ public partial class PoiTest
     /// <summary>A lamp set through PoiLights breathes in the view; a painted face becomes a glowing quad; a mood restyles a place.</summary>
     void LightsApi()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(LightsApi));
         var fam = _lib.Families.First();
         var poi = PoiFactory.Generate(_lib, fam, 0, Rarity.Common, PoiState.Active, (ulong)rng.NextInt64());
         poi.Lights.Clear();

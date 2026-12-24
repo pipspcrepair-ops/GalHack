@@ -452,14 +452,15 @@ public sealed class Survivor
         Seated = null;
         vessel.SeatLost -= StandUp;
         vessel.Roles.Stood(Vessel.Player);
-        if (vessel.Flight != null) vessel.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
+        if (vessel.Flight != null) vessel.Flight.Input = ShipHandling.Handling.PilotInput.LetGo; // every key let go; from here it flies by its mode and who is aboard (Vessel.LeftAlone)
         SetDown(vessel.Seat.Value + StandOffset(vessel));
     }
 
-    /// <summary>Where getting up from a seat puts you: straight behind the chair however it is turned, or at its side only if that is walled.</summary>
+    /// <summary>Where getting up from a seat puts you: straight behind the chair however it is turned, or at its side only if that is walled; where the chair was, on its floor, once it is gone.</summary>
     static N.Vector3 StandOffset(Vessel vessel)
     {
         N.Vector3 feet = vessel.Seat.Value - N.Vector3.UnitY * vessel.SeatDrop;
+        if (vessel.ChairGone && Vessel.CanStandAt(vessel.Structure, feet)) return N.Vector3.UnitY * (0.05f - vessel.SeatDrop);
         foreach (N.Vector3 o in vessel.StandSpots)
             if (Vessel.CanStandAt(vessel.Structure, feet + o)) return o;
         return vessel.StandSpots.Length > 0 ? vessel.StandSpots[0] : new N.Vector3(0f, 0.05f, 1f);

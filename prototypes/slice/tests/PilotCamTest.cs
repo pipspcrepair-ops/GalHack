@@ -37,7 +37,8 @@ public partial class PilotCamTest : Node
     Driver _drive;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(PilotCamTest));
+    readonly Random _delays = Rolls.Of("frame delays"); // their own: how many frames a run draws varies, and must not shift the rest
     Survivor S => _game.Survivor;
 
     // ---- Sampled every drawn frame, after the game has placed the camera ----
@@ -63,8 +64,8 @@ public partial class PilotCamTest : Node
         // The vessel's transform as the tick left it: drawing interpolates between the last two.
         if (_vessel != null)
         {
-            _tickWas = _ticksSeen > 0 ? _tickNow : _vessel.Node.GlobalTransform;
-            _tickNow = _vessel.Node.GlobalTransform;
+            _tickWas = _ticksSeen > 0 ? _tickNow : _vessel.Drawn.GlobalTransform;
+            _tickNow = _vessel.Drawn.GlobalTransform;
             _ticksSeen++;
         }
         bool more;
@@ -83,7 +84,7 @@ public partial class PilotCamTest : Node
 
     public override void _Process(double delta)
     {
-        if (_uneven) OS.DelayUsec(_rng.Next(0, 14000)); // frames of every length, out of step with the ticks
+        if (_uneven) OS.DelayUsec(_delays.Next(0, 14000)); // frames of every length, out of step with the ticks
         if (_strip > 0)
         {
             _strip--;

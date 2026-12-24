@@ -6,6 +6,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
 using Slice.Game;
 using Slice.Player;
 using Structure = GalHack.Structures.Structure;
@@ -615,7 +616,7 @@ public partial class GreySheetTest : Node
         Show(office, greyed: false);
         // (Seated as anyone of the world is, owner 13 Dec: "use a regular default human npc model".)
         // (One that fits the seat: a body that doesn't is never seated, Vessel.Fits.)
-        var rng = new System.Random();
+        var rng = Rolls.Of(nameof(Desks));
         // (In a padded coat where one fits, owner 13 Dec: the elbows go out from a bulky coat, not into it.)
         Sitter person = Sitter.Of(SeatedTest.Person(rng));
         bool Coated(Sitter p) => p.Rig.Species.Figure.Padding >= 1.2f && p.Rig.Species.Figure.Wear.Overlaps(new[] { "coat", "parka", "oilskin" });

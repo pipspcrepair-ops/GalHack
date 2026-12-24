@@ -71,7 +71,7 @@ public sealed class GameData
         var catalogue = Catalogue.LoadGameFrom(Path.GetFullPath(Path.Combine(PrototypesRoot, "..")));
         // Block items are named after building's blocks: "Steel block (large)".
         GalHack.Items.Bridge.BuildingBridge.NameBlockItems(items, catalogue);
-        return new GameData(survival)
+        var data = new GameData(survival)
         {
             Physics = PhysicsRules.FromJson(File.ReadAllText(SharedPath("Physics", "physics.json"))),
             Handling = Tunables.FromJson(File.ReadAllText(Proto("ship-handling", "data", "handling.json"))),
@@ -89,6 +89,10 @@ public sealed class GameData
             Arms = LoadArms(items),
             Mounts = LoadMounts(items, catalogue),
         };
+        foreach (ReplicatorTier t in data.Food.Replicators)
+            if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
+                throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");
+        return data;
     }
 
     /// <summary>shared/Arms' weapon rows, each checked against the items: the weapon is a weapon item, and its ammo is an item.</summary>
@@ -161,6 +165,7 @@ public sealed class SliceRules
     public MaterialRules Materials { get; set; } = new();
     public PlanetSurface.World.ClimateRules Climate { get; set; } = new();
     public ClimateNodeRules ClimateNode { get; set; } = new();
+    public FoodRules Food { get; set; } = new();
     public ToolRules Tool { get; set; } = new();
     public PlantRules Plants { get; set; } = new();
     public BuildRules Build { get; set; } = new();
@@ -169,6 +174,20 @@ public sealed class SliceRules
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
+    public StoreRules Stores { get; set; } = new();
+
+    /// <summary>How long a blueprint set down stocked is stocked for (<see cref="Slice.Construction.Stores"/>).</summary>
+    public sealed class StoreRules
+    {
+        /// <summary>Hours its generators run at full output, and minutes its guns fire on.</summary>
+        public double FuelHours { get; set; }
+        public double FireMinutes { get; set; }
+        /// <summary>Trips by warp across the widest system there is and back, and folds as far as its drive goes.</summary>
+        public double WarpTrips { get; set; }
+        public double Folds { get; set; }
+        /// <summary>The share of its hold that stays free, at least.</summary>
+        public double FreeShare { get; set; }
+    }
     /// <summary>A vessel's working parts, by block id (<see cref="Slice.Vessels.StructureWork"/>).</summary>
     public Dictionary<string, WorkingPart> Working { get; set; } = new();
     /// <summary>How far a structure's scan marks places, m, by scanner block id.</summary>
@@ -179,6 +198,15 @@ public sealed class SliceRules
 
     /// <summary>How near its structure a working weather forecast block warns everyone, comms or not, m.</summary>
     public float ForecastRange { get; set; }
+
+    /// <summary>What a metre of ground takes off a blast going through it, in hit points of a block (slice.json blast).</summary>
+    public GroundTakes Blast { get; set; } = new();
+
+    public sealed class GroundTakes
+    {
+        public float Soil { get; set; }
+        public float Rock { get; set; }
+    }
 
     public sealed class CommsReach
     {
@@ -210,6 +238,7 @@ public sealed class SliceRules
     public static SliceRules Parse(string json)
     {
         SliceRules rules = JsonSerializer.Deserialize<SliceRules>(json, Json) ?? throw new InvalidDataException("empty slice.json");
+        if (rules.Food.RoomC <= rules.Food.FrozenC) throw new InvalidDataException("slice.json food: roomC must be warmer than frozenC");
         foreach (var (id, part) in rules.Working.Where(w => w.Value.As != null).ToList())
             rules.Working[id] = rules.Working.TryGetValue(part.As, out WorkingPart same) && same.As == null ? same
                 : throw new InvalidDataException($"working part '{id}': 'as' names no part of its own ('{part.As}')");
@@ -247,6 +276,18 @@ public sealed class SliceRules
         public double BurnPerSecond { get; set; } = 0.02;
     }
 
+    /// <summary>How the cold where food lies keeps it (F36; owner, 21 Dec).</summary>
+    public sealed class FoodRules
+    {
+        /// <summary>At this or colder, °C, food doesn't age.</summary>
+        public double FrozenC { get; set; }
+        /// <summary>At this or warmer, °C, it ages at its shelf life's own rate; between the two, evenly from none to all of it.</summary>
+        public double RoomC { get; set; } = 20;
+
+        /// <summary>The share of its rate food ages at, by the temperature where it lies.</summary>
+        public double RateAt(double c) => Math.Clamp((c - FrozenC) / (RoomC - FrozenC), 0, 1);
+    }
+
     public sealed class ToolRules
     {
         public float Reach { get; set; } = 7.5f;
@@ -274,9 +315,10 @@ public sealed class SliceRules
         public float PersonDamage { get; set; } = 4f;
         public float StunSeconds { get; set; } = 1.1f;
         public float RestunSeconds { get; set; } = 1.5f;
+        /// <summary>Hit points a second off any block not on a core of ours, times the tool's shot: every tool's one pace.</summary>
         public float BlockPerSecond { get; set; } = 5f;
+        /// <summary>The share of its bill a place's door or piece of dressing gives as it is worn.</summary>
         public float ExtractShare { get; set; } = 0.3f;
-        public float ApartPerSecond { get; set; } = 80f;
         /// <summary>The tool's shake in the hand with each bolt (the view stays still): how long, how far (m), how fast (Hz), and a gathering pulse's as a share of a blast's.</summary>
         public float ShakeSeconds { get; set; } = 0.12f;
         public float ShakeAmplitude { get; set; } = 0.004f;
@@ -421,9 +463,13 @@ public sealed class SliceRules
         public float Radius { get; set; } = 1.42f;
         /// <summary>How far past its working face it works, m.</summary>
         public float Reach { get; set; } = 2f;
-        /// <summary>Hit points a second into the living and blocks, and into plants.</summary>
+        /// <summary>Hit points a second into the living and plants.</summary>
         public float Harm { get; set; }
         public float Wear { get; set; }
+        /// <summary>Into a block or a shield, whoever's, times <see cref="LightningRules.BlockPerSecond"/>.</summary>
+        public float Shot { get; set; }
+        /// <summary>How hard a pulse of a drill's bit bites, against a block's armour and resistance as a shot of so many points; 0 is a beam's, which passes armour.</summary>
+        public float Bite { get; set; }
         /// <summary>
         /// How well it consumes what it kills, a harvester's 1 (owner, 12 Dec: a mining laser does too, "but not as effective"): its
         /// harm into the living and wear into plants, and what it takes of them, all scale by it. 0 consumes nothing (a drill: it

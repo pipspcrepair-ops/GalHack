@@ -28,7 +28,7 @@ public partial class PoiTest
         foreach (VariantDef v in fam.Variants)
             for (int k = 0; k < 2; k++)
             {
-                ulong seed = (ulong)Random.Shared.NextInt64();
+                ulong seed = (ulong)Rolls.Of(nameof(Hulks)).NextInt64();
                 Layout layout;
                 try { layout = PoiFactory.BuildLayout(_lib, fam, v.Index, fam.Rarity, seed, new LayoutHints(Dir.North)); }
                 catch (Exception e) { bad++; problems.Add($"{v.Name} seed {seed}: {e.Message}"); continue; }

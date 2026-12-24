@@ -62,7 +62,7 @@ public partial class PoiTest
         Check(barShape.All(b => b.Hi.Z - b.Lo.Z <= 0.1f) && barShape.Count(b => b.Hi.Y - b.Lo.Y > 0.8f) >= 6, $"bars on their own stand in a row across their Facing ({barShape.Count} pieces)");
 
         // Every rail in fresh city lots and works: nothing reaches toward a side with no rail, wall or post on it.
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Rails));
         int rails = 0, stray = 0;
         string first = "";
         foreach (FamilyDef f in _lib.Laid.Where(f => f.Id.StartsWith("city_") || f.Id is "sewage_works" or "old_farm").OrderBy(_ => rand.Next()).Take(8))

@@ -28,7 +28,7 @@ public partial class WoodsTest : Node
 {
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(WoodsTest));
     string[] Args => OS.GetCmdlineUserArgs();
 
     public override void _Ready()

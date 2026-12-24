@@ -68,7 +68,7 @@ public partial class PoiTest
     /// </summary>
     void PatternChecklist()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PatternChecklist));
         var tallies = new Dictionary<TechLevel, TechTally>();
         var shapes = new Dictionary<string, (int Places, long Seen, long[] By)>();
         foreach (FamilyDef f in _lib.Laid.Where(f => !f.Tags.Contains("city") && !f.Space))
@@ -158,7 +158,7 @@ public partial class PoiTest
     void ReferenceRanges()
     {
         References refs = References.Load();
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(ReferenceRanges));
         var areas = new Dictionary<string, List<int>>();
         var corridors = new List<(string Family, float Width)>();
         var footprints = new Dictionary<string, List<(int W, int D)>>();

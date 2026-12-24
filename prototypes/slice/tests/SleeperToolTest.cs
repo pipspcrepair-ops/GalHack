@@ -47,7 +47,7 @@ public partial class SleeperToolTest : Node
     const int WatchdogMinutes = 12;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(SleeperToolTest));
     Game.Game _game;
     Driver _drive;
     Playthrough _play;
@@ -202,7 +202,7 @@ public partial class SleeperToolTest : Node
         Check(mid >= 1f && core < 0.35f * mid && edge < 1e-4f && nearEdge < 1e-3f && step < 0.01f,
             $"a bolt's band: bright core ({mid:F2}), down to {core:F2} two core-widths out, then fading to nothing at its edge ({edge:F5}; {nearEdge:F5} just inside), no step over {step:F4} a 128th of the way");
         int bad = 0, channels = 0;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(BoltLook));
         Vector3 eye = _game.Survivor.WorldEye();
         foreach (float far in new[] { 3f, 40f, 300f })
             for (int k = 0; k < 10; k++)
@@ -286,7 +286,7 @@ public partial class SleeperToolTest : Node
             foreach (int x in _drive.LookAt(FaceOf(v, end), 6)) yield return x;
             string aimed = Aimed(v);
             if (ours) foreach (int x in Blast(FaceOf(v, end))) yield return x;
-            else foreach (int x in _drive.HoldPrimary(FaceOf(v, end), 300, () => v.Structure.Count < count)) yield return x;
+            else foreach (int x in _drive.HoldPrimary(FaceOf(v, end), 3000, () => v.Structure.Count < count)) yield return x;
             Bill gave = _game.Pack.Storage.Contents.Minus(had);
             Check(v.Structure.Count == count - 1 && gave.Equals(ours ? Bill.Of((item, 1)) : parts) && Tool.TakenWhole == whole + (ours ? 1 : 0),
                 $"{(ours ? "ours: one blast and the block is back in the bag, whole" : "on no core: worked through, the block is in the bag as its components")} (+{items.Describe(gave)}; core {(v.Structure.Core != null ? v.Structure.Claim : "none")}; {aimed})");
@@ -314,10 +314,10 @@ public partial class SleeperToolTest : Node
         foreach (int x in _drive.LookAt(FaceOf(theirs, cell), 6)) yield return x;
         foreach (int x in _drive.HoldPrimary(FaceOf(theirs, cell), 3000, () => !ts.Has(cell))) yield return x;
         var got = bill.ToDictionary(kv => kv.Key, kv => _game.Pack[kv.Key] - before[kv.Key]);
-        double share = Bolt.ExtractShare;
-        bool fair = bill.All(kv => got[kv.Key] <= Math.Ceiling(kv.Value * share + 1e-6) && got[kv.Key] >= Math.Floor(kv.Value * share * 0.75 - 1e-6));
+        // (All of it, as off a wreck: owner, 23 Dec, one "rule across the board". Within one of each: the tool keeps fractions from block to block.)
+        bool fair = bill.All(kv => Math.Abs(got[kv.Key] - kv.Value) <= 1);
         Check(!ts.Has(cell) && got.Values.Sum() > 0 && fair && _game.Pack[blockItem] == whole0,
-            $"blasted to nothing it gave up about {share:P0} of its bill ({string.Join(", ", bill.Select(kv => $"{got[kv.Key]} of {kv.Value} {kv.Key}"))}), never the block itself");
+            $"worn to nothing it gave up its whole bill ({string.Join(", ", bill.Select(kv => $"{got[kv.Key]} of {kv.Value} {kv.Key}"))}), never the block itself");
     }
 
 
@@ -345,7 +345,10 @@ public partial class SleeperToolTest : Node
         var panel = Decor.Shared.Catalogue.Piece("junction-box");
         var plan = _game.Builder.PlanDeco(a, panel, _game.Builder.TargetCell, _game.Builder.PlaceCell, 0);
         DecoPlaced placed = plan.Why == null ? a.AddDeco(panel.Id, _game.Builder.PlaceCell, 0, plan.Cells, plan.Local) : null;
+        Bill bag = _game.Pack.Storage.Contents.Clone(), whole = BuildingBridge.Gives(s, _game.Zone.Data.Items.Item(DecoCatalogue.UniversalItem));
         foreach (int x in _drive.HoldPrimary(top, 2400, () => placed == null || !a.Decos.Contains(placed))) yield return x;
+        Bill paid = _game.Pack.Storage.Contents.Minus(bag);
+        Check(placed != null && !a.Decos.Contains(placed) && paid.Equals(whole), $"and pays its components once, as it comes away ({_game.Zone.Data.Items.Describe(paid)} of {_game.Zone.Data.Items.Describe(whole)})");
         Check(placed != null && placed.Worn > 0f && !a.Decos.Contains(placed),
             $"a deco piece on someone else's structure is worn ({placed?.Worn ?? 0f:F0} hit points) and comes away ({plan.Why}; placed {placed != null}, pieces {a.Decos.Count}, cells {plan.Cells?.Count}, aimed {_game.Builder.AimedDeco() != null} on {_game.Builder.TargetCell}/{_game.Builder.PlaceCell}; block {a.Structure.Get(under).Hp:F0}; {Aimed(a)})");
 

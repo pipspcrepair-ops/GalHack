@@ -140,7 +140,7 @@ public partial class RespawnTest
         Bill items = _game.Worlds.Holders().First(h => h.Id == record).Items;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
-        Vessel back = _game.Worlds.PutBack(world, record, kept, items);
+        Vessel back = Slice.Worlds.WorldManager.PutBack(world, record, kept, items);
         foreach (int x in Ticks(10)) yield return x;
         Check(back != null && back.OwnerOf(cell) == A.Id && back.Hold(cell)?.Storage.Contents.Equals(things) == true && back.Storage.Contents.Equals(shared)
                 && items.Equals(shared.Clone().Add(things)),

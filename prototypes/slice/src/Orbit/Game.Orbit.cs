@@ -46,7 +46,7 @@ public partial class Game
     internal void EnterZone(SurfaceZone zone)
     {
         // The console follows only if it isn't riding a hull with you.
-        if (Console != null && Console.GetParent() is SurfaceZone && Console.GetParent() != zone) Console.Reparent(zone, false);
+        if (Console != null && Console.GetParent() is not GalHack.Physics.Engine.Drawn) Console.Hang(zone.DrawnRoot, Transform3D.Identity);
         zone.Camera = Camera;
         Zone = zone;
         Draw(zone);

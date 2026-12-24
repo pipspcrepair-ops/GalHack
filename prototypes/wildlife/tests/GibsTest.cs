@@ -31,7 +31,7 @@ public partial class GibsTest : Node3D
         AddChild(floor);
         _gibs = new Gibs();
         AddChild(_gibs);
-        var rng = new Rng((ulong)DateTime.UtcNow.Ticks);
+        var rng = new Rng(Rolls.Seed);
         WildlifeData data = DataFiles.LoadWildlife();
         var w = new WorldConditions { Seed = rng.Next(), Alienness = rng.Range(0f, 0.8f), TempC = rng.Range(-10f, 30f), Coreward = 1f };
         WorldLife life = Bestiary.Roll(data, w);

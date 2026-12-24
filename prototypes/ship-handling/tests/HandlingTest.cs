@@ -81,22 +81,40 @@ public partial class HandlingTest : Node
         Check(same && state.AngularVelocity == Vector3.Zero && state.Orientation.IsEqualApprox(Basis.Identity),
             "a lopsided build (every thruster on the left flank) has the same numbers and 3 s of full thrust adds zero spin");
 
-        // Turn caps by mass band; top speeds one Flight pair whatever the mass, Hover Mode its own.
-        var bandList = _t.Speeds.Bands;
+        // Top speeds: one Flight pair whatever the mass, Hover Mode its own.
         Tunables.SpeedData fl = _t.Speeds.Flight;
-        bool banded = bandList.Select((b, i) => b.Below > 0f ? b.Below * 0.5f : bandList[i - 1].Below * 5f).Zip(bandList).All(x =>
+        VesselLoadout Hull(float tonnes, params float[] gyros)
         {
-            var heavy = new VesselLoadout { HullMass = x.First };
-            heavy.GyroList.Add(new GyroSpec("test", Vector3.Zero, 1e7f, 0f)); // gyros far past any cap
-            HandlingStats a = HandlingModel.Compute(heavy, air, _t), sp = HandlingModel.Compute(heavy, space, _t);
-            return a.TopSpeed == fl.TopSpeedAir && sp.TopSpeed == fl.TopSpeedSpace && a.TurnRate == x.Second.MaxTurn && a.TurnCapped;
-        });
+            var v = new VesselLoadout { HullMass = tonnes };
+            foreach (float torque in gyros) v.GyroList.Add(new GyroSpec("test", Vector3.Zero, torque, 0f));
+            return v;
+        }
+        float[] masses = { 10f, 60f, 500f, 3800f };
+        bool speeds = masses.All(m => HandlingModel.Compute(Hull(m), air, _t).TopSpeed == fl.TopSpeedAir && HandlingModel.Compute(Hull(m), space, _t).TopSpeed == fl.TopSpeedSpace);
         var hoverHeavy = new VesselLoadout { HullMass = 500f, HoverMode = true };
-        HandlingStats hh = HandlingModel.Compute(hoverHeavy, air, _t);
-        var limp = new VesselLoadout { HullMass = 5000f };
-        Check(banded && hh.TopSpeed == _t.Speeds.Hover.TopSpeedAir && HandlingModel.Compute(hoverHeavy, space, _t).TopSpeed == _t.Speeds.Hover.TopSpeedSpace
-              && HandlingModel.Compute(limp, air, _t).TurnRate == _t.Turning.Floor,
-            $"top speed {fl.TopSpeedAir:F0}/{fl.TopSpeedSpace:F0} m/s at every mass; turn caps by mass band: {string.Join(", ", bandList.Select(b => $"{(b.Below > 0f ? $"under {b.Below:F0} t" : "heavier")} {b.MaxTurn:F0}°/s"))}; Hover Mode {_t.Speeds.Hover.TopSpeedAir:F0}/{_t.Speeds.Hover.TopSpeedSpace:F0}; never below the turn floor");
+        Check(speeds && HandlingModel.Compute(hoverHeavy, air, _t).TopSpeed == _t.Speeds.Hover.TopSpeedAir && HandlingModel.Compute(hoverHeavy, space, _t).TopSpeed == _t.Speeds.Hover.TopSpeedSpace,
+            $"top speed {fl.TopSpeedAir:F0}/{fl.TopSpeedSpace:F0} m/s at every mass; Hover Mode {_t.Speeds.Hover.TopSpeedAir:F0}/{_t.Speeds.Hover.TopSpeedSpace:F0} m/s");
+
+        // Turning (owner, 23 Dec): the gyros set the rate whatever a ship weighs, up to one top rate; its weight shows in how it gathers.
+        foreach (float m in masses)
+        {
+            float forty = SimulateTurn(Hull(m, 40f * m), air), over = SimulateTurn(Hull(m, 300f * m), air);
+            Check(Mathf.Abs(forty - 40f) < 0.01f && Mathf.Abs(over - 90f) < 0.01f, $"a ship turns as fast as its gyros give for its mass, up to one top rate: {m:F0} t yaws at {forty:F1} and {over:F1}°/s (40 and 90 asked for)");
+        }
+        HandlingStats one = HandlingModel.Compute(Hull(3800f, 200_000f), air, _t), two = HandlingModel.Compute(Hull(3800f, 200_000f, 200_000f), air, _t);
+        Check(two.TurnRate > one.TurnRate + 20f && Mathf.Abs(one.TurnRate + one.NextGyro - two.TurnRate) < 0.01f && two.TurnAtTop && two.NextGyro == 0f && !one.TurnAtTop,
+            $"a second gyro turns a heavy ship faster, by what its console said it would: \"{one.TurnText}\", then \"{two.TurnText}\"");
+
+        var turns = masses.Select(m => (Mass: m, Turn: TimeTurn(Hull(m, 300f * m), air))).ToList();
+        string gathers = string.Join(", ", turns.Select(x => $"{x.Mass:F0} t {x.Turn.Gather:F2} s in, {x.Turn.Stop:F2} s and {x.Turn.On:F0}° out"));
+        Check(turns.Zip(turns.Skip(1)).All(x => x.Second.Turn.Gather > x.First.Turn.Gather + 0.03f) && Mathf.Abs(turns[0].Turn.Gather - 0.25f) < 0.04f && Mathf.Abs(turns[^1].Turn.Gather - 1.44f) < 0.04f,
+            $"a heavier ship takes longer to gather into a turn: {gathers}");
+        Check(turns.All(x => Mathf.Abs(x.Turn.Stop - x.Turn.Gather) < 0.04f), $"and as long to come out of it: {gathers}");
+        foreach (float m in masses)
+        {
+            var (past, took) = HalfTurn(Hull(m, 300f * m), air);
+            Check(past < 1f && took < 8f, $"an autopilot's half turn ends on its heading and doesn't swing past it: {m:F0} t, {past:F2}° past, within a degree after {took:F1} s");
+        }
         float airTop = HandlingModel.Compute(fighter, air, _t).TopSpeed, spaceTop = HandlingModel.Compute(fighter, space, _t).TopSpeed;
         var (airMax, _) = SimulateTopSpeed(fighter, air, boost: true);
         var (spaceMax, lightTime) = SimulateTopSpeed(fighter, space, boost: true);
@@ -334,6 +352,34 @@ public partial class HandlingTest : Node
         var state = FlightState.At(Basis.Identity);
         for (int i = 0; i < 120; i++) FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, 1f, 0f)), s, where, _t, Dt);
         return Mathf.RadToDeg(state.AngularVelocity.Y);
+    }
+
+    /// <summary>How long it takes from rest to its full turn rate, seconds, then to rest again once the stick is let go, and how far it turns in that, degrees.</summary>
+    (float Gather, float Stop, float On) TimeTurn(IVesselStructure v, FlightConditions where)
+    {
+        HandlingStats s = HandlingModel.Compute(v, where, _t);
+        var state = FlightState.At(Basis.Identity);
+        float full = Mathf.DegToRad(s.TurnRate), on = 0f;
+        int gather = 0, stop = 0;
+        while (gather < 600 && state.AngularVelocity.Y < full - 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, 1f, 0f)), s, where, _t, Dt); gather++; }
+        while (stop < 600 && state.AngularVelocity.Y > 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, Vector3.Zero), s, where, _t, Dt); on += state.AngularVelocity.Y * Dt; stop++; }
+        return (gather * Dt, stop * Dt, Mathf.RadToDeg(on));
+    }
+
+    /// <summary>Half a turn steered as an autopilot does (<see cref="HandlingStats.Toward"/>): how far past the heading it swings, degrees, and when it is within a degree of it for good, seconds.</summary>
+    (float Past, float Took) HalfTurn(IVesselStructure v, FlightConditions where)
+    {
+        HandlingStats s = HandlingModel.Compute(v, where, _t);
+        var state = FlightState.At(Basis.Identity);
+        float left = Mathf.Pi, past = 0f, took = 0f, full = Mathf.DegToRad(s.TurnRate);
+        for (int i = 1; i <= 900; i++)
+        {
+            FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, Mathf.Clamp(s.Toward(left, 1.6f) / full, -1f, 1f), 0f)), s, where, _t, Dt);
+            left -= state.AngularVelocity.Y * Dt;
+            past = Mathf.Max(past, -left);
+            if (Mathf.Abs(left) > Mathf.DegToRad(1f)) took = i * Dt;
+        }
+        return (Mathf.RadToDeg(past), took);
     }
 
     /// <summary>The fastest it gets from rest at full throttle in two minutes, and how long it takes to come within 1 % of its top speed, s.</summary>

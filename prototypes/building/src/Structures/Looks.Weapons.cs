@@ -88,16 +88,19 @@ public static partial class Looks
     }
 
     /// <summary>The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its working end.</summary>
-    static void GunSalvage(Sheet s, float W, float H, float D) => SalvageEnd(s, 1, W / 2, Receiver(s, W, D, 2f, "salvage"), 2f, D);
+    static void GunSalvage(Sheet s, float W, float H, float D)
+    {
+        float y = Receiver(s, W, D, 2f, "salvage");
+        ModeLights(s, "+x", 0.3f, 0.6f);
+        SalvageEnd(s, 1, W / 2, y, 2f, D);
+    }
 
     /// <summary>
-    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: its mode lights on
-    /// that box's flank, twin prongs from z0 to the front above and below the bore line (x, y), the emitter between them, and its
-    /// beam to the prongs' tips.
+    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: twin prongs from
+    /// z0 to the front above and below the bore line (x, y), the emitter between them, and its beam to the prongs' tips.
     /// </summary>
     static void SalvageEnd(Sheet s, float k, float x, float y, float z0, float D)
     {
-        ModeLights(s, "+x", 0.3f * k, 0.6f * k);
         foreach (float dy in new[] { -0.41f, 0.28f }) s.Box(x - 0.2f * k, y + dy * k, z0, x + 0.2f * k, y + (dy + 0.13f) * k, D, DP);
         s.Frustum(2, x, y, 0.15f * k, 0.15f * k, z0, z0 + 0.45f * k, DK, glowCap: VIO);
         Beam(s, x, y, z0 + 0.45f * k, D - 0.02f);

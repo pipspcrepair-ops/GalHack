@@ -36,7 +36,7 @@ public partial class PoiTest
         Check(big < (1 << 24) && (int)big == (int)MathF.Round(big) && Gen.Surfaces.FinishOf(big) == FinishKind.Glass, "a face's code fits a float exactly");
 
         // Places as spawned: their opaque faces carry a finish, the far drawings too.
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Surfaces));
         int faces = 0, plain = 0, mergedFaces = 0, mergedPlain = 0, farFaces = 0, farPlain = 0;
         var bare = new Dictionary<string, int>();
         var kinds = new HashSet<FinishKind>();

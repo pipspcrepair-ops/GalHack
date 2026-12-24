@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Terrain;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using PlanetSurface.Infra;
 using PlanetSurface.World;
@@ -22,7 +23,7 @@ public partial class SurfaceTest
         var worlds = new List<string>();
         var firsts = new Dictionary<string, string>();
         void Note(string kind, string at) => firsts.TryAdd(kind, at);
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(WetlandChecks));
         // --on=4:1:SEED,... asks for worlds by archetype, variant and seed, to look at one again.
         string on = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--on="))?["--on=".Length..];
         var asked = on?.Split(',').Select(a => a.Split(':')).Select(a => ((Archetype)int.Parse(a[0]), int.Parse(a[1]), ulong.Parse(a[2])));

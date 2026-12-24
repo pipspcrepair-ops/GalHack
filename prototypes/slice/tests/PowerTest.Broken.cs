@@ -6,6 +6,7 @@ using GalHack.Items.Bridge;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using GalHack.Testing;
 using Slice.Game;
 using Structure = GalHack.Structures.Structure;
 using static GalHack.Testing.Checks;
@@ -23,7 +24,7 @@ public partial class PowerTest
     {
         GD.Print("-- broken devices --");
         ItemCatalogue items = data.Items;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Broken));
         Int3 at = default;
         bool Rare(string id) => items.Item(id).Rarity >= Rarity.Rare;
         Structure With(BlockType t)

@@ -37,8 +37,7 @@ public partial class Staging
         var sky = _game.Zone.Sky;
         _game.ClockScale = 0;
         // Full daylight on this world: the hour its sun stands highest (--time picks one instead).
-        double noon = 0.5;
-        for (double t = 0.2; t < 0.8; t += 0.002) if (sky.SunAt(t).Y > sky.SunAt(noon).Y) noon = t;
+        double noon = HighSun(_game);
         Harness.TimeOfDay(_game.Zone, Num("time", noon));
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -298,8 +297,7 @@ public partial class Staging
     {
         var sky = _game.Zone.Sky;
         _game.ClockScale = 0;
-        double noon = 0.5;
-        for (double t = 0.2; t < 0.8; t += 0.002) if (sky.SunAt(t).Y > sky.SunAt(noon).Y) noon = t;
+        double noon = HighSun(_game);
         Harness.TimeOfDay(_game.Zone, noon);
         WeatherSim sim = WeatherNow;
         sim.Snap(WeatherKind.Clouds);
@@ -325,8 +323,7 @@ public partial class Staging
     {
         var sky = _game.Zone.Sky;
         _game.ClockScale = 0;
-        double noon = 0.5;
-        for (double t = 0.2; t < 0.8; t += 0.002) if (sky.SunAt(t).Y > sky.SunAt(noon).Y) noon = t;
+        double noon = HighSun(_game);
         Harness.TimeOfDay(_game.Zone, noon);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;
@@ -366,8 +363,7 @@ public partial class Staging
     {
         var sky = _game.Zone.Sky;
         _game.ClockScale = 0;
-        double noon = 0.5;
-        for (double t = 0.2; t < 0.8; t += 0.002) if (sky.SunAt(t).Y > sky.SunAt(noon).Y) noon = t;
+        double noon = HighSun(_game);
         Harness.TimeOfDay(_game.Zone, noon);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;

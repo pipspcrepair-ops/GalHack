@@ -43,11 +43,7 @@ public sealed partial class Staging
     }
 
     /// <summary>The hour the sun stands highest (or lowest) over where you are.</summary>
-    public static double HighSun(Game.Game game, bool highest = true)
-    {
-        var sky = game.Zone.Sky;
-        return Enumerable.Range(0, 48).Select(i => i / 48.0).OrderBy(t => (highest ? -1f : 1f) * sky.SunAt(t).Y).First();
-    }
+    public static double HighSun(Game.Game game, bool highest = true) => Harness.SunHour(game.Zone, highest);
 
     /// <summary>
     /// The hour the sun stands a degree over the horizon as it rises (or, <paramref name="setting"/>, as it sets), read off the sky's

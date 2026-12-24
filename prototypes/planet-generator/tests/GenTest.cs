@@ -97,7 +97,7 @@ public partial class GenTest : Node
     /// </summary>
     void NaturalCraters()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(NaturalCraters));
         int rolled = 0, wrong = 0, kept = 0, airless = 0;
         foreach (var (a, v) in Variants())
             for (int i = 0; i < 300; i++)
@@ -133,7 +133,7 @@ public partial class GenTest : Node
     {
         foreach (var (a, v) in Variants())
         {
-            ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+            ulong seed = (ulong)Rolls.Of(nameof(SeamlessWrap)).NextInt64(1, long.MaxValue);
             var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 8));
             var (ewSeam, ewWidest) = SeamStep(map, eastWest: true);
             var (nsSeam, nsWidest) = SeamStep(map, eastWest: false);
@@ -366,7 +366,7 @@ public partial class GenTest : Node
         int all = 0, ruled = 0, crossed = 0;
         foreach (var (a, v) in Variants())
         {
-            var map = PlanetGenerator.Generate(PlanetSpec.Roll((ulong)Random.Shared.NextInt64(1, long.MaxValue), a, v, 16));
+            var map = PlanetGenerator.Generate(PlanetSpec.Roll((ulong)Rolls.Of(nameof(Rivers)).NextInt64(1, long.MaxValue), a, v, 16));
             int Next(int k) => map.Has(k, CellFlags.River) && map.Downstream[k] is >= 0 and var d && map.Has(d, CellFlags.River) ? d : -1;
             (int, int) Way(int from, int to) => (Math.Sign(Mathx.WrapDelta(to % map.Width - from % map.Width, map.Width)), Math.Sign(Mathx.WrapDelta(to / map.Width - from / map.Width, map.Height)));
             for (int k = 0; k < map.Count; k++)
@@ -480,7 +480,7 @@ public partial class GenTest : Node
         foreach (var (a, v) in Variants())
             for (int i = 0; i < 3; i++)
             {
-                ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+                ulong seed = (ulong)Rolls.Of(nameof(IceRule)).NextInt64(1, long.MaxValue);
                 var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 16));
                 var ice = map.Deposits.All().Where(d => d.Kind == DepositKind.Water).ToList();
                 int misplaced = ice.Count(d =>
@@ -509,7 +509,7 @@ public partial class GenTest : Node
     {
         foreach (var (a, v) in Variants())
         {
-            ulong seed = (ulong)Random.Shared.NextInt64(1, long.MaxValue);
+            ulong seed = (ulong)Rolls.Of(nameof(EveryOreOnEveryPlanet)).NextInt64(1, long.MaxValue);
             var map = PlanetGenerator.Generate(PlanetSpec.Roll(seed, a, v, 16));
             DepositField field = map.Deposits;
             var deposits = field.All().ToList();
@@ -605,7 +605,7 @@ public partial class GenTest : Node
     void WorldsByFacts()
     {
         const int seeds = 12;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(WorldsByFacts));
         var worlds = new List<(PlanetSpec Spec, string Label, float[] F)>();
         var landColours = new Dictionary<Archetype, List<Oklab>>();
         var (wet, banks) = (new Wetlands(), new Banks());

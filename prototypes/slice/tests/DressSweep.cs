@@ -32,7 +32,7 @@ public partial class DressSweep : Node
 {
     const int WatchdogMinutes = 45;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(DressSweep));
     readonly Dictionary<string, string> _args = new();
 
     /// <summary>The street furniture every settled world has: not a theme's own.</summary>

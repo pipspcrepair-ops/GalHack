@@ -13,7 +13,8 @@ namespace Slice.Worlds;
 /// registration is kept to leak. A connected sleeper's world is occupied: it runs. A cabin's chain runs out to the world it is
 /// in (<see cref="Survivor.Zone"/>), and steps with it, to any depth. A crossing the local sleeper holds makes its destination
 /// a point too: prepared (parked, only its drawing streaming) until a jump wakes it under the tunnel. Every other world in play
-/// parks the same tick. NPC vessels are never points. Every world streams its collision round its own points (<see cref="PointsOn"/>),
+/// parks the same tick. NPC vessels are never points. Every world streams its collision round its own points, and under the whole hull of a
+/// craft that reaches past them (<see cref="GroundOn"/>),
 /// and draws only where a view will look: the drawn world, and the destinations of the local sleeper's held crossings (<see cref="Drawing"/>).
 /// </summary>
 public partial class WorldManager
@@ -119,8 +120,55 @@ public partial class WorldManager
         return on;
     }
 
+    readonly Dictionary<SurfaceZone, List<TerrainStreamer.Interest>> _groundOn = new();
+
     /// <summary>
-    /// Where a world streams its collision, read on its own ticks (ARCHITECTURE.md 2: "Collision streams around every interest
+    /// Where a world streams its collision, read on its own ticks: round its interest points (<see cref="PointsOn"/>), and under the
+    /// whole hull of a craft that stands partly in the ground they keep (<see cref="UnderHull"/>), so no craft comes down half on ground
+    /// that is solid and half on ground that isn't. One list per world, filled again each time, nothing allocated.
+    /// </summary>
+    public IReadOnlyList<TerrainStreamer.Interest> GroundOn(SurfaceZone z)
+    {
+        if (!_groundOn.TryGetValue(z, out List<TerrainStreamer.Interest> ground)) _groundOn[z] = ground = new();
+        ground.Clear();
+        foreach (TerrainStreamer.Interest p in PointsOn(z)) ground.Add(p);
+        int points = ground.Count;
+        foreach (Vessels.Vessel v in z.Vessels) UnderHull(z, v, ground, points);
+        return ground;
+    }
+
+    /// <summary>
+    /// A craft's hull reaching past the ground the first <paramref name="points"/> keep, though partly in it: points of its own over the
+    /// hull's outline as it is turned now, in length and width, none further from the next than leaves the ground between them whole, each
+    /// streaming ahead at its own part's speed, turn and all. A parked one keeps its ground too, so whatever wakes it finds it in. One no
+    /// longer than the points' reach, as every small craft flown is, adds none; nor does one inside another.
+    /// </summary>
+    static void UnderHull(SurfaceZone z, Vessels.Vessel v, List<TerrainStreamer.Interest> ground, int points)
+    {
+        GalHack.Physics.Body b = v.Body;
+        if (v.Controller == null || b.Kind != GalHack.Physics.BodyKind.Vessel || b.Frame != null || v.Structure.Count == 0) return;
+        var (lo, hi) = Construction.StructureArea.Outline(v);
+        bool partly = false;
+        for (int i = 0; i < points; i++)
+        {
+            var (min, max) = ground[i].Kept;
+            if (lo.X >= min.X && lo.Y >= min.Y && hi.X <= max.X && hi.Y <= max.Y) return;
+            partly |= lo.X < max.X && lo.Y < max.Y && hi.X > min.X && hi.Y > min.Y;
+        }
+        if (!partly) return;
+        bool still = v.Controller.Frozen || z.Held.Contains(b);
+        Vector2 size = hi - lo;
+        int nx = Mathf.Max(1, Mathf.CeilToInt(size.X / TerrainStreamer.Interest.Apart)), nz = Mathf.Max(1, Mathf.CeilToInt(size.Y / TerrainStreamer.Interest.Apart));
+        for (int iz = 0; iz < nz; iz++)
+        for (int ix = 0; ix < nx; ix++)
+        {
+            Vector3 at = new(lo.X + size.X * (ix + 0.5f) / nx, b.Position.Y, lo.Y + size.Y * (iz + 0.5f) / nz);
+            ground.Add(new TerrainStreamer.Interest(at, 1, b.PointVelocity(at.ToNumerics()).ToGodot(), still));
+        }
+    }
+
+    /// <summary>
+    /// A world's interest points, read on its own ticks (ARCHITECTURE.md 2: "Collision streams around every interest
     /// point"): each connected sleeper in it (to any cabin depth), at what they ride, how it moves, and whether they are held still
     /// (before play, at a set-down till the ground round them is in, in a vessel landed and frozen); before play, the start's own point
     /// on the start world. One list per world, filled again each time, nothing allocated.

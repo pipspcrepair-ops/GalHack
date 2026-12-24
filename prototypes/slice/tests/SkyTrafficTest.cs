@@ -55,6 +55,7 @@ public partial class SkyTrafficTest : FocusScene
         var drive = new Driver(game);
         foreach (int x in drive.UntilPlaying()) yield return x;
         foreach (int x in Count(game.Zone, $"{world}")) yield return x;
+        Harness.Gathered(game);
         if (toMoon)
         {
             SurfaceZone start = game.Zone;

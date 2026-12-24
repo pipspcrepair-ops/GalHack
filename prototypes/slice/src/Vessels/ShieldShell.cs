@@ -84,7 +84,7 @@ void fragment() {
         made.MaterialOverride = made._material;
         made._material.SetShaderParameter("life", Life);
         made.Position = new Vector3(bubble.Centre.X, bubble.Centre.Y, bubble.Centre.Z);
-        v.Node.AddChild(made);
+        v.Drawn.AddChild(made);
         made.Size();
         made.Push();
         return made;

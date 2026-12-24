@@ -60,12 +60,12 @@ public partial class BunkerTest : FocusScene
     void Fights()
     {
         // In its own frame: 8 km from the world's middle a float steps 1 mm, half of what a mark on a pane clears the least gap by.
-        Transform3D stands = Ruin.Node.GlobalTransform;
-        Ruin.Node.GlobalTransform = Transform3D.Identity;
+        Transform3D stands = Ruin.Drawn.Transform;
+        Ruin.Drawn.GlobalTransform = Transform3D.Identity;
         var scene = new CoplanarScene();
         Harness.DrawnAfresh(Ruin);
-        scene.Gather(Ruin.Node, Vector3.Zero, Vector3.Zero);
-        Ruin.Node.GlobalTransform = stands;
+        scene.Gather(Ruin.Drawn, Vector3.Zero, Vector3.Zero);
+        Ruin.Drawn.Transform = stands;
         bool Body(int face) => scene.Sources[scene.Faces[face].Source].StartsWith("Drawn/"); // (its dead sleepers' own limbs, 1 mm apart as they slump: the figure's, which ZFightTest finds here too)
         var pairs = scene.Fighting(CoplanarScene.Live(Game.Camera)).Where(p => !Body(p.P) || !Body(p.Q)).ToList();
         Check(scene.Faces.Count > 0 && pairs.Count == 0, $"no two of the {scene.Faces.Count} faces the bunker draws fight ({pairs.Count} pairs{string.Concat(Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]).Take(5).Select(p => $"; {p.Item2} {p.Item1}"))})");
@@ -199,7 +199,7 @@ public partial class BunkerTest : FocusScene
         Sleeper a = Game.Local;
         CryoPod pod = Game.PodOf(a);
         SurfaceZone home = Ruin.Zone;
-        var drawn = Ruin.Node.FindChildren("*", nameof(Node3D), true, false).Cast<Node3D>().Where(n => n.Visible).ToList();
+        var drawn = Ruin.Drawn.FindChildren("*", nameof(Node3D), true, false).Cast<Node3D>().Prepend(Ruin.Drawn).Where(n => n.Visible).ToList();
         foreach (int x in drive.Harness.Travel(StartAt.Moon)) yield return x;
         SurfaceZone moon = Game.Zone;
         Quiet(Game);
@@ -215,6 +215,7 @@ public partial class BunkerTest : FocusScene
         Check(moon != home && Ruin.Zone == moon && Ruin.Body.Motion == GalHack.Physics.Motion.Fixed && Ruin.LifeSupport,
             $"the bunker stands on {moon.Name}, a base again, its Life Support running ({Ruin.Zone.Name}, {Ruin.Body.Motion}, {Ruin.LifeSupport})");
 
+        Harness.Gathered(Game); // (switched to Flight, handed over and switched back)
         foreach (int x in Sunned($"on {moon.Name}: ")) yield return x;
         Lit($"on {moon.Name}: ");
 

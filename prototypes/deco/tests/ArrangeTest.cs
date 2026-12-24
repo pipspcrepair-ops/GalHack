@@ -30,9 +30,6 @@ public partial class ArrangeTest : TestBase
 
     static readonly string[] States = { "active", "abandoned", "infested", "ruined" };
 
-    /// <summary>The run's seed: --seed=N replays its rolls.</summary>
-    static readonly ulong RunSeed = Godot.OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is { } s ? ulong.Parse(s[7..]) : (ulong)Random.Shared.NextInt64(1, long.MaxValue);
-
     protected override void RunAll()
     {
         Run("Arrangement data loads and resolves", TestData);
@@ -136,8 +133,8 @@ public partial class ArrangeTest : TestBase
     /// </summary>
     void TestThreads()
     {
-        Note($"rooms, sites and looks rolled from seed {RunSeed} (--seed={RunSeed} replays them)");
-        Random roll = Rolls.From(RunSeed);
+        Note($"rooms, sites and looks rolled from seed {Rolls.Seed} (--seed={Rolls.Seed} replays them)");
+        Random roll = Rolls.From(Rolls.Seed);
         var mixes = Mixes();
         string[] sites = _arr.Sites.Keys.ToArray();
         var make = new List<Func<DecoRoom>>();

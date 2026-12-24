@@ -21,7 +21,7 @@ public partial class FlightTest : Node
 
     WildlifeData _data;
     FaunaGenerator _gen;
-    readonly Random _rng = Random.Shared;
+    readonly Random _rng = Rolls.Of(nameof(FlightTest));
 
     /// <summary>Samples across every sim here of something airborne and going nowhere that isn't a hoverer on a rapid beat.</summary>
     int _stillAndNotHovering, _airSamples;

@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
+using GalHack.Testing;
 using Weather.Model;
 
 namespace Slice.Tests;
@@ -205,7 +206,7 @@ public partial class Staging
     /// <summary>Prints the cirrus and stratus weights over 40 rolled world and weather pairs.</summary>
     IEnumerable<int> CirrusLog()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(CirrusLog));
         WeatherData data = _game.Zone.Data.Weather;
         string[] ids = { "temperate", "arid", "ice", "storm", "swamp", "ocean", "lava" };
         var kinds = new[] { WeatherKind.Clear, WeatherKind.Clear, WeatherKind.Clear, WeatherKind.Clouds, WeatherKind.Clouds, WeatherKind.Clouds, WeatherKind.Clouds, WeatherKind.Rain, WeatherKind.Rain, WeatherKind.Rain, WeatherKind.Fog, WeatherKind.Snow, WeatherKind.Thunderstorm, WeatherKind.DustStorm, WeatherKind.Monsoon };

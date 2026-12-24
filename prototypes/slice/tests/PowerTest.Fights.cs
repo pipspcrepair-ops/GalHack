@@ -86,7 +86,7 @@ public partial class PowerTest
     void Duels(GameData data)
     {
         GD.Print("-- equal fighters: does it end --");
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Duels));
         foreach (var (name, cap, caps, gen, gens, predicted) in new[] { ("T1 power", "capacitor-t1", 3, "generator-t1", 2, 112.0), ("T2 power", "capacitor-t2", 1, "generator-t2", 1, 59.0) })
         {
             var runs = Enumerable.Range(0, 7).Select(_ => Duel(data, cap, caps, gen, gens, rng)).OrderBy(r => r.Ends).ToList();

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
+using GalHack.Testing;
 using Wildlife;
 using WeatherKind = Weather.Model.WeatherKind;
 
@@ -98,7 +99,7 @@ public sealed partial class Staging
         var stage = new Node3D { Name = "Square" };
         _game.Zone.AddChild(stage);
         int count = (int)Num("count", 48);
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(FarFolkView));
         ulong salt = (ulong)rng.NextInt64();
         var roles = new[] { PersonRole.Trader, PersonRole.Guard, PersonRole.Farmer, PersonRole.Medic, PersonRole.Scavenger, PersonRole.Elder, PersonRole.Child, PersonRole.Drunk, PersonRole.Worker };
         var folk = new List<Walker>();

@@ -11,20 +11,16 @@
     "hover": { "topSpeedAir": 50, "topSpeedSpace": 50 },
     "flight": { "topSpeedAir": 70, "topSpeedSpace": 200 },
     "brake": 60,
-    "bands": [
-      { "below": 20,   "maxTurn": 90 },
-      { "below": 100,  "maxTurn": 60 },
-      { "below": 1000, "maxTurn": 30 },
-      { "below": 0,    "maxTurn": 15 }
-    ],
-    "_note": "One top speed for every structure in Flight mode, whatever its size or mass, and Hover Mode's own: the air speed under the crossing whatever the air; over it the cap rises with height, as braking at brake (m/s²) brings it back to the air speed by the crossing, up to the space speed. Speed over the cap is taken off at brake, like strong drag. The turn cap goes by mass band (tonnes, docs/grid-figures.md section 5): the first band the mass is below, the last (below 0) for anything heavier."
+    "_note": "One top speed for every structure in Flight mode, whatever its size or mass, and Hover Mode's own: the air speed under the crossing whatever the air; over it the cap rises with height, as braking at brake (m/s²) brings it back to the air speed by the crossing, up to the space speed. Speed over the cap is taken off at brake, like strong drag."
   },
 
   "turning": {
     "floor": 12,
+    "top": 90,
     "rollFactor": 1.5,
-    "spinUpTime": 0.25,
-    "_note": "Turn rate in °/s is total gyro torque / mass, no more than the mass band's maxTurn and never below the floor. Roll is rollFactor times faster. spinUpTime is how long it takes to reach full turn rate."
+    "gatherTime": 0.25,
+    "gatherMass": 20,
+    "_note": "Turn rate in °/s is total gyro torque / mass, whatever the ship's size: never below the floor, never over the top. Roll is rollFactor times faster. Its weight shows in how it gathers into a turn and out of it (owner, 23 Dec): gatherTime seconds from rest to its full rate up to gatherMass tonnes, and from there longer as the cube root of its mass (1.4 s at 3,800 t). Top and gather are first figures, for the owner to fly."
   },
 
   "assist": {

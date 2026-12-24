@@ -19,7 +19,7 @@ public partial class OcclusionTest
     /// </summary>
     void Grooves()
     {
-        Random rand = Rolls.From(RunSeed);
+        Random rand = Rolls.Of(nameof(Grooves));
         // Every still, glassless device that fills its box, crimped or kept as built, its recesses with it: what stands in one shows no back either.
         var full = OcclusionCheck.EveryBlock(_cat).Select(b => b.block).Where(b => !_cat.Types[b.Type].IsArmor && !b.Open && _cat.Look(b) is { Transparent: false } t && t.Cells <= 27 && t.Cover.StopsLight
             && t.Parts.Concat(t.Detail).All(p => p.Style != PartStyle.Glass && p.Motion == null)).ToList();
@@ -130,9 +130,6 @@ public partial class OcclusionTest
         }
         return (near, back);
     }
-
-    /// <summary>The run's seed (<c>--seed</c>), which the queue draws fresh for each run: a failure is replayed with it.</summary>
-    static ulong RunSeed => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seed=")) is string s ? ulong.Parse(s["--seed=".Length..]) : (ulong)System.Random.Shared.NextInt64();
 
     /// <summary>
     /// A cut planted in a crimped device's side so that it opens over the block's edge: the hull beside it draws its face, and the hole

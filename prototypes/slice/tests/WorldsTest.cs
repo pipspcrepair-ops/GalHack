@@ -963,11 +963,7 @@ public partial class WorldsTest : Node
         int made = fab?.Storage.Count(Made) ?? 0;
         Check(ordered && made == 1 && !surface.Drawing && _game.Drawn != surface,
             $"a machine in a world not drawn keeps working: a survival constructor on {surface.Name} beside the second sleeper, ordered {ordered}, made {made} in {waited} ticks, the world drawn {_game.Drawn?.Name}");
-        if (fab != null)
-        {
-            surface.Devices.Remove(fab);
-            fab.QueueFree();
-        }
+        if (fab != null) surface.TakeDown(fab);
     }
 
     // ---- Worlds let go of under load ------------------------------------------------------------
@@ -1065,7 +1061,7 @@ public partial class WorldsTest : Node
         surface.Sky.CloudDeck.Visible = true;
         yield return 0;
         yield return 0; // drawn a frame
-        var all = Geometry(surface.Sky).Concat(Geometry(v.Node)).ToList();
+        var all = Geometry(surface.Sky).Concat(Geometry(v.Drawn)).ToList();
         var astray = all.Where(g => Rendered && !InScenario(g, g.GetWorld3D().Scenario)).Select(g => g.Name.ToString()).ToList();
         surface.Sky.CloudDeck.Visible = deck;
         Check(all.Count > 0 && astray.Count == 0 && surface.GetWorld3D() != orbit.GetWorld3D() && Flight.Lent.Count == 0,

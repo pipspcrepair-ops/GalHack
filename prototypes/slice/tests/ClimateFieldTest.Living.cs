@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
 using Planets.Gen;
 using Planets.Look;
 using PlanetSurface.Skies;
@@ -25,6 +26,7 @@ public partial class ClimateFieldTest
         // Dead ground with air over it: a world of each climate, its scatter laid out as the game lays it.
         var grown = new List<string>();
         int dead = 0, stones = 0;
+        Random rng = Rolls.Of(nameof(Living));
         foreach (var g in worlds.Where(s => s.Life == Life.None).GroupBy(Label))
         {
             PlanetSpec s = g.First() with { WidthKm = 8 };
@@ -37,7 +39,7 @@ public partial class ClimateFieldTest
             int plants = flora.Book.Plants.Count(p => !GalHack.Plants.Herbarium.Mineral(p.Family));
             for (int i = 0; i < 12; i++)
             {
-                int fx = Random.Shared.Next((int)(map.WidthMeters / FarBuilder.Size)), fz = Random.Shared.Next((int)(map.HeightMeters / FarBuilder.Size));
+                int fx = rng.Next((int)(map.WidthMeters / FarBuilder.Size)), fz = rng.Next((int)(map.HeightMeters / FarBuilder.Size));
                 var job = new FarJob { Fx = fx, Fz = fz, Lod = 0 };
                 FarBuilder.Build(job, source, pal, new HashSet<long>());
                 if (job.Error != null) throw job.Error;

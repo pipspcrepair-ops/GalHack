@@ -163,9 +163,7 @@ public partial class OrbitZone : SurfaceZone
         Physics.Zone.Ceiling = float.NegativeInfinity;
         // How far over the crossing of the body whose reach a craft is in: what its cap goes by (HandlingStats.TopAt).
         Physics.Zone.Above = p => { Vector3 at = p.ToGodot(); Celestial c = OwnerOf(at); return c.Height(at) - c.Ceiling; };
-        Host = new PhysicsHost(Physics);
-        AddChild(Host);
-        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+        MakeHost();
         Sfx = new PlanetSurface.Fx.Sfx { Name = "Sfx" };
         AddChild(Sfx);
         // A world's systems, as every world has them (ARCHITECTURE.md 8): its facts give no weather (no air) and nothing living out in it yet.

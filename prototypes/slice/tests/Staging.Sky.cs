@@ -225,8 +225,7 @@ public partial class Staging
     {
         var sky = _game.Zone.Sky;
         _game.ClockScale = 0;
-        double midnight = 0.0;
-        for (double t = 0.0; t < 1.0; t += 0.002) if (sky.SunAt(t).Y < sky.SunAt(midnight).Y) midnight = t;
+        double midnight = HighSun(_game, highest: false);
         Harness.TimeOfDay(_game.Zone, midnight);
         _game.Visor.Visible = false;
         _game.Hands.Visible = false;

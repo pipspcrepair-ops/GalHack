@@ -6,7 +6,7 @@
 // is a device with an item of its own, its bill and unlock in blocks.json.
 //   storage    SU it holds of its own, outside the structure's shared storage (anyone's to open, as a locker nobody owns)
 //   cold       a fridge's (F36): while it is whole and its structure powered, food in it ages at this share of its rate (items.json's
-//              "spoils"). Refrigeration and the counter fridge keep food four times as long, and hold 60% of their cells' volume
+//              "spoils"), or at the place's own where that is colder. Refrigeration and the counter fridge keep food four times as long, and hold 60% of their cells' volume
 //              (the rest is the cabinet and the machine): the designer's figures, 21 Dec, for the owner to set.
 //   living     roles   the room roles it fills, one an occupant (a double bed sleeps two): what a room's purpose reads
 //              use     the faces it is used from, in the type's frame (front -z)

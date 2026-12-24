@@ -1476,7 +1476,7 @@ public partial class CreaturesTest : Node
     /// </summary>
     void StairsAreClimbed()
     {
-        var rng = new Random((int)(System.Environment.TickCount64 & 0x7fffffff));
+        var rng = Rolls.Of(nameof(StairsAreClimbed));
         int n = rng.Next(3, 7), turn = rng.Next(4);
         const int Len = 22, Wide = 4;
         // The flight in its own frame: along +u from u = 6, the corridor across v = 1..3.
@@ -1642,7 +1642,7 @@ public partial class CreaturesTest : Node
     /// </summary>
     void CrouchingIsQuieter()
     {
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(CrouchingIsQuieter));
         Species species = null;
         float hearing = 0f, sight = 0f;
         for (int tries = 0; tries < 200 && species == null; tries++)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
 using PoiGenerator.Gen;
 
 namespace PoiGenerator;
@@ -24,7 +25,7 @@ public partial class Screenshot
         string[] only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?["--shots=".Length..].Split(',');
         bool Want(string name) => only == null || only.Any(o => name.StartsWith(o, StringComparison.Ordinal));
         var lib = _main.Library;
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(HouseShots));
         _main.Inspect("flavour_house", 0, Rarity.Common, PoiState.Abandoned, 7);
         _main.HideHud(true);
         Node3D root = _main.Stage.GetParent<Node3D>();

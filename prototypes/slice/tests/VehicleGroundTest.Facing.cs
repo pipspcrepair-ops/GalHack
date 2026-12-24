@@ -177,7 +177,7 @@ public partial class VehicleGroundTest
         _segment = "in a gusting crosswind";
         _minTravel = 15f; // at speed: crabbing into a crosswind at a crawl is no fault
         foreach (int x in LineUp(bike)) yield return x;
-        var rng = new Random();
+        var rng = Rolls.Of(nameof(Crosswind));
         float gust = 0f;
         _game.Controls.Hold(Key.W);
         for (int i = 0; i < 300; i++)

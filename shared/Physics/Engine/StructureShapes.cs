@@ -44,6 +44,12 @@ public sealed class StructureShapes
     /// <summary>Its doors' shapes switched off now: how its doors stand as it collides (two runs of one seed are told apart by it).</summary>
     public int DoorShapesOff => _doors.Values.Sum(c => c.Values.Sum(d => (d.Shut.Disabled ? 1 : 0) + d.Open.Count(s => s.Disabled)));
 
+    /// <summary>Every shape standing now (a door's switched off ones too).</summary>
+    public IEnumerable<CollisionShape3D> All => _chunks.Values.SelectMany(c => c.shapes.Values);
+
+    /// <summary>Goes up as any of its shapes is swapped, added or freed: whoever keeps something made from them makes it again by this, never by how many there are.</summary>
+    public int Version { get; private set; }
+
     /// <summary>Chunks whose shapes were swapped by the last <see cref="Apply"/>.</summary>
     public int LastRebuilt { get; private set; }
 
@@ -78,6 +84,7 @@ public sealed class StructureShapes
                     Free(old.shapes.Values);
                     _doors.Remove(key);
                     LastRebuilt++;
+                    Version++;
                 }
 
         foreach (ChunkColliders c in chunks)
@@ -108,6 +115,7 @@ public sealed class StructureShapes
             if (shapes.Count > 0) _chunks[c.Chunk] = (c.Hash, shapes);
             else _chunks.Remove(c.Chunk);
             LastRebuilt++;
+            Version++;
 
             // (A door's are told apart from a wall's: they may be switched off.)
             CollisionShape3D Boxed(BoxCollider box, bool door = false) =>

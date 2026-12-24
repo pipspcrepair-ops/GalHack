@@ -52,12 +52,12 @@ public partial class ArmsHost
     /// its reach, the plants (a heavy one fells or flattens what's near), and a crater in open ground sized by it (none where a
     /// place or a structure stands, which have their own ground).
     /// </summary>
-    void BlastWorld(Vector3 p, Vector3 n, BlastPart blast, bool hulls)
+    void BlastWorld(Vector3 p, GalHack.Structures.BlastField blast, bool hulls)
     {
-        float r = blast.Radius, damage = blast.Damage * blast.Blocks;
+        float r = blast.Radius, damage = blast.Amount;
         if (damage <= 0f || r <= 0f || !HarmsWorld) return;
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
-        Zone.Places.Blast(p, r, damage);
+        Zone.Places.Blast(blast);
         PlacesMs = Math.Max(PlacesMs, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
         if (!Zone.HasGround) return; // space: no plants or ground in its reach
         t = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -66,10 +66,9 @@ public partial class ArmsHost
         {
             if (!_blasted.Add(s.Id)) continue;
             Vector3 trunk = s.Root + Vector3.Up * Mathf.Clamp(p.Y - s.Root.Y, 0f, 2f * s.Scale), away = s.Root - p;
-            float d = trunk.DistanceTo(p);
-            if (d >= r) continue;
+            if (blast.At(trunk.ToNumerics()) is not (> 0f and var comes)) continue;
             away.Y = 0f;
-            Zone.WearPlant(s, damage * (1f - d / r * 0.75f), away.LengthSquared() > 1e-4f ? away : Vector3.Right, batch: true);
+            Zone.WearPlant(s, comes, away.LengthSquared() > 1e-4f ? away : Vector3.Right, batch: true);
             if (Zone.Planet.Felled.Contains(s.Id)) PlantsBlasted++;
         }
         PlantsMs = Math.Max(PlantsMs, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);

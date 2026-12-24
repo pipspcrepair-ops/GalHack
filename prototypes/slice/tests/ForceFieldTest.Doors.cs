@@ -77,7 +77,7 @@ public partial class ForceFieldTest
         // What is drawn and what collides, object by object: a swing changes neither.
         Dictionary<ulong, ulong> Stands()
         {
-            var all = v.Node.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => !m.IsQueuedForDeletion()).ToDictionary(m => m.GetInstanceId(), m => m.Mesh?.GetInstanceId() ?? 0);
+            var all = v.Drawn.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => !m.IsQueuedForDeletion()).ToDictionary(m => m.GetInstanceId(), m => m.Mesh?.GetInstanceId() ?? 0);
             foreach (Node c in v.Node.FindChildren("*", "CollisionShape3D", true, false)) if (!c.IsQueuedForDeletion()) all[c.GetInstanceId()] = ((CollisionShape3D)c).Shape.GetInstanceId();
             return all;
         }

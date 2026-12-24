@@ -203,7 +203,7 @@ public partial class ThrusterSoundTest : Node
         Func<float, float> sweep = t => t < 1f ? 0f : Math.Clamp((t - 1f) / 6f, 0f, 1f) * (t < 10f ? 1f : Math.Clamp(1f - (t - 10f) / 6f, 0f, 1f));
         float[] a = Run(new ThrusterVoice(p), 18f, sweep, t => t < 16f, 512);
         // However the audio is cut into buffers the sound is the same, sample for sample (thrust held, so only the cutting differs).
-        uint seed = (uint)Random.Shared.Next(1, int.MaxValue);
+        uint seed = (uint)Rolls.Of(nameof(Jumps)).Next(1, int.MaxValue);
         float[] b512 = Run(new ThrusterVoice(p, seed), 8f, _ => 0.7f, null, 512);
         float[] b64 = Run(new ThrusterVoice(p, seed), 8f, _ => 0.7f, null, 64);
         float[] b777 = Run(new ThrusterVoice(p, seed), 8f, _ => 0.7f, null, 777);

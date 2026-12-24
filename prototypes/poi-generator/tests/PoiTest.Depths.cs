@@ -66,7 +66,7 @@ public partial class PoiTest
         if (path == null) return;
         string[] want = (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--families="))?["--families=".Length..]
             ?? "command_bunker,cryo_vault,old_mine,missile_silo,alien_library,prison_block").Split(',');
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(DepthsSheet));
         const int px = 2, pad = 12;
         var panels = new List<(string Family, List<Image> Levels)>();
         foreach (string id in want)
@@ -156,7 +156,7 @@ public partial class PoiTest
 
     void Depths()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Depths));
         var families = Below.ToList();
         // "-- --depths-only=a,b" looks at just those families (a plan being fixed).
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--depths-only=")) is { } only) families = families.Where(f => only["--depths-only=".Length..].Split(',').Contains(f.Id)).ToList();

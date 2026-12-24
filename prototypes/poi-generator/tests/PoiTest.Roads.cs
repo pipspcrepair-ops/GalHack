@@ -19,7 +19,7 @@ public partial class PoiTest
     /// </summary>
     void Roads()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Roads));
         int places = 0, runs = 0, atWall = 0, loose = 0, under = 0, unserved = 0, serves = 0, doors = 0, pathless = 0;
         var byFam = new Dictionary<string, int[]>();
         string first = "", firstUnserved = "", firstPathless = "";
@@ -101,7 +101,7 @@ public partial class PoiTest
     void RoadCost()
     {
         var mats = new BlockMaterials();
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(RoadCost));
         var places = new List<double>();
         var own = new List<double>();
         string worstPlace = "", worstOwn = "";

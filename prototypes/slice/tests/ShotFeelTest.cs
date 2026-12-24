@@ -19,8 +19,8 @@ namespace Slice.Tests;
 /// Shots you can see and hear (owner, 15 Nov), on a fresh world every run, in numbers:
 ///
 /// - Rows: every shot a hand weapon fires takes a quarter of a second or more over 30 m; vessel
-///   guns are slower than real (about 600 m/s small craft, 250 to 350 capital); gunshots carry
-///   loud and far; a bow twangs rather than bangs; vomiting is somewhat loud.
+///   guns are slower than real (about 600 m/s small craft, 250 to 350 capital), and rockets and artillery
+///   slower still, at the speeds the owner kept (22 Dec); gunshots carry loud and far; a bow twangs rather than bangs; vomiting is somewhat loud.
 /// - A raider with a rifle shoots at the sleeper, who is looking at it: its rounds fly at the row's
 ///   speed, take as long as that says over 30 m, are drawn (body and hot head, a few pixels wide at
 ///   least) every frame they fly; each one flashes at the muzzle (on screen), kicks the gun in its
@@ -41,7 +41,7 @@ public partial class ShotFeelTest : Node
     const int WatchdogMinutes = 10;
     IEnumerator<int> _run;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly Random _rng = new();
+    readonly Random _rng = Rolls.Of(nameof(ShotFeelTest));
     Game.Game _game;
     string _shots;
 
@@ -167,8 +167,9 @@ public partial class ShotFeelTest : Node
         Check(fast.Count == 0, $"every hand weapon's shot takes a quarter of a second or more over 30 m: {Speeds(hand)}{(fast.Count > 0 ? $"; too fast: {string.Join(", ", fast.Select(d => d.Id))}" : "")}");
         var carried = Carried.Select(p => table.OfItem(Weapons.ItemOf(p))).ToList();
         Check(carried.All(d => d != null && hand.Contains(d)), $"people carry those same rows ({string.Join(", ", carried.Select(d => d?.Id))})");
-        Check(mounts.All.Count > 0 && mounts.All.All(d => d.Speed is >= 250f and <= 650f) && mounts.All.All(d => GunVoice.Gunshot(d)),
-            $"a structure's guns are slower than real and loud: {string.Join(", ", mounts.All.Select(d => $"{d.Id} {d.Speed:F0} m/s"))}");
+        var kinds = mounts.All.GroupBy(Kind).ToDictionary(k => k.Key, k => k.ToList());
+        Check(kinds.Count == 3 && mounts.All.All(d => d.Speed >= Kind(d).Least && d.Speed <= Kind(d).Most) && mounts.All.All(d => GunVoice.Gunshot(d)),
+            $"a structure's guns are slower than real and loud, each kind within its own speeds: {string.Join("; ", kinds.Select(k => $"{k.Key.Name} {(k.Key.Least < k.Key.Most ? $"{k.Key.Least:F0} to {k.Key.Most:F0}" : $"{k.Key.Most:F0}")} m/s ({string.Join(", ", k.Value.Select(d => $"{d.Id} {d.Speed:F0}"))})"))}");
         var guns = carried.Where(GunVoice.Gunshot).ToList();
         Check(guns.Count >= 6 && guns.All(d => GunSounds.ReportDbAt(d, 30f) >= 0f && GunSounds.ReportDbAt(d, 120f) >= -10f && GunSounds.ReportDbAt(d, 500f) > float.NegativeInfinity),
             $"every gunshot is loud and carries: {string.Join(", ", guns.Select(d => d.Id))} at {GunSounds.ReportDbAt(guns[0], 30f):F1} dB at 30 m, {GunSounds.ReportDbAt(guns[0], 120f):F1} at 120 m, heard to {GunSounds.LoudReach:F0} m");
@@ -178,6 +179,15 @@ public partial class ShotFeelTest : Node
         Check(ring <= 10f && kill <= 12f && kill > ring, $"the hit ring is a small ring hugging the reticle, a kill's the same with a thin second ring just outside ({ring:F1} px and {kill:F1} px across the radius at 1080p)");
         Check(WildlifePatch.RetchDb >= 0f, $"vomiting is somewhat loud ({WildlifePatch.RetchDb:+0;-0} dB)");
     }
+
+    /// <summary>
+    /// What kind of ship gun a row is, by how its round flies, and the speeds that kind may have, m/s: an explosive round of a rocket's body is
+    /// a rocket while its burn carries it to the end (145 a turret's, 185 a mount's) and an artillery shell where it is spent and drops
+    /// (165; owner, 22 Dec: "keep current speed"); any other is a gun.
+    /// </summary>
+    static (string Name, float Least, float Most) Kind(WeaponDef d) =>
+        d.Class != DamageClass.Explosive || d.Tracer.Body != Body.Rocket ? ("guns", 250f, 650f)
+        : d.Spent == null ? ("rockets", 145f, 185f) : ("artillery", 165f, 165f);
 
     /// <summary>The fastest a row's shot flies (a full charge for a charging gun).</summary>
     static float Fastest(WeaponDef d) => d.Speed + (d.Charge != null ? d.Charge.Stages * d.Charge.Speed : 0f);

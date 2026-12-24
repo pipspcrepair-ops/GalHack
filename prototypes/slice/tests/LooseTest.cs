@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Loose props on the ground in wind. Fittings (lights) cut off a base or a hull become free bodies; this tracks every one near
 /// the player, in the weather's normal wind then a gale: how deep any corner of it sinks into the ground (limit 2 cm), how much
-/// it jitters vertically while resting (limit 1 cm), how many move in a normal wind (none whose friction holds it against the gusts), and that in a
+/// it jitters vertically while it lies in one place (limit 1 cm), how many move in a normal wind (none whose friction holds it against the gusts), and that in a
 /// gale they may slide and tumble but never sink. Fresh random world every run.
 /// Run: --headless --fixed-fps 60 --path prototypes/slice res://tests/LooseTest.tscn
 /// </summary>
@@ -35,6 +35,7 @@ public partial class LooseTest : Node
 
     public override void _Ready()
     {
+        ProcessPhysicsPriority = 100; // checks after the game has stepped
         GalHack.Testing.Backstop.Limit(14);
         _run = Scenarios().GetEnumerator();
     }
@@ -57,10 +58,13 @@ public partial class LooseTest : Node
         var s = new Structure(Cat) { Name = $"Spar{_n++}" };
         s.Set(new Int3(0, 0, 0), Building.Make(s, Cat.Type("iron-plated")));
         s.Set(new Int3(1, 0, 0), Building.Make(s, Cat.Type("iron-plated")));
-        s.Set(new Int3(2, 0, 0), Building.Make(s, Cat.Type(fitting)));
+        s.Set(new Int3(2, 0, 0), Building.Make(s, Cat.Type(fitting), rot: Held));
         s.DirtyChunks.Clear();
         return Vessel.SpawnBase(Zone, s, at.ToNumerics(), 0f);
     }
+
+    /// <summary>Upright, its back to the spar: a fitting holds on by its back.</summary>
+    static readonly int Held = Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.PosZ) == Dir.NegX && Orientations.ToWorld(r, Dir.PosY) == Dir.PosY);
 
     int _n;
     static readonly int NormalSeconds = OS.GetCmdlineUserArgs().Contains("--short") ? 15 : 100, GaleSeconds = OS.GetCmdlineUserArgs().Contains("--short") ? 15 : 60;
@@ -70,7 +74,7 @@ public partial class LooseTest : Node
         public Vessel V;
         public float Deepest, Jitter, HeldBelow;
         public Vector3 Rested;
-        public readonly List<float> Heights = new();
+        public readonly List<Vector3> Path = new();
     }
 
     /// <summary>How deep the body's collision shapes overlap the world right now, m: the engine's own contact depth, not a height difference.</summary>
@@ -183,7 +187,7 @@ public partial class LooseTest : Node
         float gusts = windNormal * (1f + sim.Current.Gustiness);
         foreach (Track t in tracks)
         {
-            t.Rested = t.V.ToWorld(N.Vector3.Zero); t.Deepest = float.MinValue; t.Heights.Clear();
+            t.Rested = t.V.ToWorld(N.Vector3.Zero); t.Deepest = float.MinValue; t.Path.Clear();
             t.HeldBelow = MathF.Sqrt(GalHack.Physics.Engine.FreeBinding.Friction * t.V.Body.Mass * grav / (0.5f * 1.225f * MathF.Max(t.V.Body.WindArea(), 1e-4f)));
         }
         GD.Print($"  at rest, g {grav:F2} m/s2: wind areas {string.Join(", ", tracks.Select(t => $"{t.V.Body.WindArea():F3}"))} m2, so held below {string.Join(", ", tracks.Select(t => $"{t.HeldBelow:F1}"))} m/s; gusts to {gusts:F1}");
@@ -194,26 +198,27 @@ public partial class LooseTest : Node
             foreach (Track t in tracks)
             {
                 t.Deepest = MathF.Max(t.Deepest, Sinking(t.V));
-                t.Heights.Add(t.V.Body.CenterOfMassPosition.Y);
+                t.Path.Add(t.V.Body.CenterOfMassPosition.ToGodot());
                 if (t.V.Body.Asleep) asleep++;
             }
             ticks += tracks.Count;
         }
-        int moved = 0, heldMoved = 0;
+        int moved = 0, heldMoved = 0, stills = 0;
         foreach (Track t in tracks)
         {
             Vector3 now = t.V.ToWorld(N.Vector3.Zero);
             bool went = new Vector2(now.X - t.Rested.X, now.Z - t.Rested.Z).Length() > 0.5f;
             if (went) moved++;
             if (went && t.HeldBelow > gusts) heldMoved++;
-            List<float> late = t.Heights.Skip(t.Heights.Count / 2).ToList();
-            t.Jitter = late.Max() - late.Min();
+            (t.Jitter, int still) = AtRest(t.Path);
+            stills += still;
+            GD.Print($"  {t.V.Name}: {still} half-seconds at rest, {t.Jitter * 100f:F2} cm up and down in the worst of them; over the whole time {(t.Path.Max(p => p.Y) - t.Path.Min(p => p.Y)) * 100f:F1} cm up and down, {new Vector2(now.X - t.Rested.X, now.Z - t.Rested.Z).Length():F1} m along the ground");
         }
         float sink1 = tracks.Max(t => t.Deepest), jit1 = tracks.Max(t => t.Jitter);
         GD.Print($"{rescues} rescues so far");
         GD.Print($"NORMAL WIND {windNormal:F1} m/s for {NormalSeconds} s: deepest overlap {sink1 * 100f:F2} cm, worst resting jitter {jit1 * 100f:F1} cm, {moved}/{tracks.Count} moved over 0.5 m, asleep {100f * asleep / ticks:F0}% of the time");
         Check(sink1 <= 0.02f, "in a normal wind no loose prop sinks more than 2 cm into the ground");
-        Check(jit1 <= 0.01f, "and none jitters more than 1 cm at rest");
+        Check(stills > 0 && jit1 <= 0.01f, "and none jitters more than 1 cm while it lies where it is");
         Check(heldMoved == 0, $"and none that its friction holds against the gusts moves ({tracks.Count(t => t.HeldBelow > gusts)} held, {heldMoved} of them moved)");
         Check(tracks.All(t => t.V.Structure.Count > 0), $"and none is blown into anything and broken ({tracks.Count(t => t.V.Structure.Count == 0)} gone)");
 
@@ -248,5 +253,24 @@ public partial class LooseTest : Node
         // A piece skimming the ground at the gale's own speed (40 m/s and more) touches down a tick deep; burying is what this guards.
         Check(sink2 <= 0.05f, "in a gale nothing sinks more than 5 cm into the ground");
         Zone.Weather.Bridge.Calm = true;
+    }
+
+    /// <summary>
+    /// How far a piece goes up and down while it lies in one place, m: the worst of its half-seconds in which it goes nowhere along the ground (a gust
+    /// that slides it up a slope lifts it, and is no jitter), and how many of those there were.
+    /// </summary>
+    static (float Jitter, int Still) AtRest(List<Vector3> path)
+    {
+        const int Ticks = 30;
+        float worst = 0f;
+        int still = 0;
+        for (int i = 0; i + Ticks <= path.Count; i += Ticks)
+        {
+            List<Vector3> part = path.GetRange(i, Ticks);
+            if (part.Max(p => p.X) - part.Min(p => p.X) > 0.005f || part.Max(p => p.Z) - part.Min(p => p.Z) > 0.005f) continue;
+            still++;
+            worst = MathF.Max(worst, part.Max(p => p.Y) - part.Min(p => p.Y));
+        }
+        return (worst, still);
     }
 }

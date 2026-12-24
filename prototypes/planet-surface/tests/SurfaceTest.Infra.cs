@@ -61,7 +61,7 @@ public partial class SurfaceTest
         int blocks = 0, hovering = 0, sunk = 0, tells = 0, tellsOff = 0, flora = 0, floraOff = 0;
         string first = "";
         void Note(string s) { if (first.Length == 0) first = $" (first: {s})"; }
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(GroundedChecks));
         var kinds = new[] { Archetype.Temperate, Archetype.Arid };
         foreach (Archetype kind in kinds)
         {
@@ -144,7 +144,7 @@ public partial class SurfaceTest
         int walls = 0, dips = 0, banked = 0;
         float worst = 0f;
         string first = "";
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(FlushChecks));
         foreach (Archetype kind in new[] { Archetype.Temperate, Archetype.Arid })
         {
             ulong seed = (ulong)rand.NextInt64();
@@ -223,7 +223,7 @@ public partial class SurfaceTest
         int columns = 0, holes = 0, mouths = 0, shut = 0, unroofed = 0, open = 0;
         var kinds = new Dictionary<string, int>();
         string first = "";
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(CaveChecks));
         // Some worlds have few mouths: fresh ones until there are enough to judge.
         Archetype[] sorts = { Archetype.Temperate, Archetype.Arid, Archetype.Ice };
         for (int roll = 0; roll < 12 && (roll < sorts.Length || mouths < 12); roll++)
@@ -296,7 +296,7 @@ public partial class SurfaceTest
         var drops = new Dictionary<string, int>();
         double metres = 0, straight = 0, tightest = double.MaxValue;
         string first = "";
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(RailChecks));
         for (int k = 0; k < 8 && lines < 6; k++)
         {
             var kind = k % 2 == 0 ? Archetype.Temperate : Archetype.Arid;
@@ -359,7 +359,7 @@ public partial class SurfaceTest
         int gridWorlds = 0, powered = 0, dropped = 0, unfed = 0, strungDrops = 0, downDrops = 0, wallsChecked = 0, offWall = 0, dropLow = 0, substations = 0, plantsSeen = 0;
         string firstUnserved = "", firstUnfed = "", firstOffWall = "", firstLow = "";
         var unservedWhy = new Dictionary<string, int>();
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(PylonChecks));
         // Power comes from a world's networks layer, and only some build pylons: fresh worlds until enough have stood (ten at least, for the roads).
         for (int k = 0; k < 16 && (pylons < 60 || k < 10); k++)
         {
@@ -573,7 +573,7 @@ public partial class SurfaceTest
         int places = 0, cutOff = 0, ruins = 0, roadless = 0, bridges = 0, highways = 0, sea = 0;
         double km = 0;
         string first = "";
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(ConnectedChecks));
         for (int k = 0; k < 4; k++)
         {
             PlanetWorld w = PlanetWorld.Build(PlanetSpec.Roll((ulong)rand.NextInt64(), k % 2 == 0 ? Archetype.Temperate : Archetype.Arid, 0), Main.Catalog);
@@ -1094,7 +1094,7 @@ public partial class SurfaceTest
     /// </summary>
     async Task RoadLineChecks()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(RoadLineChecks));
         int worlds = 0, samples = 0, offLine = 0, narrow = 0, missing = 0, segments = 0, points = 0, spans = 0, spanPainted = 0;
         var notes = new List<string>();
         foreach (Archetype kind in new[] { Archetype.Temperate, Archetype.Arid })
@@ -1157,7 +1157,7 @@ public partial class SurfaceTest
         var notes = new List<string>();
         var seeds = new List<(int A, PlanetSpec Spec, BuildContext Context)>();
         // Worlds with what we're after, each wanting a survivor town for its clearing: rolled until there are enough of each.
-        foreach (var (spec, context) in Wanting(new Random(), (Archetype)0, 0, new PlaceWant("survivor_town")).Take(700))
+        foreach (var (spec, context) in Wanting(Rolls.Of(nameof(PortChecks)), (Archetype)0, 0, new PlaceWant("survivor_town")).Take(700))
         {
             if (seeds.Count == 6) break;
             WorldProfile p = PlanetWorld.ProfileFor(spec);
@@ -1421,7 +1421,7 @@ public partial class SurfaceTest
             await Frames(1);
         }
         // Tunnels are few: fresh worlds until there are some to judge.
-        var fresh = new Random();
+        var fresh = Rolls.Of(nameof(WaterChecks));
         for (int k = 0; k < 12 && flood == 0; k++)
         {
             Flooded(PlanetWorld.Build(PlanetSpec.Roll((ulong)fresh.NextInt64(), Archetype.Temperate, 0), Main.Catalog));
@@ -1451,7 +1451,7 @@ public partial class SurfaceTest
         double slowest = 0;
         string slowestWhat = "";
         var notes = new List<string>();
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(UnderChecks));
         // Towns and a city are asked of the roll before it is rolled (a million lived there before the fall), on fresh worlds of five kinds
         // in a fresh order, the last of the largest size.
         var peopled = new BuildContext { Force = new PoiGenerator.Gen.WorldForce { Population = CityPlan.CrowdedFrom } };
@@ -1574,7 +1574,7 @@ public partial class SurfaceTest
     {
         {
             // (On a world someone lived on: a blast's ring is of their ruins.)
-            var (spec, context) = Wanting(new Random(), Archetype.Temperate, 0, new PlaceWant("blast_crater")).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
+            var (spec, context) = Wanting(Rolls.Of(nameof(BlastChecks)), Archetype.Temperate, 0, new PlaceWant("blast_crater")).First(w => PlanetWorld.ProfileFor(w.Spec).Inhabited);
             PlanetWorld w = PlanetWorld.Build(spec, Main.Catalog, context);
             PoiSite crater = w.Pois.FirstOrDefault(p => p.GroundZero != null);
             if (crater == null) { Fail("no blast site to check"); return; }

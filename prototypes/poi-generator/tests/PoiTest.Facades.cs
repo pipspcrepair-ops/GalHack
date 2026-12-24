@@ -18,7 +18,7 @@ public partial class PoiTest
         Check(_lib.Kits.Values.All(k => k.PanelWidth >= 4 && k.PanelHeight >= 3 && k.PanelShare < 0.5f), "a wall's other colours come in sheets of at least 4 by 3, and never outnumber its main colour");
         Check(_lib.Kits.Values.Select(k => (k.Palette.First(p => p.Symbol == '#').Colors[0], k.Coping, k.DoorFrame)).Distinct().Count() == _lib.Kits.Count, "no two kits dress alike");
 
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Facades));
         int walls = 0, lonely = 0;
         string worst = "";
         float worstShare = 0f;

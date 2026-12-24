@@ -6,6 +6,7 @@ using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
+using GalHack.Testing;
 using PhysicsSandbox.Bridges;
 using PlanetSurface.Poi;
 using Slice.Construction;
@@ -269,7 +270,7 @@ public partial class Staging
         {
             GalHack.Structures.BlockType t = s.TypeOf(s.Get(d));
             if (t.Size.X > 2) continue;
-            Species one = _game.Zone.Wildlife.Life.People.Person(Hash.Of((ulong)Random.Shared.NextInt64(), (ulong)people.Count), PersonRole.Guard);
+            Species one = _game.Zone.Wildlife.Life.People.Person(Hash.Of((ulong)Rolls.Of(nameof(DoorWallView)).NextInt64(), (ulong)people.Count), PersonRole.Guard);
             one.Figure.Height = Wildlife.Figure.HeightCap;
             one.Figure.Measure(); // (crown and all, to the cap)
             var f = new Walker { Rig = new HumanRig(one), Yaw = turned + MathF.PI, Pos = v.ToWorld((s.CentreOf(d, s.Get(d)) - N.Vector3.UnitY * (t.Size.Y / 2f - 0.01f)) * s.Grid.CellSize), View = new PersonView { Name = $"Tallest{people.Count}" } };

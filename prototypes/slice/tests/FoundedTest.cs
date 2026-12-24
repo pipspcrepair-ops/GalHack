@@ -275,7 +275,7 @@ public partial class FoundedTest : FocusScene
         Vector3 eye = site + Vector3.Up * 1.6f;
         scene.Gather(Streamer, eye, eye, 9f);
         Harness.DrawnAfresh(v);
-        scene.Gather((Node3D)v.HullShapes.Owner, eye, eye, 9f);
+        scene.Gather(v.Drawn, eye, eye, 9f);
         List<Coplanar.Pair> fights = scene.Fighting(CoplanarScene.Live(_game.Camera));
         string seen = string.Join(", ", fights.GroupBy(p => $"{scene.Sources[scene.Faces[p.P].Source]} / {scene.Sources[scene.Faces[p.Q].Source]}").Select(g => $"{g.Count()} {g.Key}").Take(4));
         if (fights.Count > 0) seen += $", e.g. {Say(scene.Faces, fights[0])}";

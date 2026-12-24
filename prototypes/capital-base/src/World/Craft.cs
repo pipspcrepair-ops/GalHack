@@ -103,8 +103,8 @@ public sealed class Craft : ILiftHull
 
         var hull = new CharacterBody3D { Name = Id };
         world.AddChild(hull);
-        Binding = world.Host.Bind(Body, new HullBinding(hull));
         Shapes = new StructureShapes(hull);
+        Binding = world.Host.Bind(Body, new HullBinding(hull, Shapes));
         Shapes.Apply(StructureBridge.Colliders(structure));
         if (world.Visuals)
         {

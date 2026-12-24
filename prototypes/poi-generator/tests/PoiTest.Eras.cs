@@ -34,7 +34,7 @@ public partial class PoiTest
     /// </summary>
     void Eras()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(Eras));
         var families = _lib.Laid.Where(f => !f.Space).ToList();
 
         // ---- every spawn its own layout
