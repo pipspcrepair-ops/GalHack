@@ -1,0 +1,73 @@
+# The mess: the lantern. The ceiling comes down from four sides to three set-in lamps over the table.
+# shells\mess-3-lantern.png; paper.md 14, page 3; mess.py 2. NOT AS DRAWN: the header of three half blocks in the lift's mouth, (6..8, 9, -8), is left out: the lift's door, 3 m high, stands in those cells. The lamps keep the mess's warm colour and step of today, as the page names none
+in "Mess"
+view "Mess" 6 7 -5 6.5 8.1 0
+view "Mess" 1 7 -2 9 8 -1.6
+
+out 1 7 -3 iron-plated
+out 2 7 -3 shelf
+out 10 7 -3 bench
+out 6 7 -2 table-3x1x2
+out 7 7 -2 seat
+out 8 7 -2 rug
+out 9 7 -2 rug
+out 10 7 -2 bench
+out 4 7 -1 seat
+out 7 7 -1 seat
+out 8 7 -1 rug
+out 9 7 -1 rug
+out 10 7 -1 bench
+out 2 7 0 counter-1x1x1
+out 4 7 0 planter
+out 10 7 0 bench
+out 1 8 -3 iron-plated
+out -1 8 0 base-block
+out 3..9 9 -4 base-block
+out 1 9 -3 iron-plated
+out 4 9 -3..0 base-block
+out 8 9 -3..0 base-block
+out -2 9 -2 light
+out 6 9 -2 light
+out 6 9 -1 light
+out 1..3 9 0 base-block
+out 5..7 9 0 base-block
+out 9..10 9 0 base-block
+
+block 6 7 -3 seat rot=+y+z
+block 5 7 -2 table-3x1x1
+block 8 7 -2 seat rot=+y-x
+block 6 7 -1 seat
+block 1 7 0 base-block
+block 2 7 0 base-block slope-2-high rot=-z+x
+block 3 7 0 base-block slope-2-low rot=-z+x
+block 9 7 0 base-block slope-2-low rot=-z-x
+block 10 7 0 base-block slope-2-high rot=-z-x
+block 1 8 0 base-block
+block 2 8 0 base-block slope-2-high rot=-z+x
+block 3 8 0 base-block slope-2-low rot=-z+x
+block 9 8 0 base-block slope-2-low rot=-z-x
+block 10 8 0 base-block slope-2-high rot=-z-x
+block 3..9 9 -5..-4 base-block half rot=-y-z
+block 3 9 -3 base-block slope-2-low rot=-y-x
+block 4 9 -3 base-block hip-1-2-high rot=-y-x
+block 5..7 9 -3 base-block slope-2-high rot=-y-z
+block 8 9 -3 base-block hip-1-2-high rot=-y-z
+block 9 9 -3 base-block slope-2-low rot=-y+x
+block -3..3 9 -2 base-block half rot=-y-z
+block 4 9 -2 base-block slope-2-high rot=-y-x
+block 5 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 6 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 7 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 8 9 -2 base-block slope-2-high rot=-y+x
+block 9..10 9 -2 base-block half rot=-y-z
+block 3 9 -1 base-block slope-2-low rot=-y-x
+block 4 9 -1 base-block hip-1-2-high rot=-y+z
+block 5..7 9 -1 base-block slope-2-high rot=-y+z
+block 8 9 -1 base-block hip-1-2-high rot=-y+x
+block 9 9 -1 base-block slope-2-low rot=-y+x
+block 1 9 0 base-block
+block 2 9 0 base-block slope-2-high rot=-z+x
+block 3 9 0 base-block slope-2-low rot=-z+x
+block 4..8 9 0 base-block slope-2-low rot=-y+z
+block 9 9 0 base-block slope-2-low rot=-z-x
+block 10 9 0 base-block slope-2-high rot=-z-x
