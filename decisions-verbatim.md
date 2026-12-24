@@ -911,3 +911,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer, relayed (24 Dec), on the new command chairs colliding by 29 boxes each: "For most of those detailed blocks, the collision should be only 6 sides!! Why would you need to calculate every single polygon?"
 - To the designer, relayed (24 Dec), on collision again: "Like, actually use correct faces here"
 - To the designer, relayed (24 Dec), on the ready room's page with the sensor and comms room: "What even goes into a comms rooms???"
+- To Planning (24 Dec), asked whether the frigate's comms room is taken out or kept as a small quiet room: "Leave it as a small viewing room, or roll it into the bridge to give it a wide winder"
