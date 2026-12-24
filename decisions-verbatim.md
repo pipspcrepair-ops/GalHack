@@ -915,3 +915,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec): "Did we have plans for suit rooms?", then "Like, what does it do?"
 - To Planning (24 Dec), asked two things with Planning's picks (the frigate's suit room taken out, its space to the hangar if the hull allows; the holo-table moved from the bridge to the ready room): "Your pick is fine"
 - To Planning (24 Dec), on being told the suit room comes out: "Dude, just make the suit room a multipurpose room with life support and shit"
+- To Planning (24 Dec), next, read as the same room: "Expand it out the adjacent room, have a whole window outward facing along the entire length, you can put multiple things in there."
