@@ -72,10 +72,10 @@ public partial class FrigateTest : FocusScene
         _v.Controller?.Wake(_v.Body);
         foreach (int x in _drive.Wait(300)) yield return x;
         float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.Rotation).Y, -1f, 1f)));
-        Feet("as PLACE set it down");
-        PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v); // (a stiff ship on uneven ground stands on the feet it can)
-        Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && !PlaceOnLegsTest.Hangs(on),
-            $"PLACE leaves it whole and standing, no foot hanging while the ship could come lower ({PlaceOnLegsTest.Said(on)}; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+        var (gaps, belly) = Feet("as PLACE set it down");
+        foreach (int x in FootView(gaps)) yield return x;
+        Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && (gaps.Max() <= LandingGear.Touch || belly <= LandingGear.Touch),
+            $"PLACE leaves it whole and standing, every foot within {LandingGear.Touch} m of the ground, or its hull, which lets it down no further (LandingTest's rule: the widest gap {gaps.Max():F2} m, its hull {belly:F2} m over the ground; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.Position.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
 
         _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -1087,7 +1087,7 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>How far over the ground each leg's underside and the ramp's foot are, as it stands now.</summary>
-    void Feet(string when)
+    (List<float> Gaps, float Belly) Feet(string when)
     {
         float over(Vector3 p) => p.Y - _game.Zone.Grounds.Top(p.X, p.Z);
         LandingGear gear = _v.Controller.Gear;
@@ -1096,6 +1096,46 @@ public partial class FrigateTest : FocusScene
         var gaps = legs.Select(l => MathF.Max(0f, l.Face - l.Length)).ToList();
         var foot = Enumerable.Range(-20, 40).Select(x => over(At(x, -1.5f, -31))).ToList();
         GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' faces {string.Join(", ", legs.Select(l => l.Face.ToString("F2")))} m up, so {string.Join(", ", gaps.Select(l => l.ToString("F2")))} m under its feet, {(gear.Attached ? "attached" : "not attached")})");
+        for (int i = 0; i < gear.Count; i++)
+        {
+            GearLeg leg = gear.Leg(i);
+            Vector3 hip = _v.Body.ToParent(leg.Hip).ToGodot();
+            float ground = _game.Zone.Grounds.Top(hip.X, hip.Z);
+            GD.Print($"    (leg {i} at {leg.Hip.X:F1}, {leg.Hip.Y:F1}, {leg.Hip.Z:F1}: its face {legs[i].Face:F2} m over the ground, its reach {leg.Length:F2} m full out, so out {Math.Clamp(legs[i].Face, 0f, leg.Length):F2} of it ({Math.Clamp(legs[i].Face / leg.Length, 0f, 1f):P0}); gap {gaps[i]:F2}; the ground there {ground:F2} m up)");
+        }
+        PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v);
+        GD.Print($"    (its hull's lowest underside {on.Belly:F2} m over the ground, at {_v.Body.ToLocal(on.Lowest.ToNumerics()):F1} of it)");
+        return (gaps, on.Belly);
+    }
+
+    /// <summary>With --legs=DIR: the foot that hangs highest and the hull's lowest underside, each from beside it.</summary>
+    IEnumerable<int> FootView(List<float> gaps)
+    {
+        if (Arg("legs") is not string dir) yield break;
+        _game.Visor.Visible = false;
+        PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v);
+        Vector3 middle = _v.Body.Position.ToGodot(), hip = _v.Body.ToParent(_v.Controller.Gear.Leg(gaps.IndexOf(gaps.Max())).Hip).ToGodot();
+        foreach (var (name, at) in new[] { ("foot", hip), ("hull", on.Lowest) })
+            foreach (float turn in new[] { -0.5f, 0.5f })
+            {
+                Vector3 mark = at with { Y = _game.Zone.Grounds.Top(at.X, at.Z) + 0.6f };
+                Vector3 eye = mark + ((at - middle) with { Y = 0f }).Normalized().Rotated(Vector3.Up, turn) * 6f;
+                eye.Y = _game.Zone.Grounds.Top(eye.X, eye.Z) + 0.9f;
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mark - eye, Vector3.Up), eye);
+                foreach (int x in _drive.Wait(60)) yield return x;
+                GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}{(turn < 0f ? "-a" : "-b")}.png");
+            }
+        // The ramp's foot: from ahead of its middle, from each end along it, as one walking up to it sees it.
+        foreach (var (name, x, z, to) in new[] { ("ramp-ahead", 0f, -44f, 0f), ("ramp-port", -27f, -39f, -14f), ("ramp-starboard", 27f, -39f, 14f) })
+        {
+            Vector3 eye = At(x, 0f, z), mark = At(to, -1f, -33f);
+            eye.Y = _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.6f;
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(mark - eye, Vector3.Up), eye);
+            foreach (int x2 in _drive.Wait(60)) yield return x2;
+            GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+        }
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
     }
 
     static string Said(List<string> l) => l.Count == 0 ? "" : $" (leaking: {string.Join(", ", l)})";
