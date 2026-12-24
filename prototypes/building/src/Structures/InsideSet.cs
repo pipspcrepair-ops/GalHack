@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace GalHack.Structures;
 
@@ -197,6 +198,7 @@ public sealed class InsideSet
             return (_held[z * _words + (x >> 6)] >> (x & 63) & 1) != 0;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (compiled once, not again in play)
         public Level(InsideSet set, int y)
         {
             Int3 lo = Structure.ChunkOf(set._min), hi = Structure.ChunkOf(set._max);
@@ -223,6 +225,7 @@ public sealed class InsideSet
         }
 
         /// <summary>Takes from the level's air what its edge reaches; false if none is left.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         bool Reach(ulong[] air)
         {
             var open = new ulong[air.Length];
