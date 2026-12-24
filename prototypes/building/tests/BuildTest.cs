@@ -21,6 +21,8 @@ public partial class BuildTest : Node
     Catalogue _cat;
     BlockType _base, _steel, _hardened, _combat, _window, _glass, _core, _thruster, _generator, _container, _door, _ladder;
 
+    readonly string _only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..].Replace('_', ' ');
+
     public override void _Ready()
     {
         _cat = GameData.Catalogue;
@@ -63,6 +65,8 @@ public partial class BuildTest : Node
         Run("Meshing performance", TestMeshing);
         Run("Windows", TestWindows);
         Run("Directions", TestDirections);
+        Run("Window frames", TestFramesClose);
+        Run("Window frames on a floor", TestFramesOnAFloor);
         Run("Stencils", TestStencils);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
@@ -884,8 +888,10 @@ public partial class BuildTest : Node
 
     static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) <= eps * Math.Max(1, Math.Abs(b));
 
+    /// <summary>One part of the whole, or with --only=NAME that one alone.</summary>
     void Run(string name, Action test)
     {
+        if (_only != null && _only != name) return;
         GD.Print($"\n== {name}");
         try { test(); }
         catch (Exception e) { Fail($"{name} threw {e}"); }
