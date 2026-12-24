@@ -104,7 +104,7 @@ public partial class ArmsHost
         if (_sparing && _left <= 0) { _unknown = true; return h; }
         float land = Zone.Grounds.Natural(x, z);
         if (!float.IsFinite(land)) return land; // (no ground there: asked again, a body may come)
-        _left--;
+        if (_sparing) _left--;
         ColumnsRead++;
         return h = land;
     }
