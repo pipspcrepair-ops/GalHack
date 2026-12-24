@@ -360,13 +360,16 @@ public sealed class BlockType
     {
         var s = (BlockType)MemberwiseClone();
         (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
-        s._sided = -1;
+        (s._sided, s.Solid) = (-1, new SolidBox[8][]);
         (s.Look, s.Sides) = (null, new Dictionary<Dir, string>());
         return s;
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null));
+    internal void Redrawn() => (Drawn, _sided, Crimped, Solid) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null), new SolidBox[8][]);
+
+    /// <summary>The boxes it collides by where it doesn't fill its cells, a list for each way it stands, worked out when first asked for (<see cref="Solids.Of"/>).</summary>
+    internal SolidBox[][] Solid = new SolidBox[8][];
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided
