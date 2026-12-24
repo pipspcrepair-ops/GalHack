@@ -235,8 +235,127 @@ public sealed class Pilot
             yield return 0;
         }
         C.ReleaseAll();
+        if (s.WorldEye().DistanceTo(target()) is var off && off > within)
+        {
+            CharacterBody3D body = s.Binding.Character;
+            var met = new HashSet<string>();
+            for (int i = 0; i < body.GetSlideCollisionCount(); i++) met.Add($"{Named(body.GetSlideCollision(i).GetCollider())} (its face {body.GetSlideCollision(i).GetNormal():F1})");
+            GD.Print($"  (floated short: {off:F1} m off after {seconds:F0} s, {(target() - s.WorldEye()).Normalized():F1} on, held by {(met.Count == 0 ? "nothing it touches" : string.Join(", ", met))}{InWay(target())})");
+        }
         yield return 0;
     }
+
+    /// <summary>
+    /// <see cref="FloatTo"/>, round any hull in the way: a straight line to a wreck's door or back to your seat can go through either of the two, and
+    /// a floating body only presses against it. Says what stood in the line.
+    /// </summary>
+    public IEnumerable<int> FloatRound(Func<Vector3> target, float within, float seconds = 60f)
+    {
+        foreach (int x in Stop()) yield return x; // (a jump off a deck is still going: steered from there, it swings back into the hull it left)
+        Vector3 to = target();
+        foreach (Vector3 by in WayRound(to, within)) foreach (int x in FloatTo(() => by + target() - to, 0.7f, 20f)) yield return x;
+        foreach (int x in FloatTo(target, within, seconds)) yield return x;
+    }
+
+    /// <summary>The places to pass on the way to <paramref name="to"/>, a body's room about each and between them: none if the straight line has it. Found over a grid of metres.</summary>
+    List<Vector3> WayRound(Vector3 to, float within)
+    {
+        const float Room = 1.2f, Beside = 3f; // m about the body's middle, whichever way up it turns; within so far of the deck it left or the seat it comes to, just the body as it is
+        const int Most = 60000;
+        var s = _game.Survivor;
+        PhysicsDirectSpaceState3D space = s.Zone.GetWorld3D().DirectSpaceState;
+        CharacterBody3D body = s.Binding.Character;
+        Vector3 from = s.WorldEye(), low = from.Min(to) - Vector3.One * 24f, high = from.Max(to) + Vector3.One * 24f;
+        // (Where the eyes are to be: the body hangs under them, and it is the legs that catch.)
+        Vector3 middle = s.WorldFeet + s.WorldUp() * (Player.Survivor.Height / 2f) - from;
+        var up = new Basis(new Quaternion(Vector3.Up, s.WorldUp()));
+        using var ball = new SphereShape3D { Radius = Room };
+        using var self = new CapsuleShape3D { Radius = Player.Survivor.Radius + 0.05f, Height = Player.Survivor.Height + 0.1f };
+        using var ask = new PhysicsShapeQueryParameters3D { CollisionMask = GalHack.Physics.Layers.PlayerMask, Exclude = new() { body.GetRid() } };
+        bool Free(Vector3 at)
+        {
+            ask.Shape = at.DistanceTo(from) < Beside || at.DistanceTo(to) < Beside ? self : ball;
+            ask.Transform = new Transform3D(up, at + middle);
+            return space.IntersectShape(ask, 1).Count == 0;
+        }
+        bool Clear(Vector3 a, Vector3 b)
+        {
+            int steps = Math.Max(1, (int)MathF.Ceiling(a.DistanceTo(b) / 0.5f));
+            for (int i = 1; i <= steps; i++) if (a.Lerp(b, i / (float)steps) is var p && p.DistanceTo(to) > within && !Free(p)) return false;
+            return true;
+        }
+        if (Clear(from, to)) return new();
+        string what = "a hull";
+        for (float d = 0.5f; d < from.DistanceTo(to); d += 0.5f)
+            if (!Free(from.MoveToward(to, d)) && space.IntersectShape(ask, 1) is { Count: > 0 } met)
+            {
+                what = $"{Named(met[0]["collider"].AsGodotObject())}, {d:F1} m on";
+                break;
+            }
+
+        Vector3 At(Vector3I c) => from + (Vector3)c;
+        var left = new PriorityQueue<Vector3I, float>();
+        var cost = new Dictionary<Vector3I, float> { [Vector3I.Zero] = 0f };
+        var by = new Dictionary<Vector3I, Vector3I>();
+        var free = new Dictionary<Vector3I, bool>();
+        var done = new HashSet<Vector3I>();
+        left.Enqueue(Vector3I.Zero, from.DistanceTo(to));
+        Vector3I end = Vector3I.Zero;
+        while (left.TryDequeue(out Vector3I c, out _) && done.Count < Most)
+        {
+            if (!done.Add(c)) continue;
+            if (At(c).DistanceTo(to) < At(end).DistanceTo(to)) end = c;
+            if (At(c).DistanceTo(to) < MathF.Max(within, 1f)) break;
+            for (int k = 0; k < 27; k++)
+            {
+                var n = c + new Vector3I(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1);
+                if (done.Contains(n) || At(n) is var p && (p.X < low.X || p.Y < low.Y || p.Z < low.Z || p.X > high.X || p.Y > high.Y || p.Z > high.Z)) continue;
+                if (!free.TryGetValue(n, out bool open)) free[n] = open = Free(At(n));
+                if (!open) continue;
+                float so = cost[c] + ((Vector3)(n - c)).Length();
+                if (cost.TryGetValue(n, out float had) && had <= so) continue;
+                (cost[n], by[n]) = (so, c);
+                left.Enqueue(n, so + At(n).DistanceTo(to));
+            }
+        }
+        var way = new List<Vector3>();
+        for (Vector3I c = end; c != Vector3I.Zero; c = by[c]) way.Add(At(c));
+        way.Reverse();
+        // Straight from each to the furthest one with room all along.
+        var kept = new List<Vector3>();
+        Vector3 here = from;
+        for (int i = 0; i < way.Count; i++)
+        {
+            int far = i;
+            for (int j = way.Count - 1; j > i; j--) if (Clear(here, way[j])) { far = j; break; }
+            kept.Add(here = way[far]);
+            i = far;
+        }
+        GD.Print($"  (floating round {what}: by {kept.Count} places, {(way.Count == 0 ? 0f : cost[end]):F0} m for {from.DistanceTo(to):F0}, the last {(kept.Count == 0 ? from : kept[^1]).DistanceTo(to):F1} m from it; {done.Count} looked at)");
+        return kept;
+    }
+
+    /// <summary>Aboard a hull, for a report: the cells the eyes and the feet are at in it, and the first block each meets on the way.</summary>
+    string InWay(Vector3 to)
+    {
+        var s = _game.Survivor;
+        if (s.Body.Frame == null || s.Aboard is not { } v) return "";
+        Vector3 way = (to - s.WorldEye()).Normalized();
+        string Ahead(Vector3 from)
+        {
+            for (float d = 0f; d < 3f; d += 0.25f)
+            {
+                var cell = PhysicsSandbox.Bridges.StructureBridge.CellAt(v.Structure, v.Body.ToLocal((from + way * d).ToNumerics()));
+                if (v.Structure.TryGet(cell, out GalHack.Structures.Block b)) return $"{v.Structure.TypeOf(b).Id}{(b.Open ? " (open)" : "")} at {cell}, {d:F2} m on";
+            }
+            return "nothing in 3 m";
+        }
+        return $"; its eyes at {v.Body.ToLocal(s.WorldEye().ToNumerics()):F2} meet {Ahead(s.WorldEye())}, its feet at {v.Body.ToLocal(s.WorldFeet.ToNumerics()):F2} {Ahead(s.WorldFeet)}";
+    }
+
+    /// <summary>What a body is, for a report: the craft it is the hull of, else where it stands in the tree.</summary>
+    string Named(GodotObject o) => o is not Node n ? "something freed"
+        : _game.Survivor.Zone.Vessels.Find(v => v.Node == n || v.Node.IsAncestorOf(n)) is { } v ? v.Name : n.GetPath().ToString();
 
     /// <summary>Stops drifting (pushing against the way you move until still).</summary>
     public IEnumerable<int> Stop(float seconds = 6f)
