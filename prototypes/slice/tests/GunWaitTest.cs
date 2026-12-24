@@ -8,6 +8,7 @@ using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using Slice.Vessels;
+using Wildlife;
 using static GalHack.Testing.Checks;
 using Int3 = GalHack.Structures.Int3;
 using Structure = GalHack.Structures.Structure;
@@ -41,7 +42,7 @@ public partial class GunWaitTest : FocusScene
         {
             WeaponDef def = _game.Zone.Data.Mounts.OfItem(t.Id);
             Vessel v = Armed(t, def, up);
-            foreach (int x in Play.Drive.Wait(20)) yield return x;
+            foreach (int x in Charged(v, 20)) yield return x;
             // The first pull: how long from it to the shot is this gun's own (a plasma's builds at the muzzle first).
             var first = new int[1];
             foreach (int x in Pull(v, first)) yield return x;
@@ -77,10 +78,16 @@ public partial class GunWaitTest : FocusScene
         foreach (int x in Play.Drive.Wait(5)) yield return x;
     }
 
-    static void Fill(Vessel v) => v.Power.ChargeMJ = v.Power.CapacityMJ;
+    /// <summary>STAGING: its bank full, and nothing hostile about, which a turret would shoot at by itself between the pulls.</summary>
+    void Fill(Vessel v)
+    {
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        Harness.Alone(_game.Zone);
+        if (v.Turrets.TargetOf(Gun) is { } who && who is not Creature) throw new InvalidOperationException($"SET-UP MISS: {v.Structure.Name}'s turret has {who} to shoot at");
+    }
 
     /// <summary>Left alone, its bank kept full.</summary>
-    static IEnumerable<int> Charged(Vessel v, int ticks)
+    IEnumerable<int> Charged(Vessel v, int ticks)
     {
         for (int k = 0; k < ticks; k++) { Fill(v); yield return 0; }
     }
@@ -115,7 +122,7 @@ public partial class GunWaitTest : FocusScene
     Vessel Armed(BlockType t, WeaponDef def, Vector3 at)
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
-        var s = new Structure(cat) { Name = "Gun wait " + t.Id, Mode = CoreMode.Base };
+        var s = new Structure(cat) { Name = "Gun wait " + t.Id, Mode = GalHack.Structures.CoreMode.Base };
         int half = Math.Max(4, Math.Max(t.Size.X, t.Size.Z) + 1);
         for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         for (int x = 0; x < t.Size.X; x++) for (int z = 0; z < t.Size.Z; z++) s.Set(new Int3(x, 1, z), Building.Make(s, cat.Type("iron-plated")));

@@ -342,12 +342,22 @@ public partial class TurretTest : Node
         // ---- Left alone for its own wait, nothing to fire at: it is ready for the next (T7.55) ----------------
         WeaponDef pairs = zone.Data.Mounts.OfItem("turret-rocket");
         float alone = MathF.Max(pairs.Pause, pairs.Reload);
+        // Its pair finished first: with one of two still to go it owes the pair's own 0.4 s, not the wait between pairs, and that proves nothing.
+        for (int more = 0; (Fired() - was) % pairs.Burst != 0; more++)
+        {
+            if (more == 8) throw new InvalidOperationException($"SET-UP MISS: the rocket turret never finished its pair ({Fired() - was} rockets)");
+            int had = Fired();
+            Creature rest = Husk(Open(ahead, 30f, Mathf.Pi));
+            for (int t = 0; t < 900 && Fired() == had && !Now(rest).Dead; t++) yield return 0;
+            wild.SimOf(Now(rest), out _).Kill(Now(rest), null);
+            yield return 0;
+        }
         for (int t = 0; t < (int)(alone * 60f) + 20; t++) { v.Power.ChargeMJ = v.Power.CapacityMJ; yield return 0; }
         was = Fired();
         Creature next = Husk(Open(ahead, 30f, Mathf.Pi / 2f)); // (off to one side: the first one's rockets left a hole, and its rim hides who stands in it)
         int ready = 0;
         while (ready < 900 && Fired() == was) { ready++; yield return 0; }
-        Check(ready <= 120, $"a rocket turret left with nothing to fire at for its own wait, {alone:F1} s, fires by its own aim {ready / 60f:F1} s after the next Husk stands there{Why(next)}");
+        Check(ready <= 120, $"a rocket turret left with nothing to fire at for its own wait, {alone:F1} s, fires by its own aim {ready / 60f:F1} s after the next Husk stands there, its last pair whole{Why(next)}");
         zone.Remove(v);
 
         // ---- A gunner's hand (F40): a sleeper in the chair takes the turret group, aims it and fires it; standing up hands it back --
