@@ -42,6 +42,15 @@ public static class BunkerPoints
         /// <summary>On the floor before the middle of one of its doorways: this far out of the cryopods' room from it, or into it (below 0).</summary>
         public Vector3 Beside(BuriedPlan.Doorway d, float outward) => b.At(d.Side ? new Vector3(d.X * Cell + MathF.Sign(d.X) * outward, Floor, (d.Z + 0.5f) * Cell) : new Vector3((d.X + 0.5f) * Cell, Floor, d.Z * Cell - outward));
 
+        /// <summary>The doorway of the side room a point of the world is in; null anywhere else.</summary>
+        public BuriedPlan.Doorway? SideDoor(Vector3 p)
+        {
+            float x = b.Ruin.Body.ToLocal(p.ToNumerics()).X;
+            foreach (BuriedPlan.Doorway d in BuriedPlan.Doors)
+                if (d.Side && x * MathF.Sign(d.X) > MathF.Abs(d.X) * Cell) return d;
+            return null;
+        }
+
         /// <summary>On a step of its stairs, on its lower tread (the nearer the door).</summary>
         public Vector3 OnStep(int k) => b.At(new Vector3(WellMid, Floor + (k - 0.5f) * Cell, BuriedPlan.StepZ(k) + 0.2f));
 

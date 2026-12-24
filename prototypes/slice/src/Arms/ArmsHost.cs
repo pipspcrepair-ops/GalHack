@@ -421,6 +421,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public bool Sweep(N.Vector3 from, N.Vector3 to, object ignore, ulong source, float age, ShieldsPassed through, out ShotHit hit)
     {
         hit = default;
+        ColumnsRead = 0;
         Vector3 a = from.ToGodot(), b = to.ToGodot();
         Vector3 seg = b - a;
         float len = seg.Length();
@@ -571,15 +572,23 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         // under that point, the collider has had the say and the cube is only a corner.
         Vector3 end = a + dir * len;
         float groundA = Zone.Grounds.Natural(a.X, a.Z), groundEnd = Zone.Grounds.Natural(end.X, end.Z);
-        if (MathF.Min(a.Y, end.Y) > MathF.Max(groundA, groundEnd) + 4f) return false; // well up in the air: no ground to meet
+        bool high = MathF.Min(a.Y, end.Y) > MathF.Max(groundA, groundEnd) + 4f; // both its ends well up in the air
+        if (high && (len <= TwoEnds || float.IsNegativeInfinity(groundA))) return false; // (no land in space)
         // Over the land and out past its collision, the ground is the height map's surface (the voxel ground there is that
         // surface in cells): walking the voxel grid instead built far chunks every tick for every round flying on (11 ms a tick).
-        if (a.Y > groundA && !Zone.Streamer.CollidesAt(end))
+        bool far = !Zone.Streamer.CollidesAt(end);
+        if (a.Y > groundA && (far || high))
         {
-            if (end.Y > groundEnd) return false;
-            float t = (a.Y - groundA) / (a.Y - groundA - (end.Y - groundEnd));
-            hit = new ShotHit { Kind = HitKind.Ground, Point = (a + dir * len * t).ToNumerics(), Normal = System.Numerics.Vector3.UnitY, Distance = len * t };
-            return true;
+            float at;
+            if (len > TwoEnds) { if (!IntoLand(a, dir, len, a.Y - groundA, end.Y - groundEnd, out at)) return false; }
+            else if (end.Y > groundEnd) return false;
+            else at = len * (a.Y - groundA) / (a.Y - groundA - (end.Y - groundEnd));
+            if (far)
+            {
+                hit = new ShotHit { Kind = HitKind.Ground, Point = (a + dir * at).ToNumerics(), Normal = System.Numerics.Vector3.UnitY, Distance = at };
+                return true;
+            }
+            // (Its end is where the collision is, the land between isn't: the cells answer below, dug ground and all.)
         }
         var store = Zone.Planet.Terrain.Store;
         if (!store.Raycast(a.ToNumerics(), dir.ToNumerics(), len, out _, out TerrainDigging.Terrain.Int3 face, out float vd)) return false;
@@ -595,6 +604,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     public bool Stops(Vector3 from, Vector3 dir, float len, Vessel own, out ShotHit hit)
     {
         hit = default;
+        ColumnsRead = 0;
         return SolidHit(from, dir, len, 0, ref hit, 0, own);
     }
 
