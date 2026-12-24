@@ -73,15 +73,22 @@ public sealed partial class Structure
     /// <summary>The covering on a cell's face, none where nothing stands.</summary>
     public Lining LiningAt(Int3 p, Dir d) => _lined ? RecordAt(p).Lined[d] : default;
 
-    /// <summary>Covers a face, or bares it. False where no whole plated block stands.</summary>
-    /// <summary>Whether a block's side takes a covering: a whole plated block's, or a closed side of a device that fills its cell and is held by more than its back (a lamp set into a ceiling, all but the side its light leaves by).</summary>
-    public bool TakesLining(in Block b, Dir d)
+    /// <summary>Whether this side of what stands here takes a covering.</summary>
+    public bool TakesLining(Int3 p, Dir d) => TryGet(p, out Block b) && !b.IsFiller && TakesLining(b, d);
+
+    /// <summary>
+    /// The one rule for what is covered, a side at a time: any side of a whole plated block that isn't glass, and a closed side of a device that
+    /// fills its cell and is held by more than its back (a lamp set into a ceiling, all but the side its light leaves by).
+    /// </summary>
+    bool TakesLining(in Block b, Dir d)
     {
-        if (Catalogue.Types[b.Type].IsArmor) return Catalogue.Shapes[b.Shape].IsCube;
+        BlockType t = Catalogue.Types[b.Type];
+        if (t.IsArmor) return !t.Transparent && Catalogue.Shapes[b.Shape].IsCube;
         BlockType look = LookOf(b);
         return !look.Multi && look.MountFaces == 0 && look.AttachFaces != 0x3f && BlockType.Has(look.AttachFaces, Orientations.ToLocal(b.Rot, d)) && Occludes(b, d);
     }
 
+    /// <summary>Covers a side, or bares it. False where the side takes none.</summary>
     public bool SetLining(Int3 p, Dir d, Lining lining)
     {
         if (!TryGet(p, out Block b) || b.IsFiller) return false;
