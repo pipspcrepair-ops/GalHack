@@ -1,0 +1,15 @@
+# The core room: two cubes and thin square beams from the core to the shield.
+# shells\core-2-conduits.png, B; paper.md 19; core.py beam1
+in "Core room"
+view "Core room" -12 7 -2 -8 8.2 -1
+
+out -11 9 -2 light
+out -10 9 -2 light
+out -11 9 -1 light
+out -10 9 -1 light
+
+block -10 8 0 base-block
+block -10 9 -3..-1 base-block beam
+block -11 9 -2 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -11 9 0 base-block beam rot=+y+x
+block -10 9 0 base-block
