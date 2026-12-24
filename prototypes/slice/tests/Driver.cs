@@ -206,7 +206,8 @@ public sealed class Driver
             Controls.Hold(Key.Shift, sprint && Game.Suit.Vitals.Stamina > 30);
             float moved = (feet - last).Length();
             last = feet;
-            stuck = moved < 0.02f ? stuck + 1f / 60f : 0f;
+            // (A cryopod holds whoever moves to step out till its lid has slid round: waiting there is no snag.)
+            stuck = moved < 0.02f && Game.Survivor.HeldIn == null ? stuck + 1f / 60f : 0f;
             // Stuck against something: a hop on the jetpack, or on the stairs only a little jump.
             if (stuck > 0.4f && jet <= 0f)
             {
@@ -562,8 +563,13 @@ public sealed class Driver
         foreach (int x in WalkTo(outside, 0.6f, 15f)) yield return x;
     }
 
-    /// <summary>Walks the bunker's way out, from its chamber up the stairwell to the ground beyond.</summary>
-    public IEnumerable<int> ClimbOut(Slice.Start.Bunker b) => Follow(b.WayOut(Game.PodOf(Game.Local)), "out");
+    /// <summary>Walks the bunker's way out, from its chamber up the stairwell to the ground beyond. A scene that is still down there fails: whatever it judges next, it judges in the wrong place.</summary>
+    public IEnumerable<int> ClimbOut(Slice.Start.Bunker b)
+    {
+        foreach (int x in Follow(b.WayOut(Game.PodOf(Game.Local)), "out")) yield return x;
+        Vector3 feet = Game.Survivor.WorldFeet;
+        GalHack.Testing.Checks.Check(feet.DistanceTo(b.Outside) < 2f, $"the walk out of the bunker ends on the ground beyond its stairs ({feet.DistanceTo(b.Outside):F1} m from there)");
+    }
 
     /// <summary>Walks back down into the bunker, to just outside the cryopod.</summary>
     public IEnumerable<int> ClimbIn(Slice.Start.Bunker b) => Follow(b.WayOut(Game.PodOf(Game.Local)).Reverse().ToList(), "in");

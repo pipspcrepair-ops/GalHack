@@ -228,6 +228,7 @@ public partial class PopRoute
         // Every other worker job measured meanwhile, by name.
         GD.Print($"STAGES {name} worker jobs by name (count, ms in all, worst): {string.Join(", ", calls.Where(c => !c.Name.StartsWith("  ")).GroupBy(c => c.Name).OrderByDescending(g => g.Sum(c => c.End - c.Start)).Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key} {g.Count()}, {g.Sum(c => Ms(c.End - c.Start)):F0}, {g.Max(c => Ms(c.End - c.Start)):F0}")))}");
         GD.Print($"STAGES {name} ticks that waited for a worker: {_waits.Count}; by job (count, ms in all, worst): {string.Join(", ", _waits.GroupBy(w => w.What).Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key} {g.Count()}, {g.Sum(w => w.Ms):F0}, {g.Max(w => w.Ms):F0}")))}");
+        GD.Print($"STAGES {name} sleepers' sky lights late for creatures (nothing waited): {_game.Zone.Light.Late}, the most {_game.Zone.Light.WorstLate} ticks behind, since the world was made");
         foreach (string s in _siteSteps.Take(20)) GD.Print($"STAGES {name} slow {s}");
         foreach (string s in _townTicks.Take(20)) GD.Print($"STAGES {name} slow {s}");
         foreach (string s in _bigTicks) GD.Print($"STAGES {name} big {s}");

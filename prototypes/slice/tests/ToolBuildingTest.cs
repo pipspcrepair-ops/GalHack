@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Claims;
+using GalHack.Arms;
 using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -67,7 +68,15 @@ public partial class ToolBuildingTest : FocusScene
             float before = Done();
             int ticks = 0;
             if (Gone()) GD.Print($"  (the {tool} was through before it was timed)");
-            for (; ticks < 240 && !Gone(); ticks++) { Hold(); yield return 0; }
+            var other = new Dictionary<string, int>(); // (whoever walks into its beam takes it instead of the wall: that time isn't counted)
+            while (ticks < 240 && !Gone() && other.Values.Sum() < 600)
+            {
+                if (InTheWay(game, v, tool, way, reach) is string who) other[who] = other.GetValueOrDefault(who) + 1;
+                else ticks++;
+                Hold();
+                yield return 0;
+            }
+            if (other.Count > 0) GD.Print($"  (its beam met something else: {string.Join(", ", other.Select(kv => $"{kv.Key} for {kv.Value} ticks"))})");
             float took = Done() - before, due = pace * ticks / 60f;
             Check(ticks > 0 && (Gone() ? took <= due + pace * 0.4f : MathF.Abs(took - due) <= due * 0.12f + 0.05f),
                 $"a {tool} wears a {was.Material.ToString().ToLowerInvariant()} wall of the {family} at about {pace:F0} hit points a second ({took:F1} of {hp:F0} in {ticks / 60f:F2} s)");
@@ -192,6 +201,14 @@ public partial class ToolBuildingTest : FocusScene
         Vessel v = ToolHarmTest.Rig(game, tool, face + way * Off - lens.Rotated(Vector3.Up, heading), heading, out key);
         v.Bar.Picked.Add(key);
         return v;
+    }
+
+    /// <summary>What a rig's tool meets that is no wall, asked as the tool asks, or null.</summary>
+    static string InTheWay(Game.Game game, Vessel v, string tool, Int3 way, float reach)
+    {
+        var size = game.Zone.Data.Catalogue.Type(tool).Size;
+        Vector3 from = v.ToWorld(new System.Numerics.Vector3(-(size.X / 2) + (size.X - 1) * 0.5f, 1f + (size.Y - 1) * 0.5f, -0.5f)) + V(way) * -0.05f;
+        return game.Arms.Sweep(from.ToNumerics(), (from - V(way) * reach).ToNumerics(), v, game.Local.Id, 0f, out ShotHit hit) && hit.Kind is HitKind.Creature or HitKind.Person or HitKind.Player ? $"{hit.Kind} {hit.Thing}" : null;
     }
 
     /// <summary>The place's cell a rig's tool meets now, or null.</summary>
