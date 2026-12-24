@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using GalHack.Arms;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using PlanetSurface;
@@ -224,7 +225,7 @@ public partial class LongLookTest : FocusScene
     IEnumerable<int> Rise()
     {
         // A place for a turret with a rise some way off, land hidden behind it, and another way land in plain sight. (Its guns stand about 4.5 m up.)
-        const float Up = 4.5f, Step = 1.5f, Most = 110f, Back = 14f, Streamed = 52f;
+        const float Up = 4.5f, Step = 1.5f, Most = 110f, Back = 14f, Streamed = 52f, Down = 0.12f; // (it points 10 degrees down at most, and its deck may lie a little aslant)
         (Vector3 Site, Vector3 Hid, Vector3 Seen, float Deep, float Into) best = default;
         for (int i = 0; i < 260 && best.Deep < 6f; i++)
         {
@@ -250,7 +251,7 @@ public partial class LongLookTest : FocusScene
                         least = MathF.Min(least, -under);
                     }
                     Vector3 at = Ground(site + way * far);
-                    if (Zone.Water.LiquidAt(at.X, at.Z, out _)) continue;
+                    if (Zone.Water.LiquidAt(at.X, at.Z, out _) || mark - eyes.Y < -Down * far) continue;
                     if (into > Streamed - Back && deep > hid.Deep) hid = (at, deep, into);
                     if (least > 1f && far < 75f) seen ??= at;
                 }
@@ -290,10 +291,21 @@ public partial class LongLookTest : FocusScene
         int took = 0;
         for (; took < 60 * 12 && !Now(open2).Dead; took++) { Keep(); yield return 0; }
         fired = _game.Arms.MountedFired - was;
-        Check(fired > 0 && Now(open2).Dead, $"with one in plain sight {best.Site.DistanceTo(best.Seen):F0} m off it fires at that one, and it goes down ({fired} rounds, {(Now(open2).Dead ? $"down in {took / 60f:F1} s" : "still up")}; its last rounds met {_game.Arms.Recent()})");
+        Check(fired > 0 && Now(open2).Dead, $"with one in plain sight {best.Site.DistanceTo(best.Seen):F0} m off it fires at that one, and it goes down ({fired} rounds, {(Now(open2).Dead ? $"down in {took / 60f:F1} s" : "still up")}; its last rounds met {_game.Arms.Recent()}{(Now(open2).Dead ? "" : "; " + Holds(v, open2))})");
         Zone.Remove(v);
         foreach (Creature c in new[] { behind, open2 }) if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
         foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>What keeps the turret off one, and what the line to it meets.</summary>
+    string Holds(Vessel v, Creature c)
+    {
+        var s = v.Structure;
+        Block gun = s.Get(TurretTest.Gun);
+        Vector3 eyes = v.ToWorld(s.PointOf(TurretTest.Gun, gun, Aiming.Of(s.LookOf(gun)).Value.Pitch.Pivot) * s.Grid.CellSize);
+        if (!_game.Arms.Where(Now(c), out N.Vector3 mark)) return "it is nowhere";
+        bool met = _game.Arms.Sweep(eyes.ToNumerics(), mark, v.Bar.MountOf(TurretTest.Gun), 0, 0f, out ShotHit hit);
+        return $"{v.Turrets.Stops(TurretTest.Gun, Now(c), _game.Arms)}; the line to it from {eyes:F1} to {mark:F1} meets {(met ? $"{hit.Kind} {hit.Thing} {hit.Distance:F1} m off, {Over(hit.Point.ToGodot()):F1} m over the land" : "nothing")}; {(v.Powered ? "powered" : "no power")}, on {v.Turrets.TargetOf(TurretTest.Gun) ?? "nothing"}, {(v.Turrets.Holding(TurretTest.Gun) ? "shows it holds" : "shows nothing")}, it stands {Now(c).State}";
     }
 
     /// <summary>How far the land rises or falls round a deck, m.</summary>

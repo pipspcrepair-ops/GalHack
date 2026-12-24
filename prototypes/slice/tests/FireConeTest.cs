@@ -95,11 +95,36 @@ public partial class FireConeTest : FocusScene
 
     static float Hp(Vessel v) => v.Structure.Blocks().Sum(b => b.block.Hp);
 
+    /// <summary>
+    /// STAGING: is nothing of ours that the world put here (the start bunker) in the cone of either turret firing this way from the site, its burst
+    /// counted? One that is holds its fire, as it should (rainforest 828846359111937899: the bunker 68 m off, behind the Husk).
+    /// </summary>
+    bool Bare(Vector3 site, Vector3 way, Vessel but = null)
+    {
+        Vector3 from = Ground(site) + Vector3.Up * 3.5f;
+        way = way.Normalized();
+        foreach (Vessel o in Zone.Vessels)
+        {
+            if (o == but || !o.Structure.Claim.Ours || o.Structure.Count == 0) continue;
+            var (low, high) = o.Structure.Bounds();
+            float cell = o.Structure.Grid.CellSize, ball = (high.ToVector3() - low.ToVector3() + N.Vector3.One).Length() * 0.5f * cell;
+            Vector3 to = Zone.NearestCopy(o.ToWorld((low.ToVector3() + high.ToVector3()) * 0.5f * cell), from) - from;
+            float along = to.Dot(way), aside = (to - way * along).Length();
+            foreach (string turret in new[] { "turret-minigun", "turret-rocket" })
+            {
+                WeaponDef def = Zone.Data.Mounts.OfItem(turret);
+                float reach = def.Speed * def.Life, wide = (def.Blast?.Radius ?? 0f) + ball + 3f; // (a few metres over: the Husk moves, and the turret leads it)
+                if (along > -wide && along < reach + wide && aside < MathF.Tan(Mathf.DegToRad(def.Spread + 1f)) * Math.Clamp(along + ball, 0f, reach) + wide) return false;
+            }
+        }
+        return true;
+    }
+
     IEnumerable<int> Lines(Vector3 site)
     {
         const float Off = 50f;
-        var (heading, clears) = BarTest.Sighted(_game, site, Off);
-        if (clears < 0.4f) throw new InvalidOperationException($"SET-UP MISS: no line from the site clears the ground to a Husk {Off} m off (at best {clears:F1} m)");
+        var (heading, clears) = BarTest.Sighted(_game, site, Off, way => Bare(site, way));
+        if (clears < 0.4f) throw new InvalidOperationException($"SET-UP MISS: no line from the site clears the ground to a Husk {Off} m off with nothing of ours past it (at best {clears:F1} m)");
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         _game.Survivor.PlaceOutside((Ground(site - ahead * 14f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -179,12 +204,12 @@ public partial class FireConeTest : FocusScene
             {
                 // Two Husks: the nearer one past a craft of ours, the other off to a side, in plain sight.
                 Vector3? open = null;
-                foreach (int deg in new[] { 35, -35, 50, -50, 65, -65, 80, -80 })
+                foreach (int deg in Enumerable.Range(7, 24).SelectMany(k => new[] { k * 5, k * -5 }))
                 {
                     Vector3 there = Ground(site + ahead.Rotated(Vector3.Up, Mathf.DegToRad(deg)) * (Off + 8f)), to = there + Vector3.Up - eyes;
-                    if (Enumerable.Range(1, 57).All(i => (eyes + to * (i / 58f)).Y > Ground(eyes + to * (i / 58f)).Y + 0.4f)) { open = there; break; }
+                    if (Bare(site, to, v) && Enumerable.Range(1, 57).All(i => (eyes + to * (i / 58f)).Y > Ground(eyes + to * (i / 58f)).Y + 0.4f)) { open = there; break; }
                 }
-                if (open is not Vector3 clear) throw new InvalidOperationException("SET-UP MISS: no line over the ground to a second Husk");
+                if (open is not Vector3 clear) throw new InvalidOperationException("SET-UP MISS: no line over the ground to a second Husk, with nothing of ours past it");
                 Keep();
                 Vessel post = Parked("Ours beside", Claim.Sleepers, Beside(Off * 0.5f, 0.4f), heading, one);
                 float whole = Hp(post);
