@@ -855,6 +855,32 @@ public sealed partial class Structure
     /// <summary>A chunk's smallest and largest occupied cell.</summary>
     sealed record Extent(Int3 Min, Int3 Max);
 
+    /// <summary>
+    /// The height of the lowest occupied cell in each column of its <see cref="Bounds"/>, x running first, then z; int.MaxValue in a column
+    /// with none. Only valid while <see cref="Count"/> is above zero. A chunk keeps its own columns until one of its blocks changes.
+    /// </summary>
+    public int[] Undersides()
+    {
+        var (min, max) = Bounds();
+        int wide = max.X - min.X + 1;
+        var low = new int[wide * (max.Z - min.Z + 1)];
+        Array.Fill(low, int.MaxValue);
+        foreach (var (c, chunk) in _chunks)
+        {
+            Underside own = chunk.Counted(c, static (chunk, c) => new Underside(chunk.Filled.Select(i => ChunkOrigin(c) + Chunk.At(i))
+                .GroupBy(p => (p.X, p.Z)).Select(g => g.MinBy(p => p.Y)).ToArray()));
+            foreach (Int3 p in own.Lowest)
+            {
+                int at = p.X - min.X + (p.Z - min.Z) * wide;
+                low[at] = Math.Min(low[at], p.Y);
+            }
+        }
+        return low;
+    }
+
+    /// <summary>The lowest occupied cell of each of a chunk's columns.</summary>
+    sealed record Underside(Int3[] Lowest);
+
     // ---- What a block's faces do -----------------------------------------------------------
 
     public BlockType TypeOf(in Block b) => Catalogue.Types[b.Type];
