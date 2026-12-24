@@ -114,7 +114,10 @@ public sealed class Harness
     /// reads the hour <paramref name="t"/> now, its whole days kept (<see cref="Days"/> for a moment days away). It is one clock, so
     /// every world's sky moves with it. Holding the time is <see cref="Game.Game.ClockScale"/> 0.
     /// </summary>
-    public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
+    public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Today(world) + t);
+
+    /// <summary>The day it is, whole: a clock set to a day's very start may read a hair under it, and is that day's all the same.</summary>
+    static double Today(SurfaceZone world) => Math.Floor(world.Days + 1e-6);
 
     /// <summary>
     /// The hour of this day a world's sun stands highest, or lowest, as a share of the day: worked out from where its star will be, with no
@@ -125,7 +128,7 @@ public sealed class Harness
     public static double SunHour(SurfaceZone world, bool highest = true, Vector3? at = null)
     {
         const int Steps = 480;
-        double day = Math.Floor(world.Days);
+        double day = Today(world);
         float Up(double t) => at is { } p ? world.ToSunAt(p, day + t).Y : world.Sky.SunAt(t).Y;
         var hours = Enumerable.Range(0, Steps).Select(k => k / (double)Steps);
         return highest ? hours.MaxBy(Up) : hours.MinBy(Up);
