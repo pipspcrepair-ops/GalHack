@@ -1,0 +1,30 @@
+# The washroom: a vault over the basins, a pier before the toilets.
+# shells\washroom-3-pier.png; paper.md 20, page 3; washroom.py pier
+in "Washroom"
+view "Washroom" 13 7 -4 14 7.9 0
+
+out 12 7 -3 toilet
+out 12 7 -2 toilet
+out 15 7 -2 shower
+out 12 7 0 locker
+out 15 7 0 basin
+out 16 7 0 locker
+out 14 9 -2 light
+out 14 9 -1 light
+out 12..16 9 0 base-block
+
+block 12 7 -3 locker rot=+y+x
+block 14 7 -3 base-block
+block 15 7 -3 toilet rot=+y+z
+block 16 7 -3 toilet rot=+y+z
+block 12 7 -2 locker rot=+y+x
+block 15 7 -1 shower
+block 12 7 0 basin
+block 14 8 -3 base-block
+block 14 9 -3 base-block
+block 12 9 -3..0 base-block cove rot=+x-y
+block 13 9 -2 light rot=+z-y
+block 15 9 -2 base-block half-wall rot=+y+x
+block 16 9 -2 light rot=+z-y
+block 14 9 -2..0 base-block cove rot=-x-y
+block 13 9 -1 light rot=+z-y
