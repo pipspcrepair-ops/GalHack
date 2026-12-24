@@ -494,7 +494,7 @@ public sealed partial class Vessel
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(Collides(hull));
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too

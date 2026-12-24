@@ -137,6 +137,8 @@ public sealed class PartFinish
     public bool Dark;
     /// <summary>A status light that stays lit without power, in this colour instead of its own (a door's lamp: its force field is gone).</summary>
     public uint? Unpowered;
+    /// <summary>A turret's status light in this colour instead of its own while it holds its fire for a block of our own (owner, 24 Dec).</summary>
+    public uint? Holding;
     /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
     public Gauge Gauge;
     public float Speed = 0.5f;
