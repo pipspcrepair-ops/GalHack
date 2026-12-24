@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -30,20 +30,25 @@ public sealed class Standing
     public Standing(Structure s, GearLeg[] legs)
     {
         _legs = legs ?? Array.Empty<GearLeg>();
-        // Twice the column's place, so a corner two columns share is one point: at the lower of their undersides.
-        var low = new Dictionary<(int, int), int>();
-        foreach (var (p, _) in s.Cells())
-            for (int k = 0; k < 5; k++)
-            {
-                var at = k == 4 ? (2 * p.X, 2 * p.Z) : (2 * p.X + (k & 1) * 2 - 1, 2 * p.Z + (k & 2) - 1);
-                if (!low.TryGetValue(at, out int y) || p.Y < y) low[at] = p.Y;
-            }
+        _under = Array.Empty<Vector3>();
+        if (s.Count == 0) return;
+        // On a grid of twice the columns, so a corner two of them share is one point: at the lower of their undersides.
+        var (min, max) = s.Bounds();
+        int wide = max.X - min.X + 1, deep = max.Z - min.Z + 1, across = 2 * wide + 1;
+        int[] floor = s.Undersides(), low = new int[across * (2 * deep + 1)];
+        Array.Fill(low, int.MaxValue);
+        for (int i = 0; i < floor.Length; i++)
+            if (floor[i] is not int.MaxValue and int y)
+                for (int k = 0; k < 5; k++)
+                {
+                    int x = 2 * (i % wide), z = 2 * (i / wide), at = k == 4 ? x + 1 + (z + 1) * across : x + (k & 1) * 2 + (z + (k & 2)) * across;
+                    low[at] = Math.Min(low[at], y);
+                }
+        int[] points = Enumerable.Range(0, low.Length).Where(i => low[i] != int.MaxValue).ToArray(), heights = Array.ConvertAll(points, i => low[i]);
+        Array.Sort(heights, points);
+        while (_lowest < heights.Length && heights[_lowest] == heights[0]) _lowest++;
         float cell = s.Grid.CellSize;
-        _under = new Vector3[low.Count];
-        int n = 0;
-        foreach (var ((x, z), y) in low) _under[n++] = new Vector3(x * 0.5f, y - 0.5f, z * 0.5f) * cell;
-        Array.Sort(_under, (a, b) => a.Y.CompareTo(b.Y));
-        while (_lowest < n && _under[_lowest].Y < _under[0].Y + 0.01f) _lowest++;
+        _under = Array.ConvertAll(points, i => new Vector3(min.X + (i % across - 1) * 0.5f, low[i] - 0.5f, min.Z + (i / across - 1) * 0.5f) * cell);
     }
 
     /// <summary>The height its origin stands at over a spot, turned as <paramref name="basis"/> has it; negative infinity with no ground under it.</summary>
