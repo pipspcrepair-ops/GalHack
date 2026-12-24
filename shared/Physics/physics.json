@@ -95,7 +95,7 @@
     // gravity), up to hopMost.
     "edge": 1,
     "step": 0.35,
-    "hop": 1.25,
+    "hop": 1.4,
     "hopMost": 8,
     // Out on the hull, down is the gravity the rider is in, as inside: the ship's core gravity,
     // or the zone's when the core is off (none in space, where they float). Walls and undersides

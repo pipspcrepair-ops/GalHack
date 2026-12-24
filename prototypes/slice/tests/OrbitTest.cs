@@ -439,11 +439,12 @@ public partial class OrbitTest : Node
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(_game.Survivor.Seated == null && _game.Survivor.Body.Frame == v.Body && !_game.Survivor.Binding.Floating,
             "up from the seat, on the Skiff's deck: held by its own core's gravity");
+        // A hop comes down on the deck again: up off it on the jetpack, till its pull lets go over the top of it.
         _game.Controls.Hold(Key.Space);
-        foreach (int x in _drive.Wait(8)) yield return x;
+        for (int t = 0; t < 240 && _game.Survivor.Body.Frame != null; t++) yield return 0;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(40)) yield return x;
-        Check(_game.Survivor.Body.Frame == null && _game.Survivor.Binding.Floating, "off the deck and floating: mag boots off, nothing holds you");
+        Check(_game.Survivor.Body.Frame == null && _game.Survivor.Binding.Floating, $"up off the deck on the jetpack and floating: nothing holds you ({v.Body.FromWorld(_game.Survivor.Body.WorldPosition):F1} m from its middle, held by {_game.Survivor.Body.Frame?.Label ?? "nothing"})");
         foreach (int x in _pilot.FloatTo(() => Door + Outward * 2.4f + Lift, 0.7f, 40f)) yield return x;
         Check(_game.Survivor.WorldEye().DistanceTo(Door) < 4f, $"floated across on the suit's thrusters to its hull door ({_game.Survivor.WorldEye().DistanceTo(Door):F1} m off)");
         bool shut = !ship.Get(_door).Open;

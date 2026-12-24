@@ -20,7 +20,6 @@ public sealed class Twins
 {
     readonly PhysicsHost _host;
     readonly Dictionary<(Rid Space, Rid Real, int Shape), Twin> _twins = new();
-    readonly Dictionary<Rid, Twin> _byBody = new();
     readonly List<(Rid, Rid, int)> _gone = new();
     readonly SphereShape3D _near = new();
     ulong _tick;
@@ -50,24 +49,17 @@ public sealed class Twins
     public int Count { get; private set; }
     public int Put { get; private set; }
 
-    /// <summary>What a server body is the twin of: the real one, and which shape of it. False: it is no twin.</summary>
-    public bool RealOf(Rid body, out Rid real, out int shape)
-    {
-        bool twin = _byBody.TryGetValue(body, out Twin t);
-        (real, shape) = twin ? (t.Real, t.Index) : (default, -1);
-        return twin;
-    }
-
     /// <summary>Before a walker in a cabin moves: everything outside that it could meet on its way this tick, in every space out from the cabin.</summary>
-    /// <param name="mask">what it meets in the world</param>
+    /// <param name="mask">what it meets, wherever it is</param>
     /// <param name="reach">how far from its middle it could, m</param>
-    internal void Around(Body walker, uint mask, float reach)
+    internal void Around(Body walker, Mask mask, float reach)
     {
         if (walker.Frame == null || _host.SpaceOf == null) return;
         OwnWorld cabin = OwnWorld.Of(_host.SpaceOf(walker));
         N.Vector3 middle = walker.InParentPosition + walker.InParentUp * (walker.Shape.Height * 0.5f);
         Transform3D into = Transform3D.Identity; // (from the space asked to the walker's)
         bool still = true;
+        mask = mask.Without(Mask.Twins);
         foreach (Body h in walker.Holders)
         {
             middle = h.InParentPoint(middle);
@@ -75,17 +67,12 @@ public sealed class Twins
             still &= h.InParentVelocity.LengthSquared() < PhysicsWorld.Still * PhysicsWorld.Still;
             Node space = _host.SpaceOf(h);
             if (_host.BindingOf(h)?.Collider is not { } hull || !space.IsInsideTree()) return;
-            // A bay's own walls and what is set down in it are on its one layer.
-            uint meets = h.Frame == null ? mask : mask | Layers.Interior;
-            if (!still) meets &= ~Fixed;
-            _near.Radius = reach + (h.InParentVelocity.Length() * (1f / 60f));
-            foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).Overlaps(_near, new Transform3D(Basis.Identity, middle.ToGodot()), Mask.Rules(meets), Most, hull.GetRid()))
+            reach += h.InParentVelocity.Length() * (1f / 60f);
+            if (_near.Radius < reach || _near.Radius > reach * 1.5f) _near.Radius = reach;
+            foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).Overlaps(_near, new Transform3D(Basis.Identity, middle.ToGodot()), still ? mask : mask.Without(Mask.Fixed), Most, hull.GetRid()))
                 Stand(cabin.Space, into, (Rid)hit["rid"], hit["collider"].AsGodotObject(), (int)hit["shape"]);
         }
     }
-
-    /// <summary>What is fixed to the space it is in.</summary>
-    const uint Fixed = Layers.World | Layers.Flora | Layers.Canopy | Layers.Scenery;
 
     void Stand(Rid space, Transform3D into, Rid real, GodotObject collider, int index)
     {
@@ -97,7 +84,7 @@ public sealed class Twins
             PhysicsServer3D.BodySetCollisionLayer(t.Body, 0);
             PhysicsServer3D.BodySetCollisionMask(t.Body, 0);
             if (collider != null) PhysicsServer3D.BodyAttachObjectInstanceId(t.Body, collider.GetInstanceId());
-            _twins[(space, real, index)] = _byBody[t.Body] = t;
+            _twins[(space, real, index)] = t;
         }
         bool first = !t.Shape.IsValid;
         if (t.Shape != shape)
@@ -149,13 +136,11 @@ public sealed class Twins
     {
         foreach (Twin t in _twins.Values) PhysicsServer3D.FreeRid(t.Body);
         _twins.Clear();
-        _byBody.Clear();
     }
 
     void Free((Rid, Rid, int) key)
     {
         if (!_twins.Remove(key, out Twin t)) return;
-        _byBody.Remove(t.Body);
         PhysicsServer3D.FreeRid(t.Body);
     }
 }

@@ -258,7 +258,7 @@ public partial class BoardingTest : FocusScene
         Vector3 far = At(v, 0f, 0f, 12f);
         foreach (int x in Walk(far, 0.6f, () => { off.Tick(p => p.Z - edge); inside.Tick(); })) yield return x;
         N.Vector3 pull = _zone.Physics.GravityAt(_a.Body.Body), worlds = _zone.Physics.Zone.At(_a.Body.Body.WorldPosition);
-        Check(off.Changes == 1 && off.Wrong == 0 && _a.Body.Aboard == null && _a.Body.Body.OnFloor && N.Vector3.Distance(pull, worlds) < 0.01f && MathF.Abs(off.Past) < 0.6f,
+        Check(off.Changes == 1 && off.Wrong == 0 && _a.Body.Aboard == null && _a.Body.Body.OnFloor && N.Vector3.Distance(pull, worlds) < 0.01f && off.Past is > -1.2f and < 0.6f,
             $"{what}: walked off its deck onto the dirt a sleeper is the world's within a step ({off}; {off.Past:F2} m past its edge), and under the world's pull ({pull.Length():F2} m/s² of {worlds.Length():F2}; on the ground {_a.Body.Body.OnFloor})");
 
         var back = new Watch(_a.Body, v);

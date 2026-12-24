@@ -80,6 +80,12 @@ public readonly struct Mask
 
     // ---- Not aimed: what bodies and things meet -----------------------------------------------------
 
+    /// <summary>What stands outside a cabin, as those in it meet it (<see cref="Engine.Twins"/>).</summary>
+    public static readonly Mask Twins = new(Layers.Twin, false);
+
+    /// <summary>What is fixed to the space it is in: the ground, trunks and crowns, a place and its furniture.</summary>
+    public static readonly Mask Fixed = new(Layers.World | Layers.Flora | Layers.Canopy | Layers.Scenery, false);
+
     /// <summary>The ground's own collision.</summary>
     public static readonly Mask Ground = new(Layers.World, false);
 

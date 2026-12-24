@@ -173,7 +173,7 @@ public sealed class PhysicsRules
         /// In the air no higher than this over what holds it, a walker is still its, m: a hop, a stumble or a drop off a step changes nothing. Where
         /// its jump carries it higher (little gravity) that counts, up to <see cref="HopMost"/>.
         /// </summary>
-        public float Hop { get; set; } = 1.25f;
+        public float Hop { get; set; } = 1.4f;
         public float HopMost { get; set; } = 8f;
 
         /// <summary>

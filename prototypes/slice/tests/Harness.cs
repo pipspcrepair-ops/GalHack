@@ -573,7 +573,7 @@ public sealed class Harness
         IEnumerable<Node> Hung(Node by) => by.GetChildren().Where(n => !n.IsQueuedForDeletion()).SelectMany(n => n is Drawn ? Hung(n).Prepend(n) : by is Drawn ? Enumerable.Empty<Node>() : new[] { n });
         static float Off(Transform3D a, Transform3D b) => a.Origin.DistanceTo(b.Origin) + a.Basis.X.DistanceTo(b.Basis.X) + a.Basis.Y.DistanceTo(b.Basis.Y);
         static bool Stands(Node n) => GodotObject.IsInstanceValid(n) && !n.IsQueuedForDeletion();
-        HashSet<Node> drawn = all.Select(v => v.Drawn).Append(game.Console).Concat(placed.Select(p => p.Thing.Drawn)).ToHashSet<Node>();
+        HashSet<Node> drawn = all.Select(v => v.Drawn).Append(game.Console).Concat(placed.Select(p => p.Thing.Drawn)).Concat(game.Sleepers.Select(s => s.Body?.Binding.Drawn)).ToHashSet<Node>();
         List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin).Select(n => $"{n.Name} ({n.GetType().Name}) on {v.Name}'s body"))
             .Concat(all.Where(v => !Stands(v.Drawn)).Select(v => $"{v.Name} stands, but what it draws is gone"))
             .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && v.Drawn.GetParent() != (v.Body.Frame == null ? v.Zone.DrawnRoot : v.Zone.VesselOf(v.Body.Frame).Drawn)).Select(v => $"what {v.Name} draws, not by what holds it"))
