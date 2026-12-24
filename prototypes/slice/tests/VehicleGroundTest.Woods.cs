@@ -113,8 +113,8 @@ public partial class VehicleGroundTest
     /// <summary>
     /// Set-up (printed): one of this world's own trees, of a species and a size in its kind's range on this world that hang a point of
     /// its crown, half a metre or more out from its stem, at the ridden bike's body height (its lowest that can), stood on dry, flat
-    /// ground a rider can come at from three sides or more (so the crown hangs that high over the ground ridden), about 1.8 km from
-    /// the start (toward the world's middle first, then round; beyond the ground streamed in at full detail so far) the way the world
+    /// ground a rider can come at from three sides or more (so the crown hangs that high over the ground ridden), 1.8 km from
+    /// the start or the nearest farther out that has any (toward the world's middle first, then round; beyond the ground streamed in at full detail so far) the way the world
     /// stands a ruin's trees: in the ground palette's planted set, which the streamer builds, trunk and crown colliders and all, as it
     /// brings that ground in. Anything else solid within 20 m felled for a clear run. The bike and rider are taken there and the tree
     /// waited for (a minute at most).
@@ -126,21 +126,25 @@ public partial class VehicleGroundTest
         TerrainStreamer streamer = zone.Streamer;
         if (_lowCrown == null)
         {
-            // 1.8 km out, toward the world's middle first, then round: inside the frame (a spot past its edge would shift it).
+            // From 1.8 km out, toward the world's middle first, then round: inside the frame (a spot past its edge would shift it).
             Vector3 middle = new Vector3((float)planet.Width * 0.5f, 0f, (float)planet.Height * 0.5f), from = planet.Canonical(_game.Start);
             Vector3 toward = (middle - from) with { Y = 0f };
             toward = toward.LengthSquared() < 1f ? Vector3.Right : toward.Normalized();
             Vector3? found = null;
-            for (int k = 0; k < 8 && found == null; k++)
+            // (Hilly country may have no such ground that near: then farther, as far as the world goes.)
+            const float Nearest = 1800f, Ring = 600f;
+            float farthest = (float)Math.Min(planet.Width, planet.Height) * 0.5f;
+            for (int k = 0; found == null && Nearest + k / 8 * Ring < farthest; k++)
             {
-                Vector3 there = _game.Start + toward.Rotated(Vector3.Up, k * Mathf.Tau / 8f) * 1800f;
+                Vector3 there = _game.Start + toward.Rotated(Vector3.Up, k * Mathf.Tau / 8f) * (Nearest + k / 8 * Ring);
                 if (there.X > 400f && there.X < planet.Width - 400f && there.Z > 400f && there.Z < planet.Height - 400f) found = RideableSpot(there);
             }
             if (found is not Vector3 spot)
             {
-                Fail($"ground to stand a tree on for the bike's crown case: no dry, flat spot with rideable ground round it 1.8 km from the start, eight ways ({_game.World})");
+                Fail($"ground to stand a tree on for the bike's crown case: no dry, flat spot with rideable ground round it 1.8 to {farthest / 1000f:F1} km from the start, eight ways ({_game.World})");
                 yield break;
             }
+            GD.Print($"  (set-up: the bike's crown case on dry, flat ground {(spot - _game.Start).Length() / 1000f:F1} km from the start)");
             Vector3 c = planet.Canonical(spot);
             GroundPalette pal = planet.Palette;
             PlanetFlora book = pal.Flora;
