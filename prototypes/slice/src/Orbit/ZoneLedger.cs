@@ -95,7 +95,7 @@ public sealed class ZoneLedger
     }
 
     /// <summary>What a blueprint's blocks say they hold, all together.</summary>
-    static Bill HeldBy(string blueprint) =>
+    internal static Bill HeldBy(string blueprint) =>
         GalHack.Structures.Blueprint.Parse(blueprint).Blocks.Where(b => b.Held != null).Aggregate(new Bill(), (sum, b) => sum.Add(new Bill(b.Held)));
 
     sealed class Payload

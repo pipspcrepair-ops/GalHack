@@ -234,10 +234,11 @@ public partial class ClaimedWreckTest : FocusScene
     /// </summary>
     PoiSite Seated(PoiSite hulk)
     {
-        const int Far = 40;
+        // (Anywhere on this world's own map, all of it clear of the edges: a moon is smaller than the world it was rolled on, and ground past an edge is only a copy.)
+        const int Far = 40, Edge = 300;
         (int X, int Z, float Rise) Spot()
         {
-            int x = hulk.Origin.X + Rolled.Next(-3000, 3000), z = hulk.Origin.Z + Rolled.Next(-3000, 3000);
+            int x = Rolled.Next(Edge, (int)Ground.Planet.Width - Edge), z = Rolled.Next(Edge, (int)Ground.Planet.Height - Edge);
             var (dx, dz) = Middle(hulk);
             var (mx, mz) = (x + dx, z + dz);
             float[] h = { Ground.Grounds.Natural(mx, mz), Ground.Grounds.Natural(mx - Far, mz), Ground.Grounds.Natural(mx + Far, mz), Ground.Grounds.Natural(mx, mz - Far), Ground.Grounds.Natural(mx, mz + Far) };
@@ -586,8 +587,12 @@ public partial class ClaimedWreckTest : FocusScene
         _game.Worlds.Keep();
         // Until nothing is being written or waits to be: a snapshot already on its way when this one was asked for lands first, and the
         // next one takes files away as they are copied.
-        for (int i = 0; i < 1800 && ledger.Busy; i++) yield return 0;
-        if (ledger.Busy) throw new InvalidOperationException("SET-UP MISS: the ledger was still writing after 30 s");
+        // Waited for by itself, never by a count of ticks: a run without a screen plays those faster than the disk writes.
+        var writing = System.Diagnostics.Stopwatch.StartNew();
+        bool landed = ledger.Drain();
+        GD.Print($"  (the ledger's snapshots landed {writing.Elapsed.TotalSeconds:F1} s after they were asked for)");
+        if (!landed) throw new InvalidOperationException($"SET-UP MISS: the ledger could not write: {ledger.Trouble}");
+        yield return 0;
         string copy = Path.Combine(OS.GetUserDataDir(), "claimed-wreck-read");
         if (Directory.Exists(copy)) Directory.Delete(copy, true);
         foreach (string f in Directory.GetFiles(ledger.Store.Folder, "*", SearchOption.AllDirectories))
@@ -613,8 +618,11 @@ public partial class ClaimedWreckTest : FocusScene
                 string Named(IEnumerable<KeyValuePair<Int3, string>> of) => string.Join(", ", of.GroupBy(b => b.Value).OrderByDescending(g => g.Count()).Take(8).Select(g => $"{g.Count()} {g.Key} (at {g.First().Key})"));
                 GD.Print($"  ({what}: {read1.Count} blocks walked, {s.BlockCount} counted; on the disk and not in the wreck left: {Named(read1.Where(b => !was.Blocks.ContainsKey(b.Key)))}; in the wreck left and not on the disk: {Named(was.Blocks.Where(b => !read1.ContainsKey(b.Key)))}; of another type: {Named(read1.Where(b => was.Blocks.TryGetValue(b.Key, out string t) && t != b.Value))})");
             }
-            Check(s != null && s.BlockCount == was.Blocks.Count && s.Blocks().All(b => was.Blocks.TryGetValue(b.pos, out string t) && t == Said(s, b.block)) && (s.Core != null) == was.Core && kept.Items.Equals(was.Cargo),
-                $"{what}: its record is on the disk and reads back whole ({s?.BlockCount ?? 0} of {was.Blocks.Count} blocks, {kept.Items?.Total ?? 0} of {was.Cargo.Total} items, a core {s?.Core != null}, {kept.Place?.Dressing?.Length ?? 0} pieces of dressing)");
+            // Its containers and lockers hold their own, on their blocks' records; the record's list is what none of those says.
+            Bill held = kept.Items ?? new Bill();
+            if (s != null) held.Add(ZoneLedger.HeldBy(kept.Place.Blueprint));
+            Check(s != null && s.BlockCount == was.Blocks.Count && s.Blocks().All(b => was.Blocks.TryGetValue(b.pos, out string t) && t == Said(s, b.block)) && (s.Core != null) == was.Core && held.Equals(was.Cargo),
+                $"{what}: its record is on the disk and reads back whole ({s?.BlockCount ?? 0} of {was.Blocks.Count} blocks, {held.Total} of {was.Cargo.Total} items, a core {s?.Core != null}, {kept.Place?.Dressing?.Length ?? 0} pieces of dressing)");
         }
         var let = left.Where(l => !l.Changed).ToList();
         int needless = let.Count(l => !ledger.Knows(Seeds.Record(l.Was.Id), out var kept) || kept.Place != null);
