@@ -20,7 +20,9 @@ namespace GalHack.Structures;
 public sealed class InsideSet
 {
     readonly Structure _s;
-    readonly Marks _lost = new(), _sheets = new();
+    /// <summary>What harm destroyed. Not saved yet, so it is lost on a reload, as <c>VesselHits.Fallen</c> is: both go into one record with the compact save (T3.3b).</summary>
+    readonly Marks _lost = new();
+    readonly Marks _sheets = new();
     readonly List<ForceField> _fields = new();
     readonly Dictionary<int, Level> _levels = new();
     int _version = -1;

@@ -138,7 +138,6 @@ public sealed class Player
 
         if (Body.Frame == null)
         {
-            if (Node.GetParent() != World) MoveNodeTo(World, inCabin: false); // a rescue took it out of a cabin
             // Landing on a hull, or touching one in the air, puts you in that ship's world. Leaning
             // on a parked ship from the ground doesn't: its cabin world has no ground to stand on.
             if (Binding.TouchedHull is Body hull && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
@@ -182,9 +181,8 @@ public sealed class Player
     public void Join(Ship ship, N.Vector3? worldNormal = null)
     {
         N.Quaternion view = WorldView();
-        Riding.EnterCabin(Body, ship.Body);
+        Riding.Move(Body, ship.Body);
         ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(ship.Body.InParentRotation) * view);
-        MoveNodeTo(ship.Cabin, inCabin: true);
         Body.OnOuterHull = !ship.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
         if (Body.OnOuterHull && World.Rules.Riding.MagBoots && worldNormal is N.Vector3 n)
             Riding.SetUp(Body, Riding.DirectionToLocal(ship.Body, n));
@@ -199,20 +197,12 @@ public sealed class Player
     {
         Ship ship = Aboard;
         N.Quaternion view = WorldView();
-        Riding.LeaveCabin(Body);
+        Riding.Move(Body, Body.Frame.Frame);
         ViewFrame = view;
-        MoveNodeTo(World, inCabin: false);
         _wasOutside = false;
         Binding.MagBoots = false;
         Binding.Teleport();
         Moved?.Invoke($"let go of {ship?.Structure.Name}");
-    }
-
-    void MoveNodeTo(Node parent, bool inCabin)
-    {
-        if (Node.GetParent() != parent) Node.Reparent(parent, false);
-        Node.CollisionLayer = inCabin ? Layers.Interior : Layers.Player;
-        Node.CollisionMask = inCabin ? Layers.CabinMask : Layers.PlayerMask;
     }
 
     /// <summary>The view frame in the world.</summary>
@@ -225,8 +215,7 @@ public sealed class Player
         if (Aboard != ship) PlaceAboard(ship, ship.Seat);
         Seated = ship;
         Body.Asleep = true;
-        Node.CollisionLayer = 0;
-        Node.CollisionMask = 0;
+        Binding.Carried = true;
         Yaw = 0f;
         Pitch = 0f;
         ship.Flight.Input = ShipHandling.Handling.PilotInput.LetGo;
@@ -240,7 +229,7 @@ public sealed class Player
         Seated = null;
         ship.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
         Body.Asleep = false;
-        MoveNodeTo(ship.Cabin, inCabin: true);
+        Binding.Carried = false;
         Body.InParentPosition = ship.Seat + new N.Vector3(0f, 0.1f, 1.2f);
         Binding.Teleport();
     }

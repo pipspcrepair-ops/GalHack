@@ -106,8 +106,7 @@ public partial class NestTest : FocusScene
         _a.Body.PlaceOutside(by.ToNumerics());
 
         // Into the deck's cabin space, by hand; the second sleeper aboard it, the first still outside.
-        Riding.EnterCabin(_craft.Body, _deck.Body);
-        _craft.Node.Reparent(_deck.Cabin, false);
+        Riding.Move(_craft.Body, _deck.Body);
         _craft.Binding.Teleport();
         _b.Body.PlaceAboard(_craft, new N.Vector3(1.5f, floor + 0.05f, 0.5f));
         foreach (int x in Play.Drive.Wait(5)) yield return x;

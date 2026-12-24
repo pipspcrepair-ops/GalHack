@@ -564,18 +564,11 @@ public sealed partial class Vessel
         return a;
     }
 
-    /// <summary>Out of the structure it is in, into the space that one stands in, its node with it: where it is in the world and how it goes there are kept.</summary>
-    public void Leave()
-    {
-        Riding.LeaveCabin(Body);
-        Node.Reparent(Zone.SpaceOf(Body), false);
-        Binding.Teleport();
-    }
-
-    /// <summary>Out of every structure it is in, into the zone's world.</summary>
+    /// <summary>Out of every structure it is in, into the zone's world, its node with it: where it is in the world and how it goes there are kept.</summary>
     public void LeaveAll()
     {
-        while (Body.Frame != null) Leave();
+        Riding.Move(Body, null);
+        Binding.Teleport();
     }
 
     void OnWrapped(Body body, Vector3 by)

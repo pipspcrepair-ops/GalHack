@@ -259,7 +259,6 @@ public sealed class Survivor
             return;
         }
 
-        if (Node.GetParent() != Zone.SpaceOf(Body)) MoveNode(); // a rescue took it out of a cabin
         if (Body.Frame == null)
         {
             if (Binding.TouchedHull is Body hull && Rides(hull) && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
@@ -351,9 +350,8 @@ public sealed class Survivor
     public void Join(Vessel vessel, N.Vector3? worldNormal = null)
     {
         N.Quaternion view = WorldView();
-        Riding.EnterCabin(Body, vessel.Body);
+        Riding.Move(Body, vessel.Body);
         ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
-        MoveNode();
         Body.OnOuterHull = !vessel.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
         if (Body.OnOuterHull && Zone.Physics.Rules.Riding.MagBoots && worldNormal is N.Vector3 n)
             Riding.SetUp(Body, Riding.DirectionToLocal(vessel.Body, n));
@@ -368,9 +366,8 @@ public sealed class Survivor
     {
         Vessel vessel = Aboard;
         N.Quaternion view = WorldView();
-        Riding.LeaveCabin(Body);
+        Riding.Move(Body, Body.Frame.Frame);
         ViewFrame = Body.Frame == null ? view : N.Quaternion.Normalize(N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
-        MoveNode();
         _wasOutside = false;
         Binding.MagBoots = false;
         Binding.Teleport();
@@ -381,16 +378,6 @@ public sealed class Survivor
     public void LeaveAll()
     {
         while (Body.Frame != null) Leave();
-    }
-
-    /// <summary>The node in the space its body is in, on that space's layers.</summary>
-    void MoveNode()
-    {
-        Node space = Zone.SpaceOf(Body);
-        if (Node.GetParent() != space) Node.Reparent(space, false);
-        bool inCabin = Body.Frame != null;
-        Node.CollisionLayer = inCabin ? Layers.Interior : Layers.Player;
-        Node.CollisionMask = inCabin ? Layers.CabinMask : Layers.PlayerMask;
     }
 
     /// <summary>A place in the world, in the space the body is in.</summary>
@@ -431,8 +418,7 @@ public sealed class Survivor
         OnBike = bike;
         bike.Ridden = true;
         Body.Asleep = true;
-        Node.CollisionLayer = 0;
-        Node.CollisionMask = 0;
+        Binding.Carried = true;
         Yaw = bike.Yaw;
         Pitch = -0.05f;
         return true;
@@ -448,8 +434,7 @@ public sealed class Survivor
         bike.Throttle = bike.Steer = 0f;
         bike.Aim = float.NaN;
         bike.Boost = bike.Hop = false;
-        Node.CollisionLayer = Layers.Player;
-        Node.CollisionMask = Layers.PlayerMask;
+        Binding.Carried = false;
         Vector3 beside = bike.Position + bike.Right * 1.3f;
         float ground = Zone.Bikes.SurfaceAt(beside.X, beside.Z, bike.Position.Y + 3f, out _);
         PlaceOutside(new N.Vector3(beside.X, ground + 0.15f, beside.Z));
@@ -578,12 +563,11 @@ public sealed class Survivor
             Binding.HeldUp = null;
             if (was == null) return;
             Body.Asleep = false;
-            MoveNode(); // colliding again, in its world
+            Binding.Carried = false;
             return;
         }
         if (was != holder) _restedHeld = false;
-        Node.CollisionLayer = 0;
-        Node.CollisionMask = 0;
+        Binding.Carried = true;
         N.Vector3 up = N.Vector3.Normalize(Riding.DirectionToWorld(h.Vessel.Body, h.Up));
         if (Body.Frame != null) up = Riding.DirectionToLocal(Body.Frame, up);
         Binding.HeldUp = up;

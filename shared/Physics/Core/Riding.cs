@@ -24,35 +24,35 @@ namespace GalHack.Physics;
 /// </summary>
 public static class Riding
 {
-    /// <summary>Moves a rider into a structure's cabin world. World position, velocity and orientation are kept.</summary>
-    public static void EnterCabin(Body rider, Body structure)
-    {
-        Pose holder = structure.World;
-        Change(rider, structure, rider.World.Into(holder), MathX.Unrotate(holder.Rotation, rider.WorldUp));
-    }
-
     /// <summary>
-    /// Moves a rider out of its cabin world into the space the structure is in, one level out (the zone's world, or the cabin world
-    /// of what holds the structure), with the structure's velocity at that point plus its own, and its orientation as it was.
+    /// The one way a body changes hands (<see cref="Body.Frame"/>): from the space it is in to a structure's cabin world, or to the zone's
+    /// own (null), however many levels apart. Its place, its velocity (what it leaves goes at that point, and its own on top), its
+    /// orientation and its up are kept as they are in the world. It goes out only as far as both are in and in from there, so a step
+    /// between two craft in one bay loses nothing to how far off the map's corner the carrier is. The world it is registered in is told
+    /// (<see cref="PhysicsWorld.Crossed"/>), and its node goes with it.
     /// </summary>
-    public static void LeaveCabin(Body rider)
+    public static void Move(Body body, Body holder)
     {
-        Body structure = rider.Frame;
-        if (structure == null) return;
-        rider.OnOuterHull = false;
-        Change(rider, structure.Frame, rider.InParent.OutOf(structure.InParent), MathX.Rotate(structure.InParentRotation, rider.InParentUp));
+        Body was = body.Frame;
+        if (holder == was) return;
+        if (holder != null && (holder == body || holder.IsIn(body))) throw new System.ArgumentException($"{body} can't be held by {holder}, which it holds");
+        Pose at = body.InParent;
+        Vector3 up = body.InParentUp;
+        Body common = was;
+        for (; common != null && common != holder && holder?.IsIn(common) != true; common = common.Frame)
+            (at, up) = (at.OutOf(common.InParent), MathX.Rotate(common.InParentRotation, up));
+        In(holder, common, ref at, ref up);
+        body.OnOuterHull = false;
+        body.Into(holder, at, up);
+        body.In?.HasCrossed(body, was);
     }
 
-    /// <summary>The one place a body's space changes: what holds it now, and where it is and how it goes in there. A walker takes no spin from what it leaves or joins.</summary>
-    static void Change(Body rider, Body holder, in Pose there, Vector3 up)
+    /// <summary>A pose and an up given in <paramref name="from"/>'s frame, in the frame of a structure somewhere inside it.</summary>
+    static void In(Body to, Body from, ref Pose at, ref Vector3 up)
     {
-        rider.Frame = holder;
-        rider.InParentPosition = there.Position;
-        rider.InParentVelocity = there.Velocity;
-        rider.InParentRotation = there.Rotation;
-        if (rider.Kind is not (BodyKind.Player or BodyKind.Creature)) rider.InParentAngularVelocity = there.AngularVelocity;
-        rider.InParentUp = up;
-        rider.LostContactFor = 0f;
+        if (to == from) return;
+        In(to.Frame, from, ref at, ref up);
+        (at, up) = (at.Into(to.InParent), MathX.Unrotate(to.InParentRotation, up));
     }
 
     /// <summary>

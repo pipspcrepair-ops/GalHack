@@ -74,6 +74,11 @@ public sealed class PhysicsWorld
 
     public event Action<Body> Registered, Unregistered;
 
+    /// <summary>A body changed hands (<see cref="Riding.Move"/>, wherever it was called from): the body, in its new space, and what held it before.</summary>
+    public event Action<Body, Body> Crossed;
+
+    internal void HasCrossed(Body body, Body was) => Crossed?.Invoke(body, was);
+
     readonly List<Body> _bodies = new();
     readonly List<(Body cause, Vector3 center, float radius)> _craters = new();
     readonly HashSet<(int, int)> _pairs = new();
@@ -93,8 +98,9 @@ public sealed class PhysicsWorld
     public Body Register(BodySpec spec)
     {
         if (!(spec.Mass > 0f)) throw new ArgumentException($"{spec.Label}: a body needs a positive mass");
-        var body = new Body
+        var body = new Body(spec.Frame)
         {
+            In = this,
             Id = _nextId++,
             Kind = spec.Kind,
             Motion = spec.Motion,
@@ -108,7 +114,6 @@ public sealed class PhysicsWorld
             InParentRotation = spec.Rotation,
             InParentVelocity = spec.Velocity,
             InParentAngularVelocity = spec.AngularVelocity,
-            Frame = spec.Frame,
             Shape = spec.Shape,
             Tag = spec.Tag,
         };
@@ -126,8 +131,9 @@ public sealed class PhysicsWorld
         Unpark(body);
         (body.Controller as VesselController)?.LeaveRest();
         foreach (Body b in _bodies)
-            if (b.Frame == body) Riding.LeaveCabin(b); // (with whatever is in it, into the space the body was in)
+            if (b.Frame == body) Riding.Move(b, body.Frame); // (with whatever is in it, into the space the body was in)
         HostGone(body);
+        body.In = null;
         Unregistered?.Invoke(body);
     }
 
@@ -162,6 +168,7 @@ public sealed class PhysicsWorld
         foreach (Body b in leaving)
         {
             _bodies.Remove(b);
+            b.In = null;
             Stuck.Forget(b);
             Unpark(b);
             (b.Controller as VesselController)?.LeaveRest();
@@ -180,6 +187,7 @@ public sealed class PhysicsWorld
         foreach (Body b in bodies)
         {
             if (_bodies.Contains(b)) continue;
+            b.In = this;
             b.Id = _nextId++;
             b.Underfoot = null;
             b.Water = WaterState.Dry;

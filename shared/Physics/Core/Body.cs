@@ -171,6 +171,12 @@ public struct Holders
 /// </summary>
 public sealed class Body
 {
+    /// <summary>Put into the world by nothing, or straight into a structure's cabin world.</summary>
+    internal Body(Body frame = null) => Frame = frame;
+
+    /// <summary>The world it is registered in, which is told as it changes hands; null between two.</summary>
+    internal PhysicsWorld In;
+
     /// <summary>Registration order. Bodies always step in this order, so runs repeat exactly.</summary>
     public int Id { get; internal set; }
 
@@ -286,9 +292,23 @@ public sealed class Body
 
     /// <summary>
     /// The structure whose cabin world this body rides in (inside, or out on the hull), or null
-    /// for the zone's world. See <see cref="Riding"/>. That structure may ride in another's: <see cref="Holders"/>.
+    /// for the zone's world. That structure may ride in another's: <see cref="Holders"/>. Only <see cref="Riding.Move"/> changes it.
     /// </summary>
-    public Body Frame { get; internal set; }
+    public Body Frame { get; private set; }
+
+    /// <summary>
+    /// The one place a body's space changes (<see cref="Riding.Move"/>'s): what holds it now, and where it is and how it goes in there. A walker takes no spin from what it leaves or joins.
+    /// </summary>
+    internal void Into(Body holder, in Pose there, Vector3 up)
+    {
+        Frame = holder;
+        InParentPosition = there.Position;
+        InParentVelocity = there.Velocity;
+        InParentRotation = there.Rotation;
+        if (Kind is not (BodyKind.Player or BodyKind.Creature)) InParentAngularVelocity = there.AngularVelocity;
+        InParentUp = up;
+        LostContactFor = 0f;
+    }
 
     /// <summary>Every structure this body is in, the nearest first (none in the zone's world).</summary>
     public Holders Holders => new(Frame);

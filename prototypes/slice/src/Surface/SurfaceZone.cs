@@ -137,7 +137,7 @@ public partial class SurfaceZone : Node3D
     {
         var root = new Node3D { Name = "Drawn" };
         AddChild(root);
-        Host = new PhysicsHost(Physics) { DrawnRoot = root };
+        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceOf = SpaceOf };
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
     }
@@ -808,7 +808,7 @@ public partial class SurfaceZone : Node3D
         Removing?.Invoke(vessel);
         HolderGone?.Invoke(vessel.Id);
         foreach (Vessel v in Vessels)
-            if (v.Body.Frame == vessel.Body) v.Leave();
+            if (v.Body.Frame == vessel.Body) Riding.Move(v.Body, vessel.Body.Frame);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();

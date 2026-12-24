@@ -27,6 +27,9 @@ public partial class PhysicsHost : Node
     /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, by whatever holds each (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
     public Node3D DrawnRoot { get; init; }
 
+    /// <summary>The node a body's space is in (the zone's own, or the cabin of what holds the body): where its node goes as it changes hands. Null where nothing ever does.</summary>
+    public System.Func<Body, Node> SpaceOf { get; init; }
+
     /// <summary>What the bodies here draw in the last <see cref="Step"/>: how many were written a new place, and how many handed to another holder.</summary>
     public int DrawnWrites { get; private set; }
     public int DrawnHanded { get; private set; }
@@ -56,6 +59,7 @@ public partial class PhysicsHost : Node
         world.Rescued += r => BindingOf(r.Body)?.Teleport();
         world.RegionChanged += WakeIn;
         world.Unregistered += b => Unbind(b);
+        world.Crossed += (b, _) => { if (SpaceOf != null) BindingOf(b)?.Cross(SpaceOf(b)); };
         // A parked vessel and its host move as one: the host's sweep never runs into what rides it.
         world.Parked += (b, host) => Except(b, host, true);
         world.Unparked += (b, host) => Except(b, host, false);

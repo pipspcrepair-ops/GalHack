@@ -258,17 +258,17 @@ public partial class PhysicsTest : Node
         rider.InParentRotation = MathX.AxisAngle(N.Vector3.Normalize(new N.Vector3(-2, 1, 1)), 0.4f);
         N.Vector3 p0 = rider.WorldPosition, v0 = rider.WorldVelocity;
         N.Quaternion q0 = rider.WorldRotation;
-        Riding.EnterCabin(rider, ship);
+        Riding.Move(rider, ship);
         N.Vector3 p1 = rider.WorldPosition, v1 = rider.WorldVelocity;
         N.Quaternion q1 = rider.WorldRotation;
-        Riding.LeaveCabin(rider);
+        Riding.Move(rider, null);
         Check(N.Vector3.Distance(p0, p1) < 1e-4f && N.Vector3.Distance(v0, v1) < 1e-4f && N.Vector3.Distance(v0, rider.InParentVelocity) < 1e-4f
               && MathF.Abs(N.Quaternion.Dot(q0, q1)) > 0.99999f && MathF.Abs(N.Quaternion.Dot(q0, rider.InParentRotation)) > 0.99999f,
             "joining a ship's cabin world and letting go both keep world position, velocity (spin included) and orientation");
 
         // Letting go: a jump at once; out of contact only after the grace time; never inside.
         var riding = new PhysicsRules.RidingData();
-        Riding.EnterCabin(rider, ship);
+        Riding.Move(rider, ship);
         rider.OnOuterHull = true;
         bool held = true;
         for (float t = 0f; t < riding.LetGoAfter - 0.05f; t += 1f / 60f) held &= !Riding.LetGo(riding, rider, false, false, 0.3f, 1f / 60f);

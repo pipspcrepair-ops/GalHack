@@ -53,9 +53,39 @@ public sealed class CharacterBinding : BodyBinding
 
     List<N.Vector3> _touched = new(), _touching = new();
 
+    // What it is and what it meets in the zone's world, as its node was made.
+    readonly uint _layer, _mask;
+    bool _carried;
+
+    /// <summary>The game sets this while something carries the body (a seat, a cryopod, a bike): it meets nothing, and nothing meets it.</summary>
+    public bool Carried
+    {
+        get => _carried;
+        set
+        {
+            _carried = value;
+            Collide();
+        }
+    }
+
+    /// <summary>On the layers of the space it is in.</summary>
+    void Collide()
+    {
+        bool cabin = Body.Frame != null;
+        Character.CollisionLayer = _carried ? 0u : cabin ? Layers.Interior : _layer;
+        Character.CollisionMask = _carried ? 0u : cabin ? Layers.CabinMask : _mask;
+    }
+
+    internal override void Cross(Node space)
+    {
+        Collide();
+        base.Cross(space);
+    }
+
     public CharacterBinding(CharacterBody3D character)
     {
         Character = character;
+        (_layer, _mask) = (character.CollisionLayer, character.CollisionMask);
         character.MotionMode = CharacterBody3D.MotionModeEnum.Grounded;
         character.PlatformFloorLayers = 0;
         character.PlatformWallLayers = 0;

@@ -146,7 +146,7 @@ public sealed class StuckGuard
         Vector3 from = body.WorldPosition;
         float closing = IsStructure(body) ? -body.WorldVelocity.Y : 0f;
         Vector3 feet = IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape);
-        while (body.Frame != null && inside?.Owner != body.Frame) Riding.LeaveCabin(body);
+        while (body.Frame != null && inside?.Owner != body.Frame) Riding.Move(body, body.Frame.Frame);
         body.InParentPosition = (body.Frame != null ? body.Frame.FromWorld(feet) : feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin;
         body.InParentVelocity = Vector3.Zero;
         body.InParentAngularVelocity = Vector3.Zero;
