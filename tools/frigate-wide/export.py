@@ -4,7 +4,8 @@
 
 The model is the designer's own scripts: the hull form (wideform, form), the plan (frigates), the plating (plating), the paint
 (livery, livery_in) and the lamps (lights). Nothing of the ship is typed in here: no height, count, cell or colour. A change to the
-model is picked up by a rerun, and check.py compares the file it writes with the model again, by other maths.
+model is picked up by a rerun, and check.py compares the file it writes with the model again, by other maths. The rooms agreed on paper
+since are data beside it, rooms/*.txt (rooms.py): they go into the drawn ship before its paint, its signs and its covering are worked out.
 
 What the drawings leave open is chosen by a rule below, each one said in its own words in CHOICES and printed with the file.
 
@@ -13,7 +14,7 @@ Cells: the model has x port- starboard+, y up, z from the stern to the bow; the 
 """
 import argparse, contextlib, io, itertools, json, os, re, sys
 import numpy as np
-import dress
+import dress, rooms
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -44,6 +45,12 @@ def styles(id_):
     """The looks this tree's game has for a device, by their letters: its own row, or its kind's (the doors have one for all sizes)."""
     kind = catalogue().get(id_, {}).get('function')
     return [q['id'] for v in load('prototypes/building/data/styles.json').values() if isinstance(v, dict) for q in v.get(id_) or v.get(kind) or [] if isinstance(q, dict)]
+
+
+def levels():
+    """A lamp's brightness steps in this tree's game, by their names, lowest first; none where it has no such setting yet."""
+    src = open(os.path.join(REPO, 'prototypes/building/src/Structures/LightSettings.cs'), encoding='utf-8-sig').read()
+    have = re.search(r'LevelNames = \{(.*?)\}', src); return re.findall(r'"(\w+)"', have.group(1)) if have else []
 
 
 def catalogue():
@@ -83,7 +90,7 @@ def closest(n):
 class Model:
     """The drawn ship, read once from its scripts."""
 
-    def __init__(self, folder, dressed=True):
+    def __init__(self, folder, dressed=True, roomed=True):
         self.folder = os.path.abspath(folder)
         sys.path.insert(0, self.folder)
         sys.dont_write_bytecode = True
@@ -105,9 +112,15 @@ class Model:
         self.crawl = sys.modules.get('crawl')             # the crawlways to the thrusters: plating.py cuts them last, their lamps come after the rooms'
         if self.crawl: self.lamps += self.crawl.lamps(self.best, self.body)
         if 'roofdoor' in sys.modules: self.lamps += [dict(l) for l in sys.modules['roofdoor'].LAMPS]        # and the roof airlock's, inside it and beside its outer door
-        self.scene, self.decks = self._paint()
         self.dress = dress.Dress(self, sys.modules[__name__]) if dressed else None
+        self.trims, self.changed, self.hollow, self.plans = [], {}, {}, []
+        if roomed: self.put_rooms()
         sys.argv = argv
+
+    def put_rooms(self, only=None):
+        """The agreed rooms (rooms/*.txt) into the drawn ship, and the paint worked out on what then stands."""
+        X = sys.modules[__name__]; rooms.apply(self, X, rooms.plans(only)); self.scene, self.decks = self._paint()
+        for k, D in self.decks.items(): rooms.tint(self, X, k, D)
 
     def _lamps(self):
         """lights.py's own sums, without the pictures it goes on to draw over the approved ones."""
@@ -239,6 +252,7 @@ class Turner:
 
     def turn(self, d):
         i, t = d['id'], self.cat[d['id']]
+        if d.get('rot'): return d['rot']                                      # (a room's own piece, or one settled before the rooms went in)
         f = t.get('function', '')
         g = lambda w: tuple(int(v) for v in np.array(w) * FLIP)
         c = tuple(d['b'][::2])
@@ -322,7 +336,7 @@ class Ship:
         self.core = next(d for d in m.s.dev if d['id'] == 'core')['b']
         self.blocks, self.fields, self.paints = {}, [], {}
         self.levels, self.lined, self.plates = levels, lined, []
-        self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.coats()
+        self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.thin(); self.coats()
         if signs: self.lines(); self.signs()
         else: CHOICES.append(('signs, direction signs and floor lines are off (--signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
         if m.dress: m.dress.place(self)
@@ -428,8 +442,7 @@ class Ship:
         return x
 
     def lamps(self):
-        src = open(os.path.join(REPO, 'prototypes/building/src/Structures/LightSettings.cs'), encoding='utf-8-sig').read()
-        have = re.search(r'LevelNames = \{(.*?)\}', src); have = re.findall(r'"(\w+)"', have.group(1)) if have else []
+        have = levels()
         if self.levels and not have: raise SystemExit('lamp levels: not on this tree yet (proto/daylit)')
         top = [l['c'] for l in self.m.lamps if l['level'] == 'MAX']               # the step over BRIGHT, on proto/ship-lights: a tree without it refuses its number, so there they are written at BRIGHT
         if self.levels and 'MAX' not in have: NOTES.append(f'WAITING: {len(top)} lamps drawn at the MAX step, which this tree has not got: written at BRIGHT; export again once proto/ship-lights is on main')
@@ -439,7 +452,11 @@ class Ship:
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
             if step or l.get('glow'): tail = f"light={l.get('glow') or self.cat['light']['glow']}:steady:0.5:0" + (f":{step}" if step else '')
             out = tuple(int(v) for v in np.array(WAYS[l['on']]) * FLIP) if l.get('on') else (0, -1, 0)
-            self.put(self.game(l['c']), 'light', 'b' if l.get('on') else '', turn=self.turner.hung(out), src='lamp', tail=tail, cell=tuple(l['c']))
+            self.put(self.game(l['c']), 'light', l.get('style', 'b' if l.get('on') else ''), turn=self.turner.hung(out), src='lamp', tail=tail, cell=tuple(l['c']))
+
+    def thin(self):
+        """The agreed rooms' thin shapes: what the drawing's eight corners can't hold."""
+        for q in self.m.trims: self.put(self.game(q['c']), q['type'], q['form'], q['rot'], 'room', cell=q['c'])
 
     # ---- paint
     def coats(self):
@@ -476,6 +493,7 @@ class Ship:
         self.mouth(out)
         self.ramp_coat(out)
         for (c, f), coat in out.items(): self.by[c]['paint'][f] = coat
+        for q in m.trims: self.blocks[self.game(q['c'])]['paint'] = rooms.coat(m, q)
         # turrets, the scanner and the comms mast wear the hull's own colour, as the outside drawing gives them
         field = (tuple(LV.SCHEMES['B']['field']), tuple(LV.BLACK), LV.NONE)
         for b in self.blocks.values():
@@ -566,15 +584,17 @@ class Ship:
         SHAPE = {frozenset((0, 2)): ('cobalt_main', 0), frozenset((1, 3)): ('cobalt_main', 1), frozenset(range(4)): ('line_cross', 0)}
         for k in range(4):
             SHAPE[frozenset((k, (k + 1) % 4))] = ('line_corner', k); SHAPE[frozenset((k, (k + 1) % 4, (k + 2) % 4))] = ('line_t', k); SHAPE[frozenset((k,))] = ('cobalt_main', k % 2)
-        self.laid = {}; hazard = []; ends = 0
+        self.laid = {}; hazard = []; ends = 0; under = []; thin = {q['c'] for q in m.trims}
         for deck in sorted(m.sig.fy):
             for (x, z), (col, e) in LN.ways(deck).items():
-                c = (x, m.sig.fy[deck] - 1, z); arrow = isinstance(e, tuple)
+                c = (x, m.sig.fy[deck] - 1, z); arrow = isinstance(e, tuple); on = (x, c[1] + 1, z)
+                if c not in self.by or on in thin or m.has(m.body, on): under.append(self.game(on)); continue
                 name, turn = ('arrow', ROUND.index(e)) if arrow else SHAPE[frozenset(ROUND.index(w) for w in e)]
                 if self.by[c]['paint']['+y'][2] != m.LV.NONE: hazard.append((c, 'arrow' if arrow else 'line', '%02x%02x%02x' % tuple(col))); continue
                 ends += not arrow and len(e) == 1; self.stencil(c, '+y', name, col, turn); self.laid[c] = name
         CHOICES.append(('floor lines, each block\'s mark a stencil in its department\'s colour', 'line', len(self.laid)))
         if ends: CHOICES.append(('a line\'s loose end runs to its block\'s edge (drawn to its middle)', 'line', ends))
+        if under: CHOICES.append(('a floor mark goes where an agreed room has put a block on its floor', 'line', under))
         if hazard: CHOICES.append(('NOT BUILT, a floor mark on hazard paint: a face has one second colour, so it keeps the drawn hazard paint and the line stops a block short', 'line', hazard))
 
     def free(self, c, n):
@@ -586,7 +606,7 @@ class Ship:
 
     def signs(self):
         """Each sign on the wall and the spot signs.py gives it, a face a symbol, side by side as drawn or one over another where the wall is too narrow."""
-        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d.get('leaf', d['b']))}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
+        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d.get('leaf', d['b']))} | {q['c'] for q in m.trims} | {tuple(l['c']) for l in m.lamps if 'style' in l}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
         along = lambda n: (-n[1], n[0])                                       # to the right of whoever reads it
         def spot(w, i, row): a = along(w['n']); return (w['c'][0] + a[0] * i, S.fy[w['deck']] + row, w['c'][1] + a[1] * i)
         def put(w, i, row, name, turn=0):
@@ -619,7 +639,7 @@ class Ship:
             for n in m.crawl.WAYS:
                 d = np.array(sorted(m.crawl.T(c) for c in m.crawl.WAYS[n]['door'])); c = tuple(int(v) for v in d[-1] + (0, 1, 0)); void = m.crawl.void[n]
                 way = next(w for w in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (d[0][0] + w[0], d[0][1], d[0][2] + w[1]) not in void and not m.has(m.body, (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) and not any(inside(q['b'], (d[0][0] + w[0], d[0][1], d[0][2] + w[1])) for q in m.s.dev))
-                side = (way[1], way[0]); spots = [(c[0] + i * side[0], c[1] - 1, c[2] + i * side[1]) for i in (1, -1)] + [c]      # beside it at a standing sleeper's eyes, or over it where something hangs there
+                side = (way[1], way[0]); spots = [(c[0] + i * side[0], c[1] - 1, c[2] + i * side[1]) for i in (1, -1)] + [c, (c[0], c[1] + 1, c[2])]      # beside it at a standing sleeper's eyes, or over it where something hangs there, or over the lamp that hangs over it
                 c, face = next(((q, self.free(q, way)) for q in spots if q not in void and self.free(q, way)), (c, None))
                 if face and self.lined: self.plates.append((self.game((c[0] + way[0], c[1], c[2] + way[1])), face)); self.signed[(c, face)] = 'radiation'      # a small plate of its own, so no sheet's edge cuts it
                 elif face: self.stencil(c, face, 'radiation', LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE); self.signed[(c, face)] = 'radiation'
@@ -701,14 +721,15 @@ def told(s):
     # the ramp and the doors, which its sums leave out: half a block for each column's slope pair
     more = sum(cat[b['type']].get('mass', 0) for b in s.blocks.values() if b['src'] == 'door') + sum(np.array(PL.W)[OUTER] * {'slope-2-high': .75, 'slope-2-low': .25}.get(b['form'], 1) for b in s.blocks.values() if b['src'] == 'ramp')
     if m.dress: more += sum(np.array(PL.W)[1] * dress.VOL[q['form']] for r in m.dress.rooms for q in r.shape)
+    more += sum(np.array(PL.W)[next(k for k, v in PLATING.items() if v == q['type'])] * rooms.SOLID(sys.modules[__name__]).volume(q['form']) for q in m.trims)
     empty = blocks + dev + more; hold = sum(cat[d['id']].get('storage', 0) for d in m.s.dev if d['id'].startswith('container')); craft = 45
     up = sum(cat[d['id']]['thrust'] for d in m.s.dev if d['id'].startswith('thruster') and d['face'] == 'y-'); q = plan.sheet(m.s, 0); full = empty + craft + hold * .001
     fig = dict(empty=round(empty, 1), craft=craft, full=round(full, 1), liftEmpty=round(up / empty / 9.81, 3), liftFull=round(up / full / 9.81, 3), cargo=hold, powerMW=round(q['genMW'], 2), bankMW=round(q['bank'], 2))
     box = lambda b: [b[0], b[1] - 1, b[2], b[3] - 1, s.core[4] - b[5] + 1, s.core[4] - b[4]]
-    rooms = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
+    spaces = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
     views = ',\n'.join('    ' + json.dumps(dict(name=r.name, stand=[c[0], c[1], s.core[4] - c[2]], look=[round(float(v), 2) for v in (p[0] - .5, p[1] - .5, s.core[4] + .5 - p[2])])) for r in (m.dress.rooms if m.dress else []) for c, p in r.view)   # where each room's picture is taken from
     parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + rooms + '\n  ],\n' + f'  "decos": {len(m.dress.decos) if m.dress else 0},\n  "views": [\n' + views + '\n  ]\n}\n'
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {len(m.dress.decos) if m.dress else 0},\n  "views": [\n' + views + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.
