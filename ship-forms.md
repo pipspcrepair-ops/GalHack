@@ -13,12 +13,12 @@ DESIGN.md section 5 had already set the direction. The first try ignored it:
 ## What went wrong
 
 - **One shape for everyone.** Every faction was the same long box: a flat bottom, a chamfered bow and a little tower on top at the back. That is a sea ship: a hull on a waterline with a bridge on its deck.
-- **The hull came from the rooms.** It was built as a box round its rooms, and a "style" only added parts and paint.
+- **The hull came from the rooms.** It was built as a box round its rooms, and a "style" only added parts and paint. Laying rooms along a faction's own arrangement is what keeps rule 1 from doing this again.
 - **Crashes were the same too.** Every crash was the same hull lying the same way.
 
 ## Rules for every big ship
 
-1. **Shape first.** Each faction has its own body plan, and the body plan makes the outer form before any room exists. Rooms, corridors and stairs are then fitted inside that form. The form never grows to fit the rooms.
+1. **Arrangement, then rooms, then hull** (owner, 24 Dec: "It reduces wasted space"), in place of this spec's first rule, which made the outer form before any room). Each faction has its own body plans, and a body plan is an arrangement: where the drives, spine, pods, holds, bridge and guns go, with no outline yet. Rooms, corridors, engines and cargo are laid along it, each at the size it needs. The hull is then built close round them and shaped, by the rules below. Outline and rooms are adjusted together: a dull outline moves the rooms, and space left over gets a use or is cut. How, step by step: craft-design-rules.md section 12.
 2. **A spaceship, not a sea ship:**
    - Ships are built round a thrust axis, with the drives at the stern and mass all round the axis: above, below and to the sides.
    - By default there is no flat keel, no deck with a tower on it, and no waterline. A decked hull is allowed as one form among many, never the default for every ship or wreck (owner, 11 Dec: "look, it's fine, ships can have that, it just isn't supposed to be the default for every ship wreck out there").
@@ -74,7 +74,7 @@ The faction comes from the region: the world's place on the journey to the core 
 
 Owner, 26 Nov: every ship, of every size and faction, is laid out as a working vessel, with crew and passenger living quarters, operational areas, and storage and drive spaces, arranged the way a real crew would need them. The reference is the Traveller deck plans at https://www.ace-dog.com/Traveller/DeckPlans/DECKPLAN.HTM (free traders, scouts, liners, escorts, mercenary cruisers and troop carriers, deck by deck): for layout ideas only, with GalHack's own names and figures, as DESIGN.md asks of Traveller ideas.
 
-- **Space by role and size, before rooms.** A hull's volume is budgeted by its role first, then fitted inside the body plan: a freighter is mostly cargo hold, a liner mostly staterooms and lounges, a warship mostly weapons, armour, magazines and crew, a carrier mostly hangar and launch bays, a miner mostly ore holds and processing. Small craft get the same rule scaled down: a cockpit, a bunk or two, a galley corner, a hold and the drive.
+- **Space by role and size, before rooms.** A ship's volume is budgeted by her role first, then laid along the body plan (rule 1): a freighter is mostly cargo hold, a liner mostly staterooms and lounges, a warship mostly weapons, armour, magazines and crew, a carrier mostly hangar and launch bays, a miner mostly ore holds and processing. Small craft get the same rule scaled down: a cockpit, a bunk or two, a galley corner, a hold and the drive.
 - **Crew from the ship.** Crew size follows hull size and role (pilots, engineers, gunners, hangar and mining crews, stewards on a liner). Every crew member and passenger has a berth, so berths are at least crew plus passengers.
 - **Living quarters:** staterooms (officers apart from crew on bigger ships), washrooms, a galley and mess or common room, a medbay, and low berths (cryopods, F8's block) where the role carries cold passengers. Passenger staterooms cluster round their own lounge.
 - **Operational areas:** the bridge (where rule 3 puts it), sensors, comms and the ship's computer; engineering with the power plant and drives; fire control and turrets on warships; hangars and launch bays on carriers; processing bays on miners; life support.
@@ -114,7 +114,7 @@ Source: the Empyrion inspector (local, `floorplan-refs/tools-09/inspector`), its
 
 ## Gates
 
-1. **Forms.** Before any interior, livery or test work, build only the six outer forms plus a Husk one, five rolls each, greyed out, at a 3/4 view from a little above. Put them on one contact sheet. The lead checks it, then the owner sees it.
+1. **Forms.** Before any finished room, livery or test work, build only the six outer forms plus a Husk one, each round a rough layout of plain volumes for its rooms, engines and cargo (rule 1), five rolls each, greyed out, at a 3/4 view from a little above. Put them on one contact sheet. The lead checks it, then the owner sees it.
 2. **Crashes.** One contact sheet of 12 crash sites from fresh seeds. No two may share pose, faction and breakup.
 3. **Checks.** The silhouette check counts as proof only alongside the sheets, never instead of them. It weighs outlines without the hull under test and with livery off, and needs 30 of 30 on two fresh runs.
 4. **Interiors.** A deck-plan sheet for one roll of each faction and role, top-down per deck with rooms labelled, and a check over 50 fresh rolls: every space the role needs is present, every space is reachable from an airlock, berths cover crew and passengers, and every drive, tank and plant room has crew access. The same check also flies each roll on its own thrusters under the player's flight model, balances its power (generators cover full draw), and finds no turret arc blocked by its own hull and no two shields' coverage overlapping.
