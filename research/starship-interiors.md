@@ -304,6 +304,7 @@ The hull is settled, so a smaller room must not leave a window facing a void. Sp
 - **Signs:** airlock, suit required, pressurised area, no air beyond.
 
 ### Hangar bay
+- **Ruled since** (owner, 24 Dec): "We do want hangars to be empty rooms, where they exist." The counters, shelves, chests, container and working strip below are out; the ribs, overhead beams, lights and marks still serve.
 - **References:** Galactica for busy edges. The Sulaco for loading marks and overhead kit. The Nostromo's hold for height.
 - **Take:** clear floor for craft, and a working strip along the back and sides.
 - **Size:** 40 wide, about **24 to 26 deep** (now 18), 10 high as ruled. *My sum:* 12 m fighter, 3 m clear at each end, a 3 m working strip, and the rest as a lane.
