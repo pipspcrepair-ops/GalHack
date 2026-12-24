@@ -434,6 +434,8 @@ public sealed class BlockType
     public bool IsCryopod => Function == "cryopod";
     /// <summary>A healing booth: used from its front, it gives a sleeper all their health back at once, off its structure's bank; never a wake point (owner, 15 Dec).</summary>
     public bool IsHealingBooth => Function == "healing-booth";
+    /// <summary>A shower: E on it washes a sleeper's radiation off (T7.40).</summary>
+    public bool IsShower => Function == "shower";
 
     /// <summary>A replicator built in (E feeds you: DESIGN 8, "Food and replicators").</summary>
     public bool IsReplicator => Function == "replicator";
