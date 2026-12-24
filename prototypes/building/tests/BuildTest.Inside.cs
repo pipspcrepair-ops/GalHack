@@ -20,7 +20,7 @@ public partial class BuildTest
 
     /// <summary>
     /// A ship 9 wide along Z, its floor at 0: a cabin (z -10 to -4) with a door in its back wall, a bay open on both sides (-3 to 3), an open
-    /// deck (4 to 10) with a mast 8 high, and behind it a yard walled 2 high round bare ground (11 to 18).
+    /// deck (4 to 10) with a mast 8 high, and behind it a yard walled 2 high round bare ground (11 to 18). It stands on two legs, 2 high.
     /// </summary>
     Structure Yacht()
     {
@@ -42,6 +42,8 @@ public partial class BuildTest
         Fill(-4, -4, 0, 2, 11, 18);
         Fill(4, 4, 0, 2, 11, 18);
         Fill(-4, 3, 1, 2, 10, 10);
+        Fill(-4, -4, -2, -1, -10, -10);
+        Fill(4, 4, -2, -1, 18, 18);
         for (int y = 1; y <= 2; y++) s.Clear(new Int3(0, y, -4));
         s.Set(new Int3(0, 1, -4), Block(s, _door));
         return s;
@@ -59,7 +61,7 @@ public partial class BuildTest
             "an open deck and the roof's top are inside up to the ship's highest block, with no roof over them");
         Check(All(true, (0, 0, 14), (3, 2, 17), (0, 1, 11)) && All(false, (0, 3, 14), (0, -1, 14)) && !set.Roofed(new Int3(0, 1, 14)),
             "a yard walled round bare ground is inside as high as its walls stand");
-        Check(All(false, (0, -1, 0), (0, 0, 20), (5, 0, 14), (0, 1, -11)), "under the hull, past its ends and beside its walls is not inside");
+        Check(All(false, (0, -1, 0), (-3, -2, -9), (0, 0, 20), (5, 0, 14), (0, 1, -11)), "under the hull between its legs, past its ends and beside its walls is not inside");
 
         Orientations.TryParse("-y+z", out int down);
         s.Set(new Int3(0, -1, 0), Block(s, _steel, "half", down));
@@ -125,8 +127,7 @@ public partial class BuildTest
         foreach (Int3 c in Box(s, 0).Where(c => c.Z == 40 && s.Has(c)).ToList()) s.Destroy(c);
         List<Structure> off = Connectivity.SplitOff(s);
         Structure bow = off.SingleOrDefault();
-        Check(bow != null, $"its hull shot through, it is in two ({off.Count + 1})");
-        if (bow == null) return;
+        if (bow == null) { Fail($"set-up: its hull shot through, it is in {off.Count + 1}, not in two"); return; }
         var wide = Enumerable.Range(1, 4).SelectMany(y => Enumerable.Range(-3, 7).SelectMany(x => Enumerable.Range(-3, 74).Select(z => new Int3(x, y, z)))).ToList();
         int stern = wide.Count(c => c.Z < 40 && !s.Inside.Has(c)), other = wide.Count(c => c.Z > 40 && !bow.Inside.Has(c)),
             ghost = wide.Count(c => c.Z >= 64 && s.Inside.Has(c)) + wide.Count(c => c.Z < 16 && bow.Inside.Has(c));
