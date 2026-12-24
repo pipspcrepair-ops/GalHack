@@ -251,9 +251,15 @@ public sealed class StructureBar
     /// <summary>Is the gun or working part at this cell at work (a gun a cadence after its last shot): a part draws its power while it is, a gun pays by the shot.</summary>
     public bool Firing(Int3 at) => _firing.TryGetValue(at, out double left) && left > 0;
 
-    /// <summary>The guns' firing runs down with time (the power tick calls this).</summary>
+    /// <summary>
+    /// The guns' firing runs down with time (the power tick calls this), and so does the wait of every gun nobody has worked since the last:
+    /// its cadence, its reload, a shot already building leaves (T7.55). One that was worked had its tick then (<see cref="Shoot"/>), so none has two.
+    /// </summary>
     public void Cool(double dt)
     {
+        foreach (Int3 at in _loaded.Keys)
+            if (!_worked.Contains(at)) Run(at, null, _v.Zone.Arms, (float)dt, false, false, null);
+        _worked.Clear();
         if (_firing.Count == 0) return;
         foreach (Int3 at in _firing.Keys.ToList())
             if ((_firing[at] -= dt) <= 0)
@@ -264,6 +270,9 @@ public sealed class StructureBar
     }
 
     // ---- Guns -----------------------------------------------------------------------------------
+
+    /// <summary>The guns whose trigger was worked since the last power tick.</summary>
+    readonly HashSet<Int3> _worked = new();
 
     /// <summary>
     /// A gun block's magazine and cadence (shared/Arms' Gun), its ammo taken from core storage (a gun with none, an energy weapon,
@@ -333,6 +342,12 @@ public sealed class StructureBar
     /// </summary>
     public void Shoot(Int3 at, Slice.Player.Sleeper by, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed, Vector3? onto = null)
     {
+        _worked.Add(at);
+        Run(at, by, arms, dt, held, pressed, onto);
+    }
+
+    void Run(Int3 at, Slice.Player.Sleeper by, Slice.Arms.ArmsHost arms, float dt, bool held, bool pressed, Vector3? onto)
+    {
         Structure s = _v.Structure;
         if (!s.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) return;
         bool on = _v.Powered && !b.Off && !b.Broken;
@@ -345,6 +360,7 @@ public sealed class StructureBar
             s.SpinInput(at, true);
             _firing[at] = Math.Max(_firing.GetValueOrDefault(at), 0.1);
         }
+        if (!on) gun.Lose();
         bool building = gun.BuildLeft > 0f;
         int shots = gun.Tick(dt, held, pressed, out _);
         if (gun.BuildLeft > 0f)

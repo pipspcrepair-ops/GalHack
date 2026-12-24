@@ -101,10 +101,9 @@ public sealed class CrateYard
         var moved = new Bill();
         foreach (var (item, n) in crate.Contents.Stacks.ToList())
         {
-            int added = into.Add(item.Id, n);
-            if (added == 0) continue;
-            crate.Contents.Remove(item.Id, added);
-            moved.Add(item.Id, added);
+            double spent = crate.Contents.SpentOf(item.Id);
+            int added = crate.Contents.MoveTo(into, item.Id, n);
+            if (added > 0) moved.Add(item.Id, added, spent);
         }
         if (crate.IsEmpty) _crates.Remove(crate);
         Version++;

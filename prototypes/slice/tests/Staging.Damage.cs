@@ -152,6 +152,7 @@ public sealed partial class Staging
         var s = new Structure(cat) { Name = "Mended" };
         for (int x = 0; x < 2; x++)
             for (int y = 0; y < 2; y++) s.Set(new Int3(x, y, 0), Building.Make(s, cat.Type("steel")));
+        TestRows.Contain(s, "container-t1");
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(_game.Zone, s, DamageSite() + new N.Vector3(0f, 1.5f, 0f), 0f);
         foreach (int x in _drive.Wait(2)) yield return x;
@@ -161,7 +162,6 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(2)) yield return x;
 
         // The right-hand column repaired, by the game's own rule: paid for, step by step.
-        v.Storage.CapacitySu = 1000;
         foreach (Int3 cell in new[] { new Int3(1, 0, 0), new Int3(1, 1, 0) })
         {
             foreach (var (id, n) in v.Hits.RepairBill(cell)) v.Storage.Add(id, n);

@@ -54,9 +54,9 @@ public enum WindowFrame : byte { Rounded, Slim, Splayed }
 /// given one. Two parts:
 /// <list type="bullet">
 /// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
-/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds of its own outside its
-/// structure's shared storage (<see cref="Held"/>: a locker's or a fridge's contents, by item id, with their ages when it can say them
-/// (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
+/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds (<see cref="Held"/>: a
+/// container's share of its structure's shared storage, or a locker's or a fridge's own contents outside it, by item id, with their ages when it
+/// can say them (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
 /// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady; a shield generator's bubble shape
 /// (<see cref="Shield"/>), null for a sphere.</item>
@@ -105,7 +105,7 @@ public static class ShieldShapes
 }
 
 /// <summary>
-/// What a block holds of its own as a blueprint's text gives it (<see cref="BlockRecord.Held"/>): counts by item id, each with its age
+/// What a block holds as a blueprint's text gives it (<see cref="BlockRecord.Held"/>): counts by item id, each with its age
 /// (<see cref="IAged"/>, F36), so a fridge's food comes back as old as it went.
 /// </summary>
 public sealed class HeldItems : Dictionary<string, int>, IAged
