@@ -18,7 +18,8 @@ namespace Slice.Construction;
 /// sprays the coat picked over what is there (a colour, a second one, a pattern, a stencil, grime, or a glow), and the right button takes
 /// the coat off again. It uses nothing up (owner, 21 Dec: "paint guns do NOT need paint ammo to use. They have unlimited usages"). The
 /// pick key takes the coat of the side aimed at; what the coat is made of is picked on the tile table. The plating owns its surface and
-/// the coat goes over it, so there is no surface to pick here (owner, 13 Nov).
+/// the coat goes over it, so there is no surface to pick here (owner, 13 Nov). Set to panels, it lays a covering on a plated wall, ceiling or
+/// floor instead, just as freely (owner, 24 Dec), and leaves the paint there as it is (<see cref="PanelOn"/>).
 /// </summary>
 public sealed partial class BuildTool
 {
@@ -86,9 +87,14 @@ public sealed partial class BuildTool
             Verdict = "PAINT · NOTHING TO PAINT";
             return;
         }
+        if (Panel != null)
+        {
+            LayPanel(on, spray, strip);
+            return;
+        }
         Paint? now = on.Deco != null ? on.Deco.Coats[(int)on.Side] : Building.PaintOf(on.Vessel.Structure, on.Cell, on.Side);
         _ghosts.ShowOutline(on.Vessel.DrawTransform, on.Vessel.Structure, on.Cell, new Color(1f, 1f, 1f, 0.8f));
-        Verdict = $"{on.Name} · {(now is Paint p ? Named(p) : "Bare")}";
+        Verdict = Seen(on, now);
         if (!spray && !strip) return;
         Paint? want = strip ? null : Coat;
         if (now == want) return;
@@ -102,15 +108,17 @@ public sealed partial class BuildTool
     {
         Aim();
         if (AimedSide() is not { } on) return false;
+        if (Panel != null) return PickPanel(on);
         Paint? now = on.Deco != null ? on.Deco.Coats[(int)on.Side] : Building.PaintOf(on.Vessel.Structure, on.Cell, on.Side);
         if (now is not Paint p) { Said?.Invoke($"{on.Name} · BARE", Tones.Caution); return false; }
         Coat = p;
         return true;
     }
 
-    /// <summary>Turns the stencil a quarter clockwise (a digit always stands).</summary>
+    /// <summary>Turns the stencil a quarter clockwise (a digit always stands); set to panels, the way they lie on a floor or a ceiling.</summary>
     public void TurnStencil()
     {
+        if (Panel != null) { PanelTurned = !PanelTurned; return; }
         if (!Coat.IsLamp && Coat.Stencil >= Stencils.First) Coat = Coat with { StencilTurn = (byte)(Coat.StencilTurn + 1 & 3) };
     }
 
@@ -230,6 +238,7 @@ public sealed partial class BuildTool
         for (int i = 3; i < pages.Count; i++)
             if (pages[i].Tiles.Count < Page)
                 pages[i] = pages[i] with { Tiles = pages[i].Tiles.Append(Swatch("stencil:", "No stencil", !c.IsLamp && c.Stencil == 0, (g, r) => Chip(g, r, colour))).ToList() };
+        pages.Add(new TilePage("Panels", PanelTiles(colour)));
         return pages;
     }
 
@@ -238,6 +247,7 @@ public sealed partial class BuildTool
     {
         string kind = tile[..tile.IndexOf(':')], value = tile[(kind.Length + 1)..];
         Paint flat = Unlit(Coat);
+        Panel = kind != "panel" || value == "" ? null : Enum.Parse<LiningKind>(value); // (a coat picked puts the gun back to paint)
         switch (kind)
         {
             case "base" when Paint.TryParseHex(value, out uint c): Coat = Coat.IsLamp ? Paint.Lit(Coat.Shape, Coat.Lamp.Value with { Color = c }) : Coat with { Base = c }; break;
