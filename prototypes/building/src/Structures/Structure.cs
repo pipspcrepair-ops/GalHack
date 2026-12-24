@@ -665,7 +665,7 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
-        if (!record.Lined.None && !(t.IsArmor && !t.Transparent && Catalogue.Shapes[b.Shape].IsCube)) record = record with { Lined = default };
+        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind != LiningKind.None && !TakesLining(b, d)) record = record with { Lined = record.Lined.With(d, default) };
         BlockRecord was = RecordAt(anchor);
         _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);

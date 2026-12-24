@@ -55,14 +55,7 @@ public partial class FireConeTest : FocusScene
     }
 
     /// <summary>STAGING: only what the scene puts near is near.</summary>
-    void Keep()
-    {
-        for (int i = 0; i < Zone.Wildlife.SimCount; i++)
-        {
-            WildSim sim = Zone.Wildlife.SimAt(i, out _);
-            foreach (Creature c in sim.Creatures.ToList()) if (!c.Removed && !_ours.Contains(c.Born)) sim.Remove(c);
-        }
-    }
+    void Keep() => Harness.Alone(Zone, _ours);
 
     Vector3 Ground(Vector3 at) => at with { Y = Zone.Grounds.Natural(at.X, at.Z) };
 
