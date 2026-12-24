@@ -96,6 +96,7 @@ public partial class StructureMesh : Node3D
         _editedOnes.Remove(this);
         foreach (Lamp l in _lamps.Concat(_spots)) l.Node?.QueueFree(); // (the last structure's, if this drew another)
         _lamps.Clear();
+        _out.Clear();
         _spots.Clear();
         ListLamps();
         Lit(new Slice.Surface.StructureSky().Flood(new CellMap(structure), LampsAt()));

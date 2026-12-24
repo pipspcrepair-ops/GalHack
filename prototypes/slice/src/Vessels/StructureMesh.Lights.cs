@@ -54,6 +54,8 @@ public partial class StructureMesh
 
     /// <summary>Every lamp and every spotlight switched on, as of the structure's version they were listed at.</summary>
     List<Lamp> _lamps = new(), _spots = new();
+    /// <summary>Its lamps switched off: worked out with the rest, so that each lights at once when it is switched on.</summary>
+    readonly List<Lamp> _out = new();
     int _lampsVersion = -1;
     /// <summary>Its number among the structures whose lamps are told apart (<see cref="Slice.Surface.LampSight.NumberFor"/>).</summary>
     int _lampOwn;
@@ -112,16 +114,17 @@ public partial class StructureMesh
     void ListLamps()
     {
         _lampsVersion = Structure.Version;
-        var was = _lamps.Concat(_spots).ToDictionary(l => l.Cell);
+        var was = _lamps.Concat(_spots).Concat(_out).ToDictionary(l => l.Cell);
         _lamps.Clear();
         _spots.Clear();
+        _out.Clear();
         float cell = Structure.Grid.CellSize;
         foreach (var (p, b) in Structure.Devices())
         {
             BlockType t = Structure.TypeOf(b);
-            if (b.Off || !t.IsLight && !t.IsSpotlight) continue;
+            if (b.Off && !t.IsLight || !t.IsLight && !t.IsSpotlight) continue;
             LightSettings set = t.IsLight ? Structure.LightAt(p) : default;
-            if (was.TryGetValue(p, out Lamp l) && l.Block.Type == b.Type && l.Block.Rot == b.Rot && l.Block.Shape == b.Shape && l.Set == set) was.Remove(p);
+            if (was.TryGetValue(p, out Lamp l) && l.Block.Type == b.Type && l.Block.Rot == b.Rot && l.Block.Shape == b.Shape && l.Set == set && !(b.Off && l.Node != null)) was.Remove(p);
             else
             {
                 l = new Lamp { Cell = p, Block = b, Set = set, Spot = t.IsSpotlight, Number = l?.Number }; // (one only set otherwise keeps its number till the cells are worked out again)
@@ -137,18 +140,18 @@ public partial class StructureMesh
                     l.At = (new Vector3(p.X, p.Y, p.Z) + new Vector3(out_.X, out_.Y, out_.Z)) * cell;
                 }
             }
-            (l.Spot ? _spots : _lamps).Add(l);
+            (b.Off ? _out : l.Spot ? _spots : _lamps).Add(l);
         }
         foreach (Lamp l in was.Values) l.Node?.QueueFree();
     }
 
     /// <summary>Its lamps as its light's worker takes them.</summary>
-    List<Slice.Surface.LampAt> LampsAt() => _lamps.Select(l => new Slice.Surface.LampAt(l.Cell, new System.Numerics.Vector3(l.At.X, l.At.Y, l.At.Z), Reach(l.Set))).ToList();
+    List<Slice.Surface.LampAt> LampsAt() => _lamps.Concat(_out).Select(l => new Slice.Surface.LampAt(l.Cell, new System.Numerics.Vector3(l.At.X, l.At.Y, l.At.Z), Reach(l.Set))).ToList();
 
     /// <summary>Gives each lamp its number in the cells the material has now; one that isn't in them yet waits for it.</summary>
     void Number()
     {
-        foreach (Lamp l in _lamps)
+        foreach (Lamp l in _lamps.Concat(_out))
         {
             l.Number = _sky.Lamps == null ? 0 : _sky.Lamps.NumberOf(l.Cell) ?? (_unlit ? 0 : l.Number);
             if (l.Node != null) l.Node.LightSpecular = Slice.Surface.LampSight.Shine(_lampOwn, l.Number ?? 0);

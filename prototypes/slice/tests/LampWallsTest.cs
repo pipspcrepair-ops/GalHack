@@ -66,16 +66,42 @@ public partial class LampWallsTest : FocusScene
         int through = Lights(LampRooms.Above, 0);
         Check(!s.Has(LampRooms.Floor) && through is > 3 and < Room, $"a hole shot in a floor lets it through ({through} of {Room} cells under it; the block gone {!s.Has(LampRooms.Floor)})");
 
-        // A lamp waits for its place in the cells rather than lighting through a wall till then, then is lit.
-        LampRooms.Switch(v, LampRooms.Lit, false);
+        // One in place needs no working out when it comes on, by its own switch or with every other.
+        bool Out() => v.View.LitLamps().All(l => l.Cell != LampRooms.Lit);
+        bool off = true;
+        var late = new List<ulong>();
+        foreach (bool every in new[] { false, true })
+        {
+            void Set(bool on) { if (every) v.LightsOn = on; else LampRooms.Switch(v, LampRooms.Lit, on); }
+            Set(false);
+            foreach (int x in Settled()) yield return x;
+            off &= Out();
+            // (Seen frame by frame: between two of the test's own steps a fast machine draws several.)
+            ulong at = Engine.GetProcessFrames(), lit = 0;
+            void Look() { if (lit == 0 && !Out()) lit = Engine.GetProcessFrames(); }
+            GetTree().ProcessFrame += Look;
+            Set(true);
+            for (int i = 0; i < 200 && lit == 0; i++) yield return 0;
+            GetTree().ProcessFrame -= Look;
+            late.Add(lit == 0 ? ulong.MaxValue : lit - at);
+            foreach (int x in Settled()) yield return x;
+            off &= Lights(LampRooms.Lit, 0) == Room && Lights(LampRooms.Lit, 1) == 0;
+        }
+        Check(off && late.All(f => f <= 2), $"a lamp switched off lights its own room again within two frames of its switch, or the whole structure's ({string.Join(" and ", late)} frames; {All(LampRooms.Lit)})");
+
+        // One set down anew waits for its place in the cells rather than lighting through a wall till then, then is lit.
+        s.TryGet(LampRooms.Lit, out Block lamp);
+        s.Clear(LampRooms.Lit);
+        v.ApplyEdits();
         foreach (int x in Settled()) yield return x;
-        bool off = v.View.LitLamps().All(l => l.Cell != LampRooms.Lit);
-        LampRooms.Switch(v, LampRooms.Lit, true);
+        off = Out();
+        s.Set(LampRooms.Lit, lamp);
+        v.ApplyEdits();
         bool early = false;
         for (int i = 0; i < 200 && !v.View.LitLamps().Any(l => l.Cell == LampRooms.Lit); i++) yield return 0;
         early = v.View.LitLamps().Any(l => l.Cell == LampRooms.Lit && v.View.Sight.NumberOf(l.Cell) == null);
         foreach (int x in Settled()) yield return x;
-        Check(off && !early && v.View.LitLamps().Any(l => l.Cell == LampRooms.Lit) && Lights(LampRooms.Lit, 0) == Room, $"a lamp switched off and on again lights its room as before, never through a wall first ({All(LampRooms.Lit)})");
+        Check(off && !early && v.View.LitLamps().Any(l => l.Cell == LampRooms.Lit) && Lights(LampRooms.Lit, 0) == Room, $"a lamp set down anew lights its room once it is worked out, never through a wall first ({All(LampRooms.Lit)})");
         game.Zone.Remove(v);
 
         foreach (string name in new[] { "frigate", "hauler", "outpost" })
