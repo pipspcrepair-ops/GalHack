@@ -93,7 +93,7 @@ public partial class OreHardnessTest : FocusScene
         // ---- A ship's drill, its bit at the foot of a cutting ---------------------------------------------------------------------
         var drill = new List<(string Kind, float Took)>();
         // (Turned down to the Sleeper tool's own pace: at its full rate it takes the softest ore and the hardest within a pulse of each other.)
-        GameData.WorkingPart bitOf = _game.Zone.Data.Rules.Working["drill-t1"];
+        var bitOf = _game.Zone.Data.Rules.Working["drill-t1"];
         float full = bitOf.Rate, power = rate;
         bitOf.Rate = 1f;
         GD.Print($"  (set-up: the drill turned down from {full:F2} times the Sleeper tool's pace to its own)");
