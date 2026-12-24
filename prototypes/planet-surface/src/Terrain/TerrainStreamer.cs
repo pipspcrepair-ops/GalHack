@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using GalHack.Plants;
 using GalHack.Terrain;
+using GalHack.Physics.Engine;
 using Godot;
 using Planets.Gen;
 using Planets.Look;
@@ -33,7 +34,7 @@ namespace PlanetSurface.Terrain;
 /// player crosses a seam the frame shifts by a whole planet and the loaded chunks are re-keyed and
 /// moved, never rebuilt. Far chunks are keyed canonically and drawn at their copy nearest the focus.
 /// </summary>
-public partial class TerrainStreamer : Node3D
+public partial class TerrainStreamer : Node3D, IOneSolid
 {
     const int S = ChunkStore.Size;
 

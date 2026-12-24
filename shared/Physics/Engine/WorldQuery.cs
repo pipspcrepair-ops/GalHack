@@ -373,11 +373,18 @@ public partial class WorldQuery : RefCounted
     public bool Touches(Shape3D shape, Transform3D at, Mask mask, Rid skip = default) => Overlaps(shape, at, mask, 1, skip).Count > 0;
 
     /// <summary>Up to <paramref name="max"/> contact pairs (a point on the shape, a point on what it is in) of a shape placed so.</summary>
-    public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default)
+    public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, IReadOnlyCollection<Rid> without = null)
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Vector3>();
         Shape(shape, at, mask, skip);
+        if (without is { Count: > 0 })
+        {
+            var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
+            foreach (Rid r in without) excluding.Add(r);
+            _shape.Exclude = excluding;
+            _shapeExcluding = default; // (set again for the next question)
+        }
         return space.CollideShape(_shape, max);
     }
 
@@ -405,5 +412,17 @@ public partial class WorldQuery : RefCounted
         Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, default);
         if (Stale(ref _pointExcluding, excluding)) _point.Exclude = excluding;
         return space.IntersectPoint(_point, 1).Count > 0;
+    }
+}
+
+/// <summary>A node whose static bodies are one solid thing cut up for streaming: the ground's columns, a place's blocks. Every other body is a thing of its own.</summary>
+public interface IOneSolid
+{
+    /// <summary>The thing a body belongs to: the node whose bodies are one, or the body itself (by its rid).</summary>
+    static object Of(GodotObject collider, Rid body)
+    {
+        for (Node n = collider as Node; n != null; n = n.GetParent())
+            if (n is IOneSolid) return n;
+        return body;
     }
 }

@@ -52,12 +52,13 @@ public sealed class GroundWork
     /// <summary>The raw item a deposit kind gives (shared/Items' deposit field).</summary>
     public ItemDef OreOf(DepositKind kind) => SliceItems.OreFor(_zone.Data.Items, kind.ToString());
 
-    float DurabilityOf(CellMaterial m) => m switch
+    /// <summary>The work a cell takes to dig out; an ore's by its hardness (owner, 23 Dec: ore is slower to mine than soil, "depending on the hardness of ore").</summary>
+    float DurabilityOf(CellMaterial m, ItemDef ore) => m switch
     {
         CellMaterial.Soil => _rules.Durability.Soil,
         CellMaterial.Rock => _rules.Durability.Rock,
         CellMaterial.DeepRock => _rules.Durability.DeepRock,
-        CellMaterial.Ore => _rules.Durability.Ore,
+        CellMaterial.Ore when ore != null => (float)_zone.Data.Deposits.Hardness(ore.Id),
         _ => _rules.Durability.Rock,
     };
 
@@ -105,10 +106,11 @@ public sealed class GroundWork
             float d = new Vector3(cell.X - target.X, cell.Y - target.Y, cell.Z - target.Z).Length();
             float weight = d < 0.01f ? 1f : 0.8f * (1f - d / (1.2f * radius));
             if (weight <= 0f) continue;
-            float durability = DurabilityOf(m), hurt = _cellHurt.TryGetValue(cell, out var h) ? h.Hurt : 0f;
+            ItemDef ore = m == CellMaterial.Ore ? OreOf(_zone.Planet.Source.OreKindAt(cell)) : null;
+            float durability = DurabilityOf(m, ore), hurt = _cellHurt.TryGetValue(cell, out var h) ? h.Hurt : 0f;
             float dealt = MathF.Max(0f, MathF.Min(power * weight, durability - hurt));
             double share = dealt / durability;
-            if (m == CellMaterial.Ore && OreOf(_zone.Planet.Source.OreKindAt(cell)) is ItemDef item) Earn(item.Id, _yields.OrePerCell * share, give, got);
+            if (ore != null) Earn(ore.Id, _yields.OrePerCell * share, give, got);
             else if (m is CellMaterial.Rock or CellMaterial.DeepRock && _yields.StonePerRockCell > 0) Earn("stone", _yields.StonePerRockCell * share, give, got);
             hurt += power * weight;
             if (hurt >= durability) { finished.Add(cell); _cellHurt.Remove(cell); }

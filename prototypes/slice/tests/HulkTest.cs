@@ -163,6 +163,12 @@ public partial class HulkTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         v.SwitchMode(GalHack.Structures.CoreMode.Flight);
         foreach (int x in _drive.Wait(30)) yield return x;
+        // Left and come back to before it has lifted: from its record, and it is this one that lifts off below.
+        var (lay, pose) = (v.Body.Position, v.Body.Rotation);
+        v = Kept(v, site);
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Check(v is { Held: true, IsBase: false, LiesAsItFell: true } && v.Structure.Mode == GalHack.Structures.CoreMode.Flight && N.Vector3.Distance(v.Body.Position, lay) < 0.05f && MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation), N.Vector3.Transform(N.Vector3.UnitY, pose)) < 0.002f,
+            $"claimed, switched to fly and left in its ground, it comes back from its record held there as it lay, ready to lift off (held {v.Held}, a base {v.IsBase}, {v.Structure.Mode}, {N.Vector3.Distance(v.Body.Position, lay):F3} m off)");
         var missingFor = v.MissingFor(GalHack.Structures.CoreMode.Flight);
         stats = StructureStats.Compute(v.Structure);
         double weight = stats.Mass * StructureStats.G * _game.Zone.Physics.Zone.Strength / 9.81;
@@ -190,5 +196,28 @@ public partial class HulkTest : Node
         Check(run.Phase == LiftOffPhase.Done && run.Climbed >= cut.Climb - 0.1f && run.Stalls == 0,
             $"it climbed {run.Climbed:F1} m straight up in {run.ClimbTicks / 60f:F1} s (waited {run.CuttingTicks} ticks for the ground), {run.Stalls} stalls, {run.Sideways:F2} m sideways, top rise {run.TopRise:F2} m/s");
         Check(v.Body.Position.Y - start.Y >= cut.Climb - 0.1f, $"clear of the ground: {v.Body.Position.Y - start.Y:F1} m up");
+
+        GD.Print("-- left again, off the ground it fell in --");
+        N.Vector3 up2 = v.Body.Position;
+        _game.Survivor.PlaceOutside(gate.ToNumerics());
+        v = Kept(v, site);
+        Check(v is { LiesAsItFell: false, IsBase: false, Held: false, Controller: not null } && N.Vector3.Distance(v.Body.Position, up2) < 0.05f,
+            $"once it has flown it comes back from its record a craft like any other, where it was (held {v.Held}, a base {v.IsBase}, {N.Vector3.Distance(v.Body.Position, up2):F3} m off)");
+        yield return 0;
+    }
+
+    /// <summary>A hulk as its record brings it back: taken away and set down again from what the ledger would keep of it, as when its world is entered again.</summary>
+    Vessel Kept(Vessel v, PoiSite site)
+    {
+        Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, v.Zone);
+        GalHack.Items.Bill held = v.Cargo();
+        var plan = v.Derelict;
+        v.Zone.Remove(v);
+        Vessel back = Slice.Worlds.WorldManager.PutBack(_game.Zone, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        back.Derelict = plan;
+        List<Vessel> down = _game.Zone.Hulks.Down[site]; // (as the site itself lists what it sets down)
+        if (!down.Contains(back)) down.Add(back);
+        back.Attached.OnDetach(() => down.Remove(back));
+        return back;
     }
 }

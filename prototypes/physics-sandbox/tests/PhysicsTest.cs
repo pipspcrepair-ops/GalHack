@@ -107,6 +107,11 @@ public partial class PhysicsTest : Node
             foreach (int x in HoverCushion()) yield return x;
             yield break;
         }
+        if (OS.GetCmdlineUserArgs().Contains("--turns"))
+        {
+            foreach (int x in TurnsWhenStuck()) yield return x;
+            yield break;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--hulls"))
         {
             GD.Print("-- hulls set into the ground --");
@@ -161,6 +166,7 @@ public partial class PhysicsTest : Node
         foreach (int x in HoverCushion()) yield return x;
         foreach (int x in TornadoFling()) yield return x;
         foreach (int x in StuckSafety()) yield return x;
+        foreach (int x in TurnsWhenStuck()) yield return x;
         GD.Print("-- standing on built shapes --");
         foreach (int x in StandOnShapes()) yield return x;
         GD.Print("-- stepping down a flight --");

@@ -17,16 +17,59 @@ namespace Slice.Tests;
 /// </summary>
 public sealed partial class Staging
 {
+    /// <summary>
+    /// The world's ship coming in, seen from outside the bunker: as it turns up, half way to where it puts down, close to it, and landed
+    /// (skyship-in-far, -half, -near, -down).
+    /// </summary>
+    IEnumerable<int> SkyshipIn()
+    {
+        string dir = _args.GetValueOrDefault("dir", ".");
+        System.IO.Directory.CreateDirectory(dir);
+        _game.Visor.Visible = false;
+        var sky = _game.Zone.Traffic;
+        Harness.TimeOfDay(_game.Zone, HighSun(_game));
+        _game.ClockScale = 0;
+        for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
+        if (sky.Ship is not { } ship) { GD.PrintErr($"skyship: none ({sky.Missing ?? "its world's roll gives it none"})"); yield break; }
+        Vessel v = ship.Vessel;
+        Vector3 At() => v.Body.Position.ToGodot();
+        Vector3 stands = SkyGround(_game.Survivor.WorldFeet + new Vector3(0f, 0f, 14f), 4f), spot = ship.Spot.ToGodot();
+        float whole = MathX.Flat(v.Body.Position - ship.Spot).Length();
+        int came = 0;
+        foreach (var (name, share) in new[] { ("far", 1f), ("half", 0.5f), ("near", 0.06f), ("down", -1f) })
+        {
+            for (; came < 60 * 60 * 8 && ship.Phase != SkyPhase.Landed && MathX.Flat(v.Body.Position - ship.Spot).Length() > whole * share; came++)
+            {
+                _game.FixedCamera = SkyLook(stands, At());
+                yield return 0;
+            }
+            // From where the sleeper came out, and from 60 m off the spot itself: what a town's folk would see of it.
+            Vector3 by = SkyGround(spot + (stands - spot).Normalized() * 60f, 2f);
+            GD.Print($"skyship: coming in, {name}: {ship.Phase}, {stands.DistanceTo(At()):F0} m off, {v.AboveGround:F0} m up, {came / 60} s after it turned up");
+            foreach (var (from, eye) in new[] { ("sleeper", stands), ("spot", by) })
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    _game.FixedCamera = SkyLook(eye, At());
+                    yield return 0;
+                }
+                foreach (int x in Shot($"{dir}/skyship-in-{name}-{from}.png")) yield return x;
+            }
+        }
+        _game.FixedCamera = null;
+    }
+
     IEnumerable<int> SkyshipView()
     {
         string dir = _args.GetValueOrDefault("dir", ".");
         System.IO.Directory.CreateDirectory(dir);
         _game.Zone.Wildlife.Frozen = true;
         _game.Visor.Visible = false;
-        for (int i = 0; i < 600 && !_game.Zone.Traffic.Rolled; i++) yield return 0;
+        for (int i = 0; i < 3600 && !_game.Zone.Traffic.Rolled; i++) yield return 0;
         Skyship ship = _game.Zone.Traffic.Ship;
         if (ship == null) { GD.PrintErr($"skyship: none ({_game.Zone.Traffic.Missing ?? "its world's roll gives it none"})"); yield break; }
         Vessel v = ship.Vessel;
+        for (int i = 0; i < 60 * 60 * 8 && ship.Phase != SkyPhase.Landed; i++) yield return 0; // (it flies in to its home first: the view "skyship-in")
         ship.Stay(120f); // landed for the first shot
         var sky = _game.Zone.Sky;
         Harness.TimeOfDay(_game.Zone, HighSun(_game));
