@@ -165,7 +165,8 @@ public partial class GatherTest : FocusScene
     {
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 12f))) yield return x;
         Vector3 feet = _game.Survivor.WorldFeet, fwd = new Vector3(0f, 0f, -1f).Rotated(Vector3.Up, _game.Survivor.Yaw), side = fwd.Cross(Vector3.Up);
-        Vector3 a = _game.Zone.Grounds.NaturalAt(feet.X + fwd.X * 2.6f - side.X * 3f, feet.Z + fwd.Z * 2.6f - side.Z * 3f);
+        // Near enough that the look goes down into the hole it makes: from 4 m off it passed over the hole, on to ground past the tool's reach.
+        Vector3 a = _game.Zone.Grounds.NaturalAt(feet.X + fwd.X * 1.8f - side.X * 1.8f, feet.Z + fwd.Z * 1.8f - side.Z * 1.8f);
         Vector3 b = _game.Zone.Grounds.NaturalAt(feet.X + fwd.X * 2.6f + side.X * 3f, feet.Z + fwd.Z * 2.6f + side.Z * 3f);
         int felled = 0;
         foreach (Vector3 spot in new[] { a, b })

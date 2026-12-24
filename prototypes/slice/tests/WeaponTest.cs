@@ -125,8 +125,10 @@ public partial class WeaponTest : Node
     {
         List<Species> all = Wild.Fauna.Species;
         Species s = all.FirstOrDefault(x => x.Rig == RigKind.Legged && x.Domestic == DomesticKind.None && !x.Flies && x.Body.Size is > 0.8f and < 2.6f)
-                    ?? all.FirstOrDefault(x => !x.Flies && x.Rig != RigKind.Swarm && x.Domestic == DomesticKind.None) ?? all[0];
+                    ?? all.FirstOrDefault(x => !x.Flies && x.Rig != RigKind.Swarm && x.Domestic == DomesticKind.None)
+                    ?? Wild.Life.Domestic(DomesticKind.Stock); // (a world with no life of its own: a beast as a settlement there would keep)
         Species k = s.Copy();
+        k.Domestic = DomesticKind.None;
         k.Stats.MaxHealth = 5000f;
         k.Behaviour = Behaviour.Grazer;
         k.Stats.Hunts = false;
@@ -757,15 +759,19 @@ public partial class WeaponTest : Node
         WeaponDef d = Arm("pressure-thrower");
         Vector3 dir = Bearing(8f);
         Vector3 side = dir.Cross(Vector3.Up).Normalized();
+        // The last check's shots sound for a second yet, and an animal set down is asleep for its first step: it would hear them, and be frightened before the jet.
+        for (int i = 0; i < 120 && Wild.Sim.Noises.Count > 0; i++) yield return 0;
         Creature inside = Animal(Feet + dir * 4f), outside = Animal(Feet + (dir * 0.5f + side * 0.87f) * 4f);
         foreach (int x in _drive.Wait(6)) yield return x;
         int cone = Arms.ConeHits;
+        var was = (Inside: inside.ScaredUntil - Wild.Sim.Time, Outside: outside.ScaredUntil - Wild.Sim.Time);
         foreach (int x in Shoot(d, Centre(inside), 45)) yield return x;
         Check(DealtTo(inside) > 0f && DealtTo(outside) == 0f && Arms.ConeHits > cone, $"the flame hits only inside its arc: {DealtTo(inside):F0} to the one ahead, {DealtTo(outside):F0} to the one 60 degrees off (muzzle to it: {Arms.Probe(Arms.Muzzle(_game.Local), Centre(inside))}, {Arms.Muzzle(_game.Local).DistanceTo(Centre(inside)):F1} m; look {_game.Survivor.WorldLook().Dot(dir):F2} along the heading; inside {Where(inside, _game.Survivor.WorldLook())}, outside {Where(outside, _game.Survivor.WorldLook())})");
         Check(Arms.Sounds.Played[(int)VoiceKind.Hold] > 0, "with its roar held while it burns");
         float burnt = DealtTo(inside);
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(DealtTo(inside) > burnt && Arms.Effects.Left(inside, HarmTags.Fire) > 0f, $"the burn keeps ticking after the jet stops ({DealtTo(inside) - burnt:F0} more, {Arms.Effects.Left(inside, HarmTags.Fire):F1} s left)");
+        GD.Print($"      (fright left: {inside.ScaredUntil - Wild.Sim.Time:F1} s for the burnt one, {outside.ScaredUntil - Wild.Sim.Time:F1} s for the other; before the jet {Math.Max(was.Inside, 0f):F1} and {Math.Max(was.Outside, 0f):F1} s)");
         Check(inside.ScaredUntil > Wild.Sim.Time && outside.ScaredUntil < Wild.Sim.Time, "and the burnt one is frightened; the other isn't");
         // Let it run.
         Wild.Frozen = false;
