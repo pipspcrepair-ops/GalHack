@@ -932,3 +932,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), just after, of the multipurpose room: "One thing though, make sure the back end of the shower is facing a wall!!"
 - To Planning (24 Dec), next, of the same shower: "Having the back facing out is against our design principles"
 - To the Director, relayed (24 Dec), on where visiting ships may land: "Why should a ship be able to land Unobstructed on a road or poi?", put right at once to "I mean, why shouldn't they be able to"
+- To the Director, relayed (24 Dec), next, on the spots it had listed as refused: "a bridge deck, or ground with rooms or tunnels below <-- these seem like suitable places to land, too!!"
+- To the Director, relayed (24 Dec), next: "And if people are beneath, blocking landing, they should get out of the way?"
