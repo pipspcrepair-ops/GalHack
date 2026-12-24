@@ -947,10 +947,12 @@ public partial class WeaponTest : Node
             Arm(d.Id, 30);
             Gun gun = GunOf(d);
             // A fresh wall and vessel for each (a blast takes a small wall apart).
-            Vessel wall = Wall(Feet + wd * 9f);
+            // (What is thrown by hand has both within its throw: at 9 m/s it falls short of a hull 12 m off.)
+            Vessel wall = Wall(Feet + wd * (d.Placed != null ? 7f : 9f));
             Structure s = Zone.Data.Blueprint("starter.gbp");
             s.Name = $"Target {d.Code}";
-            Vector3 g = Zone.Grounds.NaturalAt(Feet.X + vd.X * 16f, Feet.Z + vd.Z * 16f);
+            float off = d.Placed != null ? 11f : 16f;
+            Vector3 g = Zone.Grounds.NaturalAt(Feet.X + vd.X * off, Feet.Z + vd.Z * off);
             Vessel ship = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Ready(gun)) yield return x;
