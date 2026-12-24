@@ -1,0 +1,12 @@
+# The air plant open to the main hold: the wall between them comes out with its door.
+# The owner, 25 Dec: "It can come out, and it's fine that people can look in". The room's own walls and ceiling follow when its page is agreed (paper.md 32).
+in "Air plant"
+box "Air plant" -18..-12 2..5 -7..-3
+joined "Air plant" "Main hold"
+view "Air plant" -9 2 -5 -17 3.4 -4
+
+out -12 2 -7 door-plain-2x2x1
+out -12 2 -5..-3 combat-plated
+out -12 3 -5..-3 combat-plated
+out -12 4 -7..-3 combat-plated
+out -12 5 -7..-3 combat-plated
