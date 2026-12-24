@@ -25,8 +25,8 @@ public static class Containers
     /// Matches a structure's store to the containers it has now. A container gone takes exactly what is in it: cut away, with its
     /// section; taken down or destroyed, among what its structure let go (<see cref="Structure.Dropped"/>, for the caller to set down);
     /// replaced where it stood, into the one that took its place, then by the fill order, and only what has no room there is let go. One
-    /// that comes with contents written in its record (a blueprint's text, a ledger's) holds them. The cargo's volume is written back
-    /// for the structure's mass.
+    /// that comes with contents written in its record (a blueprint's text, a ledger's) holds them. What the cargo weighs is
+    /// written back for the structure's mass.
     /// </summary>
     public static void Fit(Structure s, SharedStorage store)
     {
@@ -57,11 +57,11 @@ public static class Containers
         for (int i = 0; i < laid.Count; i++) laid[i] = laid[i] with { Held = store.AddAll(laid[i].Held, laid[i].Part) };
         foreach (var (at, _, over) in laid)
             if (store.AddAll(over) is { IsEmpty: false } left) s.Dropped.Add((at, new BlockRecord(Held: left)));
-        s.CargoSu = store.UsedSu;
+        s.CargoMass = store.MassKg / 1000;
     }
 
-    /// <summary>What a structure's containers hold by their own records, storage units (a section just cut away, before it has a store).</summary>
-    public static double UsedSu(Structure s) => s.Devices().Sum(d => s.TypeOf(d.Item2).IsContainer && s.RecordAt(d.Item1).Held is StoragePart p ? p.UsedSu : 0);
+    /// <summary>What the things in a structure's containers weigh by their own records, kg (a section just cut away, before it has a store).</summary>
+    public static double MassKg(Structure s) => s.Devices().Sum(d => s.TypeOf(d.Item2).IsContainer && s.RecordAt(d.Item1).Held is StoragePart p ? p.MassKg : 0);
 
     static Int3 Cell(StoragePart p) => new(p.At.X, p.At.Y, p.At.Z);
 }

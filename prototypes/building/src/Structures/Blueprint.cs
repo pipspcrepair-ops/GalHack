@@ -144,7 +144,8 @@ public static class Blueprint
                     if (Arg(1) is "on" or "off") data.Gravity = Arg(1) == "on";
                     else Error("gravity must be on or off");
                     break;
-                case "cargo":
+                case "cargo": break; // an older file's: the space its cargo filled, which says nothing of its weight
+                case "cargo-t":
                     if (!double.TryParse(Arg(1), NumberStyles.Float, CultureInfo.InvariantCulture, out data.Cargo) || data.Cargo < 0)
                         Error("bad cargo amount");
                     break;
@@ -521,7 +522,7 @@ public static class Blueprint
             Name = data.Name,
             Mode = data.Mode,
             GravityOn = data.Gravity,
-            CargoSu = data.Cargo,
+            CargoMass = data.Cargo,
             Bar = data.Bar,
         };
         s.SystemsOff.UnionWith(data.Off);
@@ -642,35 +643,22 @@ public static class Blueprint
         Line($"grid {s.Grid.Id}");
         Line($"mode {s.Mode.ToString().ToLowerInvariant()}");
         Line($"gravity {(s.GravityOn ? "on" : "off")}");
-        if (s.CargoSu > 0) Line($"cargo {Num(s.CargoSu)}");
+        if (s.CargoMass > 0) Line($"cargo-t {Num(s.CargoMass)}");
         if (s.Bar != null) Line($"bar {string.Join(" ", s.Bar.Select(k => k ?? "-"))}");
         if (s.SystemsOff.Count > 0) Line($"off {string.Join(" ", s.SystemsOff)}");
 
-        var blocks = s.Blocks().OrderBy(x => x.pos.Y).ThenBy(x => x.pos.Z).ThenBy(x => x.pos.X).ToList();
-        var used = new SortedSet<ushort>();
-        foreach (var (_, b) in blocks)
-            foreach (Dir d in Dirs.All)
-                if (b.Paint[d] != 0) used.Add(b.Paint[d]);
+        BlockLines lines = LinesOf(s);
+        var used = new SortedSet<ushort>(lines.Paints);
         foreach (DecoRecord deco in s.Decos)
             foreach (Dir d in Dirs.All)
                 if (deco.Paint[d] != 0) used.Add(deco.Paint[d]);
         if (used.Count > 0) Line("");
         foreach (ushort slot in used) Line(PaintLine(s.Palette.NameOf(slot), s.Palette[slot]));
 
-        // Runs merge on the written text, so blocks that print the same always merge the same way
-        // (two damaged blocks rounding to the same hp merge on the first save, not only the second).
         Line("");
-        string[] tails = blocks.Select(x => BlockTail(s, x.block, x.pos)).ToArray();
-        for (int i = 0; i < blocks.Count;)
-        {
-            Int3 start = blocks[i].pos;
-            int j = i + 1;
-            while (j < blocks.Count && blocks[j].pos == start + new Int3(j - i, 0, 0) && tails[j] == tails[i]) j++;
-            int end = start.X + (j - i - 1);
-            string x = end == start.X ? I(start.X) : $"{I(start.X)}..{I(end)}";
-            Line($"block {x} {I(start.Y)} {I(start.Z)} {tails[i]}");
-            i = j;
-        }
+        foreach (var (text, row) in lines.Parts)
+            if (text != null) sb.Append(text);
+            else WriteRow(s, row, sb);
         foreach (ForceField f in s.Fields.OrderBy(f => f.Min.Y).ThenBy(f => f.Min.Z).ThenBy(f => f.Min.X).ThenBy(f => f.Axis))
         {
             string Span(int a) => f.Min[a] == f.Max[a] ? I(f.Min[a]) : $"{I(f.Min[a])}..{I(f.Max[a])}";
@@ -681,6 +669,61 @@ public static class Blueprint
         foreach (var (p, was) in s.ShatteredCells.OrderBy(x => x.Key.Y).ThenBy(x => x.Key.Z).ThenBy(x => x.Key.X))
             Line($"shattered {I(p.X)} {I(p.Y)} {I(p.Z)} {(was.IsGlass ? GlassTail(s, was.Glass) : $"hid={was.Hid:x2}")}");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// A structure's block lines as last written, with the paints its blocks wear: kept with it, and written again only once a block of it
+    /// has changed (<see cref="Structure.Touched"/>) or its claim. A wreck of 100,000 blocks takes some 43 ms to write.
+    /// </summary>
+    /// <param name="Parts">In order: text as it stands, or a row of blocks to write each time, as something in it holds items: what a
+    /// container holds, and its food's age, change with no edit to the structure.</param>
+    internal sealed record BlockLines(int Touched, string Claim, ushort[] Paints, List<(string Text, (Int3 pos, Block block)[] Row)> Parts);
+
+    static BlockLines LinesOf(Structure s)
+    {
+        if (s.Lines is { } kept && kept.Touched == s.Touched && kept.Claim == s.Claim.Key) return kept;
+        var blocks = s.Blocks().OrderBy(x => x.pos.Y).ThenBy(x => x.pos.Z).ThenBy(x => x.pos.X).ToArray();
+        var used = new HashSet<ushort>();
+        foreach (var (_, b) in blocks)
+            foreach (Dir d in Dirs.All)
+                if (b.Paint[d] != 0) used.Add(b.Paint[d]);
+        var parts = new List<(string, (Int3, Block)[])>();
+        var sb = new StringBuilder();
+        for (int i = 0, j; i < blocks.Length; i = j)
+        {
+            // (A whole row side by side: runs merge along it and never past its ends, so each is written on its own.)
+            bool holds = s.RecordAt(blocks[i].pos).Held != null;
+            for (j = i + 1; j < blocks.Length && blocks[j].pos == blocks[i].pos + new Int3(j - i, 0, 0); j++) holds |= s.RecordAt(blocks[j].pos).Held != null;
+            if (!holds)
+            {
+                WriteRow(s, blocks.AsSpan(i, j - i), sb);
+                continue;
+            }
+            if (sb.Length > 0) parts.Add((sb.ToString(), null));
+            sb.Clear();
+            parts.Add((null, blocks[i..j]));
+        }
+        if (sb.Length > 0) parts.Add((sb.ToString(), null));
+        return s.Lines = new BlockLines(s.Touched, s.Claim.Key, used.ToArray(), parts);
+    }
+
+    /// <summary>
+    /// The lines of blocks side by side along x. Runs merge on the written text, so blocks that print the same always merge the same way
+    /// (two damaged blocks rounding to the same hp merge on the first save, not only the second).
+    /// </summary>
+    static void WriteRow(Structure s, ReadOnlySpan<(Int3 pos, Block block)> row, StringBuilder sb)
+    {
+        string tail = BlockTail(s, row[0].block, row[0].pos);
+        for (int i = 0, j; i < row.Length; i = j)
+        {
+            string run = tail;
+            for (j = i + 1; j < row.Length && (tail = BlockTail(s, row[j].block, row[j].pos)) == run; j++) { }
+            Int3 start = row[i].pos;
+            int end = start.X + (j - i - 1);
+            sb.Append("block ").Append(I(start.X));
+            if (end != start.X) sb.Append("..").Append(I(end));
+            sb.Append(' ').Append(I(start.Y)).Append(' ').Append(I(start.Z)).Append(' ').Append(run).Append('\n');
+        }
     }
 
     static string PaintLine(string name, Paint p)

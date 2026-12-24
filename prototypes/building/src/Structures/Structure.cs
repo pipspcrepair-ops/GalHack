@@ -286,8 +286,22 @@ public sealed partial class Structure
     /// <summary>The core's artificial gravity switch. It also needs power to work (see <see cref="StructureStats"/>).</summary>
     public bool GravityOn = true;
 
-    /// <summary>Cargo in the shared storage, in storage units.</summary>
-    public double CargoSu;
+    /// <summary>What the things in its shared storage weigh, each item by its own mass, tonnes.</summary>
+    public double CargoMass;
+
+    /// <summary>What each block that holds things of its own (a locker, a fridge) holds, tonnes, by its anchor: beside <see cref="CargoMass"/>, never in it.</summary>
+    public readonly Dictionary<Int3, double> HeldMass = new();
+
+    /// <summary>All it carries, tonnes: its shared storage's and what its lockers and fridges hold.</summary>
+    public double CarriedMass
+    {
+        get
+        {
+            double all = CargoMass;
+            foreach (double held in HeldMass.Values) all += held;
+            return all;
+        }
+    }
 
     /// <summary>
     /// The pilot's arrangement of the structure's toolbar, a function's key per slot (null for an empty slot), or null
@@ -398,8 +412,11 @@ public sealed partial class Structure
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
 
-    /// <summary>Moves on with every change to its blocks, health and records too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
+    /// <summary>Moves on with every change to its blocks, health, records and doors too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
     public int Touched { get; private set; }
+
+    /// <summary>Its block lines as last written (<see cref="Blueprint.Save"/>).</summary>
+    internal Blueprint.BlockLines Lines;
 
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
@@ -434,6 +451,7 @@ public sealed partial class Structure
                 chunk.Changed(); // (what its cells seal)
             }
         _swings++;
+        Touched++; // (a wreck whose door was forced is not as its plan made it)
         Swung.Add(p);
         return true;
     }
