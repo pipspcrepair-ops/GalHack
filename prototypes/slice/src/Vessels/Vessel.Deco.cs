@@ -34,6 +34,8 @@ public sealed class DecoPlaced
     public HullVessel.Dressing Dressing;
     /// <summary>The cells of the blocks it was set against: it stands while more than half of them do (<see cref="Vessel.Stands"/>).</summary>
     public List<Int3> Footing = new();
+    /// <summary>The cells its place follows from (<see cref="Vessel.PlaceOf"/>): the block it hangs on, or those it may stand back against.</summary>
+    public List<Int3> Behind = new();
 }
 
 /// <summary>A piece of a wreck's dressing as the ledger keeps it (<see cref="HullVessel.Dressing"/>, its cells and place as plain numbers).</summary>
@@ -63,16 +65,28 @@ public sealed partial class Vessel
     /// </summary>
     public (List<Int3> Cells, Transform3D Local, int Yaw, string Why) PlanDeco(DecoPiece piece, Int3 target, Int3 place, int turns)
     {
+        var (cells, _, local, yaw, why) = PlaceOf(piece, target, place, turns);
+        if (why == null && cells.Any(c => Structure.Has(c) || DecoAt(c, out _))) why = "OCCUPIED";
+        return (cells, local, yaw, why);
+    }
+
+    /// <summary>
+    /// The one rule for where a piece stands: it follows from what is set down of it (<see cref="DecoRecord"/>) and the blocks as they are now,
+    /// so it's the same place when it's set, when its structure comes back, and once what is behind it has changed
+    /// (<see cref="SettleDecos"/>). With the cells whose blocks and coverings decide it.
+    /// </summary>
+    (List<Int3> Cells, List<Int3> Behind, Transform3D Local, int Yaw, string Why) PlaceOf(DecoPiece piece, Int3 target, Int3 place, int turns)
+    {
         Structure s = Structure;
         float cell = s.Grid.CellSize;
         Int3 n = place - target;
         bool wall = n.Y == 0;
         bool floor = n.Y > 0, ceiling = n.Y < 0;
         var none = new List<Int3>();
-        string fail(string why) => why;
-        if (piece.Mount == DecoMount.Ceiling && !ceiling) return (none, default, 0, $"{piece.Name} · CEILING ONLY");
-        if (piece.Mount == DecoMount.Wall && !wall) return (none, default, 0, $"{piece.Name} · WALL ONLY");
-        if (piece.Mount is DecoMount.Floor or DecoMount.Top && !floor) return (none, default, 0, $"{piece.Name} · FLOOR ONLY");
+        var behind = new List<Int3>();
+        if (piece.Mount == DecoMount.Ceiling && !ceiling) return (none, none, default, 0, $"{piece.Name} · CEILING ONLY");
+        if (piece.Mount == DecoMount.Wall && !wall) return (none, none, default, 0, $"{piece.Name} · WALL ONLY");
+        if (piece.Mount is DecoMount.Floor or DecoMount.Top && !floor) return (none, none, default, 0, $"{piece.Name} · FLOOR ONLY");
 
         // Footprint in whole 1 m cells (the piece's size is in half-metres, rounded up).
         var (W, H, D) = piece.Cells;
@@ -80,6 +94,7 @@ public sealed partial class Vessel
         Vector3 centre;
         float yawDeg;
         int yawOut = turns;
+        if (!floor) behind.Add(target);
         if (wall)
         {
             // Front faces away from the wall; the width runs along the wall, the depth stands out of it.
@@ -114,17 +129,31 @@ public sealed partial class Vessel
             var back = new Int3((turns & 3) switch { 1 => 1, 3 => -1, _ => 0 }, 0, (turns & 3) switch { 0 => 1, 2 => -1, _ => 0 });
             Dir facing = Dirs.Closest(new System.Numerics.Vector3(-back.X, 0, -back.Z));
             float spare = (D * cell - piece.Depth) * 0.5f;
-            var behind = cells.Where(c => c.Y == y0cell && !cells.Contains(c + back)).Select(c => c + back).ToList();
-            if (floor && spare > 0.001f && Decor.Shared.Poi.Arrangements.BacksOnWall(piece) && behind.All(c => s.TryGetBlock(c, out _, out Block w) && s.Occludes(w, facing)))
-                centre += new Vector3(back.X, 0, back.Z) * (spare - behind.Max(c => s.LiningOut(c, facing)));
+            if (floor && spare > 0.001f && Decor.Shared.Poi.Arrangements.BacksOnWall(piece))
+            {
+                behind.AddRange(cells.Where(c => c.Y == y0cell && !cells.Contains(c + back)).Select(c => c + back));
+                // (only a face that is whole is a wall: a door's front never is, shut or open)
+                if (behind.All(c => s.TryGetBlock(c, out _, out Block w) && s.Occludes(w, facing)))
+                    centre += new Vector3(back.X, 0, back.Z) * (spare - behind.Max(c => s.LiningOut(c, facing)));
+            }
         }
-        var local = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), centre);
-        foreach (Int3 c in cells)
-        {
-            if (s.Has(c)) return (cells, local, yawOut, "OCCUPIED");
-            if (DecoAt(c, out _)) return (cells, local, yawOut, "OCCUPIED");
-        }
-        return (cells, local, yawOut, null);
+        return (cells, behind, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yawDeg)), centre), yawOut, null);
+    }
+
+    /// <summary>Its pieces by the changed chunks, each stood again where its record and the blocks put it now: a wall gone from behind a rack, one built there, a covering put on or off.</summary>
+    void SettleDecos(List<Int3> dirty)
+    {
+        if (Decos.Count == 0) return;
+        foreach (Int3 chunk in dirty)
+            if (_heldIn.TryGetValue(chunk, out List<DecoPlaced> there))
+                foreach (DecoPlaced d in there) Settle(d);
+    }
+
+    void Settle(DecoPlaced d)
+    {
+        if (d.Record is not { } r || d.Behind.Count == 0 || !Decor.Shared.Catalogue.TryGet(d.Piece, out DecoPiece piece)) return;
+        var plan = PlaceOf(piece, r.At - r.On.Vec(), r.At, r.Turns);
+        if (plan.Why == null && !d.Node.Transform.IsEqualApprox(plan.Local)) d.Node.Transform = plan.Local;
     }
 
     /// <summary>The pieces its structure came with (a blueprint's, a kept world's) still to be stood up.</summary>
@@ -179,6 +208,7 @@ public sealed partial class Vessel
         {
             if (record == null) Structure.Decos.Add(record = new DecoRecord { Piece = piece, At = anchor, On = on, Turns = on.Axis() == 1 ? yaw : 0 });
             placed.Record = record;
+            placed.Behind = PlaceOf(def, record.At - record.On.Vec(), record.At, record.Turns).Behind;
             foreach (Dir d in Dirs.All) if (record.Paint[d] is ushort slot and not 0) placed.Coats[(int)d] = Structure.Palette[slot];
             DecoPaint.Show(placed);
         }
@@ -270,14 +300,14 @@ public sealed partial class Vessel
     /// <summary>Where its changes were last looked through for blocks gone from under its pieces (<see cref="DropDecos"/>).</summary>
     long? _looked;
 
-    /// <summary>The pieces by the chunks of the blocks they are set against, and the chunks a look finds blocks gone from.</summary>
+    /// <summary>The pieces by the chunks of the blocks they are set against and stand back against, and the chunks a look finds blocks gone from.</summary>
     readonly Dictionary<Int3, List<DecoPlaced>> _heldIn = new();
     readonly HashSet<Int3> _goneFrom = new();
 
     /// <summary>Enters a piece under the chunks it is held in, or (<paramref name="held"/> false) takes it out of them.</summary>
     void EnterHeld(DecoPlaced d, bool held = true)
     {
-        foreach (Int3 chunk in d.Footing.Select(Structure.ChunkOf).Distinct())
+        foreach (Int3 chunk in d.Footing.Concat(d.Behind).Select(Structure.ChunkOf).Distinct())
         {
             if (!_heldIn.TryGetValue(chunk, out List<DecoPlaced> there)) { if (!held) continue; _heldIn[chunk] = there = new(); }
             if (held) there.Add(d);
@@ -334,6 +364,7 @@ public sealed partial class Vessel
             to.EnterHeld(d);
             _decoRoot.RemoveChild(d.Node);
             to.DecoRoot().AddChild(d.Node);
+            to.Settle(d); // (the wall behind it may have stayed)
         }
         foreach (DecoRecord r in _toStand.Where(r => piece.Has(r.At - r.On.Vec()) && Structure.Decos.Contains(r)).ToList()) to.StandLater(Its(r));
         to.SetDecoLights(to._lightsOn);
