@@ -52,6 +52,7 @@
     {"name": "Cabin 3", "stand": [24, 7, -15], "look": [26.5, 7.3, -15.9]},
     {"name": "Cabin 4", "stand": [24, 7, -21], "look": [26.5, 7.3, -21.9]},
     {"name": "Observation lounge", "stand": [-22, 7, -6], "look": [-27.5, 7.6, -8.5]},
+    {"name": "Observation lounge", "stand": [-26, 7, -8], "look": [-23.0, 7.4, -5.0]},
     {"name": "Open bay", "stand": [-4, 2, -33], "look": [11.5, 5.1, -10.5]},
     {"name": "Open bay", "stand": [8, 2, -33], "look": [15.9, 4.7, -17.5]},
     {"name": "Air plant", "stand": [-9, 2, -5], "look": [-17.5, 2.9, -4.5]},
@@ -62,10 +63,12 @@
     {"name": "Bay gallery", "stand": [19, 7, -6], "look": [-0.5, 7.95, -6.0]},
     {"name": "Drive room", "stand": [9, 2, 1], "look": [4.5, 3.5, 7.5]},
     {"name": "Galley", "stand": [1, 7, -2], "look": [-4.5, 7.7, -2.0]},
+    {"name": "Medbay", "stand": [-13, 7, -2], "look": [-18.5, 7.6, -3.1]},
     {"name": "Medbay", "stand": [-16, 7, -3], "look": [-15.5, 7.5, -0.5]},
     {"name": "Utility", "stand": [21, 2, -8], "look": [24.0, 2.9, -18.5]},
     {"name": "Utility", "stand": [26, 2, -14], "look": [21.5, 2.7, -20.5]},
     {"name": "Reactor room", "stand": [-4, 2, 2], "look": [-9.5, 3.5, 7.5]},
+    {"name": "Reactor room", "stand": [-9, 2, 5], "look": [-3.5, 4.0, 2.0]},
     {"name": "Vehicle workshop", "stand": [-22, 2, -19], "look": [-26.5, 3.1, -14.5]},
     {"name": "Port hold", "stand": [-23, 2, -15], "look": [-25.5, 2.9, -6.5]}
   ]

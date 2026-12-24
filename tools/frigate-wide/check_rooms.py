@@ -90,11 +90,11 @@ class Rooms:
         for n, f in self.files.items():
             poor, new = [], set()
             for q in f['put']:
-                b = at.get(q['at']); R = self.turn[q['rot']]; new |= {self.back(q['at'])} if q['type'] in plate else {self.back(tuple(np.array(q['at']) + R @ np.array(k))) for k in np.ndindex(*X.size_of(self.cat[q['type']]))}
+                b = at.get(q['at']); lit = lambda v: None if not v or v == f"{self.cat['light']['glow']}:steady:0.5:0" else v; R = self.turn[q['rot']]; new |= {self.back(q['at'])} if q['type'] in plate else {self.back(tuple(np.array(q['at']) + R @ np.array(k))) for k in np.ndindex(*X.size_of(self.cat[q['type']]))}
                 if b is None or b['type'] != q['type']: poor.append((q['at'], q['type'], 'not there')); continue
                 same = (b['form'] or 'a') == (q['form'] or 'a') and b['rot'] == q['rot']   # (a piece's first look, a, stands in the game's own file by name)
                 if q['type'] in plate and (q['form'] or 'cube') in self.pts: same = X.corners(self.pts[q['form'] or 'cube'] @ R.T * X.FLIP) == X.corners(self.pts[b['form'] or 'cube'] @ self.turn[b['rot']].T * X.FLIP)
-                if not same or (b['light'] or None) != q['light']: poor.append((q['at'], q['type'], 'stands or shines otherwise', b['form'], b['rot'], b['light']))
+                if not same or lit(b['light']) != lit(q['light']): poor.append((q['at'], q['type'], 'stands or shines otherwise', b['form'], b['rot'], b['light']))
             for q in f['out']:
                 c = self.back(q['at'])
                 if q['type'] == 'deco': poor += [(q['at'], q['form'], 'still there')] if (q['form'], q['at']) in deco else []

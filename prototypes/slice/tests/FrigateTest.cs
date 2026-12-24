@@ -133,7 +133,7 @@ public partial class FrigateTest : FocusScene
             if (Arg("rooms") is string rooms)
             {
                 foreach (int x in Rooms(rooms)) yield return x;
-                foreach (int x in Spots(rooms)) yield return x;
+                if (Arg("only") == null) foreach (int x in Spots(rooms)) yield return x;
             }
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
             if (Arg("part") == "proof") foreach (int x in Use()) yield return x;
@@ -1425,25 +1425,26 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>
-    /// Each dressed room from its door, at a standing sleeper's eyes: by day, at night, and at night with every lamp outside the room off, which shows
+    /// Each dressed room from its door, at a standing sleeper's eyes: by day and at night, each also with every lamp outside the room off, which shows
     /// whether its own light it. One folder a room.
     /// </summary>
     IEnumerable<int> Rooms(string into)
     {
         _game.ClockScale = 0;
         _game.Visor.Visible = false;
+        string[] only = Arg("only")?.Split(',') ?? []; // --only=Medbay,Reactor room: just these
         Structure s = _v.Structure;
         var lamps = s.Devices().Where(p => s.TypeOf(p.block).IsLight).Select(p => (p.pos, set: s.LightAt(p.pos))).ToList();
         foreach (bool day in new[] { true, false })
         {
             foreach (int x in Sun(day)) yield return x;
-            foreach (var room in _drawn.Views.GroupBy(v => v.Name))
+            foreach (var room in _drawn.Views.GroupBy(v => v.Name).Where(g => only.Length == 0 || only.Contains(g.Key)))
             {
                 string dir = Path.Combine(into, room.Key.ToLowerInvariant().Replace(' ', '-'));
                 Directory.CreateDirectory(dir);
                 int[] b = _drawn.Rooms.Single(r => r.Name == room.Key).Box;
-                var others = lamps.Where(l => l.pos.X < b[0] || l.pos.X > b[1] || l.pos.Y < b[2] || l.pos.Y > b[3] + 1 || l.pos.Z < b[4] || l.pos.Z > b[5]).ToList();
-                foreach (bool alone in day ? new[] { false } : new[] { false, true })
+                var others = lamps.Where(l => l.pos.X < b[0] - 1 || l.pos.X > b[1] + 1 || l.pos.Y < b[2] || l.pos.Y > b[3] + 1 || l.pos.Z < b[4] - 1 || l.pos.Z > b[5] + 1).ToList(); // (its own: in its box, in the bays of its walls or set into its ceiling)
+                foreach (bool alone in new[] { false, true })
                 {
                     if (alone) foreach (var l in others) s.SetLight(l.pos, l.set with { Color = 0, Color2 = 0 });
                     foreach (var (v, i) in room.Select((v, i) => (v, i)))
@@ -1451,17 +1452,18 @@ public partial class FrigateTest : FocusScene
                         _game.Survivor.PlaceAboard(_v, new N.Vector3(v.Stand[0], v.Stand[1] - 0.45f, v.Stand[2]));
                         foreach (int x in _drive.Wait(40)) yield return x;
                         foreach (int x in _drive.LookAt(At(v.Look[0], v.Look[1], v.Look[2]), 60)) yield return x;
-                        string file = Path.Combine(dir, $"{(i == 0 ? "" : "second-view-")}{(day ? "day" : alone ? "night-own-lamps-only" : "night")}.png");
+                        string file = Path.Combine(dir, $"{(i == 0 ? "" : "second-view-")}{(day ? "day" : "night")}{(alone ? "-own-lamps-only" : "")}.png");
                         Image shot = GetViewport().GetTexture().GetImage();
                         bool saved = shot.SavePng(file) == Error.Ok;
                         shot.Convert(Image.Format.Rgb8);
-                        GD.Print($"  (measured: {room.Key}{(i == 0 ? "" : ", second view")}, {(day ? "day" : alone ? "night, its own lamps only" : "night")}: brightness {shot.GetData().Average(p => (double)p):F0} of 255{(saved ? "" : "; NOT SAVED")})");
+                        GD.Print($"  (measured: {room.Key}{(i == 0 ? "" : ", second view")}, {(day ? "day" : "night")}{(alone ? ", its own lamps only" : "")}: brightness {shot.GetData().Average(p => (double)p):F0} of 255{(saved ? "" : "; NOT SAVED")})");
                     }
                     if (alone) foreach (var l in others) s.SetLight(l.pos, l.set);
                 }
             }
         }
         foreach (int x in Sun(true)) yield return x;
+        if (only.Length > 0) yield break;
         if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in its command chair for the pilot's own view")) yield break;
         foreach (int x in _drive.Wait(20)) yield return x;
         _game.ThirdPerson = false; // (a seat opens the view from behind; V changes it)

@@ -2,6 +2,7 @@
 # shells\reactor-2-frames.png, A; paper.md 22, page 2; reactor.py frames8
 in "Reactor room"
 view "Reactor room" -4 2 2 -9 4 8
+view "Reactor room" -9 2 5 -3 4.5 2.5
 
 out -4 2 4 capacitor-t2
 out -11 2 6 capacitor-t4
@@ -26,12 +27,12 @@ block -13..-11 3 9..10 base-block
 block -6 4 2 base-block panel rot=+z-y
 block -2 4 2 base-block panel rot=+z-y
 block -14 4 6..10 base-block
-block -11 4 8 light light=ffe2b0:steady:0.5:0:-1
+block -11 4 8 light light=e6edf4:steady:0.5:0
 block -13..-11 4 9..10 base-block
-block -8 5 2 light rot=+y+z
+block -8 5 2 light rot=+y+z light=e6edf4:steady:0.5:0:1
 block -6 5 2 base-block half-wall rot=+y+z
 block -2 5 2 base-block half-wall rot=+y+z
-block -2 5 6 light rot=+y-x
+block -2 5 6 light rot=+y-x light=e6edf4:steady:0.5:0:1
 block -12 5 8 base-block pipe-flange rot=+x+y
 block -9 5 8 base-block pipe-flange rot=+x+y
 block -6 5 8 base-block pipe-flange rot=+x+y
@@ -91,3 +92,101 @@ block -14 9 2..10 base-block
 block -10 9 2..10 base-block
 block -6 9 2..10 base-block
 block -2 9 2..10 base-block
+
+# ---- colours, covering and lamps of the trial (paper.md 33, step-a\colours-1.txt, 25 Dec). The flat ceiling and the doorway's head wear smooth sheets, which that file left bare (PLANNING, 25 Dec)
+# floor, walls, ceiling: whole blocks, by side
+face -4..-3 1 1..10 +y paint=5b6068 lined=+y:c02
+face -14..-7 1 2..5 +y paint=5b6068 lined=+y:c02
+face -5 1 2..10 +y paint=5b6068 lined=+y:c02
+face -6 1 3..10 +y paint=5b6068 lined=+y:c02
+face -2 1 3..10 +y paint=5b6068 lined=+y:c02
+face -13..-7 1 6..8 +y paint=5b6068 lined=+y:c02
+face -10..-7 1 9..10 +y paint=5b6068 lined=+y:c02
+face -14 4 6..9 +y paint=747a82
+face -13..-11 4 9..10 +y paint=747a82
+face -14 9 2..10 +x paint=5b6068
+face -10 9 2..10 +x paint=5b6068
+face -6 9 2..10 +x paint=5b6068
+face -5 2..3 1 +x paint=747a82 lined=+x:h00
+face -15 2..6 2..5 +x paint=747a82 lined=+x:h00
+face -14 2..4 6..8 +x paint=747a82 lined=+x:h00
+face -11 2..4 9..10 +x paint=747a82 lined=+x:h00
+face -15 5..8 6..9 +x paint=747a82 lined=+x:h00
+face -15 7..8 3..5 +x paint=747a82 lined=+x:h00
+face -10 9 2..10 -x paint=5b6068
+face -6 9 2..10 -x paint=5b6068
+face -2 9 2..10 -x paint=5b6068
+face -2 2..3 1 -x paint=747a82 lined=-x:h00
+face -1 2..4 3..10 -x paint=747a82 lined=-x:h00
+face -1 5..7 3..9 -x paint=747a82 lined=-x:h00
+face -1 8 5..9 -x paint=747a82 lined=-x:h00
+face -13..-11 10 2..9 -y paint=3a4150 lined=-y:c02
+face -9..-7 10 2..9 -y paint=3a4150 lined=-y:c02
+face -5..-3 10 2..9 -y paint=3a4150 lined=-y:c02
+face -14 9 3..9 -y paint=5b6068
+face -10 9 5..7 -y paint=5b6068
+face -6 9 5..7 -y paint=5b6068
+face -2 9 5..9 -y paint=5b6068
+face -10 9 9 -y paint=5b6068
+face -6 9 9 -y paint=5b6068
+face -4..-3 4 1 -y paint=747a82 lined=-y:c02
+face -14..-7 2..6 1 +z paint=747a82 lined=+z:h00
+face -5 2 1 +z paint=747a82 lined=+z:h00
+face -5..-3 4..9 1 +z paint=747a82 lined=+z:h00
+face -13..-11 7..9 1 +z paint=747a82 lined=+z:h00
+face -9..-7 7 1 +z paint=747a82 lined=+z:h00
+face -9 8..9 1 +z paint=747a82 lined=+z:h00
+face -7 8..9 1 +z paint=747a82 lined=+z:h00
+face -8 9 1 +z paint=747a82 lined=+z:h00
+face -5 3 1 +z paint=747a82 lined=+z:h00          # (its sign is a plate now, so the wall takes its paint here too)
+face -14 2..4 6 -z paint=747a82 lined=-z:h00
+face -13..-11 2..4 9 -z paint=747a82 lined=-z:h00
+face -10..-2 2..4 11 -z paint=747a82 lined=-z:h00
+face -13..-11 5..8 11 -z paint=747a82 lined=-z:h00
+face -9..-7 5..8 11 -z paint=747a82 lined=-z:h00
+face -5..-3 5..8 11 -z paint=747a82 lined=-z:h00
+
+# sides the trial's file left out and one sees, by the plan's own table (paper.md 33): a wall is one grey from floor to ceiling, no hazard stripes on the floor, frames steel
+face -15 5..7 10 +x paint=747a82 lined=+x:h00
+face -15 8 10 +x paint=747a82 lined=+x:h00
+face -15 7..8 2 +x paint=747a82 lined=+x:h00
+face -1 2..8 2 -x paint=747a82 lined=-x:h00
+face -1 5..8 10 -x paint=747a82 lined=-x:h00
+face -6 1 2 +y paint=5b6068 lined=+y:c02
+face -2 1 2 +y paint=5b6068 lined=+y:c02
+face -10 9 3..4 -y paint=5b6068
+face -10 9 8 -y paint=5b6068
+face -6 9 3..4 -y paint=5b6068
+face -6 9 8 -y paint=5b6068
+face -2 9 3..4 -y paint=5b6068
+# the slant from the aft wall to the ceiling, the hull's own plated slopes: the ceiling's dark
+face -13..-3 9 11 -z paint=3a4150
+face -13..-3 10 10 -y paint=3a4150
+
+# thin shapes (slopes, half blocks, panels, pipes): bare
+face -6 2..8 2 all paint=5b6068
+face -2 2..8 2 all paint=5b6068
+face -14 5..8 10 all paint=5b6068
+face -10 5..8 10 all paint=5b6068
+face -6 5..8 10 all paint=5b6068
+face -2 5..8 10 all paint=5b6068
+face -14 7..8 2 all paint=5b6068
+face -10 7..8 2 all paint=5b6068
+face -12 5..8 8 all paint=8a2f20
+face -9 5..8 8 all paint=8a2f20
+face -6 5..8 8 all paint=8a2f20
+face -3 5..8 8 all paint=8a2f20
+face -12 7..8 3..5 all paint=8a2f20
+face -8 8 2..4 all paint=8a2f20
+face -11..-9 8 3..4 all paint=8a2f20
+face -7..-2 8 3..4 all paint=8a2f20
+face -12 8 6..7 all paint=8a2f20
+face -11..-10 8 8 all paint=8a2f20
+face -8..-7 8 8 all paint=8a2f20
+face -5..-4 8 8 all paint=8a2f20
+
+# the door, both sides: the hold is a working room too
+face -4 2 1 +z paint=yellow
+face -4 2 1 -z paint=yellow
+
+# lamps: cool white, two HIGH and one NORMAL
