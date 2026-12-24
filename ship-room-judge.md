@@ -24,6 +24,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - Can someone in the shower or on the toilet be seen from either edge of the open door, or from the corridor?
 - Do two pictures of the same thing disagree? Do the words, the plan and the pictures give the same sizes, heights and places?
 - Was the page drawn from the ship as it stands now, or from an older file? Do windows and doorways show the rooms that are really there?
+- Does any window stand in a corner, or run across the end of a wall? (craft-design-rules.md section 4)
 - When the page says something can't be done, is that true of the whole room, or only of the way it was tried?
 - Did this round's changes spoil anything the last page had right?
 - Does it change a room already agreed, and does it say so?
