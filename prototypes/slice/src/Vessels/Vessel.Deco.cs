@@ -92,7 +92,7 @@ public sealed partial class Vessel
             Vector3 nv = new(n.X, 0, n.Z), tv = new(t.X, 0, t.Z);
             Vector3 wallPoint = anchorCentre - nv * (cell * 0.5f) + tv * ((W - 1) * 0.5f * cell);
             float y0 = anchorCentre.Y - cell * 0.5f + Math.Clamp(piece.MountY, 0f, Math.Max(0f, H * cell - piece.Height));
-            centre = wallPoint + nv * (piece.Depth * 0.5f);
+            centre = wallPoint + nv * (piece.Depth * 0.5f + s.LiningOut(target, Dirs.Closest(nv.ToNumerics())));
             centre.Y = y0;
             yawDeg = Mathf.RadToDeg(MathF.Atan2(-nv.X, -nv.Z));
             yawOut = -1;
@@ -106,7 +106,7 @@ public sealed partial class Vessel
                     for (int h = 0; h < H; h++)
                         cells.Add(new Int3(place.X + x, y0cell + h, place.Z + z));
             Vector3 a = StructureBridge.CellCenter(s, place).ToGodot();
-            float y = ceiling ? a.Y + cell * 0.5f - piece.Height : a.Y - cell * 0.5f;
+            float y = ceiling ? a.Y + cell * 0.5f - s.LiningOut(target, Dir.NegY) - piece.Height : a.Y - cell * 0.5f;
             centre = new Vector3(a.X + (fx - 1) * 0.5f * cell, y, a.Z + (fz - 1) * 0.5f * cell);
             yawDeg = turns * 90f;
         }
