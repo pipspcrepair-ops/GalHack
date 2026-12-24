@@ -184,16 +184,40 @@ public sealed class StructureWork
                 float worn = Pace(part) * seconds * Bites(part, v.Structure.StatsOf(block), seconds);
                 v.Hits.Shot(anchor, hit.Point, hit.Normal, worn, part.Bite > 0f ? DamageType.Kinetic : DamageType.Energy, wear: true);
                 Harmed += worn;
+                // What a laser works off a block that isn't ours, a wreck's or a stranger's, goes to core storage, as the Sleeper tool's to the bag: all its components, as its hit points go.
+                float whole = v.Structure.StatsOf(block).MaxHp, dealt = MathF.Min(block.Hp, worn);
+                if (part.Consume <= 0f || v.Structure.Claim.Ours || whole <= 0f || dealt <= 0f) return;
+                _ground ??= new GroundWork(() => Zone);
+                foreach (var (id, n) in GalHack.Items.Bridge.BuildingBridge.BillOf(Zone.Data.Items, v.Structure, block)) _ground.Earn(id, n * dealt / whole, Give);
                 return;
             case HitKind.Shield when hit.Thing is Vessel sv && sv.Power.BubbleAt(new Int3(hit.CellX, hit.CellY, hit.CellZ)) is { } shell:
                 float drained = Pace(part) * seconds; // (as off a block, with no armour to get through)
                 sv.Hits.Absorb(shell, drained, hit.Point);
                 Harmed += drained;
                 return;
+            case HitKind.Ground when !mow && hit.Thing is GodotObject solid && Building(part, solid, hit, seconds):
+                return;
             case HitKind.Ground when !mow:
                 Dig(part, from, dir, hit.Distance + 1f, seconds); // the ground's cells where it met it (never through a wall to the ground past it)
                 return;
         }
+    }
+
+    /// <summary>
+    /// A place's block, door or dressing, a ruin or a wrecked vehicle met by a digging part (<see cref="Slice.Places.PoiPlaces.WornBy"/>): worn at every
+    /// tool's one pace, what a laser takes apart into core storage; a drill keeps nothing. False if it is none of these.
+    /// </summary>
+    bool Building(SliceRules.WorkingPart part, GodotObject solid, ShotHit hit, float seconds)
+    {
+        float worn = Pace(part) * seconds;
+        _ground ??= new GroundWork(() => Zone);
+        if (!Zone.Places.WornBy(solid, hit.Point.ToGodot(), hit.Normal.ToGodot(), hit.CellX, worn, (id, n) =>
+            {
+                if (part.Consume > 0f && Zone.Data.Items.Has(id)) _ground.Earn(id, n, Give);
+            })) return false;
+        Harmed += worn;
+        Zone.Dust.Puff(hit.Point.ToGodot(), Zone.Grit(hit.Point.ToGodot()), 0.4f);
+        return true;
     }
 
     /// <summary>

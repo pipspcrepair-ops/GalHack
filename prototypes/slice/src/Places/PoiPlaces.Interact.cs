@@ -164,11 +164,7 @@ public partial class PoiPlaces : ILookTargets
     public (Bill Got, string Message) Work(Hit h, float damage)
     {
         PlaceMemory m = h.Place.Memory;
-        if (m.Town != null && m.Town.Covers(h.Place.WorldOf(h.Cell)) && m.Mood != Mood.Hostile)
-        {
-            m.Town.Provoked(h.Place.WorldOf(h.Cell));
-            return (null, "TOWN · PROVOKED");
-        }
+        if (Provokes(h)) return (null, "TOWN · PROVOKED");
         if (h.Place.SecretAt(h.Cell) is SecretRoom secret)
         {
             Hurt(h.Place, secret, float.PositiveInfinity); // (made to be found and opened)
@@ -191,6 +187,44 @@ public partial class PoiPlaces : ILookTargets
         Removed(h.Place, new List<Int3> { h.Cell });
         Salvaged++;
         return (Pay(m, yield.Select(kv => (kv.Key, kv.Value))), $"Salvaged: {b.Material.ToString().ToLowerInvariant()} {b.Type.ToString().ToLowerInvariant()}");
+    }
+
+    /// <summary>Taking a tool to a town that is at peace: its people take it as an attack, and the pulse does nothing more.</summary>
+    static bool Provokes(Hit h)
+    {
+        PlaceMemory m = h.Place.Memory;
+        Vector3 at = h.Place.WorldOf(h.Cell);
+        if (m.Town == null || !m.Town.Covers(at) || m.Mood == Mood.Hostile) return false;
+        m.Town.Provoked(at);
+        return true;
+    }
+
+    /// <summary>
+    /// A pulse of a structure's drill or laser on what it met, if that is a place's (a block, a door, a piece of its dressing), a flavour ruin
+    /// or a wrecked vehicle: worn as the Sleeper tool wears it, and a town at peace takes it as an attack. What it gives goes to
+    /// <paramref name="give"/> (an item, an amount) as it comes away. False for anything else.
+    /// </summary>
+    public bool WornBy(GodotObject solid, Vector3 at, Vector3 normal, int shape, float damage, Action<string, double> give)
+    {
+        if (!Resolve(solid, at, normal, out Hit h, shape))
+        {
+            if (SalvageOf(solid) is not { } wreck) return false;
+            Whole(Work(wreck, damage).Got);
+        }
+        else if (h.Piece == null && h.Door == null)
+        {
+            Shot(h, damage); // (a faction's core is shot out)
+            Whole(Work(h, damage).Got);
+        }
+        else if (!Provokes(h))
+            foreach (var (id, n) in Wear(h, damage)) give(id, n * Zone.Data.Rules.Tool.Lightning.ExtractShare);
+        return true;
+
+        void Whole(Bill got)
+        {
+            if (got == null) return;
+            foreach (var (id, n) in got) give(id, n);
+        }
     }
 
     internal static float HpOf(DecoPiece piece) => piece.Hp > 0 ? piece.Hp : 120f;
