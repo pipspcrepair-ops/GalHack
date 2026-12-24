@@ -604,6 +604,7 @@ public sealed partial class Vessel
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
         DropDecos();
+        SettleDecos(dirty);
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
         HullShapes.Apply(Collides(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders));
         Cabin.Shapes.Apply(colliders);
