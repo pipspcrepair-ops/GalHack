@@ -43,6 +43,10 @@ nosign "shaft" 9 7 -8
 sign "shaft" 9 8 -8 +z lift
 nosign "shaft" 5 7 -8
 
+# deck 2 to port: the slopes leave one row of floor, the medbay's green; the others start where it turns in (PLANNING, 25 Dec)
+line 2 red "core room, through the medbay" -17 -5 -17 -3 -12 -3
+line 2 teal "observation lounge" -17 -6 -21 -6
+
 # deck 3: the bridge, with the landing and the comms room in it
 nosign "Bridge" 6 13 -30
 sign "Bridge" 9 14 -25 -x command

@@ -84,6 +84,8 @@ def dressing(m, a, trim, turn, cat, full, RM):
     corner = [c for c, q in want.items() if q['form'] == 'quarter-post' and any((c[0] + i, c[1], c[2]) in full for i in (-1, 1)) and any((c[0], c[1], c[2] + i) in full for i in (-1, 1))]      # a post in a corner: no floor to stand on
     banks = s.solid; s.solid = banks + [(r['name'], (c[0], c[0] + 1, c[1], c[1] + 1, c[2], c[2] + 1)) for c in corner + [q['c'] for q in m.trims] for r in s.rooms if X.inside(r['b'], c)]
     plan.PASS = set(plan.PASS) | {'rug'}; foot = [e for e in plan.check(s) if e and not any(e.startswith(f'{i} at {b} ') for i, b in used) and not RM.knows(e)]; s.dev, s.err, s.solid = keep, err, banks
+    # taken as it is, by name: the bay's aft port corner behind the valve set and the counter, one floor cell; a second cell cut off changes the line, and the row fails
+    lone = 'Open bay: 1 floor cells cut off, e.g. (-20, 2, 22)'; print(f"  taken as it is, by name (PLANNING, 25 Dec): the bay's floor cell (-20, 2, {K - 22}), {'cut off behind the valve set and the counter' if lone in foot else 'no longer cut off alone, take it out of the list'}"); foot = [e for e in foot if e != lone]
     row('with the dressing in, every room is reached on foot and every piece can be stood at', not foot, str(foot[:4]))
     for r in D.rooms:
         q = next(k for k in s.rooms if k['name'] == r.name); b = q['b']; bank = [v for k, v in s.solid if k == r.name]

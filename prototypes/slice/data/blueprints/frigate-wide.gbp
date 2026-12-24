@@ -98,10 +98,8 @@ paint 747a82-cobalt_main-1-teal base=747a82 accent=0a9396 stencil=cobalt_main:90
 paint 747a82-line_t-3-teal base=747a82 accent=0a9396 stencil=line_t:270
 paint slate-cobalt_main-1-3f7d2c base=2b2d42 accent=3f7d2c stencil=cobalt_main:90
 paint slate-cobalt_main-1-teal base=2b2d42 accent=0a9396 stencil=cobalt_main:90
-paint 747a82-line_corner-2-red base=747a82 accent=c1121f stencil=line_corner:180
 paint 747a82-cobalt_main-1-3f7d2c base=747a82 accent=3f7d2c stencil=cobalt_main:90
 paint slate-arrow-2-teal base=2b2d42 accent=0a9396 stencil=arrow:180
-paint 747a82-line_corner-1-teal base=747a82 accent=0a9396 stencil=line_corner:90
 paint 747a82-line_corner-3f7d2c base=747a82 accent=3f7d2c stencil=line_corner
 paint 747a82-cobalt_main-3f7d2c base=747a82 accent=3f7d2c stencil=cobalt_main
 paint 747a82-line_corner-2-3f7d2c base=747a82 accent=3f7d2c stencil=line_corner:180
@@ -4281,7 +4279,7 @@ block -8..-5 6 -9 base-block half-wall paint=white,white,5b6068,white,white,whit
 block -4 6 -9 base-block quarter-post paint=slate
 block 0 6 -9 base-block quarter-post paint=slate
 block 5 6 -9 iron-plated paint=-,white,-,-,-,-
-block 6 6 -9 iron-plated paint=-,-,slate-cobalt_main-1-red,white,-,white
+block 6 6 -9 iron-plated paint=-,-,slate,white,-,white
 block 7 6 -9 iron-plated paint=-,-,slate-cobalt_main-1-3f7d2c,white,-,white
 block 8 6 -9 iron-plated paint=-,-,slate-cobalt_main-1-teal,white,-,white
 block 9 6 -9 iron-plated paint=white,-,-,-,-,-
@@ -4304,7 +4302,7 @@ block -8..-5 6 -8 combat-plated paint=-,-,-,orange,-,white
 block -4..-1 6 -8 combat-plated paint=-,-,-,-,-,white
 block 0..4 6 -8 iron-plated paint=-,-,-,-,-,white
 block 5 6 -8 iron-plated
-block 6 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-red,-,-,-
+block 6 6 -8 iron-plated paint=-,-,slate,-,-,-
 block 7 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-3f7d2c,-,-,-
 block 8 6 -8 iron-plated paint=-,-,slate-cobalt_main-1-teal,-,-,-
 block 9 6 -8 iron-plated
@@ -4324,8 +4322,7 @@ block -20..-19 6 -7 iron-plated paint=-,-,747a82,-,-,-
 block -18..-13 6 -7 iron-plated paint=-,-,747a82,white,-,-
 block -12..-2 6 -7 combat-plated paint=-,-,747a82,white,-,-
 block -1 6 -7 combat-plated paint=-,-,747a82,-,-,-
-block 0..5 6 -7 iron-plated paint=-,-,747a82,white,-,-
-block 6 6 -7 iron-plated paint=-,-,747a82-line_corner-2-red,white,-,-
+block 0..6 6 -7 iron-plated paint=-,-,747a82,white,-,-
 block 7 6 -7 iron-plated paint=-,-,747a82-cobalt_main-1-3f7d2c,white,-,-
 block 8 6 -7 iron-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
 block 9 6 -7 iron-plated paint=-,-,747a82,white,-,-
@@ -4347,10 +4344,8 @@ block -27..-24 6 -6 combat-plated paint=-,-,7a4a2a,-,-,-
 block -23 6 -6 combat-plated paint=-,-,7a4a2a,white,-,-
 block -22 6 -6 combat-plated paint=-,-,7a4a2a,-,-,-
 block -21 6 -6 combat-plated paint=-,-,slate-arrow-2-teal,-,-,-
-block -20 6 -6 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
-block -19 6 -6 iron-plated paint=-,-,747a82-line_corner-1-teal,-,-,-
-block -18 6 -6 iron-plated paint=-,-,747a82,white,-,-
-block -17 6 -6 iron-plated paint=-,-,747a82-cobalt_main-1-red,white,-,-
+block -20..-19 6 -6 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
+block -18..-17 6 -6 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
 block -16 6 -6 iron-plated paint=-,-,747a82-line_corner-3f7d2c,white,-,-
 block -15..-13 6 -6 iron-plated paint=-,-,747a82-cobalt_main-3f7d2c,white,-,-
 block -12..-2 6 -6 combat-plated paint=-,-,747a82-cobalt_main-3f7d2c,white,-,-
@@ -4379,13 +4374,11 @@ block -18 6 -5 iron-plated paint=-,-,747a82,white,-,-
 block -17 6 -5 iron-plated paint=-,-,747a82-cobalt_main-1-red,white,-,-
 block -16 6 -5 iron-plated paint=-,-,747a82-cobalt_main-1-3f7d2c,white,-,-
 block -15..-13 6 -5 iron-plated paint=-,-,747a82,white,-,-
-block -12..-4 6 -5 combat-plated paint=-,-,747a82,white,-,-
-block -3..-2 6 -5 combat-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
+block -12..-2 6 -5 combat-plated paint=-,-,747a82,white,-,-
 block -1 6 -5 combat-plated paint=-,-,747a82,-,-,-
-block 0..2 6 -5 iron-plated paint=-,-,747a82,white,-,-
-block 3..6 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,-
-block 7 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,-
-block 8 6 -5 iron-plated paint=-,-,747a82-line_t-1-teal,white,-,-
+block 0..6 6 -5 iron-plated paint=-,-,747a82,white,-,-
+block 7 6 -5 iron-plated paint=-,-,747a82,-,-,-
+block 8 6 -5 iron-plated paint=-,-,747a82-cobalt_main-1-teal,white,-,-
 block 9 6 -5 iron-plated paint=-,-,747a82,white,-,-
 block 10 6 -5 iron-plated paint=-,-,747a82,-,-,-
 block 11..12 6 -5 iron-plated paint=-,-,747a82,white,-,-
