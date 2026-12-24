@@ -178,13 +178,9 @@ public partial class WorldManager
                 if (reading.Result is not { } s) continue;
                 Vessel w = SetDown(zone, s, kept, items, drawLater: true);
                 yield return "a structure left here set down";
-                // A base's ground meets its blocks as it did, a 16 m column of it a step. (A hulk lies in ground that was never cut for it.)
+                // A base's ground meets its blocks and is out of its rooms as it was, a 16 m column of it a step. (A hulk lies in ground that was never cut for it.)
                 if (kept.Base && !kept.Grounded)
-                    foreach (var column in w.GroundParts())
-                    {
-                        zone.Edits?.ClearForStructure(column);
-                        yield return "the ground under a structure left here";
-                    }
+                    foreach (int _ in w.ClearGroundInSteps()) yield return "the ground under a structure left here";
             }
             // A container comes back with its claim and ID; its label (an object reference) is lost until T3.1b names things by ID.
             else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, At(zone, kept), claim, null, kept.Id);
@@ -230,7 +226,7 @@ public partial class WorldManager
     {
         if (Read(zone, record, kept) is not { } s) return null;
         Vessel w = SetDown(zone, s, kept, items, drawLater: false);
-        if (kept.Base && !kept.Grounded) w.ClearGround();
+        if (kept.Base && !kept.Grounded) w.ClearGround(rooms: true);
         return w;
     }
 

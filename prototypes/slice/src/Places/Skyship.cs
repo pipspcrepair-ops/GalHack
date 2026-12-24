@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -31,8 +33,19 @@ public sealed class Skyship
     public PoiSite At { get; private set; }
     public PoiSite Bound { get; private set; }
 
-    /// <summary>Where it means to put down (frame metres, on the ground), or to circle round.</summary>
-    public N.Vector3 Spot { get; private set; }
+    /// <summary>Where it means to put down (frame metres, where its origin comes to rest), or to circle round.</summary>
+    public N.Vector3 Spot => _down.At;
+
+    /// <summary>The same with the heading it will stand on, and the most its search found left under one of its feet there.</summary>
+    public SkyTraffic.LandingSpot Down => _down;
+    SkyTraffic.LandingSpot _down;
+
+    /// <summary>Plants its landings have felled (tests).</summary>
+    public int Felled { get; private set; }
+
+    /// <summary>What still grows in its way down, the next it meets last (<see cref="SkyTraffic.InTheWay"/>); null where nothing does.</summary>
+    List<(long Plant, N.Vector3 Root, float Meets)> _way;
+    Task<List<(long Plant, N.Vector3 Root, float Top)>> _asked;
 
     /// <summary>Tests: places it has left, landings made, the least height over the ground in cruise, hits taken from collisions (not shots) in flight.</summary>
     public int Departures { get; private set; }
@@ -50,17 +63,28 @@ public sealed class Skyship
     readonly SkyTraffic _traffic;
     readonly Rng _rng;
     float _wait, _altitude, _altitudeIn, _circled = -1f, _fleeFor;
-    int _struck, _bumps, _leg, _retries;
+    /// <summary>Lifting out of a place, the height over its roofs it goes straight up to.</summary>
+    float _over = float.NegativeInfinity;
+    int _struck, _bumps, _leg, _retries, _waited;
+    bool _leaving;
+
+    /// <summary>The spots by the place it is bound for that it was turned away from.</summary>
+    readonly List<N.Vector3> _refused = new();
+
+    /// <summary>Tests: ticks it has held over somebody under it, the longest over one spot, and spots it gave up.</summary>
+    public int Waited { get; private set; }
+    public int LongestWait { get; private set; }
+    public int TurnedAway { get; private set; }
     float _heading;
 
     /// <summary>A ship in the air on its way to put down by a place, on a spot found for it there.</summary>
-    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite to, N.Vector3 spot, ulong seed)
+    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite to, SkyTraffic.LandingSpot down, ulong seed)
     {
         _traffic = traffic;
         Vessel = vessel;
         Role = role;
         Bound = to;
-        Spot = spot;
+        Aim(down);
         _rng = new Rng(seed);
         _heading = MathX.Heading(vessel.Body.Rotation);
         vessel.Body.Velocity = MathX.Forward(vessel.Body.Rotation) * Cruise;
@@ -82,7 +106,11 @@ public sealed class Skyship
     public void Stay(float seconds) => _wait = MathF.Max(_wait, seconds);
 
     /// <summary>Its ship went round the map: so does where it is bound.</summary>
-    public void Shift(Vector3 by) => Spot += by.ToNumerics();
+    public void Shift(Vector3 by)
+    {
+        _down = _down with { At = _down.At + by.ToNumerics() };
+        for (int i = 0; i < _refused.Count; i++) _refused[i] += by.ToNumerics();
+    }
 
     public void Tick(float dt)
     {
@@ -154,7 +182,7 @@ public sealed class Skyship
             if (next == null) { _wait = 10f; return; }
             if (!lands)
             {
-                Begin(next, _traffic.CentreOf(next, Vessel.Body.Position), lands: false);
+                Begin(next, null);
                 return;
             }
             _search = _traffic.FindSpot(next, Vessel);
@@ -163,19 +191,38 @@ public sealed class Skyship
         SkyTraffic.SpotSearch q = _search;
         _search = null;
         if (q.Spot == null) { _wait = 10f; return; }
-        Begin(q.Site, q.Spot.Value, lands: true);
+        Begin(q.Site, q.Spot);
     }
 
-    void Begin(PoiSite to, N.Vector3 spot, bool lands)
+    /// <summary>Tests: off at once to put down on a given spot by a place.</summary>
+    public void Bring(PoiSite to, SkyTraffic.LandingSpot down)
+    {
+        _search = null;
+        Begin(to, down);
+    }
+
+    /// <summary>Off to a place: to put down on a spot found there, or with none, for a look round it.</summary>
+    void Begin(PoiSite to, SkyTraffic.LandingSpot? down)
     {
         Bound = to;
-        Spot = spot;
+        Aim(down ?? new(_traffic.CentreOf(to, Vessel.Body.Position), 0f));
         _leg++;
+        (_retries, _leaving) = (0, false);
+        _refused.Clear();
         Departures++;
         if (Phase is SkyPhase.Landed) Phase = SkyPhase.Rising;
         else Phase = SkyPhase.Cruising;
         _altitudeIn = 0f;
-        _circled = lands ? -1f : 0f;
+        _circled = down != null ? -1f : 0f;
+    }
+
+    void Aim(in SkyTraffic.LandingSpot down)
+    {
+        // (Its search takes a while: the frame may have gone round the map meanwhile.)
+        _down = down with { At = _traffic.Zone.Planet.NearestCopy(down.At.ToGodot(), Vessel.Body.Position.ToGodot()).ToNumerics() };
+        _way = null;
+        _waited = 0;
+        _asked = down.Wooded ? _traffic.InTheWayLater(Vessel, _down) : null;
     }
 
     /// <summary>Across to the next place at a height over whatever lies ahead, slowing as it nears it.</summary>
@@ -214,7 +261,8 @@ public sealed class Skyship
         float d = to.Length();
         N.Vector3 dir = d > 1e-3f ? to / d : N.Vector3.Zero;
         float speed = Math.Clamp(d * 0.12f, 0f, Cruise);
-        if (d > 3f) _heading = SkyPilot.HeadingOf(dir);
+        // Near it, it turns to the heading it will stand on: its feet were measured on the ground that way round.
+        _heading = d > TurnsAt ? SkyPilot.HeadingOf(dir) : _down.Heading;
         // Down to a hover over the spot, held over the ground still between.
         if ((_altitudeIn -= dt) <= 0f)
         {
@@ -223,44 +271,102 @@ public sealed class Skyship
         }
         Steer(dir * speed + N.Vector3.UnitY * Vertical(_altitude, p.Y), _heading);
         float flat = MathX.Flat(Vessel.Body.Velocity).Length();
+        if (_leaving)
+        {
+            Depart();
+            return;
+        }
         if (_search != null)
         {
-            // Holding over it while another spot is found.
+            // Holding over it while another spot is found; with no other by the place, it goes on to the next.
             if (!_traffic.Advance(_search)) return;
-            if (_search.Spot is N.Vector3 again) Spot = again;
+            if (_search.Spot is { } again) Aim(again);
+            else GiveUp();
             _search = null;
             return;
         }
-        if (d < 6f && flat < 2.5f)
+        if (d < 6f && flat < 2.5f && MathF.Abs(MathX.WrapAngle(MathX.Heading(Vessel.Body.Rotation) - _down.Heading)) < Turned)
         {
-            // The spot is checked again now it can be seen: a tree or a hull there, and another is found.
-            if (!_traffic.Clear(Spot, Vessel) && _retries++ < 3)
+            // The spot is checked again now it can be seen: a hull there, and another is found; somebody under it, and it holds till they are out of its way.
+            if (!_traffic.Clear(_down, Vessel))
             {
-                _search = _traffic.FindSpot(Bound, Vessel);
+                Refused();
                 return;
             }
-            _retries = 0;
+            if (Waits()) return;
             Phase = SkyPhase.Descending;
+            _way = _asked == null ? null : _traffic.InTheWay(Vessel, _asked);
         }
     }
 
     /// <summary>
-    /// Down onto its spot, over the ground's height there that its search found the spot flat by (<see cref="Spot"/>): no column of the
+    /// Whether it holds where it is for somebody under it, who has <see cref="WaitsFor"/> ticks over each spot to get out of its way (the owner, 24 Dec: they should make
+    /// way): after that it looks for another, so it comes down on nobody and hangs over nobody for good.
+    /// </summary>
+    bool Waits()
+    {
+        if (!_traffic.SomeoneUnder(_down, Vessel)) return false;
+        Waited++;
+        LongestWait = Math.Max(LongestWait, ++_waited);
+        if (_waited >= WaitsFor) Refused();
+        return true;
+    }
+
+    /// <summary>Ticks it holds over somebody before it goes elsewhere: 15 s, a walk out from under the widest of them and time to see it.</summary>
+    public const int WaitsFor = 900;
+
+    /// <summary>Its spot is taken after all: it holds over it while another by the place is found, <see cref="Tries"/> times, and then goes on to the next place.</summary>
+    void Refused()
+    {
+        TurnedAway++;
+        Phase = SkyPhase.Approaching;
+        _altitudeIn = 0f;
+        _refused.Add(Spot);
+        if (_retries++ < Tries) _search = _traffic.FindSpot(Bound, Vessel, _refused);
+        else GiveUp();
+    }
+
+    void GiveUp()
+    {
+        Arrive(landed: false);
+        _leaving = true;
+    }
+
+    /// <summary>Other spots it looks for by a place where the one it came to was taken.</summary>
+    const int Tries = 3;
+
+    /// <summary>Where its pilot slows below 2 m/s on the way down, m over where it comes to rest: a hull slower than that shoves nobody aside, so from here down it looks under itself again.</summary>
+    const float LooksAgain = 2f / SkyPilot.Eases;
+
+    /// <summary>How near over its spot it is past turning back, m.</summary>
+    const float Committed = 1.5f;
+
+    /// <summary>How near its spot it turns to its landing's heading, m, and how near that heading it must be to come down, radians.</summary>
+    const float TurnsAt = 12f, Turned = 0.04f;
+
+    /// <summary>
+    /// Down onto its spot, by the height its search found it to stand at there (<see cref="Spot"/>): no column of the
     /// ground is walked on a tick (that walk, every tick of a descent, was its main-thread spikes).
     /// </summary>
     void Descend()
     {
         Vessel v = Vessel;
-        float height = v.Body.Position.Y - FeetBelow(v) - Spot.Y;
+        float height = v.Body.Position.Y - Spot.Y;
+        if (height is < LooksAgain and > Committed && Waits())
+        {
+            Steer(MathX.LimitLength(MathX.Flat(Spot - v.Body.Position) * 0.6f, 2f) + N.Vector3.UnitY * Math.Clamp((LooksAgain - height) * SkyPilot.Eases, 0f, 1f), _heading);
+            return;
+        }
+        Fell(height);
         if (v.Controller is { Frozen: true })
         {
             Arrive(landed: true);
             return;
         }
-        if (!_traffic.Collides(v.Body.Position) && height < 0.4f)
+        if (height < 0.4f && !(_down.Deck is { } deck ? v.Controller.GroundDistance < v.Body.Position.Y - deck + 0.5f : _traffic.Collides(v.Body.Position)))
         {
-            // No collision under it yet (out of the sleeper's reach): set down on the ground's height, as a hull out there is.
-            v.Controller.PlaceLanded(v.Body, new N.Vector3(v.Body.Position.X, Spot.Y + FeetBelow(v) + 0.02f, v.Body.Position.Z), _heading);
+            // No collision under it yet (out of the sleeper's reach), its ground's or its bridge's: set down as it stands there.
+            v.Controller.PlaceLanded(v.Body, Spot, _heading);
             v.Binding.Teleport();
             Arrive(landed: true);
             return;
@@ -268,25 +374,35 @@ public sealed class Skyship
         v.Flight.Input = SkyPilot.Land(v, new N.Vector2(Spot.X, Spot.Z), height, _heading);
     }
 
+    /// <summary>
+    /// Fells the trees it is about to come down on (the owner, 24 Dec: only where no spot is clear), as PLACE does those under a craft it sets down, each only as
+    /// it gets to it: turned away or shot down over them, it has felled none.
+    /// </summary>
+    void Fell(float height)
+    {
+        if (_way == null) return;
+        int left = _way.Count;
+        while (left > 0 && _way[left - 1].Meets > height - FellsAhead) left--;
+        if (left == _way.Count) return;
+        Felled += _way.Count - left;
+        _traffic.Zone.Uproot(_way.Skip(left).Select(t => (t.Plant, _traffic.Zone.Planet.NearestCopy(t.Root.ToGodot(), Spot.ToGodot()).ToNumerics())));
+        _way.RemoveRange(left, _way.Count - left);
+    }
+
+    /// <summary>How far over a tree's top it fells it, m.</summary>
+    const float FellsAhead = 1f;
+
     void Arrive(bool landed)
     {
         At = Bound;
         if (!landed) return;
         Landings++;
+        _over = _down.InPlace ? _traffic.HighestAhead(Spot, N.Vector3.UnitX, 0f) : float.NegativeInfinity;
         Visited.Add(At);
         Phase = SkyPhase.Landed;
         _wait = Wait();
         Vessel.Flight.Input = PilotInput.LetGo;
         _traffic.Landed(this);
-    }
-
-    /// <summary>How far its lowest point (its pads' feet, or its keel) is below its origin, m.</summary>
-    public static float FeetBelow(Vessel v)
-    {
-        float feet = v.Body.Shape.FeetBelowOrigin;
-        if (v.Spec != null)
-            foreach (GearSpec g in v.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-        return feet;
     }
 
     // ---- Running ------------------------------------------------------------------------------------------
@@ -295,6 +411,7 @@ public sealed class Skyship
     {
         Phase = SkyPhase.Fleeing;
         _search = null;
+        _leaving = false;
         Fled++;
         _fleeFor = 25f;
     }
@@ -317,7 +434,7 @@ public sealed class Skyship
         if (!_traffic.Advance(_search)) return;
         SkyTraffic.SpotSearch q = _search;
         _search = null;
-        Begin(q.Site, q.Spot ?? _traffic.CentreOf(q.Site, p), lands: q.Spot != null);
+        Begin(q.Site, q.Spot);
     }
 
     // ---- Flying ------------------------------------------------------------------------------------------------
@@ -332,7 +449,7 @@ public sealed class Skyship
             _altitude = MathF.Min(_traffic.HighestAhead(p, dir, ahead) + clearance, SkyTraffic.Ceiling);
         }
         float short_ = _altitude - p.Y;
-        float hold = Math.Clamp(1f - (short_ - 25f) / 80f, 0.2f, 1f);
+        float hold = p.Y < _over ? 0f : Math.Clamp(1f - (short_ - 25f) / 80f, 0.2f, 1f);
         _heading = SkyPilot.HeadingOf(dir);
         Steer(dir * speed * hold + N.Vector3.UnitY * Vertical(_altitude, p.Y), _heading, boost);
     }

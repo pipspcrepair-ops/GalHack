@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -41,11 +42,10 @@ public sealed class WholePlacement
 /// <summary>
 /// Creative's PLACE on the BLUEPRINTS tab: a whole structure at once, in front of you, on clear
 /// ground. Its heading snaps to the quarter turn nearest the way you face and its spot to its own
-/// grid; the spot is the nearest ahead whose ground is level enough under its whole footprint, dry,
-/// and clear of terrain, places and other structures; the plants it stands on are felled. A vessel stands on its lowest point (its
-/// legs' feet) at the highest ground under it, so nothing of it is in the ground; a base meets the
-/// ground (it may sink a little into the high side, and the ground there is cleared flush, as a
-/// base's blocks always clear it).
+/// grid; the spot is the nearest ahead that is dry, clear of places and other structures, and whose ground it can stand on: a craft on
+/// its legs, every foot on its own ground and its hull clear of it (<see cref="Standing"/>), a base where it is level enough. With no such
+/// ground ahead, the best of the rest: where the least is left under a foot, or the ground falls the least under a base. Pressed on a bridge, a craft
+/// goes on its deck where it fits there. The plants it stands on are felled. A base meets the ground: its blocks clear what they overlap, as a base's always do, and nothing is added under it.
 ///
 /// It keeps to the frame's budget: the search runs a few milliseconds a tick, the plants are felled in
 /// the next, the body is built in one, its look is drawn over the next frames, and a base's ground is
@@ -132,15 +132,19 @@ public sealed partial class BuildTool
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);
         if (!v.IsBase) yield break;
-        // A base meets the ground flush: the blocks at and under it clear it, a 16 m column of ground a tick.
-        foreach (var column in v.GroundParts())
+        // A base meets the ground flush and its rooms are empty of it: the blocks and rooms at and under it clear it, a 16 m column of ground a tick.
+        using IEnumerator<int> steps = v.ClearGroundInSteps().GetEnumerator();
+        for (bool more = true; more;)
         {
             yield return true;
             clock.Restart();
-            Zone.Edits?.ClearForStructure(column);
+            more = steps.MoveNext();
             job.GroundMs += clock.Elapsed.TotalMilliseconds;
         }
     }
+
+    /// <summary>The height a base's foot is set down at, from the lowest and the highest ground under it: null, half a cell under the highest (T4.5: how high it sits is the owner's to say, from pictures).</summary>
+    internal Func<float, float, float> BaseFoot;
 
     /// <summary>Head room kept clear over a structure set down whole, m: a crown hanging lower would stop a vessel lifting off.</summary>
     const float HeadRoom = 4f;
@@ -166,14 +170,14 @@ public sealed partial class BuildTool
             if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
         }
         // By the scatter, not the colliders: a tree is solid only near a body, and a long plan's far end is past that.
-        var over = Zone.Scatter.In(frame, lo, hi + Vector3.Up * HeadRoom);
-        Zone.Uproot(over);
+        var over = Zone.InTheWay(plan, frame, HeadRoom);
+        Zone.Uproot(over.Select(t => (t.Plant, t.Root)));
         return n + over.Count;
     }
 
     /// <summary>
-    /// The nearest spot ahead where a whole blueprint can stand, or false and why not ("NO LEVEL
-    /// GROUND AHEAD", "WATER AHEAD", "SOMETHING IN THE WAY"). All at once: the tab's PLACE spreads it over ticks.
+    /// The nearest spot ahead where a whole blueprint can stand, with none the best of the others, or false and why there is none at all ("WATER
+    /// AHEAD", "SOMETHING IN THE WAY", "NO GROUND AHEAD"). All at once: the tab's PLACE spreads it over ticks.
     /// </summary>
     public bool FindSite(Structure plan, out Transform3D frame, out string why)
     {
@@ -209,12 +213,20 @@ public sealed partial class BuildTool
         Vector3 ahead = lookBasis * Vector3.Forward, side = lookBasis * Vector3.Right;
         float sx = hi.X - lo.X, sz = hi.Z - lo.Z;
         float radius = 0.5f * MathF.Sqrt(sx * sx + sz * sz);
-        // Level enough: a share of its size, within limits. A vessel stands on its legs, one end higher off
-        // the ground than the other on a slope; a base sinks into its high side, as far as half a block.
-        float tolerance = isBase ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : Math.Clamp(0.2f * radius, 0.75f, 6f);
+        // The unevenness it may have under it, a share of its size within limits: ground a base still counts as level, and how high over the lowest
+        // ground what lies under it isn't in its way.
+        float uneven = isBase ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : Math.Clamp(0.2f * radius, 0.75f, 6f);
         float step = MathF.Max(cell, MathF.Max(sx, sz) / 8f);
         Vector3 from = _survivor.WorldFeet;
-        int water = 0, steep = 0, blocked = 0;
+        int water = 0, blocked = 0;
+        // On a bridge, its deck is the ground ahead for a craft (a base clears the ground it stands on, and a deck is not ground), down its middle, as it is
+        // seldom much wider than a craft: by a quarter turn, or where none of those stands there, turned the way the bridge runs. What lies under the bridge comes last.
+        bool onBridge = !isBase && Underfoot.OnBridge(Zone, from);
+        Transform3D? beneath = null;
+        Underfoot ground = Ground();
+        // The best so far where nothing fits, and how far it is from fitting: the most left under a foot, or under a base past what counts as level.
+        Transform3D? best = null;
+        float? least = null;
         var clock = Stopwatch.StartNew();
         for (float d = radius + 3f; d <= radius + SiteReach; d += MathF.Max(2f, cell))
             foreach (float s in new[] { 0f, -0.7f, 0.7f, -1.4f, 1.4f })
@@ -229,23 +241,65 @@ public sealed partial class BuildTool
                 Vector3 origin = at - basis * new Vector3(centre.X, 0f, centre.Z);
                 origin.X = MathF.Round(origin.X / cell) * cell;
                 origin.Z = MathF.Round(origin.Z / cell) * cell;
-                if (!Ground(origin, basis, lo, hi, step, tolerance, !isBase, out float top, out float low, out bool wet))
+                float wide = Math.Max(stands?.Reach ?? 0f, radius);
+                if (onBridge && s == 0f && Underfoot.Middle(Zone, from, at, radius) is var (middle, along))
+                    foreach (Basis turn in new[] { 0, 1, -1, 2 }.Select(q => basis.Rotated(Vector3.Up, q * quarter)).Append(new(Vector3.Up, SkyPilot.HeadingOf((along.Dot(ahead) < 0f ? -along : along).ToNumerics()))))
+                    {
+                        Vector3 on = middle - turn * new Vector3(centre.X, 0f, centre.Z);
+                        Underfoot deck = Underfoot.Here(Zone, from, on.X, on.Z, wide, stands.Pad);
+                        if (stands.On(deck, turn, on.X, on.Z) is not (var over, 0f)) continue;
+                        // (Its hull is clear of the rails where it stands: what is asked is what else is there.)
+                        var there = new Transform3D(turn, on with { Y = over });
+                        if (stands.Clears(deck, turn, there.Origin) && !Blocked(there, lo, hi, deck.Foot(middle.X, middle.Z) + PlanetSurface.Infra.InfraLayer.RailTop + 0.15f - over))
+                        {
+                            result(there, null);
+                            yield break;
+                        }
+                        blocked++;
+                    }
+                bool under = onBridge && Underfoot.Here(Zone, from, origin.X, origin.Z, wide, stands.Pad).ByDeck;
+                if (under && beneath != null) continue;
+                if (!Dry(origin, basis, lo, hi, step, out float top, out float low))
                 {
-                    if (wet) water++;
-                    else steep++;
+                    water++;
                     continue;
                 }
-                origin.Y = isBase ? MathF.Max(low, top - cell * 0.5f) + feet : stands.Height(Zone.Grounds, basis, origin.X, origin.Z);
+                if (float.IsInfinity(low)) continue; // no ground there (space)
+                float off;
+                if (isBase)
+                {
+                    off = MathF.Max(0f, top - low - uneven);
+                    if (off >= least) continue;
+                    origin.Y = (BaseFoot?.Invoke(low, top) ?? MathF.Max(low, top - cell * 0.5f)) + feet;
+                }
+                else if (stands.On(ground, basis, origin.X, origin.Z, under: under ? null : least) is var (y, gap)) (origin.Y, off) = (y, gap);
+                else continue;
                 var candidate = new Transform3D(basis, origin);
-                if (Blocked(candidate, lo, hi, top + 0.15f - origin.Y))
+                // (Under a bridge, all of it under the deck.)
+                if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, MathF.Min(top, low + uneven) + 0.15f - origin.Y))
                 {
                     blocked++;
                     continue;
                 }
-                result(candidate, null);
+                if (under)
+                {
+                    beneath ??= candidate;
+                    continue;
+                }
+                (best, least) = (candidate, off);
+                if (off > 0f) continue;
+                result(best, null);
                 yield break;
             }
-        result(null, blocked >= Math.Max(water, steep) ? "SOMETHING IN THE WAY" : water > steep ? "WATER AHEAD" : "NO LEVEL GROUND AHEAD");
+        best ??= beneath;
+        result(best, best != null ? null : blocked + water == 0 ? "NO GROUND AHEAD" : blocked >= water ? "SOMETHING IN THE WAY" : "WATER AHEAD");
+    }
+
+    /// <summary>The ground as it is, whatever crosses over it.</summary>
+    Underfoot Ground()
+    {
+        Func<float, float, float> top = (x, z) => Zone.Grounds.Top(x, z);
+        return new(top, top, top, Zone.Grounds.Solid, false);
     }
 
     /// <summary>How far the structure's lowest point (its hull, or its legs' feet when it lands on them) is below its origin, m.</summary>
@@ -258,38 +312,27 @@ public sealed partial class BuildTool
         return feet;
     }
 
-    /// <summary>
-    /// The ground under a footprint: its highest and lowest, and false if it is too uneven or under water. A vessel
-    /// (<paramref name="feet"/>) stands on the highest of the ground's collision, which its feet meet, not the natural
-    /// height between its faces; a base meets the natural ground, which its blocks clear.
-    /// </summary>
-    bool Ground(Vector3 origin, Basis basis, Vector3 lo, Vector3 hi, float step, float tolerance, bool feet, out float top, out float low, out bool wet)
+    /// <summary>The natural ground under a footprint, its highest and lowest; false where any of it is under water.</summary>
+    bool Dry(Vector3 origin, Basis basis, Vector3 lo, Vector3 hi, float step, out float top, out float low)
     {
         top = float.MinValue;
         low = float.MaxValue;
-        wet = false;
-        float stand = float.MinValue;
         int nx = Math.Max(1, (int)MathF.Ceiling((hi.X - lo.X) / step)), nz = Math.Max(1, (int)MathF.Ceiling((hi.Z - lo.Z) / step));
         for (int i = 0; i <= nx; i++)
             for (int j = 0; j <= nz; j++)
             {
                 Vector3 p = origin + basis * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
-                if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _))
-                {
-                    wet = true;
-                    return false;
-                }
+                if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _)) return false;
                 float h = Zone.Grounds.Natural(p.X, p.Z);
-                top = MathF.Max(top, h);
-                low = MathF.Min(low, h);
-                if (top - low > tolerance) return false;
-                if (feet) stand = MathF.Max(stand, Zone.Grounds.Top(p.X, p.Z));
+                (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
             }
-        if (feet) top = stand;
         return true;
     }
 
-    /// <summary>Is anything solid (the ground's own collision, a place, a structure, a device) inside the box the structure will fill, above its footing?</summary>
+    /// <summary>
+    /// Is anything solid (a place, a structure, a device) inside the box the structure will fill, above its footing? Never the ground: a craft
+    /// stands clear of it, and a base's blocks clear it.
+    /// </summary>
     bool Blocked(Transform3D frame, Vector3 lo, Vector3 hi, float floor)
     {
         float bottom = MathF.Max(lo.Y, floor);
@@ -297,8 +340,8 @@ public sealed partial class BuildTool
         var size = new Vector3(hi.X - lo.X, hi.Y - bottom, hi.Z - lo.Z);
         var mid = new Vector3((lo.X + hi.X) * 0.5f, (bottom + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
         // Plants don't count (their colliders are the physics server's own, with no node): they are felled once it stands.
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 32))
-            if (hit["collider"].AsGodotObject() != null) return true;
+        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 256))
+            if (hit["collider"].AsGodotObject() is Node there && there.GetParent() != Zone.Streamer) return true;
         // You are not built into it.
         Vector3 you = frame.AffineInverse() * _survivor.WorldFeet;
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;

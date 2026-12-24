@@ -17,6 +17,9 @@ public static class SkyPilot
     /// <summary>How hard the stick chases an attitude error, 1/s: near, the turn rate asked is this times the error; further off, what the craft's gyros can still stop in time (<see cref="HandlingStats.Toward"/>).</summary>
     const float AttitudeGain = 1.6f;
 
+    /// <summary>Coming down, the rate it eases to, m/s for each metre still under it.</summary>
+    public const float Eases = 0.35f;
+
     /// <summary>The heading (0 faces -Z, positive turns left) a flat direction points.</summary>
     public static float HeadingOf(N.Vector3 dir) => MathF.Atan2(-dir.X, -dir.Z);
 
@@ -58,7 +61,7 @@ public static class SkyPilot
         N.Vector3 p = v.Body.Position;
         var across = new N.Vector3(spot.X - p.X, 0f, spot.Y - p.Z);
         N.Vector3 horizontal = MathX.LimitLength(across * 0.6f, 6f);
-        float down = across.Length() > 2.5f ? 0f : -Math.Clamp(height * 0.35f, 0.7f, rate);
+        float down = across.Length() > 2.5f ? 0f : -Math.Clamp(height * Eases, 0.7f, rate);
         return Velocity(v, horizontal + N.Vector3.UnitY * down, heading);
     }
 }

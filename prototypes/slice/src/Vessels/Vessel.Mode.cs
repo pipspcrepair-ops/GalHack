@@ -8,6 +8,7 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using ShipHandling.Handling;
+using Slice.Surface;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
 
@@ -134,7 +135,7 @@ public sealed partial class Vessel
         if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.Position, from) > LetGoAfter * LetGoAfter)
         {
             _liftedFrom = null;
-            Zone.Edits?.ReleaseStructures(Body.Id);
+            LetGoOfGround();
         }
         if (!Unanchored || Controller == null) return;
         bool afloat = Zone.Physics.GravityAt(Body).LengthSquared() < 1e-6f;
@@ -196,12 +197,91 @@ public sealed partial class Vessel
         Fx.Setup(this);
     }
 
-    /// <summary>Every block anchored at or under the ground meets it flush (terrain-digging's rule 4).</summary>
-    public void ClearGround()
+    /// <summary>Every block anchored at or under the ground meets it flush (terrain-digging's rule 4). With its <paramref name="rooms"/>, they are emptied of it too (<see cref="ClearGroundInSteps"/>).</summary>
+    public void ClearGround(bool rooms = false)
     {
         if (Zone.Edits == null) return;
-        var parts = GroundParts().SelectMany(g => g).ToList();
+        var parts = GroundParts(rooms ? ToEmpty(Rooms) : null).SelectMany(g => g).ToList();
         if (parts.Count > 0) Zone.Edits.ClearForStructure(parts); // one edit for them all
+        if (rooms) LetGoAt(_openings);
+    }
+
+    /// <summary>
+    /// A base set down whole, or put back where it was: its blocks clear the ground they stand in and its rooms are emptied of it, by the one call (T4.5). Only what is inside a room
+    /// goes, never past its walls, and the ground over a buried roof stays. A step at a time: its rooms and what it stands in found, a 16 m column of it cleared a step, its openings.
+    /// </summary>
+    public IEnumerable<int> ClearGroundInSteps()
+    {
+        if (Zone.Edits == null) yield break;
+        // Its rooms as its air has them, if it has asked for them already; all there is behind a hole in one on the worker too, as that costs many times what finding the rooms does.
+        RoomReport known = _roomsJob == null && Structure.Openings == _roomsVersion ? _rooms : null;
+        CellMap cells = known == null ? new CellMap(Structure) : null;
+        var (min, max) = Structure.Bounds();
+        int box = (max.X - min.X + 3) * (max.Y - min.Y + 3) * (max.Z - min.Z + 3);
+        TickJob<List<Int3>> found = Zone.Later(_ => ToEmpty(known ?? GalHack.Structures.Rooms.Detect(cells)), EmptyLead + box / EmptyCells, "a base's rooms to empty");
+        while (Zone.Arrived ? !found.Taken(Zone.Tick) : !found.Task.IsCompleted) yield return 0; // (a world still being made has no ticks yet)
+        if (!Zone.Vessels.Contains(this)) yield break; // (taken down meanwhile)
+        var columns = GroundParts(found.Task.Result);
+        yield return 0;
+        foreach (var column in columns)
+        {
+            Zone.Edits.ClearForStructure(column);
+            yield return 0;
+        }
+        LetGoAt(_openings);
+    }
+
+    /// <summary>
+    /// How long after a base is set down its rooms are emptied, ticks, and the cells of the box round it that take a tick more: by its size alone, so the same on every machine, and long
+    /// enough for the worker to have found them whole, holes and all.
+    /// </summary>
+    const int EmptyLead = 5, EmptyCells = 2000;
+
+    /// <summary>Every cell of a base's rooms (building's flood fill, the one its air uses), what is in line with a hole in one too, but none of a corner under a porch, more of whose faces are open than shut.</summary>
+    static List<Int3> ToEmpty(RoomReport rooms) => rooms.Rooms.Select(r => r.Whole()).Where(w => w.Open <= w.Shut).SelectMany(w => w.Cells).Distinct().ToList();
+
+    /// <summary>
+    /// The cells of its rooms the ground is held out of, as its blocks hold it off their faces. Dug and let go of, the ground a floor's own blocks cleared would be drawn as it
+    /// lay, up to 0.6 m over the floor: a cell is dug by its middle.
+    /// </summary>
+    readonly HashSet<Int3> _emptied = new();
+
+    /// <summary>Those of them with nothing of the base on one side or more: in a doorway with no door, a window's hole, a gap in a wall.</summary>
+    readonly List<Int3> _openings = new();
+
+    /// <summary>
+    /// Where a room is open straight onto earth, the ground is let go of at that opening, as where a block is taken off, and is the side of a hole, standing in the wall's own thickness:
+    /// held, the earth would end at the room's edge with nothing drawn or solid, a way in under the ground.
+    /// </summary>
+    void LetGoAt(IEnumerable<Int3> openings)
+    {
+        var by = openings.SelectMany(c => from x in Enumerable.Range(-1, 3) from y in Enumerable.Range(-1, 3) from z in Enumerable.Range(-1, 3) select c + new Int3(x, y, z)).Where(c => _emptied.Contains(c) && !Structure.Has(c)).Distinct().ToList();
+        var go = new HashSet<Int3>();
+        var store = Zone.Planet.Terrain.Store;
+        foreach (Int3 c in by)
+            foreach (TerrainDigging.Terrain.Int3 dug in Zone.Edits.Held(GroundKey(c)))
+                foreach (Int3 d in Dirs.All.Select(d => d.Vec()))
+                {
+                    TerrainDigging.Terrain.Int3 beside = new(dug.X + d.X, dug.Y + d.Y, dug.Z + d.Z);
+                    if (!store.IsSolid(Zone.Planet.Terrain.Canonical(beside))) continue;
+                    N.Vector3 face = (dug.Center + beside.Center) * 0.5f, half = new(0.45f);
+                    if (Structure.Has(StructureBridge.CellAt(Structure, Body.ToLocal(face)))) continue; // (a wall stands between)
+                    go.Add(c);
+                    go.UnionWith(by.Where(o => VolumeOf(o).BoundsOverlap(face - half, face + half)));
+                }
+        foreach (Int3 c in go)
+        {
+            _emptied.Remove(c);
+            Zone.Edits.ReleaseStructure(GroundKey(c));
+        }
+    }
+
+    /// <summary>All the ground it held off its faces and out of its rooms let go of: it has lifted away, or is gone.</summary>
+    public void LetGoOfGround()
+    {
+        _emptied.Clear();
+        _openings.Clear();
+        Zone.Edits?.ReleaseStructures(Body.Id);
     }
 
     /// <summary>The same for some of its cells (those put on a hulk where it lies: the rest of it lies in the ground as it fell).</summary>
@@ -219,14 +299,30 @@ public sealed partial class Vessel
         return at.Y - Structure.Grid.CellSize <= Zone.Grounds.Natural(at.X, at.Z);
     }
 
-    /// <summary>The blocks at and under the ground, grouped by the 16 m column of ground they stand in (so clearing can go a column a tick).</summary>
-    public List<List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>> GroundParts()
+    /// <summary>
+    /// How far inside its outer faces a base set down whole stops clearing, m: less than anybody sees. Half of it is a whole number of the steps a float has at a world's far side, so a face two
+    /// cells share stays on the very same spot for both, and every ground cell between them is one's or the other's.
+    /// </summary>
+    const float Hair = 1f / 64f;
+
+    /// <summary>
+    /// The blocks at and under the ground, grouped by the 16 m column of ground they stand in (so clearing can go a column a tick), and with them the cells of its
+    /// <paramref name="rooms"/> to be emptied, if any are given.
+    /// </summary>
+    public List<List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>> GroundParts(List<Int3> rooms = null)
     {
         var groups = new SortedDictionary<(int, int), List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>>();
         // (Standing upright, the cells one over another stand on one spot of ground: its height is asked for once.)
         bool upright = N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation).Y > 0.999999f;
         var heights = new Dictionary<(int, int), float>();
-        foreach (var (p, _) in Structure.Cells())
+        var room = (rooms ?? new()).ToHashSet();
+        bool Outside(Int3 p) => !room.Contains(p) && !Structure.Has(p);
+        if (rooms != null)
+        {
+            _emptied.Clear();
+            _openings.Clear();
+        }
+        foreach (var (p, inRoom) in Structure.Cells().Select(c => (c.pos, false)).Concat((rooms ?? new()).Select(c => (c, true))))
         {
             Vector3 at = ToWorld(StructureBridge.CellCenter(Structure, p));
             if (!upright || !heights.TryGetValue((p.X, p.Z), out float height))
@@ -235,9 +331,21 @@ public sealed partial class Vessel
                 if (upright) heights[(p.X, p.Z)] = height;
             }
             if (at.Y - Structure.Grid.CellSize > height) continue;
+            if (inRoom && _emptied.Add(p) && Structure.Has(p)) continue; // (a machine or a ladder in a room clears its own)
             var key = ((int)MathF.Floor(at.X / 16f), (int)MathF.Floor(at.Z / 16f));
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
-            list.Add((GroundKey(p), VolumeOf(p)));
+            // No further out than its walls: a ground cell with its middle on their outer face stays (a hair inside, as whose it is goes by the way the base is turned).
+            N.Vector3 lo = new(Structure.Grid.CellSize * -0.5f), hi = -lo;
+            bool open = false;
+            foreach (Dir d in Dirs.All)
+                if (Outside(p + d.Vec()))
+                {
+                    N.Vector3 inset = new N.Vector3(d.Vec().X, d.Vec().Y, d.Vec().Z) * Hair;
+                    (lo, hi) = (N.Vector3.Max(lo, lo - inset), N.Vector3.Min(hi, hi - inset));
+                    open = true;
+                }
+            if (open && inRoom) _openings.Add(p);
+            list.Add((GroundKey(p), new(Body.ToParent(StructureBridge.CellCenter(Structure, p) + (lo + hi) * 0.5f), Body.Rotation, hi - lo)));
         }
         return groups.Values.ToList();
     }
@@ -248,10 +356,12 @@ public sealed partial class Vessel
     /// </summary>
     public void ClearGround(Int3 cell) => Zone.Edits?.ClearForStructure(GroundKey(cell), VolumeOf(cell));
 
-    /// <summary>A base's block gone from a cell: the ground it held off its faces lets go of it (nothing for a structure not a base).</summary>
+    /// <summary>A base's block gone from a cell: the ground it held off its faces lets go of it (nothing for a structure not a base, nor for one that stood in a room emptied of ground).</summary>
     public void ReleaseGround(Int3 cell)
     {
-        if (IsBase) Zone.Edits?.ReleaseStructure(GroundKey(cell));
+        if (!IsBase || Zone.Edits == null || _emptied.Contains(cell)) return;
+        Zone.Edits.ReleaseStructure(GroundKey(cell));
+        if (_emptied.Count > 0) LetGoAt(new[] { cell }); // (a hole in a room's wall)
     }
 
     TerrainDigging.Terrain.StructureVolume VolumeOf(Int3 cell) =>

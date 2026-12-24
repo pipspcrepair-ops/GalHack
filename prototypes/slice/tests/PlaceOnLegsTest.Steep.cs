@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PhysicsSandbox.Bridges;
+using Slice.Surface;
+using Slice.Vessels;
+using N3 = System.Numerics.Vector3;
+using static GalHack.Testing.Checks;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+public partial class PlaceOnLegsTest
+{
+    /// <summary>
+    /// PLACE pressed where no ground ahead is as level as it once asked for (T4.5): a craft goes down on the best there is, its hull out of the ground, and stays
+    /// put once woken; a base goes down on the slope as it is, with nothing added under it (--part=steep runs only this).
+    /// </summary>
+    IEnumerable<int> OnSteepGround(params Structure[] plans)
+    {
+        var random = GalHack.Testing.Rolls.Of(nameof(OnSteepGround));
+        var refused = new List<string>();
+        var stands = new List<string>();
+        var added = new List<string>();
+        var turned = new List<string>();
+        int craft = 0, bases = 0;
+        foreach (Structure plan in plans)
+        {
+            (Vector3 At, float Yaw)? from = null;
+            for (int i = 0; i < 4000 && from == null; i++)
+            {
+                float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * 1500f, yaw = random.NextSingle() * MathF.Tau;
+                Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+                if (i % 40 == 0) yield return 0;
+                if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
+            }
+            if (from is not { } press) { GD.Print($"  ({plan.Name}: level ground lies ahead of every stand looked at)"); continue; }
+            _game.Survivor.PlaceOutside((press.At + Vector3.Up * 0.2f).ToNumerics());
+            foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
+            (_game.Survivor.Yaw, _game.Survivor.Pitch) = (press.Yaw, 0f);
+            foreach (int x in Play.Drive.Wait(20)) yield return x;
+            if (LevelAhead(Zone, plan, _game.Survivor.WorldFeet, press.Yaw, out _)) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead)"); continue; }
+            _job = _game.Builder.PlaceWhole(plan);
+            for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
+            bool isBase = plan.Mode == CoreMode.Base;
+            if (isBase) bases++;
+            else craft++;
+            if (_job.Vessel is not { } v) { refused.Add($"{plan.Name} at {press.At:F0}: {_job.Why}"); continue; }
+            float quarter = MathF.Round(press.Yaw / (Mathf.Pi * 0.5f)) * Mathf.Pi * 0.5f, off = MathF.Abs(GalHack.Physics.MathX.WrapAngle(GalHack.Physics.MathX.Heading(v.Body.Rotation) - quarter));
+            if (off > 0.01f) turned.Add($"{plan.Name}: {Mathf.RadToDeg(off):F0} degrees off it");
+            for (int t = 0; t < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); t++) yield return 0;
+            foreach (int x in Play.Drive.Wait(30)) yield return x;
+            if (isBase)
+            {
+                int raised = v.Structure.Cells().Select(c => (c.pos.X, c.pos.Z)).Distinct().Count(c =>
+                {
+                    Vector3 p = v.Body.ToParent(new N3(c.X, 0f, c.Z) * v.Structure.Grid.CellSize).ToGodot();
+                    return Zone.Grounds.Top(p.X, p.Z) > Zone.Grounds.Natural(p.X, p.Z) + 0.6f;
+                });
+                GD.Print($"  ({plan.Name}, no level ground ahead: placed at {v.Body.Position.ToGodot():F1}, {v.Structure.BlockCount} blocks of {plan.BlockCount}, the ground raised in {raised} of its columns; found in {_job.SiteMs:F0} ms)");
+                if (v.Structure.BlockCount != plan.BlockCount || raised > 0) added.Add($"{plan.Name}: {v.Structure.BlockCount} blocks of {plan.BlockCount}, the ground raised in {raised} columns");
+            }
+            else
+            {
+                N3 put = v.Body.Position;
+                Stood s = Look(v);
+                GD.Print($"  ({plan.Name}, no level ground ahead: {Said(s)}; found in {_job.SiteMs:F0} ms)");
+                if (s.Gaps.Count > 0) v.Controller?.Wake(v.Body);
+                float most = 0f;
+                for (int i = 0; i < 240; i++)
+                {
+                    yield return 0;
+                    if (s.Gaps.Count > 0) most = MathF.Max(most, (v.Body.Position - put).Length());
+                }
+                if (Hangs(s) || s.Belly < -Sunk || most > Stirs) stands.Add($"{plan.Name}: {Said(s)}, moved {most:F2} m once woken");
+            }
+            Zone.Remove(v);
+            foreach (int x in Play.Drive.Wait(5)) yield return x;
+        }
+        if (craft == 0 || bases == 0) { Fail($"SET-UP MISS: no stand near the start with no level ground ahead for {(craft == 0 ? "a craft" : "a base")}"); yield break; }
+        Check(refused.Count == 0, $"PLACE takes the best ground there is where none ahead is level ({craft} craft and {bases} bases pressed there{All(refused)})");
+        Check(turned.Count == 0, $"PLACE turns what it sets down to the quarter turn nearest the way they face ({craft + bases - refused.Count} set down{All(turned)})");
+        Check(stands.Count == 0, $"a craft stands there on what legs reach, its hull out of the ground, and stays put once woken ({craft} set down{All(stands)})");
+        Check(added.Count == 0, $"a base goes down there as it is, nothing added under it ({bases} set down{All(added)})");
+    }
+
+    /// <summary>
+    /// PLACE pressed where the first ground ahead that is level enough by its old rule (6 m of rise under a big ship) would leave a foot in the air: of the spots it looks at it takes one every
+    /// foot reaches, or where there is none, the one that leaves the least under a foot (--part=feet runs only this; --plan=file.gbp and --presses=N to measure another craft).
+    /// </summary>
+    IEnumerable<int> EveryFoot(Structure plan, int presses)
+    {
+        var random = GalHack.Testing.Rolls.Of(nameof(EveryFoot));
+        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
+        float r = RoughGroundSweep.Reach(plan), hung = 0f, left = 0f;
+        var worse = new List<string>();
+        int pressed = 0, fitted = 0;
+        for (int i = 0; i < 4000 && pressed < presses; i++)
+        {
+            if (i % 5 == 0) yield return 0;
+            float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * 1500f, yaw = random.NextSingle() * MathF.Tau;
+            Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+            if (Zone.Water != null && Zone.Water.LiquidAt(stand.X, stand.Z, out _) || Play.RuinAt(stand, 80f)) continue;
+            if (Took(stand, yaw) is not { } first || first < 0.5f) continue;
+            _game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
+            foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
+            (_game.Survivor.Yaw, _game.Survivor.Pitch) = (yaw, 0f);
+            foreach (int x in Play.Drive.Wait(20)) yield return x;
+            Vector3 feet = _game.Survivor.WorldFeet;
+            first = Took(feet, yaw) ?? 0f;
+            if (first < 0.5f) continue; // (they slid)
+            _job = _game.Builder.PlaceWhole(plan);
+            for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
+            pressed++;
+            string where = $"{plan.Name} pressed at {feet:F0}";
+            if (_job.Vessel is not { } v) { worse.Add($"{where}: {_job.Why}"); continue; }
+            Vector3 at = v.Body.Position.ToGodot();
+            float gap = Left(v.Body.Rotation.ToBasis(), at) ?? 99f, off = new Vector2(at.X - feet.X, at.Z - feet.Z).Length(), least = gap;
+            // Every spot it looked at, but those something stands on.
+            var land = new Places.LandingGround(Zone.Planet, Zone.Infra, new(), feet.ToNumerics(), 2f * r + 80f, stands.Pad);
+            foreach (var (basis, origin, _, _) in Ahead(Zone, plan, feet, yaw))
+                if (Left(basis, origin) is { } other && other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
+            // Nothing of the scatter's in her hull or under her legs either: its rocks and plants go as she is set down.
+            int met = Zone.InTheWay(v.Structure, new Transform3D(v.Body.Rotation.ToBasis(), at), 0f, v.Spec.Legs).Count;
+            Stood s = Look(v);
+            (hung, left) = (MathF.Max(hung, first), MathF.Max(left, gap));
+            if (gap == 0f) fitted++;
+            GD.Print($"  ({where}: the first ground level enough by the old rule leaves {first:F2} m under a foot; it took one that leaves {gap:F2} m ({(gap == 0f ? "every foot reaches" : $"none fits: the least anywhere it looked is {least:F2}")}), {off:F0} m off; found in {_job.SiteMs:F0} ms, the worst tick {_job.WorstTickMs:F1} ms; {_job.Felled} plants and rocks gone from under her, {met} left in her way; {Said(s)})");
+            if (met > 0 || gap > least + 0.02f || s.Belly < -Sunk || s.Gaps.DefaultIfEmpty().Max() > gap + 0.1f) worse.Add($"{where}: {gap:F2} m left under a foot where {least:F2} m can be had; {met} rocks or plants in her way; {Said(s)}");
+            foreach (int x in Snapped(v, $"feet-{plan.Name}-{pressed}")) yield return x;
+            _game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
+            Zone.Remove(v);
+            foreach (int x in Play.Drive.Wait(5)) yield return x;
+        }
+        if (pressed == 0) { Fail($"SET-UP MISS: nowhere near the start would the old rule have left a foot of the {plan.Name} in the air"); yield break; }
+        Check(worse.Count == 0, $"PLACE sets the biggest craft on legs down where every foot reaches its ground, or with none such ahead, where the least is left under one ({pressed} pressed where the old rule left up to {hung:F2} m: {fitted} fitted, {left:F2} m left at the most{All(worse)})");
+
+        float? Left(Basis basis, Vector3 origin) => stands.On(Underfoot.Here(Zone, Zone.Grounds.NaturalAt(origin.X, origin.Z), origin.X, origin.Z, stands.Reach, stands.Pad), basis, origin.X, origin.Z)?.Gap;
+        // What main's rule left under a foot: at the first dry spot as level as it asked for.
+        float? Took(Vector3 from, float yaw)
+        {
+            foreach (var (basis, origin, rise, takes) in Ahead(Zone, plan, from, yaw))
+                if (rise <= takes) return Left(basis, origin);
+            return null;
+        }
+    }
+
+    /// <summary>--shots=folder: a craft as it stands, low from its side.</summary>
+    IEnumerable<int> Snapped(Vessel v, string name)
+    {
+        if (Arg("shots") is not { } dir || DisplayServer.GetName() == "headless") yield break;
+        System.IO.Directory.CreateDirectory(dir);
+        for (int t = 0; t < 900 && (v.PendingShapes > 0 || v.View.Waiting > 0); t++) yield return 0;
+        foreach (int x in Harness.Noon(Zone, v.Body.Position.ToGodot())) yield return x;
+        var (min, max) = v.Structure.Bounds();
+        float size = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize;
+        Vector3 at = v.Body.Position.ToGodot(), side = v.Body.Rotation.ToBasis().X, eye = Zone.Grounds.NaturalAt(at.X + side.X * size * 0.8f, at.Z + side.Z * size * 0.8f);
+        eye.Y = MathF.Max(eye.Y + 2.5f, at.Y - 1f);
+        _game.Visor.Visible = false;
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
+        foreach (int x in Play.Drive.Wait(60)) yield return x;
+        string file = $"{dir}/{World.Kind}-{name.Replace(' ', '-').ToLowerInvariant()}.png";
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(file) == Error.Ok ? $"saved {file}" : $"could not save {file}");
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
+    }
+
+    /// <summary>
+    /// Whether a spot PLACE looks at, ahead of someone, is dry and as level under a plan's footprint as PLACE asked for before it went by a craft's legs
+    /// (its rule at c2c51c6d9: the ground within a share of the plan's size). And how many of its spots are dry.
+    /// </summary>
+    public static bool LevelAhead(SurfaceZone z, Structure plan, Vector3 from, float look, out int dry)
+    {
+        dry = 0;
+        foreach (var (_, _, rise, takes) in Ahead(z, plan, from, look))
+        {
+            dry++;
+            if (rise <= takes) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The dry spots PLACE looks at ahead of someone, nearest first: how a plan would stand turned there, its origin's place on the map, how much the ground rises under its footprint, and how much its old rule took.</summary>
+    static IEnumerable<(Basis Turn, Vector3 Origin, float Rise, float Takes)> Ahead(SurfaceZone z, Structure plan, Vector3 from, float look)
+    {
+        var (min, max) = plan.Bounds();
+        float cell = plan.Grid.CellSize;
+        Vector3 lo = new Vector3(min.X, min.Y, min.Z) * cell - Vector3.One * cell * 0.5f, hi = new Vector3(max.X, max.Y, max.Z) * cell + Vector3.One * cell * 0.5f, centre = (lo + hi) * 0.5f;
+        float sx = hi.X - lo.X, sz = hi.Z - lo.Z, radius = 0.5f * MathF.Sqrt(sx * sx + sz * sz);
+        Basis basis = new(Vector3.Up, MathF.Round(look / (Mathf.Pi * 0.5f)) * Mathf.Pi * 0.5f), way = new(Vector3.Up, look);
+        float takes = plan.Mode == CoreMode.Base ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : Math.Clamp(0.2f * radius, 0.75f, 6f), step = MathF.Max(cell, MathF.Max(sx, sz) / 8f);
+        int nx = Math.Max(1, (int)MathF.Ceiling(sx / step)), nz = Math.Max(1, (int)MathF.Ceiling(sz / step));
+        for (float d = radius + 3f; d <= radius + 60f; d += MathF.Max(2f, cell))
+            foreach (float s in new[] { 0f, -0.7f, 0.7f, -1.4f, 1.4f })
+            {
+                Vector3 origin = from + way * Vector3.Forward * d + way * Vector3.Right * (s * radius) - basis * new Vector3(centre.X, 0f, centre.Z);
+                (origin.X, origin.Z) = (MathF.Round(origin.X / cell) * cell, MathF.Round(origin.Z / cell) * cell);
+                float top = float.MinValue, low = float.MaxValue;
+                bool wet = false;
+                for (int i = 0; i <= nx && !wet; i++)
+                    for (int j = 0; j <= nz && !wet; j++)
+                    {
+                        Vector3 p = origin + basis * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
+                        float h = z.Grounds.Natural(p.X, p.Z);
+                        (top, low, wet) = (MathF.Max(top, h), MathF.Min(low, h), z.Water != null && z.Water.LiquidAt(p.X, p.Z, out _));
+                    }
+                if (!wet) yield return (basis, origin, top - low, takes);
+            }
+    }
+}

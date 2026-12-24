@@ -171,6 +171,16 @@ public static class CapitalHull
             return false;
         }
 
+        /// <summary>Points of it as it lies, metres in its place's frame, a column's width apart from above: the ground it takes up.</summary>
+        public IEnumerable<NV3> Lies()
+        {
+            foreach (HullPiece piece in Pieces)
+                for (int v = piece.V0; v < (piece.Last ? L + Nac : piece.V1); v++)
+                    for (int u = -Half - Nac; u <= Half + Nac; u++)
+                        for (int y = 0; y <= TowerTop; y += 4)
+                            if (Solid(u, y, v)) yield return piece.Origin + NV3.Transform(new NV3(u, y, v - piece.V0), piece.Rotation);
+        }
+
         /// <summary>The crash tore this cell away: the ragged faces where the hull broke or parted.</summary>
         public bool Torn(int u, int y, int v)
         {

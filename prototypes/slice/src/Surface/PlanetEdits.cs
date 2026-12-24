@@ -98,6 +98,9 @@ public sealed class PlanetEdits : ITerrainEditor
         if (Terrain.Store.Volumes.TryGetValue(key, out StructureVolume volume)) Release(new[] { volume }, Terrain.Store.RemoveVolume(key));
     }
 
+    /// <summary>The ground cells a block, or a cell of a room emptied, was given to clear.</summary>
+    public IEnumerable<Int3> Held(VolumeKey key) => Terrain.Store.Volumes.TryGetValue(key, out StructureVolume volume) ? volume.CellsInside() : Enumerable.Empty<Int3>();
+
     /// <summary>Every block of one structure let go at once (the base taken down).</summary>
     public void ReleaseStructures(int owner)
     {

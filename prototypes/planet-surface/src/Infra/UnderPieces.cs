@@ -35,6 +35,9 @@ public partial class InfraLayer
         public List<PInt3> Cells;
         public int TileX, TileZ;
 
+        /// <summary>Nothing: under the ground, but for its ways in, which its own plan tells (<see cref="UnderTown.Opens"/>).</summary>
+        protected override IEnumerable<Stand> StandsOn(PlanetWorld world) => Array.Empty<Stand>();
+
         public override void Emit(TileBuilder b)
         {
             UnderBuilt built = Under.Built;

@@ -810,6 +810,7 @@ public partial class SurfaceZone : Node3D
         if (!Vessels.Contains(vessel)) return;
         Removing?.Invoke(vessel);
         HolderGone?.Invoke(vessel.Id);
+        if (vessel.IsBase) vessel.LetGoOfGround(); // (its blocks let go of theirs one by one as they went; its rooms go with it)
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();

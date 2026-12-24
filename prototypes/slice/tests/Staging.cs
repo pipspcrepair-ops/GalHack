@@ -210,6 +210,7 @@ public sealed partial class Staging
             "hulk" => HulkView(),
             "skyship" => SkyshipView(),
             "skyship-in" => SkyshipIn(),
+            "rough" => RoughView(),
             "derelict-hull" => DerelictHullView(),
             "visor" => VisorView(),
             "feet" => FeetView(),
