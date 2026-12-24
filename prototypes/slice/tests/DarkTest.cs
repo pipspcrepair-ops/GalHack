@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// Dark is dark, on a fresh world: with no light source a sealed room and the depths of a cave read
 /// next to nothing at noon and at midnight alike, a lamp lifts them, light rises toward a cave mouth,
 /// the open sky still lights the open ground by day and by night, digging lets it in, and a worker of its
-/// that throws is reported and stops nothing.
+/// that throws is reported and stops nothing, as one held up does.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/DarkTest.tscn
 /// </summary>
@@ -66,11 +66,11 @@ public partial class DarkTest : Node
         foreach (int x in Refreshed()) yield return x;
     }
 
-    /// <summary>Waits for a field started after now.</summary>
+    /// <summary>Waits till creatures see by a field asked for after now (two may be asked for already).</summary>
     IEnumerable<int> Refreshed()
     {
         int floods = Light.Floods;
-        for (int i = 0; i < 240 && Light.Floods < floods + 2; i++)
+        for (int i = 0; i < 240 && Light.Floods < floods + 3; i++)
         {
             Light.Touch();
             yield return 0;
@@ -89,8 +89,9 @@ public partial class DarkTest : Node
         float[] was = spots.Select(Light.Openness).ToArray();
         object flood = ((System.Collections.IEnumerable)typeof(SkyLight).GetField("_floods", Any).GetValue(Light)).Cast<object>().First();
         System.Reflection.FieldInfo Of(string name) => flood.GetType().GetField(name, Any);
-        for (int i = 0; i < 600 && Of("Job").GetValue(flood) != null; i++) yield return 0;
-        if (Of("Job").GetValue(flood) != null) { Fail("set-up: the sleeper's flood never rests"); yield break; }
+        bool Asked() => ((System.Collections.ICollection)Of("Asked").GetValue(flood)).Count > 0;
+        for (int i = 0; i < 600 && Asked(); i++) yield return 0;
+        if (Asked()) { Fail("set-up: the sleeper's flood never rests"); yield break; }
         Checks.Plant(flooding);
         object day = Of("Day").GetValue(flood);
         day.GetType().GetField("_found", Any).SetValue(day, Array.Empty<int>());
@@ -113,6 +114,44 @@ public partial class DarkTest : Node
         bool Shown() => (Vector4)Land("_groundRect").GetValue(Light) != Vector4.Zero;
         for (int i = 0; i < 1800 && !Shown(); i++) yield return 0;
         Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
+    }
+
+    /// <summary>A door's field is held back from the picture for its leaves, however soon it is ready: the light doesn't run ahead of them.</summary>
+    IEnumerable<int> DoorHeld()
+    {
+        foreach (int x in Refreshed()) yield return x;
+        foreach (int x in _drive.Wait(SkyLight.SeenLead * 2)) yield return x; // (none asked for is on its way)
+        SkyField was = Light.Field;
+        Light.DoorMoves();
+        int ticks = 0;
+        for (; ticks < 240 && Light.Field == was; ticks++) yield return 0;
+        Check(Light.Field != was && ticks >= SkyLight.DoorLead, $"the light of a door that moves is drawn no sooner than {SkyLight.DoorLead} ticks after it began to ({(Light.Field == was ? "never" : ticks)})");
+    }
+
+    /// <summary>
+    /// A field held up on its worker past the tick creatures should have had it (PLANNING, 23 Dec: nothing waits, they keep the old one, and
+    /// it is counted): the ticks go on while it is held, with the light as it was, and it is taken once it is let go.
+    /// </summary>
+    IEnumerable<int> HeldUp(params Vector3[] spots)
+    {
+        foreach (int x in Refreshed()) yield return x;
+        foreach (int x in _drive.Wait(SkyLight.SeenLead * 2)) yield return x; // (none asked for is on its way)
+        float[] was = spots.Select(Light.Openness).ToArray();
+        int late = Light.Late, floods = Light.Floods, ticks = 0, over = 0;
+        using var let = new System.Threading.ManualResetEventSlim();
+        const int Most = 5000; // ms: a game that waited for the worker still comes to its end
+        Light.Held = () => { if (!let.Wait(Most)) System.Threading.Interlocked.Increment(ref over); };
+        Light.Touch();
+        for (; ticks < SkyLight.SeenLead + 30; ticks++) yield return 0;
+        int counted = Light.Late - late, seen = Light.Floods - floods;
+        float off = spots.Select((p, i) => MathF.Abs(Light.Openness(p) - was[i])).Max();
+        bool held = System.Threading.Volatile.Read(ref over) == 0;
+        Light.Held = null;
+        let.Set();
+        for (int i = 0; i < 240 && Light.Floods == floods; i++) yield return 0;
+        Check(held && counted == 1 && seen == 0 && off == 0f && Light.Floods > floods && Light.WorstLate > 0,
+            $"no tick waits for a field held up on its worker: {ticks} went by {(held ? "while it was held" : "only as it was let go")}, {counted} counted late, {seen} taken meanwhile, the light as it was (off by {off:F3}), and it is taken once done ({Light.Floods - floods}, {Light.WorstLate} ticks behind)");
+        foreach (int x in Refreshed()) yield return x; // (none held is left to use the event)
     }
 
     float At(Vector3 p, double time)
@@ -200,6 +239,8 @@ public partial class DarkTest : Node
         float byHole = At(wall, noon), farSide = At(room.ToWorld(new System.Numerics.Vector3(-4.4f, 4f, 0f)), noon);
         Check(byHole > 0.15f, $"a breach lets daylight in ({byHole:F2} beside it)");
         Check(farSide < byHole, $"and it fades across the room ({farSide:F3} on the far side)");
+        foreach (int x in DoorHeld()) yield return x;
+        foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
 
         // A dug hole updates as you dig.
