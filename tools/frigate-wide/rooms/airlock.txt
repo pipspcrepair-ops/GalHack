@@ -1,0 +1,18 @@
+# The airlock: its ceiling in ribs, its four lamps a step down.
+# shells\owner\boarding-5-frames.png; paper.md 26; boarding3.py
+in "Airlock"
+view "Airlock" 21 2 -5 26 3.3 -4
+
+out 22 4 -5 light
+out 25 4 -5 light
+out 22 4 -4 light
+out 25 4 -4 light
+
+block 22 4 -5 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 25 4 -5 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 21 4 -5..-4 base-block slope-2-low rot=-y+x
+block 23 4 -5..-4 base-block slope-2-low rot=-y-x
+block 24 4 -5..-4 base-block slope-2-low rot=-y+x
+block 26 4 -5..-4 base-block slope-2-low rot=-y-x
+block 22 4 -4 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 25 4 -4 light rot=+z-y light=ffe2b0:steady:0.5:0:-1

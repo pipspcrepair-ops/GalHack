@@ -1,0 +1,20 @@
+# The boarding hall: a frame of the ship before each end, a slant over the benches between them.
+# shells\owner\boarding-5-frames.png; paper.md 26; boarding3.py. The three benches half round, flat on the wall at the stern (the owner, 25 Dec)
+in "Boarding hall"
+view "Boarding hall" 19 2 -5 14.9 2.7 -3.6
+view "Boarding hall" 12 2 -7 20 3.2 -4.5
+
+out 14 2 -4 bench
+out 15 2 -4 bench
+out 16 2 -4 bench
+out 17 2 -4 counter-2x1x1
+
+block 14 2 -4 bench rot=+y+z
+block 15 2 -4 bench rot=+y+z
+block 16 2 -4 bench rot=+y+z
+block 13 4 -7 base-block slope rot=-y+z
+block 17 4 -7 base-block slope rot=-y+z
+block 13..17 4 -4 base-block slope rot=-y-z
+block 13 5 -7..-4 base-block
+block 17 5 -7..-4 base-block
+block 14..16 5 -4 base-block
