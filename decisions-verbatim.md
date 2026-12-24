@@ -936,3 +936,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the Director, relayed (24 Dec), next: "And if people are beneath, blocking landing, they should get out of the way?"
 - To Planning (25 Dec), asked whether the Director should go back to T2.7 or keep clearing smaller jobs: "Man, you forgot your job is prioritising tasks, again!!"
 - To Planning (25 Dec), of the wall between the frigate's air plant and main hold, and of the multipurpose room's shower being seen through the window: "It can come out, and it's fine that people can look in"
+- To Planning (25 Dec), asked whether the boarding hall and airlock go ahead or something changes: "Looks like the bench just needs to be rotated"
