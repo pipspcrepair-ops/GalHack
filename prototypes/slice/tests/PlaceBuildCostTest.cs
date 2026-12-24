@@ -93,6 +93,7 @@ public partial class PlaceBuildCostTest : FocusScene
         // The focus walked in at a walking pace (moved by hand: the costs are the place's, not the walker's).
         GD.Print($"  (TEST: the build focus walked in by hand at {Pace} m/s from {places.DistanceTo(site, stand):F0} m; the costs measured from here)");
         places.ResetWorst();
+        TickJobs.Reset();
         places.StageWorst.Clear();
         var watch = Stopwatch.StartNew();
         int frames = 0;
@@ -112,7 +113,7 @@ public partial class PlaceBuildCostTest : FocusScene
         for (int i = 0; i < 240; i++) yield return 0; // the creatures and lair marks go in over these frames
         DeepSite deep = p.Memory.Fauna?.Site;
         Check(deep != null && deep.Sim.Creatures.Count > 0 && deep.WorstViewMs < Hitch, $"its {deep?.Sim.Creatures.Count} creatures and lair marks go in a few a frame: worst {deep?.WorstViewMs:F1} ms a frame ({deep?.WorstViewNote ?? "no creature site stood"})");
-        GD.Print($"  (slow steps: {string.Join("; ", places.SlowSteps.Select(s => $"{s.Stage} {s.Ms:F1}{(s.Collected ? " (a garbage collection)" : "")}"))})");
+        GD.Print($"  (slow steps: {string.Join("; ", places.SlowSteps.Select(s => $"{s.Stage} {s.Ms:F1}{(s.Collected ? " (a garbage collection)" : "")}"))}; a step can hold a wait for its worker: {TickJobs.Waits} ticks waited, the longest {TickJobs.WorstMs:F1} ms for {TickJobs.WorstFor})");
 
         // Up close the place is drawn in full, and the merged cubes give way to it there and nowhere else: the eye at its way in.
         Vector3 eye = p.WorldOf(p.Inst.Layout.EntranceCell, 1.6f);

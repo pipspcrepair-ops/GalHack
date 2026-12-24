@@ -96,6 +96,7 @@
     <Compile Include="..\planet-surface\src\WeatherView\TornadoFx.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.Grooves.cs" />
+    <Compile Include="..\building\src\Presentation\ChunkMesher.Lining.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.Windows.cs" />
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
