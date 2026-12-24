@@ -80,7 +80,7 @@ public static partial class Looks
     /// </summary>
     static void LeafSlot(Sheet.Side frame, float from, float to, float depth, float deep, bool along = false)
     {
-        float a = depth + 0.03f, b = 1 - a, cut = SlotDepth(deep), rail = (b - a) / 4;
+        float a = depth, b = 1 - a, cut = SlotDepth(deep), rail = (b - a) / 4;
         var slot = along ? frame.Cut(from, a, to, b, cut, SlotBack) : frame.Cut(a, from, b, to, cut, SlotBack);
         foreach (float m in new[] { a + rail, b - rail })
             if (along) slot.Pad(from + 0.03f, m - 0.02f, to - 0.03f, m + 0.02f, cut * 0.45f, MID); else slot.Pad(m - 0.02f, from + 0.03f, m + 0.02f, to - 0.03f, cut * 0.45f, MID);
