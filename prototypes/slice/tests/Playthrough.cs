@@ -1143,8 +1143,9 @@ public sealed class Playthrough
     /// A flat, dry spot about this far from a point, clear of structures and devices, not down in a hollow and not dug into (for a base or a
     /// vessel): every spot of six rings out from there (16 to a ring, 6 m apart), flatter first, then less flat; then the next six rings
     /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
+    /// Dry over its whole span, or as far round as <paramref name="dry"/> asks (a craft driven off it rides on a pool beside it).
     /// </summary>
-    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f)
+    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f)
     {
         SurfaceZone zone = Game.Zone;
         var world = zone.Grounds.Of(near);
@@ -1175,6 +1176,7 @@ public sealed class Playthrough
                 worst = MathF.Max(worst, rise - 1f);
                 least = MathF.Min(least, worst);
                 if (worst >= allows[^1]) rough++;
+                else if (!Dry(g, MathF.Max(span, dry))) wet++;
                 else if (!Clear(g, span)) taken++;
                 else rings[k].Worst = worst;
             }
@@ -1184,6 +1186,18 @@ public sealed class Playthrough
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
             + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
+    }
+
+    /// <summary>Dry all over: every point of a lattice (12 m, closer on a small round) across the round is over the water line and out of the world's water or lava.</summary>
+    bool Dry(Vector3 g, float span)
+    {
+        SurfaceZone zone = Game.Zone;
+        float step = MathF.Min(12f, span / 2f);
+        for (float x = -span; x <= span; x += step)
+            for (float z = -span; z <= span; z += step)
+                if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
+                    return false;
+        return true;
     }
 
     /// <summary>
@@ -1198,15 +1212,6 @@ public sealed class Playthrough
         var world = zone.Grounds.Of(near);
         float reach = Math.Max(world.Width, world.Height) / 2f;
         int looked = 0, wet = 0, taken = 0;
-        // Dry all over: every point of a 12 m lattice across the round over the water line and out of the water.
-        bool Dry(Vector3 g)
-        {
-            for (float x = -span; x <= span; x += 12f)
-                for (float z = -span; z <= span; z += 12f)
-                    if (x * x + z * z <= span * span && (zone.Grounds.Natural(g.X + x, g.Z + z) <= 1f || zone.Water != null && zone.Water.LiquidAt(g.X + x, g.Z + z, out _)))
-                        return false;
-            return true;
-        }
         bool Open(Vector3 g) =>
             zone.Planet.Pois.All(s => zone.Places.DistanceTo(s, g) > span) && !PlacesIn(g, span) && (Game.Bunker == null || !Game.Bunker.OnMound(g, span))
             && zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
@@ -1215,7 +1220,7 @@ public sealed class Playthrough
             float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
             Vector3 raw = zone.Grounds.NaturalAt(near.X + MathF.Cos(a) * r, near.Z + MathF.Sin(a) * r), g = Held(raw);
             looked++;
-            if (!Dry(g)) wet++;
+            if (!Dry(g, span)) wet++;
             else if (!Open(g)) taken++;
             else return Found(g, raw);
         }
@@ -1367,8 +1372,26 @@ public sealed class Playthrough
             _ruinSaid = true;
             return true;
         }
+        // Where the ground isn't solid yet, nobody being near, nor is what the roads and the ground lay on it: the world's plan says where it will stand.
+        if (!Game.Zone.Streamer.CollidesAt(ground) && WorksPlanned(Game.Zone, ground, span))
+        {
+            if (!_ruinSaid) GD.Print($"  (no pad near {ground}: the world's plan has a ruin, a wreck site or a road's works there)");
+            _ruinSaid = true;
+            return true;
+        }
         PoiPlaces places = Game.Zone.Places;
         return Game.Zone.Planet.Pois.Any(s => places.PlaceOf(s) is not { Ready: true } && places.DistanceTo(s, ground) <= span);
+    }
+
+    /// <summary>
+    /// Whether the world's plan has a ruin, a wreck site, a pole or any of a road's works within a reach of a point, built yet or not: its middle that
+    /// near, and as much again as its own half may be (the room a hull setting down in the game's sky traffic leaves it: SkyTraffic).
+    /// </summary>
+    public static bool WorksPlanned(Slice.Surface.SurfaceZone zone, Vector3 ground, float reach)
+    {
+        const float Works = 14f;
+        Vector3 c = zone.Planet.Canonical(ground);
+        return zone.Infra?.PieceNear(c.X, c.Z, reach + Works) == true;
     }
 
     /// <summary>A body of a place, a ruin or a road's works (whatever it is named: its own node holds it) in an upright round about this middle, or null.</summary>

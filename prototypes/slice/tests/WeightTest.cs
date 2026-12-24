@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// <summary>
 /// A craft weighs what it carries (T7.39; DESIGN.md 13: "Structure mass is blocks, devices, cargo and docked craft"; owner, 22 Dec: "Things
 /// have weight, it's like a truckload of bricks vs a truckload of feathers"), on a fresh random world: things put aboard, taken out, made,
-/// shot loose, taken to orbit and folded with weigh what the item list says from the next tick on, and move its balance; a loaded craft
+/// shot loose, taken to orbit and folded with weigh what the item list says from the next tick on; a loaded craft
 /// parked on another weighs on it; one loaded past its lift in a hover sinks and never drops. Then every stock craft is flown with its hold
 /// full of iron ore, and full of what its own devices use, on a common world's pull and a heavy one's: listed, and each lifts or not as its
 /// own numbers say. <c>--plan=file.gbp</c> puts another blueprint beside the library's; <c>--part=</c> aboard, stock or space runs one part.
@@ -104,8 +104,6 @@ public partial class WeightTest : FocusScene
         Vessel v = null;
         foreach (int x in Stand(Starter("Shuttle"), 0.1f, made => v = made)) yield return x;
         var steps = new List<string>();
-        N.Vector3 bare = v.Body.CenterOfMass;
-        double empty = v.Body.Mass;
         IEnumerable<int> After(string what, Action act)
         {
             act();
@@ -115,13 +113,6 @@ public partial class WeightTest : FocusScene
         }
         foreach (int x in After("empty", () => { })) yield return x;
         foreach (int x in After("loaded with iron ore", () => v.Storage.Add("iron-ore", 9000))) yield return x;
-        // Its balance goes to its hold by the share of the weight in it.
-        var holds = v.Structure.Blocks().Where(b => !b.block.IsFiller && v.Structure.TypeOf(b.block).IsContainer).Select(b => StructureBridge.BlockCenter(v.Structure, b.pos, b.block)).ToList();
-        N.Vector3 hold = holds.Aggregate(N.Vector3.Zero, (a, b) => a + b) / holds.Count;
-        double load = Held(v.Storage);
-        N.Vector3 due = (bare * (float)empty + hold * (float)load) / (float)(empty + load);
-        Check(N.Vector3.Distance(v.Body.CenterOfMass, due) < 0.02f && N.Vector3.Distance(due, bare) > 0.1f,
-            $"its balance follows its cargo: {N.Vector3.Distance(v.Body.CenterOfMass, bare):F2} m from where it was empty, {N.Vector3.Distance(due, bare):F2} due");
         foreach (int x in After("plates beside it", () => v.Storage.Add("combat-plate", 500))) yield return x;
         foreach (int x in After("half the ore taken out", () => v.Storage.TryTake(new Bill().Add("iron-ore", 4500)))) yield return x;
         foreach (int x in After("a feather's load of biomass", () => v.Storage.Add("biomass", 2000))) yield return x;

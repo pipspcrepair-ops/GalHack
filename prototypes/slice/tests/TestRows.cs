@@ -55,6 +55,15 @@ public static class TestRows
     public static float Levelest(Game.Game game, float bearing, float off) =>
         Enumerable.Range(0, 8).Select(i => bearing + i * MathF.PI / 4f).OrderBy(b => Rise(game, Spot(game, b, off)).Spread).First();
 
+    /// <summary>STAGING: a container of a size stood against a craft's side, clear of everything on it: room in its storage for a test that needs some. Returns where it is anchored.</summary>
+    public static S.Int3 Contain(S.Structure s, string type)
+    {
+        S.BlockType t = s.Catalogue.Type(type);
+        S.Int3 by = s.Blocks().Select(b => b.pos).OrderByDescending(p => p.X).ThenBy(p => p.Y).ThenBy(p => p.Z).First(), at = by + new S.Int3(1, 0, 0) - S.Footprint.Box(t, S.Orientations.Identity).min;
+        s.Set(at, S.Building.Make(s, t));
+        return at;
+    }
+
     /// <summary>
     /// A design set down as a sleeper's own: its core seated for the Sleepers, as placing one by hand claims it (BuildTool). A design
     /// loaded from a blueprint is nobody's. Passes a failed load (null) through, for the caller's own check.
@@ -65,6 +74,14 @@ public static class TestRows
         S.Int3 core = design.Core ?? throw new InvalidOperationException($"{design.Name} has no core to claim it by");
         design.SetCore(core, design.Get(core), Claim.Sleepers);
         return design;
+    }
+
+    /// <summary>A freeholder's scout of the run's seed that flies on this world's gravity, a sleeper's own.</summary>
+    public static S.Structure Scout(Game.Game game)
+    {
+        for (int i = 0, seed = game.World.Seed.GetHashCode() & 0xFFFFFF; i < 120; i++)
+            if (S.SmallCraft.Roll(game.Zone.Data.Catalogue, S.CraftRole.Scout, S.CraftStyle.Freeholder, seed + i, game.Zone.Physics.Zone.Strength) is { } s && S.Building.Refused(s).Count == 0) return Ours(s);
+        throw new InvalidOperationException("SET-UP MISS: no scout of 120 rolled flies here");
     }
 
     public static Vector3 Centre(Vessel v, S.Int3 c) => v.ToWorld(StructureBridge.CellCenter(v.Structure, c));

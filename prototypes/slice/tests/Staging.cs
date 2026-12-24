@@ -37,9 +37,10 @@ public sealed partial class Staging
         foreach (int x in _drive.UntilPlaying()) yield return x;
         if (_game.Zone.Weather.Bridge is { } weather) weather.Calm = true; // (an airless world has no weather)
         _game.Zone.Wildlife.Frozen = view != "dig";
-        foreach (int x in Play.MakeTool()) yield return x;
+        if (view != "skyship-in") // (the ship is on its way within seconds)
+            foreach (int x in Play.MakeTool()) yield return x;
         // Every view but the bunker's own starts out on the surface: up the stairs first, on foot.
-        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose" or "bunkerwater" or "podaim" or "devicesides" or "podsigns"))
+        if (view is not ("bunker" or "climb" or "bunkershot" or "bunkerclose" or "bunkerwater" or "podaim" or "devicesides" or "podsigns" or "skyship-in"))
             foreach (int x in _drive.ClimbOut(_game.Bunker)) yield return x;
         IEnumerable<int> script = view switch
         {
@@ -93,6 +94,8 @@ public sealed partial class Staging
             "facades" => FacadeView(),
             "salvage" => Salvage(),
             "hoverbike" => HoverBikeView(),
+            "looks" => LooksView(),
+            "bikelamps" => BikeLampsView(),
             "vehground" => VehGroundView(),
             "bunkerclose" => BunkerClose(),
             "locker" => LockerView(),
@@ -101,6 +104,7 @@ public sealed partial class Staging
             "bunkerground" => BunkerGround(),
             "remotebar" => RemoteBarView(),
             "shipbar" => ShipBarView(),
+            "holdfire" => HoldFireView(),
             "shield" => ShieldView(),
             "bubbles" => BubblesView(),
             "decogallery" => DecoGalleryView(),
@@ -110,6 +114,8 @@ public sealed partial class Staging
             "podsigns" => PodSigns(),
             "lightpanel" => LightPanelView(),
             "lamps" => LampsView(),
+            "hall" => HallView(),
+            "beam" => BeamView(),
             "warmup" => WarmUpView(),
             "windows" => WindowsView(),
             "stencils" => StencilsView(),
@@ -203,6 +209,7 @@ public sealed partial class Staging
             "dress" => DressView(),
             "hulk" => HulkView(),
             "skyship" => SkyshipView(),
+            "skyship-in" => SkyshipIn(),
             "derelict-hull" => DerelictHullView(),
             "visor" => VisorView(),
             "feet" => FeetView(),
@@ -213,6 +220,7 @@ public sealed partial class Staging
             "nightlights" => NightLightsView(),
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),
+            "lined" => LinedView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

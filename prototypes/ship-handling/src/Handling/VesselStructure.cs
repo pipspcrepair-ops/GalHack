@@ -10,8 +10,8 @@ namespace ShipHandling.Handling;
 /// </summary>
 public readonly record struct ThrusterSpec(string Size, Vector3 Position, Vector3 Facing, float Thrust, float Mass);
 
-/// <summary>A gyro: its torque sets the turn rate.</summary>
-public readonly record struct GyroSpec(string Size, Vector3 Position, float Torque, float Mass);
+/// <summary>A gyro: its torque sets the turn rate. <paramref name="Weighs"/>: what one more like it would weigh, tonnes, where its own is counted with the hull's (<paramref name="Mass"/> 0).</summary>
+public readonly record struct GyroSpec(string Size, Vector3 Position, float Torque, float Mass, float Weighs = 0f);
 
 /// <summary>A hover engine: holds its ride height above ground or water, up to its lift.</summary>
 public readonly record struct HoverEngineSpec(string Size, Vector3 Position, float Lift, float RideHeight, float Mass);

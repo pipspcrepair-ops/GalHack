@@ -132,11 +132,10 @@ public partial class KeepsTest : FocusScene
         foreach (int x in Snap(v, "1-before")) yield return x;
 
         ZoneLedger.Placing kept = WorldManager.PlacingOf(v, world);
-        Bill held = v.Storage.Contents;
         List<DecoPlaced> was = stood.Select(Still).ToList();
         world.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
-        Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        Vessel back = WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, new Bill());
         for (int i = 0; i < 600 && back != null && !(back.Powered && back.Structure.Fields.All(k => k.Holding) && Inside(back)); i++) yield return 0;
         ForceField again = back?.Structure.Fields.SingleOrDefault();
         Check(before && again != null && (again.Min, again.Max, again.Axis, again.Tier) == (f.Min, f.Max, f.Axis, f.Tier) && again.Holding && Inside(back)

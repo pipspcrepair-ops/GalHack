@@ -3,7 +3,7 @@ using System.Linq;
 using GalHack.Claims;
 using GalHack.Items;
 using GalHack.Items.Production;
-using GalHack.Physics;
+using GalHack.Physics.Engine;
 using DiegeticUi.Screens;
 using Godot;
 using Slice.Items;
@@ -19,9 +19,9 @@ namespace Slice.Vessels;
 /// your bag and its panel in the Tab menu's Core tab when you stand next to it, needing no power. Or a survival kit device (DESIGN
 /// 726, <see cref="DeviceKit"/>): no core, no power, a slot for fuel it burns from its own storage (owner, 4 Dec: "The pod needs fuel
 /// put inside it's storage"): the climate pod burns it slowly to hold the air round it, the survival replicator as it feeds you.
-/// Procedural look, no assets.
+/// Procedural look, no assets. It is what it draws, its screen with it; its collider stands apart (<see cref="IPlaced"/>).
 /// </summary>
-public partial class Device : Node3D, IEnergySource
+public partial class Device : Drawn, IEnergySource, IPlaced
 {
     /// <summary>Its ID (ARCHITECTURE.md 4): made in play, its world's next count.</summary>
     public ulong Id { get; private init; }
@@ -37,9 +37,15 @@ public partial class Device : Node3D, IEnergySource
     /// <summary>Its hopper (a kit device's is its one fuel slot).</summary>
     public ItemGrid Grid { get; private set; }
     public SharedStorage Storage => Grid?.Storage;
-    StaticBody3D _body;
     MeshInstance3D _panel;
     LampMaterial _panelMaterial;
+
+    /// <summary>The device's collider (rays that hit it mean it).</summary>
+    public StaticBody3D Collider { get; private set; }
+    public Vessel HeldBy { get; set; }
+    public Transform3D At { get; set; }
+    bool IPlaced.Solid => true;
+    Drawn IPlaced.Drawn => this;
 
     /// <summary>The hopper's room, storage units.</summary>
     public const double Capacity = 1500;
@@ -55,6 +61,9 @@ public partial class Device : Node3D, IEnergySource
     /// <summary>Fuel units left in what is alight now, not counting the slot.</summary>
     double _units;
 
+    /// <summary>The fuel units burning in it now, not counting its slot's (its record keeps them).</summary>
+    public double Alight => _units;
+
     /// <summary>Fuel units a climate pod burns a second (the game's rules, the same in every world it stands in).</summary>
     double _burn;
 
@@ -68,16 +77,14 @@ public partial class Device : Node3D, IEnergySource
     /// A survival kit device set down (its item's <see cref="ItemDef.Kit"/>), with an empty fuel slot: a fuel item in it is lit one at
     /// a time as fuel is drawn. Picked up, it goes back in the pack with the slot's fuel; what was alight is spent.
     /// </summary>
-    public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim)
+    /// <param name="id">the ID it had, put back from its record; 0 for one set down now</param>
+    public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim, ulong id = 0)
     {
         if (item.Kit == DeviceKit.None) throw new ArgumentException($"{item.Id} is no survival kit device");
-        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom);
-        var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
+        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom) { Clock = zone.Game.ClockNow };
+        var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
         if (item.Kit == DeviceKit.Replicator) d.Replicator = new Replicator { Tier = zone.Data.Food.Portable, Energy = d };
-        zone.AddChild(d);
-        d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
-        zone.Devices.Add(d);
-        return d;
+        return SetDown(zone, d, at, yaw);
     }
 
     /// <summary>The fuel slot's room, storage units.</summary>
@@ -98,14 +105,44 @@ public partial class Device : Node3D, IEnergySource
     double IEnergySource.Available => FuelLeft * Replicator.Tier.EnergyPerFuelUnit;
     void IEnergySource.Draw(double amount) => Take(amount / Replicator.Tier.EnergyPerFuelUnit);
 
-    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim)
+    /// <summary>
+    /// A device its record kept put back where it stood, turned as it was, holding what it held (what its run had taken in its hopper, and what
+    /// that has no room for set down by it) with its fuel still alight. The jobs it had queued aren't kept, as no machine's are.
+    /// </summary>
+    internal static Device PutBack(SurfaceZone zone, string itemId, Transform3D at, Claim claim, ulong id, Bill held, double alight)
     {
-        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity);
-        var d = new Device { Id = zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
+        ItemCatalogue items = zone.Data.Items;
+        if (!items.TryGet(itemId, out ItemDef item)) { GD.PrintErr($"fold: a {itemId} didn't come back: the game has none"); return null; }
+        Device d = item.Kit != DeviceKit.None ? PlaceKit(zone, item, at.Origin, 0f, claim, id) : Place(zone, items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, 0f, claim, id);
+        d.GlobalTransform = at;
+        zone.Loot.Spill(d.Storage.AddAll(items.Still(held)), d.Front, claim, null);
+        d._units = alight;
+        d.Grid.Reconcile();
+        return d;
+    }
+
+    public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim, ulong id = 0)
+    {
+        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity) { Clock = zone.Game.ClockNow };
+        var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
-        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);
-        zone.AddChild(d);
-        d.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), at);
+        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules) { SetDown = left => zone.Loot.Spill(left, d.Front, claim, null) };
+        return SetDown(zone, d, at, yaw);
+    }
+
+    /// <summary>A device made, given its look and its body and stood in a world.</summary>
+    static Device SetDown(SurfaceZone zone, Device d, Vector3 at, float yaw)
+    {
+        d.AddChild(Look(d.Kit, out d._panel, out d._panelMaterial));
+        d.Collider = new StaticBody3D { Name = d.Name, CollisionMask = 0 };
+        d.Collider.AddChild(d.Kit switch
+        {
+            DeviceKit.Climate => new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.5f, Height = 1.2f }, Position = Vector3.Up * 0.6f },
+            DeviceKit.Replicator => new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.6f, 0.9f, 0.5f) }, Position = Vector3.Up * 0.45f },
+            _ => new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.1f, 1.25f, 0.8f) }, Position = Vector3.Up * 0.625f },
+        });
+        d.At = new Transform3D(new Basis(Vector3.Up, yaw), at);
+        zone.Put(d);
         zone.Devices.Add(d);
         return d;
     }
@@ -160,22 +197,6 @@ public partial class Device : Node3D, IEnergySource
     /// <summary>The model of a device item, as the world and the inventory icon show it.</summary>
     public static ItemModel Model(DeviceKit kit) => new() { Root = Look(kit, out _, out _) };
 
-    public override void _Ready()
-    {
-        AddChild(Look(Kit, out _panel, out _panelMaterial));
-        _body = new StaticBody3D { Name = "Body", CollisionLayer = Layers.Props, CollisionMask = 0 };
-        _body.AddChild(Kit switch
-        {
-            DeviceKit.Climate => new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.5f, Height = 1.2f }, Position = Vector3.Up * 0.6f },
-            DeviceKit.Replicator => new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.6f, 0.9f, 0.5f) }, Position = Vector3.Up * 0.45f },
-            _ => new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.1f, 1.25f, 0.8f) }, Position = Vector3.Up * 0.625f },
-        });
-        AddChild(_body);
-    }
-
-    /// <summary>The device's collider (rays that hit it mean it).</summary>
-    public GodotObject Collider => _body;
-
     /// <summary>Runs its constructor, or a climate pod's burn; its panel glows while it works (a replicator's while it has fuel).</summary>
     public void Tick(double dt)
     {
@@ -190,7 +211,7 @@ public partial class Device : Node3D, IEnergySource
                 return;
         }
         Constructor.Tick(dt);
-        if (_panelMaterial != null) _panelMaterial.Glow = Constructor.Current != null ? 2.2f : 0.6f;
+        if (_panelMaterial != null) _panelMaterial.Glow = Constructor.Works ? 2.2f : 0.6f;
     }
 
     /// <summary>Where it stands, at the middle of its front.</summary>

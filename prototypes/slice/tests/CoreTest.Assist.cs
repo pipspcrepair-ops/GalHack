@@ -13,8 +13,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Flight assist from the chair, through the game's own keys: off, a Skiff falls and a roll carries on with no
-/// thrust between inputs, and the icon row shows active thrusters; on again, it eases to a hold; standing up, the
-/// autopilot holds course; the hotkey can be moved and the settings file keeps it.
+/// thrust between inputs, and the icon row shows active thrusters; on again, it eases to a hold; standing up with it
+/// off, it falls on with its sleeper aboard; the hotkey can be moved and the settings file keeps it.
 /// </summary>
 public partial class CoreTest
 {
@@ -77,14 +77,14 @@ public partial class CoreTest
         Check(!v.Flight.State.AssistOff && ThrusterIcon(v) == HudIcon.ThrustersPassive && ticks < 60 * 6 && worst < 0.05f && MathF.Abs(v.Body.Position.Y - held) < 0.2f,
             $"I again: assist on, passive thrusters; the fall and the roll ease to a hold in {ticks / 60f:F1} s, never speeding up (worst {worst:+0.000} m/s a tick), then it holds ({v.AboveGround:F0} m up)");
 
-        // Standing up with assist off: the autopilot holds course.
+        // Standing up with assist off, still aboard: it flies on as set, so it falls (owner, 22 Dec).
         _game.Press(Key.I);
         foreach (int x in _drive.Wait(1)) yield return x;
         _game.Survivor.StandUp();
-        float stood = v.Body.Position.Y;
+        float stood = v.Body.Position.Y, pull = _game.Zone.Physics.Zone.Strength;
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(v.Flight.State.AssistOff && MathF.Abs(v.Body.Position.Y - stood) < 0.5f,
-            $"stood up with assist off: the autopilot holds it ({v.Body.Position.Y - stood:+0.00;-0.00} m in a second); the switch stays off");
+        Check(v.Flight.State.AssistOff && v.SleeperAboard && MathF.Abs(stood - v.Body.Position.Y - pull * 0.5f) < 0.1f * pull,
+            $"stood up with assist off, still aboard: it falls on under {pull:F1} m/s² ({v.Body.Position.Y - stood:+0.00;-0.00} m in a second); the switch stays off");
         foreach (int x in Seat(v)) yield return x;
         Check(_game.Survivor.Seated == v && ThrusterIcon(v) == HudIcon.ThrustersActive, "seated again: still off, still active thrusters");
 

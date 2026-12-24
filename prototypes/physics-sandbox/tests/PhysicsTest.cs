@@ -73,6 +73,7 @@ public partial class PhysicsTest : Node
 
     IEnumerable<int> Scenarios()
     {
+        if (OS.GetCmdlineUserArgs().Contains("--pure")) yield break; // the pure rules alone
         bool standOnOnly = OS.GetCmdlineUserArgs().Contains("--stand-on"), surfOnly = OS.GetCmdlineUserArgs().Contains("--surf"), stepsOnly = OS.GetCmdlineUserArgs().Contains("--steps");
         if (!standOnOnly && !surfOnly && !stepsOnly && !OS.GetCmdlineUserArgs().Contains("--hulls"))
         {
@@ -104,6 +105,11 @@ public partial class PhysicsTest : Node
             foreach (int x in HoverHoles()) yield return x;
             foreach (int x in HoverOnWater()) yield return x;
             foreach (int x in HoverCushion()) yield return x;
+            yield break;
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--turns"))
+        {
+            foreach (int x in TurnsWhenStuck()) yield return x;
             yield break;
         }
         if (OS.GetCmdlineUserArgs().Contains("--hulls"))
@@ -160,6 +166,7 @@ public partial class PhysicsTest : Node
         foreach (int x in HoverCushion()) yield return x;
         foreach (int x in TornadoFling()) yield return x;
         foreach (int x in StuckSafety()) yield return x;
+        foreach (int x in TurnsWhenStuck()) yield return x;
         GD.Print("-- standing on built shapes --");
         foreach (int x in StandOnShapes()) yield return x;
         GD.Print("-- stepping down a flight --");
@@ -218,6 +225,7 @@ public partial class PhysicsTest : Node
             $"craters: none below 25 m/s or under 1 m, 2·∛MJ above ({small:F2} m for the Corsair at 30 m/s), capped at the terrain's 6 m (a 970 t ship at 60 m/s would be {uncapped:F0} m)");
 
         TreeChecks();
+        CrashChecks();
 
         // Integrity is per tonne, and a player lands on their legs: their own safe speed, the same
         // formula. Small hops, jetpack landings and drops up to about 12 m never hurt; only a

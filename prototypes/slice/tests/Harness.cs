@@ -11,6 +11,7 @@ using GalHack.Testing;
 using Godot;
 using PlanetSurface.Skies;
 using Slice.Game;
+using Slice.Items;
 using Slice.Orbit;
 using Slice.Player;
 using Slice.Worlds;
@@ -79,6 +80,19 @@ public sealed class Harness
     }
 
     /// <summary>
+    /// STAGING: every creature of the world is taken away, but those born to the marks kept: a live turret shoots at any hostile in its
+    /// reach, half a kilometre for some, and held still is not gone. Called each tick, as the land goes on filling where a sleeper goes.
+    /// </summary>
+    public static void Alone(SurfaceZone world, ICollection<ulong> keep = null)
+    {
+        for (int i = 0; i < world.Wildlife.SimCount; i++)
+        {
+            Wildlife.WildSim sim = world.Wildlife.SimAt(i, out _);
+            foreach (Wildlife.Creature c in sim.Creatures.ToList()) if (!c.Removed && (keep == null || !keep.Contains(c.Born))) sim.Remove(c);
+        }
+    }
+
+    /// <summary>
     /// God mode for a test's sleepers (U1; owner, 21 Dec): they take no harm and need nothing (<see cref="SurvivalVitals.Model.Vitals.Spared"/>),
     /// for a scene whose subject is not the body (mining, building, travel, vehicles); what it spares is kept for the scene to tell. Set
     /// in a scene's set-up only, and printed with why; a game being played refuses it. Survival scenes never turn it on: the body
@@ -102,18 +116,27 @@ public sealed class Harness
     /// </summary>
     public static void TimeOfDay(SurfaceZone world, double t) => Days(world, Math.Floor(world.Days) + t);
 
-    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour, tried a tick an hour (pictures in daylight).</summary>
-    public static IEnumerable<int> Noon(SurfaceZone world)
+    /// <summary>
+    /// The hour of this day a world's sun stands highest, or lowest, as a share of the day: worked out from where its star will be, with no
+    /// clock moved and no tick waited for (the sky drawn follows the clock only by the next frame). The one search for noon or midnight
+    /// there is: every scene asks here. Over <paramref name="at"/>, or, with none given, over where its sky is seen from now: a scene that
+    /// then goes far east or west names the place it goes to, whose hour is another.
+    /// </summary>
+    public static double SunHour(SurfaceZone world, bool highest = true, Vector3? at = null)
+    {
+        const int Steps = 480;
+        double day = Math.Floor(world.Days);
+        float Up(double t) => at is { } p ? world.ToSunAt(p, day + t).Y : world.Sky.SunAt(t).Y;
+        var hours = Enumerable.Range(0, Steps).Select(k => k / (double)Steps);
+        return highest ? hours.MaxBy(Up) : hours.MinBy(Up);
+    }
+
+    /// <summary>TEST SHORTCUT (printed): clear weather and the sky set to a little before its brightest hour (<see cref="SunHour"/>), for pictures in daylight.</summary>
+    public static IEnumerable<int> Noon(SurfaceZone world, Vector3? at = null)
     {
         world.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        double noon = 0.5, brightest = -1;
-        for (int k = 0; k < 24; k++)
-        {
-            TimeOfDay(world, k / 24.0);
-            yield return 0;
-            if (world.Sky.ToSun.Y > brightest) { brightest = world.Sky.ToSun.Y; noon = k / 24.0; }
-        }
-        TimeOfDay(world, noon - 0.04);
+        TimeOfDay(world, SunHour(world, at: at) - 0.04);
+        yield return 0;
     }
 
     /// <summary>The same shortcut to a moment in days on its system's clock (printed).</summary>
@@ -140,16 +163,7 @@ public sealed class Harness
     {
         if (_ship == null)
         {
-            GameData data = Game.Zone.Data;
-            // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
-            string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
-                + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
-            Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
-            if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
-            if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
-                throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
-            for (int i = 0; i < 2; i++) // the two whose charge starts the fold
-                if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+            Structure s = Skiff(Game.Zone.Data);
             // The flat ground nearest the sleeper: they walk there only where a straight walk gets there (Aboard; on a cliff's top 57 m
             // up, boarding by walking failed).
             Vector3 pad = new Playthrough(Game).FlatSpot(Game.Survivor.WorldFeet, 26f, span: 12f);
@@ -166,6 +180,24 @@ public sealed class Harness
         }
         set(_ship);
     }
+
+    /// <summary>The build of the test's ship (<see cref="Ship"/>): the Skiff with both drives, what starts them and more lift.</summary>
+    public Structure Skiff(GameData data)
+    {
+        // Six more lift jets along its sides: the drives weigh more than the Skiff was built to lift.
+        string text = File.ReadAllText(GameData.Own("data/blueprints/starter.gbp"))
+            + string.Concat(new[] { -3, -1, 1 }.SelectMany(z => new[] { -3, 3 }.Select(x => $"\nblock {x} -1 {z} thruster-t1 rot=+z+y"))) + "\n";
+        Structure s = Blueprint.Load(text, data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"harness: the Skiff's blueprint doesn't load ({string.Join("; ", errors)})");
+        if (!Fit(s, "fold-drive-t1", Enumerable.Range(3, 7), new[] { 0, -1, 1 }, new[] { 0, -1, 1 }) || !Fit(s, "warp-drive-t1", Enumerable.Range(3, 12), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -3, 3 }))
+            throw new InvalidOperationException("harness: a fold drive T1 and a warp drive don't fit at the Skiff's tail");
+        for (int i = 0; i < 2; i++) // the two whose charge starts the fold
+            if (!Fit(s, "capacitor-t2", Enumerable.Range(3, 16), new[] { 0, -1, 1, 2 }, new[] { 0, -1, 1, -2, 2 })) throw new InvalidOperationException("harness: two Capacitor T2 don't fit behind the Skiff's drives");
+        return s;
+    }
+
+    /// <summary>A vessel a scene set down itself, for this harness to travel in from now on.</summary>
+    public void Use(Vessel v) => _ship = v;
 
     /// <summary>A block of a type fitted at the first free place behind the tail it attaches to.</summary>
     bool Fit(Structure s, string type, IEnumerable<int> zs, int[] ys, int[] xs)
@@ -278,10 +310,11 @@ public sealed class Harness
     }
 
     /// <summary>
-    /// Flat, dry ground for a ship near a point, flat under its whole hull (on a canyon's rim it would rest out of the sleeper's
-    /// reach, on a frozen sea's bed under the ice): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
+    /// Flat, dry ground for a ship near a point, flat under its whole hull and for a walk round it (on a canyon's rim it would rest out of
+    /// the sleeper's reach, on a frozen sea's bed under the ice; on a mesa's top no wider than itself the sleeper stepping out of it walks
+    /// off the edge): the first found ringing out from this far (<see cref="Playthrough.FlatSpot"/>).
     /// </summary>
-    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 12f);
+    public Vector3 Pad(Vector3 near, float distance, float angle = 0f) => new Playthrough(Game).FlatSpot(near, distance, angle, span: 20f);
 
     /// <summary>Where a vessel was last set down (<see cref="SetDown"/>).</summary>
     public Vector3 LastPad { get; private set; }
@@ -535,6 +568,40 @@ public sealed class Harness
 
     /// <summary>The game saved and loaded again. Fails loudly: the game has no saves until root-fix task T3.3b.</summary>
     public IEnumerable<int> SaveAndReload() => throw new NotImplementedException("Harness.SaveAndReload: the game has no saves until root-fix task T3.3b");
+
+    // ---- What a structure's body holds ----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What hangs on the body of every structure of every world in play, its collision shapes and its cabin, and what each draws: one
+    /// <see cref="Drawn"/>, in the drawn world, by whatever holds the structure now (another's, or the world's one root), where its body is.
+    /// And one for one: nothing hangs in the drawn world whose structure is gone, and none is gone whose structure stands. The same of every
+    /// bag and device: its one body in the space of what holds it, and its one look by what holds it, both where it lies.
+    /// </summary>
+    public static void Gathered(Game.Game game)
+    {
+        List<SurfaceZone> worlds = game.Worlds.AllZones().Where(z => z.IsNodeReady()).ToList();
+        List<Vessel> all = worlds.SelectMany(z => z.Vessels).ToList();
+        List<(SurfaceZone World, IPlaced Thing, string Name)> placed = worlds.SelectMany(z => z.Loot.All.Where(l => l.Kind == LootKind.Bag).Select(l => (z, (IPlaced)l, l.Name)).Concat(z.Devices.Select(d => (z, (IPlaced)d, d.Label)))).ToList();
+        IEnumerable<Node> Hung(Node by) => by.GetChildren().Where(n => !n.IsQueuedForDeletion()).SelectMany(n => n is Drawn ? Hung(n).Prepend(n) : by is Drawn ? Enumerable.Empty<Node>() : new[] { n });
+        static float Off(Transform3D a, Transform3D b) => a.Origin.DistanceTo(b.Origin) + a.Basis.X.DistanceTo(b.Basis.X) + a.Basis.Y.DistanceTo(b.Basis.Y);
+        static bool Stands(Node n) => GodotObject.IsInstanceValid(n) && !n.IsQueuedForDeletion();
+        HashSet<Node> drawn = all.Select(v => v.Drawn).Append(game.Console).Concat(placed.Select(p => p.Thing.Drawn)).ToHashSet<Node>();
+        List<string> loose = all.SelectMany(v => v.Node.GetChildren().Where(n => n is not CollisionShape3D && n != v.Cabin).Select(n => $"{n.Name} ({n.GetType().Name}) on {v.Name}'s body"))
+            .Concat(all.Where(v => !Stands(v.Drawn)).Select(v => $"{v.Name} stands, but what it draws is gone"))
+            .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && v.Drawn.GetParent() != (v.Body.Frame == null ? v.Zone.DrawnRoot : v.Zone.VesselOf(v.Body.Frame).Drawn)).Select(v => $"what {v.Name} draws, not by what holds it"))
+            .Concat(all.Where(v => GodotObject.IsInstanceValid(v.Drawn) && Off(v.Drawn.Transform, v.Node.GlobalTransform) > 0.01f).Select(v => $"what {v.Name} draws, {Off(v.Drawn.Transform, v.Node.GlobalTransform):F2} off its body"))
+            .Concat(worlds.SelectMany(z => Hung(z.DrawnRoot)).Where(n => !drawn.Contains(n)).Select(n => $"{n.Name} ({n.GetType().Name}), hung in the drawn world for nothing that stands")).ToList();
+        int wrecks = all.Count(v => v.IsWreck), bases = all.Count(v => v.IsBase && !v.IsWreck);
+        Check(all.Count > 0 && loose.Count == 0,
+            $"a structure's body holds only its shapes and its cabin, and what it draws hangs in the drawn world by what holds it, one for one ({bases} bases, {wrecks} wrecks and {all.Count - bases - wrecks} craft looked at; {(loose.Count == 0 ? "nothing amiss" : $"{loose.Count} amiss: {string.Join(", ", loose.Take(6))}")})");
+        HashSet<Node> bodies = all.Select(v => (Node)v.Node).Concat(placed.Select(p => p.Thing.Collider)).ToHashSet();
+        List<string> amiss = placed.Where(p => !Stands(p.Thing.Collider) || !Stands(p.Thing.Drawn)).Select(p => $"{p.Name}'s {(Stands(p.Thing.Drawn) ? "body" : "look")} is gone")
+            .Concat(placed.Where(p => Stands(p.Thing.Collider) && Stands(p.Thing.Drawn)).Where(p => p.Thing.Collider.GetParent() != (Node)(p.Thing.HeldBy == null ? p.World : p.Thing.HeldBy.Cabin)
+                || p.Thing.Drawn.GetParent() != (p.Thing.HeldBy == null ? p.World.DrawnRoot : p.Thing.HeldBy.Drawn)
+                || Off(p.Thing.Drawn.Transform, p.Thing.At) + Off(p.Thing.Collider.Transform, p.Thing.At) > 0.01f).Select(p => $"{p.Name} at {p.Thing.At.Origin}, its body or its look not there by what holds it"))
+            .Concat(worlds.SelectMany(z => z.GetChildren().OfType<StaticBody3D>()).Where(b => Stands(b) && b.CollisionLayer is 0 or Layers.Props && !bodies.Contains(b)).Select(b => $"{b.Name}, a body of nothing that stands")).ToList();
+        Check(amiss.Count == 0, $"a thing set down has one body, in the space of what holds it, and one look, by what holds it, both where it lies ({placed.Count} looked at; {(amiss.Count == 0 ? "nothing amiss" : $"{amiss.Count} amiss: {string.Join(", ", amiss.Take(6))}")})");
+    }
 
     // ---- The world probe ------------------------------------------------------------------------------------------------------
 

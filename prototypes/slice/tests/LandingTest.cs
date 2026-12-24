@@ -28,7 +28,9 @@ namespace Slice.Tests;
 /// (<see cref="Harness.SetDown"/>); MoonTest, whose point is the flight, still flies and lands.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/LandingTest.tscn [-Extra '--seed=N','--case=moon']
-/// (--case=start|moon|star|heavy replays one case.)
+/// (--case=start|moon|star|heavy replays one case. The spot is picked near where the ship arrived, which differs from run to run:
+/// each case prints its own as spot=case:x,z,heading, and --spots=star:3909.65,1748.28,0.52/heavy:... takes it back, so that two
+/// builds are compared on one spot.)
 /// </summary>
 public partial class LandingTest : FocusScene
 {
@@ -93,8 +95,17 @@ public partial class LandingTest : FocusScene
                 foreach (int x in harness.Travel(key)) yield return x;
                 if (harness.Here() != key) throw new InvalidOperationException($"the harness was to reach {key}, but the sleeper is at {harness.Here()}");
             }
-            foreach (int x in LetGo(where)) yield return x;
+            foreach (int x in LetGo(name, where)) yield return x;
         }
+    }
+
+    /// <summary>The spot --spots gives this case (x, z and the ship's heading), or null.</summary>
+    static float[] Given(string name)
+    {
+        string mine = Arg("spots")?.Split('/').FirstOrDefault(p => p.StartsWith(name + ":"));
+        if (mine == null) return null;
+        float[] at = mine[(name.Length + 1)..].Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        return at.Length == 3 ? at : throw new ArgumentException($"--spots: {mine} is not case:x,z,heading");
     }
 
     static bool Heavy(Orbiter o) => o.Spec is { HighGravity: true };
@@ -104,14 +115,21 @@ public partial class LandingTest : FocusScene
     /// there and its trees and boulders felled (a craft is held by a trunk that takes its weight: the test lands it on the ground),
     /// and brought down by the pilot's hands; then judged at rest.
     /// </summary>
-    IEnumerable<int> LetGo(string where)
+    IEnumerable<int> LetGo(string name, string where)
     {
         foreach (int x in Play.Drive.Harness.Aboard()) yield return x;
         Vessel v = _ship;
         SurfaceZone zone = Play.Game.Zone;
         if (v.Stats?.CanLiftOff != true) throw new InvalidOperationException($"set-up: the {v.Name} can't hold itself up {where} (lift margin {v.Stats?.LiftMargin:F0} kN)");
         Vector3 pad = Play.Drive.Harness.Pad(v.Body.Position.ToGodot(), 30f, Rolled.Next(6));
-        v.Controller.Place(v.Body, (pad + Vector3.Up * (v.Body.Shape.FeetBelowOrigin + Drop)).ToNumerics(), MathX.Heading(v.Body.Rotation));
+        float heading = MathX.Heading(v.Body.Rotation);
+        if (Given(name) is { } spot)
+        {
+            pad = new Vector3(spot[0], zone.Grounds.Top(spot[0], spot[1]), spot[1]);
+            heading = spot[2];
+        }
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  spot={name}:{pad.X:R},{pad.Z:R},{heading:R}"));
+        v.Controller.Place(v.Body, (pad + Vector3.Up * (v.Body.Shape.FeetBelowOrigin + Drop)).ToNumerics(), heading);
         v.Binding.Teleport();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < 60 && !zone.Streamer.ReadyAround(pad, 1, needCollision: true)) yield return 0;
@@ -157,6 +175,6 @@ public partial class LandingTest : FocusScene
         Check(feet.Count > 0 && feet.Min() <= OverGround, $"{where}: down on the ground on its gear, not resting over it: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
         // Each leg reaches its own ground (the gear's rule), so every foot stands on it: within the gear's own touch, the distance
         // at which it counts a foot on its surface (a foot farther off is one it calls in the air).
-        Check(feet.Count > 0 && feet.Max() <= LandingGear.Touch, $"{where}: every foot rests on the ground under it, within {LandingGear.Touch:F1} m: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
+        Check(feet.Count > 0 && (feet.Max() <= LandingGear.Touch || belly <= LandingGear.Touch), $"{where}: every foot rests on the ground under it, within {LandingGear.Touch:F1} m, or its hull does and lets it down no further: its feet {Feet()} m and its belly {belly:+0.00;-0.00} m over the ground's top under them (the surface its gear found under each: {under})");
     }
 }

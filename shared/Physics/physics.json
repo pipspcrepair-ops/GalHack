@@ -14,7 +14,10 @@
     "restitution": 0.2,
     "scrape": 0.3,
     // Contacts slower than this raise no Impact event (resting, nudging), m/s.
-    "eventSpeed": 2
+    "eventSpeed": 2,
+    // The engine stops a loose body (a wreck, a crate) over several ticks. They are one hit, judged by
+    // all the speed it lost in them, until it has gone hitSeconds without another blow from the same thing.
+    "hitSeconds": 0.1
   },
 
   "craters": {
@@ -73,14 +76,17 @@
     // (m/s), and goes in again past them plus hysteresis; there is no button. A craft attached by
     // its gear or resting on its hull, slower than landSpeed, with nobody touching the controls for
     // idleBeforeLanding (s), settles over settleTime (s) and stops simulating. Each telescoping leg
-    // reaches its own ground, so it lands as it is on uneven or dug ground.
+    // reaches its own ground, so it lands as it is on uneven or dug ground. A landed craft knocked
+    // awake is held by its feet: they carry whatever presses it down, and grip along the ground by
+    // grip x the load on them (rubber on rock is about 0.8).
     "deployAltitude": 15,
     "deploySpeed": 20,
     "hysteresis": 5,
     "extendTime": 0.8,
     "landSpeed": 3,
     "idleBeforeLanding": 0.3,
-    "settleTime": 0.5
+    "settleTime": 0.5,
+    "grip": 0.8
   },
 
   "riding": {
@@ -158,6 +164,13 @@
     // Weight resting on a tree: a trunk takes strength (Pa) × its cross-section. A 0.3 m trunk takes 57 kN, about
     // 6 t; a giant's 1.2 m one 905 kN, 92 t. Creatures and sleepers never break trees; rock never gives way.
     "strength": 200000
+  },
+
+  "drift": {
+    // What is adrift, with nothing pulling on it and nothing driving it (a wreck, a piece broken off, a ship with no power
+    // and no living sleeper aboard), slows to a stop by brake (m/s2), so nothing drifts off for good (owner, 4 Dec). Its spin
+    // dies with it: its outermost point loses as much.
+    "brake": 2
   },
 
   "stuck": {

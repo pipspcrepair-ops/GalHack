@@ -47,6 +47,8 @@ public sealed partial class Vessel
     public BodyBinding Binding { get; private set; }
     public Node3D Node => Binding.Node;
     public StructureShapes HullShapes { get; private set; }
+    /// <summary>Everything it draws: its look, its effects, its pods and lockers, its decorations and the marks on it. It hangs in the drawn world, apart from its body, which holds only its shapes and its cabin.</summary>
+    public Drawn Drawn => Binding.Drawn;
     public StructureMesh View { get; private set; }
     public CabinWorld Cabin { get; private set; }
     public VesselFx Fx { get; private set; }
@@ -57,7 +59,7 @@ public sealed partial class Vessel
     /// <summary>Its shield bubbles as drawn (<see cref="Shields.ShellOf"/>).</summary>
     public System.Collections.Generic.Dictionary<GalHack.Items.Bridge.ShieldBubble, ShieldShell> Shells { get; } = new();
 
-    /// <summary>The cockpit is gone: whoever sat in it gets up, while <see cref="Seat"/> still says where it was.</summary>
+    /// <summary>The chair in use is gone: whoever sat in it gets up, while <see cref="Seat"/> still says where it was.</summary>
     public event Action SeatLost;
 
     /// <summary>
@@ -282,7 +284,7 @@ public sealed partial class Vessel
             Spec = new StructureVessel(structure, zone.Data.Handling);
             Flight = new HandlingFlight(Spec, zone.Data.Handling);
         }
-        Storage = new SharedStorage(zone.Data.Items, structure.Name, BuildingBridge.StorageCapacity(structure));
+        Storage = Containers.StoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
@@ -299,17 +301,17 @@ public sealed partial class Vessel
         {
             if (def.Kind != MachineKind.Constructor) continue;
             present.Add(cell);
-            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules);
+            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules) { SetDown = left => SetDownAt(cell, left) };
         }
         foreach (Int3 gone in Machines.Keys.Where(c => !present.Contains(c)).ToList())
         {
-            // A machine taken down: its run in progress and tray go back to storage (nothing lost).
-            Constructor c = Machines[gone];
-            foreach (Job j in c.Orders.ToList()) c.Cancel(j);
-            Storage.AddAll(c.Tray);
+            Machines[gone].Clear(); // what its run held goes back to storage (nothing lost)
             Machines.Remove(gone);
         }
     }
+
+    /// <summary>Things of its own no container of it has room for, set down in a bag at a cell of it, under its claim.</summary>
+    internal void SetDownAt(Int3 cell, Bill left) => Zone.Loot.Spill(left, ToWorld(StructureBridge.CellCenter(Structure, cell)), Structure.Claim, null);
 
     bool _hasForecast;
     int _forecastVersion = -1;
@@ -394,9 +396,9 @@ public sealed partial class Vessel
     /// <summary>A structure as a vessel: one kinematic hull swept through the world, landed (asleep) or flying.</summary>
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0)
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false)
     {
-        Building.Legal(s);
+        if (!stood) Building.Legal(s); // (one put back stands as it stood)
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
@@ -418,8 +420,8 @@ public sealed partial class Vessel
 
         var hull = new CharacterBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(hull);
-        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull));
         vessel.HullShapes = new StructureShapes(hull);
+        vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
         vessel.Furnish(hull, drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
@@ -432,9 +434,9 @@ public sealed partial class Vessel
     /// A structure in base mode set down on the ground: one fixed body (shared physics' base:
     /// nothing ever moves it, no gravity, wind or rescue), walked on in the zone's own world.
     /// </summary>
-    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0)
+    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false)
     {
-        Building.Legal(s);
+        if (!stood) Building.Legal(s);
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -464,17 +466,36 @@ public sealed partial class Vessel
     }
 
     /// <summary>A section severed off another structure: a free rigid body with the parent's motion.</summary>
-    static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body)
+    static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body, ulong id = 0)
     {
-        var wreck = new Vessel(zone, s, body, 0); // a structure of its own: its world's next count
+        var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.AddChild(rigid);
+        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
-        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
+        wreck.MeetWind();
         wreck.Binding.Teleport();
         wreck.Attach(zone);
         return wreck;
+    }
+
+    /// <summary>A loose piece put back where it was left, at rest: a free body the engine tumbles, as when it was cut off.</summary>
+    static Vessel SpawnLoose(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, ulong id)
+    {
+        MassProperties mass = MassOf(s);
+        return SpawnWreck(zone, s, zone.Physics.Register(new BodySpec
+        {
+            Kind = BodyKind.Wreck,
+            Motion = GalHack.Physics.Motion.Free,
+            Label = s.Name,
+            Mass = mass.Mass,
+            CenterOfMass = mass.CenterOfMass,
+            DragArea = StructureBridge.DragArea(s),
+            Shape = StructureBridge.ShapeOf(s),
+            Position = at,
+            Rotation = rotation,
+        }), id);
     }
 
     /// <summary>Hull points for this much structure, whatever it is: blocks are blocks on a ship, a base or a wreck.</summary>
@@ -488,14 +509,15 @@ public sealed partial class Vessel
         List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
-        if (drawLater) foreach (ChunkColliders c in hull) _pendingShapes.Enqueue((HullShapes, c));
-        else HullShapes.Apply(hull);
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this) };
-        owner.AddChild(View);
+        if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
+        else HullShapes.Apply(Collides(hull));
+        Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
-        owner.AddChild(Fx);
+        Drawn.AddChild(Fx);
         Fx.Setup(this);
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);
@@ -503,8 +525,8 @@ public sealed partial class Vessel
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
-        RefreshPods(owner);
-        RefreshLockers(owner);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
         foreach (DecoRecord d in Structure.Decos) _toStand.Enqueue(d);
     }
 
@@ -577,11 +599,13 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
+        Containers.Fit(Structure, Storage);
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
+        DropDecos();
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
-        HullShapes.Apply(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders);
+        HullShapes.Apply(Collides(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders));
         Cabin.Shapes.Apply(colliders);
         View.Rebuild(dirty);
 
@@ -594,7 +618,7 @@ public sealed partial class Vessel
             Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, Body.Mass - Units.Kilograms((float)Structure.CarriedMass))); // (what it holds is no hull)
             if (Binding is FreeBinding free)
             {
-                Body.DragBox = StructureBridge.DragBox(Structure);
+                MeetWind();
                 free.Rigid.Mass = Body.Mass;
                 free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
             }
@@ -602,8 +626,8 @@ public sealed partial class Vessel
         RefreshSeat();
         RefreshLegs();
         RefreshMachines();
-        RefreshPods(Node);
-        RefreshLockers(Node);
+        RefreshPods(Drawn);
+        RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
@@ -623,7 +647,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// Once a tick of its world: things put in its shared storage, a locker or a fridge or taken out since the last change what it weighs and where it balances
+    /// Once a tick of its world: things put in its shared storage, a locker or a fridge or taken out since the last change what it weighs
     /// (DESIGN.md 13: its mass is its blocks, devices, cargo and docked craft), and so what it lifts and how it flies.
     /// </summary>
     public void TickWeight()
@@ -638,7 +662,7 @@ public sealed partial class Vessel
         }
     }
 
-    /// <summary>Its mass, balance and inertia, of its blocks and what it holds now.</summary>
+    /// <summary>Its mass and inertia, of its blocks and what it holds now.</summary>
     void Weigh()
     {
         _weighed = Holding;
@@ -653,33 +677,16 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// A landed vessel rests on its lowest point (its legs' feet, or its lowest block) on the
-    /// highest ground under it: so one being built stands on the ground as it grows, instead of
-    /// hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
+    /// A landed vessel stands on the ground under it as it is now (<see cref="Standing"/>: on its legs, or its hull), so one being built stands
+    /// on the ground as it grows, instead of hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
     /// </summary>
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float feet = StructureBridge.ShapeOf(Structure).FeetBelowOrigin;
-        if (Spec != null)
-            foreach (ShipHandling.Handling.GearSpec g in Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-        var (min, max) = Structure.Bounds();
-        float cell = Structure.Grid.CellSize, top = float.NegativeInfinity;
-        Basis basis = new(Body.Rotation.ToGodot());
-        for (int i = 0; i < 9; i++)
-        {
-            var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? (min.X + max.X) * 0.5f : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? (min.Z + max.Z) * 0.5f : max.Z) * cell;
-            Vector3 p = Body.Position.ToGodot() + basis * corner;
-            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
-        }
-        // And under every one of its lowest blocks, which stand on the ground: none of them is left in a bump between those.
-        foreach (var (cellAt, _) in Structure.Cells())
-            if (cellAt.Y == min.Y && Body.ToParent(StructureBridge.CellCenter(Structure, cellAt)) is var under)
-                top = MathF.Max(top, Zone.Grounds.Top(under.X, under.Z));
-        if (float.IsNegativeInfinity(top)) return;
-        float y = top + feet + 0.02f;
-        if (c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), MathX.Heading(Body.Rotation));
+        float heading = MathX.Heading(Body.Rotation); // (it is set down level, whichever way it leaned)
+        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), Body.Position.X, Body.Position.Z);
+        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
+        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), heading);
         Binding.Teleport();
     }
 
@@ -727,9 +734,11 @@ public sealed partial class Vessel
     {
         Seat = SitPoint(Structure, anchor, chair);
         BlockType type = Structure.TypeOf(chair);
-        Part desk = DeviceDetail.Desk(type);
+        Part desk = DeviceDetail.Desk(Structure.LookOf(chair));
         // No console of its own: the chair's front edge at the seat's height.
-        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f } : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Max.Z);
+        // (A console may slope up to its top: the edge is where its top starts, not its box's corner.)
+        N.Vector3 edge = desk == null ? type.Seat with { Z = -0.5f }
+            : new(0.5f * (desk.Min.X + desk.Max.X), desk.Max.Y, desk.Polygons.SelectMany(p => p.Points).Where(p => p.Y > desk.Max.Y - 1e-4f).Max(p => p.Z));
         ConsoleEdge = Structure.PointOf(anchor, chair, edge) * Structure.Grid.CellSize;
         StandSpots = StandSpotsOf(Structure, anchor, chair);
         Seating bare = SeatingOf(Structure.LookOf(chair), Slice.Player.CharacterModel.Sitter, Structure.Grid.CellSize).Value;
@@ -926,21 +935,29 @@ public sealed partial class Vessel
 
     string LegsKey() => Spec == null ? "" : string.Join(";", Spec.Legs.Select(l => l.Hip.ToString())) + "|" + string.Join(";", Spec.HoverPoints);
 
+    /// <summary>The chair in use stands there no longer (destroyed, or cut away with its piece).</summary>
+    public bool ChairGone => _chair is not Int3 c || !ChairAt(c);
+
+    bool ChairAt(Int3 cell) => Structure.TryGetBlock(cell, out _, out Block b) && IsChair(Structure.TypeOf(b));
+
+    /// <summary>
+    /// Its chairs as built now. Whoever sat in one that is gone (destroyed, or cut away with its piece) gets up where it was, never moved to
+    /// another. One of ours whose pilot lost their chair with nobody else seated to fly it, or a ship left with no chair at all, powers its
+    /// core off as the console's switch does (owner, 30 Nov and 4 Dec): it falls, or in space slows to a stop.
+    /// </summary>
     void RefreshSeat()
     {
-        if (_chair is Int3 taken && Structure.TryGetBlock(taken, out Int3 anchor, out Block held) && IsChair(Structure.TypeOf(held)))
+        bool had = Seat != null, pilotLost = Roles.PilotSeat is Int3 seat && !ChairAt(seat);
+        if (_chair is Int3 taken && !ChairAt(taken))
         {
-            SitAt(anchor, held);
-            return;
+            SeatLost?.Invoke();
+            _chair = null;
         }
-        foreach (var (p, b) in Structure.Devices())
-            if (IsChair(Structure.TypeOf(b)))
-            {
-                SitAt(p, b);
-                return;
-            }
-        if (Seat != null) SeatLost?.Invoke();
-        (Seat, _sitsBy) = (null, default);
+        if (IsPlayers)
+            foreach (string who in Roles.Seated.Where(s => !ChairAt(s.Value)).Select(s => s.Key).ToList()) Roles.Stood(who);
+        if ((_chair ?? Chairs.Cast<Int3?>().FirstOrDefault()) is Int3 at && Structure.TryGetBlock(at, out Int3 anchor, out Block chair)) SitAt(anchor, chair);
+        else (Seat, _sitsBy) = (null, default);
+        if (IsPlayers && (pilotLost && Roles.Pilot == null || had && Seat == null && Flight != null)) PowerOn = false;
     }
 
     /// <summary>The world-space box around some of the structure's chunks.</summary>
@@ -965,9 +982,11 @@ public sealed partial class Vessel
         return new Region(min, max);
     }
 
-    /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks.</summary>
+    /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
     public Vessel Sever(Structure piece)
     {
+        Containers.Fit(Structure, Storage);
+        piece.CargoMass = Containers.MassKg(piece) / 1000;
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);
         Body wreckBody = Zone.Physics.Sever(Body, remaining.Mass, remaining.CenterOfMass, new BodySpec
@@ -976,11 +995,12 @@ public sealed partial class Vessel
             Mass = mass.Mass,
             CenterOfMass = mass.CenterOfMass,
             DragArea = StructureBridge.DragArea(piece),
-            DragBox = StructureBridge.DragBox(piece), // loose: the wind meets its real shape as it lies
             Shape = StructureBridge.ShapeOf(piece),
         });
         piece.DirtyChunks.Clear();
-        return SpawnWreck(Zone, piece, wreckBody);
+        Vessel wreck = SpawnWreck(Zone, piece, wreckBody);
+        MoveDecos(wreck);
+        return wreck;
     }
 
     /// <summary>
@@ -991,18 +1011,26 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        Zone.AddChild(rigid);
-        rigid.GlobalTransform = hull.Hull.GlobalTransform;
-        HullShapes.MoveTo(rigid);
-        HullShapes.Apply(StructureBridge.Colliders(Structure, null, fittings: true)); // free now: its fittings collide too
-        foreach (Node child in hull.Hull.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(rigid, false);
-        var free = Zone.Host.Rebind(Body, new FreeBinding(rigid, Body));
-        Binding = free;
-        Body.DragBox = StructureBridge.DragBox(Structure);
-        free.Teleport();
-        hull.Hull.GetParent().RemoveChild(hull.Hull);
-        hull.Hull.QueueFree();
+        SwapBody(new FreeBinding(rigid, Body));
+        HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
+        MeetWind();
+        Binding.Teleport();
+    }
+
+    /// <summary>
+    /// The one way its body changes for another (its mode switched, a wreck made): the new node takes its place in the world, its
+    /// shapes and its cabin (with anyone in it), and the old one goes. Nothing is rebuilt, and what it draws isn't touched.
+    /// </summary>
+    void SwapBody(BodyBinding to)
+    {
+        CollisionObject3D from = Binding.Collider, onto = to.Collider;
+        Zone.AddChild(onto);
+        onto.GlobalTransform = from.GlobalTransform;
+        HullShapes.MoveTo(onto);
+        Cabin.Reparent(onto, false);
+        Binding = Zone.Host.Rebind(Body, to);
+        from.GetParent().RemoveChild(from);
+        from.QueueFree();
     }
 
     // ---- Helpers ----------------------------------------------------------------------------
@@ -1050,7 +1078,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>The structure's frame in the world, interpolated for drawing.</summary>
-    public Transform3D DrawTransform => Node.GetGlobalTransformInterpolated();
+    public Transform3D DrawTransform => Drawn.GetGlobalTransformInterpolated();
 
     /// <summary>The structure's stats now (mass, power, CPU, storage), building's own numbers.</summary>
     public StructureStats StructureStats => StructureStats.Compute(Structure);

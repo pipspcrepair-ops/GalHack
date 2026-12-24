@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// the ground is cut along the straight climb and crumbles before the hull moves, and the hull climbs under its own thrust out
 /// of its crater (DESIGN.md, Clean liftoff). Then a ship put down inside a building with its pilot seated (how it got in is
 /// T4.8's): neither the building nor its pilot standing up moves it. With --shots=DIR (a windowed run) each scene is shot from
-/// outside, framed on the hull.
+/// outside, framed on the hull; with --turns only the turning scenes are played, which come first.
 /// </summary>
 public partial class LiftOffTest : Node
 {
@@ -66,12 +66,14 @@ public partial class LiftOffTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in Turned()) yield return x;
+        foreach (int x in Reshaped()) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--turns")) yield break; // the turns alone
         foreach (int x in Bunker()) yield return x;
         // Hover is a soft force: a base buried within its plates' ride height lifts off on them, one buried past it is trapped.
         foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 10f))) yield return x;
         foreach (int x in Hovering(5f, new Vector3(-30f, 0f, -20f))) yield return x;
         foreach (int x in StandUp()) yield return x;
-        foreach (int x in Turned()) yield return x;
     }
 
     /// <summary>The rotation that points a thruster's thrust straight up the structure.</summary>
@@ -266,7 +268,6 @@ public partial class LiftOffTest : Node
         bool fitted = Put(st, "command-chair", Floor().OrderBy(c => Math.Abs(c.X) + Math.Abs(c.Z)))
             & Put(st, "generator-t1", Floor().Reverse()) & Put(st, "container-t1", Floor().Reverse()) & Put(st, "gyro-t1", Floor());
         v.ApplyEdits();
-        v.Storage.CapacitySu = GalHack.Items.Bridge.BuildingBridge.StorageCapacity(st); // (its new container's room, as the build tool gives it)
         int fuel = v.Storage.Add("biofuel", 40);
         foreach (int x in _drive.Wait(10)) yield return x;
         Dictionary<Int3, float> surface = Surface(v);
@@ -480,27 +481,131 @@ public partial class LiftOffTest : Node
             for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         s.Set(new Int3(0, 1, 0), Building.Make(s, cat.CoreType));
         s.DirtyChunks.Clear();
-        // On open, even ground, over the highest of it under it, clear of it: what it then meets, its turn brings it to.
-        if (OpenGround(_game.Start + new Vector3(0f, 0f, 30f)) is not { } open) { Fail("set-up: no open, even ground to turn a ship on"); yield break; }
-        Vector3 pad = open.At with { Y = open.High };
+        // On flat ground with nothing standing on it, over the highest of it under it, clear of it: what it then meets, its turn brings it to.
+        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 8f);
+        pad.Y = Enumerable.Range(-4, 9).SelectMany(x => Enumerable.Range(-4, 9).Select(z => _game.Zone.Grounds.Top(pad.X + x, pad.Z + z))).Max();
+        // (The sleeper goes along: the ground is solid only round one.)
+        Vector3 from = _game.Survivor.WorldFeet;
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 9f) + Vector3.Up * 0.2f).ToNumerics());
+        for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        if (!_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true)) { Fail($"set-up: the ground at {pad} never came in solid"); yield break; }
         Vessel v = Vessel.Spawn(_game.Zone, s, (pad + Vector3.Up * 1f).ToNumerics(), 0f, landed: true);
         foreach (int x in _drive.Wait(30)) yield return x;
         float deepest = 0f;
+        string into = "";
         N.Quaternion was = v.Body.Rotation;
         for (int i = 0; i < 60; i++)
         {
             v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.03f));
             yield return 0;
-            deepest = MathF.Max(deepest, Sunk(v));
+            float sunk = Sunk(v, out string what);
+            if (sunk > deepest) (deepest, into) = (sunk, $" in {what} at the {i + 1}th step");
         }
         float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.Rotation)))) * 180f / MathF.PI;
-        Check(deepest < 0.05f && turned > 1f, $"a ship turned on open ground, its side rolling into it, stops against the ground and never goes into it (deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°)");
+        Check(deepest < 0.05f && turned is > 1f and < 90f, $"a ship turned on open ground, its side rolling into it, stops against the ground and never goes into it (deepest {deepest * 100f:F1} cm{into}, turned {turned:F1}° of 103°)");
+        if (deepest >= 0.05f && _shots != null)
+        {
+            Vector3 mid = v.Body.WorldPosition.ToGodot(), eye = mid + new Vector3(2f, 4f, 11f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((mid - eye).Normalized(), Vector3.Up), eye);
+            foreach (int x in Shot("turned-into-the-ground")) yield return x;
+            _game.FixedCamera = null;
+        }
         _game.Zone.Remove(v);
+        _game.Survivor.PlaceOutside(from.ToNumerics());
     }
 
-    /// <summary>How deep a hull's deepest shape lies in the ground or a place or another hull, m.</summary>
-    float Sunk(Vessel v)
+    /// <summary>
+    /// A hull turns by the shapes it has now, whatever edit made them, though it holds as many as before. A row of blocks on a longer arm,
+    /// in the air by a post that hangs over the arm's end, is turned towards the post: something on the arm's end stops at it, and the row
+    /// by itself goes past it, or stops too where the hull stands nearer. Before each edit it is turned as it stands, so what it was is what
+    /// it last went by. In every case what the edit left is what must stop at the post.
+    /// </summary>
+    IEnumerable<int> Reshaped()
     {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        BlockType plate = cat.Type("iron-plated");
+        N.Vector3 at = (_game.Start + new Vector3(0f, 0f, 30f)).ToNumerics();
+        // Clear of the land and all that grows on it within its reach, so the post is all there is to meet.
+        at.Y = Enumerable.Range(-9, 19).SelectMany(x => Enumerable.Range(-9, 19).Select(z => _game.Zone.Grounds.Top(at.X + x, at.Z + z))).Max() + 40f;
+        var post = new Structure(cat) { Name = "Turn Post", Mode = CoreMode.Base };
+        for (int y = 0; y <= 2; y++) post.Set(new Int3(0, y, 0), Building.Make(post, plate));
+        post.SetCore(new Int3(0, 3, 0), Building.Make(post, cat.CoreType), Claim.Sleepers);
+        post.DirtyChunks.Clear();
+        // Its near side 4.8 m off, its foot 0.35 m over the middle of the row: a whole block on the arm's end meets it, a slope falling away outward goes under it.
+        Vessel stands = Vessel.SpawnBase(_game.Zone, post, at + new N.Vector3(0f, 0.85f, -5.3f), 0f);
+
+        var bar = new Structure(cat) { Name = "Turn Bar", Mode = CoreMode.Flight };
+        void Set(int x, int y, ShapeDef shape = null, string turn = "+y-z") =>
+            bar.Set(new Int3(x, y, 0), Building.Make(bar, plate, shape, Orientations.TryParse(turn, out int rot) ? rot : throw new ArgumentException(turn)));
+        for (int x = 0; x <= 5; x++) Set(x, -1);
+        bar.SetCore(new Int3(0, 0, 0), Building.Make(bar, cat.CoreType), Claim.Sleepers);
+        for (int x = 1; x <= 4; x++) Set(x, 0);
+        bar.DirtyChunks.Clear();
+        Vessel v = Vessel.Spawn(_game.Zone, bar, at, 0f, landed: true);
+        foreach (int x in _drive.Wait(10)) yield return x;
+        if (_shots != null) _game.FixedCamera = new Transform3D(Basis.LookingAt(new Vector3(-5f, -5f, -6f).Normalized(), Vector3.Up), at.ToGodot() + new Vector3(7f, 6f, 4f));
+
+        var end = new Int3(5, 0, 0);
+        ShapeDef slope = cat.Shape("slope");
+        void Crash()
+        {
+            // As a crash hurts it (the world's one damage path), struck on the end's face: enough to finish a worn block, not a whole one.
+            float perRaw = (float)StructureStats.Compute(bar).MaxHp / v.Body.Integrity;
+            N.Vector3 face = v.Body.ToParent(StructureBridge.CellCenter(bar, end) + N.Vector3.UnitX * 0.5f);
+            _game.Zone.Physics.Hurt(v.Body, bar.MaxHp(bar.Get(new Int3(4, 0, 0))) * 0.3f / perRaw, face, N.Vector3.Transform(-N.Vector3.UnitX, v.Body.Rotation));
+        }
+        const float nearer = 0.6f; // m, so the row without its end block still reaches the post
+        (string What, Action Before, Action Edit, float Nearer)[] edits =
+        {
+            ("a block set on the end of a row", null, () => Set(5, 0), 0f),
+            ("a block taken off the end of a row", () => Set(2, 1), () => bar.Clear(end), nearer),
+            ("a slope turned round", () => Set(5, 0, slope, "+y+x"), () => { bar.Clear(end); Set(5, 0, slope, "+y-x"); }, 0f),
+            ("one block taken off and another set elsewhere", () => { bar.Clear(end); bar.Clear(new Int3(4, 0, 0)); }, () => { bar.Clear(new Int3(2, 1, 0)); Set(5, 0); }, 0f),
+            ("a worn end block crushed by a crash, which leaves no mark", () => { Set(4, 0); bar.Set(end, bar.Get(end) with { Hp = 1f }); }, Crash, nearer),
+        };
+        float deepest = 0f, turned = 0f;
+        foreach (var (what, before, edit, near) in edits)
+        {
+            N.Vector3 stand = at - N.Vector3.UnitZ * near;
+            if (before != null) { before(); v.ApplyEdits(); }
+            foreach (int x in Turn(stand)) yield return x;
+            if (deepest > 0.05f || turned > 100f != (near == 0f)) Fail($"set-up: before the edit ({what}) it doesn't {(near == 0f ? "turn past" : "stop at")} the post ({Says()})");
+            int shapes = v.HullShapes.ShapeCount, blocks = bar.Count;
+            edit();
+            if (edit == Crash) for (int i = 0; i < 30 && bar.Count == blocks; i++) yield return 0;
+            else v.ApplyEdits();
+            if (v.HullShapes.ShapeCount != shapes || edit == Crash && bar.Count != blocks - 1) Fail($"set-up: {what} doesn't leave as many shapes as before ({shapes}, then {v.HullShapes.ShapeCount}; {blocks} blocks, then {bar.Count})");
+            foreach (int x in Turn(stand, $"turn-{what.Replace(' ', '-').Replace(",", "")}")) yield return x;
+            Check(deepest < 0.05f && turned is > 60f and < 90f,
+                $"a hull edited to as many shapes as it had turns by the shape it has now, and stops with it at the post: {what} ({Says()}; {shapes} shapes before and after)");
+        }
+        if (_shots != null) _game.FixedCamera = null;
+        _game.Zone.Remove(v);
+        _game.Zone.Remove(stands);
+
+        string Says() => $"deepest {deepest * 100f:F1} cm, turned {turned:F1}° of 103°";
+
+        // Turned as the flight rules turn it, a little a tick; how far is read off its body in the engine, which is what everything meets.
+        IEnumerable<int> Turn(N.Vector3 stand, string shot = null)
+        {
+            v.Controller.PlaceLanded(v.Body, stand, 0f);
+            v.Binding.Teleport();
+            deepest = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.03f));
+                yield return 0;
+                deepest = MathF.Max(deepest, Sunk(v, out _));
+                if (i == 50 && shot != null) foreach (int x in Shot(shot)) yield return x; // (on the post, if it goes on to it)
+            }
+            turned = Mathf.RadToDeg(v.Node.GlobalBasis.GetRotationQuaternion().GetAngle());
+        }
+    }
+
+    /// <summary>How deep a hull's deepest shape lies in the ground or a place or another hull, m, and in <paramref name="what"/>.</summary>
+    float Sunk(Vessel v, out string what)
+    {
+        what = "nothing";
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         float most = 0f;
         foreach (Node n in v.Binding.Collider.GetChildren())
@@ -509,7 +614,11 @@ public partial class LiftOffTest : Node
                 var q = new PhysicsShapeQueryParameters3D { Shape = cs.Shape, Transform = cs.GlobalTransform, CollisionMask = Layers.World | Layers.Hull, Margin = 0f };
                 q.Exclude = new Godot.Collections.Array<Rid> { v.Binding.Collider.GetRid() };
                 var points = space.CollideShape(q, 16);
-                for (int i = 0; i + 1 < points.Count; i += 2) most = MathF.Max(most, points[i].DistanceTo(points[i + 1]));
+                float deep = 0f;
+                for (int i = 0; i + 1 < points.Count; i += 2) deep = MathF.Max(deep, points[i].DistanceTo(points[i + 1]));
+                if (deep <= most) continue;
+                most = deep;
+                what = string.Join(" and ", space.IntersectShape(q, 8).Select(h => h["collider"].AsGodotObject() is Node n ? $"{n.GetPath()} ({n.GetType().Name})" : "a body with no node").Distinct());
             }
         return most;
     }

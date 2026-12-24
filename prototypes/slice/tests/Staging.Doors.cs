@@ -6,6 +6,7 @@ using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
+using GalHack.Testing;
 using PhysicsSandbox.Bridges;
 using PlanetSurface.Poi;
 using Slice.Construction;
@@ -33,6 +34,8 @@ public partial class Staging
         "doorway" => Doorway(),
         "doorblock" => DoorBlock(),
         "doorwall" => DoorWallView(),
+        "doorsheet" => DoorSheetView(),
+        "doorlock" => DoorLockView(),
         _ => ProofViews(view),
     };
 
@@ -181,6 +184,124 @@ public partial class Staging
     }
 
     /// <summary>
+    /// The drawings of the doors (--sizes=2,4; --out=DIR): each style and size on the ground, from a sleeper's eye height out in front and a
+    /// little to one side, shut, half open and open; the first of each size close to; and straight ahead through each shut one from 1 m back.
+    /// </summary>
+    IEnumerable<int> DoorSheetView()
+    {
+        string dir = _args.GetValueOrDefault("out", "doors");
+        System.IO.Directory.CreateDirectory(dir);
+        Harness.TimeOfDay(_game.Zone, Num("time", 0.42));
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        int[] sizes = _args.GetValueOrDefault("sizes", "2-4").Split('-').Select(int.Parse).ToArray();
+        Vector3 spot = Play.FlatSpot(_game.Start, 70f, span: 24f);
+        // Mid-morning where the wall stands (the hour runs with the longitude), the sun on its front from one side, so every raised part shows.
+        double lon = ((spot.X / _game.Zone.Planet.Width) % 1.0 + 1.0) % 1.0;
+        Harness.TimeOfDay(_game.Zone, ((Num("time", 0.42) - (lon - 0.5)) % 1.0 + 1.0) % 1.0);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Vector3 sun = _game.Zone.ToSunAt(spot);
+        GD.Print($"  (the sun over the wall: {sun:F2})");
+        var (v, doors) = DoorWall.Build(_game, spot, MathF.Atan2(sun.X, sun.Z) + 0.6f, sizes, _args.GetValueOrDefault("wall", "hardened-plated"));
+        Structure s = v.Structure;
+        Playthrough.Clearing(_game.Zone, spot, 90f); // STAGING: the trees felled, their shade with them
+        _game.Doors.Feet = () => Array.Empty<Vector3>(); // STAGING: nobody by them: they move when they are told to
+        Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
+        void Look(Vector3 from, Vector3 to) => _game.FixedCamera = new Transform3D(Basis.LookingAt((to - from).Normalized(), Vector3.Up), from);
+        Vector3 stand = At(3.5f, 0f, 6.5f); // (behind the camera)
+        _game.Survivor.PlaceOutside((stand + Vector3.Up * 1.5f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        _drive.Face(At(3.5f, 1.6f, 40f)); // away from the wall: a door looked at is outlined
+        _game.Visor.Visible = false;
+        for (int i = 0; i < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (var (name, ajar) in new[] { ("shut", 0f), ("half", 0.5f), ("open", 1f) })
+        {
+            foreach (Int3 d in doors) s.SetAjar(d, (ajar, ajar));
+            foreach (int x in _drive.Wait(5)) yield return x;
+            foreach (Int3 d in doors)
+            {
+                float w = s.TypeOf(s.Get(d)).Size.X, mid = d.X + (w - 1f) / 2f; // (a cell's middle is on the whole number: the deck's top at y 0.5, the wall's front at z 0.5)
+                string who = $"{(int)w}{(char)('a' + s.Get(d).Shape)}";
+                float back = MathF.Max(0.95f * w, 2.6f);
+                Look(At(mid - 0.34f * back, Eyes, 0.5f + back), At(mid + 0.02f * w, 0.5f + w * 0.47f, 0.5f));
+                foreach (int x in _drive.Wait(20)) yield return x;
+                foreach (int x in Shot($"{dir}/{who}-{name}.png")) yield return x;
+                if (name == "half") // the two edges that meet, close to
+                {
+                    bool level = s.Get(d).Shape is 1 or 3;
+                    foreach (int far in new[] { -1, 1 })
+                    {
+                        if (level) Look(At(mid - 0.2f * w, far < 0 ? 2.1f : 1.1f, 1.9f), At(mid, far < 0 ? 0.6f : 0.5f + w * 0.7f, 0f));
+                        else Look(At(mid - far * 0.22f * w, 1.7f, 1.5f), At(mid + far * 0.25f * w, 1.5f, 0f));
+                        foreach (int x in _drive.Wait(20)) yield return x;
+                        foreach (int x in Shot($"{dir}/{who}-edge{(far < 0 ? 1 : 2)}.png")) yield return x;
+                    }
+                }
+                if (name != "shut") continue;
+                Look(At(mid, Eyes, 1.7f), At(mid, Eyes, 0f));
+                foreach (int x in _drive.Wait(20)) yield return x;
+                foreach (int x in Shot($"{dir}/{who}-through.png")) yield return x;
+                Look(At(mid + 0.1f, w + 0.35f, 1.3f), At(mid + 0.2f, w + 0.5f, 0.5f)); // (where its head meets the wall over it)
+                foreach (int x in _drive.Wait(20)) yield return x;
+                foreach (int x in Shot($"{dir}/{who}-head.png")) yield return x;
+                if (s.Get(d).Shape != 3 || w > 3f || !_args.ContainsKey("window")) continue;
+                // Its pane under a window's: blocks of glass two wide and two high in the wall over it.
+                for (int i = 0; i < 4; i++) s.Set(new Int3(d.X + i % 2, d.Y + (int)w + i / 2, d.Z), Building.Make(s, s.Catalogue.Type("glass-plated")));
+                v.ApplyEdits();
+                Look(At(mid - 0.6f, Eyes, 1f + w * 1.3f), At(mid, 0.5f + w, 0.5f));
+                foreach (int x in _drive.Wait(90)) yield return x;
+                foreach (int x in Shot($"{dir}/{who}-window.png")) yield return x;
+            }
+        }
+    }
+
+    /// <summary>A standing sleeper's eyes over a deck whose cells lie at y 0, in its cells.</summary>
+    const float Eyes = 0.5f + 1.6f;
+
+    /// <summary>
+    /// What a standing sleeper sees through an airlock's two shut 3 m doors (<see cref="DoorWall.Lock"/>; --out=DIR), with the tall window and
+    /// with the small one: from the corridor half a metre, one and two metres off the inner door, straight ahead, and from between the two.
+    /// </summary>
+    IEnumerable<int> DoorLockView()
+    {
+        string dir = _args.GetValueOrDefault("out", "doors");
+        System.IO.Directory.CreateDirectory(dir);
+        _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        Vector3 spot = Play.FlatSpot(_game.Start, 70f, span: 24f);
+        double lon = ((spot.X / _game.Zone.Planet.Width) % 1.0 + 1.0) % 1.0;
+        Harness.TimeOfDay(_game.Zone, ((Num("time", 0.42) - (lon - 0.5)) % 1.0 + 1.0) % 1.0);
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Vector3 sun = _game.Zone.ToSunAt(spot);
+        var (v, doors) = DoorWall.Lock(_game, spot, MathF.Atan2(sun.X, sun.Z) + 0.6f);
+        Structure s = v.Structure;
+        Playthrough.Clearing(_game.Zone, spot, 90f); // STAGING: the trees felled
+        _game.Doors.Feet = () => Array.Empty<Vector3>(); // STAGING: nobody by them: they stay shut
+        Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
+        _game.Survivor.PlaceOutside((At(12.5f, 0.5f, -8.5f) + Vector3.Up * 0.3f).ToNumerics()); // (behind it all)
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        _game.Visor.Visible = false;
+        foreach (var (style, name) in new[] { (3, "d"), (1, "b") })
+        {
+            foreach (Int3 d in doors)
+            {
+                Block b = s.Get(d);
+                b.Shape = (byte)style;
+                s.Set(d, b);
+            }
+            v.ApplyEdits();
+            for (int i = 0; i < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+            foreach (int x in _drive.Wait(90)) yield return x;
+            foreach (var (tag, z) in new[] { ("half", -4f), ("one", -4.5f), ("two", -5.5f), ("between", -2f) })
+            {
+                _game.FixedCamera = new Transform3D(Basis.LookingAt((At(7f, Eyes, 5f) - At(7f, Eyes, z)).Normalized(), Vector3.Up), At(7f, Eyes, z));
+                foreach (int x in _drive.Wait(20)) yield return x;
+                foreach (int x in Shot($"{dir}/lock-{name}-{tag}.png")) yield return x;
+            }
+        }
+    }
+
+    /// <summary>
     /// Every door there is, in one wall (<see cref="DoorWall"/>), its front to the sun: how long the frames take as each opens and shuts by
     /// hand; the wall shut, without power, half open and open, the tallest person there is in each 1 m and 2 m wide door; and each tick of a
     /// style's doors swinging, its 1x2 and 2x2 up close and its 5x5, till a second after they shut (--out=DIR).
@@ -227,6 +348,7 @@ public partial class Staging
         foreach (int x in Timed("each door opened and shut in turn", doors.Count * 60, i => { if (i % 30 == 0) _game.Doors.Use(v, doors[i / 60]); })) yield return x;
         foreach (int x in Timed("all opened and shut at once", 120, i => { if (i % 60 == 0) foreach (Int3 d in doors) _game.Doors.Use(v, d); })) yield return x;
         GD.Print($"(door wall: the sky light's upload, worst {_game.Zone.Light.WorstUploadMs:F2} ms)");
+        if (_args.GetValueOrDefault("film") == "0") yield break; // (the times alone)
         foreach (int x in _drive.Wait(90)) yield return x;
 
         foreach (int x in Shot($"{dir}/shut.png")) yield return x;
@@ -269,7 +391,7 @@ public partial class Staging
         {
             GalHack.Structures.BlockType t = s.TypeOf(s.Get(d));
             if (t.Size.X > 2) continue;
-            Species one = _game.Zone.Wildlife.Life.People.Person(Hash.Of((ulong)Random.Shared.NextInt64(), (ulong)people.Count), PersonRole.Guard);
+            Species one = _game.Zone.Wildlife.Life.People.Person(Hash.Of((ulong)Rolls.Of(nameof(DoorWallView)).NextInt64(), (ulong)people.Count), PersonRole.Guard);
             one.Figure.Height = Wildlife.Figure.HeightCap;
             one.Figure.Measure(); // (crown and all, to the cap)
             var f = new Walker { Rig = new HumanRig(one), Yaw = turned + MathF.PI, Pos = v.ToWorld((s.CentreOf(d, s.Get(d)) - N.Vector3.UnitY * (t.Size.Y / 2f - 0.01f)) * s.Grid.CellSize), View = new PersonView { Name = $"Tallest{people.Count}" } };

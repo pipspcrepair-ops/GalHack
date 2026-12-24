@@ -86,7 +86,7 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
         string[] args = Godot.OS.GetCmdlineUserArgs();
         if ((Value(args, "--type") ?? Value(args, "--planet")) is string kind && !Kinds.Contains(kind))
             GalHack.Testing.Checks.Fail($"--type {kind}: not a kind a test plays (one of {string.Join(", ", Kinds)})");
-        WorldChoice tested = FromArgs(args, Fresh(Kinds[Random.Shared.Next(Kinds.Count)]));
+        WorldChoice tested = FromArgs(args, Fresh(Kinds[GalHack.Testing.Rolls.Of("kind").Next(Kinds.Count)], GalHack.Testing.Rolls.Seed));
         Godot.GD.Print($"world: {tested}");
         return tested;
     }

@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// few more stacks put in it (printed). E on it opens it beside the bag; the meat is dragged onto a bag slot, the hide sent across
 /// with a double-click, a range picked with Shift+click and dragged across as one, and TAKE ALL takes the rest, the emptied body
 /// going at once with its panel. Then in the bag: a right click splits a stack, a patch kit dragged onto the toolbar stays there,
-/// and an air bottle and an air cell used from the toolbar give the design's air. A machine's body and people's (set down,
+/// and the one air bottle is made by the suit and used from the toolbar. A machine's body and people's (set down,
 /// printed) hold salvage and what they carried, never meat or hide.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/InventoryHandsTest.tscn [-Extra '--seed=N']
@@ -41,8 +41,8 @@ public partial class InventoryHandsTest : FocusScene
         Quiet(_game);
         foreach (int x in StandAt(_game, WildSpot(120f))) yield return x;
         foreach (int x in ToolInHand(Play, byDrag: false)) yield return x; // (the drag is under test here: the set-up doesn't lean on it)
-        foreach (var (item, n) in new[] { ("biomass", 12), ("patch-kit", 2), ("o2-bottle", 1), ("air-cell", 1) }) Pack.Add(item, n);
-        GD.Print("  (set-up: 12 biomass, 2 patch kits, an air bottle and an air cell in the bag)");
+        foreach (var (item, n) in new[] { ("biomass", 12), ("patch-kit", 2) }) Pack.Add(item, n);
+        GD.Print("  (set-up: 12 biomass and 2 patch kits in the bag)");
         Lootable body = null;
         foreach (int x in Kill(b => body = b)) yield return x;
         if (body == null) yield break;
@@ -53,12 +53,12 @@ public partial class InventoryHandsTest : FocusScene
         yield return 0;
     }
 
-    /// <summary>One of the world's walking animals set down 5 m ahead, held still, shot with the tool until it falls: its body, or null (a failed check says why).</summary>
+    /// <summary>One of the world's walking animals (a head of stock where it has none) set down 5 m ahead, held still, shot with the tool until it falls: its body, or null (a failed check says why).</summary>
     IEnumerable<int> Kill(Action<Lootable> body)
     {
         WildlifePatch w = _game.Zone.Wildlife;
         var walkers = w.Fauna.Species.Where(s => !s.Flies && !s.Mechanical && s.Figure == null && s.Plan is BodyPlan.Walker or BodyPlan.Hopper && s.Drops.Meat > 0).ToList();
-        if (walkers.Count == 0) { new Wanted("walking animal with meat in the world's fauna").Lacked(World.ToString()); yield break; }
+        if (walkers.Count == 0) walkers.Add(w.Life.Domestic(DomesticKind.Stock)); // (nothing of its own on a lifeless world: a settlement's stock, which any world may have)
         Species prey = Pick(walkers);
         foreach (int x in WildlifeHere(_game)) yield return x;
         Creature c = SpawnNear(w, prey, _game.Survivor.WorldFeet, 5f);
@@ -119,7 +119,7 @@ public partial class InventoryHandsTest : FocusScene
             "TAKE ALL takes the rest, and the emptied body goes at once with its panel");
     }
 
-    /// <summary>In the bag: a right click splits a stack, a patch kit dragged onto the toolbar, and air used from the toolbar.</summary>
+    /// <summary>In the bag: a right click splits a stack, a patch kit dragged onto the toolbar, and the air bottle.</summary>
     IEnumerable<int> Bag()
     {
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
@@ -130,23 +130,43 @@ public partial class InventoryHandsTest : FocusScene
         foreach (int x in Play.CloseMenu()) yield return x;
         Check(Pack.Grid[7].Item == "patch-kit" && Pack.Grid[7].Count == 2, "a patch kit stack dragged onto toolbar slot 8 is there");
 
-        double small = _game.Zone.Data.Consumables["o2-bottle"].Oxygen, large = _game.Zone.Data.Consumables["air-cell"].Oxygen;
-        var gained = new List<double>();
-        foreach (string air in new[] { "o2-bottle", "air-cell" })
-        {
-            _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity * 0.25; // over the line where the suit plugs in air by itself
-            int slot = -1;
-            foreach (int x in CoreScanStage.Hold(Play, air, s => slot = s)) yield return x;
-            double before = _game.Suit.Vitals.Oxygen, then = _game.Suit.Sim.Time;
-            _game.Controls.PrimaryPressed = true;
-            foreach (int x in Drive.Wait(3)) yield return x;
-            // (Less what the air round the suit gave it meanwhile, by its quality.)
-            var (body, air0) = (_game.Suit.Sim.Data.Vitals, _game.Suit.Last.Exposure);
-            double own = body.Oxygen.RefillPerSecond * body.Oxygen.RefillShare(air0.OxygenPercent, air0.Toxic, body.Temperature.HardToBreathe(air0.Temperature));
-            gained.Add(_game.Suit.Vitals.Oxygen - before - own * (_game.Suit.Sim.Time - then));
-        }
-        Check(Math.Abs(gained[0] - small) < 1 && Math.Abs(gained[1] - large) < 1 && Pack["o2-bottle"] + Pack["air-cell"] == 0,
-            $"an air bottle used from the toolbar gives its +{small} suit air, an air cell +{large} (+{gained[0]:F1}, +{gained[1]:F1})");
+        foreach (int x in Air()) yield return x;
+    }
+
+    /// <summary>
+    /// The one air bottle (owner, 22 Dec: "One air bottle, change the recipe to 1 iron three biomass."): what an old world kept as either of the two there
+    /// were comes back as it, the suit makes it from its bill, and one used from the toolbar gives its air.
+    /// </summary>
+    IEnumerable<int> Air()
+    {
+        const string bottle = "air-cell"; // (its id, kept since it was the larger of the two)
+        var data = _game.Zone.Data;
+        Pack.Storage.AddAll(data.Items.Still(Bill.Of(("o2-bottle", 2), (bottle, 1))));
+        Pack.Grid.Reconcile();
+        var held = Pack.Grid.Slots.Where(s => s.Item != null && data.Consumables.TryGetValue(s.Item, out ConsumableEffect e) && e.Oxygen > 0).ToList();
+        Check(held.Count == 1 && held[0].Count == 3 && data.Items.Item(held[0].Item).Name == "Air bottle",
+            $"two of the small bottles there were and one air cell, kept by an old world, come back as one stack of 3 air bottles ({string.Join(", ", held.Select(s => $"{s.Count} {data.Items.Item(s.Item).Name}"))})");
+
+        Pack.Add("iron-ore", 1);
+        Pack.Add("biomass", 3);
+        var before = (Ore: Pack["iron-ore"], Biomass: Pack["biomass"], Bottles: Pack[bottle]);
+        bool taken = _game.Fabricator.Order(bottle, 1).Ok;
+        for (int i = 0; i < 1800 && _game.Fabricator.Busy; i++) yield return 0;
+        Check(taken && Pack["iron-ore"] == before.Ore - 1 && Pack["biomass"] == before.Biomass - 3 && Pack[bottle] == before.Bottles + 1,
+            $"the suit makes an air bottle from 1 iron ore and 3 biomass ({before.Ore - Pack["iron-ore"]} and {before.Biomass - Pack["biomass"]} used, {Pack[bottle] - before.Bottles} made)");
+
+        double gives = data.Consumables[bottle].Oxygen;
+        int had = Pack[bottle];
+        _game.Suit.Vitals.Oxygen = _game.Suit.Sim.OxygenCapacity * 0.25; // over the line where the suit plugs in air by itself
+        foreach (int x in CoreScanStage.Hold(Play, bottle, _ => { })) yield return x;
+        double low = _game.Suit.Vitals.Oxygen, then = _game.Suit.Sim.Time;
+        _game.Controls.PrimaryPressed = true;
+        foreach (int x in Drive.Wait(3)) yield return x;
+        // (Less what the air round the suit gave it meanwhile, by its quality.)
+        var (body, air) = (_game.Suit.Sim.Data.Vitals, _game.Suit.Last.Exposure);
+        double own = body.Oxygen.RefillPerSecond * body.Oxygen.RefillShare(air.OxygenPercent, air.Toxic, body.Temperature.HardToBreathe(air.Temperature));
+        double gained = _game.Suit.Vitals.Oxygen - low - own * (_game.Suit.Sim.Time - then);
+        Check(Math.Abs(gained - 250) < 1 && Math.Abs(gives - 250) < 1e-6 && Pack[bottle] == had - 1, $"an air bottle used from the toolbar gives 250 suit air at once (+{gained:F1})");
     }
 
     /// <summary>

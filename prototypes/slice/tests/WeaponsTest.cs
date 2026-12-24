@@ -22,7 +22,7 @@ namespace Slice.Tests;
 /// blueprint naming today's turret, gatling and rocket pod loads with them as the minigun turret, the gatling and the rocket launcher
 /// (their "was"). A gunboat (an iron deck with a gatling, a cannon, a rocket launcher, a laser and a salvage laser along its front,
 /// a minigun turret beside them, a chair, its power) is landed facing a wall of iron plates 20 m off: seated, the bar lists each gun
-/// on a slot of its own, the salvage laser on LASER and the turret on TURRETS. Each gun picked and fired from its slot spends its own
+/// on a slot of its own, the salvage laser on MINING and the turret on TURRETS. Each gun picked and fired from its slot spends its own
 /// ammo from core storage (the laser its power) and hits the wall; the gatling's barrels spin up while it fires, whirring, and coast
 /// down once let go. The salvage laser in mine mode wears a plate in its reach, in repair mode mends it, its bill paid from core
 /// storage. The turret is switched off and on from its slot (parked low, then up), and aims through its whole yaw and pitch, never
@@ -37,6 +37,7 @@ public partial class WeaponsTest : Node
     Driver _drive;
     IEnumerator<int> _run;
     string _shots;
+    bool _alone; // (from when the world is up)
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public override void _Ready()
@@ -49,6 +50,7 @@ public partial class WeaponsTest : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        if (_alone) Harness.Alone(_game.Zone); // (its turret is live: it turned on a Husk 439 m off, held still but there)
         bool more;
         try { more = _run.MoveNext(); }
         catch (Exception e)
@@ -108,6 +110,7 @@ block 3 1 -4 rocketpod
         GD.Print($"-- {_game.World} --");
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        _alone = true;
         Catalogue cat = _game.Zone.Data.Catalogue;
 
         // ---- An old blueprint -------------------------------------------------------------------------------
@@ -133,7 +136,7 @@ block 3 1 -4 rocketpod
         foreach (int x in _drive.Wait(20)) yield return x;
         string[] keys = v.Bar.Arranged().Select(f => f?.Key).ToArray();
         Check(Guns.All(g => keys.Contains($"guns.{g.Id}")) && keys.Contains("lasers") && keys.Contains("turrets") && !keys.Any(k => k?.StartsWith("guns.turret") == true),
-            $"the bar has a slot for each gun, LASER for the salvage laser and TURRETS for the turret: {string.Join(" | ", keys.Select(k => k ?? "-"))}");
+            $"the bar has a slot for each gun, MINING for the salvage laser and TURRETS for the turret: {string.Join(" | ", keys.Select(k => k ?? "-"))}");
         int Slot(string key) => Array.IndexOf(keys, key);
         IEnumerable<int> Press(string key) => _drive.Tap(Key.Key1 + Slot(key));
         Vector3 ahead = (v.ToWorld(N.Vector3.Zero) - v.ToWorld(N.Vector3.UnitZ)).Normalized(), side = ahead.Cross(Vector3.Up).Normalized();

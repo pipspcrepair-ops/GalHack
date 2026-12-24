@@ -83,10 +83,10 @@ public partial class BuildTest
         for (int x = -1; x <= Math.Max(wide, along); x++)
             for (int z = -3; z <= 13; z++) s.Set(new Int3(x, 0, z), plate);
         s.SetCore(new Int3(0, 1, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        TestRows.Contain(s, "container-t1");
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(_game.Zone, s, (_play.FlatSpot(_game.Start, 200f, 1.4f, 0.5f, span: 26f) + Vector3.Up * 0.3f).ToNumerics(), 0f);
         foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
-        v.Storage.CapacitySu = 1e6;
         v.Storage.Add("warp-cell", 50);
         v.Storage.Add(v.Power.Rules.Fuels[0].Id, 50);
         Vector3 At(float x, float y, float z) => v.ToWorld(new N.Vector3(x, y, z) * s.Grid.CellSize);
@@ -233,8 +233,7 @@ public partial class BuildTest
         int overAfter = Overlaps(out int shownAfter);
         Check(overAfter == 0 && overBefore > 0, $"up close at the survival constructor no marker and no use prompt covers its glass ({glass.Size.X:F0} by {glass.Size.Y:F0} px): {overAfter} overlaps with {shownAfter} markers up, {overBefore} before ({shownBefore} up)");
 
-        _game.Zone.Devices.Remove(dev);
-        dev.QueueFree();
+        _game.Zone.TakeDown(dev);
         _game.MachineScreens.Sync();
     }
 }

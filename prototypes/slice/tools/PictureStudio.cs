@@ -52,13 +52,14 @@ public sealed class PictureStudio
     /// <summary>The command that brings the pictures up to date (from the repository's root).</summary>
     public const string Command = @"tools\item-pictures.ps1";
 
-    /// <summary>Every picture the game shows: every item, deco piece, armour shape and block in each of its styles, each file once (a device's item shows the device).</summary>
+    /// <summary>Every picture the game shows: every item, deco piece, armour shape and block in each of its styles, each file once (a device's item shows the device, a deco piece's the piece).</summary>
     public List<Picture> Wanted()
     {
-        var all = _items.Items.Select(i => new Picture(ItemIcons.FileOf(i), () => Render(i))).ToList();
+        var all = _items.Items.Where(i => !i.IsDecoPiece).Select(i => new Picture(ItemIcons.FileOf(i), () => Render(i))).ToList();
         void Model(IconModelKind kind, string id) => all.Add(new Picture(ItemIcons.FileOf(new IconModel(kind, id)), () => Render(new IconModel(kind, id))));
         foreach (DecoPiece p in Decor.Shared.Catalogue.Pieces) Model(IconModelKind.Piece, p.Id);
         foreach (ShapeDef s in _blocks.Shapes) Model(IconModelKind.Shape, s.Id);
+        foreach (var bike in Slice.Vehicles.BikeModel.Styles) Model(IconModelKind.Bike, bike.Id);
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => !t.IsArmor))
             for (int style = 0; style < t.StyleCount; style++) Model(IconModelKind.Block, Catalogue.StyledKey(t, style));
         foreach (BlockType t in _blocks.Types.Skip(1).Where(t => t.IsArmor && t.Transparent))
@@ -141,8 +142,8 @@ public sealed class PictureStudio
         SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
-    public SubViewport Render(IconModel model) => Render(ModelOf(model), null,
-        model.Kind switch { IconModelKind.Piece => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
+    public SubViewport Render(IconModel model) => Render(ModelOf(model), model.Kind == IconModelKind.Bike ? ModelSource.Vehicle : null,
+        model.Kind switch { IconModelKind.Piece or IconModelKind.Bike => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
 
     /// <summary>A model's picture, a block's seen from <paramref name="from"/> (null: no block).</summary>
     static SubViewport Render(Node3D model, ModelSource? source, Vector3? from)
@@ -330,19 +331,25 @@ public sealed class PictureStudio
         if (ItemModels.Build(item) is ItemModel own)
         {
             origin = own.Source;
-            // The picture has its own light: a model's lamps would only wash it out.
-            foreach (Node n in Walk(own.Root).Where(n => n is Light3D).ToList())
-            {
-                n.GetParent().RemoveChild(n);
-                n.Free();
-            }
-            return own.Root;
+            return Unlit(own.Root);
         }
         return Simple(item);
     }
 
+    /// <summary>A model without its lamps: the picture has its own light, and they would only wash it out.</summary>
+    static Node3D Unlit(Node3D root)
+    {
+        foreach (Node n in Walk(root).Where(n => n is Light3D).ToList())
+        {
+            n.GetParent().RemoveChild(n);
+            n.Free();
+        }
+        return root;
+    }
+
     Node3D ModelOf(IconModel model) => model.Kind switch
     {
+        IconModelKind.Bike => Unlit(Slice.Vehicles.BikeModel.Build(model.Id)),
         IconModelKind.Piece => PieceModel(model.Id),
         IconModelKind.Shape => BlockModel(_blocks.Type("iron-plated"), _blocks.Shape(model.Id)),
         _ when _blocks.TryGetFramed(model.Id, out BlockType window, out WindowFrame frame) => BlockModel(window, null, frame: frame),
@@ -401,7 +408,7 @@ public sealed class PictureStudio
         return n;
     }
 
-    /// <summary>A recognisable stand-in for everything without a block or deco model: shape by kind, colour by item.</summary>
+    /// <summary>A material, part or other thing without a block or a model of its own: shape by kind, colour by item; a unique find as itself (<see cref="Find"/>).</summary>
     static Node3D Simple(ItemDef item)
     {
         Color tone = Tone(item);
@@ -439,12 +446,86 @@ public sealed class PictureStudio
                 root.AddChild(Part(new BoxMesh { Size = new Vector3(0.18f, 1f, 0.18f) }, dark, Vector3.Zero, 0.6f, rotate: new Vector3(0, 0, 35)));
                 root.AddChild(Part(new BoxMesh { Size = new Vector3(0.7f, 0.3f, 0.3f) }, tone, new Vector3(0.28f, 0.34f, 0), 0.4f));
                 break;
-            default: // unique finds and anything else: a crystal
-                root.AddChild(Part(new PrismMesh { Size = new Vector3(0.7f, 0.9f, 0.7f) }, tone, new Vector3(0, 0.45f, 0), 0.15f, emissive: true));
-                root.AddChild(Part(new PrismMesh { Size = new Vector3(0.7f, 0.9f, 0.7f) }, tone, new Vector3(0, -0.45f, 0), 0.15f, emissive: true, rotate: new Vector3(180, 0, 0)));
-                break;
+            default:
+                return Find(item);
         }
         return root;
+    }
+
+    // The Precursors' own colours (the deco's precursor set): bronze that never rusted, jade lines that still glow.
+    static readonly Color Bronze = Color.Color8(142, 98, 40), BronzeWorn = Color.Color8(206, 146, 62), BronzeLit = Color.Color8(255, 236, 186), Jade = Color.Color8(86, 226, 170);
+
+    /// <summary>A unique find, each drawn as what it is: there are few, and nothing stands in for one that has no picture yet.</summary>
+    static Node3D Find(ItemDef item)
+    {
+        var root = new Node3D();
+        switch (item.Id)
+        {
+            case "precursor-alloy":
+                // A plate of theirs with one end torn off: bright metal, its cut edge and a streak across it catching the light, two of their glyphs in it.
+                Vector3[] torn = { new(-0.62f, 0f, 0.36f), new(-0.62f, 0f, -0.36f), new(0.30f, 0f, -0.36f), new(0.36f, 0f, -0.17f), new(0.56f, 0f, -0.08f), new(0.36f, 0f, 0.06f), new(0.60f, 0f, 0.2f), new(0.46f, 0f, 0.36f) };
+                var plate = new Node3D { RotationDegrees = new Vector3(-38f, -18f, 0f) };
+                plate.AddChild(Part(Solid(torn, 0.1f), Bronze, Vector3.Zero, 0.3f));
+                plate.AddChild(Part(Solid(torn.Select(p => p * 0.93f).ToArray(), 0.02f), BronzeWorn, new Vector3(0f, 0.055f, 0f), 0.25f));
+                plate.AddChild(Part(Solid(new Vector3[] { new(-0.01f, 0f, 0.33f), new(0.07f, 0f, 0.33f), new(-0.01f, 0f, -0.33f), new(-0.09f, 0f, -0.33f) }, 0.01f), BronzeLit, new Vector3(0.12f, 0.066f, 0f), 0.2f));
+                foreach (var (x, z, w, d) in new[] { (-0.44f, 0f, 0.1f, 0.44f), (-0.31f, -0.17f, 0.2f, 0.1f), (-0.13f, 0.02f, 0.1f, 0.44f), (-0.27f, 0.19f, 0.12f, 0.1f) })
+                    plate.AddChild(Part(new BoxMesh { Size = new Vector3(w, 0.02f, d) }, Jade, new Vector3(x, 0.075f, z), 0.3f, emissive: true));
+                root.AddChild(plate);
+                break;
+            case "echo-shard":
+                // A long splinter of jade glass, and the same splinter again behind it, smaller and dimmer each time.
+                for (int i = 0; i < 3; i++)
+                {
+                    float size = 1f - 0.16f * i;
+                    Node3D shard = Part(Splinter(0.24f * size, 0.62f * size, 0.42f * size), Jade.Darkened(0.28f * i), new Vector3(0.24f * i - 0.22f, -0.05f * i, 0.16f * i), 0.12f, emissive: i == 0, rotate: new Vector3(0f, 20f, -16f));
+                    root.AddChild(shard);
+                }
+                break;
+            default:
+                throw new KeyNotFoundException($"{item.Id} is a {item.Category} with no picture of its own drawn (PictureStudio.Find)");
+        }
+        return root;
+    }
+
+    /// <summary>A flat-sided solid from its corners, its outside whichever way round they come.</summary>
+    static ArrayMesh Faces(IEnumerable<Vector3[]> faces, Vector3 inside)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (Vector3[] f in faces)
+        {
+            Vector3 n = (f[1] - f[0]).Cross(f[2] - f[0]).Normalized();
+            bool turned = n.Dot(f[0] - inside) > 0f; // (Godot's front faces are clockwise)
+            for (int i = 1; i + 1 < f.Length; i++)
+                foreach (Vector3 p in turned ? new[] { f[0], f[i + 1], f[i] } : new[] { f[0], f[i], f[i + 1] })
+                {
+                    tool.SetNormal(turned ? n : -n);
+                    tool.AddVertex(p);
+                }
+        }
+        return tool.Commit();
+    }
+
+    /// <summary>A plate of this outline (every corner of it seen from its middle), <paramref name="thick"/> thick about y 0.</summary>
+    static ArrayMesh Solid(Vector3[] round, float thick)
+    {
+        Vector3 up = Vector3.Up * thick / 2f;
+        var faces = new List<Vector3[]>();
+        for (int i = 0; i < round.Length; i++)
+        {
+            Vector3 a = round[i], b = round[(i + 1) % round.Length];
+            faces.Add(new[] { a - up, b - up, b + up, a + up });
+            faces.Add(new[] { up, a + up, b + up });
+        }
+        return Faces(faces, Vector3.Zero);
+    }
+
+    /// <summary>A five-sided splinter: widest a little under its middle, drawn out to a point above and a shorter one below.</summary>
+    static ArrayMesh Splinter(float wide, float above, float below)
+    {
+        Vector3[] belt = Enumerable.Range(0, 5).Select(i => new Vector3(MathF.Cos(MathF.Tau * i / 5f) * wide, (i % 2 == 0 ? 0.05f : -0.06f) * above, MathF.Sin(MathF.Tau * i / 5f) * wide)).ToArray();
+        Vector3 tip = new(wide * 0.2f, above, 0f), foot = new(-wide * 0.2f, -below, 0f);
+        return Faces(Enumerable.Range(0, 5).SelectMany(i => new[] { new[] { belt[i], belt[(i + 1) % 5], tip }, new[] { belt[i], belt[(i + 1) % 5], foot } }), Vector3.Zero);
     }
 
     /// <summary>A stable colour for an item: a hue from its id, brightened by rarity.</summary>

@@ -37,7 +37,7 @@ public sealed partial class Staging
     {
         Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 14), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
+        Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 44), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
         _game.Progress.Earn(420, "staging", false);
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
         foreach (int x in Play.Order("fab", "survival-constructor", 1)) yield return x;
@@ -232,7 +232,7 @@ public sealed partial class Staging
         Vector3 pad = Play.FlatSpot(_game.Start, 20f, 2.0f, 0.3f);
         foreach (int x in Play.StandOff(pad, _game.Start, 5f)) yield return x;
         foreach (int x in Play.PlaceOnGround(3, pad)) yield return x;
-        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x != _game.Bunker?.Ruin);
+        Vessel v = _game.Zone.Vessels.FirstOrDefault(x => !x.IsBase && x.IsPlayers && x != _game.Bunker?.Ruin);
         if (v == null) yield break;
         v.SwitchMode(CoreMode.Flight);
         foreach (int x in Play.BuildVessel(v, Playthrough.VesselSlots, _ => { })) yield return x;

@@ -93,6 +93,10 @@ public partial class Game : Node3D
     /// <summary>The game's one clock (ARCHITECTURE.md 2: one per game), s of play since the start: what records note their time by.</summary>
     public double Clock { get; private set; }
 
+    /// <summary>The same, to be read by what keeps its own time by it (a store's food: <see cref="SharedStorage.Clock"/>).</summary>
+    public Func<double> ClockNow => _clockNow ??= () => Clock;
+    Func<double> _clockNow;
+
     /// <summary>STAGING: tests' marked speed-up of the game clock (rooms' air, power and fuel, every sky), 1 in play; 0 holds the time.</summary>
     public double ClockScale = 1;
 
@@ -404,7 +408,7 @@ public partial class Game : Node3D
         Local.Pack.Storage.Changed += (id, n) => Notices.Item(id, data.Items.Item(id).Name, n);
         Slice.Items.ItemViews.Reset();
         _ = Slice.Ui.ItemIcons.Shared; // (loading since Begin: in by now, and before play whatever)
-        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules);
+        Fabricator = new GalHack.Items.Production.Constructor(data.Items, data.Items.Machines.Get("suit"), Local.Pack.Storage, Settings.Rules) { SetDown = left => SetDown(left, Local.Body.WorldFeet) };
         Builder = new BuildTool(Local, this);
         Builder.Said += Say;
         Builder.Spilled += SetDown;
@@ -422,7 +426,7 @@ public partial class Game : Node3D
         Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
-        Zone.AddChild(Console);
+        Zone.DrawnRoot.AddChild(Console);
         MachineScreens = new MachineScreens { Name = "MachineScreens", Game = this };
         AddChild(MachineScreens);
         Hands = new Hands { Name = "Hands", Game = this };
@@ -452,6 +456,8 @@ public partial class Game : Node3D
         Figure.TopLevel = true;
         AddChild(Figure);
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
+        Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
+        Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
     }
 
     /// <summary>A creature of a world winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
@@ -590,15 +596,15 @@ public partial class Game : Node3D
             Say("NEEDS OPEN GROUND", Tones.Caution);
             return;
         }
-        if (Local.Pack.Remove("hover-bike", 1) < 1) return;
+        if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw, Builder.BikeStyle);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>
     void PickUp(HoverBike bike)
     {
-        Bill left = Local.Pack.Add("hover-bike", 1);
+        Bill left = Local.Pack.Add(HoverBike.ItemId, 1);
         if (!left.IsEmpty) SetDown(left, bike.Position);
         Local.Body.Zone.Bikes.Remove(bike);
     }
@@ -671,14 +677,20 @@ public partial class Game : Node3D
     void StepBar(int wheel) => Select((Local.Pack.Selected + Math.Sign(wheel) + PlayerInventory.ToolbarSlots) % PlayerInventory.ToolbarSlots);
 
     /// <summary>
-    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes, a force field's emitters),
+    /// The shape key: shuts the tile table, or opens it for the block in hand (armour's shapes, a door's sizes, a force field's emitters) or the hover bike (its looks),
     /// a tile clicked picked for it.
     /// </summary>
     public void ToggleTiles()
     {
         if (Menu.Tiles.Visible) { Menu.Close(); return; }
         if (!Menu.IsOpen && Local?.Pack.Hand == HandKind.Painter) { ShowPaint(); return; }
-        if (Menu.IsOpen || Local == null || Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
+        if (Menu.IsOpen || Local == null) return;
+        if (Local.Pack.Hand == HandKind.Vehicle)
+        {
+            Menu.OpenTiles("hover-bike", Builder.BikePages(), Builder.BikeStyle, id => Builder.BikeStyle = id);
+            return;
+        }
+        if (Builder.TableFor(Local.Pack.Hand, Local.Pack.HandItem) is not { } t) return;
         var pages = Builder.Pages(t);
         if (pages.Count > 0) Menu.OpenTiles(Slice.Construction.BuildTool.TableOf(t), pages, Builder.Picked(t), id => Builder.Pick(t, id));
     }
@@ -916,11 +928,22 @@ public partial class Game : Node3D
         else world.Blood.Hit(point, dir, s.Blood, s.Body.Size);
     }
 
-    /// <summary>Lightning or flung debris lands in a world: the thunder, and every sleeper there in its reach and out of cover hurt by it.</summary>
+    /// <summary>
+    /// Lightning or flung debris lands in a world: the thunder, and every sleeper there hurt by what of the bolt reaches them
+    /// (<see cref="SurfaceZone.Lightning"/>), or by the debris in its reach and out of cover.
+    /// </summary>
     void OnWeather(SurfaceZone world, WeatherEvent e)
     {
         if (e.Kind is not (WeatherEventKind.LightningStrike or WeatherEventKind.DebrisImpact)) return;
-        if (e.Kind == WeatherEventKind.LightningStrike) world.Weather.Thunder(e.Position);
+        if (e.Kind == WeatherEventKind.LightningStrike)
+        {
+            world.Weather.Thunder(e.Position);
+            if (e.DamageRadius <= 0f) return;
+            GalHack.Structures.BlastField bolt = world.Lightning(e);
+            foreach (Sleeper s in _sleepers)
+                if (s.Body.Zone == world && bolt.Share((s.Body.WorldFeet + Vector3.Up).ToNumerics()) is > 0f and var share) s.Hurt(e.Damage * share, DamageKind.Hit, e.Position, "storm");
+            return;
+        }
         foreach (Sleeper s in _sleepers)
             if (s.Body.Zone == world && s.Body.WorldFeet.DistanceTo(e.Position) < e.DamageRadius && !UnderCover(s.Body))
                 s.Hurt(e.Damage, DamageKind.Hit, e.Position, "storm");
@@ -1021,6 +1044,7 @@ public partial class Game : Node3D
 
     public override void _Process(double delta)
     {
+        Slice.Ui.ItemIcons.Step();
         if (Zone == null) return; // the start screen is up
         KeepSettingsApplied();
         if (Interactive)

@@ -137,6 +137,8 @@ public sealed class PartFinish
     public bool Dark;
     /// <summary>A status light that stays lit without power, in this colour instead of its own (a door's lamp: its force field is gone).</summary>
     public uint? Unpowered;
+    /// <summary>A turret's status light in this colour instead of its own while it holds its fire for a block of our own (owner, 24 Dec).</summary>
+    public uint? Holding;
     /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
     public Gauge Gauge;
     public float Speed = 0.5f;
@@ -301,6 +303,12 @@ public sealed class BlockType
     public Collide Collide = Collide.Cell;
     public List<Part> Parts = new();
 
+    /// <summary>Its parts as its data gives them, before a drawn look takes their place: what every style of it keeps (a thruster's nozzle).</summary>
+    internal List<Part> Given;
+
+    /// <summary>Its data seals it cell by cell (a thruster's body, not its nozzle): so does every style of it, whatever is drawn.</summary>
+    internal bool SealGiven;
+
     /// <summary>
     /// Looks only: the bolts, vents, screens, fins and trim that make a device read as a machine
     /// (<see cref="DeviceDetail"/>). Never solid, never covering a face, never sealing one.
@@ -358,7 +366,7 @@ public sealed class BlockType
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null));
+    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null));
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided
@@ -406,7 +414,7 @@ public sealed class BlockType
     public bool HoldsOwn => Storage > 0 && !IsContainer;
     /// <summary>
     /// A fridge's cold (data: <c>cold</c>, F36): while it works (whole, its structure powered) the food it holds ages at this share of its
-    /// rate; 0 for a block that keeps nothing cold.
+    /// rate, or slower where the place is colder still; 0 for a block that keeps nothing cold.
     /// </summary>
     public double Cold;
     /// <summary>A weather forecast block: the structure it is on broadcasts the weather warnings.</summary>
@@ -428,6 +436,8 @@ public sealed class BlockType
     public bool IsCryopod => Function == "cryopod";
     /// <summary>A healing booth: used from its front, it gives a sleeper all their health back at once, off its structure's bank; never a wake point (owner, 15 Dec).</summary>
     public bool IsHealingBooth => Function == "healing-booth";
+    /// <summary>A shower: E on it washes a sleeper's radiation off (T7.40).</summary>
+    public bool IsShower => Function == "shower";
 
     /// <summary>A replicator built in (E feeds you: DESIGN 8, "Food and replicators").</summary>
     public bool IsReplicator => Function == "replicator";
@@ -643,8 +653,8 @@ public sealed partial class Catalogue
         return ToWorld(b.Rot, (b.Open ? look.CoverOpen : look.Cover).Hides[Footprint.CellIndex(t, Footprint.LocalCell(b))]);
     }
 
-    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove.</summary>
-    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
+    /// <summary>The block's own outer faces whose edges are crimped (none, or every one): where two of them meet there is a groove. A cell its body doesn't fill (a thruster's nozzle) has none.</summary>
+    public byte RimMask(in Block b) => !_types[b.Type].IsArmor && Look(b).Crimped && OccludeMask(b) != 0 ? Footprint.OuterMask(_types[b.Type], b) : (byte)0;
 
     /// <summary>World faces the cell fills to their edges but for a crimp: those it hides its neighbours behind, and a crimped box's own inner ones.</summary>
     public byte FillMask(in Block b) => (byte)(OccludeMask(b) | (RimMask(b) is byte rim and not 0 ? ~rim & 0x3f : 0));
@@ -712,7 +722,7 @@ public sealed partial class Catalogue
                             Dir local = Orientations.ToLocal(rot, world);
                             byte bit = (byte)(1 << (int)world);
                             Coverage cover = t.IsArmor ? _shapes[shape].Face(local)
-                                : BlockType.Has(t.AttachFaces, local) ? Coverage.Full : Coverage.None;
+                                : BlockType.Has(look.AttachFaces, local) ? Coverage.Full : Coverage.None;
                             if (cover != Coverage.None) _touch[i] |= bit;
                             if (cover == Coverage.Full) _full[i] |= bit;
                             bool occludes = t.IsArmor
@@ -885,7 +895,7 @@ public sealed partial class Catalogue
 
     /// <summary>
     /// A type's styles, from its own rows (by its id: each fabricator tier is its own machine), else its line's (its id less its tier) or its function's: A (itself), then each
-    /// row's, each its own form and seal, and optionally its own collide. A row's form is a drawn look (<see cref="Looks"/>,
+    /// row's, each its own form and seal, and optionally its own collide and the faces it is held by ("attach"). A row's form is a drawn look (<see cref="Looks"/>,
     /// "look", optionally on its own "front"), whose seal comes from its shape unless stated, or its own "parts" (box units, so
     /// it fits every tier), whose seal ("airtight") is required. A row with A's id restyles the type itself, and comes first.
     /// True if it drew A.
@@ -893,6 +903,8 @@ public sealed partial class Catalogue
     bool Restyle(BlockType t, JsonElement[] rows)
     {
         bool drawn = false;
+        t.Given = t.Parts;
+        t.SealGiven = t.AirtightCells != null;
         Dir? front = t.Front; // the type's own, before A's row may turn it: each row's look stands on it unless the row names its own
         var looks = new List<BlockType> { t };
         foreach (JsonElement r in rows)
@@ -913,11 +925,12 @@ public sealed partial class Catalogue
             else Seals(s, r);
             if (r.TryGetProperty("was", out JsonElement was)) s.StyleWas = was.EnumerateArray().Select(w => w.GetString()).ToArray();
             s.Collide = CollideOf(r, s.Collide);
+            s.AttachFaces = Faces(r, "attach", s.AttachFaces);
             if (t.Living != null)
                 s.Makers = r.TryGetProperty("makers", out JsonElement makers) && makers.GetArrayLength() > 0
                     ? makers.EnumerateArray().Select(m => m.GetString()).ToArray()
                     : throw new InvalidDataException($"{t.Function}: style '{id}' names no makers");
-            foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) form.Collide = s.Collide;
+            foreach (BlockType form in s.Forms ?? Array.Empty<BlockType>()) (form.Collide, form.AttachFaces) = (s.Collide, s.AttachFaces);
             if (!self) looks.Add(s);
         }
         if (looks.Count * t.FormCount > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles and forms than the block's shape index holds");
@@ -934,15 +947,16 @@ public sealed partial class Catalogue
     static BlockType Draw(BlockType s, JsonElement r, string look, BlockType of, Dir? typeFront, int form = 0)
     {
         if (!Looks.Exists(look)) throw new InvalidDataException($"{s.Id}: no look '{look}'");
-        Dir front = r.TryGetProperty("front", out JsonElement f)
+        bool none = r.TryGetProperty("front", out JsonElement f) && f.GetString() == "none"; // drawn on -z, but it faces nobody
+        Dir front = f.ValueKind == JsonValueKind.String && !none
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
         (s.Parts, s.Detail, s.Sides, s.Beam) = Looks.Make(look, s, front, form);
         s.Look = look;
-        s.Front = front;
+        s.Front = none ? null : front;
         s.Redrawn();
         if (r.TryGetProperty("airtight", out _)) Seals(s, r);
-        else
+        else if (!s.SealGiven)
         {
             byte[] cells = SealGeometry.Derive(s);
             s.AirtightCells = cells.All(m => m == cells[0]) ? null : cells;

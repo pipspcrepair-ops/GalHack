@@ -90,10 +90,10 @@ public partial class RespawnTest
         foreach (int x in StandAt(_game, spot + new Vector3(6f, 0f, 6f))) yield return x;
         Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, world);
         string record = Slice.Game.Seeds.Record(v.Id);
-        Bill items = _game.Worlds.Holders().First(h => h.Id == record).Items;
+        Bill rest = _game.Worlds.Holders().First(h => h.Id == record).Rest;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
-        Vessel back = _game.Worlds.PutBack(world, record, kept, items);
+        Vessel back = Slice.Worlds.WorldManager.PutBack(world, record, kept, rest);
         foreach (int x in Ticks(10)) yield return x;
         string putBack = back == null ? "not put back" : Unlike(back.Structure, lights);
         Check(back != null && putBack == null,

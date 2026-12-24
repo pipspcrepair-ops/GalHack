@@ -43,7 +43,7 @@ public enum ItemCategory { Raw, Unique, Refined, Part, Component, Consumable, Am
 /// </summary>
 public enum BlockFamily { None, Armour, Device, Deco }
 
-/// <summary>Where a raw or unique item comes from. Crafted items are <see cref="Crafted"/>.</summary>
+/// <summary>Where a raw or unique item, or a replicator's food, comes from. Crafted items are <see cref="Crafted"/>.</summary>
 public enum ItemSource
 {
     Crafted,
@@ -55,6 +55,8 @@ public enum ItemSource
     Harvested,
     /// <summary>Points of interest, wrecks and derelicts only. Never mined.</summary>
     Found,
+    /// <summary>A replicator's food for carrying (DESIGN.md 8): made at the replicator, out of its bill and energy, by no recipe or constructor.</summary>
+    Replicated,
 }
 
 /// <summary>A survival kit device an item is set down as (DESIGN 726): it runs on fuel put in its own storage.</summary>
@@ -79,11 +81,9 @@ public sealed class ItemDef
     /// <summary>The planet generator's deposit kind for this ore, if it places it today.</summary>
     public string DepositKind { get; init; }
     public int FuelUnits { get; init; }
-    /// <summary>Organics a replicator turns into food (data: <c>organic</c>): plant matter, creature meat and other biomass (DESIGN 689).</summary>
-    public bool Organic { get; init; }
     /// <summary>
-    /// Food that spoils (data: <c>spoils</c>, F36): s of play it keeps at the rate anywhere outside a working fridge, 0 for one that never
-    /// spoils; a stack that has spent it turns into <see cref="SpoilsInto"/>.
+    /// Food that spoils (data: <c>spoils</c>, F36): s of play it keeps at room temperature, longer in the cold and for as long as it is
+    /// frozen (<see cref="StoragePart.Rate"/>), 0 for one that never spoils; a stack that has spent it turns into <see cref="SpoilsInto"/>.
     /// </summary>
     public double ShelfSeconds { get; init; }
     /// <summary>What a stack of it turns into when its shelf life is spent, unit for unit (data: <c>spoils.into</c>).</summary>
@@ -114,6 +114,15 @@ public sealed class ItemDef
 
     /// <summary>How it is made, or null for raw and unique items.</summary>
     public Recipe Recipe { get; internal set; }
+
+    /// <summary>
+    /// A raw item that can also be made from another, when the player orders it and never otherwise (data: a recipe's <c>onOrder</c>;
+    /// wood into biomass, owner, 23 Dec): it is no part of the recipe tree, so nothing plans it as a sub-part, prices it or breaks it down.
+    /// </summary>
+    public Recipe OnOrder { get; internal set; }
+
+    /// <summary>What a constructor runs when this is ordered, or null if it can't be.</summary>
+    public Recipe Ordered => Recipe ?? OnOrder;
 
     public bool IsRaw => Category == ItemCategory.Raw;
     public bool IsUnique => Category == ItemCategory.Unique;

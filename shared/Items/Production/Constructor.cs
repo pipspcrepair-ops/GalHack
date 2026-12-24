@@ -19,7 +19,7 @@ public enum Lane
 public sealed class Job
 {
     public ItemDef Item { get; }
-    public Recipe Recipe => Item.Recipe;
+    public Recipe Recipe => Item.Ordered;
     public Lane Lane { get; }
     /// <summary>Sub-parts: the order this part is for.</summary>
     public Job Feeds { get; }
@@ -28,8 +28,10 @@ public sealed class Job
     public int Runs { get; internal set; }
     public int RunsDone { get; internal set; }
     public bool Running { get; internal set; }
-    /// <summary>0..1 through the current run.</summary>
+    /// <summary>0..1 through the current run; at 1 it is done, and waits for room for what it makes.</summary>
     public double Progress { get; internal set; }
+    /// <summary>What its run in progress took out of storage, with its ages, held till the run's product is in: a cancel gives this back.</summary>
+    public Bill Held { get; internal set; } = new();
 
     /// <summary>Units this line makes in all, and has made so far.</summary>
     public int Count => Runs * Recipe.Count;
@@ -99,16 +101,18 @@ sealed class Ledger
 /// lane. Ordering something you lack the parts for plans the whole chain in one pass, one line per
 /// part, inputs before what they make; raw materials nobody here can make are reported missing.
 ///
-/// Everything comes from and goes back to the structure's shared storage. A product that has no
-/// room waits in the machine's output tray; nothing is ever lost. In creative mode it still runs,
-/// for testing, but checks and consumes no materials.
+/// Everything comes from and goes back to the structure's shared storage. A run whose product has no
+/// room waits at its end, its inputs held and nothing made yet, and goes on as soon as there is room,
+/// however it came; cancelled, it gives its inputs back. In creative mode it still runs, for testing,
+/// but checks and consumes no materials.
 /// </summary>
 public sealed class Constructor
 {
     readonly List<Job> _orders = new(), _subParts = new(), _restock = new();
     readonly Ledger _ledger = new();     // player lanes only: restock never counts on it
-    readonly Bill _tray = new();
     int _rulesSeen, _playerVersion;
+    /// <summary>The storage's version its waiting run last found no room at: it is asked again only when that changes. -1, none waits.</summary>
+    int _full = -1;
     (int, int, int, int) _restockKey = (-1, -1, -1, -1);
 
     public MachineDef Def { get; }
@@ -123,8 +127,19 @@ public sealed class Constructor
     public IReadOnlyList<Job> SubParts => _subParts;
     public IReadOnlyList<Job> RestockJobs => _restock;
     public IEnumerable<Job> AllJobs => _subParts.Concat(_orders).Concat(_restock);
-    /// <summary>Products waiting for room in storage.</summary>
-    public Bill Tray => _tray.Clone();
+
+    /// <summary>What the run in progress has taken out of storage, with its ages: what a cancel would give back.</summary>
+    public Bill InWork => Current?.Held ?? new Bill();
+
+    /// <summary>Its run is done and waits for room in storage: nothing is made till there is some, and it does no work.</summary>
+    public bool Waits => _full >= 0;
+
+    /// <summary>It is making something now: a run under way, none waiting for room.</summary>
+    public bool Works => Current != null && !Waits;
+
+    /// <summary>What a cancelled run held that no container has room for: set down where the machine stands, never lost.</summary>
+    public Action<Bill> SetDown { get; init; }
+
     /// <summary>The job running now, if any (asked every tick by every machine: no allocation).</summary>
     public Job Current => Running(_subParts) ?? Running(_orders) ?? Running(_restock);
 
@@ -146,8 +161,8 @@ public sealed class Constructor
         _rulesSeen = rules.Version;
     }
 
-    /// <summary>True if this constructor knows how to make the item.</summary>
-    public bool Knows(ItemDef item) => item.Recipe != null && item.Recipe.Tier <= Def.Tier;
+    /// <summary>True if this constructor knows how to make the item, when it is ordered.</summary>
+    public bool Knows(ItemDef item) => item.Ordered != null && item.Ordered.Tier <= Def.Tier;
 
     /// <summary>
     /// Why the tech tree keeps an item from being made here, or null if it doesn't (set by whoever
@@ -155,14 +170,13 @@ public sealed class Constructor
     /// </summary>
     public Func<ItemDef, string> Lock;
 
-    /// <summary>Can this constructor make the item now: it knows the recipe, and nothing locks it?</summary>
-    public bool CanMake(ItemDef item) => Knows(item) && (Rules.Creative || Lock?.Invoke(item) == null);
+    /// <summary>Can this constructor make the item by itself, as a part of something ordered: it knows the recipe, nothing locks it, and it isn't one made on order alone?</summary>
+    public bool CanMake(ItemDef item) => item.Recipe != null && Knows(item) && (Rules.Creative || Lock?.Invoke(item) == null);
 
     /// <summary>Seconds one run takes here.</summary>
     public double RunSeconds(Recipe r) => r.Seconds / Def.Speed;
 
-    /// <summary>Have = in storage or waiting in the tray.</summary>
-    int Have(string id) => Storage.Count(id) + _tray[id];
+    int Have(string id) => Storage.Count(id);
 
     // ---- Orders ---------------------------------------------------------------------------
 
@@ -171,11 +185,11 @@ public sealed class Constructor
     {
         if (count <= 0) return new(OrderStatus.BadCount, null, "nothing to make");
         if (!Items.TryGet(itemId, out ItemDef item)) return new(OrderStatus.UnknownItem, null, $"unknown item '{itemId}'");
-        if (item.Recipe == null) return new(OrderStatus.NoRecipe, null, $"{item.Name} can't be made: it must be found");
+        if (item.Ordered == null) return new(OrderStatus.NoRecipe, null, $"{item.Name} can't be made: it must be found");
         if (!Knows(item))
-            return new(OrderStatus.NeedsHigherTier, null, $"{item.Name} needs a {Items.Machines.TierName(item.Recipe.Tier)} constructor");
+            return new(OrderStatus.NeedsHigherTier, null, $"{item.Name} needs a {Items.Machines.TierName(item.Ordered.Tier)} constructor");
 
-        var order = new Job(item, item.Recipe.RunsFor(count), Lane.Order);
+        var order = new Job(item, item.Ordered.RunsFor(count), Lane.Order);
         PlanOrder(order, order.Runs);
         _orders.Add(order);
         _playerVersion++;
@@ -184,20 +198,41 @@ public sealed class Constructor
     }
 
     /// <summary>
-    /// Cancels an order and its sub-parts. A run in progress is stopped and its inputs go back to
-    /// storage; the other orders are replanned without it.
+    /// Cancels an order and its sub-parts. A run in progress, or done and waiting for room, is stopped and
+    /// its inputs go back to storage; the other orders are replanned without it.
     /// </summary>
     public bool Cancel(Job order)
     {
         if (order == null || order.Lane != Lane.Order || !_orders.Contains(order)) return false;
         foreach (Job j in _subParts.Where(j => j.Feeds == order).Append(order).ToList())
         {
-            if (j.Running && Rules.Survival) Refund(j.Recipe.InputsFor(1));
+            Stop(j);
             _subParts.Remove(j);
             _orders.Remove(j);
         }
         Rebuild();
         return true;
+    }
+
+    /// <summary>The machine is gone: every job with it, what its run held given back.</summary>
+    public void Clear()
+    {
+        if (Current is { } running) Stop(running);
+        _orders.Clear();
+        _subParts.Clear();
+        _restock.Clear();
+        Rebuild();
+    }
+
+    /// <summary>A job's run stopped short of what it makes: what it took goes back in storage, and what has no room there is set down.</summary>
+    void Stop(Job job)
+    {
+        if (!job.Running) return;
+        Bill held = job.Held;
+        (job.Running, job.Progress, job.Held, _full) = (false, 0, new Bill(), -1);
+        if (Storage.AddAll(held) is not { IsEmpty: false } left) return;
+        if (SetDown == null) throw new InvalidOperationException($"{Def.Id}: a run stopped with no room for {left}, and nowhere to set it down");
+        SetDown(left);
     }
 
     /// <summary>Raw materials (or parts this tier can't make) the player's jobs still need and nobody here can make.</summary>
@@ -261,7 +296,7 @@ public sealed class Constructor
     List<Job> PlanTree(ItemDef top, int runs, Ledger ledger, Func<string, int> have, Lane lane, Job feeds, string restocking, Bill missing)
     {
         var wanted = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var (input, per) in top.Recipe.Inputs) wanted[input.Id] = wanted.GetValueOrDefault(input.Id) + (long)per * runs;
+        foreach (var (input, per) in top.Ordered.Inputs) wanted[input.Id] = wanted.GetValueOrDefault(input.Id) + (long)per * runs;
 
         var lines = new List<Job>();
         IReadOnlyList<ItemDef> order = Items.Graph.BuildOrder;
@@ -325,7 +360,7 @@ public sealed class Constructor
     /// <summary>Runs the machine: one job at a time, sub-parts first, then orders, then restock.</summary>
     public void Tick(double dt)
     {
-        FlushTray();
+        if (_full >= 0 && Storage.Version == _full && Rules.Version == _rulesSeen) return; // (still no room for what its run makes)
         if (Rules.Version != _rulesSeen)
         {
             _rulesSeen = Rules.Version;
@@ -349,7 +384,7 @@ public sealed class Constructor
                 break;
             }
             time -= left;
-            Finish(job);
+            if (!Finish(job)) break;
             ReplanRestockIfChanged();
         }
     }
@@ -358,13 +393,11 @@ public sealed class Constructor
         _subParts.FirstOrDefault(CanStart) ?? _orders.FirstOrDefault(CanStart)
         ?? (Restock.Enabled ? _restock.FirstOrDefault(CanStart) : null);
 
-    /// <summary>True if the job's next run could start now.</summary>
+    /// <summary>True if the job's next run could start now (whether what it makes has room is asked at its end).</summary>
     public bool CanStart(Job job)
     {
         if (job.Running || job.RunsLeft <= 0) return false;
         Bill inputs = Rules.Survival ? job.Recipe.InputsFor(1) : new Bill();
-        double outVolume = job.Item.VolumeSu * job.Recipe.Count;
-        if (outVolume > Storage.FreeSu + Items.VolumeOf(inputs) + 1e-9) return false; // no room for what it makes
         if (Rules.Creative) return true;
         if (job.Lane != Lane.Restock) return Storage.Has(inputs);
         // Restock never touches what the player's jobs have reserved.
@@ -377,6 +410,7 @@ public sealed class Constructor
         {
             Bill inputs = job.Recipe.InputsFor(1);
             if (!Storage.TryTake(inputs)) throw new InvalidOperationException($"{Def.Id}: started {job.Item.Id} without its inputs");
+            job.Held = inputs;
             if (job.Lane != Lane.Restock)
                 foreach (var (id, n) in inputs) _ledger.Reserve(id, -n);
         }
@@ -385,11 +419,20 @@ public sealed class Constructor
         Version++;
     }
 
-    void Finish(Job job)
+    /// <summary>A run at its end: what it makes goes in storage, all of it; with no room for that it waits as it is (false).</summary>
+    bool Finish(Job job)
     {
         int made = job.Recipe.Count;
-        int stored = Storage.Add(job.Item.Id, made);
-        if (stored < made) _tray.Add(job.Item.Id, made - stored);
+        if (Storage.RoomFor(job.Item.Id) < made)
+        {
+            if (_full < 0) Version++; // (what it says has changed)
+            job.Progress = 1;
+            _full = Storage.Version;
+            return false;
+        }
+        _full = -1;
+        job.Held = new Bill();
+        Storage.Add(job.Item.Id, made);
         if (job.Lane != Lane.Restock && Rules.Survival) _ledger.Expect(job.Item.Id, -made);
         job.RunsDone++;
         job.Running = false;
@@ -402,22 +445,7 @@ public sealed class Constructor
             if (job.Lane != Lane.Restock) _playerVersion++;
         }
         Version++;
-    }
-
-    void Refund(Bill bill)
-    {
-        Bill left = Storage.AddAll(bill);
-        _tray.Add(left);
-    }
-
-    void FlushTray()
-    {
-        if (_tray.IsEmpty) return;
-        Bill left = Storage.AddAll(_tray);
-        if (left.Equals(_tray)) return;
-        foreach (string id in _tray.Ids.ToList()) _tray.Add(id, -_tray[id]);
-        _tray.Add(left);
-        Version++;
+        return true;
     }
 
     /// <summary>Seconds of work left in every queue at this machine's speed.</summary>
@@ -429,9 +457,10 @@ public sealed class Constructor
         get
         {
             Job current = Current;
+            if (Waits) return "STORAGE FULL";
             if (current != null) return current.Lane == Lane.Restock ? $"RESTOCKING {current.Item.Name.ToUpperInvariant()}" : $"BUILDING {current.Item.Name.ToUpperInvariant()}";
             if (!Missing.IsEmpty) return "WAITING ON RAW MATERIALS";
-            if (_orders.Count + _subParts.Count > 0) return Storage.FreeSu < 1 ? "STORAGE FULL" : "WAITING FOR PARTS";
+            if (_orders.Count + _subParts.Count > 0) return "WAITING FOR PARTS";
             return "IDLE";
         }
     }

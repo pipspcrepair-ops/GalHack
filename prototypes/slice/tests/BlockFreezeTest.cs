@@ -55,11 +55,12 @@ public partial class BlockFreezeTest : FocusScene
         foreach (int x in Begin(settings: args["settings"])) yield return x;
         _game = Play.Game;
         Quiet(_game);
-        AddChild(_meter = new Meter());
+        AddChild(_meter = new Meter() { Split = new SystemSplit(this, _game, _game.Zone) });
 
         Pieces();
         foreach (int x in Timed()) yield return x;
         foreach (int x in AtOnce()) yield return x;
+        if (Arg("only") != null) yield break;
         foreach (int x in Ring()) yield return x;
         foreach (int x in Recount()) yield return x;
     }
@@ -80,6 +81,9 @@ public partial class BlockFreezeTest : FocusScene
             ("a base packed with devices", () => Base(Packed(Cat, true)), 12f, false),
             ("the same in plain blocks", () => Base(Packed(Cat, false)), 12f, false),
         };
+        // (--only=bunker, a quick look at one of them: the warm-up, it and the four at once, nothing else.)
+        string only = Arg("only");
+        if (only != null) list.RemoveAll(l => l.Name != "warm-up" && !l.Name.EndsWith(only));
         var typical = new Dictionary<string, double>();
         foreach (var (name, make, half, rooms) in list)
         {
@@ -122,6 +126,7 @@ public partial class BlockFreezeTest : FocusScene
             if (half > 0f) _game.Zone.Remove(v);
             foreach (int x in Still(20)) yield return x;
         }
+        if (only != null) yield break;
         foreach (string what in new[] { "base", "ship" })
             Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
         var (packed, plain) = (typical["a base packed with devices"], typical["the same in plain blocks"]);
@@ -498,13 +503,22 @@ public partial class BlockFreezeTest : FocusScene
     sealed partial class Meter : Node
     {
         ulong _at;
-        double _worst, _others, _elseAt, _ownAt, _jitAt;
+        double _worst, _others, _elseAt, _ownAt, _jitAt, _heldAt;
+        (int Young, int Middle, int Full) _collections;
         long _opened, _frameAt;
         FrameProbe _probe;
 
-        public Meter() { ProcessPriority = 1_000_001; }
+        /// <summary>The frame by the game's systems, once there is a game: a frame over its limit names what ran in it.</summary>
+        public SystemSplit Split;
+
+        // (After the split's end marker, which closes the frame it is asked for.)
+        public Meter() { ProcessPriority = 2_000_001; }
         public override void _Ready() => _probe = new FrameProbe(this);
-        public void Open() => (_worst, _others, Spoilt, _opened) = (0, Elsewhere(out _), null, Stopwatch.GetTimestamp());
+        public void Open()
+        {
+            Split?.MarkNew(); // (what was set down since)
+            (_worst, _others, Spoilt, _opened) = (0, Elsewhere(out _), null, Stopwatch.GetTimestamp());
+        }
         public double Close()
         {
             double others = (Elsewhere(out _) - _others) / Stopwatch.GetElapsedTime(_opened).TotalSeconds;
@@ -542,14 +556,17 @@ public partial class BlockFreezeTest : FocusScene
             ulong now = FrameProbe.Cycles();
             double cpu = (now - _at) / FrameProbe.CyclesPerMs, ms = Math.Max(cpu, _probe.LastMs);
             double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds;
+            double held = GC.GetTotalPauseDuration().TotalMilliseconds;
+            var collections = (Young: GC.CollectionCount(0), Middle: GC.CollectionCount(1), Full: GC.CollectionCount(2));
             if (ms > _worst)
             {
                 double game = (own - _ownAt) * 1000, theirs = (others - _elseAt) * 1000;
-                (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}", null);
+                (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}; "
+                    + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling{(ms >= Frame && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
                 if (ms >= Frame && theirs >= Others * wall * 1000) Spoilt = "other programs held it up";
                 else if (ms >= Frame && ms - (jit - _jitAt) < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it";
             }
-            (_frameAt, _elseAt, _ownAt, _jitAt) = (Stopwatch.GetTimestamp(), others, own, jit);
+            (_frameAt, _elseAt, _ownAt, _jitAt, _heldAt, _collections) = (Stopwatch.GetTimestamp(), others, own, jit, held, collections);
             _at = FrameProbe.Cycles(); // (none of the asking here is the next frame's)
         }
     }

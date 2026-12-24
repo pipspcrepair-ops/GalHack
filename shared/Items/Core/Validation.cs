@@ -16,6 +16,8 @@ public static class Validation
 
         foreach (ItemDef item in c.Items)
         {
+            if (item.OnOrder is Recipe asked && (!item.IsRaw || asked.Tier < 0 || asked.Tier > topTier || asked.Inputs.Any(i => !i.Item.IsRaw || i.Item.OnOrder != null)))
+                problems.Add($"{item.Id}: only a raw item is made on order alone, by a constructor there is, from raw items that aren't themselves");
             bool found = item.Category == ItemCategory.Unique;
             if (item.IsRaw || found)
             {
@@ -24,6 +26,11 @@ public static class Validation
                 if (found && item.Rarity != Rarity.Unique) problems.Add($"{item.Id}: a unique find must be of unique rarity");
                 if (item.IsRaw && !item.IsGathered) problems.Add($"{item.Id}: raw items are mined, dug or harvested");
                 if (item.IsRaw && item.Rarity == Rarity.Unique) problems.Add($"{item.Id}: unique rarity can't be mined");
+                continue;
+            }
+            if (item.Source == ItemSource.Replicated)
+            {
+                if (item.Category != ItemCategory.Consumable || item.Recipe != null) problems.Add($"{item.Id}: a replicator's food is a consumable with no recipe");
                 continue;
             }
             if (item.Recipe == null)

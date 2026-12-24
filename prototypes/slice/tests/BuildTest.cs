@@ -472,7 +472,7 @@ public partial class BuildTest : Node
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;
             foreach (int x in _play.PlaceOnGround(slot, spot)) yield return x;
-            Vessel v = _game.Zone.Vessels.FirstOrDefault(n => !before.Contains(n));
+            Vessel v = _game.Zone.Vessels.FirstOrDefault(n => !before.Contains(n) && n.IsPlayers); // (a trader's ship may fly in meanwhile)
             v?.SwitchMode(mode);
             Check(v != null && v.Structure.Mode == mode,
                 $"{Items.Item(core).Name} set to {mode} Mode: {v?.Name}");
@@ -480,6 +480,7 @@ public partial class BuildTest : Node
             else if (slot == 6) _hover = v;
             else _capital = v;
         }
+        Harness.Gathered(_game); // (each made a base and switched)
         if (_craft == null || _capital == null) yield break;
 
         // No block is limited to a mode: what used to be for one class goes on the other.
@@ -925,7 +926,7 @@ public partial class BuildTest : Node
         Bill ores = Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10));
         _base.Storage.TryAdd(ores);
         Pack.Add("iron-ore", 40);
-        Pack.Add("biomass", 4);
+        Pack.Add("biomass", 8); // (a trail ration's)
         Bill bag = Pack.Storage.Contents;
         string steel = Item("steel");
         int before = _base.Storage.Count(steel);

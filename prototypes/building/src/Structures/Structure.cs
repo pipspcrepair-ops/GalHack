@@ -54,19 +54,19 @@ public enum WindowFrame : byte { Rounded, Slim, Splayed }
 /// given one. Two parts:
 /// <list type="bullet">
 /// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
-/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds of its own outside its
-/// structure's shared storage (<see cref="Held"/>: a locker's or a fridge's contents, by item id, with their ages when it can say them
-/// (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
+/// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds (<see cref="Held"/>: a
+/// container's share of its structure's shared storage, or a locker's or a fridge's own contents outside it, by item id, with their ages when it
+/// can say them (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
 /// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady; a shield generator's bubble shape
 /// (<see cref="Shield"/>), null for a sphere.</item>
 /// <item>while it is broken (<see cref="Structure.Break"/>), how: the draw made as it broke, and the charge locked in it.</item>
 /// </list>
 /// </summary>
-public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null)
+public readonly record struct BlockRecord(ulong Id = 0, ulong Owner = 0, IEnumerable<KeyValuePair<string, int>> Held = null, LightSettings? Light = null, Breakage? Broke = null, ShieldShape? Shield = null, Linings Lined = default)
 {
     /// <summary>Its settings alone, its identity left behind: what a design, a copy or a blueprint carries of the block.</summary>
-    public BlockRecord Settings => new(Light: Light, Shield: Shield);
+    public BlockRecord Settings => new(Light: Light, Shield: Shield, Lined: Lined);
 }
 
 /// <summary>
@@ -105,7 +105,7 @@ public static class ShieldShapes
 }
 
 /// <summary>
-/// What a block holds of its own as a blueprint's text gives it (<see cref="BlockRecord.Held"/>): counts by item id, each with its age
+/// What a block holds as a blueprint's text gives it (<see cref="BlockRecord.Held"/>): counts by item id, each with its age
 /// (<see cref="IAged"/>, F36), so a fridge's food comes back as old as it went.
 /// </summary>
 public sealed class HeldItems : Dictionary<string, int>, IAged
@@ -359,13 +359,16 @@ public sealed partial class Structure
         return (yaw, b.Off ? aim.Least : Math.Clamp(pitch, aim.Least, aim.Most));
     }
 
-    /// <summary>Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).</summary>
+    /// <summary>
+    /// Aims the part anchored here, its pitch held to its range; refused (false) where its line would meet its own structure (<see cref="Arcs"/>).
+    /// One whose line meets it already (mounted facing it, or blocks set down before it since) may turn on through such aims till it is clear of them.
+    /// </summary>
     public bool Aim(Int3 anchor, float yaw, float pitch)
     {
         if (!TryGet(anchor, out Block b) || Aiming.Of(LookOf(b)) is not Aiming aim) return false;
         yaw = MathF.IEEERemainder(yaw, MathF.Tau);
         pitch = Math.Clamp(pitch, aim.Least, aim.Most);
-        if (!Arcs.Clear(this, anchor, yaw, pitch)) return false;
+        if (!Arcs.Clear(this, anchor, yaw, pitch) && AimOf(anchor) is var (y, p) && Arcs.Clear(this, anchor, y, p)) return false;
         _aims[anchor] = (yaw, pitch);
         return true;
     }
@@ -383,12 +386,21 @@ public sealed partial class Structure
     /// <summary>
     /// The cells held fields stand in, each one's sheet and its emitters' brackets: while a field holds (up and powered) they
     /// seal and cover like a wall (owner, 12 Dec); down or unpowered, none of them does. The rooms and the sky read this.
+    /// One whose emitters don't all stand holds nothing from that moment: its corners cut away, its sheet would lie outside what is left.
     /// </summary>
     public IEnumerable<Int3> HeldCells()
     {
         foreach (ForceField f in Fields)
-            if (f.Holding)
+            if (f.Holding && Hung(f))
                 foreach (Int3 c in f.Cells()) yield return c;
+    }
+
+    /// <summary>Does an emitter stand in each of a field's four corners?</summary>
+    bool Hung(ForceField f)
+    {
+        for (int i = 0; i < 4; i++)
+            if (!TryGet(f.Corner(i), out Block b) || !TypeOf(b).IsFieldEmitter) return false;
+        return true;
     }
 
     /// <summary>A field went up or down, or the door fields switched: what the air does changed, no block did.</summary>
@@ -399,6 +411,9 @@ public sealed partial class Structure
 
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
+
+    /// <summary>Moves on with every change to its blocks, health and records too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
+    public int Touched { get; private set; }
 
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
@@ -664,10 +679,13 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
+        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind != LiningKind.None && !TakesLining(b, d)) record = record with { Lined = record.Lined.With(d, default) };
         BlockRecord was = RecordAt(anchor);
+        _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
-        if (record.Light != was.Light || record.Shield != was.Shield) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
+        if (record != was) Touched++;
+        if (record.Light != was.Light || record.Shield != was.Shield || record.Lined != was.Lined) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
 
@@ -685,8 +703,8 @@ public sealed partial class Structure
 
     /// <summary>
     /// Changes only a block's hit points: damage that doesn't destroy it, or a repair. Nothing
-    /// about its shape changes, so only its own chunk redraws (never a neighbour across a chunk
-    /// edge) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A device brought down to a
+    /// about its shape changes, so only its own chunk redraws (a neighbour across a chunk edge only where a wall's covering
+    /// comes or goes) and <see cref="Version"/> stands still: stats, rooms and colliders stay valid. A device brought down to a
     /// quarter breaks, and a broken one brought to full works again (<see cref="Break"/>): a change like any other.
     /// </summary>
     public void SetHp(Int3 p, float hp)
@@ -706,8 +724,12 @@ public sealed partial class Structure
             Break(p, hp);
             return;
         }
+        // A covered wall dented so far that its covering goes, or mended so that it is back, turns the edges of the sheets beside it.
+        bool uncovers = _lined && Damage.Bucket(cell.Hp, MaxHp(cell)) >= 2 != Damage.Bucket(hp, MaxHp(cell)) >= 2 && !RecordAt(p).Lined.None;
         cell.Hp = hp;
+        Touched++;
         DirtyChunks.Add(c);
+        if (uncovers) MarkSheets(p);
     }
 
     /// <summary>The share of its health a device breaks at.</summary>
@@ -768,8 +790,10 @@ public sealed partial class Structure
     public void MarkDirty(Int3 p)
     {
         Version++;
+        Touched++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
+        if (_lined) MarkSheets(p);
         // Every cell round it, across its edges and corners too: what a groove shows depends on them (ChunkMesher.Grooves).
         for (int x = -1; x <= 1; x++)
             for (int y = -1; y <= 1; y++)
@@ -781,6 +805,12 @@ public sealed partial class Structure
                     // of its cells can hide or show its faces there.
                     if (_fillers > 0 && at != p && TryGet(at, out Block nb) && nb.IsFiller) DirtyChunks.Add(ChunkOf(at + nb.ToAnchor));
                 }
+    }
+
+    /// <summary>A covering's sheets turn their edges on what stands two cells off (ChunkMesher.Lining's corners): the chunks they may be in.</summary>
+    void MarkSheets(Int3 p)
+    {
+        for (int i = 0; i < 8; i++) DirtyChunks.Add(ChunkOf(p + new Int3((i & 1) * 4 - 2, (i & 2) * 2 - 2, (i & 4) - 2)));
     }
 
     /// <summary>
@@ -844,6 +874,32 @@ public sealed partial class Structure
 
     /// <summary>A chunk's smallest and largest occupied cell.</summary>
     sealed record Extent(Int3 Min, Int3 Max);
+
+    /// <summary>
+    /// The height of the lowest occupied cell in each column of its <see cref="Bounds"/>, x running first, then z; int.MaxValue in a column
+    /// with none. Only valid while <see cref="Count"/> is above zero. A chunk keeps its own columns until one of its blocks changes.
+    /// </summary>
+    public int[] Undersides()
+    {
+        var (min, max) = Bounds();
+        int wide = max.X - min.X + 1;
+        var low = new int[wide * (max.Z - min.Z + 1)];
+        Array.Fill(low, int.MaxValue);
+        foreach (var (c, chunk) in _chunks)
+        {
+            Underside own = chunk.Counted(c, static (chunk, c) => new Underside(chunk.Filled.Select(i => ChunkOrigin(c) + Chunk.At(i))
+                .GroupBy(p => (p.X, p.Z)).Select(g => g.MinBy(p => p.Y)).ToArray()));
+            foreach (Int3 p in own.Lowest)
+            {
+                int at = p.X - min.X + (p.Z - min.Z) * wide;
+                low[at] = Math.Min(low[at], p.Y);
+            }
+        }
+        return low;
+    }
+
+    /// <summary>The lowest occupied cell of each of a chunk's columns.</summary>
+    sealed record Underside(Int3[] Lowest);
 
     // ---- What a block's faces do -----------------------------------------------------------
 

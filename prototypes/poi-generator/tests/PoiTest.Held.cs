@@ -26,7 +26,7 @@ public partial class PoiTest
     /// </summary>
     void HeldPlaces()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(HeldPlaces));
         string[] program = { "command", "quarters", "armoury", "workshop", "generator", "plant", "vehicle-bay", "ward", "core-vault" };
         var faults = new Dictionary<string, List<string>>();
         void Fault(string kind, string where) { if (!faults.TryGetValue(kind, out var l)) faults[kind] = l = new(); l.Add(where); }
@@ -93,7 +93,7 @@ public partial class PoiTest
     /// </summary>
     void HeldPays()
     {
-        var rand = new Random();
+        var rand = Rolls.Of(nameof(HeldPays));
         int compared = 0, places = 0, taken = 0;
         var wrong = new List<string>();
         var gives = new Dictionary<string, (int Places, int Emitters, int Coils)>();

@@ -95,7 +95,7 @@ public partial class BarTest : Node
         s.Set(Light + new Int3(0, 0, 1), Make("iron-plated"));
         s.Set(Light, Make("light"));
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.Spawn(game.Zone, s, (site + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
+        Vessel v = Vessel.Spawn(game.Zone, TestRows.Ours(s), (site + Vector3.Up * 2f).ToNumerics(), heading, landed: true);
         v.Storage.Add("biofuel", 40); // its generator's fuel, in its containers
         target = wall > 0f ? Wall(game, site, heading, wall) : null;
         return v;
@@ -141,6 +141,29 @@ public partial class BarTest : Node
             if (rise < lowest) (lowest, best) = (rise, h);
         }
         return best;
+    }
+
+    /// <summary>
+    /// Of 32 headings from a site, the one along which a turret on a deck there (its gun 3.5 m up) has the clearest line to the chest of someone
+    /// standing <paramref name="far"/> metres off, and how far that line clears the ground at its lowest (a rise between them takes every round).
+    /// </summary>
+    public static (float Heading, float Clears) Sighted(Game.Game game, Vector3 site, float far)
+    {
+        float Ground(Vector3 at) => game.Zone.Grounds.Natural(at.X, at.Z);
+        float best = 0f, most = float.MinValue;
+        for (int k = 0; k < 32; k++)
+        {
+            float h = k * MathF.Tau / 32f, least = float.MaxValue;
+            Vector3 to = site + Ahead(h) * far, from = site with { Y = Ground(site) + 3.5f };
+            to.Y = Ground(to) + 1f;
+            for (float d = 1f; d < far; d += 0.5f)
+            {
+                Vector3 p = from.Lerp(to, d / far);
+                least = MathF.Min(least, p.Y - Ground(p));
+            }
+            if (least > most) (most, best) = (least, h);
+        }
+        return (best, most);
     }
 
     IEnumerable<int> Scenario()

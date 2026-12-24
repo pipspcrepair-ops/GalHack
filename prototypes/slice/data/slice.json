@@ -18,7 +18,7 @@
     "orePerCell": 3,
     // Stone per cell of rock dug (soil gives nothing).
     "stonePerRockCell": 1,
-    // Cutting a plant, at scale 1: biomass (the replicator's organics among it).
+    // Cutting a plant, at scale 1: biomass.
     "biomassPerPlant": 2,
     // The starting kit in the bunker's locker: a few days' food and air, not a ship.
     "startKit": { "trail-ration": 4, "patch-kit": 2, "air-cell": 2, "biomass": 6 },
@@ -78,6 +78,11 @@
     "iceWaterWarnSeconds": 1.5
   },
 
+  // Cold keeps food (owner, 21 Dec: "Outside cold should stop/reduce spoilage."): at frozenC or colder, °C, where it lies it doesn't age;
+  // from there its rate rises evenly to the whole of it at roomC and warmer (a heated room's sealedRoomC). On that line a working fridge's
+  // cold of 0.25 (living.json) is a fridge at 5 °C. The designer's figures, 22 Dec, for the owner to set.
+  "food": { "frozenC": 0, "roomC": 20 },
+
   "tool": {
     "reach": 7.5,
     "digRadius": 1.42,
@@ -95,13 +100,13 @@
       "personDamage": 4,
       "stunSeconds": 1.1,
       "restunSeconds": 1.5,
-      // A block on a core that isn't a sleeper's: hit points a second held on it (taken whole, armour or none; a blast is this times shotInterval and the tier's shot), and the share of its bill that
-      // comes away as its hit points do (a block blasted to nothing gives this share of its bill).
+      // Any block that isn't on a core of ours, a stranger's ship's, a wreck's, a building's, lived in or not: hit points a second held on it
+      // (owner, 23 Dec: "we pick up our blocks (if they are undamaged), salvaging a wreck or whatever follows the same rule across the board,
+      // we can slowly consume them"; "like 5 per second", 17 Nov), taken whole, armour or none, times the tool's shot (tiers and working
+      // parts, below). The one figure for them all.
       "blockPerSecond": 5,
+      // The share of its bill a place's door or piece of dressing gives as it is worn; a structure's block gives all its components.
       "extractShare": 0.3,
-      // A block on no core (a wreck's): hit points a second worked through, times the tier's rate, of its full hit points however
-      // worn it is; worked through, it comes apart into its components (an iron plated block, 158, in about 2 s).
-      "apartPerSecond": 80,
       // The tool shakes in the hand with each bolt (owner: a shake, not a kick; the view stays still):
       // seconds, metres, Hz, and a gathering pulse's (every digInterval) as a share of a blast's.
       "shakeSeconds": 0.12,
@@ -137,7 +142,7 @@
     // density), so it sinks in cell-sized stages, the beam's ball of cells wearing down from the
     // centre out. (Plants have hit points: see "plants".)
     "gatherRate": 3,
-    "durability": { "soil": 1, "rock": 2, "deepRock": 3, "ore": 3 },
+    "durability": { "soil": 1, "rock": 2, "deepRock": 3 }, // (an ore's is its hardness: shared/Items/data/deposits.json)
     // The hand tools: each a faster Sleeper tool (the tech tree unlocks them by level).
     "tiers": {
       "sleeper-tool": { "name": "Sleeper tool", "rate": 1, "radius": 1.42, "shot": 1 },
@@ -151,7 +156,7 @@
   // (tool.lightning.blockPerSecond, 5 a second at the Sleeper tool's tier), and weapons wear the same.
   // At that rate a tree of scale 1 falls in 3 s, a plant in 0.5 s, a boulder in 1.7 s, as when they
   // had durabilities. What a plant gives comes by the share of its hit points taken: a plant's
-  // biomass and organics (a tree treeYield times them), a boulder's boulderStone stone.
+  // biomass (a tree treeYield times it), a boulder's boulderStone stone.
   "plants": { "plant": 2.5, "tree": 15, "boulder": 8.3, "trunk": 0.3, "treeYield": 1.5, "boulderStone": 3 },
 
   "build": {
@@ -178,6 +183,8 @@
 
   // The head torch (L): a cone from the helmet.
   "torch": { "range": 60, "angle": 32, "energy": 6.5, "attenuation": 0.85 },
+  // A hover bike's headlamps and tail lamp, on while it is ridden: a little under a craft's spotlight (60 m, 9).
+  "bikeLamps": { "range": 50, "angle": 30, "energy": 7, "attenuation": 0.9, "tailRange": 3, "tailEnergy": 0.6 },
 
   // Force fields (design section 12). A field draws drawPerTile MW from the capacitors for each 1 m
   // tile while it is up, so 4 tiles (2 x 2) cost 0.04 MW, under 2% of a Generator T1's 2.8; a 6 x 4
@@ -215,7 +222,7 @@
       { "id": "gunner", "functions": ["turret"], "act": "select", "icon": "turret", "end": "left", "perType": true },
       { "id": "scanner", "label": "SCAN", "functions": ["scanner"], "act": "run", "icon": "scanner", "end": "left" },
       { "id": "drills", "label": "DRILL", "functions": ["drill"], "act": "select", "icon": "drill", "end": "left" },
-      { "id": "lasers", "label": "LASER", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
+      { "id": "lasers", "label": "MINING", "functions": ["mining-laser"], "act": "select", "icon": "laser", "end": "left", "modes": ["mine", "repair"] },
       { "id": "harvesters", "label": "HARVEST", "functions": ["harvester"], "act": "select", "icon": "harvester", "end": "left" },
       { "id": "shields", "label": "SHIELD", "functions": ["shield"], "act": "toggle", "icon": "shield", "end": "right" },
       { "id": "fabricators", "label": "FAB", "functions": ["constructor", "factory", "deconstructor"], "act": "toggle", "icon": "fabricator", "end": "right" },
@@ -239,13 +246,16 @@
   // Harvesters and mining lasers consume what they kill, people, animals and plants alike (owner, 12 Dec); a laser wears plants as
   // its tier's harvester and consumes at 0.25 of it, harm, wear and take, so its harm into the living stays under its tier's
   // harvester's (93.75 and 234 a second against 100 and 250). The drill consumes nothing (owner, 12 Dec): it kills at its harm.
+  // "shot": into a block or a shield, whoever's, times the Sleeper tool's tool.lightning.blockPerSecond (owner, 23 Dec: tools "damage blocks as side
+  // effect of what they are, they aren't weapons"): the lasers 2.5 times it a tier; the drill 9 a second, of which an iron plated block's
+  // armour lets by what it does of a shot of "bite" points (its harm a pulse), so it goes in about 30 s, as under the Sleeper tool.
   // "as": the same part on another mount: the salvage laser and the mining and salvage turret are the mining laser T2 (owner, 12 Dec).
   "working": {
-    "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150 },
-    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 2.5,  "reach": 10,   "harm": 375,   "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
+    "drill-t1":        { "work": "dig", "rate": 6.25, "radius": 2,    "reach": 4,    "harm": 150,   "shot": 1.8, "bite": 27 },
+    "mining-laser-t2": { "work": "dig", "rate": 15.6, "radius": 2.5,  "reach": 10,   "harm": 375,   "shot": 6.25, "wear": 50,  "consume": 0.25, "repair": 125,   "beam": true },
     "gun-salvage":     { "as": "mining-laser-t2" },
     "turret-salvage":  { "as": "mining-laser-t2" },
-    "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },
+    "mining-laser-t3": { "work": "dig", "rate": 39,   "radius": 3,    "reach": 25,   "harm": 937.5, "shot": 15.6, "wear": 125, "consume": 0.25, "repair": 312.5, "beam": true },
     "harvester-t1":    { "work": "mow", "wear": 20,  "harm": 40,  "reach": 1.5, "consume": 1 },
     "harvester-t2":    { "work": "mow", "wear": 50,  "harm": 100, "reach": 2,   "consume": 1 },
     "harvester-t3":    { "work": "mow", "wear": 125, "harm": 250, "reach": 2.5, "consume": 1 }
@@ -265,6 +275,16 @@
   },
   // A working weather forecast block warns everyone this near its structure, comms or not (device-sizes-table.md), m.
   "forecastRange": 5000,
+
+  // What a metre of ground takes off a blast going through it, in hit points of a block: what a place's own blocks of the like stand
+  // (BlockInfo.HitPoints: timber 120, rock 900). A bolt of lightning is 86 where it strikes.
+  "blast": { "soil": 120, "rock": 900 },
+
+  // What a blueprint set down stocked comes with, worked out from its own devices (Construction/Stores.cs; owner, 22 Dec: "ample fuel,
+  // fold, warp fuel, ammo for the weapons on the ship"; the amounts Planning's, to tune): its generators' fuel for so many hours at full
+  // output, so many trips by warp across the widest system and back, so many folds at its drive's reach, so many minutes of its guns firing
+  // on, with this share of its hold left free.
+  "stores": { "fuelHours": 4, "warpTrips": 5, "folds": 10, "fireMinutes": 10, "freeShare": 0.5 },
 
   // Containers in the world, slots across and down (Empyrion's loot container is 8 x 8). The bag is
   // the one bag: the sleeper's on death or set down, a person's when they fall, a frightened one's offer.

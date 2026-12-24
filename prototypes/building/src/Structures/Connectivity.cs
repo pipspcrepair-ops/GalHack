@@ -229,6 +229,15 @@ public static class Connectivity
         foreach (var (p, was) in s.ShatteredCells) wreck.Remember(p, was);
         wreck.ForgetLone();
         s.ForgetLone();
+        // A force field goes with the piece that has all four of its corners. Its corners on two pieces, each has it, short of a corner:
+        // it ends on both, its emitters with it, as it does where a corner is destroyed (the game's to run).
+        foreach (ForceField f in s.Fields.ToArray())
+        {
+            int went = 0;
+            for (int i = 0; i < 4; i++) if (wreck.Has(f.Corner(i))) went++;
+            if (went == 4) s.Fields.Remove(f);
+            if (went > 0) wreck.Fields.Add(went == 4 ? f : new ForceField(f.Min, f.Max, f.Axis, f.Tier));
+        }
         return wreck;
     }
 

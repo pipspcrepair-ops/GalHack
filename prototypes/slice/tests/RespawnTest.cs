@@ -172,7 +172,7 @@ public partial class RespawnTest : FocusScene
         // green to A where it opens to A (A's own), red where it is sealed to A.
         Slice.Vessels.LockerFace Face(CryoPod p) { Slice.Vessels.LockerFace f = ruin.FaceOf(Bunker.LockerOf(p)); f?.Refresh(); return f; }
         Check(bunker.Pods.Count == 4 && Enumerable.Range(0, 4).All(i => Counted(bunker.Pods[i].Marks, i + 1) && Counted(Face(bunker.Pods[i])?.Marks, i + 1))
-                && bunker.Pods.All(p => Face(p)?.ShowsOpen == (p == pa)) && !bunker.Ruin.Node.FindChildren("*", "Label3D", true, false).Any(),
+                && bunker.Pods.All(p => Face(p)?.ShowsOpen == (p == pa)) && !bunker.Ruin.Drawn.FindChildren("*", "Label3D", true, false).Any(),
             $"the four pods and their lockers show 1 to 4 bars in order, and no numeral; only A's locker's lamp green to A (pods {string.Join(", ", bunker.Pods.Select(p => Marks(p.Marks)))}; lockers {string.Join(", ", bunker.Pods.Select(p => $"{Marks(Face(p)?.Marks)} {(Face(p)?.ShowsOpen == true ? "green" : "red")}"))})");
         if (pa == null || pb == null) yield break;
 
@@ -694,11 +694,10 @@ public partial class RespawnTest : FocusScene
         A.Body.PlaceOutside((spot + new Vector3(6f, 1f, 6f)).ToNumerics());
         foreach (int x in Ticks(10)) yield return x;
         Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, world);
-        GalHack.Items.Bill held = v.Storage.Contents;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
         bool away = _game.Pod(id) == null;
-        Slice.Vessels.Vessel back = _game.Worlds.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, held);
+        Slice.Vessels.Vessel back = Slice.Worlds.WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, new GalHack.Items.Bill());
         foreach (int x in Ticks(10)) yield return x;
         CryoPod again = _game.Pod(id);
         Check(away && back != null && back.Id == kept.Id && again != null && again.Vessel == back && again.Cell == cell && A.Respawn.Home == id && _game.Home == back,

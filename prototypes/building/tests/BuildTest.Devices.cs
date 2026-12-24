@@ -115,27 +115,23 @@ public partial class BuildTest
         {
             // Piece by convex piece: a drawn look's merged detail is held when every piece of it is.
             var solid = t.Parts.SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList();
-            // The solid pieces first: each held by the box's side it reaches, or by a held piece it touches.
+            // Each solid piece held by the box's side it reaches, or by a held piece it touches; each piece of detail by what it touches, never by the side.
             static bool AtSide(Part p) => Enumerable.Range(0, 3).Any(a => Geometry.Get(p.Min, a) <= -0.5f + 1e-3f || Geometry.Get(p.Max, a) >= 0.5f - 1e-3f);
             var stands = solid.Select(p => t.Styles == null || AtSide(p)).ToArray(); // (a drawn look's: the kept builds' parts are their data's)
-            for (bool more = true; more;)
-            {
-                more = false;
-                for (int i = 0; i < solid.Count; i++)
-                    if (!stands[i] && Enumerable.Range(0, solid.Count).Any(j => stands[j] && Touch(solid[i], solid[j])))
-                        stands[i] = more = true;
-            }
-            for (int i = 0; i < solid.Count; i++)
-                if (!stands[i]) floating.Add($"{Named(t)}: part {solid[i].Min:F2}..{solid[i].Max:F2}");
             var each = t.Detail.SelectMany((d, k) => (d.Pieces ?? new List<Part> { d }).Select(p => (k, p))).ToList();
             var held = new bool[each.Count];
             for (bool more = true; more;)
             {
                 more = false;
+                for (int i = 0; i < solid.Count; i++)
+                    if (!stands[i] && (Enumerable.Range(0, solid.Count).Any(j => stands[j] && Touch(solid[i], solid[j])) || Enumerable.Range(0, each.Count).Any(j => held[j] && Touch(solid[i], each[j].p))))
+                        stands[i] = more = true;
                 for (int i = 0; i < each.Count; i++)
-                    if (!held[i] && (solid.Any(p => Touch(each[i].p, p)) || Enumerable.Range(0, each.Count).Any(j => held[j] && Touch(each[i].p, each[j].p))))
+                    if (!held[i] && (Enumerable.Range(0, solid.Count).Any(j => stands[j] && Touch(each[i].p, solid[j])) || Enumerable.Range(0, each.Count).Any(j => held[j] && Touch(each[i].p, each[j].p))))
                         held[i] = more = true;
             }
+            for (int i = 0; i < solid.Count; i++)
+                if (!stands[i]) floating.Add($"{Named(t)}: part {solid[i].Min:F2}..{solid[i].Max:F2}");
             pieces += t.Detail.Count;
             var loose = Enumerable.Range(0, each.Count).Where(i => !held[i]).ToList();
             if (loose.Count > 0) floating.Add($"{Named(t)}: {loose.Count} loose, {string.Join(" ", loose.Take(8).Select(i => $"detail{each[i].k} {each[i].p.Min:F3}..{each[i].p.Max:F3}"))}");
@@ -266,9 +262,9 @@ public partial class BuildTest
     {
         var styles = new Dictionary<string, int>
         {
-            ["gear"] = 1, ["door"] = 3,
+            ["gear"] = 1, ["door"] = 4,
             ["deconstructor"] = 2,
-            ["light"] = 2, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
+            ["light"] = 4, ["ladder"] = 1, ["teleporter"] = 3, ["cryopod"] = 1, ["healing-booth"] = 3,
         };
         // Each tier its own look (owner, 17 Dec: "keep the look between tiers distinct"); warp A and fold C stay, second styles of their tier 2.
         var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2,
@@ -315,7 +311,8 @@ public partial class BuildTest
                 "hover" or "gear" => m == Bit(Dir.PosY),
                 "harvester" => m == Bit(back) && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
                 "drill" or "mining-laser" => (m & Bit(back)) != 0 && (some & Bit(t.Front ?? Dir.NegZ)) == 0,
-                "scanner" or "comms" or "light" or "ladder" => m == 0,
+                "light" => m == (t.Look == "lamp-set-in" ? all : 0), // (one set into a ceiling fills its metre)
+                "scanner" or "comms" or "ladder" => m == 0,
                 "cryopod" => m == 0 && some == Bit(Dir.NegY), // its base, under its back cell alone: the one before it is open
                 "healing-booth" => m == (t.StyleName == "C" ? 0 : Bit(Dir.NegY)), // its foot; C's two runners cover none
                 "constructor" => (m & ~Bit(Dir.NegY)) == 0, // open to the room (owner, 17 Dec): its foot at most
@@ -829,8 +826,8 @@ public partial class BuildTest
         var (body, nozzle) = Thruster(t3);
         float split = 0.5f - (float)nozzle / t3.Size.Z;
         Check(Math.Abs(t3.Parts[0].Max.Z - split) < 1e-4f, $"T3's body ends at its block boundary (z {t3.Parts[0].Max.Z:F3} of the box, {split:F3})");
-        // The nozzle's own detail: the warning signs are the body's, and stay off the nozzle.
-        static (List<Part> Bell, List<Part> Signs) Split(BlockType t) => (t.Detail.Where(p => p.Finish?.Sign == null).ToList(), t.Detail.Where(p => p.Finish?.Sign != null).ToList());
+        // The nozzle's own detail is hidden with its face; the warning signs are the body's, and stay off the nozzle.
+        static (List<Part> Bell, List<Part> Signs) Split(BlockType t) => (t.Detail.Where(p => p.Mount == Dir.PosZ).SelectMany(p => p.Pieces ?? new List<Part> { p }).ToList(), t.Detail.Where(p => p.Finish?.Sign != null).ToList());
         var (bell, signs) = Split(t3);
         float low = bell.Min(p => p.Min.Z), high = bell.Max(p => p.Max.Z), signed = signs.Count == 0 ? 1f : signs.Max(p => p.Max.Z);
         Check(low >= split - 1e-4f && high <= 0.5f + 1e-4f, $"its nozzle's detail lies within the nozzle blocks (z {low:F3}..{high:F3}, blocks from {split:F3})");

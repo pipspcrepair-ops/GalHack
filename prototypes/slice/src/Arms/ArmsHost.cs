@@ -23,6 +23,12 @@ using N = System.Numerics;
 
 namespace Slice.Arms;
 
+/// <summary>A gun of a structure's as its shots know it: the vessel, and the block they leave, the only one of its blocks they look past.</summary>
+public sealed record Mount(Vessel Vessel, Int3 At) : IPartOf
+{
+    public object Whole => Vessel;
+}
+
 /// <summary>
 /// The hand weapon layer in the slice: the player's guns (shared/Arms rows and their <see cref="Gun"/>
 /// state), the pool of shots in flight, and the world those shots fly in. It answers the shots'
@@ -251,18 +257,20 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
 
     /// <summary>
     /// A structure's gun goes off (its pilot's trigger, or a turret by itself: no pilot, so its kills are no one's): the row's shot from
-    /// its muzzle along its barrel, carried at the structure's velocity, the pilot's shot (its source: it counts as theirs), its flash and report. Its own structure is
-    /// looked past, so a gun behind a fin never shoots its own hull. Ammo is the structure's to count.
+    /// its muzzle along its barrel, carried at the structure's velocity, the pilot's shot (its source: it counts as theirs), its flash and report. It looks past
+    /// its own gun's block alone (<paramref name="at"/>): any other block of its own structure in the way is hit as anyone's is (owner,
+    /// 22 Dec: "Shots should hit any blocks in the way, ours included no exception"). Ammo is the structure's to count.
     /// </summary>
-    public void FireMounted(WeaponDef d, Vector3 muzzle, Vector3 dir, Vector3 carry, Vessel from, Sleeper pilot)
+    public void FireMounted(WeaponDef d, Vector3 muzzle, Vector3 dir, Vector3 carry, Vessel from, Sleeper pilot, Int3? at = null)
     {
+        Mount gun = from?.Bar.MountOf(at);
         int count = d.Pellets?.Count ?? 1;
         Rng rounds = pilot == null && from != null ? from.Turrets.Spread : SpreadOf(pilot);
         for (int p = 0; p < count; p++)
         {
             Vector3 v = Jitter(dir, d.Spread + (count > 1 ? d.Pellets.Spread : 0f), rounds) * d.Speed + carry;
             int slot = Pool.Spawn(d, SurfaceZone.IdOf(pilot), muzzle.ToNumerics(), v.ToNumerics(), d.Damage);
-            if (slot >= 0) Pool.Shots[slot].LastHit = from;
+            if (slot >= 0) Pool.Shots[slot].LastHit = gun;
         }
         MountedFired++;
         Fired++;
@@ -403,7 +411,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// <summary>
     /// The nearest thing along a segment: the colliders of the world (ground, places, hulls, trees),
     /// the voxel ground where nothing is loaded, creatures' and people's hit spheres, and every sleeper (their own shot once it
-    /// has left the muzzle).
+    /// has left the muzzle). <paramref name="ignore"/> is looked past: a body, a vessel whole (what works from it, a view from it), or
+    /// of a vessel only the gun it left (<see cref="Mount"/>), whose other blocks are met like any others.
     /// </summary>
     public bool Sweep(N.Vector3 from, N.Vector3 to, object ignore, ulong source, float age, out ShotHit hit) =>
         Sweep(from, to, ignore, source, age, ShieldsPassed.None, out hit);
@@ -418,8 +427,16 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (len < 1e-5f) return false;
         Vector3 dir = seg / len;
         float best = len;
-        bool found = SolidHit(a, dir, len, source, ref hit, skip: ignore as Vessel);
+        var gun = ignore as Mount;
+        Vessel own = gun?.Vessel ?? ignore as Vessel;
+        bool found = SolidHit(a, dir, len, source, ref hit, skip: own);
         if (found) best = hit.Distance;
+        if (gun != null && OwnHull(gun, a, b, age > 0f ? (float)GetPhysicsProcessDeltaTime() : 0f, out ShotHit ours) && ours.Distance < best)
+        {
+            best = ours.Distance;
+            found = true;
+            hit = ours;
+        }
         // A force field that holds stops it (people and vessels pass; shots don't).
         if (ForceFields.Along(Zone, a, dir, best, out float fd, out Vector3 fn) is FieldHit met)
         {
@@ -429,7 +446,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
 
         // A shield bubble it comes to from outside takes it: met a little clear of it, so what goes off there goes off outside.
-        if (Zone.Shields.Along(from, dir.ToNumerics(), best, ignore as Vessel, through, age > 0f ? (float)GetPhysicsProcessDeltaTime() : 0f, out Vessel shielded, out GalHack.Items.Bridge.ShieldBubble bubble, out float sd, out N.Vector3 sn))
+        if (Zone.Shields.Along(from, dir.ToNumerics(), best, own, through, age > 0f ? (float)GetPhysicsProcessDeltaTime() : 0f, out Vessel shielded, out GalHack.Items.Bridge.ShieldBubble bubble, out float sd, out N.Vector3 sn))
         {
             best = sd;
             found = true;
@@ -475,12 +492,54 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     }
 
     /// <summary>
+    /// A gun's own structure along a line from <paramref name="a"/> to <paramref name="b"/>: the first of its blocks met but the gun's.
+    /// A shot is carried at its structure's own speed, so over a tick (<paramref name="dt"/>) both move, and the line is laid in the
+    /// structure's frame, each end where the structure stood then: laid across the hull standing still, a craft at speed would run its
+    /// own fin into a shot that leaves clear of it.
+    /// </summary>
+    bool OwnHull(Mount gun, Vector3 a, Vector3 b, float dt, out ShotHit hit)
+    {
+        hit = default;
+        Vessel v = gun.Vessel;
+        if (!GodotObject.IsInstanceValid(v.Node) || v.Binding?.Collider is not CollisionObject3D) return false;
+        Vector3 from = a;
+        if (dt > 0f)
+        {
+            // Where the start of the line, fixed to the structure since the last tick, is now.
+            Vector3 middle = v.Body.Position.ToGodot(), spin = v.Body.AngularVelocity.ToGodot() * dt;
+            Vector3 arm = a - middle + v.Body.Velocity.ToGodot() * dt;
+            from = middle + (spin.LengthSquared() > 1e-10f ? arm.Rotated(spin.Normalized(), spin.Length()) : arm);
+        }
+        GalHack.Structures.Structure s = v.Structure;
+        float len = from.DistanceTo(b), at = 0f;
+        if (len < 1e-4f) return false;
+        Vector3 dir = (b - from) / len;
+        var (min, max) = s.Bounds();
+        Vector3 centre = v.ToWorld((min.ToVector3() + max.ToVector3()) * 0.5f * s.Grid.CellSize);
+        float reach = (max.ToVector3() - min.ToVector3() + N.Vector3.One).Length() * 0.5f * s.Grid.CellSize;
+        if (centre.DistanceTo(from + dir * Mathf.Clamp((centre - from).Dot(dir), 0f, len)) > reach) return false; // past it all
+        // (Through the gun's own parts, and what else is in the way, a step past each: the world's own look meets the others.)
+        for (int k = 0; k < 40 && at < len; k++)
+        {
+            if (!Zone.Look(from + dir * at, dir, len - at, Mask.Hulls, out LookHit look)) return false;
+            at += look.Distance;
+            if (look.Vessel == v && s.TryGetBlock(look.Cell, out Int3 block, out _) && block != gun.At)
+            {
+                hit = new ShotHit { Kind = HitKind.Block, Thing = v, CellX = look.Cell.X, CellY = look.Cell.Y, CellZ = look.Cell.Z, Point = look.Point.ToNumerics(), Normal = look.Normal.ToNumerics(), Distance = at / len * a.DistanceTo(b), Through = s.Grid.CellSize };
+                return true;
+            }
+            at += 0.02f;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// The solid part of a sweep: what stops a shot (<see cref="Mask.ShotStop"/>), by the zone's look (the creatures' and
     /// people's blockers passed: a shot meets their own hit spheres), then the voxel ground where colliders aren't loaded.
     /// </summary>
     bool SolidHit(Vector3 a, Vector3 dir, float len, ulong source, ref ShotHit hit, int ghosts = 0, Vessel skip = null)
     {
-        // A structure's own gun's shot passes its structure, so it meets the world rather than the cabin it was fired from.
+        // (A structure's own gun's shot meets its structure in its own frame, OwnHull; here the world, not the cabin it was fired from.)
         // Aboard, the cabin answers for the structure the sleeper firing is in (the look's rule).
         Vessel aboard = skip == null && Zone.Whose(source) is Sleeper by ? by.Body.Aboard : null;
         // (Its own structure is left out of the look, however many of its blocks the line goes through; parts with a collider of their own are passed below.)
@@ -530,6 +589,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         var n = new Vector3(face.X, face.Y, face.Z);
         hit = new ShotHit { Kind = HitKind.Ground, Point = (a + dir * vd).ToNumerics(), Normal = (n.LengthSquared() > 0.5f ? n.Normalized() : -dir).ToNumerics(), Distance = vd };
         return true;
+    }
+
+    /// <summary>The first solid thing a shot of a structure's gun would meet this way: a structure (its own passed by), a place, a tree or the ground.</summary>
+    public bool Stops(Vector3 from, Vector3 dir, float len, Vessel own, out ShotHit hit)
+    {
+        hit = default;
+        return SolidHit(from, dir, len, 0, ref hit, 0, own);
     }
 
     /// <summary>What stands between two points, said in words (tests: why a flame or an arc didn't reach).</summary>
@@ -673,6 +739,27 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         return MathF.Max(0f, best);
     }
 
+    /// <summary>The share of a blast that reaches a creature: the most that comes to the near side of any of its hit spheres, so a head past a wall's end is no safer than its body would be.</summary>
+    static float Reaching(BlastField blast, Creature c, Vector3 simOrigin)
+    {
+        Rig rig = c.Rig;
+        if (rig == null || rig.HitCount == 0) return Near(blast, Centre(c, simOrigin), 0.4f);
+        float best = 0f;
+        for (int i = 0; i < rig.HitCount; i++)
+        {
+            Vector4 h = rig.Hits[i];
+            best = MathF.Max(best, Near(blast, new Vector3(h.X, h.Y, h.Z) + simOrigin, h.W));
+        }
+        return best;
+    }
+
+    static float Near(BlastField blast, Vector3 middle, float radius)
+    {
+        N.Vector3 at = middle.ToNumerics(), to = blast.Centre - at;
+        float gap = to.Length();
+        return blast.Share(gap <= radius ? blast.Centre : at + to * (radius / gap));
+    }
+
     /// <summary>Does any of a creature's hit spheres reach into a wedge? Gives the point of it that does (where the flame lands).</summary>
     static bool BodyInWedge(Creature c, Vector3 simOrigin, N.Vector3 o, N.Vector3 dir, float cos, float range, out Vector3 at)
     {
@@ -764,7 +851,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                     BlockHits++;
                     Dealt?.Invoke(HitKind.Block, v, block);
                 }
-                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Node);
+                if (!tick) Flashes.Impact(at, n, ImpactKind.Block, v.Drawn);
                 break;
             case HitKind.Field:
                 var (fv, ff) = (FieldHit)hit.Thing;
@@ -918,7 +1005,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         object shooter = Zone.Whose(s.Source);
         Ovaloid? burst = _burstBy.Set && _burstBy.Shot == s.Id ? _burstBy.Stood : null;
         _burstBy = default;
-        BlastCover cover = Zone.Shields.Blast(at, blast.Radius, blast.Damage * blast.Blocks, burst: burst); // (what a bubble it went off outside of keeps from what is inside)
+        BlastField reaches = Zone.Blast(at, blast.Radius, blast.Damage * blast.Blocks, burst: burst); // (as what stands in its way leaves it)
         if (s.State == ShotState.Armed) Trips++;
         Vector3 p = at.ToGodot(), n = normal.ToGodot();
         float r = blast.Radius;
@@ -933,9 +1020,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 if (c.Dead || c.Removed) continue;
                 Vector3 centre = Centre(c, so);
                 float d = Gap(c, so, p);
-                if (d < r && cover.Share(centre.ToNumerics()) is > 0f and var reaches)
+                if (d < r && Reaching(reaches, c, so) is > 0f and var share)
                 {
-                    Harm(c, blast.Damage * (1f - d / r) * reaches, centre, (centre - p).Normalized(), shooter, kill: s.Def.Kill);
+                    Harm(c, blast.Damage * share, centre, (centre - p).Normalized(), shooter, kill: s.Def.Kill);
                     c.HitHeavy = MathF.Max(c.HitHeavy, 1f - d / r); // a blast staggers
                     caught++;
                     if (c.Dead) killed++;
@@ -947,20 +1034,21 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Sleeper sl = Game.Sleepers[si];
             Vector3 middle = sl.Body.WorldFeet + sl.Body.WorldUp() * 1f;
             float pd = p.DistanceTo(middle);
-            if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * (1f - pd / r) * cover.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
+            if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * reaches.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
         }
         bool hulls = false;
         foreach (Vessel v in Zone.Vessels)
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
-            ForceFields.Blast(v, at, r, blast.Damage * blast.Blocks, cover);
+            ForceFields.Blast(v, reaches);
             float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
             if (gap >= r) continue;
             // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
             N.Vector3 nearWorld = v.Body.ToParent(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
-            if (s.Def.Recoil > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * (1f - gap / r), nearWorld, ForceKind.Other);
+            float push = gap > 1e-3f ? reaches.Share(nearWorld - away * MathF.Min(gap, 0.05f)) : 1f; // (just off its face, on the blast's side)
+            if (s.Def.Recoil > 0f && push > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * push, nearWorld, ForceKind.Other);
             hulls = true;
-            v.Hits.Blast(at, r, blast.Damage * blast.Blocks, cover);
+            if (!v.Hits.Blast(reaches)) continue;
             BlockHits++;
             Dealt?.Invoke(HitKind.Block, v, blast.Damage * blast.Blocks);
         }
@@ -969,11 +1057,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             foreach (Town.Person person in t.People)
             {
                 if (person.Dead) continue;
-                float d = t.World(person.Pos).DistanceTo(p);
-                if (d < r && cover.Share(t.World(person.Pos).ToNumerics()) * (1f - d / r) is > 0f and var reaches) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), reaches, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * reaches, DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
+                if (reaches.Share((t.World(person.Pos) + Vector3.Up).ToNumerics()) is > 0f and var share) { t.Hit(person, t.World(person.Pos) + Vector3.Up, (t.World(person.Pos) - p).Normalized(), share, Slice.Game.Game.EndOf(s.Def.Kill)); t.Struck(person, blast.Damage * share, DamageClass.Explosive, shooter); PersonHits++; caught++; if (person.Dead) killed++; }
             }
         }
-        BlastWorld(p, n, blast, hulls);
+        BlastWorld(p, reaches, hulls);
         if (caught > 0) Confirm(shooter as Sleeper, killed > 0);
         Fx.Blast(p, r * 0.55f);
         Flashes.Impact(p, n, ImpactKind.Ground);

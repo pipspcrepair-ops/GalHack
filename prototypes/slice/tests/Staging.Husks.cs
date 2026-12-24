@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using GalHack.Testing;
 using Slice.Surface;
 using Wildlife;
 using GalHack.Physics.Engine;
@@ -41,7 +42,7 @@ public sealed partial class Staging
         WorldLife life = patch.Life;
         // One of this world's Husks if it has them; else one of its people, taken.
         List<Species> hosts = life.Moving.FirstOrDefault(s => s.Husk)?.Hosts
-            ?? Enumerable.Range(0, 6).Select(i => life.People.Person((ulong)Random.Shared.NextInt64(), (PersonRole)(i % 7), Occupancy.Friendly, 0.2f, husk: true)).ToList();
+            ?? Enumerable.Range(0, 6).Select(i => life.People.Person((ulong)Rolls.Of(nameof(HuskGrab)).NextInt64(), (PersonRole)(i % 7), Occupancy.Friendly, 0.2f, husk: true)).ToList();
         // One tall enough to seize a head, whose face shows.
         Species husk = hosts.OrderBy(h => h.Figure.Height + Seizing.ReachAbove >= Seizing.StandingHead ? 0 : 1).ThenBy(h => h.Figure.Wear.Any(w => HumanBody.Slot(w) == "head") ? 1 : 0).First();
         Vector3 look = _game.Survivor.WorldLook();

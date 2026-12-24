@@ -88,16 +88,19 @@ public static partial class Looks
     }
 
     /// <summary>The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its working end.</summary>
-    static void GunSalvage(Sheet s, float W, float H, float D) => SalvageEnd(s, 1, W / 2, Receiver(s, W, D, 2f, "salvage"), 2f, D);
+    static void GunSalvage(Sheet s, float W, float H, float D)
+    {
+        float y = Receiver(s, W, D, 2f, "salvage");
+        ModeLights(s, "+x", 0.3f, 0.6f);
+        SalvageEnd(s, 1, W / 2, y, 2f, D);
+    }
 
     /// <summary>
-    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: its mode lights on
-    /// that box's flank, twin prongs from z0 to the front above and below the bore line (x, y), the emitter between them, and its
-    /// beam to the prongs' tips.
+    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: twin prongs from
+    /// z0 to the front above and below the bore line (x, y), the emitter between them, and its beam to the prongs' tips.
     /// </summary>
     static void SalvageEnd(Sheet s, float k, float x, float y, float z0, float D)
     {
-        ModeLights(s, "+x", 0.3f * k, 0.6f * k);
         foreach (float dy in new[] { -0.41f, 0.28f }) s.Box(x - 0.2f * k, y + dy * k, z0, x + 0.2f * k, y + (dy + 0.13f) * k, D, DP);
         s.Frustum(2, x, y, 0.15f * k, 0.15f * k, z0, z0 + 0.45f * k, DK, glowCap: VIO);
         Beam(s, x, y, z0 + 0.45f * k, D - 0.02f);
@@ -143,11 +146,11 @@ public static partial class Looks
         Rear(s, gun, 2 * sw, y1 - fy);
         float len = z1 - z0, h = y1 - fy, boss = MathF.Min(0.3f, MathF.Min(y1 - pv, pv - fy) - 0.03f);
         s.Box(c - hw, fy, c + z0, c - sw, y1, c + z1, ST);
-        s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true).Finish = ReadyLamp;
         s.Decal("+x", s.Disc("+x", z1, pv - fy, boss), DK);
         Flank(s, gun, false, len, h, hw - sw);
         s.Box(c + sw, fy, c + z0, c + hw, y1, c + z1, ST);
-        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true).Finish = ReadyLamp;
         s.Decal("-x", s.Disc("-x", -z0, pv - fy, boss), DK);
         Flank(s, gun, true, len, h, hw - sw);
         float sign = MathF.Min(0.32f, hw - sw - 0.08f);
@@ -243,8 +246,8 @@ public static partial class Looks
         s.HBox(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST, new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }
             .Select(q => new Sheet.Hollow("+z", s.Disc("+z", q.Item1, q.Item2, 0.15f, 16), 0.9f, HB, BOREHOLE, Bore: true)).ToArray());
         Pod(s);
-        s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
-        s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
+        s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true).Finish = ReadyLamp;
+        s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true).Finish = ReadyLamp;
         s.Moving = null;
     }
 

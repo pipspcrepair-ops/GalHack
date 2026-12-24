@@ -63,8 +63,9 @@ public partial class ForceFields : Node3D
         foreach (Look l in _fields.Values) l.Seen = false;
         foreach (Look l in _doors.Values) l.Seen = false;
         _doorFields.Clear();
-        foreach (Vessel v in Zone.Vessels)
+        for (int n = 0; n < Zone.Vessels.Count; n++) // (by count: a field ending can drop a piece that hung on its emitter)
         {
+            Vessel v = Zone.Vessels[n];
             if (!IsInstanceValid(v.Node)) continue;
             Structure s = v.Structure;
             bool powered = PoweredFor(v);
@@ -132,8 +133,9 @@ public partial class ForceFields : Node3D
             for (int i = 0; i < 4; i++)
                 if (s.TryGet(f.Corner(i), out Block b) && s.TypeOf(b).IsFieldEmitter)
                 {
-                    Building.Remove(s, f.Corner(i), null);
+                    RemoveResult r = Building.Remove(s, f.Corner(i), null);
                     v.ReleaseGround(f.Corner(i));
+                    foreach (Structure piece in r.Wrecks) v.Sever(piece); // (what hung on it alone falls)
                 }
             s.Fields.Remove(f);
             s.AirChanged();
@@ -241,9 +243,10 @@ public partial class ForceFields : Node3D
         {
             ShaderMaterial material = Material(Blue);
             var mesh = new MeshInstance3D { Name = "Force field", Mesh = new QuadMesh(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            v.Node.AddChild(mesh);
+            v.Drawn.AddChild(mesh);
             looks[key] = l = new Look { Mesh = mesh, Material = material };
         }
+        if (l.Mesh.GetParent() != v.Drawn) l.Mesh.Reparent(v.Drawn, false); // (gone with a section cut off)
         l.Seen = true;
         return l;
     }
@@ -272,18 +275,29 @@ public partial class ForceFields : Node3D
         if (f.Take(amount, TierOf(v, f).RegrowDelay)) v.Structure.AirChanged();
     }
 
-    /// <summary>An explosion at a world point: each field within its radius takes what the shield bubbles leave of it, less with distance.</summary>
-    public static void Blast(Vessel v, N.Vector3 at, float radius, float amount, BlastCover cover)
+    /// <summary>An explosion: each field it reaches takes the most that comes to any cell of it.</summary>
+    public static void Blast(Vessel v, BlastField blast)
     {
         Structure s = v.Structure;
         if (s.Fields.Count == 0) return;
         float cell = s.Grid.CellSize;
-        N.Vector3 local = v.Body.ToLocal(at) / cell;
+        N.Vector3 local = v.Body.ToLocal(blast.Centre) / cell;
         foreach (ForceField f in s.Fields.ToArray())
         {
-            float d = f.DistanceTo(local) * cell;
-            if (d < radius) Hit(v, f, amount * (1f - d / radius) * cover.Share(v.Body.ToParent((f.Min.ToVector3() + f.Max.ToVector3()) * 0.5f * cell)));
+            if (!f.Holding || f.DistanceTo(local) * cell >= blast.Radius) continue;
+            // (what comes to its nearest point, a hair on the blast's side of it: the field itself fills the cell)
+            N.Vector3 near = N.Vector3.Clamp(local, f.Min.ToVector3(), f.Max.ToVector3());
+            float gap = N.Vector3.Distance(local, near);
+            Hit(v, f, blast.At(v.Body.ToParent(N.Vector3.Lerp(near, local, gap > 0f ? MathF.Min(1f, 0.05f / gap) : 0f) * cell)));
         }
+    }
+
+    /// <summary>What a field that holds in a cell can still take, or 0 with none there.</summary>
+    public static float StandsIn(Structure s, Int3 cell)
+    {
+        foreach (ForceField f in s.Fields)
+            if (f.Holding && cell.X >= f.Min.X && cell.Y >= f.Min.Y && cell.Z >= f.Min.Z && cell.X <= f.Max.X && cell.Y <= f.Max.Y && cell.Z <= f.Max.Z) return f.Strength;
+        return 0f;
     }
 
     /// <summary>The nearest placed field that holds along a ray (zone frame, unit direction) within reach, its distance and the face it was met on.</summary>

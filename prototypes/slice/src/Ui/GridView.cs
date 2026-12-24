@@ -334,8 +334,8 @@ public static class Ingredients
     {
         int digits = 1;
         foreach (ItemDef i in made)
-            if (i.Recipe != null)
-                foreach (var (_, n) in i.Recipe.Inputs) digits = Math.Max(digits, n.ToString().Length);
+            if (i.Ordered != null)
+                foreach (var (_, n) in i.Ordered.Inputs) digits = Math.Max(digits, n.ToString().Length);
         return Side(rowH) + 3 + CountW(digits) + Gap;
     }
 
@@ -343,7 +343,7 @@ public static class Ingredients
 
     /// <summary>The room a row of the most inputs any of these recipes takes needs.</summary>
     public static float Room(float slot, IEnumerable<ItemDef> made) =>
-        Math.Max(1, made.Select(i => i.Recipe?.Inputs.Count ?? 0).DefaultIfEmpty(0).Max()) * slot - Gap;
+        Math.Max(1, made.Select(i => i.Ordered?.Inputs.Count ?? 0).DefaultIfEmpty(0).Max()) * slot - Gap;
 
     /// <summary>
     /// The inputs in <paramref name="r"/>, from its left: <paramref name="have"/> is how many are there to use,
@@ -452,12 +452,12 @@ public static class Tooltips
             ($"{Kind(item)} · {Rarities.Name(item.Rarity)}", C.Dim),
             ($"{item.MassKg:0.##} kg · {item.VolumeSu:0.##} SU{(count > 1 ? $"   ×{count} · {item.MassKg * count:0.#} kg · {item.VolumeSu * count:0.#} SU" : "")}", C.Text),
         };
-        if (item.Recipe != null)
+        if (item.Recipe == null) lines.Add((Found(item), C.Text));
+        if (item.Ordered is Recipe r)
         {
-            lines.Add(($"RECIPE · {items.Describe(item.Recipe.InputsFor(1), 4)}{(item.Recipe.Count > 1 ? $" · MAKES {item.Recipe.Count}" : "")}", C.Text));
-            lines.Add(($"{Maker(items, item.Recipe.Tier)} · {item.Recipe.Seconds:0.#} s", C.Text));
+            lines.Add(($"RECIPE · {items.Describe(r.InputsFor(1), 4)}{(r.Count > 1 ? $" · MAKES {r.Count}" : "")}", C.Text));
+            lines.Add(($"{Maker(items, r.Tier)} · {r.Seconds:0.#} s", C.Text));
         }
-        else lines.Add((Found(item), C.Text));
         if (fresh >= 0) lines.Add(($"FRESHNESS {fresh} / 100 · AT 0 EACH IS {items.Item(item.SpoilsInto).Name.ToUpperInvariant()}", Slots.FreshTone(fresh)));
         GalHack.Structures.Catalogue blocks = game.Zone.Data.Catalogue;
         string fits = item.IsBlock && blocks.TryGetType(item.BlockId, out GalHack.Structures.BlockType type) ? $" · {GalHack.Structures.Footprint.Label(type, blocks.Grid.CellSize)}" : "";
@@ -499,6 +499,7 @@ public static class Tooltips
             ItemSource.Dug => "SOURCE · ANY ROCK",
             ItemSource.Harvested => "SOURCE · PLANTS, CREATURES",
             ItemSource.Found => "SOURCE · RUINS, WRECKS, DERELICTS",
+            ItemSource.Replicated => "SOURCE · REPLICATORS",
             _ => "NOT CRAFTED",
         };
 }

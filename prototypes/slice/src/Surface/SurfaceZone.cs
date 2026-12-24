@@ -42,8 +42,8 @@ public partial class SurfaceZone : Node3D
     /// <summary>The decorations library its places and wrecks are dressed from, with the looks made for it.</summary>
     public readonly Slice.Places.Decor Decor = new(Slice.Places.Decor.Shared);
 
-    /// <summary>What the ore scanner has counted left in each ore body near (DepositFinder), recounted only once the ground round it is dug.</summary>
-    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, int Left)> OreLeft = new();
+    /// <summary>Whether ore is left in each ore body dug at (DepositFinder), looked for again only once the ground round it is dug again.</summary>
+    internal readonly Dictionary<(int, int, int), (ulong[][] Masks, bool Left)> OreLeft = new();
 
     public override void _Notification(int what)
     {
@@ -89,7 +89,10 @@ public partial class SurfaceZone : Node3D
     /// <summary>The pieces and the ash of the bodies that end in it.</summary>
     public global::Wildlife.Gibs Gibs { get => Has(_gibs, "gibs"); protected set => _gibs = value; }
     public PhysicsWorld Physics { get => Has(_physics, "physics"); protected set => _physics = value; }
-    public PhysicsHost Host { get => Has(_host, "physics host"); protected set => _host = value; }
+    public PhysicsHost Host { get => Has(_host, "physics host"); private set => _host = value; }
+
+    /// <summary>The root of what its things draw (<see cref="GalHack.Physics.Engine.Drawn"/>): it stands still, as the world does.</summary>
+    public Node3D DrawnRoot => Host.DrawnRoot;
 
     /// <summary>Its path searches through caves and places (every sim on it searches through these, its count and its slowest its own); space's search nothing.</summary>
     public readonly Wildlife.SpaceNav Paths = new();
@@ -128,6 +131,16 @@ public partial class SurfaceZone : Node3D
     }
 
     T Has<T>(T system, string what) where T : class => system ?? throw new InvalidOperationException($"{Name} has no {what}: a world is made with all its systems");
+
+    /// <summary>What steps its physics and hangs what its bodies draw, the same on the ground and in space.</summary>
+    protected void MakeHost()
+    {
+        var root = new Node3D { Name = "Drawn" };
+        AddChild(root);
+        Host = new PhysicsHost(Physics) { DrawnRoot = root };
+        AddChild(Host);
+        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+    }
 
     /// <summary>
     /// Its weapons and what they leave (ARCHITECTURE.md 8), the same on the ground and in space: its arms (made before its wildlife,
@@ -215,7 +228,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>
     /// A holder of this world gone for good, by its ID (ARCHITECTURE.md 4c): a structure taken out of the world (<see cref="Remove(Vessel)"/>),
     /// a container emptied and taken away or a body gone (<see cref="Slice.Items.Lootables.Removed"/>), a device taken down
-    /// (<see cref="TakeDown"/>). The ledger hears it; nothing else takes a record for gone.
+    /// (<see cref="TakeDown"/>), a hover bike picked up. The ledger hears it; nothing else takes a record for gone.
     /// </summary>
     public event System.Action<ulong> HolderGone;
 
@@ -223,8 +236,11 @@ public partial class SurfaceZone : Node3D
     public void TakeDown(Device d)
     {
         if (!Devices.Remove(d)) return;
+        TakeAway(d);
         HolderGone?.Invoke(d.Id);
     }
+
+    internal void Gone(Slice.Vehicles.HoverBike bike) => HolderGone?.Invoke(bike.Id);
 
     /// <summary>The game's one settings object (its mode, the host's simulation), the same for every world; set by whoever makes the world, read when acting.</summary>
     public GameSettings Settings;
@@ -257,7 +273,10 @@ public partial class SurfaceZone : Node3D
     /// dressing for a place's height and, through the suit, the visor. (T4.4 puts the sealed volume a point is in ahead of the
     /// world's air, in this same call.)
     /// </summary>
-    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
+    public (double Oxygen, bool Toxic) AirAt(Vector3 at) => SpaceStandIn != null ? (SpaceStandIn(new SurvivalVitals.Model.Pos(at.X, at.Y, at.Z), 0).OxygenPercent, Toxic) : (Oxygen * Math.Min(1, WorldRules.ThicknessAt(at.Y)), Toxic);
+
+    /// <summary>How much of the world's air there is at a point, 0 none (space, an airless world, over the air's ceiling) to 1 a normal world's at sea level: <see cref="AirAt"/> against its figure.</summary>
+    public float AirShareAt(Vector3 at) => Oxygen > 0 ? (float)Math.Clamp(AirAt(at).Oxygen / Oxygen, 0, 1) : 0f;
 
     /// <summary>Its air can be breathed unaided at sea level, short of breath or not, its weather's heat and cold aside (its wildlife and its world's people with no place read this).</summary>
     public bool Breathable => AirAt(new Vector3(0f, Spec.Sea.Level, 0f)) is var (oxygen, toxic) && Data.Breathing.Oxygen.Breathable(oxygen, toxic, hardAir: 0);
@@ -365,7 +384,7 @@ public partial class SurfaceZone : Node3D
         AddChild(Sky);
         Light = new SkyLight { Name = "SkyLight", Zone = this };
         AddChild(Light);
-        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.PointsOn(this), FocusOf = Focus };
+        Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.GroundOn(this), FocusOf = Focus };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
         Sea = new MeshInstance3D
@@ -382,9 +401,7 @@ public partial class SurfaceZone : Node3D
         HoldLifts();
         Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
-        Host = new PhysicsHost(Physics);
-        AddChild(Host);
-        Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
+        MakeHost();
         Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); };
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
@@ -517,6 +534,7 @@ public partial class SurfaceZone : Node3D
         // Each weapon its people and machines may carry, made ready to hang on them: 7 to 8 ms each, a step each, the first world only.
         foreach (GalHack.Arms.WeaponDef def in Data?.Arms?.All ?? Array.Empty<GalHack.Arms.WeaponDef>())
             if (Slice.Arms.GunModel.ReadyToHang(def)) yield return "arms";
+        foreach (string part in Game.Worlds.PutBackIn(this)) yield return part; // last: its ground and its places are made
     }
 
     IEnumerator<string> _arriving;
@@ -785,11 +803,8 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
-    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body and node go.
+    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body, its node and what it draws go.
     /// </summary>
-    /// <summary>The group of nodes that ride a hull without being its own (the cockpit console): a hull taken away leaves them in its zone.</summary>
-    public const string Riders = "riders";
-
     public void Remove(Vessel vessel)
     {
         if (!Vessels.Contains(vessel)) return;
@@ -797,8 +812,7 @@ public partial class SurfaceZone : Node3D
         HolderGone?.Invoke(vessel.Id);
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
-        foreach (Node n in vessel.Node.GetChildren())
-            if (n.IsInGroup(Riders)) n.Reparent(this, false); // what only rides it stays
+        vessel.Drawn.Leave();
         vessel.Node.QueueFree();
     }
 
@@ -1017,13 +1031,16 @@ public partial class SurfaceZone : Node3D
         }
     }
 
-    /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
+    /// <summary>Loose bodies, and craft left alone, lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
     public readonly HashSet<GalHack.Physics.Body> Held = new();
 
     /// <summary>
     /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
-    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it.
+    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it. So is a craft nobody flies (its
+    /// hover plates find no ground there, or it is out of power): it lies landed, as one parked there, and stays so. One held up
+    /// by its thrusters (or its plates, over water), or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
+    /// One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
     /// </summary>
     void HoldLoose()
     {
@@ -1031,20 +1048,40 @@ public partial class SurfaceZone : Node3D
         {
             Vessel v = Vessels[i];
             GalHack.Physics.Body b = v.Body;
-            if (b.Motion != GalHack.Physics.Motion.Free || v.Binding is not GalHack.Physics.Engine.FreeBinding free) continue;
+            var free = b.Motion == GalHack.Physics.Motion.Free ? v.Binding as GalHack.Physics.Engine.FreeBinding : null;
+            GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
+            if (free == null && craft == null || b.Frame != null) continue;
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {
-                if (Held.Remove(b)) free.Wake();
+                if (Held.Remove(b)) free?.Wake();
                 continue;
             }
+            if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
             if (!Held.Contains(b))
             {
-                if (at.Y - Grounds.Top(at.X, at.Z) > 3f) continue; // still in the air: it may yet come down on ground that collides
+                System.Numerics.Vector3 under = b.CenterOfMassPosition, going = b.PointVelocity(under);
+                float fall = MathF.Max(0f, -going.Y);
+                if (craft == null ? b.Asleep : at.Y - Grounds.Top(at.X, at.Z) > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // it lies still as it is, or its thrusters hold it up
                 float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
-                b.Position += System.Numerics.Vector3.UnitY * dy;
+                if (dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
+                if (fall > Physics.Rules.Contacts.SafeSpeed)
+                {
+                    // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
+                    if (free != null) (b.Velocity, b.AngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
+                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.Position + System.Numerics.Vector3.UnitY * dy);
+                    v.Binding.Teleport();
+                    continue;
+                }
+                if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
+                else b.Position += System.Numerics.Vector3.UnitY * dy; // as it lies
                 Held.Add(b);
-                free.Teleport();
+                v.Binding.Teleport();
+            }
+            if (craft != null)
+            {
+                craft.Rest(Physics, b);
+                continue;
             }
             free.Rigid.LinearVelocity = Vector3.Zero;
             free.Rigid.AngularVelocity = Vector3.Zero;
@@ -1124,7 +1161,14 @@ public partial class SurfaceZone : Node3D
             Wraps++;
         }
         Loot.Wrap(WrapOf);
-        foreach (Device d in Devices) d.GlobalPosition += WrapOf(d.GlobalPosition);
+        foreach (Device d in Devices)
+        {
+            if (d.HeldBy != null) continue; // (with the structure it stands in)
+            Vector3 by = WrapOf(d.At.Origin);
+            if (by == Vector3.Zero) continue;
+            d.At = d.At.Translated(by);
+            Put(d);
+        }
         Wildlife.Wrapped(); // each patch goes round with the first point it keeps
         Vector3 went = Focus() - focus;
         float w = Planet.Terrain.Width, h = Planet.Terrain.Height;

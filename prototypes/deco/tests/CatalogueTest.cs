@@ -424,7 +424,7 @@ public partial class CatalogueTest : TestBase
         DecoPiece shelf = _cat.Piece("bookshelf");
         for (int i = 0; i < 300; i++)
         {
-            var builder = new DecoBuilder(shelf.Width, shelf.Height, shelf.Depth, (ulong)Random.Shared.NextInt64());
+            var builder = new DecoBuilder(shelf.Width, shelf.Height, shelf.Depth, (ulong)Rolls.Of(nameof(TestLeaning)).NextInt64());
             DecoModels.All[shelf.Id](builder);
             models.Add(($"{shelf.Id} (filled afresh)", builder.Model));
         }

@@ -57,6 +57,9 @@ public sealed class HandlingFlight : IFlightRules
 
     bool Dead => _livePower <= 0f && _liveLift <= 0f;
 
+    /// <summary>With no power and no pull on it, it keeps its way for good; else it slows gradually to a stop. Set every tick by whoever knows who is aboard.</summary>
+    public bool Drifts;
+
     public HandlingFlight(IVesselStructure structure, Tunables tunables)
     {
         Structure = structure;
@@ -131,10 +134,12 @@ public sealed class HandlingFlight : IFlightRules
         if (!input.Seated && (Base || motion.Parked || motion.Velocity.Length() < ParkingSpeed)) input = PilotInput.Station;
         if (Dead)
         {
-            // Dead: nothing pushes, brakes, holds or turns. It falls (hover plates let it down themselves), holding its attitude.
+            // Dead: nothing pushes, brakes, holds or turns. It falls (hover plates let it down themselves), holding its attitude; with
+            // no pull on it, it drifts on (Drifts) or slows gradually to a stop, so nothing drifts off for good (owner, 4 Dec).
             Rest();
             State.ThrustLocal = Godot.Vector3.Zero;
             motion.Coasting = true;
+            motion.Adrift = !Drifts;
             if (!Stats.IsHover) motion.Velocity -= N.Vector3.UnitY * (zone.Gravity * dt);
             motion.LocalSpin = N.Vector3.Zero;
             return;
