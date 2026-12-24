@@ -521,6 +521,35 @@ public partial class DigTest
         return store.CountSolid(region) - reached.Count;
     }
 
+    /// <summary>
+    /// What a big structure costs to set into the ground and let go of it again: a block's share is the same however many there are. Told by the memory
+    /// it takes, the same on any machine and however busy it is; the time is printed. (A hulk of 103,000 blocks stopped the game for 16 s.)
+    /// </summary>
+    void TestManyBlocks()
+    {
+        if (_flat == default) FindContactSpots(NewStore());
+        (double Set, double Gone, double Ms) Cost(int layers)
+        {
+            ChunkStore store = NewStore();
+            Int3 at = SurfaceCell(store, (int)_flat.X, (int)_flat.Y) - new Int3(0, layers, 0);
+            var parts = new List<(VolumeKey key, StructureVolume volume)>();
+            for (int y = 0; y < layers; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
+                parts.Add((new VolumeKey(5, x, y, z), StructureVolume.Box(CellBox.FromSize(at + new Int3(x, y, z), new Int3(1, 1, 1)))));
+            long from = GC.GetAllocatedBytesForCurrentThread(), clock = System.Diagnostics.Stopwatch.GetTimestamp();
+            store.ClearForStructure(parts);
+            long set = GC.GetAllocatedBytesForCurrentThread();
+            store.RemoveVolumes(5);
+            long gone = GC.GetAllocatedBytesForCurrentThread();
+            if (store.Volumes.Count != 0) throw new InvalidOperationException($"set-up: {store.Volumes.Count} volumes left of a structure let go");
+            return ((set - from) / (double)parts.Count, (gone - set) / (double)parts.Count, System.Diagnostics.Stopwatch.GetElapsedTime(clock).TotalMilliseconds);
+        }
+        Cost(2);
+        var few = Cost(3);
+        var many = Cost(12);
+        Check(many.Set < 1.5 * few.Set && many.Gone < 1.5 * few.Gone,
+            $"a block set into the ground, and let go of it, costs no more in a big structure than in a small one: {few.Set:F0} and {few.Gone:F0} bytes each of 768, {many.Set:F0} and {many.Gone:F0} each of 3072 ({few.Ms:F1} and {many.Ms:F1} ms in all)");
+    }
+
     /// <summary>Same seed, same blocks, in any order: the same meshes. Saves and loads keep them.</summary>
     void TestFlushDeterminism()
     {

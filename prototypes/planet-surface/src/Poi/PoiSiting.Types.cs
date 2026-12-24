@@ -316,6 +316,7 @@ public static partial class PoiSiting
             var site = new PoiSite
             {
                 Name = family.Name, Family = family, State = state, Origin = origin, Stamp = stamp, Whole = place, Siting = "part", Entrance = entrance,
+                Filled = pw * pd * (top - 12 - best.Pad + sink),
                 Footprint = new CellBox(new TInt3(px0 - 4, best.Pad - sink - 2, pz0 - 4), new TInt3(px0 + pw + 4, top, pz0 + pd + 4)),
                 Gates = new List<PoiGate> { new("entrance", entrance, v.X, v.Z) },
                 Lay = () => PoiFactory.BuildLayout(lib, family, variant, family.Rarity, seed, new LayoutHints(front, age, Ruin: profile?.Ruin, Site: plan)),
