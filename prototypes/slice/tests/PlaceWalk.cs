@@ -57,6 +57,8 @@ public sealed class PlaceWalk
     /// <summary>What stands between the feet and a point, at knee height (for a stuck note).</summary>
     string InTheWay(Vector3 to)
     {
+        // (The dead don't walk: told as it is, or it reads as a place nobody can get into.)
+        if (_game.Suit.Dead) return $"nothing: the sleeper is dead, {_game.Suit.Sim.Player.DeathCause}";
         Vector3 from = _game.Survivor.WorldFeet + Vector3.Up * 0.5f;
         var q = PhysicsRayQueryParameters3D.Create(from, to + Vector3.Up * 0.5f, GalHack.Physics.Layers.World | GalHack.Physics.Layers.Props);
         var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(q);
