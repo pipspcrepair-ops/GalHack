@@ -7316,12 +7316,12 @@ block -26 11 -29 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -25..-22 11 -29 hardened-plated paint=-,-,yellow,-,-,-
 block -21 11 -29 hardened-plated paint=white,-,-,-,-,-
 block -20 11 -29 base-block slope-narrow rot=+x-y paint=slate
-block -18 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -11 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -4 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 3 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 10 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 17 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:2
+block -18 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -11 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -4 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 3 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 10 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 17 11 -29 light rot=+z-y light=ffe2b0:steady:0.5:0:3
 block 19 11 -29 base-block slope-narrow rot=-y-x paint=slate
 block 20 11 -29 hardened-plated paint=slate,white,-,-,-,-
 block -26 11 -28 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
@@ -7354,12 +7354,12 @@ block -21 11 -22 hardened-plated paint=white,slate,-,-,-,-
 block 20 11 -22 hardened-plated paint=slate,white,-,-,-,-
 block -21 11 -21 hardened-plated paint=white,slate,-,-,-,-
 block -20 11 -21 base-block slope-narrow rot=+x-y paint=slate
-block -18 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -11 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -4 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 3 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 10 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 17 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:2
+block -18 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -11 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -4 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 3 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 10 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 17 11 -21 light rot=+z-y light=ffe2b0:steady:0.5:0:3
 block 19 11 -21 base-block slope-narrow rot=-y-x paint=slate
 block 20 11 -21 hardened-plated paint=slate,white,-,-,-,-
 block -21 11 -20 hardened-plated paint=white,slate,-,-,-,-
@@ -7389,12 +7389,12 @@ block 26 11 -14 base-block paint=red,-,red,-,-,-
 block -25 11 -13 turret-flak paint=yellow
 block -21 11 -13 hardened-plated paint=white,slate,-,-,-,-
 block -20 11 -13 base-block slope-narrow rot=+x-y paint=slate
-block -18 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -11 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block -4 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 3 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 10 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
-block 17 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:2
+block -18 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -11 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block -4 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 3 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 10 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
+block 17 11 -13 light rot=+z-y light=ffe2b0:steady:0.5:0:3
 block 19 11 -13 base-block slope-narrow rot=-y-x paint=slate
 block 20 11 -13 hardened-plated paint=slate,white,-,-,-,-
 block 22 11 -13 base-block paint=-,red,red,-,-,-
