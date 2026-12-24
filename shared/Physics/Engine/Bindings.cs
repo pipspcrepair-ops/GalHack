@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using N = System.Numerics;
 
@@ -63,6 +64,18 @@ public abstract class BodyBinding
 
     /// <summary>Something changed nearby: wake a sleeping engine body.</summary>
     public virtual void Wake() { }
+}
+
+/// <summary>A node whose static bodies are one solid thing cut up for streaming: the ground's columns, a place's blocks. Every other body is a thing of its own.</summary>
+public interface IOneSolid
+{
+    /// <summary>The thing a body belongs to: the node whose bodies are one, or the body itself (by its rid).</summary>
+    static object Of(GodotObject collider, Rid body)
+    {
+        for (Node n = collider as Node; n != null; n = n.GetParent())
+            if (n is IOneSolid) return n;
+        return body;
+    }
 }
 
 /// <summary>
@@ -235,9 +248,10 @@ public sealed class HullBinding : BodyBinding
 
     /// <summary>
     /// The turn from <paramref name="from"/> to <paramref name="to"/> where the hull stands, swept: taken whole if it leaves
-    /// every shape clear (resting contact) or no deeper into anything solid than it already was, else the largest share of it
-    /// that does (half, a quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep
-    /// holds a move. Nothing is moved out of anything.
+    /// every shape clear (resting contact) or no deeper into any one solid thing than it already was in that thing (so what it is
+    /// stuck in lets it into nothing else, and it can still turn its way out), else the largest share of it that does (half, a
+    /// quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep holds a move. Nothing is
+    /// moved out of anything.
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
     {
@@ -251,14 +265,13 @@ public sealed class HullBinding : BodyBinding
         _near ??= new BoxShape3D();
         _near.Size = _local.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, Pose(to) * new Transform3D(Basis.Identity, _local.GetCenter()), solid, self)) return to;
-        float was = -1f;
+        Dictionary<object, float> was = null;
         foreach (float share in TurnShares)
         {
             N.Quaternion q = share >= 1f ? to : N.Quaternion.Slerp(from, to, share);
-            float deep = Depth(world, Pose(q), solid, self);
-            if (deep <= TurnSlop) return Stop(q, share);
-            if (was < 0f) was = Depth(world, Pose(from), solid, self);
-            if (deep <= was) return Stop(q, share); // no deeper than it was: never a little more each tick
+            Dictionary<object, float> deep = Depths(world, Pose(q), solid, self);
+            if (deep.Count > 0) was ??= Depths(world, Pose(from), solid, self);
+            if (deep.All(d => d.Value <= was.GetValueOrDefault(d.Key))) return Stop(q, share); // no deeper than it was: never a little more each tick
         }
         return Stop(from, 0f);
 
@@ -273,17 +286,37 @@ public sealed class HullBinding : BodyBinding
         }
     }
 
-    /// <summary>How deep the hull's deepest shape lies in anything solid with the hull at a pose, m.</summary>
-    float Depth(WorldQuery world, Transform3D pose, Mask mask, Rid self)
+    /// <summary>
+    /// How deep the hull lies, at a pose, in each solid thing it is more than touching (<see cref="TurnSlop"/>), m: its deepest shape in
+    /// it. A thing is a body, or what several of them make up (<see cref="IOneSolid"/>).
+    /// </summary>
+    Dictionary<object, float> Depths(WorldQuery world, Transform3D pose, Mask mask, Rid self)
     {
-        float most = 0f;
+        var deep = new Dictionary<object, float>();
         foreach (CollisionShape3D cs in _shapes.All)
         {
             if (cs.Disabled) continue;
-            Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, pose * cs.Transform, mask, 8, self);
-            for (int i = 0; i + 1 < points.Count; i += 2) most = Mathf.Max(most, points[i].DistanceTo(points[i + 1]));
+            Transform3D at = pose * cs.Transform;
+            float most = Deepest(null);
+            if (most <= TurnSlop) continue;
+            // Asked of each thing it is in on its own, with the others left out: the contacts don't say whose they are.
+            var things = world.Overlaps(cs.Shape, at, mask, 32, self).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
+            foreach (object of in things.Select(t => t.Of).Distinct().ToList())
+            {
+                var others = things.Where(t => !t.Of.Equals(of)).Select(t => t.Rid).ToList();
+                float into = others.Count == 0 ? most : Deepest(others);
+                if (into > TurnSlop) deep[of] = Mathf.Max(into, deep.GetValueOrDefault(of));
+            }
+
+            float Deepest(List<Rid> without)
+            {
+                float far = 0f;
+                Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, at, mask, 8, self, without);
+                for (int i = 0; i + 1 < points.Count; i += 2) far = Mathf.Max(far, points[i].DistanceTo(points[i + 1]));
+                return far;
+            }
         }
-        return most;
+        return deep;
     }
 
     /// <summary>The bounds of its shapes in its frame, taken again only when they change (an edit swaps chunks). False if it has none.</summary>

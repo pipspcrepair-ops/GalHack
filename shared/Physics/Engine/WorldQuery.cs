@@ -373,11 +373,18 @@ public partial class WorldQuery : RefCounted
     public bool Touches(Shape3D shape, Transform3D at, Mask mask, Rid skip = default) => Overlaps(shape, at, mask, 1, skip).Count > 0;
 
     /// <summary>Up to <paramref name="max"/> contact pairs (a point on the shape, a point on what it is in) of a shape placed so.</summary>
-    public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default)
+    public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, IReadOnlyCollection<Rid> without = null)
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Vector3>();
         Shape(shape, at, mask, skip);
+        if (without is { Count: > 0 })
+        {
+            var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
+            foreach (Rid r in without) excluding.Add(r);
+            _shape.Exclude = excluding;
+            _shapeExcluding = default; // (set again for the next question)
+        }
         return space.CollideShape(_shape, max);
     }
 
