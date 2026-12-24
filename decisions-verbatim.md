@@ -904,3 +904,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer, relayed (24 Dec): "Carpet texture on floors in living areas"; then "Lighting should not be overly bright, needs to be a level that gives some shadow"; then, right after: "Except in the medical area"
 - To the designer, relayed (24 Dec), on its summary of the lighting: "Maintenance tunnels would be the most dark"
 - To the designer, relayed (24 Dec), shown three looks for the frigate's reactor room in grey (reactor-2-tries.png: A frames, B trusses, C beams): "Oh damn, bot a and b are pretty good. I'd go with A"
+- To the designer, relayed (24 Dec), on the crawlways: "Aren't you going to use the conduit piping for the crawlway?"
