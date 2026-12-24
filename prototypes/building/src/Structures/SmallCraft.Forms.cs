@@ -22,8 +22,8 @@ public static partial class SmallCraft
         [CraftRole.Scout] = new[] { CraftForm.Box, CraftForm.Needle, CraftForm.Tripod, CraftForm.Dish },
     };
 
-    /// <summary>Each plan's layout; true when it set its own pads (the box), else landing legs are added to it.</summary>
-    static readonly Dictionary<CraftForm, Func<Lay_, bool, CraftStyle, bool>> Forms = new()
+    /// <summary>Each plan's layout; its landing legs are added to it.</summary>
+    static readonly Dictionary<CraftForm, Action<Lay_, bool, CraftStyle>> Forms = new()
     {
         [CraftForm.Box] = BoxForm,
         [CraftForm.Spine] = SpineForm,
@@ -164,7 +164,7 @@ public static partial class SmallCraft
     // ---- Traders ------------------------------------------------------------------------------------------------
 
     /// <summary>The Freeholder plan: a command pod on the nose of an open truss spine, mismatched modules clamped on at odd sides and offsets (container racks, cans, tanks), the drive block at the stern.</summary>
-    static bool SpineForm(Lay_ l, bool trader, CraftStyle style)
+    static void SpineForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int len = R(l, 9, 15), zf = -(len + 6) / 2;
@@ -204,11 +204,10 @@ public static partial class SmallCraft
             else Can(l, lo, hi, coat);
             placed++;
         }
-        return false;
     }
 
     /// <summary>A lifter: a cab and engine body up top, a cradle of containers slung under it on four hangers, drive pods out to the sides, one longer than the other.</summary>
-    static bool LifterForm(Lay_ l, bool trader, CraftStyle style)
+    static void LifterForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int len = R(l, 7, 10), zf = -(len + 5) / 2;
@@ -236,11 +235,10 @@ public static partial class SmallCraft
             d.Fill(P(side * 3, y, zb - 1), P(side * 3, y, zb - 1), Plate, l.Coat(4));
             Can(l, P(side > 0 ? 4 : -5, y - 1 + (side > 0 ? 0 : 1), zb - plen + 1), P(side > 0 ? 5 : -4, y + (side > 0 ? 0 : 1), zb), l.Coat(R(l, 1, 7)));
         }
-        return false;
     }
 
     /// <summary>Twin booms: the cockpit up front between two long booms of unequal length, a drive bridge across their sterns, a cargo pod slung between them.</summary>
-    static bool TwinBoomForm(Lay_ l, bool trader, CraftStyle style)
+    static void TwinBoomForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int w = R(l, 3, 4), len = R(l, 10 + RackMin(l), 14 + RackMin(l)), zf = -len / 2; // (room between the booms for a rack: len - 10)
@@ -277,11 +275,10 @@ public static partial class SmallCraft
             Pod(mid + 1, pz1);
         }
         else Pod(pz0, pz1);
-        return false;
     }
 
     /// <summary>A tug: a stubby cab and engine block with big drive pods out on outriggers, towing a short string of container racks on a coupling bar.</summary>
-    static bool TugForm(Lay_ l, bool trader, CraftStyle style)
+    static void TugForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int zf = -12;
@@ -313,13 +310,12 @@ public static partial class SmallCraft
             Rack(l, P(-1 - rw, -1, z), P(1, 1, z + rl - 1), l.Coat(R(l, 1, 7)));
             z += rl;
         }
-        return false;
     }
 
     // ---- Scouts -------------------------------------------------------------------------------------------------
 
     /// <summary>A needle: a probe out ahead of the cockpit, a slim machinery body, a tail block for the drives, thin outrigger pods on pylons and a sensor mast.</summary>
-    static bool NeedleForm(Lay_ l, bool trader, CraftStyle style)
+    static void NeedleForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int zf = -8;
@@ -343,11 +339,10 @@ public static partial class SmallCraft
             d.Fill(P(side * 3, y, z - plen / 2), P(side * 3, y, z - plen / 2 + plen - 1), Plate, l.Coat(R(l, 1, 7)));
         }
         Mast(l, 0, 2, R(l, zb0, zb), R(l, 3, 5), l.Coat(4));
-        return false;
     }
 
     /// <summary>A tripod: the cockpit and a short body on three drive pods held out on struts, two low and one high, each its own length.</summary>
-    static bool TripodForm(Lay_ l, bool trader, CraftStyle style)
+    static void TripodForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int zf = -6;
@@ -372,11 +367,10 @@ public static partial class SmallCraft
         d.Fill(P(0, 2, zm), P(0, 2, zm), Plate, l.Coat(4));
         Can(l, P(tx, 3, zm - tlen / 2), P(tx + 1, 4, zm - tlen / 2 + tlen - 1), l.Coat(R(l, 1, 7)));
         Mast(l, tx, 5, zm + R(l, -1, 1), R(l, 3, 4), l.Coat(4));
-        return false;
     }
 
     /// <summary>A dish boat: a long boom off the hull, out ahead or to one side, carrying a big round dish facing forward, the drives on a body aft.</summary>
-    static bool DishForm(Lay_ l, bool trader, CraftStyle style)
+    static void DishForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         int zf = -5;
@@ -404,6 +398,5 @@ public static partial class SmallCraft
                         x * x + y * y >= r * r - 1 ? Designer.Rot(Dir.NegZ, Math.Abs(x) >= Math.Abs(y) ? (x > 0 ? Dir.PosX : Dir.NegX) : (y > 0 ? Dir.PosY : Dir.NegY)) : null);
         d.Fill(P(bx, by, tip - 1), P(bx, by, tip - 1), Plate, l.Coat(4));
         d.Put("scanner-t1", P(0, bhi.Y + 1, zb));
-        return false;
     }
 }
