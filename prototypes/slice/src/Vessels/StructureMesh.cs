@@ -90,7 +90,7 @@ public partial class StructureMesh : Node3D
         _opaque = BlockMaterials.OwnOpaque();
         _lampOwn = Slice.Surface.LampSight.NumberFor(this);
         _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
-        _flood = null;
+        (_flood, _unlit) = (null, false);
         (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
         _edited.Clear();
         _editedOnes.Remove(this);
@@ -99,7 +99,11 @@ public partial class StructureMesh : Node3D
         _out.Clear();
         _spots.Clear();
         ListLamps();
-        Lit(new Slice.Surface.StructureSky().Flood(new CellMap(structure), LampsAt()));
+        // The daylight in it is there from its first frame; which cells each lamp is seen from follows from the worker, and its lamps wait for that.
+        var cells = new CellMap(structure);
+        _sky = new Slice.Surface.StructureSky().Flood(cells);
+        _sky.Light(_opaque);
+        if (_lamps.Count + _out.Count > 0) Flood(cells);
         if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
         else _waiting.UnionWith(structure.Chunks.Keys);
         UpdateLights();
@@ -208,9 +212,14 @@ public partial class StructureMesh : Node3D
         _sinceLit = 0;
         if (_flood != null || _turned < 1f || Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings) return;
         (_litVersion, _litHeadings) = (Structure.Version, Structure.Headings);
-        Slice.Surface.StructureSky lit = _sky;
-        var cells = new CellMap(Structure);
         if (_lampsVersion != Structure.Version) ListLamps();
+        Flood(new CellMap(Structure));
+    }
+
+    /// <summary>Its light, its lamps' with it, on a worker.</summary>
+    void Flood(CellMap cells)
+    {
+        Slice.Surface.StructureSky lit = _sky;
         List<Slice.Surface.LampAt> lamps = LampsAt();
         _flood = Task.Run(() => lit.Flood(cells, lamps));
     }

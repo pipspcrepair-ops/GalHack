@@ -109,7 +109,7 @@ public partial class LampWallsTest : FocusScene
             string file = Arg("plan") ?? $"res://data/blueprints/{name}.gbp";
             Structure ship = GalHack.Structures.Blueprint.Load(FileAccess.GetFileAsString(file), game.Zone.Data.Catalogue, out List<string> errors);
             if (ship == null) { Fail($"set-up: {file} doesn't load: {string.Join("; ", errors)}"); yield break; }
-            ManyLamps(ship, Arg("plan") ?? name);
+            foreach (int x in ManyLamps(ship, Arg("plan") ?? name)) yield return x;
             yield return 0;
             if (Arg("plan") != null) break;
         }
@@ -118,14 +118,32 @@ public partial class LampWallsTest : FocusScene
     }
 
     /// <summary>A whole craft's lamps at once: what each is seen from, held against lines walked a hundredth of a cell at a time.</summary>
-    void ManyLamps(Structure s, string name)
+    IEnumerable<int> ManyLamps(Structure s, string name)
     {
         var view = new StructureMesh();
         AddChild(view);
+        // It appears and nobody touches it. (Frame by frame and by the clock: a fast machine plays ticks faster than real time.)
+        int want = s.Devices().Count(d => s.TypeOf(d.block).IsLight && !d.block.Off), frames = 0, early = 0;
+        double lit = -1;
+        var since = System.Diagnostics.Stopwatch.StartNew();
+        void Look()
+        {
+            var on = view.LitLamps().ToList();
+            early = Math.Max(early, on.Count(l => view.Sight?.NumberOf(l.Cell) == null));
+            if (lit < 0) { frames++; if (on.Count == want) lit = since.Elapsed.TotalSeconds; }
+        }
         view.Setup(s, deferred: true);
+        double set = since.Elapsed.TotalMilliseconds;
+        Look();
+        GetTree().ProcessFrame += Look;
+        while (lit < 0 && since.Elapsed.TotalSeconds < 5) yield return 0;
+        GetTree().ProcessFrame -= Look;
+        Check(want > 0 && lit is >= 0 and <= 1, $"an untouched {name}'s {want} lamps are all lit within a second of its appearing ({(lit < 0 ? $"{view.LitLamps().Count()} lit after five" : $"{lit * 1000:F0} ms, {frames} frames")}; set up in {set:F1} ms)");
+        Check(early == 0, $"and no lamp of the {name} is lit before it is known where it is seen from ({early} at once)");
         LampSight sight = view.Sight;
+        if (sight == null) { view.QueueFree(); yield break; } // (never worked out: said above)
         var lamps = view.LitLamps().ToList();
-        if (lamps.Count == 0) { Fail($"set-up: the {name} has no lamp lit"); return; }
+        if (lamps.Count == 0) { Fail($"set-up: the {name} has no lamp lit"); view.QueueFree(); yield break; }
         var cells = new CellMap(s);
         var stops = new HashSet<Int3>(cells.Cells().Where(c => (c.Is & CellMap.StopsLight) != 0).Select(c => c.Cell));
         bool Stops(N.Vector3 p) => stops.Contains(new Int3((int)MathF.Round(p.X), (int)MathF.Round(p.Y), (int)MathF.Round(p.Z)));

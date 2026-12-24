@@ -77,11 +77,11 @@ public sealed class StructureSky
             day.Shown(i, shown, i * 4);
             air[i] = (byte)(solid[i] != 0 ? 0 : 255);
         }
-        LampSight seen = Sight(s, lamps ?? Array.Empty<LampAt>(), min, size);
-        bool same = seen.Same(Lamps);
+        LampSight seen = lamps == null ? null : Sight(s, lamps, min, size); // (null: the daylight alone)
+        bool same = seen?.Same(Lamps) ?? Lamps == null;
         if (same && min == _min && size == _size && shown.AsSpan().SequenceEqual(_shown) && air.AsSpan().SequenceEqual(_air)) return this;
         (sky._open, sky._shown, sky._air) = (open, shown, air);
-        (sky.Lamps, sky._lampsNew) = (seen, true);
+        (sky.Lamps, sky._lampsNew) = (seen, seen != null);
         // As the shader reads it: a layer a level up, the first one open (no light is stopped under the structure, so none is
         // missing there). Beside it what it was before (past its box, the open sky), to turn from, and the air now and then.
         (sky._now, sky._was, sky._airs) = (new(), new(), new());
