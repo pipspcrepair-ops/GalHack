@@ -25,9 +25,9 @@ public sealed class Skyship
 {
     public readonly Vessel Vessel;
     public readonly CraftRole Role;
-    public SkyPhase Phase { get; private set; } = SkyPhase.Landed;
+    public SkyPhase Phase { get; private set; } = SkyPhase.Cruising;
 
-    /// <summary>The place it is at or bound for, and the one before.</summary>
+    /// <summary>The place it is at, or was last (null till it has been to one), and the one it is bound for.</summary>
     public PoiSite At { get; private set; }
     public PoiSite Bound { get; private set; }
 
@@ -49,24 +49,33 @@ public sealed class Skyship
 
     readonly SkyTraffic _traffic;
     readonly Rng _rng;
-    float _wait, _altitude, _altitudeIn, _circled, _fleeFor;
+    float _wait, _altitude, _altitudeIn, _circled = -1f, _fleeFor;
     int _struck, _bumps, _leg, _retries;
     float _heading;
 
-    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite home, ulong seed)
+    /// <summary>A ship in the air on its way to put down by a place, on a spot found for it there.</summary>
+    public Skyship(SkyTraffic traffic, Vessel vessel, CraftRole role, PoiSite to, N.Vector3 spot, ulong seed)
     {
         _traffic = traffic;
         Vessel = vessel;
         Role = role;
-        At = home;
+        Bound = to;
+        Spot = spot;
         _rng = new Rng(seed);
-        _wait = Wait() * 0.5f;
         _heading = MathX.Heading(vessel.Body.Rotation);
-        Spot = vessel.Body.Position;
+        vessel.Body.Velocity = MathX.Forward(vessel.Body.Rotation) * Cruise;
     }
 
     float Cruise => MathF.Min((Vessel.Stats?.TopSpeed ?? 40f) * 0.7f, Role == CraftRole.Scout ? 46f : 36f);
-    float Clearance => Role == CraftRole.Scout ? 65f : 80f;
+    float Clearance => Over(_traffic, ClearanceOf(Role));
+    static float ClearanceOf(CraftRole role) => role == CraftRole.Scout ? 65f : 80f;
+
+    /// <summary>A height over the ground, m, or over the tallest tree that may stand there if that is more.</summary>
+    static float Over(SkyTraffic traffic, float height) => MathF.Max(height, traffic.Growth + 12f);
+
+    /// <summary>The height it would cruise at from here, going this way.</summary>
+    public static float Height(SkyTraffic traffic, N.Vector3 from, N.Vector3 dir, CraftRole role) =>
+        MathF.Min(traffic.HighestAhead(from, dir, 450f) + Over(traffic, ClearanceOf(role)), SkyTraffic.Ceiling);
     float Wait() => (Role == CraftRole.Scout ? 25f : 45f) * (1f + _rng.Float()) * WaitScale;
 
     /// <summary>Landed, it stays at least this much longer (tests and shots).</summary>
@@ -110,7 +119,7 @@ public sealed class Skyship
                 return;
             case SkyPhase.Rising:
                 Steer(N.Vector3.UnitY * 5f, _heading);
-                if (above > 22f) Phase = SkyPhase.Cruising;
+                if (above > Over(_traffic, 22f)) Phase = SkyPhase.Cruising;
                 return;
             case SkyPhase.Cruising:
                 CruiseTo(dt, above);
@@ -193,7 +202,7 @@ public sealed class Skyship
         float speed = MathF.Min(Cruise, 30f);
         N.Vector3 dir = N.Vector3.Normalize(tangent * speed + radial * Math.Clamp(CircleRadius - r, -20f, 20f));
         _circled += speed / CircleRadius * dt;
-        Hold(dir, speed, 260f, Clearance * 0.8f, dt, boost: false);
+        Hold(dir, speed, 260f, Over(_traffic, Clearance * 0.8f), dt, boost: false);
         if (_circled < MathF.Tau) return;
         Arrive(landed: false);
         Depart();
@@ -210,7 +219,7 @@ public sealed class Skyship
         if ((_altitudeIn -= dt) <= 0f)
         {
             _altitudeIn = 0.5f;
-            _altitude = MathF.Max(Spot.Y + 30f, _traffic.HighestAhead(p, dir, d) + 25f);
+            _altitude = MathF.Max(Spot.Y + 30f, _traffic.HighestAhead(p, dir, d) + Over(_traffic, 25f));
         }
         Steer(dir * speed + N.Vector3.UnitY * Vertical(_altitude, p.Y), _heading);
         float flat = MathX.Flat(Vessel.Body.Velocity).Length();

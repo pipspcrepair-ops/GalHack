@@ -398,6 +398,9 @@ public sealed partial class Structure
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
 
+    /// <summary>Moves on with every change to its blocks, health and records too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
+    public int Touched { get; private set; }
+
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
 
@@ -662,11 +665,12 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
-        if (!record.Lined.None && !(t.IsArmor && !t.Transparent && Catalogue.Shapes[b.Shape].IsCube)) record = record with { Lined = default };
+        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind != LiningKind.None && !TakesLining(b, d)) record = record with { Lined = record.Lined.With(d, default) };
         BlockRecord was = RecordAt(anchor);
         _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);
         else _records[anchor] = record;
+        if (record != was) Touched++;
         if (record.Light != was.Light || record.Shield != was.Shield || record.Lined != was.Lined) MarkDirty(anchor); // (a bubble's shape: its power sees the build changed)
         return true;
     }
@@ -709,6 +713,7 @@ public sealed partial class Structure
         // A covered wall dented so far that its covering goes, or mended so that it is back, turns the edges of the sheets beside it.
         bool uncovers = _lined && Damage.Bucket(cell.Hp, MaxHp(cell)) >= 2 != Damage.Bucket(hp, MaxHp(cell)) >= 2 && !RecordAt(p).Lined.None;
         cell.Hp = hp;
+        Touched++;
         DirtyChunks.Add(c);
         if (uncovers) MarkSheets(p);
     }
@@ -771,6 +776,7 @@ public sealed partial class Structure
     public void MarkDirty(Int3 p)
     {
         Version++;
+        Touched++;
         Int3 c = ChunkOf(p);
         DirtyChunks.Add(c);
         if (_lined) MarkSheets(p);

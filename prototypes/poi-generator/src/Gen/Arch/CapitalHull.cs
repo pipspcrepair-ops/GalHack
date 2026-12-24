@@ -381,11 +381,13 @@ sealed class Hulk
             default:
             {
                 // Broken back: it came down on its belly and its keel gave amidships, both halves sunk at the break
-                // with the hull torn open over it, bow and stern up either side.
+                // with the hull torn open over it, bow and stern up either side. The keel's own plates (a metre thick, all that
+                // is left at the break) lean at each other as the ends come up: the halves lie apart by that and a little more.
                 int mid = H.Bays.Where(b => b.Hall && b.Kind != "engine").Select(b => (b.V0 + b.V1) / 2).OrderBy(m => Math.Abs(m - L / 2)).FirstOrDefault(L / 2);
                 H.Break = mid;
                 Poses.Add(Make(0, mid, mid, -0.07f, -6f));
                 Poses.Add(Make(mid, L, mid, 0.07f, -6f));
+                Poses[^1].At.Z += 2f * MathF.Sin(MathF.Atan(0.07f)) + 0.05f;
                 H.Impact = mid;
                 H.Crush = 12;
                 break;

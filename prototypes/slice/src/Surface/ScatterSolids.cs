@@ -82,7 +82,7 @@ public sealed class ScatterSolids
         Transform3D into = frame.AffineInverse();
         var met = new Dictionary<long, N.Vector3>();
         var points = new List<Vector3>();
-        foreach (FloraSolid s in Later(middle.ToNumerics(), (hi - lo).Length() * 0.5f + Longest).Result)
+        foreach (FloraSolid s in TickJobs.Now(Later(middle.ToNumerics(), (hi - lo).Length() * 0.5f + Longest), "the trees in a box"))
         {
             if (met.ContainsKey(s.Id) || planet.Felled.Contains(s.Id)) continue;
             Corners(s, points);
