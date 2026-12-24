@@ -138,8 +138,8 @@ words: people, person, sleeper, sleepers, npc, npcs, creature, creatures, animal
 
 ### Weapons and combat
 words: weapon, weapons, gun, guns, turret, turrets, ammo, armour, armor, shield, shields, damage, combat, grenade, explosive, melee
-- rules: DESIGN.md > 15. Combat; weapon-ideas.md > 2. The parts; weapon-ideas.md > 3. Families; weapon-ideas.md > 5. How weapons interact with each other and the world; weapon-ideas.md > 6. Ammo, economy and modification; weapon-ideas.md > 7. Enemy use by faction, and what the player sees coming; weapon-ideas.md > 9. Tree fit; weapon-ideas.md > 11. Owner's decisions; ship-weapons-spec.md > Fixed guns; ship-weapons-spec.md > Turrets and heavy turrets; ship-weapons-spec.md > Faces, seals and arcs; decisions.md > Turrets: everything inside the box; decisions.md > Guns have bores, lasers don't; research/buffs-debuffs.md (ideas for buffs and debuffs, none ruled, F71)
-- references: weapon-ideas.md > 4. The weapons; weapon-ideas.md > 12. Research; G:/GalHack-docs/weapons-sheet-src
+- rules: DESIGN.md > 15. Combat; weapon-ideas.md > 2. The parts; weapon-ideas.md > 3. Families; weapon-ideas.md > 5. How weapons interact with each other and the world; weapon-ideas.md > 6. Ammo, economy and modification; weapon-ideas.md > 7. Enemy use by faction, and what the player sees coming; weapon-ideas.md > 9. Tree fit; weapon-ideas.md > 11. Owner's decisions; ship-weapons-spec.md > Fixed guns; ship-weapons-spec.md > Turrets and heavy turrets; ship-weapons-spec.md > Faces, seals and arcs; decisions.md > Turrets: everything inside the box; decisions.md > Guns have bores, lasers don't
+- references: weapon-ideas.md > 4. The weapons; weapon-ideas.md > 12. Research; G:/GalHack-docs/weapons-sheet-src; research/buffs-debuffs.md (ideas for buffs and debuffs, none ruled, F71)
 - tools: python G:/GalHack-wt/docs-staging/tools/components.py
 
 ### Screens and UI
