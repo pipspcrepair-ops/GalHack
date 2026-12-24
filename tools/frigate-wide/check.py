@@ -31,7 +31,7 @@ def read(path):
             p = kv.get('paint', '-').split(','); p = p * 6 if len(p) == 1 else p
             for z in rng(t[3]):
                 for y in rng(t[2]):
-                    for x in rng(t[1]): blocks.append(dict(at=(x, y, z), type=t[4], form=form, rot=kv.get('rot', '+y-z'), paint=p, light=kv.get('light')))
+                    for x in rng(t[1]): blocks.append(dict(at=(x, y, z), type=t[4], form=form, rot=kv.get('rot', '+y-z'), paint=p, light=kv.get('light'), lined=dict((q[:2], q[3:]) for q in kv['lined'].split(',')) if 'lined' in kv else {}))
         else: head[t[0]] = line.split(None, 1)[1].strip()
     return head, paints, blocks, fields
 
@@ -121,6 +121,44 @@ def dressing(m, a, trim, turn, cat, full, RM):
     row('no floor, seat, bed, toilet or place to stand at a device in an emitter\'s reach, the plant rooms\' own aside', not near, '; '.join(f'{k}: nearest {min(v)[0]:.1f} m ({min(v)[1]}), reach {plan.tier(k)}' for k, v in least.items()) + f' {near[:5]}')
 
 
+# What each room wears (decisions.md: 23 Dec, the walls and overhead; 24 Dec, the floors). Written out again here, so that covering.txt is held against it.
+SMOOTH = {'Medbay', 'Observation lounge', 'Bridge', 'Bay gallery', 'Mess', 'Galley', 'Washroom', 'Cabin passage', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Corridor', 'Boarding hall'}
+CARPET = {'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (their floors wait for it, bare)
+ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
+
+
+def sheets(m, blocks, back):
+    """The covering: only where the game takes it, and in every room on every plate one sees, of the room's own kind."""
+    at = {b['at']: b for b in blocks}; plate = {v for k, v in X.PLATING.items() if k in (2, 3, 4)}; whole = lambda b: b is not None and b['type'] in X.PLATING.values() and not b['form']
+    lined = [(b, f, w) for b in blocks for f, w in b['lined'].items()]
+    if not lined: return
+    odd = [(b['at'], f) for b, f, w in lined if not (whole(b) and b['type'] != X.PLATING[5] or b['type'] == 'light' and b['form'] == 'c' and f != '-y') or w[0] not in ('sc' if f[1] == 'y' else 'sh')]
+    row('every covering on a side that takes one', not odd, f'{len(lined)} sides {odd[:4]}')
+    hatch = {back(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set(); bare, other, still, n_ = [], [], [], Counter()
+    mine = set()
+    for r in sorted(m.s.rooms, key=lambda r: r['kind'] == 'bay'):              # (the lift stands in the bay's box: its own cells first)
+        low = r['b'][2]
+        for c in X.cells(r['b']):
+            p = back(c); q = at.get(p)
+            if p in mine or whole(q) or q and q['type'] == 'light' and q['form'] == 'c': continue      # (a lamp set in fills its cell)
+            mine.add(p)
+            for f, w in X.VEC.items():
+                q = tuple(p[k] - w[k] for k in range(3)); b = at.get(q)
+                if not whole(b): continue
+                w = b['lined'].get(f); k = 'floor' if f == '+y' else 'over' if f == '-y' else 'wall'
+                want = None if r['name'] in ASBUILT or k == 'floor' and (r['name'] in CARPET or r['kind'] == 'bay' or q[1] >= low) else 'sc' if k != 'wall' else 's' if r['name'] in SMOOTH else 'h'
+                if (q, f) in FACED: continue
+                if want is None: still += [(r['name'], q, f)] if w and not (k == 'floor' and q[1] == low) else []
+                elif not w: bare += [(r['name'], q, f)] if b['type'] in plate and p not in hatch else []
+                else: n_[k] += 1; other += [(r['name'], q, f, w)] if w[0] not in want else []
+    row('every plate seen in a room covered, the ready room, the bay\'s floor and the floors that wait for carpet aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
+    row('smooth sheets where people live, on the corridors and the bridge, heavy ones on the working rooms\' walls', not other, str(other[:5]))
+    row('nothing covered in the ready room, on the bay\'s floor or under a carpet to come', not still, str(still[:5]))
+
+
+FACED = set()                                                               # sides a room's file says for itself (check_rooms.py holds them)
+
+
 def main():
     a = argparse.ArgumentParser(); a.add_argument('--model', default='F:/Galhack test/frigate/scripts-hullA')
     a.add_argument('--file', default=os.path.join(X.REPO, 'prototypes/slice/data/blueprints/frigate-wide.gbp')); a = a.parse_args()
@@ -154,7 +192,7 @@ def main():
 
     RM = check_rooms.Rooms(m, before, blocks, full, turn, pts, cat, back, row); RM.file, RM.mask, RM.lamps = a.file, mask0, {tuple(l['c']) for l in m.lamps} | {tuple(v[1]['c']) for v in before.values() if v[0] == 'lamp'}
     RM.stood = {c for r in m.dress.rooms for d in r.deco if d['on'] == 'y+' and not m.dress.pieces[d['id']].get('walk') for c in X.cells(d['b'])}
-    RM.built()
+    RM.built(); FACED.update(RM.sides(paints))
 
     # 1. the hull: shape, turn and plating of every block
     body = {tuple(int(v) for v in i + O): i for i in np.argwhere(m.body)}
@@ -310,7 +348,9 @@ def main():
             if deck and col in skip or c not in hull or hull[c]['type'] == X.PLATING[5]: continue
             T = np.array(D['T'][i], float); n = np.cross(T[1] - T[0], T[2] - T[0]); ar = np.linalg.norm(n) / 2; n /= 2 * ar
             if n @ (T.mean(0) - (np.array(c) + .5 + hull[c]['pts'].mean(0))) < 0: n = -n
-            k = int(D['P'][i]); yield c, X.closest(n * X.FLIP), (col, tuple(D['A'][i]) if k else None, k), ar
+            k = int(D['P'][i]); fc = X.closest(n * X.FLIP)
+            if (back(c), fc) in FACED: continue                                # (its room's file has the say, held in check_rooms.sides)
+            yield c, fc, (col, tuple(D['A'][i]) if k else None, k), ar
     inn = {}; tot = Counter(); wrong = Counter(); ex = []
     for k, D in m.decks.items():
         for c, fc, want, ar in sides(D, True):
@@ -376,6 +416,9 @@ def main():
                 continue
             fy = m.sig.fy[w['deck']]; got = [find(w, [WAY_.get(int(a), '?')] + [k + (f":{w['turn'][k] * 90}" if k in w.get('turn', {}) else '') for k in q], range(fy + 1, fy + 6), False) for a, q in w['groups']]          # (its rows start one under another, or one block in, and one of them crosses the wall's own block)
             if all(got) and max(np.ptp(np.array([g[0][0][::2] for g in got]), axis=0)) <= 1 and any(k[0][::2] == tuple(w['c']) for g in got for k in g) and all(a[0][0][1] > b[0][0][1] for a, b in zip(got, got[1:])): shown.append(w['key']); [left_.pop(k, None) for g in got for k in g]
+        for t in (l.split() for l in open(a.file, encoding='utf-8') if l.startswith('deco sign-plate')):                                  # (on a covered wall it is a small plate of its own: its cell is the one before the wall)
+            on = next(v[3:] for v in t if v.startswith('on=')); w = back(tuple(int(t[2 + k]) - X.VEC[on][k] for k in range(3)))
+            if paints[next(v[6:] for v in t if v.startswith('paint='))].get('stencil') == 'radiation' and hull.get(w, {'form': 1})['form'] == '' and back(tuple(int(v) for v in t[2:5])) not in full: left_[(w, on)] = 'radiation'
         hatch = []                                                                                                                        # each crawlway's hatch has the radiation sign over it, beside it, or over the lamp that hangs over it
         for n in (m.crawl.WAYS if m.crawl else ()):
             top = max(m.crawl.T(c) for c in m.crawl.WAYS[n]['door']); ks = [k for k, v in left_.items() if v == 'radiation' and max(abs(a - b) for a, b in zip(k[0], top)) == 1] or [k for k, v in left_.items() if v == 'radiation' and (k[0][0], k[0][2]) == (top[0], top[2]) and k[0][1] == top[1] + 2]
@@ -403,6 +446,7 @@ def main():
                     else: plain.add(want)
     wrong = [c for c, b in hull.items() if c in ramp and b['form'] and {coat(c, '+y')} != marks.get((c[0], c[2]), plain)]
     row('the ramp\'s hazard strips, white bars and grey as drawn', not wrong and len(marks) > 0, f'{len(marks)} marked blocks {wrong[:4]}')
+    sheets(m, blocks, back)
     row('no glass painted', all(set(b['paint']) == {'-'} for b in hull.values() if b['type'] == X.PLATING[5]))
 
     # sides one can see with no paint on them, and what they look into: said, not failed (the drawings leave some bare)

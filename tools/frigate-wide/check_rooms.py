@@ -29,13 +29,16 @@ def asked():
     """{file: dict(room, out, put, box, gone)}, every cell in the ship file's frame."""
     o = {}
     for p in sorted(glob.glob(os.path.join(X.HERE, 'rooms', '*.txt'))):
-        q = o[os.path.splitext(os.path.basename(p))[0]] = dict(room=None, out=[], put=[], box=[], gone=[], joined=[])
+        q = o[os.path.splitext(os.path.basename(p))[0]] = dict(room=None, out=[], put=[], box=[], gone=[], joined=[], face=[])
         for line in open(p, encoding='utf-8'):
             t = shlex.split(line, comments=True)
             if not t: continue
             if t[0] == 'in': q['room'] = t[1]
             elif t[0] in ('box', 'gone'): q[t[0]].append(t[1])
             elif t[0] == 'joined': q['joined'].append({t[1], t[2]})
+            elif t[0] == 'face':
+                kv = dict(v.split('=', 1) for v in t[5:])
+                for c in ((x, y, z) for x in span(t[1]) for y in span(t[2]) for z in span(t[3])): q['face'] += [(c, f, kv.get('paint'), kv.get('lined')) for f in (X.FACES if t[4] == 'all' else [t[4]])]
             elif t[0] in ('out', 'block'):
                 kv = dict(v.split('=', 1) for v in t[5:] if '=' in v); w = [v for v in t[5:] if '=' not in v]
                 for y in span(t[2]):
@@ -65,6 +68,19 @@ class Rooms:
         return self.S.holds(b['form'], (p * X.FLIP) @ self.turn[b['rot']]).mean()
 
     def low(self, b): x = b['box']; return tuple(int(v) for v in self.back((x[0], x[2], x[5] - 1)))    # a device's low corner, in the ship's cells
+
+    def sides(self, paints):
+        """The sides a room's file says for itself (its `face` lines), and the row that holds them."""
+        at = {b['at']: b for b in self.blocks}; own = {}; bad = []; any_ = any(b['lined'] for b in self.blocks)
+        for n, f in self.files.items():
+            for c, side, paint, lined in f['face']:
+                b = at.get(c); own[c, side] = n
+                if b is None: bad.append((n, c, 'nothing there')); continue
+                has = paints.get(b['paint'][X.FACES.index(side)], {})
+                if paint and (has.get('base') != (paints[paint]['base'] if paint in paints else paint) or 'stencil' in has or 'pattern' in has): bad.append((n, c, side, paint, has))
+                if any_ and b['lined'].get(side) != (lined[3:] if lined else None): bad.append((n, c, side, lined, b['lined'].get(side)))
+        if own: self.row('every side a room\'s file paints or covers is as it says', not bad, f"{', '.join(f'{k} {v}' for k, v in Counter(own.values()).items())} {bad[:4]}")
+        return own
 
     # ---- the files
     def built(self):

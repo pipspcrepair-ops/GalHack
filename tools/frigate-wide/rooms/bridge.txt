@@ -84,6 +84,7 @@ block 10 15 -26 base-block hip-1-2-low rot=-y+z
 block 11..13 15 -26 base-block slope-2-low rot=-y+z
 block 14 15 -26 base-block hip-1-2-low rot=-y+x
 block 4..12 16 -37 base-block slope rot=-y+z
+block 14 16 -37 base-block slope rot=-y+z
 block 4 16 -36 base-block
 block 5 16 -36 base-block slope-2-high rot=-y+x
 block 6..10 16 -36 base-block half rot=-y-z

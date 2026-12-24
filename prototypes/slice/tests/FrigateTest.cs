@@ -1108,6 +1108,12 @@ public partial class FrigateTest : FocusScene
             float ground = _game.Zone.Grounds.Top(hip.X, hip.Z);
             GD.Print($"    (leg {i} at {leg.Hip.X:F1}, {leg.Hip.Y:F1}, {leg.Hip.Z:F1}: its face {legs[i].Face:F2} m over the ground, its reach {leg.Length:F2} m full out, so out {Math.Clamp(legs[i].Face, 0f, leg.Length):F2} of it ({Math.Clamp(legs[i].Face / leg.Length, 0f, 1f):P0}); gap {gaps[i]:F2}; the ground there {ground:F2} m up)");
         }
+        // The ground under all of it, and how steep it is there: over any 8 m of it, and from its lowest point to its highest.
+        var (lo, hi) = _v.Structure.Bounds();
+        float Ground(float x, float z) { Vector3 p = At(x, 0f, z); return _game.Zone.Grounds.Top(p.X, p.Z); }
+        var under = (from x in Enumerable.Range(0, (hi.X - lo.X) / 2 + 1) from z in Enumerable.Range(0, (hi.Z - lo.Z) / 2 + 1) select (X: lo.X + 2f * x, Z: lo.Z + 2f * z, Y: Ground(lo.X + 2f * x, lo.Z + 2f * z))).ToList();
+        float steepest = under.Max(q => MathF.Max(MathF.Abs(Ground(q.X + 8f, q.Z) - q.Y), MathF.Abs(Ground(q.X, q.Z + 8f) - q.Y)));
+        GD.Print($"    (the ground under its {hi.X - lo.X + 1} by {hi.Z - lo.Z + 1} m: {under.Min(q => q.Y):F2} to {under.Max(q => q.Y):F2} m up, a rise of {under.Max(q => q.Y) - under.Min(q => q.Y):F2} m; the steepest 8 m of it rise {steepest:F2} m, {Mathf.RadToDeg(MathF.Atan(steepest / 8f)):F1}°)");
         PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v);
         GD.Print($"    (its hull's lowest underside {on.Belly:F2} m over the ground, at {_v.Body.ToLocal(on.Lowest.ToNumerics()):F1} of it)");
         return (gaps, on.Belly);
@@ -1474,9 +1480,11 @@ public partial class FrigateTest : FocusScene
             ("sign-lift-deck-2", 7, 7, 18, new Vector3(7f, 8.3f, 21f)), ("sign-bridge", 7, 13, 35, new Vector3(8f, 14f, 39f)), ("sign-main-hold", -9, 2, 27, new Vector3(-9f, 4f, 21f)), ("sign-teleporter", 15, 2, 27, new Vector3(15.5f, 4f, 21f)), ("sign-main-hold-from-the-reactor", -5, 2, 8, new Vector3(-5f, 3f, 12f)),
             ("sign-workshop", -15, 2, 32, new Vector3(-21f, 4f, 33f)), ("sign-workshop-second-door", -15, 2, 25, new Vector3(-21f, 4f, 26f)), ("sign-hangar-from-the-utility", 23, 2, 22, new Vector3(20f, 3.5f, 23f)), ("sign-utility-from-the-hall", 17, 2, 19, new Vector3(20f, 3.5f, 20f)), ("sign-utility-forward", 16, 2, 32, new Vector3(20f, 3.5f, 32f)),
             ("out-of-the-lift-deck-2", 7, 7, 22, new Vector3(7f, 7.9f, 17f)), ("sign-g-out-of-the-lift-deck-2", 7, 7, 20, new Vector3(1f, 8.2f, 17f)), ("sign-core-from-the-medbay-door", -17, 7, 16, new Vector3(-12.5f, 8.6f, 16f)), ("sign-lounge", -14, 7, 19, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)), ("bay-mouth-inside", 0, 2, 25, new Vector3(0f, 6f, 47f)), ("bay-mouth-outside", 0, 2, 76, new Vector3(0f, 6f, 47f)),
-            ("sign-utility-aft", 16, 2, 23, new Vector3(20f, 3.5f, 23f)), ("beam-port-end", 7, 13, 44, new Vector3(3f, 14.8f, 49.5f)), ("beam-starboard-end", 10, 13, 45, new Vector3(14f, 14.8f, 49.5f)) })
+            ("sign-utility-aft", 16, 2, 23, new Vector3(20f, 3.5f, 23f)), ("beam-port-end", 7, 13, 44, new Vector3(3f, 14.8f, 49.5f)), ("beam-starboard-end", 10, 13, 45, new Vector3(14f, 14.8f, 49.5f)),
+            ("room-cabin-passage", 22, 7, 17, new Vector3(21.5f, 8.2f, 35f)), ("room-lift-lobby", 9, 2, 18, new Vector3(0f, 3.4f, 20f)), ("room-fuel-store", 0, 2, 16, new Vector3(5f, 3.2f, 14.4f)), ("room-plant-passage", 8, 2, 19, new Vector3(8f, 3.2f, 13f)), ("room-roof-airlock", 4, 13, 33, new Vector3(3f, 14f, 35f)),
+            ("covering-ends-at-the-ready-room", 8, 13, 32, new Vector3(9.2f, 14.4f, 33.6f)) })
         {
-            string dir = Path.Combine(into, name.StartsWith("bay") ? "open-bay" : name.StartsWith("beam") ? "bridge" : "signs");
+            string dir = Path.Combine(into, name.StartsWith("bay") ? "open-bay" : name.StartsWith("beam") ? "bridge" : name.StartsWith("room") || name.StartsWith("covering") ? "other-rooms" : "signs");
             Directory.CreateDirectory(dir);
             if (name.EndsWith("outside")) _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(At(x, y, 13f - z).X, At(x, y, 13f - z).Z) + Vector3.Up * 0.3f).ToNumerics()); // (on the ground before it)
             else _game.Survivor.PlaceAboard(_v, new N.Vector3(x, y - 0.45f, 13f - z));

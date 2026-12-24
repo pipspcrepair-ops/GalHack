@@ -47,6 +47,8 @@ nosign "shaft" 5 7 -8
 noline 2 "core room, through the medbay"
 nosign "Mess" 2 7 -4
 board G 2 8 -4 -z "medical terminal >"
+nosign "Galley" -1 7 -4                         # beside its doorway on the board's side it read as the board's next word: on the far side now
+sign "Galley" -4 8 -4 -z galley
 line 2 teal "observation lounge" -17 -6 -21 -6
 
 # deck 3: the bridge, with the landing and the comms room in it

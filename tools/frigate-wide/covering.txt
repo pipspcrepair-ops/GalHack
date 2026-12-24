@@ -1,0 +1,106 @@
+# The covering of every room (covering.py says how to read this). The owner's rule: smooth sheets in the rooms people live in, the corridors and the bridge, heavy ones on the working rooms' walls
+# and between the bay's ribs, smooth overhead (decisions.md, 23 Dec); steel plates 2 by 4 m on the floors of rooms and corridors (24 Dec). Joints lie where each room's page has them, and where it
+# names none, so that the fewest sheets are cut narrow and the joints meet the lamps' edges.
+
+# people live here
+room "Medbay" wall=s@0,8,0 over=s@-18,-3 floor=c@-18,-3
+room "Observation lounge" wall=s@0,8,0 over=s@-28,-13          # (its floor gets carpet, and so do the cabins')
+room "Bridge" wall=s@0,14,0 over=s@6,-37 floor=s@3,-36
+room "Bay gallery" wall=s@0,8,0 over=s@-20,-7 floor=c@0,-7
+room "Mess" wall=s@0,8,0 over=s@5,-3 floor=c@0,-3
+room "Galley" wall=s@0,8,0 over=s@-2,-3 floor=c@-5,-3
+room "Washroom" wall=s@0,8,0 over=s@13,-3 floor=c@11,-3
+room "Cabin passage" wall=s@0,8,0 over=s@21,-23 floor=s@21,-23
+room "Cabin 1" wall=s@0,8,0 over=s@25,-7
+room "Cabin 2" wall=s@0,8,0 over=s@25,-12
+room "Cabin 3" wall=s@0,8,0 over=s@25,-17
+room "Cabin 4" wall=s@0,8,0 over=s@25,-23
+room "Corridor" wall=s@0,14,0 over=s@7,-26 floor=s@7,-26
+room "Boarding hall" wall=s@0,3,0 over=s@12,-7 floor=c@13,-7
+
+# working rooms
+room "Core room" wall=h@1,8,1 over=s@-11,-3 floor=s@-11,-3
+room "Reactor room" wall=h@-14,6,2 over=c@-14,2 floor=c@-14,2
+room "Drive room" wall=h@0,6,2 over=s@1,2 floor=c@0,2
+room "Vehicle workshop" wall=h@-27,4,-22 over=s@-27,-22 floor=s@-27,-22
+room "Port hold" wall=h@-27,4,-22 over=c@-28,-13 floor=s@-27,-22
+room "Air plant" wall=h@-11,4,-7 over=c@-11,-7 floor=c@-11,-7
+room "Main hold" wall=h@-11,4,-7 over=c@-11,-7 floor=c@-11,-7
+room "Utility" wall=h@21,4,-22 over=s@21,-22 floor=c@24,-22
+room "Airlock" wall=h@22,4,-5 over=c@23,-5 floor=c@21,-5
+room "Fuel store" wall=h@0,3,0 over=s@0,-3 floor=s@0,-4
+room "Lift lobby" wall=h@0,3,1 over=s@0,-7 floor=s@0,-8
+room "Plant passage" wall=h@0,3,1 over=s@7,-3 floor=s@7,-3
+room "Grav shaft 1" wall=h@7,3,-11 floor=c@6,-11
+room "Grav shaft 2" wall=h@7,3,-11
+room "Grav shaft 3" wall=h@7,3,-11 over=c@6,-10
+room "Roof airlock" wall=h@3,14,-22 over=s@3,-22 floor=s@3,-22
+
+# the bay, look A: a joint clear of every rib
+room "Open bay" wall=h@0,3,1 over=s@-18,-19                    # (its floor stays as it is)
+at "Open bay" -14..-11 2..11 -8 wall=h@-13,3,1
+
+# not here, so bare: the ready room, which stays exactly as it was built (the owner, 24 Dec). A crawlway's walls are heavy, its floor and ceiling bare (export.py)
+
+# the medbay: the post of the pods' niche, and its lintel
+wall -14..-13 7..9 0
+
+# the lounge: behind the cabinets
+wall -24 7..9 -4
+wall -22 7 -4
+
+# the bridge: the pilot's deck, and its walls' posts
+wall 4..12 13 -36..-33
+wall 3 14..15 -36
+wall 13 14..15 -36
+wall 3 13..15 -33
+wall 13..14 13 -33
+wall 13 14..15 -33
+
+# the mess and the galley
+wall -4 9 -2
+wall -4 7..8 0
+wall 1 7..9 0
+wall -3 9 0
+wall 0 9 0
+
+# the washroom's pier
+wall 14 7..9 -3
+
+# the boarding hall's two frames and the slant between, as its page shows them
+wall 13 5 -7..-4
+wall 17 5 -7..-4
+wall 14..16 5 -4
+
+# the reactor room: the fillings behind the machines
+wall -14 2..4 6..8
+wall -13..-11 2..4 9
+wall -14 4 9..10
+wall -11 2..4 10
+wall -13..-12 4 10
+
+# the drive room's ceiling
+wall 5..6 11 10
+wall 10..11 11 10
+
+# the workshop with the port hold
+wall -26 2..6 -22..-21
+wall -27 2..5 -21
+wall -27..-26 6 -20..-19
+wall -27..-26 2..5 -18
+wall -26 6 -18..-15
+wall -27 6 -17..-15
+wall -25 6 -17..-15
+wall -27..-25 5 -13..-6
+
+# the multipurpose room, its frames as its page shows them
+wall 26 5 -21
+wall 25 2..3 -19
+wall 21..26 5 -17
+wall 21 2..5 -14
+wall 22 5 -14..-13
+wall 21 2..4 -13..-12
+wall 23..26 5 -13
+wall 21 5 -12..-11
+wall 21 4 -11
+wall 21..26 5 -9

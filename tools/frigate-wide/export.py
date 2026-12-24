@@ -13,8 +13,9 @@ Cells: the model has x port- starboard+, y up, z from the stern to the bow; the 
 (game z = the core's z - z, the core on z 0) and x and y stay: port stays port.
 """
 import argparse, contextlib, io, itertools, json, os, re, sys
+from collections import Counter
 import numpy as np
-import dress, rooms
+import covering, dress, rooms
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -342,6 +343,7 @@ class Ship:
         if m.dress: m.dress.place(self)
         if lined: self.linings()
         else: CHOICES.append(('the walls\' covering is off until it merges (--lined)', 'off', 1))
+        self.faces()
         if not levels: CHOICES.append(('lamp brightness is off until its setting merges (proto/daylit); every lamp is at today\'s one level', 'off', len(m.lamps)))
 
     def game(self, c): return int(c[0]), int(c[1]), int(self.core[4] - c[2])
@@ -660,26 +662,67 @@ class Ship:
 
     # ---- the covering
     def linings(self):
-        """The covering on the crawlways' plated walls (heavy) and overhead (smooth), and heavy round the stub wall by the lift: each whole plated face with open air before it. Level joints come 1 m above the floor."""
-        m = self.m; ways = [(m.crawl.void[n], {m.crawl.T(c) for c in m.crawl.WAYS[n]['door']}) for n in m.crawl.WAYS] if m.crawl else []; n_ = [0, 0]; held = {c for d in m.s.dev if d['id'] not in ('light', 'ladder') for c in cells(d['b'])}
-        def cover(c, w, kind, across, up):
-            b = self.by.get((c[0] + w[0], c[1] + w[1], c[2] + w[2])); face = closest(np.array((-w[0], -w[1], -w[2])) * FLIP)
-            if not b or b['form'] or b['type'] == PLATING[5]: return
-            b.setdefault('lined', {})[face] = f'{face}:{kind}{across}{up}'; n_[kind != 'h'] += 1
-        for void, door in ways:
-            low = min(c[1] for c in void); span = [max(c[k] for c in void) - min(c[k] for c in void) for k in (0, 2)]
-            for c in sorted(void - door):
-                for w in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)):
-                    if tuple(np.add(c, w)) in void: continue
-                    if w[1]: cover(c, w, 'c' if span[0] > span[1] else 's', 0, 0)
-                    else: cover(c, w, 'h', 0, (low + 1) % 3)
-        for room, q in m.s.solid:
-            if room not in ('Plant passage', 'Lift lobby'): continue
-            for c in cells(q):
-                for w in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
-                    front = tuple(np.subtract(c, w))
-                    if not m.has(m.body, front) and front not in held: cover(front, w, 'h', 0, (q[2] + 1) % 3)
-        CHOICES.append(('faces covered with heavy sheets', 'heavy', n_[0])); CHOICES.append(('faces covered with smooth sheets, overhead', 'smooth', n_[1]))
+        """The covering as covering.txt has it, each side by the room that sees it; a crawlway's plated walls heavy, its floor and ceiling bare (its page, paper.md 23)."""
+        m, C = self.m, covering.Cover(); n_ = Counter()
+        void = {n: {self.game(c) for c in m.crawl.void[n]} for n in m.crawl.WAYS} if m.crawl else {}
+        hatch = {self.game(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set()
+        whole = lambda c: c in self.blocks and self.blocks[c]['type'] in PLATING.values() and not self.blocks[c]['form']
+        set_in = {self.game(tuple(l['c'])) for l in m.lamps if l.get('style') == 'c'}                    # a lamp set into a ceiling fills its cell
+        leaf = {self.game(c) for d in m.s.doors if d['shut'] for c in cells(d.get('leaf', d['b']))}
+        field = {(x, y, z) for a, e, _ in self.fields for x in range(min(a[0], e[0]), max(a[0], e[0]) + 1) for y in range(min(a[1], e[1]), max(a[1], e[1]) + 1) for z in range(min(a[2], e[2]), max(a[2], e[2]) + 1)}
+        thin = rooms.FRAME + rooms.PIPE + rooms.JOINT                        # (one sees past these)
+        names = [r['name'] for r in m.s.rooms]; lost = [n for n in C.rooms if n not in names] + [n for n, _, _ in C.at if n not in C.rooms]
+        if lost: raise SystemExit(f'covering.txt: no room {lost}')
+        boxes = {n: [self.game(c) for r in m.s.rooms if r['name'] == n for c in cells(r['b'])] for n in [*C.rooms, *(n for n in names if n not in C.rooms)]}
+        self.sees, self.leaks = covering.reach(boxes, set_in | hatch | field | {c for v in void.values() for c in v}, leaf | {c for c, b in self.blocks.items() if b['type'] in PLATING.values() and b['form'] and b['form'] not in thin}, lambda c: not whole(c))
+        if self.leaks: raise SystemExit(f'covering: open to somewhere outside its box: {self.leaks}')
+        for c in leaf:                                                          # the doorway of a room with no covering stays as it is too, so its neighbour's sheets end at their own side's corner
+            for w in VEC.values():
+                n = self.sees.get(tuple(int(v) for v in np.add(c, w)))
+                if n and n not in C.rooms and c in self.sees: self.sees[c] = n
+        def cover(p, face, word):
+            b = self.blocks.get(p)
+            if not b or not word: return
+            if b['type'] == PLATING[1] and p not in C.wall: return
+            if not (whole(p) and b['type'] != PLATING[5] or p in set_in and face != '-y'): return
+            b.setdefault('lined', {})[face] = word; n_[('floor' if face == '+y' else 'overhead' if face == '-y' else 'heavy' if ':h' in word else 'smooth')] += 1
+        for n, v in void.items():
+            low = min(c[1] for c in v)
+            for c in sorted(v - hatch):
+                for face, w in VEC.items():
+                    p = tuple(np.subtract(c, w))
+                    if face[1] != 'y' and p not in v: cover(p, face, f'{face}:h0{(low + 1) % 3}')
+        low = {n: min(c[1] for c in v) for n, v in boxes.items()}
+        for c, n in sorted(self.sees.items()):
+            if n not in C.rooms: continue
+            for face, w in VEC.items():
+                p = tuple(int(v) for v in np.subtract(c, w))
+                if face != '+y' or p[1] <= low[n]: cover(p, face, C.of(n, p, face))                    # (a floor is what one walks on, a raised deck too; the top of a chest-high wall isn't)
+        idle = [c for c in C.wall if not (whole(c) and self.blocks[c]['type'] == PLATING[1])]
+        if idle: raise SystemExit(f'covering.txt: no whole base block at {sorted(idle)[:8]}')
+        CHOICES.append(('sides covered: ' + ', '.join(f'{v} {k}' for k, v in n_.items()), 'covering', sum(n_.values())))
+        CHOICES.append(('rooms with no covering, on purpose', 'bare', [n for n in names if n not in C.rooms]))
+
+    def faces(self):
+        """What the rooms' files say of single sides (their `face` lines): paint, and the covering on or off. Last, over the drawn paint and covering.txt."""
+        named = {n: c for c, n in self.names.items()}; bad, done = [], {}; NONE = self.m.LV.NONE
+        for p in getattr(self.m, 'plans', ()):
+            for q in p.face:
+                b = self.blocks.get(q['at']); f = q['side']; who = f"{p.id}.txt:{q['line']}: {q['at']} {f}"
+                if b is None: bad.append(f'{who}: nothing stands there'); continue
+                if (q['at'], f) in done: bad.append(f"{who}: said already, {done[q['at'], f]}"); continue
+                done[q['at'], f] = who; plain = b['type'] in PLATING.values() and b['type'] != PLATING[5]
+                if q['lined'] and not (plain and not b['form'] and re.fullmatch(r'..:[shc][01][0-3]', q['lined'])): bad.append(f'{who}: {q["lined"]} on a {b["type"]} {b["form"]}'); continue
+                if q['paint']:
+                    if b['type'] == PLATING[5] or not (q['paint'] in named or re.fullmatch('[0-9a-f]{6}', q['paint'])): bad.append(f"{who}: no paint {q['paint']} there"); continue
+                    old = b['paint'].get(f)
+                    if old and len(old) > 3: bad.append(f'{who}: a {old[3]} is on it'); continue
+                    c = named[q['paint']] if q['paint'] in named else tuple(int(q['paint'][i:i + 2], 16) for i in (0, 2, 4)); b['paint'][f] = (tuple(c), tuple(self.m.LV.BLACK), NONE)
+                if self.lined:
+                    if q['lined']: b.setdefault('lined', {})[f] = q['lined']
+                    elif b.get('lined'): b['lined'].pop(f, None)
+        if bad: raise SystemExit('a room\'s sides can\'t be as its file says:\n  ' + '\n  '.join(bad))
+        if done: CHOICES.append(('sides painted or covered as their room\'s file says', 'side', len(done)))
 
     # ---- the text
     def paint_name(self, coat):
@@ -740,7 +783,7 @@ def told(s):
     spaces = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
     views = ',\n'.join('    ' + json.dumps(dict(name=r.name, stand=[c[0], c[1], s.core[4] - c[2]], look=[round(float(v), 2) for v in (p[0] - .5, p[1] - .5, s.core[4] + .5 - p[2])])) for r in (m.dress.rooms if m.dress else []) for c, p in r.view)   # where each room's picture is taken from
     parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {len(m.dress.decos) if m.dress else 0},\n  "views": [\n' + views + '\n  ]\n}\n'
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {(len(m.dress.decos) if m.dress else 0) + len(s.plates)},\n  "views": [\n' + views + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.
