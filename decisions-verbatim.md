@@ -909,3 +909,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer, relayed (24 Dec), with a crop of the frigate's sensor and comms room and ready room as they are today: "Window blocks on corners are no good."
 - To Planning (24 Dec), asked four things with Planning's picks (the crawlways with strip lights: yes; the drive room: yes; the core room's conduits, A round pipes or B thin square beams: B; the bridge's, lounge's and two cabins' windows moved off the corners too, before and after shown first: yes): "I agree with your picks"
 - To the designer, relayed (24 Dec), on the new command chairs colliding by 29 boxes each: "For most of those detailed blocks, the collision should be only 6 sides!! Why would you need to calculate every single polygon?"
+- To the designer, relayed (24 Dec), on collision again: "Like, actually use correct faces here"
+- To the designer, relayed (24 Dec), on the ready room's page with the sensor and comms room: "What even goes into a comms rooms???"
