@@ -157,6 +157,7 @@ public partial class TurretTest : Node
         float heading = BarTest.Clearest(_game, site, 34f);
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
+        foreach (int x in Playthrough.ClearPad(zone, site, Deck(cat, "turret-minigun"))) yield return x; // (every deck of the run stands here)
         Vector3 aside = Ground(site + side * 12f) + Vector3.Up * 0.2f;
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
