@@ -29,8 +29,6 @@ public sealed class FireCone
     const float Fresh = 0.5f;
     /// <summary>How many looks a turret keeps (it weighs several targets at once), and how many lines one may take; more, and it is in the way.</summary>
     const int Kept = 8, Most = 256;
-    /// <summary>How closely a line over land past the ground's collision is followed, m.</summary>
-    const float Step = 6f;
 
     sealed class Look
     {
@@ -153,7 +151,9 @@ public sealed class FireCone
             _lines--;
             Looked++;
             Vector3 cell = o.ToWorld(had.Cells[had.Next]);
-            if (!Reaches(from, cell, arms)) continue;
+            bool? reaches = Reaches(from, cell, arms);
+            if (reaches == null) return null; // (the land on its way isn't known yet: the same line next tick)
+            if (reaches == false) continue;
             (had.Shuts, had.Far, far) = (true, from.DistanceTo(cell), from.DistanceTo(cell));
             return true;
         }
@@ -192,25 +192,16 @@ public sealed class FireCone
 
     /// <summary>
     /// Does a shot from here reach a block there: past nothing but what is alive, a tree, or a structure of ours (which is as much ours)?
-    /// Sheltered by solid ground, by a place, or by a structure that isn't ours.
+    /// Sheltered by solid ground, by a place, or by a structure that isn't ours. Null: not known yet.
     /// </summary>
-    bool Reaches(Vector3 from, Vector3 to, ArmsHost arms)
+    bool? Reaches(Vector3 from, Vector3 to, ArmsHost arms)
     {
         Vector3 dir = to - from;
         float len = dir.Length();
         dir /= len;
-        if (arms.Stops(from, dir, len, _v, out ShotHit hit)) // (its last block's own face stands before its middle)
-        {
-            if (hit.Kind == HitKind.Block) return hit.Thing is Vessel { Structure: { Claim.Ours: true } };
-            return hit.Thing is Rid; // (a tree's: a shot or two and it is gone)
-        }
-        // Past where the land has its collision, by the height of it.
-        if (_v.Zone.HasGround)
-            for (float d = Step; d < len - 1f; d += Step)
-            {
-                Vector3 p = from + dir * d;
-                if (_v.Zone.Grounds.Natural(p.X, p.Z) > p.Y) return false;
-            }
-        return true;
+        bool? stops = arms.LookStops(from, dir, len, _v, out ShotHit hit); // (its last block's own face stands before its middle)
+        if (stops != true) return stops == null ? null : true;
+        if (hit.Kind == HitKind.Block) return hit.Thing is Vessel { Structure: { Claim.Ours: true } };
+        return hit.Thing is Rid; // (a tree's: a shot or two and it is gone)
     }
 }
