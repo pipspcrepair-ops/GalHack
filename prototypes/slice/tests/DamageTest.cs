@@ -379,6 +379,8 @@ public partial class DamageTest : Node
     IEnumerable<int> Repair()
     {
         Vessel v = Wall(4, 4, Spot(-150f, 1f));
+        TestRows.Contain(v.Structure, "container-t1");
+        v.ApplyEdits();
         var cell = new Int3(1, 1, 0);
         foreach (int x in _drive.Wait(2)) yield return x;
         int clean = ChunkMesher.Build(v.Structure, Int3.Zero).Opaque.VertexCount;
@@ -387,7 +389,6 @@ public partial class DamageTest : Node
         v.Structure.DirtyChunks.Clear();
         int holed = WorstInMesh(v, cell);
 
-        v.Storage.CapacitySu = 1000;
         bool survival = !Zone.Settings.Rules.Creative;
         Check(survival && v.Hits.Repair(cell) == RepairStatus.NotEnoughMaterials && v.Structure.Get(cell).Hp < max, "with its storage empty, nothing is repaired");
         Bill bill = v.Hits.RepairBill(cell);
