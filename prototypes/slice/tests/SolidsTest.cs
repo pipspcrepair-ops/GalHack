@@ -68,6 +68,8 @@ public partial class SolidsTest : FocusScene
         {
             var drawn = Solids.Drawn(it.Look, it.Block).Select(d => new SolidBox(d.Min + it.At.ToVector3(), d.Max + it.At.ToVector3())).ToList();
             int shots = 0, met = 0, near = 0, past = 0, stopped = 0;
+            // (Turned as the deck stands: the difference of two places far out in the world is a millimetre off each metre, and some parts are 7 mm thick.)
+            Vector3 Turned(N.Vector3 way) => GalHack.Physics.MathX.Rotate(v.Body.Rotation, way).ToGodot();
             SolidBox round = drawn.Aggregate((a, b) => a.With(b));
             float worst = 0f;
             var others = new List<string>();
@@ -80,7 +82,7 @@ public partial class SolidsTest : FocusScene
                 float turn = rand.NextSingle() * MathF.Tau;
                 N.Vector3 from = it.Middle + new N.Vector3(MathF.Cos(turn) * 3.5f, 0.2f + rand.NextSingle() * 2.5f, MathF.Sin(turn) * 3.5f), way = N.Vector3.Normalize(to - from);
                 shots++;
-                if (!game.Zone.Look(v.ToWorld(from), v.ToWorld(from + way) - v.ToWorld(from), 8f, Mask.ShotStop, out var hit)) { others.Add("nothing"); continue; }
+                if (!game.Zone.Look(v.ToWorld(from), Turned(way), 8f, Mask.ShotStop, out var hit)) { others.Add("nothing"); continue; }
                 if (hit.Vessel != v || v.Structure.AnchorOf(hit.Cell) != it.At)
                 {
                     others.Add(hit.Vessel == v ? $"{(v.Structure.Has(hit.Cell) ? v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id : "no block")} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.ToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
@@ -104,7 +106,7 @@ public partial class SolidsTest : FocusScene
                 {
                     N.Vector3 start = way.X > 0 && side.Y > 0 ? side : side with { Y = round.Min.Y + (round.Max.Y - round.Min.Y) * (0.05f + 0.9f * rand.NextSingle()) };
                     past++;
-                    if (game.Zone.Look(v.ToWorld(start), v.ToWorld(start + way) - v.ToWorld(start), 4.5f, Mask.ShotStop, out var hit) && hit.Vessel == v && v.Structure.AnchorOf(hit.Cell) == it.At) stopped++;
+                    if (game.Zone.Look(v.ToWorld(start), Turned(way), 4.5f, Mask.ShotStop, out var hit) && hit.Vessel == v && v.Structure.AnchorOf(hit.Cell) == it.At) stopped++;
                 }
             Check(met == shots && near == shots && stopped == 0, $"{it.Name}: a shot at what is drawn of it stops on it ({met} of {shots}, {worst * 100f:F0} cm off at most) and one past its side goes by ({past - stopped} of {past})");
         }
