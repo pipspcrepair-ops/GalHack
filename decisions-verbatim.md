@@ -902,3 +902,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer, relayed (24 Dec), after the engine room's conduits: "Conduits and pipes  in the Jeffries tubes/maintenance corridors where they can fit that doesn't interfere with movement, too."
 - To the designer, relayed (24 Dec): "Mechanical and industrial rooms should look like it"; then, on the same: "Medial looks clean and white, living feels warm.ans homely"
 - To the designer, relayed (24 Dec): "Carpet texture on floors in living areas"; then "Lighting should not be overly bright, needs to be a level that gives some shadow"; then, right after: "Except in the medical area"
+- To the designer, relayed (24 Dec), on its summary of the lighting: "Maintenance tunnels would be the most dark"
