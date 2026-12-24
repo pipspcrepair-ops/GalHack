@@ -73,6 +73,11 @@ public sealed partial class Structure
     /// <summary>The covering on a cell's face, none where nothing stands.</summary>
     public Lining LiningAt(Int3 p, Dir d) => _lined ? RecordAt(p).Lined[d] : default;
 
+    /// <summary>Whether the block here can be covered: a whole plated one that isn't glass.</summary>
+    public bool TakesLining(Int3 p) => TryGet(p, out Block b) && !b.IsFiller && Covers(b);
+
+    bool Covers(in Block b) => Catalogue.Types[b.Type] is var t && t.IsArmor && !t.Transparent && Catalogue.Shapes[b.Shape].IsCube;
+
     /// <summary>Covers a face, or bares it. False where no whole plated block stands.</summary>
     public bool SetLining(Int3 p, Dir d, Lining lining)
     {
