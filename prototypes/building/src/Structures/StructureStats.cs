@@ -81,7 +81,7 @@ public sealed class StructureStats
     public double ThrustToWeightForward, ThrustToWeightMax; // in g
     public bool Flies;
 
-    public double StorageRaw, StorageCapacity, CargoSu; // storage units
+    public double StorageRaw, StorageCapacity; // storage units
     public int Containers, Thrusters, Generators, Lights;
 
     public bool HasCore, GravityActive;
@@ -150,7 +150,7 @@ public sealed class StructureStats
 
     public static StructureStats Compute(Structure s)
     {
-        var st = new StructureStats { HasCore = s.Core != null, CargoSu = s.CargoSu };
+        var st = new StructureStats { HasCore = s.Core != null, CargoMass = s.CarriedMass };
         var thrust = new double[6];
 
         foreach (Chunk chunk in s.Chunks.Values)
@@ -185,7 +185,6 @@ public sealed class StructureStats
         st._lift = thrust[(int)Dir.PosY];
 
         if (!st.HasCore) st.BankMJ = st.BankMW = st.CapacitorMJ = 0;
-        st.CargoMass = s.CargoSu * s.Catalogue.CargoMassPerSu;
         st.Mass = st.BlockMass + st.CargoMass;
         st.StorageCapacity = Math.Min(st.StorageRaw, s.Grid.StorageCap);
 

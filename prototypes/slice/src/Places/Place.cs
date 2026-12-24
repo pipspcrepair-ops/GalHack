@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Claims;
+using GalHack.Physics.Engine;
 using Godot;
 using PlanetSurface.Poi;
 using PoiGenerator;
@@ -21,7 +22,7 @@ namespace Slice.Places;
 /// the focus on the torus). Built over several frames by <see cref="PoiPlaces"/>; what it
 /// remembers lives in its <see cref="PlaceMemory"/>.
 /// </summary>
-public partial class Place : Node3D
+public partial class Place : Node3D, IOneSolid
 {
     /// <summary>Chunks: each is a millisecond or two to put in, and a broken wall remeshes only one or two.</summary>
     public const int ChunkSize = 16;

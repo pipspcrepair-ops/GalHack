@@ -86,7 +86,7 @@ public static partial class Looks
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["ladder"] = At(Ladder, 1, 1, 1),
         ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),
-        ["lamp-panel"] = Own((s, _, _, _) => s.LampPanel()), ["lamp-cage"] = Own((s, _, _, _) => s.LampCage()),
+        ["lamp-panel"] = Own((s, _, _, _) => s.LampPanel()), ["lamp-cage"] = Own((s, _, _, _) => s.LampCage()), ["lamp-set-in"] = Own((s, _, _, _) => s.LampSetIn()), ["lamp-strip"] = Own((s, _, _, _) => s.LampStrip()),
         ["teleporter-a"] = At(TpA, 2, 3, 2) with { Spool = Sending }, ["teleporter-b"] = At(TpB, 2, 3, 2) with { Spool = Sending },
         ["teleporter-c"] = At(TpC, 2, 3, 2) with { Spool = Sending },
         ["cryopod"] = At(Cryopod, 1, 3, 2),
@@ -197,6 +197,9 @@ public static partial class Looks
         s.Warn(s.TrueW - 0.1f, s.TrueH - 0.2f, 0.3f);
         CapacitorSides(s, 'C');
     }
+
+    /// <summary>The stripe along each side of a turret's head: amber while it holds its fire for a block of our own.</summary>
+    static readonly PartFinish ReadyLamp = new() { Color = CYN, Holding = AMB, Texture = FaceTexture.Smooth };
 
     // ==================================================================== LIFE (green)
     /// <summary>Life Support's display, over its working front.</summary>

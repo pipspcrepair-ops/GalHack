@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth, Replicator }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth, Shower, Replicator }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -86,7 +86,7 @@ public partial class Game
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
             if (type.HoldsOwn) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look); // a locker, or a fridge (anyone's)
-            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsReplicator ? UseKind.Replicator
+            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsShower ? UseKind.Shower : type.IsReplicator ? UseKind.Replicator
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
@@ -163,6 +163,9 @@ public partial class Game
             case UseKind.Booth:
                 if (BoothHeal(Local, (Vessel)aim.Thing, look.Cell) is string no) Say(no, Tones.Caution);
                 break;
+            case UseKind.Shower:
+                Wash(Local, (Vessel)aim.Thing, look.Cell);
+                break;
             case UseKind.Replicator when Controls.ModifierHeld(Godot.Key.Shift):
                 Report(Make(Local, (Vessel)aim.Thing, look.Cell)); // Shift+E: its food for carrying
                 break;
@@ -220,6 +223,7 @@ public partial class Game
             case UseKind.Machine: return "E  Machine";
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Booth: return "E  Heal";
+            case UseKind.Shower: return "E  Shower";
             case UseKind.Replicator: return $"E  Eat  ·  BIOMASS {((Vessel)aim.Thing).Storage.Count(Replicator.Biomass)}{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
@@ -480,6 +484,16 @@ public partial class Game
     }
 
     /// <summary>
+    /// A sleeper uses a shower (E on it): their radiation gone at once, and the water runs for a moment (owner, 24 Dec: "Make the shower functional, too.
+    /// When we use it, the shower animates for a moment and it instantly cleanses our radiation."). It takes nothing: no power, no water, and it heals nothing.
+    /// </summary>
+    public void Wash(Sleeper s, Vessel v, Int3 cell)
+    {
+        s.Suit.Vitals.Cleanse();
+        ShowerWater.Run(v, v.Structure.AnchorOf(cell)); // (the look meets any cell of it)
+    }
+
+    /// <summary>
     /// A sleeper wakes again (R for the local one): standing in the first of their respawn choices that takes them (<see cref="Choices"/>:
     /// home, the pods they hold nearest first, their start pod; one with another sleeper waking in it, or something fixed in its stand,
     /// doesn't), in whatever world holds it, in a new body, at full health; the body they died in is gone (its corpse lies where they
@@ -712,15 +726,15 @@ public partial class Game
     double _unaged;
 
     /// <summary>This round's stores, each with what holds it (a sleeper, a structure and the anchor in it, a loose thing, a device), and whose turn is next.</summary>
-    readonly List<(SharedStorage Store, object Holder, SurfaceZone World, Int3 Anchor)> _turns = new();
+    readonly List<(StoragePart Store, object Holder, SurfaceZone World, Int3 Anchor)> _turns = new();
     int _nextTurn;
 
     /// <summary>How many stores have had their temperature asked since the start (tests).</summary>
     public long StoresAsked { get; private set; }
 
     /// <summary>
-    /// Food spoils (F36), wherever it is: in each sleeper's pack, and in every world in play in each structure's stores (its shared
-    /// storage, lockers and fridges), each bag, crate and body, and each device set down. A store works its ages out when it is read
+    /// Food spoils (F36), wherever it is: in each sleeper's pack, and in every world in play in each structure's containers, lockers and
+    /// fridges, each bag, crate and body, and each device set down. A store works its ages out when it is read
     /// (<see cref="SharedStorage.Clock"/>); here only the rate they run at is found, by the temperature where it is (owner, 21 Dec), a
     /// pack's by what reaches its sleeper: in turn, a few a tick (<see cref="StoresATick"/>), the stores holding food listed anew once a
     /// second or when the last have had their turn, whichever is later. A parked world's are not asked: its food runs on at the rate last
@@ -736,16 +750,16 @@ public partial class Game
             _nextTurn = 0;
             _turns.Clear();
             foreach (Sleeper s in _sleepers)
-                if (s.Pack.Storage.Spoils) _turns.Add((s.Pack.Storage, s, null, default));
+                if (s.Pack.Storage.Spoils) _turns.Add((s.Pack.Storage.Parts[0], s, null, default));
             foreach (SurfaceZone zone in Worlds.AllZones())
             {
                 if (!Runs(zone)) continue;
                 foreach (Vessel v in zone.Vessels)
                 foreach (var (store, anchor) in v.FoodStores()) _turns.Add((store, v, zone, anchor));
                 foreach (Lootable l in zone.Loot.All)
-                    if (l.Storage.Spoils) _turns.Add((l.Storage, l, zone, default));
+                    if (l.Storage.Spoils) _turns.Add((l.Storage.Parts[0], l, zone, default));
                 foreach (Device d in zone.Devices)
-                    if (d.Storage is { Spoils: true }) _turns.Add((d.Storage, d, zone, default));
+                    if (d.Storage is { Spoils: true }) _turns.Add((d.Storage.Parts[0], d, zone, default));
             }
         }
         for (int n = 0, few = Math.Max(StoresATick, (_turns.Count + RoundTicks - 1) / RoundTicks); n < few && _nextTurn < _turns.Count; _nextTurn++)

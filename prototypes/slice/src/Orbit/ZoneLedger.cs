@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using GalHack.Claims;
 using GalHack.Items;
@@ -14,9 +15,10 @@ namespace Slice.Orbit;
 /// <summary>
 /// Something the ledger keeps a record of: a sleeper, a structure, a container on the ground or a device, with its claim (the
 /// record's owner: nothing claimed is ever cleaned up). In a zone that is freed when it is left (a star's), where it is too
-/// (<see cref="ZoneLedger.Placing"/>), so it can be put back.
+/// (<see cref="ZoneLedger.Placing"/>), so it can be put back. <paramref name="Items"/> is all it holds; <paramref name="Rest"/>, a
+/// structure's, those of them its blocks' own records don't say (its machines' runs), all its record writes beside its blueprint.
 /// </summary>
-public readonly record struct Holder(string Id, string Type, WorldKey Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null);
+public readonly record struct Holder(string Id, string Type, WorldKey Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null, Bill Rest = null);
 
 /// <summary>
 /// Where everything is (ARCHITECTURE.md 4c), kept with saves' persistence core (prototypes/saves, src/Persistence: records, a
@@ -41,9 +43,10 @@ public sealed class ZoneLedger
     /// its string form (<see cref="Seeds.Record"/>), never read back. <paramref name="Base"/>: a structure standing fixed on its ground, <paramref name="Landed"/>
     /// one set down with its engines off, <paramref name="Charge"/> what its bank holds, MJ; <paramref name="Item"/> what a thing set down on its own is, <paramref name="Look"/> which of its looks it wears (null: its first), and <paramref name="Alight"/> the fuel units burning in it.
     /// <paramref name="Beside"/>: the moon whose reach a structure adrift was in, by its anchor's key: its place and turn are in that moon's frame, which carried it; 0 for the orbit's own body.
+    /// <paramref name="FromPlan"/>: its world's plan made it (a wreck), <paramref name="Grounded"/> a hulk lying where it came down, <paramref name="Dressing"/> what is left of a wreck's.
     /// </summary>
     public sealed record Placing(ulong Id, string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null, bool Base = false, bool Landed = false,
-        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0, string Look = null);
+        string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0, bool FromPlan = false, bool Grounded = false, Slice.Vessels.KeptDressing[] Dressing = null, string Look = null);
 
     public static readonly string[] Types = { "sleeper", "structure", "container", "device" };
 
@@ -75,9 +78,25 @@ public sealed class ZoneLedger
     {
         var s = new RecordSchemas();
         foreach (string type in Types) s.Register(type, 1, Count);
+        s.Register("structure", StructureVersion, Count).Migration("structure", 1, OnceOnly);
         s.Register("castaway", 1, Count); // the old name of "sleeper", still read from saves written before the rename
         return s;
     }
+
+    /// <summary>A structure's record lists beside its blueprint only what the blueprint's blocks don't hold (from 2; before it, all it held, its lockers' written twice).</summary>
+    const int StructureVersion = 2;
+
+    /// <summary>A structure's record from before its containers held their own: what its blueprint's blocks say they hold is taken out of the list, and the rest is laid in its containers as it is put back.</summary>
+    static JsonObject OnceOnly(JsonObject payload)
+    {
+        Payload p = payload.Deserialize<Payload>(Json);
+        if (p.Place?.Blueprint != null) p.List(p.Listed().Without(HeldBy(p.Place.Blueprint)));
+        return JsonSerializer.SerializeToNode(p, Json).AsObject();
+    }
+
+    /// <summary>What a blueprint's blocks say they hold, all together.</summary>
+    internal static Bill HeldBy(string blueprint) =>
+        GalHack.Structures.Blueprint.Parse(blueprint).Blocks.Where(b => b.Held != null).Aggregate(new Bill(), (sum, b) => sum.Add(new Bill(b.Held)));
 
     sealed class Payload
     {
@@ -89,6 +108,27 @@ public sealed class ZoneLedger
         public Dictionary<string, double> Spent { get; set; }
         public int Blocks { get; set; }
         public Placing Place { get; set; }
+        /// <summary>Gone for good, a thing its world's plan makes: remembered, so the plan makes no other (<see cref="Gone"/>).</summary>
+        public bool Destroyed { get; set; }
+
+        /// <summary>Its items, with their ages.</summary>
+        public Bill Listed()
+        {
+            var bill = new Bill();
+            foreach (var (id, n) in Items) bill.Add(id, n, Spent?.GetValueOrDefault(id) ?? 0);
+            return bill;
+        }
+
+        public void List(Bill items)
+        {
+            (Items, Spent) = (new(), null);
+            foreach (var (id, n) in items)
+            {
+                if (n <= 0) continue;
+                Items[id] = n;
+                if (items.SpentOf(id) is > 0 and double spent) (Spent ??= new())[id] = spent;
+            }
+        }
     }
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
@@ -96,7 +136,7 @@ public sealed class ZoneLedger
     static (int Items, int Blocks) Count(string payload)
     {
         Payload p = JsonSerializer.Deserialize<Payload>(payload, Json);
-        return (p.Items.Values.Sum(), p.Blocks);
+        return (p.Items.Values.Sum() + (p.Place?.Blueprint is { } blueprint ? HeldBy(blueprint).Total : 0), p.Blocks);
     }
 
     static Payload Read(SaveRecord r) => JsonSerializer.Deserialize<Payload>(r.Payload, Json);
@@ -115,16 +155,11 @@ public sealed class ZoneLedger
     static SaveRecord Make(Holder h)
     {
         var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place };
-        foreach (var (id, n) in h.Items)
-        {
-            if (n <= 0) continue;
-            p.Items[id] = n;
-            if (h.Items.SpentOf(id) is > 0 and double spent) (p.Spent ??= new())[id] = spent;
-        }
+        p.List(h.Place?.Blueprint != null && h.Rest != null ? h.Rest : h.Items); // (nothing twice: its blueprint says what its blocks hold)
         return new SaveRecord
         {
-            Id = h.Id, Type = h.Type, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
-            Items = p.Items.Values.Sum(), Blocks = h.Blocks, Payload = JsonSerializer.Serialize(p, Json),
+            Id = h.Id, Type = h.Type, Version = h.Type == "structure" ? StructureVersion : 1, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
+            Items = h.Items.Total, Blocks = h.Blocks, Payload = JsonSerializer.Serialize(p, Json),
         };
     }
 
@@ -161,12 +196,20 @@ public sealed class ZoneLedger
     /// <summary>
     /// A holder is gone for good (ARCHITECTURE.md 4c): a structure's last block gone, a container emptied and taken away, a body
     /// gone (what was left on it in a bag of its own), a device taken down. Its record goes with what it still held, declared.
-    /// The only way a record leaves the ledger.
+    /// The only way a record leaves the ledger. One its world's plan makes (<paramref name="planned"/>, a wreck) leaves an empty record
+    /// that says so, whether it had one yet or not (it was made since the last were brought up to date): the plan would make it again otherwise.
     /// </summary>
-    public void Gone(string id)
+    public void Gone(string id, Holder? planned = null)
     {
-        if (!Table.TryGet(id, out SaveRecord r)) return;
-        Table.Declare(-r.Items, -r.Blocks);
+        bool known = Table.TryGet(id, out SaveRecord r);
+        if (known) Table.Declare(-r.Items, -r.Blocks);
+        if (planned is { } h)
+        {
+            r = known ? r : Make(h); // (one never recorded was never counted: nothing to declare)
+            Table.Put(r with { Items = 0, Blocks = 0, ShipId = null, Payload = JsonSerializer.Serialize(new Payload { Name = h.Name, Zone = h.Zone, Destroyed = true }, Json) });
+            return;
+        }
+        if (!known) return;
         Table.Put(r with { Items = 0, Blocks = 0, Payload = JsonSerializer.Serialize(new Payload { Name = "gone" }, Json) });
         Table.Remove(id);
     }
@@ -355,7 +398,17 @@ public sealed class ZoneLedger
     /// <summary>Every zone the ledger has a record in.</summary>
     public IEnumerable<WorldKey> Zones() => Table.All.Select(ZoneOf).Distinct();
 
-    /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and items (to be put back there).</summary>
+    /// <summary>What the ledger knows of one thing: whether it has a record, the zone it is in, its place if that is kept, what it holds, and whether it is gone for good.</summary>
+    public bool Knows(string id, out (WorldKey Zone, Placing Place, Bill Items, bool Destroyed) kept)
+    {
+        kept = default;
+        if (!Table.TryGet(id, out SaveRecord r)) return false;
+        Payload p = Read(r);
+        kept = (p.Zone, p.Place, p.Listed(), p.Destroyed);
+        return true;
+    }
+
+    /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and the items it lists (a structure's, those its blueprint's blocks don't hold), to be put back there.</summary>
     public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(WorldKey zone)
     {
         foreach (SaveRecord r in Table.InZone(zone.Record))
@@ -363,9 +416,7 @@ public sealed class ZoneLedger
             Payload p = Read(r);
             if (p.Place == null) continue;
             if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
-            var bill = new Bill();
-            foreach (var (id, n) in p.Items) bill.Add(id, n, p.Spent?.GetValueOrDefault(id) ?? 0);
-            yield return (r.Id, r.Type, claim, p.Place, bill);
+            yield return (r.Id, r.Type, claim, p.Place, p.Listed());
         }
     }
 

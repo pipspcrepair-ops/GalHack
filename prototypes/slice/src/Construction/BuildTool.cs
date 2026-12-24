@@ -752,24 +752,21 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>Where a blueprint stands on the ground: its lowest point (the gear's feet) on the highest ground under it.</summary>
+    /// <summary>Where a blueprint stands on the ground, as the craft built from it will (<see cref="Standing"/>); aimed at something over the ground, on that at its full height.</summary>
     Transform3D AnchorFrame(Vector3 ground)
     {
-        var (min, max) = Plan.Bounds();
-        float cell = Plan.Grid.CellSize;
-        float feet = StructureBridge.ShapeOf(Plan).FeetBelowOrigin;
-        var spec = new StructureVessel(Plan, Zone.Data.Handling);
-        foreach (ShipHandling.Handling.GearSpec g in spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
         var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
-        float top = float.MinValue;
-        for (int i = 0; i < 9; i++)
-        {
-            var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? 0 : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? 0 : max.Z) * cell;
-            Vector3 p = ground + basis * corner;
-            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
-        }
-        return new Transform3D(basis, new Vector3(ground.X, MathF.Max(top, ground.Y) + feet + 0.02f, ground.Z));
+        if (_standing.Of != Plan || _standing.Version != Plan.Version) _standing = (Plan, Plan.Version, StandingOf(Plan), Feet(Plan));
+        float y = _standing.Stands.Height(Zone.Grounds, basis, ground.X, ground.Z);
+        if (!(ground.Y <= Zone.Grounds.Top(ground.X, ground.Z) + 0.3f)) y = MathF.Max(y, ground.Y + _standing.Feet + 0.02f);
+        return new Transform3D(basis, new Vector3(ground.X, y, ground.Z));
     }
+
+    /// <summary>How the plan shown stands, worked out once for each build of it.</summary>
+    (Structure Of, int Version, Standing Stands, float Feet) _standing;
+
+    /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
+    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
 
     void ShowPlan(Transform3D frame, bool all)
     {
@@ -958,13 +955,12 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>A block goes in: its storage, its ground, its shapes, a sound.</summary>
+    /// <summary>A block goes in: its ground, its shapes and its storage (<see cref="Vessel.ApplyEdits"/>), a sound.</summary>
     void Set(Vessel v, Int3 cell, Block block)
     {
         Structure s = v.Structure;
         Building.Place(s, cell, block, Claim.Sleepers);
         MadeYours(s, cell, block);
-        _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         Changed(v);
@@ -1014,12 +1010,10 @@ public sealed partial class BuildTool
         v.Hits.Worked.Remove(cell);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
-        GiveBack(back, v, at);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
+        Containers.Fit(s, v.Storage); // (what comes back goes in a container that still stands; what this one held is set down where it stood)
+        GiveBack(back, v, at);
         TakeDecos(v, at);
-        // A container gone shrinks storage: what no longer fits is set down, never lost.
-        Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
-        if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);
         Changed(v);
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
@@ -1103,6 +1097,9 @@ public sealed partial class BuildTool
         if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
         var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
+        // One held by its sides as well (a lamp set into a ceiling) turns its light to whoever places it, whichever side of the gap they aim at.
+        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
+        if (look.AttachFaces != mask && TargetVessel != null) wanted = (Dir)((int)OpenSide() ^ 1);
         bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
         if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
@@ -1115,6 +1112,17 @@ public sealed partial class BuildTool
             int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }
         }
+        return best;
+    }
+
+    /// <summary>The open side of the cell aimed into that faces whoever builds the most; with none open, the way back to the block aimed at from it.</summary>
+    Dir OpenSide()
+    {
+        System.Numerics.Vector3 to = TargetVessel.Body.ToLocal(_survivor.WorldEye().ToNumerics()) / TargetVessel.Structure.Grid.CellSize - PlaceCell.ToVector3();
+        Dir best = Dirs.Closest((PlaceCell - TargetCell).ToVector3());
+        float most = float.NegativeInfinity;
+        foreach (Dir d in Dirs.All)
+            if (!TargetVessel.Structure.Has(PlaceCell + d.Vec()) && System.Numerics.Vector3.Dot(to, d.Normal()) is var faces && faces > most) (best, most) = (d, faces);
         return best;
     }
 

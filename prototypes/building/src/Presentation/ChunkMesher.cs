@@ -464,11 +464,18 @@ public static partial class ChunkMesher
                             }
                             anyFace = true;
                         }
+                        else if (s.AnyLined && !_cube[c] && !_pad[c].IsEmpty && _damage[c] < 2 && !Covered(c, d, c + toNeighbour)
+                            && origin + Int3.Zero.With(a, k).With(u, i).With(v, j) is var on && s.LiningAt(on, d) is { Kind: not LiningKind.None } over)
+                        {
+                            // A device's closed side (a lamp set into a ceiling): its own side stays drawn behind the sheets.
+                            if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
+                            Line(s, on, d, u, v, i + j * S, 1 + _pad[c].Type + ((long)_pad[c].Paint[d] << 16) + ((long)_damage[c] << 32), over);
+                        }
                         _mask[i + j * S] = key;
                     }
                 }
-                if (!anyFace) continue;
                 if (lined) Sheets(s, data, origin, d, a, u, v, k, size);
+                if (!anyFace) continue;
 
                 for (int j = 0; j < S; j++)
                     for (int i = 0; i < S;)
@@ -990,6 +997,7 @@ public static partial class ChunkMesher
         int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
             | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
         if (finish?.Unpowered is uint without) return new FaceLook(Rgb(colour), without, flags | (BlockMaterials.TwoStateLamp << LightSettings.AnimShift));
+        if (finish?.Holding is uint held) return new FaceLook(Rgb(colour), held, flags | (BlockMaterials.HoldLamp << LightSettings.AnimShift));
         if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
             return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
         // Each device keeps its own time, so neighbouring devices don't blink in step: by its cell, where one stands (BlockMaterials.KeepsOwnTime).
