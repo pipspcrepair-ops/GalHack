@@ -189,7 +189,7 @@ public partial class OreHardnessTest : FocusScene
             _game.Zone.Remove(v);
             foreach (int x in Play.Drive.Wait(5)) yield return x;
         }
-        Check(n > 0, $"{n} tools held on iron deposits, their figures above");
+        if (n == 0) Fail("no tool reached an iron deposit to time"); // (figures to read, judged by nobody here)
     }
 
     void Judge(string tool, List<(string Kind, float Took)> took, float power, float pulse)
