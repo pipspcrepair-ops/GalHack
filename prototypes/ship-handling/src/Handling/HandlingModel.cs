@@ -30,7 +30,7 @@ public sealed class HandlingStats
 
     public float GyroTorque { get; init; }
 
-    /// <summary>Gyro torque / mass in °/s, before the floor and the top.</summary>
+    /// <summary>Gyro torque / its own mass, with nothing in its hold or parked on it, in °/s, before the floor and the top.</summary>
     public float RawTurnRate { get; init; }
 
     /// <summary>Number two: turn rate in °/s (pitch and yaw; roll is faster by the roll factor).</summary>
@@ -40,8 +40,11 @@ public sealed class HandlingStats
     public bool TurnAtTop { get; init; }
     public float RollFactor { get; init; }
 
-    /// <summary>How long it takes to gather into its full turn rate from rest, and to come out of it, seconds: its weight, felt (owner, 23 Dec).</summary>
+    /// <summary>How long it takes to gather into its full turn rate from rest, seconds: its weight and its load's, felt (owner, 23 Dec).</summary>
     public float GatherTime { get; init; }
+
+    /// <summary>How long it takes from its full turn rate to rest, let go or turned the other way, seconds: its own weight's, whatever it carries.</summary>
+    public float SettleTime { get; init; }
 
     /// <summary>What one more gyro like its strongest would add to its turn rate, °/s (0 without a gyro, or at the top).</summary>
     public float NextGyro { get; init; }
@@ -55,7 +58,7 @@ public sealed class HandlingStats
     /// </summary>
     public float Toward(float left, float gain)
     {
-        float slowing = StopShare * Mathf.DegToRad(TurnRate) / Mathf.Max(GatherTime, 1e-3f), off = Mathf.Abs(left), near = slowing / (gain * gain);
+        float slowing = StopShare * Mathf.DegToRad(TurnRate) / Mathf.Max(SettleTime, 1e-3f), off = Mathf.Abs(left), near = slowing / (gain * gain);
         return Mathf.Sign(left) * (off <= near ? gain * off : Mathf.Sqrt(2f * slowing * (off - 0.5f * near)));
     }
 
@@ -130,7 +133,7 @@ public static class HandlingModel
     /// <param name="lift">The share of its power what holds it up gets: its hover plates, or of its upward thrust the part its weight takes, which is paid first.</param>
     public static HandlingStats Compute(IVesselStructure s, FlightConditions where, Tunables t, float carried = 0f, float power = 1f, float lift = 1f)
     {
-        float mass = Mass(s) + carried;
+        float mass = Mass(s) + carried, own = Mass(s) - s.CargoMass;
 
         // Each thruster pushes along its facing, so it counts towards the direction it faces.
         // Its position is never read: placement adds no torque, and a lopsided build flies true.
@@ -150,8 +153,9 @@ public static class HandlingModel
             torque += power * gyro.Torque;
             if (gyro.Torque > strongest.Torque) strongest = gyro;
         }
-        float rawTurn = mass > 0f ? torque / mass : 0f;
-        // The gyros set the rate, whatever the ship's size, between the floor and the one top; its weight, how long it takes to gather into it.
+        float rawTurn = own > 0f ? torque / own : 0f;
+        // The gyros set the rate for the ship herself, between the floor and the one top. What she carries never slows her turn, nor
+        // keeps her from coming out of it: it shows in how long she takes to gather into it.
         float Turns(float raw) => Mathf.Max(Mathf.Min(raw, t.Turning.Top), t.Turning.Floor * power);
         float turn = Turns(rawTurn);
 
@@ -175,8 +179,9 @@ public static class HandlingModel
             TurnRate = turn,
             TurnAtTop = rawTurn >= t.Turning.Top,
             RollFactor = t.Turning.RollFactor,
-            GatherTime = t.Turning.Gather(mass),
-            NextGyro = strongest.Torque > 0f ? Mathf.Max(0f, Turns((torque + power * strongest.Torque) / (mass + Mathf.Max(strongest.Mass, strongest.Weighs))) - turn) : 0f,
+            GatherTime = t.Turning.Gather(own, mass),
+            SettleTime = t.Turning.Settle(own),
+            NextGyro = strongest.Torque > 0f ? Mathf.Max(0f, Turns((torque + power * strongest.Torque) / (own + Mathf.Max(strongest.Mass, strongest.Weighs))) - turn) : 0f,
             TopSpeedAir = speeds.TopSpeedAir,
             TopSpeedSpace = speeds.TopSpeedSpace,
             TopSpeed = where.InAtmosphere ? speeds.TopSpeedAir : speeds.TopSpeedSpace,
