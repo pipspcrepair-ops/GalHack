@@ -120,12 +120,17 @@ public partial class WeaponTest : Node
 
     Species _kind;
 
-    /// <summary>A sturdy test animal standing still at a point (wildlife frozen): plenty of health so every weapon's hits can be counted.</summary>
+    /// <summary>
+    /// A sturdy test animal standing still at a point (wildlife frozen), side-on to the sleeper: plenty of health so every weapon's hits can
+    /// be counted. (End-on, a small one is missed by a whole shell of eight pellets one time in five at 9 m.)
+    /// </summary>
     Creature Animal(Vector3 at, float health = 4000f)
     {
         _kind ??= MakeKind();
         Creature c = Wild.Sim.Spawn(_kind, Wild.PatchLocal(Zone.Grounds.NaturalAt(at.X, at.Z)));
         c.Health = health;
+        c.Yaw = MathF.Atan2(at.Z - Feet.Z, Feet.X - at.X);
+        c.Rig?.Reset(Wild.Sim, c);
         return c;
     }
 
@@ -506,7 +511,7 @@ public partial class WeaponTest : Node
         WeaponDef d = Arm("pump-scattergun");
         Gun gun = GunOf(d);
         Vector3 dir = Bearing(10f);
-        Creature c = Animal(Feet + dir * 7f);
+        Creature c = Animal(Feet + dir * 4f);
         foreach (int x in _drive.Wait(4)) yield return x;
         foreach (int x in _drive.LookAt(Centre(c), 8)) yield return x;
         int live = Arms.Pool.Live;
@@ -519,7 +524,7 @@ public partial class WeaponTest : Node
         // In flight, plus any that struck in their first tick (a close creature is reached at once).
         int pellets = Arms.Pool.Live - live + (Arms.Hits - struck);
         foreach (int x in _drive.Wait(20)) yield return x;
-        Check(pellets == 8 && HitsOn(c) - hits >= 2, $"BUCKSHOT: one shell, {pellets} pellets in flight, {HitsOn(c) - hits} on the creature at 7 m");
+        Check(pellets == 8 && HitsOn(c) - hits >= 2, $"BUCKSHOT: one shell, {pellets} pellets in flight, {HitsOn(c) - hits} on the creature at 4 m");
         int fired = Arms.Fired;
         foreach (int x in Shoot(d, Centre(c))) yield return x;
         Check(Arms.Fired == fired && gun.PumpLeft > 0f || Arms.Fired == fired + 1, "a pump between shots: the trigger waits for the action");
@@ -623,12 +628,13 @@ public partial class WeaponTest : Node
         WeaponDef d = Arm("stage-rifle");
         Gun gun = GunOf(d);
         Vector3 dir = Bearing(18f);
-        Creature first = Animal(Feet + dir * 9f);
+        Creature first = Animal(Feet + dir * 14f);
         foreach (int x in _drive.Wait(6)) yield return x;
-        // The second stands on the line from the eye through the first, where that line meets its body's height.
+        // The second stands on the line from the eye through the first, where that line meets its body's height: both far out, as a line down
+        // from the eye into a low body at 9 m is under its fellow's at 12.
         Vector3 c1 = Centre(first), line = (c1 - Eye).Normalized();
-        float lift = c1.Y - Zone.Grounds.Natural(c1.X, c1.Z), bestOff = float.MaxValue, bestAt = 14f;
-        for (float r = 12f; r <= 20f; r += 0.5f)
+        float lift = c1.Y - Zone.Grounds.Natural(c1.X, c1.Z), bestOff = float.MaxValue, bestAt = 17f;
+        for (float r = 17f; r <= 21f; r += 0.5f)
         {
             Vector3 p = Eye + line * (r / MathF.Max(0.2f, new Vector2(line.X, line.Z).Length()));
             float off = MathF.Abs(p.Y - (Zone.Grounds.Natural(p.X, p.Z) + lift));
@@ -681,7 +687,7 @@ public partial class WeaponTest : Node
         int jumps = Arms.ArcJumps;
         foreach (int x in Shoot(d, Centre(a))) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
-        Check(DealtTo(a) > 0f && Arms.ArcJumps - jumps >= 2 && DealtTo(b) > 0f && DealtTo(c) > 0f, $"the bolt hits one ({DealtTo(a):F0}) and forks on: {Arms.ArcJumps - jumps} jumps, {DealtTo(b):F0} and {DealtTo(c):F0} to the two near it ({Tally()}; a to b: {Arms.Probe(Centre(a), Centre(b))})");
+        Check(DealtTo(a) > 0f && Arms.ArcJumps - jumps >= 2 && DealtTo(b) > 0f && DealtTo(c) > 0f, $"the bolt hits one ({DealtTo(a):F0}) and forks on: {Arms.ArcJumps - jumps} jumps, {DealtTo(b):F0} and {DealtTo(c):F0} to the two near it ({Tally()}; a to b: {Arms.Probe(Centre(a), Centre(b))}, b to c: {Arms.Probe(Centre(b), Centre(c))})");
         Check(DealtTo(far) == 0f && Arms.Fx.Arcs > 0, $"the one 16 m off is out of reach; the lightning shows ({Arms.Fx.Arcs} arcs drawn)");
         foreach (Creature x in new[] { a, b, c, far }) Gone(x);
     }
@@ -939,7 +945,7 @@ public partial class WeaponTest : Node
             Vessel ship = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Ready(gun)) yield return x;
-            float near = d.Cone != null ? 4f : d.Swarm != null ? 7f : 9f;
+            float near = d.Cone != null || d.Pellets != null ? 4f : d.Swarm != null ? 7f : 9f;
             Creature c = Animal(Feet + cd * near);
             foreach (int x in _drive.Wait(4)) yield return x;
 
