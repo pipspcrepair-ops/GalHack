@@ -30,7 +30,6 @@ public sealed class PlaceRules
 
     public sealed class SalvageRules
     {
-        public float ToolDamage { get; set; } = 60f;
         public double ReturnRate { get; set; } = 0.5;
         public Dictionary<string, Dictionary<string, double>> Materials { get; set; } = new();
     }
@@ -158,8 +157,7 @@ public partial class PoiPlaces : ILookTargets
     }
 
     /// <summary>
-    /// One dig pulse of the Sleeper tool on a place: a hidden room's wall breaks (60 points, one
-    /// pulse), a piece of the room's dressing or a block comes away once its hit points are worked
+    /// One dig pulse of the Sleeper tool on a place: a hidden room's wall breaks at once, a piece of the room's dressing or a block comes away once its hit points are worked
     /// through, giving its materials (the piece's salvage class or bill, the block's material). In
     /// a town that is anyone's but yours, the people take it badly.
     /// </summary>
@@ -172,7 +170,10 @@ public partial class PoiPlaces : ILookTargets
             return (null, "TOWN · PROVOKED");
         }
         if (h.Place.SecretAt(h.Cell) is SecretRoom secret)
-            return (null, Hurt(h.Place, secret, damage) ? "PANEL BROKEN · HIDDEN ROOM" : "PANEL CRACKED");
+        {
+            Hurt(h.Place, secret, float.PositiveInfinity); // (made to be found and opened)
+            return (null, "PANEL BROKEN · HIDDEN ROOM");
+        }
         if (h.Piece != null) return WorkPiece(h, damage);
         if (h.Door != null) return (null, "");
         Block b = h.Place.Inst.Blocks.Get(h.Cell);

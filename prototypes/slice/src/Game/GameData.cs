@@ -315,9 +315,10 @@ public sealed class SliceRules
         public float PersonDamage { get; set; } = 4f;
         public float StunSeconds { get; set; } = 1.1f;
         public float RestunSeconds { get; set; } = 1.5f;
+        /// <summary>Hit points a second off any block not on a core of ours, times the tool's shot: every tool's one pace.</summary>
         public float BlockPerSecond { get; set; } = 5f;
+        /// <summary>The share of its bill a place's door or piece of dressing gives as it is worn.</summary>
         public float ExtractShare { get; set; } = 0.3f;
-        public float ApartPerSecond { get; set; } = 80f;
         /// <summary>The tool's shake in the hand with each bolt (the view stays still): how long, how far (m), how fast (Hz), and a gathering pulse's as a share of a blast's.</summary>
         public float ShakeSeconds { get; set; } = 0.12f;
         public float ShakeAmplitude { get; set; } = 0.004f;
@@ -462,9 +463,13 @@ public sealed class SliceRules
         public float Radius { get; set; } = 1.42f;
         /// <summary>How far past its working face it works, m.</summary>
         public float Reach { get; set; } = 2f;
-        /// <summary>Hit points a second into the living and blocks, and into plants.</summary>
+        /// <summary>Hit points a second into the living and plants.</summary>
         public float Harm { get; set; }
         public float Wear { get; set; }
+        /// <summary>Into a block or a shield, whoever's, times <see cref="LightningRules.BlockPerSecond"/>.</summary>
+        public float Shot { get; set; }
+        /// <summary>How hard a pulse of a drill's bit bites, against a block's armour and resistance as a shot of so many points; 0 is a beam's, which passes armour.</summary>
+        public float Bite { get; set; }
         /// <summary>
         /// How well it consumes what it kills, a harvester's 1 (owner, 12 Dec: a mining laser does too, "but not as effective"): its
         /// harm into the living and wear into plants, and what it takes of them, all scale by it. 0 consumes nothing (a drill: it
