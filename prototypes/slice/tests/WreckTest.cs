@@ -20,9 +20,10 @@ namespace Slice.Tests;
 
 /// <summary>
 /// What a wreck comes apart into (T4.3; owner, 4 Dec: a block attached to our core comes off whole, one attached to none comes
-/// back as its construction components), with the tool in hand and the trigger held, on the ground and then in the start world's
+/// back as its construction components; owner, 16 Dec: a broken device gives what its health leaves, on our core too), with the tool in hand and the trigger held, on the ground and then in the start world's
 /// orbit: an undamaged warp drive off a hull with no core gives its bill and never a drive, and off the same hull claimed with a
-/// core it comes off whole at the first blast. On the ground, also: an iron plated block takes about 2 s, the same half worn, the
+/// core it comes off whole at the first blast. On the ground, also: an iron plated block takes about half a minute (owner, 23 Dec:
+/// "we can slowly consume them"), half worn half as long for half its components, the
 /// work kept on it when the trigger is let go; a force field and a deco piece give their components, and a container's contents
 /// are kept. Printed: how long every device takes, and each hand tool's ore a minute off a wreck's plating beside its own mining of
 /// iron ore. The hulls are set down by the test (printed), the tools given, the sleeper's health kept full, calm weather, creatures
@@ -56,6 +57,7 @@ public partial class WreckTest : FocusScene
         foreach (int x in ToolInHand(Play, byDrag: false)) yield return x;
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, span: 12f))) yield return x;
         foreach (int x in DriveOff("on the ground")) yield return x;
+        foreach (int x in Broken()) yield return x;
         foreach (int x in Plate()) yield return x;
         foreach (int x in Others()) yield return x;
         Seconds();
@@ -169,6 +171,14 @@ public partial class WreckTest : FocusScene
         done(new Work((ticks - Math.Max(first, 0)) / 60.0, blasts, Have().Minus(had), said));
     }
 
+    /// <summary>STAGING: what is worked off a wreck's block so far, so that three blasts more bring it away (its pace is <see cref="Plate"/>'s to show).</summary>
+    void Nearly(Vessel v, S.Int3 cell)
+    {
+        var tool = _game.Zone.Data.Rules.Tool;
+        v.Structure.TryGetBlock(cell, out S.Int3 anchor, out S.Block b);
+        v.Hits.Worked[anchor] = b.Hp - 2.5f * tool.Lightning.BlockPerSecond * tool.ShotInterval;
+    }
+
     void Clear(Vessel v)
     {
         if (_game.Zone.Vessels.Contains(v)) _game.Zone.Remove(v);
@@ -193,6 +203,7 @@ public partial class WreckTest : FocusScene
             foreach (int x in Hands.Wait(10)) yield return x;
             Work w = null;
             Func<Vector3> at = Middle(v, cell);
+            if (!ours) Nearly(v, cell);
             foreach (int x in Apart(v, at, () => !s.Has(cell), r => w = r)) yield return x;
             bool gone = !s.Has(cell);
             GD.Print($"  {(ours ? "claimed" : "no core")}: {w.Seconds:F1} s, {w.Blasts} blasts, gave {Say(w.Got)}; the aim said '{w.Said}'");
@@ -207,7 +218,43 @@ public partial class WreckTest : FocusScene
         }
     }
 
-    /// <summary>An iron plated block: about 2 s with the Sleeper tool, the same half worn, and the work stays on it when the trigger is let go.</summary>
+    /// <summary>
+    /// A broken device on a wreck claimed with a core of ours: picked up, it comes back as the components left in it by its health, and only
+    /// mended does it come back as itself (owner, 6 and 16 Dec).
+    /// </summary>
+    IEnumerable<int> Broken()
+    {
+        GD.Print("-- a broken warp drive off a claimed wreck --");
+        string item = Items.BlockItem(Drive).Id;
+        Bill bill = Items.Blocks.For(Drive);
+        foreach (bool mended in new[] { false, true })
+        {
+            S.Structure s = Hull($"a claimed wreck with a {(mended ? "mended" : "broken")} warp drive", 5, 1);
+            S.Int3 cell = Stand(s, Drive);
+            s.Break(cell);
+            Vessel v = SetDown(s);
+            foreach (int x in Hands.Wait(20)) yield return x;
+            if (v.ClaimWith(new S.Int3(-1, 0, 0)) is string refused) { Fail($"set-up: the wreck wasn't claimed ({refused})"); yield break; }
+            if (mended) { S.Building.Repair(s, cell, 1f); v.ApplyEdits(); } // STAGING: the mending itself, free
+            foreach (int x in Hands.Wait(10)) yield return x;
+            S.Block b = s.Get(cell);
+            float health = b.Hp / s.StatsOf(b).MaxHp;
+            if (b.Broken == mended || health > 0.26f != mended) { Fail($"set-up: the drive is {(b.Broken ? "broken" : "sound")} at {health:P0}"); yield break; }
+            // By its health: of each common part that share, never under one; of its rare parts one.
+            var common = bill.Where(kv => Items.Item(kv.Key).Rarity < Rarity.Rare).ToDictionary(kv => kv.Key, kv => Math.Max(1, (int)(kv.Value * health + 1e-4)));
+            Work w = null;
+            foreach (int x in Apart(v, Middle(v, cell), () => !s.Has(cell), r => w = r)) yield return x;
+            int rare = w.Got.Where(kv => kv.Key != item && !common.ContainsKey(kv.Key)).Sum(kv => kv.Value);
+            string said = $"{Say(w.Got)} of {Say(bill)} at {health:P0} of its health, in {w.Blasts} blasts";
+            if (mended) Check(!s.Has(cell) && w.Blasts == 1 && w.Got.Equals(Bill.Of((item, 1))), $"mended, a drive that was broken comes off a wreck of ours as itself: {said}");
+            else Check(!s.Has(cell) && w.Blasts == 1 && w.Got[item] == 0 && common.All(kv => w.Got[kv.Key] == kv.Value) && rare <= 1,
+                $"a broken drive off a wreck of ours comes back as the components left in it by its health, never itself: {said}");
+            Clear(v);
+            foreach (int x in Hands.Wait(5)) yield return x;
+        }
+    }
+
+    /// <summary>An iron plated block: about half a minute with the Sleeper tool, half worn half as long for half its components, and the work stays on it when the trigger is let go.</summary>
     IEnumerable<int> Plate()
     {
         GD.Print("-- an iron plated block off a wreck --");
@@ -217,22 +264,23 @@ public partial class WreckTest : FocusScene
         Bill bill = Items.Blocks.For(Plated);
         Work whole = null, worn = null;
         S.Int3 a = new(0, 0, 0), b = new(1, 0, 0);
-        foreach (int x in Apart(v, () => TestRows.FaceOf(_game, v, a), () => !s.Has(a), r => whole = r, 10f)) yield return x;
-        Check(!s.Has(a) && whole.Seconds is > 1.4 and < 2.6 && whole.Got.Equals(bill),
-            $"an iron plated block on no core comes apart in about 2 s of the Sleeper tool ({whole.Seconds:F2} s, {whole.Blasts} blasts) into {Say(whole.Got)}");
+        foreach (int x in Apart(v, () => TestRows.FaceOf(_game, v, a), () => !s.Has(a), r => whole = r, 60f)) yield return x;
+        Check(!s.Has(a) && whole.Seconds is > 28 and < 36 && whole.Got.Equals(bill),
+            $"an iron plated block on no core comes apart in about 32 s of the Sleeper tool ({whole.Seconds:F2} s, {whole.Blasts} blasts) into {Say(whole.Got)}");
         // Half its hit points gone, and let go of for two seconds half way.
         v.Hits.Heal(b, s.StatsOf(s.Get(b)).MaxHp * 0.5f);
         GD.Print("  (set-up: the next block set to half its hit points)");
+        var half = new Bill(bill.Select(kv => KeyValuePair.Create(kv.Key, kv.Value / 2))); // (what is left in it, armour rounded down: owner, 6 Dec, "Go with A")
         Work part = null;
         int from = _game.Tool.Shots;
         foreach (int x in Apart(v, () => TestRows.FaceOf(_game, v, b), () => !s.Has(b) || _game.Tool.Shots - from >= 3, r => part = r, 10f)) yield return x;
         var shown = _game.Tool.BlockHealth;
         foreach (int x in Hands.Wait(95)) yield return x;
-        foreach (int x in Apart(v, () => TestRows.FaceOf(_game, v, b), () => !s.Has(b), r => worn = r, 10f)) yield return x;
+        foreach (int x in Apart(v, () => TestRows.FaceOf(_game, v, b), () => !s.Has(b), r => worn = r, 60f)) yield return x;
         Bill both = part.Got.Clone();
         both.Add(worn.Got);
-        Check(!s.Has(b) && whole.Blasts > 1 && part.Blasts + worn.Blasts == whole.Blasts && both.Equals(bill) && shown is { } h && h.Hp < h.Max && h.Hp > 0f,
-            $"half worn it takes as many blasts for the same components, and what was done stays on it when the trigger is let go ({part.Blasts} and {worn.Blasts} against {whole.Blasts}; {Say(both)}; the visor at {shown?.Hp:F0} of {shown?.Max:F0} between)");
+        Check(!s.Has(b) && whole.Blasts > 1 && Math.Abs((part.Blasts + worn.Blasts) * 2 - whole.Blasts) <= 2 && both.Equals(half) && shown is { } h && h.Hp < h.Max && h.Hp > 0f,
+            $"half worn it takes half the blasts for half its components, and what was done stays on it when the trigger is let go ({part.Blasts} and {worn.Blasts} against {whole.Blasts}; {Say(both)} of {Say(bill)}; the visor at {shown?.Hp:F0} of {shown?.Max:F0} between)");
         Clear(v);
         foreach (int x in Hands.Wait(5)) yield return x;
     }
@@ -253,6 +301,7 @@ public partial class WreckTest : FocusScene
         S.Int3 corner = Enumerable.Range(0, 4).Select(f.Corner).First(c => c.Y == 2 && c.X == 3);
         Work w = null;
         Vector3 hub = v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, corner) + new N.Vector3(0.45f, 0.45f, 0f) * s.Grid.CellSize);
+        Nearly(v, corner);
         foreach (int x in Apart(v, () => hub, () => s.Fields.Count == 0, r => w = r)) yield return x;
         Bill parts = Items.Item(Field).Recipe.InputsFor(1);
         Check(s.Fields.Count == 0 && w.Got.Equals(parts),
@@ -269,6 +318,7 @@ public partial class WreckTest : FocusScene
         Bill want = Items.Blocks.For("container-t1");
         want.Add("iron-ore", 40);
         Func<Vector3> at = Middle(v, box);
+        Nearly(v, box);
         foreach (int x in Apart(v, at, () => !s.Has(box), r => w = r)) yield return x;
         Check(!s.Has(box) && w.Got.Equals(want), $"a container on a wreck comes apart into its components and what it held is kept: {Say(w.Got)} of {Say(want)}");
 
@@ -279,6 +329,7 @@ public partial class WreckTest : FocusScene
         var plan = _game.Builder.PlanDeco(v, Decor.Shared.Catalogue.Piece("junction-box"), _game.Builder.TargetCell, _game.Builder.PlaceCell, 0);
         DecoPlaced placed = plan.Why == null ? v.AddDeco("junction-box", _game.Builder.PlaceCell, 0, plan.Cells, plan.Local) : null;
         if (placed == null) Fail($"set-up: no deco piece fitted on the wreck ({plan.Why})");
+        if (placed != null) placed.Worn = (Decor.Shared.Catalogue.Piece("junction-box").Hp is > 0 and var hp ? hp : 120f) - 3f; // (STAGING: as Nearly)
         Bill deco = Items.Blocks.For(DecoCatalogue.UniversalBlock);
         foreach (int x in Apart(v, () => face, () => placed == null || !v.Decos.Contains(placed), r => w = r)) yield return x;
         Check(placed != null && !v.Decos.Contains(placed) && s.Has(under) && w.Got.Equals(deco),
@@ -293,9 +344,9 @@ public partial class WreckTest : FocusScene
     void Seconds()
     {
         var tool = _game.Zone.Data.Rules.Tool;
-        float blast = tool.Lightning.ApartPerSecond * tool.ShotInterval * tool.TierOf("sleeper-tool").Rate;
+        float blast = tool.Lightning.BlockPerSecond * tool.ShotInterval * tool.TierOf("sleeper-tool").Shot;
         var all = _game.Zone.Data.Catalogue.Types.Where(t => t is { IsArmor: false, IsCore: false }).Select(t => (t.Id, Time: MathF.Ceiling(t.Hp / blast) * tool.ShotInterval)).OrderByDescending(t => t.Time).ToList();
-        GD.Print($"  (seconds a device with the Sleeper tool, {all.Count} in all, {all.Count(t => t.Time > 20f)} over 20: {string.Join(", ", all.Select(t => $"{t.Id} {t.Time:F1}"))})");
+        GD.Print($"  (seconds a device with the Sleeper tool, {all.Count} in all, {all.Count(t => t.Time > 120f)} over 120: {string.Join(", ", all.Select(t => $"{t.Id} {t.Time:F1}"))})");
     }
 
     /// <summary>A hand tool in hand, given and put straight on the toolbar.</summary>
@@ -317,7 +368,7 @@ public partial class WreckTest : FocusScene
 
     /// <summary>
     /// Each hand tool: ore a minute off a wreck's plating (what it gave turned back into raw ore through the recipes, over the time
-    /// from the first blast to the last, the trigger held across ten blocks), beside the iron ore a minute it digs out of a deposit
+    /// from the first blast to the last, the trigger held across two blocks), beside the iron ore a minute it digs out of a deposit
     /// (the trigger held from the ground's surface: over all of it, and from its first ore on).
     /// </summary>
     IEnumerable<int> Rates()
@@ -329,13 +380,13 @@ public partial class WreckTest : FocusScene
         {
             foreach (int x in StandAt(_game, site)) yield return x;
             foreach (int x in InHand(tool)) yield return x;
-            S.Structure s = Hull("a wreck's wall", 5, 2);
+            S.Structure s = Hull("a wreck's wall", 2, 1);
             Vessel v = SetDown(s);
             foreach (int x in Hands.Wait(20)) yield return x;
             S.Int3? Next() => s.Count == 0 ? null : s.Blocks().Select(b => b.pos).OrderBy(p => -p.Y).ThenBy(p => p.X).First();
             Vector3 last = v.ToWorld(N.Vector3.Zero);
             Work w = null;
-            foreach (int x in Apart(v, () => Next() is S.Int3 p ? last = TestRows.FaceOf(_game, v, p) : last, () => s.Count == 0, r => w = r, 60f)) yield return x;
+            foreach (int x in Apart(v, () => Next() is S.Int3 p ? last = TestRows.FaceOf(_game, v, p) : last, () => s.Count == 0, r => w = r, 120f)) yield return x;
             double ore = Items.Graph.RawCost(w.Got).Values.Sum(), strip = ore / Math.Max(w.Seconds, 1 / 60.0) * 60;
             if (s.Count > 0) Fail($"set-up: {tool} left {s.Count} of the wall's blocks");
             Clear(v);
@@ -343,7 +394,7 @@ public partial class WreckTest : FocusScene
             double mine = 0, all = 0;
             foreach (int x in Mine(tool, (a, b) => (mine, all) = (a, b))) yield return x;
             rates.Add((tool, strip, mine));
-            GD.Print($"  {Items.Item(tool).Name}: stripping {strip:F0} ore a minute ({ore:F0} raw off 10 blocks in {w.Seconds:F1} s), mining {mine:F0} ({all:F0} with the ground over it); {strip / Math.Max(mine, 1):F2} times its mining");
+            GD.Print($"  {Items.Item(tool).Name}: stripping {strip:F0} ore a minute ({ore:F0} raw off 2 blocks in {w.Seconds:F1} s), mining {mine:F0} ({all:F0} with the ground over it); {strip / Math.Max(mine, 1):F2} times its mining");
         }
         if (rates.Count != 3 || rates.Any(r => r.Mine <= 0)) Fail($"set-up: {rates.Count} tools timed, {rates.Count(r => r.Mine <= 0)} with no ore mined");
     }

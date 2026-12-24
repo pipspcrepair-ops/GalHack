@@ -494,7 +494,7 @@ public sealed partial class Vessel
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(Collides(hull));
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -618,33 +618,16 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// A landed vessel rests on its lowest point (its legs' feet, or its lowest block) on the
-    /// highest ground under it: so one being built stands on the ground as it grows, instead of
-    /// hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
+    /// A landed vessel stands on the ground under it as it is now (<see cref="Standing"/>: on its legs, or its hull), so one being built stands
+    /// on the ground as it grows, instead of hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
     /// </summary>
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float feet = StructureBridge.ShapeOf(Structure).FeetBelowOrigin;
-        if (Spec != null)
-            foreach (ShipHandling.Handling.GearSpec g in Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-        var (min, max) = Structure.Bounds();
-        float cell = Structure.Grid.CellSize, top = float.NegativeInfinity;
-        Basis basis = new(Body.Rotation.ToGodot());
-        for (int i = 0; i < 9; i++)
-        {
-            var corner = new Vector3(i % 3 == 0 ? min.X : i % 3 == 1 ? (min.X + max.X) * 0.5f : max.X, 0, i / 3 == 0 ? min.Z : i / 3 == 1 ? (min.Z + max.Z) * 0.5f : max.Z) * cell;
-            Vector3 p = Body.Position.ToGodot() + basis * corner;
-            top = MathF.Max(top, Zone.Grounds.Top(p.X, p.Z));
-        }
-        // And under every one of its lowest blocks, which stand on the ground: none of them is left in a bump between those.
-        foreach (var (cellAt, _) in Structure.Cells())
-            if (cellAt.Y == min.Y && Body.ToParent(StructureBridge.CellCenter(Structure, cellAt)) is var under)
-                top = MathF.Max(top, Zone.Grounds.Top(under.X, under.Z));
-        if (float.IsNegativeInfinity(top)) return;
-        float y = top + feet + 0.02f;
-        if (c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), MathX.Heading(Body.Rotation));
+        float heading = MathX.Heading(Body.Rotation); // (it is set down level, whichever way it leaned)
+        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), Body.Position.X, Body.Position.Z);
+        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
+        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), heading);
         Binding.Teleport();
     }
 

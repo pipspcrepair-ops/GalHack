@@ -137,6 +137,8 @@ public sealed class PartFinish
     public bool Dark;
     /// <summary>A status light that stays lit without power, in this colour instead of its own (a door's lamp: its force field is gone).</summary>
     public uint? Unpowered;
+    /// <summary>A turret's status light in this colour instead of its own while it holds its fire for a block of our own (owner, 24 Dec).</summary>
+    public uint? Holding;
     /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
     public Gauge Gauge;
     public float Speed = 0.5f;
@@ -364,7 +366,7 @@ public sealed class BlockType
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null));
+    internal void Redrawn() => (Drawn, _sided, Crimped) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null));
 
     /// <summary>Its own sides that, hidden by a neighbour, change how it is drawn, a bit each: something is mounted on one, or a face of it lies there.</summary>
     internal int Sided
@@ -434,6 +436,8 @@ public sealed class BlockType
     public bool IsCryopod => Function == "cryopod";
     /// <summary>A healing booth: used from its front, it gives a sleeper all their health back at once, off its structure's bank; never a wake point (owner, 15 Dec).</summary>
     public bool IsHealingBooth => Function == "healing-booth";
+    /// <summary>A shower: E on it washes a sleeper's radiation off (T7.40).</summary>
+    public bool IsShower => Function == "shower";
 
     /// <summary>A replicator built in (E feeds you: DESIGN 8, "Food and replicators").</summary>
     public bool IsReplicator => Function == "replicator";

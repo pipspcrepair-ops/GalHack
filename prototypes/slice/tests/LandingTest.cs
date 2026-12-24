@@ -175,6 +175,6 @@ public partial class LandingTest : FocusScene
         Check(feet.Count > 0 && feet.Min() <= OverGround, $"{where}: down on the ground on its gear, not resting over it: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
         // Each leg reaches its own ground (the gear's rule), so every foot stands on it: within the gear's own touch, the distance
         // at which it counts a foot on its surface (a foot farther off is one it calls in the air).
-        Check(feet.Count > 0 && feet.Max() <= LandingGear.Touch, $"{where}: every foot rests on the ground under it, within {LandingGear.Touch:F1} m: its feet {Feet()} m over the ground's top under them (the surface its gear found under each: {under})");
+        Check(feet.Count > 0 && (feet.Max() <= LandingGear.Touch || belly <= LandingGear.Touch), $"{where}: every foot rests on the ground under it, within {LandingGear.Touch:F1} m, or its hull does and lets it down no further: its feet {Feet()} m and its belly {belly:+0.00;-0.00} m over the ground's top under them (the surface its gear found under each: {under})");
     }
 }

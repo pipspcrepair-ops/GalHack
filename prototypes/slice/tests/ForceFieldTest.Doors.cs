@@ -17,15 +17,61 @@ namespace Slice.Tests;
 public static class DoorWall
 {
     /// <summary>The doors, by anchor, in the order they stand.</summary>
-    public static (Vessel Base, List<Int3> Doors) Build(Game.Game game, Vector3 ground, float yaw = 0f)
+    /// <summary>
+    /// A small airlock on an open deck, as the frigate's way out onto its roof (T7.34a): a corridor (z -6..-4) with a 3 m door out of it (z -3),
+    /// 2 m of room, and a 3 m door to the open deck before it (z 0), all under one roof, a lamp in the corridor and one in the lock.
+    /// </summary>
+    public static (Vessel Base, List<Int3> Doors) Lock(Game.Game game, Vector3 ground, float yaw)
+    {
+        Catalogue cat = game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Door lock", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, cat.Type("hardened-plated"));
+        for (int x = 0; x <= 14; x++) for (int z = -10; z <= 14; z++) s.Set(new Int3(x, 0, z), wall);
+        var doors = new List<Int3> { new(6, 1, -3), new(6, 1, 0) };
+        foreach (Int3 d in doors) s.Set(d, Building.Make(s, cat.Type("door-plain-3x3x1")));
+        for (int z = -7; z <= 0; z++)
+            for (int x = 3; x <= 11; x++)
+                for (int y = 1; y <= 4; y++)
+                {
+                    bool corridor = z is >= -6 and <= -4, room = z is -2 or -1 && x is >= 6 and <= 8;
+                    if ((y == 4 || !(corridor || room)) && !s.Has(new Int3(x, y, z))) s.Set(new Int3(x, y, z), wall);
+                }
+        Orientations.TryParse("+z-y", out int down);
+        foreach (Int3 at in new[] { new Int3(4, 3, -5), new Int3(10, 3, -5), new Int3(7, 3, -2) }) s.Set(at, Building.Make(s, cat.Type("light"), null, down));
+        s.SetCore(new Int3(2, 1, -9), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.Set(new Int3(5, 1, -9), Building.Make(s, cat.Type("command-chair")));
+        s.Set(new Int3(8, 1, -9), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(11, 1, -9), Building.Make(s, cat.Type("capacitor-t1")));
+        s.Set(new Int3(14, 1, -9), Building.Make(s, cat.Type("container-t1")));
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(game.Zone, s, ground.ToNumerics(), yaw);
+        foreach (var (p, _) in s.Blocks()) if (p.Y == 0) v.ClearGround(p);
+        v.Storage.Add("biofuel", 40);
+        return (v, doors);
+    }
+
+    public static (Vessel Base, List<Int3> Doors) Build(Game.Game game, Vector3 ground, float yaw = 0f, int[] sizes = null, string plate = "iron-plated")
     {
         Catalogue cat = game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Door wall", Mode = CoreMode.Base };
-        Block wall = Building.Make(s, cat.Type("iron-plated"));
+        Block wall = Building.Make(s, cat.Type(plate));
         var types = cat.Types.Where(t => t is { IsDoor: true }).OrderBy(t => t.Size.X).ToList();
         int wide = types.Sum(t => t.Size.X + 1) + 1, row = types.Max(t => t.Size.Y) + 1, rows = types.Max(t => t.StyleCount);
         var doors = new List<Int3>();
-        for (int r = 0; r < rows; r++)
+        if (sizes != null) // each of these sizes, its styles side by side, all on the ground
+        {
+            int x = 1;
+            foreach (BlockType t in types.Where(t => sizes.Contains(t.Size.X)))
+                for (int k = 0; k < t.StyleCount; k++, x += t.Size.X + 1)
+                {
+                    Block b = Building.Make(s, t);
+                    b.Shape = (byte)k;
+                    s.Set(new Int3(x, 1, 0), b);
+                    doors.Add(new Int3(x, 1, 0));
+                }
+            (wide, rows, row) = (Math.Max(x, 18), 1, types.Where(t => sizes.Contains(t.Size.X)).Max(t => t.Size.Y) + 1);
+        }
+        else for (int r = 0; r < rows; r++)
         {
             int x = 1;
             foreach (BlockType t in types)
@@ -42,13 +88,14 @@ public static class DoorWall
         {
             for (int y = 0; y <= rows * row; y++)
                 if (!s.Has(new Int3(x, y, 0))) s.Set(new Int3(x, y, 0), wall);
-            for (int z = -5; z <= 5; z++) s.Set(new Int3(x, 0, z), wall);
+            for (int z = -5; z <= (sizes != null ? 8 : 5); z++) s.Set(new Int3(x, 0, z), wall);
         }
-        s.SetCore(new Int3(2, 1, -4), Building.Make(s, cat.CoreType), Claim.Sleepers);
-        s.Set(new Int3(5, 1, -4), Building.Make(s, cat.Type("command-chair")));
-        s.Set(new Int3(8, 1, -4), Building.Make(s, cat.Type("generator-t1")));
-        s.Set(new Int3(11, 1, -4), Building.Make(s, cat.Type("capacitor-t1")));
-        s.Set(new Int3(14, 1, -4), Building.Make(s, cat.Type("container-t1")));
+        int kit = sizes != null ? 8 : -4; // (what runs it: behind whoever looks at the drawn sizes, so nothing shows through them)
+        s.SetCore(new Int3(2, 1, kit), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.Set(new Int3(5, 1, kit), Building.Make(s, cat.Type("command-chair")));
+        s.Set(new Int3(8, 1, kit), Building.Make(s, cat.Type("generator-t1")));
+        s.Set(new Int3(11, 1, kit), Building.Make(s, cat.Type("capacitor-t1")));
+        s.Set(new Int3(14, 1, kit), Building.Make(s, cat.Type("container-t1")));
         s.DirtyChunks.Clear();
         Vessel v = Vessel.SpawnBase(game.Zone, s, ground.ToNumerics(), yaw);
         foreach (var (p, _) in s.Blocks()) if (p.Y == 0) v.ClearGround(p);
@@ -156,6 +203,20 @@ public partial class ForceFieldTest
             Vector3 p = leaf.Vertices[i] + Reach(leaf, i) * open;
             return p - Reach(leaf, i).Normalized() * MathF.Max(0f, Into(leaf, i, p));
         }
+        const int Fine = 200;
+        // The points of the door's box, seen from the front, that a triangle lies before (its corners in the box's own measure, from its middle).
+        static void Cover(bool[] of, Vector3 a, Vector3 b, Vector3 c)
+        {
+            static float Side(Vector3 p, Vector3 q, float x, float y) => (q.X - p.X) * (y - p.Y) - (q.Y - p.Y) * (x - p.X);
+            int From(float v) => Math.Clamp((int)MathF.Ceiling((v + 0.5f) * Fine - 0.5f), 0, Fine);
+            int x0 = From(MathF.Min(a.X, MathF.Min(b.X, c.X))), x1 = From(MathF.Max(a.X, MathF.Max(b.X, c.X))), y0 = From(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))), y1 = From(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)));
+            for (int j = y0; j < y1; j++)
+                for (int i = x0; i < x1; i++)
+                {
+                    float x = (i + 0.5f) / Fine - 0.5f, y = (j + 0.5f) / Fine - 0.5f, ab = Side(a, b, x, y), bc = Side(b, c, x, y), ca = Side(c, a, x, y);
+                    if (ab >= 0f && bc >= 0f && ca >= 0f || ab <= 0f && bc <= 0f && ca <= 0f) of[j * Fine + i] = true;
+                }
+        }
         static float Past(MeshBuffers leaf, int i, float open) => Into(leaf, i, Posed(leaf, i, open));
         var wrong = new List<string>();
         foreach (Int3 at in doors)
@@ -180,10 +241,11 @@ public partial class ForceFieldTest
                 foreach (MeshBuffers of in new[] { leaf, leaf.Panes })
                     if (of != null && Enumerable.Range(0, of.Vertices.Count).Any(i => Past(of, i, open) < -(1f - open) * Reach(of, i).Length() - 0.001f)) wrong.Add($"{Named(at)}: some of its {(of == leaf ? "leaf" : "window")} is in the way at {open:P0}");
             double whole = 0;
+            var covers = new bool[Fine * Fine]; // (the door's box from the front, in points: a leaf's halves meet one behind the other, so its faces' areas don't add up to it)
             for (int k = 0; k <= 8; k++)
             {
                 float open = k / 8f;
-                double area = 0;
+                Array.Clear(covers);
                 bool inside = true, folded = false;
                 foreach (MeshBuffers of in new[] { leaf, leaf.Panes }) // (the pane fills the opening it stands in: the two together are the whole leaf)
                 for (int t = 0; t < (of?.Indices.Count ?? 0); t += 3)
@@ -192,8 +254,9 @@ public partial class ForceFieldTest
                     foreach (Vector3 p in new[] { a, c, d }) { Vector3 q = (p - middle).Abs(); inside &= q.X <= half.X && q.Y <= half.Y && q.Z <= half.Z; }
                     double facing = -(c - a).Cross(d - a).Dot(n) * 0.5;
                     folded |= facing < -1e-5;
-                    if (n.Z > 0.9f) area += facing;
+                    if (n.Z > 0.01f) Cover(covers, (a - middle) / size, (c - middle) / size, (d - middle) / size);
                 }
+                double area = covers.Count(c => c);
                 if (k == 0) whole = area;
                 if (!inside) wrong.Add($"{Named(at)}: outside its box at {open:P0}");
                 if (folded) wrong.Add($"{Named(at)}: folded at {open:P0}");
