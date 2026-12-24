@@ -73,7 +73,6 @@ public partial class BackstopTest : Node
             }
             for (int i = 0; i < 20; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
-        Check(true, "a check that passes");
         GD.Print("ALL PASSED");
         Backstop.Quit(this, 0);
     }
