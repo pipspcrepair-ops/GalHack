@@ -29,7 +29,7 @@ DESIGN.md section 5 had already set the direction. The first try ignored it:
 6. **Variety everywhere, inside and out.** The owner (16 Nov): "ideally, we'd have a lot of procgen variety in ALL ships regardless of size or faction, inside and out." So:
    - each faction has several body plans per size, not one;
    - each roll varies its length, module count, layout and which traits appear;
-   - interiors vary too: deck count and layout, how the corridors run, which rooms appear and how they're furnished.
+   - interiors vary too: deck count and layout, how the corridors run, which rooms appear and how they're furnished. Rooms themselves are made by hand, a set for each faction, and the generator picks, places and dresses them (owner, 24 Dec; craft-design-rules.md 12).
    - No two rolls may look like copies, from outside or inside. This holds for the smallest craft and the biggest capital ship alike.
 7. **Livery comes last.** With livery greyed out, every faction must still read by its form alone, at long range, from any side.
 
