@@ -415,6 +415,11 @@ uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
 uniform float dark_cell = 1.0;
+// Which of the structure's lamps each of its cells sees (the game's LampSight), in the daylight's grid: a bit a lamp's number, the last
+// one for air; the same before it last changed (lamp_saw). lamp_own is the structure's number, 0 till it has lamps to tell apart.
+uniform sampler3D lamp_sees : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler3D lamp_saw : hint_default_white, filter_nearest, repeat_disable;
+uniform float lamp_own = 0.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -446,6 +451,34 @@ float dark_at(vec3 p, vec3 n) {
     float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
     float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
     return 1.0 - mix(b * b, a * a, dark_turn);
+}
+// The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
+varying flat uvec4 lamp_a;
+varying flat uvec4 lamp_b;
+varying flat uvec4 lamp_was_a;
+varying flat uvec4 lamp_was_b;
+varying vec3 lamp_part;
+uint lamp_cell(sampler3D of, ivec3 c) {
+    uvec4 b = uvec4(texelFetch(of, clamp(c, ivec3(0), textureSize(of, 0) - 1), 0) * 255.0 + 0.5);
+    return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+}
+uvec4 lamp_cells(sampler3D of, ivec3 c) {
+    return uvec4(lamp_cell(of, c), lamp_cell(of, c + ivec3(1, 0, 0)), lamp_cell(of, c + ivec3(0, 1, 0)), lamp_cell(of, c + ivec3(1, 1, 0)));
+}
+// How much of one lamp's light gets to the spot, by the share of the air round it the lamp is seen from (a cell's last bit: it holds air).
+float lamp_share(uint bit, uvec4 a, uvec4 b) {
+    vec4 near = vec4((1.0 - lamp_part.x) * (1.0 - lamp_part.y), lamp_part.x * (1.0 - lamp_part.y), (1.0 - lamp_part.x) * lamp_part.y, lamp_part.x * lamp_part.y);
+    vec4 wa = near * (1.0 - lamp_part.z) * vec4(a >> uvec4(31u)), wb = near * lamp_part.z * vec4(b >> uvec4(31u));
+    float air = dot(wa + wb, vec4(1.0));
+    return air > 0.002 ? (dot(wa, vec4((a >> uvec4(bit)) & uvec4(1u))) + dot(wb, vec4((b >> uvec4(bit)) & uvec4(1u)))) / air : 0.0;
+}
+// How much of a light gets here, known by its shine (LampSight.Shine): all of any that isn't one of the structure's own lamps.
+float own_lamp(float shine) {
+    float k = floor((shine * 0.5 - 0.5) * 4194304.0 + 0.5), n = k - 32.0 * lamp_own;
+    if (lamp_own < 0.5 || n < 1.0 || n > 31.0) return 1.0;
+    uint bit = uint(n) - 1u;
+    float now = lamp_share(bit, lamp_a, lamp_b);
+    return dark_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, dark_turn);
 }
 " + Livery + @"
 float symbol(int s, vec2 g) {
@@ -891,6 +924,16 @@ void fragment() {
     }
     EMISSION = emission;
     AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
+    if (lamp_own > 0.5) {
+        vec3 at = v_dark_at / dark_cell - dark_min, first = floor(at);
+        lamp_part = (at - first).xzy;
+        lamp_a = lamp_cells(lamp_sees, ivec3(first.xzy));
+        lamp_b = lamp_cells(lamp_sees, ivec3(first.xzy) + ivec3(0, 0, 1));
+        if (dark_turn < 1.0) {
+            lamp_was_a = lamp_cells(lamp_saw, ivec3(first.xzy));
+            lamp_was_b = lamp_cells(lamp_saw, ivec3(first.xzy) + ivec3(0, 0, 1));
+        }
+    }
 }
 ";
     }

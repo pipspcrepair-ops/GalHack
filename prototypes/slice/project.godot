@@ -32,6 +32,8 @@ common/max_physics_steps_per_frame=3
 jolt_physics_3d/simulation/penetration_slop=0.005
 jolt_physics_3d/simulation/speculative_contact_distance=0.05
 jolt_physics_3d/limits/max_bodies=20480
+jolt_physics_3d/limits/max_body_pairs=8192
+jolt_physics_3d/limits/max_contact_constraints=8192
 
 [rendering]
 
