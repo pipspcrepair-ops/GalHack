@@ -53,29 +53,35 @@ public partial class GunWaitTest : FocusScene
             foreach (int x in Pull(v, again)) yield return x;
             Check(first[0] >= 0 && again[0] >= 0 && again[0] <= first[0] + 1,
                 $"a {t.Id} fired once and left alone {rest / 60f:F2} s, its own wait, fires on the pull as it did at rest ({again[0]} ticks from the pull, {first[0]} the first time)");
-            if (t.Id == "gun-rocket")
-            {
-                foreach (int x in Empty(v, def)) yield return x;
-                int load = (int)MathF.Ceiling(def.Reload * 60f) + 3;
-                foreach (int x in Charged(v, load)) yield return x;
-                var loaded = new int[1];
-                foreach (int x in Pull(v, loaded)) yield return x;
-                Check(loaded[0] >= 0 && loaded[0] <= first[0] + 1, $"a {t.Id} emptied and left alone {load / 60f:F1} s has loaded itself: it fires {loaded[0]} ticks from the pull");
-            }
-            if (t.Id == "gun-gatling" || t.Id == "turret-minigun")
-            {
-                int was = _game.Arms.MountedFired;
-                const int Held = 240;
-                for (int k = 0; k < Held; k++) { Fill(v); v.Bar.Shoot(Gun, null, _game.Arms, 1f / 60f, true, k == 0); yield return 0; }
-                int shots = _game.Arms.MountedFired - was;
-                float due = Held / 60f / def.SecondsPerShot;
-                Check(MathF.Abs(shots - due) <= 2f, $"a {t.Id} held {Held / 60} s keeps its own rate, its wait run down once a tick ({shots} rounds, {due:F0} by its {60f / def.SecondsPerShot:F0} a minute)");
-            }
+            if (t.Id == "gun-rocket") foreach (int x in Loads(v, t, def, first[0])) yield return x;
+            if (t.Id == "gun-gatling" || t.Id == "turret-minigun") foreach (int x in Keeps(v, t, def)) yield return x;
             _game.Zone.Remove(v);
             foreach (int x in Play.Drive.Wait(3)) yield return x;
         }
         _game.QueueFree();
         foreach (int x in Play.Drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>A gun fired empty and left alone loads itself, and fires from the next pull as soon as it did from its first.</summary>
+    IEnumerable<int> Loads(Vessel v, BlockType t, WeaponDef def, int first)
+    {
+        foreach (int x in Empty(v, def)) yield return x;
+        int load = (int)MathF.Ceiling(def.Reload * 60f) + 3;
+        foreach (int x in Charged(v, load)) yield return x;
+        var loaded = new int[1];
+        foreach (int x in Pull(v, loaded)) yield return x;
+        Check(loaded[0] >= 0 && loaded[0] <= first + 1, $"a {t.Id} emptied and left alone {load / 60f:F1} s has loaded itself: it fires {loaded[0]} ticks from the pull");
+    }
+
+    /// <summary>A gun held keeps its own rate.</summary>
+    IEnumerable<int> Keeps(Vessel v, BlockType t, WeaponDef def)
+    {
+        int was = _game.Arms.MountedFired;
+        const int Held = 240;
+        for (int k = 0; k < Held; k++) { Fill(v); v.Bar.Shoot(Gun, null, _game.Arms, 1f / 60f, true, k == 0); yield return 0; }
+        int shots = _game.Arms.MountedFired - was;
+        float due = Held / 60f / def.SecondsPerShot;
+        Check(MathF.Abs(shots - due) <= 2f, $"a {t.Id} held {Held / 60} s keeps its own rate, its wait run down once a tick ({shots} rounds, {due:F0} by its {60f / def.SecondsPerShot:F0} a minute)");
     }
 
     /// <summary>STAGING: its bank full, and nothing hostile about, which a turret would shoot at by itself between the pulls.</summary>
