@@ -74,6 +74,14 @@ public partial class LongLookTest : FocusScene
         return (first, float.PositiveInfinity);
     }
 
+    /// <summary>Does a point lie between the lowest and the highest corner of the metre of ground it is over?</summary>
+    bool Hung(Vector3 p)
+    {
+        float low = float.MaxValue, high = float.MinValue;
+        for (int x = 0; x <= 1; x++) for (int z = 0; z <= 1; z++) { float h = Land(new Vector3(Mathf.Floor(p.X) + x, 0f, Mathf.Floor(p.Z) + z)); (low, high) = (MathF.Min(low, h), MathF.Max(high, h)); }
+        return p.Y > low - Skin && p.Y < high + Skin;
+    }
+
     IEnumerable<int> Looks()
     {
         Vector3 home = _game.Survivor.WorldFeet;
@@ -99,9 +107,10 @@ public partial class LongLookTest : FocusScene
                 if (float.IsFinite(first)) into++;
                 if (float.IsFinite(first) && first < eye.DistanceTo(to) - 5f) hidden++;
                 if (plain + MathF.Max(1f, plain * 0.0075f) < (met ? hit.Distance : len)) { missed++; worst = $"; one from {eye:F1} along {dir:F3} goes into the land {plain:F1} m off, met {(met ? $"{hit.Distance:F1} m off" : "nowhere")}"; }
-                // (On its face, to the metre its faces are wide: a cliff's rises metres in a step, so a metre before is clear of the land and one past is in it.)
+                // (On its face, to the metre its faces are wide: a cliff's rises metres in a step, so a metre before is clear of the land and one past is in it;
+                // and along a cliff's foot the face it meets hangs between the corners of that metre, some up on the cliff and some down.)
                 Vector3 on = hit.Point.ToGodot();
-                if (met && MathF.Abs(Over(on)) > Skin && !(Over(on - dir) > -Skin && Over(on + dir) < Skin)) { off++; worst += $"; one from {eye:F1} along {dir:F3} met {hit.Kind} {hit.Distance:F2} m off, {Over(on):F2} m over the land, {Over(on - dir):F2} a metre before and {Over(on + dir):F2} one past, the line in it from {first:F1} m, plainly from {plain:F1}"; }
+                if (met && MathF.Abs(Over(on)) > Skin && !(Over(on - dir) > -Skin && Over(on + dir) < Skin) && !Hung(on)) { off++; worst += $"; one from {eye:F1} along {dir:F3} met {hit.Kind} {hit.Distance:F2} m off, {Over(on):F2} m over the land, {Over(on - dir):F2} a metre before and {Over(on + dir):F2} one past, the line in it from {first:F1} m, plainly from {plain:F1}"; }
             }
             ms.Sort();
             read.Sort();
@@ -213,6 +222,16 @@ public partial class LongLookTest : FocusScene
         }
     }
 
+    /// <summary>
+    /// STAGING: till the wildlife's patch is laid round where the sleeper was put: a creature spawned in the one they came from ends at its edge,
+    /// a kilometre off (barren 1364743332095373261).
+    /// </summary>
+    IEnumerable<int> Arrived()
+    {
+        for (int t = 0; t < 60 * 30 && !Zone.Wildlife.Settled; t++) yield return 0;
+        if (!Zone.Wildlife.Settled) throw new InvalidOperationException("SET-UP MISS: no wildlife patch round the sleeper in 30 s");
+    }
+
     Creature Husk(Vector3 at)
     {
         Creature c = Zone.Wildlife.Sim.Spawn(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), Zone.Wildlife.PatchLocal(Ground(at)));
@@ -265,11 +284,13 @@ public partial class LongLookTest : FocusScene
         for (int t = 0; t < 60 * 30 && !Zone.Streamer.CollidesAt(best.Site); t++) yield return 0;
         Playthrough.Clearing(Zone, best.Site, 60f);
         const string Turret = "turret-minigun";
+        foreach (Vessel own in Zone.Vessels.Where(o => o.Structure.Claim.Ours).ToList()) Zone.Remove(own); // STAGING: and nothing of ours in its cone (the start bunker), or it rightly holds its fire
         Vessel v = Vessel.SpawnBase(Zone, TestRows.Ours(TurretTest.Deck(Zone.Data.Catalogue, Turret)), (Ground(best.Site) + Vector3.Up * 0.5f).ToNumerics(), MathF.Atan2(-aim.X, -aim.Z));
         v.Storage.Add("biofuel", 20);
         v.Storage.Add(Zone.Data.Mounts.OfItem(Turret).Ammo, 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         foreach (int x in _drive.Wait(90)) yield return x;
+        foreach (int x in Arrived()) yield return x;
         Playthrough.Clearing(Zone, best.Site, 60f);
         foreach (int x in _drive.Wait(10)) yield return x;
 

@@ -59,6 +59,16 @@ public partial class FireConeTest : FocusScene
 
     Vector3 Ground(Vector3 at) => at with { Y = Zone.Grounds.Natural(at.X, at.Z) };
 
+    /// <summary>
+    /// STAGING: till the wildlife's patch is laid round where the sleeper was put: a creature spawned in the one they came from ends at its edge,
+    /// a kilometre off (barren 1364743332095373261).
+    /// </summary>
+    IEnumerable<int> Arrived()
+    {
+        for (int t = 0; t < 60 * 30 && !Zone.Wildlife.Settled; t++) yield return 0;
+        if (!Zone.Wildlife.Settled) throw new InvalidOperationException("SET-UP MISS: no wildlife patch round the sleeper in 30 s");
+    }
+
     Creature Husk(Vector3 at)
     {
         Creature c = Zone.Wildlife.Sim.Spawn(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), Zone.Wildlife.PatchLocal(Ground(at)));
@@ -128,6 +138,7 @@ public partial class FireConeTest : FocusScene
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         _game.Survivor.PlaceOutside((Ground(site - ahead * 14f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
+        foreach (int x in Arrived()) yield return x;
         Claim theirs = Claim.Of(Faction.Reavers);
         var one = new Int3(1, 3, 1);
         foreach (string turret in new[] { "turret-minigun", "turret-rocket" })
@@ -271,6 +282,7 @@ public partial class FireConeTest : FocusScene
         }
         _game.Survivor.PlaceOutside((At(0f, 10f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in Arrived()) yield return x;
         var whole = ours.ToDictionary(o => o, Hp);
         Zone.Wildlife.Frozen = false;
         var husks = new List<Creature>();
