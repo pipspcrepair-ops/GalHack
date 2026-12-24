@@ -62,7 +62,7 @@ public partial class WreckFallTest : Node
     }
 
     /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, how it lay after, and how far what it is measured by is off what it collides with.</summary>
-    record Fall(float Mass, float Speed, float Damage, float Harm, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Sunk, float Clear, float Still, float Off, Vessel Wreck);
+    record Fall(float Mass, float Speed, float Damage, float Harm, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Sunk, float Clear, float Still, float Off, Vessel Wreck, float Met);
 
     IEnumerable<int> Scenario()
     {
@@ -128,18 +128,20 @@ public partial class WreckFallTest : Node
 
     /// <summary>
     /// One dropped on another that lies there. Where the lower gives way, a ram's harm each; where the ground is right under it, the upper is hurt as by the
-    /// ground: never less than the one, nor more than the other. (A ram's by the masses, and a quarter off: it meets the other metres up, before its fall is done.)
+    /// ground: never less than the one, nor more than the other. (A ram's by the masses and the speed it met the other at, a quarter off: the lower can lie
+    /// tipped or half in its crater, and a blow on its slant is no blow at the full fall.)
     /// </summary>
     IEnumerable<int> Onto(Vessel lying, float level)
     {
         float before = lying.Body.Damage, mass = lying.Body.Mass;
         int had = lying.Structure.Count;
         Fall f = null;
-        foreach (int x in Drop(lying.Body.CenterOfMassPosition.ToGodot(), 22f, g => f = g)) yield return x;
+        foreach (int x in Drop(lying.Body.CenterOfMassPosition.ToGodot(), 22f, g => f = g, onto: lying)) yield return x;
+        if (f.Met < 12f) throw new InvalidOperationException($"SET-UP MISS: the one dropped on the other met it at {f.Met:F1} m/s: it glanced off, or missed it");
         float under = lying.Body.Damage - before;
-        float ram = 0.75f * level * mass / (mass + f.Mass);
+        float ram = 0.75f * Impacts.Damage(Impacts.ReducedMass(mass, f.Mass), f.Met, Zone.Physics.Rules.Contacts);
         Check(f.Harm > ram && under > ram && f.Harm < 1.15f * level,
-            $"one dropped on another where it lies is hurt, and so is the other: {f.Harm:F1} damage and {f.Blocks - f.Left} blocks, {under:F1} and {had - lying.Structure.Count} the lower ({ram:F1} at least, {level:F1} on level ground)");
+            $"one dropped on another where it lies is hurt, and so is the other: {f.Harm:F1} damage and {f.Blocks - f.Left} blocks, {under:F1} and {had - lying.Structure.Count} the lower ({ram:F1} at least at the {f.Met:F1} m/s it met it at, {level:F1} on level ground)");
     }
 
     /// <summary>Crates cut off their posts, turned each its own way and dropped as fast as a fall may be that costs nothing, at the most the rule lets off.</summary>
@@ -196,10 +198,11 @@ public partial class WreckFallTest : Node
     /// </summary>
     IEnumerable<int> Slope(Vector3 at)
     {
-        Vector3 stand = at + Vector3.Back * 60f;
+        const float Away = 80f; // (ground once solid stays so within three columns of 16 m each way, 64 m at the most: at 60 m one spot in four was solid still)
+        Vector3 stand = at + Vector3.Back * Away;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
-        if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper 60 m off");
+        if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper {Away:F0} m off");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;
         Playthrough.Clearing(Zone, up, 15f);
@@ -238,7 +241,7 @@ public partial class WreckFallTest : Node
     }
 
     /// <summary>The stock starter ship wrecked in the air over a spot, level (or turned) and still, and left to fall with the sleeper so far from it.</summary>
-    IEnumerable<int> Drop(Vector3 at, float off, Action<Fall> fell, N.Quaternion? turned = null)
+    IEnumerable<int> Drop(Vector3 at, float off, Action<Fall> fell, N.Quaternion? turned = null, Vessel onto = null)
     {
         Vector3 stand = at + Vector3.Back * off;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
@@ -260,13 +263,14 @@ public partial class WreckFallTest : Node
         v.Body.Position = v.Body.Position with { X = at.X, Z = at.Z };
         v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + High };
         v.Binding.Teleport();
-        float speed = 0f, damage = 0f, deepest = 0f, mass = v.Body.Mass, whole = v.Body.Damage;
+        float speed = 0f, damage = 0f, deepest = 0f, met = 0f, mass = v.Body.Mass, whole = v.Body.Damage;
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
         void Struck(ImpactInfo i)
         {
             if (i.Other != null && (i.Body == v.Body || i.Other == v.Body))
             {
                 Body other = i.Body == v.Body ? i.Other : i.Body;
+                if (other == onto?.Body) met = MathF.Max(met, i.Speed);
                 GD.Print($"  tick {tick}: it met {other.Label} ({other.Kind}, {other.Mass:F0} kg, {other.Motion}) at {i.Speed:F1} m/s, {i.Damage:F1} damage, {Clear():F1} m up");
             }
             if (i.Body != v.Body || i.Other != null) return;
@@ -276,18 +280,21 @@ public partial class WreckFallTest : Node
             GD.Print($"  strike {strikes}, tick {tick}: {i.Speed:F1} m/s on {i.Surface}, {i.Damage:F1} damage, normal {i.Normal:F2}, {(i.Point - v.Body.CenterOfMassPosition):F1} from its middle; it goes at {v.Body.Velocity:F1}, turning {v.Body.AngularVelocity:F2}");
         }
         Zone.Physics.Impact += Struck;
-        // (14 s at least; then till it is still, as one can roll on a good way after it has struck. One that isn't by 40 s fails.)
-        for (int t = 0; t < 60 * 14 || t < 60 * 40 && v.Body.Velocity.Length() >= 0.1f; t++)
+        // (14 s at least; then till it has been still for a second, as one can roll on a good way after it has struck, and rocks to a stop: it is slow
+        // for a tick at each end of a swing. One that isn't by 40 s fails.)
+        int still = 0;
+        for (int t = 0; t < 60 * 14 || t < 60 * 40 && still < 60; t++)
         {
             yield return 0;
             tick = t;
+            still = v.Body.Velocity.Length() < 0.1f ? still + 1 : 0;
             deepest = MathF.Max(deepest, Sunk(v));
             if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Body.Velocity.Length():F1} in all, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
         }
         Zone.Physics.Impact -= Struck;
         foreach (int x in _drive.LookAt(v.Body.CenterOfMassPosition.ToGodot(), 5)) yield return x;
         fell(new Fall(mass, speed, damage, v.Body.Damage - whole, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Sunk(v), Clear(),
-            v.Body.Velocity.Length() < 0.1f ? (tick + 1) / 60f : float.PositiveInfinity, Off(v), v));
+            still >= 60 ? (tick + 1) / 60f : float.PositiveInfinity, Off(v), v, met));
     }
 
     /// <summary>How far into the ground its deepest corner is, m, by the shortest way out of it (straight up, a corner a hand's breadth into a crater's wall is half a metre deep).</summary>
