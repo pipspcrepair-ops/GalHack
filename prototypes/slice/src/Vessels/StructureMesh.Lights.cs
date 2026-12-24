@@ -46,6 +46,8 @@ public partial class StructureMesh
         public GeometryInstance3D Shaft;
         /// <summary>How near the viewer is to what it lights, m (<see cref="Near"/>), and how much of its light it is given for that, 0 to 1.</summary>
         public float Away, Share;
+        /// <summary>Its number in its structure's cells (<see cref="Slice.Surface.LampSight"/>): 0 none, its light then goes through walls; null while they are still to be worked out with it, and it waits.</summary>
+        public int? Number;
         /// <summary>How much air there is at it for its beam to be seen in, 0 none to 1 (<see cref="AirSource"/>).</summary>
         public float Air = 1f;
     }
@@ -53,6 +55,8 @@ public partial class StructureMesh
     /// <summary>Every lamp and every spotlight switched on, as of the structure's version they were listed at.</summary>
     List<Lamp> _lamps = new(), _spots = new();
     int _lampsVersion = -1;
+    /// <summary>Its number among the structures whose lamps are told apart (<see cref="Slice.Surface.LampSight.NumberFor"/>).</summary>
+    int _lampOwn;
     /// <summary>Scratch: how near each is, to sort (<see cref="Pick"/>).</summary>
     float[] _away = Array.Empty<float>();
     /// <summary>How much air there is at a cell of it (or, in no room, at that place in its metres), 0 none to 1 a normal world's; null: full air.</summary>
@@ -120,7 +124,7 @@ public partial class StructureMesh
             if (was.TryGetValue(p, out Lamp l) && l.Block.Type == b.Type && l.Block.Rot == b.Rot && l.Block.Shape == b.Shape && l.Set == set) was.Remove(p);
             else
             {
-                l = new Lamp { Cell = p, Block = b, Set = set, Spot = t.IsSpotlight };
+                l = new Lamp { Cell = p, Block = b, Set = set, Spot = t.IsSpotlight, Number = l?.Number }; // (one only set otherwise keeps its number till the cells are worked out again)
                 if (l.Spot)
                 {
                     Looks.LampBeam beam = Structure.LookOf(b).Beam;
@@ -137,6 +141,26 @@ public partial class StructureMesh
         }
         foreach (Lamp l in was.Values) l.Node?.QueueFree();
     }
+
+    /// <summary>Its lamps as its light's worker takes them.</summary>
+    List<Slice.Surface.LampAt> LampsAt() => _lamps.Select(l => new Slice.Surface.LampAt(l.Cell, new System.Numerics.Vector3(l.At.X, l.At.Y, l.At.Z), Reach(l.Set))).ToList();
+
+    /// <summary>Gives each lamp its number in the cells the material has now; one that isn't in them yet waits for it.</summary>
+    void Number()
+    {
+        foreach (Lamp l in _lamps)
+        {
+            l.Number = _sky.Lamps == null ? 0 : _sky.Lamps.NumberOf(l.Cell) ?? (_unlit ? 0 : l.Number);
+            if (l.Node != null) l.Node.LightSpecular = Slice.Surface.LampSight.Shine(_lampOwn, l.Number ?? 0);
+        }
+    }
+
+    /// <summary>Which of its cells each of its lamps is seen from, as its blocks are drawn now (tests), or null before any was worked out.</summary>
+    public Slice.Surface.LampSight Sight => _sky.Lamps;
+    /// <summary>Every lamp now lit: its cell, its light as the engine has it and the number it goes by (tests).</summary>
+    public IEnumerable<(Int3 Cell, OmniLight3D Light, int Number)> LitLamps() => _lamps.Where(l => l.Share > 0f && l.Node != null).Select(l => (l.Cell, (OmniLight3D)l.Node, l.Number ?? 0));
+    /// <summary>Its number among structures, as its lamps' shine carries it (tests).</summary>
+    public int LampOwn => _lampOwn;
 
     /// <summary>A point of a block's own frame, in the structure's metres.</summary>
     Vector3 In(Int3 cell, Block block, System.Numerics.Vector3 p) => Structure.PointOf(cell, block, p) is var q ? new Vector3(q.X, q.Y, q.Z) * Structure.Grid.CellSize : default;
@@ -164,7 +188,7 @@ public partial class StructureMesh
         }
         foreach (Lamp l in of)
         {
-            float share = !Powered ? 0f : edge == float.PositiveInfinity ? 1f : Math.Clamp((edge - l.Away) / Band, 0f, 1f); // (no power, no light)
+            float share = !Powered || !l.Spot && l.Number == null ? 0f : edge == float.PositiveInfinity ? 1f : Math.Clamp((edge - l.Away) / Band, 0f, 1f); // (no power, no light)
             if (share == 0f && l.Node == null) continue;
             if (l.Node == null)
             {
@@ -204,7 +228,7 @@ public partial class StructureMesh
     {
         if (!l.Spot)
         {
-            l.Node = new OmniLight3D { Position = l.At, LightColor = ChunkMesher.Rgb(l.Set.Color), OmniRange = Reach(l.Set), OmniAttenuation = 1.2f };
+            l.Node = new OmniLight3D { Position = l.At, LightColor = ChunkMesher.Rgb(l.Set.Color), OmniRange = Reach(l.Set), OmniAttenuation = 1.2f, LightSpecular = Slice.Surface.LampSight.Shine(_lampOwn, l.Number ?? 0) };
             AddChild(l.Node);
         }
         else

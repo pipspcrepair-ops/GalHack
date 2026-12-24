@@ -24,18 +24,21 @@ public sealed class StructureSky
     byte[] _open = Array.Empty<byte>(), _shown = Array.Empty<byte>(), _air = Array.Empty<byte>();
     float _cell = 1f;
     Godot.Collections.Array<Image> _now, _was, _airs;
+    /// <summary>Which of its cells each of its lamps is seen from, or null before it was worked out for any.</summary>
+    public LampSight Lamps { get; private set; }
+    bool _lampsNew;
 
     static int Index(int x, int y, int z, SInt3 size) => (y * size.Z + z) * size.X + x;
 
     /// <summary>The cells that stop light: its light-stopping blocks, its open doors on their way shut, and the cells its held fields stand in (they cover like a wall). The other open doors' middles go to <paramref name="doorways"/>.</summary>
-    static IEnumerable<SInt3> Stopping(CellMap s, List<N.Vector3> doorways = null)
+    static IEnumerable<SInt3> Stopping(CellMap s, List<N.Vector3> doorways = null, bool fields = true)
     {
         foreach (var (p, cell) in s.Cells())
             if ((cell & CellMap.StopsLight) != 0) yield return p;
         foreach (var (p, _, anchor) in s.OpenDoors())
             if (s.Shutting.Contains(anchor)) yield return p;
             else doorways?.Add(new N.Vector3(p.X, p.Y, p.Z) * s.CellSize);
-        foreach (SInt3 c in s.Held) yield return c;
+        if (fields) foreach (SInt3 c in s.Held) yield return c;
     }
 
     /// <summary>The middles of a structure's light-stopping cells, in its own metres; those of its open doors go to <paramref name="doorways"/>.</summary>
@@ -47,7 +50,7 @@ public sealed class StructureSky
     }
 
     /// <summary>The light in a structure as it stood when its map was taken: this one, left as it is (a worker floods while it is read), if nothing of it moved.</summary>
-    public StructureSky Flood(CellMap s)
+    public StructureSky Flood(CellMap s, IReadOnlyList<LampAt> lamps = null)
     {
         if (s.Count == 0) return this;
         (SInt3 lo, SInt3 hi) = (s.Min, s.Max);
@@ -74,8 +77,11 @@ public sealed class StructureSky
             day.Shown(i, shown, i * 4);
             air[i] = (byte)(solid[i] != 0 ? 0 : 255);
         }
-        if (min == _min && size == _size && shown.AsSpan().SequenceEqual(_shown) && air.AsSpan().SequenceEqual(_air)) return this;
+        LampSight seen = Sight(s, lamps ?? Array.Empty<LampAt>(), min, size);
+        bool same = seen.Same(Lamps);
+        if (same && min == _min && size == _size && shown.AsSpan().SequenceEqual(_shown) && air.AsSpan().SequenceEqual(_air)) return this;
         (sky._open, sky._shown, sky._air) = (open, shown, air);
+        (sky.Lamps, sky._lampsNew) = (seen, true);
         // As the shader reads it: a layer a level up, the first one open (no light is stopped under the structure, so none is
         // missing there). Beside it what it was before (past its box, the open sky), to turn from, and the air now and then.
         (sky._now, sky._was, sky._airs) = (new(), new(), new());
@@ -98,6 +104,15 @@ public sealed class StructureSky
             sky._airs.Add(Image.CreateFromData(size.X, size.Z, false, Image.Format.Rg8, airs));
         }
         return sky;
+    }
+
+    /// <summary>What its lamps are seen from, in the grid the shader reads: a layer under the structure too. A held field stops no lamp's light: it's seen through.</summary>
+    LampSight Sight(CellMap s, IReadOnlyList<LampAt> lamps, SInt3 min, SInt3 size)
+    {
+        (min, size) = (new SInt3(min.X, min.Y - 1, min.Z), new SInt3(size.X, size.Y + 1, size.Z));
+        var solid = new bool[size.X * size.Y * size.Z];
+        foreach (SInt3 p in Stopping(s, fields: false)) solid[Index(p.X - min.X, p.Y - min.Y, p.Z - min.Z, size)] = true;
+        return LampSight.Of(min, size, s.CellSize, solid, lamps, Lamps);
     }
 
     /// <summary>Open sky, as the shader reads it: lit full from every way.</summary>
@@ -130,6 +145,8 @@ public sealed class StructureSky
         blocks.SetShaderParameter("dark_min", new Vector3(_min.X, _min.Y - 1, _min.Z));
         blocks.SetShaderParameter("dark_size", new Vector3(_size.X, _size.Y + 1, _size.Z));
         blocks.SetShaderParameter("dark_cell", _cell);
+        if (_lampsNew) Lamps.Light(blocks);
+        _lampsNew = false;
         (_now, _was, _airs) = (null, null, null);
         return true;
     }

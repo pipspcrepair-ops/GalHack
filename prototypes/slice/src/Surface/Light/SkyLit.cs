@@ -110,7 +110,8 @@ void light() {
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0), nv = max(dot(NORMAL, VIEW), 1e-4);
 	vec3 h = normalize(VIEW + LIGHT);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0), lh = clamp(dot(LIGHT, h), 0.0, 1.0);
-	vec3 lit = LIGHT_COLOR / PI * ATTENUATION;
+	float reached = LIGHT_IS_DIRECTIONAL ? ATTENUATION : ATTENUATION * LAMP_SEEN;
+	vec3 lit = LIGHT_COLOR / PI * reached;
 	float fd = 2.0 * lh * lh * ROUGHNESS - 0.5;
 	float burley = (1.0 + fd * sky_fresnel(nv)) * (1.0 + fd * sky_fresnel(nl)) * nl;
 	DIFFUSE_LIGHT += lit * (burley + (LIGHT_IS_DIRECTIONAL ? 0.0 : LAMP_BOUNCE));
@@ -119,7 +120,7 @@ void light() {
 		float k = nh * a, d = a / (1.0 - nh * nh + k * k);
 		float D = d * d / PI, G = 0.5 / mix(2.0 * nl * nv, nl + nv, a);
 		vec3 f = sky_f0 + (clamp(dot(sky_f0, vec3(16.5)), METALLIC, 1.0) - sky_f0) * sky_fresnel(lh);
-		SPECULAR_LIGHT += nl * D * G * f * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
+		SPECULAR_LIGHT += nl * D * G * f * LIGHT_COLOR * reached * SPECULAR_AMOUNT;
 	}
 }
 ";
@@ -184,7 +185,8 @@ void light() {
         bool stock = Stock(code);
         if (stock) ending += "\n\tsky_f0 = mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, METALLIC);\n";
         code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);
-        if (stock) code = code.Insert(code.IndexOf("void fragment()", System.StringComparison.Ordinal), Lamps);
+        // (a structure's blocks know which of its lamps each spot is seen from: BlockMaterials' own_lamp)
+        if (stock) code = code.Insert(code.IndexOf("void fragment()", System.StringComparison.Ordinal), Lamps.Replace("LAMP_SEEN", code.Contains("float own_lamp(") ? "own_lamp(SPECULAR_AMOUNT)" : "1.0"));
         return code.Insert(AfterHeader(code), Globals);
     }
 
