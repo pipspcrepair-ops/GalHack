@@ -144,7 +144,8 @@ public static class Blueprint
                     if (Arg(1) is "on" or "off") data.Gravity = Arg(1) == "on";
                     else Error("gravity must be on or off");
                     break;
-                case "cargo":
+                case "cargo": break; // an older file's: the space its cargo filled, which says nothing of its weight
+                case "cargo-t":
                     if (!double.TryParse(Arg(1), NumberStyles.Float, CultureInfo.InvariantCulture, out data.Cargo) || data.Cargo < 0)
                         Error("bad cargo amount");
                     break;
@@ -521,7 +522,7 @@ public static class Blueprint
             Name = data.Name,
             Mode = data.Mode,
             GravityOn = data.Gravity,
-            CargoSu = data.Cargo,
+            CargoMass = data.Cargo,
             Bar = data.Bar,
         };
         s.SystemsOff.UnionWith(data.Off);
@@ -642,7 +643,7 @@ public static class Blueprint
         Line($"grid {s.Grid.Id}");
         Line($"mode {s.Mode.ToString().ToLowerInvariant()}");
         Line($"gravity {(s.GravityOn ? "on" : "off")}");
-        if (s.CargoSu > 0) Line($"cargo {Num(s.CargoSu)}");
+        if (s.CargoMass > 0) Line($"cargo-t {Num(s.CargoMass)}");
         if (s.Bar != null) Line($"bar {string.Join(" ", s.Bar.Select(k => k ?? "-"))}");
         if (s.SystemsOff.Count > 0) Line($"off {string.Join(" ", s.SystemsOff)}");
 
