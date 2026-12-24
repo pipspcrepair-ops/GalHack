@@ -483,7 +483,7 @@ public partial class OrbitTest : Node
         Check(_game.Survivor.Body.Frame == null && _game.Survivor.Binding.Floating, "off the deck and floating: mag boots off, nothing holds you");
         // Round to the front of it first, then straight in: a hull's door can stand in a recess, its plates out past it on the way over from the Skiff.
         Vector3 Front() => Door + Outward * 2.4f + Lift;
-        foreach (int x in _pilot.FloatTo(() => Door + Outward * 6f + Lift, 1f, 40f)) yield return x;
+        foreach (int x in _pilot.FloatRound(() => Door + Outward * 6f + Lift, 1f, 40f)) yield return x;
         foreach (int x in _pilot.FloatTo(Front, 0.7f, 40f)) yield return x;
         Check(_game.Survivor.WorldEye().DistanceTo(Front()) < 1.2f, $"floated across on the suit's thrusters to its hull door ({_game.Survivor.WorldEye().DistanceTo(Door):F1} m off)");
         bool shut = !ship.Get(_door).Open;
@@ -603,10 +603,11 @@ public partial class OrbitTest : Node
         // Out by the way in, and claim it from outside with the core.
         route.Reverse();
         foreach (int x in Along(ship, route)) yield return x;
-        foreach (int x in _pilot.FloatTo(() => Door - Outward * 2f + HalfUp, 1.0f, 25f)) yield return x;
-        foreach (int x in _pilot.FloatTo(() => Door + Outward * 3f, 1.0f, 25f)) yield return x;
+        // (to the opening's middle first, as on the way in: a metre off it, the way out ends at the wall beside it)
+        foreach (int x in _pilot.FloatTo(() => Door - Outward * 2f + HalfUp, 0.25f, 25f)) yield return x;
+        foreach (int x in _pilot.FloatTo(() => Door + Outward * 3f + HalfUp, 0.7f, 25f)) yield return x;
         foreach (int x in _pilot.Stop()) yield return x;
-        Check(_game.Survivor.WorldEye().DistanceTo(Door) < 5f, "back out through its door");
+        Check(_game.Survivor.WorldEye() is var eyes && eyes.DistanceTo(Door) < 5f && (eyes - Door).Dot(Outward) > 1f, "back out through its door");
         int coreSlot = _game.Pack.Grid.Slots.FindIndex(sl => sl.Item == "core");
         ItemGrid.Move(_game.Pack.Grid, coreSlot, _game.Pack.Grid, 4);
         foreach (int x in _drive.Tap(Key.Key5)) yield return x;
@@ -650,7 +651,7 @@ public partial class OrbitTest : Node
         GD.Print("-- back to the Skiff --");
         Vessel v = _skiff;
         Vector3 Seat() => v.ToWorld(v.Seat.Value);
-        foreach (int x in _pilot.FloatTo(Seat, 2.3f, 40f)) yield return x;
+        foreach (int x in _pilot.FloatRound(Seat, 2.3f, 40f)) yield return x;
         foreach (int x in _drive.LookAt(Seat(), 6)) yield return x;
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(5)) yield return x;
