@@ -1,9 +1,10 @@
 # The multipurpose room: suit room and armoury in one, with life support, booth, shower and a spare bunk before one long window.
 # shells\multi-1-frames.png, shower and bunk as owner\multi-3-turns.png; paper.md 30; multi3.py: both turned to the wall, the 2 m wall behind the bunk's head
-in "Suit room"
-gone "Armoury" "Suit room"
-box "Suit room" 21..26 2..5 -22..-7
-view "Suit room" 22 2 -6 23.5 3.4 -14
+in "Utility"
+name "Suit room" "Utility"
+gone "Armoury" "Utility"
+box "Utility" 21..26 2..5 -22..-7
+view "Utility" 22 2 -6 23.5 3.4 -14
 
 out 23 2 -22 counter-2x1x1
 out 24 2 -22 shelf

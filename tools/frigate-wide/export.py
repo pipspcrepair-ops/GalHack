@@ -606,14 +606,20 @@ class Ship:
 
     def signs(self):
         """Each sign on the wall and the spot signs.py gives it, a face a symbol, side by side as drawn or one over another where the wall is too narrow."""
-        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d.get('leaf', d['b']))} | {q['c'] for q in m.trims} | {tuple(l['c']) for l in m.lamps if 'style' in l}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
+        m, S, LV = self.m, self.m.sig, self.m.LV; self.signed = {}; self.stood = {c for d in m.s.dev for c in cells(d['b'])} | {c for d in m.s.doors if d['b'] not in [o[1] for o in self.open] or min(d['b'][1] - d['b'][0], d['b'][5] - d['b'][4]) < 2 for c in cells(d.get('leaf', d['b']))} | {q['c'] for q in m.trims} | {q['c'] for r in (m.dress.rooms if m.dress else ()) for q in r.shape} | {tuple(l['c']) for l in m.lamps if 'style' in l}; gone = []; up = []; WING = {1: 'cobalt', 2: 'yellow', 3: 'white'}
         along = lambda n: (-n[1], n[0])                                       # to the right of whoever reads it
         def spot(w, i, row): a = along(w['n']); return (w['c'][0] + a[0] * i, S.fy[w['deck']] + row, w['c'][1] + a[1] * i)
+        def mark(c, face, name, turn=0):
+            self.stencil(c, face, name, LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE, turn); self.signed[(c, face)] = name
         def put(w, i, row, name, turn=0):
-            c = spot(w, i, row); face = self.free(c, w['n']); ink = LV.BLACK if np.dot(self.by[c]['paint'][face][0], (.3, .59, .11)) > 90 else LV.WHITE
-            self.stencil(c, face, name, ink, turn); self.signed[(c, face)] = name
+            c = spot(w, i, row); mark(c, self.free(c, w['n']), name, turn)
         for t in S.tiles:
             sym = t['sym'] or ([f"count_{t['num']}"] if t['num'] else [f"{WING[t['deck']]}_" + (f"up{t['mark']}" if t['mark'] else 'main')]); n = len(sym)
+            if 'row' in t:                                                      # wayfinding.txt says where: there, or it is said
+                bad = [spot(t, i, t['row']) for i in range(n) if not self.free(spot(t, i, t['row']), t['n'])]
+                if bad: gone.append(f"{t['of']}, {'+'.join(sym)}: {[self.game(c) for c in bad]} can't take it")
+                else: [put(t, i, t['row'], q) for i, q in enumerate(sym)]
+                continue
             rows = (2, 3) if t['over'] else (1, 2); say = f"{t['of']}, deck {t['deck']}, {'+'.join(sym)} at {t['c']}"
             runs = sorted((abs(2 * s + n - 1), -s, r, s) for r in rows for s in range(1 - n, 1) if all(self.free(spot(t, s + i, r), t['n']) for i in range(n)))
             runs.sort(key=lambda q: (q[2], q[:2]))
@@ -623,6 +629,11 @@ class Ship:
             if high: up.append(say)
             if high < n: gone.append(say + (f": no room for {'+'.join(sym[high:])}" if high else ': ' + ('nothing over the doorway to paint' if t['over'] else 'a door stands against that face')))
         for w in S.shows:
+            if 'cells' in w:                                                    # wayfinding.txt has its every block
+                bad = [self.game(c) for c, _ in w['cells'] if not self.free(c, w['n'])]
+                if bad: gone.append(f"direction sign {w['key']}: {bad} can't take it"); continue
+                for c, (name, turn) in w['cells']: mark(c, self.free(c, w['n']), name, turn)
+                continue
             if any(a % 90 for a, _ in w['groups']): gone.append(f"direction sign {w['key']}, {w['txt'].lower()}, deck {w['deck']}: the paint gun's arrow turns only by quarters: " + '; '.join(f"{a:+.0f} degrees to {', '.join(q)}" for a, q in w['groups'])); continue
             wide, n = max(1 + len(q) for _, q in w['groups']), len(w['groups'])
             def rows(low, s):                                                      # where each row starts: in line, or as far in as a tile already on the wall pushes a shorter one

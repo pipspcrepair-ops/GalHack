@@ -1,0 +1,53 @@
+# What the agreed rooms change of the signs and floor lines (PLANNING's rule, 25 Dec: one small sign beside or over the door it names, a junction's board back at its junction, the arrow on
+# the side it points to, no clusters). The words are in wayfinding.py. The bay's walls wear a stripe at eye height, which leaves a face no colour for a sign: there they stand a metre higher.
+
+# the bay, look A: its ribs stand before five of the old places
+nosign "Main hold" -4 2 -8
+sign "Main hold" -11 4 -8 -z storage                # (a pipe comes down at x -10)
+nosign "Boarding hall" 16 2 -8
+sign "Boarding hall" 17 4 -8 -z teleporter
+board B -1 5 -8 -z "< lift teleporter" "storage generator >"
+nosign "shaft" 5 2 -12 -z                       # the lift's second sign, on the tower's bow face: a rib stands there now; the one beside its door stays
+
+# the workshop and the port hold are one room, the workshop, with two doors to the bay
+nosign "Vehicle workshop" -21 2 -22
+sign "Vehicle workshop" -21 4 -23 +x workshop
+nosign "Port hold" -21 2 -14
+sign "Port hold" -21 4 -13 +x workshop
+noboard G
+noboard H
+
+# the air plant and the main hold are one room, the hold
+nosign "Air plant" -12 2 -5
+nosign "Main hold" -12 2 -5
+board C -4 5 -8 +z "< hangar workshop" "lift command >"
+nosign "Main hold" -2 2 1
+sign "Main hold" -5 3 1 +z storage
+
+# the multipurpose room: suits are kept elsewhere, so the suit sign goes (decisions.md, 23 Dec); what one meets first in it is the life support unit
+nosign "Utility" 20 2 -11
+sign "Utility" 20 4 -10 -x life_support
+nosign "Utility" 20 2 -7
+sign "Utility" 20 4 -7 -x life_support
+sign "Utility" 20 4 -20 -x life_support
+nosign "Open bay" 20 2 -11
+sign "Open bay" 20 4 -10 +x hangar
+
+# the boarding hall, in from the airlock
+board A 16 3 -8 +z "< lift command medical"
+nosign "Boarding hall" 20 2 -5                  # in the airlock: its inner door fills that end to the ceiling
+
+# out of the lift, deck 2: the corridor's slopes leave one row, and one block at the lift
+board D 11 8 -4 -z "< quarters"
+nosign "shaft" 9 7 -8
+sign "shaft" 9 8 -8 +z lift
+nosign "shaft" 5 7 -8
+
+# deck 3: the bridge, with the landing and the comms room in it
+nosign "Bridge" 6 13 -30
+sign "Bridge" 9 14 -25 -x command
+board E 9 15 -17 -x "galley quarters medical >" "< ready_room command"
+noline 3 "sensor and comms room"
+line 3 blue "bridge" 7 -12 7 -26
+
+line 1 blue "air plant" 7 -9 7 -6 -12 -6        # as drawn, its arrow kept: the door it ended in is gone with the wall

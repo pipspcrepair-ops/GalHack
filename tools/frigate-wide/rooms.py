@@ -5,6 +5,7 @@ One file a room. Its lines are the blueprint's own, with one word before what is
   in "Mess"                              the drawn room its new faces take their paint from; a crawlway has none and stays bare
   box "Bridge" 3..14 13..16 -37..-26     that room's inside is now this
   gone "Bridge landing" "Bridge"         that room is now part of the other
+  name "Suit room" "Utility"             that room is called this now; every line of every file uses the new name
   joined "Air plant" "Main hold"         these two keep their names and are one open space, on purpose
   out 6 10 -4 iron-plated                what stands there goes: the block, or the device, lamp, door or decoration whose own cell it is (out x y z deco rug)
   block 6 9 -4 base-block half rot=...   what comes, as the blueprint writes it: a block, a device or a lamp
@@ -15,7 +16,7 @@ cell have to say the same of it. Any of these stops the export.
 """
 import glob, os, shlex
 import numpy as np
-import solids
+import solids, wayfinding
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FRAME, PIPE, JOINT = ('beam', 'truss', 'quarter-post'), ('pipe', 'pipe-elbow', 'pipe-tee', 'pipe-cross', 'pipe-bend-3d'), ('pipe-flange',)
@@ -28,7 +29,7 @@ class Plan:
     """One room's file."""
 
     def __init__(self, path):
-        self.id = os.path.splitext(os.path.basename(path))[0]; self.room = None; self.box, self.gone, self.joined, self.view, self.out, self.put = {}, {}, [], [], [], []
+        self.id = os.path.splitext(os.path.basename(path))[0]; self.room = None; self.box, self.gone, self.names, self.joined, self.view, self.out, self.put = {}, {}, {}, [], [], [], []
         for n, line in enumerate(open(path, encoding='utf-8'), 1):
             t = shlex.split(line, comments=True)
             if not t: continue
@@ -36,6 +37,7 @@ class Plan:
                 if t[0] == 'in': self.room = t[1]
                 elif t[0] == 'box': self.box[t[1]] = tuple(v for s in t[2:5] for v in (span(s)[0], span(s)[-1] + 1))
                 elif t[0] == 'gone': self.gone[t[1]] = t[2]
+                elif t[0] == 'name': self.names[t[1]] = t[2]
                 elif t[0] == 'joined': self.joined.append((t[1], t[2]))
                 elif t[0] == 'view': self.view.append((t[1], tuple(int(v) for v in t[2:5]), tuple(float(v) for v in t[5:8])))
                 elif t[0] in ('out', 'block'):
@@ -75,7 +77,7 @@ def standing(m, X):
 
 def apply(m, X, todo):
     """The rooms into the drawn ship m. Sets m.trims, m.changed (cell: room file), m.hollow (cells opened outside every room's box: its room)."""
-    s, cat, K = m.s, X.catalogue(), next(d['b'][4] for d in m.s.dev if d['id'] == 'core')
+    s, cat, K = m.s, X.catalogue(), next(d['b'][4] for d in m.s.dev if d['id'] == 'core'); rename(m, {a: b for p in todo for a, b in p.names.items()})
     back = lambda c: (c[0], c[1], K - c[2]); turn = dict(X.TURNS); form = X.shapes(); bad = []
     t = X.Turner(m, cat)
     for d in s.dev:                                                           # which way each drawn device stands is settled on the ship as drawn, not by what the rooms put beside it
@@ -166,6 +168,21 @@ def apply(m, X, todo):
             if r is None: r = type(m.dress.rooms[0])(n); m.dress.rooms.append(r)
             if not getattr(r, 'seen', None): r.view, r.seen = [], True
             r.view.append((back(c), (look[0], look[1], K + 1 - look[2])))
+    wayfinding.apply(m, K)
+
+
+def rename(m, names):
+    """A room's new name, wherever the drawn ship says its old one."""
+    new = lambda n: names.get(n, n); lost = [a for a in names if not any(r['name'] == a for r in m.s.rooms)]
+    if lost: raise SystemExit(f'name: no room {lost}')
+    for s in (m.s, m.sig.s):
+        for r in s.rooms: r['name'] = new(r['name'])
+        for d in s.doors: d['joins'] = tuple(new(n) for n in d['joins'])
+        s.solid[:] = [(new(n), q) for n, q in s.solid]
+    for q in m.sig.tiles: q['of'] = new(q['of'])
+    for l in m.lamps:
+        if 'room' in l: l['room'] = new(l['room'])
+    for r in m.dress.rooms if m.dress else (): r.name = new(r.name)
 
 
 def replan(m, X, s, K, todo, into, gone):
