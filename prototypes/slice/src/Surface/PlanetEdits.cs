@@ -92,6 +92,15 @@ public sealed class PlanetEdits : ITerrainEditor
         return edit;
     }
 
+    /// <summary>Ground cleared by the same call for nothing that stands in it: let go of at once, it is a dug hole and drawn as one.</summary>
+    public void ClearAndLetGo(IEnumerable<StructureVolume> volumes)
+    {
+        ClearForStructure(volumes.Select((v, i) => (new VolumeKey(Nobody, i, 0, 0), v)).ToList());
+        ReleaseStructures(Nobody);
+    }
+
+    const int Nobody = int.MinValue;
+
     /// <summary>A block taken off: the ground it cleared stays cleared, a dug hole now and drawn as one, what stood at its brink gone as beside any dig.</summary>
     public void ReleaseStructure(VolumeKey key)
     {

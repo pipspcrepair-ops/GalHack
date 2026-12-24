@@ -169,6 +169,15 @@ public partial class PlaceOnLegsTest
         _game.Visor.Visible = true;
     }
 
+    /// <summary>How far the ground falls under a plan on the most level dry spot PLACE has ahead of someone, m; null where none is dry.</summary>
+    public static float? LeastRise(SurfaceZone z, Structure plan, Vector3 from, float look)
+    {
+        float? least = null;
+        foreach (var (_, _, rise, _) in Ahead(z, plan, from, look))
+            if (!(rise >= least)) least = rise;
+        return least;
+    }
+
     /// <summary>
     /// Whether a spot PLACE looks at, ahead of someone, is dry and as level under a plan's footprint as PLACE asked for before it went by a craft's legs
     /// (its rule at c2c51c6d9: the ground within a share of the plan's size). And how many of its spots are dry.

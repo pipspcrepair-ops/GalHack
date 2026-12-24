@@ -144,10 +144,16 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// The height a base's foot is set down at, from the lowest and the highest ground under it (T4.5, the owner, 25 Dec): its lowest cells' middles half way between the two, and its foot
-    /// never under the lowest, where it is on level ground.
+    /// The height a base's foot is set down at, from the lowest and the highest ground under it (T4.5, the owner, 25 Dec): its lowest cells' middles half way between the two, to the
+    /// nearest whole metre: the ground goes by its own cells, a metre each, and what is dug before a door lies flush with its foot. Never under the lowest, where its foot is on level ground.
     /// </summary>
-    internal static float FootOf(float low, float top, float cell) => MathF.Max(low, (low + top - cell) * 0.5f);
+    internal static float FootOf(float low, float top, float cell)
+    {
+        float half = (low + top - cell) * 0.5f;
+        if (half <= low) return low;
+        float whole = MathF.Round(half);
+        return whole < low ? whole + 1f : whole;
+    }
 
     /// <summary>Tests' own height for a base's foot, in place of <see cref="FootOf"/>.</summary>
     internal Func<float, float, float> BaseFoot;

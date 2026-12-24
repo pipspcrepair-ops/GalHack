@@ -203,12 +203,15 @@ public sealed partial class Vessel
         if (Zone.Edits == null) return;
         var parts = GroundParts(rooms ? ToEmpty(Rooms) : null).SelectMany(g => g).ToList();
         if (parts.Count > 0) Zone.Edits.ClearForStructure(parts); // one edit for them all
-        if (rooms) LetGoAt(_openings);
+        if (!rooms) return;
+        foreach (var before in BeforeDoors()) Zone.Edits.ClearAndLetGo(before);
+        LetGoAt(_openings);
     }
 
     /// <summary>
     /// A base set down whole, or put back where it was: its blocks clear the ground they stand in and its rooms are emptied of it, by the one call (T4.5). Only what is inside a room
-    /// goes, never past its walls, and the ground over a buried roof stays. A step at a time: its rooms and what it stands in found, a 16 m column of it cleared a step, its openings.
+    /// goes, never past its walls, and the ground over a buried roof stays; then the ground before its doors (<see cref="BeforeDoors"/>). A step at a time: its rooms and what it stands in found,
+    /// a 16 m column of it cleared a step, a door's way out a step, its openings.
     /// </summary>
     public IEnumerable<int> ClearGroundInSteps()
     {
@@ -226,6 +229,12 @@ public sealed partial class Vessel
         foreach (var column in columns)
         {
             Zone.Edits.ClearForStructure(column);
+            yield return 0;
+        }
+        while (Zone.Infra?.Planning is { IsCompleted: false }) yield return 0; // (where the roads go, which a door's way out keeps off: long made but in a world still being made)
+        foreach (var before in BeforeDoors())
+        {
+            Zone.Edits.ClearAndLetGo(before);
             yield return 0;
         }
         LetGoAt(_openings);

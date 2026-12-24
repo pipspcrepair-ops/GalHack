@@ -332,7 +332,7 @@ public sealed partial class Staging
                     }
                 foreach (var (name, share, dug) in new[] { ("high", 1f, false), ("middle", 0.5f, false), ("low", 0f, false), ("middle-door", 0.5f, true), ("low-door", 0f, true) })
                 {
-                    origin.Y = MathF.Max(low, Mathf.Lerp(low, top, share) - cell * 0.5f) - lo.Y; // (the highest is where PLACE sets one down today)
+                    origin.Y = (share == 0.5f ? BuildTool.FootOf(low, top, cell) : MathF.Max(low, Mathf.Lerp(low, top, share) - cell * 0.5f)) - lo.Y; // (half way is where PLACE sets one down)
                     _game.Survivor.PlaceOutside(SkyGround(slope.Site + slope.Down * (size + 10f), 0.2f).ToNumerics());
                     foreach (int x in _drive.UntilSettled(40)) yield return x;
                     foreach (int x in Harness.Noon(zone, slope.Site)) yield return x;

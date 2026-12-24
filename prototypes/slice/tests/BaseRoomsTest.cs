@@ -30,7 +30,7 @@ namespace Slice.Tests;
 /// base's own blocks.)
 ///
 /// The shortcuts, printed: the foot is set lower than PLACE's own, so that every room stands in earth; the ship set down whole (Harness).
-/// Options: --part=place (no trip), --cases=name,name, --shots=folder (-Window), --part=cost (what PLACE spends on the Outpost and on a hall 60 cells wide with a gap in it).
+/// Options: --part=place (no trip), --part=doors (how high PLACE sets a base, and its doors, alone), --cases=name,name, --shots=folder (-Window), --part=cost (what PLACE spends on the Outpost and on a hall 60 cells wide with a gap in it).
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/BaseRoomsTest.tscn
 /// </summary>
 public partial class BaseRoomsTest : FocusScene
@@ -49,6 +49,8 @@ public partial class BaseRoomsTest : FocusScene
         public float Deep;
         public List<Int3> Room;
         public ulong Id;
+        /// <summary>How far out from it the ground is looked at again on coming back, m.</summary>
+        public int Out = 3;
         /// <summary>The ground in and round it as it was left: over each point, the heights it has a face at, from its foot.</summary>
         public Dictionary<(int, int), List<float>> Left;
     }
@@ -82,6 +84,7 @@ public partial class BaseRoomsTest : FocusScene
             GD.Print($"  (the bases go down on {Zone.Name}: {body.Spec.Archetype} {body.Spec.Variant})");
         }
 
+        if (Arg("part") == "doors") { foreach (int x in Doors(_ => { })) yield return x; yield break; }
         List<Case> cases = Cases().Where(c => Arg("cases") is not { } only || only.Split(',').Contains(c.Name)).ToList();
         var (earth, past, round) = (new List<string>(), new List<string>(), new List<string>());
         int emptied = 0;
@@ -98,6 +101,7 @@ public partial class BaseRoomsTest : FocusScene
         if (_against > 0) Check(_sheer.Count == 0, $"earth against an opening in a room has its face there: nobody sees or walks in under the ground ({_against} open cells with earth before them{All(_sheer)})");
         if (cases.FirstOrDefault(c => c.Name == "shut") is { } shut) foreach (int x in Inside(shut)) yield return x;
         if (!trip) yield break;
+        foreach (int x in Doors(cases.Add)) yield return x;
 
         // One wall block shot out of one, a whole wall out of another; a cellar dug by hand.
         foreach (var (name, cells) in new[] { ("shot", new[] { new Int3(4, 1, 0) }), ("wall gone", (from x in Enumerable.Range(1, 7) from y in Enumerable.Range(1, 3) select new Int3(x, y, 0)).ToArray()) })
@@ -115,7 +119,7 @@ public partial class BaseRoomsTest : FocusScene
         cases.Add(cellar);
         foreach (Case c in cases)
         {
-            c.Left = Ground(Of(c, Zone));
+            c.Left = Ground(Of(c, Zone), c.Out);
             GD.Print($"  ({c.Name}, as it is left: {Said(Of(c, Zone), c)})");
         }
         foreach (int x in Shots(cellar, "before")) yield return x;
@@ -246,7 +250,7 @@ public partial class BaseRoomsTest : FocusScene
             if (!undug.IsSolid(cell)) continue;
             Int3 p = At(new(x, y, z));
             if (rooms.Contains(p)) buried++;
-            if (Zone.Planet.Terrain.Store.IsRemoved(cell) && !rooms.Contains(p) && !v.Structure.Has(p)) gone.Add(p);
+            if (Zone.Planet.Terrain.Store.IsRemoved(cell) && !rooms.Contains(p) && !v.Structure.Has(p) && !BeforeADoor(v, new Vector3(x + 0.5f, y + 0.5f, z + 0.5f))) gone.Add(p);
         }
         stood(buried);
         if (gone.Count > 0) past.Add($"{c.Name}: {gone.Count} cells gone outside it, the first {gone[0]}");
@@ -268,7 +272,7 @@ public partial class BaseRoomsTest : FocusScene
             points++;
             if (within) over++;
             float off = now.At(p.X, p.Z) is { Count: > 0 } after ? MathF.Abs(after[^1] - before[^1]) : 99f;
-            if (off <= 0.02f) continue;
+            if (off <= 0.02f || BeforeADoor(v, new Vector3(p.X, before[^1], p.Z), 1f)) continue;
             // The earth's edge at an opening slopes into it a little, half a metre out from the wall at most and beside it.
             float u = i * 0.5f + 0.25f, w = j * 0.5f + 0.25f;
             bool brink = off < 0.25f && mouths.Any(m => MathF.Abs(u - m.X) < 3f && MathF.Abs(w - m.Z) < 3f) && columns.Any(c => MathF.Abs(u - c.X) < 1f && MathF.Abs(w - c.Z) < 1f);
@@ -288,6 +292,17 @@ public partial class BaseRoomsTest : FocusScene
         GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.Position.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");
         foreach (int x in Shots(c, "placed")) yield return x;
     }
+
+    /// <summary>Whether a point lies on the way straight out of (or into) one of a base's doors, over its foot: cleared where earth stands before it (<see cref="Doors"/> has the rule itself).</summary>
+    static bool BeforeADoor(Vessel v, Vector3 p, float more = 0f) => v.Structure.Blocks().Where(b => v.Structure.TypeOf(b.block).IsDoor).Any(b =>
+    {
+        var cells = v.Structure.CellsOf(b.pos, b.block).Select(c => v.ToWorld(StructureBridge.CellCenter(v.Structure, c))).ToList();
+        Vector3 middle = cells.Aggregate(Vector3.Zero, (a, c) => a + c) / cells.Count, off = p - middle;
+        Int3 way = Orientations.ToWorld(b.block.Rot, Dir.PosZ).Vec();
+        Vector3 along = v.ToWorld(new N.Vector3(way.X, way.Y, way.Z)) - v.ToWorld(N.Vector3.Zero);
+        float wide = cells.Max(c => MathF.Abs((c - middle).Dot(along.Cross(Vector3.Up)))) + 0.5f;
+        return MathF.Abs(off.Dot(along)) < 25f && MathF.Abs(off.Dot(along.Cross(Vector3.Up))) < wide + 1.1f + more && p.Y > cells.Min(c => c.Y) - 0.6f;
+    });
 
     /// <summary>The box round a base in the world, with a margin.</summary>
     static (Vector3 Lo, Vector3 Hi) Box(Vessel v, float margin)
@@ -320,14 +335,14 @@ public partial class BaseRoomsTest : FocusScene
 
     string Said(Vessel v, Case c) => Earth(c, v) is { Count: > 0 } held ? $"earth in {held.Count} of its {c.Room.Count} cells of room" : "no earth in its rooms";
 
-    /// <summary>The ground in and round a base: at each point half a metre apart, 3 m out from it, every height it has a face at.</summary>
-    static Dictionary<(int, int), List<float>> Ground(Vessel v)
+    /// <summary>The ground in and round a base: at each point half a metre apart, so far out from it, every height it has a face at.</summary>
+    static Dictionary<(int, int), List<float>> Ground(Vessel v, int wide)
     {
-        var (lo, hi) = Box(v, 5f);
+        var (lo, hi) = Box(v, wide + 2f);
         var faces = new GroundFaces(v.Zone, lo, hi + Vector3.Up * 12f);
         var (min, max) = v.Structure.Bounds();
         var at = new Dictionary<(int, int), List<float>>();
-        for (int i = (min.X - 3) * 2; i <= (max.X + 3) * 2; i++) for (int j = (min.Z - 3) * 2; j <= (max.Z + 3) * 2; j++)
+        for (int i = (min.X - wide) * 2; i <= (max.X + wide) * 2; i++) for (int j = (min.Z - wide) * 2; j <= (max.Z + wide) * 2; j++)
         {
             Vector3 p = v.ToWorld(new N.Vector3(i * 0.5f + 0.25f, 0f, j * 0.5f + 0.25f));
             at[(i, j)] = faces.At(p.X, p.Z).Select(y => y - v.Body.Position.Y).ToList();
@@ -339,7 +354,7 @@ public partial class BaseRoomsTest : FocusScene
     {
         float most = 0f;
         int apart = 0;
-        Dictionary<(int, int), List<float>> now = Ground(v);
+        Dictionary<(int, int), List<float>> now = Ground(v, c.Out);
         foreach (var (p, was) in c.Left)
         {
             List<float> there = now[p];

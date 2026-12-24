@@ -639,7 +639,7 @@ public partial class SkyTraffic : Node
     const float Pace = 1f, UnderBy = 1.5f;
 
     /// <summary>The lowest of a craft from its origin, its legs all the way out, m.</summary>
-    static float Lowest(Vessel v)
+    internal static float Lowest(Vessel v)
     {
         float low = (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
         foreach (GearLeg leg in v.Spec.Legs) low = MathF.Min(low, leg.Hip.Y - leg.Length);

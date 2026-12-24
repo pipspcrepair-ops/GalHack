@@ -38,6 +38,17 @@ public sealed class LandingGround
         _craters = new(planet.Infra.Craters);
     }
 
+    /// <summary>Whether the ground within a reach of a point (frame) carries something of the world's own: a place with its apron, a road and its shoulders, a bridge, what stands by a road, a way down.</summary>
+    public bool Carries(N.Vector3 p, float r)
+    {
+        double cx = X(p.X), cz = Z(p.Z);
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+                if (_planet.Source.Built(X(p.X + i * r), Z(p.Z + j * r), out bool road) >= 1f || road) return true;
+        return DeckAt(p) != null || _planet.Undergrounds.Any(u => u.Opens(cx, cz, r, _planet.Width, _planet.Height))
+            || _pieces.Any(q => q.May(cx, cz, r, _planet) && q.Stands(_planet).Any(s => s.Gap(cx, cz, _planet.Width, _planet.Height) < r));
+    }
+
     double X(double x) => Mathx.WrapX(x, _planet.Width);
     double Z(double z) => Mathx.Wrap(z, _planet.Height);
 
