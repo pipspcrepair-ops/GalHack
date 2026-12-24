@@ -1,0 +1,21 @@
+# The medbay: the pods in a niche under a beam.
+# shells\medbay-4-niche.png; paper.md 18, page 4; medbay.py b. The desk and its chair changed places, a half turn each (the coordinator, 24 Dec), so the desk's back is on the wall
+in "Medbay"
+view "Medbay" -17 7 -4 -15 8 0
+
+out -18 7 -1 desk-2x1x1
+out -14 7 -1 cryopod
+out -13 7 -1 cryopod
+out -15 9 -3 light
+out -15 9 -2 light
+
+block -18 7 -1 cryopod
+block -17 7 -1 cryopod
+block -14 7 -1 seat rot=+y+x
+block -13 7 -1 desk-1x1x1 rot=+y-x
+block -14..-13 7 0 base-block
+block -14..-13 8 0 base-block
+block -17 9 -3 light rot=+z-y
+block -14 9 -3 light rot=+z-y
+block -18..-13 9 -2 base-block half rot=-y-z
+block -14..-13 9 0 base-block
