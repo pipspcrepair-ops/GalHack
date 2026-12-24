@@ -78,7 +78,6 @@ public partial class RuinLoot : Node
             Vector3 at = Zone.Planet.NearestCopy(new Vector3(ruin.OriginX + c.Cell.X + 0.5f, ruin.OriginY + c.Cell.Y + 0.05f, ruin.OriginZ + c.Cell.Z + 0.5f), point);
             Lootable loot = Zone.Loot.Create(LootKind.Cache, "Cache", at, Math.Max(4, size[0]), Math.Max(3, size[1]), Claim.None, bill, PoiPlaces.CacheId(world, ruin.Id, c));
             loot.Radius = 0.55f;
-            loot.Node.Visible = false; // the drawn ruin has the crate
             Made++;
         }
     }

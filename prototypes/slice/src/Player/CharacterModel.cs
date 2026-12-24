@@ -216,7 +216,8 @@ public static class CharacterModel
         // The hands and feet that hold on to something: the bike's bars and its footrests, a ladder's rungs.
         if (m.Riding && b.Seat > 0.5f)
         {
-            Grip(b, new Vector3(-0.36f, 0.91f, -0.62f), new Vector3(0.36f, 0.91f, -0.62f));
+            Vector3 bar = Slice.Vehicles.BikeModel.Grip - Slice.Vehicles.BikeModel.Rider;
+            Hold(b, f, bar with { X = -bar.X }, bar);
             Stand(b, f, new Vector3(-0.34f, 0.27f, -0.4f), new Vector3(0.34f, 0.27f, -0.4f));
         }
         else if (m.Seated && b.Seat > 0.5f && foot0 >= 0 && foot1 >= 0)
@@ -240,6 +241,21 @@ public static class CharacterModel
             Stand(b, f, (b.Rig.Pose[foot0].Origin - down).Lerp(l, b.Flown), (b.Rig.Pose[foot1].Origin - down).Lerp(r, b.Flown));
         }
         b.View.Sync();
+    }
+
+    /// <summary>
+    /// Both hands closed round a bar lying across the figure, at two places on it, in the figure's frame: palms down on it, and each
+    /// wrist where its fist (<see cref="HandMake.Fist"/>, at the figure's own size) has the bar running through it.
+    /// </summary>
+    static void Hold(Body b, Figure f, Vector3 left, Vector3 right)
+    {
+        Transform3D torso = b.Rig.Pose[b.Rig.Layout.Pieces.FindIndex(p => p.Name == "body")];
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 bar = i == 0 ? left : right, palm = Vector3.Down, elbow = (torso.Basis.Z * 0.2f + Vector3.Down * 0.8f + torso.Basis.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized();
+            Vector3 wrist = bar + (Vector3.Back * HandMake.Fist.Y - palm * HandMake.Fist.Z) * HandMake.Size(f, i);
+            Sitter.Reach(b.Rig, i, wrist, elbow, palm, HandShape.Fist);
+        }
     }
 
     /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame.</summary>

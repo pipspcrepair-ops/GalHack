@@ -25,7 +25,7 @@ public partial class BuildTest
         LightSettings Random1() => LightSettings.Make(LightSettings.Palette[rng.Next(LightSettings.Palette.Length)],
             (LightAnim)rng.Next(5), LightSettings.Speeds[rng.Next(3)], rng.Next(128), LightSettings.Palette[rng.Next(LightSettings.Palette.Length)],
             rng.Next(LightSettings.Levels.Length) - LightSettings.Middle);
-        // Three brightnesses of the five, never all today's: at least two lamps a step off it.
+        // Three of the brightnesses, never all today's: at least two lamps a step off it.
         int[] steps = Enumerable.Range(0, LightSettings.Levels.Length).OrderBy(_ => rng.Next()).Take(cells.Length).Select(i => i - LightSettings.Middle).ToArray();
         var set = cells.Select((_, i) => Random1().WithStep(steps[i])).ToArray();
         for (int i = 0; i < cells.Length; i++) s.SetLight(cells[i], set[i]);

@@ -171,6 +171,7 @@ public sealed class SliceRules
     public BuildRules Build { get; set; } = new();
     public WildlifeRules Wildlife { get; set; } = new();
     public TorchRules Torch { get; set; } = new();
+    public BikeLampRules BikeLamps { get; set; } = new();
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
@@ -198,6 +199,15 @@ public sealed class SliceRules
 
     /// <summary>How near its structure a working weather forecast block warns everyone, comms or not, m.</summary>
     public float ForecastRange { get; set; }
+
+    /// <summary>What a metre of ground takes off a blast going through it, in hit points of a block (slice.json blast).</summary>
+    public GroundTakes Blast { get; set; } = new();
+
+    public sealed class GroundTakes
+    {
+        public float Soil { get; set; }
+        public float Rock { get; set; }
+    }
 
     public sealed class CommsReach
     {
@@ -394,6 +404,17 @@ public sealed class SliceRules
         public float Angle { get; set; } = 32f;
         public float Energy { get; set; } = 5.5f;
         public float Attenuation { get; set; } = 1f;
+    }
+
+    /// <summary>A hover bike's lamps: its headlamps' light (shared where it has two), and the tail lamp's glow on what is near it.</summary>
+    public sealed class BikeLampRules
+    {
+        public float Range { get; set; }
+        public float Angle { get; set; }
+        public float Energy { get; set; }
+        public float Attenuation { get; set; }
+        public float TailRange { get; set; }
+        public float TailEnergy { get; set; }
     }
 
     /// <summary>Force fields: each tier by its component's item id, the draw on the capacitors, and the sizes a field may be drawn.</summary>

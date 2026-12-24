@@ -183,6 +183,8 @@
 
   // The head torch (L): a cone from the helmet.
   "torch": { "range": 60, "angle": 32, "energy": 6.5, "attenuation": 0.85 },
+  // A hover bike's headlamps and tail lamp, on while it is ridden: a little under a craft's spotlight (60 m, 9).
+  "bikeLamps": { "range": 50, "angle": 30, "energy": 7, "attenuation": 0.9, "tailRange": 3, "tailEnergy": 0.6 },
 
   // Force fields (design section 12). A field draws drawPerTile MW from the capacitors for each 1 m
   // tile while it is up, so 4 tiles (2 x 2) cost 0.04 MW, under 2% of a Generator T1's 2.8; a 6 x 4
@@ -273,6 +275,10 @@
   },
   // A working weather forecast block warns everyone this near its structure, comms or not (device-sizes-table.md), m.
   "forecastRange": 5000,
+
+  // What a metre of ground takes off a blast going through it, in hit points of a block: what a place's own blocks of the like stand
+  // (BlockInfo.HitPoints: timber 120, rock 900). A bolt of lightning is 86 where it strikes.
+  "blast": { "soil": 120, "rock": 900 },
 
   // What a blueprint set down stocked comes with, worked out from its own devices (Construction/Stores.cs; owner, 22 Dec: "ample fuel,
   // fold, warp fuel, ammo for the weapons on the ship"; the amounts Planning's, to tune): its generators' fuel for so many hours at full

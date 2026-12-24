@@ -659,7 +659,7 @@ public sealed class SleeperTool
         if (s.Claim == Claim.None)
         {
             _suit.Worked();
-            Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+            Fx.Impact(at, normal, ImpactKind.Block, v.Drawn, lit: false);
             Strike(centre, Vector3.One * size * 0.5f, 3);
             bool through = Builder.TargetVessel == v && Builder.AimedDeco() is { } piece
                 ? (piece.Worn += BlastWear) >= DecoHp(piece.Piece)
@@ -690,7 +690,7 @@ public sealed class SleeperTool
                     Earn(id, n * dealt / max, got);
         }
         Extracted++;
-        Fx.Impact(at, normal, ImpactKind.Block, v.Node, lit: false);
+        Fx.Impact(at, normal, ImpactKind.Block, v.Drawn, lit: false);
         Strike(centre, Vector3.One * size * 0.5f, 5, attack: true);
     }
 
