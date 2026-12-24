@@ -301,17 +301,17 @@ public sealed partial class Vessel
         {
             if (def.Kind != MachineKind.Constructor) continue;
             present.Add(cell);
-            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules);
+            if (!Machines.ContainsKey(cell)) Machines[cell] = new Constructor(Zone.Data.Items, def, Storage, Zone.Settings.Rules) { SetDown = left => SetDownAt(cell, left) };
         }
         foreach (Int3 gone in Machines.Keys.Where(c => !present.Contains(c)).ToList())
         {
-            // A machine taken down: its run in progress and tray go back to storage (nothing lost).
-            Constructor c = Machines[gone];
-            foreach (Job j in c.Orders.ToList()) c.Cancel(j);
-            Storage.AddAll(c.Tray);
+            Machines[gone].Clear(); // what its run held goes back to storage (nothing lost)
             Machines.Remove(gone);
         }
     }
+
+    /// <summary>Things of its own no container of it has room for, set down in a bag at a cell of it, under its claim.</summary>
+    internal void SetDownAt(Int3 cell, Bill left) => Zone.Loot.Spill(left, ToWorld(StructureBridge.CellCenter(Structure, cell)), Structure.Claim, null);
 
     bool _hasForecast;
     int _forecastVersion = -1;

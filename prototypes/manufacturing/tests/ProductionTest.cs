@@ -31,6 +31,7 @@ public partial class ProductionTest : TestBase
         Run("Missing raw materials, then resuming", TestMissing);
         Run("Constructor tiers", TestTiers);
         Run("Cancelling refunds, draining storage replans", TestCancelAndDrain);
+        Run("A run with no room for what it makes", TestWaits);
         Run("Ammo restock: up to the threshold, never above", TestRestockThreshold);
         Run("Ammo restock: the toggle", TestRestockToggle);
         Run("Ammo restock: player jobs keep their order", TestRestockPriority);
@@ -203,7 +204,7 @@ public partial class ProductionTest : TestBase
         Check(fab.Cancel(r.Job), "the order can be cancelled");
         fab.Tick(1);
         Check(!fab.Busy && fab.SubParts.Count == 0, "the order and its sub-parts are gone");
-        Check(Same(Raw(Sum(Raw(storage.Contents), Raw(fab.Tray))), before), "cancelling mid-run loses nothing: the run's inputs went back to storage");
+        Check(Same(Raw(storage.Contents), before), "cancelling mid-run loses nothing: the run's inputs went back to storage");
 
         // Something the plan counted on leaves storage (a player places it as a block): it replans.
         storage = Storage(contents: Bill.Of(("copper-wire", 8), ("iron-ore", 10), ("copper-ore", 10)));
@@ -213,6 +214,67 @@ public partial class ProductionTest : TestBase
         storage.Remove("copper-wire", 8);
         RunUntilIdle(fab);
         Check(storage.Count("winding") == 2, "after the wire was taken, it made more wire and still finished");
+    }
+
+    /// <summary>
+    /// Rolled recipes in a store of two containers filled to the top while the run is at work: it waits at its end till something is taken
+    /// out or a container put on, or it is cancelled or its machine goes, with no room or room for some of what it took.
+    /// </summary>
+    void TestWaits()
+    {
+        Random roll = Rolls.Of("waits");
+        MachineDef def = _items.Machines.Get("small");
+        ItemDef filler = _items.Items.Where(i => i.VolumeSu > 0).MinBy(i => i.VolumeSu);
+        List<ItemDef> makes = _items.Items.Where(i => i.Recipe != null && i.Recipe.Tier <= def.Tier && i != filler && i.Recipe.InputsFor(1)[filler.Id] == 0).ToList();
+        string waits = null, goes = null, back = null;
+        int went = 0, stopped = 0, some = 0;
+        for (int round = 0; round < 600; round++)
+        {
+            ItemDef item = makes[roll.Next(makes.Count)];
+            Bill inputs = item.Recipe.InputsFor(1);
+            int made = item.Recipe.Count;
+            double room = Math.Max(_items.VolumeOf(inputs), item.VolumeSu * made) + 2;
+            SharedStorage s = SharedStorage.OfContainers(_items, "rolled", 1e9);
+            for (int i = 0; i < 2; i++) s.Put(new StoragePart(_items, room + roll.Next(1, 30), (i, 0, 0)));
+            if (!s.TryAdd(inputs)) { Fail($"SET-UP MISS: no room for {inputs}"); return; }
+            void Full() => s.Add(filler.Id, s.RoomFor(filler.Id));
+            Full();
+            var set = new Bill();
+            var fab = new Constructor(_items, def, s, new GameRules()) { SetDown = b => set.Add(b) };
+            Job job = fab.Order(item.Id, made).Job;
+            fab.Tick(1e-3);
+            if (fab.Current != job) { Fail($"SET-UP MISS: {item.Id} not started: {fab.Status}"); return; }
+            Full();
+            Bill before = s.Contents;
+            string at = $"round {round}, {made} {item.Id} of {inputs}";
+            for (int i = 0; i < 3; i++) fab.Tick(1000);
+            if (!fab.Waits || fab.Works || !s.Contents.Equals(before) || !fab.InWork.Equals(inputs) || fab.Status != "STORAGE FULL") waits ??= $"{at}: {fab.Status}, {fab.InWork} held, {s.Count(item.Id) - before[item.Id]} made";
+            int way = roll.Next(5);
+            if (way < 2)
+            {
+                if (way == 0) s.Remove(filler.Id, (int)Math.Ceiling(2 * room / filler.VolumeSu));
+                else s.Put(new StoragePart(_items, room, (roll.Next(-3, 4), 1, 0)));
+                Bill left = s.Contents;
+                fab.Tick(1e-3);
+                if (fab.Busy || !fab.InWork.IsEmpty || !s.Contents.Equals(left.Add(item.Id, made)) || !set.IsEmpty) goes ??= $"{at}, {(way == 0 ? "something taken out" : "a container put on")}: {fab.Status}, {s.Count(item.Id) - before[item.Id]} made";
+                went++;
+                continue;
+            }
+            // Room for none of what it took, or some, or all.
+            if (way > 2) s.Remove(filler.Id, way == 4 ? (int)Math.Ceiling(2 * room / filler.VolumeSu) : roll.Next(1, 4));
+            Bill had = s.Contents;
+            if (roll.Next(2) == 0) fab.Cancel(job);
+            else fab.Clear();
+            Bill got = s.Contents.Minus(had);
+            if (fab.Busy || !fab.InWork.IsEmpty || !got.Clone().Add(set).Equals(inputs) || set.Any(kv => s.RoomFor(kv.Key) > 0)) back ??= $"{at}: {got} back in it and {set} set down, with room for {string.Join(", ", set.Select(kv => $"{s.RoomFor(kv.Key)} {kv.Key}"))}";
+            stopped++;
+            if (!got.IsEmpty && !set.IsEmpty) some++;
+        }
+        Note($"600 rolled runs: {went} went on, {stopped} stopped, {some} of them with room for some of what they took");
+        if (went < 20 || stopped < 20 || some < 3) Fail($"SET-UP MISS: too few of a kind ({went} went on, {stopped} stopped, {some} with some room)");
+        Check(waits == null, $"a run whose product has no room waits at its end, its inputs held and nothing made ({waits ?? "every one"})");
+        Check(goes == null, $"and goes on as soon as there is room, whether something was taken out or a container put on ({goes ?? $"{went} times"})");
+        Check(back == null, $"cancelled as it waits, or its machine gone, it gives back what it took, and sets down only what has no room ({back ?? $"{stopped} times"})");
     }
 
     // ---- Ammo restock -------------------------------------------------------------------------

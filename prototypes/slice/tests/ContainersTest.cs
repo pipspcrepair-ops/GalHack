@@ -28,6 +28,7 @@ namespace Slice.Tests;
 /// full, the fourth is about half full and the last is empty. The structure is written to a ledger on the disk, as a build before this one
 /// wrote it and as this one does, read back and set down again each time; then the half full one is replaced by a bigger one, the full one
 /// on the deck shot away, then the empty one, the half full one is taken down with the Sleeper tool, and the outrigger is cut off and looted.
+/// Then a fabricator aboard one with its containers filled to the top as it works: its run waits at its end till there is room, or is cancelled.
 /// What each held is worked out here by the rule itself (<see cref="Rule"/>), from every add and take the store told of.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ContainersTest.tscn
 /// </summary>
@@ -60,6 +61,7 @@ public partial class ContainersTest : FocusScene
         {
             Vector3 spot = Play.FlatSpot(_game.Start, 45f, Rolled.Next(6), span: 14f);
             foreach (int x in Each(ship, spot)) yield return x;
+            foreach (int x in Waiting(ship, spot)) yield return x;
         }
     }
 
@@ -404,5 +406,79 @@ public partial class ContainersTest : FocusScene
         foreach (int x in _drive.Wait(5)) yield return x;
         _game.Pack.Storage.Remove(most, moved);
         _game.Pack.Grid.Reconcile();
+    }
+    /// <summary>A fabricator whose containers fill up as it works: held at the end of its run, set going again by what a sleeper takes out, then cancelled with no room and with some.</summary>
+    IEnumerable<int> Waiting(bool ship, Vector3 spot)
+    {
+        const string Makes = "iron-bar", From = "iron-ore";
+        string on = ship ? "ship" : "base", filler = Items.Items.Where(i => i.Id is not (Makes or From)).MinBy(i => i.VolumeSu).Id;
+        foreach (int x in StandAt(_game, spot + new Vector3(0f, 0f, 14f))) yield return x;
+        Vessel v = Stand(Plan(ship ? "Full holds" : "Full stores", ship, false), ship, spot);
+        Constructor press = v.Machines[Press];
+        SharedStorage store = v.Storage, pack = _game.Pack.Storage;
+        v.Storage.Add(From, 200);
+        void Full()
+        {
+            store.Add("stone", Math.Max(0, store.RoomFor("stone") - 2));
+            store.Add(filler, store.RoomFor(filler));
+        }
+        // The run under way, its containers filled to the top behind it till it is held (or a minute has gone).
+        IEnumerable<int> Held()
+        {
+            for (int i = 0; i < 60 * 60 && !press.Waits; i++)
+            {
+                v.Power.ChargeMJ = v.Power.CapacityMJ;
+                if (press.Current != null) Full();
+                yield return 0;
+            }
+            if (!press.Waits) throw new InvalidOperationException($"SET-UP MISS: the fabricator on the {on} never came to wait: {press.Status}, {store.FreeSu:F2} SU free");
+        }
+        Full();
+        store.Remove(filler, 100);
+        Job job = press.Order(Makes, 40).Job;
+        foreach (int x in Held()) yield return x;
+        int made = store.Count(Makes), ore = store.Count(From);
+        Bill took = press.InWork;
+        foreach (int x in _drive.Wait(90)) yield return x;
+        bool waited = press.Waits && !v.Works(Press, v.Structure.Get(Press)) && store.Count(Makes) == made && store.Count(From) == ore && press.InWork.Equals(took) && took[From] > 0 && press.Status == "STORAGE FULL";
+        string stood = $"{press.Status}, {store.Count(Makes) - made} made, {press.InWork} held";
+        int out_ = store.MoveTo(pack, "stone", 6);
+        for (int i = 0; i < 60 * 20 && store.Count(Makes) == made; i++)
+        {
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            yield return 0;
+        }
+        Check(waited && out_ > 0 && store.Count(Makes) > made, $"a fabricator with no room for what it makes holds its run at the end, and finishes it once a sleeper takes something out ({on}: {stood}; {out_} stone out, {store.Count(Makes) - made} {Makes} made)");
+
+        // Cancelled with no room anywhere: what its run took is by it, in a bag.
+        foreach (int x in Held()) yield return x;
+        took = press.InWork;
+        Bill before = store.Contents;
+        var known = Zone.Loot.All.ToHashSet();
+        press.Cancel(job);
+        yield return 0;
+        List<Lootable> bags = Zone.Loot.All.Where(l => !known.Contains(l)).ToList();
+        Vector3 by = v.ToWorld(StructureBridge.BlockCenter(v.Structure, Press, v.Structure.Get(Press)));
+        Check(bags.Count == 1 && bags[0].Storage.Contents.Equals(took) && store.Contents.Equals(before) && bags[0].Position.DistanceTo(by) < 3f && !press.Busy,
+            $"cancelled as it waits with no room anywhere, what its run took is in a bag by it ({on}: {bags.Count} bags with {(bags.Count > 0 ? bags[0].Storage.Contents : new Bill())} of {took}, {(bags.Count > 0 ? bags[0].Position.DistanceTo(by) : 0):F1} m from it)");
+
+        // Cancelled with room: back in its containers, and nothing beside.
+        store.Remove(filler, 100);
+        ore = store.Count(From);
+        job = press.Order(Makes, 4).Job;
+        foreach (int x in Held()) yield return x;
+        store.Remove(filler, 100);
+        store.MoveTo(pack, "stone", 6);
+        known = Zone.Loot.All.ToHashSet();
+        took = press.InWork;
+        press.Cancel(job);
+        yield return 0;
+        Check(!took.IsEmpty && store.Count(From) == ore && press.InWork.IsEmpty && Zone.Loot.All.All(known.Contains), $"and with room it is back in its containers, once ({on}: {store.Count(From)} {From} of {ore}, {took} held)");
+
+        Zone.Remove(v);
+        foreach (Lootable b in bags) b.Storage.TryTake(b.Storage.Contents);
+        pack.Remove("stone", pack.Count("stone"));
+        _game.Pack.Grid.Reconcile();
+        foreach (int x in _drive.Wait(5)) yield return x;
     }
 }

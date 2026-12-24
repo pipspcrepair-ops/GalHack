@@ -83,12 +83,9 @@ public partial class WorldManager
             bool freed = SystemOf(zone) != Home; // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
             {
-                Bill rest = new(); // what no block's own record says: its machines'
-                foreach (var c in v.Machines.Values)
-                {
-                    Add(rest, c.Tray);
-                    if (freed) Add(rest, c.InWork); // its queue goes with its world: what its run had taken is in its storage when it is put back
-                }
+                Bill rest = new(); // what no block's own record says: what its machines' runs had taken
+                if (freed) // (their queues go with their world: it is in its storage when it is put back)
+                    foreach (var c in v.Machines.Values) Add(rest, c.InWork);
                 Bill items = v.Storage.Contents;
                 Add(items, v.InLockers());
                 Add(items, rest);
@@ -99,7 +96,6 @@ public partial class WorldManager
             foreach (Device d in zone.Devices)
             {
                 Bill items = d.Storage?.Contents ?? new Bill();
-                if (d.Constructor != null) Add(items, d.Constructor.Tray);
                 if (freed && d.Constructor != null) Add(items, d.Constructor.InWork);
                 yield return new Holder(Slice.Game.Seeds.Record(d.Id), "device", name, null, d.Label, items, 0, d.Claim, freed ? PlacingOf(d, zone) : null);
             }
@@ -220,7 +216,7 @@ public partial class WorldManager
         Vessel w = kept.Base ? Vessel.SpawnBase(zone, s, at, 0f, drawLater, kept.Id) : Vessel.Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id);
         w.Body.Rotation = TurnOf(zone, kept);
         w.Binding.Teleport();
-        if (w.Storage.AddAll(zone.Data.Items.Still(items)) is { IsEmpty: false } left) zone.Loot.Kept(left, w.Body.Position.ToGodot(), w.Structure.Claim, null, 0);
+        if (w.Storage.AddAll(zone.Data.Items.Still(items)) is { IsEmpty: false } left) w.SetDownAt(w.Machines.Keys.FirstOrDefault(), left);
         w.Restore(kept.Air, zone.Game.Clock);
         w.Power.ChargeMJ = kept.Charge; // its bank as it was
         return w;
