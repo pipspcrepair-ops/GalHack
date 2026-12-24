@@ -907,3 +907,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer, relayed (24 Dec), on the crawlways: "Aren't you going to use the conduit piping for the crawlway?"
 - To the designer, relayed (24 Dec), on the crawlways' page (crawlways-1-pipes.png, "Does this go ahead?"): "We'll need strip lights for the crawlspaces, the current light is nice but it pokes out into the corridor too nuch"
 - To the designer, relayed (24 Dec), with a crop of the frigate's sensor and comms room and ready room as they are today: "Window blocks on corners are no good."
+- To Planning (24 Dec), asked four things with Planning's picks (the crawlways with strip lights: yes; the drive room: yes; the core room's conduits, A round pipes or B thin square beams: B; the bridge's, lounge's and two cabins' windows moved off the corners too, before and after shown first: yes): "I agree with your picks"
