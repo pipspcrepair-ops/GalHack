@@ -142,6 +142,17 @@ public partial class WeaponTest : Node
         return c;
     }
 
+    /// <summary>
+    /// A person's height of husk standing still there: what sets off a mine on a wall or a hull. The world's own animal may stand knee high,
+    /// out of reach of a mine a few metres up, or so tall that only its legs are in reach.
+    /// </summary>
+    Creature Husk(Vector3 at)
+    {
+        Creature c = Wild.Sim.Spawn(Husks.Turn(Player.CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), Wild.PatchLocal(Zone.Grounds.NaturalAt(at.X, at.Z)));
+        c.Health = 4000f;
+        return c;
+    }
+
     Species MakeKind()
     {
         List<Species> all = Wild.Fauna.Species;
@@ -1002,9 +1013,9 @@ public partial class WeaponTest : Node
                 Vector3 mp = m >= 0 ? Arms.Pool.Shots[m].Pos.ToGodot() : wm;
                 Vector3 toward = Feet - mp;
                 toward.Y = 0f;
-                tripper = Animal(mp + toward.Normalized() * 1.2f);
+                tripper = Husk(mp + toward.Normalized() * 1.2f);
                 foreach (int x in _drive.Wait(1)) yield return x;
-                mines += $"; the wall's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the animal's nearest part {Nearest(tripper, mp):F1} m off";
+                mines += $"; the wall's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the husk's nearest part {Nearest(tripper, mp):F1} m off";
             }
             else foreach (int x in Shoot(d, Lead(d, wm))) yield return x;
             foreach (int x in Until(() => DealtTo(wall) > onWall, 60 * 5)) yield return x;
@@ -1027,9 +1038,9 @@ public partial class WeaponTest : Node
                 Vector3 mp = m >= 0 ? Arms.Pool.Shots[m].Pos.ToGodot() : sm;
                 Vector3 toward = Feet - mp;
                 toward.Y = 0f;
-                tripper = Animal(mp + toward.Normalized() * 1.2f);
+                tripper = Husk(mp + toward.Normalized() * 1.2f);
                 foreach (int x in _drive.Wait(1)) yield return x;
-                mines += $"; the vessel's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the animal's nearest part {Nearest(tripper, mp):F1} m off";
+                mines += $"; the vessel's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the husk's nearest part {Nearest(tripper, mp):F1} m off";
             }
             else foreach (int x in Shoot(d, Lead(d, sm))) yield return x;
             foreach (int x in Until(() => DealtTo(ship) > onShip, 60 * 5)) yield return x;
