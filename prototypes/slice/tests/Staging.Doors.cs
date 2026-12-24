@@ -35,6 +35,7 @@ public partial class Staging
         "doorblock" => DoorBlock(),
         "doorwall" => DoorWallView(),
         "lampwalls" => LampWallsView(),
+        "lampship" => LampShipView(),
         "doorsheet" => DoorSheetView(),
         "doorlock" => DoorLockView(),
         _ => ProofViews(view),
