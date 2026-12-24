@@ -161,9 +161,10 @@ public partial class FireConeTest : FocusScene
                 int fired = _game.Arms.MountedFired - was;
                 if (!Now(c).Dead && _game.Arms.Where(Now(c), out N.Vector3 aimed)) GD.Print($"  (the Husk stands {(aimed.ToGodot() - eyes).Dot(side):F2} m aside of the line to its mark, {(aimed.ToGodot() - mark).Y:F2} m over it; the cone is {half * Off:F2} m wide there)");
                 if (!holds)
+                {
                     Check(shown == 0, $"a {turret} shows no held fire past {what} ({shown} ticks shown)");
-                if (!holds)
                     Check(fired > 0 && Now(c).Dead, $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : "still up")}{Why(v, there, c)})");
+                }
                 else
                 {
                     bool up = !Now(c).Dead;
@@ -181,7 +182,7 @@ public partial class FireConeTest : FocusScene
                 if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
                 foreach (int x in _drive.Wait(5)) yield return x;
             }
-            if (def.Blast == null)
+            IEnumerable<int> TwoHusks()
             {
                 // Two Husks: the nearer one past a craft of ours, the other off to a side, in plain sight.
                 Vector3? open = null;
@@ -208,6 +209,7 @@ public partial class FireConeTest : FocusScene
                 foreach (Creature c in new[] { near, other }) if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
                 foreach (int x in _drive.Wait(5)) yield return x;
             }
+            if (def.Blast == null) foreach (int x in TwoHusks()) yield return x; // (a gun without a burst: the minigun, on every world)
             Zone.Remove(v);
             foreach (int x in _drive.Wait(5)) yield return x;
         }
