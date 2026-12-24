@@ -914,3 +914,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), asked whether the frigate's comms room is taken out or kept as a small quiet room: "Leave it as a small viewing room, or roll it into the bridge to give it a wide winder"
 - To Planning (24 Dec): "Did we have plans for suit rooms?", then "Like, what does it do?"
 - To Planning (24 Dec), asked two things with Planning's picks (the frigate's suit room taken out, its space to the hangar if the hull allows; the holo-table moved from the bridge to the ready room): "Your pick is fine"
+- To Planning (24 Dec), on being told the suit room comes out: "Dude, just make the suit room a multipurpose room with life support and shit"
