@@ -32,7 +32,7 @@ public partial class FrigateTest
         new("armoury, forward", new(21, 2, -21), new(21, 2, -23), new Int3[] { new(21, 2, -24), new(21, 2, -28) }, new Int3(22, 2, -25), new(21, 7, -25), new(21, 7, -31)),
         new("workshop, forward", new(-22, 2, -21), new(-22, 2, -23), new Int3[] { new(-22, 2, -24), new(-22, 2, -30) }, new Int3(-22, 2, -31), new(-22, 8, -30), new(-22, 8, -28)),
         new("airlock, aft", new(21, 2, -5), new(21, 2, -3), new Int3[] { new(21, 2, -2), new(21, 2, 6) }, new Int3(22, 2, -1), new(21, 8, -1), new(21, 8, 8)),
-        new("port hold, aft", new(-22, 2, -7), new(-22, 2, -5), new Int3[] { new(-22, 2, -4), new(-22, 2, 6) }, new Int3(-23, 2, -4), new(-22, 8, -4), new(-22, 8, 8)),
+        new("port hold, aft", new(-22, 2, -7), new(-22, 2, -5), new Int3[] { new(-22, 2, -4), new(-22, 2, 6) }, new Int3(-23, 2, -3), new(-22, 8, -3), new(-22, 8, 8)),
         new("air plant, aft", new(-15, 2, -4), new(-15, 2, -2), new Int3[] { new(-15, 2, -1), new(-16, 2, -1), new(-16, 2, 4) }),
         new("drive room hatch", new(12, 2, 7), new(13, 3, 7), Array.Empty<Int3>()),
         new("boarding hall, aft", new(13, 2, -5), new(13, 2, -3), new Int3[] { new(13, 2, -1), new(14, 2, -1), new(14, 2, 1) }),

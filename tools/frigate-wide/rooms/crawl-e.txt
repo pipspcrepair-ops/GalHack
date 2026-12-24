@@ -1,0 +1,19 @@
+# Crawlway E: a pipe and a thin conduit over the lane, strip lamps at the lowest step.
+# shells\crawlways-2-strips.png; paper.md 23, page 2; crawlway.py settle(E)
+
+out -16 3 -1 light
+out -16 3 0 light
+out -18..-17 4 -1..4 base-block
+out -16 4 -1..4 iron-plated
+out -15 4 0 base-block
+out -17..-16 5 -1..4 base-block
+
+block -16 3 0 light d rot=+y+x light=ffe2b0:steady:0.5:0:-2
+block -16 3 5 light d rot=+y+x light=ffe2b0:steady:0.5:0:-2
+block -16 4 -1 base-block pipe-flange rot=+x+z
+block -18 4 -1..4 iron-plated
+block -17 4 -1..4 base-block beam
+block -15 4 0 iron-plated
+block -16 4 0..3 base-block pipe rot=+z+x
+block -16 4 4 base-block pipe-flange rot=+x-z
+block -17..-16 5 -1..4 iron-plated
