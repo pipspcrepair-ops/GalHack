@@ -10936,7 +10936,6 @@ deco canister-cart 11 2 -9
 deco canister-cart 12 2 -9
 deco tool-rack -19 3 -9 on=-z
 deco tool-rack -17 3 -9 on=-z
-deco notice-board 7 7 0
 deco junction-box 6 14 -19 on=+x
 deco sign-plate -20 3 -23 on=+x paint=d8d3c6-workshop-black
 deco sign-plate -23 3 -22 on=+z paint=d8d3c6-radiation-black

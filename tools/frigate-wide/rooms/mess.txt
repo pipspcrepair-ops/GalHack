@@ -4,6 +4,7 @@ in "Mess"
 view "Mess" 6 7 -5 6.5 8.1 0
 view "Mess" 1 7 -2 9 8 -1.6
 
+out 7 7 0 deco notice-board
 out 1 7 -3 iron-plated
 out 2 7 -3 shelf
 out 10 7 -3 bench
