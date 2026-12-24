@@ -99,7 +99,8 @@ public partial class BoardingTest : FocusScene
             Building.Toggle(s, stands);
         }
         s.SetCore(new Int3(-1, 5, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
-        CoreCraft.Bank(s, cat, from x in Enumerable.Range(-wide, 2 * wide + 1) from z in Enumerable.Range(-1, 3) select new Int3(x, 5, z));
+        PlaceError bank = Building.Place(s, new Int3(0, 5, 0), Building.Make(s, cat.Type("capacitor-t1")), Claim.None); // (a core's own charge never runs its gravity)
+        if (bank != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: no capacitor on the {name}'s roof ({bank})");
         s.DirtyChunks.Clear();
         return s;
     }
@@ -150,7 +151,7 @@ public partial class BoardingTest : FocusScene
         /// <summary>Times what holds them changed, and ticks the pull they felt wasn't what holds them has (or, in the open air well off it, the world's).</summary>
         public int Changes, Wrong;
 
-        /// <summary>At a change: how far their eye was from where its own speed took it, m, how far their look turned, °, how their speed changed, m/s, and how far past the deck's edge they were, m.</summary>
+        /// <summary>At a change: how far their eye was from where its own speed (or a step up or down) took it, m, how far their look turned, °, how their speed changed, m/s, and how far past the deck's edge they were, m.</summary>
         public float Skip, Turn, Kick, Past;
 
         public string First = "";
@@ -168,7 +169,8 @@ public partial class BoardingTest : FocusScene
             if (b.Frame != _held)
             {
                 Changes++;
-                Skip = MathF.Max(Skip, eye.DistanceTo(_eye + (speed + _speed) * 0.5f * (1f / 60f)));
+                Vector3 skip = eye - (_eye + (speed + _speed) * 0.5f * (1f / 60f));
+                Skip = MathF.Max(Skip, MathF.Max(new Vector2(skip.X, skip.Z).Length(), MathF.Abs(skip.Y) - _s.Zone.Physics.Rules.Walking.StepHeight)); // (a step up or down moves it as one within a space does)
                 Turn = MathF.Max(Turn, Mathf.RadToDeg(look.AngleTo(_look)));
                 Kick = MathF.Max(Kick, speed.DistanceTo(_speed));
                 if (past != null) Past = past(_v.Body.FromWorld(b.WorldPosition));
@@ -186,7 +188,7 @@ public partial class BoardingTest : FocusScene
         public override string ToString() => $"{Changes} change{(Changes == 1 ? "" : "s")}{(First == "" ? "" : $" ({First})")}, the pull wrong {Wrong} ticks";
     }
 
-    /// <summary>The first sleeper walks to a point, straight, a hop where something low stops them, till they are there (or time is up). <paramref name="each"/>: every tick.</summary>
+    /// <summary>The first sleeper walks to a point, straight, a hop where something low stops them, till they are there (or time is up). <paramref name="each"/>: every tick. With <paramref name="done"/>, that says when, and where they look.</summary>
     IEnumerable<int> Walk(Vector3 to, float within, Action each, int ticks = 900, Func<bool> done = null)
     {
         var c = Play.Drive.Controls;
@@ -198,7 +200,7 @@ public partial class BoardingTest : FocusScene
             if (done?.Invoke() ?? new Vector2(to.X - feet.X, to.Z - feet.Z).Length() < within) break;
             still = feet.DistanceTo(was) < 0.01f ? still + 1 : 0;
             was = feet;
-            Play.Drive.Face(new Vector3(to.X, _a.Body.WorldEye().Y, to.Z));
+            if (done == null) Play.Drive.Face(new Vector3(to.X, _a.Body.WorldEye().Y, to.Z));
             c.Hold(Key.W);
             c.Hold(Key.Space, still > 15 && _a.Body.Body.OnFloor);
             yield return 0;
@@ -218,9 +220,9 @@ public partial class BoardingTest : FocusScene
         float from = _a.Body.Body.InParentPosition.Y, top = 0f;
         for (int h = 0; h < n; h++)
         {
-            Play.Drive.Controls.Tap(Key.Space);
             for (int t = 0; t < 600 && (t < 6 || !_a.Body.Body.OnFloor); t++)
             {
+                Play.Drive.Controls.Hold(Key.Space, t < 3);
                 yield return 0;
                 each();
                 top = MathF.Max(top, _a.Body.Body.InParentPosition.Y - from);
@@ -299,13 +301,14 @@ public partial class BoardingTest : FocusScene
         float felt = _zone.Physics.GravityAt(_a.Body.Body).Length();
         bool stands = _a.Body.Body.OnFloor && _a.Body.Aboard == null && MathF.Abs(at.X) < 2f && at.Z is > -2.4f and < 0.5f;
         float high0 = 0f;
-        foreach (int x in Hops(1, Each, h => high0 = h)) yield return x;
+        var hop = new Watch(_a.Body, v);
+        foreach (int x in Hops(1, () => { Each(); hop.Tick(); }, h => high0 = h)) yield return x;
         high -= MathF.Max(0f, high0);
         foreach (int x in Walk(start, 0.6f, Each)) yield return x;
         _zone.Physics.Rescued -= Rescued;
         bool outside = v.Body.FromWorld(_a.Body.Body.WorldPosition).Z > 6f && _a.Body.Body.OnFloor;
-        Check(stands && roofed && outside && walk.Changes == 0 && rescued == 0 && low > -0.35f,
-            $"walked into a landed craft's walled, roofed bay with no floor, a sleeper stands in it on the ground, neither through it nor stuck, and walks out again (inside {stands}, at {at:F1}; roofed {roofed}; out {outside}; {walk}; {low:F2} to {high:F2} m over the ground; pulled out of something {rescued} times)");
+        Check(stands && roofed && outside && hop.Changes == 0 && high0 > 0.8f && rescued == 0 && low > -0.35f,
+            $"walked into a landed craft's walled, roofed bay with no floor, a sleeper stands in it on the ground, neither through it nor stuck, hops there still the world's, and walks out again over its sill (inside {stands}, at {at:F1}; roofed {roofed}; out {outside}; the hop {high0:F2} m, {hop.Changes} changes; all the way {walk}; {low:F2} to {high:F2} m over the ground; pulled out of something {rescued} times)");
         Check(MathF.Abs(felt - v.Body.Core.Strength) < 0.05f, $"and under its roof its pull holds them, whatever they stand on ({felt:F2} m/s² of {v.Body.Core.Strength:F2})");
         foreach (int x in Gone(v)) yield return x;
     }
@@ -439,17 +442,24 @@ public partial class BoardingTest : FocusScene
             off.Tick(p => p.Z - edge);
             inside.Tick();
             pulled |= _a.Body.Aboard == null && _zone.Physics.GravityAt(_a.Body.Body).Length() > 1e-4f;
-        }, ticks: 240, done: () => v.Body.FromWorld(_a.Body.Body.WorldPosition).Z > 10f)) yield return x;
+        }, ticks: 240, done: () =>
+        {
+            Play.Drive.Face(At(v, 0f, 2.1f, 20f));
+            return v.Body.FromWorld(_a.Body.Body.WorldPosition).Z > 10f;
+        })) yield return x;
         Check(off.Changes == 1 && off.Wrong == 0 && !pulled && _a.Body.Aboard == null && off.Past < 1.3f && _a.Body.Legs.Floating,
             $"{what}: off its deck's end the pull is gone within a stride of it, on the tick it is no more theirs, no jump needed ({off}; {off.Past:F2} m past the edge; pulled after {pulled}; floating {_a.Body.Legs.Floating})");
 
         var back = new Watch(_a.Body, v);
+        // Up over the deck's level first, then straight in at the cabin's mouth.
+        bool level = false;
         foreach (int x in Walk(At(v, 0f, 0f, 0f), 0.6f, () => { back.Tick(); inside.Tick(); }, done: () =>
         {
-            Play.Drive.Face(At(v, 0f, 2.2f, 0f));
+            level |= v.Body.FromWorld(_a.Body.Body.WorldPosition).Y > 1.2f;
+            Play.Drive.Face(level ? At(v, 0f, 2.6f, 0f) : At(v, 0f, 6f, 9f));
             return _a.Body.Aboard == v && _a.Body.Body.OnFloor;
         })) yield return x;
-        Check(back.Changes == 1 && back.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"{what}: floated back in they are its own, once, and stand on its floor ({back}; on it {_a.Body.Body.OnFloor})");
+        Check(back.Changes == 1 && back.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"{what}: floated back in they are its own, once, and stand on its floor ({back}; on it {_a.Body.Body.OnFloor}, at {v.Body.FromWorld(_a.Body.Body.WorldPosition):F1})");
         Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f, $"{what}: nothing jumps in their eyes either way ({MathF.Max(off.Skip, back.Skip) * 100f:F1} cm, {MathF.Max(off.Turn, back.Turn):F1}°)");
         Check(inside.Changes == 0 && inside.Wrong == 0, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
     }
