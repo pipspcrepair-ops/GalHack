@@ -186,10 +186,11 @@ public partial class OrbitZone
         foreach (Body b in Physics.Bodies)
         {
             if (b.Frame != null) continue; // riders go with what they ride
-            Celestial owner = Carrier(b.Position);
+            Celestial owner = Carrier(b.Position), was = _held.TryGetValue(b, out Held h) ? h.By : a;
+            if (owner != was && VesselOf(b) is { } passed) passed.HandedOn(was, owner);
             if (owner == a) continue;
             N.Quaternion back = N.Quaternion.Conjugate(owner.TurnWas);
-            bool held = _held.TryGetValue(b, out Held h) && h.By == owner;
+            bool held = was == owner;
             N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.Position - h.At, back) : N.Vector3.Transform(b.Position - owner.ShiftWas, back);
             N.Quaternion facing = held && b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation);
             if (owner.Turn == owner.TurnWas && owner.Shift == owner.ShiftWas)
@@ -215,6 +216,18 @@ public partial class OrbitZone
     /// changes only by what it moves itself.
     /// </summary>
     readonly record struct Held(Celestial By, N.Vector3 Place, N.Quaternion Facing, N.Vector3 At, N.Quaternion Turn);
+
+    /// <summary>The body a thing goes along with, and where and how it lies in that one's own frame: by its own sum while a moon carries it (<see cref="Held"/>), so it is the same to the bit till something moves it.</summary>
+    internal (Celestial By, N.Vector3 At, N.Quaternion Turn) Lies(Body b)
+    {
+        if (!_held.TryGetValue(b, out Held h))
+        {
+            Celestial owner = OwnerOf(b.Position.ToGodot());
+            return (owner, owner.ToGlobe(b.Position), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.Rotation));
+        }
+        N.Quaternion back = N.Quaternion.Conjugate(h.By.Turn);
+        return (h.By, h.Place + N.Vector3.Transform(b.Position - h.At, back), b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation));
+    }
 
     /// <summary>Everything the moons carry, by body, and the next tick's, filled as this one's is read: what is gone or out of their reach is in neither.</summary>
     Dictionary<Body, Held> _held = new(), _holding = new();
