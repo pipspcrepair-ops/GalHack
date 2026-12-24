@@ -371,7 +371,7 @@ public partial class SkyTraffic : Node
         // ground to look at.
         var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs);
         (var planet, var infra, var hulls, float furthest) = (Zone.Planet, Zone.Infra, Hulls(self), half + RoundIt);
-        hulls.AddRange(q.But.Select(b => (MathX.Flat(planet.NearestCopy(b.ToGodot(), c.ToGodot()).ToNumerics()), r)));
+        hulls.AddRange(q.But.Select(b => (b, r)));
         IEnumerator<LandingSpot?> looks = null;
         // What the scatter grows at each spot it could stand on, worked out for its chunks as the terrain does, never streamed in: read on its
         // tick, a fixed lead on, whether its chunks were worked out already or not, and in the order the spots were told.
@@ -604,7 +604,7 @@ public partial class SkyTraffic : Node
     public bool Clear(in LandingSpot spot, Vessel self)
     {
         float r = Radius(self.Structure);
-        return !LandingGround.HullNear(Hulls(self), spot.At, r) && !(spot.InPlace && Zone.Places.Obstructs(spot.At, r)) && !(Zone.Scatter.Near(spot.At, r + CrownReach) is { } near && GrownAt(spot.At, r, near, spot.Deck) == Grown.Rocks);
+        return !LandingGround.HullNear(Zone.Planet, Hulls(self), spot.At, r) && !(spot.InPlace && Zone.Places.Obstructs(spot.At, r)) && !(Zone.Scatter.Near(spot.At, r + CrownReach) is { } near && GrownAt(spot.At, r, near, spot.Deck) == Grown.Rocks);
     }
 
     /// <summary>The ground a ship may put down on round a point, as its search has it (tests).</summary>

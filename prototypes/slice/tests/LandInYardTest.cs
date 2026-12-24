@@ -285,13 +285,16 @@ public partial class LandInYardTest : FocusScene
         boxed.Have();
         Vector3 spot = Zone.Planet.NearestCopy(first.At.ToGodot(), _game.Survivor.WorldFeet);
         spot.Y = Zone.Grounds.Top(spot.X, spot.Z);
-        Device device = Device.Place(Zone, Zone.Data.Items.Machines.Get("survival"), "survival-constructor", spot, 0f, GalHack.Claims.Claim.Sleepers); // STAGING: as setting one down by hand leaves it
-        foreach (int x in Search(v, site)) yield return x;
-        // (The short way round the map: the search's spot may be in another copy of it.)
-        float by = _found is { } past ? GalHack.Physics.MathX.Flat((Zone.Planet.NearestCopy(past.At.ToGodot(), device.At.Origin) - device.At.Origin).ToNumerics()).Length() : 0f;
-        Check(by > reach, $"a ship's search keeps clear of a constructor set down in {site.Name} where it would have landed: {(_found is { } where ? $"its next spot is {by:F0} m off, {(where.InPlace ? "in the place" : "by it")}" : "it finds none")}, {reach:F0} m its reach");
-        Zone.TakeDown(device);
-        yield return 0;
+        // Once in the ship's own copy of the round world and once in the next: who comes over its seam stands in another than what is there.
+        foreach (float copy in new[] { 0f, Zone.Planet.Width })
+        {
+            Device device = Device.Place(Zone, Zone.Data.Items.Machines.Get("survival"), "survival-constructor", first.At.ToGodot() + Vector3.Right * copy, 0f, GalHack.Claims.Claim.Sleepers); // STAGING: as setting one down by hand leaves it
+            foreach (int x in Search(v, site)) yield return x;
+            float by = _found is { } past ? GalHack.Physics.MathX.Flat((Zone.Planet.NearestCopy(past.At.ToGodot(), device.At.Origin) - device.At.Origin).ToNumerics()).Length() : 0f;
+            Check(by > reach, $"a ship's search keeps clear of a constructor set down in {site.Name} where it would have landed: {(_found is { } where ? $"its next spot is {by:F0} m off, {(where.InPlace ? "in the place" : "by it")}" : "it finds none")}, {reach:F0} m its reach, {(copy == 0f ? "both in one copy of the world" : "the one a copy of the world on from the other")}");
+            Zone.TakeDown(device);
+            yield return 0;
+        }
         _game.Survivor.PlaceOutside((spot + new Vector3(4.5f, 0.2f, 0f)).ToNumerics());
         foreach (int x in Play.Drive.UntilSettled(40)) yield return x;
         _game.Pack.Add("core", 1);

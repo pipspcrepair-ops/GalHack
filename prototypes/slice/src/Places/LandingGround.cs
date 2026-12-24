@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using GalHack.Terrain;
 using Planets.Gen;
 using PlanetSurface.Infra;
@@ -60,7 +61,7 @@ public sealed class LandingGround
             }
         foreach (UnderTown under in _planet.Undergrounds)
             if (under.Opens(cx, cz, r, _planet.Width, _planet.Height)) return true;
-        if (HullNear(_hulls, p, r)) return true;
+        if (HullNear(_planet, _hulls, p, r)) return true;
         // Dry in its middle and all round its reach; over a deck, whatever that crosses (what its feet stand on is asked of each).
         if (DeckAt(p) == null)
         {
@@ -85,7 +86,9 @@ public sealed class LandingGround
         return false;
     }
 
-    public static bool HullNear(List<(N.Vector3 At, float Keep)> hulls, N.Vector3 p, float r) => hulls.Any(h => MathX.Flat(h.At - p).Length() < r + h.Keep);
+    /// <summary>Whether a hull is within reach of a point, the short way round the world: a ship and what stands there may be in two copies of it.</summary>
+    public static bool HullNear(PlanetWorld planet, List<(N.Vector3 At, float Keep)> hulls, N.Vector3 p, float r) =>
+        hulls.Any(h => MathX.Flat(planet.NearestCopy(h.At.ToGodot(), p.ToGodot()).ToNumerics() - p).Length() < r + h.Keep);
 
     bool Wet(float x, float z, float over)
     {
