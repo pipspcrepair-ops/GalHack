@@ -381,6 +381,9 @@ public sealed partial class StructurePower
         return got * _rules.FuelUnitMJ;
     }
 
+    /// <summary>Counts its devices now, and not at the first look at its figures: a wreck's making ends with it (<see cref="Lock"/> writes on their records).</summary>
+    public void Count() => Refresh();
+
     /// <summary>The devices that draw (a rule for their function and a power to draw), the generators' and panels' output and the shield's figures, again when the build changes.</summary>
     void Refresh()
     {
