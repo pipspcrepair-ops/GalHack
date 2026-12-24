@@ -110,11 +110,19 @@ public static class Solids
         }
     }
 
-    /// <summary>Does every point of this box's skin lie this near something drawn, or low under it? Its corners first, then its faces.</summary>
+    /// <summary>
+    /// Does every point of this box's skin lie this near something drawn, or low under it? Its corners first, then its faces. Of one a sleeper
+    /// stands in, all within it too: a pod shut round its sleeper is drawn all round, and hollow.
+    /// </summary>
     static bool Close(in SolidBox box, List<SolidBox> drawn, float gap)
     {
         foreach (Vector3 p in Skin(box, float.MaxValue)) if (!Near(p, drawn, gap)) return false;
         foreach (Vector3 p in Skin(box, 0.1f)) if (!Near(p, drawn, gap)) return false;
+        if (gap != Entered) return true;
+        for (float x = box.Min.X; x < box.Max.X; x += 0.1f)
+            for (float y = box.Min.Y; y < box.Max.Y; y += 0.1f)
+                for (float z = box.Min.Z; z < box.Max.Z; z += 0.1f)
+                    if (!Near(new Vector3(x, y, z), drawn, gap)) return false;
         return true;
     }
 

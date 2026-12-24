@@ -26,7 +26,7 @@ public partial class SolidsTest : FocusScene
     protected override double WatchdogMinutes => 8;
 
     /// <summary>What a sleeper walks through, and along which of the look's own ways, as with a box a drawn part.</summary>
-    static readonly string[] Through = { };
+    static readonly string[] Through = { "grav-lift/a z", "grav-lift/a x", "grav-lift/b z", "grav-lift/b x", "teleporter/c z" };
 
     const int Apart = 8, Across = 4;
 
@@ -59,7 +59,7 @@ public partial class SolidsTest : FocusScene
             stood.Add(($"{looks[i].Type.Id}/{(char)('a' + looks[i].Style)}", at, look, b, at.ToVector3() + (look.Size.ToVector3() - N.Vector3.One) / 2f));
         }
         s.DirtyChunks.Clear();
-        Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * 12f).ToNumerics(), rand.NextSingle() * MathF.Tau); // (above every tree and boulder)
+        Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * 60f).ToNumerics(), rand.NextSingle() * MathF.Tau); // (above every tree's crown)
         game.Survivor.PlaceAboard(v, new N.Vector3(-3f, 1f, -2f));
         foreach (int x in drive.UntilSettled(30)) yield return x;
 
@@ -70,6 +70,7 @@ public partial class SolidsTest : FocusScene
             int shots = 0, met = 0, near = 0, past = 0, stopped = 0;
             SolidBox round = drawn.Aggregate((a, b) => a.With(b));
             float worst = 0f;
+            var others = new List<string>();
             for (int i = 0; i < 200; i++)
             {
                 SolidBox part = drawn[rand.Next(drawn.Count)];
@@ -77,13 +78,19 @@ public partial class SolidsTest : FocusScene
                 float turn = rand.NextSingle() * MathF.Tau;
                 N.Vector3 from = it.Middle + new N.Vector3(MathF.Cos(turn) * 3.5f, 0.2f + rand.NextSingle() * 2.5f, MathF.Sin(turn) * 3.5f), way = N.Vector3.Normalize(to - from);
                 shots++;
-                if (!game.Zone.Look(v.ToWorld(from), v.ToWorld(from + way) - v.ToWorld(from), 8f, Mask.ShotStop, out var hit) || hit.Vessel != v || v.Structure.AnchorOf(hit.Cell) != it.At) continue;
+                if (!game.Zone.Look(v.ToWorld(from), v.ToWorld(from + way) - v.ToWorld(from), 8f, Mask.ShotStop, out var hit)) { others.Add("nothing"); continue; }
+                if (hit.Vessel != v || v.Structure.AnchorOf(hit.Cell) != it.At)
+                {
+                    others.Add(hit.Vessel == v ? $"{v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.ToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
+                    continue;
+                }
                 met++;
                 N.Vector3 point = v.Body.ToLocal(hit.Point.ToNumerics());
                 float off = MathF.Sqrt(drawn.Min(d => d.Off(point)));
                 worst = MathF.Max(worst, off);
                 if (off <= Solids.GapOf(it.Look) + 0.02f || Solids.Near(point, drawn, Solids.GapOf(it.Look))) near++;
             }
+            if (others.Count > 0) GD.Print($"  ({it.Name}: {others.Count} shots met something else: {string.Join("; ", others.GroupBy(o => o).Select(g => $"{g.Count()} {g.Key}").Take(6))})");
             // By each of its four sides and over it, 5 cm off what is drawn of it.
             foreach (var (side, way) in new[]
             {
