@@ -43,7 +43,7 @@ public partial class Staging
         foreach (int x in Case("2-past-shut-door", past, door)) yield return x;
         _game.Doors.Feet = () => new[] { At(2.5f, 0.6f, 6.8f) };
         foreach (int x in Case("3-past-open-door", past, door)) yield return x;
-        _game.Doors.Feet = () => Array.Empty<Vector3>();
+        _game.Doors.Feet = feet; // (the sleeper outside, far enough off for it to shut)
         foreach (int x in Case("4-door-shut-again", past, door)) yield return x;
         foreach (int x in Case("5-past-a-pane", At(10.6f, 2.1f, 4.6f), At(6f, 1f, 2.6f))) yield return x;
         LampRooms.Switch(v, LampRooms.Lit, false);

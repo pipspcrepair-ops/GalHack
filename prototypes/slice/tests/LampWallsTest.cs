@@ -104,6 +104,7 @@ public partial class LampWallsTest : FocusScene
         var stops = new HashSet<Int3>(cells.Cells().Where(c => (c.Is & CellMap.StopsLight) != 0).Select(c => c.Cell));
         bool Stops(N.Vector3 p) => stops.Contains(new Int3((int)MathF.Round(p.X), (int)MathF.Round(p.Y), (int)MathF.Round(p.Z)));
         float cell = s.Grid.CellSize;
+        var (low, high) = s.Bounds();
         int asked = 0, leaks = 0, dark = 0;
         string first = "";
         foreach (var (at, light, number) in lamps)
@@ -114,7 +115,7 @@ public partial class LampWallsTest : FocusScene
             {
                 float r = light.OmniRange / cell;
                 var c = own + new Int3(Rolled.Next(-(int)r, (int)r + 1), Rolled.Next(-(int)r, (int)r + 1), Rolled.Next(-(int)r, (int)r + 1));
-                if (stops.Contains(c) || c.X < s.Bounds().Min.X || c.Y < s.Bounds().Min.Y || c.Z < s.Bounds().Min.Z || c.X > s.Bounds().Max.X || c.Y > s.Bounds().Max.Y || c.Z > s.Bounds().Max.Z) continue;
+                if (stops.Contains(c) || c.X < low.X || c.Y < low.Y || c.Z < low.Z || c.X > high.X || c.Y > high.Y || c.Z > high.Z) continue;
                 var mid = new N.Vector3(c.X, c.Y, c.Z);
                 if (N.Vector3.Distance(mid, from) > r) continue;
                 bool Free(N.Vector3 to)

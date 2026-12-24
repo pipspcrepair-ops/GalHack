@@ -452,45 +452,33 @@ float dark_at(vec3 p, vec3 n) {
     float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
     return 1.0 - mix(b * b, a * a, dark_turn);
 }
-// The eight cells round the spot being lit, read once for all its lamps: their bits in halves (a float holds sixteen whole), and how near each is.
-varying vec4 lamp_lo_a;
-varying vec4 lamp_lo_b;
-varying vec4 lamp_hi_a;
-varying vec4 lamp_hi_b;
-varying vec4 lamp_was_lo_a;
-varying vec4 lamp_was_lo_b;
-varying vec4 lamp_was_hi_a;
-varying vec4 lamp_was_hi_b;
+// The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
+varying flat uvec4 lamp_a;
+varying flat uvec4 lamp_b;
+varying flat uvec4 lamp_was_a;
+varying flat uvec4 lamp_was_b;
 varying vec3 lamp_part;
-vec2 lamp_cell(sampler3D of, ivec3 c) {
-    vec4 b = floor(texelFetch(of, clamp(c, ivec3(0), textureSize(of, 0) - 1), 0) * 255.0 + 0.5);
-    return vec2(b.r + b.g * 256.0, b.b + b.a * 256.0);
+uint lamp_cell(sampler3D of, ivec3 c) {
+    uvec4 b = uvec4(texelFetch(of, clamp(c, ivec3(0), textureSize(of, 0) - 1), 0) * 255.0 + 0.5);
+    return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
 }
-void lamp_cells(sampler3D of, ivec3 c, out vec4 lo_a, out vec4 lo_b, out vec4 hi_a, out vec4 hi_b) {
-    vec2 a = lamp_cell(of, c), b = lamp_cell(of, c + ivec3(1, 0, 0)), d = lamp_cell(of, c + ivec3(0, 1, 0)), e = lamp_cell(of, c + ivec3(1, 1, 0));
-    vec2 f = lamp_cell(of, c + ivec3(0, 0, 1)), g = lamp_cell(of, c + ivec3(1, 0, 1)), h = lamp_cell(of, c + ivec3(0, 1, 1)), i = lamp_cell(of, c + ivec3(1, 1, 1));
-    lo_a = vec4(a.x, b.x, d.x, e.x);
-    lo_b = vec4(f.x, g.x, h.x, i.x);
-    hi_a = vec4(a.y, b.y, d.y, e.y);
-    hi_b = vec4(f.y, g.y, h.y, i.y);
+uvec4 lamp_cells(sampler3D of, ivec3 c) {
+    return uvec4(lamp_cell(of, c), lamp_cell(of, c + ivec3(1, 0, 0)), lamp_cell(of, c + ivec3(0, 1, 0)), lamp_cell(of, c + ivec3(1, 1, 0)));
 }
-// How much of one lamp's light gets to the spot, by the share of the air round it the lamp is seen from.
-float lamp_share(uint bit, vec4 a, vec4 b, vec4 air_a, vec4 air_b) {
+// How much of one lamp's light gets to the spot, by the share of the air round it the lamp is seen from (a cell's last bit: it holds air).
+float lamp_share(uint bit, uvec4 a, uvec4 b) {
     vec4 near = vec4((1.0 - lamp_part.x) * (1.0 - lamp_part.y), lamp_part.x * (1.0 - lamp_part.y), (1.0 - lamp_part.x) * lamp_part.y, lamp_part.x * lamp_part.y);
-    vec4 wa = near * (1.0 - lamp_part.z) * vec4((uvec4(air_a) >> 15u) & 1u), wb = near * lamp_part.z * vec4((uvec4(air_b) >> 15u) & 1u);
+    vec4 wa = near * (1.0 - lamp_part.z) * vec4(a >> uvec4(31u)), wb = near * lamp_part.z * vec4(b >> uvec4(31u));
     float air = dot(wa + wb, vec4(1.0));
-    return air > 0.002 ? (dot(wa, vec4((uvec4(a) >> bit) & 1u)) + dot(wb, vec4((uvec4(b) >> bit) & 1u))) / air : 0.0;
+    return air > 0.002 ? (dot(wa, vec4((a >> uvec4(bit)) & uvec4(1u))) + dot(wb, vec4((b >> uvec4(bit)) & uvec4(1u)))) / air : 0.0;
 }
 // How much of a light gets here, known by its shine (LampSight.Shine): all of any that isn't one of the structure's own lamps.
 float own_lamp(float shine) {
     float k = floor((shine * 0.5 - 0.5) * 4194304.0 + 0.5), n = k - 32.0 * lamp_own;
     if (lamp_own < 0.5 || n < 1.0 || n > 31.0) return 1.0;
     uint bit = uint(n) - 1u;
-    bool low = bit < 16u;
-    if (!low) bit -= 16u;
-    float now = lamp_share(bit, low ? lamp_lo_a : lamp_hi_a, low ? lamp_lo_b : lamp_hi_b, lamp_hi_a, lamp_hi_b);
-    if (dark_turn >= 1.0) return now;
-    return mix(lamp_share(bit, low ? lamp_was_lo_a : lamp_was_hi_a, low ? lamp_was_lo_b : lamp_was_hi_b, lamp_was_hi_a, lamp_was_hi_b), now, dark_turn);
+    float now = lamp_share(bit, lamp_a, lamp_b);
+    return dark_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, dark_turn);
 }
 " + Livery + @"
 float symbol(int s, vec2 g) {
@@ -939,8 +927,12 @@ void fragment() {
     if (lamp_own > 0.5) {
         vec3 at = v_dark_at / dark_cell - dark_min, first = floor(at);
         lamp_part = (at - first).xzy;
-        lamp_cells(lamp_sees, ivec3(first.xzy), lamp_lo_a, lamp_lo_b, lamp_hi_a, lamp_hi_b);
-        if (dark_turn < 1.0) lamp_cells(lamp_saw, ivec3(first.xzy), lamp_was_lo_a, lamp_was_lo_b, lamp_was_hi_a, lamp_was_hi_b);
+        lamp_a = lamp_cells(lamp_sees, ivec3(first.xzy));
+        lamp_b = lamp_cells(lamp_sees, ivec3(first.xzy) + ivec3(0, 0, 1));
+        if (dark_turn < 1.0) {
+            lamp_was_a = lamp_cells(lamp_saw, ivec3(first.xzy));
+            lamp_was_b = lamp_cells(lamp_saw, ivec3(first.xzy) + ivec3(0, 0, 1));
+        }
     }
 }
 ";
