@@ -15,6 +15,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 
 - Why do the left and right differ? Can the reader tell why from the page?
 - What stands in front of a view, a seat, a door or the way through?
+- Does any piece show its back to the room? Backs go to a wall (owner, 24 Dec: "Having the back facing out is against our design principles"). Take which side is the back from the game's own block, not from the drawing.
 - Does each seat face something, with room to sit and to walk behind? Is the table on the middle of the room's own shape?
 - With the furniture taken out, is it a plain box?
 - Is anything there only to fill space? (A hangar is meant to be empty: owner, 24 Dec. Ask instead whether its floor is clear for the craft it takes.)

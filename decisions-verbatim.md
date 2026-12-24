@@ -930,3 +930,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), on its proposal for base blueprints on slopes: "Let bases go down on slopes, standing on stilts where the ground drops away. <-- you make a lot of assumptions. Why are still even required here?"
 - To Planning (24 Dec), shown the pages and asked whether the open bridge, the multipurpose room and the workshop without its wall go ahead as drawn, and whether visiting ships flatten trees only when there's no clear spot, each with Planning's pick: "Agreed on all."
 - To Planning (24 Dec), just after, of the multipurpose room: "One thing though, make sure the back end of the shower is facing a wall!!"
+- To Planning (24 Dec), next, of the same shower: "Having the back facing out is against our design principles"

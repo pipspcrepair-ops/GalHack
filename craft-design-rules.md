@@ -89,6 +89,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
   - **Which devices:** fabricators, Life Support, replicators, cryopods, healing booths, consoles and the like.
   - **Facing:** the decorated front faces a clear, reachable space where a person stands to use it.
   - **Placement:** each sits in the room of its job, never turned to a wall, backed into a corridor or stuck in a doorway.
+  - **Backs go to a wall** (owner, 24 Dec, of the shower in the frigate's multipurpose room: "One thing though, make sure the back end of the shower is facing a wall!!", then "Having the back facing out is against our design principles"): a piece's back never faces out into the room. Planning's reading: this holds for furniture and fittings as for devices, and a piece worked from all sides (a table, an island counter, the star chart) has no back.
 - **Every device can be walked up to for repair.**
 
 ## 5. Emitters and weapons
