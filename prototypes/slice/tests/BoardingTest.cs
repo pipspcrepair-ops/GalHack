@@ -1,0 +1,456 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GalHack.Claims;
+using GalHack.Physics;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Testing;
+using Godot;
+using PhysicsSandbox.Bridges;
+using Slice.Game;
+using Slice.Orbit;
+using Slice.Player;
+using Slice.Surface;
+using Slice.Vessels;
+using static GalHack.Testing.Checks;
+using Int3 = GalHack.Structures.Int3;
+using N = System.Numerics;
+using Structure = GalHack.Structures.Structure;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// Whose child a sleeper is, and what pulls on them (T2.7, piece 2; ARCHITECTURE.md section 2, "Who is a child"), on foot and by the keys alone, no chair touched:
+/// off the open deck of a landed craft and of a base onto the dirt and back, off the hull of a craft under way and back onto it, and in space out of
+/// a cabin, off its deck and back. Each tick reads what holds them, the pull they feel and where they look. A deck pulls till the step off it and no further,
+/// a hop changes nothing, each way is one change, and the second sleeper, in the cabin all along, sees none of it. Then a landed bay with walls, a roof
+/// and no floor, walked into on the ground, and a craft standing on a base's deck, walked into and aboard.
+///
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/BoardingTest.tscn (-Extra '--type=dune', or '--start=moon', '--start=orbit')
+/// </summary>
+public partial class BoardingTest : FocusScene
+{
+    protected override double WatchdogMinutes => 14;
+
+    Game.Game _game;
+    SurfaceZone _zone;
+    Vector3 _site;
+    Sleeper _a, _b;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin()) yield return x;
+        _game = Play.Game;
+        _zone = _game.Zone;
+        Quiet(_game);
+        Harness.Spare(_game, "a scene of steps on and off decks");
+        _a = _game.Local;
+        Vector3 by = _game.Survivor.WorldFeet;
+        bool space = _zone is OrbitZone;
+        _site = space ? by + new Vector3(0f, 60f, 60f) : Play.FlatSpot(by, 60f, span: 16f);
+        if (!space) GD.Print($"  (set-up: {Playthrough.Clearing(_zone, _site, 60f)} trees and boulders felled round {_site})");
+        foreach (int x in Play.Drive.Harness.AddSleeper(Play.Drive.Harness.Here(), by + new Vector3(4f, 0f, 3f), s => _b = s)) yield return x;
+        Harness.Spare(_game, "the second sleeper too");
+
+        foreach (bool fixedOne in new[] { false, true })
+        {
+            Vessel v = Put(Plan(fixedOne ? "Boarding base" : "Boarding craft", 2, 5, floor: true, fixedOne), _site, fixedOne);
+            foreach (int x in Ready(v)) yield return x;
+            foreach (int x in space ? OffInSpace(v) : OffAndBack(v)) yield return x;
+            foreach (int x in Gone(v)) yield return x;
+        }
+        if (space) yield break;
+        foreach (int x in NoFloor()) yield return x;
+        foreach (int x in OnABase()) yield return x;
+        foreach (int x in UnderWay()) yield return x;
+    }
+
+    // ---- Staging --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A cabin 3 m high with its front (+z) open onto a deck: walls at x ±<paramref name="wide"/>, 4 m deep, roofed, and from z 2 an open deck out to z
+    /// <paramref name="deck"/> with a half block to step down by. <paramref name="floor"/> false: walls and a roof on the bare ground, no deck, its front walled too, with a door 3 m wide.
+    /// </summary>
+    Structure Plan(string name, int wide, int deck, bool floor, bool fixedOne)
+    {
+        Catalogue cat = _zone.Data.Catalogue;
+        BlockType plate = cat.Type("iron-plated");
+        var s = new Structure(cat) { Name = name, Mode = fixedOne ? CoreMode.Base : CoreMode.Flight, GravityOn = true };
+        void Set(int x, int y, int z) => s.Set(new Int3(x, y, z), Building.Make(s, plate));
+        for (int x = -wide; x <= wide; x++)
+            for (int z = -3; z <= 1; z++)
+                for (int y = 0; y <= 4; y++)
+                    if (y == 4 || y == 0 && floor || Math.Abs(x) == wide || z == -3) Set(x, y, z);
+        if (floor)
+        {
+            for (int x = -wide; x <= wide; x++)
+                for (int z = 2; z <= deck; z++) Set(x, 0, z);
+            for (int x = -1; x <= 1; x++) s.Set(new Int3(x, 0, deck + 1), Building.Make(s, plate, cat.Shape("half")));
+        }
+        else
+        {
+            Block door = Building.Make(s, cat.Type("door-plain-3x3x1"));
+            Int3 stands = Enumerable.Range(0, 9).Select(k => new Int3(k % 3 - 1, k / 3, 1)).FirstOrDefault(p => Building.Place(s, p, door, Claim.None) == PlaceError.None);
+            for (int x = -wide; x <= wide; x++)
+                for (int y = 0; y < 4; y++) if (!s.Has(new Int3(x, y, 1))) Set(x, y, 1);
+            if (!s.Has(new Int3(0, 0, 1)) || !s.Inside.Has(new Int3(0, 1, -1))) throw new InvalidOperationException($"SET-UP MISS: no door in the {name}'s front (put at {stands})");
+            Building.Toggle(s, stands);
+        }
+        s.SetCore(new Int3(-1, 5, -2), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        CoreCraft.Bank(s, cat, from x in Enumerable.Range(-wide, 2 * wide + 1) from z in Enumerable.Range(-1, 3) select new Int3(x, 5, z));
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>Set down at a spot, turned as the run rolls it, its bank full.</summary>
+    Vessel Put(Structure s, Vector3 at, bool fixedOne, float up = 0.42f)
+    {
+        float heading = 0.4f + (float)Rolled.NextDouble() * 0.8f;
+        N.Vector3 on = (at + Vector3.Up * up).ToNumerics();
+        return fixedOne ? Vessel.SpawnBase(_zone, s, on, heading) : Vessel.Spawn(_zone, s, on, heading, landed: true);
+    }
+
+    IEnumerable<int> Ready(Vessel v)
+    {
+        for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        foreach (int x in Play.Drive.Wait(10)) yield return x;
+        if (!v.Body.Core.On) throw new InvalidOperationException($"SET-UP MISS: the {v.Structure.Name}'s core pulls nothing (bank {v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F1} MJ)");
+    }
+
+    /// <summary>The sleepers set down off it, and it is taken out of the world.</summary>
+    IEnumerable<int> Gone(Vessel v)
+    {
+        Play.Drive.Controls.ReleaseAll();
+        Vector3 off = _site + new Vector3(30f, 0f, 0f);
+        foreach (Sleeper s in new[] { _a, _b })
+        {
+            s.Body.PlaceOutside((_zone is OrbitZone ? off : _zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.2f).ToNumerics());
+            off += new Vector3(3f, 0f, 0f);
+        }
+        _zone.Remove(v);
+        foreach (int x in Play.Drive.Wait(10)) yield return x;
+    }
+
+    /// <summary>A point of a structure's own frame, in the world.</summary>
+    static Vector3 At(Vessel v, float x, float y, float z) => v.Body.WorldPoint(new N.Vector3(x, y, z)).ToGodot();
+
+    // ---- What is read each tick -------------------------------------------------------------------------
+
+    /// <summary>What held a sleeper tick by tick, and whether what they felt and saw went with it.</summary>
+    sealed class Watch
+    {
+        readonly Survivor _s;
+        readonly Vessel _v;
+        Body _held;
+        Vector3 _eye, _look, _speed;
+
+        /// <summary>Times what holds them changed, and ticks the pull they felt wasn't what holds them has (or, in the open air well off it, the world's).</summary>
+        public int Changes, Wrong;
+
+        /// <summary>At a change: how far their eye was from where its own speed took it, m, how far their look turned, °, how their speed changed, m/s, and how far past the deck's edge they were, m.</summary>
+        public float Skip, Turn, Kick, Past;
+
+        public string First = "";
+
+        public Watch(Survivor s, Vessel v)
+        {
+            (_s, _v, _held) = (s, v, s.Body.Frame);
+            (_eye, _look, _speed) = (s.WorldEye(), s.WorldLook(), s.Body.WorldVelocity.ToGodot());
+        }
+
+        public void Tick(Func<N.Vector3, float> past = null)
+        {
+            Body b = _s.Body;
+            Vector3 eye = _s.WorldEye(), look = _s.WorldLook(), speed = b.WorldVelocity.ToGodot();
+            if (b.Frame != _held)
+            {
+                Changes++;
+                Skip = MathF.Max(Skip, eye.DistanceTo(_eye + (speed + _speed) * 0.5f * (1f / 60f)));
+                Turn = MathF.Max(Turn, Mathf.RadToDeg(look.AngleTo(_look)));
+                Kick = MathF.Max(Kick, speed.DistanceTo(_speed));
+                if (past != null) Past = past(_v.Body.FromWorld(b.WorldPosition));
+                First += $"{(First == "" ? "" : ", ")}{_held?.Label ?? "the world"} to {b.Frame?.Label ?? "the world"}";
+                _held = b.Frame;
+            }
+            (_eye, _look, _speed) = (eye, look, speed);
+
+            N.Vector3 felt = Riding.DirectionToWorld(b.Frame, _s.Zone.Physics.GravityAt(b)), ship = Riding.DirectionToWorld(_v.Body, _v.Body.Core.Local);
+            N.Vector3 middle = _v.Body.FromWorld(b.WorldPosition + b.WorldUp * 0.9f);
+            bool off = b.Frame == null && !_v.Structure.Inside.Near(middle, 1.1f);
+            if (b.Frame == _v.Body && N.Vector3.Distance(felt, ship) > 0.05f || off && N.Vector3.Distance(felt, _s.Zone.Physics.Zone.At(b.WorldPosition)) > 0.05f) Wrong++;
+        }
+
+        public override string ToString() => $"{Changes} change{(Changes == 1 ? "" : "s")}{(First == "" ? "" : $" ({First})")}, the pull wrong {Wrong} ticks";
+    }
+
+    /// <summary>The first sleeper walks to a point, straight, a hop where something low stops them, till they are there (or time is up). <paramref name="each"/>: every tick.</summary>
+    IEnumerable<int> Walk(Vector3 to, float within, Action each, int ticks = 900, Func<bool> done = null)
+    {
+        var c = Play.Drive.Controls;
+        Vector3 was = _a.Body.WorldFeet;
+        int still = 0;
+        for (int t = 0; t < ticks; t++)
+        {
+            Vector3 feet = _a.Body.WorldFeet;
+            if (done?.Invoke() ?? new Vector2(to.X - feet.X, to.Z - feet.Z).Length() < within) break;
+            still = feet.DistanceTo(was) < 0.01f ? still + 1 : 0;
+            was = feet;
+            Play.Drive.Face(new Vector3(to.X, _a.Body.WorldEye().Y, to.Z));
+            c.Hold(Key.W);
+            c.Hold(Key.Space, still > 15 && _a.Body.Body.OnFloor);
+            yield return 0;
+            each();
+        }
+        c.ReleaseAll();
+        for (int i = 0; i < 20; i++)
+        {
+            yield return 0;
+            each();
+        }
+    }
+
+    /// <summary>Hops on the spot. The highest they went, m.</summary>
+    IEnumerable<int> Hops(int n, Action each, Action<float> high)
+    {
+        float from = _a.Body.Body.InParentPosition.Y, top = 0f;
+        for (int h = 0; h < n; h++)
+        {
+            Play.Drive.Controls.Tap(Key.Space);
+            for (int t = 0; t < 600 && (t < 6 || !_a.Body.Body.OnFloor); t++)
+            {
+                yield return 0;
+                each();
+                top = MathF.Max(top, _a.Body.Body.InParentPosition.Y - from);
+            }
+            for (int t = 0; t < 10; t++) { yield return 0; each(); }
+        }
+        high(top);
+    }
+
+    // ---- Deck to dirt and back --------------------------------------------------------------------------
+
+    IEnumerable<int> OffAndBack(Vessel v)
+    {
+        string what = v.IsBase ? "a base" : "a landed craft";
+        GD.Print($"-- {what}: deck to dirt and back --");
+        _b.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, -1f));
+        _a.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, 3.5f));
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        var inside = new Watch(_b.Body, v);
+        float felt = _zone.Physics.GravityAt(_a.Body.Body).Length(), high = 0f;
+        bool onDeck = _a.Body.Aboard == v && _a.Body.Body.OnFloor && !_a.Body.Body.Roofed, under = _b.Body.Aboard == v && _b.Body.Body.Roofed;
+        Check(onDeck && under && MathF.Abs(felt - v.Body.Core.Strength) < 0.05f,
+            $"{what}: out on its open deck a sleeper is its own and under its pull, as the one in its cabin is ({felt:F2} m/s² of {v.Body.Core.Strength:F2}; the world's is {_zone.Physics.Zone.Strength:F2}; on the deck {onDeck}, in the cabin {under})");
+        Check(_a.Body.Afoot && _b.Body.Afoot == v.IsBase,
+            $"{what}: whatever lives there may come at one on its deck, and at one in its cabin only on a base (on the deck {_a.Body.Afoot}, in the cabin {_b.Body.Afoot})");
+
+        var hops = new Watch(_a.Body, v);
+        foreach (int x in Hops(3, () => { hops.Tick(); inside.Tick(); }, h => high = h)) yield return x;
+        Check(hops.Changes == 0 && hops.Wrong == 0 && high > 0.8f, $"{what}: three hops on its deck, {high:F2} m high, change nothing ({hops})");
+
+        var off = new Watch(_a.Body, v);
+        float edge = v.Structure.Grid.CellSize * 6.5f; // (the half step's far side)
+        Vector3 far = At(v, 0f, 0f, 12f);
+        foreach (int x in Walk(far, 0.6f, () => { off.Tick(p => p.Z - edge); inside.Tick(); })) yield return x;
+        N.Vector3 pull = _zone.Physics.GravityAt(_a.Body.Body), worlds = _zone.Physics.Zone.At(_a.Body.Body.WorldPosition);
+        Check(off.Changes == 1 && off.Wrong == 0 && _a.Body.Aboard == null && _a.Body.Body.OnFloor && N.Vector3.Distance(pull, worlds) < 0.01f && MathF.Abs(off.Past) < 0.6f,
+            $"{what}: walked off its deck onto the dirt a sleeper is the world's within a step ({off}; {off.Past:F2} m past its edge), and under the world's pull ({pull.Length():F2} m/s² of {worlds.Length():F2}; on the ground {_a.Body.Body.OnFloor})");
+
+        var back = new Watch(_a.Body, v);
+        foreach (int x in Walk(At(v, 0f, 0f, 1f), 0.4f, () => { back.Tick(); inside.Tick(); })) yield return x;
+        felt = _zone.Physics.GravityAt(_a.Body.Body).Length();
+        Check(back.Changes == 1 && back.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor && MathF.Abs(felt - v.Body.Core.Strength) < 0.05f,
+            $"{what}: walked back aboard they are its own again, once, and under its pull ({back}; {felt:F2} m/s²; on its floor {_a.Body.Body.OnFloor})");
+        Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f,
+            $"{what}: nothing jumps in their eyes as they step off and on (the eye {MathF.Max(off.Skip, back.Skip) * 100f:F1} cm from where its speed took it, the look turned {MathF.Max(off.Turn, back.Turn):F1}°)");
+        Check(inside.Changes == 0 && inside.Wrong == 0 && _b.Body.Aboard == v, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
+    }
+
+    // ---- A bay with no floor ------------------------------------------------------------------------------
+
+    /// <summary>Walls and a roof set down on the dirt: what stands in it stands on the ground, whoever's roof is over it.</summary>
+    IEnumerable<int> NoFloor()
+    {
+        GD.Print("-- a landed bay with no floor --");
+        Vessel v = Put(Plan("Floorless bay", 3, 0, floor: false, fixedOne: false), _site, false);
+        foreach (int x in Ready(v)) yield return x;
+        Vector3 start = At(v, 0f, 0f, 8f);
+        _a.Body.PlaceOutside((_zone.Grounds.NaturalAt(start.X, start.Z) + Vector3.Up * 0.2f).ToNumerics());
+        foreach (int x in Play.Drive.Wait(40)) yield return x;
+        int rescued = 0;
+        float low = 0f, high = 0f;
+        bool roofed = false;
+        void Rescued(RescueInfo r) { if (r.Body == _a.Body.Body) rescued++; }
+        _zone.Physics.Rescued += Rescued;
+        var walk = new Watch(_a.Body, v);
+        void Each()
+        {
+            walk.Tick();
+            Vector3 feet = _a.Body.WorldFeet;
+            float over = feet.Y - _zone.Grounds.NaturalAt(feet.X, feet.Z).Y;
+            (low, high) = (MathF.Min(low, over), MathF.Max(high, over));
+            roofed |= _a.Body.Body.Roofed;
+        }
+        foreach (int x in Walk(At(v, 0f, 0f, -1f), 0.5f, Each)) yield return x;
+        N.Vector3 at = v.Body.FromWorld(_a.Body.Body.WorldPosition);
+        float felt = _zone.Physics.GravityAt(_a.Body.Body).Length();
+        bool stands = _a.Body.Body.OnFloor && _a.Body.Aboard == null && MathF.Abs(at.X) < 2f && at.Z is > -2.4f and < 0.5f;
+        float high0 = 0f;
+        foreach (int x in Hops(1, Each, h => high0 = h)) yield return x;
+        high -= MathF.Max(0f, high0);
+        foreach (int x in Walk(start, 0.6f, Each)) yield return x;
+        _zone.Physics.Rescued -= Rescued;
+        bool outside = v.Body.FromWorld(_a.Body.Body.WorldPosition).Z > 6f && _a.Body.Body.OnFloor;
+        Check(stands && roofed && outside && walk.Changes == 0 && rescued == 0 && low > -0.35f,
+            $"walked into a landed craft's walled, roofed bay with no floor, a sleeper stands in it on the ground, neither through it nor stuck, and walks out again (inside {stands}, at {at:F1}; roofed {roofed}; out {outside}; {walk}; {low:F2} to {high:F2} m over the ground; pulled out of something {rescued} times)");
+        Check(MathF.Abs(felt - v.Body.Core.Strength) < 0.05f, $"and under its roof its pull holds them, whatever they stand on ({felt:F2} m/s² of {v.Body.Core.Strength:F2})");
+        foreach (int x in Gone(v)) yield return x;
+    }
+
+    // ---- A craft on a base --------------------------------------------------------------------------------
+
+    /// <summary>A craft standing on a base's deck: one on the deck can't walk through it, and steps aboard it as off the ground.</summary>
+    IEnumerable<int> OnABase()
+    {
+        GD.Print("-- a craft on a base's deck --");
+        Vessel b = Put(Plan("Wide base", 4, 16, floor: true, fixedOne: true), _site, true);
+        foreach (int x in Ready(b)) yield return x;
+        Structure plan = Plan("Deck craft", 2, 4, floor: true, fixedOne: false);
+        float heading = MathX.Heading(b.Body.WorldRotation);
+        Vessel v = Vessel.Spawn(_zone, plan, b.Body.WorldPoint(new N.Vector3(0f, 1.02f, 10f)), heading, landed: true);
+        foreach (int x in Ready(v)) yield return x;
+        _b.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, -1f));
+        _a.Body.PlaceAboard(b, new N.Vector3(0f, 0.55f, 3f));
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+
+        // Its back wall is at z 7 of the base's deck.
+        var walk = new Watch(_a.Body, b);
+        float nearest = float.MaxValue;
+        foreach (int x in Walk(At(b, 0f, 0f, 12f), 0.5f, () =>
+        {
+            walk.Tick();
+            nearest = MathF.Min(nearest, -3.5f * plan.Grid.CellSize - v.Body.FromWorld(_a.Body.Body.WorldPosition).Z);
+        }, ticks: 240)) yield return x;
+        Check(nearest > 0.2f && nearest < 0.7f && walk.Changes == 0,
+            $"a sleeper on a base's deck walks up to a craft standing there and no further, as on the ground ({nearest:F2} m from its wall; {walk})");
+
+        _a.Body.PlaceAboard(b, new N.Vector3(0f, 0.55f, 16f));
+        foreach (int x in Play.Drive.Wait(20)) yield return x;
+        var on = new Watch(_a.Body, v);
+        foreach (int x in Walk(At(v, 0f, 0f, 1f), 0.4f, () => on.Tick())) yield return x;
+        Check(on.Changes == 1 && _a.Body.Aboard == v && _a.Body.Body.OnFloor && _b.Body.Aboard == v, $"and steps aboard it, once, off the base's deck ({on}; the other sleeper aboard it {_b.Body.Aboard == v})");
+        var off = new Watch(_a.Body, v);
+        foreach (int x in Walk(At(b, 0f, 0f, 16f), 0.4f, () => off.Tick())) yield return x;
+        Check(off.Changes == 1 && _a.Body.Aboard == b && MathF.Max(on.Turn, off.Turn) < 6f && MathF.Max(on.Skip, off.Skip) < 0.12f,
+            $"and back onto the base's, once ({off}), with no jump in their eyes ({MathF.Max(on.Skip, off.Skip) * 100f:F1} cm, {MathF.Max(on.Turn, off.Turn):F1}°)");
+        foreach (int x in Gone(v)) yield return x;
+        foreach (int x in Gone(b)) yield return x;
+    }
+
+    // ---- Off a craft under way -----------------------------------------------------------------------------
+
+    IEnumerable<int> UnderWay()
+    {
+        GD.Print("-- a craft under way --");
+        Vector3 at = _zone.Grounds.NaturalAt(_site.X, _site.Z) + Vector3.Up * 60f;
+        GD.Print($"  (set-up: {Playthrough.Clearing(_zone, at, 200f)} trees and boulders felled round {at})");
+        Vessel v = Vessel.Spawn(_zone, TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), _zone.Data.Catalogue, out _)), at.ToNumerics(), 0f, landed: false);
+        v.Storage.Add(v.Power.Rules.Fuels[^1].Id, 40);
+        foreach (int x in Ready(v)) yield return x;
+        if (!_a.Body.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name}");
+        foreach (int x in Play.Drive.Wait(20)) yield return x;
+        var c = Play.Drive.Controls;
+        c.Hold(Key.W);
+        for (int t = 0; t < 600 && v.Body.InParentVelocity.Length() < 15f; t++) yield return 0;
+        _game.Press(Key.C); // cruising
+        c.ReleaseAll();
+        yield return 0;
+        _a.Body.StandUp();
+        N.Vector3 top = HullTop(v);
+        _a.Body.PlaceAboard(v, top);
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        bool held = _a.Body.Aboard == v && _a.Body.Body.OnFloor;
+        float going = v.Body.InParentVelocity.Length(), high = 0f;
+        var hops = new Watch(_a.Body, v);
+        foreach (int x in Hops(2, () => hops.Tick(), h => high = h)) yield return x;
+        Check(held && hops.Changes == 0 && hops.Wrong == 0 && high > 0.8f && going > 10f, $"on the hull of a craft doing {going:F0} m/s two hops of {high:F2} m change nothing, and its pull holds them ({hops})");
+
+        // Straight off its side.
+        var off = new Watch(_a.Body, v);
+        float side = v.Structure.Bounds().max.X * v.Structure.Grid.CellSize;
+        foreach (int x in Walk(default, 0f, () => off.Tick(), ticks: 420, done: () => { Aim(v, side); return _a.Body.Aboard == null; })) yield return x;
+        N.Vector3 pull = _zone.Physics.GravityAt(_a.Body.Body);
+        Check(off.Changes == 1 && off.Wrong == 0 && _a.Body.Aboard == null && off.Kick < 1.5f && off.Turn < 6f && off.Skip < 0.12f && N.Vector3.Distance(pull, _zone.Physics.Zone.At(_a.Body.Body.WorldPosition)) < 0.01f,
+            $"off its side they are the world's, once, going as they went ({off}; {off.Kick:F2} m/s changed, the eye {off.Skip * 100f:F1} cm off its way, the look turned {off.Turn:F1}°; the pull {pull.Length():F2} m/s²)");
+
+        // Over it, in the world, and going with it: they come down on it.
+        _a.Body.PlaceAboard(v, top + N.Vector3.UnitY * 2.5f);
+        Riding.Move(_a.Body.Body, null);
+        var on = new Watch(_a.Body, v);
+        for (int t = 0; t < 180 && !_a.Body.Body.OnFloor; t++) { yield return 0; on.Tick(); }
+        for (int t = 0; t < 30; t++) { yield return 0; on.Tick(); }
+        Check(on.Changes == 1 && on.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"and come down on its hull from the air they are its own, once ({on}; at {v.Body.InParentVelocity.Length():F0} m/s)");
+        foreach (int x in Gone(v)) yield return x;
+    }
+
+    /// <summary>Straight for the craft's starboard side, whichever way it goes.</summary>
+    void Aim(Vessel v, float side)
+    {
+        N.Vector3 p = v.Body.FromWorld(_a.Body.Body.WorldPosition);
+        Play.Drive.Face(At(v, side + 20f, p.Y + 1.6f, p.Z));
+    }
+
+    /// <summary>A spot to stand on top of a craft's hull, out in the open (its own frame), the nearest its middle.</summary>
+    static N.Vector3 HullTop(Vessel v)
+    {
+        Structure s = v.Structure;
+        foreach (Int3 p in s.Blocks().Select(b => b.pos).OrderBy(p => p.X * p.X + p.Z * p.Z).ThenByDescending(p => p.Y))
+        {
+            if (Enumerable.Range(1, 4).Any(n => s.Has(p + new Int3(0, n, 0)))) continue;
+            N.Vector3 feet = StructureBridge.CellCenter(s, p) + N.Vector3.UnitY * (s.Grid.CellSize * 0.5f + 0.05f);
+            if (!s.Inside.Roofed(feet + N.Vector3.UnitY * 0.9f)) return feet;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: nowhere to stand on the {s.Name}'s hull");
+    }
+
+    // ---- In space ------------------------------------------------------------------------------------------
+
+    /// <summary>Out of the cabin, along the deck, off its end into nothing and back in.</summary>
+    IEnumerable<int> OffInSpace(Vessel v)
+    {
+        string what = v.IsBase ? "a base in space" : "a craft in space";
+        GD.Print($"-- {what}: off its deck and back --");
+        _b.Body.PlaceAboard(v, new N.Vector3(1f, 0.55f, -1f));
+        _a.Body.PlaceAboard(v, new N.Vector3(0f, 0.55f, -1f));
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        var inside = new Watch(_b.Body, v);
+        var out1 = new Watch(_a.Body, v);
+        foreach (int x in Walk(At(v, 0f, 0f, 4f), 0.4f, () => { out1.Tick(); inside.Tick(); })) yield return x;
+        Check(out1.Changes == 0 && out1.Wrong == 0 && _a.Body.Body.OnFloor && !_a.Body.Body.Roofed, $"{what}: out of its cabin onto its open deck its pull holds all the way ({out1}; standing on it {_a.Body.Body.OnFloor}, under its roof {_a.Body.Body.Roofed})");
+
+        var off = new Watch(_a.Body, v);
+        float edge = v.Structure.Grid.CellSize * 6.5f;
+        bool pulled = false;
+        foreach (int x in Walk(At(v, 0f, 0f, 20f), 0.5f, () =>
+        {
+            off.Tick(p => p.Z - edge);
+            inside.Tick();
+            pulled |= _a.Body.Aboard == null && _zone.Physics.GravityAt(_a.Body.Body).Length() > 1e-4f;
+        }, ticks: 240, done: () => v.Body.FromWorld(_a.Body.Body.WorldPosition).Z > 10f)) yield return x;
+        Check(off.Changes == 1 && off.Wrong == 0 && !pulled && _a.Body.Aboard == null && off.Past < 1.3f && _a.Body.Legs.Floating,
+            $"{what}: off its deck's end the pull is gone within a stride of it, on the tick it is no more theirs, no jump needed ({off}; {off.Past:F2} m past the edge; pulled after {pulled}; floating {_a.Body.Legs.Floating})");
+
+        var back = new Watch(_a.Body, v);
+        foreach (int x in Walk(At(v, 0f, 0f, 0f), 0.6f, () => { back.Tick(); inside.Tick(); }, done: () =>
+        {
+            Play.Drive.Face(At(v, 0f, 2.2f, 0f));
+            return _a.Body.Aboard == v && _a.Body.Body.OnFloor;
+        })) yield return x;
+        Check(back.Changes == 1 && back.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"{what}: floated back in they are its own, once, and stand on its floor ({back}; on it {_a.Body.Body.OnFloor})");
+        Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f, $"{what}: nothing jumps in their eyes either way ({MathF.Max(off.Skip, back.Skip) * 100f:F1} cm, {MathF.Max(off.Turn, back.Turn):F1}°)");
+        Check(inside.Changes == 0 && inside.Wrong == 0, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
+    }
+}

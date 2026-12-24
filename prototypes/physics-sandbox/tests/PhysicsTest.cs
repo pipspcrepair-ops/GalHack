@@ -815,7 +815,7 @@ public partial class PhysicsTest : Node
             N.Vector3 n = Riding.DirectionToWorld(ship.Body, N.Vector3.UnitY);
             if (afterTicks < 0 && p.OnHull == ship)
             {
-                // The tick it joined: along the hull nothing changes; only the fall into the roof stops.
+                // The tick it joined (over its deck, or on it): along the hull nothing changes; only the fall into the roof stops.
                 N.Vector3 dv = v - last, slip = last - ship.Body.InParentPointVelocity(pos);
                 fall = -N.Vector3.Dot(slip, n);
                 slipBefore = (slip - n * N.Vector3.Dot(slip, n)).Length();
@@ -827,7 +827,7 @@ public partial class PhysicsTest : Node
             {
                 afterTicks++;
                 N.Vector3 rel = v - ship.Body.InParentPointVelocity(pos);
-                if (afterTicks == 1) slipAfter = rel.Length();
+                if (afterTicks == 1) slipAfter = (rel - n * N.Vector3.Dot(rel, n)).Length();
                 settled = rel.Length();
             }
             last = v;
@@ -1062,8 +1062,8 @@ public partial class PhysicsTest : Node
         Check(kept && bumped > 0.15f && p.Body.OnFloor,
             $"a bump that throws a rider off the hull for {bumped:F2} s, no higher than a hop, never takes them off the ship: its gravity brings them back down");
 
-        // Knocked off hard, higher than any hop: the ship's gravity ends there and they drift off with their inertia.
-        _w.Physics.AddImpulse(p.Body, N.Vector3.UnitY * p.Body.Mass * 6f, ForceKind.Other);
+        // Knocked off hard, clear over its fins: the ship's gravity ends there and they drift off with their inertia.
+        _w.Physics.AddImpulse(p.Body, N.Vector3.UnitY * p.Body.Mass * 9f, ForceKind.Other);
         int until = 0;
         while (p.Body.Frame != null && until++ < 60) yield return 0;
         bool knockedOff = p.Body.Frame == null;
@@ -1079,7 +1079,7 @@ public partial class PhysicsTest : Node
         float d1 = N.Vector3.Distance(p.Body.InParentPosition, ship.Body.InParentPosition);
         N.Vector3 away = v0 - ship.Body.InParentVelocity;
         Check(knockedOff && drift < 1e-3f && d1 - d0 > 0.9f * away.Length() && away.Length() > 1f,
-            $"knocked off hard, a rider is out of the ship's gravity after {until * Dt:F2} s, over a hop off its roof, and drifts away with their inertia in space ({away.Length():F1} m/s, " +
+            $"knocked off hard, a rider is out of the ship's gravity after {until * Dt:F2} s, clear over it, and drifts away with their inertia in space ({away.Length():F1} m/s, " +
             $"{d1 - d0:F1} m in 1 s, velocity unchanged to {drift:F4} m/s; {_rescues.Count - rescuesBefore} rescues{(_rescues.Count > rescuesBefore ? $", from {_rescues[^1].Inside}" : "")})");
 
         // A hop on the roof of a ship under way: over its deck they are still its own, and come down where they left it.
