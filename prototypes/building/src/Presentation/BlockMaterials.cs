@@ -30,6 +30,9 @@ public static class BlockMaterials
     /// <summary>The lamp number of a bar lit as far as a reading of its structure's goes (<see cref="Gauge"/>): the reading is its accent, the share each point stands for its UV.</summary>
     public const int GaugeLamp = 6;
 
+    /// <summary>The lamp number of a status light with another colour, its accent, while its turret holds its fire (<see cref="PartFinish.Holding"/>; the <c>holds</c> instance uniform, which StructureMesh sets).</summary>
+    public const int HoldLamp = 7;
+
     /// <summary>A bar where its reading doesn't reach, and where the charge is low.</summary>
     public const uint GaugeEmpty = 0x1a2130, GaugeLow = 0xff2a1c;
 
@@ -389,6 +392,8 @@ instance uniform float aim_pitch = 0.0;
 instance uniform vec3 aim_pivot = vec3(0.0);
 instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
+// 1 while the turret holds its fire for a block of our own (StructureMesh, from Turrets.Holding).
+instance uniform float holds = 0.0;
 // 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
 // says how dark it is in there, not its own (dark_field).
 instance uniform float in_sky = 0.0;
@@ -725,6 +730,7 @@ void fragment() {
     vec3 accent = unpack_rgb(accent_rgb);
     bool two_state = status && lamp == " + TwoStateLamp + @";
     if (two_state) base = mix(accent, base, clamp(powered, 0.0, 1.0));
+    if (status && lamp == " + HoldLamp + @") base = mix(base, accent, clamp(holds, 0.0, 1.0));
     // A gauge's bar: lit up to its reading, empty past it, and all of it without power.
     float filled = 1.0;
     if (is_gauge(flags)) {

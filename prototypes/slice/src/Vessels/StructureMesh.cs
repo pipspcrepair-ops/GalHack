@@ -34,6 +34,8 @@ public partial class StructureMesh : Node3D
 
     /// <summary>Whether the structure has power, asked a few times a second: its devices' lights and screens dim without it. Null: always powered.</summary>
     public System.Func<bool> PowerSource;
+    /// <summary>Does the turret anchored here hold its fire for a block of ours (<see cref="Turrets.Holding"/>)? Null: none does.</summary>
+    public System.Func<Int3, bool> Holds;
 
     /// <summary>Whether it stands in the world's own light (<see cref="Slice.Surface.SkyLight.Stands"/>), asked with the power: that light then says how dark it is inside, not its own. Null: never.</summary>
     public System.Func<bool> SkySource;
@@ -334,6 +336,8 @@ public partial class StructureMesh : Node3D
             {
                 part.Set("aim_yaw", yaw);
                 part.Set("aim_pitch", pitch);
+                bool holds = Holds?.Invoke(anchor) == true;
+                if (holds != part.Holds) part.Set("holds", (part.Holds = holds) ? 1f : 0f);
             }
             if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
             if (part.Clock != sp.Clock) part.Set("spool_clock", (float)(part.Clock = sp.Clock));

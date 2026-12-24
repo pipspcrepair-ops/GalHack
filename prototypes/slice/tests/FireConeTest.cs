@@ -102,7 +102,8 @@ public partial class FireConeTest : FocusScene
     IEnumerable<int> Lines(Vector3 site)
     {
         const float Off = 50f;
-        float heading = BarTest.Clearest(_game, site, 80f);
+        var (heading, clears) = BarTest.Sighted(_game, site, Off);
+        if (clears < 0.4f) throw new InvalidOperationException($"SET-UP MISS: no line from the site clears the ground to a Husk {Off} m off (at best {clears:F1} m)");
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         _game.Survivor.PlaceOutside((Ground(site - ahead * 14f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -131,8 +132,8 @@ public partial class FireConeTest : FocusScene
                 Case("a stranger's beside its line", false, ("Theirs beside", theirs, Beside(Off * 0.5f, 0.4f), one));
                 Case("a craft of ours well out of the cone", false, ("Ours clear", Claim.Sleepers, Beside(Off * 0.5f, 3f), one));
                 Case("a craft of ours behind the Husk", true, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)));
-                Case("a craft of ours behind the Husk, all of it past a stranger's wall", false, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)),
-                    ("Their wall", theirs, Ground(stand + ahead * 6f) + Vector3.Up * 2f, new Int3(25, 9, 1)));
+                Case("a craft of ours behind the Husk, all of it past a stranger's wall 5 m thick", false, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)),
+                    ("Their wall", theirs, Ground(stand + ahead * 6f) + Vector3.Up * 2f, new Int3(25, 9, 5)));
                 Case("a base of ours under the ground by the Husk", false, ("Ours under", Claim.Sleepers, Ground(stand + ahead * 6f) + Vector3.Down * 7f, new Int3(5, 3, 5)));
             }
             else Case("a craft of ours out of the cone, but within its burst of the Husk", true,
@@ -145,9 +146,17 @@ public partial class FireConeTest : FocusScene
                 foreach (int x in _drive.Wait(20)) yield return x;
                 Creature c = Husk(stand);
                 int was = _game.Arms.MountedFired;
-                int t = 0;
-                for (; t < 60 * 6 && !Now(c).Dead; t++) { Keep(); yield return 0; if (holds && t >= 60 * 4) break; }
+                int t = 0, shown = 0;
+                for (; t < 60 * 6 && !Now(c).Dead; t++)
+                {
+                    Keep();
+                    yield return 0;
+                    if (Shows(v)) shown++;
+                    if (holds && t >= 60 * 4) break;
+                }
                 int fired = _game.Arms.MountedFired - was;
+                if (!holds)
+                    Check(shown == 0, $"a {turret} shows no held fire past {what} ({shown} ticks shown)");
                 if (!holds)
                     Check(fired > 0 && Now(c).Dead, $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : "still up")}{Why(v, there)})");
                 else
@@ -156,13 +165,42 @@ public partial class FireConeTest : FocusScene
                     float left = there.Sum(Hp);
                     foreach (Vessel o in there) Zone.Remove(o);
                     there.Clear();
-                    for (t = 0; t < 60 * 10 && !Now(c).Dead; t++) { Keep(); yield return 0; }
+                    bool still = Shows(v), stays = false;
+                    for (t = 0; t < 60 * 10 && !Now(c).Dead; t++) { Keep(); yield return 0; stays = Shows(v); }
+                    Check(shown > 60 && still && !stays, $"a {turret} shows on its head and in its slot that it holds its fire for {what}, and not once it is gone ({shown / 60f:F1} s of 4 shown{(still ? "" : ", not at the end")}{(stays ? ", still shown after" : "")})");
                     int after = _game.Arms.MountedFired - was - fired;
-                    Check(fired == 0 && up && left >= whole - 0.01f && Now(c).Dead && after > 0,
+                    Check(fired == 0 && up && left >= whole - 0.01f && after > 0 && (Now(c).Dead || def.Blast != null), // (a burst throws the Husk, often out of its sight: that it fires is enough)
                         $"a {turret} holds its fire for {what} ({fired} rounds in 4 s, {whole - left:F0} hit points off it), and fires once it is gone ({after} rounds, the Husk {(Now(c).Dead ? $"down {t / 60f:F1} s on" : "still up")})");
                 }
                 foreach (Vessel o in there) Zone.Remove(o);
                 if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
+                foreach (int x in _drive.Wait(5)) yield return x;
+            }
+            if (def.Blast == null)
+            {
+                // Two Husks: the nearer one past a craft of ours, the other off to a side, in plain sight.
+                Vector3? open = null;
+                foreach (int deg in new[] { 35, -35, 50, -50, 65, -65, 80, -80 })
+                {
+                    Vector3 there = Ground(site + ahead.Rotated(Vector3.Up, Mathf.DegToRad(deg)) * (Off + 8f)), to = there + Vector3.Up - eyes;
+                    if (Enumerable.Range(1, 57).All(i => (eyes + to * (i / 58f)).Y > Ground(eyes + to * (i / 58f)).Y + 0.4f)) { open = there; break; }
+                }
+                if (open is not Vector3 clear) throw new InvalidOperationException("SET-UP MISS: no line over the ground to a second Husk");
+                Keep();
+                Vessel post = Parked("Ours beside", Claim.Sleepers, Beside(Off * 0.5f, 0.4f), heading, one);
+                float whole = Hp(post);
+                foreach (int x in _drive.Wait(20)) yield return x;
+                Creature near = Husk(stand), other = Husk(clear);
+                int was = _game.Arms.MountedFired, shown = 0, t = 0;
+                for (; t < 60 * 10 && !Now(other).Dead; t++) { Keep(); yield return 0; if (Shows(v) && !Now(other).Dead) shown++; }
+                int fired = _game.Arms.MountedFired - was;
+                bool down = Now(other).Dead;
+                Check(down && fired > 0 && shown == 0, $"a {turret} whose nearest Husk is past a craft of ours fires on another it can see, and shows no held fire ({fired} rounds, {(down ? $"down in {t / 60f:F1} s" : "still up")}, {shown} ticks shown)");
+                was = _game.Arms.MountedFired;
+                for (int i = 0; i < 90; i++) { Keep(); yield return 0; }
+                Check(Shows(v) && !Now(near).Dead && Hp(post) >= whole - 0.01f, $"a {turret} left with only the Husk past a craft of ours holds its fire, and shows it ({_game.Arms.MountedFired - was} rounds since, {whole - Hp(post):F0} hit points off it)");
+                Zone.Remove(post);
+                foreach (Creature c in new[] { near, other }) if (!Now(c).Dead) Zone.Wildlife.SimOf(Now(c), out _).Kill(Now(c), null);
                 foreach (int x in _drive.Wait(5)) yield return x;
             }
             Zone.Remove(v);
@@ -170,7 +208,10 @@ public partial class FireConeTest : FocusScene
         }
     }
 
-    static string Why(Vessel v, List<Vessel> there) => $"; held for ours {v.Turrets.HeldBefore} ticks before or beside, {v.Turrets.HeldBehind} behind, of {v.Turrets.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
+    /// <summary>Its turret's stripe is amber, and its slot in the pilot's bar says it holds.</summary>
+    static bool Shows(Vessel v) => v.View.Holds(TurretTest.Gun) && v.Bar.Functions.Any(f => v.Bar.Holding(f));
+
+    string Why(Vessel v, List<Vessel> there) => $"; its last rounds met {_game.Arms.Recent()}; held for ours {v.Turrets.HeldBefore} ticks before or beside, {v.Turrets.HeldBehind} behind, of {v.Turrets.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
 
     /// <summary>
     /// A fight beside a base: a flat-roofed base of ours and a craft parked by it, turrets on masts round them, and Husks let go from all round, a

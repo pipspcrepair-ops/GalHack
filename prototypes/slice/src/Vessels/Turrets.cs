@@ -53,7 +53,12 @@ public sealed class Turrets
         public bool Moving;
         /// <summary>Turning the long way round: the short way is shut by its own structure.</summary>
         public bool Round;
+        /// <summary>How long it still shows that it holds its fire for a block of ours, s.</summary>
+        public float Holds;
     }
+
+    /// <summary>How long the sign that a turret holds its fire stays after it last did, s: a mark that moves shuts and clears its line many times a second.</summary>
+    const float HoldShown = 0.5f;
 
     readonly Vessel _v;
     readonly Dictionary<Int3, Gunner> _gunners = new();
@@ -118,6 +123,15 @@ public sealed class Turrets
     /// <summary>What the turret anchored here is after, or null.</summary>
     public object TargetOf(Int3 at) => _gunners.GetValueOrDefault(at)?.Target;
 
+    /// <summary>
+    /// Is the turret anchored here on its target, its line to it clear, and holding its fire because a shot might hit a block of ours (or its
+    /// gunner's trigger held for nothing because of one)? It shows on its head and in the bar (owner, 24 Dec: a turret holding fire shows it).
+    /// </summary>
+    public bool Holding(Int3 at) => _gunners.TryGetValue(at, out Gunner g) && g.Holds > 0f;
+
+    /// <summary>Those that are.</summary>
+    public IEnumerable<Int3> AllHolding => _gunners.Where(g => g.Value.Holds > 0f).Select(g => g.Key);
+
     /// <summary>Its guns and turrets as its build stands, listed again when that changes.</summary>
     void List()
     {
@@ -154,6 +168,7 @@ public sealed class Turrets
             var (at, def) = _turrets[(_first + k) % _turrets.Count];
             if (!s.TryGet(at, out Block b) || b.Off || b.Broken || Aiming.Of(s.LookOf(b)) is not Aiming aim) { _gunners.Remove(at); continue; }
             if (!_gunners.TryGetValue(at, out Gunner g)) _gunners[at] = g = new Gunner { LookIn = LookEvery * (_gunners.Count % 4) / 4f };
+            g.Holds = Math.Max(0f, g.Holds - dt);
             Vector3 from = _v.ToWorld(s.PointOf(at, b, aim.Pitch.Pivot) * s.Grid.CellSize);
             if (hand is { } h && _v.Bar.Holds(s.TypeOf(b)))
             {
@@ -164,7 +179,9 @@ public sealed class Turrets
                 // A mark its own structure hides from it: it holds where it is, and its fire (its barrels can't point there, and going round won't help).
                 float upTo = Math.Clamp(wantPitch, aim.Least, aim.Most);
                 bool clear = Arcs.Clear(s, at, wantYaw, upTo), on = clear && Turn(g, at, aim, wantYaw, upTo, Mathf.DegToRad(def.Turn), dt) && upTo == wantPitch;
-                bool may = clear && Strays(at, b, def) == false;
+                bool? stray = clear ? Strays(at, b, def) : null;
+                bool may = stray == false;
+                if (stray == true && h.Held) g.Holds = HoldShown;
                 _v.Bar.Shoot(at, h.By, arms, dt, h.Held && may, h.Pressed && may, on ? h.Mark : null);
                 continue;
             }
@@ -174,12 +191,20 @@ public sealed class Turrets
                 if (!listed) { List(arms); listed = true; }
                 g.LookIn = Look(g, at, b, aim, def, from, arms) ? LookEvery : 0f;
             }
-            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && Strays(at, b, def) == false && !Ours(g, at, def, from, arms);
+            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && !Strays(g, at, b, def) && !Ours(g, at, def, from, arms);
             // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
             if (held) g.Rest = def.Reload + 1f;
             else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
             _v.Bar.Shoot(at, null, arms, dt, held, held, from + g.Onto); // (pressed too: an empty gun loads on a pull)
         }
+    }
+
+    /// <summary>May one of its shots, its spread counted, hit its own structure (or that isn't worked out yet)?</summary>
+    bool Strays(Gunner g, Int3 at, in Block b, WeaponDef def)
+    {
+        bool? stray = Strays(at, b, def);
+        if (stray == true) g.Holds = HoldShown;
+        return stray != false;
     }
 
     /// <summary>Is a block of ours in its cone of fire (or may be, not yet worked out)? Counted, for what it costs a fight.</summary>
@@ -190,6 +215,7 @@ public sealed class Turrets
         if (shut == true && far > from.DistanceTo(g.At)) HeldBehind++;
         else if (shut == true) HeldBefore++;
         else if (shut == null) HeldUnknown++;
+        if (shut == true || shut == null && g.Holds > 0f) g.Holds = HoldShown;
         return shut != false;
     }
 
@@ -233,6 +259,7 @@ public sealed class Turrets
         object was = g.Target;
         g.Target = null;
         int tries = 0;
+        bool barred = false;
         foreach (var (who, mark, _) in _hostile.Select(h => h with { Far = h.At.DistanceTo(from) }).Where(h => h.Far <= reach).OrderBy(h => h.Far))
         {
             if (tries++ >= Tries) break;
@@ -242,11 +269,26 @@ public sealed class Turrets
                 g.Target = was != null && Stands(was, arms, out _) ? was : null;
                 return false;
             }
-            if (points == false || !Clear(who, at, def, from, mark, arms) || Cone.Shut(at, def, from, mark - from, arms, out _) == true) continue;
+            if (points == false) continue;
+            if (!Clear(who, at, def, from, mark, arms))
+            {
+                barred |= OnlyOurs(who, at, from, mark, arms);
+                continue;
+            }
+            bool? shut = Cone.Shut(at, def, from, mark - from, arms, out _);
+            if (shut == true) { barred = true; continue; }
+            if (shut == null)
+            {
+                // Not known yet: it keeps to the one it has, and to its sign, till it is.
+                if (g.Holds > 0f) g.Holds = HoldShown;
+                g.Target = was != null && Stands(was, arms, out _) ? was : null;
+                return false;
+            }
             g.Target = who;
             if (who != was) (g.Moving, g.Round) = (false, false);
             return true;
         }
+        if (barred) g.Holds = HoldShown; // (it has someone to shoot at, and only a block of ours stops it)
         return true;
     }
 
@@ -318,6 +360,21 @@ public sealed class Turrets
         foreach (Sleeper s in _v.Zone.Game.Sleepers)
             if (!s.Suit.Dead && s.Body.Zone == _v.Zone && s.Body.WorldFeet.DistanceTo(mark) <= blast.Radius + 1f) return false;
         return true;
+    }
+
+    /// <summary>Does nothing but blocks of ours stand between it and this one: would it have a clear line with them gone?</summary>
+    bool OnlyOurs(object who, Int3 at, Vector3 from, Vector3 mark, ArmsHost arms)
+    {
+        Vector3 on = (mark - from).Normalized();
+        object past = _v.Bar.MountOf(at);
+        for (int i = 0; i < 4; i++)
+        {
+            if (!arms.Sweep(from.ToNumerics(), (mark + on).ToNumerics(), past, 0, 0f, out ShotHit hit)) return false;
+            if (hit.Thing == who) return i > 0;
+            if (hit.Kind != HitKind.Block || hit.Thing is not Vessel { Structure.Claim.Ours: true } ours || ours == _v) return false;
+            (from, past) = (hit.Point.ToGodot(), ours);
+        }
+        return false;
     }
 
     // ---- Onto it -----------------------------------------------------------------------------------

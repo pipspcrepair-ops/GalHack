@@ -241,6 +241,9 @@ public static partial class Looks
         DoorSides(s, jambed, headed);
     }
 
+    /// <summary>The stripe along each side of a turret's head: amber while it holds its fire for a block of our own.</summary>
+    static readonly PartFinish ReadyLamp = new() { Color = CYN, Holding = AMB, Texture = FaceTexture.Smooth };
+
     static readonly PartFinish DoorLamp = new() { Color = GRN, Unpowered = RED, Texture = FaceTexture.Smooth };
 
     static void DoorA(Sheet s, float W, float H, float D) =>

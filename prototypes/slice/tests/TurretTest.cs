@@ -90,7 +90,7 @@ public partial class TurretTest : Node
     internal static readonly Int3 Gun = new(0, 3, 0);
 
     /// <summary>A command chair on the deck, beside the mast (F40's gunner).</summary>
-    static readonly Int3 Chair = new(-1, 1, -1);
+    internal static readonly Int3 Chair = new(-1, 1, -1);
 
     internal static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
     {
