@@ -922,3 +922,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), after the bridge became one open room: "I guess a lesson here is don't dedicate a room to tropes when they don't serve a purpose"
 - To Planning (24 Dec), asked whether the ready room joins the open bridge or stays behind its wall: "No lockers needed in the bridge. If you need, do something interesting with that space using shaped blocks from the ceiling!"
 - To Planning (24 Dec), on being told the ready room joins the bridge: "Leave th ready room as is, I tolerate it"
+- To Planning (24 Dec), on being told its window would still move off the corner: "No! Leave the ready room as is;!! I literally fuckij g said that"
