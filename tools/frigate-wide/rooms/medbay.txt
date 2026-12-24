@@ -1,7 +1,7 @@
 # The medbay: the pods in a niche under a beam.
 # shells\medbay-4-niche.png; paper.md 18, page 4; medbay.py b. The desk and its chair changed places, a half turn each (the coordinator, 24 Dec), so the desk's back is on the wall
 in "Medbay"
-view "Medbay" -17 7 -4 -15 8 0
+view "Medbay" -16 7 -3 -15 8 0
 
 out -18 7 -1 desk-2x1x1
 out -14 7 -1 cryopod

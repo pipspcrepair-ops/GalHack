@@ -1,7 +1,7 @@
 # The reactor room, look A: four frames, pipes from machine to machine.
 # shells\reactor-2-frames.png, A; paper.md 22, page 2; reactor.py frames8
 in "Reactor room"
-view "Reactor room" -4 2 1 -9 4 8
+view "Reactor room" -4 2 2 -9 4 8
 
 out -4 2 4 capacitor-t2
 out -11 2 6 capacitor-t4

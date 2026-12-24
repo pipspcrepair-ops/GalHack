@@ -1,7 +1,7 @@
 # The core room: two cubes and thin square beams from the core to the shield.
 # shells\core-2-conduits.png, B; paper.md 19; core.py beam1
 in "Core room"
-view "Core room" -12 7 -2 -8 8.2 -1
+view "Core room" -11 7 -3 -9.4 7.9 1
 
 out -11 9 -2 light
 out -10 9 -2 light

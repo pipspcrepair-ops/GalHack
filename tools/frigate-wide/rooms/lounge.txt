@@ -1,7 +1,7 @@
 # The observation lounge: the window's surround carried on round the floor.
 # shells\lounge-2-floor.png; paper.md 3, 9 and 28; windows.py lounge(True). NOT AS DRAWN: the built-in sofa is not a piece of the game yet, so its five metres hold the five benches of today, turned to lie flat on the wall behind them (a bench has no back: PLANNING, 25 Dec); the three screens over the cabinets are left out: the game's screen is 2 m high and the ceiling's slope hangs there
 in "Observation lounge"
-view "Observation lounge" -21 7 -6 -27 8.4 -8
+view "Observation lounge" -22 7 -6 -27 8.1 -8
 
 out -27..-26 7 -13 iron-plated
 out -27 7 -12 planter

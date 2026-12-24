@@ -1,7 +1,7 @@
 # Cabin 4: the berth, a hollow along the hull with the bed in it.
 # shells\cabin-3-berth.png; paper.md 17, page 3, the window as built (28); cabin.py beside(4). The lamps keep the cabins' warm colour and step of today
 in "Cabin 4"
-view "Cabin 4" 23 7 -21 27 7.8 -21.4
+view "Cabin 4" 24 7 -21 27 7.8 -21.4
 
 out 26 7 -23 desk-1x1x1
 out 24 7 -22 deco floor-rug

@@ -44,7 +44,8 @@ public partial class FrigateTest
             }
         return null;
 
-        bool Stand(Int3 c) => !s.TryGetBlock(c, out _, out _) && !s.TryGetBlock(c + new Int3(0, 1, 0), out _, out _) && s.TryGetBlock(c - new Int3(0, 1, 0), out _, out _);
+        bool Clear(Int3 c) => !s.TryGetBlock(c, out _, out Block b) || !s.IsSolid(b) || s.TypeOf(b).IsGravLift; // (a lamp, a ladder and a lift's shaft are walked through)
+        bool Stand(Int3 c) => Clear(c) && Clear(c + new Int3(0, 1, 0)) && !Clear(c - new Int3(0, 1, 0));
     }
 
     IEnumerable<int> Doors()
