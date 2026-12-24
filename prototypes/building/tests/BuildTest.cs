@@ -66,6 +66,7 @@ public partial class BuildTest : Node
         Run("Windows", TestWindows);
         Run("Directions", TestDirections);
         Run("Window frames", TestFramesClose);
+        Run("Window frames on a floor", TestFramesOnAFloor);
         Run("Stencils", TestStencils);
         Run("Device detail", TestDeviceDetail);
         MultiCellTests();
