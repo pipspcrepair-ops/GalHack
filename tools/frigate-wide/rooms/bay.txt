@@ -1,0 +1,165 @@
+# The open bay, look A: ribs down to the floor every 4 m, or to the frame of the door below them.
+# covering\lining-sheet-4.png, A; paper.md 13, pages 2 to 4; covering\scripts\bay.py ribs. The bin stands where the small door's frame comes down in its old place, so it moves from x 13 to 18
+in "Open bay"
+view "Open bay" -4 2 -33 12 5.6 -10
+view "Open bay" 8 2 -33 16.4 5.2 -17
+
+out -20 2 -9 base-block
+out 13 2 -9 bin
+out -20 3 -9 base-block
+out -20 4 -9 base-block
+out -20 5 -33..-22 base-block
+out 19 5 -33..-9 base-block
+out -20 5 -16..-9 base-block
+out -20 6 -13 base-block
+out -20 6 -9 base-block
+out -20 7 -21 base-block
+out -20 7 -17 base-block
+out -20 7 -13 base-block
+out -20 8 -13 base-block
+out -20 9 -13 base-block
+out -20 10 -13 base-block
+out -20 11 -33 base-block
+out 19 11 -33 base-block
+out -20 11 -29 base-block
+out 19 11 -29 base-block
+out -20 11 -25 base-block
+out 19 11 -25 base-block
+out -20 11 -21 base-block
+out 19 11 -21 base-block
+out -20 11 -13 base-block
+out 19 11 -13 base-block
+
+block -20 2 -33 base-block quarter-post rot=+y+x
+block 19 2 -33 base-block quarter-post rot=+y+z
+block -20 2 -29 base-block quarter-post rot=+y+x
+block 19 2 -29 base-block quarter-post rot=+y+z
+block -20 2 -25 base-block quarter-post rot=+y+x
+block 19 2 -25 base-block quarter-post rot=+y+z
+block -20 2 -22 base-block quarter-post
+block 19 2 -21 base-block quarter-post rot=+y+z
+block 19 2 -17 base-block quarter-post rot=+y+z
+block -20 2 -14 base-block quarter-post
+block 5 2 -13 base-block quarter-post
+block 9 2 -13 base-block quarter-post rot=+y-x
+block -9 2 -9 base-block quarter-post rot=+y-x
+block -4 2 -9 base-block quarter-post
+block 0 2 -9 base-block quarter-post
+block 13 2 -9 base-block quarter-post rot=+y-x
+block 16 2 -9 base-block quarter-post
+block 18 2 -9 bin
+block -20 3 -33 base-block quarter-post rot=+y+x
+block 19 3 -33 base-block quarter-post rot=+y+z
+block -20 3 -29 base-block quarter-post rot=+y+x
+block 19 3 -29 base-block quarter-post rot=+y+z
+block -20 3 -25 base-block quarter-post rot=+y+x
+block 19 3 -25 base-block quarter-post rot=+y+z
+block -20 3 -22 base-block quarter-post
+block 19 3 -21 base-block quarter-post rot=+y+z
+block 19 3 -17 base-block quarter-post rot=+y+z
+block -20 3 -14 base-block quarter-post
+block 5 3 -13 base-block quarter-post
+block 9 3 -13 base-block quarter-post rot=+y-x
+block -9 3 -9 base-block quarter-post rot=+y-x
+block -4 3 -9 base-block quarter-post
+block 0 3 -9 base-block quarter-post
+block 13 3 -9 base-block quarter-post rot=+y-x
+block 16 3 -9 base-block quarter-post
+block -20 4 -33 base-block quarter-post rot=+y+x
+block 19 4 -33 base-block quarter-post rot=+y+z
+block -20 4 -29 base-block quarter-post rot=+y+x
+block 19 4 -29 base-block quarter-post rot=+y+z
+block -20 4 -25 base-block quarter-post rot=+y+x
+block 19 4 -25 base-block quarter-post rot=+y+z
+block -20 4 -22 base-block quarter-post
+block 19 4 -21 base-block quarter-post rot=+y+z
+block 19 4 -17 base-block quarter-post rot=+y+z
+block -20 4 -14 base-block quarter-post
+block 5 4 -13 base-block quarter-post
+block 9 4 -13 base-block quarter-post rot=+y-x
+block -9 4 -9 base-block quarter-post rot=+y-x
+block -4 4 -9 base-block quarter-post
+block 0 4 -9 base-block quarter-post
+block 13 4 -9 base-block quarter-post rot=+y-x
+block 14..15 4 -9 base-block half-wall
+block 16 4 -9 base-block quarter-post
+block -20 5 -33 base-block quarter-post rot=+y+x
+block 19 5 -33 base-block quarter-post rot=+y+z
+block -20 5 -29 base-block quarter-post rot=+y+x
+block 19 5 -29 base-block quarter-post rot=+y+z
+block -20 5 -25 base-block quarter-post rot=+y+x
+block 19 5 -25 base-block quarter-post rot=+y+z
+block -20 5 -22 base-block quarter-post
+block 19 5 -21 base-block quarter-post rot=+y+z
+block 19 5 -17 base-block quarter-post rot=+y+z
+block -20 5 -16 base-block quarter-post rot=+y+x
+block -20 5 -14 base-block quarter-post
+block 5 5 -13 base-block quarter-post
+block 9 5 -13 base-block quarter-post rot=+y-x
+block 19 5 -13 base-block quarter-post rot=+y+z
+block -9 5 -9 base-block quarter-post rot=+y-x
+block -4 5 -9 base-block quarter-post
+block 0 5 -9 base-block quarter-post
+block 14 5 -9 base-block quarter-post
+block -20 6 -22 base-block quarter-post
+block -20 6 -16 base-block quarter-post rot=+y+x
+block -20 6 -14 base-block quarter-post
+block 5 6 -13 base-block quarter-post
+block 9 6 -13 base-block quarter-post rot=+y-x
+block -9 6 -9 base-block quarter-post rot=+y-x
+block -8..-5 6 -9 base-block half-wall
+block -4 6 -9 base-block quarter-post
+block 0 6 -9 base-block quarter-post
+block 14 6 -9 base-block quarter-post
+block -20 7 -22 base-block quarter-post
+block -20 7 -21..-17 base-block half-wall rot=+y+x
+block -20 7 -16 base-block quarter-post rot=+y+x
+block -20 7 -14 base-block quarter-post
+block 5 7 -13 base-block quarter-post
+block 9 7 -13 base-block quarter-post rot=+y-x
+block -15 7 -9 base-block quarter-post
+block -10 7 -9 base-block quarter-post
+block -5 7 -9 base-block quarter-post
+block 0 7 -9 base-block quarter-post
+block 14 7 -9 base-block quarter-post
+block -20 8 -14 base-block quarter-post
+block 5 8 -13 base-block quarter-post
+block 9 8 -13 base-block quarter-post rot=+y-x
+block -15 8 -9 base-block quarter-post
+block -10 8 -9 base-block quarter-post
+block -5 8 -9 base-block quarter-post
+block 0 8 -9 base-block quarter-post
+block 14 8 -9 base-block quarter-post
+block -20 9 -14 base-block quarter-post
+block 5 9 -13 base-block quarter-post
+block 9 9 -13 base-block quarter-post rot=+y-x
+block -15 9 -9 base-block quarter-post
+block -10 9 -9 base-block quarter-post
+block -5 9 -9 base-block quarter-post
+block 0 9 -9 base-block quarter-post
+block 14 9 -9 base-block quarter-post
+block -20 10 -14 base-block quarter-post
+block 5 10 -13 base-block quarter-post
+block 9 10 -13 base-block quarter-post rot=+y-x
+block -15 10 -9 base-block quarter-post
+block -10 10 -9 base-block quarter-post
+block -5 10 -9 base-block quarter-post
+block 0 10 -9 base-block quarter-post
+block 14 10 -9 base-block quarter-post
+block -20 11 -33 base-block quarter-post rot=+y+x
+block 19 11 -33 base-block quarter-post rot=+y+z
+block -20 11 -29 base-block quarter-post rot=+y+x
+block 19 11 -29 base-block quarter-post rot=+y+z
+block -20 11 -25 base-block quarter-post rot=+y+x
+block 19 11 -25 base-block quarter-post rot=+y+z
+block -20 11 -21 base-block quarter-post rot=+y+x
+block 19 11 -21 base-block quarter-post rot=+y+z
+block -20 11 -14 base-block quarter-post
+block 5 11 -13 base-block quarter-post
+block 9 11 -13 base-block quarter-post rot=+y-x
+block 19 11 -13 base-block quarter-post rot=+y+z
+block -15 11 -9 base-block quarter-post
+block -10 11 -9 base-block quarter-post
+block -5 11 -9 base-block quarter-post
+block 0 11 -9 base-block quarter-post
+block 14 11 -9 base-block quarter-post
