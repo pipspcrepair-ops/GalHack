@@ -1,0 +1,104 @@
+# The corridor beside the bay, deck 2: a frame at each pier, slopes along both long edges, set-in lamps.
+# shells\corridor-1-frames.png; paper.md 4 and 9; corridor.py fold. Where the mess's page draws the same cells, x 3..9, y 9, z -5, the mess's holds
+in "Bay gallery"
+view "Bay gallery" 19 7 -6 0 8.45 -5.5
+
+out 18..19 7 -4 iron-plated
+out 18..19 8 -4 iron-plated
+out -18 9 -6 light
+out -11 9 -6 light
+out -4 9 -6 light
+out 3 9 -6 light
+out 10 9 -6 light
+out 17 9 -6 light
+out -20 10 -6 iron-plated
+out -18..-17 10 -6 iron-plated
+out -13..-12 10 -6 iron-plated
+out -8..-7 10 -6 iron-plated
+out -3..-2 10 -6 iron-plated
+out 2..3 10 -6 iron-plated
+out 7 10 -6 iron-plated
+out 11..12 10 -6 iron-plated
+out 16..17 10 -6 iron-plated
+out 19 10 -6 iron-plated
+out -20 11 -6 base-block
+out -18..-17 11 -6 base-block
+out -13..-12 11 -6 base-block
+out -8..-7 11 -6 base-block
+out -3..-2 11 -6 base-block
+out 2..3 11 -6 base-block
+out 7 11 -6 base-block
+out 11..12 11 -6 base-block
+out 16..17 11 -6 base-block
+out 19 11 -6 base-block
+
+block -20..5 7 -7 base-block slope-2-low rot=+y+z
+block 9..19 7 -7 base-block slope-2-low rot=+y+z
+block -20..-18 7 -5 base-block slope-2-low
+block -15..-4 7 -5 base-block slope-2-low
+block -1..2 7 -5 base-block slope-2-low
+block 10..12 7 -5 base-block slope-2-low
+block 14..17 7 -5 base-block slope-2-low
+block 18 7 -4 locker
+block 19 7 -4 locker
+block -20..-16 9 -7 base-block slope-2-low rot=-y+z
+block -15 9 -7 base-block slope-2-high rot=-y+z
+block -14..-11 9 -7 base-block slope-2-low rot=-y+z
+block -10 9 -7 base-block slope-2-high rot=-y+z
+block -9..-6 9 -7 base-block slope-2-low rot=-y+z
+block -5 9 -7 base-block slope-2-high rot=-y+z
+block -4..-1 9 -7 base-block slope-2-low rot=-y+z
+block 0 9 -7 base-block slope-2-high rot=-y+z
+block 1..4 9 -7 base-block slope-2-low rot=-y+z
+block 5 9 -7 base-block slope-2-high rot=-y+z
+block 6..8 9 -7 base-block slope-2-low rot=-y+z
+block 9 9 -7 base-block slope-2-high rot=-y+z
+block 10..13 9 -7 base-block slope-2-low rot=-y+z
+block 14 9 -7 base-block slope-2-high rot=-y+z
+block 15..19 9 -7 base-block slope-2-low rot=-y+z
+block -15 9 -6 base-block half rot=-y-z
+block -10 9 -6 base-block half rot=-y-z
+block -5 9 -6 base-block half rot=-y-z
+block 0 9 -6 base-block half rot=-y-z
+block 5 9 -6 base-block half rot=-y-z
+block 9 9 -6 base-block half rot=-y-z
+block 14 9 -6 base-block half rot=-y-z
+block -20..-16 9 -5 base-block slope-2-low rot=-y-z
+block -15 9 -5 base-block slope-2-high rot=-y-z
+block -14..-11 9 -5 base-block slope-2-low rot=-y-z
+block -10 9 -5 base-block slope-2-high rot=-y-z
+block -9..-6 9 -5 base-block slope-2-low rot=-y-z
+block -5 9 -5 base-block slope-2-high rot=-y-z
+block -4..-1 9 -5 base-block slope-2-low rot=-y-z
+block 0 9 -5 base-block slope-2-high rot=-y-z
+block 1..2 9 -5 base-block slope-2-low rot=-y-z
+block 10..13 9 -5 base-block slope-2-low rot=-y-z
+block 14 9 -5 base-block slope-2-high rot=-y-z
+block 15..19 9 -5 base-block slope-2-low rot=-y-z
+block -20 10 -6 light c rot=+z-y
+block -18 10 -6 light c rot=+z-y
+block -17 10 -6 light c rot=+z-y
+block -13 10 -6 light c rot=+z-y
+block -12 10 -6 light c rot=+z-y
+block -8 10 -6 light c rot=+z-y
+block -7 10 -6 light c rot=+z-y
+block -3 10 -6 light c rot=+z-y
+block -2 10 -6 light c rot=+z-y
+block 2 10 -6 light c rot=+z-y
+block 3 10 -6 light c rot=+z-y
+block 7 10 -6 light c rot=+z-y
+block 11 10 -6 light c rot=+z-y
+block 12 10 -6 light c rot=+z-y
+block 16 10 -6 light c rot=+z-y
+block 17 10 -6 light c rot=+z-y
+block 19 10 -6 light c rot=+z-y
+block -20 11 -6 hardened-plated
+block -18..-17 11 -6 hardened-plated
+block -13..-12 11 -6 hardened-plated
+block -8..-7 11 -6 hardened-plated
+block -3..-2 11 -6 hardened-plated
+block 2..3 11 -6 hardened-plated
+block 7 11 -6 hardened-plated
+block 11..12 11 -6 hardened-plated
+block 16..17 11 -6 hardened-plated
+block 19 11 -6 hardened-plated
