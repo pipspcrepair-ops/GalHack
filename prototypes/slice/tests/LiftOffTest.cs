@@ -268,7 +268,6 @@ public partial class LiftOffTest : Node
         bool fitted = Put(st, "command-chair", Floor().OrderBy(c => Math.Abs(c.X) + Math.Abs(c.Z)))
             & Put(st, "generator-t1", Floor().Reverse()) & Put(st, "container-t1", Floor().Reverse()) & Put(st, "gyro-t1", Floor());
         v.ApplyEdits();
-        v.Storage.CapacitySu = GalHack.Items.Bridge.BuildingBridge.StorageCapacity(st); // (its new container's room, as the build tool gives it)
         int fuel = v.Storage.Add("biofuel", 40);
         foreach (int x in _drive.Wait(10)) yield return x;
         Dictionary<Int3, float> surface = Surface(v);
