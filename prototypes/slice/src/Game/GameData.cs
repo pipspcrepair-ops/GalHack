@@ -174,6 +174,7 @@ public sealed class SliceRules
     public BuildRules Build { get; set; } = new();
     public WildlifeRules Wildlife { get; set; } = new();
     public TorchRules Torch { get; set; } = new();
+    public BikeLampRules BikeLamps { get; set; } = new();
     public ContainerRules Containers { get; set; } = new();
     public FieldRules ForceFields { get; set; } = new();
     public BarRules StructureBar { get; set; } = new();
@@ -405,6 +406,17 @@ public sealed class SliceRules
         public float Angle { get; set; } = 32f;
         public float Energy { get; set; } = 5.5f;
         public float Attenuation { get; set; } = 1f;
+    }
+
+    /// <summary>A hover bike's lamps: its headlamps' light (shared where it has two), and the tail lamp's glow on what is near it.</summary>
+    public sealed class BikeLampRules
+    {
+        public float Range { get; set; }
+        public float Angle { get; set; }
+        public float Energy { get; set; }
+        public float Attenuation { get; set; }
+        public float TailRange { get; set; }
+        public float TailEnergy { get; set; }
     }
 
     /// <summary>Force fields: each tier by its component's item id, the draw on the capacitors, and the sizes a field may be drawn.</summary>
