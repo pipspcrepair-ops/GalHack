@@ -42,6 +42,7 @@ A faction may break one of these on purpose, if its interior sheet says so (a Re
 - Do walls, floor, furniture and trim look picked together, a few colours, each with a job?
 - Is a medical room clean and white, and a living room warm and homely (owner, 24 Dec)?
 - Is the brightest place the one that matters, and is no part black (a maintenance tunnel's dark stretches apart)?
+- Is each picture lit by the lamps its caption names, and no others, checked by number? (One of the crawlways' was twice too bright and looked fine, 24 Dec.)
 - Is the light soft enough to leave some shadow, the medical area bright, and any maintenance tunnel the darkest (owner, 24 Dec)?
 - Can the rooms be told apart in a thumbnail-sized picture?
 
