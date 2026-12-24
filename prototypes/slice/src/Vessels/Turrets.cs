@@ -44,8 +44,6 @@ public sealed class Turrets
     {
         public object Target;
         public float LookIn;
-        /// <summary>How long its gun is still looked after with nothing to fire at, s.</summary>
-        public float Rest;
         /// <summary>Its target's middle when last looked at, and how it moves (smoothed), world.</summary>
         public Vector3 At, Moves;
         /// <summary>From the point it turns on to where its shots are to meet it, world.</summary>
@@ -174,7 +172,7 @@ public sealed class Turrets
             {
                 // The gunner's: onto their mark at its own rate, as far as it can point, and their trigger; its shots theirs. Along its
                 // barrels till it is on the mark (a shot goes where the gun points, not where it is wanted).
-                (g.Target, g.Moving, g.Rest) = (null, false, 0f);
+                (g.Target, g.Moving) = (null, false);
                 var (wantYaw, wantPitch) = Arcs.Angles(s, b, aim, Local(h.Mark - from));
                 // A mark its own structure hides from it: it holds where it is, and its fire (its barrels can't point there, and going round won't help).
                 float upTo = Math.Clamp(wantPitch, aim.Least, aim.Most);
@@ -192,9 +190,7 @@ public sealed class Turrets
                 g.LookIn = Look(g, at, b, aim, def, from, arms) ? LookEvery : 0f;
             }
             bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) == true && !Strays(g, at, b, def) && !Ours(g, at, def, from, arms);
-            // Its trigger is its own only while it has something to shoot at, and till its magazine is full again after.
-            if (held) g.Rest = def.Reload + 1f;
-            else if (g.Target == null && (g.Rest -= dt) <= 0f) continue;
+            if (g.Target == null) continue; // (its trigger is its own only while it has something to shoot at)
             _v.Bar.Shoot(at, null, arms, dt, held, held, from + g.Onto); // (pressed too: an empty gun loads on a pull)
         }
     }
