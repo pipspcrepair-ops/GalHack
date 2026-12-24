@@ -35,7 +35,7 @@ public partial class Game
     const float GunnerReach = 2000f;
 
     /// <summary>What the middle of the view is on (the gunner's mark), first or third person, the hull and the gunner's own body left out; its reach's end if nothing.</summary>
-    Godot.Vector3 GunnerMark(Vessel v)
+    public Godot.Vector3 GunnerMark(Vessel v)
     {
         Godot.Transform3D eye = Camera.GlobalTransform;
         Godot.Vector3 from = eye.Origin, to = from - eye.Basis.Z.Normalized() * GunnerReach;

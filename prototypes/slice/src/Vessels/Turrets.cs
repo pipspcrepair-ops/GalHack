@@ -189,7 +189,7 @@ public sealed class Turrets
                 if (!listed) { List(arms); listed = true; }
                 g.LookIn = Look(g, at, b, aim, def, from, arms) ? LookEvery : 0f;
             }
-            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) && !Strays(g, at, b, def) && !Ours(g, at, def, from, arms);
+            bool held = g.Target != null && Follow(g, at, b, aim, def, from, arms, dt) && Clear(g.Target, at, def, from, g.At, arms) == true && !Strays(g, at, b, def) && !Ours(g, at, def, from, arms);
             if (g.Target == null) continue; // (its trigger is its own only while it has something to shoot at)
             _v.Bar.Shoot(at, null, arms, dt, held, held, from + g.Onto); // (pressed too: an empty gun loads on a pull)
         }
@@ -266,12 +266,9 @@ public sealed class Turrets
                 return false;
             }
             if (points == false) continue;
-            if (!Clear(who, at, def, from, mark, arms))
-            {
-                barred |= OnlyOurs(who, at, from, mark, arms);
-                continue;
-            }
-            bool? shut = Cone.Shut(at, def, from, mark - from, arms, out _);
+            bool? clear = Clear(who, at, def, from, mark, arms), ours = clear == false ? OnlyOurs(who, at, from, mark, arms) : false;
+            if (clear == false && ours != null) { barred |= ours == true; continue; }
+            bool? shut = clear == null || ours == null ? null : Cone.Shut(at, def, from, mark - from, arms, out _);
             if (shut == true) { barred = true; continue; }
             if (shut == null)
             {
@@ -361,18 +358,21 @@ public sealed class Turrets
         bool? strays = Strays(at, b, def, yaw, pitch);
         _straying.Left = left;
         if (strays == true) return $"{to}: what strays would meet its own structure";
-        if (!Clear(who, at, def, from, mark, arms)) return $"{to}: no clear line";
+        bool? line = Clear(who, at, def, from, mark, arms);
+        if (line != true) return $"{to}: {(line == null ? "its line not worked out" : "no clear line")}";
         bool? shut = Cone.Shut(at, def, from, mark - from, arms, out float far);
         return $"{to}: {(shut == null ? "its cone not worked out" : shut == true ? $"a block of ours in its cone {far:F1} m off" : "nothing")}";
     }
 
     N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.Rotation, dir.ToNumerics());
 
-    /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst?</summary>
-    bool Clear(object who, Int3 at, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
+    /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst? Null: the land on its line isn't known yet.</summary>
+    bool? Clear(object who, Int3 at, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
     {
         Vector3 dir = (mark - from).Normalized();
-        if (!arms.Sweep(from.ToNumerics(), (mark + dir).ToNumerics(), _v.Bar.MountOf(at), 0, 0f, out ShotHit hit) || hit.Thing != who && !(hit.Thing is Creature c && Hostile(c))) return false;
+        bool? met = arms.Look(from.ToNumerics(), (mark + dir).ToNumerics(), _v.Bar.MountOf(at), out ShotHit hit);
+        if (met == null) return null;
+        if (met == false || hit.Thing != who && !(hit.Thing is Creature c && Hostile(c))) return false;
         if (def.Blast is not BlastPart blast) return true;
         if (from.DistanceTo(mark) <= blast.Radius + 2f) return false;
         foreach (Sleeper s in _v.Zone.Game.Sleepers)
@@ -380,14 +380,15 @@ public sealed class Turrets
         return true;
     }
 
-    /// <summary>Does nothing but blocks of ours stand between it and this one: would it have a clear line with them gone?</summary>
-    bool OnlyOurs(object who, Int3 at, Vector3 from, Vector3 mark, ArmsHost arms)
+    /// <summary>Does nothing but blocks of ours stand between it and this one: would it have a clear line with them gone? Null: not known yet.</summary>
+    bool? OnlyOurs(object who, Int3 at, Vector3 from, Vector3 mark, ArmsHost arms)
     {
         Vector3 on = (mark - from).Normalized();
         object past = _v.Bar.MountOf(at);
         for (int i = 0; i < 4; i++)
         {
-            if (!arms.Sweep(from.ToNumerics(), (mark + on).ToNumerics(), past, 0, 0f, out ShotHit hit)) return false;
+            bool? met = arms.Look(from.ToNumerics(), (mark + on).ToNumerics(), past, out ShotHit hit);
+            if (met != true) return met;
             if (hit.Thing == who) return i > 0;
             if (hit.Kind != HitKind.Block || hit.Thing is not Vessel { Structure.Claim.Ours: true } ours || ours == _v) return false;
             (from, past) = (hit.Point.ToGodot(), ours);

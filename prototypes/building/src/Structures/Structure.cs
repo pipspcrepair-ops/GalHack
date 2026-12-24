@@ -412,8 +412,11 @@ public sealed partial class Structure
     /// <summary>Bumped on every edit, so derived data (stats, colliders) knows when to recompute. A door's swing is none (<see cref="Openings"/>).</summary>
     public int Version { get; private set; }
 
-    /// <summary>Moves on with every change to its blocks, health and records too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
+    /// <summary>Moves on with every change to its blocks, health, records and doors too, which <see cref="Version"/> lets by: whether anything on it has changed since it was looked at.</summary>
     public int Touched { get; private set; }
+
+    /// <summary>Its block lines as last written (<see cref="Blueprint.Save"/>).</summary>
+    internal Blueprint.BlockLines Lines;
 
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
@@ -448,6 +451,7 @@ public sealed partial class Structure
                 chunk.Changed(); // (what its cells seal)
             }
         _swings++;
+        Touched++; // (a wreck whose door was forced is not as its plan made it)
         Swung.Add(p);
         return true;
     }
