@@ -26,6 +26,7 @@ These are the owner's rules for how work on GalHack is run: how Planning, the Di
 ## Planning and the fix list
 
 - **Fix list is the order**: never invent where an item sits. Owner: "everything should be in the fix list order" (1 Dec 2026). Anything with no place goes to Planning.
+- **Planning orders the work and doesn't ask the owner to**: which job goes next is decided and then told, never put to the owner as a question. Owner: "Man, you forgot your job is prioritising tasks, again!!" (25 Dec 2026, asked whether T2.7 or the small jobs come first).
 - **Order by importance**: rank by what breaks the journey, never by what was raised today. Owner: "the most important thing is actually having a completeable game loop" (1 Dec 2026).
 - **Journey path, not test upkeep**: gate lines and test fixes get a row and an owner behind the core, not a job, unless they block the journey. Owner: "You have the director wasting time on non-essential bug fixes" (2 Dec 2026).
 - **Remarks are reports**: something said while watching a test window is placed first, not started as a job (1 Dec 2026).
