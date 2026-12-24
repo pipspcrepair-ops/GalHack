@@ -107,6 +107,13 @@ public sealed class DecoPiece
     /// <summary>A hazard's explosion (a blasting crate, a fuel drum, gas): null for anything that doesn't go up.</summary>
     public DecoBlast Blast { get; init; }
     public bool Outdoor { get; init; }
+    /// <summary>
+    /// A direction board's places, across and down, or (0, 0). Its six coats are then its places from the top left along each row, not its
+    /// sides: a coat's second colour draws the sign, and at a row's ends its first is the stripe of the floor line that goes that way.
+    /// </summary>
+    public (int Across, int Down) Places { get; init; }
+    /// <summary>Is it offered to be built? One that isn't stands only where a blueprint has it.</summary>
+    public bool Listed { get; init; } = true;
     /// <summary>Its palette, if not its set's (the alien looks).</summary>
     public string Palette { get; init; }
     public int Hp { get; init; }
@@ -300,8 +307,14 @@ public sealed class DecoCatalogue
             int level = DataJson.Int(j, "level", set.Level), cost = DataJson.Int(j, "cost", root == null ? set.Cost : 0);
             if (level < 1 || cost < 0) throw new InvalidDataException($"{where}: unlock level must be at least 1 and cost not negative");
 
+            int[] places = j.TryGetProperty("places", out JsonElement pl) ? pl.EnumerateArray().Select(x => x.GetInt32()).ToArray() : new[] { 0, 0 };
+            if (places.Length != 2 || places.Any(n => n < 0) || places[0] * places[1] > 6 || places[0] == 0 != (places[1] == 0))
+                throw new InvalidDataException($"{where}: places are how many across and down, six at most in all");
+
             var piece = new DecoPiece
             {
+                Places = (places[0], places[1]),
+                Listed = DataJson.Bool(j, "listed", true),
                 Id = id,
                 Name = DataJson.Str(j, "name"),
                 Set = setId,
