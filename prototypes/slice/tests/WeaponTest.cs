@@ -938,6 +938,7 @@ public partial class WeaponTest : Node
     {
         foreach (int x in _drive.Wait(10)) yield return x;
         GD.Print($"      targets: player at {Feet} aboard {_game.Survivor.Aboard?.Name ?? "nothing"}, hand {_game.Pack.Hand}, dead {_game.Suit.Dead}, menu {_game.Menu.IsOpen}");
+        var standing = new HashSet<Vessel>(Zone.Vessels);
         foreach (WeaponDef d in Crafted)
         {
             int fired0 = Arms.Fired;
@@ -958,7 +959,7 @@ public partial class WeaponTest : Node
             foreach (int x in _drive.Wait(4)) yield return x;
 
             // A creature.
-            string mine = "";
+            string mine = "", mines = "";
             int trips0 = Arms.Trips;
             Vector3 beside = Feet;
             if (d.Placed != null)
@@ -998,6 +999,8 @@ public partial class WeaponTest : Node
                 Vector3 toward = Feet - mp;
                 toward.Y = 0f;
                 tripper = Animal(mp + toward.Normalized() * 1.2f);
+                foreach (int x in _drive.Wait(1)) yield return x;
+                mines += $"; the wall's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the animal's nearest part {Nearest(tripper, mp):F1} m off";
             }
             else foreach (int x in Shoot(d, Lead(d, wm))) yield return x;
             foreach (int x in Until(() => DealtTo(wall) > onWall, 60 * 5)) yield return x;
@@ -1010,6 +1013,7 @@ public partial class WeaponTest : Node
             // A vessel.
             float onShip = DealtTo(ship), shipDamage = ship.Body.Damage;
             Vector3 sm = HullPoint(ship);
+            mines += $"; from the eye to the wall {Arms.Probe(Eye, wm)}, to the hull {Arms.Probe(Eye, sm)} (the vessel at {ship.Body.Position}, its nearest block at {sm})";
             if (d.Placed != null)
             {
                 foreach (int x in Shoot(d, Lead(d, sm))) yield return x;
@@ -1020,6 +1024,8 @@ public partial class WeaponTest : Node
                 Vector3 toward = Feet - mp;
                 toward.Y = 0f;
                 tripper = Animal(mp + toward.Normalized() * 1.2f);
+                foreach (int x in _drive.Wait(1)) yield return x;
+                mines += $"; the vessel's mine {(m >= 0 ? $"{mp.Y - Zone.Grounds.Natural(mp.X, mp.Z):F1} m up" : "isn't on it")}, the animal's nearest part {Nearest(tripper, mp):F1} m off";
             }
             else foreach (int x in Shoot(d, Lead(d, sm))) yield return x;
             foreach (int x in Until(() => DealtTo(ship) > onShip, 60 * 5)) yield return x;
@@ -1031,12 +1037,18 @@ public partial class WeaponTest : Node
             bool blocks = d.Blocks > 0f && (d.Swarm == null);
             string expect = blocks ? "harms" : "leaves alone";
             Check(hitCreature && hitWall == blocks && hitShip == blocks,
-                $"{d.Code} {d.Name}: the creature takes {DealtTo(c):F0}; it {expect} blocks: the wall takes {DealtTo(wall) - onWall:F0} ({wallLoss:F0} after armour), the vessel {DealtTo(ship) - onShip:F0} (hull {ship.Body.Damage - shipDamage:F2}; hits on {where}){(hitCreature && hitWall == blocks && hitShip == blocks ? "" : $"; creature {Where(c, cd)}{mine}, wall {Where(c, WallMiddle(wall) - Eye)} off the wall's line, wall {Eye.DistanceTo(WallMiddle(wall)):F1} m; last struck: " + Arms.Recent())}");
+                $"{d.Code} {d.Name}: the creature takes {DealtTo(c):F0}; it {expect} blocks: the wall takes {DealtTo(wall) - onWall:F0} ({wallLoss:F0} after armour), the vessel {DealtTo(ship) - onShip:F0} (hull {ship.Body.Damage - shipDamage:F2}; hits on {where}){(hitCreature && hitWall == blocks && hitShip == blocks ? "" : $"; creature {Where(c, cd)}{mine}, wall {Where(c, WallMiddle(wall) - Eye)} off the wall's line, wall {Eye.DistanceTo(WallMiddle(wall)):F1} m; last struck: " + Arms.Recent() + mines)}");
             Gone(c);
             foreach (int x in Until(() => !gun.Reloading, 400)) yield return x;
             foreach (int x in _drive.Wait(20)) yield return x;
             Remove(wall);
             Remove(ship);
+            // And what the blasts cut off them: a piece is a vessel of its own, and would stand before a later one's target.
+            foreach (Vessel piece in Zone.Vessels.Where(v => !standing.Contains(v)).ToList())
+            {
+                GD.Print($"      {d.Code} cut off {piece.Structure.Name}, {piece.Structure.Count} blocks, {piece.Body.Position.ToGodot().DistanceTo(Feet):F1} m off: taken away");
+                Remove(piece);
+            }
         }
         Check(Arms.Sounds.Played[(int)VoiceKind.Report] > 40 && Arms.Sounds.Played[(int)VoiceKind.Reload] > 5 && Arms.Sounds.Played[(int)VoiceKind.Impact] > 10,
             $"every shot was heard: {Arms.Sounds.Played[(int)VoiceKind.Report]} reports, {Arms.Sounds.Played[(int)VoiceKind.Reload]} reloads, {Arms.Sounds.Played[(int)VoiceKind.Impact]} impacts");
