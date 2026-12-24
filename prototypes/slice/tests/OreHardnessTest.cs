@@ -19,7 +19,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Soil digs fast, ore slower by its hardness (T7.55; owner, 23 Dec: "Soil should be fast to mine for a sleepe tool, but not so much for
 /// ore, depending on the hardness of ore."). On a fresh random world, one cell of every kind of ground and ore it has, laid bare at the
-/// foot of a shaft (set-up, printed), is dug by the Sleeper tool and by a ship's drill, each timed: soil soonest, the ores in the order of
+/// foot of a shaft (set-up, printed), is dug by the Sleeper tool and by a ship's drill turned down to that tool's pace, each timed: soil soonest, the ores in the order of
 /// their hardness (shared/Items/data/deposits.json), each in its own time.
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/OreHardnessTest.tscn [-Extra '--seed=N']
@@ -92,7 +92,11 @@ public partial class OreHardnessTest : FocusScene
 
         // ---- A ship's drill, its bit at the foot of a cutting ---------------------------------------------------------------------
         var drill = new List<(string Kind, float Took)>();
-        float power = rate * _game.Zone.Data.Rules.Working["drill-t1"].Rate;
+        // (Turned down to the Sleeper tool's own pace: at its full rate it takes the softest ore and the hardest within a pulse of each other.)
+        GameData.WorkingPart bitOf = _game.Zone.Data.Rules.Working["drill-t1"];
+        float full = bitOf.Rate, power = rate;
+        bitOf.Rate = 1f;
+        GD.Print($"  (set-up: the drill turned down from {full:F2} times the Sleeper tool's pace to its own)");
         foreach (var (kind, was, ore) in cells)
         {
             // (another of its kind, or the same place's next cell: the first is dug)
@@ -119,6 +123,7 @@ public partial class OreHardnessTest : FocusScene
             _game.Zone.Remove(v);
             foreach (int x in Play.Drive.Wait(5)) yield return x;
         }
+        bitOf.Rate = full;
         Judge("a ship's T1 drill", drill, power, pulse);
         _game.QueueFree();
         foreach (int x in Play.Drive.Wait(5)) yield return x;
