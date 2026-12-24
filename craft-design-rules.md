@@ -90,7 +90,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
   - **Facing:** the decorated front faces a clear, reachable space where a person stands to use it.
   - **Placement:** each sits in the room of its job, never turned to a wall, backed into a corridor or stuck in a doorway.
   - **A device moved nearer to where it's needed can leave its old room with no reason** (the designer's lesson, 25 Dec, from the frigate's air plant once the multipurpose room had a life support unit): open that room to its neighbour before drawing it.
-  - **Backs go to a wall** (owner, 24 Dec, of the shower in the frigate's multipurpose room: "One thing though, make sure the back end of the shower is facing a wall!!", then "Having the back facing out is against our design principles"): a piece's back never faces out into the room. Planning's reading: this holds for furniture and fittings as for devices, and a piece worked from all sides (a table, an island counter, the star chart) has no back.
+  - **Backs go to a wall** (owner, 24 Dec, of the shower in the frigate's multipurpose room: "One thing though, make sure the back end of the shower is facing a wall!!", then "Having the back facing out is against our design principles"): a piece's back never faces out into the room. Planning's reading: this holds for furniture and fittings as for devices, and a piece worked from all sides (a table, an island counter, the star chart) has no back. In the wide frigate Planning let three stay (24 Dec): the workshop's two big containers, as a turn would cut the way beside them from 3 m to 2 m, the drive room's small capacitor and the cabins' beds.
 - **Every device can be walked up to for repair.**
 
 ## 5. Emitters and weapons
