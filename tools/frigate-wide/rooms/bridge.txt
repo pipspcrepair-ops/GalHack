@@ -1,0 +1,122 @@
+# The open bridge: bridge, landing and comms room as one, the star chart where the comms room was.
+# shells\open-bridge-3-funnel.png; paper.md 29, page 3; openbridge.py open3
+in "Bridge"
+gone "Bridge landing" "Bridge"
+gone "Sensor and comms room" "Bridge"
+box "Bridge" 3..14 13..16 -37..-26
+view "Bridge" 6 13 -26 9.62 14.8 -30.75
+view "Bridge" 4 13 -27 12 14.85 -32
+
+out 4 13 -36 planter
+out 11 13 -36 console
+out 12 13 -36 console
+out 7 13 -35 command-chair
+out 8 13 -35 command-chair
+out 9 13 -35 command-chair
+out 11 13 -34 seat
+out 4 13 -33 holo-table
+out 12 13 -33 desk-2x1x1
+out 3 13 -33..-30 iron-plated
+out 13..14 13 -33..-30 iron-plated
+out 9 13 -31 cabinet
+out 4..6 13 -30 iron-plated
+out 7 13 -30 door-plain-2x2x1
+out 9..12 13 -30 iron-plated
+out 10 13 -29 table-2x1x1
+out 9 13 -29..-28 iron-plated
+out 13 13 -28 seat
+out 14 13 -28 desk-2x1x1
+out 10 13 -26 shelf
+out 11 13 -26 shelf
+out 13 13 -26 seat
+out 14 13 -26 desk-2x1x1
+out 3 14 -37 deco junction-box
+out 14 14 -37 deco junction-box
+out 9 14 -31 screen
+out 10 14 -31 screen
+out 11 14 -31 screen
+out 12 14 -31 screen
+out 3..6 14 -30 iron-plated
+out 9..14 14 -30 iron-plated
+out 9 14 -29..-28 iron-plated
+out 3..14 15 -37 base-block
+out 4 15 -36..-31 base-block
+out 13 15 -36..-31 base-block
+out 6 15 -34 light
+out 8 15 -34 light
+out 11 15 -34 light
+out 3..14 15 -30 iron-plated
+out 9 15 -29..-27 iron-plated
+out 4 15 -28 light
+out 7 15 -28 light
+out 12 15 -28 light
+out 12 15 -27 light
+out 4..12 16 -37..-27 iron-plated
+out 14 16 -37..-26 iron-plated
+out 13 16 -32..-26 iron-plated
+out 10..12 16 -26 iron-plated
+
+block 4..12 13 -36..-33 base-block
+block 3 13 -33 base-block
+block 13..14 13 -33 base-block
+block 3..14 13 -32 base-block stairs rot=+y+z
+block 11 13 -27 holo-table rot=+y-x
+block 6 14 -37 command-chair b
+block 8 14 -37 command-chair
+block 10 14 -37 command-chair b
+block 3 14 -36 base-block
+block 13 14 -36 base-block
+block 3 14 -33 base-block
+block 13 14 -33 base-block
+block 3 15 -36 base-block
+block 4 15 -36 base-block slope rot=-y+x
+block 12 15 -36 base-block slope rot=-y-x
+block 13 15 -36 base-block
+block 3 15 -33 base-block
+block 4 15 -33 base-block slope rot=-y+x
+block 12 15 -33 base-block slope rot=-y-x
+block 13 15 -33 base-block
+block 10 15 -30 base-block hip-1-2-low rot=-y-x
+block 11..13 15 -30 base-block slope-2-low rot=-y-z
+block 14 15 -30 base-block hip-1-2-low rot=-y-z
+block 14 15 -29..-27 base-block slope-2-low rot=-y+x
+block 10 15 -26 base-block hip-1-2-low rot=-y+z
+block 11..13 15 -26 base-block slope-2-low rot=-y+z
+block 14 15 -26 base-block hip-1-2-low rot=-y+x
+block 4..12 16 -37 base-block slope rot=-y+z
+block 4 16 -36 base-block
+block 5 16 -36 base-block slope-2-high rot=-y+x
+block 6..10 16 -36 base-block half rot=-y-z
+block 11 16 -36 base-block slope-2-high rot=-y-x
+block 12 16 -36 base-block
+block 14 16 -35 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 4 16 -35..-34 base-block slope rot=-y+x
+block 12 16 -35..-34 base-block slope rot=-y-x
+block 8 16 -35..-27 base-block half rot=-y-z
+block 6 16 -34 light rot=+z-y
+block 10 16 -34 light rot=+z-y
+block 4 16 -33 base-block
+block 5 16 -33 base-block slope-2-high rot=-y+x
+block 6..7 16 -33 base-block half rot=-y-z
+block 9..10 16 -33 base-block half rot=-y-z
+block 11 16 -33 base-block slope-2-high rot=-y-x
+block 12 16 -33 base-block
+block 6 16 -32 light rot=+z-y
+block 10 16 -32 light rot=+z-y
+block 4 16 -32..-31 base-block slope rot=-y+x
+block 9 16 -31 base-block hip-45 rot=-y-x
+block 10..14 16 -31 base-block slope rot=-y-z
+block 4 16 -30 base-block
+block 5 16 -30 base-block slope-2-high rot=-y+x
+block 6..7 16 -30 base-block half rot=-y-z
+block 10..14 16 -30 base-block
+block 9 16 -30..-27 base-block slope rot=-y-x
+block 6 16 -29 light rot=+z-y
+block 4 16 -29..-28 base-block slope rot=-y+x
+block 10 16 -29..-27 base-block slope rot=-y+x
+block 14 16 -29..-26 base-block
+block 12 16 -28 light rot=+z-y
+block 4 16 -27 base-block
+block 5 16 -27 base-block slope-2-high rot=-y+x
+block 6..7 16 -27 base-block half rot=-y-z
+block 10..13 16 -26 base-block
