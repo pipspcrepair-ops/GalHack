@@ -25,7 +25,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - Do two pictures of the same thing disagree? Do the words, the plan and the pictures give the same sizes, heights and places?
 - What does a player do in this room, and with which working device? If nothing, does the page say what the room is for, such as a view? (The owner asked it of the comms room and the suit room, 24 Dec.) Would it be better as part of the room beside it? (Owner, 24 Dec: "I guess a lesson here is don't dedicate a room to tropes when they don't serve a purpose")
 - Was the page drawn from the ship as it stands now, or from an older file? Do windows and doorways show the rooms that are really there?
-- Does any window stand in a corner, or run across the end of a wall? (craft-design-rules.md section 4, but for the exceptions it names)
+- Does a lone pane stand in a corner, does a window stop short of its wall's ends for no reason, or does glass run across the end of a wall? (craft-design-rules.md section 4)
 - When the page says something can't be done, is that true of the whole room, or only of the way it was tried?
 - Did this round's changes spoil anything the last page had right?
 - Does it change a room already agreed, and does it say so?

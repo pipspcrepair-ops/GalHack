@@ -924,3 +924,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), on being told the ready room joins the bridge: "Leave th ready room as is, I tolerate it"
 - To Planning (24 Dec), on being told its window would still move off the corner: "No! Leave the ready room as is;!! I literally fuckij g said that"
 - To Planning (24 Dec), next, read as the open bridge's windows: "Extend the windows to the pillars, too! Visibility is important"
+- To Planning (24 Dec), with two pictures, the first cabin's window as it is today (four panes) and the ready room on the bridge's plan: "You're making bad design decisions again. Pic 1 is ideal for the rooms. Pic 2, the top of the ready window doesn't need windows. Instead, shake a block off the ride side of the room, and make it a window that wraps all the way around where it meets outside"
