@@ -917,3 +917,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (24 Dec), on being told the suit room comes out: "Dude, just make the suit room a multipurpose room with life support and shit"
 - To Planning (24 Dec), next, read as the same room: "Expand it out the adjacent room, have a whole window outward facing along the entire length, you can put multiple things in there."
 - To Planning (24 Dec), next, on the same room: "Hell, medical bay,over a life support unit there, have a spare bunk, etc"
+- To Planning (24 Dec), on the multipurpose room's new plan: "Expand it out to the armoury, no reason to include it in the same space"; then, asked whether the armoury becomes part of the room or stays behind its wall: "Yes, part of the same room;"
