@@ -185,7 +185,15 @@ public partial class ClaimedWreckTest : FocusScene
             foreach (int x in _drive.Harness.Arrive(Flight.SystemHere.Bodies.First(b => b.Anchor == round.Anchor))) yield return x;
             foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         }
-        if (hulk != null)
+        if (hulk != null) foreach (int x in HulkAgain()) yield return x;
+        foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a few pieces a tick)
+        foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
+        if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
+        foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
+            if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
+
+        // The hulk on the ground, set down again: gone if it was destroyed, else in its ground as it was left.
+        IEnumerable<int> HulkAgain()
         {
             foreach (int x in SetDown(hulk)) yield return x;
             StaysGone(hulk, gone);
@@ -204,11 +212,6 @@ public partial class ClaimedWreckTest : FocusScene
             Check(hull != null && !Bare(hull, root) && keeps.Contains(root) && keeps.IsSubsetOf(keptOff),
                 $"the block of ours put on the hulk under the ground is one the ground there keeps off still, and nothing of the hulk's own is ({keeps.Count} cells, {keptOff.Count} as it was left)");
         }
-        foreach (int x in _drive.Wait(600)) yield return x; // (their dressing set down again, a few pieces a tick)
-        foreach (var (w, what, _) in left) foreach (int x in Compare(w, what)) yield return x;
-        if (part == "touch") foreach (int x in Again(home, star, round, left)) yield return x;
-        foreach (var (w, name) in new[] { (mine.Id, "claimed"), (cut.Id, "cut") })
-            if (_game.Orbit.Vessels.FirstOrDefault(v => v.Id == w) is { } v) foreach (int x in Shoot(v, $"{name}-2-back")) yield return x;
     }
 
     /// <summary>A second crash of the same hulk, laid 600 m from it.</summary>
