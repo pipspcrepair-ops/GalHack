@@ -945,3 +945,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (25 Dec), told that placed lockers will open to everyone: "Lockers have a light on them, right? I suggest only having their light lit green when something is inside it, red when not."
 - To Planning (25 Dec): "We're almost out quota limit. I suggest pausing designer Activities to prioritise the director, especially it's 2.7 work"
 - To Planning (25 Dec), told the Director's second agent was stopping: "You can keep both of the directors agents going, if that's the case"
+- To Planning (25 Dec), told a big wreck's hull door now always opens onto the floor: "I seriously wouldn't have bother fixing wreck layouts, since they're planned to be completely replaced with wrecked faction ships"
