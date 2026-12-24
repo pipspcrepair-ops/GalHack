@@ -37,6 +37,8 @@ public sealed class Gun
     public float BuildLeft { get; private set; }
     public int ShotsFired { get; private set; }
     public bool Reloading => ReloadLeft > 0f;
+    /// <summary>The reload under way ends as <see cref="ReloadLeft"/> runs out: the whole magazine at once, or the last round of a gun loaded round by round.</summary>
+    public bool LastLoad { get; private set; }
 
     /// <summary>Takes up to n ammo items of an id from wherever the owner keeps them; returns how many it got.</summary>
     public Func<string, int, int> Take = (_, _) => 0;
@@ -90,13 +92,19 @@ public sealed class Gun
     public bool StartReload()
     {
         if (Reloading || Loaded >= Def.Magazine || Reserve <= 0) return false;
-        ReloadLeft = Def.Reload;
+        Load();
         Charging = false;
         InBurst = 0;
         BuildLeft = 0f;
         ChargeTime = 0f;
         Did?.Invoke(GunEvent.ReloadStarted, 0);
         return true;
+    }
+
+    void Load()
+    {
+        ReloadLeft = Def.Reload;
+        LastLoad = !Def.ReloadEach || Loaded + 1 >= Def.Magazine || Reserve <= 1;
     }
 
     /// <summary>
@@ -124,7 +132,7 @@ public sealed class Gun
                 if (d.ReloadEach)
                 {
                     if (Fill(1) > 0) Did?.Invoke(GunEvent.ReloadRound, Loaded);
-                    if (Loaded < d.Magazine && Reserve > 0) { ReloadLeft = d.Reload; return 0; }
+                    if (Loaded < d.Magazine && Reserve > 0) { Load(); return 0; }
                 }
                 else Fill(d.Magazine - Loaded);
                 ReloadLeft = 0f;
