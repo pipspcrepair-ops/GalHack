@@ -1,0 +1,27 @@
+# Cabin 3: the berth, a hollow along the hull with the bed in it.
+# shells\cabin-3-berth.png; paper.md 17, page 3, the window as built (28); cabin.py beside(3). The lamps keep the cabins' warm colour and step of today
+in "Cabin 3"
+view "Cabin 3" 23 7 -15 27 7.8 -15.4
+
+out 26 7 -17 desk-1x1x1
+out 24 7 -16 deco floor-rug
+out 26 7 -16 seat
+out 26 7 -15 bed
+out 25 7 -14 deco armchair
+out 25 8 -17 light
+out 26 8 -17 shelf
+out 26 9 -16..-15 base-block
+out 26 9 -14 light
+
+block 24 7 -17 desk-1x1x1 rot=+y+z
+block 25 7 -17 shelf rot=+y+z
+block 26 7 -17 base-block slope-2-high rot=+y+z
+block 24 7 -16 seat
+block 26 7 -16 bed
+block 25 7 -14 chest
+block 26 7 -14 base-block slope-2-high
+block 24 8 -17 light b rot=+y+x light=ffcf8f:steady:0.5:0:-1
+block 26 8 -14 light b light=ffcf8f:steady:0.5:0:-1
+block 26 9 -17 base-block slope-2-high rot=-y+z
+block 26 9 -16..-15 base-block half rot=-y-z
+block 26 9 -14 base-block slope-2-high rot=-y-z
