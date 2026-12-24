@@ -990,6 +990,7 @@ public static partial class ChunkMesher
         int flags = Flags(Pattern.None, 0, FaceTexture.Smooth, damage, true, BlockMaterials.StatusMetal, 0, false, t.DamageLook, false)
             | (finish?.Dark == true ? 1 << BlockMaterials.DarkShift : 0);
         if (finish?.Unpowered is uint without) return new FaceLook(Rgb(colour), without, flags | (BlockMaterials.TwoStateLamp << LightSettings.AnimShift));
+        if (finish?.Holding is uint held) return new FaceLook(Rgb(colour), held, flags | (BlockMaterials.HoldLamp << LightSettings.AnimShift));
         if (finish == null || finish.Anim == LightAnim.Steady || finish.Symbol != DeviceSymbol.None)
             return new FaceLook(Rgb(colour), Paint.DefaultAccent, flags);
         // Each device keeps its own time, so neighbouring devices don't blink in step: by its cell, where one stands (BlockMaterials.KeepsOwnTime).
