@@ -46,26 +46,12 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     /// <summary>The game's clock, s of play, its ages are kept by; null for a store with no time of its own (<see cref="Age"/> alone runs it on).</summary>
     public Func<double> Clock { get; init; }
 
-    /// <summary>Total storage units: its parts' room together, up to its most. Infinite for a spill crate. Set, it is the room of a store of one part.</summary>
-    public double CapacitySu
-    {
-        get => _capacity;
-        set
-        {
-            if (value == _capacity) return;
-            _parts[0].RoomSu = _capacity = value;
-            _version++;
-        }
-    }
-    public double FreeSu { get { CatchUp(); return Free; } }
-    double Free => Math.Max(0, _capacity - _used);
+    /// <summary>Total storage units: its parts' room together, up to its most. Infinite for a spill crate.</summary>
+    public double CapacitySu => _capacity;
+    public double FreeSu { get { CatchUp(); return Math.Max(0, _capacity - _used); } }
+    /// <summary>Whether so many units of an item go in is its parts' to say, each by its own room (one past its room, food turned in it, takes none of another's); together only up to its most.</summary>
+    int UpToMost(ItemDef item) => Whole((_most - _used + Epsilon) / item.VolumeSu);
     public ItemCatalogue Catalogue => _items;
-
-    /// <summary>More inside than there is room for (a container was taken away).</summary>
-    public bool OverCapacity => UsedSu > _capacity + Epsilon;
-
-    /// <summary>The rate of a store of one part (<see cref="StoragePart.Rate"/>).</summary>
-    public double Rate { get => _parts[0].Rate; set => _parts[0].Rate = value; }
 
     /// <summary>Its parts, in the order they fill.</summary>
     public IReadOnlyList<StoragePart> Parts => _parts;
@@ -144,8 +130,12 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
 
     // ---- Its parts ----------------------------------------------------------------------------------
 
-    /// <summary>A part joins with what it holds, at its place in the order, its ages running on from now. One that is part of another store leaves that first.</summary>
-    public void Put(StoragePart part)
+    /// <summary>
+    /// A part joins with what it holds, at its place in the order, its ages running on from now. One that is part of another store leaves
+    /// that first. A new one put back from a record comes with what that says it held (<paramref name="holds"/>), all of it, past its room
+    /// too: food takes more once it has turned.
+    /// </summary>
+    public void Put(StoragePart part, Bill holds = null)
     {
         if (part.Store == this) return;
         part.Store?.TakeOut(part);
@@ -156,6 +146,12 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         _parts.Insert(at, part);
         part.Enter(this);
         Joined(part, 1);
+        if (holds == null) return;
+        foreach (var (id, n) in holds)
+        {
+            Change(part, _items.Item(id), n, holds.SpentOf(id));
+            Told(_items.Item(id), n);
+        }
     }
 
     /// <summary>A part leaves with exactly what it holds, as old as it is now.</summary>
@@ -260,7 +256,7 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     /// <summary>How many of <paramref name="most"/> units of an item go in, part by part.</summary>
     int Room(ItemDef item, int most)
     {
-        most = Math.Min(most, Whole((Free + Epsilon) / item.VolumeSu));
+        most = Math.Min(most, UpToMost(item));
         int n = 0;
         for (int i = 0; i < _parts.Count && n < most; i++) n += Math.Min(most - n, _parts[i].Fits(item));
         return n;
@@ -273,7 +269,8 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     {
         if (double.IsPositiveInfinity(_capacity)) return true;
         double volume = _items.VolumeOf(bill);
-        if (volume > FreeSu + Epsilon) return false;
+        CatchUp();
+        if (volume > _most - _used + Epsilon) return false;
         foreach (StoragePart p in _parts)
             if (p.RoomSu - p.Used + Epsilon >= volume) return true; // (a container that takes it all has its room left when the fill reaches it)
         double[] free = _parts.Select(p => Math.Max(0, p.RoomSu - p.Used)).ToArray();
@@ -306,7 +303,7 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
     /// <summary>Units laid in the parts by the fill order, or in one alone, as many as fit; returns how many.</summary>
     int Lay(ItemDef item, int count, double spent, StoragePart only = null)
     {
-        int most = Math.Min(count, Whole((Free + Epsilon) / item.VolumeSu)), laid = 0;
+        int most = Math.Min(count, UpToMost(item)), laid = 0;
         for (int i = 0; i < _parts.Count && laid < most; i++)
         {
             StoragePart p = _parts[i];
@@ -425,22 +422,6 @@ public sealed class SharedStorage : IAged, IEnumerable<KeyValuePair<string, int>
         if (removed <= 0) return 0;
         Draw(_items.Item(id), removed);
         return removed;
-    }
-
-    /// <summary>
-    /// Takes out whatever no longer fits after the capacity shrank, newest-looking (largest
-    /// volume) first so few stacks are split. The caller spills it to a crate.
-    /// </summary>
-    public Bill TakeOverflow()
-    {
-        var overflow = new Bill();
-        foreach (var (item, count) in Stacks.OrderByDescending(s => s.Item.VolumeSu).ToList())
-        {
-            if (!OverCapacity) break;
-            int n = Math.Min(count, (int)Math.Ceiling((UsedSu - _capacity) / item.VolumeSu - Epsilon));
-            if (n > 0) overflow.Add(item.Id, n, Draw(item, n));
-        }
-        return overflow;
     }
 
     /// <summary>Every change of what a part holds, its totals with it. (Under the item's id today, so an old id never makes a second stack.)</summary>

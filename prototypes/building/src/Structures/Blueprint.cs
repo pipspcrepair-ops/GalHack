@@ -27,7 +27,7 @@ public sealed class BlueprintBlock
     public Breakage? Broke;
     /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
     public ulong Owner;
-    /// <summary>What it holds of its own (held=id:n,id:n, a locker's or a fridge's contents, an aged one id:n@age: <see cref="BlockRecord.Held"/>), null when left out.</summary>
+    /// <summary>What it holds of its own (held=id:n,id:n, a container's, a locker's or a fridge's contents, an aged one id:n@age: <see cref="BlockRecord.Held"/>), null when left out.</summary>
     public HeldItems Held;
     public int Line;
 }
@@ -418,7 +418,7 @@ public static class Blueprint
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if (b.Owner != 0 && !type.IsLocker) Error($"only a locker takes an owner, not '{b.Type}'");
-            if (b.Held != null && !type.HoldsOwn) Error($"only a locker or a fridge holds things of its own, not '{b.Type}'");
+            if (b.Held != null && !type.HoldsOwn && !type.IsContainer) Error($"only a container, a locker or a fridge holds things, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -706,7 +706,7 @@ public static class Blueprint
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
         IAged ages = record.Held as IAged;
         if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + age.ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
+                .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + Math.Min(age, Oldest).ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
             sb.Append(" held=").Append(string.Join(",", held));
         if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
         if (record.Shield is ShieldShape shape) sb.Append(" shield=").Append(ShieldShapes.Text(shape));
@@ -715,6 +715,9 @@ public static class Blueprint
     }
 
     // ---- Text helpers -----------------------------------------------------------------------
+
+    /// <summary>The oldest a held thing is written: one a moment from spoiling hasn't spoilt, and an age of 1 is none a text may give.</summary>
+    const double Oldest = 0.999999;
 
     static string I(int v) => v.ToString(CultureInfo.InvariantCulture);
     static string Num(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);

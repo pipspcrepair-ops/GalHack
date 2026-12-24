@@ -196,7 +196,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         LastFlushMs = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
 
-    /// <summary>Blocks are gone: what they held up breaks away, what they stored is set down, and the core going ends the vessel.</summary>
+    /// <summary>Blocks are gone: what they held up breaks away, what each held is set down where it stood (<see cref="Vessel.ApplyEdits"/>), and the core going ends the vessel.</summary>
     void Lost(DamageReport report)
     {
         BlocksLost += report.Destroyed.Count;
@@ -209,15 +209,8 @@ public sealed class VesselDamage : ILocatedDamageSink
         if (_v.IsBase)
             foreach (var (p, _) in report.Destroyed) _v.Zone.Edits?.ReleaseStructure(new TerrainDigging.Terrain.VolumeKey(_v.Body.Id, p.X, p.Y, p.Z));
 
-        Vector3 at = _v.ToWorld(StructureBridge.CellCenter(S, report.Destroyed[0].pos));
         if (S.Count > 0)
             foreach (Structure piece in Connectivity.SplitOff(S)) _v.Sever(piece);
-
-        _v.Storage.CapacitySu = BuildingBridge.StorageCapacity(S);
-        Bill overflow = _v.Storage.TakeOverflow();
-        S.CargoSu = _v.Storage.UsedSu;
-        if (!overflow.IsEmpty) _v.Zone.Loot.Spill(overflow, at, S.Claim, null); // its cargo keeps its claim: a stranger's is never ours
-
         _v.ApplyEdits();
         if (S.Count == 0) _v.Zone.Remove(_v);
         else if (S.Core == null && _v.Body.Kind == BodyKind.Vessel) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power

@@ -38,12 +38,14 @@ public partial class StorageTest : TestBase
         Run("Against the rule", TestRule);
         Run("A bill that fits", TestFits);
         Run("The same whole", TestWhole);
+        Run("The containers of a structure", TestContainers);
+        Run("Food a moment from spoiling, written", TestNearly);
         Run("What a store costs", TestCost);
     }
 
     SharedStorage Store(double most = double.PositiveInfinity) => SharedStorage.OfContainers(_items, "hold", most, () => _now);
 
-    SharedStorage Containers(int n)
+    SharedStorage Hold(int n)
     {
         SharedStorage s = Store();
         for (int i = 0; i < n; i++) s.Put(new StoragePart(_items, T1, (i, 0, 0)));
@@ -84,7 +86,7 @@ public partial class StorageTest : TestBase
 
         public int Add(string id, int n, double spent)
         {
-            int left = Math.Min(n, (int)Math.Floor((Math.Max(0, Capacity - Used) + 1e-7) / Vol(id))), added = left;
+            int left = Math.Min(n, (int)Math.Floor(Math.Min(int.MaxValue, (Math.Max(0, _most - Used) + 1e-7) / Vol(id)))), added = left;
             foreach (Box b in Boxes)
             {
                 int k = Math.Min(left, (int)Math.Floor((Math.Max(0, b.Room - In(b)) + 1e-7) / Vol(id)));
@@ -310,7 +312,7 @@ public partial class StorageTest : TestBase
     {
         Random roll = Rolls.Of("whole");
         var things = _items.Items.Where(i => i.VolumeSu <= 1).OrderBy(_ => roll.Next()).Take(20).Select(i => (i.Id, N: (int)(roll.Next(120, 270) / i.VolumeSu))).ToList(); // (some two containers full)
-        SharedStorage one = Containers(3), other = Containers(3);
+        SharedStorage one = Hold(3), other = Hold(3);
         foreach (var (id, n) in things) one.Add(id, n);
         foreach (var (id, n) in things.OrderBy(_ => roll.Next()))
         {
@@ -332,7 +334,7 @@ public partial class StorageTest : TestBase
         foreach (int n in new[] { 1, 4, 40 })
         {
             _now = 0;
-            SharedStorage s = Containers(n);
+            SharedStorage s = Hold(n);
             foreach (ItemDef i in kinds) s.Add(i.Id, (int)(0.5 * n * T1 / kinds.Count / i.VolumeSu));
             foreach (StoragePart p in s.Parts) p.Rate = 0.01;
             const int Ops = 1500;

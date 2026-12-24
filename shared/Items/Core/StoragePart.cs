@@ -33,7 +33,7 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     public (int X, int Y, int Z) At { get; }
 
     /// <summary>Its container's room, storage units.</summary>
-    public double RoomSu { get; internal set; }
+    public double RoomSu { get; }
 
     /// <summary>The store it is a part of now, or null.</summary>
     public SharedStorage Store { get; private set; }

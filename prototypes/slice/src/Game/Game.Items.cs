@@ -712,15 +712,15 @@ public partial class Game
     double _unaged;
 
     /// <summary>This round's stores, each with what holds it (a sleeper, a structure and the anchor in it, a loose thing, a device), and whose turn is next.</summary>
-    readonly List<(SharedStorage Store, object Holder, SurfaceZone World, Int3 Anchor)> _turns = new();
+    readonly List<(StoragePart Store, object Holder, SurfaceZone World, Int3 Anchor)> _turns = new();
     int _nextTurn;
 
     /// <summary>How many stores have had their temperature asked since the start (tests).</summary>
     public long StoresAsked { get; private set; }
 
     /// <summary>
-    /// Food spoils (F36), wherever it is: in each sleeper's pack, and in every world in play in each structure's stores (its shared
-    /// storage, lockers and fridges), each bag, crate and body, and each device set down. A store works its ages out when it is read
+    /// Food spoils (F36), wherever it is: in each sleeper's pack, and in every world in play in each structure's containers, lockers and
+    /// fridges, each bag, crate and body, and each device set down. A store works its ages out when it is read
     /// (<see cref="SharedStorage.Clock"/>); here only the rate they run at is found, by the temperature where it is (owner, 21 Dec), a
     /// pack's by what reaches its sleeper: in turn, a few a tick (<see cref="StoresATick"/>), the stores holding food listed anew once a
     /// second or when the last have had their turn, whichever is later. A parked world's are not asked: its food runs on at the rate last
@@ -736,16 +736,16 @@ public partial class Game
             _nextTurn = 0;
             _turns.Clear();
             foreach (Sleeper s in _sleepers)
-                if (s.Pack.Storage.Spoils) _turns.Add((s.Pack.Storage, s, null, default));
+                if (s.Pack.Storage.Spoils) _turns.Add((s.Pack.Storage.Parts[0], s, null, default));
             foreach (SurfaceZone zone in Worlds.AllZones())
             {
                 if (!Runs(zone)) continue;
                 foreach (Vessel v in zone.Vessels)
                 foreach (var (store, anchor) in v.FoodStores()) _turns.Add((store, v, zone, anchor));
                 foreach (Lootable l in zone.Loot.All)
-                    if (l.Storage.Spoils) _turns.Add((l.Storage, l, zone, default));
+                    if (l.Storage.Spoils) _turns.Add((l.Storage.Parts[0], l, zone, default));
                 foreach (Device d in zone.Devices)
-                    if (d.Storage is { Spoils: true }) _turns.Add((d.Storage, d, zone, default));
+                    if (d.Storage is { Spoils: true }) _turns.Add((d.Storage.Parts[0], d, zone, default));
             }
         }
         for (int n = 0, few = Math.Max(StoresATick, (_turns.Count + RoundTicks - 1) / RoundTicks); n < few && _nextTurn < _turns.Count; _nextTurn++)

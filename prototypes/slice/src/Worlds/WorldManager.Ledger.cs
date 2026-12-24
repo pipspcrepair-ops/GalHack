@@ -83,14 +83,16 @@ public partial class WorldManager
             bool freed = SystemOf(zone) != Home; // freed when its system is left: where each thing is goes in its record, to be put back
             foreach (Vessel v in zone.Vessels)
             {
-                Bill items = v.Storage.Contents;
+                Bill rest = new(); // what no block's own record says: its machines'
                 foreach (var c in v.Machines.Values)
                 {
-                    Add(items, c.Tray);
-                    if (freed) Add(items, c.InWork); // its queue goes with its world: what its run had taken is in its storage when it is put back
+                    Add(rest, c.Tray);
+                    if (freed) Add(rest, c.InWork); // its queue goes with its world: what its run had taken is in its storage when it is put back
                 }
-                Add(items, v.InLockers()); // its lockers' own, kept on their blocks' records
-                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null);
+                Bill items = v.Storage.Contents;
+                Add(items, v.InLockers());
+                Add(items, rest);
+                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed ? PlacingOf(v, zone) : null, rest);
             }
             foreach (Lootable l in zone.Loot.All)
                 yield return new Holder(Slice.Game.Seeds.Record(l.Id), "container", name, null, l.Name, l.Storage.Contents, 0, l.Claim, freed ? PlacingOf(l, zone) : null);
@@ -207,8 +209,10 @@ public partial class WorldManager
     }
 
     /// <summary>
-    /// A structure the ledger kept set down in its zone at its place and turn, with what it held and its rooms' air,
-    /// under its own ID, each block with its own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>; its lockers' owners and contents).
+    /// A structure the ledger kept set down in its zone at its place and turn, with its rooms' air, under its own ID, each block with its
+    /// own record (its cryopods' IDs: <see cref="Slice.Player.PodId"/>; its containers', lockers' and fridges' contents with their ages; its
+    /// lockers' owners). <paramref name="items"/>: what it held that none of those says (<see cref="Holder.Rest"/>), for its containers
+    /// by the fill order; what they have no room for is set down by it.
     /// </summary>
     static Vessel SetDown(SurfaceZone zone, Structure s, ZoneLedger.Placing kept, Bill items, bool drawLater)
     {
@@ -216,7 +220,7 @@ public partial class WorldManager
         Vessel w = kept.Base ? Vessel.SpawnBase(zone, s, at, 0f, drawLater, kept.Id) : Vessel.Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id);
         w.Body.Rotation = TurnOf(zone, kept);
         w.Binding.Teleport();
-        w.Storage.AddAll(zone.Data.Items.Still(items.Without(w.InLockers()))); // its lockers and fridges came back holding their own (their records'), with their ages; the rest is its shared storage's
+        if (w.Storage.AddAll(zone.Data.Items.Still(items)) is { IsEmpty: false } left) zone.Loot.Kept(left, w.Body.Position.ToGodot(), w.Structure.Claim, null, 0);
         w.Restore(kept.Air, zone.Game.Clock);
         w.Power.ChargeMJ = kept.Charge; // its bank as it was
         return w;

@@ -378,15 +378,16 @@ public partial class ProductionTest : TestBase
         Check(Same(Sum(Raw(Bill.Of(("iron-plate", 10), ("nozzle", 1), ("winding", 1), ("polymer", 1))), Raw(decon.Carry)), half), "salvage gives back exactly half the ore value, counting what the machine carries");
 
         // A full storage holds the parts in the machine until there is room.
-        SharedStorage tiny = new(_items, "tiny", 0.2);
+        SharedStorage tiny = SharedStorage.OfContainers(_items, "tiny", 1000);
         var d2 = new Deconstructor(_items, _items.Machines.Deconstructor, tiny, rules);
-        tiny.CapacitySu = 2;
+        var small = new StoragePart(_items, 2);
+        tiny.Put(small);
         tiny.TryAdd(Bill.Of(("servo", 2)));
         d2.BreakItems("servo", 2);
-        tiny.CapacitySu = 0.05;
+        tiny.TakeOut(small);
         d2.Tick(60);
         Check(!d2.Tray.IsEmpty && tiny.IsEmpty, "with no room, the parts wait in the machine");
-        tiny.CapacitySu = 100;
+        tiny.Put(new StoragePart(_items, 100));
         d2.Tick(0.1);
         Check(d2.Tray.IsEmpty && tiny.Count("winding") == 1 && tiny.Count("iron-bar") == 2, "and come out when there is room");
     }
@@ -667,11 +668,10 @@ public partial class ProductionTest : TestBase
         var crates = new CrateYard(_items);
         var placer = new BlockPlacer(_items, rules, crates);
         Structure s = Base(out Int3 firstContainer);
-        SharedStorage storage = new(_items, "base", 0);
-        placer.Sync(s, storage, 0, 0, 0);
+        SharedStorage storage = Containers.StoreOf(_items, s);
         storage.TryAdd(Bill.Of((ItemOf("container"), 1), (ItemOf("steel"), 1)));
         Check(placer.Place(s, new Int3(1, 0, 0), Building.Make(s, _blocks.Type("container")), storage).Ok, "a second container goes on");
-        placer.Sync(s, storage, 0, 0, 0);
+        Containers.Fit(s, storage);
         double one = _blocks.Type("container").Storage;
         Check(Math.Abs(storage.CapacitySu - 2 * one) < 1e-6, $"two T1 containers make {2 * one:N0} SU of shared storage");
         Check(placer.Place(s, new Int3(2, 0, 0), Building.Make(s, _blocks.Type("steel")), storage).Ok, "a steel block goes on");
@@ -685,9 +685,10 @@ public partial class ProductionTest : TestBase
 
         var beforeContainer = Sum(Raw(storage.Contents), Raw(crates.Total));
         TakeDownResult c = placer.Remove(s, new Int3(1, 0, 0), storage, 2, 0, 0);
-        placer.Sync(s, storage, 2, 0, 0);
-        Check(c.Ok && Math.Abs(storage.CapacitySu - one) < 1e-6 && !storage.OverCapacity, "taking a container away shrinks storage, and it is never over-full");
-        Check(crates.Crates.Count == 1, "what no longer fits joins the nearby crate rather than littering");
+        foreach (var (_, record) in s.Dropped) crates.Spill(new Bill(record.Held), 2, 0, 0);
+        s.Dropped.Clear();
+        Check(c.Ok && Math.Abs(storage.CapacitySu - one) < 1e-6 && storage.UsedSu <= one + 1e-6, "taking a container away shrinks storage, and it is never over-full");
+        Check(crates.Crates.Count == 1, "what was in it joins the nearby crate rather than littering");
         Check(Same(Sum(Raw(storage.Contents), Raw(crates.Total)), Sum(beforeContainer, Raw(Bill.Of((ItemOf("container"), 1))))),
             "storage plus crate still hold everything, the container's own item too");
 

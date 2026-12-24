@@ -958,13 +958,12 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>A block goes in: its storage, its ground, its shapes, a sound.</summary>
+    /// <summary>A block goes in: its ground, its shapes and its storage (<see cref="Vessel.ApplyEdits"/>), a sound.</summary>
     void Set(Vessel v, Int3 cell, Block block)
     {
         Structure s = v.Structure;
         Building.Place(s, cell, block, Claim.Sleepers);
         MadeYours(s, cell, block);
-        _placer.Sync(s, v.Storage, 0, 0, 0, spill: false); // placing only ever adds room
         if (v.IsBase)
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         Changed(v);
@@ -1014,12 +1013,10 @@ public sealed partial class BuildTool
         v.Hits.Worked.Remove(cell);
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
-        GiveBack(back, v, at);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
+        Containers.Fit(s, v.Storage); // (what comes back goes in a container that still stands; what this one held is set down where it stood)
+        GiveBack(back, v, at);
         TakeDecos(v, at);
-        // A container gone shrinks storage: what no longer fits is set down, never lost.
-        Bill overflow = _placer.Sync(s, v.Storage, 0, 0, 0, spill: false);
-        if (!overflow.IsEmpty) Spilled?.Invoke(overflow, at);
         Changed(v);
         _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);

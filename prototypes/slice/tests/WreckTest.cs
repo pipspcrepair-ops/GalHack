@@ -264,7 +264,6 @@ public partial class WreckTest : FocusScene
         S.Int3 box = Stand(s, "container-t1");
         v = SetDown(s);
         foreach (int x in Hands.Wait(20)) yield return x;
-        v.Storage.CapacitySu = BuildingBridge.StorageCapacity(s);
         v.Storage.Add("iron-ore", 40);
         if (v.Storage.Count("iron-ore") != 40) Fail($"set-up: the wreck's container took {v.Storage.Count("iron-ore")} of 40 iron ore");
         Bill want = Items.Blocks.For("container-t1");
