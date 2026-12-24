@@ -58,7 +58,7 @@ public partial class BackstopTest : Node
     async void Fill()
     {
         SetProcess(false);
-        foreach (var (bodies, pairs, contacts) in new[] { (40, 16, 16), (4096, 4096, 16) }) // (pairs and contacts share one store, which both limits size)
+        foreach (var (bodies, pairs, contacts) in new[] { (40, 16, 16), (8192, 8192, 16) }) // (pairs and contacts share one store, which both limits size)
         {
             foreach (var (limit, room) in new[] { ("max_bodies", bodies), ("max_body_pairs", pairs), ("max_contact_constraints", contacts) })
                 ProjectSettings.SetSetting($"physics/jolt_physics_3d/limits/{limit}", room);
