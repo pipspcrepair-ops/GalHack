@@ -54,9 +54,25 @@ public sealed class Tunables
         public float RollFactor { get; set; }
         public float GatherTime { get; set; }
         public float GatherMass { get; set; }
+        public float GatherLoad { get; set; }
+        public float GatherMost { get; set; }
+        public float SettleTime { get; set; }
 
-        /// <summary>How long a ship of this many tonnes takes from rest to its full turn rate, and from it to rest, seconds: a heavier one longer, as the cube root of its mass.</summary>
-        public float Gather(float tonnes) => GatherTime * MathF.Max(1f, MathF.Cbrt(tonnes / GatherMass));
+        /// <summary>A heavier ship takes longer over a turn, as the cube root of its own tonnes: how many times longer.</summary>
+        float Heft(float own) => MathF.Max(1f, MathF.Cbrt(own / GatherMass));
+
+        /// <summary>
+        /// How long a ship takes from rest to its full turn rate, seconds: by its own weight, and a loaded one longer by the share its cargo and
+        /// parked craft add to it, though no load takes it past <see cref="GatherMost"/>.
+        /// </summary>
+        public float Gather(float own, float loaded)
+        {
+            float bare = GatherTime * Heft(own);
+            return own > 0f ? MathF.Max(bare, MathF.Min(GatherMost, bare * (1f + GatherLoad * (loaded / own - 1f)))) : bare;
+        }
+
+        /// <summary>How long it takes from its full turn rate to rest, seconds: by its own weight alone, so a load never carries its nose further past where it is let go.</summary>
+        public float Settle(float own) => SettleTime * Heft(own);
     }
 
     public sealed class AssistData
