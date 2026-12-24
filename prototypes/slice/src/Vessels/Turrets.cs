@@ -348,6 +348,28 @@ public sealed class Turrets
         return pitch >= aim.Least && pitch <= aim.Most && Arcs.Clear(_v.Structure, at, yaw, pitch) ? !Strays(at, b, def, yaw, pitch) : false;
     }
 
+    /// <summary>What keeps the turret anchored here off someone, one thing after another as <see cref="Look"/> asks, each worked out whatever it costs (tests).</summary>
+    internal string Stops(Int3 at, object who, ArmsHost arms)
+    {
+        if (!_v.Structure.TryGet(at, out Block b) || _v.Zone.Data.Mounts.OfItem(_v.Structure.TypeOf(b).Id) is not WeaponDef def || Aiming.Of(_v.Structure.LookOf(b)) is not Aiming aim) return "no turret";
+        List();
+        if (!Stands(who, arms, out Vector3 mark)) return "not one it shoots at";
+        Vector3 from = _v.ToWorld(_v.Structure.PointOf(at, b, aim.Pitch.Pivot) * _v.Structure.Grid.CellSize);
+        var (yaw, pitch) = Arcs.Angles(_v.Structure, b, aim, Local(mark - from));
+        string to = $"{from.DistanceTo(mark):F1} m off, {Mathf.RadToDeg(pitch):F1} degrees up";
+        if (mark.DistanceTo(from) > def.Speed * def.Life) return $"{to}: out of its reach";
+        if (pitch < aim.Least || pitch > aim.Most) return $"{to}: it points no lower than {Mathf.RadToDeg(aim.Least):F0}";
+        if (!Arcs.Clear(_v.Structure, at, yaw, pitch)) return $"{to}: its own structure stands in its barrels' line";
+        int left = _straying.Left, lines = Cone.Lines;
+        _straying.Left = int.MaxValue;
+        bool? strays = Strays(at, b, def, yaw, pitch);
+        _straying.Left = left;
+        if (strays == true) return $"{to}: what strays would meet its own structure";
+        if (!Clear(who, at, def, from, mark, arms)) return $"{to}: no clear line";
+        bool? shut = Cone.Shut(at, def, from, mark - from, arms, out float far);
+        return $"{to}: {(shut == null ? "its cone not worked out" : shut == true ? $"a block of ours in its cone {far:F1} m off" : "nothing")}";
+    }
+
     N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.Rotation, dir.ToNumerics());
 
     /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst?</summary>

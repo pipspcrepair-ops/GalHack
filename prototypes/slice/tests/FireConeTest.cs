@@ -85,12 +85,15 @@ public partial class FireConeTest : FocusScene
         return v;
     }
 
-    /// <summary>Iron plates in a box on someone's core, its middle at a point.</summary>
+    /// <summary>
+    /// Plates in a box on someone's core, its middle at a point: iron for ours, combat for a stranger's (a minigun's misses wore a way through 5 m of
+    /// iron, meadow 4077928326774952579, and the craft of ours behind it was rightly in its line from then on).
+    /// </summary>
     Vessel Parked(string name, Claim whose, Vector3 mid, float heading, Int3 size)
     {
         Catalogue cat = Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = name };
-        for (int x = 0; x < size.X; x++) for (int y = 0; y < size.Y; y++) for (int z = 0; z < size.Z; z++) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+        for (int x = 0; x < size.X; x++) for (int y = 0; y < size.Y; y++) for (int z = 0; z < size.Z; z++) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type(whose.Ours ? "iron-plated" : "combat-plated")));
         s.SetCore(new Int3(0, 0, 0), Building.Make(s, cat.CoreType), whose);
         s.DirtyChunks.Clear();
         var half = new Vector3(size.X - 1, size.Y - 1, size.Z - 1) * 0.5f * cat.Grid.CellSize;
@@ -129,7 +132,8 @@ public partial class FireConeTest : FocusScene
             {
                 Case("a craft of ours beside its line, half way there", true, ("Ours beside", Claim.Sleepers, Beside(Off * 0.5f, 0.4f), one));
                 Case("a craft of ours beside the Husk, in the cone", true, ("Ours at it", Claim.Sleepers, Beside(Off, 0.3f), one));
-                Case("a stranger's beside its line", false, ("Theirs beside", theirs, Beside(Off * 0.5f, 0.4f), one));
+                // (near the cone's edge: the turret aims at the Husk where it comes to stand, a step off its mark on a slope, and a post in that line does stop it: canyon 6127262682777683973)
+                Case("a stranger's beside its line", false, ("Theirs beside", theirs, Beside(Off * 0.5f, 0.75f), one));
                 Case("a craft of ours well out of the cone", false, ("Ours clear", Claim.Sleepers, Beside(Off * 0.5f, 3f), one));
                 Case("a craft of ours behind the Husk", true, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)));
                 Case("a craft of ours behind the Husk, all of it past a stranger's wall 5 m thick", false, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)),
@@ -155,10 +159,11 @@ public partial class FireConeTest : FocusScene
                     if (holds && t >= 60 * 4) break;
                 }
                 int fired = _game.Arms.MountedFired - was;
+                if (!Now(c).Dead && _game.Arms.Where(Now(c), out N.Vector3 aimed)) GD.Print($"  (the Husk stands {(aimed.ToGodot() - eyes).Dot(side):F2} m aside of the line to its mark, {(aimed.ToGodot() - mark).Y:F2} m over it; the cone is {half * Off:F2} m wide there)");
                 if (!holds)
                     Check(shown == 0, $"a {turret} shows no held fire past {what} ({shown} ticks shown)");
                 if (!holds)
-                    Check(fired > 0 && Now(c).Dead, $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : "still up")}{Why(v, there)})");
+                    Check(fired > 0 && Now(c).Dead, $"a {turret} fires past {what} ({fired} rounds, the Husk {(Now(c).Dead ? $"down in {t / 60f:F1} s" : "still up")}{Why(v, there, c)})");
                 else
                 {
                     bool up = !Now(c).Dead;
@@ -211,7 +216,19 @@ public partial class FireConeTest : FocusScene
     /// <summary>Its turret's stripe is amber, and its slot in the pilot's bar says it holds.</summary>
     static bool Shows(Vessel v) => v.View.Holds(TurretTest.Gun) && v.Bar.Functions.Any(f => v.Bar.Holding(f));
 
-    string Why(Vessel v, List<Vessel> there) => $"; its last rounds met {_game.Arms.Recent()}; held for ours {v.Turrets.HeldBefore} ticks before or beside, {v.Turrets.HeldBehind} behind, of {v.Turrets.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
+    string Why(Vessel v, List<Vessel> there, Creature c) => $"{(Now(c).Dead ? "" : Line(v, Now(c)))}; its last rounds met {_game.Arms.Recent()}; held for ours {v.Turrets.HeldBefore} ticks before or beside, {v.Turrets.HeldBehind} behind, of {v.Turrets.Ready}; {string.Join(", ", there.Select(o => $"{o.Name} {Hp(o):F0} hit points left"))}";
+
+    /// <summary>What keeps one that should be down up: what the turret is on, and what a line from it to the Husk meets first.</summary>
+    string Line(Vessel v, Creature c)
+    {
+        Structure s = v.Structure;
+        Block gun = s.Get(TurretTest.Gun);
+        Vector3 eyes = v.ToWorld(s.PointOf(TurretTest.Gun, gun, Aiming.Of(s.LookOf(gun)).Value.Pitch.Pivot) * s.Grid.CellSize);
+        Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : Zone.Wildlife.WorldOf(c), on = (mark - eyes).Normalized();
+        bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + on).ToNumerics(), v.Bar.MountOf(TurretTest.Gun), 0, 0f, out ShotHit hit);
+        return $"; the Husk {mark.DistanceTo(eyes):F1} m off, {(Zone.Wildlife.WorldOf(c) - Ground(Zone.Wildlife.WorldOf(c))).Y:F1} m over the ground, hostile {Turrets.Hostile(c)}, "
+            + $"its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing == c ? "the Husk" : hit.Thing)})" : "nothing")}; the turret on {v.Turrets.TargetOf(TurretTest.Gun) ?? "no one"}, strays {v.Turrets.Strays(TurretTest.Gun)}, {v.Turrets.HeldUnknown} ticks not known, stopped by: {v.Turrets.Stops(TurretTest.Gun, c, _game.Arms)}";
+    }
 
     /// <summary>
     /// A fight beside a base: a flat-roofed base of ours and a craft parked by it, turrets on masts round them, and Husks let go from all round, a

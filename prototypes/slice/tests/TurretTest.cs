@@ -162,6 +162,7 @@ public partial class TurretTest : Node
         foreach (int x in _drive.Wait(20)) yield return x;
         _wild = wild;
         Keep(); // STAGING: only what is put here is near, for the whole run
+        foreach (Vessel own in zone.Vessels.Where(o => o.Structure.Claim.Ours).ToList()) zone.Remove(own); // STAGING: and nothing of ours behind a mark, or a turret rightly holds its fire (crystal 6989815455166936025: 48.7 m off, past the Husk)
         Vessel v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun")), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
         Structure s = v.Structure;
         v.Storage.Add("biofuel", 20);
@@ -203,7 +204,7 @@ public partial class TurretTest : Node
             Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
             string wet = zone.Water != null && zone.Water.LiquidAt(mark.X, mark.Z, out float top) ? $", in liquid to {top - mark.Y:F1} m over its mark" : "";
             bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + (mark - eyes).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit hit);
-            return $"; one still up {mark.DistanceTo(eyes):F1} m off{wet}, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}";
+            return $"; one still up {mark.DistanceTo(eyes):F1} m off{wet}, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}; stopped by {string.Join(", ", v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2).Function == "turret").Select(d => v.Turrets.Stops(d.Item1, c, _game.Arms)))}";
         }
 
         // ---- A grazer --------------------------------------------------------------------------------------
