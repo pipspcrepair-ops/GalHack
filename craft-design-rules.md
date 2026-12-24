@@ -290,8 +290,11 @@ Every issue a core structure's design turns up is added here the day it's found,
 - **Told apart:** one room from each faction and one from the player's frigate, in grey, side by side. A fresh judge who hasn't read the sheets sorts them by whose they are. If two get mixed up, their sheets change.
 - **What the owner turned down holds for a faction too** (seats facing posts, filler, clusters of signs, plain boxes, walls like brick), unless its sheet breaks one on purpose and says why.
 
-**Faction ships are generated, not drawn one by one** (owner, 15 Nov; ship-forms.md), so this goes into the generator:
-- One ship of each faction is designed by the ten steps, by hand. What made its rooms good becomes the generator's rules, and what the judge kept finding becomes checks it runs on every roll: no line that ends in mid-air, no seat facing a post, no filler, the ways clear, headroom, what is seen from a washroom's door.
-- Then fresh rolls, several a faction, go to the fresh judge as pictures. A fault in one roll is mended in the rule, never in that ship.
+**Faction ships are generated from rooms made by hand** (generated: owner, 15 Nov, ship-forms.md; the rooms by hand: owner, 24 Dec, "I'm with your pick"):
+- **By hand:** a set of good rooms for each faction, several of each kind, by the steps above and through the fresh judge.
+- **By the generator:** the hull, which rooms a ship has and where they go, the corridors between them, and the wear, colours, cargo and clutter. A room may be mirrored, or stretched where it was built for it (Planning's proposal, as shown to the owner).
+- **Checked on every roll,** and rolled again if it fails: every room and device can be reached, no line ends in mid-air, no seat faces a post, headroom, what is seen from a washroom's door, and that she flies.
+- **Known cost:** with few rooms to a faction, players will know them again, soonest on the biggest ships; more rooms are the cure.
+- Fresh rolls, several a faction, go to the fresh judge as pictures. A fault in one roll is mended in the rule or in the room it came from, never in that ship alone.
 
 **What the owner sees** (Planning's reading of "without handholding"): not each room, nor a question at each step. The rolls that passed go to them once, as a finished set they can turn down. A question goes to them only when their rulings pull two ways.
