@@ -300,6 +300,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 9. **The rooms side by side,** once all are shaped: the same joints, panels and beam heights through the ship, and each room still told from the next.
 10. **Furniture and fittings,** by section 4: built for this ship, lined up with the room, only what its job calls for; none on a hangar's floor (step 4). Judged again.
 11. **Colour and light last,** as one set for the whole ship. Judged again, in the game.
+   - Light isn't overly bright and leaves some shadow, except in the medical area, which stays bright; living areas have carpet (owner, 24 Dec: "Lighting should not be overly bright, needs to be a level that gives some shadow"; "Except in the medical area"; "Carpet texture on floors in living areas"). Planning's reading: for every ship; a faction's sheet may differ on carpet and light with a reason.
 12. **Walk her in the game,** from the ramp to every room and every device, and add what went wrong to section 11.
 
 **Not proved yet (24 Dec):** steps 9 to 12, and everything below on generating ships. The frigate has the shapes of most of her rooms only. When her furniture and colours are done, what they teach is added here. A faction's sheet, parts and room shapes may be worked on before that; none of its rooms is furnished or coloured.
