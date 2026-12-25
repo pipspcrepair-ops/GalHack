@@ -82,21 +82,23 @@ public partial class RoughGroundSweep
     {
         SurfaceZone z = game.Zone;
         long bytes = 0, blocks = 0;
-        int maps = 0, most = 0;
+        int maps = 0, most = 0, stood = 0;
         string biggest = "";
         var clock = Stopwatch.StartNew();
         foreach (PoiSite p in z.Planet.Pois.Where(p => p.Generated && p.Laid && !z.Places.Changed(p)).ToList())
         {
-            var read = System.Threading.Tasks.Task.Run(() => LandInYardTest.Unlike(p));
+            // (One that has stood here was furnished, its generator's props gone for the library's: its blocks are no longer those it is built with.)
+            var read = System.Threading.Tasks.Task.Run(() => p.Grid().Print() == p.GridPrint ? LandInYardTest.Unlike(p) : (0, 0, 0));
             while (!read.IsCompleted) yield return 0;
             var (all, _, wrong) = read.Result;
+            if (all == 0) stood++;
             if (wrong > 0) _mapsOff.Add($"{world}, {p.Name}: {wrong} of {all} columns");
             if (!z.Places.Keeps(p)) p.DropGrid();
             (maps, bytes, blocks) = (maps + 1, bytes + p.Over.Bytes, blocks + p.Filled);
             if (p.Over.Bytes > most) (most, biggest) = (p.Over.Bytes, p.Name);
         }
-        (_mapped, _maps) = (_mapped + 1, _maps + maps);
-        GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); built in {clock.Elapsed.TotalSeconds:F0} s");
+        (_mapped, _maps) = (_mapped + 1, _maps + maps - stood);
+        GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); {stood} have stood and aren't as built; built in {clock.Elapsed.TotalSeconds:F0} s");
     }
 
     /// <summary>Every kind of the roads' pieces, some of each at random: nothing drawn or solid of one stands over the ground out of the boxes it states (by a hand).</summary>

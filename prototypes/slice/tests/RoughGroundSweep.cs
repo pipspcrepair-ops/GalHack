@@ -105,7 +105,7 @@ public partial class RoughGroundSweep : FocusScene
             yield break;
         }
         Check(_yardBuilt > 0 && _yards.Count == 0, $"nothing stands on a spot a landing calls open in a place, once the place is built and furnished ({_yardSpots} spots of {_yardBuilt} places{All(_yards)})");
-        Check(_mapped > 0 && _mapsOff.Count == 0, $"a place's kept map says of each column what its blocks do, at every place of a world ({_maps} places of {_mapped} worlds{All(_mapsOff)})");
+        Check(_mapped > 0 && _mapsOff.Count == 0, $"a place's kept map says of each column what its blocks do, at every place of a world as it is built ({_maps} places of {_mapped} worlds{All(_mapsOff)})");
         Check(_furthest > 0f && _strayed.Count == 0, $"a ship lands no further from the place it is bound for than its search looks round it, in another place or not (the furthest {_furthest:F0} m from its middle{All(_strayed)})");
         Check(_homes > 0 && _lost.Count == 0, $"no landing spot main's rule had is lost ({_homes} homes and {_stops} stops{All(_lost)})");
         Check(_axed.Count == 0, $"no tree falls where there is a clear spot that fits ({_homesBefore + _stopsBefore} places where main's rule had one{All(_axed)})");
