@@ -313,7 +313,7 @@ public partial class BaseRoomsTest : FocusScene
         Int3 way = Orientations.ToWorld(b.block.Rot, Dir.PosZ).Vec();
         Vector3 along = v.ToWorld(new N.Vector3(way.X, way.Y, way.Z)) - v.ToWorld(N.Vector3.Zero);
         float wide = cells.Max(c => MathF.Abs((c - middle).Dot(along.Cross(Vector3.Up)))) + 0.5f;
-        return MathF.Abs(off.Dot(along)) < 25f && MathF.Abs(off.Dot(along.Cross(Vector3.Up))) < wide + 1.1f + more && p.Y > cells.Min(c => c.Y) - 0.6f;
+        return MathF.Abs(off.Dot(along)) < 25f && MathF.Abs(off.Dot(along.Cross(Vector3.Up))) < wide + 1.1f + more && p.Y > cells.Min(c => c.Y) - 0.85f; // (to the ground cell its foot is in: up to 0.8 m under it)
     });
 
     /// <summary>The box round a base in the world, with a margin.</summary>
@@ -411,10 +411,12 @@ public partial class BaseRoomsTest : FocusScene
         {
             yield return 0;
             Vector3 now = _game.Survivor.WorldFeet;
-            (most, aside, last) = (MathF.Max(most, (now - last).Length() * 60f), MathF.Max(aside, new Vector2(now.X - first.X, now.Z - first.Z).Length()), now);
+            // (Down a step at once, and 5 cm more, is how anybody comes off one: CharacterBinding.)
+            Vector3 by = last.Y - now.Y > 0f && last.Y - now.Y <= Zone.Physics.Rules.Walking.StepHeight + 0.06f ? new(now.X - last.X, 0f, now.Z - last.Z) : now - last;
+            (most, aside, last) = (MathF.Max(most, by.Length() * 60f), MathF.Max(aside, new Vector2(now.X - first.X, now.Z - first.Z).Length()), now);
         }
         Check(job.Done && MathF.Abs(last.Y - floor) < 0.1f && most < 6f && aside < 0.5f,
-            $"somebody standing on the earth in a base's room as it is emptied comes down onto its floor, not thrown and not shut in ({spot.Earth:F2} m of earth under them; {last.Y - floor:F2} m over the floor after, {most:F1} m/s at most, {aside:F2} m aside)");
+            $"somebody standing on the earth in a base's room as it is emptied comes down onto its floor, not thrown and not shut in ({spot.Earth:F2} m of earth under them; {last.Y - floor:F2} m over the floor after, {most:F1} m/s at most but for a step down, {aside:F2} m aside)");
         foreach (int x in Shots(shut, "inside")) yield return x;
     }
 
