@@ -222,7 +222,7 @@ public partial class BoardingTest : FocusScene
         {
             for (int t = 0; t < 600 && (t < 6 || !_a.Body.Body.OnFloor); t++)
             {
-                Play.Drive.Controls.Hold(Key.Space, t < 3);
+                Play.Drive.Controls.Hold(Key.Space, t < 1); // (a tap: held, the jetpack takes them on up)
                 yield return 0;
                 each();
                 top = MathF.Max(top, _a.Body.Body.InParentPosition.Y - from);
