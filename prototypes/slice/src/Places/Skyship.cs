@@ -449,6 +449,7 @@ public sealed class Skyship
             _altitude = MathF.Min(_traffic.HighestAhead(p, dir, ahead) + clearance, SkyTraffic.Ceiling);
         }
         float short_ = _altitude - p.Y;
+        if (p.Y >= _over) _over = float.NegativeInfinity; // (clear of the place it stood in: over lower land it may cruise under that height)
         float hold = p.Y < _over ? 0f : Math.Clamp(1f - (short_ - 25f) / 80f, 0.2f, 1f);
         _heading = SkyPilot.HeadingOf(dir);
         Steer(dir * speed * hold + N.Vector3.UnitY * Vertical(_altitude, p.Y), _heading, boost);

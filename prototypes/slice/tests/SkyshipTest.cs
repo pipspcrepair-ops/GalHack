@@ -538,8 +538,13 @@ public partial class SkyshipTest : Node
         float Off(N.Vector3 at) => MathX.Flat(_game.Zone.Planet.NearestCopy(at.ToGodot(), v.Body.Position.ToGodot()).ToNumerics() - v.Body.Position).Length();
         float Belly() => v.Body.Position.Y + (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
 
-        for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Approaching && Off(ship.Spot) < 60f); t++) yield return 0;
-        if (ship.Phase != SkyPhase.Approaching) { Fail($"SET-UP MISS: it never came to a landing in 8 minutes ({ship.Phase})"); yield break; }
+        string Where() => $"{ship.Phase} for {ship.Bound?.Family.Name ?? "nowhere"}, {Off(ship.Spot):F0} m off its spot, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.Velocity).Length():F0} m/s, {ship.Departures} departures, {ship.Landings} landings, turned away {ship.TurnedAway} times";
+        for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Approaching && Off(ship.Spot) < 60f); t++)
+        {
+            yield return 0;
+            if (t > 0 && t % 3600 == 0) GD.Print($"  (waiting for it to come to a landing, {t / 60} s: {Where()})");
+        }
+        if (!Check(ship.Phase == SkyPhase.Approaching, $"it flies on and comes to another landing within 8 minutes, hanging nowhere on its way ({Where()})")) yield break;
         for (int i = 0; i < 2; i++) { _game.Survivor.PlaceOutside(Under() + N.Vector3.UnitY * 0.05f); yield return 0; }
         N.Vector3 stood = _game.Survivor.WorldFeet.ToNumerics();
         (int away, int landings, int waited, float least) = (ship.TurnedAway, ship.Landings, ship.Waited, float.PositiveInfinity);
