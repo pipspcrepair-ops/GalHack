@@ -52,12 +52,12 @@ public static class SkyPilot
 
     /// <summary>
     /// Down onto the ground under a point, on its gear: over it first, then down at a rate that slows near the ground, and
-    /// the stick let go once a foot (or a block) touches, so the vessel's controller settles it. <paramref name="height"/>
+    /// the stick let go once a foot or a block touches and no sooner (its assist would hold it there, a hair off the ground for good), so the vessel's controller settles it. <paramref name="height"/>
     /// is how far its feet are above the ground there.
     /// </summary>
     public static PilotInput Land(Vessel v, N.Vector2 spot, float height, float heading, float rate = 4f)
     {
-        if (v.Controller?.Gear is { Contact: true } || v.Body.OnFloor || height < 0.15f) return PilotInput.LetGo;
+        if (v.Controller?.Gear is { Contact: true } || v.Body.OnFloor) return PilotInput.LetGo;
         N.Vector3 p = v.Body.Position;
         var across = new N.Vector3(spot.X - p.X, 0f, spot.Y - p.Z);
         N.Vector3 horizontal = MathX.LimitLength(across * 0.6f, 6f);
