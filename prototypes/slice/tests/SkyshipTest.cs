@@ -285,6 +285,7 @@ public partial class SkyshipTest : Node
         Check(!s.Blocks().Any(b => s.TypeOf(b.block).Function is "turret" or "weapon"),
             "it carries no weapon: it never fires");
         Check(!v.Storage.IsEmpty, "its holds carry cargo and fuel");
+        double fuel = v.Power.FuelUnits;
 
         // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
         Slice.Surface.SurfaceZone z = _game.Zone;
@@ -310,11 +311,11 @@ public partial class SkyshipTest : Node
         double skyMs = 0, skyWorst = 0;
         var skyTimes = new List<double>();
         int skyTicks = 0, collected = 0;
-        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
+        double fuelLeast = fuel, fuelMost = fuel, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
         SkyPhase lastPhase = ship.Phase;
-        if (ship.Phase != SkyPhase.Landed) tookOff = v.Power.FuelUnits; // already off the ground when the watch began
+        int least = 60 * 60 * (int.TryParse(_args.GetValueOrDefault("minutes"), out int asked_) ? asked_ : 0), watched = 0; // --minutes=N: watched for so long at least
         bool Done() => places.Count >= 3 && ship.Landings >= 2 && ship.Departures >= 2;
-        for (int t = 0; t < 60 * 60 * 18 && !Done() && ship.Phase != SkyPhase.Wrecked; t++)
+        for (int t = 0; t < Math.Max(60 * 60 * 18, least) && (!Done() || t < least) && ship.Phase != SkyPhase.Wrecked; t++)
         {
             yield return 0;
             if (probe.LastMs > 0) frames.Add(probe.LastMs);
@@ -338,9 +339,9 @@ public partial class SkyshipTest : Node
                 skyTicks++;
             }
             if (ship.At != null) places.Add(ship.At);
-            // Its generator fuel, taking off and putting down, and its capacitor whenever it is aloft.
-            if (lastPhase == SkyPhase.Landed && ship.Phase != SkyPhase.Landed && double.IsNaN(tookOff)) tookOff = v.Power.FuelUnits;
-            if (lastPhase != SkyPhase.Landed && ship.Phase == SkyPhase.Landed && !double.IsNaN(tookOff) && double.IsNaN(landedWith)) landedWith = v.Power.FuelUnits;
+            // Its generators' fuel, and its capacitor whenever it is aloft.
+            watched++;
+            (fuelLeast, fuelMost) = (Math.Min(fuelLeast, v.Power.FuelUnits), Math.Max(fuelMost, v.Power.FuelUnits));
             lastPhase = ship.Phase;
             if (ship.Phase != SkyPhase.Landed)
             {
@@ -375,12 +376,14 @@ public partial class SkyshipTest : Node
         }
         Report("the ship flying", window);
         GD.Print($"  (the ticks by now: {Slice.Surface.TickJobs.ByName})");
-        Check(landedWith < tookOff, $"its generators burn the fuel in its hold as it flies: {tookOff:F0} fuel units at take-off, {landedWith:F0} on landing");
+        Check(fuel > 0 && fuelLeast == fuel && fuelMost == fuel && leastCharge < v.Power.CapacityMJ,
+            $"its NPC flies it without using its fuel, its bank run down and filled as any craft's: {fuel:F0} fuel units as it first stood, {fuelLeast:F0} at the least over {watched / 3600f:F1} minutes, {ship.Departures} departures and {ship.Landings} landings");
         // (Pushing several ways at once can ask more than its bank gives: its pushes ease then, never its lift.)
         Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
         Check(ship.Bumps == 0, $"clear of structures and terrain: {ship.Bumps} knocks in flight");
 
         foreach (int x in MakeWay(ship, v)) yield return x;
+        foreach (int x in WhoBurns(s)) yield return x;
 
         // Shot at, it runs.
         for (int t = 0; t < 60 * 120 && ship.Phase != SkyPhase.Cruising; t++) yield return 0;
@@ -477,6 +480,55 @@ public partial class SkyshipTest : Node
     }
 
     /// <summary>
+    /// Whose fuel burns: one more of its make by the sleeper, its bank at half each time, so that its generators run. An NPC in its chair uses none; the chair
+    /// empty, the core claimed by a player with the NPC still in the chair, and a player in the chair each burn what the generators make.
+    /// </summary>
+    IEnumerable<int> WhoBurns(Structure make)
+    {
+        var z = _game.Zone;
+        // STAGING: set down frozen where it need not stand well, twenty packs in its hold; its core taken out of the one to claim.
+        Vessel SetDown(float off, bool cored)
+        {
+            Vector3 at = _game.Survivor.WorldFeet + new Vector3(off, 0f, 0f);
+            at.Y = z.Grounds.Natural(at.X, at.Z) + 6f;
+            Structure s = Blueprint.Load(Blueprint.Save(make), make.Catalogue, out _);
+            Int3 core = s.Core.Value;
+            if (cored) s.SetCore(core, s.Get(core), CraftStyle.Freeholder.Claim);
+            else s.Clear(core);
+            Vessel made = Vessel.Spawn(z, s, at.ToNumerics(), 0f, landed: true, stood: !cored); // (what the core held up stands as it stood)
+            made.Storage.Add("fuel-pack", 20);
+            made.Roles.Sat(SkyTraffic.PilotName, made.Chairs.First());
+            return made;
+        }
+        Vessel v = SetDown(60f, true);
+        double was = 0, charge = 0;
+        IEnumerable<int> Run()
+        {
+            v.Power.ChargeMJ = v.Power.CapacityMJ * 0.5;
+            (was, charge) = (v.Power.FuelUnits, v.Power.ChargeMJ);
+            for (int i = 0; i < 300; i++) yield return 0;
+        }
+        string Said() => $"({was:F2} to {v.Power.FuelUnits:F2} units in 5 s, its bank {charge:F1} to {v.Power.ChargeMJ:F1} MJ; pilot {v.Roles.Pilot ?? "none"}, claim {v.Structure.Claim})";
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits == was && v.Power.ChargeMJ > charge, $"with an NPC in its chair its generators fill its bank and burn nothing {Said()}");
+        v.Roles.Stood(SkyTraffic.PilotName);
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was, $"its NPC gone from the chair, it burns its fuel {Said()}");
+        z.Remove(v);
+        v = SetDown(120f, false);
+        for (int i = 0; i < 10; i++) yield return 0;
+        if (v.ClaimWith(make.Core.Value) is string why) { Fail($"SET-UP MISS: a player's core wouldn't go in ({why})"); yield break; }
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was && v.Roles.Pilot == SkyTraffic.PilotName, $"claimed by a player's core, it burns its fuel, its NPC still in the chair {Said()}");
+        v.Roles.Stood(SkyTraffic.PilotName);
+        if (!_game.Survivor.Sit(v)) { Fail("SET-UP MISS: the sleeper couldn't sit in the claimed one"); yield break; }
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was && v.Roles.Pilot == Vessel.Player, $"a player in its chair burns its fuel {Said()}");
+        _game.Survivor.StandUp();
+        z.Remove(v);
+    }
+
+    /// <summary>
     /// People under it (the owner, 24 Dec: they should get out of the way, and it comes down on nobody): a sleeper who never moves, whom it holds over for its fixed
     /// ticks and then lands elsewhere; then one who steps under it as it comes down and off again, whom it holds over, and comes down when they are clear.
     /// </summary>
@@ -486,12 +538,6 @@ public partial class SkyshipTest : Node
         float Off(N.Vector3 at) => MathX.Flat(_game.Zone.Planet.NearestCopy(at.ToGodot(), v.Body.Position.ToGodot()).ToNumerics() - v.Body.Position).Length();
         float Belly() => v.Body.Position.Y + (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
 
-        // STAGING: fuel for as long again (it takes none on anywhere, and what it came with lasts it several minutes).
-        double had = v.Power.FuelUnits;
-        var fuel = new GalHack.Items.Bill();
-        fuel.Add("fuel-pack", (int)Math.Ceiling(400.0 / (_game.Zone.Data.Items.TryGet("fuel-pack", out var pack) ? pack.FuelUnits : 1)));
-        v.Storage.AddAll(fuel);
-        GD.Print($"  (fuelled for more flying: {had:F0} units left, now {v.Power.FuelUnits:F0})");
         for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Approaching && Off(ship.Spot) < 60f); t++) yield return 0;
         if (ship.Phase != SkyPhase.Approaching) { Fail($"SET-UP MISS: it never came to a landing in 8 minutes ({ship.Phase})"); yield break; }
         for (int i = 0; i < 2; i++) { _game.Survivor.PlaceOutside(Under() + N.Vector3.UnitY * 0.05f); yield return 0; }
