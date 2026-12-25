@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
@@ -27,8 +28,11 @@ public sealed class Standing
     readonly int _lowest;
     readonly GearLeg[] _legs;
 
-    /// <summary>How many of its legs it stands on: those that reach level ground with its hull clear of it.</summary>
-    public int StandsOn => _legs.Length;
+    /// <summary>The legs it stands on: those that reach level ground with its hull clear of it. None: it stands on its hull.</summary>
+    public IReadOnlyList<GearLeg> Legs => _legs;
+
+    /// <summary>The underside of its hull at each corner and middle of its columns, in its own frame, m.</summary>
+    public IReadOnlyList<Vector3> Underside => _under;
 
     /// <summary>How far from its origin any of what it stands on lies on the map, m.</summary>
     public readonly float Reach;

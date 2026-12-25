@@ -73,7 +73,9 @@ public partial class OnBridgeTest : FocusScene
             if (parked.Again)
             {
                 Structure skiff = _game.StarterPlan;
-                var decks = DeckSpots(Zone, skiff).Where(d => d.Over > Deep).ToList();
+                // (Clear of the world's own ship, which may still stand on one of them.)
+                bool Free(OnDeck d) => Zone.Traffic.Ship?.Vessel is not { } own || Zone.Planet.NearestCopy(d.Spot.At.ToGodot(), own.Body.Position.ToGodot()).DistanceTo(own.Body.Position.ToGodot()) > 100f;
+                var decks = DeckSpots(Zone, skiff).Where(d => d.Over > Deep && Free(d)).ToList();
                 if (decks.Count > 0)
                 {
                     parked.Have();
@@ -185,8 +187,11 @@ public partial class OnBridgeTest : FocusScene
         float reach = RoughGroundSweep.Reach(v.Structure);
         foreach (int x in Play.Drive.WalkTo(v.Body.Position.ToGodot() + along * (reach + 2f), 1f, 40f, dig: false, hop: false)) { Watch(); yield return x; }
         for (int i = 0; i < 180; i++) { Watch(); yield return 0; }
-        var feet = v.Spec.Legs.Select(l => Over(v, v.Body.ToParent(l.Hip).ToGodot()) - l.Length).ToList();
-        string what = $"set down {(solid ? "where the ground collides" : "with nobody near")} {at.Over:F1} m over the ground after {came / 60f:F0} s; walked up to {(_game.Survivor.WorldFeet - v.Body.Position.ToGodot()).Length():F0} m off it, it moved {most:F3} m at most and {(woke ? "woke" : "never woke")}; its feet {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the solid deck with its legs all the way out (under nothing: drawn in that far)";
+        // (Its feet, or the lowest of its hull where that is what it stands on.)
+        var stands = new Standing(v.Structure, v.Spec.Legs);
+        var feet = stands.Legs.Select(l => Over(v, v.Body.ToParent(l.Hip).ToGodot()) - l.Length).ToList();
+        if (feet.Count == 0) feet.Add(stands.Underside.Min(p => Over(v, v.Body.ToParent(p.ToNumerics()).ToGodot())));
+        string what = $"set down {(solid ? "where the ground collides" : "with nobody near")} {at.Over:F1} m over the ground after {came / 60f:F0} s; walked up to {(_game.Survivor.WorldFeet - v.Body.Position.ToGodot()).Length():F0} m off it, it moved {most:F3} m at most and {(woke ? "woke" : "never woke")}; its {(stands.Legs.Count > 0 ? "feet" : "hull, which it stands on,")} {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the solid deck with its legs all the way out (under nothing: drawn in that far)";
         foreach (int x in Snap("ship", v.Body.Position.ToGodot(), along, reach, at)) yield return x;
         Check(!solid && most < Stirs && feet.Count > 0 && feet.Max() is < 0.1f and > -0.1f, $"a ship that set itself down on a bridge far from anyone still stands on it when somebody walks up: {what}");
     }

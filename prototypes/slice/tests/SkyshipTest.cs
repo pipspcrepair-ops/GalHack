@@ -534,10 +534,11 @@ public partial class SkyshipTest : Node
         Vessel v = ship.Vessel;
         Func<float, float, float> top = _game.Zone.Traffic.GroundRound(v.Body.Position, Reach(v), v).FloorAt(v.Body.Position, Reach(v)).Top; // (a bridge's deck where it is on one)
         float Over(N.Vector3 local) { N.Vector3 p = v.Body.ToParent(local); return p.Y - top(p.X, p.Z); }
-        var feet = v.Spec.Legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
-        float left = feet.DefaultIfEmpty(float.NaN).Max(), turned = MathF.Abs(MathX.WrapAngle(MathX.Heading(v.Body.Rotation) - ship.Down.Heading));
-        float belly = v.Structure.Cells().GroupBy(c => (c.pos.X, c.pos.Z)).Min(g => Over(StructureBridge.CellCenter(v.Structure, g.MinBy(c => c.pos.Y).pos))) - v.Structure.Grid.CellSize * 0.5f;
-        string line = $"by {ship.At?.Family.Name}: its feet {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the ground (its search's most {ship.Down.Gap:F2}), its hull's lowest {belly:F2} m over it, {Mathf.RadToDeg(turned):F0} degrees off its heading";
+        var stands = new Standing(v.Structure, v.Spec.Legs);
+        float belly = stands.Underside.Min(p => Over(p.ToNumerics()));
+        var feet = stands.Legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
+        float left = feet.Count > 0 ? feet.Max() : MathF.Max(0f, belly), turned = MathF.Abs(MathX.WrapAngle(MathX.Heading(v.Body.Rotation) - ship.Down.Heading));
+        string line = $"by {ship.At?.Family.Name}: {(feet.Count == 0 ? "on its hull, no foot reaching" : $"its feet {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off")} the ground (its search's most {ship.Down.Gap:F2}), its hull's lowest {belly:F2} m over it, {Mathf.RadToDeg(turned):F0} degrees off its heading";
         GD.Print($"  (landed {line})");
         return left <= ship.Down.Gap + LandingGear.Touch && belly > -0.1f && turned < 0.15f ? null : line;
     }

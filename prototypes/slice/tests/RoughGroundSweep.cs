@@ -133,11 +133,11 @@ public partial class RoughGroundSweep : FocusScene
         var gear = new StructureVessel(s, z.Data.Handling).Legs;
         var stands = new Standing(s, gear);
         int least = gear.Length == 0 ? 0 : s.Cells().Min(c => c.pos.Y), pads = gear.Length == 0 ? 0 : s.Blocks().Where(b => s.TypeOf(b.block).Function == "gear").Min(b => b.pos.Y);
-        GD.Print($"sweep |   its craft {s.Name}, {s.BlockCount} blocks: {gear.Length} legs {string.Join("/", gear.Select(l => l.Length.ToString("F2")).Distinct())} m long, {stands.StandsOn} of them reaching level ground; its lowest block {pads - least} cells under its pads{(pads > least ? $" ({string.Join(", ", s.Cells().Where(c => c.pos.Y == least).Select(c => s.TryGetBlock(c.pos, out _, out GalHack.Structures.Block b) ? s.TypeOf(b).Id : "?").Distinct())})" : "")}");
+        GD.Print($"sweep |   its craft {s.Name}, {s.BlockCount} blocks: {gear.Length} legs {string.Join("/", gear.Select(l => l.Length.ToString("F2")).Distinct())} m long, {stands.Legs.Count} of them reaching level ground; its lowest block {pads - least} cells under its pads{(pads > least ? $" ({string.Join(", ", s.Cells().Where(c => c.pos.Y == least).Select(c => s.TryGetBlock(c.pos, out _, out GalHack.Structures.Block b) ? s.TypeOf(b).Id : "?").Distinct())})" : "")}");
         if (gear.Length > 0)
         {
             _ships++;
-            if (stands.StandsOn == 0) _onBelly.Add($"{world}, {s.Name} ({s.BlockCount} blocks)");
+            if (stands.Legs.Count == 0) _onBelly.Add($"{world}, {s.Name} ({s.BlockCount} blocks)");
         }
         // Craft rolled as the world rolls its ship: how many stand on what hangs under them, none of their feet down.
         for (int i = 0; i < CraftEach; i++)
@@ -146,7 +146,7 @@ public partial class RoughGroundSweep : FocusScene
             var role = i % 2 == 0 ? CraftRole.Trader : CraftRole.Scout;
             if (SmallCraft.Roll(z.Data.Catalogue, role, CraftStyle.Freeholder, seed, z.Physics.Zone.Strength) is not { } made || new StructureVessel(made, z.Data.Handling).Legs is not { Length: > 0 } legs) continue;
             _rolledCraft++;
-            if (new Standing(made, legs).StandsOn == 0) _rolledOnBelly.Add($"{role} {seed} at {z.Physics.Zone.Strength:F2} g");
+            if (new Standing(made, legs).Legs.Count == 0) _rolledOnBelly.Add($"{role} {seed} at {z.Physics.Zone.Strength:F2} g");
             yield return 0;
         }
         if (sky.Ship == null) { _homes++; _none.Add($"{world}: {sky.Missing}"); }
