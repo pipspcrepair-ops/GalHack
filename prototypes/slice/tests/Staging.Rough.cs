@@ -126,14 +126,15 @@ public sealed partial class Staging
         if (sky.Ship is { } ship && Open(ship.Vessel.Structure) is { } spot)
         {
             Vessel v = ship.Vessel;
+            foreach (int x in Harness.Noon(zone, middle)) yield return x;
             ship.Bring(site, new SkyTraffic.LandingSpot(spot.At, spot.Heading));
             int left = ship.TurnedAway;
             bool taken = false;
             for (int t = 0; t < 60 * 60 * 10 && ship.Phase != SkyPhase.Landed; t++)
             {
                 if (ship.TurnedAway == left) (who.Pos, who.Path, who.Run) = (SkyGround(spot.At.ToGodot(), 0f) - town.World(Vector3.Zero), null, null); // STAGING: they stay there
-                Vector3 eye = SkyGround(spot.At.ToGodot() + new Vector3(26f, 0f, 12f), 1.7f);
-                _game.FixedCamera = SkyLook(eye, (ship.TurnedAway == left ? spot.At.ToGodot() + Vector3.Up * 9f : v.Body.Position.ToGodot()));
+                Vector3 eye = SkyGround(spot.At.ToGodot() + new Vector3(38f, 0f, 16f), 1.7f); // (the one under it and the ship over them both in it)
+                _game.FixedCamera = SkyLook(eye, (ship.TurnedAway == left ? spot.At.ToGodot() + Vector3.Up * 26f : v.Body.Position.ToGodot()));
                 yield return 0;
                 if (taken || ship.Waited < 120) continue;
                 taken = true;
@@ -144,7 +145,7 @@ public sealed partial class Staging
             GD.Print($"rough: it held {ship.LongestWait} ticks over them, was turned away {ship.TurnedAway - left} times, and is {ship.Phase} {new Vector2(stood.X - spot.At.X, stood.Z - spot.At.Z).Length():F0} m from there");
             ship.Stay(3600f);
             Vector3 off = (spot.At.ToGodot() - stood) with { Y = 0f };
-            _game.FixedCamera = SkyLook(SkyGround(spot.At.ToGodot() + off.Normalized() * 9f + off.Normalized().Cross(Vector3.Up) * 3f, 2.2f), stood);
+            _game.FixedCamera = SkyLook(SkyGround(spot.At.ToGodot() + off.Normalized() * 14f + off.Normalized().Cross(Vector3.Up) * 5f, 9f), stood);
             foreach (int x in _drive.Wait(40)) yield return x;
             foreach (int x in Shot($"{dir}/people-elsewhere.png")) yield return x;
         }
@@ -158,6 +159,7 @@ public sealed partial class Staging
             Vector3 centre = v.Body.Position.ToGodot();
             _game.Survivor.PlaceOutside(SkyGround(centre + new Vector3(16f, 0f, 16f), 0.2f).ToNumerics());
             foreach (int x in _drive.UntilSettled(40)) yield return x;
+            foreach (int x in Harness.Noon(zone, centre)) yield return x; // (at dusk they turn for home)
             foreach (int x in _drive.Wait(60)) yield return x;
             // The line along the hull with the most blocks a walker would be in, 0.3 to 1.7 m over the ground.
             float cell = s.Grid.CellSize;
