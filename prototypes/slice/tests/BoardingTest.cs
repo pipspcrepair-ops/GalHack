@@ -188,8 +188,8 @@ public partial class BoardingTest : FocusScene
         public override string ToString() => $"{Changes} change{(Changes == 1 ? "" : "s")}{(First == "" ? "" : $" ({First})")}, the pull wrong {Wrong} ticks";
     }
 
-    /// <summary>The first sleeper walks to a point, straight, up over what stops them on the jetpack, till they are there (or time is up). <paramref name="each"/>: every tick. With <paramref name="done"/>, that says when, and where they look.</summary>
-    IEnumerable<int> Walk(Vector3 to, float within, Action each, int ticks = 900, Func<bool> done = null)
+    /// <summary>The first sleeper walks to a point, straight, up over what stops them on the jetpack, till they are there (or time is up); <paramref name="over"/> false: never over it. <paramref name="each"/>: every tick. With <paramref name="done"/>, that says when, and where they look.</summary>
+    IEnumerable<int> Walk(Vector3 to, float within, Action each, int ticks = 900, Func<bool> done = null, bool over = true)
     {
         var c = Play.Drive.Controls;
         Vector3 was = _a.Body.WorldFeet;
@@ -202,7 +202,7 @@ public partial class BoardingTest : FocusScene
             was = feet;
             if (done == null) Play.Drive.Face(new Vector3(to.X, _a.Body.WorldEye().Y, to.Z));
             c.Hold(Key.W);
-            if (still > 15) up = 45;
+            if (over && still > 15) up = 45;
             c.Hold(Key.Space, up-- > 0);
             yield return 0;
             each();
@@ -320,7 +320,7 @@ public partial class BoardingTest : FocusScene
     IEnumerable<int> OnABase()
     {
         GD.Print("-- a craft on a base's deck --");
-        Vessel b = Put(Plan("Wide base", 4, 24, floor: true, fixedOne: true), _site, true);
+        Vessel b = Put(Plan("Wide base", 4, 24, floor: true, fixedOne: true), _site, true, up: 4f); // (clear of the ground, which rises over a deck this long)
         foreach (int x in Ready(b)) yield return x;
         Structure plan = Plan("Deck craft", 2, 4, floor: true, fixedOne: false);
         float heading = MathX.Heading(b.Body.WorldRotation);
@@ -337,7 +337,7 @@ public partial class BoardingTest : FocusScene
         {
             walk.Tick();
             nearest = MathF.Min(nearest, -3.5f * plan.Grid.CellSize - v.Body.FromWorld(_a.Body.Body.WorldPosition).Z);
-        }, ticks: 240)) yield return x;
+        }, ticks: 240, over: false)) yield return x;
         Check(nearest > 0.2f && nearest < 0.7f && walk.Changes == 0,
             $"a sleeper on a base's deck walks up to a craft standing there and no further, as on the ground ({nearest:F2} m from its wall; {walk})");
 
