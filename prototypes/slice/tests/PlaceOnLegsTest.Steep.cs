@@ -30,20 +30,28 @@ public partial class PlaceOnLegsTest
         int craft = 0, bases = 0;
         foreach (Structure plan in plans)
         {
+            // (On a slope they can slide from where it was looked at, to where level ground lies ahead: another then.)
             (Vector3 At, float Yaw)? from = null;
-            for (int i = 0; i < 4000 && from == null; i++)
+            bool slid = true;
+            for (int tries = 0; tries < 5 && slid; tries++)
             {
-                float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * 1500f, yaw = random.NextSingle() * MathF.Tau;
-                Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
-                if (i % 40 == 0) yield return 0;
-                if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
+                from = null;
+                for (int i = 0; i < 12000 && from == null; i++) // (near the start, and over the whole world where it is flat there)
+                {
+                    float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * (i < 4000 ? 1500f : 7000f), yaw = random.NextSingle() * MathF.Tau;
+                    Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+                    if (i % 40 == 0) yield return 0;
+                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
+                }
+                if (from is not { } at) break;
+                _game.Survivor.PlaceOutside((at.At + Vector3.Up * 0.2f).ToNumerics());
+                foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
+                (_game.Survivor.Yaw, _game.Survivor.Pitch) = (at.Yaw, 0f);
+                foreach (int x in Play.Drive.Wait(20)) yield return x;
+                slid = LevelAhead(Zone, plan, _game.Survivor.WorldFeet, at.Yaw, out _);
             }
             if (from is not { } press) { GD.Print($"  ({plan.Name}: level ground lies ahead of every stand looked at)"); continue; }
-            _game.Survivor.PlaceOutside((press.At + Vector3.Up * 0.2f).ToNumerics());
-            foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
-            (_game.Survivor.Yaw, _game.Survivor.Pitch) = (press.Yaw, 0f);
-            foreach (int x in Play.Drive.Wait(20)) yield return x;
-            if (LevelAhead(Zone, plan, _game.Survivor.WorldFeet, press.Yaw, out _)) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead)"); continue; }
+            if (slid) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead)"); continue; }
             _job = _game.Builder.PlaceWhole(plan);
             for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
             bool isBase = plan.Mode == CoreMode.Base;

@@ -526,7 +526,11 @@ public partial class SkyshipTest : Node
         aside.Y = _game.Zone.Grounds.Natural(aside.X, aside.Z) + 0.05f;
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         took = 0;
-        for (; took < 60 * 60 && ship.Landings == landings; took++) yield return 0;
+        for (; took < 60 * 60 && ship.Landings == landings; took++)
+        {
+            if (took % 600 == 0) GD.Print($"  (come down {took / 60} s: {ship.Phase}, {v.Body.Position.Y - ship.Spot.Y:F2} m over its spot, {Off(ship.Spot):F2} m off it, {v.Controller.GroundDistance:F2} m of air under it, {v.Body.Velocity.Length():F2} m/s, {(v.Body.OnFloor ? "on the floor" : "off the floor")}, a foot {(v.Controller.Gear is { Contact: true } ? "" : "not ")}touching, the ground {(_game.Zone.Streamer.CollidesAt(v.Body.Position.ToGodot()) ? "solid" : "not solid")}, waited {ship.Waited - waited}, turned {Mathf.RadToDeg(MathX.WrapAngle(MathX.Heading(v.Body.Rotation) - ship.Down.Heading)):F0} degrees off)");
+            yield return 0;
+        }
         Check(held >= 240 && least > 2f && ship.Landings == landings + 1 && ship.TurnedAway == away && (_game.Zone.Wraps != wraps || (ship.Spot - spot).Length() < 0.01f),
             $"over somebody who steps under it as it comes down it holds ({held} ticks, its hull {least:F1} m over them at the lowest), and comes down there when they are clear: {ship.Landings - landings} landing {took / 60f:F0} s after, turned away {ship.TurnedAway - away} times");
     }
