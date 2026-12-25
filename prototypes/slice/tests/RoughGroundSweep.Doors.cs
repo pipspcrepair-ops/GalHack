@@ -17,7 +17,7 @@ namespace Slice.Tests;
 /// <summary>
 /// --part=doors: how the ground lies before the doors of every shipped base with one that leads outside, where PLACE sets it down (--spots=N a plan and world, 40 by default). From the ground's heights
 /// alone: nobody walks, nothing is built. Of the doors with ground at their foot or over it: how many are left with so much of it that somebody has to crouch under the lintel, and how many open
-/// against a hill the way out never gets up; with the base as it is set down, a metre the other way from half way, and at the better of the two.
+/// against a hill the way out never gets up; with the base at the whole metre nearest half way, at the one on the other side of it, and at the better of the two, which is the rule's.
 /// </summary>
 public partial class RoughGroundSweep
 {
@@ -30,7 +30,7 @@ public partial class RoughGroundSweep
         public override string ToString() => $"{Over} of {Doors} doors with ground at or over the foot: crouch {Share(Crouch, Over)}, against a hill {Share(Steep, Over)}, a floor over 0.6 m under the foot {Share(Under, Over)}";
     }
 
-    /// <summary>A plan's figures: as built, the other metre, the better of the two; and how many bases stood on ground level enough to sit on the lowest of it.</summary>
+    /// <summary>A plan's figures: the nearest metre, the other, the better of the two; and how many bases stood on ground level enough to sit on the lowest of it.</summary>
     sealed class PlanDoors
     {
         public readonly DoorCount Built = new(), Other = new(), Better = new(), Level = new();
@@ -105,22 +105,15 @@ public partial class RoughGroundSweep
         {
             n.Doors++;
             float cell = w.Cell;
-            Vector3 way = new(w.Way.X, 0f, w.Way.Z), across = new(w.Across.X, 0f, w.Across.Z);
-            Vector3 On(Int3 c) => frame * (new Vector3(c.X, c.Y, c.Z) * cell) + Vector3.Up * up;
-            float Ground(Int3 c) => On(c) is var p ? z.Grounds.Natural(p.X, p.Z) : 0f;
-            float sill = On(w.First).Y - cell * 0.5f;
-            // What anybody's head is under the lintel over: the best of the ways through, as wide as they are, with its highest ground from the door's face to their own half width out of it.
-            float half = w.Wide * cell * 0.5f, body = Player.Survivor.Radius, over = float.MaxValue;
-            Vector3 face = frame * ((new Vector3(w.First.X, w.First.Y, w.First.Z) + across * ((w.Wide - 1) * 0.5f) + way * 0.5f) * cell);
-            for (float s = -(half - body); s <= half - body + 0.01f; s += 0.25f)
-                over = MathF.Min(over, new[] { 0f, body * 0.5f, body }.Max(o => (face + frame.Basis * (way * o + across * s)) is var p ? z.Grounds.Natural(p.X, p.Z) : 0f) - sill);
+            float Ground(float x, float y) => frame * (new Vector3(x, 0f, y) * cell) is var p ? z.Grounds.Natural(p.X, p.Z) : 0f;
+            float sill = frame.Origin.Y + up + (w.Foot - 0.5f) * cell;
+            float over = Enumerable.Range(0, w.Wide).Min(i => Ground(w.First.X + w.Across.X * i + w.Way.X * 0.5f, w.First.Z + w.Across.Z * i + w.Way.Z * 0.5f)) - sill;
             if (over < 0f) continue;
             n.Over++;
             List<float> floors = w.Floors(sill, Ground, out bool steep);
             if (steep) n.Steep++;
-            if (floors != null) over = floors[0] - sill;
-            if (over > (w.High - w.Foot + 1) * cell - Player.Survivor.Height + 0.001f) n.Crouch++;
-            if (over < -0.6f) n.Under++;
+            if (w.Crouched(sill, Ground)) n.Crouch++;
+            if (floors != null && floors[0] - sill < -0.6f) n.Under++;
         }
         return n;
     }
@@ -133,9 +126,9 @@ public partial class RoughGroundSweep
             if (p.Spots == 0) continue;
             p.Falls.Sort();
             GD.Print($"sweep | doors | {name}: {p.Spots} spots, the ground falling {p.Falls[p.Falls.Count / 2]:F2} m under it (the middle one; {p.Falls[p.Falls.Count * 9 / 10]:F2} m at nine in ten), {p.LevelSpots} of them level enough to sit on the lowest, {p.Falls.Count(f => f > 6f)} falling over 6 m, {p.Falls[^1]:F1} m the most");
-            GD.Print($"sweep | doors |   as built: {p.Built}");
+            GD.Print($"sweep | doors |   the nearest metre: {p.Built}");
             GD.Print($"sweep | doors |   the other metre: {p.Other}");
-            GD.Print($"sweep | doors |   the better of the two: {p.Better}; {p.Turned} bases moved");
+            GD.Print($"sweep | doors |   the better of the two, as built: {p.Better}; {p.Turned} bases moved");
             GD.Print($"sweep | doors |   (on the level ones: {p.Level})");
         }
     }

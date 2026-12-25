@@ -69,18 +69,44 @@ internal sealed class WayOut
     /// gets there, and only its level part is dug.
     /// </summary>
     /// <param name="sill">The height of the door's foot.</param>
-    /// <param name="ground">The height of the ground as the world made it over one of the structure's cells.</param>
-    public List<float> Floors(float sill, Func<Int3, float> ground, out bool steep)
+    /// <param name="ground">The height of the ground as the world made it, by the structure's own cells (x and z).</param>
+    public List<float> Floors(float sill, Func<float, float, float> ground, out bool steep)
     {
         steep = false;
-        if (!Enumerable.Range(1, Level).Any(k => Going.Any(c => ground(c + Way * k) > sill + HalfCell))) return null;
+        if (!Dug(sill, ground)) return null;
         var floors = Enumerable.Repeat(MathF.Floor(sill + 0.2f), Level).ToList();
-        bool Under(int k) => Going.Max(c => ground(c + Way * k)) - floors[^1] > 1f + HalfCell;
+        bool Under(int k) => Going.Max(c => ground(c.X + Way.X * k, c.Z + Way.Z * k)) - floors[^1] > 1f + HalfCell;
         int k = Level + 1;
         for (float on = 0f; k <= Most && Under(k); k++)
             floors.Add(floors[^1] + ((on = on > 0.99f ? Cell : on + Cell) > 0.99f ? 1f : 0f));
         steep = k > Most && Under(k);
         if (steep) floors.RemoveRange(Level, floors.Count - Level);
         return floors;
+    }
+
+    bool Dug(float sill, Func<float, float, float> ground) =>
+        Enumerable.Range(1, Level).Any(k => Going.Any(c => ground(c.X + Way.X * k, c.Z + Way.Z * k) > sill + HalfCell));
+
+    /// <summary>
+    /// Whether somebody has to crouch to get through the door: of the earth over its foot, half a metre can't be dug, and what stays of it in the doorway leaves less than their height under the lintel.
+    /// (The parameters are <see cref="Floors"/>' own.)
+    /// </summary>
+    public bool Crouched(float sill, Func<float, float, float> ground)
+    {
+        float head = (High - Foot + 1) * Cell - Player.Survivor.Height, body = Player.Survivor.Radius / Cell, least = float.MaxValue;
+        if (head >= HalfCell) return false;
+        bool dug = Dug(sill, ground);
+        // By the best way through it: what is left at its outer face and, sloping up to the next metre of ground, half their own width out of it.
+        for (float s = body; s <= Wide - body + 0.01f; s += 0.25f)
+        {
+            float Stays(float o)
+            {
+                float over = ground(First.X + Across.X * (s - 0.5f) + Way.X * (0.5f + o), First.Z + Across.Z * (s - 0.5f) + Way.Z * (0.5f + o)) - sill;
+                return dug && over > HalfCell ? 0f : over;
+            }
+            float at = Stays(0f);
+            least = MathF.Min(least, MathF.Max(at, at + (Stays(1f / Cell) - at) * body * Cell));
+        }
+        return least > head;
     }
 }

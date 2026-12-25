@@ -37,7 +37,7 @@ public partial class Vessel
         float cell = Structure.Grid.CellSize;
         int max = Structure.Bounds().max.Y, aside = Math.Max(1, (int)MathF.Round(Aside / cell));
         N.Vector3 Over(Int3 c) => Body.ToParent(StructureBridge.CellCenter(Structure, c));
-        float Ground(Int3 c) => Over(c) is var p ? Zone.Grounds.Natural(p.X, p.Z) : 0f;
+        float Ground(float x, float z) => Body.ToParent(new N.Vector3(x, w.Foot, z) * cell) is var p ? Zone.Grounds.Natural(p.X, p.Z) : 0f;
         float sill = Over(w.First).Y - cell * 0.5f;
         if (w.Floors(sill, Ground, out _) is not { } floors) return null;
 

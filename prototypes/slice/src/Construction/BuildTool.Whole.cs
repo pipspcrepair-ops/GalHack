@@ -146,14 +146,25 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// The height a base's foot is set down at, from the lowest and the highest ground under it (T4.5, the owner, 25 Dec): its lowest cells' middles half way between the two, to the
-    /// nearest whole metre: the ground goes by its own cells, a metre each, and what is dug before a door lies flush with its foot. Never under the lowest, where its foot is on level ground.
+    /// nearest whole metre: the ground goes by its own cells, a metre each, and what is dug before a door lies flush with its foot. Or to the whole metre on the other side of half way, where that
+    /// leaves fewer doors to crouch through. Never under the lowest, where its foot is on level ground.
     /// </summary>
-    internal static float FootOf(float low, float top, float cell)
+    /// <param name="crouched">How many of its doors somebody has to crouch through with its foot at a height.</param>
+    internal static float FootOf(float low, float top, float cell, Func<float, int> crouched = null)
     {
         float half = (low + top - cell) * 0.5f;
         if (half <= low) return low;
-        float whole = MathF.Round(half);
-        return whole < low ? whole + 1f : whole;
+        float near = MathF.Round(half), other = near > half ? near - 1f : near + 1f;
+        if (near < low) return other;
+        return crouched != null && other >= low && crouched(other) < crouched(near) ? other : near;
+    }
+
+    /// <summary>The height a base's foot is set down at with its origin over a point, from the lowest and the highest ground under it there and what lies before its doors.</summary>
+    internal float FootAt(Structure plan, List<WayOut> ways, Basis basis, Vector3 origin, float low, float top)
+    {
+        float cell = plan.Grid.CellSize, bottom = plan.Bounds().min.Y;
+        float Ground(float x, float z) => origin + basis * (new Vector3(x, 0f, z) * cell) is var p ? Zone.Grounds.Natural(p.X, p.Z) : 0f;
+        return FootOf(low, top, cell, foot => ways.Count(w => w.Crouched(foot + (w.Foot - bottom) * cell, Ground)));
     }
 
     /// <summary>Tests' own height for a base's foot, in place of <see cref="FootOf"/>.</summary>
@@ -218,6 +229,7 @@ public sealed partial class BuildTool
         bool isBase = plan.Mode == CoreMode.Base;
         float feet = Feet(plan);
         Standing stands = isBase ? null : StandingOf(plan);
+        List<WayOut> ways = isBase ? WayOut.Of(plan).ToList() : null;
 
         float look = _survivor.Yaw + YawOfFrame();
         float quarter = Mathf.Pi * 0.5f;
@@ -288,7 +300,7 @@ public sealed partial class BuildTool
                     }
                     off = MathF.Max(0f, top - low - uneven);
                     if (off >= least) continue;
-                    origin.Y = (BaseFoot?.Invoke(low, top) ?? FootOf(low, top, cell)) + feet;
+                    origin.Y = (BaseFoot?.Invoke(low, top) ?? FootAt(plan, ways, basis, origin, low, top)) + feet;
                 }
                 else if (stands.On(ground, basis, origin.X, origin.Z, under: under ? null : least) is var (y, gap)) (origin.Y, off) = (y, gap);
                 else continue;
