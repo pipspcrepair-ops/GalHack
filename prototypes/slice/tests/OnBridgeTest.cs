@@ -389,6 +389,8 @@ public partial class OnBridgeTest : FocusScene
                 foreach (int x in Play.Drive.Wait(30)) yield return x;
                 Vessel v;
                 string why;
+                float shown = float.NaN;
+                void Begun(Vessel made) => shown = made.Body.Position.Y;
                 if (projector)
                 {
                     Vector3 foot = Mine() with { Y = Zone.Grounds.Natural(spot.At.X, spot.At.Z) };
@@ -397,7 +399,9 @@ public partial class OnBridgeTest : FocusScene
                     foreach (int x in Play.Drive.LookAt(foot, 6)) yield return x;
                     if (!_game.Builder.PlanShown) Fail($"SET-UP MISS: the projector's ghost never showed on the ground under {name} ({_game.Builder.Verdict})");
                     why = _game.Builder.Verdict;
+                    _game.Builder.Started += Begun;
                     foreach (int x in Play.Drive.Click()) yield return x;
+                    _game.Builder.Started -= Begun;
                     v = _game.Builder.Underway;
                     if (v != null) foreach (int x in Built(v)) yield return x;
                 }
@@ -417,9 +421,9 @@ public partial class OnBridgeTest : FocusScene
                     var at = new Transform3D(v.Body.Rotation.ToBasis(), v.Body.Position.ToGodot());
                     LandingGround land = Zone.Traffic.GroundRound(v.Body.Position, reach + 10f, v);
                     int within = InDeck(v.Structure, at, land);
-                    string line = $"{how} under {name}: set down {(v.Body.Position.ToGodot() - Mine()).Length():F0} m from the spot under it, {within} blocks in the deck";
+                    string line = $"{how} under {name}: set down {(v.Body.Position.ToGodot() - Mine()).Length():F0} m from the spot under it, {within} blocks in the deck{(projector ? $", {v.Body.Position.Y - shown:F1} m over where it was shown" : "")}";
                     said.Add(line);
-                    if (within > 0) through.Add(line);
+                    if (within > 0 || projector && MathF.Abs(v.Body.Position.Y - shown) > 1.5f) through.Add(line); // (shown under the deck and ended up on it)
                 }
                 Vector3 along = new Basis(Vector3.Up, spot.Look) * Vector3.Right;
                 foreach (int x in Snap($"{(tooLow ? "low" : "high")}-under-{(projector ? "projector" : "place")}", Mine(), along, reach, new(new(spot.At.ToNumerics(), 0f, Deck: spot.At.Y + 3f), along.ToNumerics(), 0f, default))) yield return x;
@@ -428,7 +432,7 @@ public partial class OnBridgeTest : FocusScene
             }
         }
         GD.Print($"  ({string.Join("; ", said)})");
-        Check(low.Count > 0 && through.Count == 0, $"no craft is set down under a bridge with a block of it in the deck: {string.Join("; ", said)}");
+        Check(low.Count > 0 && through.Count == 0, $"no craft is set down under a bridge with a block of it in the deck, or shown under one and set down on it: {string.Join("; ", said)}");
     }
 
     IEnumerable<int> Away(Vessel v)
