@@ -274,7 +274,7 @@ public partial class BaseRoomsTest : FocusScene
             points++;
             if (within) over++;
             float off = now.At(p.X, p.Z) is { Count: > 0 } after ? MathF.Abs(after[^1] - before[^1]) : 99f;
-            if (off <= 0.02f || BeforeADoor(v, new Vector3(p.X, before[^1], p.Z), 1f)) continue;
+            if (off <= 0.02f || BeforeADoor(v, new Vector3(p.X, before[^1], p.Z), 1.5f)) continue; // (a ground cell's half past what is dug, and as far again as its slope reaches)
             // The earth's edge at an opening slopes into it a little, half a metre out from the wall at most and beside it.
             float u = i * 0.5f + 0.25f, w = j * 0.5f + 0.25f;
             bool brink = off < 0.25f && mouths.Any(m => MathF.Abs(u - m.X) < 3f && MathF.Abs(w - m.Z) < 3f) && columns.Any(c => MathF.Abs(u - c.X) < 1f && MathF.Abs(w - c.Z) < 1f);
@@ -298,11 +298,7 @@ public partial class BaseRoomsTest : FocusScene
             }
         if (apart > 0)
         {
-            GD.Print($"  (off at, by its own cells: {string.Join(" ", spots.Take(60))})");
-            var dug = new List<string>();
-            for (int x = Mathf.FloorToInt(lo.X); x <= hi.X; x++) for (int y = Mathf.FloorToInt(lo.Y); y <= hi.Y; y++) for (int z = Mathf.FloorToInt(lo.Z); z <= hi.Z; z++)
-                if (Zone.Planet.Terrain.Canonical(new(x, y, z)) is var cell && undug.IsSolid(cell) && Zone.Planet.Terrain.Store.IsRemoved(cell) && Natural(new(x + 0.5f, 0f, z + 0.5f)) < y + 2f) dug.Add($"{v.Body.ToLocal(new N.Vector3(x + 0.5f, y + 0.5f, z + 0.5f)):F1}");
-            GD.Print($"  (dug within two cells of the surface: {string.Join(" ", dug.Take(120))})");
+            GD.Print($"  (off at, by its own cells: {string.Join(" ", spots.Take(24))})");
         }
         if (apart > 0) round.Add($"{c.Name}: the ground's top not as it was at {apart} of {points} points, {most:F2} m the most, at {worst}");
         GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.Position.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");

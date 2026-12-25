@@ -176,10 +176,15 @@ public partial class BaseRoomsTest
     IEnumerable<int> OnSlope(Structure plan, float most, Action<Case> made)
     {
         bool steepest = most > 3f;
-        if ((steepest ? Deep(plan, 2f, 3.5f, most) : Deep(plan, 0.9f, 2f, most)) is not { } steep) { Fail("SET-UP MISS: no slope near the start for the box with doors"); yield break; }
-        foreach (int x in Stood(steep.At, steep.Yaw)) yield return x;
-        WholePlacement job = _game.Builder.PlaceWhole(plan);
-        for (int t = 0; t < 1800 && !job.Done; t++) yield return 0;
+        // (On the steepest they can slide from where it was looked at, to where none of it is level enough: another then.)
+        WholePlacement job = null;
+        for (int tries = 0; tries < 5 && job?.Vessel == null; tries++)
+        {
+            if ((steepest ? Deep(plan, 2f, 3.5f, most) : Deep(plan, 0.9f, 2f, most)) is not { } steep) { Fail("SET-UP MISS: no slope near the start for the box with doors"); yield break; }
+            foreach (int x in Stood(steep.At, steep.Yaw)) yield return x;
+            job = _game.Builder.PlaceWhole(plan);
+            for (int t = 0; t < 1800 && !job.Done; t++) yield return 0;
+        }
         if (job.Vessel is not { } v) { Fail($"SET-UP MISS: the box with doors wasn't set down: {job.Why}"); yield break; }
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
         foreach (int x in _drive.Wait(5)) yield return x;
