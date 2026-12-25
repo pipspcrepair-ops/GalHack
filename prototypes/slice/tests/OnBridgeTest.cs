@@ -75,7 +75,7 @@ public partial class OnBridgeTest : FocusScene
                 Structure skiff = _game.StarterPlan;
                 // (Clear of the world's own ship, which may still stand on one of them.)
                 bool Free(OnDeck d) => Zone.Traffic.Ship?.Vessel is not { } own || Zone.Planet.NearestCopy(d.Spot.At.ToGodot(), own.Body.Position.ToGodot()).DistanceTo(own.Body.Position.ToGodot()) > 100f;
-                var decks = DeckSpots(Zone, skiff).Where(d => d.Over > Deep && Free(d)).ToList();
+                var decks = DeckSpots(Zone, skiff).Where(d => d.Over > Deep && Free(d) && Beside(d, RoughGroundSweep.Reach(skiff))).ToList();
                 if (decks.Count > 0)
                 {
                     parked.Have();
@@ -103,6 +103,14 @@ public partial class OnBridgeTest : FocusScene
             yield return 0;
             yield return 0;
         }
+    }
+
+    /// <summary>Whether the deck goes on far enough past a craft on it for somebody to stand there and build: the piece left of a broken bridge may end right by it.</summary>
+    bool Beside(OnDeck at, float reach)
+    {
+        var land = new LandingGround(Zone.Planet, Zone.Infra, new(), at.Spot.At, reach + 20f, 0f);
+        bool On(float off) => land.DeckAt(at.Spot.At + at.Along * off) != null;
+        return On(7f) && On(reach + 1.5f) && (On(reach + 3f) || On(-reach - 3f));
     }
 
     /// <summary>One spot on the world's highest bridges and one on its lowest, or one alone where they are much of a height.</summary>
