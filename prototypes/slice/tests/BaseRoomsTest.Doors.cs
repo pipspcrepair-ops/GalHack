@@ -5,6 +5,7 @@ using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Terrain;
 using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
@@ -390,13 +391,13 @@ public partial class BaseRoomsTest
     {
         var source = Zone.Planet.Source;
         // Every road of the world and every place, not only those by the start: some have none near it.
-        var roads = Zone.Planet.Infra.Routes.Where(q => q.Kind is RouteKind.Highway or RouteKind.Road && !q.Maglev && q.Count > 20).ToList();
+        var roads = Zone.Planet.Infra.Routes.Where(q => q.Kind != RouteKind.Rail && !q.Maglev && q.Count > 20).ToList(); // (tracks too: some have nothing wider)
         var places = Zone.Planet.Pois.Where(q => q.Stamp != null).ToList();
         Vector3 Some(bool road)
         {
             if (!road) return places[Rolled.Next(places.Count)].Center is var c ? new Vector3((float)c.X + Rolled.Next(-40, 41), 0f, (float)c.Z + Rolled.Next(-40, 41)) : default;
             var route = roads[Rolled.Next(roads.Count)];
-            int k = Rolled.Next(10, route.Count - 10);
+            int k = Enumerable.Range(0, 10).Select(_ => Rolled.Next(10, route.Count - 10)).FirstOrDefault(i => route.Span[i] == RoadSpan.Ground, 10);
             return new((float)route.X[k], 0f, (float)route.Z[k]);
         }
         foreach (bool road in new[] { true, false })
@@ -422,7 +423,7 @@ public partial class BaseRoomsTest
                 origin.Y = Natural(front) - 2.5f;
                 v = Vessel.SpawnBase(Zone, Blueprint.Load(Blueprint.Save(plan), plan.Catalogue, out _), origin.ToNumerics(), turn);
             }
-            if (v == null) { Fail($"SET-UP MISS: no spot by {what} anywhere for the box with doors"); continue; }
+            if (v == null) { Fail($"SET-UP MISS: no spot by {what} anywhere for the box with doors ({roads.Count} roads and tracks, {places.Count} places)"); continue; }
             v.ClearGround(rooms: true);
             foreach (int x in _drive.Wait(2)) yield return x;
             Way w = Ways(v).First(q => q.Name == "front");
