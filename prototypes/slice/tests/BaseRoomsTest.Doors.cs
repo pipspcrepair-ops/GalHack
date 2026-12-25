@@ -8,6 +8,7 @@ using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
+using PlanetSurface.Infra;
 using Slice.Construction;
 using Slice.Places;
 using Slice.Surface;
@@ -164,7 +165,7 @@ public partial class BaseRoomsTest
         Structure plan = Doored();
         foreach (int x in OnSlope(plan, 2.6f, made)) yield return x;
         foreach (int x in OnSlope(plan, 6f, made)) yield return x;
-        Check(_walked > 0, $"not every door the hill stands over is left out of the walk ({_walked} walked out of; {_leftOut} left out, against a hill that rises as steeply as a way out can)");
+        if (_walked == 0) Fail($"SET-UP MISS: every door the hill stands over is left out of the walk ({_walked} walked out of; {_leftOut} left out, against a hill that rises as steeply as a way out can)");
         if (Arg("only") == "slope") yield break;
         foreach (int x in Upright(plan)) yield return x;
         foreach (int x in Before(plan)) yield return x;
@@ -388,16 +389,27 @@ public partial class BaseRoomsTest
     IEnumerable<int> ByRoad(Structure plan)
     {
         var source = Zone.Planet.Source;
+        // Every road of the world and every place, not only those by the start: some have none near it.
+        var roads = Zone.Planet.Infra.Routes.Where(q => q.Kind is RouteKind.Highway or RouteKind.Road && !q.Maglev && q.Count > 20).ToList();
+        var places = Zone.Planet.Pois.Where(q => q.Stamp != null).ToList();
+        Vector3 Some(bool road)
+        {
+            if (!road) return places[Rolled.Next(places.Count)].Center is var c ? new Vector3((float)c.X + Rolled.Next(-40, 41), 0f, (float)c.Z + Rolled.Next(-40, 41)) : default;
+            var route = roads[Rolled.Next(roads.Count)];
+            int k = Rolled.Next(10, route.Count - 10);
+            return new((float)route.X[k], 0f, (float)route.Z[k]);
+        }
         foreach (bool road in new[] { true, false })
         {
             bool On(Vector3 p) => source.Built(Planets.Gen.Mathx.WrapX(p.X, Zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, Zone.Planet.Height), out bool deck) is var built && (road ? deck : built >= 1f);
             bool Any(Vector3 p) => source.Built(Planets.Gen.Mathx.WrapX(p.X, Zone.Planet.Width), Planets.Gen.Mathx.Wrap(p.Z, Zone.Planet.Height), out bool deck) > 0f || deck;
             string what = road ? "a road" : "a place";
             Vessel v = null;
-            for (int i = 0; i < 40000 && v == null; i++)
+            for (int i = 0; i < 6000 && v == null && (road ? roads.Count : places.Count) > 0; i++)
             {
-                float a = Rolled.NextSingle() * MathF.Tau, d = Rolled.NextSingle() * 3000f, turn = Rolled.Next(4) * MathF.PI * 0.5f;
-                Vector3 p = new(MathF.Round(Zone.Start.X + MathF.Cos(a) * d), 0f, MathF.Round(Zone.Start.Z + MathF.Sin(a) * d));
+                float turn = Rolled.Next(4) * MathF.PI * 0.5f;
+                Vector3 p = Zone.Planet.NearestCopy(Some(road), Zone.Start);
+                p = new(MathF.Round(p.X), 0f, MathF.Round(p.Z));
                 if (!On(p)) continue;
                 // Out from it the way a front door faces back, to its edge: the box's front wall two metres and a half past that, clear of it all.
                 Vector3 back = new Basis(Vector3.Up, turn) * Vector3.Back;
@@ -410,7 +422,7 @@ public partial class BaseRoomsTest
                 origin.Y = Natural(front) - 2.5f;
                 v = Vessel.SpawnBase(Zone, Blueprint.Load(Blueprint.Save(plan), plan.Catalogue, out _), origin.ToNumerics(), turn);
             }
-            if (v == null) { GD.Print($"  (no spot by {what} within 3 km for the box with doors: not checked here)"); continue; }
+            if (v == null) { Fail($"SET-UP MISS: no spot by {what} anywhere for the box with doors"); continue; }
             v.ClearGround(rooms: true);
             foreach (int x in _drive.Wait(2)) yield return x;
             Way w = Ways(v).First(q => q.Name == "front");

@@ -98,7 +98,8 @@ public partial class BaseRoomsTest : FocusScene
         Check(earth.Count == 0, $"a base set down by PLACE on a slope has no earth in its rooms ({cases.Count} bases, {emptied} cells of their rooms in the ground before{All(earth)})");
         Check(past.Count == 0, $"no ground is gone but what a base's blocks and rooms stand in, whatever is open or unbuilt in its walls ({cases.Count} bases{All(past)})");
         Check(round.Count == 0, $"the ground outside its walls and over a buried roof lies as it did, but for its edge at an opening ({cases.Count} bases{All(round)})");
-        if (_against > 0) Check(_sheer.Count == 0, $"earth against an opening in a room has its face there: nobody sees or walks in under the ground ({_against} open cells with earth before them{All(_sheer)})");
+        if (_against == 0) Fail("SET-UP MISS: no earth stood against an opening in a room");
+        else Check(_sheer.Count == 0, $"earth against an opening in a room has its face there: nobody sees or walks in under the ground ({_against} open cells with earth before them{All(_sheer)})");
         if (cases.FirstOrDefault(c => c.Name == "shut") is { } shut) foreach (int x in Inside(shut)) yield return x;
         if (!trip) yield break;
         foreach (int x in Doors(cases.Add)) yield return x;
@@ -146,7 +147,7 @@ public partial class BaseRoomsTest : FocusScene
         var whole = cases.Where(c => c.Name is not "shot" and not "wall gone" && c != cellar).ToList();
         List<string> wrong = Not(whole), shot = Not(cases.Where(c => c.Name == "shot"));
         Check(wrong.Count == 0, $"back from another star, on the first tick the world is theirs, the ground in and round every room of a base is as it was left ({whole.Count} bases{All(wrong)})");
-        if (cases.Any(c => c.Name == "shot")) Check(shot.Count == 0, $"and so it is with a wall block shot out of one ({All(shot).TrimStart(':', ' ')})");
+        Check(shot.Count == 0, $"and so it is with a wall block shot out of one ({All(shot).TrimStart(':', ' ')})");
         Check(back.TryGetValue(cellar, out var dug) && Earth(cellar, Of(cellar, Zone)).Count == 0, $"a cellar dug by hand under a base comes back dug ({(back.ContainsKey(cellar) ? dug.Said : "it isn't there")})");
         foreach (int x in Shots(cellar, "after")) yield return x;
         if (cases.FirstOrDefault(c => c.Name == "shot") is { } holed) foreach (int x in Shots(holed, "after")) yield return x;
@@ -458,7 +459,6 @@ public partial class BaseRoomsTest : FocusScene
             Zone.Remove(v);
             foreach (int x in _drive.Wait(60)) yield return x;
         }
-        Check(true, "the cost of a base's ground was measured");
     }
 
     // ---- Pictures ---------------------------------------------------------------------------------------
