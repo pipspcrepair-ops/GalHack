@@ -357,7 +357,7 @@ public partial class SkyshipTest : Node
             shifts = _game.Zone.Wraps;
             last = v.Body.Position;
             if (v.AboveGround < -1f) under++;
-            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.Velocity).Length():F0} m/s; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
+            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.Velocity).Length():F0} m/s; {v.Power.ChargeMJ:F0} of {v.Power.CapacityMJ:F0} MJ (the least yet {leastCharge:F0}), {v.Power.FuelUnits:F0} fuel, waited {ship.Waited} ticks; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
         }
         Check(Done(), $"it flew between {places.Count} places ({string.Join(", ", places.Select(p => p.Family.Name))}): {ship.Departures} departures, {ship.Landings} landings at {string.Join(", ", ship.Visited.Select(p => p.Family.Name))}");
         Check(flying > 0 && thrusting > flying * 0.95f, $"under its own thrust: thrusters working {thrusting} of {flying} ticks aloft");
@@ -486,6 +486,12 @@ public partial class SkyshipTest : Node
         float Off(N.Vector3 at) => MathX.Flat(_game.Zone.Planet.NearestCopy(at.ToGodot(), v.Body.Position.ToGodot()).ToNumerics() - v.Body.Position).Length();
         float Belly() => v.Body.Position.Y + (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
 
+        // STAGING: fuel for as long again (it takes none on anywhere, and what it came with lasts it several minutes).
+        double had = v.Power.FuelUnits;
+        var fuel = new GalHack.Items.Bill();
+        fuel.Add("fuel-pack", (int)Math.Ceiling(400.0 / (_game.Zone.Data.Items.TryGet("fuel-pack", out var pack) ? pack.FuelUnits : 1)));
+        v.Storage.AddAll(fuel);
+        GD.Print($"  (fuelled for more flying: {had:F0} units left, now {v.Power.FuelUnits:F0})");
         for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Approaching && Off(ship.Spot) < 60f); t++) yield return 0;
         if (ship.Phase != SkyPhase.Approaching) { Fail($"SET-UP MISS: it never came to a landing in 8 minutes ({ship.Phase})"); yield break; }
         for (int i = 0; i < 2; i++) { _game.Survivor.PlaceOutside(Under() + N.Vector3.UnitY * 0.05f); yield return 0; }
