@@ -197,12 +197,12 @@ public partial class BoardingTest : FocusScene
         for (int t = 0; t < ticks; t++)
         {
             Vector3 feet = _a.Body.WorldFeet;
-            if (done?.Invoke() ?? new Vector2(to.X - feet.X, to.Z - feet.Z).Length() < within) break;
+            if (done?.Invoke() ?? new Vector2(to.X - feet.X, to.Z - feet.Z).Length() < within && _a.Body.Body.OnFloor) break;
             still = feet.DistanceTo(was) < 0.01f ? still + 1 : 0;
             was = feet;
             if (done == null) Play.Drive.Face(new Vector3(to.X, _a.Body.WorldEye().Y, to.Z));
             c.Hold(Key.W);
-            if (over && still > 15) up = 45;
+            if (over && still > 15) up = 20;
             c.Hold(Key.Space, up-- > 0);
             yield return 0;
             each();
