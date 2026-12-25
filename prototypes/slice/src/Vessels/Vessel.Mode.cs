@@ -360,7 +360,12 @@ public sealed partial class Vessel
             if (inRoom && _emptied.Add(p) && Structure.Has(p)) continue; // (a machine or a ladder in a room clears its own)
             var key = ((int)MathF.Floor(at.X / 16f), (int)MathF.Floor(at.Z / 16f));
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
-            // No further out than its walls: a ground cell with its middle on their outer face stays (a hair inside, as whose it is goes by the way the base is turned).
+            if (rooms == null)
+            {
+                list.Add((GroundKey(p), VolumeOf(p)));
+                continue;
+            }
+            // Set down whole, no further out than its walls: a ground cell with its middle on their outer face stays (a hair inside, as whose it is goes by the way the base is turned).
             N.Vector3 lo = new(Structure.Grid.CellSize * -0.5f), hi = -lo;
             bool open = false;
             foreach (Dir d in Dirs.All)

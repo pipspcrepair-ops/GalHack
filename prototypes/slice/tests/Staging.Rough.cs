@@ -56,7 +56,7 @@ public sealed partial class Staging
         ship.Stay(3600f);
         if (_args.GetValueOrDefault("home", "1") == "1") foreach (int x in RoughLook(v, $"{dir}/ship-0-home", $"flown down by {ship.At?.Family.Name}, its search's gap {ship.Down.Gap:F2}{(ship.Down.Wooded ? $", trees round it, {ship.Felled} felled" : "")}", among: ship.Down.Wooded)) yield return x;
         int stops = (int)Num("stops", 2);
-        string only = _args.GetValueOrDefault("on", ""), kind = _args.GetValueOrDefault("by", ""); // --on=road, --on=place: only the spots found on one, in one; --by=airfield: only by places so named
+        string only = _args.GetValueOrDefault("on", ""), kind = _args.GetValueOrDefault("by", ""); // --on=road, --on=place, --on=wooded: only the spots found on one, in one, among trees; --by=airfield: only by places so named
         var planet = _game.Zone.Planet;
         bool OnRoad(N.Vector3 p)
         {
@@ -70,7 +70,7 @@ public sealed partial class Staging
             var q = sky.FindSpot(site, v);
             while (!sky.Advance(q)) yield return 0;
             GD.Print($"rough: {site.Family.Name}: {(q.Spot is { } s ? $"gap {s.Gap:F2}{(s.Wooded ? ", with trees" : "")}" : "no spot")}");
-            if (q.Spot is { } spot && (only != "road" || spot.Deck == null && !spot.InPlace && OnRoad(spot.At)) && (only != "place" || spot.InPlace)) spots.Add((site.Family.Name, spot));
+            if (q.Spot is { } spot && (only != "road" || spot.Deck == null && !spot.InPlace && OnRoad(spot.At)) && (only != "place" || spot.InPlace) && (only != "wooded" || spot.Wooded)) spots.Add((site.Family.Name, spot));
             if (only != "" && spots.Count >= stops) break;
         }
         int n = 0;
