@@ -57,6 +57,7 @@ public partial class SkyshipTest : Node
     public override void _PhysicsProcess(double delta)
     {
         bool more;
+        LowerLand();
         try { more = _run.MoveNext(); }
         catch (Exception e)
         {
@@ -69,6 +70,22 @@ public partial class SkyshipTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
+    float _left = float.NegativeInfinity;
+    bool _clearOf, _landed;
+    int _lower;
+
+    /// <summary>Whether this world has its ship leave a place it stood in for land so low that it cruises under that place's height (once such a ship hung there): printed once.</summary>
+    void LowerLand()
+    {
+        if (_lower > 0 || _game?.Zone?.Traffic is not { Ship: { } ship } sky || ship.Phase == SkyPhase.Wrecked) return;
+        bool landed = ship.Phase == SkyPhase.Landed;
+        float y = ship.Vessel.Body.Position.Y;
+        if (landed && !_landed) (_left, _clearOf) = (ship.Down.InPlace ? sky.HighestAhead(ship.Spot, N.Vector3.UnitX, 0f) : float.NegativeInfinity, false);
+        else if (y >= _left) _clearOf = true;
+        else if (_clearOf && ship.Phase == SkyPhase.Cruising && ++_lower > 0)
+            GD.Print($"  (it left {ship.At?.Family.Name}, where it stood, for lower land: it cruises {_left - y:F1} m under that place's height)");
+        _landed = landed;
+    }
 
     IEnumerable<int> Scenario()
     {
