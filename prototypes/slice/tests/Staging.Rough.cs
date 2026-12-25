@@ -208,6 +208,7 @@ public sealed partial class Staging
         bool By(PoiSite p) => p.Generated && p.Laid && zone.Planet.NearestCopy(new Vector3((float)p.Center.X, at.Y, (float)p.Center.Z), at) is var c && new Vector2(c.X - at.X, c.Z - at.Z).Length() < Math.Max(p.Stamp.MaxX - p.Stamp.MinX, p.Stamp.MaxZ - p.Stamp.MinZ) * 0.5 + size;
         var by = zone.Planet.Pois.Where(By).ToList();
         for (int t = 0; t < 3600 && by.Any(p => zone.Places.PlaceOf(p) is not { Ready: true }); t++) yield return 0;
+        foreach (int x in Harness.Noon(zone, at)) yield return x; // (a flight takes minutes: its landing would be in the dark)
         live?.Invoke();
         foreach (int x in _drive.Wait(60)) yield return x;
         // What of them is in its own cells, or under its legs.
