@@ -36,7 +36,7 @@ public partial class PlaceOnLegsTest
                 float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * 1500f, yaw = random.NextSingle() * MathF.Tau;
                 Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
                 if (i % 40 == 0) yield return 0;
-                if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
+                if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
             }
             if (from is not { } press) { GD.Print($"  ({plan.Name}: level ground lies ahead of every stand looked at)"); continue; }
             _game.Survivor.PlaceOutside((press.At + Vector3.Up * 0.2f).ToNumerics());
@@ -86,6 +86,53 @@ public partial class PlaceOnLegsTest
         Check(turned.Count == 0, $"PLACE turns what it sets down to the quarter turn nearest the way they face ({craft + bases - refused.Count} set down{All(turned)})");
         Check(stands.Count == 0, $"a craft stands there on what legs reach, its hull out of the ground, and stays put once woken ({craft} set down{All(stands)})");
         Check(added.Count == 0, $"a base goes down there as it is, nothing added under it ({bases} set down{All(added)})");
+        foreach (int x in TooSteep()) yield return x;
+    }
+
+    float BaseFall => Zone.Data.Rules.Build.BaseFall;
+
+    /// <summary>
+    /// The most the ground may fall under a base (data/slice.json build.baseFall): from a stand where it falls more on every spot PLACE looks at, it refuses and says so; from one where the best falls just
+    /// within that, it sets it down there; and from one where the nearest dry spot falls more, it goes on to one that doesn't. A floor of so many blocks each way, wide enough for this world's hills.
+    /// </summary>
+    IEnumerable<int> TooSteep()
+    {
+        var random = GalHack.Testing.Rolls.Of(nameof(TooSteep));
+        var (refused, just, past) = (new List<string>(), new List<string>(), new List<string>());
+        var (wrong, over) = (new List<string>(), new List<string>());
+        foreach (int side in new[] { 9, 17, 25, 41 })
+        {
+            Structure floor = Blueprint.Load($"schema galhack.blueprint\nversion 1\nname \"Floor {side}\"\ngrid 1m\nmode base\nblock 0 0 0 core\nblock 1..{side - 1} 0 0 base-block\nblock 0..{side - 1} 0 1..{side - 1} base-block\n", Zone.Data.Catalogue, out var errors);
+            if (floor == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: the floor doesn't load: {string.Join("; ", errors)}");
+            floor = TestRows.Ours(floor);
+            for (int i = 0; i < 1500 && (refused.Count == 0 || just.Count == 0 || past.Count == 0); i++)
+            {
+                if (i % 20 == 0) yield return 0;
+                float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * 2500f, yaw = random.NextSingle() * MathF.Tau;
+                Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+                if (Zone.Water != null && Zone.Water.LiquidAt(stand.X, stand.Z, out _)) continue;
+                var ahead = Ahead(Zone, floor, stand, yaw).ToList();
+                float least = ahead.Select(s => s.Rise).DefaultIfEmpty().Min();
+                if (ahead.Count < 140) continue; // (some of it is under water: 145 it looks at)
+                List<string> kind = least > BaseFall + 0.1f ? refused : least > BaseFall - 1.5f && least < BaseFall - 0.1f ? just : ahead[0].Rise > BaseFall + 0.1f && least < BaseFall - 0.1f ? past : null;
+                if (kind == null || kind.Count > 0) continue;
+                _game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
+                _game.Survivor.Yaw = yaw;
+                yield return 0;
+                if ((_game.Survivor.WorldFeet - stand).Length() > 1f) continue;
+                least = Ahead(Zone, floor, _game.Survivor.WorldFeet, yaw).Min(s => s.Rise);
+                bool found = _game.Builder.FindSite(floor, out Transform3D frame, out string why);
+                float fall = found ? Ahead(Zone, floor, _game.Survivor.WorldFeet, yaw).Where(s => new Vector2(s.Origin.X - frame.Origin.X, s.Origin.Z - frame.Origin.Z).Length() < 0.1f).Select(s => s.Rise).DefaultIfEmpty(99f).Min() : 0f;
+                string said = $"{floor.Name} from {stand:F0} facing {yaw:F2}, where the ground falls {least:F1} m at the least and {ahead[0].Rise:F1} m on the nearest spot: {(found ? $"set down on {fall:F1} m of fall" : why)}";
+                kind.Add(said);
+                if (kind == refused ? found || why != "NO LEVEL GROUND AHEAD" : !found) wrong.Add(said);
+                if (found && fall > BaseFall) over.Add(said);
+            }
+        }
+        foreach (string s in refused.Concat(just).Concat(past)) GD.Print($"  ({s})");
+        if (refused.Count == 0 || just.Count == 0 || past.Count == 0) { GD.Print($"  (no hill near the start for {(refused.Count == 0 ? "a refusal" : just.Count == 0 ? "a spot just within it" : "a nearest spot past it")}: the limit isn't checked whole here)"); if (refused.Count + just.Count + past.Count == 0) yield break; }
+        Check(wrong.Count == 0, $"PLACE refuses a base where every spot in reach falls over {BaseFall:F0} m, NO LEVEL GROUND AHEAD, and takes one just within that ({refused.Count} refused, {just.Count} just within it, {past.Count} past a nearer one{All(wrong)})");
+        Check(over.Count == 0, $"no base is set down where the ground falls more under it than the rule allows ({just.Count + past.Count} set down{All(over)})");
     }
 
     /// <summary>

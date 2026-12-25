@@ -163,6 +163,9 @@
     "reach": 9,
     // Holding the button on a blueprint places its blocks one at a time, in order, at this rate.
     "blueprintPlacesPerSecond": 8,
+    // The most the ground may fall under a base's footprint for PLACE to set its blueprint down there, m,
+    // whatever its size: it sits half way, so a door on the uphill side can end up half of this deep.
+    "baseFall": 6,
     "starterBlueprint": "starter.gbp",
     // The BLUEPRINTS tab's starter set, in data/blueprints.
     "library": ["starter.gbp", "rover.gbp", "dart.gbp", "shuttle.gbp", "outpost.gbp", "tank.gbp", "hauler.gbp", "frigate.gbp"],

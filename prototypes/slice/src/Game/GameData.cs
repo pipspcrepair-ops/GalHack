@@ -386,6 +386,8 @@ public sealed class SliceRules
     {
         public float Reach { get; set; } = 9f;
         public float BlueprintPlacesPerSecond { get; set; } = 8f;
+        /// <summary>The most the ground may fall under a base's footprint where PLACE sets one down, m.</summary>
+        public float BaseFall { get; set; } = 6f;
         public string StarterBlueprint { get; set; } = "starter.gbp";
         /// <summary>The BLUEPRINTS tab's starter set (data/blueprints), Large and Small together.</summary>
         public List<string> Library { get; set; } = new() { "starter.gbp" };

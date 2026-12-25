@@ -44,7 +44,8 @@ public sealed class WholePlacement
 /// ground. Its heading snaps to the quarter turn nearest the way you face and its spot to its own
 /// grid; the spot is the nearest ahead that is dry, clear of places and other structures, and whose ground it can stand on: a craft on
 /// its legs, every foot on its own ground and its hull clear of it (<see cref="Standing"/>), a base where it is level enough. With no such
-/// ground ahead, the best of the rest: where the least is left under a foot, or the ground falls the least under a base. Pressed on a bridge, a craft
+/// ground ahead, the best of the rest: where the least is left under a foot, or the ground falls the least under a base, and no more than
+/// <see cref="SliceRules.BuildRules.BaseFall"/>. Pressed on a bridge, a craft
 /// goes on its deck where it fits there. The plants it stands on are felled. A base meets the ground: its blocks clear what they overlap, as a base's always do, and nothing is added under it.
 ///
 /// It keeps to the frame's budget: the search runs a few milliseconds a tick, the plants are felled in
@@ -189,7 +190,7 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// The nearest spot ahead where a whole blueprint can stand, with none the best of the others, or false and why there is none at all ("WATER
-    /// AHEAD", "SOMETHING IN THE WAY", "NO GROUND AHEAD"). All at once: the tab's PLACE spreads it over ticks.
+    /// AHEAD", "SOMETHING IN THE WAY", for a base "NO LEVEL GROUND AHEAD", "NO GROUND AHEAD"). All at once: the tab's PLACE spreads it over ticks.
     /// </summary>
     public bool FindSite(Structure plan, out Transform3D frame, out string why)
     {
@@ -230,7 +231,7 @@ public sealed partial class BuildTool
         float uneven = isBase ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : Math.Clamp(0.2f * radius, 0.75f, 6f);
         float step = MathF.Max(cell, MathF.Max(sx, sz) / 8f);
         Vector3 from = _survivor.WorldFeet;
-        int water = 0, blocked = 0;
+        int water = 0, blocked = 0, steep = 0;
         // On a bridge, its deck is the ground ahead for a craft (a base clears the ground it stands on, and a deck is not ground), down its middle, as it is
         // seldom much wider than a craft: by a quarter turn, or where none of those stands there, turned the way the bridge runs. What lies under the bridge comes last.
         bool onBridge = !isBase && Underfoot.OnBridge(Zone, from);
@@ -280,6 +281,11 @@ public sealed partial class BuildTool
                 float off;
                 if (isBase)
                 {
+                    if (top - low > _rules.BaseFall)
+                    {
+                        steep++;
+                        continue;
+                    }
                     off = MathF.Max(0f, top - low - uneven);
                     if (off >= least) continue;
                     origin.Y = (BaseFoot?.Invoke(low, top) ?? FootOf(low, top, cell)) + feet;
@@ -304,7 +310,7 @@ public sealed partial class BuildTool
                 yield break;
             }
         best ??= beneath;
-        result(best, best != null ? null : blocked + water == 0 ? "NO GROUND AHEAD" : blocked >= water ? "SOMETHING IN THE WAY" : "WATER AHEAD");
+        result(best, best != null ? null : blocked + water + steep == 0 ? "NO GROUND AHEAD" : blocked >= Math.Max(water, steep) ? "SOMETHING IN THE WAY" : water > steep ? "WATER AHEAD" : "NO LEVEL GROUND AHEAD");
     }
 
     /// <summary>The ground as it is, whatever crosses over it.</summary>

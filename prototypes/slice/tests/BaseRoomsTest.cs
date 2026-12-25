@@ -208,7 +208,7 @@ public partial class BaseRoomsTest : FocusScene
             float a = Rolled.NextSingle() * MathF.Tau, d = 60f + Rolled.NextSingle() * 1500f;
             Vector3 at = Zone.Grounds.NaturalAt(Zone.Start.X + MathF.Cos(a) * d, Zone.Start.Z + MathF.Sin(a) * d);
             if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Zone.Vessels.Any(v => MathX.Flat(v.Body.Position - at.ToNumerics()).Length() < 150f) || Zone.Planet.Source.StampsAt(at.X, at.Z).Any()) continue;
-            if (plan == null || !PlaceOnLegsTest.LevelAhead(Zone, plan, at, yaw, out int dry) && dry >= 40) return at;
+            if (plan == null || !PlaceOnLegsTest.LevelAhead(Zone, plan, at, yaw, out int dry) && dry >= 40 && PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) < Zone.Data.Rules.Build.BaseFall) return at;
         }
         return null;
     }
