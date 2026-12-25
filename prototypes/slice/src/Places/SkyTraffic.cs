@@ -12,6 +12,7 @@ using PhysicsSandbox.Bridges;
 using Planets.Gen;
 using PoiGenerator.Gen;
 using Slice.Surface;
+using Slice.Vehicles;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -663,7 +664,8 @@ public partial class SkyTraffic : Node
     /// <summary>Where every other hull is and how far off its middle another keeps: a wreck's own reach, more for one that may fly.</summary>
     List<(N.Vector3 At, float Keep)> Hulls(Vessel self) =>
         Zone.Vessels.Where(v => v != self).Select(v => (v.Body.Position, v.IsWreck ? Radius(v.Structure) : MathF.Max(25f, Radius(v.Structure))))
-            .Concat(Zone.Devices.Where(d => d.HeldBy == null).Select(d => (d.At.Origin.ToNumerics(), DeviceReach))).ToList();
+            .Concat(Zone.Devices.Where(d => d.HeldBy == null).Select(d => (d.At.Origin.ToNumerics(), DeviceReach)))
+            .Concat(Zone.Bikes.All.Where(b => !b.Ridden).Select(b => (b.Position.ToNumerics(), -HoverBike.HullMin.Z))).ToList(); // (a ridden one is its rider's to move: SomeoneUnder)
 
     /// <summary>How far out from its middle a device set down on the ground (a constructor, a climate pod) reaches, m.</summary>
     const float DeviceReach = 1f;

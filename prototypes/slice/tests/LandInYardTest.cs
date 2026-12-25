@@ -13,6 +13,7 @@ using PoiGenerator.Gen;
 using Slice.Game;
 using Slice.Places;
 using Slice.Surface;
+using Slice.Vehicles;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
 using Int3 = GalHack.Structures.Int3;
@@ -295,6 +296,12 @@ public partial class LandInYardTest : FocusScene
             Zone.TakeDown(device);
             yield return 0;
         }
+        HoverBike bike = Zone.Bikes.Place(spot, 0f); // STAGING: as setting one down by hand leaves it
+        foreach (int x in Search(v, site)) yield return x;
+        float off = _found is { } other ? GalHack.Physics.MathX.Flat((Zone.Planet.NearestCopy(other.At.ToGodot(), bike.Position) - bike.Position).ToNumerics()).Length() : 0f;
+        Check(off > reach, $"a ship's search keeps clear of a hover bike parked in {site.Name} where it would have landed: {(_found is null ? "it finds none" : $"its next spot is {off:F0} m off")}, {reach:F0} m its reach");
+        Zone.Bikes.Remove(bike);
+        yield return 0;
         _game.Survivor.PlaceOutside((spot + new Vector3(4.5f, 0.2f, 0f)).ToNumerics());
         foreach (int x in Play.Drive.UntilSettled(40)) yield return x;
         _game.Pack.Add("core", 1);
