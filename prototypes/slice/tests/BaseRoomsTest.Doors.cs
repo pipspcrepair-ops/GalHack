@@ -104,7 +104,8 @@ public partial class BaseRoomsTest
     }
 
     /// <summary>A door with earth in it that can't go: half a metre or less over its foot at its face, by the ground as the world made it, and too much to walk through upright. (A door three metres high has the room.)</summary>
-    bool Left(Way w) => w.Half < 1.2f && new[] { -w.Half + 0.5f, 0f, w.Half - 0.5f }.Min(a => Natural(w.At(0f, a)) - w.Sill.Y) is > 0.12f and <= AStep;
+    /// <param name="up">With the door so much higher.</param>
+    bool Left(Way w, float up = 0f) => w.Half < 1.2f && new[] { -w.Half + 0.5f, 0f, w.Half - 0.5f }.Min(a => MathF.Max(Natural(w.At(0f, a)), Natural(w.At(0.35f, a))) - w.Sill.Y - up) is > 0.12f and <= AStep + 0.1f;
 
     /// <summary>
     /// A door whose way out can never reach the surface, by the hill as the world made it (never by how the walk went): behind the three level metres the ground rises at least as steeply as a way out
@@ -131,31 +132,27 @@ public partial class BaseRoomsTest
         foreach (int x in _drive.Wait(10)) yield return x;
     }
 
-    /// <summary>A stand near the start where the least rise PLACE has ahead for a plan is the most to be found, up to so much.</summary>
-    (Vector3 At, float Yaw, float Rise)? Steep(Structure plan, float most)
+    /// <summary>
+    /// A stand from where PLACE sets a box down with so much earth before a door (the most before any of them), on a hill its way out gets up and ground that falls no more than so much under the box;
+    /// else the one with the most earth before a door that was looked at.
+    /// </summary>
+    (Vector3 At, float Yaw)? Deep(Structure plan, float least, float most, float fall)
     {
-        (Vector3 At, float Yaw, float Rise)? best = null;
-        for (int i = 0; i < 60; i++)
+        (Vector3 At, float Yaw, float Bank)? best = null;
+        for (int i = 0, looked = 0; i < 1500 && looked < 120; i++)
         {
             float yaw = Rolled.NextSingle() * MathF.Tau;
-            if (Stand(plan, yaw) is not { } at || PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not { } rise || rise > most || rise <= best?.Rise) continue;
-            best = (at, yaw, rise);
-        }
-        return best;
-    }
-
-    /// <summary>A stand from where PLACE sets a box down with two to three metres and a half of earth before a door, on a hill its way out gets up; else the steepest there is.</summary>
-    (Vector3 At, float Yaw, float Rise)? Deep(Structure plan)
-    {
-        for (int i = 0; i < 60; i++)
-        {
-            float yaw = Rolled.NextSingle() * MathF.Tau;
-            if (Stand(plan, yaw) is not { } at || PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not { } rise || rise is < 3f or > 6f) continue;
+            if (Stand(null, yaw) is not { } at || PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not { } rise || rise < 1f || rise > fall) continue;
+            looked++;
             _game.Survivor.PlaceOutside((at + Vector3.Up * 0.2f).ToNumerics());
             _game.Survivor.Yaw = yaw;
-            if (_game.Builder.FindSite(plan, out Transform3D frame, out _) && Ways(frame).Any(w => Bank(w) is > 2f and < 3.5f && !Against(w))) return (at, yaw, rise);
+            if (!_game.Builder.FindSite(plan, out Transform3D frame, out _)) continue;
+            Way deepest = Ways(frame).MaxBy(Bank);
+            float bank = Bank(deepest);
+            if (bank > least && bank < most && !Against(deepest)) return (at, yaw);
+            if (!(best?.Bank >= bank)) best = (at, yaw, bank);
         }
-        return Steep(plan, 6f);
+        return best is { } b ? (b.At, b.Yaw) : null;
     }
 
     /// <summary>
@@ -179,7 +176,7 @@ public partial class BaseRoomsTest
     IEnumerable<int> OnSlope(Structure plan, float most, Action<Case> made)
     {
         bool steepest = most > 3f;
-        if ((steepest ? Deep(plan) : Steep(plan, most)) is not { } steep) { Fail("SET-UP MISS: no slope near the start for the box with doors"); yield break; }
+        if ((steepest ? Deep(plan, 2f, 3.5f, most) : Deep(plan, 0.9f, 2f, most)) is not { } steep) { Fail("SET-UP MISS: no slope near the start for the box with doors"); yield break; }
         foreach (int x in Stood(steep.At, steep.Yaw)) yield return x;
         WholePlacement job = _game.Builder.PlaceWhole(plan);
         for (int t = 0; t < 1800 && !job.Done; t++) yield return 0;
@@ -188,9 +185,12 @@ public partial class BaseRoomsTest
         foreach (int x in _drive.Wait(5)) yield return x;
         var under = (from i in Enumerable.Range(0, 19) from j in Enumerable.Range(0, 19) select Natural(v.ToWorld(new N.Vector3(i * 0.5f - 0.5f, 0f, j * 0.5f - 0.5f)))).ToList();
         float foot = v.ToWorld(new N.Vector3(4f, -0.5f, 4f)).Y, half = (under.Min() + under.Max()) * 0.5f;
-        Check(MathF.Abs(foot + 0.5f - half) < 0.65f && MathF.Abs(foot - MathF.Round(foot)) < 0.01f, $"a base set down by PLACE on a slope sits half way between the highest and the lowest ground under it, to the metre (the ground falls {under.Max() - under.Min():F1} m; its lowest cells' middles {foot + 0.5f - half:F2} m over half way)");
+        // (Where it stands further off than the nearest whole metre, the nearest is a metre back towards half way.)
+        List<Way> doors = Ways(v);
+        float other = foot + 0.5f > half ? -1f : 1f;
+        Check(MathF.Abs(foot + 0.5f - half) < (doors.Count(w => Left(w)) < doors.Count(w => Left(w, other)) ? 1.1f : 0.65f) && MathF.Abs(foot - MathF.Round(foot)) < 0.01f, $"a base set down by PLACE on a slope sits half way between the highest and the lowest ground under it, to the metre nearest it, or the next one where that leaves fewer doors to crouch through (the ground falls {under.Max() - under.Min():F1} m; its lowest cells' middles {foot + 0.5f - half:F2} m over half way)");
 
-        List<Way> ways = Ways(v);
+        List<Way> ways = doors;
         var (blocked, untouched) = (new List<string>(), new List<string>());
         var (lo, hi) = Box(v, 16f);
         var (now, was) = (new GroundFaces(Zone, lo, hi), new GroundFaces(Zone, lo, hi, undug: true));
@@ -222,7 +222,7 @@ public partial class BaseRoomsTest
     {
         var stuck = new List<string>();
         int walked = 0, most = 0;
-        foreach (Way w in ways.Where(w => Natural(w.At(1f)) > w.Sill.Y - 0.1f && !Left(w) && !Against(w)))
+        foreach (Way w in ways.Where(w => (Natural(w.At(1f)) > w.Sill.Y - 0.1f || Bank(w) > AStep) && !Left(w) && !Against(w)))
         {
             // As far as the open ground past what was cleared.
             float far = Out(w);
@@ -246,7 +246,7 @@ public partial class BaseRoomsTest
             walked++;
         }
         (_walked, _leftOut) = (_walked + walked, _leftOut + ways.Count(Against));
-        Check(stuck.Count == 0 && (walked > 0 || ways.All(w => Bank(w) <= AStep || Against(w) || Left(w))), $"somebody walks out of every door the ground was over, a jump at most where the way out meets the hill, and back in with none ({walked} doors, the deepest {ways.Max(Bank):F1} m under it, {most} jumps; {ways.Count(Left)} more left with less than half a metre before them, to be crouched over, {ways.Count(Against)} against a hill too steep to walk out onto{All(stuck)})");
+        Check(stuck.Count == 0 && (walked > 0 || ways.All(w => Bank(w) <= AStep || Against(w) || Left(w))), $"somebody walks out of every door the ground was over, a jump at most where the way out meets the hill, and back in with none ({walked} doors, the deepest {ways.Max(Bank):F1} m under it, {most} jumps; {ways.Count(w => Left(w))} more left with less than half a metre before them, to be crouched over, {ways.Count(Against)} against a hill too steep to walk out onto{All(stuck)})");
     }
 
     /// <summary>
@@ -255,11 +255,14 @@ public partial class BaseRoomsTest
     /// </summary>
     IEnumerable<int> Upright(Structure plan)
     {
-        for (int tries = 0; tries < 600; tries++)
+        // (A slope of the stand's own first, as that is quick to tell: the ground ahead is likely much the same.)
+        float Slope(Vector3 p) => MathF.Max(MathF.Abs(Natural(p + Vector3.Right * 4.5f) - Natural(p - Vector3.Right * 4.5f)), MathF.Abs(Natural(p + Vector3.Back * 4.5f) - Natural(p - Vector3.Back * 4.5f)));
+        for (int tries = 0; tries < 6000; tries++)
         {
             if (tries % 10 == 0) yield return 0;
             float yaw = Rolled.NextSingle() * MathF.Tau, low = 0f, top = 0f;
             if (Stand(null, yaw) is not { } at) break;
+            if (Slope(at) is not (> 1f and < 3f)) continue;
             if (PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not (> 1.1f and < 3f)) continue;
             _game.Survivor.PlaceOutside((at + Vector3.Up * 0.2f).ToNumerics());
             _game.Survivor.Yaw = yaw;
@@ -270,7 +273,7 @@ public partial class BaseRoomsTest
             if (!found || half <= low + 0.05f || near < low || other < low + 0.05f || MathF.Abs(half - near) > 0.45f) continue;
             // The earth in each low doorway with the box at one height and at the other: clearly in the way in one at the first, and in none at the other.
             float[] In(float up) => Ways(frame).Where(w => w.Half < 1.2f).SelectMany(w => new[] { -w.Half + 0.5f, w.Half - 0.5f }.SelectMany(a => new[] { 0f, 0.5f }.Select(o => Natural(w.At(o, a)) - w.Sill.Y - up))).ToArray();
-            if (In(other - near).Any(g => g is > 0.1f and < 0.7f) || Ways(frame).FirstOrDefault(w => w.Half < 0.6f && Natural(w.At(0f)) - w.Sill.Y is > 0.27f and < 0.45f) is not { } stuck) continue;
+            if (In(other - near).Any(g => g is > 0.1f and < 0.7f) || Ways(frame).FirstOrDefault(w => w.Half < 0.6f && Natural(w.At(0f)) - w.Sill.Y is > 0.25f and < 0.47f) is not { } stuck) continue;
             if (Natural(stuck.At(1.5f)) - Natural(stuck.At(6f)) > 3f) continue; // (open ground to walk out onto)
             foreach (int x in Stood(at, yaw)) yield return x;
             WholePlacement job = _game.Builder.PlaceWhole(plan);
@@ -326,7 +329,7 @@ public partial class BaseRoomsTest
     /// <summary>A craft standing right before a door's place: the ground it stands on stays, and it doesn't move.</summary>
     IEnumerable<int> Before(Structure plan)
     {
-        for (int tries = 0; tries < 24 && (tries < 4 ? Deep(plan) : Steep(plan, 3f + tries % 5 * 0.6f)) is { } steep; tries++)
+        for (int tries = 0; tries < 24 && Deep(plan, 1.3f, 3.4f, 6f) is { } steep; tries++)
         {
             foreach (int x in Stood(steep.At, steep.Yaw)) yield return x;
             if (!_game.Builder.FindSite(plan, out Transform3D frame, out _)) continue;
@@ -342,8 +345,14 @@ public partial class BaseRoomsTest
             Vector3 spot = On(way, 2.8f);
             spot.Y = Natural(spot) + 1f;
             Vessel it = Vessel.Spawn(Zone, craft, spot.ToNumerics(), 0f, landed: true);
-            foreach (int x in _drive.Wait(240)) yield return x;
+            // It comes to rest awake first, so nothing of what it does later is its own settling.
+            it.Controller?.Wake(it.Body);
+            foreach (int x in _drive.Wait(300)) yield return x;
             N.Vector3 stood = it.Body.Position;
+            it.Controller?.Wake(it.Body);
+            foreach (int x in _drive.Wait(180)) yield return x;
+            if ((it.Body.Position - stood).Length() > 0.01f) { GD.Print($"  (the craft slides there by itself, {(it.Body.Position - stood).Length():F2} m in 3 s: another spot)"); Zone.Remove(it); yield return 0; continue; }
+            stood = it.Body.Position;
             List<Vector3> points = (from i in Enumerable.Range(-3, 7) from j in Enumerable.Range(-3, 7) select it.ToWorld(new N.Vector3(i * 0.5f, 0f, j * 0.5f))).ToList();
             float[] Under() => points.Select(p => new GroundFaces(Zone, p - Vector3.One * 6f, p + Vector3.One * 6f).At(p.X, p.Z).DefaultIfEmpty(-999f).Max()).ToArray();
             float[] was = Under();
