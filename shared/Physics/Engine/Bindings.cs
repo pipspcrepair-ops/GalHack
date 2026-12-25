@@ -139,6 +139,7 @@ public sealed class HullBinding : BodyBinding
 
         // Always move at least once, even standing still: that is what pushes a hull back out
         // if turning swung it into a rock.
+        bool pressed = false;
         for (int i = 0; i < 4; i++)
         {
             Vector3 from = Hull.GlobalPosition;
@@ -149,7 +150,8 @@ public sealed class HullBinding : BodyBinding
                 // the margin a tick, or a move that ends just touching it. Trees it presses on are met all the same (the rules may
                 // break them), never hung on unseen, and stop its way into them as one the sweep meets does (left with it, it hit
                 // them again the next tick).
-                if ((Hull.GlobalPosition - from - motion).LengthSquared() > 1e-8f && Hull.MoveAndCollide(Vector3.Zero, true, Hull.SafeMargin, true, 4) is { } rest)
+                pressed = (Hull.GlobalPosition - from - motion).LengthSquared() > 1e-8f;
+                if (pressed && Hull.MoveAndCollide(Vector3.Zero, true, Hull.SafeMargin, true, 4) is { } rest)
                     for (int k = 0; k < rest.GetCollisionCount(); k++)
                     {
                         if (rest.GetCollider(k) != null || rest.GetColliderId(k) != 0) continue;
@@ -168,8 +170,9 @@ public sealed class HullBinding : BodyBinding
             if (motion.LengthSquared() < 1e-10f) break;
         }
         // At rest on something the sweep (of no motion) never meets it: feel a hair along gravity for what holds it, so a
-        // hull lying still after a crash knows it is down and comes to rest.
-        if (_contacts.Count == 0 && before.LengthSquared() * dt * dt < 1e-4f)
+        // hull lying still after a crash knows it is down and comes to rest. So does one still coming down onto it, slower than
+        // the margin a tick: held there and told of nothing, a ship on its hull never knew it was down.
+        if (_contacts.Count == 0 && (pressed || before.LengthSquared() * dt * dt < 1e-4f))
         {
             N.Vector3 g = host.World.GravityAt(b);
             if (g.LengthSquared() > 1e-6f)
