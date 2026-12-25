@@ -526,23 +526,9 @@ public partial class SkyshipTest : Node
         aside.Y = _game.Zone.Grounds.Natural(aside.X, aside.Z) + 0.05f;
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         took = 0;
-        for (; took < 60 * 60 && ship.Landings == landings; took++)
-        {
-            if (took % 600 == 0) GD.Print($"  (come down {took / 60} s: {ship.Phase}, {v.Body.Position.Y - ship.Spot.Y:F2} m over its spot, {Off(ship.Spot):F2} m off it, {v.Controller.GroundDistance:F2} m of air under it, {v.Body.Velocity.Length():F2} m/s, {(v.Body.OnFloor ? "on the floor" : "off the floor")}, a foot {(v.Controller.Gear is { Contact: true } ? "" : "not ")}touching, the ground {(_game.Zone.Streamer.CollidesAt(v.Body.Position.ToGodot()) ? "solid" : "not solid")}, waited {ship.Waited - waited}, turned {Mathf.RadToDeg(MathX.WrapAngle(MathX.Heading(v.Body.Rotation) - ship.Down.Heading)):F0} degrees off)");
-            if (took % 600 == 0 && v.Binding.Collider is PhysicsBody3D hull)
-            {
-                foreach (float down in new[] { 0f, 0.012f, 0.03f, 0.1f })
-                {
-                    var met = new KinematicCollision3D();
-                    bool hit = hull.TestMove(hull.GlobalTransform, Vector3.Down * down, met, 0.02f, true, 4);
-                    GD.Print($"    (down {down}: {(hit ? string.Join("; ", Enumerable.Range(0, met.GetCollisionCount()).Select(k => $"{met.GetNormal(k):F2} deep {met.GetDepth():F3} {(met.GetCollider(k) as Node)?.GetParent()?.GetType().Name ?? "nobody"} at {met.GetPosition(k) - hull.GlobalPosition:F2}")) : "nothing")})");
-                }
-                GD.Print($"    (its hull at {hull.GlobalPosition.Y - v.Body.Position.Y:F3} of its body, frozen {v.Controller.Frozen}, contacts {(v.Binding as GalHack.Physics.Engine.HullBinding)?.Contacts})");
-            }
-            yield return 0;
-        }
+        for (; took < 60 * 60 && ship.Landings == landings; took++) yield return 0;
         Check(held >= 240 && least > 2f && ship.Landings == landings + 1 && ship.TurnedAway == away && (_game.Zone.Wraps != wraps || (ship.Spot - spot).Length() < 0.01f),
-            $"over somebody who steps under it as it comes down it holds ({held} ticks, its hull {least:F1} m over them at the lowest), and comes down there when they are clear: {ship.Landings - landings} landing {took / 60f:F0} s after, turned away {ship.TurnedAway - away} times");
+            $"over somebody who steps under it as it comes down it holds ({held} ticks, its hull {least:F1} m over them at the lowest), and comes down there when they are clear: {ship.Landings - landings} landing {took / 60f:F0} s after, turned away {ship.TurnedAway - away} times, {ship.Phase} {v.Body.Position.Y - ship.Spot.Y:F2} m over its spot");
     }
 
     /// <summary>
