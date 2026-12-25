@@ -40,6 +40,8 @@ public partial class RoughGroundSweep : FocusScene
     readonly SortedDictionary<string, int> _homeKinds = new(), _stopKinds = new();
     int _homes, _homesBefore, _homesNow, _stops, _stopsBefore, _stopsNow, _tries, _placedBefore, _placedNow, _fitsNow;
     readonly List<float> _gaps = new();
+    /// <summary>What PLACE leaves under a foot of each craft, and whether main's rule had taken a spot from that stand too.</summary>
+    readonly SortedDictionary<string, List<(float Gap, bool Before)>> _placedGaps = new();
     readonly List<string> _byRoads = new();
     readonly List<float> _inOther = new();
     readonly List<string> _strayed = new();
@@ -90,6 +92,8 @@ public partial class RoughGroundSweep : FocusScene
         GD.Print($"sweep | the kinds of spot: homes {Kinds(_homeKinds)}; other stops {Kinds(_stopKinds)}; {TickJobs.ByName}");
         GD.Print($"sweep | ships with legs {_ships}, {_onBelly.Count} of them standing on what hangs under them with no foot down{All(_onBelly)}; of {_rolledCraft} more craft rolled the same way {_rolledOnBelly.Count}{All(_rolledOnBelly.Take(6).ToList())}");
         GD.Print($"sweep | PLACE {_tries}: before {_placedBefore}, now {_placedNow}, {_fitsNow} of them fitting");
+        foreach (var (name, gaps) in _placedGaps)
+            GD.Print($"sweep | PLACE leaves under a foot of the {name}, of {gaps.Count} presses: nothing {gaps.Count(g => g.Gap <= 0f)}, {string.Join(", ", new[] { 1f, 2f, 3f, 4f, 6f, 9f }.Select(m => $"over {m:F0} m {gaps.Count(g => g.Gap > m)}"))}, at most {gaps.Max(g => g.Gap):F2} m; where main's rule took a spot too, at most {gaps.Where(g => g.Before).Select(g => g.Gap).DefaultIfEmpty().Max():F2} m");
         GD.Print($"sweep | landings in a place {_inPlace} ({_inPlaceNew} where main's rule had none; {_inOther.Count} of them not the one it was bound for, {_inOther.DefaultIfEmpty().Max():F0} m off that one's edge at most), on a road {_onRoad}, on a bridge {_onDeck}; places with a spot only because roads are ground now: {_byRoads.Count}{All(_byRoads)}");
         Told();
         ToldDoors();
@@ -325,6 +329,8 @@ public partial class RoughGroundSweep : FocusScene
                 {
                     gap = new Standing(plan, new StructureVessel(plan, z.Data.Handling).Legs).On(Underfoot.Here(z, frame.Origin, frame.Origin.X, frame.Origin.Z, 40f, 0f), frame.Basis, frame.Origin.X, frame.Origin.Z)?.Gap ?? float.NaN;
                     if (gap <= 0f) _fitsNow++;
+                    if (!_placedGaps.TryGetValue(plan.Name, out var gaps)) _placedGaps[plan.Name] = gaps = new();
+                    gaps.Add((gap, before));
                 }
                 line.Add($"{plan.Name} {(before ? "y" : "n")}>{(now ? "y" : $"n ({why})")}{(gap > 0f ? $" gap {gap:F2}" : "")} {ms:F0}ms");
                 if (before && !now) _refused.Add($"{world}, {plan.Name} from {stand:F0} facing {game.Survivor.Yaw:F2}: {why}");
