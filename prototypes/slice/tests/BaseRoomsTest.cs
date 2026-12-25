@@ -263,6 +263,8 @@ public partial class BaseRoomsTest : FocusScene
         float roof = v.ToWorld(StructureBridge.CellCenter(v.Structure, max)).Y + 0.5f, most = 0f;
         int apart = 0, points = 0, over = 0, edges = 0;
         float edge = 0f;
+        string worst = null;
+        var spots = new List<string>();
         var mouths = c.Room.Where(p => Mouth(c, v, p)).ToList();
         for (int i = (min.X - 5) * 2; i <= (max.X + 5) * 2; i++) for (int j = (min.Z - 5) * 2; j <= (max.Z + 5) * 2; j++)
         {
@@ -276,7 +278,12 @@ public partial class BaseRoomsTest : FocusScene
             // The earth's edge at an opening slopes into it a little, half a metre out from the wall at most and beside it.
             float u = i * 0.5f + 0.25f, w = j * 0.5f + 0.25f;
             bool brink = off < 0.25f && mouths.Any(m => MathF.Abs(u - m.X) < 3f && MathF.Abs(w - m.Z) < 3f) && columns.Any(c => MathF.Abs(u - c.X) < 1f && MathF.Abs(w - c.Z) < 1f);
-            if (!brink) { apart++; most = MathF.Max(most, off); }
+            if (!brink)
+            {
+                if (off > most) worst = $"{u:F1} {w:F1}{(within ? ", over its roof" : "")}, {columns.Min(c => MathF.Max(MathF.Abs(u - c.Item1), MathF.Abs(w - c.Item2))) - 0.5f:F1} m from its walls, {before[^1]:F1} before";
+                (apart, most) = (apart + 1, MathF.Max(most, off));
+                spots.Add($"{u:F1},{w:F1}:{off:F2}");
+            }
             else (edges, edge) = (edges + 1, MathF.Max(edge, off));
         }
         foreach (Int3 m in mouths)
@@ -284,11 +291,20 @@ public partial class BaseRoomsTest : FocusScene
             {
                 if (m + d.Vec() is var p && (v.Structure.Has(p) || rooms.Contains(p))) continue;
                 Vector3 Along(float by) => v.ToWorld(StructureBridge.CellCenter(v.Structure, m) + new N.Vector3(d.Vec().X, d.Vec().Y, d.Vec().Z) * by);
+                if (new[] { 0.6f, 1.2f }.Any(by => Along(by) is var e && Natural(e) < e.Y + 0.3f)) continue; // (its top is under the cell's middle: open there)
                 if (new[] { 0.6f, 1.2f }.Any(by => !Zone.Planet.Terrain.Store.IsSolid(Zone.Planet.Terrain.Canonical(TerrainDigging.Terrain.Int3.Floor(Along(by).ToNumerics()))))) continue;
                 _against++;
                 if (!now.Meets(Along(-1.4f), Along(1.2f))) _sheer.Add($"{c.Name}: {m}");
             }
-        if (apart > 0) round.Add($"{c.Name}: the ground's top not as it was at {apart} of {points} points, {most:F2} m the most");
+        if (apart > 0)
+        {
+            GD.Print($"  (off at, by its own cells: {string.Join(" ", spots.Take(60))})");
+            var dug = new List<string>();
+            for (int x = Mathf.FloorToInt(lo.X); x <= hi.X; x++) for (int y = Mathf.FloorToInt(lo.Y); y <= hi.Y; y++) for (int z = Mathf.FloorToInt(lo.Z); z <= hi.Z; z++)
+                if (Zone.Planet.Terrain.Canonical(new(x, y, z)) is var cell && undug.IsSolid(cell) && Zone.Planet.Terrain.Store.IsRemoved(cell) && Natural(new(x + 0.5f, 0f, z + 0.5f)) < y + 2f) dug.Add($"{v.Body.ToLocal(new N.Vector3(x + 0.5f, y + 0.5f, z + 0.5f)):F1}");
+            GD.Print($"  (dug within two cells of the surface: {string.Join(" ", dug.Take(120))})");
+        }
+        if (apart > 0) round.Add($"{c.Name}: the ground's top not as it was at {apart} of {points} points, {most:F2} m the most, at {worst}");
         GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.Position.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");
         foreach (int x in Shots(c, "placed")) yield return x;
     }

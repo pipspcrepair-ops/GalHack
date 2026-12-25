@@ -323,7 +323,13 @@ public partial class BaseRoomsTest
         }
         _drive.Controls.Hold(Key.W, false);
         _drive.Controls.Hold(Key.Space, false);
-        foreach (int x in _drive.Wait(60)) yield return x;
+        // Down from a jump too: a long one where little pulls them down.
+        for (int t = 0, still = 0; t < 900 && still < 30; t++)
+        {
+            float y = _game.Survivor.WorldFeet.Y;
+            yield return 0;
+            still = MathF.Abs(_game.Survivor.WorldFeet.Y - y) < 0.002f ? still + 1 : 0;
+        }
     }
 
     /// <summary>A craft standing right before a door's place: the ground it stands on stays, and it doesn't move.</summary>
