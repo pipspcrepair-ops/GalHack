@@ -51,6 +51,7 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     internal double Due { get; private set; } = double.PositiveInfinity;
 
     public double UsedSu { get { Store?.CatchUp(); return Used; } }
+    public double MassKg { get { Store?.CatchUp(); return Mass; } }
     public bool IsEmpty => _counts.Count == 0;
     /// <summary>It holds something that spoils: only then does its holder need to ask how cold it is there.</summary>
     public bool Spoils => _spent.Count > 0;

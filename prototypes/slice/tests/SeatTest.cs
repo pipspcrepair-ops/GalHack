@@ -82,6 +82,7 @@ public partial class SeatTest : Node
     /// <summary>Getting up puts you straight behind the chair, whichever way it is turned: in the cell past its rear, clear of it, and at its sides only after that.</summary>
     void GettingUp()
     {
+        int behind = 0, beside = 0;
         Structure s = Blocks();
         foreach (Int3 chair in new[] { One, Two })
         {
@@ -89,8 +90,8 @@ public partial class SeatTest : Node
             N.Vector3[] spots = Vessel.StandSpotsOf(s, anchor, block);
             Basis facing = VesselRoles.BasisOf(s, chair);
             Vector3 back = facing.Z, right = facing.X;
-            Check(spots.Length == 5, $"a chair at {chair} has five places to get up to: behind it twice, each side, in front ({spots.Length})");
-            if (spots.Length != 5) continue;
+            Check(spots.Length > 5, $"a chair at {chair} has places to get up to all along the line behind it, at each side and in front ({spots.Length})");
+            if (spots.Length <= 5) continue;
             Vector3 Level(N.Vector3 o) => new Vector3(o.X, 0f, o.Z).Normalized();
             N.Vector3 seat = Vessel.SitPoint(s, anchor, block), step = new(back.X, 0f, back.Z);
             Check(Level(spots[0]).IsEqualApprox(back), $"the first is straight behind it, which is {back} for the chair at {chair} ({Level(spots[0])})");
@@ -98,29 +99,71 @@ public partial class SeatTest : Node
             List<Int3> cells = s.CellsOf(anchor, block).ToList();
             Check(!cells.Contains(stand) && cells.Contains(last), $"in the cell just past its rear, clear of the chair (standing in {stand}, one cell closer is {last})");
             Check(Vessel.CanStandAt(s, seat + spots[0] - N.Vector3.UnitY * SeatDrop), "and there is room to stand there");
-            Check(Level(spots[1]).IsEqualApprox(back) && spots[1].Length() < spots[0].Length() && cells.Contains(StructureBridge.CellAt(s, seat + spots[1])), "the second is also straight behind it, but short of the chair's rear, in its own box");
-            Check(Level(spots[2]).IsEqualApprox(right) && Level(spots[3]).IsEqualApprox(-right), "then its right and left");
-            Check(Level(spots[4]).IsEqualApprox(-back), "and last, in front of it");
+            Check(spots[1..^3].All(o => Level(o).IsEqualApprox(back)) && Enumerable.Range(1, spots.Length - 4).All(i => spots[i].Length() < spots[i - 1].Length()) && cells.Contains(StructureBridge.CellAt(s, seat + spots[^4])),
+                "those after it are also straight behind it, each nearer the chair, the last of them inside its own box");
+            Check(Level(spots[^3]).IsEqualApprox(right) && Level(spots[^2]).IsEqualApprox(-right), "then its right and left");
+            Check(Level(spots[^1]).IsEqualApprox(-back), "and last, in front of it");
         }
 
-        // Machinery right behind the chair (the pod's generator and lockers): you still get up behind it, in the room past its backrest, not at its side.
-        Structure walled = Blocks(Hull + "\nblock 2 1 2 base-block\nblock 2 2 2 base-block");
-        walled.TryGetBlock(One, out Int3 at, out Block chairBlock);
-        N.Vector3[] options = Vessel.StandSpotsOf(walled, at, chairBlock);
-        N.Vector3 sat = Vessel.SitPoint(walled, at, chairBlock), feet = sat - N.Vector3.UnitY * SeatDrop;
-        int pick = Array.FindIndex(options, o => Vessel.CanStandAt(walled, feet + o));
-        Check(!Vessel.CanStandAt(walled, feet + options[0]), "with a block right behind a chair, the cell past its rear is no place to stand");
-        Check(pick == 1, $"and it is the room just behind the backrest that is chosen, not a side (option {pick})");
-        Check(options.Length == 5 && walled.CellsOf(at, chairBlock).Contains(StructureBridge.CellAt(walled, sat + options[pick])), "which is inside the chair's own box");
+        // Something close behind the chair: you still get up behind it wherever a body fits, and at its side only where none does.
+        foreach (char style in "abc")
+            foreach (string shape in new[] { "", " half-wall" })
+            {
+                Structure walled = Blocks(Hull.Replace("2 1 -1 command-chair", $"2 1 -1 command-chair {style}") + $"\nblock 2 1 2 base-block{shape}\nblock 2 2 2 base-block{shape}");
+                walled.TryGetBlock(One, out Int3 at, out Block chairBlock);
+                string by = $"style {style} with {(shape == "" ? "a full block" : "a thin plate a little way off")} behind it";
+                N.Vector3[] options = Vessel.StandSpotsOf(walled, at, chairBlock);
+                N.Vector3 feet = Vessel.SitPoint(walled, at, chairBlock) - N.Vector3.UnitY * SeatDrop;
+                int pick = Array.FindIndex(options, o => Vessel.CanStandAt(walled, feet + o));
+                Check(!Vessel.CanStandAt(walled, feet + options[0]), $"{by}: the middle of the cell past its rear is no place to stand");
+                float room = RoomBehind(walled, One);
+                behind += room >= 0f ? 1 : 0;
+                beside += room >= 0f ? 0 : 1;
+                Check(pick >= 0 && Upright(walled, feet + options[pick]) && pick < options.Length - 3 == room >= 0f && pick < options.Length - 1,
+                    $"{by}: getting up is {(room >= 0f ? "behind it, where a body fits" : "at its side, as no body fits behind it")}, touching nothing (option {pick} of {options.Length})");
+            }
+        Check(behind > 0 && beside > 0, $"both happened: room behind {behind} times, and none {beside} times");
+    }
+
+    /// <summary>
+    /// How far behind a chair's seat a standing body first fits, m, or below 0 if nowhere up to the middle of the cell past its rear: found the slow way,
+    /// every centimetre, by a body felt all over (<see cref="Upright"/>), and not by the game's own places.
+    /// </summary>
+    static float RoomBehind(Structure s, Int3 chair)
+    {
+        s.TryGetBlock(chair, out Int3 at, out Block block);
+        Vector3 back = VesselRoles.BasisOf(s, at).Z;
+        N.Vector3 seat = Vessel.SitPoint(s, at, block), feet = seat - N.Vector3.UnitY * SeatDrop, way = new(back.X, back.Y, back.Z);
+        var cells = s.CellsOf(at, block).ToHashSet();
+        for (float d = 0.5f; ; d += 0.01f)
+        {
+            Int3 in_ = StructureBridge.CellAt(s, seat + way * d);
+            if (!cells.Contains(in_) && !cells.Contains(StructureBridge.CellAt(s, seat + way * (d - 0.5f)))) return -1f;
+            if (Upright(s, feet + way * d + N.Vector3.UnitY * 0.05f)) return d;
+        }
+    }
+
+    /// <summary>A standing body there meets nothing solid: its skin felt every 5 cm of its height and 15 degrees round, and its middle, 5 mm inside its own width.</summary>
+    static bool Upright(Structure s, N.Vector3 feet)
+    {
+        const float R = Slice.Player.Survivor.Radius - 0.005f, H = Slice.Player.Survivor.Height;
+        for (float h = 0.05f; h < H; h += 0.05f)
+        {
+            float past = h - Math.Clamp(h, R, H - R), r = MathF.Sqrt(MathF.Max(0f, R * R - past * past));
+            for (int i = 0; i < 24; i++)
+                foreach (float k in new[] { 0f, 0.5f, 1f })
+                    if (s.SolidAt((feet + new N.Vector3(k * r * MathF.Cos(i * MathF.PI / 12f), h, k * r * MathF.Sin(i * MathF.PI / 12f))) / s.Grid.CellSize)) return false;
+        }
+        return true;
     }
 
     /// <summary>Where a seated person's feet are under the seat, m (a chair box's bottom: this chair's seat is half a metre up in it).</summary>
     const float SeatDrop = 0.5f;
 
-    /// <summary>Every chair in the shipped blueprints has room to get up straight behind it (not at its side), so none is boxed in by what is built behind it.</summary>
+    /// <summary>Every chair in the shipped blueprints gets you up straight behind it, or at its side where no body fits behind it, and always clear of everything.</summary>
     void BlueprintChairs()
     {
-        int chairs = 0, boxedIn = 0;
+        int chairs = 0, wrong = 0, sides = 0;
         foreach (string path in System.IO.Directory.GetFiles(ProjectSettings.GlobalizePath("res://data/blueprints"), "*.gbp"))
         {
             Structure s = Blueprint.Load(System.IO.File.ReadAllText(path), GameData.Shared.Catalogue, out List<string> errors);
@@ -133,14 +176,14 @@ public partial class SeatTest : Node
                 N.Vector3 feet = Vessel.SitPoint(s, anchor, block) - N.Vector3.UnitY * SeatDrop;
                 int pick = Array.FindIndex(spots, o => Vessel.CanStandAt(s, feet + o));
                 chairs++;
-                if (pick is < 0 or > 1)
-                {
-                    boxedIn++;
-                    GD.Print($"  {System.IO.Path.GetFileName(path)}: the chair at {pos} gets you up at option {pick}, not behind it");
-                }
+                bool room = RoomBehind(s, anchor) >= 0f;
+                if (!room) { sides++; GD.Print($"  {System.IO.Path.GetFileName(path)}: no body fits behind the chair at {pos}, so it gets you up at its side"); }
+                if (pick >= 0 && pick < spots.Length - 1 && pick < spots.Length - 3 == room && Upright(s, feet + spots[pick])) continue;
+                wrong++;
+                GD.Print($"  {System.IO.Path.GetFileName(path)}: the chair at {pos} gets you up at option {pick} of {spots.Length}, {(room ? "with room behind it" : "with none behind it")}");
             }
         }
-        Check(chairs > 5 && boxedIn == 0, $"every chair in the shipped blueprints lets you get up behind it ({chairs} chairs, {boxedIn} boxed in)");
+        Check(chairs > 5 && wrong == 0, $"every chair in the shipped blueprints gets you up behind it, or at its side where no body fits behind it, touching nothing ({chairs} chairs, {sides} with no room behind, {wrong} wrong)");
     }
 
     /// <summary>A thruster on every face of a hull, each with its own strength, so a direction's thrust says which thruster pushed.</summary>

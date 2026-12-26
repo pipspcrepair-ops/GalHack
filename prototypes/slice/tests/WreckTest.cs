@@ -397,6 +397,7 @@ public partial class WreckTest : FocusScene
             GD.Print($"  {Items.Item(tool).Name}: stripping {strip:F0} ore a minute ({ore:F0} raw off 2 blocks in {w.Seconds:F1} s), mining {mine:F0} ({all:F0} with the ground over it); {strip / Math.Max(mine, 1):F2} times its mining");
         }
         if (rates.Count != 3 || rates.Any(r => r.Mine <= 0)) Fail($"set-up: {rates.Count} tools timed, {rates.Count(r => r.Mine <= 0)} with no ore mined");
+        foreach (int x in StandAt(_game, site)) yield return x; // (out of the last one's hole: what comes after walks to its ship)
     }
 
     /// <summary>The trigger held at an iron deposit from the ground over it: the ore a minute from the first ore to the last, and over the whole dig.</summary>

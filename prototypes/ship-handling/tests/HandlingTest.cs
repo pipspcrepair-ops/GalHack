@@ -115,6 +115,36 @@ public partial class HandlingTest : Node
             var (past, took) = HalfTurn(Hull(m, 300f * m), air);
             Check(past < 1f && took < 8f, $"an autopilot's half turn ends on its heading and doesn't swing past it: {m:F0} t, {past:F2}° past, within a degree after {took:F1} s");
         }
+
+        // What it carries (owner, 23 Dec: "a feeling of heft by accelerating into turns based on weight"): in its hold or parked on it, its load
+        // never slows its turn; it gathers into it longer by the share the load adds to its weight, 4 s at most, and comes out of it as it does empty.
+        foreach (float m in masses)
+        {
+            VesselLoadout Loaded(float share)
+            {
+                VesselLoadout v = Hull(m, 60f * m);
+                v.AddCargo(share * m);
+                return v;
+            }
+            var (empty, rest, on) = TimeTurn(Loaded(0f), air);
+            foreach (float share in new[] { 0.25f, 1.3f, 9f })
+            {
+                float spun = SimulateTurn(Loaded(share), air, 6f);
+                Check(Mathf.Abs(spun - 60f) < 0.01f, $"what a ship carries never slows its turn: {m:F0} t with {share * m:F0} t in its hold yaws at {spun:F1}°/s, as empty");
+                var (gather, stop, swing) = TimeTurn(Loaded(share), air);
+                Check(Mathf.Abs(gather - Mathf.Min(4f, empty * (1f + share))) < 0.12f && gather > empty + 0.03f,
+                    $"it takes longer to gather by the weight its load adds, 4 s at most: {m:F0} t, {empty:F2} s empty, {gather:F2} s with {share:P0} more");
+                Check(Mathf.Abs(stop - rest) < 0.04f && Mathf.Abs(swing - on) < 1f, $"its load never keeps it from coming out of a turn: {m:F0} t let go turns on {on:F1}° in {rest:F2} s empty, {swing:F1}° in {stop:F2} s with {share:P0} more");
+                var (back, round) = TurnBack(Loaded(share), air);
+                Check(Mathf.Abs(back - stop) < 0.04f && Mathf.Abs(round - gather) < 0.05f,
+                    $"turned hard the other way it stops as it does let go, then gathers by its load: {m:F0} t with {share:P0} more, {back:F2} s to rest and {round:F2} s round");
+                var (past, took) = HalfTurn(Loaded(share), air);
+                Check(past < 1f && took < 14f, $"a loaded ship's half turn on the autopilot ends on its heading too: {m:F0} t with {share:P0} more, {past:F2}° past, within a degree after {took:F1} s");
+            }
+            HandlingStats parked = HandlingModel.Compute(Loaded(0f), air, _t, 0.25f * m), stowed = HandlingModel.Compute(Loaded(0.25f), air, _t);
+            Check(Mathf.Abs(parked.TurnRate - stowed.TurnRate) < 0.01f && Mathf.Abs(parked.GatherTime - stowed.GatherTime) < 0.001f && Mathf.Abs(parked.Mass - stowed.Mass) < 0.01f * m,
+                $"craft parked on a ship count as its cargo does: {m:F0} t, \"{parked.TurnText}\" with them and \"{stowed.TurnText}\" with as much in its hold");
+        }
         float airTop = HandlingModel.Compute(fighter, air, _t).TopSpeed, spaceTop = HandlingModel.Compute(fighter, space, _t).TopSpeed;
         var (airMax, _) = SimulateTopSpeed(fighter, air, boost: true);
         var (spaceMax, lightTime) = SimulateTopSpeed(fighter, space, boost: true);
@@ -346,11 +376,11 @@ public partial class HandlingTest : Node
         return state.Velocity.Length() / (15 * Dt);
     }
 
-    float SimulateTurn(IVesselStructure v, FlightConditions where)
+    float SimulateTurn(IVesselStructure v, FlightConditions where, float seconds = 2f)
     {
         HandlingStats s = HandlingModel.Compute(v, where, _t);
         var state = FlightState.At(Basis.Identity);
-        for (int i = 0; i < 120; i++) FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, 1f, 0f)), s, where, _t, Dt);
+        for (int i = 0; i < seconds * 60f; i++) FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, 1f, 0f)), s, where, _t, Dt);
         return Mathf.RadToDeg(state.AngularVelocity.Y);
     }
 
@@ -364,6 +394,19 @@ public partial class HandlingTest : Node
         while (gather < 600 && state.AngularVelocity.Y < full - 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, 1f, 0f)), s, where, _t, Dt); gather++; }
         while (stop < 600 && state.AngularVelocity.Y > 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, Vector3.Zero), s, where, _t, Dt); on += state.AngularVelocity.Y * Dt; stop++; }
         return (gather * Dt, stop * Dt, Mathf.RadToDeg(on));
+    }
+
+    /// <summary>At its full turn rate, the stick thrown hard over the other way: the seconds to rest, then those to the full rate that way.</summary>
+    (float Stopped, float Round) TurnBack(IVesselStructure v, FlightConditions where)
+    {
+        HandlingStats s = HandlingModel.Compute(v, where, _t);
+        var state = FlightState.At(Basis.Identity);
+        float full = Mathf.DegToRad(s.TurnRate);
+        state.AngularVelocity = new Vector3(0f, full, 0f);
+        int rest = 0, round = 0;
+        while (rest < 600 && state.AngularVelocity.Y > 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, -1f, 0f)), s, where, _t, Dt); rest++; }
+        while (round < 600 && state.AngularVelocity.Y > -full + 1e-4f) { FlightModel.Step(ref state, PilotInput.Hands(Vector3.Zero, new Vector3(0f, -1f, 0f)), s, where, _t, Dt); round++; }
+        return (rest * Dt, round * Dt);
     }
 
     /// <summary>Half a turn steered as an autopilot does (<see cref="HandlingStats.Toward"/>): how far past the heading it swings, degrees, and when it is within a degree of it for good, seconds.</summary>

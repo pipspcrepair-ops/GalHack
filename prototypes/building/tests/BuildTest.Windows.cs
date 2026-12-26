@@ -7,6 +7,7 @@ using Godot;
 using static GalHack.Testing.Checks;
 using Block = GalHack.Structures.Block;
 using Structure = GalHack.Structures.Structure;
+using Flat = GalHack.Geometry.Coplanar;
 
 namespace BlockBuilding;
 
@@ -79,6 +80,166 @@ public partial class BuildTest
                         Look($"{t.Id} {shape.Id} {frame}, six together", row);
                     }
         Check(bad.Count == 0 && looked > 0, $"every direction in every block's mesh is a number and one long ({looked} in {meshes} meshes; {bad.Count} meshes with others: {string.Join(", ", bad.Take(5))})");
+    }
+
+    /// <summary>
+    /// No gap in any window's frame: whichever way it is looked at, what is seen of the frame first is the outside of it, never through a hole
+    /// in it to the back of a side beyond. Every shape in every frame, alone, two side by side, four in a square and three
+    /// round a notch. And where a window's edge turns back, round a hole, the two lengths meet in the corner.
+    /// </summary>
+    void TestFramesClose()
+    {
+        int Rays = int.Parse(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--rays="))?[7..] ?? (_only != null ? "3000" : "500")); // (alone it looks harder)
+        // Where three frames meet at a sharp corner the stairs' still leave slivers: told each run, and counted apart.
+        string[] sharp = { "stairs", "stairs-outer", "stairs-inner", "stairs-narrow" };
+        bool Sharp(string key) => sharp.Contains(key.Split(' ')[0]);
+        float _near = 0f;
+        Vector3 _facing = default;
+        var open = new Dictionary<string, int>();
+        long looked = 0;
+        float widest = 0f;
+        int hairs = 0;
+        var through = new List<string>();
+        int corners = 0;
+        var roll = new Random(5);
+        float Roll(float to) => (float)(roll.NextDouble() * 2 - 1) * to;
+        foreach (ShapeDef shape in _cat.Shapes)
+            foreach (WindowFrame frame in Frames)
+                foreach (var (what, wide, high) in new[] { ("alone", 1, 1), ("two", 2, 1), ("four", 2, 2), ("a notch", 2, 2) })
+                {
+                    var s = new Structure(_cat);
+                    for (int x = 0; x < wide; x++) for (int y = 0; y < high; y++) s.Set(new Int3(x + 4, y + 4, 4), Window(s, frame, shape.Id));
+                    if (what == "a notch") s.Clear(new Int3(5, 5, 4));
+                    var metal = Faces(ChunkMesher.Build(s, Int3.Zero, colliders: false).Opaque).Select(f => (f.A, U: f.B - f.A, V: f.C - f.A)).ToArray();
+                    if (metal.Length == 0) continue;
+                    // A frame lies on a flat face along its edges and nowhere else: none comes through from another face of it. (Where faces meet aslant,
+                    // a corner's own rounding reaches further in: the square shapes only.)
+                    Vector3[] ends = metal.SelectMany(f => new[] { f.A, f.A + f.U, f.A + f.V }).Distinct().Select(p => p / s.Grid.CellSize).ToArray();
+                    bool square = shape.TurnedTo(0).All(f => Mathf.Max(Mathf.Abs(f.Normal.X), Mathf.Max(Mathf.Abs(f.Normal.Y), Mathf.Abs(f.Normal.Z))) > 0.999f);
+                    if (square) corners += ends.Length;
+                    foreach (var (at, block) in square ? s.Blocks() : Enumerable.Empty<(Int3, Block)>())
+                        foreach (ShapeDef.Turned face in shape.TurnedTo(block.Rot))
+                        {
+                            if (face.Boundary is Dir d && s.TryGet(at + d.Vec(), out _)) continue; // (against the next pane: not seen)
+                            Vector3[] edge = face.Points.Select(p => MeshBuffers.ToGodot(p + at.ToVector3())).ToArray();
+                            Vector3 normal = MeshBuffers.ToGodot(face.Normal), middle = edge.Aggregate((p, q) => p + q) / edge.Length;
+                            float In(Vector3 p) => Enumerable.Range(0, edge.Length).Min(i =>
+                            {
+                                Vector3 way = (edge[(i + 1) % edge.Length] - edge[i]).Normalized().Cross(normal);
+                                return (p - edge[i]).Dot(way.Dot(middle - edge[i]) < 0f ? -way : way);
+                            });
+                            // (Round the notch's own corner the frame turns the other way, and its piece there reaches in by its whole width.)
+                            bool Turning(Vector3 p) => what == "a notch" && Mathf.Abs(p.X - 4.5f) < 0.21f && Mathf.Abs(p.Y - 4.5f) < 0.21f;
+                            foreach (Vector3 p in ends)
+                                if (Mathf.Abs((p - edge[0]).Dot(normal)) < 0.0005f && In(p) > 0.05f && !Turning(p)) through.Add($"{shape.Id} {frame} {what}: {(p - MeshBuffers.ToGodot(at.ToVector3())) * 1000f:F0} mm on the face {normal:F1}, {In(p) * 1000f:F0} mm in");
+                        }
+                    // Is the first of the frame along this line its back?
+                    bool Behind(Vector3 from, Vector3 dir)
+                    {
+                        float near = float.MaxValue;
+                        bool back = false;
+                        Vector3 facing = default;
+                        foreach (var (a, u, v) in metal)
+                        {
+                            Vector3 h = dir.Cross(v), w = from - a;
+                            float det = u.Dot(h);
+                            if (Mathf.Abs(det) < 1e-9f) continue;
+                            float i = w.Dot(h) / det;
+                            if (i < 0f || i > 1f) continue;
+                            Vector3 q = w.Cross(u);
+                            float j = dir.Dot(q) / det, at = v.Dot(q) / det;
+                            if (j < 0f || i + j > 1f || at <= 0f || at >= near) continue;
+                            (near, back, facing) = (at, det > 0f, v.Cross(u).Normalized()); // (Godot's fronts are clockwise)
+                        }
+                        (_near, _facing) = (near, facing);
+                        return back;
+                    }
+                    for (int n = 0; n < Rays; n++)
+                    {
+                        var (a, u, v) = metal[roll.Next(metal.Length)];
+                        float i = (float)roll.NextDouble(), j = (float)roll.NextDouble() * (1f - i);
+                        Vector3 to = a + u * i + v * j, dir = new Vector3(Roll(1f), Roll(1f), Roll(1f)).Normalized(), from = to - dir * 4f;
+                        looked++;
+                        if (!Behind(from, dir)) continue;
+                        // (A line may slip between two sides that touch: a gap is half a millimetre wide at the least.)
+                        Vector3 side = dir.Cross(Mathf.Abs(dir.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized() * 0.00025f, up = side.Cross(dir);
+                        if (Behind(from + side, dir) && Behind(from - side, dir) && Behind(from + up, dir) && Behind(from - up, dir))
+                        {
+                            string key = $"{shape.Id} {frame} {what}";
+                            if (open.GetValueOrDefault(key) >= 3) { open[key]++; continue; } // (the first few of each measured)
+                            // How wide it is, and how long: as far as it can still be looked through, each way across the look.
+                            float Reach(Vector3 way) { float far = 0f; while (far < 0.05f && Behind(from + way.Normalized() * (far + 0.0001f), dir)) far += 0.0001f; return far; }
+                            float narrow = float.MaxValue, wide_ = 0f;
+                            for (int turn = 0; turn < 12; turn++)
+                            {
+                                Vector3 way = side.Rotated(dir, turn * Mathf.Pi / 12f);
+                                float across = Reach(way) + Reach(-way);
+                                (narrow, wide_) = (Mathf.Min(narrow, across), Mathf.Max(wide_, across));
+                            }
+                            if (narrow < 0.0005f) { hairs++; continue; } // (the four lines beside it slipped through elsewhere)
+                            open[key] = open.GetValueOrDefault(key) + 1;
+                            widest = Mathf.Max(widest, narrow);
+                            Behind(from, dir);
+                            if (_only != null || !Sharp(key)) GD.Print($"  GAP {key}: {narrow * 1000f:F1} x {wide_ * 1000f:F1} mm at {(from + dir * _near) / s.Grid.CellSize - Vector3.One * 4f:F3} looking {dir:F2}, the back of a side facing {_facing:F2}");
+                        }
+                    }
+                }
+        // Three by three with the middle out: 3 cm in over the glass from each corner of the hole, seen from either side.
+        var bareCorners = new List<string>();
+        foreach (WindowFrame frame in Frames)
+        {
+            var s = new Structure(_cat);
+            for (int x = 4; x <= 6; x++) for (int y = 4; y <= 6; y++) if (x != 5 || y != 5) s.Set(new Int3(x, y, 4), Window(s, frame));
+            float cell = s.Grid.CellSize;
+            var metal = Faces(ChunkMesher.Build(s, Int3.Zero, colliders: false).Opaque).ToList();
+            foreach (int x in new[] { -1, 1 })
+                foreach (int y in new[] { -1, 1 })
+                    foreach (int z in new[] { -1, 1 })
+                    {
+                        Vector2 at = new Vector2(5f + x * 0.53f, 5f + y * 0.522f) * cell; // (off the line the two meet in)
+                        bool met = metal.Any(f => new[] { f.A, f.B, f.C }.All(p => (p.Z / cell - 4f) * z > 0f)
+                            && Geometry2D.PointIsInsideTriangle(at, new(f.A.X, f.A.Y), new(f.B.X, f.B.Y), new(f.C.X, f.C.Y)));
+                        if (!met) bareCorners.Add($"{frame} {(x < 0 ? "left" : "right")} {(y < 0 ? "low" : "high")} {(z < 0 ? "front" : "back")}");
+                    }
+        }
+        Check(bareCorners.Count == 0, $"round a hole in a window the frame's lengths meet in every corner, on both faces, in every style ({bareCorners.Count} of {Frames.Length * 8} corners bare{(bareCorners.Count > 0 ? ": " + string.Join(", ", bareCorners.Take(4)) : "")})");
+        GD.Print($"  (window frames: {looked} looks; the widest gap {widest * 1000f:F1} mm; {hairs} hairs under half a millimetre; gaps by shape: {string.Join(", ", open.GroupBy(o => o.Key.Split(' ')[0]).Select(g => $"{g.Key} {g.Sum(o => o.Value)}"))})");
+        Check(through.Count == 0 && corners > 0, $"no window's frame comes out through another face of its glass, in any square shape and any style ({corners} corners looked at, {through.Count} out{string.Concat(through.Take(4).Select(t => "; " + t))})");
+        var bad = open.Where(o => !Sharp(o.Key)).ToList();
+        Check(bad.Count == 0 && looked > 0, $"no window's frame has a gap to see through, in any shape but the stairs, and in any style, alone or beside others ({looked} looks, {bad.Sum(o => o.Value)} through one{string.Concat(bad.Take(6).Select(o => $"; {o.Key}: {o.Value}"))})");
+    }
+
+    /// <summary>A window of every shape, each way up it can stand, in every style, on a steel floor: no frame lies on the floor and flickers with it from afar, however thin its glass is there.</summary>
+    void TestFramesOnAFloor()
+    {
+        BlockType steel = _cat.Type("steel");
+        static System.Numerics.Vector3 N(Vector3 v) => new(v.X, v.Y, v.Z);
+        var bad = new List<string>();
+        int stood = 0;
+        foreach (WindowFrame frame in Frames)
+            foreach (ShapeDef shape in _cat.Shapes)
+                for (int rot = 0; rot < Orientations.Count; rot++)
+                {
+                    if (shape.Face(Orientations.ToLocal(rot, Dir.NegY)) == Coverage.None) continue;
+                    var s = new Structure(_cat);
+                    for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++) s.Set(new Int3(x, 4, z), Building.Make(s, steel));
+                    s.Set(new Int3(5, 5, 5), Window(s, frame, shape.Id, rot));
+                    MeshBuffers m = ChunkMesher.Build(s, new Int3(0, 0, 0), colliders: false).Opaque;
+                    var faces = new List<Flat.Face>();
+                    for (int t = 0; t + 2 < m.Indices.Count; t += 3)
+                    {
+                        int a = m.Indices[t], b = m.Indices[t + 1], c = m.Indices[t + 2];
+                        Color k = m.Colors[a];
+                        Vector2 uv2 = m.UV2s[a];
+                        faces.Add(new(N(m.Vertices[a]), N(m.Vertices[b]), N(m.Vertices[c]), N(m.Normals[a] + m.Normals[b] + m.Normals[c]),
+                            Flat.Look(HashCode.Combine(uv2.X, uv2.Y), new System.Numerics.Vector4(k.R, k.G, k.B, k.A)), 0));
+                    }
+                    stood++;
+                    var pairs = Flat.Fighting(faces, _ => Flat.Reach.Structure, new(false, 0.05f));
+                    if (pairs.Count > 0) bad.Add($"{shape.Id} {frame} turn {rot}: {pairs.Count}");
+                    if (bad.Count == 1) foreach (var p in pairs) GD.Print($"  (fights: {p.Gap * 1000:F2} mm apart over {p.Area * 1e4f:F1} cm2: {faces[p.P].A:F3} {faces[p.P].B:F3} {faces[p.P].C:F3} facing {faces[p.P].Front:F3} / {faces[p.Q].A:F3} {faces[p.Q].B:F3} {faces[p.Q].C:F3} facing {faces[p.Q].Front:F3})");
+                }
+        Check(bad.Count == 0 && stood > 0, $"no window's frame lies on the floor it stands on and flickers with it, in any shape, turn or style ({stood} stood, {bad.Count} that do: {string.Join(", ", bad.Take(5))})");
     }
 
     void TestWindows()
@@ -204,9 +365,10 @@ public partial class BuildTest
         int two = Lengths();
         Glaze(3, 1, 3, 2);
         int joined = Lengths();
-        // Round a hole: its four edges on each face, and on each of the four sides it opens its own four.
+        // Round a hole: its four edges on each face, and on each of the four sides it opens its own four; as much metal as those at the least, since a
+        // length that runs on into the next pane at an inner corner is drawn in two (that each corner there is closed has a check of its own).
         const int Hole = 2 * 4 + 4 * 4;
-        Check(a18 > 0 && beside == 2 * 6 && whole == 2 * 12 && holed == 2 * 12 + Hole && mended == whole && two == 2 * 16 && joined == 2 * 14,
+        Check(a18 > 0 && beside == 2 * 6 && whole == 2 * 12 && holed >= 2 * 12 + Hole && mended == whole && two == 2 * 16 && joined == 2 * 14,
             $"the frame follows the glass: a block put beside a window {beside}, a 3 x 3 window {whole}, one taken from its middle {holed}, put back {mended}, two windows {two}, joined into one {joined} lengths of frame");
 
         // Two styles side by side: each one's glass flat at its own depth, up to where they meet.

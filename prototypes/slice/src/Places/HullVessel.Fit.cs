@@ -185,7 +185,7 @@ public sealed partial class HullVessel
 
     // ---- the ways in ----------------------------------------------------------------------------------
 
-    /// <summary>The hull door into the starboard passage, and the plan's openings (the cargo ramp, the breaches, the parted faces).</summary>
+    /// <summary>The hull door into the first floor behind it, and the plan's openings (the cargo ramp, the breaches, the parted faces).</summary>
     void Ways()
     {
         int y0 = Plan.Walk(0);
@@ -196,6 +196,18 @@ public sealed partial class HullVessel
             for (int u = r + 1; u <= H.Half + 1; u++)
                 for (int dv = 0; dv < 2; dv++)
                     for (int y = y0; y < y0 + 2; y++) Clear(u, y, v + dv);
+            // And in to the first floor behind it: a hull too narrow for a flank passage has a room there, or the stair core inside its wall.
+            for (int u = r; u > 1; u--)
+            {
+                var row = Enumerable.Range(v, 2).Select(w => ZoneAt(0, u, w)).ToList();
+                if (row.All(z => z >= 0))
+                {
+                    if (Out.Spaces[row[0]] is { Corridor: false } room) room.Doors.Add(((u + 1, v), (u, v), 2)); // (kept clear, as by any door)
+                    break;
+                }
+                for (int dv = 0; dv < 2; dv++)
+                    if (row[dv] < 0) for (int y = y0; y < y0 + 2; y++) Clear(u, y, v + dv);
+            }
             Out.Door = Device(Cat.Type("door-plain-2x2x1"), r + 1, y0, v, Turn(Dir.PosY, Dir.PosX));
         }
         foreach (CapitalHull.Way w in H.Ways)

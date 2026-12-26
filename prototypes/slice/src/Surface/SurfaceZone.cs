@@ -903,6 +903,7 @@ public partial class SurfaceZone : Node3D
             if (d.Constructor == null) d.Tick(step); // a climate pod's burn (a replicator only lights its panel); constructors are the game's machines'
         foreach (Vessel v in Vessels)
         {
+            v.TickWeight();
             v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
             v.TickAir(clock);
             v.TickDock();

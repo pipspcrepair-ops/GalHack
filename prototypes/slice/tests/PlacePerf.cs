@@ -113,7 +113,6 @@ public partial class PlacePerf : Node
             Wildlife.Shutdown.Quit(this, 0);
             return;
         }
-        JoltWatch.Install();
         // --settings=path: as the owner plays (his settings, vsync on and paced, full screen; --screen=N for which); --minspec=1: the
         // minimum spec's stand-in as PopRoute's (4 cores, workers for 4, the lowest graphics). Without either, vsync off and no cap.
         MinSpec.Apply(_args);
@@ -306,8 +305,8 @@ public partial class PlacePerf : Node
         string line = string.Create(CultureInfo.InvariantCulture,
             $"PERF {stage,-16} frames {t.Count,4} avg {t.Average(),6:F1} p50 {P(0.5),6:F1} p95 {P(0.95),6:F1} p99 {P(0.99),6:F1} worst {t[^1],7:F1} over33 {hitches,3} | cpu {_cpu.DefaultIfEmpty(0).Average(),5:F1} gpu {_gpu.DefaultIfEmpty(0).Average(),5:F1} | prims {_prims / 1000 / t.Count,6}k draws {_draws / t.Count,5} objs {_objs / t.Count,5} shadow {_shadowPrims / 1000 / t.Count,6}k/{_shadowDraws / t.Count,5} | script {_script.DefaultIfEmpty(0).Average(),5:F1} nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount),6} active {Performance.GetMonitor(Performance.Monitor.Physics3DActiveObjects),4} pairs {Performance.GetMonitor(Performance.Monitor.Physics3DCollisionPairs),5}");
         GD.Print(line);
-        var (bodies, shapes) = JoltWatch.Census(GetTree().Root);
-        GD.Print($"PERF {stage,-16} live bodies {bodies}, shapes {shapes}, failed to create {JoltWatch.Failed}; physics process {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0:F2} ms; a frame: scripts' physics ticks {_tickMs / t.Count:F2} ms, the engine's steps {_stepMs / t.Count:F2} ms");
+        var (bodies, shapes) = JoltCensus.Census(GetTree().Root);
+        GD.Print($"PERF {stage,-16} live bodies {bodies}, shapes {shapes}; physics process {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0:F2} ms; a frame: scripts' physics ticks {_tickMs / t.Count:F2} ms, the engine's steps {_stepMs / t.Count:F2} ms");
         _tickMs = _stepMs = 0;
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"PERF {stage,-16} alloc a frame {(GC.GetAllocatedBytesForCurrentThread() - _mainAlloc) / 1024.0 / t.Count,7:F1} KB main thread, {(GC.GetTotalAllocatedBytes() - _allAlloc) / 1024.0 / t.Count,7:F1} KB all threads; collections gen0 {GC.CollectionCount(0) - _gcAt0} gen1 {GC.CollectionCount(1) - _gcAt1} gen2 {GC.CollectionCount(2) - _gcAt2}; physics ticks a frame {(Engine.GetPhysicsFrames() - _ticksAt) / (double)t.Count:F2}, their callbacks worst {_physics:F1} ms; video memory {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:F0} MB"));
         double[] sites = SiteTotals();

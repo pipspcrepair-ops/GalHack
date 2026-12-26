@@ -604,6 +604,7 @@ public sealed partial class Vessel
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
         DropDecos();
+        SettleDecos(dirty);
         List<ChunkColliders> colliders = StructureBridge.Colliders(Structure, dirty);
         HullShapes.Apply(Collides(Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, dirty, fittings: true) : colliders));
         Cabin.Shapes.Apply(colliders);
@@ -611,19 +612,16 @@ public sealed partial class Vessel
 
         if (Structure.Count > 0)
         {
-            MassProperties mass = StructureBridge.Mass(Structure);
-            Body.Mass = mass.Mass;
-            Body.CenterOfMass = mass.CenterOfMass;
-            Body.Inertia = mass.Inertia;
+            Weigh();
             Body.Shape = StructureBridge.ShapeOf(Structure);
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
-            Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, mass.Mass));
+            Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, Body.Mass - Units.Kilograms((float)Structure.CarriedMass))); // (what it holds is no hull)
             if (Binding is FreeBinding free)
             {
                 MeetWind();
-                free.Rigid.Mass = mass.Mass;
-                free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
+                free.Rigid.Mass = Body.Mass;
+                free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
             }
         }
         RefreshSeat();
@@ -633,6 +631,50 @@ public sealed partial class Vessel
         RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
+    }
+
+    /// <summary>What it held as it was last weighed: its shared storage and its lockers and fridges, by how often each has changed.</summary>
+    (int Store, int Holds) _weighed = (-1, -1);
+
+    (int Store, int Holds) Holding
+    {
+        get
+        {
+            int holds = 0;
+            foreach (Int3 at in _holds)
+                if (Structure.RecordAt(at).Held is LockerHold hold) holds = HashCode.Combine(holds, at, hold.Storage.Version);
+            return (Storage.Version, holds);
+        }
+    }
+
+    /// <summary>
+    /// Once a tick of its world: things put in its shared storage, a locker or a fridge or taken out since the last change what it weighs
+    /// (DESIGN.md 13: its mass is its blocks, devices, cargo and docked craft), and so what it lifts and how it flies.
+    /// </summary>
+    public void TickWeight()
+    {
+        if (_weighed == Holding) return;
+        if (Structure.Count == 0) return;
+        Weigh();
+        if (Binding is FreeBinding free)
+        {
+            free.Rigid.Mass = Body.Mass;
+            free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
+        }
+    }
+
+    /// <summary>Its mass and inertia, of its blocks and what it holds now.</summary>
+    void Weigh()
+    {
+        _weighed = Holding;
+        Structure.CargoMass = Storage.MassKg / 1000;
+        Structure.HeldMass.Clear();
+        foreach (Int3 at in _holds)
+            if (Structure.RecordAt(at).Held is LockerHold { Storage.MassKg: > 0 } hold) Structure.HeldMass[at] = hold.Storage.MassKg / 1000;
+        MassProperties mass = StructureBridge.Mass(Structure);
+        Body.Mass = mass.Mass;
+        Body.CenterOfMass = mass.CenterOfMass;
+        Body.Inertia = mass.Inertia;
     }
 
     /// <summary>
@@ -716,16 +758,16 @@ public sealed partial class Vessel
     /// <summary>
     /// Where a person getting up from a chair can stand, best first, as offsets from its seat in the
     /// structure's frame (m): the middle of the cell straight behind the chair, whichever way it is
-    /// turned (it faces -z in its own frame, so behind is +z); then, if the chair is deep enough to
-    /// leave room past its backrest, the floor inside its own box there (for a hull with machinery
-    /// right behind the chair); then the cell at each side of it, and last the one in front.
+    /// turned (it faces -z in its own frame, so behind is +z); then the places on that line nearer
+    /// the chair, down to the floor inside its own box past its backrest (for a hull with machinery
+    /// close behind the chair); then the cell at each side of it, and last the one in front.
     /// Directions along the vertical (a chair on its back) are left out.
     /// </summary>
     public static N.Vector3[] StandSpotsOf(Structure s, Int3 anchor, in Block chair)
     {
         N.Vector3 seat = SitOf(s, chair), from = s.PointOf(anchor, chair, seat);
         var turn = Orientations.Matrix(chair.Rot);
-        var spots = new List<N.Vector3>(5);
+        var spots = new List<N.Vector3>(80);
         foreach (N.Vector3 face in new[] { N.Vector3.UnitZ, N.Vector3.UnitX, -N.Vector3.UnitX, -N.Vector3.UnitZ })
         {
             // The middle of that face of the chair's box, taken at the seat's own height and across, then half a cell on.
@@ -734,25 +776,29 @@ public sealed partial class Vessel
             float out_ = level.Length();
             if (out_ < 0.1f) continue;
             spots.Add(level + N.Vector3.UnitY * 0.05f);
-            // Behind, short of the box's rear face (which is half a cell back from the cell's middle).
-            float inside = out_ - 0.5f * s.Grid.CellSize - StandBack;
-            if (face == N.Vector3.UnitZ && inside > 0.6f) spots.Add(level / out_ * inside + N.Vector3.UnitY * 0.05f);
+            if (face == N.Vector3.UnitZ)
+                for (float near = out_ - StandStep; near > StandNear; near -= StandStep) spots.Add(level / out_ * near + N.Vector3.UnitY * 0.05f);
         }
         return spots.ToArray();
     }
 
-    /// <summary>How far short of the rear of a deep chair's box a person gets up, m.</summary>
-    const float StandBack = 0.4f;
+    /// <summary>How far apart the places behind a chair are tried, and how near its seat they end, m.</summary>
+    const float StandStep = 0.03f, StandNear = 0.6f;
 
-    static readonly float[] StandHeights = { 0.3f, 0.9f, 1.6f };
-    static readonly N.Vector3[] StandRing = { default, new(0.3f, 0f, 0f), new(-0.3f, 0f, 0f), new(0f, 0f, 0.3f), new(0f, 0f, -0.3f) };
+    static readonly float[] StandHeights = { 0.3f, 0.6f, 0.9f, 1.2f, 1.45f, 1.7f };
+    /// <summary>Where a standing body is felt for, at each height: its middle and eight ways round its skin (a capsule's, as it collides).</summary>
+    static readonly N.Vector3[] StandRing = StandHeights.SelectMany(h =>
+    {
+        const float R = Slice.Player.Survivor.Radius, Top = Slice.Player.Survivor.Height - R;
+        float past = h - Math.Clamp(h, R, Top), r = MathF.Sqrt(R * R - past * past);
+        return Enumerable.Range(0, 8).Select(i => new N.Vector3(r * MathF.Cos(i * MathF.PI / 4f), h, r * MathF.Sin(i * MathF.PI / 4f))).Prepend(new N.Vector3(0f, h, 0f));
+    }).ToArray();
 
-    /// <summary>True if a person fits standing there (structure frame, m, at the feet): nothing solid, by its real shape, at the knee, chest and head, in the middle and 0.3 m out each way.</summary>
+    /// <summary>True if a person fits standing there (structure frame, m, at the feet): nothing solid, by its real shape, from the knee to the head, in the middle and all round at the body's own width.</summary>
     public static bool CanStandAt(Structure s, N.Vector3 feet)
     {
-        foreach (float h in StandHeights)
-            foreach (N.Vector3 around in StandRing)
-                if (s.SolidAt((feet + around + N.Vector3.UnitY * h) / s.Grid.CellSize)) return false;
+        foreach (N.Vector3 of in StandRing)
+            if (s.SolidAt((feet + of) / s.Grid.CellSize)) return false;
         return true;
     }
 
@@ -945,7 +991,7 @@ public sealed partial class Vessel
     public Vessel Sever(Structure piece)
     {
         Containers.Fit(Structure, Storage);
-        piece.CargoSu = Containers.UsedSu(piece);
+        piece.CargoMass = Containers.MassKg(piece) / 1000;
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);
         Body wreckBody = Zone.Physics.Sever(Body, remaining.Mass, remaining.CenterOfMass, new BodySpec

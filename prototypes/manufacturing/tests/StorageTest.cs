@@ -80,6 +80,7 @@ public partial class StorageTest : TestBase
         double Vol(string id) => _items.Item(id).VolumeSu;
         double In(Box b) => b.Holds.Sum(h => h.Value.N * Vol(h.Key));
         public double Used => Boxes.Sum(In);
+        public double MassKg => Boxes.Sum(b => b.Holds.Sum(h => h.Value.N * _items.Item(h.Key).MassKg));
         public double Capacity => Math.Min(_most, Boxes.Sum(b => b.Room));
         public int Count(string id) => Boxes.Sum(b => b.Holds.TryGetValue(id, out Lot l) ? l.N : 0);
         public void Sort() => Boxes.Sort((a, b) => a.At.X != b.At.X ? a.At.X - b.At.X : a.At.Y != b.At.Y ? a.At.Y - b.At.Y : a.At.Z - b.At.Z);
