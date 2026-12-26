@@ -948,3 +948,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (25 Dec), told a big wreck's hull door now always opens onto the floor: "I seriously wouldn't have bother fixing wreck layouts, since they're planned to be completely replaced with wrecked faction ships"
 - To Planning (25 Dec), shown a base on a slope at three heights, the pick being half way with the ground before the door dug away: "Agreed"
 - To the Director (25 Dec), relayed: "I thought we set NPC ships to having uncapped fuel for the time being"
+- To the Director (25 Dec), relayed, on townspeople walking through a landed ship's hull: "it's quite a common problem, the same sort of one that permits us to clip a ship through a building"
