@@ -56,7 +56,7 @@ Any one of these fails the craft, whatever the checks say (owner, 14 Dec).
 5. **Room to grow,** while looking complete (section 1).
 6. **Hovercraft and bases:**
    - Hovercraft sit low and wide on hover engines at the corners, with a way in at the side or back.
-   - Bases sit properly on uneven ground (foundations or stilts on slopes, never floating or buried). The entrance is at ground level, turrets cover the approaches, and the core is deep inside.
+   - Bases sit properly on uneven ground (foundations or stilts on slopes, never floating or buried). The entrance is at ground level (a blueprint set down on a slope sits half way, so a downhill door may be higher; owner, 25 Dec), turrets cover the approaches, and the core is deep inside.
 
 ## 4. Rooms, corridors and devices
 
