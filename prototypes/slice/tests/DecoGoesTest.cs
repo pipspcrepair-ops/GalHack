@@ -133,6 +133,22 @@ public partial class DecoGoesTest : FocusScene
             Set(v, room + new Int3(2, 0, 2), room + new Int3(2, 1, 2), "on the room's floor"), Set(v, room + new Int3(4, 2, 5), room + new Int3(4, 2, 4), "on its wall"),
             Set(v, room + new Int3(3, 4, 2), room + new Int3(3, 3, 2), "under its ceiling"),
         };
+        // On a sill of the section's own beside the post that stays: a thin piece with its back on a wall of that post's.
+        Int3 sill = new(1, 5, 4), racked = sill + Int3.UnitY;
+        s.Set(sill, Iron());
+        s.Set(new Int3(0, 6, 2), Iron());
+        for (int z = 3; z <= 4; z++) for (int y = 6; y <= 8; y++) s.Set(new Int3(0, y, z), Iron());
+        v.ApplyEdits();
+        DecoPiece thin = Decor.Shared.Catalogue.Pieces.Where(p => Decor.Shared.Poi.Arrangements.BacksOnWall(p) && p.Cells is { X: 1, Z: 1, Y: <= 3 } && Spare(p) > 0.1f).OrderBy(_ => Rolled.Next()).FirstOrDefault()
+            ?? throw new InvalidOperationException("SET-UP MISS: no piece that belongs at a wall is thinner than its cell");
+        float Spare(DecoPiece p) => (s.Grid.CellSize - p.Depth) * 0.5f;
+        var there = v.PlanDeco(thin, sill, racked, 3);
+        if (there.Why != null) throw new InvalidOperationException($"SET-UP MISS: no room for {thin.Id} on the sill: {there.Why}");
+        DecoPlaced rack = v.AddDeco(thin.Id, racked, there.Yaw, there.Cells, there.Local);
+        // How far its back is from the wall it was set against, m.
+        float Gap(DecoPlaced d) => d.Node.Transform.Origin.X - thin.Depth * 0.5f - (StructureBridge.CellCenter(s, racked).X - s.Grid.CellSize * 0.5f);
+        float against = Gap(rack);
+        goes = goes.Append(rack).ToArray();
         string Of(DecoPlaced d) => $"{d.Piece} at {d.Anchor} {string.Join(" ", d.Coats.Select(c => c?.Base.ToString("x6") ?? "-"))}";
         var was = goes.Select(Of).ToList();
         var places = goes.Select(d => d.Node.Transform).ToList();
@@ -142,10 +158,14 @@ public partial class DecoGoesTest : FocusScene
         foreach (int x in Shoot(v, neck)) yield return x;
         Vessel piece = _game.Zone.Vessels.FirstOrDefault(o => !before.Contains(o) && o.IsWreck) ?? throw new InvalidOperationException("SET-UP MISS: no section was cut off");
         foreach (int x in _drive.Wait(240)) yield return x;
+        places[^1] = places[^1].Translated(new Vector3(Spare(thin), 0f, 0f)); // (its wall stayed)
         var now = piece.Decos.Select(Of).ToList();
         int moved = piece.Decos.Count(d => was.IndexOf(Of(d)) is var i && (i < 0 || !d.Node.IsInsideTree() || !d.Node.Transform.IsEqualApprox(places[i])));
         Check(was.All(now.Contains) && now.Count == was.Count && moved == 0,
             $"a section cut off takes its deco pieces with it, on its floor, its wall and its ceiling, each where it stood on it and painted as it was ({now.Count(was.Contains)} of {was.Count} went, {moved} out of place)");
+        float apart = piece.Decos.FirstOrDefault(d => d.Anchor == racked) is { } its ? Gap(its) : float.NaN;
+        Check(MathF.Abs(against) < 0.005f && MathF.Abs(apart - Spare(thin)) < 0.005f,
+            $"a thin piece on it whose wall stays behind stands in the middle of its cells there ({thin.Id}, its back {against:F2} m from the wall before, {apart:F2} m of {Spare(thin):F2} from where it was after)");
         Check(Floating(v).Count == 0 && v.Decos.Count == 1 && v.Decos[0] == stays, $"and none is left floating where it was, the one on the part that stays still there ({Floating(v).Count} floating, {v.Decos.Count} on what stays)");
         foreach (int x in Snap(v, new(4f, 8f, -13f), new(3f, 4f, 3f), "cut-2-after")) yield return x;
         _game.Zone.Remove(piece);
