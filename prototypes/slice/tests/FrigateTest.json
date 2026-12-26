@@ -56,6 +56,8 @@
     {"name": "Open bay", "stand": [-4, 2, -33], "look": [11.5, 5.1, -10.5]},
     {"name": "Open bay", "stand": [8, 2, -33], "look": [15.9, 4.7, -17.5]},
     {"name": "Air plant", "stand": [-9, 2, -5], "look": [-17.5, 2.9, -4.5]},
+    {"name": "Air plant", "stand": [-17, 2, -7], "look": [-17.5, 2.7, -4.5]},
+    {"name": "Air plant", "stand": [-13, 2, -6], "look": [-14.0, 2.7, -4.0]},
     {"name": "Main hold", "stand": [-7, 2, -7], "look": [-9.9, 2.6, -3.4]},
     {"name": "Main hold", "stand": [-2, 2, -6], "look": [-10.5, 2.7, -4.5]},
     {"name": "Main hold", "stand": [-3, 2, 0], "look": [-5.1, 2.85, -7.0]},

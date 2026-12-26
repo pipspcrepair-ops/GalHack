@@ -1457,7 +1457,7 @@ public partial class FrigateTest : FocusScene
                         _game.Survivor.PlaceAboard(_v, new N.Vector3(v.Stand[0], v.Stand[1] - 0.45f, v.Stand[2]));
                         foreach (int x in _drive.Wait(40)) yield return x;
                         foreach (int x in _drive.LookAt(At(v.Look[0], v.Look[1], v.Look[2]), 60)) yield return x;
-                        string file = Path.Combine(dir, $"{(i == 0 ? "" : "second-view-")}{(day ? "day" : "night")}{(alone ? "-own-lamps-only" : "")}.png");
+                        string file = Path.Combine(dir, $"{(i switch { 0 => "", 1 => "second-view-", 2 => "third-view-", _ => $"view-{i + 1}-" })}{(day ? "day" : "night")}{(alone ? "-own-lamps-only" : "")}.png");
                         Image shot = GetViewport().GetTexture().GetImage();
                         bool saved = shot.SavePng(file) == Error.Ok;
                         shot.Convert(Image.Format.Rgb8);

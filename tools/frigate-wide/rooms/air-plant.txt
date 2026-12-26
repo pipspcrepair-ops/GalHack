@@ -5,6 +5,8 @@ in "Air plant"
 box "Air plant" -18..-12 2..5 -7..-3
 joined "Air plant" "Main hold"
 view "Air plant" -9 2 -5 -17 3.4 -4
+view "Air plant" -17 2 -7 -17 3.2 -4
+view "Air plant" -13 2 -6 -13.5 3.2 -3.5
 view "Main hold" -7 2 -7 -9.4 3.1 -2.9
 view "Main hold" -2 2 -6 -10 3.2 -4
 view "Main hold" -3 2 0 -4.6 3.35 -6.5
