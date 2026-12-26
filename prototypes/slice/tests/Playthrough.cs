@@ -1261,8 +1261,15 @@ public sealed class Playthrough
     /// <summary>Where a walk from a point starts: down in the bunker, at the top of its way out (the walk climbs out first, <see cref="Driver.WalkTo"/>).</summary>
     public Vector3 WalksFrom(Vector3 p) => Game.Bunker is { } b && b.Below(p, Game.Zone) ? b.Outside : p;
 
-    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, and open to the sky.</summary>
-    bool Clear(Vector3 g, float span) => Room(g, span) && OpenSky(g, span);
+    /// <summary>A spot clear of structures and devices, off the bunker's mound, out of ruins, not dug into, open to the sky, and with no tree or boulder in the way of building there.</summary>
+    bool Clear(Vector3 g, float span) => Room(g, span) && OpenSky(g, span) && !Grown(g);
+
+    /// <summary>
+    /// Whether anything grows or lies where a builder walks round what they set down there (5 m each way, up to a tall tree's crown). Read from the
+    /// terrain's own scatter: a tree is solid only near somebody, so no ray finds it on a pad picked from 40 m off (<see cref="OpenSky"/>). A wider
+    /// craft's own pad is cleared by <see cref="ClearPad"/>.
+    /// </summary>
+    bool Grown(Vector3 g) => Game.Zone.Scatter.In(new Transform3D(Basis.Identity, g), new Vector3(-5f, -1f, -5f), new Vector3(5f, 30f, 5f)).Count > 0;
 
     /// <summary>The same, whatever grows over it.</summary>
     public bool Room(Vector3 g, float span) =>
