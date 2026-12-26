@@ -86,7 +86,7 @@ public partial class FrigateTest
             ("back out of it", new(-3, 2, -6), null), ("into the lobby", new(1, 2, -6), null), ("in from the lobby", new(-7, 2, -6), null), ("out to the bay", new(-7, 2, -11), null),
         };
         var stops = new List<string>();
-        _game.Survivor.PlaceAboard(_v, Feet(new(-7, 2, -11)));
+        _game.Survivor.PlaceAboard(_v, Feet(new Int3(-7, 2, -11)));
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (var (to, at, use) in way)
         {
@@ -94,12 +94,12 @@ public partial class FrigateTest
             if (stops.Count > 0) break;
             if (use is not { } u) { GD.Print($"  WALK {to}: at {at}"); continue; }
             foreach (int x in _drive.LookAt(At(u.X, u.Y, u.Z), 20)) yield return x;
-            _game.Survivor.Suit.Vitals.Oxygen *= 0.5f; // STAGING: half the suit's air breathed
-            double had = _game.Survivor.Suit.Vitals.Oxygen;
+            _game.Suit.Vitals.Oxygen *= 0.5f; // STAGING: half the suit's air breathed
+            double had = _game.Suit.Vitals.Oxygen;
             string prompt = _game.UsePrompt();
             foreach (int x in _drive.Tap(Key.E)) yield return x;
             foreach (int x in _drive.Wait(10)) yield return x;
-            GD.Print($"  WALK {to}: at {at}, \"{prompt}\"; opened {_game.Opened?.Title ?? "nothing"}; the suit's air {had:F0} to {_game.Survivor.Suit.Vitals.Oxygen:F0}");
+            GD.Print($"  WALK {to}: at {at}, \"{prompt}\"; opened {_game.Opened?.Title ?? "nothing"}; the suit's air {had:F0} to {_game.Suit.Vitals.Oxygen:F0}");
             if (_game.Opened != null) foreach (int x in _drive.Tap(Key.Escape)) yield return x;
             foreach (int x in _drive.Wait(10)) yield return x;
         }
