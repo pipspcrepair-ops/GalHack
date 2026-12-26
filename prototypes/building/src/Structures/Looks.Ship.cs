@@ -109,6 +109,9 @@ public static partial class Looks
                 foreach (float x in new[] { 0.262f, 0.713f })
                     s.Prism(new[] { (0.425f, 0.515f), (0.62f, 0.515f), (0.60f, 0.57f), (0.425f, 0.80f) }, x, x + 0.025f, MOULD);
         });
+        s.Plane(0.285f, 0.425f, 0.465f, 0.715f, 0.90f, 0.515f); // (its back is what one sees at a table: a shell let into it, and a hold to pull it out by)
+        s.Rect("-z", 0.04f, 0.05f, 0.39f, 0.435f, INLAY);
+        s.Rect("-z", 0.13f, 0.375f, 0.30f, 0.41f, KICK);
         s.Box(0.297f, 0.425f, 0.535f, 0.703f, 0.45f, 0.955f, PAD);
         foreach (float v in new[] { 0.14f, 0.27f }) s.Rect("+y", 0.02f, v, 0.386f, v + 0.008f, PADL);
         s.Box(0.315f, 0.53f, 0.515f, 0.685f, 0.865f, 0.535f, PAD);
@@ -190,7 +193,7 @@ public static partial class Looks
         {
             LetIn(s, "+z", 0.05f, y0 - 0.06f, 0.91f, y1 - 0.06f, MOULD, GROOVE, 0.006f);
             float grip = y1 < 1 ? y1 - 0.09f : y0 + 0.05f;
-            s.Recess(new Sheet.Hollow("+z", R(0.36f, grip - 0.06f, 0.60f, grip - 0.02f), 0.02f, KICK, KICK));
+            s.Box(0.36f, grip, 0.42f, 0.64f, grip + 0.028f, 0.44f, KICK);
         }
         s.Rect("+z", 0.08f, 1.172f, 0.88f, 1.19f, WARM, true);
         s.Fine = true;
@@ -206,8 +209,16 @@ public static partial class Looks
         WallBody(s, 0.98f, 1.76f, 0.05f);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.37f);
         s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE);
-        s.Decal("+z", new[] { (0.48f, 1.64f), (0.54f, 1.50f), (0.56f, 1.36f), (0.40f, 1.36f), (0.42f, 1.50f) }, CYN, true); // her bow, her wings and her drive
-        s.Decal("+z", new[] { (0.40f, 1.355f), (0.56f, 1.355f), (0.68f, 1.27f), (0.68f, 1.22f), (0.28f, 1.22f), (0.28f, 1.27f) }, CYN, true);
+        // The ship from above, bow up: her hull in three sections, a strut and an engine pod to each side.
+        s.Decal("+z", new[] { (0.435f, 1.51f), (0.525f, 1.51f), (0.515f, 1.60f), (0.495f, 1.645f), (0.465f, 1.645f), (0.445f, 1.60f) }, CYN, true);
+        s.Decal("+z", new[] { (0.42f, 1.36f), (0.54f, 1.36f), (0.526f, 1.50f), (0.434f, 1.50f) }, CYN, true);
+        s.Decal("+z", new[] { (0.435f, 1.225f), (0.525f, 1.225f), (0.54f, 1.35f), (0.42f, 1.35f) }, CYN, true);
+        foreach (int side in new[] { -1, 1 })
+        {
+            float X(float x) => 0.48f + side * x;
+            s.Rect("+z", MathF.Min(X(0.07f), X(0.115f)), 1.30f, MathF.Max(X(0.07f), X(0.115f)), 1.335f, CYN, true);
+            s.Decal("+z", new[] { (X(0.125f), 1.215f), (X(0.185f), 1.215f), (X(0.185f), 1.40f), (X(0.165f), 1.44f), (X(0.145f), 1.44f), (X(0.125f), 1.40f) }, CYN, true);
+        }
         foreach (var (k, share, col) in new[] { (0, 0.9f, CYN), (1, 0.7f, BAND), (2, 1f, GRN) })
         {
             float v = 1.12f - k * 0.065f;
@@ -219,7 +230,7 @@ public static partial class Looks
         foreach (var (u0, u1, grip) in new[] { (0.05f, 0.475f, 0.40f), (0.485f, 0.91f, 0.52f) })
         {
             LetIn(s, "+z", u0, 0.06f, u1, 0.84f, MOULD, GROOVE, 0.006f);
-            s.Recess(new Sheet.Hollow("+z", R(grip, 0.42f, grip + 0.04f, 0.62f), 0.02f, KICK, KICK));
+            s.Box(grip + 0.026f, 0.48f, 0.42f, grip + 0.054f, 0.68f, 0.44f, KICK);
         }
     }
 
