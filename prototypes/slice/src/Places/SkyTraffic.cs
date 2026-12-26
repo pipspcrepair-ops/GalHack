@@ -139,6 +139,9 @@ public partial class SkyTraffic : Node
     /// <summary>Whose place its ship comes in to, from its roll on (tests).</summary>
     public PoiSite Home => _coming?.Home;
 
+    /// <summary>The search for where it comes in to land (tests).</summary>
+    internal SpotSearch Came => _coming?.Spot;
+
     /// <summary>The world's roll, once, then its ship's spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
     void Coming()
     {
@@ -300,8 +303,12 @@ public partial class SkyTraffic : Node
         /// <summary>The roads' plan, on the tick the search starts: what stands beside the roads is known then, on every machine.</summary>
         internal TickJob<Dictionary<long, List<PlanetSurface.Infra.InfraLayer.Piece>>> Roads;
         internal List<N.Vector3> But;
-        /// <summary>How far round its rings of spots are turned (tests).</summary>
-        public float Turn { get; internal set; }
+        /// <summary>How far round its rings of spots are turned: the world's roll as it starts.</summary>
+        public float? Turn { get; internal set; }
+        /// <summary>What it looks for a spot for.</summary>
+        internal Structure Craft;
+        /// <summary>What a spot has to leave less than under a foot, in place of the craft's own (tests).</summary>
+        internal float? Past;
         /// <summary>The place whose open ground it looks at, at most one a search, and the spots there it could stand on.</summary>
         internal Yard Yard;
         internal List<LandingSpot> Yards = new();
@@ -312,16 +319,25 @@ public partial class SkyTraffic : Node
     /// <summary>
     /// Starts looking for a spot by a place: dry, away from other hulls, rocks and whatever stands there (<see cref="LandingGround"/>). One clear of trees whose ground its
     /// legs can stand on: in the place's own open ground, or the nearest round it, a road's or a bridge's as good as any, or where the place has no room, in the nearest other's
-    /// there; with none, the nearest such ground with trees on it; with none of that either, the one that leaves the least under a foot.
+    /// there; with none, the nearest such ground with trees on it; with none of that either, the one that leaves the least under a foot, if its size allows that
+    /// (<see cref="Standing.Past"/>).
     /// </summary>
     /// <param name="but">Spots it has been turned away from: it looks elsewhere.</param>
     public SpotSearch FindSpot(PoiSite site, Vessel ship, IEnumerable<N.Vector3> but = null) => Search(site, ship.Structure, ship, 0, 0, but);
+
+    /// <summary>A search done again with no limit on what is left under a foot (tests: what the limit alone turns away).</summary>
+    internal SpotSearch Unlimited(SpotSearch q, Vessel ship)
+    {
+        SpotSearch again = Search(q.Site, q.Craft, ship, 0, 0, q.But);
+        (again.Turn, again.Past) = (q.Turn, float.PositiveInfinity);
+        return again;
+    }
 
     /// <param name="roads">Ticks from now it starts on.</param>
     /// <param name="woods">Ticks from now before which no spot's trees are read.</param>
     SpotSearch Search(PoiSite site, Structure s, Vessel self, int roads, int woods, IEnumerable<N.Vector3> but = null)
     {
-        var q = new SpotSearch { Site = site, From = Zone.Tick + woods, Roads = new(Zone.Infra.Planning, Zone.Tick + roads, "the roads' plan"), But = but?.ToList() ?? new() };
+        var q = new SpotSearch { Site = site, Craft = s, From = Zone.Tick + woods, Roads = new(Zone.Infra.Planning, Zone.Tick + roads, "the roads' plan"), But = but?.ToList() ?? new() };
         q.Steps = Candidates(q, site, s, self).GetEnumerator();
         return q;
     }
@@ -367,10 +383,10 @@ public partial class SkyTraffic : Node
     {
         while (!q.Roads.Taken(Zone.Tick)) yield return false;
         N.Vector3 c = MathX.Flat(CentreOf(site, self?.Body.Position ?? _start.ToNumerics()));
-        float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f, turn = q.Turn = (float)(_rng.Float() * Math.Tau);
+        float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f, turn = q.Turn ??= (float)(_rng.Float() * Math.Tau);
         // The open spots round it and how it would stand on each, a few at a time and as far out as it has to look, on a worker: a hull's whole underside is a lot of
         // ground to look at.
-        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs);
+        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         (var planet, var infra, var hulls, float furthest) = (Zone.Planet, Zone.Infra, Hulls(self), half + RoundIt);
         hulls.AddRange(q.But.Select(b => (b, r)));
         IEnumerator<LandingSpot?> looks = null;
@@ -442,7 +458,7 @@ public partial class SkyTraffic : Node
 
         TickJob<(List<LandingSpot> Spots, bool More)> Look() => new(Task.Run(() =>
         {
-            looks ??= Standable(stands, new LandingGround(planet, infra, hulls, c, furthest + r, s.Grid.CellSize * 0.5f), c, half + r + 10f, furthest, turn, r).GetEnumerator();
+            looks ??= Standable(stands, new LandingGround(planet, infra, hulls, c, furthest + r, s.Grid.CellSize * 0.5f), c, half + r + 10f, furthest, turn, r, q.Past ?? stands.Past).GetEnumerator();
             var told = new List<LandingSpot>();
             for (int i = 0; i < LooksEach && told.Count < SpotsAhead; i++)
                 if (!looks.MoveNext()) return (told, false);
@@ -540,7 +556,8 @@ public partial class SkyTraffic : Node
     /// its hull is clear of it, ring by ring outward, sixteen a ring and along the bridges' decks as far out as that; then the best <see cref="Rough"/> of the rest, the
     /// least left under a foot first (never by a bridge's deck: a foot off that hangs in the air). On the undug ground, as nobody is near. Worker-safe.
     /// </summary>
-    static IEnumerable<LandingSpot?> Standable(Standing stands, LandingGround land, N.Vector3 c, float nearest, float furthest, float turn, float r)
+    /// <param name="past">What is left under a foot has to be less than this.</param>
+    static IEnumerable<LandingSpot?> Standable(Standing stands, LandingGround land, N.Vector3 c, float nearest, float furthest, float turn, float r, float past)
     {
         // Those that don't fit, by the least that can be left there till that is known to be left, then by what is.
         var rough = new PriorityQueue<(Candidate Spot, LandingSpot? Known), (float Gap, int Order)>();
@@ -557,14 +574,14 @@ public partial class SkyTraffic : Node
                     float least = Turns(stands, o, floor).Min(t => t.Least);
                     LandingSpot? best = least > 0f ? null : Best(stands, land, o, floor);
                     if (best is { Gap: 0f }) fits = best;
-                    else if (!floor.ByDeck && !float.IsPositiveInfinity(least)) rough.Enqueue((o, best), (best?.Gap ?? least, order));
+                    else if (!floor.ByDeck && (best?.Gap ?? least) < past) rough.Enqueue((o, best), (best?.Gap ?? least, order));
                 }
                 yield return fits;
             }
         for (int told = 0; told < Rough && rough.TryDequeue(out var next, out var at);)
         {
             if (next.Known != null) told++;
-            else if (Best(stands, land, next.Spot, land.FloorAt(next.Spot.At, r)) is { } best) rough.Enqueue((next.Spot, best), (best.Gap, at.Order));
+            else if (Best(stands, land, next.Spot, land.FloorAt(next.Spot.At, r)) is { } best && best.Gap < past) rough.Enqueue((next.Spot, best), (best.Gap, at.Order));
             yield return next.Known;
         }
     }

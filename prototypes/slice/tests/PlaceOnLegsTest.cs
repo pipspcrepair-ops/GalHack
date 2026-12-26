@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// PLACE counts as level near the start; those with legs are then flown up and landed again on the same spot. And its legs hold a landed craft that is
 /// knocked awake (--part=hold runs only this): small knocks don't slide it, another craft pressing on its deck doesn't push it down. And one
 /// that comes down far from anyone, where the ground has no collision, stands on them too (--part=far). Where no ground ahead is level, PLACE
-/// takes the best there is (--part=steep), and of the biggest craft on legs every foot reaches its ground where that can be had (--part=feet); and a road or a place's open yard is ground like any other (--part=open).
+/// takes the best there is (--part=steep), but none that leaves more under a foot than its size allows (--part=gap), and of the biggest craft on legs every foot reaches its ground where that can be had (--part=feet); and a road or a place's open yard is ground like any other (--part=open).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceOnLegsTest.tscn [-Extra '--seed=N','--type=K','--plan=file.gbp'] [-Window]
 /// </summary>
@@ -50,6 +50,7 @@ public partial class PlaceOnLegsTest : FocusScene
         if (Arg("part") is null or "hold") foreach (int x in LegsHold(TestRows.Ours(_game.StarterPlan))) yield return x;
         if (Arg("part") is null or "far") foreach (int x in CameDownFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")))) yield return x;
         if (Arg("part") is null or "steep") foreach (int x in OnSteepGround(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Outpost")))) yield return x;
+        if (Arg("part") is null or "gap") foreach (int x in HungTooFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Frigate")))) yield return x;
         if (Arg("part") is null or "open") foreach (int x in OnOpenGround(TestRows.Ours(_game.StarterPlan))) yield return x;
         Structure given = null;
         if (Arg("plan") is { } file)
@@ -59,7 +60,7 @@ public partial class PlaceOnLegsTest : FocusScene
             given = TestRows.Ours(given);
         }
         if (Arg("part") is null or "feet") foreach (int x in EveryFoot(given ?? TestRows.Ours(Starter("Frigate")), int.Parse(Arg("presses") ?? "2"))) yield return x;
-        if (Arg("part") is "hold" or "far" or "steep" or "open" or "feet") yield break;
+        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "open" or "feet") yield break;
         var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
         if (given != null) plans.Add(given);
         var hangs = new List<string>();

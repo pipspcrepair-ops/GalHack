@@ -30,6 +30,7 @@ public partial class PlaceOnLegsTest
         int craft = 0, bases = 0;
         foreach (Structure plan in plans)
         {
+            Standing own = plan.Mode == CoreMode.Base ? null : new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
             // (On a slope they can slide from where it was looked at, to where level ground lies ahead: another then.)
             (Vector3 At, float Yaw)? from = null;
             bool slid = true;
@@ -41,7 +42,7 @@ public partial class PlaceOnLegsTest
                     float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * (i < 4000 ? 1500f : 7000f), yaw = random.NextSingle() * MathF.Tau;
                     Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
                     if (i % 40 == 0) yield return 0;
-                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f)) from = (stand, yaw);
+                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f) && (own == null || LeastGap(Zone, plan, own, stand, yaw) <= MostOf(own) * 0.9f)) from = (stand, yaw);
                 }
                 if (from is not { } at) break;
                 _game.Survivor.PlaceOutside((at.At + Vector3.Up * 0.2f).ToNumerics());
@@ -99,6 +100,60 @@ public partial class PlaceOnLegsTest
 
     float BaseFall => Zone.Data.Rules.Build.BaseFall;
 
+    /// <summary>The most a craft may leave under a foot, past what counts as fitting it: none for one without legs (<see cref="Standing.Past"/>).</summary>
+    internal static float MostOf(Standing stands) => stands.Legs.Count > 0 ? stands.Most : 0f;
+
+    /// <summary>The least any spot PLACE looks at ahead of someone leaves under a craft's feet as the ground lies, m.</summary>
+    static float LeastGap(SurfaceZone z, Structure plan, Standing stands, Vector3 from, float look) =>
+        Ahead(z, plan, from, look).Select(s => GapAt(z, stands, s.Turn, s.Origin)).DefaultIfEmpty(float.PositiveInfinity).Min();
+
+    static float GapAt(SurfaceZone z, Standing stands, Basis turn, Vector3 at) =>
+        stands.On(Underfoot.Here(z, z.Grounds.NaturalAt(at.X, at.Z), at.X, at.Z, stands.Reach, stands.Pad), turn, at.X, at.Z)?.Gap ?? float.PositiveInfinity;
+
+    /// <summary>
+    /// The most a craft may leave under a foot (data/slice.json build.craftGap): from a stand where every spot PLACE looks at leaves more, it refuses and says so; from one where none is level but some
+    /// leave less, it sets it down on one of those (--part=gap runs only this).
+    /// </summary>
+    IEnumerable<int> HungTooFar(params Structure[] plans)
+    {
+        var random = GalHack.Testing.Rolls.Of(nameof(HungTooFar));
+        var (wrong, over, said) = (new List<string>(), new List<string>(), new List<string>());
+        int refused = 0, took = 0;
+        float most = 0f;
+        foreach (Structure plan in plans)
+        {
+            var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
+            bool no = false, yes = false;
+            for (int i = 0; i < 4000 && !(no && yes); i++) // (near the start, and over the whole world where it is flat there)
+            {
+                if (i % 10 == 0) yield return 0;
+                float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * (i < 1500 ? 1500f : 7000f), yaw = random.NextSingle() * MathF.Tau;
+                Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+                if (Zone.Water != null && Zone.Water.LiquidAt(stand.X, stand.Z, out _) || LevelAhead(Zone, plan, stand, yaw, out int dry) || dry < 140 || Kind(stand) is not { } kind || (kind ? no : yes) || Play.RuinAt(stand, 80f)) continue;
+                _game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
+                _game.Survivor.Yaw = yaw;
+                yield return 0;
+                if ((_game.Survivor.WorldFeet - stand).Length() > 1f || Kind(_game.Survivor.WorldFeet) != kind) continue;
+                bool found = _game.Builder.FindSite(plan, out Transform3D frame, out string why);
+                float left = found ? GapAt(Zone, stands, frame.Basis, frame.Origin) : 0f;
+                string one = $"{plan.Name} from {stand:F0} facing {yaw:F2}, where {LeastGap(Zone, plan, stands, _game.Survivor.WorldFeet, yaw):F2} m is the least left under a foot and {MostOf(stands):F2} m the most allowed: {(found ? $"set down with {left:F2} m left" : why)}";
+                said.Add(one);
+                if (kind) (no, refused) = (true, refused + 1);
+                else (yes, took) = (true, took + 1);
+                if (kind ? found || why != "NO LEVEL GROUND AHEAD" : !found) wrong.Add(one);
+                if (found && left > MostOf(stands) + 0.02f) over.Add(one);
+                most = MathF.Max(most, left);
+
+                // Every spot past the limit (true), some within it (false), or too near it to tell.
+                bool? Kind(Vector3 from) => LeastGap(Zone, plan, stands, from, yaw) is var least && least > MostOf(stands) + 0.1f ? true : least <= MostOf(stands) * 0.9f ? false : null;
+            }
+        }
+        foreach (string s in said) GD.Print($"  ({s})");
+        if (refused == 0 || took == 0) { GD.Print($"  (nowhere {(refused == 0 ? "steep enough for a refusal" : "rough enough for one just within the limit")}: the limit isn't checked whole here)"); if (refused + took == 0) yield break; }
+        Check(wrong.Count == 0, $"PLACE refuses a craft where every spot in reach leaves more under a foot than its size allows, NO LEVEL GROUND AHEAD, and takes one that leaves less ({refused} refused, {took} set down{All(wrong)})");
+        Check(over.Count == 0, $"no craft is set down with more left under a foot than its size allows ({took} set down, {most:F2} m left at the most{All(over)})");
+    }
+
     /// <summary>
     /// The most the ground may fall under a base (data/slice.json build.baseFall): from a stand where it falls more on every spot PLACE looks at, it refuses and says so; from one where the best falls just
     /// within that, it sets it down there; and from one where the nearest dry spot falls more, it goes on to one that doesn't. A floor of so many blocks each way, wide enough for this world's hills.
@@ -150,7 +205,7 @@ public partial class PlaceOnLegsTest
     IEnumerable<int> EveryFoot(Structure plan, int presses)
     {
         var random = GalHack.Testing.Rolls.Of(nameof(EveryFoot));
-        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
+        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         float r = RoughGroundSweep.Reach(plan), hung = 0f, left = 0f;
         var worse = new List<string>();
         int pressed = 0, fitted = 0;

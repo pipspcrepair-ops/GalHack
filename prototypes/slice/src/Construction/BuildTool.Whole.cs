@@ -200,8 +200,8 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// The nearest spot ahead where a whole blueprint can stand, with none the best of the others, or false and why there is none at all ("WATER
-    /// AHEAD", "SOMETHING IN THE WAY", for a base "NO LEVEL GROUND AHEAD", "NO GROUND AHEAD"). All at once: the tab's PLACE spreads it over ticks.
+    /// The nearest spot ahead where a whole blueprint can stand, with none the best of the others its size allows, or false and why there is none at all
+    /// ("WATER AHEAD", "SOMETHING IN THE WAY", "NO LEVEL GROUND AHEAD", "NO GROUND AHEAD"). All at once: the tab's PLACE spreads it over ticks.
     /// </summary>
     public bool FindSite(Structure plan, out Transform3D frame, out string why)
     {
@@ -240,7 +240,7 @@ public sealed partial class BuildTool
         float radius = 0.5f * MathF.Sqrt(sx * sx + sz * sz);
         // The unevenness it may have under it, a share of its size within limits: ground a base still counts as level, and how high over the lowest
         // ground what lies under it isn't in its way.
-        float uneven = isBase ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : Math.Clamp(0.2f * radius, 0.75f, 6f);
+        float uneven = isBase ? Math.Clamp(0.1f * radius, 0.5f, 2.5f) : stands.Most;
         float step = MathF.Max(cell, MathF.Max(sx, sz) / 8f);
         Vector3 from = _survivor.WorldFeet;
         int water = 0, blocked = 0, steep = 0;
@@ -302,8 +302,13 @@ public sealed partial class BuildTool
                     if (off >= least) continue;
                     origin.Y = (BaseFoot?.Invoke(low, top) ?? FootAt(plan, ways, basis, origin, low, top)) + feet;
                 }
-                else if (stands.On(ground, basis, origin.X, origin.Z, under: under ? null : least) is var (y, gap)) (origin.Y, off) = (y, gap);
-                else continue;
+                // (Ground that falls no more than it may leave under a foot is level enough for it, whatever a foot finds between two looks at it.)
+                else if (stands.On(ground, basis, origin.X, origin.Z, (under ? null : least) ?? (top - low > stands.Most ? stands.Past : null)) is var (y, gap)) (origin.Y, off) = (y, gap);
+                else
+                {
+                    steep++;
+                    continue;
+                }
                 var candidate = new Transform3D(basis, origin);
                 // (Under a bridge, all of it under the deck.)
                 if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, MathF.Min(top, low + uneven) + 0.15f - origin.Y))

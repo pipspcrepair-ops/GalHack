@@ -388,12 +388,23 @@ public sealed class SliceRules
         public float BlueprintPlacesPerSecond { get; set; } = 8f;
         /// <summary>The most the ground may fall under a base's footprint where PLACE sets one down, m.</summary>
         public float BaseFall { get; set; } = 6f;
+        public CraftGapRules CraftGap { get; set; } = new();
         public string StarterBlueprint { get; set; } = "starter.gbp";
         /// <summary>The BLUEPRINTS tab's starter set (data/blueprints), Large and Small together.</summary>
         public List<string> Library { get; set; } = new() { "starter.gbp" };
         /// <summary>Where blueprints the player saves go (the library's Yours).</summary>
         public string Saved { get; set; } = "user://blueprints";
         public AreaRules Area { get; set; } = new();
+    }
+
+    /// <summary>The most a landed craft may leave under a foot (<see cref="Vessels.Standing.Most"/>): a share of half its footprint's diagonal, within limits, m.</summary>
+    public sealed class CraftGapRules
+    {
+        public float Share { get; set; } = 0.2f;
+        public float Least { get; set; } = 0.75f;
+        public float Most { get; set; } = 6f;
+
+        public float Of(float half) => Math.Clamp(Share * half, Least, Most);
     }
 
     /// <summary>A structure's area: its bounding box plus one margin and a share of its size, m.</summary>

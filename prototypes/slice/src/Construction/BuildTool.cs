@@ -776,7 +776,7 @@ public sealed partial class BuildTool
     (Structure Of, int Version, Standing Stands, float Feet) _standing;
 
     /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
-    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
+    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, _rules.CraftGap);
 
     void ShowPlan(Transform3D frame, bool all)
     {

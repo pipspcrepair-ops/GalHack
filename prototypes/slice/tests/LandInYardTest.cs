@@ -189,7 +189,7 @@ public partial class LandInYardTest : FocusScene
     /// <summary>The generator's places whose blocks nobody has made, or that were let go, with a spot in their open ground, by their plan, a craft fits on; the slowest to make first.</summary>
     IEnumerable<PoiSite> Roomy(Structure s)
     {
-        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs);
+        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         float reach = RoughGroundSweep.Reach(s);
         foreach (PoiSite p in Zone.Planet.Pois.Where(p => p.Generated && p.Laid && p.Whole == null && p.Layout != null && p.Stamp != null && p.Built?.Blocks == null && p != Zone.Traffic.Ship?.Bound && Off(p) > Far).OrderByDescending(p => p.Filled))
         {
@@ -342,7 +342,7 @@ public partial class LandInYardTest : FocusScene
         foreach (int x in Search(v, site)) yield return x;
         if (_found is not { InPlace: true }) { gap.Lacked($"{World}: {site.Name}'s trees or rocks"); yield break; }
         int inside = 0;
-        var stands = new Standing(v.Structure, new StructureVessel(v.Structure, Zone.Data.Handling).Legs);
+        var stands = new Standing(v.Structure, new StructureVessel(v.Structure, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         Place place = Zone.Places.PlaceOf(site);
         BlockGrid blocks = place.Inst.Blocks;
         N.Vector3 c = new((float)site.Center.X, 0f, (float)site.Center.Z);

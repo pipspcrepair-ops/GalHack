@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// down, beside what main's rule at c2c51c6d9 took (kept here for the comparison): a visiting ship's spot level to 0.9 m on two circles round its middle,
 /// PLACE's by its share of the plan's size. Nothing that rule took may be refused now, and no tree is felled where it had a spot clear of them. Counts
 /// which of the three kinds of spot each ship takes: clear, one with trees on it, the best of rough ground; and how many stand on a road, on a bridge, or have a spot only
-/// because roads are ground to land on now. (What a landing asks of the world's plan is held against what stands there in RoughGroundSweep.Ground.cs.)
+/// because roads are ground to land on now; and how many the limit on what is left under a foot sends elsewhere (the search done again without it). (What a landing asks of the world's plan is held against what stands there in RoughGroundSweep.Ground.cs.)
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|doors|cost']
 /// </summary>
@@ -46,6 +46,11 @@ public partial class RoughGroundSweep : FocusScene
     readonly List<float> _inOther = new();
     readonly List<string> _strayed = new();
     float _furthest;
+    /// <summary>Ships the limit on what is left under a foot sent elsewhere, worlds it left with none (and those of them main's rule had a spot in), and spots taken past it.</summary>
+    readonly List<string> _sent = new(), _shipless = new(), _hung = new();
+    int _shiplessNow;
+    /// <summary>Why PLACE refused, by craft.</summary>
+    readonly SortedDictionary<string, int> _placeNot = new();
     int _onRoad, _onDeck, _inPlace, _inPlaceNew, _ships, _rolledCraft;
 
     /// <summary>Craft rolled a world for how many stand on their hull.</summary>
@@ -90,6 +95,7 @@ public partial class RoughGroundSweep : FocusScene
         _gaps.Sort();
         GD.Print($"sweep | homes {_homes}: a ship before {_homesBefore}, now {_homesNow}; stops {_stops}: before {_stopsBefore}, now {_stopsNow}; the gaps left where not nothing: {string.Join(" ", _gaps.Select(g => g.ToString("F2")))}");
         GD.Print($"sweep | the kinds of spot: homes {Kinds(_homeKinds)}; other stops {Kinds(_stopKinds)}; {TickJobs.ByName}");
+        GD.Print($"sweep | the limit on what is left under a foot: {_sent.Count} of {_homes + _stops} ships sent elsewhere by it alone{All(_sent)}; {_shipless.Count} worlds with no ship because of it, {_shiplessNow} of them with one by main's rule{All(_shipless)}; the most left under a visiting ship's foot {_gaps.DefaultIfEmpty().Max():F2} m; PLACE's refusals: {string.Join(", ", _placeNot.Select(p => $"{p.Value} {p.Key}"))}");
         GD.Print($"sweep | ships with legs {_ships}, {_onBelly.Count} of them standing on what hangs under them with no foot down{All(_onBelly)}; of {_rolledCraft} more craft rolled the same way {_rolledOnBelly.Count}{All(_rolledOnBelly.Take(6).ToList())}");
         GD.Print($"sweep | PLACE {_tries}: before {_placedBefore}, now {_placedNow}, {_fitsNow} of them fitting");
         foreach (var (name, gaps) in _placedGaps)
@@ -108,6 +114,7 @@ public partial class RoughGroundSweep : FocusScene
         Check(_mapped > 0 && _mapsOff.Count == 0, $"a place's kept map says of each column what its blocks do, at every place of a world as it is built ({_maps} places of {_mapped} worlds{All(_mapsOff)})");
         Check(_furthest > 0f && _strayed.Count == 0, $"a ship lands no further from the place it is bound for than its search looks round it, in another place or not (the furthest {_furthest:F0} m from its middle{All(_strayed)})");
         Check(_homes > 0 && _lost.Count == 0, $"no landing spot main's rule had is lost ({_homes} homes and {_stops} stops{All(_lost)})");
+        Check(_homes > 0 && _hung.Count == 0, $"no visiting ship's spot leaves more under a foot than its size allows ({_homes} homes and {_stops} stops, {_gaps.DefaultIfEmpty().Max():F2} m left at the most{All(_hung)})");
         Check(_axed.Count == 0, $"no tree falls where there is a clear spot that fits ({_homesBefore + _stopsBefore} places where main's rule had one{All(_axed)})");
         Check(_tries > 0 && _refused.Count == 0, $"PLACE refuses nothing main's rule took ({_tries} presses{All(_refused)})");
         Check(_pieces.Count > 0 && _out.Count == 0, $"nothing by the roads or on them stands out of the box its plan states, which a landing keeps off ({_pieces.Values.Sum(p => p.Seen)} pieces of {_pieces.Count} kinds{All(_out)})");
@@ -133,9 +140,9 @@ public partial class RoughGroundSweep : FocusScene
         if (!z.Planet.Reading.Settled || sky.StopCount < 2) { GD.Print($"sweep | {world} | no ship by its roll ({sky.StopCount} stops)"); yield break; }
         string down = sky.Ship is { } ship ? $"home {ship.Bound.Family.Name}: {Kind(ship.Down)}, gap {ship.Down.Gap:F2}, spot after {z.Tick - asked} ticks" : $"NONE: {sky.Missing}";
         GD.Print($"sweep | {world} | {down}; {sky.StopCount} stops; the search's worst tick {sky.SearchWorstMs:F2} ms");
-        Structure s = sky.Ship?.Vessel.Structure ?? SmallCraft.Roll(z.Data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, Rolled.Next(), z.Physics.Zone.Strength);
+        Structure s = sky.Ship?.Vessel.Structure ?? sky.Came?.Craft ?? SmallCraft.Roll(z.Data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, Rolled.Next(), z.Physics.Zone.Strength);
         var gear = new StructureVessel(s, z.Data.Handling).Legs;
-        var stands = new Standing(s, gear);
+        var stands = new Standing(s, gear, z.Data.Rules.Build.CraftGap);
         int least = gear.Length == 0 ? 0 : s.Cells().Min(c => c.pos.Y), pads = gear.Length == 0 ? 0 : s.Blocks().Where(b => s.TypeOf(b.block).Function == "gear").Min(b => b.pos.Y);
         GD.Print($"sweep |   its craft {s.Name}, {s.BlockCount} blocks: {gear.Length} legs {string.Join("/", gear.Select(l => l.Length.ToString("F2")).Distinct())} m long, {stands.Legs.Count} of them reaching level ground; its lowest block {pads - least} cells under its pads{(pads > least ? $" ({string.Join(", ", s.Cells().Where(c => c.pos.Y == least).Select(c => s.TryGetBlock(c.pos, out _, out GalHack.Structures.Block b) ? s.TypeOf(b).Id : "?").Distinct())})" : "")}");
         if (gear.Length > 0)
@@ -150,10 +157,29 @@ public partial class RoughGroundSweep : FocusScene
             var role = i % 2 == 0 ? CraftRole.Trader : CraftRole.Scout;
             if (SmallCraft.Roll(z.Data.Catalogue, role, CraftStyle.Freeholder, seed, z.Physics.Zone.Strength) is not { } made || new StructureVessel(made, z.Data.Handling).Legs is not { Length: > 0 } legs) continue;
             _rolledCraft++;
-            if (new Standing(made, legs).Legs.Count == 0) _rolledOnBelly.Add($"{role} {seed} at {z.Physics.Zone.Strength:F2} g");
+            if (new Standing(made, legs, z.Data.Rules.Build.CraftGap).Legs.Count == 0) _rolledOnBelly.Add($"{role} {seed} at {z.Physics.Zone.Strength:F2} g");
             yield return 0;
         }
-        if (sky.Ship == null) { _homes++; _none.Add($"{world}: {sky.Missing}"); }
+        if (sky.Ship == null)
+        {
+            _homes++;
+            _none.Add($"{world}: {sky.Missing}");
+            if (sky.Came is { Done: true, Spot: null, Turn: { } round } came)
+            {
+                // (Whether main gives this world a ship at the home it was bound for, and whether the limit alone leaves it without.)
+                N.Vector3? had = Before(sky, came.Site, s, null, round, new(), out _);
+                string home = $"{world}, home {came.Site.Family.Name}";
+                if (had != null) { _homesBefore++; _lost.Add($"{home}: before a spot, now none"); }
+                SkyTraffic.SpotSearch free = sky.Unlimited(came, null);
+                while (!sky.Advance(free)) yield return 0;
+                if (free.Spot is { } spare)
+                {
+                    _shipless.Add($"{home}: {spare.Gap:F2} m would be left, {stands.Most:F2} allowed{(had != null ? ", MAIN GIVES IT ONE" : "")}");
+                    if (had != null) _shiplessNow++;
+                }
+            }
+        }
+        else if (sky.Ship.Down.Gap is var under && under > PlaceOnLegsTest.MostOf(stands) + 0.001f) _hung.Add($"{world}, home {sky.Ship.Bound.Family.Name}: {under:F2} m, {stands.Most:F2} allowed");
         // Its home, then more of its places: each by main's rule and by the game's own search, for a craft standing where the sleeper is.
         if (sky.Ship == null) yield break;
         int at = 0;
@@ -172,12 +198,22 @@ public partial class RoughGroundSweep : FocusScene
                 double clocked = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
                 if (clocked > _slowFrame.Ms) _slowFrame = (clocked, $"{clocked:F1} ms by the clock, {(FrameProbe.Cycles() - ran) / Math.Max(1.0, FrameProbe.CyclesPerMs):F1} the main thread's own work: {split.LastFrame()}, on {world} by {site.Family.Name}");
             }
-            N.Vector3? before = Before(sky, site, s, sky.Ship.Vessel, q.Turn, why, out double steps); // (the same spots main's search would have looked at)
+            N.Vector3? before = Before(sky, site, s, sky.Ship.Vessel, q.Turn.Value, why, out double steps); // (the same spots main's search would have looked at)
             SkyTraffic.LandingSpot? now = q.Spot;
             if (now is { } took) (home ? _homeKinds : _stopKinds)[Kind(took)] = (home ? _homeKinds : _stopKinds).GetValueOrDefault(Kind(took)) + 1;
             if (home) { _homes++; if (before != null) _homesBefore++; if (now != null) _homesNow++; }
             else { _stops++; if (before != null) _stopsBefore++; if (now != null) _stopsNow++; }
-            if (now is { Gap: > 0f and var left }) _gaps.Add(left);
+            if (now is { Gap: > 0f and var left })
+            {
+                _gaps.Add(left);
+                if (left > PlaceOnLegsTest.MostOf(stands) + 0.001f) _hung.Add($"{world}, {site.Family.Name}: {left:F2} m, {stands.Most:F2} allowed");
+            }
+            else if (now == null)
+            {
+                SkyTraffic.SpotSearch free = sky.Unlimited(q, sky.Ship.Vessel);
+                while (!sky.Advance(free)) yield return 0;
+                if (free.Spot is { } spare) _sent.Add($"{world}, {(home ? "home" : "stop")} {site.Family.Name}: {spare.Gap:F2} m would be left, {stands.Most:F2} allowed");
+            }
             string on = "";
             if (now is { } stood)
             {
@@ -247,7 +283,7 @@ public partial class RoughGroundSweep : FocusScene
     {
         SurfaceZone z = sky.Zone;
         float r = Reach(s);
-        N.Vector3 c = sky.CentreOf(site, self.Body.Position);
+        N.Vector3 c = sky.CentreOf(site, self?.Body.Position ?? z.Start.ToNumerics());
         float half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
         worst = 0;
         var clock = Stopwatch.StartNew();
@@ -324,10 +360,11 @@ public partial class RoughGroundSweep : FocusScene
                 _tries++;
                 if (before) _placedBefore++;
                 if (now) _placedNow++;
+                else _placeNot[$"{plan.Name} {why}"] = _placeNot.GetValueOrDefault($"{plan.Name} {why}") + 1;
                 float gap = float.NaN;
                 if (now && plan.Mode != CoreMode.Base)
                 {
-                    gap = new Standing(plan, new StructureVessel(plan, z.Data.Handling).Legs).On(Underfoot.Here(z, frame.Origin, frame.Origin.X, frame.Origin.Z, 40f, 0f), frame.Basis, frame.Origin.X, frame.Origin.Z)?.Gap ?? float.NaN;
+                    gap = new Standing(plan, new StructureVessel(plan, z.Data.Handling).Legs, z.Data.Rules.Build.CraftGap).On(Underfoot.Here(z, frame.Origin, frame.Origin.X, frame.Origin.Z, 40f, 0f), frame.Basis, frame.Origin.X, frame.Origin.Z)?.Gap ?? float.NaN;
                     if (gap <= 0f) _fitsNow++;
                     if (!_placedGaps.TryGetValue(plan.Name, out var gaps)) _placedGaps[plan.Name] = gaps = new();
                     gaps.Add((gap, before));

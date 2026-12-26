@@ -16,7 +16,8 @@ namespace Slice.Vessels;
 /// How a structure stands on its footing (<see cref="Underfoot"/>: the ground, or a bridge's deck), landed: the one rule for a craft set down whole (PLACE), a blueprint's ghost, the craft built
 /// from it and the spot a ship in the sky picks to land on. As low as lets every foot reach the ground under it, each telescoping leg out as far as its own ground is (the gear's rule,
 /// <see cref="LandingGear.Short"/>: a flown landing settles the same way), down till its hull is on the ground where that comes first. A foot
-/// over ground lower than that hangs. Without legs, or with none that reaches past its hull, it rests on its hull. A spot fits a craft where nothing is left under any foot (<see cref="On"/>).
+/// over ground lower than that hangs. Without legs, or with none that reaches past its hull, it rests on its hull. A spot fits a craft where nothing is left under any foot (<see cref="On"/>),
+/// and where none fits it may be set down on one that leaves less than <see cref="Past"/>.
 /// </summary>
 public sealed class Standing
 {
@@ -40,15 +41,18 @@ public sealed class Standing
     /// <summary>Half a foot's width, m.</summary>
     public readonly float Pad;
 
-    /// <summary>Without legs, how far the ground may lie under its lowest layer, m: a fifth of its half diagonal, within limits.</summary>
-    readonly float _reach;
+    /// <summary>The most it may leave under a foot, m, by its size (data/slice.json build.craftGap); without legs, how far the ground may lie under its lowest layer, and such a spot fits it.</summary>
+    public readonly float Most;
+
+    /// <summary>What it leaves on a spot (<see cref="On"/>) has to be less than this for it to be set down there: just over <see cref="Most"/>, or without legs anything at all, as that has the most taken off.</summary>
+    public float Past => _legs.Length > 0 ? MathF.BitIncrement(Most) : float.Epsilon;
 
     readonly Structure _of;
     /// <summary>The top of each of its columns, at the middle and corners of it: worked out where a roof is first asked of.</summary>
     Vector3[] _tops;
 
     /// <param name="legs">Its landing legs (<see cref="StructureVessel.Legs"/>), none for one that rests on its hull.</param>
-    public Standing(Structure s, GearLeg[] legs)
+    public Standing(Structure s, GearLeg[] legs, Game.SliceRules.CraftGapRules rules)
     {
         _of = s;
         _legs = legs ?? Array.Empty<GearLeg>();
@@ -71,7 +75,7 @@ public sealed class Standing
         Array.Sort(heights, points);
         while (_lowest < heights.Length && heights[_lowest] == heights[0]) _lowest++;
         float cell = s.Grid.CellSize;
-        _reach = Math.Clamp(0.1f * new Vector2(wide, deep).Length() * cell, 0.75f, 6f);
+        Most = rules.Of(0.5f * new Vector2(wide, deep).Length() * cell);
         _under = Array.ConvertAll(points, i => new Vector3(min.X + (i % across - 1) * 0.5f, low[i] - 0.5f, min.Z + (i / across - 1) * 0.5f) * cell);
         Reach = _under.Concat(_legs.Select(l => l.Hip.ToGodot())).Max(p => new Vector2(p.X, p.Z).Length()) + cell;
         // A leg too short to reach level ground past what hangs lowest never stands on any but a bump: it is no foot to ask ground for.
@@ -158,7 +162,7 @@ public sealed class Standing
     /// <summary>The most left under a foot with its origin at a height.</summary>
     float Gap(ReadOnlySpan<float> full, float y, float lowest)
     {
-        float gap = float.IsPositiveInfinity(lowest) ? 0f : y - lowest - _reach;
+        float gap = float.IsPositiveInfinity(lowest) ? 0f : y - lowest - Most;
         foreach (float foot in full) gap = MathF.Max(gap, y - foot);
         return MathF.Max(gap, 0f);
     }

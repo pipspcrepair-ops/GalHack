@@ -608,7 +608,7 @@ public partial class SkyshipTest : Node
         Vessel v = ship.Vessel;
         Func<float, float, float> top = _game.Zone.Traffic.GroundRound(v.Body.Position, Reach(v), v).FloorAt(v.Body.Position, Reach(v)).Top; // (a bridge's deck where it is on one)
         float Over(N.Vector3 local) { N.Vector3 p = v.Body.ToParent(local); return p.Y - top(p.X, p.Z); }
-        var stands = new Standing(v.Structure, v.Spec.Legs);
+        var stands = new Standing(v.Structure, v.Spec.Legs, v.Zone.Data.Rules.Build.CraftGap);
         float belly = stands.Underside.Min(p => Over(p.ToNumerics()));
         var feet = stands.Legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
         float left = feet.Count > 0 ? feet.Max() : MathF.Max(0f, belly), turned = MathF.Abs(MathX.WrapAngle(MathX.Heading(v.Body.Rotation) - ship.Down.Heading));

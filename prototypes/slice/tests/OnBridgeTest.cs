@@ -134,7 +134,7 @@ public partial class OnBridgeTest : FocusScene
     internal static List<OnDeck> DeckSpots(SurfaceZone z, Structure s, bool inside = false, bool quarter = false)
     {
         var planet = z.Planet;
-        var stands = new Standing(s, new StructureVessel(s, z.Data.Handling).Legs);
+        var stands = new Standing(s, new StructureVessel(s, z.Data.Handling).Legs, z.Data.Rules.Build.CraftGap);
         float reach = RoughGroundSweep.Reach(s), pad = s.Grid.CellSize * 0.5f;
         var found = new List<OnDeck>();
         foreach (InfraStructure bridge in planet.Infra.Structures.Where(b => b.Kind == RoadSpan.Bridge && !b.Route.Maglev))
@@ -196,7 +196,7 @@ public partial class OnBridgeTest : FocusScene
         foreach (int x in Play.Drive.WalkTo(v.Body.Position.ToGodot() + along * (reach + 2f), 1f, 40f, dig: false, hop: false)) { Watch(); yield return x; }
         for (int i = 0; i < 180; i++) { Watch(); yield return 0; }
         // (Its feet, or the lowest of its hull where that is what it stands on.)
-        var stands = new Standing(v.Structure, v.Spec.Legs);
+        var stands = new Standing(v.Structure, v.Spec.Legs, v.Zone.Data.Rules.Build.CraftGap);
         var feet = stands.Legs.Select(l => Over(v, v.Body.ToParent(l.Hip).ToGodot()) - l.Length).ToList();
         if (feet.Count == 0) feet.Add(stands.Underside.Min(p => Over(v, v.Body.ToParent(p.ToNumerics()).ToGodot())));
         string what = $"set down {(solid ? "where the ground collides" : "with nobody near")} {at.Over:F1} m over the ground after {came / 60f:F0} s; walked up to {(_game.Survivor.WorldFeet - v.Body.Position.ToGodot()).Length():F0} m off it, it moved {most:F3} m at most and {(woke ? "woke" : "never woke")}; its {(stands.Legs.Count > 0 ? "feet" : "hull, which it stands on,")} {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the solid deck with its legs all the way out (under nothing: drawn in that far)";
@@ -340,7 +340,7 @@ public partial class OnBridgeTest : FocusScene
     List<(Vector3 At, float Look, float Room, int In)> UnderSpots(Structure plan)
     {
         var planet = Zone.Planet;
-        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
+        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         float reach = RoughGroundSweep.Reach(plan);
         Func<float, float, float> top = (x, z) => planet.Terrain.Natural(x, z);
         var ground = new Underfoot(top, top, top, null, false);

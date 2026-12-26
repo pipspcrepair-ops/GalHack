@@ -643,7 +643,7 @@ public sealed partial class Vessel
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
         float heading = MathX.Heading(Body.Rotation); // (it is set down level, whichever way it leaned)
-        var stands = new Standing(Structure, Spec?.Legs);
+        var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
         N.Vector3 at = Body.Position;
         float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;

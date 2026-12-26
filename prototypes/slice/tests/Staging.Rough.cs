@@ -109,7 +109,7 @@ public sealed partial class Staging
         // The open ground nearest the town a craft fits.
         (N.Vector3 At, float Heading)? Open(Structure s)
         {
-            var stands = new Standing(s, new StructureVessel(s, zone.Data.Handling).Legs);
+            var stands = new Standing(s, new StructureVessel(s, zone.Data.Handling).Legs, zone.Data.Rules.Build.CraftGap);
             float r = RoughGroundSweep.Reach(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
             var land = new LandingGround(zone.Planet, zone.Infra, new(), middle.ToNumerics(), half + 200f, stands.Pad);
             for (float ring = half + r + 6f; ring < half + 180f; ring += 8f)
@@ -266,7 +266,7 @@ public sealed partial class Staging
         var starters = _game.Menu.Root.Blueprints.Library.Starters.Where(e => e.Plan != null).Select(e => e.Plan).ToList();
         foreach (Structure plan in new[] { _game.StarterPlan, starters.First(p => p.Name == "Hover Rover"), starters.Where(p => p.Mode == CoreMode.Flight).MaxBy(p => p.Count) })
         {
-            var stands = new Standing(plan, new StructureVessel(plan, _game.Zone.Data.Handling).Legs);
+            var stands = new Standing(plan, new StructureVessel(plan, _game.Zone.Data.Handling).Legs, _game.Zone.Data.Rules.Build.CraftGap);
             (Vector3 At, float Yaw, float Gap)? worst = null;
             for (int i = 0; i < 40; i++)
             {
