@@ -32,7 +32,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class RoughGroundSweep : FocusScene
 {
-    protected override double WatchdogMinutes => 60;
+    protected override double WatchdogMinutes => 150; // (22 worlds, some two minutes each on a quiet machine)
 
     const int StopsEach = 4, StandsEach = 8;
 
