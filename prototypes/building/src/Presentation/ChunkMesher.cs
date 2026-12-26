@@ -1119,11 +1119,10 @@ public static partial class ChunkMesher
                     }
                     else if (t.Collide == Collide.Parts || t.IsDoor)
                     {
-                        // Each part there as the block stands (a cryopod's lid while shut; an open door's frame, never its leaf).
-                        foreach (Part part in t.Parts)
+                        // As the block stands (a cryopod's lid while shut; an open door's frame, never its leaf).
+                        foreach (SolidBox met in Solids.Of(t, b))
                         {
-                            if (!part.Shows(b)) continue;
-                            Vector3 p0 = basis * ToG(Footprint.PartPoint(t, part.Min)), p1 = basis * ToG(Footprint.PartPoint(t, part.Max));
+                            Vector3 p0 = basis * ToG(met.Min), p1 = basis * ToG(met.Max);
                             Vector3 min = p0.Min(p1), max = p0.Max(p1);
                             data.Boxes.Add(((centre + (min + max) * 0.5f) * size, (max - min) * size));
                         }
