@@ -531,6 +531,7 @@ public sealed class WildSim
         }
         c.Yaw = c.Rng.Range(-MathF.PI, MathF.PI);
         c.Nerve = species.Mechanical ? 1f : Rng.For(species.Seed, "nerve", (long)c.Born).Float(); // its own stream: nothing else it rolls changes
+        if (Brain.Preys(species)) c.Hunger = Rng.For(species.Seed, "hunger", (long)c.Born).Float(); // hungry or not from the start, by its own stream; what a place then makes it stands
         c.Position = c.GoodAt = c.Behind = c.ProgressAt = new Vector3(position.X, Terrain.Height(position.X, position.Z), position.Z);
         if (WaterAt?.Invoke(position.X, position.Z) is float top && top > c.Position.Y) c.ShorewardReach = Shore.Reach * 0.5f; // (put down in water: awake till it is out, its first look for a bank at the usual reach)
         c.SwarmAlive = species.Body.Members;
@@ -1185,12 +1186,7 @@ public sealed class WildSim
     /// </summary>
     void PreyOn(Creature c, ref ITarget best, ref float distance)
     {
-        if (c.PreyLookAt <= 0f)
-        {
-            // Hungry or not from the start, by its own stream (nothing else it rolls changes).
-            c.Hunger = Rng.For(c.Species.Seed, "hunger", (long)c.Born).Float();
-            c.PreyLookAt = Time + 0.1f + c.Id % 9 * 0.35f;
-        }
+        if (c.PreyLookAt <= 0f) c.PreyLookAt = Time + 0.1f + c.Id % 9 * 0.35f;
         if (c.Hunger < PreyHunger) { c.Prey = null; return; }
         if (Time >= c.PreyLookAt)
         {

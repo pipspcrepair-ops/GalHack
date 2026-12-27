@@ -158,7 +158,7 @@ public sealed class YouSection : IMenuSection
     public const double HoverOpen = 0.45;
 
     /// <summary>
-    /// The storage tabs now: every core in reach (up to four), each survival kit device of ours in reach (its fuel slot: DESIGN 1130,
+    /// The storage tabs now: every core in reach (up to four), each with its cold store's beside it if it has a fridge, each survival kit device of ours in reach (its fuel slot: DESIGN 1130,
     /// "drag items onto a tab to send them there"), then the opened container if it is not one of them.
     /// </summary>
     List<StorageTab> StorageTabs()
@@ -169,6 +169,9 @@ public sealed class YouSection : IMenuSection
             Vessel core = v;
             tabs.Add(new StorageTab($"core:{v.Name}", v.Name.ToUpperInvariant(), v.StorageGrid,
                 new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => core.ToWorld(System.Numerics.Vector3.Zero) }, v));
+            if (v.ColdStore.Parts.Count > 0)
+                tabs.Add(new StorageTab(ColdKey(v), $"COLD · {v.Name.ToUpperInvariant()}", v.ColdGrid,
+                    new OpenContainer { Title = $"{v.Name} cold store", Grid = v.ColdGrid, Vessel = v, Where = () => core.ToWorld(System.Numerics.Vector3.Zero) }, null));
         }
         Vector3 feet = _game.Local.Body.WorldFeet;
         foreach (Device d in _game.Local.Body.Zone.Devices.Where(d => d.Kit != DeviceKit.None && d.Claim.Ours && d.GlobalPosition.DistanceTo(feet) <= CoreSection.DeviceReach)
@@ -201,6 +204,9 @@ public sealed class YouSection : IMenuSection
 
     /// <summary>The storage tab showing a core's storage (tests): its key.</summary>
     public static string TabKey(Vessel core) => $"core:{core.Name}";
+
+    /// <summary>The storage tab showing a core's cold store: its key.</summary>
+    public static string ColdKey(Vessel core) => $"cold:{core.Name}";
 
     /// <summary>The storage tab showing a kit device's fuel slot: its key.</summary>
     public static string TabKey(Device kit) => $"kit:{kit.GetInstanceId()}";

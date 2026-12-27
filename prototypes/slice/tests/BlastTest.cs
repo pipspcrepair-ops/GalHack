@@ -78,21 +78,24 @@ public partial class BlastTest : FocusScene
         Check(was.Count > 0 && now == was, $"lightning on the ground over a buried bunker leaves its cryopods whole ({now.Count} of {was.Count} stand, with {now.Hp:F0} of {was.Hp:F0} hit points; their feet {least:F1} m down at the least)");
     }
 
+    /// <summary>A cryopod on a floor, posts at its corners, under a roof, under none, or under one with a hole over the pod.</summary>
+    internal static Structure HutOf(Catalogue cat, string name, bool roof, bool hole)
+    {
+        var d = new Designer(cat, name, CoreMode.Base);
+        d.Fill(P(-3, 0, -3), P(3, 0, 3), "iron-plated");
+        foreach (int x in new[] { -3, 3 }) foreach (int z in new[] { -3, 3 }) d.Fill(P(x, 1, z), P(x, 4, z), "iron-plated");
+        if (roof) d.Fill(P(-3, 5, -3), P(3, 5, 3), "iron-plated");
+        if (hole) d.Carve(P(0, 5, 0), P(0, 5, 1));
+        d.Put("core", P(2, 1, 2));
+        d.Put("cryopod", P(0, 1, 0));
+        d.S.DirtyChunks.Clear();
+        return d.S;
+    }
+
     /// <summary>Three alike in the sky (STAGING: nothing else near), a pod on a floor under a roof on posts, under none, and under one with a hole over it: a bolt on each at its roof's height.</summary>
     IEnumerable<int> Roofs()
     {
-        Vessel Hut(string name, bool roof, bool hole, int k)
-        {
-            var d = new Designer(Zone.Data.Catalogue, name, CoreMode.Base);
-            d.Fill(P(-3, 0, -3), P(3, 0, 3), "iron-plated");
-            foreach (int x in new[] { -3, 3 }) foreach (int z in new[] { -3, 3 }) d.Fill(P(x, 1, z), P(x, 4, z), "iron-plated");
-            if (roof) d.Fill(P(-3, 5, -3), P(3, 5, 3), "iron-plated");
-            if (hole) d.Carve(P(0, 5, 0), P(0, 5, 1));
-            d.Put("core", P(2, 1, 2));
-            d.Put("cryopod", P(0, 1, 0));
-            d.S.DirtyChunks.Clear();
-            return Vessel.SpawnBase(Zone, TestRows.Ours(d.S), (_sky + new Vector3(30f * k, 0f, 0f)).ToNumerics(), 0f);
-        }
+        Vessel Hut(string name, bool roof, bool hole, int k) => Vessel.SpawnBase(Zone, TestRows.Ours(HutOf(Zone.Data.Catalogue, name, roof, hole)), (_sky + new Vector3(30f * k, 0f, 0f)).ToNumerics(), 0f);
         Vessel under = Hut("Under a roof", true, false, 0), open = Hut("Under no roof", false, false, 1), holed = Hut("Under a holed roof", true, true, 2);
         for (int i = 0; i < 5; i++) yield return 0;
         float whole = Pods(under).Hp;
