@@ -102,7 +102,9 @@ public sealed class CharacterBinding : BodyBinding
         if (b.Asleep) return;
 
         // Up: the holder's while something holds the body (HeldUp); else gravity's, unless mag boots hold the body to the face
-        // underfoot (kept by the probes).
+        // underfoot (kept by the probes). Weightless it is the decks' of the structure it is in, or has touched, so a door in a tilted hull fits.
+        N.Vector3? righted = null;
+        bool pulled = false;
         if (HeldUp is N.Vector3 held)
         {
             if (N.Vector3.Dot(held, b.InParentUp) < 0.99999f) Riding.SetUp(b, held);
@@ -110,11 +112,16 @@ public sealed class CharacterBinding : BodyBinding
         else if (!MagBoots)
         {
             N.Vector3 g = host.World.GravityAt(b);
-            if (g.LengthSquared() > 1e-6f)
+            pulled = g.LengthSquared() > 1e-6f;
+            if (pulled || b.Frame != null || _met?.In != b.In) _met = null;
+            N.Vector3 way = pulled ? -N.Vector3.Normalize(g) : b.Frame != null ? N.Vector3.UnitY : _met != null ? MathX.Up(_met.WorldRotation) : b.InParentUp;
+            if (N.Vector3.Dot(way, b.InParentUp) < 0.99999f)
             {
-                N.Vector3 gravityUp = -N.Vector3.Normalize(g);
-                if (N.Vector3.Dot(gravityUp, b.InParentUp) < 0.99999f) Riding.SetUp(b, gravityUp);
+                // On its feet a body turns about them, at once; off them it rights itself (below, once all it could meet is there).
+                if (pulled && (_carried || b.OnFloor || b.Support == Support.On)) Riding.SetUp(b, way);
+                else righted = way;
             }
+            else _met = null;
         }
         Align();
 
@@ -132,6 +139,7 @@ public sealed class CharacterBinding : BodyBinding
         // What stands outside is met in here: all it could reach this tick, a step up, down or on from its way.
         if (b.Frame != null && !_carried) host.Twins.Around(b, Mask.Of(Character), step + 0.05f + b.InParentVelocity.Length() * dt);
         Character.FloorSnapLength = step + 0.05f; // steps down a ledge up to a step deep without leaving the floor
+        if (righted is N.Vector3 right) Right(right, host.World.Rules.Riding.Righting * System.MathF.PI / 180f * dt, pulled);
         Character.Velocity = before;
         Character.MoveAndSlide();
         b.InParentPosition = Character.GlobalPosition.ToNumerics();
@@ -164,6 +172,7 @@ public sealed class CharacterBinding : BodyBinding
             Body other = host.BodyOf(collider);
             N.Vector3 n = hit.GetNormal().ToNumerics(), point = hit.GetPosition().ToNumerics();
             _touching.Add(n);
+            if (Floating && !pulled && b.Frame == null && host.HolderOf(collider, out bool loose) is Body met && !loose) _met = met;
             if (stepped && Steps.Blocks(Character, n.ToGodot(), up.ToGodot())) continue; // the step's riser or edge: stepped up, not hit
             float closing = -N.Vector3.Dot(before.ToNumerics() - PhysicsWorld.Going(other ?? host.HolderOf(collider, out _), b, point), n);
             if (WasTouching(n)) closing = System.MathF.Min(closing, N.Vector3.Dot(change, n));
@@ -178,6 +187,9 @@ public sealed class CharacterBinding : BodyBinding
         if (MagBoots) Boots(host, before.ToNumerics(), dt, stepped);
         Feel(host);
     }
+
+    /// <summary>The structure it touched last, weightless with nothing holding it: it rights itself with the decks of that, till it is.</summary>
+    Body _met;
 
     // ---- What bears it up ----------------------------------------------------------------------
 
@@ -282,6 +294,41 @@ public sealed class CharacterBinding : BodyBinding
         StepsTaken++;
         return true;
     }
+
+    /// <summary>
+    /// Off its feet a body rights itself about its middle, no more than <paramref name="most"/> (rad) a tick, and is moved off what its head or feet meet on the way.
+    /// Between walls too close to turn in, it is righted at once if it fits that way up, else it stays as it lies till there is room; with a weight to bear it can't
+    /// lie so, and stands up as it is (the stuck guard finds it room).
+    /// </summary>
+    void Right(N.Vector3 up, float most, bool weight)
+    {
+        Body b = Body;
+        float angle = MathX.Angle(b.InParentUp, up);
+        N.Vector3 part = angle <= most ? up : MathX.Rotate(N.Quaternion.Slerp(N.Quaternion.Identity, Riding.FromTo(b.InParentUp, up), most / angle), b.InParentUp);
+        if (!Fits(part, out Vector3 feet) && !Fits(part = up, out feet))
+        {
+            if (!weight) return;
+            feet = Character.GlobalPosition;
+        }
+        if (part == up) _met = null;
+        Riding.SetUp(b, part);
+        Align();
+        Character.GlobalPosition = feet;
+        b.InParentPosition = feet.ToNumerics();
+    }
+
+    /// <summary>Is there room for it with its up another way, about its middle, once moved off what it only grazes? Where its feet would be.</summary>
+    bool Fits(N.Vector3 up, out Vector3 feet)
+    {
+        const float Grazed = 0.02f; // m
+        feet = Character.GlobalPosition + ((Body.InParentUp - up) * (Body.Shape.Height * 0.5f)).ToGodot();
+        var at = new Transform3D(Riding.FromTo(N.Vector3.UnitY, up).ToBasis(), feet);
+        if (!Character.TestMove(at, Vector3.Zero, _grazed, Character.SafeMargin, true)) return true;
+        at.Origin = feet += _grazed.GetTravel();
+        return !Character.TestMove(at, Vector3.Zero, _grazed, Character.SafeMargin, true) || _grazed.GetTravel().Length() < Grazed;
+    }
+
+    readonly KinematicCollision3D _grazed = new();
 
     /// <summary>Turns the capsule (and the controller's idea of up) to the body's up.</summary>
     void Align()

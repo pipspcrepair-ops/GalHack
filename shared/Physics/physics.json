@@ -112,6 +112,10 @@
     "insideCorners": false,
     "edgeProbe": 0.35,
     "upFollow": 20,
+    // Off its feet a body turns to a new up (another gravity's, or, weightless, the decks' of the
+    // structure it is in) about its middle, this fast (°/s), as far as there is room round it.
+    // On its feet it turns about them at once.
+    "righting": 240,
     "viewEase": 10
   },
 

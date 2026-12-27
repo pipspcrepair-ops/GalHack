@@ -406,21 +406,51 @@ public partial class OrbitTest : Node
         _doorMiddle = StructureBridge.BlockCenter(_wreck.Structure, _door, _wreck.Structure.Get(_door));
         GD.Print($"  flying to {_wreck.Name} ({Slice.Game.Seeds.Record(_wreck.Id)}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.InParentPosition.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
         double oxygen = _game.Suit.Vitals.Oxygen;
-        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
+        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), InFront()))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
-        // Round the hull to its door's side: a door facing away from the way in is behind the hull, and the straight line
-        // ran into it (a station's at 150 degrees: the Skiff pushed the hull off and never stopped).
-        Vector3 hull = _wreck.Body.InParentPosition.ToGodot();
-        var (lo, hi) = _wreck.Structure.Bounds();
-        float reach = new[] { lo, hi }.Max(c => _wreck.ToWorld(StructureBridge.CellCenter(_wreck.Structure, c)).DistanceTo(hull)) + 6f;
-        foreach (Vector3 way in RoundAbout(hull, reach, reach + 20f, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
-            foreach (int x in _pilot.FlyTo(v, () => way, 10f, 60f, through: true)) yield return x;
-        foreach (int x in _pilot.FlyTo(v, () => Door + Outward * 11f, 4f, 150f)) yield return x;
-        float off = v.Body.InParentPosition.ToGodot().DistanceTo(Door + Outward * 11f);
+        // Round the hull to its door's side, stopping in front of it, then straight in: any other line to the door goes through the hull.
+        foreach (Vector3 way in RoundTheHull(v.Body.InParentPosition.ToGodot(), InFront()))
+            foreach (int x in _pilot.FlyTo(v, () => way, 10f, 120f)) yield return x;
+        foreach (int x in _pilot.FlyTo(v, InFront, 6f, 150f)) yield return x;
+        float room = RoomAtTheDoor();
+        Vector3 Beside() => Door + Outward * room;
+        foreach (int x in _pilot.FlyTo(v, Beside, 4f, 150f)) yield return x;
+        float off = v.Body.InParentPosition.ToGodot().DistanceTo(Beside());
         Check(off < 8f && v.Body.InParentVelocity.Length() < 1.5f, $"the Skiff flew there and stopped {Door.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off its door, {v.Body.InParentVelocity.Length():F1} m/s");
         Check(v.Stats.TopSpeed > 100f, $"out here it flies by the space rules: top speed {v.Stats.TopSpeed:F0} m/s");
         Check(_game.Spaceflight.Band >= 1f && !_game.Surface.Visible && _game.Spaceflight.AirGone >= 1f, "the surface has gone from the view out here, whichever way it flew: the globe and space are all there is");
         Check(_game.Suit.Vitals.Oxygen < oxygen, $"an open hull is vacuum: the suit's oxygen runs down ({oxygen:F0} to {_game.Suit.Vitals.Oxygen:F0})");
+    }
+
+    /// <summary>From the derelict's middle: nearer than this the Skiff can touch it.</summary>
+    float ClearOfTheHull => _wreck.Field.Reach + _skiff.Field.Reach;
+
+    /// <summary>Straight out from the derelict's door, clear of all of the hull.</summary>
+    Vector3 InFront() => Door + Outward * (ClearOfTheHull + 20f);
+
+    /// <summary>How far out from the door the Skiff has room, its nose to it: past whatever of the hull stands out about the door, which can lie in a recess.</summary>
+    float RoomAtTheDoor()
+    {
+        float reach = _skiff.Field.Reach, edge = 0f;
+        foreach (var (cell, _) in _wreck.Structure.Cells())
+        {
+            N.Vector3 from = StructureBridge.CellCenter(_wreck.Structure, cell) - _doorMiddle;
+            if (new N.Vector2(from.Y, from.Z).Length() < reach + 4f) edge = MathF.Max(edge, from.X * Math.Sign(_door.X));
+        }
+        return edge + reach + 5f; // (it stops within 4 m of the point)
+    }
+
+    /// <summary>Points to fly by to go from one place to another clear of the derelict; none if the straight line is.</summary>
+    List<Vector3> RoundTheHull(Vector3 from, Vector3 to)
+    {
+        Vector3 hull = _wreck.Body.InParentPosition.ToGodot();
+        float clear = ClearOfTheHull, off = clear + 20f;
+        if (RoundAbout(hull, clear, off, from, to).Count == 0) return new();
+        Vector3 a = hull + (from - hull).Normalized() * off, b = hull + (to - hull).Normalized() * off;
+        var ways = RoundAbout(hull, clear, off, a, b);
+        ways.Insert(0, a);
+        ways.Add(b);
+        return ways;
     }
 
     /// <summary>Points to fly by when a straight line would go through a body's globe (the far side of it): an arc over the limb at the height of the higher end. None if the line is clear.</summary>
@@ -674,6 +704,12 @@ public partial class OrbitTest : Node
         const double heading = 45;
         float over = surface.Physics.Zone.Ceiling + orbit.Rules.Crossing.Band + 500f;
         Vector3 Above() => orbit.ToWorld(orbit.Map.Direction(tx, tz) * orbit.RadiusFor(over)).ToGodot();
+        if (_wreck != null) // (out the way it came in, and round the hull)
+        {
+            foreach (int x in _pilot.FlyTo(v, InFront, 10f, 60f)) yield return x;
+            foreach (Vector3 way in RoundTheHull(v.Body.InParentPosition.ToGodot(), Above()))
+                foreach (int x in _pilot.FlyTo(v, () => way, 10f, 120f)) yield return x;
+        }
         foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Above()))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
         foreach (int x in _pilot.FlyTo(v, Above, 6f, 150f)) yield return x;
