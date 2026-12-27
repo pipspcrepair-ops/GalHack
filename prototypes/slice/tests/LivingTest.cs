@@ -178,9 +178,11 @@ public partial class LivingTest : Node
                     if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
                     if (t.Function is "table" or "desk" or "cabinet" && style.StyleId is "b" or "c" or "d")
                     {
-                        // (What is looked down on: every face of a fifth of the piece's width by its depth or more, at the height of its highest such face.)
-                        var tops = look.Parts.Concat(look.Detail).SelectMany(p => (p.Shown ?? p.Polygons).Where(q => q.Normal.Y > 0.999f && Flat(q.Points) > 0.2f).Select(q => (p.Style, q.Points[0].Y))).ToList();
-                        if (tops.Count == 0 || tops.Where(f => f.Y > tops.Max(o => o.Y) - 0.02f).Any(f => f.Style != PartStyle.Body)) bare.Add(name);
+                        // (What is looked down on: every upward face at the piece's height, a cup or a joint's line apart.)
+                        var ups = look.Parts.Concat(look.Detail).SelectMany(p => (p.Shown ?? p.Polygons).Where(q => q.Normal.Y > 0.999f).Select(q => (p.Style, q.Points[0].Y, Wide: Flat(q.Points)))).ToList();
+                        float widest = ups.Max(q => q.Wide);
+                        ups.RemoveAll(q => q.Wide < 0.3f * widest);
+                        if (ups.Where(q => q.Y > ups.Max(o => o.Y) - 0.02f).Any(q => q.Style != PartStyle.Body)) bare.Add(name);
                         tables++;
                     }
                 }
