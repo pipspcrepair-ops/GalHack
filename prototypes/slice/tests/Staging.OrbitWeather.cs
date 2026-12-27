@@ -42,7 +42,7 @@ public sealed partial class Staging
         if (f != null)
         {
             Vector3 toward = new Vector3(-f.Heading.X, 0f, -f.Heading.Y);
-            Vector3 eye = Skiff.Body.Position.ToGodot() + Vector3.Up * 4f - toward * 6f;
+            Vector3 eye = Skiff.Body.InParentPosition.ToGodot() + Vector3.Up * 4f - toward * 6f;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(toward * MathF.Cos(0.12f) + Vector3.Up * MathF.Sin(0.12f), Vector3.Up), eye);
             for (int i = 0; i < 40; i++) yield return 0;
             Snap("ground");
@@ -58,13 +58,13 @@ public sealed partial class Staging
         Vessel v = Skiff;
         OrbitZone orbit = _game.Orbit;
         Vector3 centre = orbit.ToWorld(N.Vector3.Zero).ToGodot();
-        Vector3 up = (v.Body.Position.ToGodot() - centre).Normalized();
+        Vector3 up = (v.Body.InParentPosition.ToGodot() - centre).Normalized();
         Hurry(3);
         foreach (int x in _pilot.FlyTo(v, () => centre + up * (orbit.ShellRadius + (float)Num("away", 3200)), 40f, 90f)) yield return x;
         Hurry(1);
         _game.Controls.ReleaseAll();
         _game.ClockScale = 0;
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         up = (at - centre).Normalized();
         SunOver(up, (float)Num("sun", 0.55));
         // Straight down at the world from beside the Skiff, clear of its hull.
@@ -142,14 +142,14 @@ public sealed partial class Staging
         Vector3 level = side.Cross(up);
         foreach (int x in _pilot.TurnTo(v, level, up, 3f, 20f)) yield return x;
         _game.Controls.Hold(Key.Ctrl);
-        for (int i = 0; i < 60 * 120 && (_game.InOrbit || v.Body.Position.Y > Num("below", 700)); i++) yield return 0;
+        for (int i = 0; i < 60 * 120 && (_game.InOrbit || v.Body.InParentPosition.Y > Num("below", 700)); i++) yield return 0;
         _game.Controls.ReleaseAll();
         Hurry(1);
         for (int i = 0; i < 30; i++) yield return 0;
         f = sim.Front;
         if (f != null)
         {
-            Vector3 p = v.Body.Position.ToGodot();
+            Vector3 p = v.Body.InParentPosition.ToGodot();
             // Toward the edge: at its deck over you, or at its wall coming.
             Vector3 toward = f.Ahead(p) > 0f ? new Vector3(-f.Heading.X, 0f, -f.Heading.Y) : new Vector3(f.Heading.X, 0f, f.Heading.Y);
             Vector3 eye = p + Vector3.Up * 6f + toward * 10f;

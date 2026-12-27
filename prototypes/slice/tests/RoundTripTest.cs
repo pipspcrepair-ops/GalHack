@@ -300,7 +300,7 @@ public partial class RoundTripTest : Node
         bool crossed = _game.Spaceflight.Crossings.Count == crossings + 1;
         Check(crossed && _game.Spaceflight.Band >= 1f && _game.Spaceflight.Crossings[^1].Audit.Count == 0, crossed
             ? $"up through the cap into orbit, over {_game.Spaceflight.Here?.Name}, nothing lost or doubled ({string.Join("; ", _game.Spaceflight.Crossings[^1].Audit)})"
-            : $"up through the cap into orbit: no crossing happened in the climb (the Skiff at {_skiff.Body.Position}, in {_game.Zone?.Name})");
+            : $"up through the cap into orbit: no crossing happened in the climb (the Skiff at {_skiff.Body.InParentPosition}, in {_game.Zone?.Name})");
     }
 
     /// <summary>Out to the nearest moon (the cruise skipped, printed), and over it a little past its band.</summary>
@@ -310,7 +310,7 @@ public partial class RoundTripTest : Node
         Celestial moon = orbit.Moon;
         Vessel v = _skiff;
         // Over the place it first came down on, or the near side to begin with.
-        _moonAt ??= moon.Map.MapPoint(moon.ToGlobe(v.Body.Position));
+        _moonAt ??= moon.Map.MapPoint(moon.ToGlobe(v.Body.InParentPosition));
         var (tx, tz) = _moonAt.Value;
         Vector3 Above() => moon.ToWorld(moon.Map.Direction(tx, tz) * moon.RadiusFor(moon.Ceiling + orbit.Rules.Crossing.Band + 400f)).ToGodot();
         GD.Print($"  (shortcut: the cruise out to {moon.Name} skipped: the Skiff set over its map point ({tx:F0}, {tz:F0}), {moon.Height(Above()):F0} m up)");
@@ -375,7 +375,7 @@ public partial class RoundTripTest : Node
         {
             Celestial body = _game.Spaceflight.Here;
             left = c.PositionBefore.Y;
-            now = body.Height(_skiff.Body.Position.ToGodot()); // where it is this tick, carried along by a moon as it goes
+            now = body.Height(_skiff.Body.InParentPosition.ToGodot()); // where it is this tick, carried along by a moon as it goes
             ground = body.World?.Map.Sample(body.World.Map.Elevation, c.MapX, c.MapZ) ?? 0f;
             eyeOver = body.Height(eye) - ground;
         }
@@ -394,9 +394,9 @@ public partial class RoundTripTest : Node
     void Place(Vessel v, Vector3 at)
     {
         _unmeasured = 30;
-        v.Body.Position = at.ToNumerics();
-        v.Body.Velocity = N.Vector3.Zero;
-        v.Body.AngularVelocity = N.Vector3.Zero;
+        v.Body.InParentPosition = at.ToNumerics();
+        v.Body.InParentVelocity = N.Vector3.Zero;
+        v.Body.InParentAngularVelocity = N.Vector3.Zero;
         v.Binding.Teleport();
     }
 
@@ -611,7 +611,7 @@ public partial class RoundTripTest : Node
         OrbitZone orbit = _game.Orbit;
         foreach (Celestial c in orbit.Bodies.Where(c => c.Ready && c.Globe.Visible))
         {
-            Vector3 eye = _skiff.Body.Position.ToGodot() + (_skiff.Body.Position.ToGodot() - c.Centre).Normalized() * 30f;
+            Vector3 eye = _skiff.Body.InParentPosition.ToGodot() + (_skiff.Body.InParentPosition.ToGodot() - c.Centre).Normalized() * 30f;
             Vector3 to = c.Centre - eye;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(to, MathF.Abs(to.Normalized().Y) > 0.95f ? Vector3.Forward : Vector3.Up), eye);
             for (int i = 0; i < 20; i++) yield return 0;

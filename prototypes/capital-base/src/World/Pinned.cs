@@ -38,11 +38,11 @@ public sealed class Pinned : IBodyController, IForceReactor
     public bool Docked => Host != null;
 
     /// <summary>Held at its pose in the world.</summary>
-    public static Pinned Anchor(Body body, Action<Body> placed) => new(null, body.Position, body.Rotation, placed);
+    public static Pinned Anchor(Body body, Action<Body> placed) => new(null, body.InParentPosition, body.InParentRotation, placed);
 
     /// <summary>Held at its present pose relative to a host structure.</summary>
     public static Pinned Dock(Body body, Body host, Action<Body> placed) =>
-        new(host, host.ToLocal(body.Position), Quaternion.Normalize(Quaternion.Inverse(host.Rotation) * body.Rotation), placed);
+        new(host, host.InParentToLocal(body.InParentPosition), Quaternion.Normalize(Quaternion.Inverse(host.InParentRotation) * body.InParentRotation), placed);
 
     /// <summary>Held at a saved pose relative to a host structure.</summary>
     public static Pinned DockAt(Body host, Vector3 local, Quaternion localRotation, Action<Body> placed) => new(host, local, localRotation, placed);
@@ -61,17 +61,17 @@ public sealed class Pinned : IBodyController, IForceReactor
     {
         if (Host != null)
         {
-            body.Position = Host.ToParent(Position);
-            body.Rotation = Quaternion.Normalize(Host.Rotation * Rotation);
-            body.Velocity = Host.PointVelocity(body.Position);
-            body.AngularVelocity = Host.AngularVelocity;
+            body.InParentPosition = Host.InParentPoint(Position);
+            body.InParentRotation = Quaternion.Normalize(Host.InParentRotation * Rotation);
+            body.InParentVelocity = Host.InParentPointVelocity(body.InParentPosition);
+            body.InParentAngularVelocity = Host.InParentAngularVelocity;
         }
         else
         {
-            body.Position = Position;
-            body.Rotation = Rotation;
-            body.Velocity = Vector3.Zero;
-            body.AngularVelocity = Vector3.Zero;
+            body.InParentPosition = Position;
+            body.InParentRotation = Rotation;
+            body.InParentVelocity = Vector3.Zero;
+            body.InParentAngularVelocity = Vector3.Zero;
         }
         body.Asleep = true;
         _placed?.Invoke(body);

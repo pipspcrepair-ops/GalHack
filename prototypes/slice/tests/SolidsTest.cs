@@ -69,7 +69,7 @@ public partial class SolidsTest : FocusScene
             var drawn = Solids.Drawn(it.Look, it.Block).Select(d => new SolidBox(d.Min + it.At.ToVector3(), d.Max + it.At.ToVector3())).ToList();
             int shots = 0, met = 0, near = 0, past = 0, stopped = 0;
             // (Turned as the deck stands: the difference of two places far out in the world is a millimetre off each metre, and some parts are 7 mm thick.)
-            Vector3 Turned(N.Vector3 way) => GalHack.Physics.MathX.Rotate(v.Body.Rotation, way).ToGodot();
+            Vector3 Turned(N.Vector3 way) => GalHack.Physics.MathX.Rotate(v.Body.InParentRotation, way).ToGodot();
             SolidBox round = drawn.Aggregate((a, b) => a.With(b));
             float worst = 0f;
             var others = new List<string>();
@@ -85,11 +85,11 @@ public partial class SolidsTest : FocusScene
                 if (!game.Zone.Look(v.ToWorld(from), Turned(way), 8f, Mask.ShotStop, out var hit)) { others.Add("nothing"); continue; }
                 if (hit.Vessel != v || v.Structure.AnchorOf(hit.Cell) != it.At)
                 {
-                    others.Add(hit.Vessel == v ? $"{(v.Structure.Has(hit.Cell) ? v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id : "no block")} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.ToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
+                    others.Add(hit.Vessel == v ? $"{(v.Structure.Has(hit.Cell) ? v.Structure.TypeOf(v.Structure.Get(v.Structure.AnchorOf(hit.Cell))).Id : "no block")} at {hit.Cell}, {hit.Distance:F1} m from the shot's start" : hit.Vessel != null ? hit.Vessel.Structure.Name : $"{(hit.Rid.IsValid ? $"body {hit.Rid.Id} of {PhysicsServer3D.BodyGetShapeCount(hit.Rid)} shapes at {v.Body.InParentToLocal(hit.Point.ToNumerics()):F1}, the survivor being {game.Survivor.Body}" : "something")} {hit.Thing} {(hit.Collider as Node)?.Name} {hit.Distance:F1} m from the shot's start");
                     continue;
                 }
                 met++;
-                N.Vector3 point = v.Body.ToLocal(hit.Point.ToNumerics());
+                N.Vector3 point = v.Body.InParentToLocal(hit.Point.ToNumerics());
                 float off = MathF.Sqrt(drawn.Min(d => d.Off(point)));
                 worst = MathF.Max(worst, off);
                 if (off <= Solids.GapOf(it.Look) + 0.02f || Solids.Near(point, drawn, Solids.GapOf(it.Look))) near++;
@@ -121,7 +121,7 @@ public partial class SolidsTest : FocusScene
             bool seated = game.Survivor.Seated == v;
             game.Survivor.StandUp();
             foreach (int x in drive.Wait(150)) yield return x;
-            N.Vector3 beside = v.Body.ToLocal(game.Survivor.WorldFeet.ToNumerics());
+            N.Vector3 beside = v.Body.InParentToLocal(game.Survivor.WorldFeet.ToNumerics());
             Check(sat && seated && game.Survivor.Seated == null && MathF.Abs(beside.Y - 0.5f) < 0.15f && (beside with { Y = 0f } - it.Middle with { Y = 0f }).Length() < 2.2f,
                 $"{it.Name}: a sleeper sits in it and gets up on the deck beside it ({sat}, {seated}, then {beside:F2})");
             float hx = it.Look.Size.X / 2f + 0.45f, hz = it.Look.Size.Z / 2f + 0.45f;
@@ -149,7 +149,7 @@ public partial class SolidsTest : FocusScene
                 foreach (int x in drive.Wait(20)) yield return x;
                 Vector3 to = v.ToWorld(it.Middle with { Y = 0.5f } + way * half);
                 foreach (int x in drive.WalkStraight(to, 0.25f, 240)) yield return x;
-                N.Vector3 end = v.Body.ToLocal(game.Survivor.WorldFeet.ToNumerics());
+                N.Vector3 end = v.Body.InParentToLocal(game.Survivor.WorldFeet.ToNumerics());
                 if (Flat(game.Survivor.WorldFeet, to) < 0.4f && MathF.Abs(end.Y - 0.5f) < 0.2f) through.Add($"{it.Name} {(along ? "z" : "x")}");
             }
         GD.Print("  through: " + string.Join(", ", through.Select(t => $"\"{t}\"")));
