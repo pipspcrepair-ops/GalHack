@@ -24,6 +24,7 @@ public static partial class Looks
     static readonly Dictionary<string, Look> Living = new()
     {
         ["bed-a"] = Own(Bed), ["double-bed-a"] = Own(DoubleBed), ["table-a"] = Own(Table), ["desk-a"] = Own(Desk),
+        ["counter-b"] = Own(ShipCounter), ["sink-b"] = Own((s, W, H, D) => Wall(s, 0.4f, () => GalleyUnit(s, W, 1, sink: true))), ["hob-b"] = Own((s, W, H, D) => Wall(s, 0.4f, () => GalleyUnit(s, W, 1, hob: true))),
         ["counter-a"] = Own(Counter), ["sink-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, sink: true))),
         ["hob-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, hob: true))),
         ["toilet-a"] = Own(Toilet), ["basin-a"] = Own(Basin), ["shower-a"] = Own(Shower), ["bath-a"] = Own(Bath),
