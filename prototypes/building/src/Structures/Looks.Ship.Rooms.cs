@@ -68,7 +68,7 @@ public static partial class Looks
         Painted(s, () => s.Box(0, 0.30f, 0, 1, 0.56f, 0.88f, MOULD));
         Front(s, (0, 0.30f, 0, 1, 0.56f, 0.88f), 0.012f, 0.02f, 0.988f, 0.175f, (0.33f, 0.19f, 0.67f, 0.232f)); // the drawer under its top, its grip above it
         Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.92f, MOULD));
-        s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY));
+        Painted(s, () => s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY)));
         s.Plane(0, 0.56f, 0, 1, 0.60f, 0.92f);
         s.Rect("+z", 0, 0.012f, 1, 0.022f, GROOVE);
         s.Fine = true;
@@ -82,7 +82,7 @@ public static partial class Looks
         float z1 = D - 0.05f, z0 = z1 - 0.6f;
         Painted(s, () => Mould(s, 0.05f, 0.36f, z0, W - 0.05f, 0.42f, z1, 0.014f, MOULD, low: true));
         s.Plane(0.05f, 0.36f, z0, W - 0.05f, 0.42f, z1);
-        s.Rect("+y", 0.04f, 0.04f, W - 0.14f, 0.56f, INLAY);
+        Painted(s, () => s.Rect("+y", 0.04f, 0.04f, W - 0.14f, 0.56f, INLAY));
         foreach (float u in Enumerable.Range(1, Math.Max(0, (int)MathF.Round(W) - 1))) s.Rect("+y", u - 0.054f, 0.04f, u - 0.046f, 0.56f, KICK);
         s.Box(0.16f, 0.33f, z0 + 0.08f, W - 0.16f, 0.36f, z1 - 0.08f, KICK);
         Stand(s, keel, 0.20f, W - 0.20f, z0 + 0.11f, z1 - 0.11f, 0.33f, 0.07f, free: true, ends: 0.16f);
@@ -106,7 +106,7 @@ public static partial class Looks
         Stand(s, keel, 0, 1, 0, 0.44f, 0.14f, 0.08f, true, true);
         Painted(s, () => s.Box(0, 0.14f, 0, 1, 0.56f, 0.44f, MOULD));
         foreach (var (u0, u1) in new[] { (0.012f, 0.494f), (0.506f, 0.988f) }) Front(s, (0, 0.14f, 0, 1, 0.56f, 0.44f), u0, 0.03f, u1, 0.33f, (u0 + 0.15f, 0.345f, u1 - 0.15f, 0.385f));
-        s.Box(0, 0.56f, 0, 1, 0.60f, 0.455f, INLAY);
+        Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.455f, INLAY));
     }
 
     /// <summary>A locker: one tall door on a closed body 0.53 deep, vents at its head, a long grip at hand height and a thin light over it. No marks (owner, 25 Dec).</summary>
