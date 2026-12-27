@@ -70,6 +70,20 @@ public sealed partial class Vessel
     public SharedStorage Storage { get; private set; }
     public ItemGrid StorageGrid { get; private set; }
 
+    /// <summary>
+    /// Its one cold store beside that (F36, owner, 23 Dec): every fridge on it adds to it, and each ages its food by its own cold. Sleepers
+    /// and its replicators use it; no other machine does. <see cref="ColdGrid"/> is how it shows in the inventory view.
+    /// </summary>
+    public SharedStorage ColdStore { get; private set; }
+    public ItemGrid ColdGrid { get; private set; }
+
+    /// <summary>Its shared storage and its cold store matched to the containers and fridges it has now: the one way, whatever changed its blocks.</summary>
+    internal void FitStores()
+    {
+        Containers.Fit(Structure, Storage);
+        Containers.Fit(Structure, ColdStore, cold: true);
+    }
+
     /// <summary>Its production machines (constructors), one per machine block, by cell.</summary>
     public readonly SortedDictionary<Int3, Constructor> Machines = new(CellOrder);
 
@@ -286,6 +300,8 @@ public sealed partial class Vessel
         }
         Storage = Containers.StoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
+        ColdStore = Containers.ColdStoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
+        ColdGrid = new ItemGrid(ColdStore, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
         ReadyChairs(structure);
@@ -599,7 +615,7 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
-        Containers.Fit(Structure, Storage);
+        FitStores();
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
@@ -633,17 +649,17 @@ public sealed partial class Vessel
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
 
-    /// <summary>What it held as it was last weighed: its shared storage and its lockers and fridges, by how often each has changed.</summary>
-    (int Store, int Holds) _weighed = (-1, -1);
+    /// <summary>What it held as it was last weighed: its shared storage, its cold store and its lockers, by how often each has changed.</summary>
+    (int Store, int Cold, int Holds) _weighed = (-1, -1, -1);
 
-    (int Store, int Holds) Holding
+    (int Store, int Cold, int Holds) Holding
     {
         get
         {
             int holds = 0;
             foreach (Int3 at in _holds)
                 if (Structure.RecordAt(at).Held is LockerHold hold) holds = HashCode.Combine(holds, at, hold.Storage.Version);
-            return (Storage.Version, holds);
+            return (Storage.Version, ColdStore.Version, holds);
         }
     }
 
@@ -671,6 +687,8 @@ public sealed partial class Vessel
         Structure.HeldMass.Clear();
         foreach (Int3 at in _holds)
             if (Structure.RecordAt(at).Held is LockerHold { Storage.MassKg: > 0 } hold) Structure.HeldMass[at] = hold.Storage.MassKg / 1000;
+        foreach (StoragePart p in ColdStore.Parts)
+            if (p.MassKg > 0) Structure.HeldMass[new Int3(p.At.X, p.At.Y, p.At.Z)] = p.MassKg / 1000;
         MassProperties mass = StructureBridge.Mass(Structure);
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
@@ -758,16 +776,16 @@ public sealed partial class Vessel
     /// <summary>
     /// Where a person getting up from a chair can stand, best first, as offsets from its seat in the
     /// structure's frame (m): the middle of the cell straight behind the chair, whichever way it is
-    /// turned (it faces -z in its own frame, so behind is +z); then, if the chair is deep enough to
-    /// leave room past its backrest, the floor inside its own box there (for a hull with machinery
-    /// right behind the chair); then the cell at each side of it, and last the one in front.
+    /// turned (it faces -z in its own frame, so behind is +z); then the places on that line nearer
+    /// the chair, down to the floor inside its own box past its backrest (for a hull with machinery
+    /// close behind the chair); then the cell at each side of it, and last the one in front.
     /// Directions along the vertical (a chair on its back) are left out.
     /// </summary>
     public static N.Vector3[] StandSpotsOf(Structure s, Int3 anchor, in Block chair)
     {
         N.Vector3 seat = SitOf(s, chair), from = s.PointOf(anchor, chair, seat);
         var turn = Orientations.Matrix(chair.Rot);
-        var spots = new List<N.Vector3>(5);
+        var spots = new List<N.Vector3>(80);
         foreach (N.Vector3 face in new[] { N.Vector3.UnitZ, N.Vector3.UnitX, -N.Vector3.UnitX, -N.Vector3.UnitZ })
         {
             // The middle of that face of the chair's box, taken at the seat's own height and across, then half a cell on.
@@ -776,25 +794,29 @@ public sealed partial class Vessel
             float out_ = level.Length();
             if (out_ < 0.1f) continue;
             spots.Add(level + N.Vector3.UnitY * 0.05f);
-            // Behind, short of the box's rear face (which is half a cell back from the cell's middle).
-            float inside = out_ - 0.5f * s.Grid.CellSize - StandBack;
-            if (face == N.Vector3.UnitZ && inside > 0.6f) spots.Add(level / out_ * inside + N.Vector3.UnitY * 0.05f);
+            if (face == N.Vector3.UnitZ)
+                for (float near = out_ - StandStep; near > StandNear; near -= StandStep) spots.Add(level / out_ * near + N.Vector3.UnitY * 0.05f);
         }
         return spots.ToArray();
     }
 
-    /// <summary>How far short of the rear of a deep chair's box a person gets up, m.</summary>
-    const float StandBack = 0.4f;
+    /// <summary>How far apart the places behind a chair are tried, and how near its seat they end, m.</summary>
+    const float StandStep = 0.03f, StandNear = 0.6f;
 
-    static readonly float[] StandHeights = { 0.3f, 0.9f, 1.6f };
-    static readonly N.Vector3[] StandRing = { default, new(0.3f, 0f, 0f), new(-0.3f, 0f, 0f), new(0f, 0f, 0.3f), new(0f, 0f, -0.3f) };
+    static readonly float[] StandHeights = { 0.3f, 0.6f, 0.9f, 1.2f, 1.45f, 1.7f };
+    /// <summary>Where a standing body is felt for, at each height: its middle and eight ways round its skin (a capsule's, as it collides).</summary>
+    static readonly N.Vector3[] StandRing = StandHeights.SelectMany(h =>
+    {
+        const float R = Slice.Player.Survivor.Radius, Top = Slice.Player.Survivor.Height - R;
+        float past = h - Math.Clamp(h, R, Top), r = MathF.Sqrt(R * R - past * past);
+        return Enumerable.Range(0, 8).Select(i => new N.Vector3(r * MathF.Cos(i * MathF.PI / 4f), h, r * MathF.Sin(i * MathF.PI / 4f))).Prepend(new N.Vector3(0f, h, 0f));
+    }).ToArray();
 
-    /// <summary>True if a person fits standing there (structure frame, m, at the feet): nothing solid, by its real shape, at the knee, chest and head, in the middle and 0.3 m out each way.</summary>
+    /// <summary>True if a person fits standing there (structure frame, m, at the feet): nothing solid, by its real shape, from the knee to the head, in the middle and all round at the body's own width.</summary>
     public static bool CanStandAt(Structure s, N.Vector3 feet)
     {
-        foreach (float h in StandHeights)
-            foreach (N.Vector3 around in StandRing)
-                if (s.SolidAt((feet + around + N.Vector3.UnitY * h) / s.Grid.CellSize)) return false;
+        foreach (N.Vector3 of in StandRing)
+            if (s.SolidAt((feet + of) / s.Grid.CellSize)) return false;
         return true;
     }
 
@@ -986,7 +1008,7 @@ public sealed partial class Vessel
     /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
     public Vessel Sever(Structure piece)
     {
-        Containers.Fit(Structure, Storage);
+        FitStores();
         piece.CargoMass = Containers.MassKg(piece) / 1000;
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);

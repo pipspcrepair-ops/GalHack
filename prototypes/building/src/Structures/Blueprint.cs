@@ -364,7 +364,7 @@ public static class Blueprint
             else if (key == "lined")
             {
                 if (Linings.TryParse(v, out Linings lined)) proto.Lined = lined;
-                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02)");
+                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02, or carpet, on a floor alone, as +y:k00)");
             }
             else if (key == "paint")
             {
@@ -437,7 +437,7 @@ public static class Blueprint
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if (b.Owner != 0 && !type.IsLocker) Error($"only a locker takes an owner, not '{b.Type}'");
-            if (b.Held != null && !type.HoldsOwn && !type.IsContainer) Error($"only a container, a locker or a fridge holds things, not '{b.Type}'");
+            if (b.Held != null && type.Storage <= 0) Error($"only a container, a locker or a fridge holds things, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 

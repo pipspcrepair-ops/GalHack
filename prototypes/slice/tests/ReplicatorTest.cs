@@ -9,6 +9,7 @@ using GalHack.Testing;
 using Godot;
 using GalHack.Physics.Engine;
 using Slice.Game;
+using Slice.Items;
 using Slice.Player;
 using Slice.Vessels;
 using SurvivalVitals.Model;
@@ -114,6 +115,30 @@ public partial class ReplicatorTest : FocusScene
         Check(t.Makes == "ration-paste" && prompt.Contains("Shift+E  Make ration paste") && A.Pack[t.Makes] == 1 && A.Pack.Storage.SpentOf(t.Makes) < 0.001
               && took == t.From[Biomass] && Math.Abs(burnt - wantFuel) < 1e-6,
             $"Shift+E at the survival replicator makes ration paste into the pack from its biomass and its own fuel: \"{prompt}\", {A.Pack[t.Makes]} made, {took} biomass and {burnt:F2} fuel units taken (its row's {t.From[Biomass]} and {wantFuel:F2})");
+        // With no slot free in the pack it is made all the same and set down at the sleeper's feet; a pack out of room makes none. It has no store but the pack.
+        Bill had = A.Pack.Storage.Contents;
+        A.Pack.Storage.TryTake(had);
+        A.Pack.Add(Biomass, 10);
+        foreach (ItemDef i in _game.Zone.Data.Items.Items.Where(i => i.Id != Biomass && i.Id != t.Makes && !i.Spoils).OrderBy(i => i.VolumeSu).ThenBy(i => i.Id, StringComparer.Ordinal).Take(A.Pack.Grid.Count - 1)) A.Pack.Add(i.Id, 1);
+        A.Pack.Grid.Reconcile();
+        bool slots = A.Pack.Grid.Slots.All(s => !s.IsEmpty) && A.Pack.Grid.Overflow.IsEmpty && A.Pack.Storage.RoomFor(t.Makes) >= 1;
+        var known = _game.Zone.Loot.All.ToHashSet();
+        Outcome dropped = _game.Make(A, set);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        List<Lootable> bags = _game.Zone.Loot.All.Where(l => !known.Contains(l)).ToList();
+        int down = bags.Sum(l => l.Storage.Count(t.Makes)), kept = A.Pack[t.Makes], paid = 10 - A.Pack[Biomass];
+        const string filler = "stone";
+        A.Pack.Storage.Add(filler, A.Pack.Storage.RoomFor(filler));
+        ItemDef small = _game.Zone.Data.Items.Items.Where(i => i.Id != Biomass && i.Id != t.Makes && !i.Spoils).OrderBy(i => i.VolumeSu).ThenBy(i => i.Id, StringComparer.Ordinal).First();
+        A.Pack.Storage.Add(small.Id, A.Pack.Storage.RoomFor(small.Id));
+        int before = A.Pack[Biomass];
+        Outcome full = _game.Make(A, set); // (read before the game sets down what its slots can't show)
+        Check(slots && dropped.Ok && down == 1 && kept == 0 && paid == t.From[Biomass] && !full.Ok && full.Message == "BAG FULL" && A.Pack[Biomass] == before,
+            $"the survival replicator with no slot free in the pack sets what it makes down on the ground ({down} in {bags.Count} bag, {kept} in the pack, {paid} biomass taken, \"{dropped.Message}\"), and with the pack out of room makes none and takes nothing (\"{full.Message}\")");
+        foreach (Lootable l in _game.Zone.Loot.All.Where(l => !known.Contains(l)).ToList()) l.Storage.TryTake(l.Storage.Contents);
+        A.Pack.Storage.TryTake(A.Pack.Storage.Contents);
+        A.Pack.Storage.AddAll(had);
+        A.Pack.Grid.Reconcile();
         _game.Zone.Devices.Remove(set);
         set.QueueFree();
         A.Pack.Remove(Biomass, A.Pack[Biomass]);

@@ -55,7 +55,7 @@ public enum WindowFrame : byte { Rounded, Slim, Splayed }
 /// <list type="bullet">
 /// <item>its identity, the live block's only, never copied: its ID (a cryopod's, which its sleepers' respawn choices hold), 0 until it
 /// is given one; whose it is (<see cref="Owner"/>: a personal locker's sleeper, 0 nobody's); and what it holds (<see cref="Held"/>: a
-/// container's share of its structure's shared storage, or a locker's or a fridge's own contents outside it, by item id, with their ages when it
+/// container's share of its structure's shared storage, a fridge's of its cold store, or a locker's own contents outside both, by item id, with their ages when it
 /// can say them (<see cref="IAged"/>); the game keeps its live storage behind it, the blueprint text writes it as id:count pairs), null for nothing;</item>
 /// <item>its settings (<see cref="Settings"/>), which go wherever the block's look goes, a design, a copy and a blueprint's text too:
 /// a light's colour and animation (<see cref="Light"/>), null for its block's own glow, steady; a shield generator's bubble shape
@@ -683,7 +683,7 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
-        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind != LiningKind.None && !TakesLining(b, d)) record = record with { Lined = record.Lined.With(d, default) };
+        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind is not LiningKind.None and var kind && !(TakesLining(b, d) && Lining.Suits(kind, d))) record = record with { Lined = record.Lined.With(d, default) };
         BlockRecord was = RecordAt(anchor);
         _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);
