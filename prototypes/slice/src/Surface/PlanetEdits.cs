@@ -66,7 +66,8 @@ public sealed class PlanetEdits : ITerrainEditor
     public PlanetEdit ClearForStructure(VolumeKey key, StructureVolume volume) => ClearForStructure(new[] { (key, volume) });
 
     /// <summary>Several blocks of one structure at once (a base set down whole, or anchoring), as one edit: one dig, one rebuild.</summary>
-    public PlanetEdit ClearForStructure(IReadOnlyCollection<(VolumeKey key, StructureVolume volume)> parts)
+    /// <param name="but">Cells left as they are, whoever's middle they lie in.</param>
+    public PlanetEdit ClearForStructure(IReadOnlyCollection<(VolumeKey key, StructureVolume volume)> parts, HashSet<Int3> but = null)
     {
         var dirty = new HashSet<Int3>();
         var cells = new List<Int3>();
@@ -84,6 +85,7 @@ public sealed class PlanetEdits : ITerrainEditor
             }
             cells.AddRange(volume.CellsInside());
         }
+        if (but is { Count: > 0 }) cells.RemoveAll(but.Contains);
         _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn and collides, dug or not
         PlanetEdit edit = Terrain.DigCells(cells);
         Commit(edit, notify: true, flora: false);

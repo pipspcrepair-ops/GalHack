@@ -48,6 +48,8 @@ public partial class BaseRoomsTest : FocusScene
         public Structure Plan;
         public float Deep;
         public List<Int3> Room;
+        /// <summary>Cells in a corner under a porch, more of whose faces are open than shut: no room.</summary>
+        public HashSet<Int3> Corner;
         public ulong Id;
         /// <summary>How far out from it the ground is looked at again on coming back, m.</summary>
         public int Out = 3;
@@ -98,6 +100,11 @@ public partial class BaseRoomsTest : FocusScene
         Check(earth.Count == 0, $"a base set down by PLACE on a slope has no earth in its rooms ({cases.Count} bases, {emptied} cells of their rooms in the ground before{All(earth)})");
         Check(past.Count == 0, $"no ground is gone but what a base's blocks and rooms stand in, whatever is open or unbuilt in its walls ({cases.Count} bases{All(past)})");
         Check(round.Count == 0, $"the ground outside its walls and over a buried roof lies as it did, but for its edge at an opening ({cases.Count} bases{All(round)})");
+        if (cases.Any(c => c.Corner != null))
+        {
+            if (_corner == 0) Fail("SET-UP MISS: the corners under the porches stood clear of the ground");
+            else Check(_cornerGone == 0, $"the earth in a corner under a porch, more of it open than shut, stays: it is no room ({_corner} cells of the ground in four, {_cornerGone} gone)");
+        }
         if (_against == 0) Fail("SET-UP MISS: no earth stood against an opening in a room");
         else Check(_sheer.Count == 0, $"earth against an opening in a room has its face there: nobody sees or walks in under the ground ({_against} open cells with earth before them{All(_sheer)})");
         if (cases.FirstOrDefault(c => c.Name == "shut") is { } shut) foreach (int x in Inside(shut)) yield return x;
@@ -165,7 +172,7 @@ public partial class BaseRoomsTest : FocusScene
         yield return new Case { Name = "Outpost", Plan = outpost, Deep = 1.5f };
         Structure workshop = Blueprint.Load(File.ReadAllText(ProjectSettings.GlobalizePath("res://../manufacturing/data/blueprints/workshop.gbp")), Zone.Data.Catalogue, out _);
         yield return new Case { Name = "Workshop, buried", Plan = TestRows.Ours(workshop), Deep = workshop.Bounds().max.Y - workshop.Bounds().min.Y + 2f };
-        foreach (var (name, deep) in new[] { ("shut", 1.5f), ("shot", 1.5f), ("wall gone", 1.5f), ("doorway", 2.5f), ("window", 2.5f), ("gap", 2.5f), ("porch", 2.5f), ("half built", 1.5f) })
+        foreach (var (name, deep) in new[] { ("shut", 1.5f), ("shot", 1.5f), ("wall gone", 1.5f), ("doorway", 2.5f), ("window", 2.5f), ("gap", 2.5f), ("porch", 2.5f), ("corner", 2.5f), ("half built", 1.5f) })
             yield return Box(name, deep);
     }
 
@@ -192,13 +199,22 @@ public partial class BaseRoomsTest : FocusScene
         if (kind == "porch") // built on in front of it, shut but for a doorway
             for (int x = 0; x <= w; x++) for (int y = 0; y <= h; y++) for (int z = -4; z < 0; z++)
                 if ((y == 0 || y == h || x == 0 || x == w || z == -4) && !(z == -4 && x == 4 && y is 1 or 2 && z == -4 && x == 4)) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+        // A side's x along it and z out from it, as they lie on the front, the sides taken round.
+        Int3 On(int side, int x, int y, int z)
+        {
+            for (; side > 0; side--) (x, z) = (w - z, x);
+            return new(x, y, z);
+        }
+        if (kind == "corner") // shut, and along each side a porch open but for two posts at its middle and one by the wall at each end: the cells between them have something of it every way, ten of their faces shut and twelve open
+            for (int side = 0; side < 4; side++) for (int x = 0; x <= w; x++) for (int y = 0; y <= h; y++) for (int z = -4; z < 0; z++)
+                if (y == 0 || y == h || (x == 0 || x == w) && z == -1 || x - w / 2 is 0 or 1 && z == -4) s.Set(On(side, x, y, z), Building.Make(s, cat.Type("iron-plated")));
         s.SetCore(new Int3(1, 1, w - 1), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
         s.DirtyChunks.Clear();
         var room = new List<Int3>();
         if (kind != "half built")
             for (int x = 0; x <= w; x++) for (int y = 1; y < h; y++) for (int z = kind == "porch" ? -4 : 0; z < w; z++)
                 if (!s.Has(new Int3(x, y, z)) && x > 0 && x < w) room.Add(new Int3(x, y, z));
-        return new Case { Name = kind, Plan = s, Deep = deep, Room = room };
+        return new Case { Name = kind, Plan = s, Deep = deep, Room = room, Corner = kind == "corner" ? (from side in Enumerable.Range(0, 4) from x in new[] { w / 2, w / 2 + 1 } from y in Enumerable.Range(1, h - 1) select On(side, x, y, -1)).ToHashSet() : null };
     }
 
     /// <summary>A stand near the start with no level ground ahead for a plan (or, for none, open ground), well off every base there is.</summary>
@@ -217,6 +233,8 @@ public partial class BaseRoomsTest : FocusScene
     /// <summary>The openings with earth before them that have no face of it, and how many have earth before them.</summary>
     List<string> _sheer = new();
     int _against, _turned;
+    /// <summary>Cells of the ground in a porch's corner before the base was set down, and those of them gone.</summary>
+    int _corner, _cornerGone;
 
     IEnumerable<int> Placed(Case c, List<string> earth, List<string> past, List<string> round, Action<int> stood)
     {
@@ -251,10 +269,15 @@ public partial class BaseRoomsTest : FocusScene
             if (!undug.IsSolid(cell)) continue;
             Int3 p = At(new(x, y, z));
             if (rooms.Contains(p)) buried++;
+            if (c.Corner?.Contains(p) == true)
+            {
+                _corner++;
+                if (Zone.Planet.Terrain.Store.IsRemoved(cell)) _cornerGone++;
+            }
             if (Zone.Planet.Terrain.Store.IsRemoved(cell) && !rooms.Contains(p) && !v.Structure.Has(p) && !BeforeADoor(v, new Vector3(x + 0.5f, y + 0.5f, z + 0.5f))) gone.Add(p);
         }
         stood(buried);
-        if (gone.Count > 0) past.Add($"{c.Name}: {gone.Count} cells gone outside it, the first {gone[0]}");
+        if (gone.Count > 0) past.Add($"{c.Name}: {gone.Count} cells gone outside it, {string.Join(", ", gone.Take(6))}");
         List<string> left = Earth(c, v);
         if (left.Count > 0) earth.Add($"{c.Name}: {left[0]}");
         // The ground's top round it, out from its walls, and over its roof if that is under the ground: as the world made it.

@@ -202,7 +202,7 @@ public sealed partial class Vessel
     {
         if (Zone.Edits == null) return;
         var parts = GroundParts(rooms ? ToEmpty(Rooms) : null).SelectMany(g => g).ToList();
-        if (parts.Count > 0) Zone.Edits.ClearForStructure(parts); // one edit for them all
+        if (parts.Count > 0) Zone.Edits.ClearForStructure(parts, rooms ? _inward : null); // one edit for them all
         if (!rooms) return;
         foreach (var before in BeforeDoors()) Zone.Edits.ClearAndLetGo(before);
         LetGoAt(_openings);
@@ -228,7 +228,7 @@ public sealed partial class Vessel
         yield return 0;
         foreach (var column in columns)
         {
-            Zone.Edits.ClearForStructure(column);
+            Zone.Edits.ClearForStructure(column, _inward);
             yield return 0;
         }
         while (Zone.Infra?.Planning is { IsCompleted: false }) yield return 0; // (where the roads go, which a door's way out keeps off: long made but in a world still being made)
@@ -257,6 +257,9 @@ public sealed partial class Vessel
 
     /// <summary>Those of them with nothing of the base on one side or more: in a doorway with no door, a window's hole, a gap in a wall.</summary>
     readonly List<Int3> _openings = new();
+
+    /// <summary>The ground's cells with their middle on an edge where two of its outer walls meet inwards (an L's inside corner): they stay, as those on its outer faces do.</summary>
+    readonly HashSet<TerrainDigging.Terrain.Int3> _inward = new();
 
     /// <summary>
     /// Where a room is open straight onto earth, the ground is let go of at that opening, as where a block is taken off, and is the side of a hole, standing in the wall's own thickness:
@@ -347,6 +350,7 @@ public sealed partial class Vessel
         {
             _emptied.Clear();
             _openings.Clear();
+            _inward.Clear();
         }
         foreach (var (p, inRoom) in Structure.Cells().Select(c => (c.pos, false)).Concat((rooms ?? new()).Select(c => (c, true))))
         {
@@ -374,11 +378,23 @@ public sealed partial class Vessel
                     N.Vector3 inset = new N.Vector3(d.Vec().X, d.Vec().Y, d.Vec().Z) * Hair;
                     (lo, hi) = (N.Vector3.Max(lo, lo - inset), N.Vector3.Min(hi, hi - inset));
                     open = true;
+                    foreach (Dir beside in Dirs.All)
+                        if (d.Vec().Y == 0 && beside.Vec() is { Y: 0 } b && b.X * d.Vec().X + b.Z * d.Vec().Z == 0 && !Outside(p + b) && !Outside(p + d.Vec() + b)) Inward(p, d.Vec() + b);
                 }
             if (open && inRoom) _openings.Add(p);
             list.Add((GroundKey(p), new(Body.ToParent(StructureBridge.CellCenter(Structure, p) + (lo + hi) * 0.5f), Body.Rotation, hi - lo)));
         }
         return groups.Values.ToList();
+
+        // The block across the edge has nothing outside it to stop short of, and would take them where the base is turned so that they are its.
+        void Inward(Int3 p, Int3 to)
+        {
+            N.Vector3 edge = Body.ToParent(StructureBridge.CellCenter(Structure, p) + new N.Vector3(to.X, 0f, to.Z) * (Structure.Grid.CellSize * 0.5f));
+            var cell = TerrainDigging.Terrain.Int3.Floor(edge);
+            if (MathF.Abs(cell.Center.X - edge.X) > Hair || MathF.Abs(cell.Center.Z - edge.Z) > Hair) return;
+            for (int y = -1; y <= 1; y++)
+                if (new TerrainDigging.Terrain.Int3(cell.X, cell.Y + y, cell.Z) is var at && MathF.Abs(at.Center.Y - edge.Y) <= Structure.Grid.CellSize * 0.5f) _inward.Add(at);
+        }
     }
 
     /// <summary>
