@@ -8806,7 +8806,7 @@ block -5..1 12 -19 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -19 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -19 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -19 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -19 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -19 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8819,7 +8819,7 @@ block -5..1 12 -18 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -18 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -18 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -18 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -18 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -18 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8832,7 +8832,7 @@ block -5..1 12 -17 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -17 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -17 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -17 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -17 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -17 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8845,7 +8845,7 @@ block -5..1 12 -16 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -16 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -16 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -16 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -16 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -16 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9..17 12 -16 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 18..19 12 -16 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -16 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8856,7 +8856,7 @@ block -5..1 12 -15 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -15 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -15 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -15 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -15 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -15 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -15 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -15 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -15 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8867,7 +8867,7 @@ block -5..1 12 -14 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -14 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -14 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -14 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -14 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -14 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -14 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -14 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -14 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8878,7 +8878,7 @@ block -5..1 12 -13 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -13 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -13 iron-plated paint=-,-,3a4150,3a4150,-,- lined=+y:s12,-y:s03
 block 7 12 -13 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -13 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -13 iron-plated paint=-,-,3a4150,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -13 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -13 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -13 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8890,7 +8890,7 @@ block 2..4 12 -12 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 5 12 -12 iron-plated
 block 6 12 -12 iron-plated paint=-,-,3a4150,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
 block 7 12 -12 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
-block 8 12 -12 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
+block 8 12 -12 iron-plated paint=-,-,3a4150,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
 block 9 12 -12 iron-plated
 block 10..18 12 -12 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -12 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
@@ -9379,6 +9379,7 @@ block 2 13 -19 hardened-plated paint=-,red,-,-,-,7e7a76 lined=-z:h12
 block 3..4 13 -19 iron-plated paint=-,-,-,-,-,7e7a76 lined=-z:h12
 block 5 13 -19 iron-plated paint=64493a,-,-,-,-,64493a lined=+x:s02,-z:s02
 block 6 13 -19 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -19 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -19 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
 block 10 13 -19 counter-2x1x1 rot=+y+x
 block 12 13 -19 seat
@@ -9392,6 +9393,7 @@ block 2 13 -18 hardened-plated paint=-,red,-,-,-,-
 block 3..4 13 -18 base-block
 block 5 13 -18 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 6 13 -18 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -18 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -18 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
 block 17 13 -18 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -17 base-block paint=-,black,-,-,-,-
@@ -9403,6 +9405,7 @@ block 2 13 -17 hardened-plated paint=-,red,-,-,-,-
 block 3..4 13 -17 base-block
 block 5 13 -17 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 6 13 -17 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -17 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -17 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
 block 17 13 -17 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -16 base-block paint=-,black,-,-,-,-
@@ -9413,6 +9416,7 @@ block 2 13 -16 hardened-plated paint=-,red,-,-,-,-
 block 3..4 13 -16 base-block
 block 5 13 -16 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 6 13 -16 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -16 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -16 iron-plated paint=-,64493a,-,-,-,- lined=-x:s02
 block 10..16 13 -16 iron-plated paint=-,-,-,-,-,teal
 block 17 13 -16 hardened-plated paint=red,-,-,-,-,-
@@ -9424,6 +9428,7 @@ block 2 13 -15 hardened-plated paint=-,red,-,-,-,-
 block 3..4 13 -15 base-block
 block 5 13 -15 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 6 13 -15 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -15 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -15 iron-plated paint=-,64493a,-,-,-,- lined=-x:s02
 block 10..16 13 -15 base-block
 block 17 13 -15 base-block paint=-,-,red,-,-,-
@@ -9436,6 +9441,7 @@ block 2 13 -14 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 13 -14 base-block
 block 5 13 -14 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 6 13 -14 base-block slope-2-low rot=+y+x paint=64493a
+block 8 13 -14 base-block slope-2-low rot=+y-x paint=64493a
 block 9 13 -14 iron-plated paint=-,64493a,-,-,-,- lined=-x:s02
 block 10..17 13 -14 base-block
 block 18 13 -14 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow
@@ -10195,8 +10201,6 @@ block 15 15 -26 glass-plated
 block 2 15 -25 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -25 base-block
 block 5 15 -25 iron-plated paint=bone,-,-,-,-,- lined=+x:s02
-block 6 15 -25 base-block slope-2-low rot=-y+x paint=bone,bone,bone,bone,bone,white
-block 8 15 -25 base-block slope-2-low rot=-y-x paint=bone,bone,bone,bone,bone,white
 block 9 15 -25 iron-plated paint=-,bone,-,-,-,- lined=-x:s02
 block 10..15 15 -25 iron-plated paint=-,-,-,-,bone,747a82 lined=-z:s02
 block 16 15 -25 hardened-plated paint=-,-,-,-,bone,red
@@ -10282,8 +10286,6 @@ block 10 15 -14 hardened-plated paint=yellow,-,-,-,-,-
 block 2 15 -13 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -13 base-block
 block 5 15 -13 iron-plated paint=bone,-,-,-,-,- lined=+x:s02
-block 6 15 -13 base-block slope-2-low rot=-y+x paint=bone,bone,bone,bone,white,bone
-block 8 15 -13 base-block slope-2-low rot=-y-x paint=bone,bone,bone,bone,white,bone
 block 9 15 -13 iron-plated paint=-,bone,-,-,-,- lined=-x:s02
 block 10 15 -13 hardened-plated paint=red,-,-,-,-,-
 block 12 15 -13 scanner-t3 paint=yellow
@@ -10476,9 +10478,7 @@ block 15 16 -26 hardened-plated paint=red,-,-,3a4150,-,- lined=-y:s01
 block 2 16 -25 hardened-plated paint=-,red,-,-,-,-
 block 3..4 16 -25 base-block
 block 5 16 -25 iron-plated
-block 6 16 -25 iron-plated paint=-,-,-,white,-,- lined=-y:s12
-block 7 16 -25 iron-plated paint=-,-,-,bone,-,- lined=-y:s12
-block 8 16 -25 iron-plated paint=-,-,-,white,-,- lined=-y:s12
+block 6..8 16 -25 iron-plated paint=-,-,-,bone,-,- lined=-y:s12
 block 9..15 16 -25 iron-plated
 block 16 16 -25 hardened-plated paint=-,-,-,-,-,red
 block 17 16 -25 hardened-plated paint=red,-,-,-,-,red
@@ -10576,9 +10576,7 @@ block 10 16 -14 hardened-plated paint=yellow,-,-,-,-,-
 block 2 16 -13 hardened-plated slope rot=+y-x paint=-,-,red,-,red,red
 block 3..4 16 -13 base-block
 block 5 16 -13 iron-plated
-block 6 16 -13 iron-plated paint=-,-,-,white,-,- lined=-y:s12
-block 7 16 -13 iron-plated paint=-,-,-,bone,-,- lined=-y:s12
-block 8 16 -13 iron-plated paint=-,-,-,white,-,- lined=-y:s12
+block 6..8 16 -13 iron-plated paint=-,-,-,bone,-,- lined=-y:s12
 block 9 16 -13 iron-plated
 block 10 16 -13 hardened-plated paint=red,-,-,-,-,-
 block 2 16 -12 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow

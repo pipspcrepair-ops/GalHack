@@ -1,6 +1,6 @@
 # The corridor to the bridge, deck 3, in deck 2's agreed shape (decisions.md:134; paper.md 4, 21 and 24; as corridor.txt does it): low slopes along the ceiling's two edges, flat at the roof airlock's
-# 3 m opening; a frame before the bridge's door and one at z -18, each one arch from wall to wall; the lamps set into the ceiling. The floor's slope runs to port alone, between the roof airlock and
-# the lift: a line leads to the ready room along the other side, and the 3 m before the bridge's door and the lift's stay clear.
+# 3 m opening and in the last metre before each end's door; a frame before the bridge's door and one at z -18, each one arch from wall to wall; the lamps set into the ceiling. The floor's slopes run on
+# both sides between the doors, z -19..-14, and leave one row of floor, the bridge's blue: teal starts where they give way for the ready room's door (wayfinding.txt), as on deck 2 to port.
 # Colours and lamps: the ship as one set, step-a/colours-2.txt, 27 Dec.
 in "Corridor"
 view "Corridor" 7 13 -13 7 14.2 -26
@@ -21,6 +21,9 @@ out 8 13..14 -24 base-block
 out 6 13..14 -18 base-block
 out 6..8 15 -24 base-block
 out 6..8 15 -18 base-block
+out 6 15 -25 base-block
+out 8 15 -25 base-block
+out 6 15 -13 base-block
 out 7 16 -22 iron-plated
 out 7 16 -16 iron-plated
 
@@ -31,8 +34,9 @@ block 6 15 -18 base-block slope-2-high rot=-y+x
 block 7 15 -18 base-block half rot=-y-z
 block 8 15 -18 base-block slope-2-high rot=-y-x
 block 6 15 -23 base-block slope-2-low rot=-y+x
-block 8 15 -17..-13 base-block slope-2-low rot=-y-x
+block 8 15 -17..-14 base-block slope-2-low rot=-y-x
 block 6 13 -19..-14 base-block slope-2-low rot=+y+x
+block 8 13 -19..-14 base-block slope-2-low rot=+y-x
 
 # the same again, and the bridge's door at its end is deep blue
 # light on its floor, darkest / middle / brightest: today 0.14 / 0.38 / 0.70, here 0.25 / 0.63 / 1.10
@@ -40,6 +44,7 @@ block 6 13 -19..-14 base-block slope-2-low rot=+y+x
 face 6 12 -25..-20 +y paint=3a4150 lined=+y:s12
 face 6 12 -13..-12 +y paint=3a4150 lined=+y:s12
 face 8 12 -25..-22 +y paint=3a4150 lined=+y:s12
+face 8 12 -13..-12 +y paint=3a4150 lined=+y:s12
 face 5 12 -22..-20 +y paint=3a4150 lined=+y:s12
 face 9 12 -22 +y paint=3a4150
 face 5 14 -25..-23 +x paint=bone lined=+x:s02
@@ -72,12 +77,16 @@ face 7 16 -23 -y paint=bone lined=-y:s12
 face 7 16 -21..-19 -y paint=bone lined=-y:s12
 face 7 16 -17 -y paint=bone lined=-y:s12
 face 7 16 -15..-12 -y paint=bone lined=-y:s12
+face 6 16 -25 -y paint=bone lined=-y:s12
 face 6 16 -22..-20 -y paint=bone lined=-y:s12
+face 6 16 -13 -y paint=bone lined=-y:s12
+face 8 16 -25 -y paint=bone lined=-y:s12
 face 5 16 -22..-20 -y paint=bone lined=-y:s12
-face 8 16 -12 -y paint=bone lined=-y:s12
+face 8 16 -13..-12 -y paint=bone lined=-y:s12
 face 9 15 -22..-21 -y paint=5b6068
 # thin shapes
 face 6 13 -19..-14 all paint=64493a
+face 8 13 -19..-14 all paint=64493a
 face 6..8 15 -24 all paint=bone
 face 6..8 15 -18 all paint=bone
 face 6 15 -23 all paint=bone
@@ -85,30 +94,10 @@ face 8 15 -17..-14 all paint=bone
 face 8 15 -23..-19 all paint=bone
 face 6 15 -19 all paint=bone
 face 6 15 -17..-14 all paint=bone
-face 6 15 -25 +x paint=bone
-face 6 15 -25 -x paint=bone
-face 6 15 -25 +y paint=bone
-face 6 15 -25 -y paint=bone
-face 6 15 -25 +z paint=bone
-face 8 15 -25 +x paint=bone
-face 8 15 -25 -x paint=bone
-face 8 15 -25 +y paint=bone
-face 8 15 -25 -y paint=bone
-face 8 15 -25 +z paint=bone
-face 6 15 -13 +x paint=bone
-face 6 15 -13 -x paint=bone
-face 6 15 -13 +y paint=bone
-face 6 15 -13 -y paint=bone
-face 6 15 -13 -z paint=bone
-face 8 15 -13 +x paint=bone
-face 8 15 -13 -x paint=bone
-face 8 15 -13 +y paint=bone
-face 8 15 -13 -y paint=bone
-face 8 15 -13 -z paint=bone
 # under the floor lines
 face 9 12 -21 +y base=3a4150
 face 7 12 -25..-12 +y base=3a4150 lined=+y:s12
-face 8 12 -21..-12 +y base=3a4150 lined=+y:s12
+face 8 12 -21..-20 +y base=3a4150 lined=+y:s12
 # doors, this side
 face 5 13 -22 +x paint=5b6068
 face 6 13 -26 +z paint=27486b
