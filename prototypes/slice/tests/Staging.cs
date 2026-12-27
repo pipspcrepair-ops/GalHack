@@ -107,6 +107,7 @@ public sealed partial class Staging
             "holdfire" => HoldFireView(),
             "shield" => ShieldView(),
             "bubbles" => BubblesView(),
+            "displays" => DisplaysView(),
             "decogallery" => DecoGalleryView(),
             "faces" => FacesView(),
             "cores" => CoresView(),

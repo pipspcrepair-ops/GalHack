@@ -36,9 +36,11 @@ public static partial class Looks
         ["shelf-b"] = Own(StowWall), ["shelf-c"] = Own(ShipBoard), ["shelf-d"] = Own(SuitBay),
         ["bench-b"] = Own((s, W, H, D) => ShipBench(s, true)), ["bench-c"] = Own((s, W, H, D) => ShipSofa(s, true)), ["cabinet-b"] = Own((s, W, H, D) => ShipCabinet(s, true)),
         ["cabinet-c"] = Own((s, W, H, D) => SofaTable(s, true)), ["table-d"] = Own((s, W, H, D) => LowTable(s, W, D, true)), ["locker-b"] = Own((s, W, H, D) => ShipLocker(s, true)),
-        ["chest-b"] = Own((s, W, H, D) => ShipChest(s, true)), ["screen-b"] = Own((s, W, H, D) => ShipScreen(s, H)), ["toilet-b"] = Own((s, W, H, D) => ShipToilet(s, true)),
+        ["chest-b"] = Own((s, W, H, D) => ShipChest(s, true)), ["screen-b"] = Own((s, W, H, D) => ShipScreen(s, W, H, H < 2 ? null : Display.Air)), ["toilet-b"] = Own((s, W, H, D) => ShipToilet(s, true)),
         ["basin-b"] = Own((s, W, H, D) => ShipBasin(s, true)), ["shower-b"] = Own((s, W, H, D) => ShipShower(s)),
         ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
+        ["display-flight-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Flight)), ["display-air-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Air)),
+        ["display-power-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Power)), ["display-bay-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Bay)),
     };
 
     /// <summary>A run's form (<see cref="Joins"/>): a like neighbour at the sheet's -x, at its +x.</summary>
