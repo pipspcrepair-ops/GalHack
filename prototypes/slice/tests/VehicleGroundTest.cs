@@ -335,6 +335,7 @@ public partial class VehicleGroundTest : Node
         Vector3 way = ClearWay(spot);
         bool survival = mode == nameof(GameMode.Survival);
         HoverBike bike = _game.Bikes.Place(spot + way * 3f, YawOf(way));
+        GD.Print($"  (tested at {bike.Position.X:F1}, {bike.Position.Z:F1}, heading {Mathf.RadToDeg(bike.Yaw):F0}°)"); // (what it meets is the spot's: two runs are alike only on one)
         Check(_game.Survivor.Mount(bike), $"{mode}: on the hover bike");
         _game.Survivor.Yaw = bike.Yaw;
         _game.ThirdPerson = true; // the rider's figure is drawn and posed on the bike

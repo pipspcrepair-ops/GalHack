@@ -127,12 +127,20 @@ public partial class LandInYardTest : FocusScene
             // (A worker too busy to have it built by its tick holds the answer up, never a tick: the same spot, as many ticks later.)
             long late = here > 0 ? Zone.Traffic.PlacesBuilt[built].Late : 0;
             bool made = Parts(p).Any(o => o.Built.Blocks != null);
-            Check(here == 1 && Zone.Traffic.PlacesAsked - asked == 2 && found[0].Spot == found[1].Spot && found[0].Ticks - late == found[1].Ticks && !made,
-                $"a ship's search has the same spot in {(typed ? "a typed place" : "a place")}, on the same tick but for what its build came late, whether it had the place built itself or somebody had: {p.Name}, {Parts(p).Count} part(s), {Parts(p).Sum(o => o.Filled)} cells, built for the first search in {(here > 0 ? Zone.Traffic.PlacesBuilt[built].Ms : 0):F0} ms, {found[0].Ticks} ticks ({late} of them late) and {found[1].Ticks}, the spots {(found[0].Spot is { } a && found[1].Spot is { } b ? $"{(a.At - b.At).Length():F2} m apart" : "not both found")}; its blocks {(made ? "made" : "not made")} again to ask");
+            Check(here == 1 && Zone.Traffic.PlacesAsked - asked == 2 && Same(found[0].Spot, found[1].Spot) && found[0].Ticks - late == found[1].Ticks && !made,
+                $"a ship's search has the same spot in {(typed ? "a typed place" : "a place")}, on the same tick but for what its build came late, whether it had the place built itself or somebody had: {p.Name}, {Parts(p).Count} part(s), {Parts(p).Sum(o => o.Filled)} cells, built for the first search in {(here > 0 ? Zone.Traffic.PlacesBuilt[built].Ms : 0):F0} ms, {found[0].Ticks} ticks ({late} of them late) and {found[1].Ticks}, the spots {(found[0].Spot is { } a && found[1].Spot is { } b ? $"{(a.At - InCopy(b.At, a.At)).Length():F2} m apart" : "not both found")}; its blocks {(made ? "made" : "not made")} again to ask");
             yield break;
         }
         first.Lacked($"{World}: no {(typed ? "typed " : "")}place nobody had built with a spot clear of trees; of {Zone.Planet.Pois.Count(p => p.Generated)}, {Zone.Planet.Pois.Count(p => p.Generated && p.Over == null)} nobody had, {Roomy(ship.Vessel.Structure, typed).Count(p => Parts(p).Any(o => o.Over == null))} of them with room");
     }
+
+    /// <summary>A point in the copy of the round world another is in: a search tells its spot in the copy its ship is nearer to, and one half a world off changes sides as it flies.</summary>
+    N.Vector3 InCopy(N.Vector3 at, N.Vector3 near) => Zone.Planet.NearestCopy(at.ToGodot(), near.ToGodot()).ToNumerics();
+
+    /// <summary>Two searches' answers are one spot, to the hair a position loses once round the world.</summary>
+    bool Same(SkyTraffic.LandingSpot? one, SkyTraffic.LandingSpot? other) => one is { } a && other is { } b
+        && (a.At - InCopy(b.At, a.At)).Length() < 0.01f && MathF.Abs(a.Heading - b.Heading) < 0.001f && MathF.Abs(a.Gap - b.Gap) < 0.01f
+        && (a.Wooded, a.InPlace, a.Deck != null) == (b.Wooded, b.InPlace, b.Deck != null);
 
     /// <summary>A place's build held back on its worker (planted): ten seconds at the least, then till the test lets it go.</summary>
     sealed class Plant
