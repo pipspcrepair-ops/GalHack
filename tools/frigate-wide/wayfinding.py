@@ -12,7 +12,8 @@ Cells are the ship file's (x starboard, y up, z to the stern); a side is the way
   hang C -3 3 -8 +z "< hangar workshop" "command lift >blue"      direction sign C as a framed board: hung before that wall block on that side, its rows from the top, two or three places
                                           each. A row's arrow stands at the end it points to, with the colours of the floor lines that go that way (one, or two as <teal+blue); . is an empty place
   noline 2 "cabin 4"                      the drawing's floor line of that name goes (deck, name)
-  line 2 teal "cabin 4" 8 -9 8 -6 23 -6   that line runs along these corners (x z, from its start to its door), whether the drawing has one of that name or not
+  line 2 teal "cabin 4" 8 -9 8 -6 23 -6   that line runs along these corners (x z, from its start to its door), whether the drawing has one of that name or not;
+                                          with a . after the last corner it ends there with no arrow
 
 A line that names no sign, wall or line the drawings have stops the export.
 """
@@ -71,9 +72,9 @@ def apply(m, K, path=FILE):
             elif t[0] in ('line', 'noline'):
                 k, name = int(t[1]), t[2] if t[0] == 'noline' else t[3]; at = next((i for i, q in enumerate(LN.R) if q[0] == k and q[2] == name), None)
                 if t[0] == 'noline': del LN.R[at]; continue
-                v = [int(q) for q in t[4:]]; path_ = [(x, K - z) for x, z in zip(v[::2], v[1::2])]; new = (k, getattr(LN, t[2].upper()), name, path_)
+                bare = t[-1] == '.'; v = [int(q) for q in (t[4:-1] if bare else t[4:])]; path_ = [(x, K - z) for x, z in zip(v[::2], v[1::2])]; new = (k, getattr(LN, t[2].upper()), name, path_)
                 if at is None: LN.R.append(new)
                 else: LN.R[at] = new
-                LN.ENDS.add((k, path_[-1]))
+                if not bare: LN.ENDS.add((k, path_[-1]))
             else: raise ValueError('no such line')
         except (ValueError, IndexError, KeyError, StopIteration, TypeError, AttributeError) as e: raise SystemExit(f'{where}: {e!r}')

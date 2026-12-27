@@ -76,7 +76,6 @@ paint 7a5040 base=7a5040
 paint 7a4a2a base=7a4a2a
 paint 747a82-line_corner-teal base=747a82 accent=0a9396 stencil=line_corner
 paint 747a82-cobalt_main-teal base=747a82 accent=0a9396 stencil=cobalt_main
-paint slate-arrow-teal base=2b2d42 accent=0a9396 stencil=arrow
 paint 747a82-cobalt_main-1-teal base=747a82 accent=0a9396 stencil=cobalt_main:90
 paint 747a82-line_t-3-teal base=747a82 accent=0a9396 stencil=line_t:270
 paint slate-cobalt_main-1-3f7d2c base=2b2d42 accent=3f7d2c stencil=cobalt_main:90
@@ -100,6 +99,7 @@ paint 1f4d38 base=1f4d38
 paint dfe3e6 base=dfe3e6
 paint 3a4150 base=3a4150
 paint 3a4150-arrow-3-blue base=3a4150 accent=1d5fa8 stencil=arrow:270
+paint slate-arrow-teal base=2b2d42 accent=0a9396 stencil=arrow
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
 paint d8d3c6-airlock-black base=d8d3c6 accent=1b1b1b stencil=airlock
 paint d8d3c6-command-black base=d8d3c6 accent=1b1b1b stencil=command
@@ -4243,7 +4243,7 @@ block 19 6 -21 base-block quarter-post rot=+y+z paint=slate
 block 20 6 -21 combat-plated paint=-,white,-,-,-,- lined=-x:h10
 block 21 6 -21 combat-plated paint=-,-,747a82-line_corner-teal,white,-,- lined=+y:s13,-y:s12
 block 22 6 -21 combat-plated paint=-,-,747a82-cobalt_main-teal,white,-,- lined=+y:s13,-y:s12
-block 23 6 -21 combat-plated paint=-,-,slate-arrow-teal,white,-,- lined=+y:s13,-y:s12
+block 23 6 -21 combat-plated paint=-,-,slate,white,-,- lined=+y:s13,-y:s12
 block 24 6 -21 combat-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s12
 block 25..26 6 -21 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 27 6 -21 combat-plated paint=yellow,-,-,-,-,-
@@ -4315,7 +4315,7 @@ block -21 6 -15 iron-plated paint=white,white,-,-,-,- lined=+x:h10,-x:h01
 block 20 6 -15 iron-plated paint=-,white,-,-,-,- lined=-x:h10
 block 21 6 -15 iron-plated paint=-,-,747a82-line_t-3-teal,white,-,- lined=+y:s13,-y:s12
 block 22 6 -15 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,- lined=+y:s13,-y:s12
-block 23 6 -15 iron-plated paint=-,-,slate-arrow-teal,white,-,- lined=+y:s13,-y:s12
+block 23 6 -15 iron-plated paint=-,-,slate,white,-,- lined=+y:s13,-y:s12
 block 24..26 6 -15 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s12
 block 27 6 -15 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -14 combat-plated paint=-,yellow,-,-,-,-
@@ -4388,7 +4388,7 @@ block 9 6 -10 iron-plated paint=white,white,-,-,-,- lined=+x:h10,-x:h10
 block 20 6 -10 iron-plated paint=-,white,-,-,-,- lined=-x:h10
 block 21 6 -10 iron-plated paint=-,-,747a82-line_t-3-teal,white,-,- lined=+y:s13,-y:s12
 block 22 6 -10 iron-plated paint=-,-,747a82-cobalt_main-teal,white,-,- lined=+y:s13,-y:s12
-block 23 6 -10 iron-plated paint=-,-,slate-arrow-teal,white,-,- lined=+y:s13,-y:s12
+block 23 6 -10 iron-plated paint=-,-,slate,white,-,- lined=+y:s13,-y:s12
 block 24..26 6 -10 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s12
 block 27 6 -10 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -9 combat-plated paint=-,yellow,7a5040,-,-,- lined=+y:k00
@@ -4536,7 +4536,7 @@ block 18..19 6 -5 iron-plated paint=-,-,747a82,white,-,- lined=+y:c10,-y:s03
 block 20 6 -5 iron-plated paint=-,-,slate,-,-,- lined=+y:c10
 block 21 6 -5 iron-plated paint=-,-,747a82-line_corner-3-teal,-,-,- lined=+y:s13
 block 22 6 -5 iron-plated paint=-,-,747a82-cobalt_main-teal,-,-,- lined=+y:s13
-block 23 6 -5 iron-plated paint=-,-,slate-arrow-teal,-,-,- lined=+y:s13
+block 23 6 -5 iron-plated paint=-,-,slate,-,-,- lined=+y:s13
 block 24..26 6 -5 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 27 6 -5 hardened-plated paint=yellow,-,-,-,-,-
 block -28 6 -4 hardened-plated paint=-,yellow,-,-,-,-
