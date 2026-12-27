@@ -950,3 +950,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the Director (25 Dec), relayed: "I thought we set NPC ships to having uncapped fuel for the time being"
 - To the Director (25 Dec), relayed, on townspeople walking through a landed ship's hull: "it's quite a common problem, the same sort of one that permits us to clip a ship through a building"
 - To the designer (27 Dec), relayed: "With the medical bay, can we move the entrance one space further away from the wall so it's not up against the healing bay?"
+- To the designer (27 Dec), with a picture of the wide frigate's cabin 1, relayed: "The lamp above the desk in the quarters should be replaced with a slimline one, as it protrudes over the desk too much."
