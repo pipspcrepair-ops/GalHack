@@ -32,20 +32,20 @@ public partial class BayTest : FocusScene
 {
     protected override double WatchdogMinutes => 20;
 
-    SurfaceZone Zone => Play.Game.Zone;
-    Catalogue Cat => Zone.Data.Catalogue;
-    float Gravity => Zone.Physics.Zone.Strength;
-    static int Ticks(float seconds) => Mathf.RoundToInt(seconds * Engine.PhysicsTicksPerSecond);
+    protected SurfaceZone Zone => Play.Game.Zone;
+    protected Catalogue Cat => Zone.Data.Catalogue;
+    protected float Gravity => Zone.Physics.Zone.Strength;
+    protected static int Ticks(float seconds) => Mathf.RoundToInt(seconds * Engine.PhysicsTicksPerSecond);
 
-    Vector3 _site;
+    protected Vector3 _site;
 
     // ---- The craft ----------------------------------------------------------------------------
 
     /// <summary>A bay's inside: cells either side of its middle, floor to ceiling, and fore and aft of its middle.</summary>
-    readonly record struct Room(int Wide, int High, int Long);
+    protected readonly record struct Room(int Wide, int High, int Long);
 
     /// <summary>The bay a craft goes in, with this much room round it and over it, m.</summary>
-    static Room Round(Structure s, int legs, int beside, int over)
+    protected static Room Round(Structure s, int legs, int beside, int over)
     {
         var (min, max) = s.Bounds();
         return new Room((max.X - min.X + 2) / 2 + beside, max.Y - min.Y + 1 + legs + over, (max.Z - min.Z + 2) / 2 + beside);
@@ -56,7 +56,7 @@ public partial class BayTest : FocusScene
     /// down its flanks for itself and <paramref name="carries"/> tonnes, and a chair, a gyro, a generator, a jet each other way and its
     /// bank on the roof.
     /// </summary>
-    Structure Bay(string name, Room r, bool through, bool legs, double carries)
+    protected Structure Bay(string name, Room r, bool through, bool legs, double carries, int gyros = 1)
     {
         var s = new Structure(Cat) { Name = name, Mode = CoreMode.Flight, GravityOn = true };
         BlockType plate = Cat.Type("iron-plated");
@@ -69,11 +69,11 @@ public partial class BayTest : FocusScene
         if (legs) foreach (int x in new[] { -side, side }) foreach (int z in new[] { -r.Long, r.Long }) Put(s, "gear-standard", new[] { new Int3(x, -1, z) });
         Put(s, "command-chair", new[] { new Int3(0, roof + 1, 0) });
         Put(s, "generator-t1", new[] { new Int3(3, roof + 1, 0) });
-        Put(s, "gyro-t1", new[] { new Int3(-3, roof + 1, 0) });
+        for (int k = 0; k < gyros; k++) Put(s, "gyro-t1", Enumerable.Range(0, gyros).Select(i => new Int3(-3 - 3 * (i % 3), roof + 1, 3 * (i / 3))));
         var corners = new[] { new Int3(-side + 1, roof + 1, -r.Long + 3), new Int3(side - 1, roof + 1, -r.Long + 3), new Int3(-side + 1, roof + 1, r.Long - 3), new Int3(side - 1, roof + 1, r.Long - 3) };
         foreach (Direction way in Enum.GetValues<Direction>()) if (way != Direction.Up) Put(s, "thruster-t1", corners.Concat(corners.Select(c => c + new Int3(0, 1, 0))).Concat(corners.Select(c => c + new Int3(0, 2, 0))), way);
         var flanks = Enumerable.Range(0, 2 * r.Long / 2).SelectMany(k => new[] { side + 1, side + 2, -side - 1, -side - 2 }.SelectMany(x => Enumerable.Range(0, 5).Select(y => new Int3(x, y + 1, -r.Long + 1 + 2 * k)))).ToList();
-        for (int k = 0; k < 40; k++)
+        for (int k = 0; k < 120; k++)
         {
             StructureStats st = StructureStats.Compute(s);
             if (st.Thrust[(int)Dir.PosY] >= (st.Mass + carries) * Gravity * 1.8) break;
@@ -85,7 +85,7 @@ public partial class BayTest : FocusScene
     }
 
     /// <summary>One block on the first of these cells it goes on, any way round (or pushing one way).</summary>
-    void Put(Structure s, string id, IEnumerable<Int3> cells, Direction? push = null)
+    protected void Put(Structure s, string id, IEnumerable<Int3> cells, Direction? push = null)
     {
         BlockType type = Cat.Type(id);
         foreach (Int3 p in cells)
@@ -99,13 +99,13 @@ public partial class BayTest : FocusScene
     }
 
     /// <summary>How far under its origin a craft's lowest foot or block is, m.</summary>
-    static float Feet(Vessel v) => MathF.Max(v.Body.Shape.FeetBelowOrigin, v.Spec.LandingGear.Select(l => l.Length - l.Position.Y).DefaultIfEmpty(0f).Max());
+    protected static float Feet(Vessel v) => MathF.Max(v.Body.Shape.FeetBelowOrigin, v.Spec.LandingGear.Select(l => l.Length - l.Position.Y).DefaultIfEmpty(0f).Max());
 
-    /// <summary>Set-up: put down landed in a bay, in the middle of its floor.</summary>
-    static void PutIn(Vessel v, Vessel bay)
+    /// <summary>Set-up: put down landed in a bay, in the middle of its floor or so far from there, m.</summary>
+    protected static void PutIn(Vessel v, Vessel bay, float x = 0f, float z = 0f)
     {
         var (min, max) = v.Structure.Bounds();
-        var at = new N.Vector3(-(min.X + max.X) * 0.5f, 0.5f + Feet(v) + 0.02f, -(min.Z + max.Z) * 0.5f);
+        var at = new N.Vector3(x - (min.X + max.X) * 0.5f, 0.5f + Feet(v) + 0.02f, z - (min.Z + max.Z) * 0.5f);
         Riding.Move(v.Body, null);
         v.Controller.PlaceLanded(v.Body, bay.Body.WorldPoint(at), MathX.Heading(bay.Body.WorldRotation));
         v.Binding.Teleport();
@@ -118,7 +118,7 @@ public partial class BayTest : FocusScene
         return v.Controller.Frozen && MathF.Abs(at.X) < r.Wide && MathF.Abs(at.Z) < r.Long && at.Y > 0f && at.Y < r.High;
     }
 
-    Vessel Set(Structure s, Vector3 at, bool landed)
+    protected Vessel Set(Structure s, Vector3 at, bool landed)
     {
         Vessel v = Vessel.Spawn(Zone, s, at.ToNumerics(), 0f, landed);
         if (landed) v.Settle();
@@ -157,7 +157,7 @@ public partial class BayTest : FocusScene
             if (p.Knock == null && (i.Body == p.Small.Body && i.Other == p.Big.Body || i.Body == p.Big.Body && i.Other == p.Small.Body)) p.Knock = i;
     }
 
-    IEnumerable<int> For(float seconds, Func<bool> until = null)
+    protected IEnumerable<int> For(float seconds, Func<bool> until = null)
     {
         for (int i = 0; i < Ticks(seconds) && until?.Invoke() != true; i++)
         {
@@ -389,7 +389,7 @@ public partial class BayTest : FocusScene
     }
 
     /// <summary>With -Window: the bay from outside its mouth, saved as a picture.</summary>
-    IEnumerable<int> Look(Vessel big, Room room, string name)
+    protected IEnumerable<int> Look(Vessel big, Room room, string name)
     {
         if (FailShots == null) yield break;
         Camera3D was = GetViewport().GetCamera3D();

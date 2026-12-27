@@ -27,12 +27,12 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Right at any depth (T2.7 slice 2, piece 1; ARCHITECTURE.md section 2, "Cabins nest to any depth"): a craft with two sleepers in it stands
-/// in a base's cabin space, put there by hand as <see cref="DrawnApartTest"/> puts one, 30 m over the ground so the ground is no part of it.
+/// in a base's hall, and is the base's by that (piece 3), 30 m over the ground so the ground is no part of it.
 /// What the game reads of the sleepers, of a bag and of a constructor two deep is held against where they really are, worked out here from the engine's own
 /// nodes: their place, turn and speed in the world, what marks them, the gravity they feel, what a look out meets and what one in does. Then a
-/// piece is cut off the craft, and the whole nest is taken out of its world and put back. Before that, the same of a sleeper one deep, aboard
-/// the base with the craft standing in it out in the world: the way a blow throws, the craft's ladder, the ground asked for ahead of one on
-/// foot in a craft that flies, and two aboard through a crossing.
+/// piece is cut off the craft, and the whole nest is taken out of its world and put back. Before that, of sleepers in the base
+/// with the craft standing by them: the way a blow throws, the craft's ladder, the ground asked for ahead of one on
+/// foot in a craft that flies, and two aboard the craft as it goes out of the world without the base.
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/NestTest.tscn (-Extra '--type=meadow', or '--start=moon', '--start=orbit')
 /// </summary>
@@ -105,9 +105,7 @@ public partial class NestTest : FocusScene
         foreach (int x in OneDeep(floor)) yield return x;
         _a.Body.PlaceOutside(by.ToNumerics());
 
-        // Into the deck's cabin space, by hand; the second sleeper aboard it, the first still outside.
-        Riding.Move(_craft.Body, _deck.Body);
-        _craft.Binding.Teleport();
+        // The second sleeper aboard it, the first outside.
         _b.Body.PlaceAboard(_craft, new N.Vector3(1.5f, floor + 0.05f, 0.5f));
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         if (_craft.Body.Frame != _deck.Body || _craft.Node.GetParent() != _deck.Cabin || _b.Body.Body.Frame != _craft.Body || _b.Body.Node.GetParent() != _craft.Cabin || Of(_craft).Origin.DistanceTo(Of(_deck) * stands.ToGodot()) > 0.3f)
@@ -151,8 +149,8 @@ public partial class NestTest : FocusScene
     // ---- One deep ------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Aboard one structure that stands in the world: a blow in the base, the craft's ladder climbed from the base's cabin, one on foot in the
-    /// craft as it flies, and the craft taken out of its world and back with both sleepers in it.
+    /// Aboard one structure and by another: a blow in the base, the craft's ladder climbed from the base's cabin, one on foot in the
+    /// craft as it flies, and the craft taken out of its world and back with both sleepers in it, and without the base.
     /// </summary>
     IEnumerable<int> OneDeep(float floor)
     {
@@ -202,7 +200,7 @@ public partial class NestTest : FocusScene
         (craft.InParentVelocity, craft.InParentAngularVelocity) = (new(40f, 2f, -12f), new(0f, 0.2f, 0f));
         second.Body.InParentVelocity = new(1f, 0f, -1.5f);
         Transform3D c = Of(_craft);
-        Vector3 stands = Of(second).Origin, going = craft.InParentVelocity.ToGodot() + craft.InParentAngularVelocity.ToGodot().Cross(stands - c.Origin) + c.Basis * second.Body.InParentVelocity.ToGodot();
+        Vector3 stands = Of(second).Origin, going = Of(_deck).Basis * craft.InParentVelocity.ToGodot() + (Of(_deck).Basis * craft.InParentAngularVelocity.ToGodot()).Cross(stands - c.Origin) + c.Basis * second.Body.InParentVelocity.ToGodot();
         TerrainStreamer.Interest point = _game.Worlds.PointsOn(_zone).MinBy(p => p.At.DistanceTo(stands));
         (craft.InParentVelocity, craft.InParentAngularVelocity) = wasCraft;
         second.Body.InParentVelocity = was;
@@ -381,7 +379,10 @@ public partial class NestTest : FocusScene
         var all = hulls.Select(v => (Name: v == _deck ? "the base" : "the craft", v.Body, v.Binding, Node: v.Node)).ToList();
         all.Add(("the first sleeper", _a.Body.Body, _a.Body.Binding, _a.Body.Node));
         all.Add(("the second sleeper", _b.Body.Body, _b.Body.Binding, _b.Body.Node));
+        // (What holds the first of them, if anything, stays: it goes without it, and is its again once it stands there again.)
         List<Body> within = all.Select(t => t.Body.Frame).ToList();
+        Body held = hulls[0].Body.Frame;
+        within[0] = null;
         List<Vector3> at = all.Select(t => Of(t.Node).Origin).ToList();
         var amiss = new List<string>();
         Handover.Leaving l = Handover.Leave(_zone, _a.Body, hulls[0]);
@@ -402,7 +403,7 @@ public partial class NestTest : FocusScene
         foreach (int x in Play.Drive.Wait(20)) yield return x;
         List<Vector3> now = all.Select(t => Of(t.Node).Origin).ToList();
         float moved = Enumerable.Range(0, all.Count).Max(i => now[i].DistanceTo(at[i])), read = Enumerable.Range(0, all.Count).Max(i => all[i].Body.WorldPosition.ToGodot().DistanceTo(now[i]));
-        Check(moved < 0.1f && read < Near, $"a third of a second later each stands where it stood ({Far(moved)} off at most, {Far(read)} as read; {what})");
+        Check(moved < 0.1f && read < Near && hulls[0].Body.Frame == held, $"a third of a second later each stands where it stood ({Far(moved)} off at most, {Far(read)} as read, {(hulls[0].Body.Frame == held ? "" : "NOT ")}in what held it; {what})");
     }
 
     /// <summary>A distance as a person says it: millimetres, metres or kilometres.</summary>

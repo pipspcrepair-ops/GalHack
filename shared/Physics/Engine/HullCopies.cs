@@ -16,7 +16,7 @@ namespace GalHack.Physics.Engine;
 ///
 /// <para><b>And it is what goes in.</b> Crossing into a space where one waits, a structure only takes it up: no shape changes space on that tick. So a craft has one as soon as
 /// it will reach another structure within <see cref="Ahead"/>, or leave the one that holds it, and one held by a structure as soon as somebody sits at its controls or something lies loose by it. It is made a chunk a tick;
-/// thrown in sooner than that, it has the rest made as it crosses. Not needed for <see cref="Kept"/>, it goes.</para>
+/// thrown in sooner than that, it has the rest made as it crosses, and so has one that something loose would be at sooner. Not needed for <see cref="Kept"/>, it goes.</para>
 /// </summary>
 public sealed class HullCopies
 {
@@ -54,6 +54,7 @@ public sealed class HullCopies
     {
         _host = host;
         host.World.Unregistered += Without;
+        host.World.Registered += _ => _wait = 0; // (something let down against a craft is by it at once)
     }
 
     /// <summary>How many wait now, and how many went or were made in the last tick.</summary>
@@ -164,26 +165,37 @@ public sealed class HullCopies
         t.Binding.Near = true;
         Aabb box = t.At * t.Box;
         bool leaves = t.Moves && !holder.Box.Encloses(Swept(box, t.Velocity * Ahead));
-        if (leaves || t.Seated || LooseBy(t, holder)) Want(t, holder.Body.Frame, leaves, now: leaves && !holder.Box.Encloses(box));
+        float soon = LooseBy(t, holder);
+        if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, holder.Body.Frame, leaves, now: leaves && !holder.Box.Encloses(box), soon);
     }
 
     /// <summary>How near what lies loose in the space outside is by a held structure, m.</summary>
     const float By = 4f;
     readonly BoxShape3D _by = new();
 
-    /// <summary>Something the engine moves, that no structure can hold yet (T2.7: loose things follow in their own piece), lies or flies by it in the space outside.</summary>
-    bool LooseBy(Thing t, Thing holder)
+    /// <summary>How big a loose thing is taken to be, from its middle, m, and how much faster than it goes it may soon come, m/s (let fall by it).</summary>
+    const float Big = 1f, Sooner = 5f;
+
+    /// <summary>The soonest that something the engine moves, and no structure can hold yet (T2.7: loose things follow in their own piece), could be at it from the space outside, s; never, with none near it.</summary>
+    float LooseBy(Thing t, Thing holder)
     {
-        if (_host.SpaceIn(holder.Body.Frame) is not { } space || !space.IsInsideTree()) return false;
+        float soonest = float.PositiveInfinity;
+        if (_host.SpaceIn(holder.Body.Frame) is not { } space || !space.IsInsideTree()) return soonest;
+        Transform3D at = holder.At * t.At, back = at.AffineInverse();
         _by.Size = t.Box.Size + Vector3.One * (2f * By);
-        foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).OverlapsHere(_by, holder.At * t.At * new Transform3D(Basis.Identity, t.Box.GetCenter()), Mask.Loose, 32))
-            if (hit["collider"].AsGodotObject() is RigidBody3D) return true;
-        return false;
+        foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).OverlapsHere(_by, at * new Transform3D(Basis.Identity, t.Box.GetCenter()), Mask.Loose, 32))
+        {
+            if (hit["collider"].AsGodotObject() is not RigidBody3D r) continue;
+            Vector3 middle = back * r.GlobalPosition;
+            float off = middle.DistanceTo(middle.Clamp(t.Box.Position, t.Box.End)) - Big;
+            soonest = Mathf.Min(soonest, Mathf.Max(0f, off) / ((r.LinearVelocity - holder.Velocity).Length() + Sooner));
+        }
+        return soonest;
     }
 
     static Aabb Swept(Aabb box, Vector3 way) => box.Merge(new Aabb(box.Position + way, box.Size));
 
-    void Want(Thing t, Body into, bool meets, bool now)
+    void Want(Thing t, Body into, bool meets, bool now, float soon = float.PositiveInfinity)
     {
         StructureShapes shapes = t.Binding.Shapes;
         HullCopy copy = null;
@@ -199,7 +211,7 @@ public sealed class HullCopies
         }
         copy.Idle = 0f;
         copy.Meets = meets;
-        if (now) shapes.Make(copy);
+        if (now || soon * Godot.Engine.PhysicsTicksPerSecond < copy.Left.Count + Every) shapes.Make(copy);
     }
 
     // ---- What there is ------------------------------------------------------------------------------
