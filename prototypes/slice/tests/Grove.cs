@@ -52,7 +52,7 @@ public static class Grove
     static Game.Game _usedIn;
 
     /// <summary>
-    /// Dry ground 1.2 to 2.6 km from the start, away from places and roads, the most even of those looked at over a strip <paramref name="length"/> m
+    /// Dry ground 1.2 to 2.6 km from the start, away from places, roads and what stands beside them, the most even of those looked at over a strip <paramref name="length"/> m
     /// ahead of it and <paramref name="half"/> each side: its near end's middle, and the way it runs. Where none there is even enough to fly low
     /// over (a craft level over ground that drops away clears a low tree), or it is all water, it looks on, farther and farther out. Each call
     /// gives another, 300 m or more from every one before it (ground already brought in takes no more trees).
@@ -64,7 +64,7 @@ public static class Grove
         if (_usedIn != game) Used.Clear();
         _usedIn = game;
         (Vector3 From, Vector3 Way, float Worst) best = (default, Vector3.Forward, float.MaxValue);
-        for (int i = 0; i < 240 || best.Worst > Even && i < 1400; i++)
+        for (int i = 0; i < 240 || best.Worst > Even && i < 1400 || best.Worst >= 1000f && i < 6000; i++) // (a coast with little land near, most of it used: on over the whole world)
         {
             float a = (i + which * 37) * 2.399f, r = 1200f + (i * 53 + which * 211) % (1400 + 4 * Math.Max(0, i - 240));
             Vector3 at = game.Start + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r), c = planet.Canonical(at);
@@ -75,6 +75,9 @@ public static class Grove
                 float worst = 0f, last = float.NaN;
                 for (float d = -20f; d <= length + 10f && worst < best.Worst; d += 6f)
                 {
+                    // (a ruin, a wreck site or a pole beside a road isn't there till somebody is near: the world's plan says where they'll stand)
+                    Vector3 on = planet.Canonical(at + way * d);
+                    if (Playthrough.WorksPlanned(zone, on, half)) worst = 1000f;
                     float middle = zone.Grounds.Natural(at.X + way.X * d, at.Z + way.Z * d);
                     if (!float.IsNaN(last)) worst = MathF.Max(worst, MathF.Abs(middle - last));
                     last = middle;
@@ -90,7 +93,7 @@ public static class Grove
             }
         }
         GD.Print($"  (set-up: a strip {length:F0} by {half * 2f:F0} m at {best.From}, its ground stepping {best.Worst:F1} m at most in 6)");
-        if (best.Worst >= 1000f) Fail($"SET-UP MISS: no dry ground {length:F0} by {half * 2f:F0} m clear of places and roads within 7 km of the start");
+        if (best.Worst >= 1000f) Fail($"SET-UP MISS: no dry ground {length:F0} by {half * 2f:F0} m clear of places, roads and what stands beside them in 6000 looks out from the start");
         Used.Add(best.From);
         return (best.From, best.Way);
     }

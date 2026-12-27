@@ -257,8 +257,13 @@ public sealed class ReplicatorTier
     public bool Portable { get; set; }
     /// <summary>The block it is, for one built into a structure (null: none).</summary>
     public string Block { get; set; }
-    public double NourishmentPerOrganic { get; set; }
+    /// <summary>What one biomass feeds.</summary>
+    public double NourishmentPerBiomass { get; set; }
     public double EnergyPerNourishment { get; set; }
+    /// <summary>The food it makes for carrying: an item's id (its nourishment and shelf life are the item's own).</summary>
+    public string Makes { get; set; }
+    /// <summary>What one of it is made from: items and counts, nothing standing in for another.</summary>
+    public Dictionary<string, int> From { get; set; } = new();
     /// <summary>Energy from one unit of fuel drawn from its own storage, for replicators that carry their own (0: a structure's power).</summary>
     public double EnergyPerFuelUnit { get; set; }
 }

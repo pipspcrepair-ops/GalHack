@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using GalHack.Physics;
+using GalHack.Physics.Engine;
 using Godot;
 using TerrainDigging.Terrain;
 using NVector3 = System.Numerics.Vector3;
@@ -19,7 +20,7 @@ namespace PhysicsSandbox.World;
 /// edits rebuild their chunks at once, on the main thread, so the collision a crash falls into
 /// is there the same tick the crater is cut.
 /// </summary>
-public partial class TerrainView : Node3D
+public partial class TerrainView : Node3D, IOneSolid
 {
     public ChunkStore Store { get; private set; }
 

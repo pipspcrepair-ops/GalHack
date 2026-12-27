@@ -45,11 +45,14 @@ public partial class SurfaceZone
     /// <summary>A thing handed to a structure's cabin, or (null) to the world itself, at the true place it has.</summary>
     public void Hold(IPlaced thing, Vessel by)
     {
-        Transform3D at = Frame(thing.HeldBy) * thing.At;
+        Transform3D at = TruePlace(thing);
         thing.HeldBy = by;
         thing.At = Frame(by).AffineInverse() * at;
         Put(thing);
     }
+
+    /// <summary>Where a thing is in the world itself, whatever holds it: the simulation's own, never where it is drawn.</summary>
+    public static Transform3D TruePlace(IPlaced thing) => Frame(thing.HeldBy) * thing.At;
 
     /// <summary>A structure's frame in the world (the world's own for none), as its body has it.</summary>
     static Transform3D Frame(Vessel v) => v == null ? Transform3D.Identity : new Transform3D(v.Body.WorldRotation.ToBasis(), v.Body.WorldPosition.ToGodot());

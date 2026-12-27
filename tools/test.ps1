@@ -15,13 +15,13 @@ param(
     [switch]$Window
 )
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 $pause = Join-Path $queueState "pause"; $told = $false
 while (-not $Lead -and (Test-Path $pause)) { if (-not $told) { Write-Host "queue: paused; holding the build until the pause lifts..."; $told = $true }; Start-Sleep -Seconds 5 }
 
 $path = Join-Path $root $Project
 $csproj = Get-ChildItem -Path $path -Filter *.csproj | Select-Object -First 1
-dotnet build $csproj.FullName -nologo -v q
+Build-Project $csproj.FullName
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 # The scene's .args sidecar (extra Godot arguments), as test-all.ps1 reads it, so a scene runs one way.

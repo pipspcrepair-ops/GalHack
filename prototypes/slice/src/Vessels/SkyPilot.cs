@@ -14,7 +14,7 @@ namespace Slice.Vessels;
 /// </summary>
 public static class SkyPilot
 {
-    /// <summary>How hard the stick chases an attitude error, 1/s: the turn rate asked is this times the error.</summary>
+    /// <summary>How hard the stick chases an attitude error, 1/s: near, the turn rate asked is this times the error; further off, what the craft's gyros can still stop in time (<see cref="HandlingStats.Toward"/>).</summary>
     const float AttitudeGain = 1.6f;
 
     /// <summary>The heading (0 faces -Z, positive turns left) a flat direction points.</summary>
@@ -39,10 +39,10 @@ public static class SkyPilot
         if (e.W < 0f) e = N.Quaternion.Negate(e);
         float s = MathF.Sqrt(MathF.Max(0f, 1f - e.W * e.W));
         float angle = 2f * MathF.Acos(Math.Clamp(e.W, -1f, 1f));
-        N.Vector3 err = s > 1e-5f ? new N.Vector3(e.X, e.Y, e.Z) / s * angle : N.Vector3.Zero;
+        N.Vector3 about = s > 1e-5f ? new N.Vector3(e.X, e.Y, e.Z) / s : N.Vector3.Zero;
         float rate = Godot.Mathf.DegToRad(MathF.Max(v.Stats?.TurnRate ?? 12f, 1f));
         var limit = new N.Vector3(rate, rate, rate * (v.Stats?.RollFactor ?? 1f));
-        N.Vector3 turn = err * AttitudeGain / limit;
+        N.Vector3 turn = about * (v.Stats?.Toward(angle, AttitudeGain) ?? angle * AttitudeGain) / limit;
         Godot.Vector3 seated = v.Flight.State.Seat.Inverse() * turn.ToGodot();
         return seated.Clamp(-Godot.Vector3.One, Godot.Vector3.One);
     }

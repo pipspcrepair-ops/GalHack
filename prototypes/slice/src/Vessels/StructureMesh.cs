@@ -20,13 +20,6 @@ namespace Slice.Vessels;
 /// </summary>
 public partial class StructureMesh : Node3D
 {
-    const int MaxLights = 8, MaxSpots = 6;
-    /// <summary>How far a lamp lights, m: to the corners of a room seven metres square from its middle.</summary>
-    const float LampReach = 6.5f;
-
-    /// <summary>A lamp's light at today's brightness; its own <see cref="LightSettings.Level"/> scales it, and its reach by the square root (as light falls off).</summary>
-    const float LampEnergy = 1.4f;
-
     /// <summary>What damage may spend redrawing in one frame, ms. One chunk always goes, so the queue always drains.</summary>
     const double BudgetMs = 5.0;
 
@@ -34,6 +27,8 @@ public partial class StructureMesh : Node3D
 
     /// <summary>Whether the structure has power, asked a few times a second: its devices' lights and screens dim without it. Null: always powered.</summary>
     public System.Func<bool> PowerSource;
+    /// <summary>Does the turret anchored here hold its fire for a block of ours (<see cref="Turrets.Holding"/>)? Null: none does.</summary>
+    public System.Func<Int3, bool> Holds;
 
     /// <summary>Whether it stands in the world's own light (<see cref="Slice.Surface.SkyLight.Stands"/>), asked with the power: that light then says how dark it is inside, not its own. Null: never.</summary>
     public System.Func<bool> SkySource;
@@ -69,26 +64,6 @@ public partial class StructureMesh : Node3D
     static readonly List<ChunkMeshData> _scratch = new();
     /// <summary>The pieces its devices' own state moves (a spin up and down, a turret's aim, a door's leaf), every chunk's, by anchor.</summary>
     List<KeyValuePair<Int3, DeviceDraws.Moving>> _own = new();
-    readonly List<Light3D> _lights = new();
-
-    /// <summary>Its real lights fade out where far points take over (FarLights' one hand-off): a vessel whose lamps are also far points.</summary>
-    public bool HandOff
-    {
-        get => _handOff;
-        set
-        {
-            _handOff = value;
-            if (value) foreach (Light3D l in _lights) PlanetSurface.Poi.FarLights.HandOff(l);
-        }
-    }
-    bool _handOff;
-    /// <summary>Every lit lamp and spotlight, as of the structure's version they were listed at.</summary>
-    List<(Int3 pos, Block block)> _lamps, _spots;
-    int _lampsVersion = -1;
-    readonly List<LightSettings> _lightSettings = new();
-    /// <summary>The cell of each of <see cref="_lights"/>' lamps, so one just switched on warms up with its glow.</summary>
-    readonly List<Int3> _lightCells = new();
-    string _lightKey = "";
     Slice.Surface.StructureSky _sky = new();
     int _litVersion = -1, _litHeadings;
     double _sinceLit;
@@ -113,11 +88,22 @@ public partial class StructureMesh : Node3D
         }
         Fx.Setup(structure);
         _opaque = BlockMaterials.OwnOpaque();
-        Lit(new Slice.Surface.StructureSky().Flood(new CellMap(structure)));
-        _flood = null;
+        _lampOwn = Slice.Surface.LampSight.NumberFor(this);
+        _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
+        (_flood, _unlit) = (null, false);
         (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
         _edited.Clear();
         _editedOnes.Remove(this);
+        foreach (Lamp l in _lamps.Concat(_spots)) l.Node?.QueueFree(); // (the last structure's, if this drew another)
+        _lamps.Clear();
+        _out.Clear();
+        _spots.Clear();
+        ListLamps();
+        // The daylight in it is there from its first frame; which cells each lamp is seen from follows from the worker, and its lamps wait for that.
+        var cells = new CellMap(structure);
+        _sky = new Slice.Surface.StructureSky().Flood(cells);
+        _sky.Light(_opaque);
+        if (_lamps.Count + _out.Count > 0) Flood(cells);
         if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
         else _waiting.UnionWith(structure.Chunks.Keys);
         UpdateLights();
@@ -141,6 +127,8 @@ public partial class StructureMesh : Node3D
             _flood = null; // (first: one that threw must not stand in the way of the next)
             if (_unlit = done.IsFaulted) Fault?.Invoke("the daylight in its rooms", done.Exception); // (lit as it was till it next changes)
             else if (Lit(done.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
+            if (_unlit) Number();
+            UpdateLights(); // (a lamp just set down has waited for this)
         }
         if (Structure != null && Structure.Headings != _litHeadings) Relight(); // a door moves: its light with it
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
@@ -161,7 +149,12 @@ public partial class StructureMesh : Node3D
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
     }
 
-    bool Lit(Slice.Surface.StructureSky sky) => (_sky = sky).Light(_opaque);
+    bool Lit(Slice.Surface.StructureSky sky)
+    {
+        bool changed = (_sky = sky).Light(_opaque);
+        Number();
+        return changed;
+    }
 
     static ulong _drawFrame;
     static double _drawSpent;
@@ -219,9 +212,16 @@ public partial class StructureMesh : Node3D
         _sinceLit = 0;
         if (_flood != null || _turned < 1f || Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings) return;
         (_litVersion, _litHeadings) = (Structure.Version, Structure.Headings);
+        if (_lampsVersion != Structure.Version) ListLamps();
+        Flood(new CellMap(Structure));
+    }
+
+    /// <summary>Its light, its lamps' with it, on a worker.</summary>
+    void Flood(CellMap cells)
+    {
         Slice.Surface.StructureSky lit = _sky;
-        var cells = new CellMap(Structure);
-        _flood = Task.Run(() => lit.Flood(cells));
+        List<Slice.Surface.LampAt> lamps = LampsAt();
+        _flood = Task.Run(() => lit.Flood(cells, lamps));
     }
 
     /// <summary>The chunks edited since a frame was last drawn, and the structures they are of: drawn together before the next is (<see cref="DrawEdited"/>).</summary>
@@ -334,6 +334,8 @@ public partial class StructureMesh : Node3D
             {
                 part.Set("aim_yaw", yaw);
                 part.Set("aim_pitch", pitch);
+                bool holds = Holds?.Invoke(anchor) == true;
+                if (holds != part.Holds) part.Set("holds", (part.Holds = holds) ? 1f : 0f);
             }
             if (Structure.SpoolAt(anchor) is not Spooling sp || !Structure.TryGet(anchor, out Block b)) continue;
             if (part.Clock != sp.Clock) part.Set("spool_clock", (float)(part.Clock = sp.Clock));
@@ -376,154 +378,5 @@ public partial class StructureMesh : Node3D
         if (warm == null) return;
         _warming.ExceptWith(warm);
         Rebuild(warm.Where(_chunks.ContainsKey));
-    }
-
-    /// <summary>How far up the lamp at a cell has come since it was switched on (1 when it isn't warming): as its glow is drawn.</summary>
-    float WarmedAt(Int3 cell) =>
-        _chunks.TryGetValue(GalHack.Structures.Structure.ChunkOf(cell), out var drawn) && drawn.Devices.Warm.TryGetValue(cell, out double from) ? LightSettings.Warmed(DeviceDraws.Since(from)) : 1f;
-
-    /// <summary>The real lights follow their glow: the same intensity and colour the shader draws, from the same clock.</summary>
-    void AnimateLights()
-    {
-        if (_lights.Count == 0) return;
-        double now = BlockMaterials.LampClock;
-        for (int i = 0; i < _lights.Count && i < _lightSettings.Count; i++)
-        {
-            LightSettings s = _lightSettings[i];
-            if (s.Anim == LightAnim.Steady)
-            {
-                // A steady lamp just switched on comes up with its glow (DeviceDraws.Warm), then holds.
-                float warmed = WarmedAt(_lightCells[i]);
-                if (warmed < 1f || _lights[i].LightEnergy != LampEnergy * s.Level) _lights[i].LightEnergy = LampEnergy * s.Level * warmed;
-                continue;
-            }
-            _lights[i].LightEnergy = LampEnergy * s.Level * s.Intensity(now);
-            _lights[i].LightColor = ChunkMesher.Rgb(s.ColorAt(now));
-        }
-    }
-
-    /// <summary>
-    /// The real lights while it has power: the structure's lit lamps nearest whoever is looking (all of them on a small craft; on a capital hull, the
-    /// few round the camera, so the room you stand in is lit by its own lamps), redone as the camera moves.
-    /// </summary>
-    void UpdateLights()
-    {
-        if (_lamps == null || _lampsVersion != Structure.Version)
-        {
-            _lamps = new();
-            _spots = new();
-            foreach (var (p, b) in Structure.Devices())
-            {
-                BlockType t = Structure.TypeOf(b);
-                if (t.IsLight && !b.Off) _lamps.Add((p, b));
-                else if (t.IsSpotlight && !b.Off) _spots.Add((p, b));
-            }
-            _lampsVersion = Structure.Version;
-        }
-        // No power, no light: its lamps are dark until something runs them.
-        var lights = Powered ? _lamps : new List<(Int3 pos, Block block)>();
-        var spots = Powered ? _spots.Take(MaxSpots).ToList() : new List<(Int3 pos, Block block)>();
-        if (lights.Count > MaxLights)
-        {
-            Vector3 eye = GalHack.View.Viewer.Of(this) is { } camera ? ToLocal(camera.GlobalPosition) / Structure.Grid.CellSize : Vector3.Zero; // no viewer: from its middle
-            lights = lights.OrderBy(l => new Vector3(l.pos.X, l.pos.Y, l.pos.Z).DistanceSquaredTo(eye)).Take(MaxLights).ToList();
-        }
-        string key = string.Join(";", lights.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{Structure.LightAt(l.pos).ToText()}")) + "|" + string.Join(";", spots.ConvertAll(l => $"{l.pos}/{l.block.Rot}/{l.block.Shape}"));
-        if (key == _lightKey) return;
-        _lightKey = key;
-        foreach (Light3D l in _lights) l.QueueFree();
-        _lights.Clear();
-        _lightSettings.Clear();
-        _lightCells.Clear();
-        float cell = Structure.Grid.CellSize;
-        foreach (var (pos, block) in lights)
-        {
-            System.Numerics.Vector3 out_ = Orientations.Matrix(block.Rot).Apply(new System.Numerics.Vector3(0, 0, -0.6f));
-            var light = new OmniLight3D
-            {
-                Position = (new Vector3(pos.X, pos.Y, pos.Z) + new Vector3(out_.X, out_.Y, out_.Z)) * cell,
-                LightColor = ChunkMesher.Rgb(Structure.LightAt(pos).Color),
-                LightEnergy = LampEnergy * Structure.LightAt(pos).Level * (Structure.LightAt(pos).Anim == LightAnim.Steady ? WarmedAt(pos) : 1f),
-                OmniRange = LampReach * MathF.Sqrt(Structure.LightAt(pos).Level),
-                OmniAttenuation = 1.2f,
-            };
-            AddChild(light);
-            if (_handOff) PlanetSurface.Poi.FarLights.HandOff(light);
-            _lights.Add(light);
-            _lightSettings.Add(Structure.LightAt(pos));
-            _lightCells.Add(pos);
-        }
-        // A spotlight's beam leaves its lens the way its style aims: after the lights, which animate by index.
-        foreach (var (pos, block) in spots)
-        {
-            Looks.LampBeam beam = Structure.LookOf(block).Beam;
-            Vector3 In(System.Numerics.Vector3 p) => Structure.PointOf(pos, block, p) is var q ? new Vector3(q.X, q.Y, q.Z) * cell : default;
-            Vector3 at = In(beam.Lens), dir = (In(beam.Lens + beam.Aim) - at).Normalized();
-            var spot = new SpotLight3D
-            {
-                Name = "Spotlight",
-                LightColor = ChunkMesher.Rgb(Structure.TypeOf(block).GlowColor),
-                LightEnergy = 9f,
-                SpotRange = 60f,
-                SpotAngle = SpotAngle,
-                SpotAngleAttenuation = 0.45f, // bright in its middle, fading all the way to its edge
-                SpotAttenuation = 0.9f,
-                ShadowEnabled = false,
-            };
-            AddChild(spot);
-            if (_handOff) PlanetSurface.Poi.FarLights.HandOff(spot);
-            spot.Position = at;
-            spot.Basis = Basis.LookingAt(dir, MathF.Abs(dir.Y) > 0.9f ? Vector3.Forward : Vector3.Up);
-            spot.AddChild(new MeshInstance3D // the air its beam lights up, faint, gone within a few metres
-            {
-                Name = "Shaft", Mesh = Shaft(beam.Rim.Select(In).ToArray(), dir, ShaftLength), MaterialOverride = ShaftLook,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transform = spot.Transform.AffineInverse(),
-            });
-            _lights.Add(spot);
-        }
-    }
-
-    /// <summary>A spotlight's angle from its beam's middle to its edge, degrees, and how far its beam is seen in the air, m.</summary>
-    const float SpotAngle = 30f, ShaftLength = 9f;
-
-    static readonly ShaderMaterial ShaftLook = new()
-    {
-        Shader = new Shader
-        {
-            Code = @"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-void fragment() {
-    float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
-    ALBEDO = vec3(1.0, 0.93, 0.78) * 0.11 * pow(1.0 - clamp(UV.y, 0.0, 1.0), 2.2) * pow(face, 1.6);
-}",
-        },
-    };
-
-    /// <summary>
-    /// The sides of a lamp's beam: from its mouth's edge (<paramref name="rim"/>, in order round it) out along <paramref name="aim"/>, its
-    /// shape kept as it widens to the spotlight's own cone: it starts on its lamp, whatever shape that is, and ends where the light it
-    /// throws does. UV.y: 0 at the lamp to 1 at its end.
-    /// </summary>
-    public static ArrayMesh Shaft(Vector3[] rim, Vector3 aim, float length)
-    {
-        Vector3 middle = rim.Aggregate(Vector3.Zero, (a, b) => a + b) / rim.Length;
-        float wide = rim.Max(p => p.DistanceTo(middle));
-        float spread = MathF.Tan(Mathf.DegToRad(SpotAngle)) - wide / length;
-        Vector3 End(Vector3 p) => p + (aim + (p - middle) / wide * spread) * length;
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        bool round = rim.Length > 8; // a round mouth's sides are shaded smooth, a square one's flat
-        for (int i = 0; i < rim.Length; i++)
-        {
-            Vector3 a = rim[i], b = rim[(i + 1) % rim.Length], flat = (End(a) - a).Cross(b - a).Normalized();
-            void Corner(Vector3 p, Vector3 from, float along)
-            {
-                tool.SetNormal(round ? ((from - middle).Normalized() - aim * spread).Normalized() : flat);
-                tool.SetUV(new Vector2(0f, along));
-                tool.AddVertex(p);
-            }
-            foreach (var (from, along) in new[] { (a, 0f), (b, 0f), (b, 1f), (a, 0f), (b, 1f), (a, 1f) }) Corner(along > 0f ? End(from) : from, from, along);
-        }
-        return tool.Commit();
     }
 }

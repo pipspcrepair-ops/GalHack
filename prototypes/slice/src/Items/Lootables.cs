@@ -123,7 +123,7 @@ public partial class Lootables : Node3D, ILookTargets
     /// <param name="id">its generated ID (a cache's) or the one it had (put back from its record); 0 for one made in play, which takes its world's next count</param>
     public Lootable Create(LootKind kind, string name, Vector3 at, int columns, int rows, Claim claim, Bill contents = null, ulong id = 0)
     {
-        var storage = SharedStorage.Unbounded(Items, name);
+        var storage = SharedStorage.Unbounded(Items, name, Zone.Game.ClockNow);
         bool bag = kind == LootKind.Bag;
         var loot = new Lootable
         {

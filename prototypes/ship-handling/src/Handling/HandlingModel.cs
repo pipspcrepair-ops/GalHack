@@ -30,14 +30,40 @@ public sealed class HandlingStats
 
     public float GyroTorque { get; init; }
 
-    /// <summary>Gyro torque / mass in °/s, before the floor and the mass band's cap.</summary>
+    /// <summary>Gyro torque / its own mass, with nothing in its hold or parked on it, in °/s, before the floor and the top.</summary>
     public float RawTurnRate { get; init; }
 
     /// <summary>Number two: turn rate in °/s (pitch and yaw; roll is faster by the roll factor).</summary>
     public float TurnRate { get; init; }
     public bool TurnAtFloor => RawTurnRate < TurnRate;
-    public bool TurnCapped => RawTurnRate > TurnRate;
+    /// <summary>It turns at the top rate: more gyros add nothing.</summary>
+    public bool TurnAtTop { get; init; }
     public float RollFactor { get; init; }
+
+    /// <summary>How long it takes to gather into its full turn rate from rest, seconds: its weight and its load's, felt (owner, 23 Dec).</summary>
+    public float GatherTime { get; init; }
+
+    /// <summary>How long it takes from its full turn rate to rest, let go or turned the other way, seconds: its own weight's, whatever it carries.</summary>
+    public float SettleTime { get; init; }
+
+    /// <summary>What one more gyro like its strongest would add to its turn rate, °/s (0 without a gyro, or at the top).</summary>
+    public float NextGyro { get; init; }
+
+    /// <summary>Its turn as the consoles and the blueprint page say it: the rate, how long it takes to gather, and what a further gyro adds.</summary>
+    public string TurnText => $"{TurnRate:F0} °/s IN {GatherTime:F1} s · " + (TurnAtTop ? "TOP" : GyroTorque > 0f ? $"+{NextGyro:F0} A GYRO" : "NO GYRO");
+
+    /// <summary>
+    /// The rate to turn at with this much of the turn left, both signed and in radians, so that it ends there: <paramref name="gain"/> (1/s)
+    /// times what is left when near, and further off no more than its gyros can still stop in what is left. Every autopilot steers by it.
+    /// </summary>
+    public float Toward(float left, float gain)
+    {
+        float slowing = StopShare * Mathf.DegToRad(TurnRate) / Mathf.Max(SettleTime, 1e-3f), off = Mathf.Abs(left), near = slowing / (gain * gain);
+        return Mathf.Sign(left) * (off <= near ? gain * off : Mathf.Sqrt(2f * slowing * (off - 0.5f * near)));
+    }
+
+    /// <summary>The share of what its gyros can do that a planned stop counts on.</summary>
+    const float StopShare = 0.8f;
 
     /// <summary>Number three: top speed here, m/s: the mass band's (or Hover Mode's), not the thrust's.</summary>
     public float TopSpeed { get; init; }
@@ -107,7 +133,7 @@ public static class HandlingModel
     /// <param name="lift">The share of its power what holds it up gets: its hover plates, or of its upward thrust the part its weight takes, which is paid first.</param>
     public static HandlingStats Compute(IVesselStructure s, FlightConditions where, Tunables t, float carried = 0f, float power = 1f, float lift = 1f)
     {
-        float mass = Mass(s) + carried;
+        float mass = Mass(s) + carried, own = Mass(s) - s.CargoMass;
 
         // Each thruster pushes along its facing, so it counts towards the direction it faces.
         // Its position is never read: placement adds no torque, and a lopsided build flies true.
@@ -121,8 +147,17 @@ public static class HandlingModel
         for (int d = 0; d < 6; d++) thrust[d] = d == (int)Direction.Up ? lift * holding + power * (thrust[d] - holding) : power * thrust[d];
 
         float torque = 0f;
-        foreach (var gyro in s.Gyros) torque += power * gyro.Torque;
-        float rawTurn = mass > 0f ? torque / mass : 0f;
+        GyroSpec strongest = default;
+        foreach (var gyro in s.Gyros)
+        {
+            torque += power * gyro.Torque;
+            if (gyro.Torque > strongest.Torque) strongest = gyro;
+        }
+        float rawTurn = own > 0f ? torque / own : 0f;
+        // The gyros set the rate for the ship herself, between the floor and the one top. What she carries never slows her turn, nor
+        // keeps her from coming out of it: it shows in how long she takes to gather into it.
+        float Turns(float raw) => Mathf.Max(Mathf.Min(raw, t.Turning.Top), t.Turning.Floor * power);
+        float turn = Turns(rawTurn);
 
         float hoverLift = 0f, ride = 0f;
         foreach (var engine in s.HoverEngines)
@@ -132,8 +167,7 @@ public static class HandlingModel
         }
         if (s.HoverEngines.Count > 0) ride /= s.HoverEngines.Count;
 
-        // The turn cap by mass band; top speeds by mode (Flight or Hover), never by size or mass.
-        Tunables.BandData band = t.Band(mass);
+        // Top speeds by mode (Flight or Hover), never by size or mass.
         Tunables.SpeedData speeds = s.HoverMode ? t.Speeds.Hover : t.Speeds.Flight;
         return new HandlingStats
         {
@@ -142,8 +176,12 @@ public static class HandlingModel
             Thrust = thrust,
             GyroTorque = torque,
             RawTurnRate = rawTurn,
-            TurnRate = Mathf.Max(Mathf.Min(rawTurn, band.MaxTurn), t.Turning.Floor * power),
+            TurnRate = turn,
+            TurnAtTop = rawTurn >= t.Turning.Top,
             RollFactor = t.Turning.RollFactor,
+            GatherTime = t.Turning.Gather(own, mass),
+            SettleTime = t.Turning.Settle(own),
+            NextGyro = strongest.Torque > 0f ? Mathf.Max(0f, Turns((torque + power * strongest.Torque) / (own + Mathf.Max(strongest.Mass, strongest.Weighs))) - turn) : 0f,
             TopSpeedAir = speeds.TopSpeedAir,
             TopSpeedSpace = speeds.TopSpeedSpace,
             TopSpeed = where.InAtmosphere ? speeds.TopSpeedAir : speeds.TopSpeedSpace,

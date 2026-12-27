@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GalHack.Deco;
+using GalHack.Physics.Engine;
 using Godot;
 using PoiGenerator.Gen;
 
@@ -39,43 +40,39 @@ public partial class PoiPlaces
     /// first), the doors and the dressing worn the same, a hidden wall's panel struck, and every hazard in it set to follow after
     /// <see cref="ChainDelay"/>; the wrecks within it worn too.
     /// </summary>
-    public void Blast(Vector3 at, float radius, float damage)
+    public void Blast(GalHack.Structures.BlastField blast)
     {
-        if (damage <= 0f || radius <= 0f) return;
-        float Falloff(float d) => damage * (1f - d / radius * 0.75f);
+        if (blast.Amount <= 0f || blast.Radius <= 0f) return;
+        Vector3 at = blast.Centre.ToGodot();
         foreach (Place p in Standing.ToList())
         {
-            if (!p.Ready) continue;
-            Vector3 local = p.FromWorld(at);
-            BlockGrid g = p.Inst.Blocks;
-            if (local.X < g.Min.X - radius || local.Y < g.Min.Y - radius || local.Z < g.Min.Z - radius
-                || local.X > g.Min.X + g.Size.X + radius || local.Y > g.Min.Y + g.Size.Y + radius || local.Z > g.Min.Z + g.Size.Z + radius) continue;
+            if (!p.Ready || !p.Within(at, blast.Radius)) continue;
             var gone = new List<Int3>();
-            var secrets = new HashSet<SecretRoom>();
-            int r = (int)MathF.Ceiling(radius);
-            for (int y = -r; y <= r; y++)
-                for (int z = -r; z <= r; z++)
-                    for (int x = -r; x <= r; x++)
-                    {
-                        var c = new Int3((int)MathF.Floor(local.X) + x, (int)MathF.Floor(local.Y) + y, (int)MathF.Floor(local.Z) + z);
-                        float d = new Vector3(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f).DistanceTo(local);
-                        if (d > radius) continue;
-                        if (p.SecretAt(c) is SecretRoom s) { if (secrets.Add(s)) Hurt(p, s, Falloff(d)); }
-                        else Hurt(p, c, Falloff(d), gone);
-                    }
-            foreach (DecoHit piece in p.PiecesNear(local, radius).ToList())
+            var secrets = new Dictionary<SecretRoom, float>();
+            var doors = new Dictionary<Place.Door, float>();
+            // Each block by the share that comes to it, of the blast at its own middle: the field's cells lie between the place's own.
+            var struck = new Dictionary<Int3, float>();
+            foreach (var (middle, share) in blast.Reached())
             {
-                float d = piece.Node.GlobalPosition.DistanceTo(at);
-                if (d > radius) continue;
-                if (piece.Piece.Blast != null) Fuse(p, piece);
-                else Wear(new Hit(p, default, null, piece), Falloff(d));
+                Int3 c = p.CellAt(middle.ToGodot());
+                if (p.Inst.Blocks.InBounds(c) && share * blast.Falls(p.WorldOf(c).ToNumerics()) is > 0f and var comes) struck[c] = MathF.Max(comes, struck.GetValueOrDefault(c));
             }
-            foreach (Place.Door door in p.Doors.ToList())
-                if (door.Lift < 0 && door.Root.GlobalPosition.DistanceTo(at) is var d && d < radius) Wear(new Hit(p, door.Cells[0], door, null), Falloff(d));
+            foreach (var (c, comes) in struck)
+                if (p.SecretAt(c) is SecretRoom s) secrets[s] = MathF.Max(comes, secrets.GetValueOrDefault(s));
+                else if (p.DoorAt(c) is Place.Door door) { if (door.Lift < 0) doors[door] = MathF.Max(comes, doors.GetValueOrDefault(door)); }
+                else Hurt(p, c, comes, gone);
+            foreach (var (s, comes) in secrets) Hurt(p, s, comes);
+            foreach (DecoHit piece in p.PiecesNear(p.FromWorld(at), blast.Radius).ToList())
+            {
+                if (blast.At(piece.Node.GlobalPosition.ToNumerics()) is not (> 0f and var comes)) continue;
+                if (piece.Piece.Blast != null) Fuse(p, piece);
+                else Wear(new Hit(p, default, null, piece), comes);
+            }
+            foreach (var (door, comes) in doors) Wear(new Hit(p, door.Cells[0], door, null), comes);
             Removed(p, gone);
         }
         foreach (SalvageSite s in _salvage.Values.ToList())
-            if (GodotObject.IsInstanceValid(s.Body) && s.Body.GlobalPosition.DistanceTo(at) is var d && d < radius) Work(s, Falloff(d));
+            if (GodotObject.IsInstanceValid(s.Body) && blast.At(s.Body.GlobalPosition.ToNumerics()) is > 0f and var left) Work(s, left);
     }
 
     /// <summary>A hazard set to go up after one near it (once).</summary>

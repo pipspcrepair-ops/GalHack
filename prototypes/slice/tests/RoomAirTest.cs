@@ -16,6 +16,7 @@ using SurvivalVitals.Model;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
 using PInt3 = PoiGenerator.Gen.Int3;
+using PBlock = PoiGenerator.Gen.Block;
 using Exposure = SurvivalVitals.Model.Exposure;
 using Structure = GalHack.Structures.Structure;
 
@@ -308,18 +309,219 @@ public partial class RoomAirTest : FocusScene
         foreach (Place.Door d in place.Doors) d.Target = 0f;
     }
 
+    static Place.Door DoorAt(Place place, Place.Door was) => place.Doors.First(d => d.Cells != null && d.Cells.Contains(was.Cells[0]));
+
+    /// <summary>
+    /// What the places remember of their rooms, against what changes them: the room's door, a block of its wall shot out, blocks put in
+    /// (STAGING: nothing in play puts one in a place), and the whole place put away and stood again. Each time the suit of the sleeper in
+    /// the room and the bag of food beside them must both follow, a door at once and a block within half a second; and while nothing
+    /// changes nothing is counted again.
+    /// </summary>
+    IEnumerable<int> Follows(ClosedRoom r, Slice.Items.Lootable bag)
+    {
+        Place place = r.Place;
+        Place.Door door = r.Door;
+        bool open = false;
+        void Hold()
+        {
+            foreach (Place.Door d in place.Doors) d.Target = d.Open = open && d == door ? 1f : 0f; // (nobody in a doorway keeps it from shutting)
+            Vector3 spot = place.WorldOf(r.Stand, 0.05f);
+            if (new Vector2(A.Body.WorldFeet.X - spot.X, A.Body.WorldFeet.Z - spot.Z).Length() > 0.4f) A.Body.PlaceOutside(spot.ToNumerics());
+        }
+        // The suit in the room's air, or out of it, and the food at the temperature the suit reads.
+        bool Suit(bool closed) => (A.Suit.Room == RoomKind.Closed) == closed;
+        bool Food(bool closed) => (place.AirAt(bag.Position) != null) == closed && Math.Abs(Z.TemperatureAt(bag.Position, bag.Up) - A.Suit.Last.Exposure.Temperature) < 0.5;
+        var told = new List<string>();
+        bool right = true;
+        IEnumerable<int> Case(string what, bool closed, int within, Action change)
+        {
+            foreach (int x in Ticks(60, Hold)) yield return x;
+            bool before = Suit(!closed) && Food(!closed);
+            change();
+            int suit = -1, food = -1;
+            for (int t = 1; t <= 90 && (suit < 0 || food < 0); t++)
+            {
+                foreach (int x in Ticks(1, Hold)) yield return x;
+                if (suit < 0 && Suit(closed)) suit = t;
+                if (food < 0 && Food(closed)) food = t;
+            }
+            right &= before && suit >= 0 && food >= 0 && suit <= within && food <= within;
+            told.Add($"{what}: the suit in {suit} ticks, the food in {food}{(before ? "" : " (not as it should be before)")}");
+        }
+        const int AtOnce = 2, HalfSecond = 32;
+        foreach (int x in Case("its door opened", false, AtOnce, () => open = true)) yield return x;
+        foreach (int x in Case("shut", true, AtOnce, () => { open = false; door.Target = door.Open = 0f; })) yield return x;
+
+        // Put away, its blocks let go, and stood again (before anything breaks: a changed place stays up): a new grid, its count from the start.
+        BlockGrid old = place.Inst.Blocks;
+        bag.Storage.Remove("meat", 10); // (an emptied bag goes; another is set down when the floor is back)
+        bag.Grid.Reconcile();
+        Vector3 distant = ClimateTest.OpenGround(_game, A.Body.WorldFeet + new Vector3(2500f, 0f, 0f)) + Vector3.Up * 0.3f;
+        foreach (Sleeper s in _game.Sleepers) s.Body.PlaceOutside((distant + new Vector3(3f * (s.Number - 1), 0f, 0f)).ToNumerics()); // (a place stands by any sleeper)
+        PoiSite site = place.Site;
+        for (int i = 0; i < 60 * 60 && Z.Places.Standing.Contains(place); i++) foreach (int x in Ticks(1)) yield return x;
+        foreach (int x in Ticks(600)) yield return x; // (taken down a piece a frame, then its blocks go)
+        bool away = !Z.Places.Standing.Contains(place);
+        A.Body.PlaceOutside((ClimateTest.OpenGround(_game, Z.NearestCopy(bag.Position, A.Body.WorldFeet) + new Vector3(70f, 0f, 0f)) + Vector3.Up * 0.3f).ToNumerics());
+        for (int i = 0; i < 60 * 90 && Z.Places.PlaceOf(site) is not { Ready: true }; i++) foreach (int x in Ticks(1)) yield return x;
+        if (Z.Places.PlaceOf(site) is not { Ready: true } back)
+        {
+            Fail($"set-up: {site.Name} stood again");
+            yield break;
+        }
+        bool other = !ReferenceEquals(back, place), rebuilt = !ReferenceEquals(back.Inst.Blocks, old);
+        (place, door) = (back, DoorAt(back, door));
+        bag = Z.Loot.Spill(GalHack.Items.Bill.Of(("meat", 10)), place.WorldOf(r.Beside, 0.05f), GalHack.Claims.Claim.Sleepers, A);
+        A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
+        foreach (int x in Case("put away and stood again, its door opened", false, AtOnce, () => open = true)) yield return x;
+        foreach (int x in Case("shut", true, AtOnce, () => { open = false; door.Target = door.Open = 0f; })) yield return x;
+        // A block between the room and the open, away from every door, that a shot takes out.
+        BlockGrid Grid() => place.Inst.Blocks;
+        RoomAir air = A.Suit.Air;
+        PInt3[] steps = { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) };
+        bool InRoom(PInt3 c) => Grid().Get(c).IsAir && place.ClosedRoom(c) && ReferenceEquals(place.AirAt(place.WorldOf(c + PInt3.Down, 0.05f)), air);
+        bool NearDoor(PInt3 c) => place.Doors.Any(d => d.Cells != null && d.Cells.Any(o => Math.Abs(o.X - c.X) + Math.Abs(o.Y - c.Y) + Math.Abs(o.Z - c.Z) < 3));
+        PInt3? wall = null;
+        for (int far = 1; far <= 14 && wall == null; far++)
+        for (int y = 1; y <= 2 && wall == null; y++)
+        for (int x = -far; x <= far && wall == null; x++)
+        for (int z = -far; z <= far && wall == null; z++)
+        {
+            if (Math.Max(Math.Abs(x), Math.Abs(z)) != far) continue;
+            PInt3 c = r.Stand + new PInt3(x, y, z);
+            PBlock b = Grid().Get(c);
+            if (b.IsAir || b.Role is Role.Loot or Role.Terminal or Role.Core or Role.Secret || NearDoor(c)) continue;
+            if (steps.Any(s => InRoom(c + s) && Grid().Get(c - s).IsAir && !place.ClosedRoom(c - s))) wall = c;
+        }
+        if (wall is PInt3 w)
+        {
+            var was = new Dictionary<PInt3, PBlock>();
+            foreach (var (c, b) in Grid().Blocks()) was[c] = b;
+            foreach (int x in Case($"a block of its wall ({was[w].Type}) shot out", false, HalfSecond, () => Z.Places.Struck(new PoiPlaces.Hit(place, w, null, null), 1e6f))) yield return x;
+            int put = 0;
+            foreach (int x in Case("blocks put in the hole", true, HalfSecond, () =>
+                     {
+                         foreach (var (c, b) in was) if (Grid().Get(c).IsAir && !b.IsAir) { Grid().Set(c, b); put++; }
+                     })) yield return x;
+            told[^1] += $" ({put} put in)";
+        }
+        else Fail($"set-up: a block of {place.Site.Name}'s closed room with the open behind it");
+
+        // Nothing changing: nothing counted again, though the suit and the food ask every tick.
+        foreach (int x in Ticks(60, Hold)) yield return x;
+        // (The town's people go on about their doors: a tick in which one moved is left out.)
+        (string Doors, int Blocks) Now() => (string.Concat(place.Doors.Select(d => d.IsShut ? '1' : '0')), Grid().Version);
+        int again = 0, asked = 0, still = 0;
+        var last = Now();
+        for (int t = 0; t < 180; t++)
+        {
+            int floods = place.Floods;
+            foreach (int x in Ticks(1, Hold)) yield return x;
+            bool both = Food(true) && Suit(true);
+            var now = Now();
+            if (now == last)
+            {
+                still++;
+                again += place.Floods - floods;
+                if (both) asked++;
+            }
+            last = now;
+        }
+
+        foreach (int x in Shuffled(place)) yield return x;
+
+        foreach (string t in told) GD.Print($"  FOLLOWS {t}");
+        bag.Storage.Remove("meat", 10);
+        bag.Grid.Reconcile();
+        Check(right && away && other && rebuilt, $"a closed room in {site.Name} opened or closed, by its door, a wall block shot out or blocks put in, and the place put away ({away && other}) and stood again, its blocks made again ({rebuilt}): the suit's air and the food's temperature both follow, a door within {AtOnce} ticks, a block within half a second: {string.Join("; ", told)}");
+        Check(again == 0 && still >= 120 && asked == still, $"while no door or block changes a place's rooms are not counted again: {again} floods in the {still} ticks of 180 in which none did, the suit and the food right in the room's air in {asked} of them");
+    }
+
+    /// <summary>
+    /// What the place remembers of its rooms against a count made anew, its doors thrown open and shut at random (STAGING): a few of the
+    /// cells by its doors and in its doorways asked after each, so what is remembered is always part old and part new; and with every
+    /// room by a door remembered, one door moved makes no more than the rooms it joins be counted again.
+    /// </summary>
+    IEnumerable<int> Shuffled(Place place)
+    {
+        var rng = new Random(1);
+        List<Place.Door> doors = place.Doors.Where(d => !d.Jammed && d.Cells != null && d.Cells.Count > 0).ToList();
+        List<PInt3> sides = doors.SelectMany(d => { var (a, b) = place.DoorSides(d); return new[] { a + PInt3.Up, b + PInt3.Up }; }).Distinct().ToList();
+        List<PInt3> ways = doors.Select(d => d.Cells[0]).ToList();
+        int asked = 0, closed = 0, wrong = 0, most = 0, rooms = 0;
+        string first = "";
+        for (int i = 0; i < 400; i++)
+        {
+            for (int k = rng.Next(1, 4); k > 0; k--)
+            {
+                Place.Door d = doors[rng.Next(doors.Count)];
+                d.Target = d.Open = rng.Next(3) == 0 ? 1f : 0f;
+            }
+            for (int k = 0; k < 12; k++)
+            {
+                PInt3 c = k < 9 ? sides[rng.Next(sides.Count)] : ways[rng.Next(ways.Count)];
+                PInt3? kept = place.RoomOf(c), anew = place.ClosedRoom(c, out PInt3 name) ? name : null;
+                asked++;
+                if (anew != null) closed++;
+                if (kept == anew) continue;
+                if (wrong++ == 0) first = $"; the first {c} after {i + 1} moves: {kept?.ToString() ?? "open"} for {anew?.ToString() ?? "open"}";
+            }
+            if (i % 10 == 9) foreach (int x in Ticks(1)) yield return x;
+        }
+        foreach (Place.Door d in doors) d.Target = d.Open = 0f;
+        foreach (Place.Door d in doors)
+        foreach (float to in new[] { 1f, 0f })
+        {
+            foreach (PInt3 c in sides) place.RoomOf(c);
+            int before = place.Floods;
+            d.Target = d.Open = to;
+            rooms = Math.Max(rooms, sides.Select(c => place.RoomOf(c)).Where(n => n != null).Distinct().Count());
+            most = Math.Max(most, place.Floods - before);
+        }
+        Check(wrong == 0 && closed > asked / 10 && closed < asked, $"what {place.Site.Name} remembers of its rooms is what a count made anew finds, its {doors.Count} doors opened and shut at random 400 times: {wrong} of {asked} answers wrong ({closed} in a closed room){first}");
+        // Every store in it given food at once, none of its spaces remembered (STAGING): each has to be found, one to a tick.
+        place.Memory.Air.Clear();
+        PInt3 any = doors[0].Cells[0];
+        place.Inst.Blocks.Set(any, place.Inst.Blocks.Get(any)); // (a write: what is remembered goes)
+        void Shut() { foreach (Place.Door d in doors) d.Target = d.Open = 0f; }
+        foreach (int x in Ticks(40, Shut)) yield return x;
+        foreach (Slice.Items.Lootable l in Z.Loot.All.Where(l => Z.Places.PlaceAt(l.Position) == place)) l.Storage.Add("meat", 1);
+        // (A tick in which the town's people opened a door, or one of theirs was shut again, is left out: the rooms it joins are counted then.)
+        (string Doors, int Blocks) Now() => (string.Concat(place.Doors.Select(d => d.IsShut ? '1' : '0')), place.Inst.Blocks.Version);
+        int found = 0, mostFound = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            int was = place.Floods;
+            var before = Now();
+            var shut = before;
+            foreach (int x in Ticks(1, () => { Shut(); shut = Now(); })) yield return x;
+            if (before != shut || shut != Now()) continue;
+            found += place.Floods - was;
+            mostFound = Math.Max(mostFound, place.Floods - was);
+        }
+        Check(mostFound == 1 && found >= 8, $"food put in every store of {place.Site.Name} at once has the spaces they are in found one to a tick, not all together: at most {mostFound} floods in a tick, {found} in all");
+        Check(most <= 6 && rooms > 2 * most, $"a door that moves has only the rooms it joins counted again: at most {most} floods for one, of {rooms} rooms remembered");
+    }
+
     IEnumerable<int> TownRoom(ClosedRoom r)
     {
         Place place = r.Place;
         Town town = place.Memory.Town;
-        HoldShut(place);
+        // STAGING: the room shut, and the sleeper put back on their spot in it when someone in the doorway shoves them off it, out of the room.
+        void Stay()
+        {
+            HoldShut(place);
+            Vector3 spot = place.WorldOf(r.Stand, 0.05f);
+            if (new Vector2(A.Body.WorldFeet.X - spot.X, A.Body.WorldFeet.Z - spot.Z).Length() > 0.4f) A.Body.PlaceOutside(spot.ToNumerics());
+        }
         for (int i = 0; i < 240 && !r.Door.IsShut; i++) { HoldShut(place); yield return 0; }
         A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
-        foreach (int x in _drive.UntilSettled()) { HoldShut(place); yield return x; }
-        foreach (int x in Ticks(60, () => HoldShut(place))) yield return x;
+        // (Kept well while the ground settles too, as in every tick after: the town's people shoot at a sleeper in their rooms.)
+        foreach (int _ in _drive.UntilSettled()) foreach (int x in Ticks(1, Stay)) yield return x;
+        foreach (int x in Ticks(60, Stay)) yield return x;
         double cap = A.Suit.Sim.OxygenCapacity;
         A.Suit.Vitals.Oxygen = cap * 0.5;
-        foreach (int x in Ticks(60 * 5, () => HoldShut(place))) yield return x;
+        foreach (int x in Ticks(60 * 5, Stay)) yield return x;
         Exposure e = A.Suit.Last.Exposure;
         RoomAir air = A.Suit.Air;
         bool free = Rules.Oxygen.FreelyBreathable(e.OxygenPercent, e.Toxic, Rules.Temperature.HardToBreathe(e.Temperature));
@@ -327,6 +529,73 @@ public partial class RoomAirTest : FocusScene
         bool topped = due > 0 ? Math.Abs(gained - Math.Min(due, cap * 0.5)) < 0.05 * due + 1 : gained <= 0;
         Check(A.Suit.InSealedRoom && A.Suit.Room == RoomKind.Closed && air != null && e.OxygenPercent == air.Oxygen && (e.Volume == VolumeKind.Room) == free && topped,
             $"a closed room in {place.Site.Name} gives the sleeper its air: {e.OxygenPercent:F1}% (the room's {air?.Oxygen:F1}%), toxic {e.Toxic}, a room to breathe {e.Volume == VolumeKind.Room} where it is freely breathable ({free}), the suit topped up by its quality {topped} ({gained:F0} of {due:F0} due in 5 s; sealed room {A.Suit.InSealedRoom}, {A.Suit.Room})");
+
+        // Food in the room keeps by the room's air, not the outside's (F36): the world held at about freezing out there (STAGING), its day
+        // and night swing too, the shut room part way to comfortable, a bag of meat beside the sleeper and play run on fast.
+        double shift = 0;
+        void Freeze() => shift += A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature;
+        Func<double, double> field = Z.FieldStandIn;
+        Z.FieldStandIn = c => c - shift;
+        const double Fast = 240;
+        double shelf = Z.Data.Items.Item("meat").ShelfSeconds, want = 0, outside = 0, ran = 0;
+        _game.ClockScale = Fast;
+        foreach (int x in Ticks(120, () => { Stay(); Freeze(); })) yield return x;
+        Slice.Items.Lootable bag = Z.Loot.Spill(GalHack.Items.Bill.Of(("meat", 10)), place.WorldOf(r.Beside, 0.05f), GalHack.Claims.Claim.Sleepers, A);
+        double at = _game.Clock;
+        foreach (int x in Ticks(300, () =>
+                 {
+                     Stay();
+                     Freeze();
+                     double dt = (_game.Clock - at) / shelf;
+                     at = _game.Clock;
+                     want += dt * Z.Data.Rules.Food.RateAt(A.Suit.Last.Exposure.Temperature);
+                     outside += dt * Z.Data.Rules.Food.RateAt(A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature);
+                     ran += dt;
+                 })) yield return x;
+        double spent = bag.Storage.SpentOf("meat"), roomRan = ran, roomWant = want, roomOut = outside;
+
+        // Its door held open the food keeps by the outside's cold, and by the room's air again once it is shut.
+        var doorAges = new List<(double Spent, double Want, double Outside, double Ran)>();
+        foreach (bool ajar in new[] { true, false })
+        {
+            void Door()
+            {
+                Stay();
+                Freeze();
+                r.Door.Target = r.Door.Open = ajar ? 1f : 0f; // (nobody in the doorway keeps it from shutting)
+            }
+            foreach (int x in Ticks(ajar ? 60 : 120, Door)) yield return x; // (the door moved, the air settled to it)
+            (want, outside, ran, at) = (0, 0, 0, _game.Clock);
+            double from = bag.Storage.SpentOf("meat");
+            foreach (int x in Ticks(100, () =>
+                     {
+                         Door();
+                         double dt = (_game.Clock - at) / shelf;
+                         at = _game.Clock;
+                         want += dt * Z.Data.Rules.Food.RateAt(A.Suit.Last.Exposure.Temperature);
+                         outside += dt * Z.Data.Rules.Food.RateAt(A.Suit.World(A.Suit.Sim.Player.Position, A.Suit.Sim.Time).Temperature);
+                         ran += dt;
+                     })) yield return x;
+            doorAges.Add((bag.Storage.SpentOf("meat") - from, want, outside, ran));
+        }
+        (want, outside, ran) = (roomWant, roomOut, roomRan);
+        _game.ClockScale = 1;
+        Z.FieldStandIn = field;
+        Check(ran > 0.3 && Math.Abs(spent - want) < 0.015 && want - outside > 0.1 * ran,
+            $"food in a place's closed room ages by the room's air as the suit reads it, not the outside's: {spent:F3} of a shelf life in {ran:F3} run (want {want:F3}, the outside's {outside:F3})");
+        var (openTo, shutTo) = (doorAges[0], doorAges[1]);
+        Check(Math.Abs(openTo.Spent - openTo.Outside) < 0.01 && Math.Abs(shutTo.Spent - shutTo.Want) < 0.01 && shutTo.Spent > openTo.Spent + 0.05 * shutTo.Ran,
+            $"the same room's door opened to the cold, its food ages by the outside's, and shut again by the room's: {openTo.Spent:F4} of a shelf life in {openTo.Ran:F3} run open (the outside's {openTo.Outside:F4}), then {shutTo.Spent:F4} in {shutTo.Ran:F3} shut (want {shutTo.Want:F4})");
+        Z.FieldStandIn = c => c - shift;
+        foreach (int x in Follows(r, bag)) yield return x;
+        Z.FieldStandIn = field;
+        bag.Storage.Remove("meat", 10);
+        bag.Grid.Reconcile();
+        if (!Z.Places.Standing.Contains(place)) (place, town) = (Z.Places.PlaceOf(place.Site), Z.Places.PlaceOf(place.Site).Memory.Town); // (put away and stood again)
+        r = r with { Place = place, Door = DoorAt(place, r.Door) };
+        A.Body.PlaceOutside(place.WorldOf(r.Stand, 0.05f).ToNumerics());
+        foreach (int x in Ticks(60, Stay)) yield return x;
+        air = A.Suit.Air;
 
         // A person of the town held in the same room, its air let down to none (STAGING), for longer than a held breath and more.
         Town.Person who = town.People.FirstOrDefault(p => !p.Dead && !p.Gone);
@@ -340,7 +609,7 @@ public partial class RoomAirTest : FocusScene
         double least = double.MaxValue;
         foreach (int x in Ticks(60 * 25, () =>
                  {
-                     HoldShut(place);
+                     Stay();
                      who.Pos = pin;
                      if (A.Suit.Air is { } held) held.Oxygen = 0;
                      least = Math.Min(least, A.Suit.Last.Exposure.OxygenPercent);

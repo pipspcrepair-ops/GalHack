@@ -30,6 +30,7 @@
     <Compile Include="..\..\shared\Items\Core\**\*.cs" />
     <Compile Include="..\..\shared\Items\Production\**\*.cs" />
     <Compile Include="..\..\shared\Items\Bridge\**\*.cs" />
+    <Compile Include="..\..\shared\Items\Deposits\DepositRules.cs" />
     <!-- Weapons as data and their parts: engine-free, so enemies can fire the same rows. -->
     <Compile Include="..\..\shared\Arms\Core\**\*.cs" />
     <!-- The bestiary: everything that moves. -->
@@ -95,6 +96,7 @@
     <Compile Include="..\planet-surface\src\WeatherView\TornadoFx.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.Grooves.cs" />
+    <Compile Include="..\building\src\Presentation\ChunkMesher.Lining.cs" />
     <Compile Include="..\building\src\Presentation\ChunkMesher.Windows.cs" />
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />

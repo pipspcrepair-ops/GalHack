@@ -11,20 +11,19 @@
     "hover": { "topSpeedAir": 50, "topSpeedSpace": 50 },
     "flight": { "topSpeedAir": 70, "topSpeedSpace": 200 },
     "brake": 60,
-    "bands": [
-      { "below": 20,   "maxTurn": 90 },
-      { "below": 100,  "maxTurn": 60 },
-      { "below": 1000, "maxTurn": 30 },
-      { "below": 0,    "maxTurn": 15 }
-    ],
-    "_note": "One top speed for every structure in Flight mode, whatever its size or mass, and Hover Mode's own: the air speed under the crossing whatever the air; over it the cap rises with height, as braking at brake (m/s²) brings it back to the air speed by the crossing, up to the space speed. Speed over the cap is taken off at brake, like strong drag. The turn cap goes by mass band (tonnes, docs/grid-figures.md section 5): the first band the mass is below, the last (below 0) for anything heavier."
+    "_note": "One top speed for every structure in Flight mode, whatever its size or mass, and Hover Mode's own: the air speed under the crossing whatever the air; over it the cap rises with height, as braking at brake (m/s²) brings it back to the air speed by the crossing, up to the space speed. Speed over the cap is taken off at brake, like strong drag."
   },
 
   "turning": {
     "floor": 12,
+    "top": 90,
     "rollFactor": 1.5,
-    "spinUpTime": 0.25,
-    "_note": "Turn rate in °/s is total gyro torque / mass, no more than the mass band's maxTurn and never below the floor. Roll is rollFactor times faster. spinUpTime is how long it takes to reach full turn rate."
+    "gatherTime": 0.25,
+    "gatherMass": 20,
+    "gatherLoad": 1,
+    "gatherMost": 4,
+    "settleTime": 0.25,
+    "_note": "Turn rate in °/s is total gyro torque / the ship's own mass, whatever its size and whatever it carries: never below the floor, never over the top. Roll is rollFactor times faster. Its weight shows in how it gathers into a turn (owner, 23 Dec): gatherTime seconds from rest to its full rate up to gatherMass tonnes, and from there longer as the cube root of its own mass (1.4 s at 3,800 t); what it carries, cargo and parked craft, stretches that by gatherLoad times the share it adds to its weight (1: twice the weight, twice as long), never past gatherMost seconds. It comes out of a turn in settleTime seconds, longer by its own mass in the same way and never by its load: let go at its full rate it turns on by half the rate times that (64° at 3,800 t and 90 °/s; settleTime 0.175 makes it 45°, 0.117 makes it 30°). Top, gatherTime, gatherMass, gatherLoad, gatherMost and settleTime are first figures, for the owner to fly."
   },
 
   "assist": {
@@ -32,8 +31,7 @@
     "easeRate": 4,
     "stopBelow": 0.05,
     "cruiseRate": 20,
-    "deadBrake": 2,
-    "_note": "Flight assist brakes with the thrusters facing the right way, never weaker than minBrake (m/s²). The last part of every change eases out at easeRate (1/s), so stops are smooth. cruiseRate is how fast W/S change the cruise speed (m/s per s). deadBrake is how a ship with no power slows to a stop in space, its last chair lost or no living sleeper aboard (m/s²; with one aboard it drifts on). Assist only ever brakes: it never turns the ship, so a flying vessel keeps whatever attitude the pilot leaves it in."
+    "_note": "Flight assist brakes with the thrusters facing the right way, never weaker than minBrake (m/s²). The last part of every change eases out at easeRate (1/s), so stops are smooth. cruiseRate is how fast W/S change the cruise speed (m/s per s). Assist only ever brakes: it never turns the ship, so a flying vessel keeps whatever attitude the pilot leaves it in."
   },
 
   "boost": {

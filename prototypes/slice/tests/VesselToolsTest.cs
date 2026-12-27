@@ -32,7 +32,7 @@ namespace Slice.Tests;
 /// <summary>
 /// A vessel's working parts run from the chair bar (T4 device behaviour), on a fresh random world, through the game's own keys
 /// and mouse. A hover rig (two drills and a mining laser hung through its deck pointing down, a harvester on its nose, its
-/// bank of capacitors) is set down over the stoniest flat ground near the start: seated, the bar lists DRILL, LASER and
+/// bank of capacitors) is set down over the stoniest flat ground near the start: seated, the bar lists DRILL, MINING and
 /// HARVEST at its left end. The drills' number picks them and the trigger held spins them up in a second, their whirr
 /// sounds and they draw their power; what they bore out comes into core storage as stone or ore; let go, they spin down
 /// in a second and a half and the whirr stops. The laser's number puts it in mine mode (violet light, a beam from its lens,

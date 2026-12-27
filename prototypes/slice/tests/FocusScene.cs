@@ -163,7 +163,7 @@ public abstract partial class FocusScene : Node
     /// metre down and put back if they fell through first), then left to settle. Waited for by the clock (a minute at most):
     /// the ground is built on workers, which a loaded machine slows while the fixed-rate frames run on.
     /// </summary>
-    protected static IEnumerable<int> StandAt(Game.Game game, Vector3 at)
+    public static IEnumerable<int> StandAt(Game.Game game, Vector3 at)
     {
         Vector3 feet = game.Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 0.2f;
         game.Survivor.PlaceOutside(feet.ToNumerics());

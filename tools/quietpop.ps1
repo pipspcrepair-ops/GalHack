@@ -18,10 +18,11 @@ param(
 )
 
 . "$PSScriptRoot\quiet.ps1"
+. "$PSScriptRoot\build.ps1"
 if (-not $Log) { $Log = Join-Path $env:TEMP ("$Tag-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log") }
 $project = Join-Path $Tree "prototypes\slice"
 $csproj = Get-ChildItem -Path $project -Filter *.csproj | Select-Object -First 1
-dotnet build $csproj.FullName -nologo -v q | Out-Null
+Build-Project $csproj.FullName -Quiet
 if ($LASTEXITCODE) { Write-Host "BUILD FAILED  $Tree"; exit 1 }
 
 $popArgs = @("--check=1", "--settings=$Settings", "--seed=$Seed") + $(if ($Type) { @("--type=$Type") } else { @() }) + $Extra

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using N = System.Numerics;
 
@@ -30,6 +31,9 @@ public abstract class BodyBinding
 
     /// <summary>Before forces: read anything the engine changed since the last tick.</summary>
     public virtual void Sync(PhysicsHost host, float dt) { }
+
+    /// <summary>What the engine's step stopped it on is judged, once every body has been read back.</summary>
+    public virtual void Strike(PhysicsHost host) { }
 
     /// <summary>Kinematic bodies: sweep through the world with collisions and report the contacts.</summary>
     public virtual void Move(PhysicsHost host, float dt) { }
@@ -232,9 +236,10 @@ public sealed class HullBinding : BodyBinding
 
     /// <summary>
     /// The turn from <paramref name="from"/> to <paramref name="to"/> where the hull stands, swept: taken whole if it leaves
-    /// every shape clear (resting contact) or no deeper into anything solid than it already was, else the largest share of it
-    /// that does (half, a quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep
-    /// holds a move. Nothing is moved out of anything.
+    /// every shape clear (resting contact) or no deeper into any one solid thing than it already was in that thing (so what it is
+    /// stuck in lets it into nothing else, and it can still turn its way out), else the largest share of it that does (half, a
+    /// quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep holds a move. Nothing is
+    /// moved out of anything.
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
     {
@@ -248,14 +253,13 @@ public sealed class HullBinding : BodyBinding
         _near ??= new BoxShape3D();
         _near.Size = _local.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, Pose(to) * new Transform3D(Basis.Identity, _local.GetCenter()), solid, self)) return to;
-        float was = -1f;
+        Dictionary<object, float> was = null;
         foreach (float share in TurnShares)
         {
             N.Quaternion q = share >= 1f ? to : N.Quaternion.Slerp(from, to, share);
-            float deep = Depth(world, Pose(q), solid, self);
-            if (deep <= TurnSlop) return Stop(q, share);
-            if (was < 0f) was = Depth(world, Pose(from), solid, self);
-            if (deep <= was) return Stop(q, share); // no deeper than it was: never a little more each tick
+            Dictionary<object, float> deep = Depths(world, Pose(q), solid, self);
+            if (deep.Count > 0) was ??= Depths(world, Pose(from), solid, self);
+            if (deep.All(d => d.Value <= was.GetValueOrDefault(d.Key))) return Stop(q, share); // no deeper than it was: never a little more each tick
         }
         return Stop(from, 0f);
 
@@ -270,17 +274,37 @@ public sealed class HullBinding : BodyBinding
         }
     }
 
-    /// <summary>How deep the hull's deepest shape lies in anything solid with the hull at a pose, m.</summary>
-    float Depth(WorldQuery world, Transform3D pose, Mask mask, Rid self)
+    /// <summary>
+    /// How deep the hull lies, at a pose, in each solid thing it is more than touching (<see cref="TurnSlop"/>), m: its deepest shape in
+    /// it. A thing is a body, or what several of them make up (<see cref="IOneSolid"/>).
+    /// </summary>
+    Dictionary<object, float> Depths(WorldQuery world, Transform3D pose, Mask mask, Rid self)
     {
-        float most = 0f;
+        var deep = new Dictionary<object, float>();
         foreach (CollisionShape3D cs in _shapes.All)
         {
             if (cs.Disabled) continue;
-            Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, pose * cs.Transform, mask, 8, self);
-            for (int i = 0; i + 1 < points.Count; i += 2) most = Mathf.Max(most, points[i].DistanceTo(points[i + 1]));
+            Transform3D at = pose * cs.Transform;
+            float most = Deepest(null);
+            if (most <= TurnSlop) continue;
+            // Asked of each thing it is in on its own, with the others left out: the contacts don't say whose they are.
+            var things = world.Overlaps(cs.Shape, at, mask, 32, self).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
+            foreach (object of in things.Select(t => t.Of).Distinct().ToList())
+            {
+                var others = things.Where(t => !t.Of.Equals(of)).Select(t => t.Rid).ToList();
+                float into = others.Count == 0 ? most : Deepest(others);
+                if (into > TurnSlop) deep[of] = Mathf.Max(into, deep.GetValueOrDefault(of));
+            }
+
+            float Deepest(List<Rid> without)
+            {
+                float far = 0f;
+                Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, at, mask, 8, self, without);
+                for (int i = 0; i + 1 < points.Count; i += 2) far = Mathf.Max(far, points[i].DistanceTo(points[i + 1]));
+                return far;
+            }
         }
-        return most;
+        return deep;
     }
 
     /// <summary>The bounds of its shapes in its frame, taken again only when they change (an edit swaps chunks). False if it has none.</summary>
@@ -367,7 +391,7 @@ public sealed class FreeBinding : BodyBinding
 {
     public readonly RigidBody3D Rigid;
     Vector3 _expected;
-    bool _hasExpected;
+    bool _hasExpected, _slept;
     readonly List<Contact> _contacts = new();
 
     /// <summary>Its weight as it stands on the engine's body, N.</summary>
@@ -416,10 +440,17 @@ public sealed class FreeBinding : BodyBinding
         b.Asleep = Rigid.Sleeping;
         b.OnFloor = false;
 
+        b.InParentBlow = (_hasExpected ? vcom - _expected : _slept ? vcom : Vector3.Zero).ToNumerics(); // (one that lay asleep was to stay where it was)
+        _slept = false;
+    }
+
+    public override void Strike(PhysicsHost host)
+    {
         if (!_hasExpected) return;
         _hasExpected = false;
-        Vector3 unexplained = vcom - _expected;
-        if (unexplained.Length() <= host.World.Rules.Contacts.EventSpeed) return;
+        Body b = Body;
+        bool blow = b.InParentBlow.Length() > host.World.Rules.Contacts.EventSpeed;
+        if (!blow && !host.World.Crashing(b)) return;
 
         _contacts.Clear();
         PhysicsDirectBodyState3D state = PhysicsServer3D.BodyGetDirectState(Rigid.GetRid());
@@ -431,13 +462,15 @@ public sealed class FreeBinding : BodyBinding
             _contacts.Add(new Contact(state.GetContactLocalPosition(i).ToNumerics(), state.GetContactLocalNormal(i).ToNumerics(),
                 other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
-        host.World.FreeBodyImpact(b, unexplained.ToNumerics(), _contacts);
+        if (blow) host.World.FreeBodyImpact(b, b.InParentBlow, _contacts);
+        else foreach (Contact c in _contacts) host.World.StillTouches(b, c.Other);
     }
 
     public override void Flush(PhysicsHost host, float dt)
     {
         Body b = Body;
-        b.InParentComing = N.Vector3.Zero;
+        b.InParentComing = b.InParentTurning = N.Vector3.Zero;
+        _slept = b.Asleep;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         if (Rigid.Sleeping) Rigid.Sleeping = false;
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
@@ -447,9 +480,10 @@ public sealed class FreeBinding : BodyBinding
         if (weight != _weight) Rigid.ConstantForce = (_weight = weight).ToGodot();
         if (push != Vector3.Zero) Rigid.ApplyCentralForce(push);
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
+        if (b.PendingSpin != N.Vector3.Zero) Rigid.AngularVelocity += b.PendingSpin.ToGodot(); // (before the impulse: set after it, it would take the impulse back)
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
         _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
-        b.InParentComing = _expected.ToNumerics();
+        (b.InParentComing, b.InParentTurning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
         _hasExpected = true;
     }
 

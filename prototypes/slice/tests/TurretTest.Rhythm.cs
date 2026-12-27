@@ -80,6 +80,7 @@ public partial class TurretTest
         float heading = BarTest.Clearest(_game, site, span);
         Vector3 ahead = BarTest.Ahead(heading);
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
+        foreach (int x in Playthrough.ClearPad(zone, site, s)) yield return x; // (a tree or boulder 5 m before the muzzle took the first rocket, and its burst the turret)
         _game.Survivor.PlaceOutside((Ground(site - ahead * (length * 0.5f + 12f)) + Vector3.Up * 0.2f).ToNumerics());
         Vessel v = Vessel.SpawnBase(zone, TestRows.Ours(s), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
         foreach (var (ammo, n) in new[] { ("biofuel", 20), ("belt-12mm", 20), ("rocket", 30), ("shells-40mm", 80), ("plasma-charge", 10), ("artillery-shell", 10) }) v.Storage.Add(ammo, n);

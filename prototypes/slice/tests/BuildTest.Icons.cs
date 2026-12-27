@@ -53,6 +53,20 @@ public partial class BuildTest
         string bikeIcon = Sig(ItemModels.Build(bike)), bikeWorld = ItemModels.Signature(BikeModel.Build());
         Check(bikeIcon == bikeWorld && bikeIcon.Length > 0, "and that is the very model the bike in the world is built from");
 
+        // Each of its looks keeps to the one hull box it rides by, and no two are alike.
+        var drawn = new List<string>();
+        foreach (var (style, name) in BikeModel.Styles)
+        {
+            Node3D look = BikeModel.Build(style);
+            drawn.Add(ItemModels.Signature(look));
+            Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
+            foreach (MeshInstance3D mesh in look.GetChildren().OfType<MeshInstance3D>()) (lo, hi) = (lo.Min(mesh.GetAabb().Position), hi.Max(mesh.GetAabb().End));
+            Check(lo.X > HoverBike.HullMin.X - 0.01f && lo.Y > HoverBike.HullMin.Y - 0.01f && lo.Z > HoverBike.HullMin.Z - 0.01f && hi.X < HoverBike.HullMax.X + 0.01f && hi.Y < HoverBike.HullMax.Y + 0.01f && hi.Z < HoverBike.HullMax.Z + 0.01f,
+                $"the hover bike's {name} look keeps to its hull box (from {lo} to {hi})");
+            look.Free();
+        }
+        Check(drawn.Distinct().Count() == BikeModel.Styles.Length, $"its {BikeModel.Styles.Length} looks are each their own");
+
         // The three hand tools are one model in three liveries, told apart by colour.
         static Color Hull(ItemModel m) => (Color)((m.Root.GetChild<MeshInstance3D>(0).MaterialOverride as ShaderMaterial).GetShaderParameter("base_color"));
         ItemModel plain = ItemModels.Build(Items.Item("sleeper-tool")), drill = ItemModels.Build(Items.Item("mining-drill")), plasma = ItemModels.Build(Items.Item("plasma-drill"));

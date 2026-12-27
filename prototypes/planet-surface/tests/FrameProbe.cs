@@ -48,17 +48,18 @@ public sealed class FrameProbe
         if (!System.OperatingSystem.IsWindows()) return 0;
         try
         {
-            // The most cycles a millisecond: a spin that was kept waiting for a core counts fewer.
+            // The most cycles a millisecond, over many short spins: one that was kept waiting for a core counts fewer, and on a busy
+            // machine every long one is (five of 20 ms read a rate 4.8 times too low, and so work 4.8 times too long: 24 Dec). The time
+            // is read outside the cycles, so no spin counts more than the true rate and the best of them is the nearest to it.
             double best = 0;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 200; i++)
             {
-                QueryThreadCycleTime(GetCurrentThread(), out ulong c0);
                 long t0 = Stopwatch.GetTimestamp();
-                double spin = 0;
-                while (Stopwatch.GetElapsedTime(t0).TotalMilliseconds < 20) spin += 1;
+                QueryThreadCycleTime(GetCurrentThread(), out ulong c0);
+                while (Stopwatch.GetElapsedTime(t0).TotalMilliseconds < 0.5) { }
                 QueryThreadCycleTime(GetCurrentThread(), out ulong c1);
                 double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-                if (spin > 0 && c1 > c0) best = System.Math.Max(best, (c1 - c0) / ms);
+                if (c1 > c0) best = System.Math.Max(best, (c1 - c0) / ms);
             }
             return best;
         }

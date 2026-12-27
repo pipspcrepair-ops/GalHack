@@ -171,7 +171,7 @@ public sealed class Placement
                 if (StructureBridge.ShapeOf(v.Structure) is var size && v.Body.WorldPosition.ToGodot().DistanceTo(near) < reach + size.Height + size.Radius)
                     _structures.Add(v);
             if (zone.Grounds.Bodies.Count == 0) return;
-            List<FloraSolid> solids = zone.Scatter.Later(near.ToNumerics(), Reach + shape.Radius + Room).Result;
+            List<FloraSolid> solids = TickJobs.Now(zone.Scatter.Later(near.ToNumerics(), Reach + shape.Radius + Room), "the trees round a place to stand");
             var flora = new List<(long Id, Vector3 At, float R)>();
             ScatterSolids.Footprints(zone.Planet, solids, near, flora);
             foreach (var (id, at, r) in flora)

@@ -43,8 +43,8 @@ public partial class LeftThereTest : FocusScene
     /// <summary>One thing left: what it is and where, its ID (a bike's by its place), how it stood in its own world's frame, what it held.</summary>
     sealed record Left(string Kind, string Where, Slice.Game.WorldKey World, ulong Id, State Was);
 
-    /// <summary>How a thing stands: its place and heading in its world's own frame (a ship's in orbit in the frame of the body carrying it), its blocks, what it holds, its bank's charge, and its fuel (a device's).</summary>
-    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still, bool Wrecked = false);
+    /// <summary>How a thing stands: its place and heading in its world's own frame (a ship's in orbit in the frame of the body carrying it), its blocks, what it holds, its bank's charge, its fuel (a device's), and what each of its containers holds alone (a structure's).</summary>
+    sealed record State(N.Vector3 At, N.Quaternion Turn, Dictionary<Int3, string> Blocks, Bill Holds, double Charge, double Fuel, bool Fixed, bool Still, bool Wrecked = false, string Look = null, Dictionary<(int, int, int), Bill> Each = null);
 
     readonly List<Left> _left = new();
 
@@ -271,23 +271,24 @@ public partial class LeftThereTest : FocusScene
             s.SetCore(new Int3(2, 1, 2), Building.Make(s, cat.CoreType), Claim.Sleepers);
             s.Set(new Int3(0, 1, 0), Building.Make(s, cat.Type("generator-t1")));
             s.Set(new Int3(4, 1, 0), Building.Make(s, cat.Type("capacitor-t1")));
-            s.Set(new Int3(4, 1, 4), Building.Make(s, cat.Type("container-t1")));
+            foreach (int x in new[] { 0, 1, 3, 4 }) s.Set(new Int3(x, 1, 4), Building.Make(s, cat.Type("container-t1")));
             s.DirtyChunks.Clear();
             Vessel stood = Vessel.SpawnBase(zone, s, Spot(2).ToNumerics(), 0.7f);
             stood.ClearGround();
             stood.Storage.Add(stood.Power.Rules.Fuels[^1].Id, 30);
-            stood.Storage.AddAll(new Bill().Add("iron-ore", 25).Add(Food, 6, 600));
+            stood.Storage.AddAll(new Bill().Add("iron-ore", 25).Add(Food, 6, 0.3));
+            foreach (var (part, i) in stood.Storage.Parts.Skip(1).Select((p, i) => (p, i))) stood.Storage.AddAll(new Bill().Add("stone", 3 + i).Add(Food, 4 + i, 0.05 + 0.2 * i), part); // (each container's food of an age of its own)
             stood.Power.ChargeMJ = stood.Power.CapacityMJ;
             Add(Base, stood.Id, default);
             Add(Cellar, Sunk(zone, Spot(7)).Id, default);
-            Add(Bike, 0, zone.Bikes.Place(Spot(3), 1.1f).Position.ToNumerics());
+            Add(Bike, 0, zone.Bikes.Place(Spot(3), 1.1f, Slice.Vehicles.BikeModel.Styles[^1].Id).Position.ToNumerics());
         }
-        zone.Loot.Spill(new Bill().Add("stone", 9).Add(Food, 3, 700), Spot(4), Claim.Sleepers, _game.Local);
+        zone.Loot.Spill(new Bill().Add("stone", 9).Add(Food, 3, 0.35), Spot(4), Claim.Sleepers, _game.Local);
         Add(Bag, zone.Loot.All.OrderByDescending(l => l.Position.DistanceTo(Spot(4))).Last().Id, default);
         Device pod = Device.PlaceKit(zone, zone.Data.Items.Item(Device.ClimateItem), Spot(5), 0.9f, Claim.Sleepers);
         pod.Storage.Add(whole.Power.Rules.Fuels[^1].Id, 2);
         Device maker = Device.Place(zone, zone.Data.Items.Machines.Get("survival"), "survival-constructor", Spot(6), 2.1f, Claim.Sleepers);
-        maker.Storage.AddAll(new Bill().Add("iron-ore", 17).Add(Food, 2, 500));
+        maker.Storage.AddAll(new Bill().Add("iron-ore", 17).Add(Food, 2, 0.25));
         Add(Device_, pod.Id, default);
         Add(Device_, maker.Id, default);
         Device worker = Device.Place(zone, zone.Data.Items.Machines.Get("survival"), "survival-constructor", Spot(8), 0.3f, Claim.Sleepers);
@@ -341,7 +342,7 @@ public partial class LeftThereTest : FocusScene
         return v;
     }
 
-    /// <summary>A food that spoils, slowly.</summary>
+    /// <summary>A food that spoils, slowly (its age is the share of its shelf life it has spent).</summary>
     const string Food = "trail-ration";
 
     // ---- As it stands ------------------------------------------------------------------------------
@@ -357,13 +358,13 @@ public partial class LeftThereTest : FocusScene
             N.Quaternion Turn(N.Quaternion q) => o != null ? N.Quaternion.Conjugate(o.Home.Turn) * q : q;
             if (l.Kind == Bike)
             {
-                if (_game.Worlds.WorldKeyOf(z).Equals(l.World)) found.AddRange(z.Bikes.All.Select(b => new State(b.Position.ToNumerics(), GalHack.Physics.MathX.Yaw(b.Yaw), null, new Bill(), 0, 0, false, true)));
+                if (_game.Worlds.WorldKeyOf(z).Equals(l.World)) found.AddRange(z.Bikes.All.Select(b => new State(b.Position.ToNumerics(), GalHack.Physics.MathX.Yaw(b.Yaw), null, new Bill(), 0, 0, false, true, Look: b.Style)));
                 continue;
             }
             foreach (Vessel v in z.Vessels.Where(v => v.Id == l.Id))
                 found.Add(new State(o != null ? o.OwnerOf(v.Body.InParentPosition.ToGodot()).ToGlobe(v.Body.InParentPosition) : v.Body.InParentPosition,
                     o != null ? N.Quaternion.Conjugate(o.OwnerOf(v.Body.InParentPosition.ToGodot()).Turn) * v.Body.InParentRotation : v.Body.InParentRotation, v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id), v.Storage.Contents.Clone(), v.Power.ChargeMJ, 0,
-                    v.IsBase, v.IsBase || v.Controller?.Frozen == true, !v.IsBase && v.Controller == null));
+                    v.IsBase, v.IsBase || v.Controller?.Frozen == true, !v.IsBase && v.Controller == null, Each: v.Storage.Parts.ToDictionary(p => p.At, p => new Bill(p))));
             foreach (Lootable b in z.Loot.All.Where(b => b.Id == l.Id)) found.Add(new State(At(b.Position.ToNumerics()), N.Quaternion.Identity, null, b.Storage.Contents.Clone(), 0, 0, false, true));
             foreach (Device d in z.Devices.Where(d => d.Id == l.Id))
                 found.Add(new State(At(d.GlobalPosition.ToNumerics()), Turn(d.GlobalBasis.GetRotationQuaternion().ToNumerics()), null, d.Kit == DeviceKit.None ? d.Storage.Contents.Clone() : new Bill(), 0,
@@ -414,13 +415,26 @@ public partial class LeftThereTest : FocusScene
             Vessel v = z.Vessels.First(v => v.Id == l.Id);
             return $"{(now.Wrecked ? "a wreck with no controls now" : "whole again")}: {v.Body.Damage:F0} of its {v.Body.Integrity:F0} hull points gone, a core {v.Structure.Core != null}, {v.Structure.BlockCount} blocks, moving {v.Body.InParentVelocity.Length():F1} m/s";
         }
+        if (now.Look != was.Look) return $"in look {now.Look}, in {was.Look} when left";
         if (now.Fixed != was.Fixed || now.Still != was.Still) return $"{(was.Fixed ? "standing fixed" : was.Still ? "set down" : "afloat")} then, {(now.Fixed ? "standing fixed" : now.Still ? "set down" : "afloat")} now";
         // (Fuel burns while a system is in play: what holds it may hold a little less.)
         foreach (var (id, count) in was.Holds)
         {
             bool fuel = z.Data.Items.Item(id).FuelUnits > 0;
             if (now.Holds[id] != count && !(fuel && now.Holds[id] < count && now.Holds[id] >= count * 0.8)) return $"{now.Holds[id]} of its {count} {id}";
-            if (now.Holds.SpentOf(id) < was.Holds.SpentOf(id) - 1) return $"its {id} {now.Holds.SpentOf(id):F0} s old, {was.Holds.SpentOf(id):F0} s when left";
+            if (now.Holds.SpentOf(id) < was.Holds.SpentOf(id) - 0.001) return $"its {id} {now.Holds.SpentOf(id):P1} of the way to spoiling, {was.Holds.SpentOf(id):P1} when left";
+        }
+        // Each container its own again, its food as much older than it was as the first's (they stand in one place).
+        double older = 0;
+        foreach (var (at, had) in was.Each?.OrderBy(e => e.Key).ToList() ?? new())
+        {
+            if (!now.Each.TryGetValue(at, out Bill has)) return $"no container at {at}";
+            foreach (var (id, count) in had)
+                if (has[id] != count && !(z.Data.Items.Item(id).FuelUnits > 0 && has[id] < count)) return $"{has[id]} of the {count} {id} that lay in its container at {at}";
+            if (had[Food] == 0) continue;
+            double aged = has.SpentOf(Food) - had.SpentOf(Food);
+            if (at == was.Each.Keys.Min()) older = aged;
+            else if (Math.Abs(aged - older) > 0.01) return $"the {Food} in its container at {at} {has.SpentOf(Food):P1} of the way to spoiling, {had.SpentOf(Food):P1} when left, and the first one's {older:P1} on";
         }
         if (now.Holds.Any(i => was.Holds[i.Key] < i.Value)) return $"more in it than was left: {z.Data.Items.Describe(now.Holds, 6)}";
         if (was.Charge > 0 && Math.Abs(now.Charge - was.Charge) > was.Charge * 0.15) return $"its bank at {now.Charge:F1} MJ, {was.Charge:F1} when left";

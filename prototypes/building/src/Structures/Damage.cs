@@ -138,41 +138,65 @@ public static class Damage
     }
 
     /// <summary>
-    /// An explosion centred at a point in cell units, falling off linearly to nothing at
-    /// <paramref name="radius"/> cells. Splits the structure afterwards.
+    /// An explosion centred at a point in cell units, falling off evenly to a quarter at <paramref name="radius"/> cells and nothing past it, and stopped by what
+    /// of the structure stands between (<see cref="BlastField"/>). Splits the structure afterwards.
     /// </summary>
     public static DamageReport Blast(Structure s, Vector3 centre, float radius, DamageType type, float amount)
     {
         var report = new DamageReport();
-        BlastInto(s, centre, radius, type, amount, report);
+        BlastField field = BlastField.Fill(centre, radius, amount, p => Stands(s, Int3.Round(p), type));
+        Blast(s, Struck(s, field, p => p, p => p), centre, type, report);
         report.Wrecks.AddRange(Connectivity.SplitOff(s));
         return report;
     }
 
-    /// <summary>The same blast into a running report, without splitting (a frame's hits are split once, together); <paramref name="share"/>: what of it reaches a cell (a shield over it), 0 to 1.</summary>
-    public static void BlastInto(Structure s, Vector3 centre, float radius, DamageType type, float amount, DamageReport report, Func<Int3, float> share = null)
+    /// <summary>What the block in a cell takes off a blast going through it: its armour and its share, by the cell, of its hit points past its resistance. 0 where nobody would be stopped (nothing, an open door).</summary>
+    public static float Stands(Structure s, Int3 cell, DamageType type)
     {
-        int r = (int)MathF.Ceiling(radius);
-        Int3 c = Int3.Round(centre);
-        // Each block is hit once, by its nearest cell, however many cells it spans.
-        var nearest = new Dictionary<Int3, (Int3 cell, float distance)>();
+        if (!s.TryGetBlock(cell, out _, out Block b) || !s.IsSolid(b)) return 0f;
+        BlockStats stats = s.StatsOf(b);
+        Int3 size = s.TypeOf(b).Size;
+        float hp = b.Hp > 0f ? b.Hp : s.MaxHp(b);
+        return stats.Armor + hp / MathF.Max(0.01f, 1f - stats.Resist[type]) / Math.Max(1, size.X * size.Y * size.Z);
+    }
+
+    /// <summary>
+    /// What a blast brings to each of a structure's blocks, by its anchor: at the middle of each of its cells, the share that comes to the cell of
+    /// the field whose middle lies in it (one with none in it, as a turned structure's may be, what reaches its own middle), and the most of them. <paramref name="into"/>: the field's points in
+    /// the structure's cells; <paramref name="from"/>: the other way.
+    /// </summary>
+    public static Dictionary<Int3, float> Struck(Structure s, BlastField field, Func<Vector3, Vector3> into, Func<Vector3, Vector3> from)
+    {
+        var struck = new Dictionary<Int3, float>();
+        foreach (var (at, share) in field.Reached())
+        {
+            Int3 p = Int3.Round(into(at));
+            if (s.TryGetBlock(p, out Int3 anchor, out _) && share * field.Falls(from(p.ToVector3())) is > 0f and var comes)
+                struck[anchor] = MathF.Max(comes, struck.GetValueOrDefault(anchor));
+        }
+        int r = (int)MathF.Ceiling(field.Radius / s.Grid.CellSize);
+        Int3 c = Int3.Round(into(field.Centre));
+        Dictionary<Int3, float> missed = null;
         for (int x = -r; x <= r; x++)
             for (int y = -r; y <= r; y++)
                 for (int z = -r; z <= r; z++)
                 {
                     Int3 p = c + new Int3(x, y, z);
-                    float distance = Vector3.Distance(p.ToVector3(), centre);
-                    if (distance > radius || !s.TryGet(p, out Block b)) continue;
-                    Int3 anchor = p + b.ToAnchor;
-                    if (!nearest.TryGetValue(anchor, out var best) || distance < best.distance) nearest[anchor] = (p, distance);
+                    if (!s.TryGetBlock(p, out Int3 anchor, out _) || struck.ContainsKey(anchor) || field.At(from(p.ToVector3())) is not (> 0f and var comes)) continue;
+                    missed ??= new();
+                    missed[anchor] = MathF.Max(comes, missed.GetValueOrDefault(anchor));
                 }
-        foreach (var (p, distance) in nearest.Values)
+        if (missed != null) foreach (var (anchor, comes) in missed) struck[anchor] = comes;
+        return struck;
+    }
+
+    /// <summary>A blast's harm to the blocks it reached (<see cref="Struck"/>), into a running report, without splitting (a frame's hits are split once, together): each block once, however many cells it spans.</summary>
+    public static void Blast(Structure s, Dictionary<Int3, float> struck, Vector3 centre, DamageType type, DamageReport report)
+    {
+        foreach (var (p, amount) in struck)
         {
-            float reaches = share?.Invoke(p) ?? 1f;
-            if (reaches <= 0f) continue;
             Vector3 away = p.ToVector3() - centre;
-            Hit(s, p, type, amount * (1f - distance / radius * 0.75f) * reaches, report, p.ToVector3(),
-                away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.Zero);
+            Hit(s, p, type, amount, report, p.ToVector3(), away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.Zero);
         }
     }
 }

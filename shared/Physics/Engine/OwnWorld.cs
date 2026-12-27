@@ -23,6 +23,9 @@ public partial class OwnWorld : SubViewport
     public OwnWorld()
     {
         OwnWorld3D = true;
+        // Its space has room for so many pairs and contacts (project.godot, jolt_physics_3d/limits: max_body_pairs, max_contact_constraints). Past
+        // that, contacts are ignored and things pass through each other; the engine warns once a game and is silent after; in tests any such
+        // warning fails the run (Testing.Thrown).
         RenderTargetUpdateMode = UpdateMode.Disabled;
         Size = new Vector2I(2, 2);
         Query = new WorldQuery(this);

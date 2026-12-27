@@ -30,6 +30,9 @@ public static class BlockMaterials
     /// <summary>The lamp number of a bar lit as far as a reading of its structure's goes (<see cref="Gauge"/>): the reading is its accent, the share each point stands for its UV.</summary>
     public const int GaugeLamp = 6;
 
+    /// <summary>The lamp number of a status light with another colour, its accent, while its turret holds its fire (<see cref="PartFinish.Holding"/>; the <c>holds</c> instance uniform, which StructureMesh sets).</summary>
+    public const int HoldLamp = 7;
+
     /// <summary>A bar where its reading doesn't reach, and where the charge is low.</summary>
     public const uint GaugeEmpty = 0x1a2130, GaugeLow = 0xff2a1c;
 
@@ -51,6 +54,9 @@ public static class BlockMaterials
     /// <summary>Whether a face's lamp moves in its device's own time, neighbours out of step: a status light with an animation (its place in the time is its accent's bits 17 to 23: <see cref="MeshBuffers.AddStanding"/>).</summary>
     public static bool KeepsOwnTime(int flags) =>
         (flags >> GlowShift & 1) == 1 && (flags >> PaintedShift & 1) == 0 && (flags >> MetalShift & 3) == StatusMetal && (flags >> LightSettings.AnimShift & 7) is > 0 and < TwoStateLamp;
+
+    /// <summary>The grip on a covered floor's field: the holed bit, which a face otherwise has only at its last damage step, where a covering no longer shows.</summary>
+    public const int Grip = 1 << HoledShift;
 
     /// <summary>
     /// The pattern and stencil bits of a polygon that shows a sign (<see cref="Sign"/>): a symbol past every device symbol. Its UV is its
@@ -389,6 +395,8 @@ instance uniform float aim_pitch = 0.0;
 instance uniform vec3 aim_pivot = vec3(0.0);
 instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
+// 1 while the turret holds its fire for a block of our own (StructureMesh, from Turrets.Holding).
+instance uniform float holds = 0.0;
 // 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
 // says how dark it is in there, not its own (dark_field).
 instance uniform float in_sky = 0.0;
@@ -407,6 +415,11 @@ uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
 uniform float dark_cell = 1.0;
+// Which of the structure's lamps each of its cells sees (the game's LampSight), in the daylight's grid: a bit a lamp's number, the last
+// one for air; the same before it last changed (lamp_saw). lamp_own is the structure's number, 0 till it has lamps to tell apart.
+uniform sampler3D lamp_sees : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler3D lamp_saw : hint_default_white, filter_nearest, repeat_disable;
+uniform float lamp_own = 0.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -438,6 +451,34 @@ float dark_at(vec3 p, vec3 n) {
     float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
     float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
     return 1.0 - mix(b * b, a * a, dark_turn);
+}
+// The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
+varying flat uvec4 lamp_a;
+varying flat uvec4 lamp_b;
+varying flat uvec4 lamp_was_a;
+varying flat uvec4 lamp_was_b;
+varying vec3 lamp_part;
+uint lamp_cell(sampler3D of, ivec3 c) {
+    uvec4 b = uvec4(texelFetch(of, clamp(c, ivec3(0), textureSize(of, 0) - 1), 0) * 255.0 + 0.5);
+    return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+}
+uvec4 lamp_cells(sampler3D of, ivec3 c) {
+    return uvec4(lamp_cell(of, c), lamp_cell(of, c + ivec3(1, 0, 0)), lamp_cell(of, c + ivec3(0, 1, 0)), lamp_cell(of, c + ivec3(1, 1, 0)));
+}
+// How much of one lamp's light gets to the spot, by the share of the air round it the lamp is seen from (a cell's last bit: it holds air).
+float lamp_share(uint bit, uvec4 a, uvec4 b) {
+    vec4 near = vec4((1.0 - lamp_part.x) * (1.0 - lamp_part.y), lamp_part.x * (1.0 - lamp_part.y), (1.0 - lamp_part.x) * lamp_part.y, lamp_part.x * lamp_part.y);
+    vec4 wa = near * (1.0 - lamp_part.z) * vec4(a >> uvec4(31u)), wb = near * lamp_part.z * vec4(b >> uvec4(31u));
+    float air = dot(wa + wb, vec4(1.0));
+    return air > 0.002 ? (dot(wa, vec4((a >> uvec4(bit)) & uvec4(1u))) + dot(wb, vec4((b >> uvec4(bit)) & uvec4(1u)))) / air : 0.0;
+}
+// How much of a light gets here, known by its shine (LampSight.Shine): all of any that isn't one of the structure's own lamps.
+float own_lamp(float shine) {
+    float k = floor((shine * 0.5 - 0.5) * 4194304.0 + 0.5), n = k - 32.0 * lamp_own;
+    if (lamp_own < 0.5 || n < 1.0 || n > 31.0) return 1.0;
+    uint bit = uint(n) - 1u;
+    float now = lamp_share(bit, lamp_a, lamp_b);
+    return dark_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, dark_turn);
 }
 " + Livery + @"
 float symbol(int s, vec2 g) {
@@ -709,7 +750,7 @@ void fragment() {
     // A lamp's brightness step (LightSettings.PackStep) rides in its stencil bits, which a glowing face never draws: not a status light's, not a symbol's.
     bool lampFace = glow == 1 && !status && pattern != 7;
     int step = lampFace ? ((stencil & 7) >= 4 ? (stencil & 7) - 8 : (stencil & 7)) : 0;
-    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step >= 2 ? 2.0 : 1.0;
+    float level = step <= -2 ? 0.25 : step == -1 ? 0.5 : step == 1 ? 1.5 : step == 2 ? 2.0 : step >= 3 ? 3.4 : 1.0;
     // A steady lamp just switched on (LightSettings.Warming): its accent says when, in hundredths of the lamp clock's hour, and it warms up.
     if (lampFace && lamp == 0 && (stencil & 8) != 0) {
         float since = mod(TIME - float(accent_rgb & 524287) / 100.0 + 3600.0, 3600.0);
@@ -725,6 +766,7 @@ void fragment() {
     vec3 accent = unpack_rgb(accent_rgb);
     bool two_state = status && lamp == " + TwoStateLamp + @";
     if (two_state) base = mix(accent, base, clamp(powered, 0.0, 1.0));
+    if (status && lamp == " + HoldLamp + @") base = mix(base, accent, clamp(holds, 0.0, 1.0));
     // A gauge's bar: lit up to its reading, empty past it, and all of it without power.
     float filled = 1.0;
     if (is_gauge(flags)) {
@@ -788,6 +830,16 @@ void fragment() {
         shade *= mix(1.0, mix(0.55, 1.0, aastep(0.03, e2)), coarse);
         bevel(h, vec2(1.0), 0.07, 0.45 * coarse, slope);
         rivet(h, vec2(h.x < 0.5 ? 0.13 : 0.87, h.y < 0.5 ? 0.13 : 0.87), 0.045, fine, shade, slope);
+    } else if (holed && damage < 2) { // a covered floor's grip: short low bars, turned one way and the other
+        vec2 g = uv * 8.0, cell = floor(g), c = fract(g) - 0.5;
+        if (mod(cell.x + cell.y, 2.0) > 0.5) c = c.yx;
+        vec2 q = vec2(max(abs(c.x) - 0.24, 0.0), c.y);
+        float out_of = length(q);
+        float bar = 1.0 - aastep(0.10, out_of);
+        shade *= 1.0 + (0.10 * bar - 0.16 * (aastep(0.10, out_of) - aastep(0.15, out_of))) * coarse;
+        vec2 lean = bar * smoothstep(0.03, 0.10, out_of) * normalize(vec2(sign(c.x) * q.x, c.y) + 1e-5);
+        if (mod(cell.x + cell.y, 2.0) > 0.5) lean = lean.yx;
+        slope += lean * 0.5 * fine;
     } else if (tex == 3) {     // ribbed: vertical corrugation
         shade *= 0.8 + 0.2 * smoothstep(0.1, 0.9, abs(fract(uv.x * 4.0) - 0.5) * 2.0);
         slope.x += sin(uv.x * 25.1327) * 0.35 * coarse;
@@ -872,6 +924,16 @@ void fragment() {
     }
     EMISSION = emission;
     AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
+    if (lamp_own > 0.5) {
+        vec3 at = v_dark_at / dark_cell - dark_min, first = floor(at);
+        lamp_part = (at - first).xzy;
+        lamp_a = lamp_cells(lamp_sees, ivec3(first.xzy));
+        lamp_b = lamp_cells(lamp_sees, ivec3(first.xzy) + ivec3(0, 0, 1));
+        if (dark_turn < 1.0) {
+            lamp_was_a = lamp_cells(lamp_saw, ivec3(first.xzy));
+            lamp_was_b = lamp_cells(lamp_saw, ivec3(first.xzy) + ivec3(0, 0, 1));
+        }
+    }
 }
 ";
     }
