@@ -153,6 +153,7 @@ public sealed partial class Staging
         for (int i = 0; i < 1800 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
         Harness.TimeOfDay(zone, HighSun(_game, highest: false));
         _game.Visor.Visible = false;
+        _game.Pack.Selected = 8; // an empty hand
         Node3D other = Slice.Player.CharacterModel.Build(own: false);
         _game.AddChild(other);
         Vector3 at = v.ToWorld(beside), looks = v.ToWorld(to with { X = beside.X - 0.5f, Y = beside.Y });
