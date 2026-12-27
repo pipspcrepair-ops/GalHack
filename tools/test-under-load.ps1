@@ -14,7 +14,7 @@ param(
     [int]$LoadCopies = 2
 )
 
-. "$PSScriptRoot\env.ps1"
+. "$PSScriptRoot\build.ps1"
 $ErrorActionPreference = "Continue"
 $logs = Join-Path $env:TEMP ("under-load-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 # Build everything first, so the loops only run tests.
 $projects = @($Project) + ($Load | ForEach-Object { $_.Split(":")[0] }) | Select-Object -Unique
 foreach ($p in $projects) {
-    dotnet build (Join-Path $root $p) -nologo -v q | Out-Null
+    Build-Project (Join-Path $root $p) -Quiet
     if ($LASTEXITCODE) { Write-Host "BUILD FAILED  $p"; exit 1 }
 }
 

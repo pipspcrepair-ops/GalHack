@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Slice.Surface;
@@ -32,24 +34,41 @@ public sealed class TickJob<T>
     public bool Taken(long tick)
     {
         if (tick < Due) return false;
-        if (Task.IsCompleted) return true;
-        long start = Stopwatch.GetTimestamp();
-        try { Task.Wait(); }
-        catch (AggregateException) { } // (its fault is read from the task, as any other's)
-        TickJobs.Waited(_what, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        TickJobs.Wait(Task, _what); // (its fault is read from the task, as any other's)
         return true;
     }
 }
 
-/// <summary>The ticks that waited for a worker (<see cref="TickJob{T}.Taken"/>): measurements, to set the leads from.</summary>
+/// <summary>
+/// The ticks that waited for a worker, by what they waited for: a job not done on its tick (<see cref="TickJob{T}.Taken"/>), or an answer
+/// needed there and then (<see cref="Now"/>). Measurements, to set the leads from.
+/// </summary>
 public static class TickJobs
 {
     public static int Waits { get; private set; }
     public static double WorstMs { get; private set; }
     public static string WorstFor { get; private set; } = "";
 
-    internal static void Waited(string what, double ms)
+    /// <summary>Each job's name with the ticks that waited for it and the longest of them, ms.</summary>
+    static readonly Dictionary<string, (int Ticks, double WorstMs)> Named = new();
+
+    /// <summary>An answer its caller can't go on without, waited for here if it isn't there yet; a fault in it is thrown.</summary>
+    internal static T Now<T>(Task<T> task, string what)
     {
+        Wait(task, what);
+        return task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Waits a worker's job out and counts it, never throwing what the job threw.</summary>
+    internal static void Wait(Task task, string what)
+    {
+        if (task.IsCompleted) return;
+        long start = Stopwatch.GetTimestamp();
+        try { task.Wait(); }
+        catch (AggregateException) { }
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        var (ticks, worst) = Named.GetValueOrDefault(what);
+        Named[what] = (ticks + 1, Math.Max(worst, ms));
         Waits++;
         if (ms <= WorstMs) return;
         WorstMs = ms;
@@ -61,7 +80,11 @@ public static class TickJobs
         Waits = 0;
         WorstMs = 0;
         WorstFor = "";
+        Named.Clear();
     }
 
     public static string Report => Waits == 0 ? "no tick waited for a worker" : $"{Waits} ticks waited for a worker, the worst {WorstMs:F1} ms ({WorstFor})";
+
+    /// <summary>Every job waited for, the longest wait first.</summary>
+    public static string ByName => Waits == 0 ? Report : string.Join(", ", Named.OrderByDescending(n => n.Value.WorstMs).Select(n => $"{n.Key} {n.Value.Ticks} (at most {n.Value.WorstMs:F1} ms)"));
 }

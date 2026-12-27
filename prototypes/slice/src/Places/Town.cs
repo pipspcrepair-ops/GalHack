@@ -396,7 +396,7 @@ public sealed partial class Town : IKeeper
     readonly Dictionary<(PInt3 From, int To), TickJob<List<Vector3>>> _searches = new();
 
     /// <summary>Ticks from a route, a scavenging run's plan or the townsfolk's roll asked for to the tick it is taken on.</summary>
-    const int RouteLead = 60, PlanLead = 120, RollLead = 30;
+    const int RouteLead = 60, PlanLead = 120, RollLead = 180, RollLeadNow = 30;
 
     /// <summary>The route from a cell to a spot if it is to hand (null: there is none), at once off play; false while a worker still looks.</summary>
     bool Searched(PInt3 from, int spot, out List<Vector3> path)
@@ -481,15 +481,21 @@ public sealed partial class Town : IKeeper
         _places = places;
         _origin = place.WorldOrigin;
         Open();
-        Populate();
-        // Who they are is worked out on a worker, taken on its tick (Rolled); what they're drawn with after it, on the clock: a
-        // town coming into view costs the frame nothing.
-        if (People.Count > 0 && People[0].Looks == null && _rolling == null)
-        {
-            WorldLife life = places.Zone.Wildlife.Life;
-            _rolling = places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town roll", () => RollPeople(life)), RollLead, "a town's roll");
-        }
         Register(places.Zone.Wildlife.PatchAt(Centre), null);
+    }
+
+    /// <summary>
+    /// Everyone put at their spots, and who they are asked for on a worker as soon as the place's blocks are in: it stands up a piece a tick
+    /// from then, so a town coming into view costs neither the frame nor the tick that takes them (<see cref="TakeRoll"/>) anything. What
+    /// they're drawn with is worked out after it, on the clock. A place stood up at once, somebody being there, has them sooner.
+    /// </summary>
+    public void Roll(PoiPlaces places, bool now)
+    {
+        _places = places;
+        Populate();
+        if (People.Count == 0 || People[0].Looks != null || _rolling != null) return;
+        WorldLife life = places.Zone.Wildlife.Life;
+        _rolling = places.Zone.Later(_ => GalHack.Testing.AllocMeter.Measure("town roll", () => RollPeople(life)), now ? RollLeadNow : RollLead, "a town's roll");
     }
 
     /// <summary>The middle of the town's area, in the world.</summary>
@@ -1587,6 +1593,9 @@ public sealed partial class Town : IKeeper
     TickJob<Action> _rolling;
     /// <summary>What they are drawn with, worked out on a worker once they are rolled (drawn: on the clock, <see cref="BuildNext"/>).</summary>
     System.Threading.Tasks.Task _preparing;
+
+    /// <summary>The world's tick its people are taken from their worker on (-1: none are being rolled) (tests).</summary>
+    internal long PeopleDue => _rolling?.Due ?? -1;
 
     /// <summary>Everyone has been rolled (<see cref="TakeRoll"/>).</summary>
     bool Rolled => _rolling == null && (People.Count == 0 || People[0].Looks != null);

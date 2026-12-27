@@ -43,6 +43,7 @@ public partial class DigTest : Node
                 TestFlushSeams();
                 TestFlushRemoval();
                 TestFlushDeterminism();
+                TestManyBlocks();
                 TestFlushAtPlanetScale();
                 TestBasesLeaveNoFold();
                 TestClipTiming();
@@ -95,6 +96,7 @@ public partial class DigTest : Node
         TestFlushSeams();
         TestFlushRemoval();
         TestFlushDeterminism();
+        TestManyBlocks();
         TestFlushAtPlanetScale();
         TestBasesLeaveNoFold();
         TestClipTiming();

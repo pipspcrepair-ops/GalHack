@@ -69,6 +69,13 @@ public sealed partial class Vessel : ILiftHull
     public bool GroundWreck { get; private set; }
 
     /// <summary>
+    /// Such a wreck that has never left the ground it came down in, nor anchored in it anew: that ground was never cut for its blocks (only for those put
+    /// on since). Once it has flown it stands and lands as any craft of its mode does.
+    /// </summary>
+    public bool LiesAsItFell => GroundWreck && !_moved;
+    bool _moved;
+
+    /// <summary>
     /// A wreck lying where it came down on a planet: one fixed body, as a base is (nothing moves it, it walks like a
     /// base, the ground meets it), turned as it lies, with no core. Its colliders may come already worked out, off the main thread.
     /// </summary>
@@ -109,6 +116,7 @@ public sealed partial class Vessel : ILiftHull
         Block core = Building.Make(Structure, Zone.Data.Catalogue.Type("core"));
         PlaceError e = Building.Place(Structure, cell, core, Claim.Sleepers);
         if (e != PlaceError.None) return $"CORE WON'T SEAT · {e}";
+        if (IsBase) ClearGround(cell); // (as for any block put on it by hand)
         ApplyEdits();
         Claimed();
         return null;

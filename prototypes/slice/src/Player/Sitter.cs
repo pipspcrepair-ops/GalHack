@@ -94,7 +94,7 @@ public sealed class Sitter
     public void Pose(float drop, SitPose pose)
     {
         Lap(drop, pose);
-        Arms(Rig, drop, pose);
+        ArmsOn(Rig, drop, pose);
         // (After the arms: working out their goals drives the rig afresh, and the tail takes what room they leave.)
         if (pose.Seat != null) Tail(pose.Seat);
     }
@@ -301,11 +301,16 @@ public sealed class Sitter
     /// have the clipping we are seeing"): each arm reaches its wrist to one place by two-bone IK, its elbow toward one pole, both
     /// worked out once a seat pose (<see cref="Goal"/>). One pass, no search.
     /// </summary>
-    public static void Arms(HumanRig rig, float drop, SitPose pose)
+    public static void Arms(HumanRig rig, float drop, SitPose pose) => Of(rig.Species).ArmsOn(rig, drop, pose);
+
+    /// <summary>
+    /// <see cref="Arms"/> on a rig, measured on this body's own: a worker's (<see cref="Again"/>) never poses the one its species
+    /// shares, which others pose at the same time.
+    /// </summary>
+    void ArmsOn(HumanRig rig, float drop, SitPose pose)
     {
-        Sitter s = Of(rig.Species);
         // (Working out a goal poses the measuring rig, so both are worked out before either is laid on this one.)
-        var goal = new[] { s.Goal(drop, pose, 0), s.Goal(drop, pose, 1) };
+        var goal = new[] { Goal(drop, pose, 0), Goal(drop, pose, 1) };
         for (int side = 0; side < 2; side++) Reach(rig, side, goal[side].Wrist, goal[side].Pole, goal[side].Palm, goal[side].Shape);
     }
 

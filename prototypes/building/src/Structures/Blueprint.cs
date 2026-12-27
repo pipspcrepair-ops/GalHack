@@ -19,6 +19,7 @@ public sealed class BlueprintBlock
     public LightSettings? Light;
     /// <summary>A shield generator's bubble shape (shield=sphere|oval-x|oval-y|oval-z), null when left out (a sphere).</summary>
     public ShieldShape? Shield;
+    public Linings Lined;
     /// <summary>A core's claim (claim=), none when left out.</summary>
     public Claim Claim;
     /// <summary>Its own ID (id=, its record's: <see cref="BlockRecord"/>), 0 when left out.</summary>
@@ -27,7 +28,7 @@ public sealed class BlueprintBlock
     public Breakage? Broke;
     /// <summary>Whose it is (owner=, a locker's sleeper: <see cref="BlockRecord.Owner"/>), 0 when left out (nobody's).</summary>
     public ulong Owner;
-    /// <summary>What it holds of its own (held=id:n,id:n, a locker's or a fridge's contents, an aged one id:n@age: <see cref="BlockRecord.Held"/>), null when left out.</summary>
+    /// <summary>What it holds of its own (held=id:n,id:n, a container's, a locker's or a fridge's contents, an aged one id:n@age: <see cref="BlockRecord.Held"/>), null when left out.</summary>
     public HeldItems Held;
     public int Line;
 }
@@ -100,6 +101,17 @@ public static class Blueprint
         return errors.Count > 0 ? null : Build(data, catalogue);
     }
 
+    /// <summary>
+    /// One a world kept as it stood (a wreck with no core, a ship shot half away): what stood stands again, so neither a core nor the
+    /// placement check is asked of it. Null (and the errors) only where the text itself is bad.
+    /// </summary>
+    public static Structure LoadKept(string text, Catalogue catalogue, out List<string> errors)
+    {
+        BlueprintData data = Parse(text);
+        errors = Validate(data, catalogue, kept: true);
+        return errors.Count > 0 ? null : Build(data, catalogue);
+    }
+
     public static BlueprintData Parse(string text)
     {
         var data = new BlueprintData();
@@ -132,7 +144,8 @@ public static class Blueprint
                     if (Arg(1) is "on" or "off") data.Gravity = Arg(1) == "on";
                     else Error("gravity must be on or off");
                     break;
-                case "cargo":
+                case "cargo": break; // an older file's: the space its cargo filled, which says nothing of its weight
+                case "cargo-t":
                     if (!double.TryParse(Arg(1), NumberStyles.Float, CultureInfo.InvariantCulture, out data.Cargo) || data.Cargo < 0)
                         Error("bad cargo amount");
                     break;
@@ -348,6 +361,11 @@ public static class Blueprint
                 if (ShieldShapes.TryParse(v, out ShieldShape sh)) proto.Shield = sh;
                 else error($"bad shield '{v}' (use sphere, oval-x, oval-y or oval-z)");
             }
+            else if (key == "lined")
+            {
+                if (Linings.TryParse(v, out Linings lined)) proto.Lined = lined;
+                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02)");
+            }
             else if (key == "paint")
             {
                 string[] names = v.Split(',');
@@ -372,7 +390,7 @@ public static class Blueprint
                     data.Blocks.Add(new BlueprintBlock
                     {
                         Pos = new Int3(x, y, z), Type = proto.Type, Shape = proto.Shape, Rot = proto.Rot,
-                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Shield = proto.Shield, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
+                        Paint = proto.Paint, Hp = proto.Hp, Flags = proto.Flags, Broke = proto.Broke, Light = proto.Light, Shield = proto.Shield, Lined = proto.Lined, Claim = proto.Claim, Id = proto.Id, Owner = proto.Owner, Held = proto.Held, Line = line,
                     });
         return (int)count;
     }
@@ -382,7 +400,8 @@ public static class Blueprint
     /// ids, and blocks the one placement check refuses (<see cref="Building.Refusals"/>), each with its rule.
     /// An old grid's data is first made to fit the 1 m grid, in place: see <see cref="OldGrids"/>.
     /// </summary>
-    public static List<string> Validate(BlueprintData data, Catalogue catalogue)
+    /// <param name="kept">As it stood in a world (<see cref="LoadKept"/>): it needn't have a core, and what it stood with isn't refused.</param>
+    public static List<string> Validate(BlueprintData data, Catalogue catalogue, bool kept = false)
     {
         var errors = new List<string>(data.Errors);
         if (data.Schema != SchemaName) errors.Add($"schema must be '{SchemaName}' (found '{data.Schema ?? "nothing"}')");
@@ -418,7 +437,7 @@ public static class Blueprint
             if (b.Claim != Claim.None && !type.IsCore) Error($"only a core takes a claim, not '{b.Type}'");
             if (b.Id != 0 && !ids.Add(b.Id)) Error($"id {b.Id:x16} is given to more than one block");
             if (b.Owner != 0 && !type.IsLocker) Error($"only a locker takes an owner, not '{b.Type}'");
-            if (b.Held != null && !type.HoldsOwn) Error($"only a locker or a fridge holds things of its own, not '{b.Type}'");
+            if (b.Held != null && !type.HoldsOwn && !type.IsContainer) Error($"only a container, a locker or a fridge holds things, not '{b.Type}'");
             if (Math.Abs(b.Pos.X) > MaxCoordinate || Math.Abs(b.Pos.Y) > MaxCoordinate || Math.Abs(b.Pos.Z) > MaxCoordinate)
                 Error("coordinate out of range");
 
@@ -461,9 +480,9 @@ public static class Blueprint
             else if (!stood.Add(deco.At)) errors.Add($"line {line}: a second deco at {deco.At}");
         }
 
-        if (cores == 0) errors.Add("no core: every structure needs exactly one core block");
+        if (cores == 0 && !kept) errors.Add("no core: every structure needs exactly one core block");
         if (cores > 1) errors.Add($"{cores} cores: a structure has exactly one");
-        if (cores == 1)
+        if (cores == 1 && !kept)
         {
             // The one placement check (Building.Refusals), each refused block with its rule.
             var refused = Building.Refusals(scratch).OrderBy(r => lineOf[r.At]).ToList();
@@ -503,7 +522,7 @@ public static class Blueprint
             Name = data.Name,
             Mode = data.Mode,
             GravityOn = data.Gravity,
-            CargoSu = data.Cargo,
+            CargoMass = data.Cargo,
             Bar = data.Bar,
         };
         s.SystemsOff.UnionWith(data.Off);
@@ -522,7 +541,7 @@ public static class Blueprint
                 foreach (Dir d in Dirs.All) block.Paint[d] = slots[b.Paint[(int)d]];
             if (type.IsCore) s.SetCore(b.Pos, block, b.Claim); // the core brings its claim: a record's, or none for a design
             else s.Set(b.Pos, block);
-            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield));
+            s.SetRecord(b.Pos, new BlockRecord(b.Id, b.Owner, b.Held, b.Light, b.Broke, b.Shield, b.Lined));
         }
         foreach (var (deco, paint, _) in data.Decos)
         {
@@ -624,35 +643,22 @@ public static class Blueprint
         Line($"grid {s.Grid.Id}");
         Line($"mode {s.Mode.ToString().ToLowerInvariant()}");
         Line($"gravity {(s.GravityOn ? "on" : "off")}");
-        if (s.CargoSu > 0) Line($"cargo {Num(s.CargoSu)}");
+        if (s.CargoMass > 0) Line($"cargo-t {Num(s.CargoMass)}");
         if (s.Bar != null) Line($"bar {string.Join(" ", s.Bar.Select(k => k ?? "-"))}");
         if (s.SystemsOff.Count > 0) Line($"off {string.Join(" ", s.SystemsOff)}");
 
-        var blocks = s.Blocks().OrderBy(x => x.pos.Y).ThenBy(x => x.pos.Z).ThenBy(x => x.pos.X).ToList();
-        var used = new SortedSet<ushort>();
-        foreach (var (_, b) in blocks)
-            foreach (Dir d in Dirs.All)
-                if (b.Paint[d] != 0) used.Add(b.Paint[d]);
+        BlockLines lines = LinesOf(s);
+        var used = new SortedSet<ushort>(lines.Paints);
         foreach (DecoRecord deco in s.Decos)
             foreach (Dir d in Dirs.All)
                 if (deco.Paint[d] != 0) used.Add(deco.Paint[d]);
         if (used.Count > 0) Line("");
         foreach (ushort slot in used) Line(PaintLine(s.Palette.NameOf(slot), s.Palette[slot]));
 
-        // Runs merge on the written text, so blocks that print the same always merge the same way
-        // (two damaged blocks rounding to the same hp merge on the first save, not only the second).
         Line("");
-        string[] tails = blocks.Select(x => BlockTail(s, x.block, x.pos)).ToArray();
-        for (int i = 0; i < blocks.Count;)
-        {
-            Int3 start = blocks[i].pos;
-            int j = i + 1;
-            while (j < blocks.Count && blocks[j].pos == start + new Int3(j - i, 0, 0) && tails[j] == tails[i]) j++;
-            int end = start.X + (j - i - 1);
-            string x = end == start.X ? I(start.X) : $"{I(start.X)}..{I(end)}";
-            Line($"block {x} {I(start.Y)} {I(start.Z)} {tails[i]}");
-            i = j;
-        }
+        foreach (var (text, row) in lines.Parts)
+            if (text != null) sb.Append(text);
+            else WriteRow(s, row, sb);
         foreach (ForceField f in s.Fields.OrderBy(f => f.Min.Y).ThenBy(f => f.Min.Z).ThenBy(f => f.Min.X).ThenBy(f => f.Axis))
         {
             string Span(int a) => f.Min[a] == f.Max[a] ? I(f.Min[a]) : $"{I(f.Min[a])}..{I(f.Max[a])}";
@@ -663,6 +669,61 @@ public static class Blueprint
         foreach (var (p, was) in s.ShatteredCells.OrderBy(x => x.Key.Y).ThenBy(x => x.Key.Z).ThenBy(x => x.Key.X))
             Line($"shattered {I(p.X)} {I(p.Y)} {I(p.Z)} {(was.IsGlass ? GlassTail(s, was.Glass) : $"hid={was.Hid:x2}")}");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// A structure's block lines as last written, with the paints its blocks wear: kept with it, and written again only once a block of it
+    /// has changed (<see cref="Structure.Touched"/>) or its claim. A wreck of 100,000 blocks takes some 43 ms to write.
+    /// </summary>
+    /// <param name="Parts">In order: text as it stands, or a row of blocks to write each time, as something in it holds items: what a
+    /// container holds, and its food's age, change with no edit to the structure.</param>
+    internal sealed record BlockLines(int Touched, string Claim, ushort[] Paints, List<(string Text, (Int3 pos, Block block)[] Row)> Parts);
+
+    static BlockLines LinesOf(Structure s)
+    {
+        if (s.Lines is { } kept && kept.Touched == s.Touched && kept.Claim == s.Claim.Key) return kept;
+        var blocks = s.Blocks().OrderBy(x => x.pos.Y).ThenBy(x => x.pos.Z).ThenBy(x => x.pos.X).ToArray();
+        var used = new HashSet<ushort>();
+        foreach (var (_, b) in blocks)
+            foreach (Dir d in Dirs.All)
+                if (b.Paint[d] != 0) used.Add(b.Paint[d]);
+        var parts = new List<(string, (Int3, Block)[])>();
+        var sb = new StringBuilder();
+        for (int i = 0, j; i < blocks.Length; i = j)
+        {
+            // (A whole row side by side: runs merge along it and never past its ends, so each is written on its own.)
+            bool holds = s.RecordAt(blocks[i].pos).Held != null;
+            for (j = i + 1; j < blocks.Length && blocks[j].pos == blocks[i].pos + new Int3(j - i, 0, 0); j++) holds |= s.RecordAt(blocks[j].pos).Held != null;
+            if (!holds)
+            {
+                WriteRow(s, blocks.AsSpan(i, j - i), sb);
+                continue;
+            }
+            if (sb.Length > 0) parts.Add((sb.ToString(), null));
+            sb.Clear();
+            parts.Add((null, blocks[i..j]));
+        }
+        if (sb.Length > 0) parts.Add((sb.ToString(), null));
+        return s.Lines = new BlockLines(s.Touched, s.Claim.Key, used.ToArray(), parts);
+    }
+
+    /// <summary>
+    /// The lines of blocks side by side along x. Runs merge on the written text, so blocks that print the same always merge the same way
+    /// (two damaged blocks rounding to the same hp merge on the first save, not only the second).
+    /// </summary>
+    static void WriteRow(Structure s, ReadOnlySpan<(Int3 pos, Block block)> row, StringBuilder sb)
+    {
+        string tail = BlockTail(s, row[0].block, row[0].pos);
+        for (int i = 0, j; i < row.Length; i = j)
+        {
+            string run = tail;
+            for (j = i + 1; j < row.Length && (tail = BlockTail(s, row[j].block, row[j].pos)) == run; j++) { }
+            Int3 start = row[i].pos;
+            int end = start.X + (j - i - 1);
+            sb.Append("block ").Append(I(start.X));
+            if (end != start.X) sb.Append("..").Append(I(end));
+            sb.Append(' ').Append(I(start.Y)).Append(' ').Append(I(start.Z)).Append(' ').Append(run).Append('\n');
+        }
     }
 
     static string PaintLine(string name, Paint p)
@@ -706,15 +767,19 @@ public static class Blueprint
         if (record.Owner != 0) sb.Append(" owner=").Append(record.Owner.ToString("x16", CultureInfo.InvariantCulture));
         IAged ages = record.Held as IAged;
         if (record.Held?.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + age.ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
+                .Select(kv => $"{kv.Key}:{kv.Value}" + (ages?.SpentOf(kv.Key) is > 0 and var age ? "@" + Math.Min(age, Oldest).ToString("0.######", CultureInfo.InvariantCulture) : "")).ToList() is { Count: > 0 } held)
             sb.Append(" held=").Append(string.Join(",", held));
         if (record.Light is LightSettings light) sb.Append(" light=").Append(light.ToText());
         if (record.Shield is ShieldShape shape) sb.Append(" shield=").Append(ShieldShapes.Text(shape));
+        if (!record.Lined.None) sb.Append(" lined=").Append(record.Lined.Text());
         if (pos == s.Core && s.Claim.Key is string claim) sb.Append(" claim=").Append(claim);
         return sb.ToString();
     }
 
     // ---- Text helpers -----------------------------------------------------------------------
+
+    /// <summary>The oldest a held thing is written: one a moment from spoiling hasn't spoilt, and an age of 1 is none a text may give.</summary>
+    const double Oldest = 0.999999;
 
     static string I(int v) => v.ToString(CultureInfo.InvariantCulture);
     static string Num(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);

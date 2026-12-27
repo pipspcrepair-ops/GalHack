@@ -245,9 +245,8 @@ public partial class BuildTest
         Building.Place(a, anchor, Building.Make(a, _box2), Claim.None);
         Building.Place(b, anchor, Building.Make(b, _box2), Claim.None);
         System.Numerics.Vector3 At(Int3 c) => new(c.X, c.Y, c.Z);
-        DamageReport ra = new(), rb = new();
-        Damage.BlastInto(a, (At(anchor) + At(anchor + _far)) / 2, 1.0f, DamageType.Explosive, 400f, ra);
-        Damage.BlastInto(b, At(anchor), 1.0f, DamageType.Explosive, 400f, rb);
+        Damage.Blast(a, (At(anchor) + At(anchor + _far)) / 2, 1.0f, DamageType.Explosive, 400f);
+        Damage.Blast(b, At(anchor), 1.0f, DamageType.Explosive, 400f);
         float lostA = max - a.Get(anchor).Hp, lostB = max - b.Get(anchor).Hp;
         Check(lostA > 0f && lostA <= lostB + 0.01f, $"a blast across both its cells hits it once ({lostA:0} lost; one on a single cell of it, {lostB:0})");
 

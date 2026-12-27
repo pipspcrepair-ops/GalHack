@@ -113,7 +113,19 @@ public sealed class NavGrid
     }
 
     /// <summary>Fills a reused list, so searches don't allocate per step.</summary>
-    public void NeighboursInto(Int3 f, List<Int3> into)
+    public void NeighboursInto(Int3 f, List<Int3> into) => NeighboursInto(f, into, new Every());
+
+    /// <summary>
+    /// What a search is done with: a step to such a cell can't change its answer, so it is never asked about. (A step asks a body past the
+    /// furniture, a tenth of a millisecond a cell in a furnished tower; a flood asked of every step from both its ends, and half of them led back.)
+    /// </summary>
+    interface IDone { bool Has(Int3 c); }
+    readonly struct Every : IDone { public bool Has(Int3 c) => false; }
+    readonly struct Seen(HashSet<Int3> cells) : IDone { public bool Has(Int3 c) => cells.Contains(c); }
+    readonly struct Mapped(Dictionary<Int3, Int3> cells) : IDone { public bool Has(Int3 c) => cells.ContainsKey(c); }
+    readonly struct AsNear(Dictionary<Int3, int> cost, int now) : IDone { public bool Has(Int3 c) => cost.TryGetValue(c, out int old) && old <= now; }
+
+    void NeighboursInto<T>(Int3 f, List<Int3> into, T done) where T : struct, IDone
     {
         into.Clear();
         bool onRamp = RampAt(f, out Dir rampDir);
@@ -121,7 +133,7 @@ public sealed class NavGrid
         foreach (Dir h in Dirs.Horizontal)
         {
             Int3 g = f + h.Vec();
-            if (Standable(g))
+            if (!done.Has(g) && Standable(g))
             {
                 bool toRamp = RampAt(g, out Dir gDir);
                 bool ok = (onRamp, toRamp) switch
@@ -137,36 +149,36 @@ public sealed class NavGrid
             if (onRamp && h == rampDir)
             {
                 Int3 up = g + Int3.Up;
-                if (Standable(up) && (!RampAt(up, out Dir upDir) || upDir == rampDir)) Add(into, f, up);
+                if (!done.Has(up) && Standable(up) && (!RampAt(up, out Dir upDir) || upDir == rampDir)) Add(into, f, up);
             }
             // Down onto a ramp whose top is here.
             Int3 down = g + Int3.Down;
-            if (RampAt(down, out Dir dDir) && dDir == h.Opposite() && Standable(down) && (!onRamp || rampDir == dDir))
+            if (RampAt(down, out Dir dDir) && dDir == h.Opposite() && !done.Has(down) && Standable(down) && (!onRamp || rampDir == dDir))
                 Add(into, f, down);
 
             // Off the top of a ladder: climb into the clear cell above it and step sideways.
             if (onLadder && !LadderAt(f + Int3.Up) && Clear(f + Int3.Up) && Clear(f + Int3.Up * 2))
             {
                 Int3 off = f + Int3.Up + h.Vec();
-                if (Standable(off) && !LadderAt(off) && !RampAt(off, out _)) into.Add(off);
+                if (!done.Has(off) && Standable(off) && !LadderAt(off) && !RampAt(off, out _)) into.Add(off);
             }
             // Onto the top of a ladder from the floor beside its shaft.
             if (!onLadder && !onRamp)
             {
                 Int3 shaft = f + h.Vec();
                 Int3 top = shaft + Int3.Down;
-                if (LadderAt(top) && !LadderAt(shaft) && Clear(shaft) && Clear(shaft + Int3.Up) && Standable(top)) into.Add(top);
+                if (LadderAt(top) && !LadderAt(shaft) && Clear(shaft) && Clear(shaft + Int3.Up) && !done.Has(top) && Standable(top)) into.Add(top);
             }
         }
         if (onLadder)
         {
             Int3 up = f + Int3.Up, dn = f + Int3.Down;
-            if (LadderAt(up) && Standable(up)) into.Add(up);
-            if (LadderAt(dn) && Standable(dn)) into.Add(dn);
+            if (LadderAt(up) && !done.Has(up) && Standable(up)) into.Add(up);
+            if (LadderAt(dn) && !done.Has(dn) && Standable(dn)) into.Add(dn);
         }
         if (_liftLinks != null && _liftLinks.TryGetValue(f, out var stops))
             foreach (Int3 s in stops)
-                if (Standable(s)) into.Add(s);
+                if (!done.Has(s) && Standable(s)) into.Add(s);
     }
 
     [ThreadStatic] static PriorityQueue<Int3, int>? _open;
@@ -196,12 +208,11 @@ public sealed class NavGrid
         {
             if (cur == goal) return Rebuild(from, cur);
             if (++expanded > maxNodes) return null;
-            int c = cost[cur];
-            NeighboursInto(cur, next);
+            int nc = cost[cur] + 1;
+            NeighboursInto(cur, next, new AsNear(cost, nc));
             foreach (Int3 n in next)
             {
-                int nc = c + 1;
-                if (cost.TryGetValue(n, out int old) && old <= nc) continue;
+                if (cost.TryGetValue(n, out int old) && old <= nc) continue; // (one step named twice)
                 cost[n] = nc;
                 from[n] = cur;
                 open.Enqueue(n, nc + (lifts ? 0 : n.Manhattan(goal)));
@@ -239,7 +250,7 @@ public sealed class NavGrid
         while (open.TryDequeue(out Int3 cur, out _))
         {
             if (targets.Contains(cur)) return true;
-            NeighboursInto(cur, next);
+            NeighboursInto(cur, next, new Seen(seen));
             foreach (Int3 n in next)
                 if (seen.Add(n)) open.Enqueue(n, Off(n));
         }
@@ -257,7 +268,7 @@ public sealed class NavGrid
         var next = new List<Int3>(8);
         while (queue.TryDequeue(out Int3 cur))
         {
-            NeighboursInto(cur, next);
+            NeighboursInto(cur, next, new Seen(seen));
             foreach (Int3 n in next)
                 if (seen.Add(n)) queue.Enqueue(n);
         }
@@ -280,7 +291,7 @@ public sealed class NavGrid
         while (queue.Count > 0)
         {
             Int3 cur = queue.Dequeue();
-            NeighboursInto(cur, next);
+            NeighboursInto(cur, next, new Mapped(from));
             foreach (Int3 n in next)
                 if (from.TryAdd(n, cur)) queue.Enqueue(n);
         }

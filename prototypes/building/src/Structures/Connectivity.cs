@@ -99,14 +99,14 @@ public static class Connectivity
         if (detached.Count == 0) return wrecks;
 
         double capacityBefore = RawStorage(s, s.Blocks().Select(x => x.pos));
-        double cargo = s.CargoSu;
+        double cargo = s.CargoMass;
         int n = 1;
         foreach (List<Int3> piece in detached)
         {
             double share = capacityBefore > 0 ? cargo * RawStorage(s, piece) / capacityBefore : 0;
             Structure wreck = Extract(s, piece, $"{s.Name} wreck {n++}");
-            wreck.CargoSu = share;
-            s.CargoSu -= share;
+            wreck.CargoMass = share;
+            s.CargoMass -= share;
             wrecks.Add(wreck);
         }
         s.Changes.Since(ref s.Whole); // (what it just lost was whole pieces: the rest holds together as it was)

@@ -26,7 +26,7 @@ public partial class DamageTest : Node
         _cat = GameData.Catalogue;
 
         // A check that throws still ends the run: a test never outlives itself.
-        foreach (Action test in new Action[] { Buckets, ShotsShowInTheMesh, Materials, FacesStayInTheirCell, OnlyTheAffectedChunk, Deterministic, Crashes, Repairs, Devices, NothingPiles, RemeshCost })
+        foreach (Action test in new Action[] { Buckets, ShotsShowInTheMesh, Materials, FacesStayInTheirCell, OnlyTheAffectedChunk, Deterministic, Crashes, Blasts, Repairs, Devices, NothingPiles, RemeshCost })
         {
             try { test(); }
             catch (Exception e) { Check(false, $"{test.Method.Name} threw {e.Message}"); }
@@ -257,6 +257,68 @@ public partial class DamageTest : Node
 
         Damage.Crash(new Structure(_cat), point, N.Vector3.UnitY, 100f, new DamageReport());
         Check(true, "an empty structure takes a crash without complaint");
+    }
+
+    /// <summary>A blast is stopped by what stands between (T4.1): a skin keeps it from what is behind, a hole lets it in, and it falls with distance.</summary>
+    void Blasts()
+    {
+        const float Radius = 5f, Amount = 150f;
+        // A plate one block thick over a pane of glass two cells under it, joined at a corner; the blast a hair over the plate's middle.
+        var over = new N.Vector3(4f, 0.6f, 4f);
+        var under = new Int3(4, -2, 4);
+        Structure Deck(bool plate, bool hole)
+        {
+            Structure s = plate ? Plate(9, 9) : new Structure(_cat);
+            if (hole) s.Destroy(new Int3(4, 0, 4));
+            foreach (int y in new[] { 0, -1 }) s.Set(new Int3(0, y, 0), Building.Make(s, _cat.Type("iron-plated")));
+            for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) s.Set(new Int3(x, -2, z), Building.Make(s, _cat.Type("glass-plated")));
+            s.DirtyChunks.Clear();
+            return s;
+        }
+        float Lost(Structure s, Int3 p) => s.Has(p) ? s.MaxHp(s.Get(p)) - s.Get(p).Hp : s.MaxHp(Building.Make(s, _cat.Type("glass-plated")));
+        Structure shut = Deck(true, false), open = Deck(false, false), holed = Deck(true, true);
+        foreach (Structure s in new[] { shut, open, holed }) Damage.Blast(s, over, Radius, DamageType.Explosive, Amount);
+        float skin = shut.Has(new Int3(4, 0, 4)) ? shut.MaxHp(shut.Get(new Int3(4, 0, 4))) - shut.Get(new Int3(4, 0, 4)).Hp : 0f;
+        float all = shut.Cells().Where(c => c.pos.Y == -2).Sum(c => Lost(shut, c.pos));
+        Check(skin > 0f && all == 0f && Lost(open, under) > 0f, $"a skin a block thick keeps a blast from what is under it ({skin:F0} off the skin, {all:F0} off the glass; {Lost(open, under):F0} off the glass with no skin)");
+        Check(MathF.Abs(Lost(holed, under) - Lost(open, under)) < 0.5f, $"and a hole in the skin lets it in ({Lost(holed, under):F0} of {Lost(open, under):F0} off the glass under it)");
+        float Off(int cells, float nearer = 0f) // a pane alone, so many cells out, the blast so much nearer it
+        {
+            var pane = new Structure(_cat);
+            pane.Set(new Int3(cells, 0, 0), Building.Make(pane, _cat.Type("glass-plated")));
+            Damage.Blast(pane, new N.Vector3(nearer, 0f, 0f), 10f, DamageType.Explosive, 60f);
+            return Lost(pane, new Int3(cells, 0, 0));
+        }
+        float mid = Off(3), far = Off(9), beyond = Off(11);
+        Check(mid > far && far > 12f && beyond == 0f, $"a quarter of a blast is left for a block at its radius, and none past it ({mid:F1} off a pane a third of the way out, {far:F1} off one at nine tenths, {beyond:F1} off one past it, of 60)");
+        BlastField bare = BlastField.Fill(N.Vector3.Zero, 10f, 60f, _ => 0f);
+        float body = bare.At(new N.Vector3(3f, 0f, 0f)), rim = bare.At(new N.Vector3(9.9f, 0f, 0f));
+        Check(MathF.Abs(body - 42f) < 0.1f && rim < 1f, $"whoever isn't made of blocks takes it falling evenly to nothing there ({body:F1} a third of the way out, {rim:F1} at its edge, of 60)");
+        var steps = Enumerable.Range(0, 11).Select(i => Off(4, i * 0.1f)).ToList(); // a metre nearer, a tenth at a time
+        Check(steps.Zip(steps.Skip(1)).All(p => p.Second > p.First + 0.1f), $"what a block takes goes by its own distance from the blast, however little that changes ({string.Join(", ", steps.Select(x => x.ToString("F1")))} as it comes a metre nearer)");
+
+        // The walls of a turned hull lie across the field's cells: a slab a block thick, any way it faces, leaves no way round through its corners.
+        Random rng = Rolls.Of("a slab any way it faces");
+        int leaks = 0, met = 0;
+        for (int k = 0; k < 400; k++)
+        {
+            var n = N.Vector3.Normalize(new N.Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f));
+            float at = 1f + rng.NextSingle();
+            BlastField f = BlastField.Fill(N.Vector3.Zero, 6f, 1000f, p => MathF.Abs(N.Vector3.Dot(p, n) - at) <= 0.501f ? 5000f : 0f);
+            for (int j = 0; j < 40; j++)
+            {
+                var p = new N.Vector3(rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f, rng.NextSingle() - 0.5f) * 10f;
+                float past = N.Vector3.Dot(p, n) - at;
+                if (past > 1.5f && f.At(p) > 0f) leaks++;
+                else if (past < -1.5f && f.At(p) > 0f) met++;
+            }
+        }
+        Check(leaks == 0 && met > 1000, $"and a wall a block thick keeps it out whichever way it faces ({leaks} points behind 400 walls reached, {met} before them)");
+
+        // A bomb too big for a wall to stop does less behind it than before it, at any distance.
+        BlastField big = BlastField.Fill(N.Vector3.Zero, 4f, 1000f, p => p.X is > 0.5f and < 1.5f ? 300f : 0f);
+        Check(big.At(new N.Vector3(3f, 0f, 0f)) is > 0f and var behind && behind < 0.75f * big.At(new N.Vector3(-3f, 0f, 0f)),
+            $"a wall that can't stop a blast still takes its share off it all the way out ({big.At(new N.Vector3(3f, 0f, 0f)):F0} behind the wall, {big.At(new N.Vector3(-3f, 0f, 0f)):F0} as far before it)");
     }
 
     void Repairs()

@@ -26,7 +26,8 @@ public enum DeviceSymbol : byte { None, Gear, Bolt, Drop, Ring, Chevron, Grid, C
 public static class DeviceDetail
 {
     // A small palette shared by every rule.
-    const uint Gunmetal = 0x3b404a, Steel = 0x8d949c, HazardYellow = 0xf2b705, HazardBlack = 0x17181c,
+    internal const uint HazardYellow = 0xf2b705, HazardBlack = 0x17181c;
+    const uint Gunmetal = 0x3b404a, Steel = 0x8d949c,
         VentBody = 0x2a2e36, VentSlot = 0x07080a, Soot = 0x141417;
 
     static readonly Dir[] Sides = { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ };
@@ -39,8 +40,6 @@ public static class DeviceDetail
             case "core": Core(k); break;
             case "constructor": Fabricator(k, t, DeviceSymbol.Gear); break;
             case "factory": Fabricator(k, t, DeviceSymbol.Grid); FactoryMarks(k); break;
-            case "thruster": Thruster(k, t); break;
-            case "chair": Chair(k, t); break;
             case "forecast": break; // its mast and instruments are its own parts
             case "field-emitter": break; // its L and glowing strips are its own parts
             case "spotlight": break; // its housing, rim and lens are its own parts
@@ -238,12 +237,13 @@ public static class DeviceDetail
     /// A thruster's nozzle: inside its nozzle blocks, from the flange at the body's end (the data's dark disc, at the block
     /// boundary) a round bell flaring to its mouth on the exhaust face (+Z), raised ribs along it (more round a wider bell: two
     /// for each block across, and two), soot inside the mouth and a lip that glows with heat, ending at the face. Nothing stands
-    /// outside the block's box: the body's old proud band, vents and scoops are gone.
+    /// outside the block's box. Its body is its style's (<see cref="Looks"/>).
     /// </summary>
-    static void Thruster(Kit k, BlockType t)
+    public static List<Part> Nozzle(BlockType t)
     {
-        Part flange = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark);
-        float end = t.Parts.First(p => p.Style == PartStyle.Body).Max.Z; // where its body ends
+        var k = new Kit();
+        PartFinish bare = Bare;
+        Part flange = t.Given.FirstOrDefault(p => p.Style == PartStyle.Dark);
         // Along the exhaust a metre is 1 / length of the box: the lip and soot are metres deep on every tier, not stretched with it.
         float m = 1f / t.Size.Z, zf = flange?.Max.Z ?? 0.26f, lipZ = 0.5f - 0.06f * m, step = (lipZ - zf) / 3f;
         // Thrust per cell: T1 and T2 push 300-340 kN a cell, T3 about 520, T5 over 1,000.
@@ -255,7 +255,7 @@ public static class DeviceDetail
         // Bare metal throughout: tinted bands read as paint stripes once the bell is metres across (T4, T5).
         // The bell and its mouth open on the nozzle's face (+Z): with that face against a block they are hidden with it.
         for (int i = 0; i < 3; i++)
-            k.Tube(2, Vector3.Zero, throat + flare * i, throat + flare * (i + 1), zf + step * i, zf + step * (i + 1), PartStyle.Dark, Bare, segments: 16, caps: false).Mount = Dir.PosZ;
+            k.Tube(2, Vector3.Zero, throat + flare * i, throat + flare * (i + 1), zf + step * i, zf + step * (i + 1), PartStyle.Dark, bare, segments: 16, caps: false).Mount = Dir.PosZ;
         // Soot across the mouth, its rim on the bell's.
         k.Tube(2, Vector3.Zero, mouth, mouth, lipZ - 0.01f * m, lipZ, PartStyle.Dark, Coat(Soot, 0), segments: 16).Mount = Dir.PosZ;
         // The lip, from the bell's mouth out to the rim at the face, glows with heat in the type's colour.
@@ -271,51 +271,9 @@ public static class DeviceDetail
                 foreach (float rad in new[] { r * 0.97f, r + height })
                     foreach (float w in new[] { -half, half })
                         points.Add(new Vector3(c * rad - s * w, s * rad + c * w, z));
-            k.Hull(points, PartStyle.Dark, Bare).Mount = Dir.PosZ;
+            k.Hull(points, PartStyle.Dark, bare).Mount = Dir.PosZ;
         }
-        // Its warnings on the middle of each flank of its body, side by side, upright (toward its mount on the top and bottom): it goes in
-        // a hull any way round, and whichever flank is stood beside says what it does. Bigger on a bigger body.
-        string[] warnings = Looks.Warnings(t).ToArray();
-        float size = Math.Clamp(0.2f * t.Size.X, 0.3f, 0.8f);
-        foreach (Dir d in new[] { Dir.PosX, Dir.NegX, Dir.PosY, Dir.NegY })
-            for (int i = 0; i < warnings.Length; i++)
-                k.Sign(d, warnings[i], new Vector3(0f, 0f, (end - 0.5f) / 2f), (i - (warnings.Length - 1) / 2f) * size * 1.12f, size, t);
-    }
-
-    /// <summary>
-    /// A chair or cockpit seat, read off the type's own parts so every piece stands on one: a
-    /// headrest on the backrest's top, an armrest each side of the seat pan on a post from its side
-    /// (bare on top: a seated body's forearm rests on it; owner, 13 Dec: no sticks in it), a lamp each side on the console's top and a hazard ring round the
-    /// pedestal's foot. Sizes are metres, so a stretched cockpit's pieces stay a person's size.
-    /// </summary>
-    static void Chair(Kit k, BlockType t)
-    {
-        Vector3 m = Vector3.One / t.Size.ToVector3(); // a metre in part units, along each axis
-        const float e = 0.01f;
-        bool Under(Part p, Vector3 at) => p.Min.X <= at.X + e && at.X <= p.Max.X + e && p.Min.Z <= at.Z + e && at.Z <= p.Max.Z + e;
-        Part pan = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Body && MathF.Abs(p.Max.Y - t.Seat.Y) < e && Under(p, t.Seat));
-        if (pan == null) return;
-        Part back = t.Parts.FirstOrDefault(p => p.Style == PartStyle.Body && MathF.Abs(p.Min.Y - pan.Max.Y) < e && MathF.Abs(p.Min.Z - pan.Max.Z) < e);
-        if (back != null)
-        {
-            float w = MathF.Min(back.Max.X, 0.17f * m.X);
-            k.Box(new Vector3(-w, back.Max.Y - 0.04f * m.Y, back.Min.Z - 0.03f * m.Z), new Vector3(w, back.Max.Y + 0.2f * m.Y, back.Max.Z), PartStyle.Dark, Armour(1));
-        }
-        foreach (int s in new[] { -1, 1 })
-        {
-            float x0 = s > 0 ? pan.Max.X : pan.Min.X, x1 = x0 + s * 0.07f * m.X, pad = pan.Max.Y + 0.17f * m.Y;
-            k.Box(new Vector3(x0, pan.Min.Y, pan.Max.Z - 0.08f * m.Z), new Vector3(x1, pad, pan.Max.Z), PartStyle.Dark, Armour(1));
-            k.Box(new Vector3(x0, pad, pan.Min.Z), new Vector3(x1, pad + 0.05f * m.Y, pan.Max.Z), PartStyle.Dark, Armour(1));
-        }
-        if (Desk(t) is Part desk)
-            foreach (int s in new[] { -1, 1 })
-            {
-                float x = s > 0 ? desk.Max.X - 0.06f * m.X : desk.Min.X + 0.06f * m.X;
-                k.Box(new Vector3(x - 0.03f * m.X, desk.Max.Y, desk.Max.Z - 0.1f * m.Z), new Vector3(x + 0.03f * m.X, desk.Max.Y + 0.015f * m.Y, desk.Max.Z - 0.04f * m.Z),
-                    PartStyle.Glow, Blink(s > 0 ? 0.6f : 0.4f));
-            }
-        if (t.Parts.FirstOrDefault(p => p.Style == PartStyle.Dark && MathF.Abs(p.Max.Y - pan.Min.Y) < e && Under(p, t.Seat)) is Part foot)
-            k.Box(foot.Min - new Vector3(0.06f * m.X, 0f, 0.06f * m.Z), new Vector3(foot.Max.X + 0.06f * m.X, foot.Min.Y + 0.04f * m.Y, foot.Max.Z + 0.06f * m.Z), PartStyle.Accent, Hazard);
+        return Part.Merge(k.Parts);
     }
 
     /// <summary>A chair's console: the dark housing its lit symbol screen sits on, or null.</summary>
