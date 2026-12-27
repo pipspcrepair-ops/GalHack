@@ -29,13 +29,14 @@ def asked():
     """{file: dict(room, out, put, box, gone)}, every cell in the ship file's frame."""
     o = {}
     for p in sorted(glob.glob(os.path.join(X.HERE, 'rooms', '*.txt'))):
-        q = o[os.path.splitext(os.path.basename(p))[0]] = dict(room=None, out=[], put=[], box=[], gone=[], joined=[], face=[])
+        q = o[os.path.splitext(os.path.basename(p))[0]] = dict(room=None, out=[], put=[], box=[], gone=[], joined=[], face=[], door=[])
         for line in open(p, encoding='utf-8'):
             t = shlex.split(line, comments=True)
             if not t: continue
             if t[0] == 'in': q['room'] = t[1]
             elif t[0] in ('box', 'gone'): q[t[0]].append(t[1])
             elif t[0] == 'joined': q['joined'].append({t[1], t[2]})
+            elif t[0] == 'door': q['door'].append((tuple(int(v) for v in t[1:4]), tuple(int(v) for v in t[4:7])))
             elif t[0] == 'face':
                 kv = dict(v.split('=', 1) for v in t[5:])
                 for c in ((x, y, z) for x in span(t[1]) for y in span(t[2]) for z in span(t[3])): q['face'] += [(c, f, kv.get('paint'), kv.get('lined')) for f in (X.FACES if t[4] == 'all' else [t[4]])]
@@ -100,7 +101,13 @@ class Rooms:
                 if q['type'] == 'deco': poor += [(q['at'], q['form'], 'still there')] if (q['form'], q['at']) in deco else []
                 elif c in self.full and c not in new and not any(q['at'] == p['at'] for g in self.files.values() for p in g['put']): poor.append((q['at'], q['type'], 'still there'))
                 k = self.before.get(c); named |= set(X.cells(k[1].get('leaf', k[1]['b']))) if k and isinstance(k[1], dict) and 'b' in k[1] else {c}
-            named |= new; self.row(f"{f['room'] or n}: as its file says ({n}.txt)", not poor, f"{len(f['out'])} out, {len(f['put'])} in {poor[:4]}")
+            for a, b in f['door']:                                              # a door moved along its wall: it stands at the second cell, as wide and as turned, and the wall it came into where it stood
+                k = self.before.get(self.back(a)); d = at.get(b); gone = {c for c, v in self.before.items() if k and k[0] == 'door' and v[1] is k[1]}; now = {tuple(c[i] + self.back(b)[i] - self.back(a)[i] for i in range(3)) for c in gone}
+                if not gone or d is None or not d['type'].startswith('door-') or set(X.cells(d['box'])) != now: poor.append((b, 'no such door there', d and d['type']))
+                kinds = lambda cs, of: sorted(of(c) for c in cs)
+                if kinds(gone - now, lambda c: self.full[c]['type'] if c in self.full else '') != kinds(now - gone, lambda c: self.before[c][1] if c in self.before and self.before[c][0] == 'hull' else '-'): poor.append((a, 'the wall it came into is not where it stood'))
+                named |= gone | now
+            named |= new; self.row(f"{f['room'] or n}: as its file says ({n}.txt)", not poor, f"{len(f['out'])} out, {len(f['put'])} in{', its door moved' if f['door'] else ''} {poor[:4]}")
         # and nothing anywhere else
         def was(c):
             k, v = self.before[c]

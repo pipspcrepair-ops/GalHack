@@ -43,7 +43,7 @@ noboard C                                       # the ceiling's round edge cover
 board A 16 3 -8 +z "< lift command medical"     # in from the airlock
 
 # deck 2: the corridor's slopes leave one row
-plate "Medbay" -15 8 -4 -z medical
+plate "Medbay" -14 8 -4 -z medical
 plate "Medbay" -12 8 -1 +x medical
 plate "Core room" -12 8 -1 -x terminal
 plate "Observation lounge" -21 8 -7 +x lounge

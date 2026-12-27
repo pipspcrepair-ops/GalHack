@@ -11,6 +11,7 @@ One file a room. Its lines are the blueprint's own, with one word before what is
   block 6 9 -4 base-block half rot=...   what comes, as the blueprint writes it: a block, a device or a lamp
   face -21 7 -11..-7 -x paint=64493a lined=-x:s02      one side of the blocks there (or `all`): its paint, by name or as rrggbb, and its covering as the blueprint writes it. No paint=: it keeps
                                          its own. No lined=: that side is bare. finish=carpet: bare in its paint until the game has a carpet. A side with a sign or a line on it takes no paint
+  door -17 7 -4 -16 7 -4                a drawn door moves along its wall: the one whose low corner stands at the first cell to the second, and the wall it comes into to the cells it leaves
   view "Mess" 6 7 -5 6.5 8.1 0           where its picture is taken from, and the point looked at
 
 Everything is checked before anything is changed: a thing taken out has to stand there, a thing put in needs its cells free, and two rooms that name one
@@ -31,7 +32,7 @@ class Plan:
     """One room's file."""
 
     def __init__(self, path):
-        self.id = os.path.splitext(os.path.basename(path))[0]; self.room = None; self.box, self.gone, self.names, self.joined, self.view, self.out, self.put, self.face = {}, {}, {}, [], [], [], [], []
+        self.id = os.path.splitext(os.path.basename(path))[0]; self.room = None; self.box, self.gone, self.names, self.joined, self.view, self.out, self.put, self.face, self.move = {}, {}, {}, [], [], [], [], [], []
         for n, line in enumerate(open(path, encoding='utf-8'), 1):
             t = shlex.split(line, comments=True)
             if not t: continue
@@ -41,7 +42,10 @@ class Plan:
                 elif t[0] == 'gone': self.gone[t[1]] = t[2]
                 elif t[0] == 'name': self.names[t[1]] = t[2]
                 elif t[0] == 'joined': self.joined.append((t[1], t[2]))
-                elif t[0] == 'view': self.view.append((t[1], tuple(int(v) for v in t[2:5]), tuple(float(v) for v in t[5:8])))
+                elif t[0] == 'door':
+                    if len(t) != 7: raise ValueError('two cells')
+                    self.move.append((tuple(int(v) for v in t[1:4]), tuple(int(v) for v in t[4:7])))
+                elif t[0] == 'view': self.view.append((t[1], tuple(int(v) if float(v) % 1 == 0 else float(v) for v in t[2:5]), tuple(float(v) for v in t[5:8])))
                 elif t[0] == 'face':
                     kv = dict(k.split('=', 1) for k in t[5:]); sides = ['+x', '-x', '+y', '-y', '+z', '-z']
                     if set(kv) - {'paint', 'lined', 'finish'} or not kv or kv.get('finish', 'carpet') != 'carpet' or t[4] not in (*sides, 'all') or 'lined' in kv and kv['lined'][:3] != t[4] + ':': raise ValueError('a word this file does not take')
@@ -88,7 +92,8 @@ def apply(m, X, todo):
     t = X.Turner(m, cat)
     for d in s.dev:                                                           # which way each drawn device stands is settled on the ship as drawn, not by what the rooms put beside it
         if not d['id'].startswith('forcefield-emitter'): d.setdefault('rot', t.turn(d))
-    was = standing(m, X); m.changed, m.hollow, m.plans = {}, {}, todo
+    moved = {c: p.id for p in todo for a, b in p.move for c in shift(m, X, back(a), back(b), f'{p.id}: door {a} {b}')}
+    was = standing(m, X); m.changed, m.hollow, m.plans = moved, {}, todo
 
     # what each file says of each cell, and whether two agree
     says = {}
@@ -175,6 +180,22 @@ def apply(m, X, todo):
             if not getattr(r, 'seen', None): r.view, r.seen = [], True
             r.view.append((back(c), (look[0], look[1], K + 1 - look[2])))
     wayfinding.apply(m, K)
+
+
+def shift(m, X, a, b, say):
+    """One drawn door along its wall, in both copies of the plan: the wall it comes into goes, as it is, to the cells it leaves. Gives the cells changed."""
+    step = tuple(b[k] - a[k] for k in range(3)); low = lambda d: (lambda q: (q[0], q[2], q[5] - 1))(d.get('leaf', d['b'])); put = lambda q: tuple(q[i] + step[i // 2] for i in range(6))
+    ds = [next((d for d in s.doors if d['shut'] and low(d) == a), None) for s in ((m.s,) if m.sig.s is m.s else (m.s, m.sig.s))]
+    if None in ds: raise SystemExit(f'{say}: no door stands there')
+    old = X.cells(ds[0].get('leaf', ds[0]['b'])); new = [tuple(c[k] + step[k] for k in range(3)) for c in old]; into, left = sorted(set(new) - set(old)), sorted(set(old) - set(new)); bare = [c for c in into if not m.has(m.body, c)]
+    if bare or step[1] or min(old)[0] != max(old)[0] and step[2] or min(old)[2] != max(old)[2] and step[0]: raise SystemExit(f'{say}: a door moves along its wall, into wall: {bare}')
+    held = [tuple(v[m.idx(c)] for v in (m.best, m.body, m.P)) for c in into]
+    for c in into: i = m.idx(c); m.best[i], m.body[i], m.P[i] = 0, False, 0
+    for c, (q, w, p) in zip(left, held): i = m.idx(c); m.best[i], m.body[i], m.P[i] = q, w, p
+    for d in ds:
+        for k in ('b', 'leaf'):
+            if k in d: d[k] = put(d[k])
+    return into + left
 
 
 def rename(m, names):

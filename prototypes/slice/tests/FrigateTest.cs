@@ -37,7 +37,7 @@ public partial class FrigateTest : FocusScene
     sealed record Drawn(string Name, int Deck, int[] Box);
     sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
     sealed record Outline(string Name, int[] Box);
-    sealed record Seen(string Name, int[] Stand, float[] Look);
+    sealed record Seen(string Name, float[] Stand, float[] Look);
     sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms, int Decos, List<Seen> Views);
 
     const float G = 9.81f;
