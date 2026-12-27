@@ -26,6 +26,10 @@ def main():
         box = tuple(int(v) for k in range(3) for v in (min(c[k] for c in cs), max(c[k] for c in cs) + 1))
         front = tuple(int(v) for v in -turn[b['rot']][:, 2] * X.FLIP)
         if not b['type'].startswith('door-'): dev.append(dict(id=b['type'], b=box, face='', front=front, label=None))
+    # the doorways the traces hold open: the plan's as the agreed rooms leave them, each with a door in it a door of the file (a wall stands where one was moved from)
+    doors = m.s.doors; stand = {back(tuple(np.array(b['at']) + turn[b['rot']] @ np.array(k))) for b in blocks if b['type'].startswith('door-') for k in np.ndindex(*X.size_of(cat[b['type']]))}
+    lost = [tuple(int(v) for v in d['b']) for d in doors if d['shut'] and not set(X.cells(d.get('leaf', d['b']))) <= stand]
+    if lost: raise SystemExit(f'no door of the file stands in the doorways {lost}')
     # the plan's own traces, run on these blocks: its hull, plating and devices put aside for the file's
     os.chdir(a.model)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -34,7 +38,7 @@ def main():
         for d in dev:                                                                                  # which way a thruster pushes, for its jet
             old = next((e for e in s.dev if e['id'] == d['id'] and tuple(e['b']) == d['b']), None); d['face'] = old['face'] if old and old['face'] else ''
         mine = [d for d in dev if d['id'] != 'light']; lamps = {tuple(c) for c, _ in s.nav}; mine += [d for d in dev if d['id'] == 'light' and d['b'][::2] in lamps]
-        ship, _ = frigates.wide(); ship.dev = mine
+        ship, _ = frigates.wide(); ship.dev, ship.doors = mine, doors
         plating.plate = lambda: (ship, solid, drawn[2], P > 0, P)
         import trace, arcs, beams
         beams.solid = solid > 0; beams.solid[-20 - O[0]:20 - O[0], 2 - O[1]:12 - O[1], 22 - O[2]:48 - O[2]] = False; beams.best = solid; beams.solid[tuple(np.array(half).T)] = False      # (a ramp's sloped top is ground to light, not a wall)
