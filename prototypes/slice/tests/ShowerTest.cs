@@ -185,15 +185,15 @@ public partial class ShowerTest : FocusScene
         GD.Print(err == Error.Ok ? $"  shot shower-{what.Split(' ')[0]}-{name}" : $"  could not save it: {err}");
     }
 
-    /// <summary>A wash house open to the sky with no power in it at all: a core, three showers, and a wall before one of them.</summary>
-    Vessel House()
+    /// <summary>A wash house open to the sky with no power in it at all: a core, three showers, each with a wall to its back and one to its tiled side, and a wall before one of them.</summary>
+    internal static Structure HouseOf(Catalogue cat)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Wash house", Mode = CoreMode.Base };
         for (int x = -8; x <= 7; x++)
         for (int z = -4; z <= 5; z++)
         for (int y = 0; y <= 3; y++)
-            if (y == 0 || z == 5 || x == 7 || (z == 2 && x <= -4)) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+            if (y == 0 || z == 5 || x == 7 || (z == 2 && x <= -4)
+                || (z >= 3 && x is (-5 or 1)) || (z == -3 && x >= 5)) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
         s.SetCore(new Int3(-8, 1, -4), Building.Make(s, cat.CoreType), Claim.Sleepers);
         foreach (var (low, front) in Showers.Select(w => (w.Low, w.Front)).Distinct())
         {
@@ -201,6 +201,13 @@ public partial class ShowerTest : FocusScene
             if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"set-up: the shower at {low}: {why}");
         }
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The wash house (<see cref="HouseOf"/>) set down by the start.</summary>
+    Vessel House()
+    {
+        Structure s = HouseOf(_game.Zone.Data.Catalogue);
         Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), Up(Play.FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 10f)), 0f);
         GD.Print($"  (set-up: {v.Name} set down whole, no generator and no capacitor in it: powered {v.Powered})");
         return v;

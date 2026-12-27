@@ -48,6 +48,7 @@ public partial class BuildTest : Node
         Run("Mass, power and thrust", TestStats);
         Run("Shapes", TestShapes);
         Run("Shape data", TestShapeData);
+        Run("Hulls", TestHulls);
         Run("Upgrading in place", TestUpgrade);
         Run("Plating", TestPlating);
         Run("Device ladders", TestLadders);

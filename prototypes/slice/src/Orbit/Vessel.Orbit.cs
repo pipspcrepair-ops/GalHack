@@ -82,10 +82,11 @@ public sealed partial class Vessel
     internal string SincePlanned() => _made is not { } m ? "it was put back from its record"
         : $"{Structure.Touched - m.Edits} edits, {_dressingTouched - m.Dressing} to its dressing, shoved {MovedSince(m).Shoved:F5} m and turned {MovedSince(m).Turned:F3}°, held {m.Held}, holds {Cargo()}";
 
-    /// <summary>Everything it holds: its containers' items and its lockers' own, all on their blocks' records.</summary>
+    /// <summary>Everything it holds: its containers' items, its fridges' and its lockers' own, all on their blocks' records.</summary>
     internal Bill Cargo()
     {
         Bill items = Storage.Contents;
+        items.Add(ColdStore.Contents);
         items.Add(InLockers());
         return items;
     }
