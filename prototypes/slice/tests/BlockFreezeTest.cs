@@ -161,7 +161,7 @@ public partial class BlockFreezeTest : FocusScene
             }
             foreach (int x in Judged($"place a block by {type.Id} {(char)('a' + d.Shape)}", () =>
             {
-                if (_problem.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel) }) != null) return null;
+                if (_problem.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel) }) is string no) { GD.Print($"  (over {type.Id} {(char)('a' + d.Shape)}: {no})"); return null; }
                 _game.Pack.Add(Play.BlockItem(steel.Id), 1);
                 return () => { if (!(bool)_tryPlace.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel), true, -1 })) Fail($"set-up: no block goes over the door at {door}"); };
             }, of, ready: Open)) yield return x;
