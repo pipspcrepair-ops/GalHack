@@ -201,6 +201,9 @@ public sealed class PhysicsRules
         /// <summary>How fast a mag-booted rider's up follows a gently changing face (1/s).</summary>
         public float UpFollow { get; set; } = 20f;
 
+        /// <summary>How fast a body off its feet turns to the up it is given (another gravity's, or, weightless, a structure's decks'), about its middle, °/s.</summary>
+        public float Righting { get; set; } = 240f;
+
         /// <summary>How fast a camera eases its roll to a rider's new up (1/s). Presentation reads it.</summary>
         public float ViewEase { get; set; } = 10f;
     }

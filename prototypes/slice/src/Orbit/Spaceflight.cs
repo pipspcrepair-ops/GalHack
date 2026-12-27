@@ -142,9 +142,7 @@ public partial class Spaceflight : Node
             return;
         }
         if (++_chartTick % 30 == 0) Chart();
-        // Afloat in a structure you right yourself with its decks, so a door in a tilted hull fits you.
         Survivor s = g.Local.Body;
-        if (s.Seated == null && s.Body.Frame != null && s.Legs.Floating) Riding.SetUp(s.Body, N.Vector3.UnitY);
         JetpackInZeroG(s);
         TickJump(delta);
         TickLit(delta);
