@@ -46,8 +46,7 @@ public partial class RoughGroundSweep
     /// <summary>Worlds all of whose places are built for what their maps say and come to (every world with --part=maps).</summary>
     const int MapsWorlds = 3;
 
-    readonly List<string> _mapsOff = new(), _hadBuilt = new(), _unmarked = new(), _waysOff = new();
-    int _typedParts;
+    readonly List<string> _mapsOff = new(), _hadBuilt = new(), _unmarked = new();
     int _mapped, _maps, _ownAsked, _ownBuilt, _laterAsked, _laterBuilt;
     double _builtWorst;
     readonly SortedDictionary<string, (int Least, int Most, int Seen)> _cells = new();
@@ -58,7 +57,7 @@ public partial class RoughGroundSweep
         int asked = sky.PlacesAsked, built = sky.PlacesBuilt.Count;
         if (own) (_ownAsked, _ownBuilt, _before) = (_ownAsked + asked, _ownBuilt + built, (asked, built));
         else (_laterAsked, _laterBuilt) = (_laterAsked + asked - _before.Asked, _laterBuilt + built - _before.Built);
-        foreach (var (site, ms) in sky.PlacesBuilt.Skip(own ? 0 : _before.Built))
+        foreach (var (site, ms, _) in sky.PlacesBuilt.Skip(own ? 0 : _before.Built))
         {
             _hadBuilt.Add($"{site.Family.Name} ({site.Filled} cells) {ms:F0} ms of {(PoiPlaces.LeadOf(site)) * 1000 / Engine.PhysicsTicksPerSecond}{(own ? " as the world loaded" : "")}");
             _builtWorst = Math.Max(_builtWorst, ms);
@@ -78,8 +77,8 @@ public partial class RoughGroundSweep
         }
     }
 
-    /// <summary>Every place of a world built, on a worker: what its map says against its blocks, and what all the maps come to.</summary>
-    IEnumerable<int> Maps(Game.Game game, WorldChoice world)
+    /// <summary>Every place of a world built, on a worker: what its map says against its blocks, what all the maps come to, and the spots a landing has by its plans that what it is built with takes.</summary>
+    IEnumerable<int> Maps(Game.Game game, WorldChoice world, Structure craft)
     {
         SurfaceZone z = game.Zone;
         long bytes = 0, blocks = 0;
@@ -99,22 +98,35 @@ public partial class RoughGroundSweep
             off += outside;
             if (all == 0) stood++;
             else if (bare.Count > 0) _unmarked.Add($"{world}, {(p.Whole != null ? p.Stamp.Name : p.Name)}, {p.State}: {bare.Count} columns ({string.Join("; ", bare.Take(12))}{(bare.Count > 12 ? "; and more" : "")})");
-            if (p.WayIn is { } way && all > 0)
-            {
-                _typedParts++;
-                if (p.World(p.Layout.EntranceCell) != way) _waysOff.Add($"{world}, {p.Stamp.Name}: {p.World(p.Layout.EntranceCell)}, {way} by its plan");
-            }
             if (wrong > 0) _mapsOff.Add($"{world}, {p.Name}: {wrong} of {all} columns");
             if (!z.Places.Keeps(p)) p.DropGrid();
             (maps, bytes, blocks) = (maps + 1, bytes + p.Over.Bytes, blocks + p.Filled);
             if (p.Over.Bytes > most) (most, biggest) = (p.Over.Bytes, p.Name);
         }
         z.Pois.Keeps = keeps;
+        if (craft != null)
+            foreach (var kind in z.Planet.Pois.Where(p => p.Generated && p.Laid && p.Stamp != null && !z.Places.Changed(p)).GroupBy(p => (object)p.Whole ?? p).GroupBy(g => g.First().Whole != null).ToList())
+            {
+                (int roomy, int plan, int built) = (0, 0, 0);
+                var none = new List<string>();
+                foreach (PoiSite p in kind.Select(g => g.First()))
+                {
+                    yield return 0;
+                    if (Yard.Of(z.Planet, p, Reach(craft)) is not { } yard) continue;
+                    var open = yard.Spots(new N.Vector3((float)p.Center.X, 0f, (float)p.Center.Z)).Select(s => (X: Mathx.WrapX(s.X, z.Planet.Width), Z: Mathx.Wrap(s.Z, z.Planet.Height))).Where(s => yard.Open(s.X, s.Z)).ToList();
+                    if (open.Count == 0) continue;
+                    yard.AsBuilt();
+                    int still = open.Count(s => yard.Open(s.X, s.Z));
+                    (roomy, plan, built) = (roomy + 1, plan + open.Count, built + still);
+                    if (still == 0) none.Add($"{p.Name}, {p.State}, of {open.Count}");
+                }
+                GD.Print($"sweep |   spots of {world}'s {(kind.Key ? "typed" : "other")} places: {roomy} with room by their plan, {plan} spots, {built} still open as they are built; {none.Count} left with none{(none.Count > 0 ? $" ({string.Join("; ", none)})" : "")}");
+            }
         (_mapped, _maps) = (_mapped + 1, _maps + maps - stood);
         GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); {stood} have stood and aren't as built; {off} solid columns of typed places off their ground; built in {clock.Elapsed.TotalSeconds:F0} s");
     }
 
-    /// <summary>The columns of a place with anything solid it is built or furnished with, that a landing's map of it (a typed place's plan; any other's, kept from its build) doesn't take; and those of a typed place off its ground, which its map has no word for. Worker-safe.</summary>
+    /// <summary>The columns of a place with anything solid it is built or furnished with, that a landing's map of it as it is built (a typed place's: all its parts') doesn't take; and those of a typed place off its ground, which its map has no word for. Worker-safe.</summary>
     static (List<string> Bare, int Off) Unmarked(SurfaceZone z, PoiSite p)
     {
         var solid = new Dictionary<(int X, int Z), string>();
@@ -124,6 +136,7 @@ public partial class RoughGroundSweep
             foreach (PInt3 c in room.Cells)
                 if (c.Y >= 0) solid.TryAdd((c.X, c.Z), "furniture");
         Yard typed = p.Whole == null ? null : Yard.Of(z.Planet, p, 0f);
+        typed?.AsBuilt();
         PInt3 e = p.Layout.EntranceCell;
         var bare = new List<string>();
         int off = 0;
@@ -279,7 +292,7 @@ public partial class RoughGroundSweep
                 solids.Add((p, memory.Inst.Blocks, rooms.Values.SelectMany(r => r.Cells).ToHashSet()));
                 yield return 0;
             }
-            if (yard.Builds != null) yard.AsBuilt();
+            yard.AsBuilt();
             var disc = new List<(double X, double Z)>();
             for (int dx = -(int)reach; dx <= reach; dx++)
                 for (int dz = -(int)reach; dz <= reach; dz++)

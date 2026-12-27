@@ -93,7 +93,7 @@ public partial class RoughGroundSweep : FocusScene
                 if (Part("place")) foreach (int x in Places(game, drive, world)) yield return x;
                 if (Part("doors")) foreach (int x in Doors(game, world)) yield return x;
                 Cells(game.Zone);
-                if (Part("maps") && (_mapped < MapsWorlds || Arg("part") != null)) foreach (int x in Maps(game, world)) yield return x; // (last: it builds every place there is)
+                if (Part("maps") && (_mapped < MapsWorlds || Arg("part") != null)) foreach (int x in Maps(game, world, craft)) yield return x; // (last: it builds every place there is)
             }
             game.QueueFree();
             yield return 0;
@@ -113,7 +113,7 @@ public partial class RoughGroundSweep : FocusScene
         ToldDoors();
         if (Arg("part") is { } part)
         {
-            foreach (var (what, list) in new[] { ("solid things a landing's map has nothing of", _unmarked), ("ways in that aren't where their plan says", _waysOff), ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
+            foreach (var (what, list) in new[] { ("solid things a landing's map has nothing of", _unmarked), ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
                 foreach (string one in list.Take(30)) GD.Print($"sweep | {what} ({list.Count}): {one}");
             GD.Print($"sweep | only {part}: its figures, and no check"); // (all of it together is what is checked)
             yield break;
@@ -121,7 +121,6 @@ public partial class RoughGroundSweep : FocusScene
         Check(_yardBuilt > 0 && _yards.Count == 0, $"nothing stands on a spot a landing calls open in a place, once the place is built and furnished ({_yardSpots} spots of {_yardBuilt} places{All(_yards)})");
         Check(_mapped > 0 && _mapsOff.Count == 0, $"a place's kept map says of each column what its blocks do, at every place of a world as it is built ({_maps} places of {_mapped} worlds{All(_mapsOff)})");
         Check(_mapped > 0 && _unmarked.Count == 0, $"whatever solid a place is built and furnished with stands where a landing's map of it says something does, at every place of a world ({_maps} places of {_mapped} worlds{All(_unmarked)})");
-        if (_typedParts > 0) Check(_waysOff.Count == 0, $"a typed place's part has its way in where its plan says ({_typedParts} parts{All(_waysOff)})");
         Check(_furthest > 0f && _strayed.Count == 0, $"a ship lands no further from the place it is bound for than its search looks round it, in another place or not (the furthest {_furthest:F0} m from its middle{All(_strayed)})");
         Check(_homes > 0 && _lost.Count == 0, $"no landing spot main's rule had is lost ({_homes} homes and {_stops} stops{All(_lost)})");
         Check(_homes > 0 && _hung.Count == 0, $"no visiting ship's spot leaves more under a foot than its size allows ({_homes} homes and {_stops} stops, {_gaps.DefaultIfEmpty().Max():F2} m left at the most{All(_hung)})");

@@ -37,6 +37,13 @@ public sealed class StoodOver
         }
     }
 
+    /// <summary>The columns of it anything solid stands over.</summary>
+    public IEnumerable<(int X, int Z)> Columns()
+    {
+        for (int i = 0; i < _wide * _deep; i++)
+            if ((_bits[i >> 6] >> (i & 63) & 1) != 0) yield return (_x0 + i % _wide, _z0 + i / _wide);
+    }
+
     /// <summary>Whether anything solid stands over a column of it.</summary>
     public bool At(int x, int z)
     {

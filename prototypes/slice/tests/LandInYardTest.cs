@@ -27,10 +27,11 @@ namespace Slice.Tests;
 /// A visiting ship puts down in a place's open ground (the owner, 24 Dec), and its asking what stands there is one building of the place with whoever walks up to it: a place asked for by a ship's
 /// search and by a sleeper is made once, whichever asks first, and stands for the sleeper as many ticks after it is asked for as where no ship is looking (the same world played without the search).
 /// What it asks is the map a place's build leaves, whoever built it: on every kind of place the map says of each column what the blocks do, and a search has the same spot on the same tick whether it
-/// had to have the place built itself or somebody had before it. And a place play has changed is asked as it stands: a ship keeps clear of a container and of a constructor put down where it would
+/// had to have the place built itself or somebody had before it, a typed place (an airfield) as any other. No tick waits for the build: with it held back on its worker a ship on its way in holds
+/// over its spot and comes down where it does with the place long built. And a place play has changed is asked as it stands: a ship keeps clear of a container and of a constructor put down where it would
 /// have landed, and lands in a gap shot in what stood in its way.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/LandInYardTest.tscn [-Extra '--seed=N','--type=K','--part=meet|map|first|changed|gap','--shots=folder'] [-Window]
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/LandInYardTest.tscn [-Extra '--seed=N','--type=K','--part=meet|map|first|typed|held|changed|gap','--shots=folder'] [-Window]
 /// </summary>
 public partial class LandInYardTest : FocusScene
 {
@@ -54,11 +55,15 @@ public partial class LandInYardTest : FocusScene
         var boxed = new Wanted("place a ship lands in", tries: 10);
         var gap = new Wanted("yard with something in it to cut that a ship would land where it stands", tries: 10);
         var first = new Wanted("place nobody has built that a ship lands in", tries: 10);
-        bool maps = Part("map");
-        foreach (var (want, part) in new[] { (met, "meet"), (boxed, "changed"), (gap, "gap"), (first, "first") }) if (!Part(part)) want.Have();
+        var typed = new Wanted("typed place nobody has built that a ship lands in", tries: 10);
+        var held = new Wanted("place nobody has built with two spots a ship lands on", tries: 10);
+        // (Few worlds have a typed place nobody has built when the sleeper wakes, with a spot clear of trees: asked for by name it is looked for till found, else looked at where there is one.)
+        bool maps = Part("map"), chance = Arg("part") == null;
+        if (chance) typed.Have();
+        foreach (var (want, part) in new[] { (met, "meet"), (boxed, "changed"), (gap, "gap"), (first, "first"), (typed, "typed"), (held, "held") }) if (!Part(part)) want.Have();
         foreach (WorldChoice world in World.Rerolls())
         {
-            if (!met.Again && !boxed.Again && !gap.Again && !first.Again && !maps) yield break;
+            if (!met.Again && !boxed.Again && !gap.Again && !first.Again && !typed.Again && !held.Again && !maps) yield break;
             World = world;
             var (alone, both) = (new List<Stood>(), new List<Stood>());
             PoiSite last = null;
@@ -79,7 +84,9 @@ public partial class LandInYardTest : FocusScene
                     Check(both[i].Made == 1 && both[i].Ticks <= alone[i].Ticks && both[i].Asked <= alone[i].Asked,
                         $"a place a ship's search asks what stands in and a sleeper walks up to is made once, and stands as soon as with no ship looking: {both[i].Name}, asked for by {(i == 0 ? "the search first" : "the sleeper first")}, its blocks made {both[i].Made} time(s), standing {both[i].Ticks} ticks after it was asked for, {alone[i].Ticks} with no ship looking ({both[i].Waits}; {alone[i].Waits})");
             }
-            if (first.Again) foreach (int x in Alike(first)) yield return x;
+            if (first.Again) foreach (int x in Alike(first, typed: false)) yield return x;
+            if (typed.Again || chance) foreach (int x in Alike(typed, typed: true)) yield return x;
+            if (held.Again) foreach (int x in Held(held)) yield return x;
             if (maps) foreach (int x in Maps()) yield return x;
             maps = false;
             if (Zone.Traffic.Ship is { } ship && (last ??= Roomy(ship.Vessel.Structure).FirstOrDefault()) != null)
@@ -95,10 +102,10 @@ public partial class LandInYardTest : FocusScene
     bool Part(string name) => Arg("part") is not { } only || only.Split('+').Contains(name);
 
     /// <summary>A place nobody has built searched twice, from the same tick on: the search has it built the first time, and the second time it has been, its blocks gone again as the far drawing leaves them.</summary>
-    IEnumerable<int> Alike(Wanted first)
+    IEnumerable<int> Alike(Wanted first, bool typed)
     {
         if (Zone.Traffic.Ship is not { } ship) { first.Lacked($"{World}: no ship"); yield break; }
-        foreach (PoiSite p in Roomy(ship.Vessel.Structure).Where(p => p.Over == null).Take(4).ToList())
+        foreach (PoiSite p in Roomy(ship.Vessel.Structure, typed).Where(p => Parts(p).Any(o => o.Over == null)).Take(4).ToList())
         {
             var found = new List<(SkyTraffic.LandingSpot? Spot, long Ticks)>();
             int built = Zone.Traffic.PlacesBuilt.Count, asked = Zone.Traffic.PlacesAsked;
@@ -108,7 +115,7 @@ public partial class LandInYardTest : FocusScene
                 if (i == 1)
                 {
                     for (int t = 0; t < 300; t++) yield return 0; // (the far drawing makes its mesh of it, and lets its blocks go)
-                    p.DropGrid();
+                    foreach (PoiSite o in Parts(p)) o.DropGrid();
                 }
                 long from = Zone.Tick;
                 foreach (int x in Search(ship.Vessel, p)) yield return x;
@@ -117,12 +124,96 @@ public partial class LandInYardTest : FocusScene
             int here = Zone.Traffic.PlacesBuilt.Count - built;
             if (found[0].Spot is not { InPlace: true }) { GD.Print($"  ({p.Name}: its trees or rocks)"); continue; }
             first.Have();
-            Check(here == 1 && Zone.Traffic.PlacesAsked - asked == 2 && found[0] == found[1] && p.Built.Blocks == null,
-                $"a ship's search has the same spot in a place on the same tick whether it had the place built itself or somebody had: {p.Name}, built for the first search in {(here > 0 ? Zone.Traffic.PlacesBuilt[built].Ms : 0):F0} ms, {found[0].Ticks} ticks and {found[1].Ticks}, the spots {(found[0].Spot is { } a && found[1].Spot is { } b ? $"{(a.At - b.At).Length():F2} m apart" : "not both found")}; its blocks {(p.Built.Blocks == null ? "not made" : "made")} again to ask");
+            // (A worker too busy to have it built by its tick holds the answer up, never a tick: the same spot, as many ticks later.)
+            long late = here > 0 ? Zone.Traffic.PlacesBuilt[built].Late : 0;
+            bool made = Parts(p).Any(o => o.Built.Blocks != null);
+            Check(here == 1 && Zone.Traffic.PlacesAsked - asked == 2 && found[0].Spot == found[1].Spot && found[0].Ticks - late == found[1].Ticks && !made,
+                $"a ship's search has the same spot in {(typed ? "a typed place" : "a place")}, on the same tick but for what its build came late, whether it had the place built itself or somebody had: {p.Name}, {Parts(p).Count} part(s), {Parts(p).Sum(o => o.Filled)} cells, built for the first search in {(here > 0 ? Zone.Traffic.PlacesBuilt[built].Ms : 0):F0} ms, {found[0].Ticks} ticks ({late} of them late) and {found[1].Ticks}, the spots {(found[0].Spot is { } a && found[1].Spot is { } b ? $"{(a.At - b.At).Length():F2} m apart" : "not both found")}; its blocks {(made ? "made" : "not made")} again to ask");
             yield break;
         }
-        first.Lacked($"{World}: no place nobody had built with a spot clear of trees");
+        first.Lacked($"{World}: no {(typed ? "typed " : "")}place nobody had built with a spot clear of trees");
     }
+
+    /// <summary>A place's build held back on its worker (planted): ten seconds at the least, then till the test lets it go.</summary>
+    sealed class Plant
+    {
+        public volatile bool Holds;
+        public readonly System.Threading.ManualResetEventSlim Go = new();
+        public void Hold()
+        {
+            if (Go.IsSet) return;
+            Holds = true;
+            System.Threading.Thread.Sleep(10_000);
+            Go.Wait(20_000);
+            Holds = false;
+        }
+    }
+
+    /// <summary>The longest there may be between two ticks while the build is held back, ms: ten seconds and more if one waited for it.</summary>
+    const double Frozen = 2000;
+
+    /// <summary>
+    /// A ship on its way in to a spot in a place nobody has built, taken when it gets there: it holds over it and looks for another, and the build that look asks for is held back on its worker.
+    /// No tick waits for it, and the ship comes down on the spot it takes when the same is played again with the place long built.
+    /// </summary>
+    IEnumerable<int> Held(Wanted held)
+    {
+        if (Zone.Traffic.Ship is not { } ship) { held.Lacked($"{World}: no ship"); yield break; }
+        Structure s = ship.Vessel.Structure;
+        float reach = RoughGroundSweep.Reach(s);
+        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
+        foreach (PoiSite p in Roomy(s).Where(p => p.Over == null).Take(4).ToList())
+        {
+            Yard yard = Yard.Of(Zone.Planet, p, reach);
+            LandingGround land = Land(s, p, yard, 60f + reach);
+            SkyTraffic.LandingSpot to = yard.Spots(new N.Vector3((float)p.Center.X, 0f, (float)p.Center.Z)).Where(at => !land.Taken(at, reach)).Select(at => (At: at, On: stands.On(land.FloorAt(at, reach), Basis.Identity, at.X, at.Z)))
+                .Where(o => o.On is (_, 0f)).Select(o => new SkyTraffic.LandingSpot(o.At with { Y = o.On.Value.Y }, 0f, InPlace: true)).First();
+            Device taken = Device.Place(Zone, Zone.Data.Items.Machines.Get("survival"), "survival-constructor", Zone.Grounds.NaturalAt(to.At.X, to.At.Z), 0f, GalHack.Claims.Claim.Sleepers); // STAGING: what it finds on its spot
+            var plant = new Plant();
+            Action<PoiInstance> hold = _ => plant.Hold();
+            p.Fit.Add(hold);
+            var down = new List<SkyTraffic.LandingSpot>();
+            (int ticks, double worst, int built) = (0, 0, Zone.Traffic.PlacesBuilt.Count);
+            string waits = "";
+            for (int i = 0; i < 2; i++)
+            {
+                int away = ship.TurnedAway;
+                ship.Bring(p, to);
+                TickJobs.Reset();
+                long since = 0, last = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool was = false;
+                for (int t = 0; t < 60 * 60 * 10 && !(ship.TurnedAway > away && ship.Phase == SkyPhase.Landed); t++)
+                {
+                    yield return 0;
+                    bool now = plant.Holds;
+                    if (now && since == 0) since = Zone.Tick;
+                    if (now || was) (ticks, worst) = (ticks + 1, Math.Max(worst, System.Diagnostics.Stopwatch.GetElapsedTime(last).TotalMilliseconds));
+                    if (since > 0 && Zone.Tick - since > 2 * PoiPlaces.MostLead + 60) plant.Go.Set(); // (past the latest tick its answer could be due on)
+                    (was, last) = (now, System.Diagnostics.Stopwatch.GetTimestamp());
+                }
+                if (i == 0) waits = TickJobs.ByName;
+                plant.Go.Set();
+                if (ship.Phase != SkyPhase.Landed || ship.Bound != p) break;
+                down.Add(ship.Down);
+                ship.Stay(3600f);
+                foreach (int x in Play.Drive.Wait(30)) yield return x;
+            }
+            p.Fit.Remove(hold);
+            Zone.TakeDown(taken);
+            yield return 0;
+            long late = Zone.Traffic.PlacesBuilt.Count > built ? Zone.Traffic.PlacesBuilt[built].Late : 0;
+            if (worst <= Frozen && (ticks == 0 || late <= 0 || down.Count < 2 || !down[0].InPlace)) { GD.Print($"  ({p.Name}: held back over {ticks} ticks, {late} late, down {down.Count} time(s){(down.Count > 0 && !down[0].InPlace ? ", out of the place" : "")})"); continue; }
+            held.Have();
+            float apart = down.Count == 2 ? new Vector2((float)Mathx.WrapDelta(down[0].At.X - down[1].At.X, Zone.Planet.Width), (float)Mathx.WrapDelta(down[0].At.Z - down[1].At.Z, Zone.Planet.Height)).Length() : float.NaN;
+            Check(worst <= Frozen && late > 0 && apart < 0.01f && down[0].Heading == down[1].Heading,
+                $"no tick waits for a place's build that a ship on its way in asks for, and it comes down on the same spot as with the place long built: {p.Name}, its build held back over {ticks} ticks, the longest {worst:F0} ms, the answer {late} ticks past its own; {(down.Count == 2 ? $"down {apart:F2} m from where it comes down with the place built" : $"down {down.Count} time(s)")} ({waits})");
+            yield break;
+        }
+        held.Lacked($"{World}: no place nobody had built with a second spot a ship came down on");
+    }
+
+    /// <summary>A place's own parts: every one of a typed place, or itself.</summary>
+    static List<PoiSite> Parts(PoiSite p) => p.Whole?.Parts ?? new() { p };
 
     /// <summary>One of every kind of place in the world, built on a worker: what its map says of each column against its blocks as they were built, asked one by one.</summary>
     IEnumerable<int> Maps()
@@ -187,18 +278,22 @@ public partial class LandInYardTest : FocusScene
 
     float Off(PoiSite p) => new Vector2(Middle(p).X - _game.Survivor.WorldFeet.X, Middle(p).Z - _game.Survivor.WorldFeet.Z).Length();
 
-    LandingGround Land(Structure s, PoiSite site, Yard yard) => new(Zone.Planet, Zone.Infra, new(), new N.Vector3((float)site.Center.X, 0f, (float)site.Center.Z), Half(site) + 60f, s.Grid.CellSize * 0.5f, yard);
+    LandingGround Land(Structure s, PoiSite site, Yard yard, float round = 60f) => new(Zone.Planet, Zone.Infra, new(), new N.Vector3((float)site.Center.X, 0f, (float)site.Center.Z), Half(site) + round, s.Grid.CellSize * 0.5f, yard);
 
-    /// <summary>The generator's places whose blocks nobody has made, or that were let go, with a spot in their open ground, by their plan, a craft fits on; the slowest to make first.</summary>
-    IEnumerable<PoiSite> Roomy(Structure s)
+    /// <summary>The generator's places whose blocks nobody has made, or that were let go, with a spot in their open ground, by their plan, a craft fits on; the slowest to make first. Or its typed places, each by its first part, whatever of them is built.</summary>
+    IEnumerable<PoiSite> Roomy(Structure s, bool typed = false)
     {
         var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
         float reach = RoughGroundSweep.Reach(s);
-        foreach (PoiSite p in Zone.Planet.Pois.Where(p => p.Generated && p.Laid && p.Whole == null && p.Layout != null && p.Stamp != null && p.Built?.Blocks == null && p != Zone.Traffic.Ship?.Bound && Off(p) > Far).OrderByDescending(p => p.Filled))
+        foreach (PoiSite p in Zone.Planet.Pois.Where(p => p.Generated && p.Stamp != null && (typed ? p.Whole != null && p.Whole.Parts[0] == p : p.Laid && p.Whole == null && p.Layout != null && p.Built?.Blocks == null)
+            && p != Zone.Traffic.Ship?.Bound && Off(p) > Far).OrderByDescending(p => p.Filled))
         {
             if (Yard.Of(Zone.Planet, p, reach) is not { } yard) continue;
-            LandingGround land = Land(s, p, yard);
-            if (yard.Spots(new N.Vector3((float)p.Center.X, 0f, (float)p.Center.Z)).Take(60).Any(at => !land.Taken(at, reach) && stands.On(land.FloorAt(at, reach), Basis.Identity, at.X, at.Z) is (_, 0f))) yield return p;
+            // (A typed place's middle part is one of many: its ground is looked at as far round it as a search does.)
+            float round = typed ? SkyTraffic.RoundIt : 60f;
+            LandingGround land = Land(s, p, yard, round + reach);
+            var c = new N.Vector3((float)p.Center.X, 0f, (float)p.Center.Z);
+            if (yard.Spots(c).Where(at => !typed || (at - c).Length() < Half(p) + round).Take(typed ? SkyTraffic.YardLooks : 60).Any(at => !land.Taken(at, reach) && stands.On(land.FloorAt(at, reach), Basis.Identity, at.X, at.Z) is (_, 0f))) yield return p;
         }
     }
 
@@ -239,7 +334,7 @@ public partial class LandInYardTest : FocusScene
                 if (p.Built?.Blocks is { } blocks) (_, had) = (made.Add(blocks), true);
                 else if (had) (letGo, had) = (letGo + 1, false); // (the far drawing lets a place's blocks go once it has drawn it and nobody has asked for it: made again then, as on any world)
                 // By the search first: the sleeper comes as it is being made, on the next of the places' own looks.
-                if (search && i == 0 && !down && !building && q?.Yard?.Builds == p) (building, due) = (true, (Zone.Tick / 30 + 1) * 30);
+                if (search && i == 0 && !down && !building && q?.Yard?.Builds.Contains(p) == true) (building, due) = (true, (Zone.Tick / 30 + 1) * 30);
                 if (!down && Zone.Tick >= due)
                 {
                     down = true;
@@ -252,7 +347,7 @@ public partial class LandInYardTest : FocusScene
                 yield return 0;
             }
             if (stood.Count <= i) { Fail($"SET-UP MISS: {p.Name} never stood round the sleeper"); break; }
-            if (search && (q.Yard?.Builds != p || i == 0 && !building)) { GD.Print($"  (the search never came to build {p.Name}: {(q.Yard == null ? "no room in it" : "not in time")})"); stood.RemoveAt(i); break; }
+            if (search && (q.Yard?.Builds.Contains(p) != true || i == 0 && !building)) { GD.Print($"  (the search never came to build {p.Name}: {(q.Yard == null ? "no room in it" : "not in time")})"); stood.RemoveAt(i); break; }
             stood[i] = stood[i] with { Made = made.Count - letGo, During = during, Waits = TickJobs.ByName };
             GD.Print($"  ({p.Name}, {p.Filled} cells: asked for {stood[i].Asked} ticks after the sleeper came, stood {stood[i].Ticks} later; its blocks made {made.Count} time(s), let go {letGo}{(during ? ", being made as the sleeper came" : "")}; {TickJobs.ByName}{(q?.Spot is { } spot ? $"; the search's spot {(spot.InPlace ? "in it" : "out of it")}" : "")})");
             last(p);

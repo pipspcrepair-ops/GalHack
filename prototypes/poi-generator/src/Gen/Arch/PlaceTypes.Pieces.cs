@@ -11,19 +11,7 @@ namespace PoiGenerator.Gen;
 /// world, the sketch turned), the way its front looks, its plan (one large part, <see cref="Airfield"/>), and where its
 /// plan's cell (0, 0) lies in the turned sketch's frame (metres from the sketch's middle).
 /// </summary>
-public sealed record TypePiece(SketchItem Item, SketchBox Box, Dir Front, SiteDef Plan, int OffsetX, int OffsetZ)
-{
-    /// <summary>Its way in, in its own frame: its layout's <see cref="Layout.EntranceCell"/>, known before it is laid out. Null for a run of fence, which nothing is dropped by.</summary>
-    public Int3? WayIn
-    {
-        get
-        {
-            if (Plan.Parts[0].Arg("what") == "fence") return null;
-            var (i, k, _) = PartWays.Of(Plan.Parts[0]);
-            return Plot.Turned(Front, 2 * i, 0, 2 * k);
-        }
-    }
-}
+public sealed record TypePiece(SketchItem Item, SketchBox Box, Dir Front, SiteDef Plan, int OffsetX, int OffsetZ);
 
 /// <summary>The sketch turned onto a world and cut into what is built: the places that stand on it, and the ground laid under them.</summary>
 public static partial class PlaceTypes

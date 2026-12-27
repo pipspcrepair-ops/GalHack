@@ -9,7 +9,8 @@ namespace Slice.Surface;
 /// <summary>
 /// A worker's answer the simulation takes on a fixed tick of its world (T1.11: what the simulation touches comes in on ticks; only
 /// what is drawn comes in on the clock): asked for on one tick and taken a fixed lead of ticks later whatever the machine, the tick
-/// waiting for its worker if it isn't done by then. Never "when it is done", which is the machine's, not the seed's.
+/// waiting for its worker if it isn't done by then. Never "when it is done", which is the machine's, not the seed's: but for what can
+/// go on without an answer (<see cref="There"/>).
 /// </summary>
 public sealed class TickJob<T>
 {
@@ -37,6 +38,13 @@ public sealed class TickJob<T>
         TickJobs.Wait(Task, _what); // (its fault is read from the task, as any other's)
         return true;
     }
+
+    /// <summary>
+    /// Whether its tick has come and its worker is done, no tick ever waiting for it: for a job too long to wait for, asked by what can go on without its answer (a ship
+    /// still looking for a spot). It comes on its tick wherever the workers keep up, and as much later as they take where they don't: the same answer, on the host's own
+    /// tick, so only what the host decides and tells the others may ask this.
+    /// </summary>
+    public bool There(long tick) => tick >= Due && Task.IsCompleted;
 }
 
 /// <summary>

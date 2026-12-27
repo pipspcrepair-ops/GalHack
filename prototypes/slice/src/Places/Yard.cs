@@ -12,14 +12,13 @@ namespace Slice.Places;
 
 /// <summary>
 /// The open ground inside a place, for a ship to put down on (the owner, 24 Dec: a place refuses a landing only for what stands in the way): which columns of it have anything
-/// solid over the ground. First by its plan alone. That is all there is to ask of a typed place, whose parts keep inside their footprints but for what the abandoned dropped by their ways in; any other place is
-/// littered as it is built (a crate, a barricade), so it is asked again of the map its build leaves (<see cref="AsBuilt"/>). One that play has changed is read as it stands instead
-/// (<see cref="Read"/>). Worker-safe, once read.
+/// solid over the ground. First by its plan alone (a typed place's: its parts' footprints). Then, as a place is littered as it is built (a crate, a barricade, what fell off it in
+/// ruin), by the maps its build leaves (<see cref="AsBuilt"/>). One that play has changed is read as it stands instead (<see cref="Read"/>). Worker-safe, once read.
 /// </summary>
 public sealed class Yard
 {
-    /// <summary>The place to build and ask, or null where there is no need: a typed place's plan is enough, and so is one read as it stands.</summary>
-    public readonly PoiSite Builds;
+    /// <summary>What to build and ask: the place itself, or every part of a typed one; nothing for one read as it stands.</summary>
+    public readonly IReadOnlyList<PoiSite> Builds = Array.Empty<PoiSite>();
 
     /// <summary>The reach of the hull it is looked at for, m.</summary>
     public readonly float Hull;
@@ -42,6 +41,7 @@ public sealed class Yard
         (_x0, _z0, _wide, _deep) = (_pad.MinX - _pad.CenterX, _pad.MinZ - _pad.CenterZ, _pad.MaxX - _pad.MinX, _pad.MaxZ - _pad.MinZ);
         _over = new int[(_wide + 1) * _deep];
         if (!planned) return;
+        Builds = parts;
         var over = new bool[_wide * _deep];
         if (_typed != null)
             foreach (PoiSite p in parts)
@@ -49,18 +49,8 @@ public sealed class Yard
                 var (x, z) = At(p.Footprint.Min.X, p.Footprint.Min.Z);
                 for (int j = 0; j <= p.Footprint.Max.Z - p.Footprint.Min.Z; j++)
                     for (int i = 0; i <= p.Footprint.Max.X - p.Footprint.Min.X; i++) Mark(over, x + i, z + j);
-                if (p.State != PoiState.Abandoned || p.WayIn is not { } way) continue;
-                (x, z) = At(way.X, way.Z);
-                const int far = StateTransforms.LitterReach;
-                for (int j = -far; j <= far; j++)
-                    for (int i = -far; i <= far; i++)
-                        if (StateTransforms.Litters(i, j)) Mark(over, x + i, z + j);
             }
-        else
-        {
-            Builds = site;
-            Stood(over, new StoodOver(site.Layout.Blocks, site.Layout));
-        }
+        else Stood(over, site, new StoodOver(site.Layout.Blocks, site.Layout));
         Count(over);
     }
 
@@ -98,7 +88,7 @@ public sealed class Yard
         return true;
     }
 
-    /// <summary>Whether something of the place is over one column of its ground (canonical); null for a column off its ground.</summary>
+    /// <summary>Whether something of the place is over one column of its ground (canonical); null for a column off its ground (tests).</summary>
     internal bool? Taken(double x, double z)
     {
         var (cx, cz) = At(x, z);
@@ -134,13 +124,16 @@ public sealed class Yard
     const double Every = 6;
 
     /// <summary>
-    /// The same as it is built, whatever it is littered with: the map kept from its build (<see cref="PoiSite.Over"/>), or built here if nobody has yet, and only once however many want it at a time.
+    /// The same as it is built, whatever it is littered with: the maps kept from its build (<see cref="PoiSite.Over"/>), or built here if nobody has yet, and only once however many want it at a time.
     /// </summary>
     public void AsBuilt()
     {
-        if (Builds.Over == null) Builds.Build();
         var over = new bool[_wide * _deep];
-        Stood(over, Builds.Over);
+        foreach (PoiSite p in Builds)
+        {
+            if (p.Over == null) p.Build();
+            Stood(over, p, p.Over);
+        }
         Count(over);
     }
 
@@ -158,11 +151,10 @@ public sealed class Yard
         }
     }
 
-    void Stood(bool[] over, StoodOver it)
+    void Stood(bool[] over, PoiSite p, StoodOver it)
     {
-        var (x, z) = At(Builds.Origin.X, Builds.Origin.Z);
-        for (int j = 0; j < _deep; j++)
-            for (int i = 0; i < _wide; i++) over[j * _wide + i] = it.At(i - x, j - z);
+        var (x, z) = At(p.Origin.X, p.Origin.Z);
+        foreach (var (i, j) in it.Columns()) Mark(over, x + i, z + j);
     }
 
     /// <summary>A column's place in its ground from its corner, the short way round the world.</summary>

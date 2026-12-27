@@ -85,9 +85,12 @@ public partial class SkyTraffic : Node
     /// <summary>The longest a spot search took in one tick, ms (tests).</summary>
     public double SearchWorstMs { get; private set; }
 
-    /// <summary>The places searches have asked what stands in them, and those of them nobody had built yet, each once, with how long its build was waited for on the worker, ms (tests).</summary>
+    /// <summary>
+    /// The places searches have asked what stands in them, and those of them not all built yet, each once (a typed one by its first part), with how long the build took the
+    /// worker, ms, and how many ticks past its own the answer came (tests).
+    /// </summary>
     public int PlacesAsked { get; private set; }
-    public readonly List<(PoiSite Site, double Ms)> PlacesBuilt = new();
+    public readonly List<(PoiSite Site, double Ms, long Late)> PlacesBuilt = new();
 
     List<GalHack.Structures.Int3> _lamps = new();
     int _firstLamp = -1;
@@ -312,8 +315,8 @@ public partial class SkyTraffic : Node
         /// <summary>The place whose open ground it looks at, at most one a search, and the spots there it could stand on.</summary>
         internal Yard Yard;
         internal List<LandingSpot> Yards = new();
-        /// <summary>The place it had built to ask what stands there (tests).</summary>
-        public PoiSite Built => Yards.Count > 0 ? Yard?.Builds : null;
+        /// <summary>The place it had built to ask what stands there, a typed one's first part (tests).</summary>
+        public PoiSite Built => Yards.Count > 0 ? Yard?.Builds.FirstOrDefault() : null;
     }
 
     /// <summary>
@@ -493,38 +496,40 @@ public partial class SkyTraffic : Node
 
     /// <summary>
     /// Finds the place with room by its plan and the spots there a hull can stand on, then asks on a worker what it is built with and leaves those that nothing stands on: a place its plan
-    /// has no room in is never built to ask, and one that has been built, by whoever wanted it, is asked by the map that left (<see cref="PoiSite.Over"/>). Its ticks are its plan's (<see cref="PoiPlaces.LeadOf(PoiSite)"/>), and as many more as whatever
-    /// a sleeper is walking up to may take first, so its answer comes on the same tick in every player's game.
+    /// has no room in is never built to ask, and one that has been built, by whoever wanted it, is asked by the map that left (<see cref="PoiSite.Over"/>). Its ticks are its plan's (<see cref="PoiPlaces.LeadOf(int)"/>), and as many more as whatever
+    /// a sleeper is walking up to may take first. No tick waits for the build: a ship flies on, or holds where it is, till the worker is done, and never goes elsewhere because it was slow.
+    /// The spots are picked before it and it only leaves some out, so the ship comes down on the same one whenever the answer comes.
     /// </summary>
     IEnumerable<bool> InYard(SpotSearch q, Func<(Yard, List<LandingSpot>)> look)
     {
         var plan = new TickJob<(Yard, List<LandingSpot>)>(Task.Run(look), Zone.Tick + GroundLead, "a landing's places by their plans");
         while (!plan.Taken(Zone.Tick)) yield return false;
         (q.Yard, q.Yards) = plan.Task.Result;
-        if (q.Yards.Count == 0 || q.Yard.Builds is not { } site) yield break;
-        long start = Zone.Tick + GiveWay, due = start + PoiPlaces.LeadOf(site);
+        if (q.Yards.Count == 0 || q.Yard.Builds.Count == 0) yield break;
+        IReadOnlyList<PoiSite> parts = q.Yard.Builds;
+        long start = Zone.Tick + GiveWay, due = start + PoiPlaces.LeadOf(parts.Sum(p => p.Filled));
         while (Zone.Places.Working && Zone.Tick < start) yield return false;
         Yard yard = q.Yard;
         List<LandingSpot> spots = q.Yards;
         TickJob<(List<LandingSpot> Open, double BuildMs)> built = Zone.Later(_ =>
         {
-            bool there = site.Over != null;
+            bool there = parts.All(p => p.Over != null);
             double from = Clock();
             yard.AsBuilt();
             return (spots.Where(s => yard.Open(Mathx.WrapX(s.At.X, Zone.Planet.Width), Mathx.Wrap(s.At.Z, Zone.Planet.Height))).ToList(), there ? 0 : Clock() - from);
         }, (int)(due - Zone.Tick), "a landing's place");
-        while (!built.Taken(Zone.Tick)) yield return false;
+        while (!built.There(Zone.Tick)) yield return false;
         if (built.Task.IsFaulted)
         {
-            Zone.Fault($"building {site.Name} at {site.Origin} for a ship to land in", built.Task.Exception);
+            Zone.Fault($"building {parts[0].Name} at {parts[0].Origin} for a ship to land in", built.Task.Exception);
             q.Yards = new();
             yield break;
         }
         var (open, ms) = built.Task.Result;
         PlacesAsked++;
-        if (ms > 0) PlacesBuilt.Add((site, ms));
-        // (One that play has changed is asked as it stands, as each spot is picked: PoiPlaces.Obstructs. The blocks of one it built go as those of any other the game builds do: PoiLayer.Keeps.)
-        if (!Zone.Places.Changed(site)) q.Yards = open;
+        if (ms > 0) PlacesBuilt.Add((parts[0], ms, Zone.Tick - built.Due));
+        // (What play has changed is asked as it stands too, as each spot is picked: PoiPlaces.Obstructs. The blocks of one it built go as those of any other the game builds do: PoiLayer.Keeps.)
+        q.Yards = open;
     }
 
     /// <summary>Ticks a search gives whatever place a sleeper is walking up to before its own is built: the most one is given on a worker.</summary>
