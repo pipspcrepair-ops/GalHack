@@ -74,6 +74,39 @@ public partial class BuildTest
         RoundTrip(data, library.Starters.First(e => e.Plan.Mode == CoreMode.Base).Plan);
     }
 
+    /// <summary>
+    /// Whatever stands on a ready-made design, a player can put up by hand (the owner, 27 Dec): each block's and device's item has its place in the tech
+    /// tree and is made somewhere, and the gallery offers each fitting and decoration, with the whole tree open. Every design in the folder, in the library or not.
+    /// </summary>
+    void BuiltByHand()
+    {
+        GameData data = _game.Zone.Data;
+        ItemCatalogue items = data.Items;
+        string theme = _game.Builder.DecoTheme;
+        _game.Builder.DecoTheme = null; // (every theme's)
+        List<BuildTool.DecoChoice> gallery = _game.Builder.DecoChoices();
+        _game.Builder.DecoTheme = theme;
+        HashSet<string> decos = gallery.Where(c => c.Piece != null).Select(c => c.Piece.Id).ToHashSet(), fittings = gallery.Where(c => c.Living != null).Select(c => c.Living.Id).ToHashSet();
+        var not = new List<string>();
+        string[] files = Directory.GetFiles(GameData.Own("data/blueprints"), "*.gbp").Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        foreach (string file in files)
+        {
+            Structure s = data.Blueprint(file);
+            IEnumerable<string> ids = BuildingBridge.BlocksOf(s).Select(b => b.BlockId).Concat(s.Fields.SelectMany(f => BuildingBridge.FieldItems(s, f)).Select(kv => kv.Key)).Distinct();
+            foreach (string id in ids)
+            {
+                ItemDef item = items.BlockItem(id) ?? (items.TryGet(id, out ItemDef part) ? part : null); // (a force field's component is no block)
+                string why = item == null ? "no item" : item.Ordered == null ? "made nowhere" : item.Unlock == null ? "not in the tech tree"
+                    : item.Unlock.Parent is string under && _game.Progress.Node(under) == null ? $"under {under}, which is not in the tech tree" : null;
+                if (why != null) not.Add($"{file}: {id} ({why})");
+            }
+            not.AddRange(s.Blocks().Select(b => s.TypeOf(b.block)).Where(t => t.Flavour).Select(t => (t.Head ?? t).Id).Distinct().Where(t => !fittings.Contains(t)).Select(t => $"{file}: {t} (not in the gallery)"));
+            not.AddRange(s.Decos.Select(d => d.Piece).Distinct().Where(d => !decos.Contains(d)).Select(d => $"{file}: {d} (not in the gallery)"));
+        }
+        Check(files.Length > 0 && not.Count == 0,
+            $"every block, device and decoration on the {files.Length} ready-made designs can be unlocked, made and put up by a player{(not.Count > 0 ? ": not " + string.Join("; ", not) : "")}");
+    }
+
     /// <summary>A structure saved and read back is the same structure: blocks, shapes, turns, paint, doors, lights; every block whole.</summary>
     void RoundTrip(GameData data, Structure plan)
     {
@@ -165,6 +198,7 @@ public partial class BuildTest
         Check(_game.Builder.Projecting && _game.Builder.Plan == skiff.Plan && _game.Builder.Underway == null && !_game.Menu.IsOpen,
             "with them unlocked, Survival's PLACE starts the projector on the Skiff and closes the menu");
         _game.Builder.StopProjecting();
+        BuiltByHand();
         _game.Progress.AllOpen = false;
 
         // Creative: each starter set down whole, then powered and moved in its mode.
