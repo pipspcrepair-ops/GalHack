@@ -174,8 +174,9 @@ public sealed class HullBinding : BodyBinding
         }
         // At rest on something the sweep (of no motion) never meets it: feel a hair along gravity for what holds it, so a
         // hull lying still after a crash knows it is down and comes to rest. So does one still coming down onto it, slower than
-        // the margin a tick: held there and told of nothing, a ship on its hull never knew it was down.
-        if (_contacts.Count == 0 && (pressed || before.LengthSquared() * dt * dt < 1e-4f))
+        // the margin a tick: held there and told of nothing, a ship on its hull never knew it was down. (Never one going faster: a hover rover brushing a
+        // crater's wall on its way out was kicked by it, and refused the slope.)
+        if (_contacts.Count == 0 && before.LengthSquared() * dt * dt < (pressed ? Hull.SafeMargin * Hull.SafeMargin : 1e-4f))
         {
             N.Vector3 g = host.World.GravityAt(b);
             if (g.LengthSquared() > 1e-6f)
