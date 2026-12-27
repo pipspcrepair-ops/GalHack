@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Physics.Engine;
+using GalHack.Structures;
+using GalHack.Structures.Presentation;
+using Godot;
+using Slice.Vessels;
+using N = System.Numerics;
+using WeatherKind = Weather.Model.WeatherKind;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// "displays": the live displays (T7.40) hung in a ship from a blueprint, where the owner agreed them, each from the eye of whoever reads it there, then square on
+/// showing what it was drawn with, to hold beside its drawing (--file=FILE.gbp --dir=DIR). Pictures only.
+/// </summary>
+public partial class Staging
+{
+    IEnumerable<int> DisplaysView()
+    {
+        string dir = _args["dir"];
+        System.IO.Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1920, 1080));
+        var zone = _game.Zone;
+        zone.Weather.Sim.Snap(WeatherKind.Clear);
+        zone.Wildlife.Frozen = true;
+        Structure s = GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(_args["file"]), zone.Data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: {string.Join("; ", errors.Take(5))}");
+        s.Mode = CoreMode.Base;
+        var hung = new List<(string Name, Int3 At, Dir Front)>();
+        foreach (var (kind, low, front) in new[]
+        {
+            ("flight", new Int3(11, 14, -26), Dir.NegZ), ("air", new Int3(25, 3, -5), Dir.PosZ), ("air", new Int3(19, 3, -6), Dir.NegX), ("power", new Int3(-7, 3, 2), Dir.PosZ), ("bay", new Int3(18, 3, -9), Dir.NegZ),
+        })
+        {
+            BlockType t = s.Catalogue.Type("display-" + kind);
+            var (at, block) = LivingTest.At(s, t, low, LivingTest.Facing(front));
+            foreach (Int3 c in Footprint.Cells(at, t, block.Rot).ToList()) if (s.TryGetBlock(c, out _, out Block b) && s.TypeOf(b).Function == "screen") s.Clear(c);
+            PlaceError why = Building.Place(s, at, block, GalHack.Claims.Claim.None);
+            if (why != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: a {kind} display at {low}: {why}");
+            hung.Add((kind, low, front));
+        }
+        // The cabins' desk screens in the ship's own style.
+        foreach (Int3 c in new[] { new Int3(25, 7, -23), new Int3(25, 7, -12) })
+            if (s.TryGetBlock(c, out Int3 a, out Block b) && s.TypeOf(b).Id == "screen") { s.Clear(a); s.Set(a, Building.Make(s, s.TypeOf(b), rot: b.Rot, style: 1)); }
+        var outs = Backs.Of(s).Where(o => o.Type.Function.StartsWith("display-") || o.Type.Function == "screen").ToList();
+        if (outs.Count > 0) throw new InvalidOperationException($"SET-UP MISS: a back to no wall: {string.Join("; ", outs)}");
+        Vector3 spot = Play.FlatSpot(_game.Start, 120f, span: 80f);
+        Playthrough.Clearing(zone, spot, 70f);
+        Vessel v = Vessel.SpawnBase(zone, s, (spot + Vector3.Up * (1f - s.Bounds().min.Y * s.Grid.CellSize)).ToNumerics(), 0f);
+        v.Power.ChargeMJ = v.Power.CapacityMJ * 0.74;
+        Vector3 At(Vector3 p) => v.ToWorld(p.ToNumerics());
+        _game.Survivor.PlaceAboard(v, new N.Vector3(8f, 12.55f, -22f));
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        for (int i = 0; i < 1800 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        Harness.TimeOfDay(zone, HighSun(_game, highest: false));
+        _game.Visor.Visible = false;
+        IEnumerable<int> From(string name, Vector3 eye, Vector3 to)
+        {
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((At(to) - At(eye)).Normalized(), Vector3.Up), At(eye));
+            foreach (int x in _drive.Wait(90)) yield return x;
+            foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
+        }
+        foreach (var (name, eye, to) in new[]
+        {
+            ("bridge", new Vector3(8.2f, 14.6f, -32.6f), new Vector3(8f, 14f, -26f)), ("table", new Vector3(7.4f, 14.1f, -29.2f), new Vector3(11.2f, 13.9f, -25.5f)),
+            ("airlock", new Vector3(22.2f, 3.1f, -4.1f), new Vector3(26.2f, 2.9f, -5.1f)), ("hall", new Vector3(14.6f, 3.1f, -4.9f), new Vector3(20f, 2.9f, -5.6f)),
+            ("reactor", new Vector3(-5.6f, 3.1f, 6.2f), new Vector3(-6.6f, 2.9f, 1.5f)), ("bay", new Vector3(15.6f, 3.1f, -13.6f), new Vector3(17.6f, 2.9f, -8.5f)),
+            ("cabin", new Vector3(23.6f, 8.1f, -15.2f), new Vector3(25f, 7.6f, -17f)), ("desk", new Vector3(23.6f, 8.1f, -21.2f), new Vector3(25f, 7.9f, -23f)),
+        }) foreach (int x in From(name, eye, to)) yield return x;
+        foreach (var (anchor, d) in v.View.Displays) GD.Print($"  {d.Pane.Shows.Name} at {anchor}: {string.Join(", ", d.Pane.Shows.Reads.Select(f => $"{f} {d.Shown[(int)f]:F3}"))}");
+        // The bay with its field down.
+        if (s.Fields.Count > 0)
+        {
+            ForceFields.Hit(v, s.Fields[0], s.Fields[0].Strength + 100f);
+            foreach (int x in From("field-down", new Vector3(15.6f, 3.1f, -13.6f), new Vector3(17.6f, 2.9f, -8.5f))) yield return x;
+        }
+        // Square on, a metre and a quarter off, as each was drawn.
+        foreach (var (_, d) in v.View.Displays) d.Node.SetInstanceShaderParameter("live", 0f);
+        foreach (var (name, low, front) in hung.DistinctBy(h => h.Name))
+        {
+            DisplayPane pane = v.View.Displays.Where(d => d.Display.Pane.Shows.Name == name).Select(d => d.Display.Pane).OrderBy(p => p.Middle.DistanceTo(new Vector3(low.X, low.Y, low.Z))).First();
+            foreach (int x in From("drawn-" + name, pane.Middle + pane.Frame.Basis.Z * 1.25f, pane.Middle)) yield return x;
+        }
+        _game.FixedCamera = null;
+        zone.Remove(v);
+    }
+}

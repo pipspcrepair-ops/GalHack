@@ -225,7 +225,7 @@ public partial class GhostPreview : Node3D
     {
         if (_meshes.TryGetValue(key, out ArrayMesh mesh)) return mesh;
         block.Hp = s.MaxHp(block);
-        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block));
+        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block), displays: false);
         _meshes[key] = mesh;
         return mesh;
     }

@@ -141,6 +141,8 @@ public sealed class PartFinish
     public uint? Holding;
     /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
     public Gauge Gauge;
+    /// <summary>A display on it that shows its structure's or its room's own figures (<see cref="Structures.Display"/>).</summary>
+    public LivePane Live;
     public float Speed = 0.5f;
 }
 

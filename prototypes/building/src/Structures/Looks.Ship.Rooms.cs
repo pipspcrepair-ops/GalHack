@@ -139,14 +139,16 @@ public static partial class Looks
 
     // ==================================================================== SCREENS
     /// <summary>
-    /// A wall screen set in a moulded frame, a run of them one long screen: dark glass, as it has nothing of its structure's to show yet.
+    /// A wall screen set in a moulded frame, a run of them one long screen: it shows <paramref name="shows"/>, or is dark glass, as it has nothing of its
+    /// structure's to show yet.
     /// </summary>
-    static void ShipScreen(Sheet s, float H)
+    static void ShipScreen(Sheet s, float W, float H, Display shows = null)
     {
         var (minus, plus) = Run(s);
-        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? 1 : 0.95f;
-        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? 1 : 0.99f, y1 + 0.04f, 0.055f, MOULD));
-        s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? W : W - 0.05f;
+        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? W : W - 0.01f, y1 + 0.04f, 0.055f, MOULD));
+        Part glass = s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        if (shows != null) s.Live(glass, "+z", 0, 0, x1 - x0, y1 - y0, shows);
     }
 
     // ==================================================================== WORKING
