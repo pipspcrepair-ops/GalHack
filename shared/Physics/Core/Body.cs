@@ -238,22 +238,10 @@ public sealed class Body
     public WaterState Water { get; internal set; } = WaterState.Dry;
 
     /// <summary>
-    /// The host this vessel is parked on: another structure its gear is attached to, it rests on, or
-    /// it is docked to. A parked body feels no wind and, while landed, moves with its host. Null when
-    /// it isn't parked. See <see cref="PhysicsWorld.Park"/>.
-    /// </summary>
-    public Body ParkedOn { get; internal set; }
-
-    /// <summary>
-    /// The mass parked on this body, chains included (A on B on C: C carries both), kg. Its thrust
+    /// The mass of the structures it holds, chains included (A in B in C: C carries both), kg. Its thrust
     /// has to move that too. Worked out at the start of each tick.
     /// </summary>
     public float Carried { get; internal set; }
-
-    // The host's pose at the start of this tick, so a landed body can be carried by exactly the
-    // host's motion over the tick (turning and moving alike), whatever order the two step in.
-    internal Vector3 HostStartPosition;
-    internal Quaternion HostStartRotation = Quaternion.Identity;
 
     /// <summary>Centre of mass in the body's own frame, m.</summary>
     public Vector3 CenterOfMass { get; set; }
@@ -315,9 +303,17 @@ public sealed class Body
 
     /// <summary>
     /// The one place a body's space changes (<see cref="Riding.Move"/>'s): what holds it now, and where it is and how it goes in there. A walker takes no spin from what it leaves or joins.
+    /// What pushes on it this tick is turned into the axes it is in now.
     /// </summary>
     internal void Into(Body holder, in Pose there, Vector3 up)
     {
+        Quaternion turn = Quaternion.Normalize(there.Rotation * Quaternion.Conjugate(InParentRotation));
+        if (Kind is not (BodyKind.Player or BodyKind.Creature))
+        {
+            (PendingForce, PendingImpulse, PendingAngularImpulse, PendingSpin) = (MathX.Rotate(turn, PendingForce), MathX.Rotate(turn, PendingImpulse), MathX.Rotate(turn, PendingAngularImpulse), MathX.Rotate(turn, PendingSpin));
+            for (int i = 0; i < ForceKinds; i++) _forceBy[i] = MathX.Rotate(turn, _forceBy[i]);
+            (Controller as VesselController)?.Crossed(MathX.Unrotate(there.Rotation, there.AngularVelocity) - MathX.Unrotate(InParentRotation, InParentAngularVelocity));
+        }
         Frame = holder;
         InParentPosition = there.Position;
         InParentVelocity = there.Velocity;
@@ -362,8 +358,11 @@ public sealed class Body
     /// <summary>What bore it up in its mover's last move: what the one test of whose it is goes by first (<see cref="PhysicsWorld.Belongs"/>).</summary>
     public Support Support { get; internal set; }
 
-    /// <summary>The structure that holds up what it stands on (<see cref="Support.On"/>): one it stands on itself, or whose cabin that stands in. Null: the world's own (its ground, a tree, a place).</summary>
+    /// <summary>The structure that holds up what it stands on (<see cref="Support.On"/>): one it stands on itself, or whose cabin that stands in. Null: the world's own (its ground, a tree, a place), or nothing.</summary>
     public Body StandsOn { get; internal set; }
+
+    /// <summary>The structure it is docked to: held by it, on its gear, its hull or clamps (<see cref="VesselController.Clamped"/>). Null for one that flies, or stands on the ground.</summary>
+    public Body DockedTo => Controller is VesselController { Clamped: true } ? Frame : null;
 
     /// <summary>
     /// The structures its middle is in, by their inside-sets (<see cref="IStuckField.Holds"/>), the innermost first, whoever holds it: on the bare ground of a

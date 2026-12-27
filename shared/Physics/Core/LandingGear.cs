@@ -14,7 +14,7 @@ public readonly record struct GearLeg(Vector3 Hip, float Length);
 /// out by itself near the ground at low speed and goes in again when the craft climbs or speeds
 /// away, with no button. Each telescoping leg reaches down until its own foot meets the surface
 /// under it, so on uneven ground or a host's deck every foot stands on its own ground. A foot on a
-/// surface attaches the craft there: to the ground, or to another structure (it is then parked on
+/// surface attaches the craft there: to the ground, or to another structure (which then holds
 /// it). It carries no load and nothing counts legs or mass: what holds a craft up is its hull's
 /// collision and, once attached and landed, its being landed. A foot never stands on a tree too thin
 /// for the craft's weight (<see cref="PhysicsWorld.Footing"/>): the hull breaks that tree. Gear is a
@@ -117,6 +117,15 @@ public sealed class LandingGear
                 if (Touching(i) && FootBody[i] != null) return FootBody[i];
             return null;
         }
+    }
+
+    /// <summary>The same, <paramref name="holds"/> before any other, if one of its feet stands on that.</summary>
+    public Body On(Body holds)
+    {
+        if (holds != null && Attached)
+            for (int i = 0; i < _legs.Length; i++)
+                if (Touching(i) && FootBody[i] == holds) return holds;
+        return StandingOn;
     }
 
     public void Reset(bool down)

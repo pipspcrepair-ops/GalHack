@@ -69,15 +69,15 @@ public sealed class PhysicsWorld
     /// <summary>Terrain or a structure changed here: sleeping bodies nearby must wake (engines don't wake them by themselves).</summary>
     public event Action<Region> RegionChanged;
 
-    /// <summary>A vessel parked on a host (landed on it, resting on it, docked to it), and when it leaves again.</summary>
-    public event Action<Body, Body> Parked, Unparked;
-
     public event Action<Body> Registered, Unregistered;
 
     /// <summary>A body changed hands (<see cref="Riding.Move"/>, wherever it was called from): the body, in its new space, and what held it before.</summary>
     public event Action<Body, Body> Crossed;
 
     internal void HasCrossed(Body body, Body was) => Crossed?.Invoke(body, was);
+
+    /// <summary>Structures here have cabins to hold others in (<see cref="Engine.PhysicsHost.SpaceIn"/>): without, every structure stays in the zone's own world.</summary>
+    public bool Nests { get; set; }
 
     readonly List<Body> _bodies = new();
     readonly List<(Body cause, Vector3 center, float radius)> _craters = new();
@@ -127,14 +127,13 @@ public sealed class PhysicsWorld
     {
         if (!_bodies.Remove(body)) return;
         Stuck.Forget(body);
-        Unpark(body);
         (body.Controller as VesselController)?.LeaveRest();
+        HostGone(body);
         foreach (Body b in _bodies)
         {
             if (b.Frame == body) Riding.Move(b, body.Frame); // (with whatever is in it, into the space the body was in)
             b.Sets.Remove(body);
         }
-        HostGone(body);
         body.In = null;
         Unregistered?.Invoke(body);
     }
@@ -144,18 +143,18 @@ public sealed class PhysicsWorld
     {
         foreach (Body b in _bodies)
         {
-            bool parked = b.ParkedOn == host;
-            if (parked) Unpark(b);
+            bool stood = b.Support == Support.On && b.StandsOn == host;
             if (b.Underfoot == host) b.Underfoot = null;
-            if (b.StandsOn == host) (b.Support, b.StandsOn) = (Support.None, null);
-            (b.Controller as VesselController)?.HostGone(b, host, parked);
+            if (stood) (b.Support, b.StandsOn) = (Support.None, null);
+            if (stood && IsStructure(b)) b.Asleep = false; // (its controller, if it has one, keeps its own word on that)
+            (b.Controller as VesselController)?.HostGone(b, host, stood);
         }
     }
 
     /// <summary>
     /// A zone handover, leaving: takes a body out of this world exactly as it is, with everything
     /// riding in its cabin, however deep (riders keep their place aboard; nothing is let go), for another zone's
-    /// world to <see cref="Adopt"/> in the same tick. Anything parked on it is unparked and stays.
+    /// world to <see cref="Adopt"/> in the same tick.
     /// Returns what left: the body first, then what is in it, each after what holds it.
     /// </summary>
     public List<Body> Release(Body body)
@@ -175,10 +174,9 @@ public sealed class PhysicsWorld
             b.Sets.RemoveAll(s => !leaving.Contains(s));
             if (b.StandsOn != null && !leaving.Contains(b.StandsOn)) (b.Support, b.StandsOn) = (Support.None, null);
             Stuck.Forget(b);
-            Unpark(b);
-            (b.Controller as VesselController)?.LeaveRest();
+            (b.Controller as VesselController)?.LeaveRest(leaving);
         }
-        foreach (Body b in leaving) HostGone(b);
+        foreach (Body b in leaving) HostGone(b); // (whoever stood on it and wasn't its yet)
         foreach (Body b in leaving) Unregistered?.Invoke(b);
         return leaving;
     }
@@ -230,11 +228,12 @@ public sealed class PhysicsWorld
     /// <summary>
     /// An impulse at a point (a gun's recoil, a hit, a blast, an explosion pushing a severed section away): it pushes, and off
     /// the centre of mass it turns, a free body and a flown vessel alike (the vessel through its controller, which holds it by
-    /// its own thrusters and gyros: <see cref="VesselController.Take"/>). A base takes none.
+    /// its own thrusters and gyros: <see cref="VesselController.Take"/>). A base takes none. Given in the world, whatever holds the body.
     /// </summary>
     public void AddImpulseAt(Body body, Vector3 impulse, Vector3 point, ForceKind kind)
     {
         if (kind == ForceKind.Weather && IsSheltered(body)) return;
+        if (body.Frame != null) (impulse, point) = (Riding.DirectionToLocal(body.Frame, impulse), body.Frame.FromWorld(point));
         AddImpulse(body, impulse, kind);
         body.PendingAngularImpulse += Vector3.Cross(point - body.InParentCenterOfMass, impulse);
     }
@@ -307,21 +306,21 @@ public sealed class PhysicsWorld
                + WaterForces.Drag(b.Mass, b.DragArea, v, fraction, Rules.Water, dt);
     }
 
-    // ---- Shelter and parking ----------------------------------------------------------
+    // ---- Shelter ----------------------------------------------------------------------
 
     /// <summary>
     /// Whether weather reaches a body at all: the one shelter rule, which every weather provider
     /// goes through (<see cref="AddForce"/> drops weather pushes on a sheltered body, and providers
     /// may ask first to skip the work). Sheltered are:
-    /// - a structure in base mode: nothing ever moves a base;
-    /// - a vessel parked on another structure (attached by its gear, resting on it, docked to it): it
-    ///   rides its host and feels no wind of its own (the host's own push is the host's);
+    /// - a structure nothing ever moves (one in base mode);
+    /// - a vessel that stands on another structure (attached by its gear, resting on it, docked to it): it
+    ///   rides what holds it and feels no wind of its own (<see cref="VesselController.Clamped"/>);
     /// - whatever has a structure's roof over it (<see cref="Body.Roofed"/>).
     /// Everything else is pushed by its own mass and drag: players, creatures, crates, wrecks and
     /// hover, small and capital vessels, a capital ship included.
     /// </summary>
     public bool IsSheltered(Body body) =>
-        body.Kind == BodyKind.Base || body.ParkedOn != null || body.Roofed;
+        body.Motion == Motion.Fixed || body.Roofed || body.Controller is VesselController { Clamped: true };
 
     // ---- Whose child a body is --------------------------------------------------------
 
@@ -329,40 +328,85 @@ public sealed class PhysicsWorld
     /// The one test of what a body is a child of (ARCHITECTURE.md 2, "Who is a child"), as each tick ends. <b>What it stands on decides</b>: the structure
     /// that is or holds that, or the world for the world's own ground, wherever that lies. In the air a hop over what holds it changes nothing.
     /// <b>Only what nothing holds up goes by where it is</b>: the innermost structure its middle is in, once inside until it is
-    /// <see cref="PhysicsRules.RidingData.Edge"/> past the edge; else it is the world's. What is held still (in a seat or a pod, or waiting
-    /// for its ground) stays where it was put. Nothing else decides it, and only a change of it moves the body (<see cref="Riding.Move"/>).
+    /// <see cref="PhysicsRules.RidingData.Edge"/> past the edge; else it is the world's. What is held still (in a seat or a pod, landed, or waiting
+    /// for its ground) stays where it was put, and a structure nothing ever moves is asked nothing. Nothing else decides it, and only a change of it moves the body
+    /// (<see cref="Riding.Move"/>).
     /// </summary>
     void Belongs(Body body)
     {
-        Enclose(body);
-        if (body.Kind != BodyKind.Player || body.Asleep) return; // (the rest follow in their own pieces: T2.7)
-        Body holder = body.Support switch
+        if (IsStructure(body))
         {
-            Support.On => body.StandsOn,
-            Support.Over => body.Frame,
-            _ => body.Sets.Count > 0 ? body.Sets[0] : null,
-        };
+            // (Landed, it lies as it lay: only what is over it is looked at again, now and then.)
+            if (!Nests || body.Motion == Motion.Fixed || body.Asleep && (Tick + body.Id) % 30 != 0) return;
+        }
+        else if (body.Kind != BodyKind.Player && body.Frame == null)
+        {
+            // (Creatures, bags and cargo follow in their own pieces: T2.7.)
+            body.Sets.Clear();
+            body.Roofed = false;
+            return;
+        }
+        Enclose(body);
+        if (!body.Asleep && (IsStructure(body) || body.Kind == BodyKind.Player)) Rehold(body);
+    }
+
+    /// <summary>Whoever holds the body by what bears it up and what it is in now, has it.</summary>
+    void Rehold(Body body)
+    {
+        Body holder = null;
+        if (body.Support == Support.On) holder = HolderFor(body.StandsOn, body);
+        else if (body.Support == Support.Over) holder = body.Frame;
+        else
+            foreach (Body s in body.Sets)
+                if (CanHold(s, body)) { holder = s; break; }
         if (holder != body.Frame) Riding.Move(body, holder);
+    }
+
+    /// <summary>A structure was put down landed: whose it is, is found at once, as nothing moves it any more.</summary>
+    internal void Landing(Body body)
+    {
+        if (!Nests) return;
+        FindHolders();
+        Enclose(body);
+        Rehold(body);
+    }
+
+    public static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck;
+
+    /// <summary>
+    /// Whether a structure may hold a body: any may hold anything, but never what it is in itself, and one the engine tumbles holds no structure as heavy as itself
+    /// (it doesn't bear that one, the two lie together on what bears them both).
+    /// </summary>
+    public bool CanHold(Body host, Body body) =>
+        host != null && host != body && IsStructure(host) && !host.IsIn(body) && (host.Motion != Motion.Free || !IsStructure(body) || host.Mass > body.Mass);
+
+    /// <summary>The structure that holds up what stands on something met: that itself, or whatever holds it. Null: the world's own.</summary>
+    public Body HolderFor(Body met, Body body)
+    {
+        for (; met != null; met = met.Frame)
+            if (CanHold(met, body)) return met;
+        return null;
     }
 
     /// <summary>The structures a body's middle is in now (<see cref="Body.Inside"/>), and whether any has something over it.</summary>
     void Enclose(Body body)
     {
         body.Roofed = false;
-        if (body.Kind != BodyKind.Player && body.Frame == null)
-        {
-            body.Sets.Clear();
-            return;
-        }
         Vector3 middle = Middle(body);
-        foreach (IStuckField field in StuckFields)
+        bool structure = IsStructure(body);
+        foreach (ref readonly var h in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_holders))
         {
-            Body s = field.Owner;
-            if (s == null || s == body || s.IsIn(body)) continue;
+            Body s = h.Owner;
+            float far = Vector3.DistanceSquared(middle, h.At);
+            // (Nearly all of them are told by the distance alone.)
+            if (far > h.Near2 && !body.Sets.Contains(s) || s == body || s.IsIn(body)) continue;
+            IStuckField field = h.Field;
             int at = body.Sets.IndexOf(s);
             // Standing on something that isn't its (the ground at its side), it is out a step past the edge.
             float edge = at < 0 && !body.IsIn(s) ? 0f : body.Support == Support.On && !body.IsIn(s) ? Rules.Riding.Step : Rules.Riding.Edge, reach = field.Reach + edge;
-            bool holds = Vector3.DistanceSquared(middle, s.WorldPosition) <= reach * reach && field.Holds(middle, edge);
+            bool holds = far <= reach * reach && field.Holds(middle, edge);
+            // Two structures whose middles lie in each other (a craft fills the hold of its carrier): the smaller is the one inside.
+            if (holds && structure && !body.IsIn(s) && Room(body) >= Room(s) && FieldOf(body)?.Holds(s.WorldCenterOfMass) == true) holds = false;
             if (holds) body.Roofed |= field.Roofed(middle);
             if (holds == at >= 0) continue;
             if (!holds) { body.Sets.RemoveAt(at); continue; }
@@ -379,6 +423,7 @@ public sealed class PhysicsWorld
     {
         (body.Support, body.StandsOn, body.OnFloor) = (Support.None, null, false);
         body.Sets.Clear();
+        FindHolders();
         Enclose(body);
     }
 
@@ -406,24 +451,18 @@ public sealed class PhysicsWorld
     public const float Still = 2f;
 
     /// <summary>
-    /// Whether <paramref name="body"/> may park on <paramref name="host"/>: any structure (a base or a
-    /// vessel, whatever its size or mode) hosts any craft, one way only. A craft never parks on what is in it or
-    /// carried by it (<see cref="IsWithin"/>), so two never park on each other, and no chain loops back: A on B on C, C can't park on A.
-    /// </summary>
-    public bool CanHost(Body host, Body body) => host is { Kind: BodyKind.Base or BodyKind.Vessel } && !IsWithin(host, body);
-
-    /// <summary>
-    /// The one test of whether a thing is inside another or carried by it, however long the chain (a craft in a craft in a craft, a crate,
-    /// a sleeper): a craft never rests on such a thing, whatever touches it from below (its ceiling knocked from inside faces up, as if it
-    /// stood there). Carried is parked on it or riding in its cabin. Inside is where the thing is, parked or hovering: its middle is in the structure
+    /// Whether a thing met is inside a body or carried by it, however long the chain (a craft in a craft in a craft, a crate,
+    /// a sleeper), before the one test has said so (<see cref="Belongs"/>): a craft never rests on such a thing, whatever touches it from below (its ceiling knocked from inside faces
+    /// up, as if it stood there). Inside is where the thing is, landed or hovering: its middle is in the structure
     /// (<see cref="IStuckField.Holds"/>), or, half out of a mouth, the part of a smaller one that <paramref name="touched"/> is. Of two whose
     /// middles lie in each other (a craft fills the hold of its carrier) the smaller is the one inside. Asked only of two that touch.
     /// </summary>
     public bool IsWithin(Body thing, Body body, Vector3? touched = null)
     {
-        for (Body t = thing; t != null; t = t.ParkedOn ?? t.Frame)
+        for (Body t = thing; t != null; t = t.Frame)
         {
             if (t == body) return true;
+            if (body.IsIn(t)) return false;
             if (FieldOf(body) is not { } field) continue;
             bool smaller = Room(t) < Room(body);
             Vector3 middle = t.WorldCenterOfMass;
@@ -443,83 +482,17 @@ public sealed class PhysicsWorld
         return null;
     }
 
-    /// <summary>
-    /// Parks a vessel on a host (attached to it by its gear, resting on it, or docked): from now on
-    /// no wind reaches it, and while it is landed (not simulating) it moves with its host, exactly,
-    /// and its mass is carried in its host's (<see cref="Body.Carried"/>). Vessel controllers park
-    /// and unpark themselves as they land, rest and lift off; a game docks a vessel by calling this.
-    /// False when it can't park there (see <see cref="CanHost"/>).
-    /// </summary>
-    public bool Park(Body body, Body host)
-    {
-        if (body.ParkedOn == host && host != null) return true;
-        if (!CanHost(host, body)) return false;
-        Unpark(body);
-        body.ParkedOn = host;
-        body.HostStartPosition = host.InParentPosition;
-        body.HostStartRotation = host.InParentRotation;
-        Parked?.Invoke(body, host);
-        return true;
-    }
-
-    /// <summary>The vessel leaves its host (it lifted off, or was knocked off it): the wind reaches it again.</summary>
-    public void Unpark(Body body)
-    {
-        Body host = body.ParkedOn;
-        if (host == null) return;
-        body.ParkedOn = null;
-        Unparked?.Invoke(body, host);
-    }
-
-    /// <summary>
-    /// After every body has moved: each landed vessel parked on a host moves by exactly what its
-    /// host did this tick, turning included, and takes on the host's velocity there, so it rides it
-    /// whatever order the two step in. Chains carry down: a host parked on another is carried
-    /// first, so A on B on C all ride C. A parked vessel that is simulating (resting on its gear,
-    /// about to land or lift off) moves itself.
-    /// </summary>
-    public void CarryParked()
-    {
-        _carried.Clear();
-        foreach (Body b in _bodies) Carry(b);
-    }
-
-    readonly HashSet<Body> _carried = new();
-
-    void Carry(Body b)
-    {
-        Body host = b.ParkedOn;
-        if (host == null || !_carried.Add(b)) return;
-        Carry(host);
-        if (!b.Asleep) return;
-        if (host.InParentPosition != b.HostStartPosition || host.InParentRotation != b.HostStartRotation)
-        {
-            Quaternion turn = Quaternion.Normalize(host.InParentRotation * Quaternion.Conjugate(b.HostStartRotation));
-            b.InParentPosition = host.InParentPosition + MathX.Rotate(turn, b.InParentPosition - b.HostStartPosition);
-            b.InParentRotation = Quaternion.Normalize(turn * b.InParentRotation);
-        }
-        b.InParentVelocity = host.InParentPointVelocity(b.InParentPosition);
-        b.InParentAngularVelocity = host.InParentAngularVelocity;
-        b.HostStartPosition = host.InParentPosition;
-        b.HostStartRotation = host.InParentRotation;
-    }
-
     // ---- Stepping ---------------------------------------------------------------------
 
     public void BeginTick()
     {
         Tick++;
         _pairs.Clear();
-        // Where each parked body's host starts this tick: carrying moves it by the host's whole motion.
-        // And what each host carries, chains included: its thrust has to move that too.
+        // What each structure carries, chains included: its thrust has to move that too.
         foreach (Body b in _bodies) b.Carried = 0f;
         foreach (Body b in _bodies)
-        {
-            if (b.ParkedOn == null) continue;
-            b.HostStartPosition = b.ParkedOn.InParentPosition;
-            b.HostStartRotation = b.ParkedOn.InParentRotation;
-            for (Body h = b.ParkedOn; h != null; h = h.ParkedOn) h.Carried += b.Mass;
-        }
+            if (b.Frame != null && IsStructure(b))
+                foreach (Body h in b.Holders) h.Carried += b.Mass;
     }
 
     /// <summary>
@@ -536,7 +509,6 @@ public sealed class PhysicsWorld
         // Bodies' own drives first: a landed vessel decides here whether it wakes.
         foreach (Body b in _bodies) b.Controller?.Drive(this, b, dt);
 
-        _holdersKnown = false;
         // Nothing pulls on a base: nothing could move it. Water buoys and slows everything in it.
         foreach (Body b in _bodies)
         {
@@ -570,66 +542,35 @@ public sealed class PhysicsWorld
     /// <summary>
     /// The one rule for what is adrift, a wreck, a piece broken off or a ship with no power: with nothing pulling on it where it is, it
     /// slows gradually to a stop (<see cref="PhysicsRules.DriftData.Brake"/>), so nothing drifts off for good (owner, 4 Dec). It comes to
-    /// rest by what it is in (loose in the bay of a ship that flies on, it goes with the ship), else in the zone, where what is in a
-    /// moon's reach goes with the moon. Gives the velocity it has left of <paramref name="velocity"/>, its centre of mass's, after this tick.
+    /// rest by what holds it (loose in the bay of a ship that flies on, it goes with the ship), else in the zone, where what is in a
+    /// moon's reach goes with the moon. Gives the velocity it has left of <paramref name="velocity"/>, its centre of mass's past what holds it, after this tick.
     /// </summary>
-    public Vector3 Slowed(Body body, Vector3 velocity, float dt)
-    {
-        if (!IsAdrift(body)) return velocity;
-        FindHolders(); // (asked while the tick's drives still move things)
-        return Slowed(body, velocity, Around(body), dt);
-    }
+    public Vector3 Slowed(Body body, Vector3 velocity, float dt) => IsAdrift(body) ? velocity - MathX.LimitLength(velocity, Rules.Drift.Brake * dt) : velocity;
 
-    Vector3 Slowed(Body body, Vector3 velocity, Body around, float dt)
-    {
-        Vector3 rest = around?.WorldPointVelocity(body.WorldCenterOfMass) ?? Vector3.Zero;
-        return velocity - MathX.LimitLength(velocity - rest, Rules.Drift.Brake * dt);
-    }
-
-    /// <summary>In the zone's own world, carried by nothing, where nothing pulls: not weightless in a grav lift, whose world still does.</summary>
-    bool IsAdrift(Body b) => b.Motion != Motion.Fixed && b.Frame == null && b.ParkedOn == null && Zone.At(b.InParentPosition) == Vector3.Zero;
+    /// <summary>Where nothing pulls on it: not weightless in a grav lift, whose world still does.</summary>
+    bool IsAdrift(Body b) => b.Motion != Motion.Fixed && GravityAt(b) == Vector3.Zero && Weightless?.Invoke(b) != true;
 
     void Slow(Body b, float dt)
     {
         if (!IsAdrift(b)) return;
-        if (!_holdersKnown)
-        {
-            FindHolders();
-            _holdersKnown = true; // (until the next tick: nothing moves while forces are added)
-        }
-        Body around = Around(b);
         Vector3 velocity = b.InParentPointVelocity(b.InParentCenterOfMass);
-        AddForce(b, (Slowed(b, velocity, around, dt) - velocity) * (b.Mass / dt), ForceKind.Other);
+        AddForce(b, (Slowed(b, velocity, dt) - velocity) * (b.Mass / dt), ForceKind.Other);
         // Its outermost point loses as much of its turning as the whole does of its way.
         float reach = MathF.Max(0.5f, MathF.Sqrt(b.Shape.Radius * b.Shape.Radius + b.Shape.Height * b.Shape.Height * 0.25f));
-        b.PendingSpin = -MathX.LimitLength(b.InParentAngularVelocity - (around?.WorldAngularVelocity ?? Vector3.Zero), Rules.Drift.Brake / reach * dt);
+        b.PendingSpin = -MathX.LimitLength(b.InParentAngularVelocity, Rules.Drift.Brake / reach * dt);
     }
 
     /// <summary>
     /// Every structure with where it is and how far from there it can hold anything, squared (<see cref="IStuckField.Reach"/>): a hundred
-    /// wrecks adrift each ask after every structure every tick, and nearly all of them are told by the distance alone.
+    /// wrecks each ask after every structure every tick, and nearly all of them are told by the distance alone.
     /// </summary>
-    readonly List<(Vector3 At, float Reach2, Body Owner)> _holders = new();
-    bool _holdersKnown;
+    readonly List<(Vector3 At, float Near2, Body Owner, IStuckField Field)> _holders = new();
 
     void FindHolders()
     {
         _holders.Clear();
         foreach (IStuckField f in StuckFields)
-            if (f.Owner is { } o) _holders.Add((o.WorldPosition, f.Reach * f.Reach, o));
-    }
-
-    /// <summary>The structure a body is in (<see cref="IsWithin"/>), of those <see cref="FindHolders"/> found: the innermost of several (a crate in a craft in a ship's bay is in the craft), or null.</summary>
-    Body Around(Body body)
-    {
-        Body around = null;
-        Vector3 middle = body.WorldCenterOfMass;
-        foreach (ref readonly var h in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_holders))
-        {
-            if (Vector3.DistanceSquared(middle, h.At) > h.Reach2 || h.Owner == body) continue;
-            if ((around == null || Room(h.Owner) < Room(around)) && IsWithin(body, h.Owner)) around = h.Owner;
-        }
-        return around;
+            if (f.Owner is { } o && f.Reach + Rules.Riding.Edge is var near) _holders.Add((o.WorldPosition, near * near, o, f));
     }
 
     /// <summary>
@@ -653,6 +594,7 @@ public sealed class PhysicsWorld
     {
         for (int i = 0; i < _bodies.Count; i++) _bodies[i].Controller?.AfterMove(this, _bodies[i], dt);
         EndHits(dt);
+        FindHolders();
         for (int i = 0; i < _bodies.Count; i++) Belongs(_bodies[i]);
 
         // Craters are cut after everything has moved, in the order they happened, so a hole
@@ -682,12 +624,24 @@ public sealed class PhysicsWorld
         Region near = region.Grow(2f);
         foreach (Body b in _bodies)
         {
-            if (b.Frame != null || !near.Contains(b.InParentPosition) && !near.Contains(b.InParentCenterOfMass)) continue;
+            if (b.Frame != null && !IsStructure(b) || !near.Contains(b.WorldPosition) && !near.Contains(b.WorldCenterOfMass)) continue;
             if (b.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(b, footingGone);
             else b.Asleep = false;
             Stuck.Check(b);
         }
         RegionChanged?.Invoke(near);
+    }
+
+    /// <summary>
+    /// A structure's shapes are in only now, though it was there before (one put back builds them over some ticks): what was put down landed on it meanwhile,
+    /// and found nothing under it, looks again whose it is.
+    /// </summary>
+    public void Solid(Body structure)
+    {
+        float reach = structure.Shape.Height + structure.Shape.Radius;
+        foreach (Body b in _bodies)
+            if (b != structure && b.Frame != structure && b.Controller is VesselController v && Vector3.Distance(b.WorldPosition, structure.WorldPosition) < reach + b.Shape.Height + b.Shape.Radius)
+                v.LookAgain();
     }
 
     /// <summary>A whole zone was (re)loaded: check every body at once.</summary>
@@ -860,7 +814,7 @@ public sealed class PhysicsWorld
     /// The first thing under a structure's foot it can stand on (<see cref="Layers.GearMask"/>): the ground, a deck, rock,
     /// or a tree that takes its weight and the blow it is coming down with (<paramref name="tree"/>: which, or 0), by the
     /// hull's own rule (<see cref="Breaks"/>). A tree that can't is looked through: coming down on it, the hull breaks it,
-    /// so the gear never stands on what won't hold the craft. So is anything in the craft or carried by it (<see cref="IsWithin"/>).
+    /// so the gear never stands on what won't hold the craft. So is anything in the craft (<see cref="IsWithin"/>).
     /// </summary>
     public bool Footing(Body body, Vector3 from, Vector3 to, out RayHit hit, out long tree)
     {
@@ -884,7 +838,7 @@ public sealed class PhysicsWorld
         return false;
     }
 
-    /// <summary>The weight a body puts on what holds it up, N: its own and everything parked on it.</summary>
+    /// <summary>The weight a body puts on what holds it up, N: its own and that of every structure it holds.</summary>
     public float WeightOf(Body body) => (body.Mass + body.Carried) * GravityAt(body).Length();
 
     /// <summary>Something fixed: bounce a little, scrape only if it was a real impact.</summary>
@@ -912,16 +866,16 @@ public sealed class PhysicsWorld
         if (closing <= 0f) return velocity;
         if (!_pairs.Add(Pair(body, other))) return velocity; // already resolved from the other side this tick
 
-        float m = body.Mass, mo = MassOf(other);
+        // Resting on what holds it, or let down on it, it leans on it, and its weight is in that one's already (Body.Carried): only a real hit is one.
+        bool aboard = other == body.Frame, leans = aboard && closing <= Rules.Contacts.EventSpeed;
+        float m = body.Mass, mo = leans ? float.PositiveInfinity : MassOf(other);
         float mu = Impacts.ReducedMass(m, mo);
         float impulse = (1f + Rules.Contacts.Restitution) * mu * closing;
 
-        // The slide already took out this body's normal speed; put back the exchange instead.
-        velocity += c.Normal * (Vector3.Dot(before, c.Normal) + impulse / m);
-        if (other.Motion == Motion.Kinematic) other.InParentVelocity -= c.Normal * (impulse / mo);
-        else if (other.Motion == Motion.Free) AddImpulse(other, -c.Normal * impulse, ForceKind.Contact);
-        if (other.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(other);
-        other.Asleep = false;
+        // The slide already took out this body's normal speed; put back the exchange instead. (Aboard, how it goes is told past the other, which goes too.)
+        velocity += c.Normal * (Vector3.Dot(before, c.Normal) + impulse / m + (aboard ? impulse / mo : 0f));
+        if (leans) return velocity;
+        Shove(body, other, -c.Normal * impulse);
 
         float damage = Impacts.Damage(mu, closing, Rules.Contacts, body.Kind);
         var (point, normal) = InWorld(body, c.Point, c.Normal);
@@ -931,6 +885,17 @@ public sealed class PhysicsWorld
         if (closing > Rules.Contacts.EventSpeed)
             Impact?.Invoke(new ImpactInfo(body, other, point, normal, closing, damage, Surface.Body, 0f));
         return velocity;
+    }
+
+    /// <summary>A body gives another a blow, N·s, in its own space's axes, wherever the other is: what stands still or sleeps wakes.</summary>
+    void Shove(Body body, Body other, Vector3 blow)
+    {
+        other = Bearer(other);
+        if (other.Frame != body.Frame) blow = Riding.DirectionToLocal(other.Frame, Riding.DirectionToWorld(body.Frame, blow));
+        if (other.Motion == Motion.Kinematic) other.InParentVelocity += blow / other.Mass;
+        else if (other.Motion == Motion.Free) AddImpulse(other, blow, ForceKind.Contact);
+        if (other.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(other);
+        other.Asleep = false;
     }
 
     /// <summary>
@@ -1130,6 +1095,8 @@ public sealed class PhysicsWorld
         Vector3 way = MathX.SafeNormalize(hit.Stopped, n);
         hit.On = -Vector3.Dot(came + lost, way);
         float speed = hit.Along(way);
+        // What holds it takes the blow as well: a crate thrown at a bulkhead pushes the ship.
+        if (main.Other != null && main.Other == body.Frame) Shove(body, main.Other, -n * (closing * Impacts.ReducedMass(body.Mass, MassOf(main.Other))));
         if (speed <= hit.Judged) return;
         Judge(body, main.Other, main.Point, n, speed, hit.Judged, main.Surface, 0f, own);
         hit.Judged = speed;
@@ -1155,8 +1122,15 @@ public sealed class PhysicsWorld
 
     static (int, int) Pair(Body a, Body b) => a.Id < b.Id ? (a.Id, b.Id) : (b.Id, a.Id);
 
-    /// <summary>The mass a contact meets: a base is fixed to the planet, so hitting one is like hitting the ground.</summary>
-    static float MassOf(Body b) => b.Motion == Motion.Fixed ? float.PositiveInfinity : b.Mass;
+    /// <summary>The mass a contact meets: a base is fixed to the planet, so hitting one is like hitting the ground; one fixed in another structure is that one's.</summary>
+    static float MassOf(Body b) => Bearer(b) is var takes && takes.Motion == Motion.Fixed ? float.PositiveInfinity : takes.Mass;
+
+    /// <summary>What takes a blow to a body: itself, or, nothing ever moving it in what holds it, that.</summary>
+    static Body Bearer(Body b)
+    {
+        while (b.Motion == Motion.Fixed && b.Frame != null) b = b.Frame;
+        return b;
+    }
 
     // ---- Structures -------------------------------------------------------------------
 
@@ -1189,9 +1163,17 @@ public sealed class PhysicsWorld
         body.Motion = Motion.Free;
         body.Controller = null;
         body.Asleep = false;
-        // A wreck is nobody's host and parks nowhere: vessels landed on it are knocked loose.
-        Unpark(body);
-        HostGone(body);
+        // What stands on it is knocked awake, and stands on by its own legs if it can; what it can't hold any more is let go of.
+        foreach (Body b in _bodies)
+        {
+            if (b.StandsOn != body || b.Kind == BodyKind.Player) continue;
+            if (CanHold(body, b)) (b.Controller as VesselController)?.Wake(b);
+            else
+            {
+                (b.Support, b.StandsOn) = (Support.None, null);
+                (b.Controller as VesselController)?.HostGone(b, body, true);
+            }
+        }
         MotionChanged?.Invoke(body);
     }
 

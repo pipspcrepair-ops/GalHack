@@ -177,26 +177,29 @@ public partial class RestTest : FocusScene
     /// </summary>
     protected Transform3D? Beside(Vessel v, Shape3D shape, Basis turn, float y, Vector3 side, Vector3 along = default, float slant = 0.01f)
     {
+        // In the space the craft is in, and in its axes: a base's, for one landed on its deck.
         var probe = new CharacterBody3D { CollisionLayer = 0, CollisionMask = Layers.Hull };
         probe.AddChild(new CollisionShape3D { Shape = shape });
-        Zone.AddChild(probe);
+        Zone.SpaceIn(v.Body.Frame).AddChild(probe);
+        Transform3D into = v.Body.Frame is { } holds ? GodotMath.WorldTransformOf(holds).AffineInverse() : Transform3D.Identity;
+        Basis back = into.Basis.Inverse();
         foreach (Vessel o in Zone.Vessels) if (o != v && o.Node is CollisionObject3D c) probe.AddCollisionExceptionWith(c);
-        Vector3 middle = v.Body.InParentCenterOfMass.ToGodot();
+        Vector3 middle = v.Body.WorldCenterOfMass.ToGodot();
         var at = new Transform3D(turn, new Vector3(middle.X, y, middle.Z) + side * 13f + along);
         var hit = new KinematicCollision3D();
-        bool found = probe.TestMove(at, side * -13f, hit, 0.001f) && MathF.Abs(hit.GetNormal().Y) < slant;
+        bool found = probe.TestMove(into * at, into.Basis * (side * -13f), hit, 0.001f) && MathF.Abs((back * hit.GetNormal()).Y) < slant;
         probe.Free();
         if (!found) return null;
-        at.Origin += hit.GetTravel() with { Y = 0f } - side * 0.002f;
+        at.Origin += (back * hit.GetTravel()) with { Y = 0f } - side * 0.002f;
         return at;
     }
 
     /// <summary>Whether a thing lies on another: a centimetre lower it would be in it (whatever else it lies on, which would stop it first).</summary>
-    protected bool LiesOn(Thing t, GodotObject what)
+    protected bool LiesOn(Thing t, Body what)
     {
         var own = t.Node.GetChildren().OfType<CollisionShape3D>().First();
         var lower = new PhysicsShapeQueryParameters3D { Shape = own.Shape, Transform = new Transform3D(own.GlobalBasis, own.GlobalPosition + Vector3.Down * 0.01f), CollisionMask = Layers.PropMask, Margin = 0f };
-        return Zone.GetWorld3D().DirectSpaceState.IntersectShape(lower, 64).Any(h => h["collider"].AsGodotObject() == what);
+        return Zone.GetWorld3D().DirectSpaceState.IntersectShape(lower, 64).Any(h => Zone.Host.BodyOf(h["collider"].AsGodotObject()) == what);
     }
 
     // ---- The run ------------------------------------------------------------------------------
@@ -237,7 +240,7 @@ public partial class RestTest : FocusScene
         var clock = Stopwatch.StartNew();
         while (Host.PendingShapes > 0 || !Zone.Streamer.ReadyAround(site, 1, needCollision: true) && clock.Elapsed.TotalSeconds < 60) yield return 0;
         foreach (int x in OnItsHull(Floor, v => Craft = v)) yield return x;
-        if (Craft.Body.ParkedOn != Host.Body) throw new InvalidOperationException("SET-UP MISS: the Skiff isn't parked on the deck");
+        if (Craft.Body.DockedTo != Host.Body) throw new InvalidOperationException("SET-UP MISS: the Skiff isn't parked on the deck");
         float step = MathF.BitIncrement(MathF.Max(MathF.Abs(at.X), MathF.Abs(at.Z))) - MathF.Max(MathF.Abs(at.X), MathF.Abs(at.Z));
         GD.Print($"  gravity {Gravity:F2} m/s2 ({Gravity / Units.StandardGravity:F2} g); the deck at {at}, one coordinate step there {step * 1000f:F2} mm");
         GD.Print($"  the engine's own rule of rest: allowed {Setting("allow_sleep")}, under {Setting("sleep_velocity_threshold")} m/s for {Setting("sleep_time_threshold")} s");
@@ -259,7 +262,7 @@ public partial class RestTest : FocusScene
         v.Power.ChargeMJ = 0f;
         for (int i = 0; i < Ticks(10f) && !v.Controller.Frozen; i++) yield return 0;
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        GD.Print($"  {v.Name}, {v.Body.Mass:F0} kg, on its hull: landed {v.Controller.Frozen}, parked on {v.Body.ParkedOn?.Label ?? "nothing"}, its keel {(v.Body.InParentPosition.Y - v.Body.Shape.FeetBelowOrigin - at.Y) * 100f:F0} cm over {at}");
+        GD.Print($"  {v.Name}, {v.Body.Mass:F0} kg, on its hull: landed {v.Controller.Frozen}, parked on {v.Body.DockedTo?.Label ?? "nothing"}, its keel {(v.Body.WorldPosition.Y - v.Body.Shape.FeetBelowOrigin - at.Y) * 100f:F0} cm over {at}");
         if (!v.Controller.Frozen) throw new InvalidOperationException("SET-UP MISS: the Skiff didn't land on its hull");
         made(v);
     }
@@ -275,7 +278,7 @@ public partial class RestTest : FocusScene
         Craft.Controller.PlaceLanded(Craft.Body, (Floor + Vector3.Up * (feet + 0.02f)).ToNumerics(), 0f);
         Craft.Binding.Teleport();
         foreach (int x in Play.Drive.Wait(90)) yield return x;
-        GD.Print($"  {Craft.Name}, {Craft.Body.Mass:F0} kg, landed on the deck: {Craft.Controller.Frozen}, parked on {Craft.Body.ParkedOn?.Label ?? "nothing"} (its feet {feet:F2} m under it, {Craft.Spec.LandingGear.Count} legs)");
+        GD.Print($"  {Craft.Name}, {Craft.Body.Mass:F0} kg, landed on the deck: {Craft.Controller.Frozen}, parked on {Craft.Body.DockedTo?.Label ?? "nothing"} (its feet {feet:F2} m under it, {Craft.Spec.LandingGear.Count} legs)");
         if (!Craft.Controller.Frozen) throw new InvalidOperationException($"SET-UP MISS: {Craft.Name} didn't stay landed on the deck");
     }
 
@@ -429,7 +432,7 @@ public partial class RestTest : FocusScene
             yield return 0;
         }
         foreach (int x in Shot("before", things)) yield return x;
-        N.Vector3 here = Craft.Body.InParentPosition, other = grounded.Body.InParentPosition;
+        N.Vector3 here = Craft.Body.WorldPosition, other = grounded.Body.WorldPosition;
         int up = 0;
         foreach (Thing t in things) t.Start();
         Watched = things;
@@ -446,7 +449,7 @@ public partial class RestTest : FocusScene
             Check(t.Far < Still, $"left alone for ten minutes, {t.Name} moves under 1 mm ({t.Said}; first at rest {Seconds(asleep.GetValueOrDefault(t, -1))})");
             Check(t.Slept == t.Ticks, $"and sleeps throughout, {t.Name} ({t.Slept} of {t.Ticks} ticks)");
         }
-        Check(up == 0 && Craft.Body.InParentPosition == here && grounded.Body.InParentPosition == other, $"and neither landed craft stirs for what leans on it ({up} ticks awake)");
+        Check(up == 0 && Craft.Body.WorldPosition == here && grounded.Body.WorldPosition == other, $"and neither landed craft stirs for what leans on it ({up} ticks awake)");
         foreach (int x in Shot("after", things)) yield return x;
         Clear(things);
         Zone.Remove(grounded);
@@ -521,7 +524,7 @@ public partial class RestTest : FocusScene
         // Struck, as a shot or a blast strikes: an impulse between ticks. (This scene runs after the world's tick: it lands in the next.)
         Thing end = pile[2];
         Vector3 was = end.At;
-        Zone.Physics.AddImpulseAt(end.Body, new N.Vector3(1.5f * 100f, 0f, 0f), end.Body.InParentPosition + N.Vector3.UnitY * 0.2f, ForceKind.Contact);
+        Zone.Physics.AddImpulseAt(end.Body, new N.Vector3(1.5f * 100f, 0f, 0f), end.Body.WorldPosition + N.Vector3.UnitY * 0.2f, ForceKind.Contact);
         yield return 0; // (the tick it lands in; the step after it is the first)
         foreach (int x in FirstAwake(both, 30, first)) yield return x;
         Check(first[2] == 1 && first.Take(6).All(f => f is 1 or 2), $"one of a sleeping pile struck: it wakes in that very step, and the rest with it or in the next (steps: {string.Join(" ", first.Take(6))}); it went {(end.At - was).Length() * 1000f:F0} mm");
@@ -578,7 +581,7 @@ public partial class RestTest : FocusScene
         int rest = -1;
         foreach (int x in UntilAsleep(things, 20f, i => rest = i)) yield return x;
         float off = (far.At - near.At).Length();
-        bool onNear = LiesOn(plank, near.Node), onFar = LiesOn(plank, far.Node), onTop = LiesOn(top, plank.Node), lay = off > 6f && onNear && onFar && onTop;
+        bool onNear = LiesOn(plank, near.Body), onFar = LiesOn(plank, far.Body), onTop = LiesOn(top, plank.Body), lay = off > 6f && onNear && onFar && onTop;
         if (!lay) GD.Print($"  (the beam on the near crate {onNear}, on the far one {onFar}, the last crate on the beam {onTop}; gone from where they were set: {string.Join(", ", things.Select(t => $"{t.Name} {t.Moved:F2} m and {t.Turned:F0} deg"))})");
         foreach (int x in Shot("before-the-dig", things)) yield return x;
         Vector3 was = near.At;
@@ -620,14 +623,14 @@ public partial class RestTest : FocusScene
         var on = new List<Thing> { crate };
         int rest = -1;
         foreach (int x in UntilAsleep(on, 20f, i => rest = i)) yield return x;
-        bool lay = LiesOn(crate, Craft.Node);
+        bool lay = LiesOn(crate, Craft.Body);
         // Whoever flies it is put in its seat; the look and the seat push nothing.
         Craft.Storage.Add("energy-cell", 50);
         Craft.Power.ChargeMJ = Craft.Power.CapacityMJ;
         bool sat = Play.Game.Survivor.Sit(Craft);
         foreach (int x in Play.Drive.Wait(10)) yield return x;
         bool asleep = crate.Node.Sleeping;
-        N.Vector3 was = Craft.Body.InParentPosition;
+        N.Vector3 was = Craft.Body.WorldPosition;
         Vector3 from = crate.At;
         Play.Game.Controls.Hold(Key.Space);
         int moved = -1, woke = -1;
@@ -635,12 +638,12 @@ public partial class RestTest : FocusScene
         {
             yield return 0;
             if (woke < 0 && !crate.Node.Sleeping) woke = i; // (the step before this tick's)
-            if (moved < 0 && Craft.Body.InParentPosition != was) moved = i;
+            if (moved < 0 && Craft.Body.WorldPosition != was) moved = i;
         }
         Play.Game.Controls.Hold(Key.Space, false);
         Check(rest >= 0 && lay && asleep && sat, $"a crate on a landed craft's back comes to rest and sleeps ({Seconds(rest)}, on it {lay}, still so with its pilot seated {asleep})");
         Check(moved >= 0 && woke >= 0 && woke - moved is 0 or 1 && (crate.At - from).Length() > 0.1f,
-            $"the craft lifts off: the crate wakes in the step that moves it ({woke - moved} ticks after; the craft first moved on tick {moved}) and goes with it ({(crate.At - from).Length():F2} m, the craft {(Craft.Body.InParentPosition - was).Length():F2} m)");
+            $"the craft lifts off: the crate wakes in the step that moves it ({woke - moved} ticks after; the craft first moved on tick {moved}) and goes with it ({(crate.At - from).Length():F2} m, the craft {(Craft.Body.WorldPosition - was).Length():F2} m)");
         Clear(on);
         Zone.Physics.Zone.Strength = own;
     }
@@ -721,7 +724,7 @@ public partial class RestTest : FocusScene
             List<Thing> clump = left.Where(t => t.At.DistanceTo(at) < 5f).ToList();
             left.RemoveAll(clump.Contains);
             Vector3 middle = clump.Aggregate(Vector3.Zero, (a, t) => a + t.At) / clump.Count;
-            Vector3 off = (middle - Craft.Body.InParentCenterOfMass.ToGodot()) with { Y = 0f };
+            Vector3 off = (middle - Craft.Body.WorldCenterOfMass.ToGodot()) with { Y = 0f };
             Vector3 eye = middle + (off.Length() > 0.1f ? off.Normalized() : Vector3.Right).Rotated(Vector3.Up, 0.9f) * 3.6f;
             eye.Y = MathF.Max(Zone.Grounds.Top(eye.X, eye.Z), middle.Y > Floor.Y - 0.2f ? Floor.Y : float.NegativeInfinity) + 0.05f;
             Play.Game.Survivor.PlaceOutside(eye.ToNumerics());

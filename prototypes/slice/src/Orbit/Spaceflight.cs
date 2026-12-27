@@ -120,12 +120,14 @@ public partial class Spaceflight : Node
     /// <summary>Ticks spent waiting at the cap for the orbit to be ready (tests read this).</summary>
     public int TicksHeldAtCap { get; private set; }
 
-    /// <summary>What crosses with you: the vessel you sit in or ride in its cabin, or the outermost one that is in (null: you alone).</summary>
+    /// <summary>What crosses with you: the vessel you sit in or ride in its cabin, or the outermost one that flies which that is in (null: you alone).</summary>
     Vessel Carrier()
     {
         Survivor s = Game.Local.Body;
         if ((s.Seated ?? s.Aboard) is not Vessel inside) return null;
-        Vessel v = inside.Body.Frame == null ? inside : s.Zone.VesselOf(inside.Body.Outermost);
+        Vessel v = inside;
+        foreach (Body h in inside.Body.Holders)
+            if (s.Zone.VesselOf(h) is { IsDerelict: false, Flight: not null } holds) v = holds; // (docked on a base or lying in a wreck, it leaves that behind)
         return v == s.Seated || !v.IsDerelict && v.Flight != null ? v : null;
     }
 
@@ -261,7 +263,7 @@ public partial class Spaceflight : Node
     void WatchSurface()
     {
         Vessel carrier = Carrier();
-        float y = carrier != null ? carrier.Body.InParentPosition.Y : Game.Local.Body.WorldFeet.Y;
+        float y = carrier != null ? carrier.Body.WorldPosition.Y : Game.Local.Body.WorldFeet.Y;
         if (y > Ceiling * Rules.Crossing.PreloadAt) StartOrbit();
         if (y < Ceiling)
         {
@@ -280,12 +282,13 @@ public partial class Spaceflight : Node
     void HoldAtCap(Vessel carrier)
     {
         Body b = carrier?.Body ?? Game.Local.Body.Body;
-        if (b.InParentPosition.Y > Ceiling)
+        if (b.WorldPosition.Y > Ceiling)
         {
+            carrier?.LeaveAll();
             b.InParentPosition = b.InParentPosition with { Y = Ceiling };
             (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
         }
-        HighestInAir = MathF.Max(HighestInAir, b.InParentPosition.Y);
+        HighestInAir = MathF.Max(HighestInAir, b.WorldPosition.Y);
     }
 
     /// <summary>
@@ -428,8 +431,8 @@ public partial class Spaceflight : Node
     {
         Vessel carrier = Carrier();
         Body b = carrier?.Body ?? Game.Local.Body.Body;
-        Vector3 at = carrier != null ? b.InParentPosition.ToGodot() : Game.Local.Body.WorldFeet;
-        Vector3 v = (carrier != null ? b.InParentVelocity : b.WorldVelocity).ToGodot();
+        Vector3 at = carrier != null ? b.WorldPosition.ToGodot() : Game.Local.Body.WorldFeet;
+        Vector3 v = b.WorldVelocity.ToGodot();
         if (Here.Surface == null) return; // no ground under a giant's, the star's or a belt's space: no crossing
         float y = Height(at);
         Vector3 up = (at - Here.Centre).Normalized();
@@ -444,6 +447,7 @@ public partial class Spaceflight : Node
             return;
         }
         // The ground isn't there yet: the crossing waits at the cap until it is.
+        if (b.Frame != null) return; // (held by what it is in)
         b.InParentVelocity -= (up * inwards).ToNumerics();
         (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
     }

@@ -85,7 +85,8 @@ public sealed partial class Vessel
     public void HoldOnStand()
     {
         if (Stand is not N.Vector3 at || Controller is not VesselController c) return;
-        if (c.Frozen && N.Vector3.DistanceSquared(Body.InParentPosition, at) < 1e-6f) return;
+        if (c.Frozen && N.Vector3.DistanceSquared(Body.WorldPosition, at) < 1e-4f) return;
+        Riding.Move(Body, null); // (the stand is in the world: whose it is there, it finds itself)
         c.PlaceLanded(Body, at, MathX.Heading(Body.InParentRotation));
         Binding.Teleport();
     }
@@ -469,8 +470,8 @@ public sealed partial class Vessel
         var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         zone.SpaceIn(body.Frame).AddChild(rigid);
-        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
+        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body, wreck.HullShapes));
         wreck.Furnish();
         wreck.MeetWind();
         wreck.Binding.Teleport();
@@ -550,6 +551,7 @@ public sealed partial class Vessel
         {
             HullShapes.Return();
             Cabin.Shapes.Return();
+            Zone.Physics.Solid(Body);
         }
     }
 
@@ -624,12 +626,7 @@ public sealed partial class Vessel
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
             Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, Body.Mass - Units.Kilograms((float)Structure.CarriedMass))); // (what it holds is no hull)
-            if (Binding is FreeBinding free)
-            {
-                MeetWind();
-                free.Rigid.Mass = Body.Mass;
-                free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
-            }
+            if (Binding is FreeBinding) MeetWind();
         }
         RefreshSeat();
         RefreshLegs();
@@ -663,11 +660,6 @@ public sealed partial class Vessel
         if (_weighed == Holding) return;
         if (Structure.Count == 0) return;
         Weigh();
-        if (Binding is FreeBinding free)
-        {
-            free.Rigid.Mass = Body.Mass;
-            free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
-        }
     }
 
     /// <summary>Its mass and inertia, of its blocks and what it holds now.</summary>
@@ -682,6 +674,7 @@ public sealed partial class Vessel
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
         Body.Inertia = mass.Inertia;
+        HullShapes.Weigh(Body.Mass, Body.CenterOfMass.ToGodot());
     }
 
     /// <summary>
@@ -691,10 +684,12 @@ public sealed partial class Vessel
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float heading = MathX.Heading(Body.InParentRotation); // (it is set down level, whichever way it leaned)
-        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), Body.InParentPosition.X, Body.InParentPosition.Z);
-        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.InParentPosition.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), heading);
+        N.Vector3 at = Body.WorldPosition;
+        float heading = MathX.Heading(Body.WorldRotation); // (it is set down level, whichever way it leaned)
+        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
+        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - at.Y) < 0.01f) return;
+        Riding.Move(Body, null); // (the ground is the world's: whose it is there, it finds itself)
+        c.PlaceLanded(Body, at with { Y = y }, heading);
         Binding.Teleport();
     }
 
@@ -1023,7 +1018,7 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        SwapBody(new FreeBinding(rigid, Body));
+        SwapBody(new FreeBinding(rigid, Body, HullShapes));
         HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
         MeetWind();
         Binding.Teleport();

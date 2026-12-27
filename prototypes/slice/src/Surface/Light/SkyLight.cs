@@ -286,12 +286,30 @@ public partial class SkyLight : Node
 
     // ---- What changed ---------------------------------------------------------------------------
 
-    /// <summary>A number that moves when a door opens or a structure changes.</summary>
+    /// <summary>A structure that stands has moved once it is this far from where the light last had it, m, or its axes this far turned (the sine).</summary>
+    const float Shifted = 0.5f, Turned = 0.1f;
+
+    /// <summary>Where each standing structure was when the light last had it so, and how often one has been somewhere else.</summary>
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, System.Runtime.CompilerServices.StrongBox<Transform3D>> _stood = new();
+    long _shifts;
+
+    /// <summary>A number that moves when a door opens, or a structure changes or stands somewhere else.</summary>
     long ChangeKey()
     {
         long key = 0;
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) key = key * 31 + v.Structure.Openings + 1;
+        {
+            if (!Stands(v)) continue;
+            Transform3D at = GalHack.Physics.Engine.GodotMath.WorldTransformOf(v.Body);
+            if (!_stood.TryGetValue(v, out var was)) _stood.Add(v, new(at));
+            else if (was.Value.Origin.DistanceSquaredTo(at.Origin) > Shifted * Shifted || was.Value.Basis.X.DistanceSquaredTo(at.Basis.X) > Turned * Turned || was.Value.Basis.Y.DistanceSquaredTo(at.Basis.Y) > Turned * Turned)
+            {
+                was.Value = at;
+                _shifts++;
+            }
+            key = key * 31 + v.Structure.Openings + 1;
+        }
+        key = key * 31 + _shifts;
         foreach (Place p in Standing())
             foreach (Place.Door d in p.Doors)
                 key = key * 31 + (d.Open > 0.3f ? 1 : 0);
@@ -350,7 +368,7 @@ public partial class SkyLight : Node
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), v.Node.GlobalTransform));
+            if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), GalHack.Physics.Engine.GodotMath.WorldTransformOf(v.Body)));
         SkyField field = f.Free.Pop();
         Action held = Held;
         // (Never before one asked for ahead of it: it has that one's door in it too.)

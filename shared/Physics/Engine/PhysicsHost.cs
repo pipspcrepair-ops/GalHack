@@ -28,20 +28,32 @@ public partial class PhysicsHost : Node
     public Node3D DrawnRoot { get; init; }
 
     /// <summary>The node the space in a structure is in (its cabin), or the zone's own for none: where the nodes of what it holds go. Null where nothing is ever held.</summary>
-    public System.Func<Body, Node> SpaceIn { get; init; }
+    public System.Func<Body, Node> SpaceIn
+    {
+        get => _spaceIn;
+        init
+        {
+            _spaceIn = value;
+            World.Nests = value != null;
+        }
+    }
+    readonly System.Func<Body, Node> _spaceIn;
 
     /// <summary>The node the space a body is in is in.</summary>
     public Node SpaceOf(Body body) => SpaceIn(body.Frame);
 
     /// <summary>A structure's own cabin; null for whatever has none (a sleeper, a crate).</summary>
-    internal OwnWorld CabinOf(Body body) => SpaceIn != null && body is { Kind: BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck } ? OwnWorld.Of(SpaceIn(body)) : null;
+    internal OwnWorld CabinOf(Body body) => SpaceIn != null && body != null && PhysicsWorld.IsStructure(body) ? OwnWorld.Of(SpaceIn(body)) : null;
 
     /// <summary>What the bodies here draw in the last <see cref="Step"/>: how many were written a new place, and how many handed to another holder.</summary>
     public int DrawnWrites { get; private set; }
     public int DrawnHanded { get; private set; }
 
-    /// <summary>What stands outside each cabin, near who is in it.</summary>
+    /// <summary>What stands in other spaces near whoever walks.</summary>
     public Twins Twins { get; private set; }
+
+    /// <summary>The structures' bodies in other spaces than their own.</summary>
+    public HullCopies Copies { get; private set; }
 
     readonly List<BodyBinding> _bindings = new();
     readonly List<BodyBinding> _moveOrder = new();
@@ -66,29 +78,16 @@ public partial class PhysicsHost : Node
         Query = new GodotQuery(this);
         world.Query = Query;
         Twins = new Twins(this);
+        Copies = new HullCopies(this); // (told that a body left before its binding goes)
         world.Rescued += r => BindingOf(r.Body)?.Teleport();
         world.RegionChanged += WakeIn;
         world.Unregistered += b => Unbind(b);
-        world.Crossed += (b, _) => { if (SpaceIn != null) BindingOf(b)?.Cross(SpaceOf(b)); };
-        // A parked vessel and its host move as one: the host's sweep never runs into what rides it.
-        world.Parked += (b, host) => Except(b, host, true);
-        world.Unparked += (b, host) => Except(b, host, false);
-    }
-
-    void Except(Body a, Body b, bool on)
-    {
-        if (BindingOf(a)?.Collider is not PhysicsBody3D x || BindingOf(b)?.Collider is not PhysicsBody3D y) return;
-        if (!GodotObject.IsInstanceValid(x) || !GodotObject.IsInstanceValid(y)) return;
-        if (on)
+        world.Crossed += (b, was) =>
         {
-            x.AddCollisionExceptionWith(y);
-            y.AddCollisionExceptionWith(x);
-        }
-        else
-        {
-            x.RemoveCollisionExceptionWith(y);
-            y.RemoveCollisionExceptionWith(x);
-        }
+            if (SpaceIn == null) return;
+            BindingOf(b)?.Cross(SpaceOf(b), was);
+            CabinOf(b)?.Find(); // (its own cabin is inside another space now, with all that is in it)
+        };
     }
 
     public override void _Ready() => ProcessPhysicsPriority = -10;
@@ -110,6 +109,7 @@ public partial class PhysicsHost : Node
         if (binding.Collider != null) _byCollider[binding.Collider.GetInstanceId()] = binding;
         _orderDirty = true;
         binding.Host = this;
+        binding.Collide(); // (one that takes the place of another may be in a cabin)
         if (binding.Drawn != null) Draws(body, binding.Drawn); // (come from another world, or its node swapped)
         return binding;
     }
@@ -129,6 +129,8 @@ public partial class PhysicsHost : Node
         _drawn.Remove(binding);
         binding.Host = null;
         if (binding.Collider != null) _byCollider.Remove(binding.Collider.GetInstanceId());
+        if (binding.Shapes != null)
+            foreach (HullCopy c in binding.Shapes.Copies) Answers(c.Node, null);
         _orderDirty = true;
     }
 
@@ -137,6 +139,16 @@ public partial class PhysicsHost : Node
     /// <summary>The registered body a collider belongs to, or null for terrain and anything unregistered.</summary>
     public Body BodyOf(GodotObject collider) =>
         collider != null && _byCollider.TryGetValue(collider.GetInstanceId(), out BodyBinding b) ? b.Body : null;
+
+    /// <summary>What a structure touched: a registered body, the structure whose cabin's walls they are, or null.</summary>
+    internal Body Touched(GodotObject collider) => BodyOf(collider) ?? (collider is StaticBody3D n && n.GetParent() is CabinWorld cabin && n == cabin.Cabin ? BodyOf(cabin.Hull) : null);
+
+    /// <summary>A node that waits for a structure in another space answers for it from now on, or no more (null).</summary>
+    internal void Answers(CollisionObject3D node, BodyBinding of)
+    {
+        if (of != null) _byCollider[node.GetInstanceId()] = of;
+        else if (GodotObject.IsInstanceValid(node)) _byCollider.Remove(node.GetInstanceId());
+    }
 
     /// <summary>
     /// The structure that holds up what stands on a thing that was met: itself, or the one in whose cabin it stands. Null: the world's own (its ground, a tree, a place).
@@ -147,7 +159,7 @@ public partial class PhysicsHost : Node
         loose = false;
         if (BodyOf(met) is Body b)
         {
-            if (b.Kind is BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck) return b;
+            if (PhysicsWorld.IsStructure(b)) return b;
             loose = true;
             return b.Frame;
         }
@@ -222,14 +234,11 @@ public partial class PhysicsHost : Node
         int next = 0;
         for (; next < _moveOrder.Count && _moveOrder[next].MoveOrder == 0; next++)
             if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
-        // Landed vessels parked on a host ride it: placed by the host's motion this tick, now that it has moved, and before whoever walks beside them does.
-        World.CarryParked();
-        for (int i = 0; i < _bindings.Count; i++)
-            if (_bindings[i].Body.ParkedOn != null && _bindings[i].Body.Asleep) _bindings[i].Follow();
         for (; next < _moveOrder.Count; next++)
             if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
         World.EndTick(dt);
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Flush(this, dt);
+        if (SpaceIn != null) Copies.Tick(dt);
         World.FinishTick();
         Draw();
         LastStepMs = _watch.Elapsed.TotalMilliseconds;

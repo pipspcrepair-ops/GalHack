@@ -24,7 +24,7 @@ namespace PhysicsSandbox.World;
 /// Data is read from where each prototype keeps it (handling.json, building's data folder,
 /// weather.json) and the shared module's own physics.json, never copied.
 /// </summary>
-public partial class SandboxWorld : Node3D
+public partial class SandboxWorld : OwnWorld
 {
     public const int Seed = 1977;
 
@@ -225,6 +225,7 @@ public partial class SandboxWorld : Node3D
         Weather.Untrack(ship.Body);
         Ships.Remove(ship);
         Discard(ship.Node);
+        Discard(ship.Cabin);
     }
 
     /// <summary>Takes a crate out of the world. Only tests do this.</summary>

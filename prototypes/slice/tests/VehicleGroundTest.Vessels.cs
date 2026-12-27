@@ -100,14 +100,14 @@ public partial class VehicleGroundTest
                 w.Sunk = sunk;
                 VesselController c = v.Controller;
                 w.Deepest = $"{w.Ticks} ticks into the case: frozen {c?.Frozen}, settling {c?.Settling}, gear attached {c?.Gear?.Attached}, tossed {v.Body.Tossed:F1}, "
-                    + $"{v.Body.InParentVelocity.Length():F1} m/s, up {MathX.Up(v.Body.InParentRotation)}";
+                    + $"{v.Body.WorldVelocity.Length():F1} m/s, up {MathX.Up(v.Body.WorldRotation)}";
             }
             if (done != null && i > 5 && done()) yield break;
         }
     }
 
     /// <summary>At rest again: landed, or still in the air under its own power.</summary>
-    static bool Resting(Vessel v) => v.Controller == null || v.Controller.Frozen || v.Body.InParentVelocity.Length() < 0.3f && v.Body.InParentAngularVelocity.Length() < 0.05f;
+    static bool Resting(Vessel v) => v.Controller == null || v.Controller.Frozen || v.Body.WorldVelocity.Length() < 0.3f && v.Body.WorldAngularVelocity.Length() < 0.05f;
 
     /// <summary>The pilot still seated takes the controls: a flyer lifts off and climbs, a hover craft runs along the ground.</summary>
     IEnumerable<int> Operable(Vessel v, string mode, string what, Hull w)
@@ -119,7 +119,7 @@ public partial class VehicleGroundTest
             yield break;
         }
         bool seated = _game.Survivor.Seated == v;
-        N.Vector3 from = v.Body.InParentPosition;
+        N.Vector3 from = v.Body.WorldPosition;
         float high = v.AboveGround;
         bool hover = v.Structure.Mode == CoreMode.Hover;
         Key key = hover ? Key.W : Key.Space;
@@ -128,37 +128,38 @@ public partial class VehicleGroundTest
         for (int t = 0; t < 120; t++)
         {
             foreach (int x in ObserveHull(v, w, 1)) yield return x;
-            N.Vector3 now = v.Body.InParentPosition;
+            N.Vector3 now = v.Body.WorldPosition;
             if (took < 0 && (hover ? new Vector2(now.X - from.X, now.Z - from.Z).Length() > 1f : now.Y - from.Y > 1f)) took = t;
         }
         _game.Controls.Hold(key, false);
-        N.Vector3 to = v.Body.InParentPosition;
+        N.Vector3 to = v.Body.WorldPosition;
         float ran = new Vector2(to.X - from.X, to.Z - from.Z).Length(), rose = to.Y - from.Y;
         bool moved = hover ? ran > 4f : rose > 3f;
         string way = "forward";
         if (hover && !moved)
         {
             // Nose against something it came to rest facing (a rock, a trunk): the driver backs off it, as anyone would.
-            from = v.Body.InParentPosition;
+            from = v.Body.WorldPosition;
             _game.Controls.Hold(Key.S);
             foreach (int x in ObserveHull(v, w, 120)) yield return x;
             _game.Controls.Hold(Key.S, false);
-            to = v.Body.InParentPosition;
+            to = v.Body.WorldPosition;
             ran = new Vector2(to.X - from.X, to.Z - from.Z).Length();
             moved = ran > 4f;
             way = "in reverse";
         }
         if (!moved)
             GD.Print($"  (stuck: frozen {v.Controller?.Frozen}, settling {v.Controller?.Settling}, asleep {v.Body.Asleep}, tossed {v.Body.Tossed:F1}, kind {v.Body.Kind}, motion {v.Body.Motion}, flight {(v.Flight != null)}, "
-                + $"input {v.Flight?.Input.Move}, can lift {v.Stats?.CanLiftOff}, pilot {v.Roles.Pilot}, message '{v.Controller?.ConsoleMessage}', velocity {v.Body.InParentVelocity}, up {MathX.Up(v.Body.InParentRotation)}, hover grounded {v.Controller?.Hover?.Grounded} clearance {v.Controller?.Hover?.Clearance:F2} slope refused {v.Controller?.Hover?.SlopeRefused} steepest {v.Controller?.Hover?.SteepestAhead:F0}, on floor {v.Body.OnFloor}, seated {_game.Survivor.Seated == v}, sunk now {Sunk(v):F2}, damage {v.Body.Damage:F2}, "
-                + $"{v.Spec?.Thrusters.Count} thrusters, {v.Structure.Count} blocks, parked on {v.Body.ParkedOn?.Kind.ToString() ?? "nothing"}, underfoot {v.Body.Underfoot?.Kind.ToString() ?? "nothing"})");
+                + $"input {v.Flight?.Input.Move}, can lift {v.Stats?.CanLiftOff}, pilot {v.Roles.Pilot}, message '{v.Controller?.ConsoleMessage}', velocity {v.Body.WorldVelocity}, up {MathX.Up(v.Body.WorldRotation)}, hover grounded {v.Controller?.Hover?.Grounded} clearance {v.Controller?.Hover?.Clearance:F2} slope refused {v.Controller?.Hover?.SlopeRefused} steepest {v.Controller?.Hover?.SteepestAhead:F0}, on floor {v.Body.OnFloor}, seated {_game.Survivor.Seated == v}, sunk now {Sunk(v):F2}, damage {v.Body.Damage:F2}, "
+                + $"{v.Spec?.Thrusters.Count} thrusters, {v.Structure.Count} blocks, parked on {v.Body.DockedTo?.Kind.ToString() ?? "nothing"}, underfoot {v.Body.Underfoot?.Kind.ToString() ?? "nothing"})");
         Check(seated && _game.Survivor.Seated == v && moved && w.Sunk < VesselTolerance,
             $"{mode}, {v.Name}, {what}: deepest {w.Sunk * 100f:F1} cm into anything solid (tolerance {VesselTolerance * 100f:F0} cm{(w.Sunk >= VesselTolerance ? $"; {w.Deepest}" : "")}); the pilot still seated (pilot role: {v.Roles.Pilot}), under its own power it {(hover ? $"runs {ran:F1} m {way}" : $"climbs {rose:F1} m")} in two seconds, moving a metre {(took >= 0 ? $"{took / 60f:F2} s" : "never")} after the input");
         // Set down again for the next case, on the ground under it (flown down at full tilt over a place it once wrecked itself on a roof).
         if (!hover)
         {
-            N.Vector3 p = v.Body.InParentPosition;
-            v.Controller.PlaceLanded(v.Body, new N.Vector3(p.X, _game.Zone.Grounds.Natural(p.X, p.Z) + v.Body.Shape.FeetBelowOrigin + 1.5f, p.Z), MathX.Heading(v.Body.InParentRotation));
+            N.Vector3 p = v.Body.WorldPosition;
+            Riding.Move(v.Body, null);
+            v.Controller.PlaceLanded(v.Body, new N.Vector3(p.X, _game.Zone.Grounds.Natural(p.X, p.Z) + v.Body.Shape.FeetBelowOrigin + 1.5f, p.Z), MathX.Heading(v.Body.WorldRotation));
             v.Binding.Teleport();
         }
         else
@@ -193,6 +194,7 @@ public partial class VehicleGroundTest
     /// <summary>Sets the hull somewhere, as a knock or a placement would, and lets it go.</summary>
     static void Put(Vessel v, N.Vector3 position, N.Quaternion rotation, N.Vector3 velocity)
     {
+        Riding.Move(v.Body, null);
         v.Body.InParentPosition = position;
         v.Body.InParentRotation = rotation;
         v.Body.InParentVelocity = velocity;
@@ -211,9 +213,9 @@ public partial class VehicleGroundTest
             if (!Check(v != null && v.Flight != null, $"{mode}: the {e.Name} set down whole{(v == null ? $" ({_game.Builder.Verdict})" : "")}")) continue;
             Check(_game.Survivor.Sit(v), $"{mode}, {v.Name}: in its seat");
             foreach (int x in _drive.Wait(10)) yield return x;
-            Vector3 fwd = new Basis(Vector3.Up, MathX.Heading(v.Body.InParentRotation)) * Vector3.Forward;
+            Vector3 fwd = new Basis(Vector3.Up, MathX.Heading(v.Body.WorldRotation)) * Vector3.Forward;
             N.Vector3 f = fwd.ToNumerics();
-            N.Quaternion level = MathX.Yaw(MathX.Heading(v.Body.InParentRotation));
+            N.Quaternion level = MathX.Yaw(MathX.Heading(v.Body.WorldRotation));
             float feet = v.Body.Shape.FeetBelowOrigin;
 
             // The owner's case first: flown into the ground under its own thrust by a seated pilot's keys (a small flyer):
@@ -223,7 +225,7 @@ public partial class VehicleGroundTest
                 {
                     if (v.Controller == null) goto wrecked;
                     var hit = Mend(v, e.Plan);
-                    N.Vector3 p = v.Body.InParentPosition;
+                    N.Vector3 p = v.Body.WorldPosition;
                     Put(v, new N.Vector3(p.X, _game.Zone.Grounds.Natural(p.X, p.Z) + feet + up, p.Z), N.Quaternion.Normalize(level * MathX.AxisAngle(N.Vector3.UnitX, pitch)), N.Vector3.Zero);
                     foreach (Key k in keys) _game.Controls.Hold(k);
                     float fastest = 0f;
@@ -232,7 +234,7 @@ public partial class VehicleGroundTest
                     {
                         foreach (int x in ObserveHull(v, hit, 1)) yield return x;
                         if (v.Controller == null) break; // broken to a wreck in the crash: Operable says so
-                        fastest = MathF.Max(fastest, v.Body.InParentVelocity.Length());
+                        fastest = MathF.Max(fastest, v.Body.WorldVelocity.Length());
                         if (pressed > 0 || v.AboveGround < feet + 0.6f || v.Controller.Frozen) pressed++;
                     }
                     foreach (Key k in keys) _game.Controls.Hold(k, false);
@@ -243,14 +245,14 @@ public partial class VehicleGroundTest
             // Dropped from a height, engines idle.
             if (v.Controller == null) goto wrecked;
             var w = Mend(v, e.Plan);
-            Put(v, v.Body.InParentPosition + N.Vector3.UnitY * 20f, level, N.Vector3.Zero);
+            Put(v, v.Body.WorldPosition + N.Vector3.UnitY * 20f, level, N.Vector3.Zero);
             foreach (int x in ObserveHull(v, w, 600, () => Resting(v))) yield return x;
             foreach (int x in Operable(v, mode, "dropped from 20 m", w)) yield return x;
 
             // Into the ground at speed.
             if (v.Controller == null) goto wrecked;
             w = Mend(v, e.Plan);
-            Put(v, v.Body.InParentPosition + N.Vector3.UnitY * 8f, level, f * 25f - N.Vector3.UnitY * 18f);
+            Put(v, v.Body.WorldPosition + N.Vector3.UnitY * 8f, level, f * 25f - N.Vector3.UnitY * 18f);
             foreach (int x in ObserveHull(v, w, 600, () => Resting(v))) yield return x;
             foreach (int x in Operable(v, mode, "a crash into the ground at 31 m/s", w)) yield return x;
 
@@ -258,16 +260,17 @@ public partial class VehicleGroundTest
             if (v.Controller == null) goto wrecked;
             w = Mend(v, e.Plan);
             N.Quaternion nose = N.Quaternion.Normalize(level * MathX.AxisAngle(N.Vector3.UnitX, -0.87f));
-            Put(v, v.Body.InParentPosition + N.Vector3.UnitY * 10f, nose, f * 10f - N.Vector3.UnitY * 20f);
+            Put(v, v.Body.WorldPosition + N.Vector3.UnitY * 10f, nose, f * 10f - N.Vector3.UnitY * 20f);
             foreach (int x in ObserveHull(v, w, 600, () => Resting(v))) yield return x;
             foreach (int x in Operable(v, mode, "a steep hit, nose down at 50°", w)) yield return x;
 
             // Placed partly in the ground: set down landed with its keel a metre under.
             if (v.Controller == null) goto wrecked;
             w = Mend(v, e.Plan);
-            N.Vector3 at = v.Body.InParentPosition;
+            N.Vector3 at = v.Body.WorldPosition;
             float ground = _game.Zone.Grounds.Natural(at.X, at.Z);
-            v.Controller.PlaceLanded(v.Body, new N.Vector3(at.X, ground + feet - 1f, at.Z), MathX.Heading(v.Body.InParentRotation));
+            Riding.Move(v.Body, null);
+            v.Controller.PlaceLanded(v.Body, new N.Vector3(at.X, ground + feet - 1f, at.Z), MathX.Heading(v.Body.WorldRotation));
             v.Binding.Teleport();
             foreach (int x in ObserveHull(v, w, 30)) yield return x;
             foreach (int x in Operable(v, mode, "placed with its keel 1 m in the ground", w)) yield return x;
@@ -281,7 +284,8 @@ public partial class VehicleGroundTest
                 foreach (int x in Operable(v, mode, "dropped 3 m onto a place's blocks", w)) yield return x;
                 if (v.Controller == null) goto wrecked;
                 w = Mend(v, e.Plan);
-                v.Controller.PlaceLanded(v.Body, top.ToNumerics() + N.Vector3.UnitY * (feet - 0.4f), MathX.Heading(v.Body.InParentRotation));
+                Riding.Move(v.Body, null);
+                v.Controller.PlaceLanded(v.Body, top.ToNumerics() + N.Vector3.UnitY * (feet - 0.4f), MathX.Heading(v.Body.WorldRotation));
                 v.Binding.Teleport();
                 foreach (int x in ObserveHull(v, w, 30)) yield return x;
                 foreach (int x in Operable(v, mode, "placed 0.4 m into a place's blocks", w)) yield return x;
@@ -291,7 +295,7 @@ public partial class VehicleGroundTest
 
             _game.Survivor.StandUp();
             foreach (int x in _drive.Wait(5)) yield return x;
-            _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
+            _game.Survivor.PlaceOutside((v.Body.WorldPosition + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
             _game.Zone.Remove(v);
             foreach (int x in _drive.Wait(10)) yield return x;
         }

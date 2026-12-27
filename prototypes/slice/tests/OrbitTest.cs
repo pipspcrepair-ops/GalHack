@@ -262,7 +262,7 @@ public partial class OrbitTest : Node
         _game.Controls.ReleaseAll();
         Check(_game.InOrbit, $"the climb crossed into orbit after {ticks / 60f:F0} s ({_game.Spaceflight.Crossings.Count} crossing)"
             + (_game.InOrbit ? "" : $"; the Skiff {v.Body.InParentPosition.Y - start.Y:F1} m up at {v.Body.InParentVelocity}, {v.Body.Mass / 1000f:F1} t, lift {v.Stats?.LiftMargin:F0} kN, "
-                + $"can lift {v.Stats?.CanLiftOff}, frozen {v.Controller?.Frozen}, gear attached {v.Controller?.Gear?.Attached}, parked on {v.Body.ParkedOn?.Kind.ToString() ?? "nothing"}, "
+                + $"can lift {v.Stats?.CanLiftOff}, frozen {v.Controller?.Frozen}, gear attached {v.Controller?.Gear?.Attached}, parked on {v.Body.DockedTo?.Kind.ToString() ?? "nothing"}, "
                 + $"up {MathX.Up(v.Body.InParentRotation)}, seated {_game.Survivor.Seated == v}, asleep {v.Body.Asleep}, motion {v.Body.Motion}, on floor {v.Body.OnFloor}, "
                 + $"in the zone's world {_game.Zone.Physics.Bodies.Contains(v.Body)}, said '{_said}'"));
         if (!_game.InOrbit) yield break;

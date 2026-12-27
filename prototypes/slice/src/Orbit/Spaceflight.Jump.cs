@@ -148,8 +148,7 @@ public partial class Spaceflight
                 {
                     j.Burnt = p.LastJump?.Burnt ?? 0;
                     j.Spooled = 1;
-                    j.HeldAt = j.Carrier.Body.InParentPosition;
-                    j.HeldTurn = j.Carrier.Body.InParentRotation;
+                    j.TakeHold();
                     j.Now = Jump.Stage.Tunnel;
                     GD.Print($"[jump: into the tunnel, {j.Burnt} burnt]");
                 }
@@ -193,6 +192,7 @@ public partial class Spaceflight
     static void Hold(Jump j)
     {
         var b = j.Carrier.Body;
+        if (b.Frame != j.HeldIn) j.TakeHold(); // (it changed hands: held on where it is, in what holds it now)
         b.InParentPosition = j.HeldAt;
         b.InParentRotation = j.HeldTurn;
         b.InParentVelocity = N.Vector3.Zero;

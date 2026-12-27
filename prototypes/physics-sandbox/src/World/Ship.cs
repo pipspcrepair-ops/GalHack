@@ -130,10 +130,10 @@ public sealed class Ship
     {
         var ship = new Ship(world, s, body);
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        world.AddChild(rigid);
+        world.Host.SpaceOf(body).AddChild(rigid);
         ship.HullShapes = new StructureShapes(rigid);
+        ship.Binding = world.Host.Bind(body, new FreeBinding(rigid, body, ship.HullShapes));
         ship.Furnish(rigid);
-        ship.Binding = world.Host.Bind(body, new FreeBinding(rigid, body));
         ship.Binding.Teleport();
         ship.Register();
         return ship;
@@ -163,7 +163,9 @@ public sealed class Ship
             if (Room().Any()) owner.AddChild(CabinLight());
         }
         Cabin = CabinWorld.Create("CabinWorld");
-        owner.AddChild(Cabin);
+        Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
+        Cabin.Told(() => OwnWorld.Of(World.Host.SpaceOf(Body)), () => Binding.Collider);
+        World.AddChild(Cabin);
         Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
@@ -232,11 +234,7 @@ public sealed class Ship
             Body.CenterOfMass = mass.CenterOfMass;
             Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
-            if (Binding is FreeBinding free)
-            {
-                free.Rigid.Mass = mass.Mass;
-                free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
-            }
+            HullShapes.Weigh(mass.Mass, mass.CenterOfMass.ToGodot());
         }
         World.Physics.NotifyChanged(RegionOf(dirty));
     }
@@ -349,14 +347,13 @@ public sealed class Ship
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        World.AddChild(rigid);
+        World.Host.SpaceOf(Body).AddChild(rigid);
         rigid.GlobalTransform = hull.Hull.GlobalTransform;
         HullShapes.MoveTo(rigid);
-        // Everything else rides along unchanged: the mesh, the legs, the lights, the cabin world
-        // (with anyone in it).
+        // Everything else rides along unchanged: the mesh, the legs, the lights. The cabin world (with anyone in it) stays as it is.
         foreach (Node child in hull.Hull.GetChildren())
             if (child is not CollisionShape3D) child.Reparent(rigid, false);
-        var free = World.Host.Rebind(Body, new FreeBinding(rigid, Body));
+        var free = World.Host.Rebind(Body, new FreeBinding(rigid, Body, HullShapes));
         Binding = free;
         free.Teleport();
         hull.Hull.GetParent().RemoveChild(hull.Hull); // out of the physics space now, not at the end of the frame

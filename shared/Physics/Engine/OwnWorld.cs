@@ -99,6 +99,9 @@ public partial class OwnWorld : SubViewport
     /// <summary>A cabin's: where its own axes are in the zone's world. Told by whoever makes it, as only they know the body it goes with.</summary>
     public System.Func<Transform3D> InWorld;
 
+    /// <summary>Its axes in those of a world it is inside, however deep.</summary>
+    public Transform3D In(OwnWorld outer) => outer.InWorld == null ? InWorld() : outer.InWorld().AffineInverse() * InWorld();
+
     /// <summary>Pauses it whole: its space and every inner world's stop stepping, and nothing in it is processed.</summary>
     public void Park()
     {

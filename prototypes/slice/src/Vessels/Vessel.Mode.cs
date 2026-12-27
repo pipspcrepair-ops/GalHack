@@ -131,7 +131,7 @@ public sealed partial class Vessel
             else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) (Controller.Held, _held, _moved) = (false, false, true); // cut free: it climbs
         }
         TickLift(1f / 60f);
-        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.InParentPosition, from) > LetGoAfter * LetGoAfter)
+        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.WorldPosition, from) > LetGoAfter * LetGoAfter)
         {
             _liftedFrom = null;
             Zone.Edits?.ReleaseStructures(Body.Id);
@@ -154,7 +154,7 @@ public sealed partial class Vessel
         if (Binding is FixedBinding anchored)
         {
             SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
-            _liftedFrom = Body.InParentPosition;
+            _liftedFrom = Body.WorldPosition;
         }
         Body.Kind = BodyKind.Vessel;
         Body.Motion = GalHack.Physics.Motion.Kinematic;
@@ -179,7 +179,6 @@ public sealed partial class Vessel
     void Anchor()
     {
         if (Binding is not HullBinding hull) return;
-        Zone.Physics.Unpark(Body);
         SwapBody(new FixedBinding(new StaticBody3D { Name = hull.Hull.Name }));
         Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
