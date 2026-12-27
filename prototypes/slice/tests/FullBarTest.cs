@@ -143,7 +143,7 @@ public partial class FullBarTest : FocusScene
         string[] kept = null;
         if (back != null)
         {
-            Vessel copy = Vessel.Spawn(game.Zone, TestRows.Ours(back), v.Body.Position + new System.Numerics.Vector3(0f, 120f, 0f), 0f, landed: true);
+            Vessel copy = Vessel.Spawn(game.Zone, TestRows.Ours(back), v.Body.InParentPosition + new System.Numerics.Vector3(0f, 120f, 0f), 0f, landed: true);
             kept = copy.Bar.Arranged().Select(f => f?.Key).ToArray();
         }
         Check(errors.Count == 0 && kept != null && kept.SequenceEqual(now), $"built from its saved blueprint it has the same bar, every page of it ({string.Join("; ", errors)}{string.Join(" ", kept ?? Array.Empty<string>())})");

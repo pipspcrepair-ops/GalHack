@@ -189,14 +189,14 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(40)) yield return x;
         foreach (int x in Shot(file)) yield return x;
         foreach (int x in _drive.Tap(Key.L)) yield return x;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 30f).ToGodot().ToNumerics());
     }
 
     /// <summary>A close view of a spot on a structure: the camera at a structure-local eye, looking at a structure-local target.</summary>
     IEnumerable<int> Closeup(Vessel v, N.Vector3 target, N.Vector3 eye, string file)
     {
         float cell = v.Structure.Grid.CellSize;
-        Vector3 to = v.Body.ToParent(target * cell).ToGodot(), from = v.Body.ToParent(eye * cell).ToGodot();
+        Vector3 to = v.Body.InParentPoint(target * cell).ToGodot(), from = v.Body.InParentPoint(eye * cell).ToGodot();
         foreach (long id in _game.Zone.Streamer.FloraNear(from, 6f).Select(p => p.Id).ToList())
         {
             _game.Zone.Planet.Felled.Add(id);
@@ -221,7 +221,7 @@ public sealed partial class Staging
         var hi = new N.Vector3(max.X, max.Y, max.Z) * cell;
         N.Vector3 mid = (lo + hi) * 0.5f;
         float size = (hi - lo).Length() + cell;
-        Vector3 centre = v.Body.ToParent(mid).ToGodot();
+        Vector3 centre = v.Body.InParentPoint(mid).ToGodot();
         var streamer = _game.Zone.Streamer;
         List<long> InTheWay(Vector3 eye)
         {
@@ -250,7 +250,7 @@ public sealed partial class Staging
             if (front && k is > 0 and < 6) continue; // the bow's three-quarter views only
             float a = Mathf.Pi * 0.25f * k + 0.6f;
             var local = mid + new N.Vector3(MathF.Sin(a) * fit * 0.92f, fit * 0.38f, -MathF.Cos(a) * fit * 0.92f);
-            Vector3 eye = v.Body.ToParent(local).ToGodot();
+            Vector3 eye = v.Body.InParentPoint(local).ToGodot();
             eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Natural(eye.X, eye.Z) + 1.8f);
             List<long> ids = InTheWay(eye);
             if (blocking != null && ids.Count >= blocking.Count) continue;

@@ -62,7 +62,7 @@ public partial class CoreMarkerTest : FocusScene
         Vector3 to = Play.FlatSpot(G.Start, 260f, Rolled.Next(6), span: 30f);
         MoveTo(bunker, to);
         foreach (int x in Play.Drive.Wait(10)) yield return x;
-        float moved = bunker.Body.Position.ToGodot().DistanceTo(spawn);
+        float moved = bunker.Body.InParentPosition.ToGodot().DistanceTo(spawn);
         if (moved < 150f) { Fail($"set-up: the bunker moved only {moved:F0} m from where it spawned"); yield break; }
         foreach (int x in Agree("the bunker moved on its world", bunker, baseOf, craft)) yield return x;
         Check(!G.Visor.Markers().Any(m => m.At.DistanceTo(spawn) < 8f), "nothing is marked where the bunker spawned");
@@ -82,7 +82,7 @@ public partial class CoreMarkerTest : FocusScene
         foreach (int x in Play.Drive.Wait(30)) yield return x;
         Vessel ship = moon.Vessels.FirstOrDefault(v => v.Structure.Claim.Ours && v.Structure.Core != null && !v.IsWreck);
         if (ship == null) { Fail($"set-up: the craft that flew to {moon.Name} is there"); yield break; }
-        Vector3 there = ship.Body.Position.ToGodot() + new Vector3(60f, 0f, 0f); // (held where it is set: a rough moon may have no flat ground its size)
+        Vector3 there = ship.Body.InParentPosition.ToGodot() + new Vector3(60f, 0f, 0f); // (held where it is set: a rough moon may have no flat ground its size)
         foreach (int x in StandAt(G, there - new Vector3(30f, 0f, 0f))) yield return x;
         foreach (int x in Agree($"on {moon.Name}, before the bunker comes: the craft that flew there", ship)) yield return x;
 
@@ -94,7 +94,7 @@ public partial class CoreMarkerTest : FocusScene
         foreach (int x in MapShot(moon, bunker, spawn)) yield return x;
 
         // Home again by the game's own travel, the bunker left on the moon: what the owner saw, its marker still where it spawned.
-        foreach (int x in StandAt(G, ship.Body.Position.ToGodot() + new Vector3(8f, 0f, 0f))) yield return x; // beside the ship, for the walk to its controls
+        foreach (int x in StandAt(G, ship.Body.InParentPosition.ToGodot() + new Vector3(8f, 0f, 0f))) yield return x; // beside the ship, for the walk to its controls
         foreach (int x in Play.Drive.Harness.Travel(StartAt.Starter)) yield return x;
         if (G.Zone != start || bunker.Zone != moon) { Fail($"set-up: the sleeper back on {start.Name}, the bunker on {moon.Name} (they are in {G.Zone.Name}'s and {bunker.Zone?.Name}'s worlds)"); yield break; }
         foreach (int x in StandAt(G, site)) yield return x;
@@ -133,7 +133,7 @@ public partial class CoreMarkerTest : FocusScene
     void MoveTo(Vessel v, Vector3 at)
     {
         Vector3 ground = G.Zone.Grounds.NaturalAt(at.X, at.Z);
-        v.Body.Position = (ground + Vector3.Up * 2f).ToNumerics();
+        v.Body.InParentPosition = (ground + Vector3.Up * 2f).ToNumerics();
         v.Binding.Teleport();
         GD.Print($"  (set-up: {v.Name} moved to {ground}, as a flight would leave it)");
     }

@@ -32,7 +32,7 @@ public partial class CrouchTest : Node
     Survivor S => _game.Survivor;
     Controls Keys => _game.Controls;
     float Z => S.WorldFeet.Z;
-    float Speed => new Vector2(S.Body.Velocity.X, S.Body.Velocity.Z).Length();
+    float Speed => new Vector2(S.Body.InParentVelocity.X, S.Body.InParentVelocity.Z).Length();
 
     public override void _Ready()
     {

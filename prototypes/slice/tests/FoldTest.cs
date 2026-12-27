@@ -212,7 +212,7 @@ public partial class FoldTest : Node
         if (Shooting)
         {
             // Nose to the star: its disc fills the middle of the view.
-            foreach (int x in Face(N.Vector3.Normalize((_game.Orbit.Home.Centre - _ship.Body.Position.ToGodot()).ToNumerics()), 30)) yield return x;
+            foreach (int x in Face(N.Vector3.Normalize((_game.Orbit.Home.Centre - _ship.Body.InParentPosition.ToGodot()).ToNumerics()), 30)) yield return x;
             Image frame = GetViewport().GetTexture().GetImage();
             Color middle = frame.GetPixel(frame.GetWidth() / 2, frame.GetHeight() / 3);
             Check(middle.Luminance > 0.6f, $"the star fills the view ahead: {middle.Luminance:F2} bright above the console");
@@ -228,7 +228,7 @@ public partial class FoldTest : Node
             _game.Local.ChosenStar = -1;
         }
         // Something left at A: a crate set adrift beside the ship.
-        Vector3 crateAt = _ship.Body.Position.ToGodot() + new Vector3(40f, 6f, 0f);
+        Vector3 crateAt = _ship.Body.InParentPosition.ToGodot() + new Vector3(40f, 6f, 0f);
         _game.Orbit.Loot.Spill(Bill.Of(("iron-ore", 7), ("stone", 3)), crateAt, Claim.Sleepers, _game.Local);
         N.Vector3 crateOnStar = _game.Orbit.Home.ToGlobe(crateAt.ToNumerics()); // where it is in the star's own frame
         N.Vector3 starInZone = _game.Orbit.Home.Shift; // where the star stands in its zone's frame: the frame is the world's alone (T2.4)
@@ -238,7 +238,7 @@ public partial class FoldTest : Node
         Structure drifter = _game.Zone.Data.Blueprint(_game.Zone.Data.Rules.Build.StarterBlueprint);
         drifter.Name = "Freeholder drifter";
         drifter.SetCore(drifter.Core.Value, drifter.Get(drifter.Core.Value), Claim.Of(Faction.Freeholders));
-        Vessel.Spawn(_game.Orbit, drifter, (_ship.Body.Position.ToGodot() + new Vector3(-60f, 6f, 0f)).ToNumerics(), 0f, landed: false);
+        Vessel.Spawn(_game.Orbit, drifter, (_ship.Body.InParentPosition.ToGodot() + new Vector3(-60f, 6f, 0f)).ToNumerics(), 0f, landed: false);
         GD.Print("  (set-up: a Freeholders' craft set adrift 60 m off the ship at A)");
 
         foreach (int x in FoldTo(b)) yield return x;
@@ -300,7 +300,7 @@ public partial class FoldTest : Node
         TopUpAir("for the two folds more");
         foreach (int x in FoldTo(a)) yield return x;
         if (Flight.StarHere != a) yield break;
-        foreach (int x in _drive.Harness.AddSleeper(Worlds.WorldKeyOf(_game.Orbit), _ship.Body.Position.ToGodot() + new Vector3(0f, 20f, 40f), _ => { })) yield return x;
+        foreach (int x in _drive.Harness.AddSleeper(Worlds.WorldKeyOf(_game.Orbit), _ship.Body.InParentPosition.ToGodot() + new Vector3(0f, 20f, 40f), _ => { })) yield return x;
         foreach (int x in FoldTo(home)) yield return x;
         if (Flight.StarHere != home) yield break;
 
@@ -359,12 +359,12 @@ public partial class FoldTest : Node
         if (!Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,
                 $"down through its crossing onto {name}'s ground, seated, nothing lost ({_game.Zone.Name})")) yield break;
         // On dry land, flat: the nearest such ground to where it came down, however much of the world is sea.
-        Vector3 under = _ship.Body.Position.ToGodot(), pad = under;
+        Vector3 under = _ship.Body.InParentPosition.ToGodot(), pad = under;
         int rings = (int)(surface.Planet.Width / 2 / 300);
         if (!Check(Enumerable.Range(0, rings + 1).Any(k => OrbitTest.Flat(surface, under, k == 0 ? 40f : 300f * k, out pad)), $"{name} has dry, level ground to land on")) yield break;
         GD.Print($"  (the landing spot: {pad}, {pad.DistanceTo(under with { Y = pad.Y }):F0} m from where it came down)");
         foreach (int x in _drive.Harness.Land(_ship, pad)) yield return x;
-        Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, {((_ship.Body.Position.ToGodot() - pad) with { Y = 0f }).Length():F0} m from the spot, the suit's air {_game.Suit.OxygenShare:P0})");
+        Check(_ship.Controller?.Frozen == true && !_game.Suit.Dead, $"landed on {name} on its gear, the sleeper alive ({_ship.AboveGround:F1} m up, {((_ship.Body.InParentPosition.ToGodot() - pad) with { Y = 0f }).Length():F0} m from the spot, the suit's air {_game.Suit.OxygenShare:P0})");
 
         // The world is the one in A's system, by its own rules; nothing of home's world shows.
         PlanetSurface.World.PlanetWorld start = _game.Surface.Planet, here = surface.Planet;
@@ -406,7 +406,7 @@ public partial class FoldTest : Node
         OffWorld.SuitReadsHere(_game, on);
         foreach (int x in OffWorld.OnHull(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
-        foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.Position.ToGodot(), on)) yield return x;
+        foreach (int x in OffWorld.RaiderFires(_game, _drive, _rng, _game.Survivor.WorldFeet - _ship.Body.InParentPosition.ToGodot(), on)) yield return x;
         foreach (int x in OffWorld.Builds(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.ViewReadsHere(_game, _drive, on)) yield return x;
         foreach (int x in _pilot.Board(_ship)) yield return x;
@@ -427,7 +427,7 @@ public partial class FoldTest : Node
         double rule = PlanetSurface.SunRule.Angle(here.Home.Seen, star.Distance);
         Check(MathF.Abs(radius / star.Angular - 1f) < 0.02f && Math.Abs(radius / rule - 1.0) < 0.02, $"{where}: the sky's sun {2 * radius * 180 / MathF.PI:F2}° across, as the star stands from here and as big as the rule gives a {here.Home.Seen.Kind} from {star.Distance / 1000:F0} km ({2 * rule * 180 / Math.PI:F2}°)");
         if (!Shooting) yield break;
-        Vector3 sun = (here.Home.Turn.ToBasis() * here.Space.ToSun).Normalized(), toWorld = (here.Home.Centre - _ship.Body.Position.ToGodot()).Normalized();
+        Vector3 sun = (here.Home.Turn.ToBasis() * here.Space.ToSun).Normalized(), toWorld = (here.Home.Centre - _ship.Body.InParentPosition.ToGodot()).Normalized();
         Vector3 side = sun.Cross(toWorld).LengthSquared() > 1e-4f ? sun.Cross(toWorld).Normalized() : sun.Cross(Vector3.Up).Normalized();
         foreach (int x in Face(side.ToNumerics(), 30)) yield return x;
         Image frame = GetViewport().GetTexture().GetImage();
@@ -501,7 +501,7 @@ public partial class FoldTest : Node
         int ticks = 0;
         foreach (int x in _drive.Harness.Climb(() => { if (!_game.InOrbit) ticks++; })) yield return x;
         Check(_game.InOrbit, _game.InOrbit ? $"the climb off {from} crossed into orbit after {ticks / 60f:F0} s (lift margin {_ship.Stats?.LiftMargin:F0} kN; {Fuel()})"
-            : $"NO CLIMB: off {from} the Skiff didn't reach orbit in {ticks / 60f:F0} s, {_ship.Body.Position.ToGodot().Y:F0} m up ({(_ship.Powered ? "powered" : "no power")}; {Fuel()})");
+            : $"NO CLIMB: off {from} the Skiff didn't reach orbit in {ticks / 60f:F0} s, {_ship.Body.InParentPosition.ToGodot().Y:F0} m up ({(_ship.Powered ? "powered" : "no power")}; {Fuel()})");
     }
 
     // ---- A fold ----------------------------------------------------------------------------------
@@ -566,9 +566,9 @@ public partial class FoldTest : Node
             "with at least 8 worlds and a high-gravity world holding fold fuel");
 
         // Where it arrives: the star's high orbit, facing it, its worlds where the model has them.
-        Vector3 ship = _ship.Body.Position.ToGodot(), toStar = here.Home.Centre - ship;
+        Vector3 ship = _ship.Body.InParentPosition.ToGodot(), toStar = here.Home.Centre - ship;
         float high = Flight.HighOrbit(here, here.Home);
-        float forward = MathX.Rotate(_ship.Body.Rotation, -N.Vector3.UnitZ).ToGodot().Dot(toStar.Normalized());
+        float forward = MathX.Rotate(_ship.Body.InParentRotation, -N.Vector3.UnitZ).ToGodot().Dot(toStar.Normalized());
         Check(Math.Abs(toStar.Length() / high - 1f) < 0.02f && high > system.Star.Radius * 1.2 && forward > 0.99f,
             $"clear of the star at its high orbit, {toStar.Length() / 1000f:F0} km from its centre ({toStar.Length() / system.Star.Radius:F1} of its radii), nose to it ({forward:F3})");
         double worst = 0;
@@ -623,11 +623,11 @@ public partial class FoldTest : Node
         Check(here.Physics.Zone.Strength == 0f && (Vector4)RenderingServer.GlobalShaderParameterGet("weather_wind") == Vector4.Zero, "no gravity and no wind out here");
         string readout = Flight.FlightLine(_ship);
         Check(!readout.Contains("THIS WORLD") && !readout.Contains("YOUR WORLD"), $"the flight readout names what is near by this system's names: {readout}");
-        N.Vector3 v0 = _ship.Body.Velocity;
+        N.Vector3 v0 = _ship.Body.InParentVelocity;
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
         _game.Controls.ReleaseAll();
-        float pushed = N.Vector3.Dot(_ship.Body.Velocity - v0, N.Vector3.Normalize((here.Home.Centre - _ship.Body.Position.ToGodot()).ToNumerics()));
+        float pushed = N.Vector3.Dot(_ship.Body.InParentVelocity - v0, N.Vector3.Normalize((here.Home.Centre - _ship.Body.InParentPosition.ToGodot()).ToNumerics()));
         Check(pushed > 1f, $"the controls fly the ship here: a second of thrust, {pushed:F1} m/s toward the star");
         foreach (int x in _pilot.Stop()) yield return x;
     }
@@ -656,9 +656,9 @@ public partial class FoldTest : Node
         Quaternion q = Basis.LookingAt(forward.ToGodot(), up).GetRotationQuaternion();
         for (int i = 0; i < ticks; i++)
         {
-            _ship.Body.Rotation = new N.Quaternion(q.X, q.Y, q.Z, q.W);
-            _ship.Body.Velocity = N.Vector3.Zero;
-            _ship.Body.AngularVelocity = N.Vector3.Zero;
+            _ship.Body.InParentRotation = new N.Quaternion(q.X, q.Y, q.Z, q.W);
+            _ship.Body.InParentVelocity = N.Vector3.Zero;
+            _ship.Body.InParentAngularVelocity = N.Vector3.Zero;
             _ship.Binding.Teleport();
             yield return 0;
         }

@@ -42,7 +42,7 @@ public partial class ClimbTest
                 landed = t;
                 fuelAtLanding = s.Legs.JetpackFuel;
             }
-            if (landed >= 0 && was && !on && s.Body.Velocity.Y > 1f) hopsHeld++;
+            if (landed >= 0 && was && !on && s.Body.InParentVelocity.Y > 1f) hopsHeld++;
             was = on;
             if (landed >= 0 && t > landed + 180) break;
         }
@@ -53,7 +53,7 @@ public partial class ClimbTest
         {
             yield return 0;
             bool on = s.Body.OnFloor;
-            if (was && !on && s.Body.Velocity.Y > 1f) hopsLet++;
+            if (was && !on && s.Body.InParentVelocity.Y > 1f) hopsLet++;
             was = on;
         }
         Check(landed >= 0 && hopsHeld == 0 && hopsLet == 0 && rescues == 0 && s.Body.OnFloor,

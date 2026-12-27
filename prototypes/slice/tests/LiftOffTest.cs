@@ -132,8 +132,8 @@ public partial class LiftOffTest : Node
         for (int i = 0; i < ticks && v.Lifting == null; i++)
         {
             yield return 0;
-            most = MathF.Max(most, N.Vector3.Distance(v.Body.Position, was));
-            fastest = MathF.Max(fastest, v.Body.Velocity.Length());
+            most = MathF.Max(most, N.Vector3.Distance(v.Body.InParentPosition, was));
+            fastest = MathF.Max(fastest, v.Body.InParentVelocity.Length());
         }
         _game.Controls.Hold(Key.Space, false);
         seen(most, fastest, before - Ground(v));
@@ -142,19 +142,19 @@ public partial class LiftOffTest : Node
     /// <summary>Switched into a mode with no lift: nothing moves, nothing reads a speed, the ground stays whole; throttled up, nothing is cut and the console says why.</summary>
     IEnumerable<int> NoLift(Vessel v, CoreMode mode, string what)
     {
-        N.Vector3 was = v.Body.Position;
-        N.Quaternion turned = v.Body.Rotation;
+        N.Vector3 was = v.Body.InParentPosition;
+        N.Quaternion turned = v.Body.InParentRotation;
         int ground = Ground(v);
         v.SwitchMode(mode);
         float most = 0f, fastest = 0f;
         for (int i = 0; i < 300; i++)
         {
             yield return 0;
-            most = MathF.Max(most, N.Vector3.Distance(v.Body.Position, was));
-            fastest = MathF.Max(fastest, v.Body.Velocity.Length());
+            most = MathF.Max(most, N.Vector3.Distance(v.Body.InParentPosition, was));
+            fastest = MathF.Max(fastest, v.Body.InParentVelocity.Length());
         }
         int cut = ground - Ground(v);
-        Check(s(v).Mode == mode && most < 0.01f && fastest < 0.05f && cut == 0 && MathF.Abs(N.Quaternion.Dot(v.Body.Rotation, turned)) > 0.99999f,
+        Check(s(v).Mode == mode && most < 0.01f && fastest < 0.05f && cut == 0 && MathF.Abs(N.Quaternion.Dot(v.Body.InParentRotation, turned)) > 0.99999f,
             $"{what} switched to {mode} with no lift stays keyed in where it is, reads 0 m/s and the ground stays whole (moved {most:F2} m in 5 s, fastest {fastest:F2} m/s, {cut} cells cut)");
         if (_game.Survivor.Seated != v) _game.Survivor.Sit(v);
         foreach (int x in Throttle(v, 120, was, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
@@ -179,7 +179,7 @@ public partial class LiftOffTest : Node
     /// </summary>
     IEnumerable<int> Lift(Vessel v, string what, Dictionary<Int3, float> surface, float margin)
     {
-        N.Vector3 was = v.Body.Position;
+        N.Vector3 was = v.Body.InParentPosition;
         int start = Ground(v);
         float most = 0f, fastest = 0f;
         int cut = 0;
@@ -208,7 +208,7 @@ public partial class LiftOffTest : Node
             foreach (double k in new[] { 0, -1, 1 })
             {
                 double fx = it.X + ax * half * k, fz = it.Z + az * half * k;
-                Vector3 foot = world.NearestCopy(new Vector3((float)fx, 0f, (float)fz), v.Body.Position.ToGodot());
+                Vector3 foot = world.NearestCopy(new Vector3((float)fx, 0f, (float)fz), v.Body.InParentPosition.ToGodot());
                 float top = world.Terrain.Natural(fx, fz);
                 on |= lift.Plan.Cells.Any(c => c.X == (int)MathF.Floor(foot.X) && c.Z == (int)MathF.Floor(foot.Z) && c.Y + 1 >= top - 1.5f);
             }
@@ -225,7 +225,7 @@ public partial class LiftOffTest : Node
             foreach (int x in _drive.Wait(300)) yield return x;
             _game.Controls.Hold(Key.Space, false);
         }
-        float gained = v.Body.Position.Y - was.Y, clear = float.MaxValue;
+        float gained = v.Body.InParentPosition.Y - was.Y, clear = float.MaxValue;
         foreach (var (p, _) in s(v).Cells())
             if (surface.TryGetValue(p, out float top)) clear = MathF.Min(clear, v.ToWorld(StructureBridge.CellCenter(s(v), p)).Y - s(v).Grid.CellSize * 0.5f - top);
         if (hover)
@@ -308,7 +308,7 @@ public partial class LiftOffTest : Node
         foreach (int x in Margin(v, m => under = m)) yield return x;
         float most = 0f, fastest = 0f;
         int cut = 0;
-        foreach (int x in Throttle(v, 120, v.Body.Position, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+        foreach (int x in Throttle(v, 120, v.Body.InParentPosition, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
         string said = v.Controller?.ConsoleMessage ?? "";
         Check(under < 0f && cut == 0 && v.Lifting == null && most < 0.01f && said.Length > 0,
             $"the bunker, thrust just under its weight ({under:+0;-0} kN): throttled up, nothing is cut, it stays, and the console says why ('{said}', {cut} cells cut)");
@@ -399,7 +399,7 @@ public partial class LiftOffTest : Node
         {
             float most = 0f, fastest = 0f;
             int cut = 0;
-            foreach (int x in Throttle(v, 180, v.Body.Position, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
+            foreach (int x in Throttle(v, 180, v.Body.InParentPosition, (m, f, c) => (most, fastest, cut) = (m, f, c))) yield return x;
             string said = v.Controller?.ConsoleMessage ?? "";
             Check(cut == 0 && v.Lifting == null && most < 0.01f && fastest < 0.05f && said.Contains("TRAPPED"),
                 $"{what}, throttled up with its plates' lift (+{margin:F0} kN): it is trapped, nothing is cut, it stays at 0 m/s, and the console says so ('{said}', {cut} cells cut, moved {most:F2} m, fastest {fastest:F2} m/s)");
@@ -448,15 +448,15 @@ public partial class LiftOffTest : Node
         N.Vector3 inside = pad.ToNumerics() + new N.Vector3(0f, 2.5f, 0f);
         v.Controller.PlaceLanded(v.Body, inside, 0f);
         v.Binding.Teleport();
-        N.Vector3 last = v.Body.Position;
+        N.Vector3 last = v.Body.InParentPosition;
         float step = 0f;
         IEnumerable<int> Watch(int ticks)
         {
             for (int i = 0; i < ticks; i++)
             {
                 yield return 0;
-                step = MathF.Max(step, N.Vector3.Distance(v.Body.Position, last));
-                last = v.Body.Position;
+                step = MathF.Max(step, N.Vector3.Distance(v.Body.InParentPosition, last));
+                last = v.Body.InParentPosition;
             }
         }
         foreach (int x in Watch(60)) yield return x;
@@ -466,7 +466,7 @@ public partial class LiftOffTest : Node
         foreach (int x in Watch(120)) yield return x;
         foreach (int x in Shot("standup-2-stood")) yield return x;
         Check(step < 0.05f && _game.Survivor.Seated == null,
-            $"a pilot who stands up does not move the ship, nor does the building it is in (its largest step in a tick {step:F2} m, {N.Vector3.Distance(v.Body.Position, inside):F2} m from where it was, {v.Body.Position.Y - inside.Y:+0.00;-0.00} m up)");
+            $"a pilot who stands up does not move the ship, nor does the building it is in (its largest step in a tick {step:F2} m, {N.Vector3.Distance(v.Body.InParentPosition, inside):F2} m from where it was, {v.Body.InParentPosition.Y - inside.Y:+0.00;-0.00} m up)");
     }
 
     /// <summary>
@@ -493,15 +493,15 @@ public partial class LiftOffTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         float deepest = 0f;
         string into = "";
-        N.Quaternion was = v.Body.Rotation;
+        N.Quaternion was = v.Body.InParentRotation;
         for (int i = 0; i < 60; i++)
         {
-            v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.03f));
+            v.Body.InParentRotation = N.Quaternion.Normalize(v.Body.InParentRotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.03f));
             yield return 0;
             float sunk = Sunk(v, out string what);
             if (sunk > deepest) (deepest, into) = (sunk, $" in {what} at the {i + 1}th step");
         }
-        float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.Rotation)))) * 180f / MathF.PI;
+        float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.InParentRotation)))) * 180f / MathF.PI;
         Check(deepest < 0.05f && turned is > 1f and < 90f, $"a ship turned on open ground, its side rolling into it, stops against the ground and never goes into it (deepest {deepest * 100f:F1} cm{into}, turned {turned:F1}° of 103°)");
         if (deepest >= 0.05f && _shots != null)
         {
@@ -551,8 +551,8 @@ public partial class LiftOffTest : Node
         {
             // As a crash hurts it (the world's one damage path), struck on the end's face: enough to finish a worn block, not a whole one.
             float perRaw = (float)StructureStats.Compute(bar).MaxHp / v.Body.Integrity;
-            N.Vector3 face = v.Body.ToParent(StructureBridge.CellCenter(bar, end) + N.Vector3.UnitX * 0.5f);
-            _game.Zone.Physics.Hurt(v.Body, bar.MaxHp(bar.Get(new Int3(4, 0, 0))) * 0.3f / perRaw, face, N.Vector3.Transform(-N.Vector3.UnitX, v.Body.Rotation));
+            N.Vector3 face = v.Body.InParentPoint(StructureBridge.CellCenter(bar, end) + N.Vector3.UnitX * 0.5f);
+            _game.Zone.Physics.Hurt(v.Body, bar.MaxHp(bar.Get(new Int3(4, 0, 0))) * 0.3f / perRaw, face, N.Vector3.Transform(-N.Vector3.UnitX, v.Body.InParentRotation));
         }
         const float nearer = 0.6f; // m, so the row without its end block still reaches the post
         (string What, Action Before, Action Edit, float Nearer)[] edits =
@@ -593,7 +593,7 @@ public partial class LiftOffTest : Node
             deepest = 0f;
             for (int i = 0; i < 60; i++)
             {
-                v.Body.Rotation = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.03f));
+                v.Body.InParentRotation = N.Quaternion.Normalize(v.Body.InParentRotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.03f));
                 yield return 0;
                 deepest = MathF.Max(deepest, Sunk(v, out _));
                 if (i == 50 && shot != null) foreach (int x in Shot(shot)) yield return x; // (on the post, if it goes on to it)

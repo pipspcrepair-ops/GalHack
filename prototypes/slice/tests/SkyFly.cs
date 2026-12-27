@@ -156,15 +156,15 @@ public partial class SkyFly : Node
         var hits = new List<string>();
         void Hit(GalHack.Physics.ImpactInfo i)
         {
-            if (i.Body == v.Body && hits.Count < 6) hits.Add($"{i.Surface}{(i.Other == null ? "" : $" ({i.Other.Label})")} at {i.Speed:F0} m/s, {i.Point.X - from.X:F0} m on, {i.Point.Y - zone.Grounds.Natural(i.Point.X, i.Point.Z):F1} m over the ground, the craft's own {v.Body.Position.Y - down - zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z):F1}");
+            if (i.Body == v.Body && hits.Count < 6) hits.Add($"{i.Surface}{(i.Other == null ? "" : $" ({i.Other.Label})")} at {i.Speed:F0} m/s, {i.Point.X - from.X:F0} m on, {i.Point.Y - zone.Grounds.Natural(i.Point.X, i.Point.Z):F1} m over the ground, the craft's own {v.Body.InParentPosition.Y - down - zone.Grounds.Natural(v.Body.InParentPosition.X, v.Body.InParentPosition.Z):F1}");
         }
         zone.Physics.Impact += Hit;
         void Carry()
         {
             float along = Speed * MathF.Max(0, t - Warm) / 60f;
-            v.Body.Position = new N3(from.X + along, Y(along), from.Z);
-            v.Body.Velocity = t > Warm ? new N3(Speed, 0f, 0f) : N3.Zero;
-            v.Body.AngularVelocity = N3.Zero;
+            v.Body.InParentPosition = new N3(from.X + along, Y(along), from.Z);
+            v.Body.InParentVelocity = t > Warm ? new N3(Speed, 0f, 0f) : N3.Zero;
+            v.Body.InParentAngularVelocity = N3.Zero;
             v.Power.ChargeMJ = v.Power.CapacityMJ;
             t++;
         }

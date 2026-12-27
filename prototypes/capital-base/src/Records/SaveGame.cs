@@ -178,9 +178,9 @@ public sealed class SaveGame
                 CraftState.Landed => "landed",
                 _ => "flying",
             },
-            Position = V(b.Position),
-            Rotation = Q(b.Rotation),
-            Velocity = V(b.Velocity),
+            Position = V(b.InParentPosition),
+            Rotation = Q(b.InParentRotation),
+            Velocity = V(b.InParentVelocity),
             Cargo = c.Cargo.Stacks.Select(kv => new Stack { Item = kv.Key, Count = kv.Value }).ToList(),
             AutoTransmit = c.AutoTransmit,
         };

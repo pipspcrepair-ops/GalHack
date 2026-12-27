@@ -246,10 +246,10 @@ public partial class RecoilTest : Node
             Camera3D cam = _game.Camera;
             Vector2 screen = aim is Vector3 p && !cam.IsPositionBehind(p) ? cam.UnprojectPosition(p) : new Vector2(-1, -1);
             Rect2 rect = GetViewport().GetVisibleRect();
-            float off = aim is Vector3 a ? wall.DistanceFromHull(wall.Body.ToLocal(a.ToNumerics()), 2f) : float.NaN;
+            float off = aim is Vector3 a ? wall.DistanceFromHull(wall.Body.InParentToLocal(a.ToNumerics()), 2f) : float.NaN;
             float apart = aim is Vector3 b && first is Vector3 f ? b.DistanceTo(f) : float.NaN;
             Check(off < 0.3f && rect.HasPoint(screen) && apart < 0.3f,
-                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from first person's), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.Position.ToGodot()):F1} m; the cursor {(aim is Vector3 c ? $"{c.DistanceTo(v.Body.Position.ToGodot()):F1} m from the deck's middle, {c.Y - v.Body.Position.ToGodot().Y:+0.0;-0.0} m over it" : "none")}");
+                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from first person's), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m; the cursor {(aim is Vector3 c ? $"{c.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m from the deck's middle, {c.Y - v.Body.InParentPosition.ToGodot().Y:+0.0;-0.0} m over it" : "none")}");
             int hits = 0, others = 0;
             void Dealt(HitKind kind, object thing, float amount)
             {
@@ -311,12 +311,12 @@ public partial class RecoilTest : Node
             float length = Length(v), limit = MathF.Min(MathF.Min(length, 20f), wall * 0.5f);
             Vessel[] stand = { Plate(Middle(mouths) + ahead * wall, heading, 5), Plate(mouths[0] + ahead * limit, heading, 0) };
             foreach (int x in _drive.Wait(30)) yield return x;
-            N.Vector3 stood = v.Body.Position;
+            N.Vector3 stood = v.Body.InParentPosition;
             int jumps = 0;
             float was = Cursor(v, mouths[0], ahead), least = was, most = was;
             for (int t = 1; t <= 120; t++)
             {
-                v.Body.Position = stood + (ahead * (Sway * MathF.Sin(t * MathF.Tau / 30f))).ToNumerics();
+                v.Body.InParentPosition = stood + (ahead * (Sway * MathF.Sin(t * MathF.Tau / 30f))).ToNumerics();
                 v.Binding.Teleport();
                 yield return 0;
                 float now = Cursor(v, mouths[0], ahead);
@@ -403,7 +403,7 @@ public partial class RecoilTest : Node
     void Leave(Vessel v)
     {
         _game.Survivor.StandUp();
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 30f));
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 30f));
         _game.Zone.Remove(v);
     }
 
@@ -477,12 +477,12 @@ public partial class RecoilTest : Node
     /// </summary>
     IEnumerable<int> Measure(Vessel v, IEnumerable<int> burst, Action<Kick> result, string shot = null, int after = 40)
     {
-        N.Vector3 at = v.Body.Position;
-        N.Quaternion was = v.Body.Rotation;
+        N.Vector3 at = v.Body.InParentPosition;
+        N.Quaternion was = v.Body.InParentRotation;
         float peak = 0f;
         float Pitch()
         {
-            N.Quaternion q = N.Quaternion.Normalize(N.Quaternion.Conjugate(was) * v.Body.Rotation);
+            N.Quaternion q = N.Quaternion.Normalize(N.Quaternion.Conjugate(was) * v.Body.InParentRotation);
             return (q.W < 0f ? -q.X : q.X) * 2f * 180f / MathF.PI;
         }
         int fired = _game.Arms.MountedFired, live = 0;
@@ -502,12 +502,12 @@ public partial class RecoilTest : Node
             yield return 0;
         }
         _game.FixedCamera = null;
-        N.Vector3 moved = v.Body.Position - at;
-        N.Quaternion d = N.Quaternion.Normalize(N.Quaternion.Conjugate(was) * v.Body.Rotation);
+        N.Vector3 moved = v.Body.InParentPosition - at;
+        N.Quaternion d = N.Quaternion.Normalize(N.Quaternion.Conjugate(was) * v.Body.InParentRotation);
         if (d.W < 0f) d = -d;
         float deg = 2f * 180f / MathF.PI;
         N.Vector3 back = -line.ToNumerics(), flat = moved - back * N.Vector3.Dot(moved, back);
-        result(new Kick(_game.Arms.MountedFired - fired, N.Vector3.Dot(moved, back), new N.Vector2(flat.X, flat.Z).Length(), moved.Length(), d.X * deg, d.Y * deg, d.Z * deg, HeadingOf(v.Body.Rotation) - HeadingOf(was),
+        result(new Kick(_game.Arms.MountedFired - fired, N.Vector3.Dot(moved, back), new N.Vector2(flat.X, flat.Z).Length(), moved.Length(), d.X * deg, d.Y * deg, d.Z * deg, HeadingOf(v.Body.InParentRotation) - HeadingOf(was),
             peak, ((v.Controller as VesselController)?.LocalSpin.Length() ?? 0f) * 180f / MathF.PI, v.Body.Mass / 1000f, v.Stats?.TurnRate ?? 0f));
     }
 
@@ -523,8 +523,8 @@ public partial class RecoilTest : Node
     {
         WeaponDef rocket = _game.Zone.Data.Mounts.Get("turret-rocket");
         float cell = v.Structure.Grid.CellSize;
-        N.Vector3 side = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX);
-        N.Vector3 at = v.Body.ToParent(new N.Vector3(3.5f, 0.5f, -3.5f) * cell) + side * 0.8f;
+        N.Vector3 side = MathX.Rotate(v.Body.InParentRotation, N.Vector3.UnitX);
+        N.Vector3 at = v.Body.InParentPoint(new N.Vector3(3.5f, 0.5f, -3.5f) * cell) + side * 0.8f;
         var s = new Shot { Live = true, Def = rocket, Source = _game.Local.Id, Pos = at, Vel = -side, Damage = rocket.Damage, State = ShotState.Flying };
         _game.Arms.Blast(ref s, at, side, rocket.Blast);
         yield return 0;
@@ -603,8 +603,8 @@ public partial class RecoilTest : Node
     /// </summary>
     Transform3D Frame(Vessel v, string name, bool astern = false, Transform3D? from = null)
     {
-        Vector3 c = v.Body.CenterOfMassPosition.ToGodot();
-        Vector3 right = MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot(), ahead = MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ).ToGodot();
+        Vector3 c = v.Body.InParentCenterOfMass.ToGodot();
+        Vector3 right = MathX.Rotate(v.Body.InParentRotation, N.Vector3.UnitX).ToGodot(), ahead = MathX.Rotate(v.Body.InParentRotation, -N.Vector3.UnitZ).ToGodot();
         Vector3 eye = astern ? c - ahead * 26f + right * 4f + Vector3.Up * 9f : c + right * 13f + ahead * 1f + Vector3.Up * 2f;
         Transform3D at = from ?? new Transform3D(Basis.LookingAt(c - eye, Vector3.Up), eye);
         if (_shots == null) return at;

@@ -89,7 +89,7 @@ public partial class Spaceflight
         double days = Game.DaysIn(model);
         bool inOrbit = Game.InOrbit;
         bool isShort = wreck != null || inOrbit && WorldManager.Circling(body) == WorldManager.Circling(Orbit.Home.Body); // a body of the world or giant you are round, whichever orbit world it is in
-        D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.Position) : model.Position(body, days);
+        D3 at = wreck != null ? ToSystem(Orbit, wreck.Body.InParentPosition) : model.Position(body, days);
         double au = (at - HereInSystem()).Length / StarSystem.AuMetres;
         DriveFuel fuel = v?.Power.Rules.Drives.GetValueOrDefault(WarpDrive);
         double per = fuel?.Per ?? 1, spool = fuel?.Spool ?? 6;
@@ -107,8 +107,8 @@ public partial class Spaceflight
         if (v.Power.Missing(WarpDrive) is string missing) return missing;
         if (v.Structure.Mode != CoreMode.Flight) return "NOT IN FLIGHT";
         if (!Game.InOrbit || Band < 1f) return "NOT IN SPACE";
-        if (wreck == null && Here.Body == body && v.Body.Position.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
-        if (isShort && v.Body.Velocity.Length() < Warping.ShortRangeSpeed) return $"UNDER {Warping.ShortRangeSpeed:F0} M/S";
+        if (wreck == null && Here.Body == body && v.Body.InParentPosition.ToGodot().DistanceTo(Here.Centre) < HighOrbit(Orbit, Here) + 500f) return "HERE";
+        if (isShort && v.Body.InParentVelocity.Length() < Warping.ShortRangeSpeed) return $"UNDER {Warping.ShortRangeSpeed:F0} M/S";
         if (v.Power.ShieldUp) return "SHIELDS UP";
         return v.Power.JumpFault(WarpDrive, au);
     }
@@ -127,11 +127,11 @@ public partial class Spaceflight
     public string WarpHold(Vessel v, Orbiter body, N.Vector3? heldOn = null)
     {
         N.Vector3 to = heldOn ?? TargetIn(v, body);
-        N.Vector3 nose = N.Vector3.Normalize(N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.Rotation));
+        N.Vector3 nose = N.Vector3.Normalize(N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.InParentRotation));
         double cos = to == N.Vector3.Zero ? -1 : N.Vector3.Dot(nose, to);
-        HoldSeen = $"the nose {Math.Acos(Math.Clamp(cos, -1, 1)) * 180 / Math.PI:F1}° off {body.Name}{(heldOn != null ? " as it stood when the wind-up began" : "")}, {v.Body.Velocity.Length():F2} m/s";
+        HoldSeen = $"the nose {Math.Acos(Math.Clamp(cos, -1, 1)) * 180 / Math.PI:F1}° off {body.Name}{(heldOn != null ? " as it stood when the wind-up began" : "")}, {v.Body.InParentVelocity.Length():F2} m/s";
         if (cos < Math.Cos(Warping.PointedWithin * Math.PI / 180)) return "NOT POINTED";
-        if (!Warping.Flown.Any(v.Power.Fitted) && v.Body.Velocity.Length() > Warping.StillUnder) return "NOT STILL";
+        if (!Warping.Flown.Any(v.Power.Fitted) && v.Body.InParentVelocity.Length() > Warping.StillUnder) return "NOT STILL";
         return null;
     }
 
@@ -139,7 +139,7 @@ public partial class Spaceflight
     N.Vector3 TargetIn(Vessel v, Orbiter body)
     {
         StarSystem model = SystemHere;
-        D3 to = model.Position(body, Game.DaysIn(model)) - ToSystem(Orbit, v.Body.Position);
+        D3 to = model.Position(body, Game.DaysIn(model)) - ToSystem(Orbit, v.Body.InParentPosition);
         if (to.Length < 1) return N.Vector3.Zero;
         var along = new N.Vector3((float)(to.X / to.Length), (float)(to.Y / to.Length), (float)(to.Z / to.Length));
         return N.Vector3.Normalize(N.Vector3.Transform(along, N.Quaternion.Conjugate(WorldToSystem(Orbit))));
@@ -266,7 +266,7 @@ public partial class Spaceflight
             StarSystem model = o.Home.Seen;
             double days = o.Days;
             Celestial c = _route.Wreck != null ? null : WorldManager.CelestialOf(o, _route.Body);
-            N.Vector3 centre = _route.Wreck != null ? _route.Wreck.Body.Position : c?.Centre.ToNumerics() ?? FromSystem(o, model.Position(_route.Body, days));
+            N.Vector3 centre = _route.Wreck != null ? _route.Wreck.Body.InParentPosition : c?.Centre.ToNumerics() ?? FromSystem(o, model.Position(_route.Body, days));
             float radius = _route.Wreck != null ? flight.Warping.WreckStandOff : flight.HighOrbit(o, c);
             N.Quaternion toWorld = N.Quaternion.Conjugate(WorldToSystem(o));
             D3 back = _from - ToSystem(o, centre);
@@ -275,7 +275,7 @@ public partial class Spaceflight
                 : back.Length > 1 ? N.Vector3.Normalize(N.Vector3.Transform(new N.Vector3((float)back.X, (float)back.Y, (float)back.Z), toWorld)) : N.Vector3.UnitY;
             N.Vector3 at = flight.ClearOf(o, centre, away, radius, c);
             // The structure keeps its turn in the system's frame (the sky as it was), turned the least way for its pilot to face what it went to.
-            N.Quaternion turn = N.Quaternion.Normalize(toWorld * WorldToSystem(flight.Orbit) * carrier.Body.Rotation);
+            N.Quaternion turn = N.Quaternion.Normalize(toWorld * WorldToSystem(flight.Orbit) * carrier.Body.InParentRotation);
             N.Vector3 nose = N.Vector3.Transform((carrier.PilotBasis * Vector3.Forward).ToNumerics(), turn), want = N.Vector3.Normalize(centre - at);
             if (radius < 1f) want = N.Vector3.Normalize(-away);
             turn = N.Quaternion.Normalize(Between(nose, want) * turn);
@@ -352,7 +352,7 @@ public partial class Spaceflight
             if (N.Vector3.Distance(p, bc) < (float)body.Radius + Warping.Clearance || Crosses(p, centre, bc, (float)body.Radius + 200f)) return false;
         }
         foreach (Vessel w in o.Wrecks)
-            if (N.Vector3.Distance(p, w.Body.Position) < Warping.WreckClearance) return false;
+            if (N.Vector3.Distance(p, w.Body.InParentPosition) < Warping.WreckClearance) return false;
         return true;
     }
 
