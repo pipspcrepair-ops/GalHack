@@ -22,7 +22,7 @@ using Structure = GalHack.Structures.Structure;
 namespace Slice.Tests;
 
 /// <summary>
-/// Worlds of every kind in turn, each only loaded (--worlds=N of them, 22 by default): where its ship would land and where PLACE sets blueprints
+/// Worlds of every kind in turn, each only loaded (--worlds=N of them, 22 for a proof of the rule; by default as many as it takes to come to one with a ship, some two minutes): where its ship would land and where PLACE sets blueprints
 /// down, beside what main's rule at c2c51c6d9 took (kept here for the comparison): a visiting ship's spot level to 0.9 m on two circles round its middle,
 /// PLACE's by its share of the plan's size. Nothing that rule took may be refused now, and no tree is felled where it had a spot clear of them. Counts
 /// which of the three kinds of spot each ship takes: clear, one with trees on it, the best of rough ground; and how many stand on a road, on a bridge, or have a spot only
@@ -60,9 +60,10 @@ public partial class RoughGroundSweep : FocusScene
 
     protected override IEnumerable<int> Scenario()
     {
-        int worlds = Arg("worlds") is { } n ? int.Parse(n) : 22;
-        foreach (WorldChoice world in World.EveryKind().Take(worlds))
+        int? worlds = Arg("worlds") is { } n ? int.Parse(n) : null;
+        foreach (WorldChoice world in World.EveryKind().Take(worlds ?? 22))
         {
+            if (worlds == null && _furthest > 0f && _yardBuilt > 0) break; // (a ship has landed, and a place it could land in been built: every check has something to look at)
             var game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
             AddChild(game);
             var drive = new Driver(game);

@@ -263,12 +263,16 @@ public partial class SkyshipTest : Node
         var illStood = new List<string>();
         var illFelled = new List<string>();
         int felled = 0, among = 0;
+        var listed = _game.Zone.Planet.Felled.ToHashSet();
         void Stood()
         {
             stood++;
             if (Stands(ship) is { } ill) illStood.Add(ill);
             int fell = ship.Felled - felled, still = _game.Zone.InTheWay(s, new Transform3D(v.Body.Rotation.ToBasis(), v.Body.Position.ToGodot()), 0f, Array.Empty<GearLeg>()).Count;
             felled = ship.Felled;
+            // (What they add to the list of what is gone, an id each: 8 bytes, or a line of text as PlanetWorld.SaveFelled writes it.)
+            var ids = _game.Zone.Planet.Felled.Where(listed.Add).ToList();
+            if (ids.Count > 0) GD.Print($"  (gone since it last stood, whatever felled them: {ids.Count} ids, {ids.Count * sizeof(long)} bytes, {ids.Sum(i => i.ToString().Length + 1)} as lines of text)");
             if (ship.Down.Wooded) among++;
             GD.Print($"  (its spot{(ship.Down.InPlace ? $" in {ship.At?.Family.Name}," : "")} {(ship.Down.Gap > 0f ? "the best of rough ground" : ship.Down.Wooded ? "one that fits, with trees on it" : "a clear one that fits")}: {fell} trees felled coming down, {still} still at its hull)");
             if ((ship.Down.Wooded || ship.Down.Gap > 0f) && ClearSpotBy(ship, sky) is { } passed) illFelled.Add($"by {ship.At?.Family.Name}, on {(ship.Down.Wooded ? "ground with trees" : "rough ground")}, {fell} felled, with a clear level spot {passed}");
