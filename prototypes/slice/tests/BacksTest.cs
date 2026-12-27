@@ -305,6 +305,9 @@ public partial class BacksTest : Node
         yield return ("FridgeTest Galley", FridgeTest.GalleyOf(_cat, CoreMode.Base));
         yield return ("ReplicatorTest Galley", ReplicatorTest.GalleyOf(_cat, CoreMode.Base));
         yield return ("ContainersTest deck", ContainersTest.PlanOf(_cat, "Five stores", false, true));
+        yield return ("ColdStoreTest base", ColdStoreTest.PlanOf(_cat, false, out _, out _, out _));
+        yield return ("ColdStoreTest tender", ColdStoreTest.SmallOf(_cat));
+        yield return ("HoldingTest deck", HoldingTest.RoomOf(_cat));
         yield return ("BoothTest base", BoothTest.BaseOf(_cat));
         yield return ("RespawnTest pod's cabin", RespawnTest.PodRoom(_cat, "Tilted pod", false, false, new(0, 1, 3), new(3, 1, 1)));
         yield return ("BlastTest hut", BlastTest.HutOf(_cat, "Under a roof", true, false));
@@ -316,7 +319,7 @@ public partial class BacksTest : Node
     {
         string ids = string.Join("|", _cat.Types.Skip(1).Where(t => t.StandsToWall && (t.Living != null || t.IsCryopod || t.IsHealingBooth)).Select(t => Regex.Escape(t.Id)));
         var sets = new Regex($"\\b(?:Type|P|Put|Make)\\((?:s, )?\"(?:{ids})\"");
-        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
+        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "ColdStoreTest", "HoldingTest", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
         var unknown = Directory.GetFiles(ProjectSettings.GlobalizePath("res://tests"), "*.cs").Where(f => sets.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName)
             .Where(f => !NoRoom.ContainsKey(f) && !stood.Contains(Path.GetFileNameWithoutExtension(f))).ToList();
         Check(unknown.Count == 0, $"every test that stages a piece with a back is looked at here, or named with why not: {string.Join(", ", unknown)}");

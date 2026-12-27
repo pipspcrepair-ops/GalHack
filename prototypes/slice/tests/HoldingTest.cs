@@ -81,14 +81,16 @@ public partial class HoldingTest : FocusScene
 
     Structure _bench;
 
-    List<BlockType> Holders() => Zone.Data.Catalogue.Types.Skip(1).Where(t => t.Living != null && t.HoldsOwn && !t.IsLocker).ToList();
+    List<BlockType> Holders() => HoldersOf(Zone.Data.Catalogue);
+    static List<BlockType> HoldersOf(Catalogue cat) => cat.Types.Skip(1).Where(t => t.Living != null && t.HoldsOwn && !t.IsLocker).ToList();
 
     /// <summary>A deck with every piece in every style, their backs to a wall, a metre between them; islands stand clear of it.</summary>
-    Structure Plan()
+    Structure Plan() => TestRows.Ours(PlanOf(Zone.Data.Catalogue, _stood));
+
+    static Structure PlanOf(Catalogue cat, List<Stood> stood)
     {
-        Catalogue cat = Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Stores", Mode = CoreMode.Base };
-        var rows = Holders().SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (Type: t, Style: k))).ToList();
+        var rows = HoldersOf(cat).SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (Type: t, Style: k))).ToList();
         int wide = rows.Sum(r => r.Type.Size.X + 1) + 3, x0 = -wide / 2;
         for (int x = x0; x < x0 + wide; x++)
         {
@@ -106,12 +108,15 @@ public partial class HoldingTest : FocusScene
             if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: {t.Id} at {low}: {why}");
             Int3 high = low + (max - min);
             var middle = new N.Vector3((low.X + high.X) / 2f, (low.Y + high.Y) / 2f, (low.Z + high.Z) / 2f);
-            _stood.Add(new Stood(t, t.Styles is { } styles ? styles[k].StyleId ?? "a" : "a", a, middle, middle with { Y = 0.8f, Z = low.Z - 0.5f }));
+            stood.Add(new Stood(t, t.Styles is { } styles ? styles[k].StyleId ?? "a" : "a", a, middle, middle with { Y = 0.8f, Z = low.Z - 0.5f }));
             at += max.X - min.X + 2;
         }
         s.DirtyChunks.Clear();
-        return TestRows.Ours(s);
+        return s;
     }
+
+    /// <summary>The same deck for the backs' test to look at (BacksTest).</summary>
+    internal static Structure RoomOf(Catalogue cat) => PlanOf(cat, new());
 
     string Name(Stood p) => $"{p.Type.Id} {p.Style}";
 
