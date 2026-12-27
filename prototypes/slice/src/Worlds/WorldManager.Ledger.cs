@@ -166,25 +166,24 @@ public partial class WorldManager
     IEnumerable<string> Restore(SurfaceZone zone, bool steps = false)
     {
         if (Ledger == null) yield break;
+        var bases = new List<Vessel>();
         foreach (var (record, type, claim, kept, items) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
         {
             if (zone.Vessels.Exists(v => v.Id == kept.Id) || zone.Loot.All.Exists(l => l.Id == kept.Id) || zone.Devices.Exists(d => d.Id == kept.Id)
                 || zone.Bikes.All.Any(b => b.Id == kept.Id)) continue; // there already
             if (type == "structure" && kept.Blueprint != null)
             {
-                if (!steps) { PutBack(zone, record, kept, items); continue; }
+                if (!steps)
+                {
+                    if (PutBack(zone, record, kept, items, clear: false) is { } at && kept.Base && !kept.Grounded) bases.Add(at);
+                    continue;
+                }
                 var reading = zone.Generation.Run(_ => Read(zone, record, kept));
                 while (!reading.IsCompleted) yield return "a structure left here read";
                 if (reading.Result is not { } s) continue;
                 Vessel w = SetDown(zone, s, kept, items, drawLater: true);
                 yield return "a structure left here set down";
-                // A base's ground meets its blocks as it did, a 16 m column of it a step. (A hulk lies in ground that was never cut for it.)
-                if (kept.Base && !kept.Grounded)
-                    foreach (var column in w.GroundParts())
-                    {
-                        zone.Edits?.ClearForStructure(column);
-                        yield return "the ground under a structure left here";
-                    }
+                if (kept.Base && !kept.Grounded) bases.Add(w);
             }
             // A container comes back with its claim and ID; its label (an object reference) is lost until T3.1b names things by ID.
             else if (type == "container" && !items.IsEmpty) zone.Loot.Kept(items, At(zone, kept), claim, null, kept.Id);
@@ -192,6 +191,11 @@ public partial class WorldManager
             else if (type == "device" && kept.Item != null) Device.PutBack(zone, kept.Item, new Transform3D(new Basis(TurnOf(zone, kept).ToGodot()), At(zone, kept)), claim, kept.Id, items, kept.Alight);
             yield return $"a {type} left here";
         }
+        // A base's ground meets its blocks and is out of its rooms and from before its doors as it was, a 16 m column of it a step; once everything left here stands again, as what something
+        // stands on isn't cleared from before a door. (A hulk lies in ground that was never cut for it.)
+        foreach (Vessel w in bases)
+            if (!steps) w.ClearGround(rooms: true);
+            else foreach (int _ in w.ClearGroundInSteps()) yield return "the ground under a structure left here";
     }
 
     /// <summary>
@@ -226,11 +230,12 @@ public partial class WorldManager
     }
 
     /// <summary>A structure the ledger kept put back in its zone at once (<see cref="SetDown"/>), or null (<see cref="Read"/>).</summary>
-    internal static Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items)
+    /// <param name="clear">Whether a base clears its ground now: not where more is still to be put back round it.</param>
+    internal static Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items, bool clear = true)
     {
         if (Read(zone, record, kept) is not { } s) return null;
         Vessel w = SetDown(zone, s, kept, items, drawLater: false);
-        if (kept.Base && !kept.Grounded) w.ClearGround();
+        if (clear && kept.Base && !kept.Grounded) w.ClearGround(rooms: true);
         return w;
     }
 

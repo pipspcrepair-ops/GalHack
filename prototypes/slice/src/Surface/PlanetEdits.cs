@@ -66,7 +66,8 @@ public sealed class PlanetEdits : ITerrainEditor
     public PlanetEdit ClearForStructure(VolumeKey key, StructureVolume volume) => ClearForStructure(new[] { (key, volume) });
 
     /// <summary>Several blocks of one structure at once (a base set down whole, or anchoring), as one edit: one dig, one rebuild.</summary>
-    public PlanetEdit ClearForStructure(IReadOnlyCollection<(VolumeKey key, StructureVolume volume)> parts)
+    /// <param name="but">Cells left as they are, whoever's middle they lie in.</param>
+    public PlanetEdit ClearForStructure(IReadOnlyCollection<(VolumeKey key, StructureVolume volume)> parts, HashSet<Int3> but = null)
     {
         var dirty = new HashSet<Int3>();
         var cells = new List<Int3>();
@@ -84,6 +85,7 @@ public sealed class PlanetEdits : ITerrainEditor
             }
             cells.AddRange(volume.CellsInside());
         }
+        if (but is { Count: > 0 }) cells.RemoveAll(but.Contains);
         _streamer.MarkDirty(dirty); // the volume changes how the ground near it is drawn and collides, dug or not
         PlanetEdit edit = Terrain.DigCells(cells);
         Commit(edit, notify: true, flora: false);
@@ -92,11 +94,23 @@ public sealed class PlanetEdits : ITerrainEditor
         return edit;
     }
 
+    /// <summary>Ground cleared by the same call for nothing that stands in it: let go of at once, it is a dug hole and drawn as one.</summary>
+    public void ClearAndLetGo(IEnumerable<StructureVolume> volumes)
+    {
+        ClearForStructure(volumes.Select((v, i) => (new VolumeKey(Nobody, i, 0, 0), v)).ToList());
+        ReleaseStructures(Nobody);
+    }
+
+    const int Nobody = int.MinValue;
+
     /// <summary>A block taken off: the ground it cleared stays cleared, a dug hole now and drawn as one, what stood at its brink gone as beside any dig.</summary>
     public void ReleaseStructure(VolumeKey key)
     {
         if (Terrain.Store.Volumes.TryGetValue(key, out StructureVolume volume)) Release(new[] { volume }, Terrain.Store.RemoveVolume(key));
     }
+
+    /// <summary>What a block, or a cell of a room emptied, holds the ground out of, if it does.</summary>
+    public StructureVolume? Held(VolumeKey key) => Terrain.Store.Volumes.TryGetValue(key, out StructureVolume volume) ? volume : null;
 
     /// <summary>Every block of one structure let go at once (the base taken down).</summary>
     public void ReleaseStructures(int owner)

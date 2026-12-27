@@ -97,6 +97,7 @@
     <Compile Include="..\planet-surface\src\Sky\Requirements.cs" />
     <Compile Include="..\planet-surface\src\Sky\Geography.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.cs" />
+    <Compile Include="..\planet-surface\src\Poi\StoodOver.cs" />
     <Compile Include="..\planet-surface\src\World\Footing.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.Plan.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.Types.cs" />

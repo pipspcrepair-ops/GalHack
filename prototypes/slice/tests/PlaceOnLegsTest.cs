@@ -20,9 +20,10 @@ namespace Slice.Tests;
 /// <summary>
 /// A craft set down whole by PLACE stands as a flown one lands: every foot on its own ground, its hull out of it, and nothing drops or slides
 /// once it wakes (T4.5). The Skiff, the Hover Rover and any blueprint given, each on flat ground, on uneven ground and on the most uneven
-/// PLACE takes near the start; those with legs are then flown up and landed again on the same spot. And its legs hold a landed craft that is
+/// PLACE counts as level near the start; those with legs are then flown up and landed again on the same spot. And its legs hold a landed craft that is
 /// knocked awake (--part=hold runs only this): small knocks don't slide it, another craft pressing on its deck doesn't push it down. And one
-/// that comes down far from anyone, where the ground has no collision, stands on them too (--part=far).
+/// that comes down far from anyone, where the ground has no collision, stands on them too (--part=far). Where no ground ahead is level, PLACE
+/// takes the best there is (--part=steep), but none that leaves more under a foot than its size allows (--part=gap), and of the biggest craft on legs every foot reaches its ground where that can be had (--part=feet); and a road or a place's open yard is ground like any other (--part=open).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceOnLegsTest.tscn [-Extra '--seed=N','--type=K','--plan=file.gbp'] [-Window]
 /// </summary>
@@ -48,14 +49,20 @@ public partial class PlaceOnLegsTest : FocusScene
         foreach (int x in Harness.Noon(Zone)) yield return x;
         if (Arg("part") is null or "hold") foreach (int x in LegsHold(TestRows.Ours(_game.StarterPlan))) yield return x;
         if (Arg("part") is null or "far") foreach (int x in CameDownFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")))) yield return x;
-        if (Arg("part") is "hold" or "far") yield break;
-        var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
+        if (Arg("part") is null or "steep") foreach (int x in OnSteepGround(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Outpost")))) yield return x;
+        if (Arg("part") is null or "gap") foreach (int x in HungTooFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Frigate")))) yield return x;
+        if (Arg("part") is null or "open") foreach (int x in OnOpenGround(TestRows.Ours(_game.StarterPlan))) yield return x;
+        Structure given = null;
         if (Arg("plan") is { } file)
         {
-            Structure given = Blueprint.Load(FileAccess.GetFileAsString(file), Zone.Data.Catalogue, out var errors);
+            given = Blueprint.Load(FileAccess.GetFileAsString(file), Zone.Data.Catalogue, out var errors);
             if (given == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: {file} doesn't load: {string.Join("; ", errors)}");
-            plans.Add(TestRows.Ours(given));
+            given = TestRows.Ours(given);
         }
+        if (Arg("part") is null or "feet") foreach (int x in EveryFoot(given ?? TestRows.Ours(Starter("Frigate")), int.Parse(Arg("presses") ?? "2"))) yield return x;
+        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "open" or "feet") yield break;
+        var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
+        if (given != null) plans.Add(given);
         var hangs = new List<string>();
         var sunk = new List<string>();
         var stirred = new List<string>();
@@ -202,7 +209,7 @@ public partial class PlaceOnLegsTest : FocusScene
     {
         var (lo, hi) = plan.Bounds();
         float cell = plan.Grid.CellSize, hx = (hi.X - lo.X + 1) * 0.5f * cell, hz = (hi.Z - lo.Z + 1) * 0.5f * cell, radius = Radius(plan);
-        float takes = Math.Clamp(0.2f * radius, 0.75f, 6f) * 0.85f; // (PLACE's own limit for a craft, less what its coarser look could miss)
+        float takes = Math.Clamp(0.2f * radius, 0.75f, 6f) * 0.85f; // (a share of its size, as far as its legs are likely to reach)
         var found = new List<(Vector3 At, float Range)>();
         for (float r = 30f + radius; r <= Within; r += MathF.Max(12f, radius * 0.6f))
             for (float a = 0f; a < MathF.Tau; a += MathF.Max(12f, radius * 0.6f) / r)
