@@ -67,18 +67,10 @@ paint blue base=1d5fa8
 paint 7e7a76 base=7e7a76
 paint red base=c1121f
 paint orange-white-chevrons base=e85d04 accent=f4f1e8 pattern=chevrons
-paint white-arrow-2-black base=f4f1e8 accent=1b1b1b stencil=arrow:180
-paint white-lift-black base=f4f1e8 accent=1b1b1b stencil=lift
-paint white-command-black base=f4f1e8 accent=1b1b1b stencil=command
-paint white-medical-black base=f4f1e8 accent=1b1b1b stencil=medical
 paint b9b4a6 base=b9b4a6
 paint grey base=8d8d86
-paint white-arrow-black base=f4f1e8 accent=1b1b1b stencil=arrow
-paint white-generator-black base=f4f1e8 accent=1b1b1b stencil=generator
-paint white-storage-black base=f4f1e8 accent=1b1b1b stencil=storage
 paint black-yellow-chevrons base=1b1b1b accent=f4a100 pattern=chevrons
 paint bone base=d8cfb6
-paint white-teleporter-black base=f4f1e8 accent=1b1b1b stencil=teleporter
 paint 8a2f20 base=8a2f20
 paint 7a5040 base=7a5040
 paint 7a4a2a base=7a4a2a
@@ -106,15 +98,9 @@ paint 64493a base=64493a
 paint 2f6466 base=2f6466
 paint 1f4d38 base=1f4d38
 paint dfe3e6 base=dfe3e6
-paint white-terminal-black base=f4f1e8 accent=1b1b1b stencil=terminal
-paint white-quarters-black base=f4f1e8 accent=1b1b1b stencil=quarters
 paint 3a4150 base=3a4150
 paint 3a4150-arrow-3-blue base=3a4150 accent=1d5fa8 stencil=arrow:270
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
-paint white-exit-2-black base=f4f1e8 accent=1b1b1b stencil=exit:180
-paint white-ladder-black base=f4f1e8 accent=1b1b1b stencil=ladder
-paint white-ready_room-black base=f4f1e8 accent=1b1b1b stencil=ready_room
-paint white-galley-black base=f4f1e8 accent=1b1b1b stencil=galley
 paint d8d3c6-airlock-black base=d8d3c6 accent=1b1b1b stencil=airlock
 paint d8d3c6-command-black base=d8d3c6 accent=1b1b1b stencil=command
 paint d8d3c6-count_1-black base=d8d3c6 accent=1b1b1b stencil=count_1
@@ -137,6 +123,23 @@ paint d8d3c6-teleporter-black base=d8d3c6 accent=1b1b1b stencil=teleporter
 paint d8d3c6-terminal-black base=d8d3c6 accent=1b1b1b stencil=terminal
 paint d8d3c6-washroom-black base=d8d3c6 accent=1b1b1b stencil=washroom
 paint d8d3c6-workshop-black base=d8d3c6 accent=1b1b1b stencil=workshop
+paint orange-arrow-2-14171a base=e85d04 accent=14171a stencil=arrow:180
+paint efeadb-lift-14171a base=efeadb accent=14171a stencil=lift
+paint efeadb-teleporter-14171a base=efeadb accent=14171a stencil=teleporter
+paint efeadb-storage-14171a base=efeadb accent=14171a stencil=storage
+paint efeadb-generator-14171a base=efeadb accent=14171a stencil=generator
+paint yellow-arrow-14171a base=f4a100 accent=14171a stencil=arrow
+paint efeadb-arrow-2-14171a base=efeadb accent=14171a stencil=arrow:180
+paint efeadb-hangar-14171a base=efeadb accent=14171a stencil=hangar
+paint efeadb-workshop-14171a base=efeadb accent=14171a stencil=workshop
+paint efeadb-command-14171a base=efeadb accent=14171a stencil=command
+paint blue-arrow-14171a base=1d5fa8 accent=14171a stencil=arrow
+paint efeadb-medical-14171a base=efeadb accent=14171a stencil=medical
+paint teal-arrow-2-14171a base=0a9396 accent=14171a stencil=arrow:180
+paint efeadb-quarters-14171a base=efeadb accent=14171a stencil=quarters
+paint 3f7d2c-arrow-14171a base=3f7d2c accent=14171a stencil=arrow
+paint blue-ready_room-14171a base=1d5fa8 accent=14171a stencil=ready_room
+paint efeadb-arrow-14171a base=efeadb accent=14171a stencil=arrow
 
 block -20 -1 -40 hardened-plated slope-2-low paint=-,5b6068,white-black-hazard,-,-,-
 block -19 -1 -40 hardened-plated slope-2-low paint=-,-,white-black-hazard,-,-,-
@@ -2053,10 +2056,8 @@ block 9 3 -8 iron-plated paint=-,orange,-,-,white,- lined=-x:h10,+z:h00
 block 10 3 -8 iron-plated paint=-,-,-,-,orange,orange-white-chevrons lined=+z:s00,-z:h00
 block 11..12 3 -8 iron-plated paint=-,-,-,-,white,orange-white-chevrons lined=+z:s00,-z:h00
 block 13 3 -8 iron-plated paint=orange,-,-,-,white,orange-white-chevrons lined=+x:s00,+z:s00,-z:h00
-block 16 3 -8 iron-plated paint=-,orange,-,-,white-arrow-2-black,orange-white-chevrons lined=-x:s00,+z:s00,-z:h00
-block 17 3 -8 iron-plated paint=-,-,-,-,white-lift-black,orange-white-chevrons lined=+z:s00,-z:h00
-block 18 3 -8 iron-plated paint=-,-,-,-,white-command-black,orange-white-chevrons lined=+z:s00,-z:h00
-block 19 3 -8 iron-plated paint=-,-,-,-,white-medical-black,orange-white-chevrons lined=+z:s00,-z:h00
+block 16 3 -8 iron-plated paint=-,orange,-,-,white,orange-white-chevrons lined=-x:s00,+z:s00,-z:h00
+block 17..19 3 -8 iron-plated paint=-,-,-,-,white,orange-white-chevrons lined=+z:s00,-z:h00
 block 20 3 -8 iron-plated paint=white,-,-,-,orange,orange lined=+x:h01,+z:s00,-z:h11
 block 27 3 -8 glass-plated
 block -28 3 -7 combat-plated paint=white,black,-,-,-,- lined=+x:h01
@@ -2750,9 +2751,8 @@ block -12..-11 4 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h10
 block -10 4 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h00
 block -9 4 -8 combat-plated paint=orange,-,-,-,white,white lined=+x:h11,+z:h11,-z:h00
 block -4 4 -8 combat-plated paint=-,orange,-,-,white,white lined=-x:h11,+z:h11,-z:h00
-block -3 4 -8 combat-plated paint=-,-,-,-,white,white-arrow-black lined=+z:h11,-z:h00
-block -2 4 -8 combat-plated paint=-,-,-,-,white,white-generator-black lined=+z:h11,-z:h00
-block -1 4 -8 combat-plated paint=-,-,-,-,-,white-storage-black lined=-z:h00
+block -3..-2 4 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h00
+block -1 4 -8 combat-plated paint=-,-,-,-,-,white lined=-z:h00
 block 0..1 4 -8 iron-plated paint=-,-,-,-,white,white lined=+z:h00,-z:h00
 block 2..3 4 -8 iron-plated paint=-,-,-,yellow-black-hazard,white,white lined=-y:s03,+z:h00,-z:h00
 block 4 4 -8 iron-plated paint=-,-,-,-,white,white lined=+z:h00,-z:h00
@@ -3541,9 +3541,8 @@ block -12..-11 5 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h10
 block -10 5 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h00
 block -9 5 -8 combat-plated paint=orange,-,-,-,white,white lined=+x:h11,+z:h11,-z:h00
 block -4 5 -8 combat-plated paint=-,orange,-,-,white,white lined=-x:h11,+z:h11,-z:h00
-block -3 5 -8 combat-plated paint=-,-,-,-,white,white-teleporter-black lined=+z:h11,-z:h00
-block -2 5 -8 combat-plated paint=-,-,-,-,white,white-lift-black lined=+z:h11,-z:h00
-block -1 5 -8 combat-plated paint=-,-,-,-,-,white-arrow-2-black lined=-z:h00
+block -3..-2 5 -8 combat-plated paint=-,-,-,-,white,white lined=+z:h11,-z:h00
+block -1 5 -8 combat-plated paint=-,-,-,-,-,white lined=-z:h00
 block 0..4 5 -8 iron-plated paint=-,-,-,-,white,white lined=+z:h00,-z:h00
 block 5 5 -8 iron-plated paint=-,-,-,-,white,- lined=+z:h00
 block 6..8 5 -8 iron-plated paint=-,-,-,orange,white,white lined=-y:s03,+z:h00,-z:h00
@@ -6088,11 +6087,11 @@ block -11..-6 8 -4 combat-plated paint=-,-,-,-,dfe3e6,white lined=+z:h12,-z:s02
 block -5 8 -4 combat-plated paint=-,-,-,-,-,white lined=-z:s02
 block -4 8 -4 iron-plated paint=orange,-,-,-,bone,white lined=+x:s02,+z:s02,-z:s02
 block -1 8 -4 iron-plated paint=-,orange,-,-,bone,white lined=-x:s02,+z:s02,-z:s02
-block 0 8 -4 iron-plated paint=-,-,-,-,bone,white-arrow-black lined=+z:s02,-z:s02
-block 1 8 -4 iron-plated paint=-,-,-,-,orange,white-terminal-black lined=+z:s02,-z:s02
-block 2 8 -4 iron-plated paint=orange,-,-,-,bone,white-medical-black lined=+x:s02,+z:s02,-z:s02
-block 10 8 -4 iron-plated paint=-,orange,-,-,bone,white-quarters-black lined=-x:s02,+z:s02,-z:s02
-block 11 8 -4 iron-plated paint=-,-,-,-,-,white-arrow-2-black lined=-z:s02
+block 0 8 -4 iron-plated paint=-,-,-,-,bone,white lined=+z:s02,-z:s02
+block 1 8 -4 iron-plated paint=-,-,-,-,orange,white lined=+z:s02,-z:s02
+block 2 8 -4 iron-plated paint=orange,-,-,-,bone,white lined=+x:s02,+z:s02,-z:s02
+block 10 8 -4 iron-plated paint=-,orange,-,-,bone,white lined=-x:s02,+z:s02,-z:s02
+block 11 8 -4 iron-plated paint=-,-,-,-,-,white lined=-z:s02
 block 12 8 -4 iron-plated paint=orange,-,-,-,bone,white lined=+x:s02,+z:s02,-z:s02
 block 14 8 -4 iron-plated paint=-,orange,-,-,-,white lined=-x:s02,-z:s02
 block 15..16 8 -4 iron-plated paint=-,-,-,-,bone,white lined=+z:s02,-z:s02
@@ -9826,8 +9825,8 @@ block -8..-7 14 -17 base-block paint=-,-,black,-,-,-
 block -6 14 -17 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -17 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -17 base-block
-block 5 14 -17 iron-plated paint=white-exit-2-black,-,-,-,-,- lined=+x:s02
-block 9 14 -17 iron-plated paint=bone,white-arrow-2-black,-,-,-,- lined=-x:s02
+block 5 14 -17 iron-plated paint=white,-,-,-,-,- lined=+x:s02
+block 9 14 -17 iron-plated paint=bone,white,-,-,-,- lined=-x:s02
 block 17 14 -17 glass-plated
 block -14 14 -16 base-block slope rot=+y-x paint=-,-,black,-,black,black
 block -13..-11 14 -16 hardened-plated paint=-,-,black,-,-,-
@@ -9836,8 +9835,8 @@ block -8..-7 14 -16 base-block paint=-,-,black,-,-,-
 block -6 14 -16 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -16 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -16 base-block
-block 5 14 -16 iron-plated paint=white-ladder-black,-,-,-,-,- lined=+x:s02
-block 9 14 -16 iron-plated paint=-,white-ready_room-black,-,-,-,- lined=-x:s02
+block 5 14 -16 iron-plated paint=white,-,-,-,-,- lined=+x:s02
+block 9 14 -16 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10..16 14 -16 iron-plated paint=-,-,-,-,-,bone
 block 17 14 -16 glass-plated
 block -14 14 -15 base-block slope rot=+y-x paint=-,-,black,-,black,black
@@ -9847,8 +9846,8 @@ block -8..-7 14 -15 base-block paint=-,-,black,-,-,-
 block -6 14 -15 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -15 hardened-plated paint=-,red,-,-,-,-
 block 3..4 14 -15 base-block
-block 5 14 -15 iron-plated paint=white-lift-black,-,-,-,-,- lined=+x:s02
-block 9 14 -15 iron-plated paint=-,white-command-black,-,-,-,- lined=-x:s02
+block 5 14 -15 iron-plated paint=white,-,-,-,-,- lined=+x:s02
+block 9 14 -15 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10..16 14 -15 base-block
 block 17 14 -15 hardened-plated slope rot=+x+z paint=-,-,red,-,red,-
 block -14 14 -14 base-block slope rot=+y-x paint=-,-,black,-,black,black
@@ -9858,7 +9857,7 @@ block -8..-7 14 -14 base-block paint=-,-,black,-,-,-
 block -6 14 -14 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -14 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 14 -14 base-block
-block 5 14 -14 iron-plated paint=white-arrow-2-black,-,-,-,-,- lined=+x:s02
+block 5 14 -14 iron-plated paint=white,-,-,-,-,- lined=+x:s02
 block 9 14 -14 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10 14 -14 base-block
 block 11..16 14 -14 hardened-plated paint=-,-,yellow,-,-,-
@@ -10212,21 +10211,21 @@ block 2 15 -17 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -17 base-block
 block 5 15 -17 iron-plated paint=white,-,-,-,-,- lined=+x:s02
 block 6 15 -17 base-block slope-2-low rot=-y+x paint=white
-block 9 15 -17 iron-plated paint=bone,white-galley-black,-,-,-,- lined=-x:s02
+block 9 15 -17 iron-plated paint=bone,white,-,-,-,- lined=-x:s02
 block 17 15 -17 glass-plated
 block 2 15 -16 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -16 base-block
 block 5 15 -16 iron-plated paint=white,-,-,-,-,- lined=+x:s02
 block 6 15 -16 base-block slope-2-low rot=-y+x paint=white
 block 7 15 -16 light rot=+z-y
-block 9 15 -16 iron-plated paint=-,white-quarters-black,-,-,-,- lined=-x:s02
+block 9 15 -16 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10..16 15 -16 iron-plated paint=-,-,-,-,-,bone
 block 17 15 -16 glass-plated
 block 2 15 -15 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -15 base-block
 block 5 15 -15 iron-plated paint=white,-,-,-,-,- lined=+x:s02
 block 6 15 -15 base-block slope-2-low rot=-y+x paint=white
-block 9 15 -15 iron-plated paint=-,white-medical-black,-,-,-,- lined=-x:s02
+block 9 15 -15 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10 15 -15 base-block
 block 11..16 15 -15 hardened-plated paint=-,-,-,-,red,-
 block 17 15 -15 hardened-plated slope rot=+x+z paint=-,-,red,slate,red,-
@@ -10234,7 +10233,7 @@ block 2 15 -14 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 15 -14 base-block
 block 5 15 -14 iron-plated paint=white,-,-,-,-,- lined=+x:s02
 block 6 15 -14 base-block slope-2-low rot=-y+x paint=white
-block 9 15 -14 iron-plated paint=-,white-arrow-black,-,-,-,- lined=-x:s02
+block 9 15 -14 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 10 15 -14 hardened-plated paint=yellow,-,-,-,-,-
 block 2 15 -13 hardened-plated paint=-,red,-,-,-,-
 block 3..4 15 -13 base-block
@@ -10994,3 +10993,9 @@ deco sign-plate -11 8 -1 on=+x paint=d8d3c6-medical-black
 deco sign-plate 8 14 -25 on=-x paint=d8d3c6-command-black
 deco sign-plate 8 14 -23 on=-x paint=d8d3c6-ready_room-black
 deco sign-plate 8 14 -11 on=-x paint=d8d3c6-count_3-black
+deco sign-board-double -3 3 -7 on=+z paint=efeadb-arrow-2-14171a,efeadb-hangar-14171a,efeadb-workshop-14171a,efeadb-command-14171a,efeadb-lift-14171a,blue-arrow-14171a
+deco sign-board 16 3 -7 on=+z paint=orange-arrow-2-14171a,efeadb-command-14171a,efeadb-medical-14171a,-,-,-
+deco sign-board-double -2 5 -9 on=-z paint=orange-arrow-2-14171a,efeadb-lift-14171a,efeadb-teleporter-14171a,efeadb-storage-14171a,efeadb-generator-14171a,yellow-arrow-14171a
+deco sign-board-short 2 8 -5 on=-z paint=efeadb-medical-14171a,3f7d2c-arrow-14171a,-,-,-,-
+deco sign-board-short 11 8 -5 on=-z paint=teal-arrow-2-14171a,efeadb-quarters-14171a,-,-,-,-
+deco sign-board-double 8 14 -16 on=-x paint=teal-arrow-2-14171a,blue-ready_room-14171a,efeadb-command-14171a,-,efeadb-lift-14171a,efeadb-arrow-14171a

@@ -1,5 +1,5 @@
 # What the agreed rooms change of the signs and floor lines. The words are in wayfinding.py. A door's sign is a small plate at eye height beside it, over it where no wall is free, one a door and one symbol
-# on it (the owner, 23 Dec: craft-design-rules.md, "Signs are small and few on a wall"; the coordinator, 25 Dec). The boards at the junctions stay painted until there is a framed board.
+# on it (the owner, 23 Dec: craft-design-rules.md, "Signs are small and few on a wall"; the coordinator, 25 Dec). A junction has a framed board (the owner, 25 Dec), its stripe the colour of the floor line that goes that way.
 nosigns
 
 # the bay, look A
@@ -10,7 +10,7 @@ plate "Vehicle workshop" -21 3 -23 +x workshop
 plate "Port hold" -21 4 -13 +x workshop         # the workshop's second door: over it, a rib and the gas cylinders stand beside it
 plate "Utility" 20 4 -10 -x life_support        # over it: the suit racks hang beside it. What one meets first in the multipurpose room is the life support unit
 plate "Utility" 20 3 -20 -x life_support
-board B -1 5 -8 -z "< lift teleporter" "storage generator >"
+hang B -2 5 -8 -z "<orange lift teleporter" "storage generator >yellow"      # over the control desk, not at eye height: the parked craft hide everything lower from whoever climbs out of one
 
 # out to the bay
 plate "Open bay" -4 3 -8 +z hangar
@@ -39,8 +39,9 @@ plate "Airlock" 20 4 -5 -x airlock              # over it, and the next one too,
 plate "Utility" 20 4 -7 -x life_support
 plate "shaft" 9 3 -8 +z lift
 noboard H
-noboard C                                       # the ceiling's round edge covers its wall now; the framed board hangs lower
-board A 16 3 -8 +z "< lift command medical"     # in from the airlock
+noboard F                                       # nothing in its place
+hang C -3 3 -8 +z "< hangar workshop" "command lift >blue"
+hang A 16 3 -8 +z "<orange command medical"     # in from the airlock
 
 # deck 2: the corridor's slopes leave one row
 plate "Medbay" -14 8 -4 -z medical
@@ -54,18 +55,18 @@ plate "Cabin 2" 23 8 -9 -x count_2
 plate "Cabin 3" 23 8 -14 -x count_3
 plate "Cabin 4" 23 8 -20 -x count_4
 plate "shaft" 9 8 -8 +z lift
-board D 11 8 -4 -z "< quarters"                 # out of the lift
+hang D 11 8 -4 -z "<teal quarters"              # out of the lift
 
 # deck 2 to port: the slopes leave one row of floor, the medbay's green, which leads to the core too: its own sign is at its door, in sight from the medbay's (PLANNING, 25 Dec). Teal starts where
 # green turns in. The board that says so is G, its old place gone with the wall there; the mess has no sign, whose room lies open beside it
 noline 2 "core room, through the medbay"
-board G 2 8 -4 -z "medical terminal >"
+hang G 2 8 -4 -z "medical >green"
 line 2 teal "observation lounge" -17 -6 -21 -6
 
 # deck 3: the bridge, with the landing and the comms room in it
 plate "Ready room" 9 14 -23 -x ready_room
 plate "Bridge" 9 14 -25 -x command
-board E 9 15 -17 -x "galley quarters medical >" "< ready_room command"
+hang E 9 14 -16 -x "<teal+blue ready_room command" ". lift >"
 noline 3 "sensor and comms room"
 line 3 blue "bridge" 7 -12 7 -26
 

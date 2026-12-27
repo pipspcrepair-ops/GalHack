@@ -139,6 +139,7 @@ public partial class FrigateTest : FocusScene
             {
                 foreach (int x in Rooms(rooms)) yield return x;
                 if (Arg("only") == null) foreach (int x in Spots(rooms)) yield return x;
+                if (Arg("only") is not string some || some.Split(',').Contains("boards")) foreach (int x in Boards(rooms)) yield return x;
             }
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
             if (Arg("part") == "proof") foreach (int x in Use()) yield return x;
@@ -1316,6 +1317,27 @@ public partial class FrigateTest : FocusScene
 
     // ---- The outside ---------------------------------------------------------------------------------
 
+    /// <summary>STAGING: the three craft the bay is drawn for, set down on its floor in their drawn outlines, noses to the mouth.</summary>
+    List<Vessel> ParkCraft()
+    {
+        var parked = new List<Vessel>();
+        foreach (Outline o in _drawn.Craft)
+        {
+            string file = o.Name switch { "Light fighter" => "dart", "Skiff" => "starter", "Rover" => "rover", _ => throw new InvalidOperationException(o.Name) };
+            Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
+            var (lo, hi) = s.Bounds();
+            bool fits = hi.X - lo.X == o.Box[1] - o.Box[0] && hi.Z - lo.Z == o.Box[5] - o.Box[4];
+            Vector3 at = At(o.Box[0] - lo.X, o.Box[2] - 0.5f, o.Box[4] - lo.Z);
+            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 4f, MathX.Heading(_v.Body.Rotation), landed: true);
+            float feet = c.Body.Shape.FeetBelowOrigin;
+            if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
+            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
+            parked.Add(c);
+            GD.Print($"  (set-up: the {c.Name} put on the bay's floor in the {o.Name}'s outline, {(fits ? "its size as drawn" : "NOT its drawn size")})");
+        }
+        return parked;
+    }
+
     /// <summary>The outside set, after a landing: a sleeper beside the ramp for size, the three craft in the bay, the side in shade, night, and space.</summary>
     IEnumerable<int> Outside()
     {
@@ -1332,22 +1354,7 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.UntilSettled(20)) yield return x;
         foreach (int x in Shot("50-sleeper-by-the-ramp", At(33f, 2f, -50f), At(10f, 4f, -28f))) yield return x;
 
-        // STAGING: the three craft the bay is drawn for, set down on its floor in their drawn outlines, noses to the mouth.
-        var parked = new List<Vessel>();
-        foreach (Outline o in _drawn.Craft)
-        {
-            string file = o.Name switch { "Light fighter" => "dart", "Skiff" => "starter", "Rover" => "rover", _ => throw new InvalidOperationException(o.Name) };
-            Structure s = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), GameData.Shared.Catalogue, out _));
-            var (lo, hi) = s.Bounds();
-            bool fits = hi.X - lo.X == o.Box[1] - o.Box[0] && hi.Z - lo.Z == o.Box[5] - o.Box[4];
-            Vector3 at = At(o.Box[0] - lo.X, o.Box[2] - 0.5f, o.Box[4] - lo.Z);
-            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 4f, MathX.Heading(_v.Body.Rotation), landed: true);
-            float feet = c.Body.Shape.FeetBelowOrigin;
-            if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.Rotation));
-            parked.Add(c);
-            GD.Print($"  (set-up: the {c.Name} put on the bay's floor in the {o.Name}'s outline, {(fits ? "its size as drawn" : "NOT its drawn size")})");
-        }
+        List<Vessel> parked = ParkCraft();
         foreach (int x in _drive.Wait(120)) yield return x;
         foreach (int x in Shot("51-three-craft-front", At(0f, 6f, -58f), At(0f, 5f, -20f))) yield return x;
         foreach (int x in Shot("52-three-craft-close", At(-12f, 5f, -40f), At(3f, 4f, -14f))) yield return x;
@@ -1484,10 +1491,9 @@ public partial class FrigateTest : FocusScene
     IEnumerable<int> Spots(string into)
     {
         foreach (var (name, x, y, z, at) in new[] {
-            ("sign-a-boarding-hall", 17, 2, 18, new Vector3(17.5f, 3f, 21f)), ("sign-b-bay", -2, 2, 27, new Vector3(-2f, 4.5f, 21f)), ("sign-c-main-hold", -3, 2, 17, new Vector3(-3f, 4.5f, 21f)), ("sign-d-out-of-the-lift-deck-2", 8, 7, 20, new Vector3(10.5f, 8f, 17f)), ("sign-e-out-of-the-lift-deck-3", 7, 13, 28, new Vector3(9f, 14.5f, 28.5f)), ("sign-f-lift-deck-3", 8, 13, 32, new Vector3(5f, 14f, 28.5f)),
             ("sign-lift-deck-2", 7, 7, 18, new Vector3(7f, 8.3f, 21f)), ("sign-bridge", 7, 13, 35, new Vector3(8f, 14f, 39f)), ("sign-main-hold", -9, 2, 27, new Vector3(-9f, 4f, 21f)), ("sign-teleporter", 15, 2, 27, new Vector3(15.5f, 4f, 21f)), ("sign-main-hold-from-the-reactor", -5, 2, 8, new Vector3(-5f, 3f, 12f)),
             ("sign-workshop", -15, 2, 32, new Vector3(-21f, 4f, 33f)), ("sign-workshop-second-door", -15, 2, 25, new Vector3(-21f, 4f, 26f)), ("sign-hangar-from-the-utility", 23, 2, 22, new Vector3(20f, 3.5f, 23f)), ("sign-utility-from-the-hall", 17, 2, 19, new Vector3(20f, 3.5f, 20f)), ("sign-utility-forward", 16, 2, 32, new Vector3(20f, 3.5f, 32f)),
-            ("out-of-the-lift-deck-2", 7, 7, 22, new Vector3(7f, 7.9f, 17f)), ("sign-g-out-of-the-lift-deck-2", 7, 7, 20, new Vector3(1f, 8.2f, 17f)), ("sign-core-from-the-medbay-door", -17, 7, 16, new Vector3(-12.5f, 8.6f, 16f)), ("sign-lounge", -14, 7, 19, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)), ("bay-mouth-inside", 0, 2, 25, new Vector3(0f, 6f, 47f)), ("bay-mouth-outside", 0, 2, 76, new Vector3(0f, 6f, 47f)),
+            ("out-of-the-lift-deck-2", 7, 7, 22, new Vector3(7f, 7.9f, 17f)), ("sign-core-from-the-medbay-door", -17, 7, 16, new Vector3(-12.5f, 8.6f, 16f)), ("sign-lounge", -14, 7, 19, new Vector3(-21f, 8f, 19.5f)), ("bay-port-side", 2, 2, 34, new Vector3(-20f, 4.5f, 34f)), ("bay-starboard-side", -2, 2, 34, new Vector3(20f, 4.5f, 34f)), ("bay-back-wall", 0, 2, 36, new Vector3(0f, 4.5f, 22f)), ("bay-mouth-inside", 0, 2, 25, new Vector3(0f, 6f, 47f)), ("bay-mouth-outside", 0, 2, 76, new Vector3(0f, 6f, 47f)),
             ("sign-utility-aft", 16, 2, 23, new Vector3(20f, 3.5f, 23f)), ("beam-port-end", 7, 13, 44, new Vector3(3f, 14.8f, 49.5f)), ("beam-starboard-end", 10, 13, 45, new Vector3(14f, 14.8f, 49.5f)),
             ("room-cabin-passage", 22, 7, 17, new Vector3(21.5f, 8.2f, 35f)), ("room-lift-lobby", 9, 2, 18, new Vector3(0f, 3.4f, 20f)), ("room-fuel-store", 0, 2, 16, new Vector3(5f, 3.2f, 14.4f)), ("room-plant-passage", 8, 2, 19, new Vector3(8f, 3.2f, 13f)), ("room-roof-airlock", 4, 13, 33, new Vector3(3f, 14f, 35f)),
             ("covering-ends-at-the-ready-room", 8, 13, 32, new Vector3(9.2f, 14.4f, 33.6f)) })
@@ -1500,6 +1506,42 @@ public partial class FrigateTest : FocusScene
             foreach (int t in _drive.LookAt(At(at.X, at.Y, 13f - at.Z), 60)) yield return t;
             GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, name + ".png")) == Error.Ok ? $"SHOT {name}" : $"could not save {name}");
         }
+    }
+
+    /// <summary>
+    /// The junctions' framed boards at a standing sleeper's eyes, by day and at night: each from where one first needs it and from close by, the bay's with
+    /// the three craft parked, from beside each that shows it. Where one stands and what one looks at, in the ship file's cells.
+    /// </summary>
+    IEnumerable<int> Boards(string into)
+    {
+        string dir = Path.Combine(into, "boards");
+        Directory.CreateDirectory(dir);
+        _game.ClockScale = 0;
+        _game.Visor.Visible = false;
+        List<Vessel> parked = ParkCraft();
+        foreach (int x in _drive.Wait(120)) yield return x;
+        foreach (bool day in new[] { true, false })
+        {
+            foreach (int x in Sun(day)) yield return x;
+            foreach (var (name, stand, look) in new[] {
+                ("a-from-the-airlock", new Vector3(19f, 2f, -5f), new Vector3(16f, 3f, -7.4f)), ("a-close", new Vector3(16f, 2f, -5.5f), new Vector3(16f, 3f, -7.4f)),
+                ("b-from-the-fighter-port", new Vector3(-9f, 2f, -28f), new Vector3(-2f, 5f, -8.7f)), ("b-from-the-fighter-starboard", new Vector3(8f, 2f, -28f), new Vector3(-2f, 5f, -8.7f)),
+                ("b-from-the-skiff", new Vector3(-11f, 2f, -27f), new Vector3(-2f, 5f, -8.7f)), ("b-from-the-rover", new Vector3(10f, 2f, -26f), new Vector3(-2f, 5f, -8.7f)),
+                ("b-from-the-ramp", new Vector3(-10f, 0.6f, -37f), new Vector3(-2f, 5f, -8.7f)), ("b-from-8-m", new Vector3(-2f, 2f, -17f), new Vector3(-2f, 5f, -8.7f)), ("b-close", new Vector3(-2f, 2f, -12f), new Vector3(-2f, 5f, -8.7f)),
+                ("c-from-the-reactor-room", new Vector3(-4f, 2f, -1f), new Vector3(-3f, 3f, -7.4f)), ("c-close", new Vector3(-3f, 2f, -5.5f), new Vector3(-3f, 3f, -7.4f)),
+                ("d-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(11f, 8f, -4.6f)), ("d-close", new Vector3(11f, 7f, -6f), new Vector3(11f, 8f, -4.6f)),
+                ("e-out-of-the-lift", new Vector3(7f, 13f, -13f), new Vector3(8.4f, 14f, -16f)), ("e-close", new Vector3(7f, 13f, -16f), new Vector3(8.4f, 14f, -16f)),
+                ("g-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(2f, 8f, -4.6f)), ("g-close", new Vector3(2f, 7f, -6f), new Vector3(2f, 8f, -4.6f)) })
+            {
+                _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, stand.Y - 0.45f, stand.Z));
+                foreach (int x in _drive.Wait(40)) yield return x;
+                foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 60)) yield return x;
+                string file = $"{name}-{(day ? "day" : "night")}";
+                GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, file + ".png")) == Error.Ok ? $"SHOT {file}" : $"could not save {file}");
+            }
+        }
+        foreach (Vessel c in parked) _game.Zone.Remove(c);
+        foreach (int x in Sun(true)) yield return x;
     }
 
     /// <summary>

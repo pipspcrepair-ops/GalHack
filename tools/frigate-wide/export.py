@@ -78,6 +78,7 @@ def turns():
 
 TURNS = turns()
 FLIP = np.array([1, 1, -1])      # a way in the model to the same way in the game
+BOARD = ((0xef, 0xea, 0xdb), (0x14, 0x17, 0x1a))      # a framed board's field and its signs' ink (Staging.Lined's Board)
 
 
 def closest(n):
@@ -336,7 +337,7 @@ class Ship:
         self.m, self.cat, self.hull = m, catalogue(), Hull()
         self.core = next(d for d in m.s.dev if d['id'] == 'core')['b']
         self.blocks, self.fields, self.paints = {}, [], {}
-        self.levels, self.lined, self.plates = levels, lined, []
+        self.levels, self.lined, self.plates, self.boards = levels, lined, [], []
         self.hulls(); self.ramps(); self.field(); self.devices(); self.doors(); self.lamps(); self.thin(); self.coats()
         if signs: self.lines(); self.signs()
         else: CHOICES.append(('signs, direction signs and floor lines are off (--signs)', 'off', len(m.sig.tiles) + len(m.sig.shows)))
@@ -630,11 +631,12 @@ class Ship:
             for i, q in enumerate(sym[:high]): put(t, 0, high - i, q)
             if high: up.append(say)
             if high < n: gone.append(say + (f": no room for {'+'.join(sym[high:])}" if high else ': ' + ('nothing over the doorway to paint' if t['over'] else 'a door stands against that face')))
-        for t in S.plates:                                                         # a door's sign, a small plate hung before its wall
+        for t in S.plates + S.hung:                                                # a door's sign, a small plate hung before its wall, or a junction's framed board
             c, n = t['c'], t['n']; b = self.by.get(c); front = (c[0] + n[0], c[1], c[2] + n[1]); face = closest(np.array((n[0], 0, n[1])) * FLIP)
             why = 'no whole wall there' if not b or b['form'] or b['type'] == PLATING[5] else 'something stands or hangs there' if m.has(m.body, front) or front in self.stood else 'a sign is on that wall' if (c, face) in self.signed else None
             if why: gone.append(f"{t['where']}: {why}"); continue
-            if self.lined: self.plates.append((self.game(front), face, t['sym'])); self.signed[(c, face)] = t['sym']
+            if 'piece' in t: self.boards.append((self.game(front), face, t['piece'], t['places'])); self.signed[(c, face)] = t['piece']
+            elif self.lined: self.plates.append((self.game(front), face, t['sym'])); self.signed[(c, face)] = t['sym']
             else: mark(c, face, t['sym'])
         for w in S.shows:
             if 'cells' in w:                                                    # wayfinding.txt has its every block
@@ -759,6 +761,7 @@ class Ship:
         out += ['schema galhack.blueprint', 'version 1', f'name "{NAME}"', 'grid 1m', 'mode flight', 'gravity on', 'bar ' + ' '.join(BAR), '']
         if self.m.dress: self.m.dress.lines(self)                               # (their paints are named with the rest)
         LV = self.m.LV; ink = {n: self.paint_name(((0xd8, 0xd3, 0xc6), LV.BLACK, LV.NONE, n, 0)) for n in sorted({q[2] for q in self.plates})}
+        coat = lambda q: '-' if q[0] is None and q[2] is None else self.paint_name((q[2] or BOARD[0], BOARD[1], LV.NONE, q[0], q[1])); hung = [(c, face, piece, ','.join((*map(coat, places), *'------')[:6])) for c, face, piece, places in self.boards]
         out += [self.paints[k] for k in self.paints] + ['']
         i = 0
         while i < len(order):
@@ -770,6 +773,7 @@ class Ship:
             out.append(f"field {' '.join(r)} {tier}")
         if self.m.dress: out += self.m.dress.lines(self)
         out += [f'deco sign-plate {c[0]} {c[1]} {c[2]} on={face} paint={ink[n]}' for c, face, n in sorted(self.plates, key=lambda q: (q[0][1], q[0][2], q[0][0]))]
+        out += [f'deco {piece} {c[0]} {c[1]} {c[2]} on={face} paint={coats}' for c, face, piece, coats in sorted(hung, key=lambda q: (q[0][1], q[0][2], q[0][0]))]
         return '\n'.join(out) + '\n'
 
 
@@ -791,7 +795,7 @@ def told(s):
     views = ',\n'.join('    ' + json.dumps(dict(name=r.name, stand=[c[0], c[1], s.core[4] - c[2]], look=[round(float(v), 2) for v in (p[0] - .5, p[1] - .5, s.core[4] + .5 - p[2])])) for r in (m.dress.rooms if m.dress else []) for c, p in r.view)   # where each room's picture is taken from
     joined = [list(q) for p in m.plans for q in p.joined]                       # rooms that are one open space on purpose: each is lit by both rooms' lamps
     parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {(len(m.dress.decos) if m.dress else 0) + len(s.plates)},\n  "joined": ' + json.dumps(joined) + ',\n  "views": [\n' + views + '\n  ]\n}\n'
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {(len(m.dress.decos) if m.dress else 0) + len(s.plates) + len(s.boards)},\n  "joined": ' + json.dumps(joined) + ',\n  "views": [\n' + views + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.
