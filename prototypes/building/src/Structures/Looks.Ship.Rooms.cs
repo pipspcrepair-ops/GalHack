@@ -34,7 +34,7 @@ public static partial class Looks
         var (minus, plus) = Run(s);
         float x0 = minus ? 0 : 0.04f, x1 = plus ? 1 : 0.96f;
         Stand(s, keel, x0, x1, 0.5f, 1.0f, 0.385f, 0.11f, minus, plus, free: true);
-        s.Hull(PAD, Cut(minus ? 0.004f : 0.06f, 0.385f, 0.52f, plus ? 0.996f : 0.94f, 0.45f, 0.98f, 0.014f, false));
+        s.Hull(PAD, Cut(minus ? 0 : 0.06f, 0.385f, 0.52f, plus ? 1 : 0.94f, 0.45f, 0.98f, 0.014f, false));
     }
 
     /// <summary>
@@ -54,12 +54,11 @@ public static partial class Looks
         });
         foreach (var (end, x) in new[] { (!minus, 0f), (!plus, 0.85f) })
             if (end) s.Box(x + 0.02f, 0.60f, 0.27f, x + 0.13f, 0.615f, 0.88f, PADL); // a pad along each arm
-        float c0 = minus ? 0.004f : x0, c1 = plus ? 0.996f : x1; // (against an arm, a joint to its neighbour's)
-        s.Hull(PAD, Cut(c0, 0.30f, 0.235f, c1, 0.45f, 0.95f, 0.022f, false));
+        s.Hull(PAD, Cut(x0, 0.30f, 0.235f, x1, 0.45f, 0.95f, 0.022f, false)); // (right up to an arm, or its neighbour's, so nothing pale shows in the joint)
         // the cushion one leans on, standing on the seat and lying against the back
         Vector3 At(float x, float y, float off) => new(x, y, 0.23f - (y - 0.30f) * (0.105f / 0.565f) + off);
         const float c = 0.02f;
-        s.Hull(PADL, new[] { c0, c1 }.SelectMany((x, i) => new[] { At(x, 0.45f, 0), At(x, 0.82f, 0), At(x, 0.45f, 0.10f), At(x, 0.80f, 0.075f), At(x + (i == 0 ? c : -c), 0.45f, 0.125f), At(x + (i == 0 ? c : -c), 0.78f, 0.095f) }).ToArray());
+        s.Hull(PADL, new[] { x0, x1 }.SelectMany((x, i) => new[] { At(x, 0.45f, 0), At(x, 0.82f, 0), At(x, 0.45f, 0.10f), At(x, 0.80f, 0.075f), At(x + (i == 0 ? c : -c), 0.45f, 0.125f), At(x + (i == 0 ? c : -c), 0.78f, 0.095f) }).ToArray());
     }
 
     /// <summary>The table built in among a sofa's places: as deep as the sofa, level with its arms, a tray let into its top and a drawer under it.</summary>
@@ -67,7 +66,7 @@ public static partial class Looks
     {
         Stand(s, keel, 0, 1, 0, 0.92f, 0.30f, 0.16f, true, true); // (the sofa's own body below, and straight up as its arms are above)
         Painted(s, () => s.Box(0, 0.30f, 0, 1, 0.56f, 0.88f, MOULD));
-        Front(s, (0, 0.30f, 0, 1, 0.56f, 0.88f), 0.012f, 0.02f, 0.988f, 0.245f, (0.36f, 0.185f, 0.64f, 0.222f)); // the drawer under its top
+        Front(s, (0, 0.30f, 0, 1, 0.56f, 0.88f), 0.012f, 0.02f, 0.988f, 0.175f, (0.33f, 0.19f, 0.67f, 0.232f)); // the drawer under its top, its grip above it
         Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.92f, MOULD));
         s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY));
         s.Plane(0, 0.56f, 0, 1, 0.60f, 0.92f);
