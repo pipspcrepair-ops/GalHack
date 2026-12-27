@@ -226,6 +226,7 @@ public sealed partial class Staging
             "furniture" => FurnitureView(),
             "washroom" => WashroomView(),
             "carpet" => CarpetView(),
+            "boardhand" => BoardByHandView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;
