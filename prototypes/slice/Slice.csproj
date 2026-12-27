@@ -102,6 +102,7 @@
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
     <Compile Include="..\building\src\Presentation\SignSet.cs" />
+    <Compile Include="..\building\src\Presentation\DisplayArt.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\building\src\Presentation\GhostPreview.cs" />
     <Compile Include="..\diegetic-ui\src\Theme\**\*.cs" />

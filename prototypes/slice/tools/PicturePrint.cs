@@ -143,6 +143,7 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 case Variant.Type.PackedFloat32Array: Floats(v.AsFloat32Array(), into); break;
                 case Variant.Type.PackedVector2Array: { var a = v.AsVector2Array(); into.Add((long)a.Length); Floats(System.Runtime.InteropServices.MemoryMarshal.Cast<Vector2, float>(a), into); break; }
                 case Variant.Type.PackedVector3Array: { var a = v.AsVector3Array(); into.Add((long)a.Length); Floats(System.Runtime.InteropServices.MemoryMarshal.Cast<Vector3, float>(a), into); break; }
+                case Variant.Type.PackedVector4Array: { var a = v.AsVector4Array(); into.Add((long)a.Length); Floats(System.Runtime.InteropServices.MemoryMarshal.Cast<Vector4, float>(a), into); break; }
                 case Variant.Type.PackedColorArray: { var a = v.AsColorArray(); into.Add((long)a.Length); Floats(System.Runtime.InteropServices.MemoryMarshal.Cast<Color, float>(a), into); break; }
                 case Variant.Type.Object when v.AsGodotObject() is Resource r: Shared(r, into); break;
                 case Variant.Type.Object when v.AsGodotObject() is null: break;

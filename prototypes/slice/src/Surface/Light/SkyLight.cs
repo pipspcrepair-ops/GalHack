@@ -121,6 +121,8 @@ public partial class SkyLight : Node
     Task<(float[] Heights, float X, float Z)> _groundJob;
     /// <summary>The shaders' two textures, "sky_a" and "sky_b": the field shown and the one before it, turned from. A new field goes into the older one, and <see cref="_newest"/> says which that now is.</summary>
     readonly ImageTexture3D[] _textures = new ImageTexture3D[2];
+    /// <summary>With each of them, which of its cells are air: "sky_air_a" and "sky_air_b".</summary>
+    readonly ImageTexture3D[] _air = new ImageTexture3D[2];
     int _newest;
     /// <summary>The newest's low corner, and the other's.</summary>
     Vector3 _at = SkyLit.Nowhere, _wasAt = SkyLit.Nowhere;
@@ -129,6 +131,8 @@ public partial class SkyLight : Node
     Vector4 _groundRect;
     readonly Godot.Collections.Array<Image> _layers = new();
     readonly byte[] _layer = new byte[SkyField.SizeX * SkyField.SizeZ * 4];
+    readonly Godot.Collections.Array<Image> _airLayers = new();
+    readonly byte[] _airLayer = new byte[SkyField.SizeX * SkyField.SizeZ];
     float _turn = 1f;
     bool _nowhere;
     long _key;
@@ -511,6 +515,9 @@ public partial class SkyLight : Node
             Buffer.BlockCopy(f.Shown, y * Layer, _layer, 0, Layer);
             if (_layers.Count <= y) _layers.Add(Image.CreateFromData(W, H, false, Image.Format.Rgba8, _layer));
             else _layers[y].SetData(W, H, false, Image.Format.Rgba8, _layer);
+            Buffer.BlockCopy(f.Air, y * W * H, _airLayer, 0, W * H);
+            if (_airLayers.Count <= y) _airLayers.Add(Image.CreateFromData(W, H, false, Image.Format.R8, _airLayer));
+            else _airLayers[y].SetData(W, H, false, Image.Format.R8, _airLayer);
         }
         var corner = new Vector3(f.MinX, f.MinY, f.MinZ);
         if (first)
@@ -519,6 +526,8 @@ public partial class SkyLight : Node
             {
                 _textures[k] = new ImageTexture3D();
                 _textures[k].Create(Image.Format.Rgba8, W, H, SkyField.SizeY, false, _layers);
+                _air[k] = new ImageTexture3D();
+                _air[k].Create(Image.Format.R8, W, H, SkyField.SizeY, false, _airLayers);
             }
             (_newest, _wasAt) = (0, corner);
         }
@@ -526,6 +535,7 @@ public partial class SkyLight : Node
         {
             _newest = 1 - _newest;
             _textures[_newest].Update(_layers);
+            _air[_newest].Update(_airLayers);
             _wasAt = _at;
         }
         _at = corner;
@@ -533,6 +543,8 @@ public partial class SkyLight : Node
         // (a texture parameter set is costly: above).
         GalHack.View.Render.Global(this, "sky_a", _textures[0].GetRid());
         GalHack.View.Render.Global(this, "sky_b", _textures[1].GetRid());
+        GalHack.View.Render.Global(this, "sky_air_a", _air[0].GetRid());
+        GalHack.View.Render.Global(this, "sky_air_b", _air[1].GetRid());
         GalHack.View.Render.Global(this, "sky_new", (float)_newest);
         GalHack.View.Render.Global(this, "sky_turn", _turn = _nowhere || first ? 1f : 0f); // (drawn again, it stands as it is)
         _nowhere = false;

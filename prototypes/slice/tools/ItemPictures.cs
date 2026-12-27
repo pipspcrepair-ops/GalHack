@@ -60,6 +60,7 @@ public partial class ItemPictures : Node
                 if (frames < Frames) { views[i] = (of, view, frames + 1); continue; }
                 Image image = view.GetTexture().GetImage();
                 if (image.GetUsedRect().Size == Vector2I.Zero) throw new InvalidOperationException($"{of.Name} draws nothing");
+                if (image.GetWidth() != ItemIcons.Size) image.Resize(ItemIcons.Size, ItemIcons.Size, Image.Interpolation.Lanczos); // (drawn finer than it is kept)
                 string path = PathOf(of.Name);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 if (image.SavePng(path) != Error.Ok) throw new IOException($"can't write {path}");

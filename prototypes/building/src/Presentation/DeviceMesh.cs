@@ -28,8 +28,8 @@ public readonly record struct DeviceLook(BlockType Type, byte Rot, ulong Shown, 
 /// </summary>
 public sealed class DeviceMesh
 {
-    /// <summary>A look's faces: what is still, its glass, and the pieces its own state moves (<see cref="ChunkMeshData.Own"/>; null: none).</summary>
-    public sealed record Faces(MeshBuffers Still, MeshBuffers Glass, MeshBuffers Own)
+    /// <summary>A look's faces: what is still, its glass, the pieces its own state moves (<see cref="ChunkMeshData.Own"/>; null: none), and where its displays go.</summary>
+    public sealed record Faces(MeshBuffers Still, MeshBuffers Glass, MeshBuffers Own, IReadOnlyList<DisplayPane> Displays)
     {
         public int Vertices => Still.VertexCount + Glass.VertexCount + (Own?.VertexCount ?? 0) + (Own?.Panes?.VertexCount ?? 0);
     }
@@ -102,10 +102,20 @@ public sealed class DeviceDraws
         public void Set(string parameter, float value) { foreach (GeometryInstance3D n in Nodes) n.SetInstanceShaderParameter(parameter, value); }
     }
 
+    /// <summary>A display of a device, a drawing of its own as it has figures of its own (<see cref="DisplayArt"/>).</summary>
+    public sealed class Showing
+    {
+        public DisplayPane Pane;
+        public MeshInstance3D Node;
+        /// <summary>What it was last told.</summary>
+        public float[] Shown = Figures.Blank();
+    }
+
     readonly Dictionary<Int3, DeviceLook> _stand = new();
     /// <summary>Lights switched on and still warming up, by anchor: the lamp clock when each came on (<see cref="LightSettings.WarmUp"/>).</summary>
     readonly Dictionary<Int3, double> _warm = new();
     readonly Dictionary<Int3, Moving> _own = new();
+    readonly Dictionary<Int3, Showing[]> _displays = new();
     readonly Pages _solid, _glass;
     readonly Node3D _under;
     readonly Material _opaque;
@@ -115,6 +125,7 @@ public sealed class DeviceDraws
     /// <summary>What <see cref="Work"/> left for <see cref="Show"/>: whose own pieces go, and whose come.</summary>
     readonly List<Int3> _gone = new();
     readonly List<(Int3 At, MeshBuffers Own, Page Solid, Page Glass)> _come = new();
+    readonly List<(Int3 At, DisplayPane[] Panes)> _shown = new();
 
     /// <param name="opaque">What its solid faces are drawn with: a structure's own, or <see cref="BlockMaterials.Opaque"/>.</param>
     /// <param name="fresh">Told of each new drawing, for what is set on each.</param>
@@ -126,7 +137,9 @@ public sealed class DeviceDraws
 
     /// <summary>The devices whose own state moves pieces of them, by anchor.</summary>
     public IReadOnlyDictionary<Int3, Moving> Own => _own;
-    public IEnumerable<GeometryInstance3D> Nodes => _solid.Nodes.Concat(_glass.Nodes).Concat(_own.Values.SelectMany(m => m.Nodes));
+    /// <summary>The devices with displays, by anchor.</summary>
+    public IReadOnlyDictionary<Int3, Showing[]> Displays => _displays;
+    public IEnumerable<GeometryInstance3D> Nodes => _solid.Nodes.Concat(_glass.Nodes).Concat(_own.Values.SelectMany(m => m.Nodes)).Concat(_displays.Values.SelectMany(d => d.Select(s => s.Node)));
 
     /// <summary>The lights here switched on and warming up: when each came on (the lamp clock). Drawn again once it is over, without it.</summary>
     public IReadOnlyDictionary<Int3, double> Warm => _warm;
@@ -171,6 +184,8 @@ public sealed class DeviceDraws
         foreach (var (look, at) in come) _stand[at] = look;
         _solid.Change(gone, come.Select((c, i) => (c.At, stood[i].Opaque)));
         _glass.Change(gone, come.Select((c, i) => (c.At, stood[i].Glass)));
+        for (int i = 0; i < stood.Length; i++)
+            if (stood[i].Displays.Count > 0) _shown.Add((come[i].At, stood[i].Displays.ToArray()));
         foreach (ChunkMeshData d in stood)
             foreach (var (at, own) in d.Own)
                 _come.Add((at, own, own.VertexCount > 0 ? new Page(own) : null, own.Panes is { VertexCount: > 0 } panes ? new Page(panes) : null));
@@ -181,7 +196,11 @@ public sealed class DeviceDraws
     {
         _solid.Show(this, _opaque);
         _glass.Show(this, BlockMaterials.Glass);
-        foreach (Int3 at in _gone) if (_own.Remove(at, out Moving was)) foreach (GeometryInstance3D n in was.Nodes) n.QueueFree();
+        foreach (Int3 at in _gone)
+        {
+            if (_own.Remove(at, out Moving was)) foreach (GeometryInstance3D n in was.Nodes) n.QueueFree();
+            if (_displays.Remove(at, out Showing[] dark)) foreach (Showing s in dark) s.Node.QueueFree();
+        }
         foreach (var (at, own, solid, glass) in _come)
         {
             string name = $"Spool{at.X}_{at.Y}_{at.Z}";
@@ -191,8 +210,17 @@ public sealed class DeviceDraws
             foreach (GeometryInstance3D n in moving.Nodes) BlockMaterials.SetAim(n, own.Aim);
             _own[at] = moving;
         }
+        foreach (var (at, panes) in _shown)
+            _displays[at] = panes.Select((p, i) =>
+            {
+                var showing = new Showing { Pane = p, Node = DisplayArt.Node(p, $"Display{at.X}_{at.Y}_{at.Z}_{i}") };
+                _under.AddChild(showing.Node);
+                _fresh?.Invoke(showing.Node);
+                return showing;
+            }).ToArray();
         _gone.Clear();
         _come.Clear();
+        _shown.Clear();
     }
 
     /// <summary>Lots to hand out of one of a page's two lists: so many numbers side by side, each lot taken by one device.</summary>
