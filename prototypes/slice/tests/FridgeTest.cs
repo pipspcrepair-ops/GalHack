@@ -74,11 +74,11 @@ public partial class FridgeTest : FocusScene
             BlockType t = _game.Zone.Data.Catalogue.Type(id);
             bool billed = items.Blocks.TryGet(id, out GalHack.Items.BlockBill bill) && bill.Item != null && bill.Bill.Any();
             bool offered = _game.Builder.DecoChoices().Any(c => c.Living?.Id == id);
-            own &= billed && GalHack.Items.Bridge.BuildingBridge.ItemBlockOf(t) == id && !offered && t.HoldsOwn && t.Cold is > 0 and < 1
+            own &= billed && GalHack.Items.Bridge.BuildingBridge.ItemBlockOf(t) == id && !offered && t.IsFridge && !t.HoldsOwn && t.Cold is > 0 and < 1
                 && bill.Unlock?.Parent == "replicator-galley";
-            seen.Add($"{id}: {(billed ? $"{bill.Item.Name}, {string.Join(" ", bill.Bill.Select(kv => $"{kv.Value} {kv.Key}"))}, level {bill.Unlock?.Level} after {bill.Unlock?.Parent}" : "no item")}, {t.Storage:F0} SU of its own, cold {t.Cold}{(offered ? ", in the deco gallery" : "")}");
+            seen.Add($"{id}: {(billed ? $"{bill.Item.Name}, {string.Join(" ", bill.Bill.Select(kv => $"{kv.Value} {kv.Key}"))}, level {bill.Unlock?.Level} after {bill.Unlock?.Parent}" : "no item")}, {t.Storage:F0} SU of room, cold {t.Cold}{(offered ? ", in the deco gallery" : "")}");
         }
-        Check(own, $"refrigeration and the counter fridge are built from items of their own at their bills, unlocked after the galley replicator, each holding its own things and keeping them cold ({string.Join("; ", seen)})");
+        Check(own, $"refrigeration and the counter fridge are built from items of their own at their bills, unlocked after the galley replicator, each keeping what it holds cold ({string.Join("; ", seen)})");
 
         Vector3 open = new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f);
         Func<SurvivalVitals.Model.Pos, double, SurvivalVitals.Model.Exposure> roomWarm = (_, _) => new(RoomC, 21, 0, null, "Room temperature", double.PositiveInfinity);
@@ -111,19 +111,26 @@ public partial class FridgeTest : FocusScene
     IEnumerable<int> Spoils(Vessel v, string on)
     {
         double shelf = _game.Zone.Data.Items.Item(Meat).ShelfSeconds;
-        LockerHold Hold(Func<BlockType, bool> which) => v.Hold(v.Structure.Devices().First(d => which(v.Structure.TypeOf(d.Item2))).Item1);
-        LockerHold locker = Hold(t => t.IsLocker), cold = Hold(t => t.Id == Fridges[0].Id), counter = Hold(t => t.Id == Fridges[1].Id);
+        Int3 At(Func<BlockType, bool> which) => v.Structure.Devices().First(d => which(v.Structure.TypeOf(d.Item2))).Item1;
+        StoragePart Fridge(int i) => (StoragePart)v.Structure.RecordAt(At(t => t.Id == Fridges[i].Id)).Held;
+        StoragePart cold = Fridge(0), counter = Fridge(1);
         double coldShare = v.Structure.Catalogue.Type(Fridges[0].Id).Cold;
-        var stores = new (string Name, SharedStorage Store, bool Cold)[]
+        var stores = new (string Name, StoragePart Store, bool Cold)[] // (each of them one container of its store)
         {
-            ("the pack", A.Pack.Storage, false), ("shared storage", v.Storage, false), ("a locker", locker.Storage, false),
-            ("refrigeration", cold.Storage, true), ("the counter fridge", counter.Storage, true),
+            ("the pack", A.Pack.Storage.Parts[0], false), ("shared storage", v.Storage.Parts.Single(), false), ("a locker", v.Hold(At(t => t.IsLocker)).Storage.Parts[0], false),
+            ("refrigeration", cold, true), ("the counter fridge", counter, true),
         };
+        static void Out(StoragePart p)
+        {
+            foreach (string id in new[] { Meat, Into }) p.Store.Remove(id, p.Count(id), p);
+        }
+        // The bank charged and its power found live before any food goes in: the first store asked for its temperature is a fridge's.
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        foreach (int x in _drive.Wait(2)) yield return x;
         foreach (var (_, store, _) in stores)
         {
-            store.Remove(Meat, store.Count(Meat));
-            store.Remove(Into, store.Count(Into));
-            store.Add(Meat, Ten);
+            Out(store);
+            store.Store.AddAll(Bill.Of((Meat, Ten)), store);
         }
         string Ages() => string.Join(", ", stores.Select(s => $"{s.Name} {s.Store.Count(Meat)} meat at {s.Store.SpentOf(Meat):F3}, {s.Store.Count(Into)} biomass"));
 
@@ -141,16 +148,16 @@ public partial class FridgeTest : FocusScene
             foreach (int x in _drive.Wait(2)) yield return x;
         }
         // Every food beside the meat in the warm shared storage and the powered fridge: how long each keeps, by what this run of play aged it.
-        foreach (string id in Days.Keys) { v.Storage.Add(id, 1); cold.Storage.Add(id, 1); }
+        foreach (string id in Days.Keys) { v.Storage.Add(id, 1); v.ColdStore.AddAll(Bill.Of((id, 1)), cold); }
         double start = _game.Clock;
         foreach (int x in Run(0.4)) yield return x;
         double ran = (_game.Clock - start) / shelf;
-        double Keeps(SharedStorage s, string id) => s.SpentOf(id) is > 0 and var spent ? ran * shelf / spent / (24 * 60) : double.PositiveInfinity;
-        var keeps = Days.Keys.Append(Meat).Select(id => (Id: id, Want: id == Meat ? 1 : Days[id], Warm: Keeps(v.Storage, id), Cold: Keeps(cold.Storage, id))).ToList();
+        double Keeps(IAged s, string id) => s.SpentOf(id) is > 0 and var spent ? ran * shelf / spent / (24 * 60) : double.PositiveInfinity;
+        var keeps = Days.Keys.Append(Meat).Select(id => (Id: id, Want: id == Meat ? 1 : Days[id], Warm: Keeps(v.Storage, id), Cold: Keeps(cold, id))).ToList();
         static bool Near(double a, double b) => double.IsInfinity(b) ? double.IsInfinity(a) : Math.Abs(a - b) < 0.02 * b;
         Check(keeps.All(k => Near(k.Warm, k.Want) && Near(k.Cold, k.Want / coldShare)),
             $"on a {on}, each food keeps the days the owner set, half what it did, and {1 / coldShare:F0} times as long in a powered fridge: {string.Join(", ", keeps.Select(k => $"{k.Id} {k.Warm:F2} warm and {k.Cold:F2} cold (wanted {k.Want})"))}");
-        foreach (string id in Days.Keys) { v.Storage.Remove(id, 1); cold.Storage.Remove(id, 1); }
+        foreach (string id in Days.Keys) { v.Storage.Remove(id, 1); v.ColdStore.Remove(id, 1, cold); }
         bool even = stores.All(s => Math.Abs(s.Store.SpentOf(Meat) - (s.Cold ? ran * coldShare : ran)) < 0.02 && s.Store.Count(Meat) == Ten);
         Check(even && v.Powered, $"on a {on}, meat ages by its shelf life ({shelf:F0} s) wherever it is kept, and at {coldShare} of that in the two fridges while the structure is powered: {ran:F3} of a shelf life run, {Ages()}");
 
@@ -178,14 +185,14 @@ public partial class FridgeTest : FocusScene
             A.Pack.Grid.Reconcile();
         }
 
-        // A stack keeps its age as it moves: dragged from shared storage into refrigeration it joins the stack there at the mean.
-        double warm = v.Storage.SpentOf(Meat), was = cold.Storage.SpentOf(Meat);
+        // A stack keeps its age as it moves: dragged from shared storage into the cold store it joins the stack in the first fridge, refrigeration, at the mean.
+        double warm = v.Storage.SpentOf(Meat), was = cold.SpentOf(Meat);
         v.StorageGrid.Reconcile();
         int slot = v.StorageGrid.Slots.FindIndex(s => s.Item == Meat);
-        int moved = ItemGrid.QuickMove(v.StorageGrid, slot, cold.Grid, 5);
+        int moved = ItemGrid.QuickMove(v.StorageGrid, slot, v.ColdGrid, 5);
         double mean = (was * Ten + warm * moved) / (Ten + moved);
-        Check(moved == 5 && Math.Abs(cold.Storage.SpentOf(Meat) - mean) < 1e-9 && Math.Abs(v.Storage.SpentOf(Meat) - warm) < 1e-9,
-            $"on a {on}, 5 meat at {warm:F3} moved from shared storage into refrigeration at {was:F3} join it at the mean, {cold.Storage.SpentOf(Meat):F3} (want {mean:F3}), and leave the rest theirs ({v.Storage.SpentOf(Meat):F3}); {moved} moved");
+        Check(moved == 5 && Math.Abs(cold.SpentOf(Meat) - mean) < 1e-9 && Math.Abs(v.Storage.SpentOf(Meat) - warm) < 1e-9,
+            $"on a {on}, 5 meat at {warm:F3} moved from shared storage into refrigeration at {was:F3} join it at the mean, {cold.SpentOf(Meat):F3} (want {mean:F3}), and leave the rest theirs ({v.Storage.SpentOf(Meat):F3}); {moved} moved");
         // Set down in a bag, as a death bag or a dropped stack is, it is as old there; a blueprint's text keeps a fridge's ages.
         Bill dropped = Bill.Of((Meat, 3));
         double packAge = A.Pack.Storage.SpentOf(Meat);
@@ -194,32 +201,28 @@ public partial class FridgeTest : FocusScene
         Structure copy = Blueprint.Load(Blueprint.Save(v.Structure), v.Structure.Catalogue, out List<string> errors);
         Int3 coldAt = v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).Id == Fridges[0].Id).Item1;
         double written = (copy?.RecordAt(coldAt).Held as IAged)?.SpentOf(Meat) ?? -1;
-        Check(Math.Abs(bag.Storage.SpentOf(Meat) - packAge) < 1e-9 && bag.Storage.Count(Meat) == 3 && errors.Count == 0 && Math.Abs(written - cold.Storage.SpentOf(Meat)) < 1e-5,
-            $"on a {on}, 3 meat set down in a bag from the pack keep its age ({bag.Storage.SpentOf(Meat):F3}, the pack's {packAge:F3}), and the structure's blueprint text gives refrigeration's back ({written:F5} of {cold.Storage.SpentOf(Meat):F5}{(errors.Count > 0 ? "; " + string.Join("; ", errors) : "")})");
+        Check(Math.Abs(bag.Storage.SpentOf(Meat) - packAge) < 1e-9 && bag.Storage.Count(Meat) == 3 && errors.Count == 0 && Math.Abs(written - cold.SpentOf(Meat)) < 1e-5,
+            $"on a {on}, 3 meat set down in a bag from the pack keep its age ({bag.Storage.SpentOf(Meat):F3}, the pack's {packAge:F3}), and the structure's blueprint text gives refrigeration's back ({written:F5} of {cold.SpentOf(Meat):F5}{(errors.Count > 0 ? "; " + string.Join("; ", errors) : "")})");
         A.Pack.Storage.Add(Meat, 3, packAge); // (back in the pack, as it was)
         bag.Storage.Remove(Meat, 3); // (an emptied bag goes)
         bag.Grid.Reconcile();
 
         // To the end of its shelf life: out of the cold it is biomass, unit for unit; in the fridges it is still meat.
         foreach (int x in Run(0.65)) yield return x;
-        bool turned = stores.Where(s => !s.Cold).All(s => s.Store.Count(Meat) == 0 && s.Store.Count(Into) == (s.Store == v.Storage ? Ten - 5 : Ten));
+        bool turned = stores.Where(s => !s.Cold).All(s => s.Store.Count(Meat) == 0 && s.Store.Count(Into) == (s.Store.Store == v.Storage ? Ten - 5 : Ten));
         bool kept = stores.Where(s => s.Cold).All(s => s.Store.Count(Meat) >= Ten && s.Store.SpentOf(Meat) < 0.5 && s.Store.Count(Into) == 0);
         Check(turned && kept, $"on a {on}, past its shelf life meat kept warm has turned into biomass, unit for unit, and meat in the fridges is still meat: {Ages()}");
 
         // The power off: a fridge keeps nothing cold, its meat ageing at the full rate.
         v.PowerOn = false;
-        double before = counter.Storage.SpentOf(Meat);
+        double before = counter.SpentOf(Meat);
         start = _game.Clock;
         foreach (int x in Run(0.2)) yield return x;
         ran = (_game.Clock - start) / shelf;
-        double gained = counter.Storage.SpentOf(Meat) - before;
+        double gained = counter.SpentOf(Meat) - before;
         Check(!v.Powered && Math.Abs(gained - ran) < 0.02, $"on a {on}, switched off, the counter fridge's meat ages at the full rate: {gained:F3} of a shelf life in {ran:F3} run");
         v.PowerOn = true;
-        foreach (var (_, store, _) in stores)
-        {
-            store.Remove(Meat, store.Count(Meat));
-            store.Remove(Into, store.Count(Into));
-        }
+        foreach (var (_, store, _) in stores) Out(store);
     }
 
     static readonly string[] Three = { "ration-paste", "meal", "long-haul-ration" };
@@ -363,9 +366,9 @@ public partial class FridgeTest : FocusScene
         foreach (int x in Read("ground", () => A.Body.PlaceOutside((ground + Vector3.Up * 0.3f).ToNumerics()))) yield return x;
         foreach (int x in Read("cold room", () => A.Body.PlaceAboard(cold, middle))) yield return x;
         foreach (int x in Read("warm room", () => A.Body.PlaceAboard(warm, middle))) yield return x;
-        SharedStorage Of(Vessel v, string id) => v.Hold(v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).Id == id).Item1).Storage;
+        SharedStorage Locker(Vessel v) => v.Hold(v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).IsLocker).Item1).Storage;
         double fridge = warm.Structure.Catalogue.Type(Fridges[0].Id).Cold;
-        SharedStorage warmRoom = Of(warm, "locker"), coldRoom = Of(cold, "locker"), warmFridge = Of(warm, Fridges[0].Id), coldFridge = Of(cold, Fridges[0].Id);
+        SharedStorage warmRoom = Locker(warm), coldRoom = Locker(cold), warmFridge = warm.ColdStore, coldFridge = cold.ColdStore; // (one fridge in each)
         SharedStorage[] stores = { warmRoom, coldRoom, warmFridge, coldFridge, warm.Storage };
         foreach (SharedStorage s in stores) { Empty(s); s.Add(Meat, Ten); }
         foreach (StoragePart p in warm.Storage.Parts.Skip(1)) warm.Storage.AddAll(Bill.Of((Meat, Ten)), p); // (as much in each of its containers)
