@@ -191,10 +191,12 @@ public static partial class Looks
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         foreach (var (y0, y1) in new[] { (0.12f, 0.44f), (0.47f, 0.80f), (1.28f, 1.84f) })
         {
+            s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f); // (each front from the body's own face: a grip drawn moves it)
             LetIn(s, "+z", 0.05f, y0 - 0.06f, 0.91f, y1 - 0.06f, MOULD, GROOVE, 0.006f);
             float grip = y1 < 1 ? y1 - 0.09f : y0 + 0.05f;
             s.Box(0.36f, grip, 0.42f, 0.64f, grip + 0.028f, 0.44f, KICK);
         }
+        s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         s.Rect("+z", 0.08f, 1.172f, 0.88f, 1.19f, WARM, true);
         s.Fine = true;
         s.Frustum(1, 0.26f, 0.27f, 0.035f, 0.04f, 0.86f, 0.95f, CERAMIC, 14);                // a cup
@@ -229,6 +231,7 @@ public static partial class Looks
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         foreach (var (u0, u1, grip) in new[] { (0.05f, 0.475f, 0.40f), (0.485f, 0.91f, 0.52f) })
         {
+            s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
             LetIn(s, "+z", u0, 0.06f, u1, 0.84f, MOULD, GROOVE, 0.006f);
             s.Box(grip + 0.026f, 0.48f, 0.42f, grip + 0.054f, 0.68f, 0.44f, KICK);
         }
