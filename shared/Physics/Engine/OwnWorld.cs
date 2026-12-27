@@ -16,7 +16,9 @@ namespace GalHack.Physics.Engine;
 /// is paused only to quit (Wildlife.Shutdown, which disables parked worlds first so they don't run then; WorldsTest holds it).</para>
 ///
 /// <para>A world inside another (a cabin in a hull, to any depth) steps only while every world out from it runs: it takes its
-/// outer world's pause as it enters the tree, and its nodes pause with it by inheritance.</para>
+/// outer world's pause as it enters the tree, and its nodes pause with it by inheritance. A structure's cabin hangs in its zone's world whatever the structure is in,
+/// apart from the structure's body, which is another one in each space it goes into: whoever made it tells what it is inside and which body is its hull now
+/// (<see cref="Told"/>).</para>
 /// </summary>
 public partial class OwnWorld : SubViewport
 {
@@ -56,7 +58,43 @@ public partial class OwnWorld : SubViewport
     public IReadOnlyList<OwnWorld> Holding => _holding;
 
     /// <summary>A cabin's: its structure's body, in the world outside.</summary>
-    public CollisionObject3D Hull => GetParent<CollisionObject3D>();
+    public CollisionObject3D Hull => _hull?.Invoke() ?? GetParent<CollisionObject3D>();
+
+    System.Func<OwnWorld> _outside;
+    System.Func<CollisionObject3D> _hull;
+
+    /// <summary>A cabin that doesn't hang under its structure's body: what it is inside now, and that body.</summary>
+    public void Told(System.Func<OwnWorld> outside, System.Func<CollisionObject3D> hull)
+    {
+        (_outside, _hull) = (outside, hull);
+        Find();
+    }
+
+    /// <summary>Its structure changed hands: what it is inside is asked again.</summary>
+    public void Find()
+    {
+        if (!IsInsideTree()) return;
+        OwnWorld outer = _outside?.Invoke() ?? Of(GetParent());
+        if (outer == _outer) return;
+        Leave();
+        _outer = outer;
+        if (_outer != null)
+        {
+            _outer._inner.Add(this);
+            if (_outer._inner.Count == 1) _outer._outer?._holding.Add(_outer);
+            if (_inner.Count > 0) _outer._holding.Add(this); // (gone in with others in it)
+        }
+        Step();
+    }
+
+    void Leave()
+    {
+        if (_outer == null) return;
+        _outer._inner.Remove(this);
+        _outer._holding.Remove(this);
+        if (_outer._inner.Count == 0) _outer._outer?._holding.Remove(_outer);
+        _outer = null;
+    }
 
     /// <summary>A cabin's: where its own axes are in the zone's world. Told by whoever makes it, as only they know the body it goes with.</summary>
     public System.Func<Transform3D> InWorld;
@@ -88,24 +126,11 @@ public partial class OwnWorld : SubViewport
 
     public override void _EnterTree()
     {
-        _outer = Of(GetParent());
-        if (_outer != null)
-        {
-            _outer._inner.Add(this);
-            if (_outer._inner.Count == 1) _outer._outer?._holding.Add(_outer);
-        }
+        Find();
         Step();
     }
 
-    public override void _ExitTree()
-    {
-        if (_outer != null)
-        {
-            _outer._inner.Remove(this); // (what is inside leaves the tree first, so the one outside still knows its own)
-            if (_outer._inner.Count == 0) _outer._outer?._holding.Remove(_outer);
-        }
-        _outer = null;
-    }
+    public override void _ExitTree() => Leave();
 
     /// <summary>The world a node is held in: the nearest one it is in, or null outside every world (the view).</summary>
     public static OwnWorld Of(Node n)

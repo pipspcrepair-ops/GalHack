@@ -26,6 +26,9 @@ public sealed class LandingGear
     readonly GearLeg[] _legs;
     readonly float[] _drop;
 
+    /// <summary>Whose is what lies under its lowest foot (null: the space's own ground).</summary>
+    Body _under;
+
     /// <summary>A foot within this of the surface under it touches it, m.</summary>
     public const float Touch = 0.2f;
 
@@ -128,7 +131,8 @@ public sealed class LandingGear
         PhysicsRules.GearData t = world.Rules.Gear;
         Probe(world, body);
         // Out below the deploy height and speed, in again past them plus the hysteresis, so it doesn't flicker.
-        float speed = body.WorldVelocity.Length();
+        // By what is under it, a deck that may be moving.
+        float speed = (body.InParentVelocity - PhysicsWorld.Going(_under, body, body.InParentPosition)).Length();
         Down = Down
             ? !(FootAltitude > t.DeployAltitude + t.Hysteresis || speed > t.DeploySpeed + t.Hysteresis)
             : FootAltitude < t.DeployAltitude && speed < t.DeploySpeed;
@@ -141,17 +145,19 @@ public sealed class LandingGear
         PhysicsRules.GearData t = world.Rules.Gear;
         float lowest = float.PositiveInfinity;
         bool contact = false;
+        Vector3 up = world.UpOf(body);
+        _under = null;
         for (int i = 0; i < _legs.Length; i++)
         {
             GearLeg leg = _legs[i];
             Vector3 hip = body.InParentPoint(leg.Hip);
             float reach = leg.Length + t.DeployAltitude + t.Hysteresis + 5f;
-            FootFound[i] = world.Footing(body, hip + Vector3.UnitY * 0.5f, hip - Vector3.UnitY * reach, out RayHit ground, out FootTree[i]);
+            FootFound[i] = world.Footing(body, hip + up * 0.5f, hip - up * reach, out RayHit ground, out FootTree[i]);
             FootBody[i] = FootFound[i] ? ground.Body : null;
             if (!FootFound[i]) continue;
             FootGround[i] = ground.Point;
-            _drop[i] = hip.Y - ground.Point.Y;
-            lowest = MathF.Min(lowest, _drop[i] - leg.Length);
+            _drop[i] = Vector3.Dot(hip - ground.Point, up);
+            if (_drop[i] - leg.Length < lowest) (lowest, _under) = (_drop[i] - leg.Length, ground.Body);
             contact |= Touching(i);
         }
         FootAltitude = lowest;

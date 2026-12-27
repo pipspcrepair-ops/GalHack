@@ -177,6 +177,9 @@ public partial class WorldQuery : RefCounted
         return q;
     }
 
+    /// <summary>A structure somewhere in it holds another: a look may have more than this world's own space to ask.</summary>
+    internal bool Nested => _world is OwnWorld { Holding.Count: > 0 };
+
     PhysicsDirectSpaceState3D Space => _world.FindWorld3D()?.DirectSpaceState;
 
     readonly PhysicsShapeQueryParameters3D _shape = new() { Margin = 0f, CollisionMask = 0 };
@@ -320,9 +323,9 @@ public partial class WorldQuery : RefCounted
     /// The look: the nearest thing along a line from <paramref name="eye"/> (unit <paramref name="dir"/>) within reach, on a mask,
     /// a collider or a look target. From aboard a structure (<paramref name="aboard"/>: its cabin), its cabin answers for it (structure-local),
     /// and the space it stands in is asked past the structure's own hull, out through every cabin to this world;
-    /// <paramref name="skip"/> is passed too (the camera's own craft).
+    /// <paramref name="skip"/> is passed too (the camera's own craft), and so is a structure that looks out itself, hull and cabin (<paramref name="own"/>: its cabin).
     /// </summary>
-    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, OwnWorld aboard = null, Rid skip = default)
+    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, OwnWorld aboard = null, Rid skip = default, OwnWorld own = null)
     {
         hit = default;
         float best = reach;
@@ -330,7 +333,7 @@ public partial class WorldQuery : RefCounted
         if (mask.Physics != 0)
         {
             // Out from where the look starts: each cabin it is in, itself on the cabin's one layer and whatever stands in it on the look's own.
-            OwnWorld from = null;
+            OwnWorld from = own;
             for (OwnWorld w = aboard; w != null && w.Query != this; w = w.Outer)
             {
                 found |= Nearest(w, eye, dir, mask.With(Mask.Cabin), from, skip, ref best, ref hit);
@@ -343,7 +346,7 @@ public partial class WorldQuery : RefCounted
                 hit = m;
                 found = true;
             }
-            if (_world is OwnWorld own) found |= Within(own, eye, dir, mask, from, skip, ref best, ref hit);
+            if (_world is OwnWorld world) found |= Within(world, eye, dir, mask, from, skip, ref best, ref hit);
         }
         foreach (ILookTargets t in _targets)
         {

@@ -420,7 +420,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(hull, drawLater);
+        vessel.Furnish(drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
         vessel.Binding.Teleport();
@@ -457,7 +457,7 @@ public sealed partial class Vessel
         zone.AddChild(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
         vessel.HullShapes = new StructureShapes(node);
-        vessel.Furnish(node, drawLater);
+        vessel.Furnish(drawLater);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -468,10 +468,10 @@ public sealed partial class Vessel
     {
         var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        zone.SpaceOf(body).AddChild(rigid);
+        zone.SpaceIn(body.Frame).AddChild(rigid);
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
-        wreck.Furnish(rigid);
+        wreck.Furnish();
         wreck.MeetWind();
         wreck.Binding.Teleport();
         wreck.Attach(zone);
@@ -502,7 +502,7 @@ public sealed partial class Vessel
     static MassProperties MassOf(Structure s) =>
         s.Count > 0 ? StructureBridge.Mass(s) : new MassProperties(100f, N.Vector3.Zero);
 
-    void Furnish(CollisionObject3D owner, bool drawLater = false, List<ChunkColliders> made = null)
+    void Furnish(bool drawLater = false, List<ChunkColliders> made = null)
     {
         List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
@@ -517,9 +517,10 @@ public sealed partial class Vessel
         Fx = new VesselFx { Name = "Fx" };
         Drawn.AddChild(Fx);
         Fx.Setup(this);
-        Cabin = CabinWorld.Create("CabinWorld");
+        Cabin = CabinWorld.Create(Binding.Node.Name + "Cabin");
         Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
-        owner.AddChild(Cabin);
+        Cabin.Told(() => OwnWorld.Of(Zone.SpaceIn(Body.Frame)), () => Binding.Collider);
+        Zone.AddChild(Cabin);
         if (drawLater) foreach (ChunkColliders c in colliders) _pendingShapes.Enqueue((Cabin.Shapes, c));
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
@@ -1035,10 +1036,9 @@ public sealed partial class Vessel
     void SwapBody(BodyBinding to)
     {
         CollisionObject3D from = Binding.Collider, onto = to.Collider;
-        Zone.SpaceOf(Body).AddChild(onto);
+        Zone.SpaceIn(Body.Frame).AddChild(onto);
         onto.GlobalTransform = from.GlobalTransform;
         HullShapes.MoveTo(onto);
-        Cabin.Reparent(onto, false);
         Binding = Zone.Host.Rebind(Body, to);
         from.GetParent().RemoveChild(from);
         from.QueueFree();

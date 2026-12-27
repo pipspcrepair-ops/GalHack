@@ -326,14 +326,8 @@ void fragment() {
         return v;
     }
 
-    /// <summary>A light's place in the frame of the world it lights: a cabin's taken out through each hull that holds its cabin world.</summary>
-    public static Transform3D PlaceOf(Light3D l)
-    {
-        Transform3D t = l.GlobalTransform;
-        for (Viewport v = l.GetViewport(); v is OwnWorld w && w.GetParent() is Node3D hull && OwnWorld.Of(hull) != null; v = hull.GetViewport())
-            t = hull.GlobalTransform * t;
-        return t;
-    }
+    /// <summary>A light's place in the frame of the world it lights: a cabin's, where its structure stands in it (<see cref="OwnWorld.InWorld"/>).</summary>
+    public static Transform3D PlaceOf(Light3D l) => l.GetViewport() is OwnWorld { InWorld: { } stands } ? stands() * l.GlobalTransform : l.GlobalTransform;
 
     static void File(Light3D l) { if (WorldOf(l) is OwnWorld w) w.Lights.Add(l); }
 

@@ -251,7 +251,7 @@ public sealed class PhysicsWorld
     {
         if (Weightless?.Invoke(body) == true) return Vector3.Zero;
         // Out on a hull in mag boots, down is the face under the feet, whatever the core does.
-        if (Rules.Riding.MagBoots && body.Frame != null && !body.Roofed) return -body.InParentUp * Rules.Riding.MagBootGravity;
+        if (Rules.Riding.MagBoots && body.Kind == BodyKind.Player && body.Frame != null && !body.Roofed) return -body.InParentUp * Rules.Riding.MagBootGravity;
         Body by = null;
         foreach (Body h in body.Holders)
             if (h.Core is { On: true }) { by = h; break; }
@@ -263,6 +263,13 @@ public sealed class PhysicsWorld
             }
         if (by != null) return by == body.Frame ? by.Core.Local : Riding.DirectionToLocal(body.Frame, Riding.DirectionToWorld(by, by.Core.Local));
         return body.Frame == null ? Zone.At(body.InParentPosition) : Riding.DirectionToLocal(body.Frame, Zone.At(body.WorldPosition));
+    }
+
+    /// <summary>Up for a body, in the axes of what holds it: against what pulls on it. With nothing pulling, its holder's own up, or the world's.</summary>
+    public Vector3 UpOf(Body body)
+    {
+        Vector3 g = GravityAt(body);
+        return g.LengthSquared() > 1e-6f ? -Vector3.Normalize(g) : Vector3.UnitY;
     }
 
     // ---- Water ------------------------------------------------------------------------
@@ -708,18 +715,18 @@ public sealed class PhysicsWorld
         float most = 0f;
         body.Underfoot = null;
         // Trees first: what gives way is gone before the rest is met; what holds is met like the ground.
-        Vector3 held = Trees(body, contacts, ref before, ref velocity);
+        Vector3 held = Trees(body, contacts, ref before, ref velocity), up = UpOf(body);
         for (int i = 0; i < contacts.Count; i++)
         {
             Contact c = contacts[i];
             if (c.Other != null && c.Other != body)
             {
-                if (c.Normal.Y > 0.6f && !IsWithin(c.Other, body, c.Point)) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                if (Vector3.Dot(c.Normal, up) > 0.6f && !IsWithin(c.Other, body, c.Point)) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
                 velocity = Ram(body, c.Other, c, before, velocity);
                 continue;
             }
             if (_gave.Contains(i)) continue;
-            if (c.Normal.Y > 0.6f) body.OnFloor = true;
+            if (Vector3.Dot(c.Normal, up) > 0.6f) body.OnFloor = true;
             float closing = -Vector3.Dot(before, c.Normal);
             if (closing > most)
             {
@@ -857,7 +864,7 @@ public sealed class PhysicsWorld
     /// </summary>
     public bool Footing(Body body, Vector3 from, Vector3 to, out RayHit hit, out long tree)
     {
-        Vector3 along = Vector3.Normalize(to - from), down = new(0f, MathF.Min(0f, body.InParentVelocity.Y), 0f);
+        Vector3 along = Vector3.Normalize(to - from), down = along * MathF.Max(0f, Vector3.Dot(body.InParentVelocity, along));
         tree = 0;
         for (int i = 0; i < 8; i++)
         {
@@ -865,7 +872,7 @@ public sealed class PhysicsWorld
             if (hit.Body == null || !IsWithin(hit.Body, body, hit.Point))
             {
                 if (hit.Surface != Surface.Flora || Flora == null || !Flora.TreeAt(hit.Part, out FloraTree met)) return true;
-                if (!Breaks(body, met, hit.Point, Vector3.UnitY, down, out _))
+                if (!Breaks(body, met, hit.Point, -along, down, out _))
                 {
                     tree = met.Id;
                     return true;
@@ -972,8 +979,9 @@ public sealed class PhysicsWorld
     /// <summary>Queues the crater a hit on the ground cuts, and says how big it is (0: none).</summary>
     float Crater(Body body, Vector3 point, Vector3 normal, float closing, Surface surface)
     {
-        if (surface != Surface.Ground || normal.Y <= 0.5f || Terrain == null) return 0f;
+        if (surface != Surface.Ground || Terrain == null) return 0f;
         (point, normal) = InWorld(body, point, normal);
+        if (normal.Y <= 0.5f) return 0f;
         float crater = Impacts.CraterRadius(body.Mass, closing, Rules.Craters);
         if (crater > 0f) _craters.Add((body, point + normal * crater * Rules.Craters.Lift, crater));
         return crater;
@@ -1102,7 +1110,7 @@ public sealed class PhysicsWorld
     void Crash(Body body, in Contact main, Vector3 n, float closing, Vector3 lost, float own = 1f)
     {
         if (closing <= Rules.Contacts.EventSpeed) return;
-        if (main.Other == null && main.Surface == Surface.Ground && n.Y > 0.6f) body.OnFloor = true;
+        if (main.Other == null && main.Surface == Surface.Ground && Vector3.Dot(n, UpOf(body)) > 0.6f) body.OnFloor = true;
 
         (int, int) key = main.Other != null ? Pair(body, main.Other) : (0, body.Id);
         if (main.Other != null && _pairs.Contains(key)) return; // already resolved from the other side this tick

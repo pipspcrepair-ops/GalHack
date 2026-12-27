@@ -12,8 +12,11 @@ public readonly record struct RayHit(Vector3 Point, Vector3 Normal, Body Body, S
 /// </summary>
 public interface IWorldQuery
 {
-    /// <summary>First hit between two points on the given layers, never <paramref name="exclude"/> itself.</summary>
-    bool Ray(Vector3 from, Vector3 to, uint mask, Body exclude, out RayHit hit);
+    /// <summary>
+    /// First hit between two points on the given layers, never <paramref name="asker"/> itself nor what is in it. The points and the hit are in the space it is in
+    /// (null: the zone's world), and what stands beyond that space, out past what holds it, is met too.
+    /// </summary>
+    bool Ray(Vector3 from, Vector3 to, uint mask, Body asker, out RayHit hit);
 }
 
 /// <summary>

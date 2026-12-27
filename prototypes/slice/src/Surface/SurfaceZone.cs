@@ -137,7 +137,7 @@ public partial class SurfaceZone : Node3D
     {
         var root = new Node3D { Name = "Drawn" };
         AddChild(root);
-        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceOf = SpaceOf };
+        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceIn = SpaceIn };
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
     }
@@ -816,6 +816,7 @@ public partial class SurfaceZone : Node3D
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
         vessel.Node.QueueFree();
+        vessel.Cabin.QueueFree();
     }
 
     public Vessel VesselOf(Body body)
@@ -831,8 +832,8 @@ public partial class SurfaceZone : Node3D
         return null;
     }
 
-    /// <summary>The space a body is in, where its node hangs and collides: the world's own, or the cabin of the structure it is in.</summary>
-    public Node SpaceOf(Body body) => body.Frame == null ? this : VesselOf(body.Frame).Cabin;
+    /// <summary>The space in a structure, where the nodes of what it holds hang and collide: its cabin, or the world's own for none.</summary>
+    public Node SpaceIn(Body holder) => holder == null ? this : VesselOf(holder).Cabin;
 
     // ---- Every frame and tick --------------------------------------------------------------
 

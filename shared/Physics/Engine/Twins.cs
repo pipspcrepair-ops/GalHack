@@ -60,7 +60,7 @@ public sealed class Twins
     /// <param name="reach">how far from its skin it could, m</param>
     internal void Around(Body walker, Mask mask, float reach)
     {
-        if (walker.Frame == null || _host.SpaceOf == null) return;
+        if (walker.Frame == null || _host.SpaceIn == null) return;
         OwnWorld cabin = OwnWorld.Of(_host.SpaceOf(walker));
         N.Vector3 middle = walker.InParentPosition + walker.InParentUp * (walker.Shape.Height * 0.5f);
         Transform3D into = Transform3D.Identity; // (from the space asked to the walker's)
