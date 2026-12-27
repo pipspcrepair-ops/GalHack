@@ -157,16 +157,16 @@ public static partial class Looks
     static void ShipConsole(Sheet s, bool keel)
     {
         var (minus, plus) = Run(s);
-        const float Low = 0.82f, High = 0.975f, Near = 0.70f, Far = 0.20f, Plate = 0.045f, Side = 0.03f;
+        const float Low = 0.82f, High = 0.975f, Near = 0.70f, Far = 0.20f, Plate = 0.045f, Side = 0.03f, Top = 0.024f; // the top over 2 cm through its slope, so its glass and the body under it are never a slit
         float x0 = minus ? 0 : Side, x1 = plus ? 1 : 1 - Side, a = minus ? 0 : Side + Plate, b = plus ? 1 : 1 - Side - Plate;
         Stand(s, keel, x0, x1, 0, 0.56f, 0.22f, 0.13f, minus, plus);
         Painted(s, () => s.Box(x0, 0.22f, 0, x1, 0.68f, 0.56f, MOULD));
         // (It holds nothing, so its front is a machine's: a wide vent to each metre, no door and no grip.)
         float v0 = 0.10f - (minus ? 0 : Side), v1 = 0.90f - (minus ? 0 : Side);
         s.Recess(new Sheet.Hollow("+z", R(v0, 0.09f, v1, 0.37f), 0.04f, HW, DP)).Louvre(true, v0, 0.11f, v1, 0.35f, 5, DARK);
-        Painted(s, () => s.Prism(new[] { (0.68f, 0f), (0.68f, 0.56f), (Low - 0.055f, Near), (Low - 0.02f, Near), (High - 0.02f, Far), (High - 0.02f, 0f) }, x0, x1, MOULD)); // the body under the top, leaning out over one's feet
-        s.Prism(new[] { (Low - 0.02f, Near), (Low, Near), (High, Far), (High - 0.02f, Far) }, a, b, KICK); // the working top
-        s.Box(a, High - 0.02f, 0, b, High, Far, HW);                                                      // the shelf behind it
+        Painted(s, () => s.Prism(new[] { (0.68f, 0f), (0.68f, 0.56f), (Low - 0.055f, Near), (Low - Top, Near), (High - Top, Far), (High - Top, 0f) }, x0, x1, MOULD)); // the body under the top, leaning out over one's feet
+        s.Prism(new[] { (Low - Top, Near), (Low, Near), (High, Far), (High - Top, Far) }, a, b, KICK); // the working top
+        s.Box(a, High - Top, 0, b, High, Far, HW);                                                      // the shelf behind it
         // Up the slope: t 0 at the near edge, 1 at the shelf; up: out of its face.
         Vector2 n = Vector2.Normalize(new Vector2(Near - Far, High - Low));
         (float Y, float Z) P(float t, float up) => (Low + (High - Low) * t + n.X * up, Near - (Near - Far) * t + n.Y * up);
@@ -186,9 +186,9 @@ public static partial class Looks
             }
         });
         if (!minus) Cheek(x0); if (!plus) Cheek(x1 - Plate);
-        void Cheek(float x) => Painted(s, () => s.Prism(new[] { (Low - 0.02f, Near), (Low + 0.02f, Near), (High + 0.02f, Far), (High + 0.02f, 0f), (High - 0.02f, 0f), (High - 0.02f, Far) }, x, x + Plate, MOULD));
+        void Cheek(float x) => Painted(s, () => s.Prism(new[] { (Low - Top, Near), (Low + 0.02f, Near), (High + 0.02f, Far), (High + 0.02f, 0f), (High - Top, 0f), (High - Top, Far) }, x, x + Plate, MOULD));
         // The rail stands clear of the near edge, on two arms.
-        foreach (float x in new[] { 0.16f, 0.80f }) s.Box(x, Low - 0.055f, Near, x + 0.04f, Low - 0.022f, Near + 0.09f, KICK);
+        foreach (float x in new[] { 0.16f, 0.80f }) s.Box(x, Low - 0.055f, Near, x + 0.04f, Low - Top - 0.002f, Near + 0.09f, KICK);
         s.Box(minus ? 0 : 0.08f, Low - 0.06f, Near + 0.09f, plus ? 1 : 0.92f, Low - 0.017f, Near + 0.13f, HW);
     }
 
