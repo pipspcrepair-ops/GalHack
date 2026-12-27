@@ -490,13 +490,13 @@ public partial class GreySheetTest : Node
             Vector3 mid = cells.Aggregate(Vector3.Zero, (m, q) => m + new Vector3(q.X, q.Y, q.Z)) / cells.Count;
             labels.Add((Catalogue.StyledKey(t, style), new Vector3(mid.X, cells.Min(q => q.Y) - 0.5f, mid.Z), false));
         }
-        // Quarters: the bunk along the west wall, used from the room; a locker in the corner; the desk on the back wall, its seat drawn up.
-        P("bed", new Int3(0, 1, 1), Dir.PosZ);
-        P("bed", new Int3(0, 2, 1), Dir.PosZ);
+        // Quarters: the bunk along the west wall, its head to the front wall, used from the room; a chest by the desk; a locker in the corner; the desk on the back wall, its seat drawn up.
+        P("bed", new Int3(0, 1, 0), Dir.PosZ);
+        P("bed", new Int3(0, 2, 0), Dir.PosZ);
         P("locker", new Int3(0, 1, 3));
         P("desk-1x1x1", new Int3(1, 1, 3));
         P("seat", new Int3(1, 1, 2), Dir.PosZ);
-        P("chest", new Int3(0, 1, 0), Dir.PosX);
+        P("chest", new Int3(2, 1, 3));
         P("rug", new Int3(2, 1, 1));
         // The galley corner: counter and hob along the back wall, the L unit in the corner, the sink and fridge down the east wall.
         P("counter-1x1x1", new Int3(3, 1, 3));
@@ -538,6 +538,44 @@ public partial class GreySheetTest : Node
         Save(_view.GetTexture().GetImage(), "greyed-cabin-inside.png");
     }
 
+    /// <summary>The desks to picture: the lone ones and a run of five, or the L, in a room corner against its two walls (<paramref name="office"/>).</summary>
+    Structure DeskSet(bool singles, bool office, List<(string, Vector3, bool)> labels)
+    {
+        var s = new Structure(_cat) { Name = "Desks", Mode = CoreMode.Base };
+        void P(string id, Int3 low, Dir front = Dir.NegZ, string caption = null)
+        {
+            var (a, b) = LivingTest.At(s, _cat.Type(id), low, LivingTest.Facing(front));
+            s.Set(a, b);
+            if (caption != null) labels.Add((caption, new Vector3(low.X, -0.5f, low.Z - 0.6f), false));
+        }
+        if (singles)
+        {
+            P("desk-1x1x1", new Int3(0, 0, 0), caption: "desk-1x1x1");
+            P("desk-2x1x1", new Int3(2, 0, 0), caption: "desk-2x1x1");
+            for (int x = 5; x <= 9; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 7 ? "desk-1x1x1 x5" : null);
+            return s;
+        }
+        P("desk-1x1x1", new Int3(11, 0, 2), caption: office ? null : "desk-1x1x1 1 + corner + 1"); // each arm 2 m (owner, 13 Dec)
+        P("desk-1x1x1", new Int3(12, 0, 2));
+        P("desk-1x1x1", new Int3(12, 0, 1), Dir.NegX);
+        if (office)
+        {
+            for (int x = 8; x <= 13; x++)
+                for (int y = 0; y <= 2; y++) s.Set(new Int3(x, y, 3), Building.Make(s, _iron));
+            for (int z = -2; z <= 2; z++)
+                for (int y = 0; y <= 2; y++) s.Set(new Int3(13, y, z), Building.Make(s, _iron));
+        }
+        return s;
+    }
+
+    /// <summary>The rooms this test pictures, for the check on backs (BacksTest): the cabin and the desks' office corner.</summary>
+    internal static List<Structure> RoomsOf(Catalogue cat)
+    {
+        var made = new GreySheetTest { _cat = cat, _iron = cat.Type("iron-plated") };
+        try { return new List<Structure> { made.Furnished(true).S, made.DeskSet(false, true, new()) }; }
+        finally { made.Free(); }
+    }
+
     /// <summary>
     /// The desks close up (owner, 13 Dec, from a reference photo of an industrial L desk): a lone 1 x 1, a lone 2 x 1, a run of five
     /// (its back leg at the third joint) and an L of one, the corner and one (each arm 2 m), each from the front three-quarters and from above the
@@ -549,34 +587,7 @@ public partial class GreySheetTest : Node
         _cam.Projection = Camera3D.ProjectionType.Perspective;
         _lamp.Visible = false;
         var labels = new List<(string, Vector3, bool)>();
-        Structure Desks(bool singles, bool office)
-        {
-            var s = new Structure(_cat) { Name = "Desks", Mode = CoreMode.Base };
-            void P(string id, Int3 low, Dir front = Dir.NegZ, string caption = null)
-            {
-                var (a, b) = LivingTest.At(s, _cat.Type(id), low, LivingTest.Facing(front));
-                s.Set(a, b);
-                if (caption != null) labels.Add((caption, new Vector3(low.X, -0.5f, low.Z - 0.6f), false));
-            }
-            if (singles)
-            {
-                P("desk-1x1x1", new Int3(0, 0, 0), caption: "desk-1x1x1");
-                P("desk-2x1x1", new Int3(2, 0, 0), caption: "desk-2x1x1");
-                for (int x = 5; x <= 9; x++) P("desk-1x1x1", new Int3(x, 0, 0), caption: x == 7 ? "desk-1x1x1 x5" : null);
-                return s;
-            }
-            P("desk-1x1x1", new Int3(11, 0, 2), caption: office ? null : "desk-1x1x1 1 + corner + 1"); // each arm 2 m (owner, 13 Dec)
-            P("desk-1x1x1", new Int3(12, 0, 2));
-            P("desk-1x1x1", new Int3(12, 0, 1), Dir.NegX);
-            if (office)
-            {
-                for (int x = 8; x <= 13; x++)
-                    for (int y = 0; y <= 2; y++) s.Set(new Int3(x, y, 3), Building.Make(s, _iron));
-                for (int z = -2; z <= 2; z++)
-                    for (int y = 0; y <= 2; y++) s.Set(new Int3(13, y, z), Building.Make(s, _iron));
-            }
-            return s;
-        }
+        Structure Desks(bool singles, bool office) => DeskSet(singles, office, labels);
         var views = new (string Name, Vector3 At, Vector3 From, float Fov)[]
         {
             ("greyed-desks-front", new(4.2f, 0.2f, 0.1f), new(-0.45f, 0.38f, -1f), 40f),

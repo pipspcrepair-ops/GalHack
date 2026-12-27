@@ -13,7 +13,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// STAGING: food in every store there is, for what its ageing costs: 5 meat in each sleeper's pack, each cache, corpse and bag, each
-/// device with a store of its own and each structure's shared storage, lockers and fridges, on every world in play. A store that
+/// device with a store of its own and each structure's shared storage, cold store and lockers, on every world in play. A store that
 /// comes in later (a place stood up on the way) has its food within a second. Asked for with --food=1 (<see cref="Asked"/>): by the
 /// frame run (<see cref="PopRoute"/>) and by any test that adds one.
 /// </summary>
@@ -68,6 +68,7 @@ public partial class FoodEverywhere : Node
             foreach (Vessel v in zone.Vessels)
             {
                 yield return v.Storage;
+                if (v.ColdStore.Parts.Count > 0) yield return v.ColdStore;
                 foreach (var (cell, b) in v.Structure.Devices().ToList())
                     if (v.Structure.TypeOf(b).HoldsOwn && v.Hold(cell) is { } hold) yield return hold.Storage;
             }

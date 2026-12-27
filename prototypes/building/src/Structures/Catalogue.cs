@@ -141,6 +141,8 @@ public sealed class PartFinish
     public uint? Holding;
     /// <summary>A bar that shows one of its structure's own figures, lit as far as it goes (<see cref="Structures.Gauge"/>).</summary>
     public Gauge Gauge;
+    /// <summary>A display on it that shows its structure's or its room's own figures (<see cref="Structures.Display"/>).</summary>
+    public LivePane Live;
     public float Speed = 0.5f;
 }
 
@@ -245,6 +247,14 @@ public sealed class BlockType
     public Dir? Front;
     /// <summary>Faces that face out of a hull (the data's "outside": a thruster's nozzle end, a solar panel's top, a hover plate's underside, a gun's muzzle).</summary>
     public int OutsideFaces;
+    /// <summary>The sides that stand to a wall, never out into a room (the data's "backs": a shower's two tiled sides, a cabinet's back): <see cref="Backs"/>.</summary>
+    public int BackFaces;
+    /// <summary>The sides of which one to a wall is enough (the data's "backsAny": a bed's head and its long sides): <see cref="Backs"/>.</summary>
+    public int BackAnyFaces;
+    /// <summary>Some side of it belongs at a wall.</summary>
+    public bool StandsToWall => (BackFaces | BackAnyFaces) != 0;
+    /// <summary>The data says which sides stand to a wall, if any (a data check: every piece of furniture must, with no default).</summary>
+    public bool BacksStated;
     /// <summary>Its outside faces must see the sky: nothing of its structure out past them (the data's "sky": a weather forecast block's mast top).</summary>
     public bool Sky;
     /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
@@ -412,9 +422,11 @@ public sealed class BlockType
     public bool IsLocker => Function == "locker";
     /// <summary>
     /// A block that holds things of its own (<see cref="Storage"/> of them), outside its structure's one shared storage, kept on its
-    /// block's record: one with storage that isn't a container, the personal locker and the fridges (F36).
+    /// block's record: one with storage that is neither a container nor a fridge, the personal locker.
     /// </summary>
-    public bool HoldsOwn => Storage > 0 && !IsContainer;
+    public bool HoldsOwn => Storage > 0 && !IsContainer && !IsFridge;
+    /// <summary>A fridge (F36): what it holds is its share of its structure's one cold store (owner, 23 Dec), as a container's is of the cargo.</summary>
+    public bool IsFridge => Cold > 0;
     /// <summary>
     /// A fridge's cold (data: <c>cold</c>, F36): while it works (whole, its structure powered) the food it holds ages at this share of its
     /// rate, or slower where the place is colder still; 0 for a block that keeps nothing cold.
@@ -448,7 +460,7 @@ public sealed class BlockType
     public bool Opens => IsDoor || IsCryopod;
     /// <summary>
     /// A device that does a job, which it stops doing at a quarter of its health (<see cref="Structure.Break"/>; owner, 16 Dec). The core, doors,
-    /// containers, ladders, chairs, lights, gear and living fittings (all but the replicators, which feed you) never break: they are whole until they are destroyed.
+    /// containers, ladders, chairs, lights, gear and living fittings (all but the replicators, which feed you, and the fridges, which keep food cold) never break: they are whole until they are destroyed.
     /// </summary>
     public bool Breaks => Breaking.Contains(Function ?? "");
 
@@ -456,6 +468,7 @@ public sealed class BlockType
     {
         "thruster", "hover", "gyro", "generator", "capacitor", "solar", "shield", "warp-drive", "fold-drive", "weapon", "turret", "drill", "mining-laser", "harvester",
         "scanner", "comms", "forecast", "life-support", "constructor", "deconstructor", "factory", "teleporter", "grav-lift", "field-emitter", "cryopod", "healing-booth", "replicator",
+        "refrigeration", "fridge",
     };
 
     /// <summary>How its moving pieces spin up and down, as its look (one of its <see cref="Styles"/>) names it, or null: worked out once, as it is asked every tick.</summary>
@@ -849,6 +862,9 @@ public sealed partial class Catalogue
             }
             t.AttachFaces = Faces(c, "attach", 0x3f);
             t.OutsideFaces = Faces(c, "outside", 0);
+            t.BackFaces = Faces(c, "backs", 0);
+            t.BackAnyFaces = Faces(c, "backsAny", 0);
+            t.BacksStated = c.TryGetProperty("backs", out _) || t.BackAnyFaces != 0;
             t.Sky = Bool(c, "sky", false);
             if (c.TryGetProperty("front", out JsonElement front))
                 t.Front = Dirs.TryParse(front.GetString(), out Dir d) ? d : throw new InvalidDataException($"{t.Id}: bad front '{front.GetString()}'");

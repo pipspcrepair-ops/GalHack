@@ -182,9 +182,9 @@ public partial class LivingTest : Node
         Check(texts.Count == 0, $"no piece carries a symbol or text: {string.Join(", ", texts)}");
         Check(heavy.Count == 0, $"every look keeps within the 64 drawn pieces: {string.Join(", ", heavy)}");
         string[] devices = { "replicator", "refrigeration", "fridge" };
-        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage == 0) != t.HoldsOwn && (t.Cold > 0) == (t.Function is "refrigeration" or "fridge")
+        Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage > 0) == (t.HoldsOwn || t.IsFridge) && (t.Cold > 0) == (t.Function is "refrigeration" or "fridge")
                 && (t.Power < 0) == devices.Contains(t.Function)),
-            "each names its room roles and use faces; no storage but the personal locker's and the fridges' (their own, not flavour), only the fridges cold; only the galley devices draw power");
+            "each names its room roles and use faces; what holds things holds its own, or is a fridge (its cold store's), only the fridges cold; only the galley devices draw power");
         Check(new[] { "replicator-galley", "replicator-advanced", "refrigeration" }.All(id => Dirs.All.Where(d => BlockType.Has(_cat.Type(id).AirtightFaces, d)).SequenceEqual(new[] { Dir.PosZ })) && _cat.Type("fridge").AirtightFaces == 0,
             "the replicators and refrigeration seal their back face only; the fridge seals nothing");
     }
@@ -390,7 +390,9 @@ public partial class LivingTest : Node
             $"the deco block's gallery offers each flavour living fitting ({choices.Count(c => c.Living != null)}), first; not the personal locker, placed from an item of its own");
         Check(!choices.Any(c => c.Piece?.Id is "single-bed" or "bunk-bed" or "wc"), "and not the deco pieces they stand for");
         tool.DecoPieceId = "block:table-1x1x1";
-        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == 6, "with a table picked, the deco block in hand is a table: its six sizes on the tile table");
+        var tables = _cat.VariantsOf(_cat.Type("table-1x1x1"));
+        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == tables.Sum(t => t.StyleCount) && tables.Count == 6,
+            $"with a table picked, the deco block in hand is a table: its six sizes in each of their styles on the tile table ({tables.Count} sizes)");
         _game.Progress.AllOpen = false;
     }
 
@@ -472,9 +474,9 @@ public partial class LivingTest : Node
         P("bed", new Int3(-5, 1, -4), Dir.PosZ); P("bed", new Int3(-5, 2, -4), Dir.PosZ);
         P("locker", new Int3(-3, 1, -4), Dir.PosZ); P("locker", new Int3(-2, 1, -4), Dir.PosZ);
         P("chest", new Int3(-1, 1, -1), Dir.NegX);
-        // Washroom: toilet and two basins on the north wall, the shower in the corner.
+        // Washroom: toilet and two basins on the north wall, the shower in the corner, both its tiled sides to the walls, its door clear of the basin.
         P("toilet", new Int3(1, 1, -4), Dir.PosZ); P("basin", new Int3(2, 1, -4), Dir.PosZ); P("basin", new Int3(3, 1, -4), Dir.PosZ);
-        P("shower", new Int3(4, 1, -4), Dir.PosZ);
+        P("shower", new Int3(4, 1, -4), Dir.NegX);
         // Galley, high tech: a run on the south wall (counter, sink, replicator, refrigeration), its corner unit, and a run up the
         // west wall (a counter, the fridge under it).
         maker = "old-high";
@@ -575,9 +577,8 @@ public partial class LivingTest : Node
     /// bridge; the table shows the sky's system; E on a world of it sets the map's target and the visor marks it; E on its pedestal
     /// is the jump key for the base, refused as J refuses a structure with no warp drive.
     /// </summary>
-    IEnumerable<int> Bridge(Playthrough play)
+    Structure BridgeRoom()
     {
-        GD.Print("-- a bridge: the holo-table --");
         var s = new Structure(_cat) { Name = "Bridge", Mode = CoreMode.Base };
         Block Make(string id, int rot = Orientations.Identity) => Building.Make(s, _cat.Type(id), rot: rot);
         for (int x = -5; x <= 6; x++)
@@ -605,6 +606,22 @@ public partial class LivingTest : Node
         P("holo-table", new Int3(-1, 1, -1));
         for (int x = -2; x <= 2; x++) P("screen", new Int3(x, 1, -4), Dir.PosZ);
         Check(refused.Count == 0, $"the bridge is furnished in high-tech styles by the one pick: {string.Join("; ", refused)}");
+        return s;
+    }
+
+    /// <summary>The rooms this test furnishes, for the check on backs (BacksTest).</summary>
+    internal static List<Structure> RoomsOf(Catalogue cat)
+    {
+        var made = new LivingTest { _cat = cat };
+        try { return new List<Structure> { made.Furnished(), made.BridgeRoom() }; }
+        finally { made.Free(); }
+    }
+
+    /// <summary>The bridge (<see cref="BridgeRoom"/>) set down and used.</summary>
+    IEnumerable<int> Bridge(Playthrough play)
+    {
+        GD.Print("-- a bridge: the holo-table --");
+        Structure s = BridgeRoom();
         var rooms = Rooms.Detect(s).Rooms;
         string purpose = rooms.FirstOrDefault(r => r.Cells.Contains(new Int3(0, 1, -3))) is Room room ? RoomUse.Of(s, room) : null;
         Check(purpose == "bridge", $"a room with a holo-table is read as a bridge ({purpose ?? "none"})");
@@ -621,10 +638,20 @@ public partial class LivingTest : Node
 
         // E on a world of the projection: the map's target, marked on the visor.
         _game.Spaceflight.Target = null;
-        // A world the sky draws (the visor can mark it), the first along its own look from here (no other in front of it).
+        // A world the sky draws (the visor can mark it), the first along its own look from here (no other in front of it), or from
+        // another side of the table: from one side the few drawn may all stand behind others.
         Vector3 eye = _game.Survivor.WorldEye();
-        var body = HoloTableChecks.DrawnAll(_game, table).FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
-        if (body == null) Fail("the sky draws no world of the system to pick");
+        var drawn = HoloTableChecks.DrawnAll(_game, table).ToList();
+        var body = drawn.FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
+        foreach (Int3 side in new[] { new Int3(3, 1, 0), new Int3(0, 1, 3), new Int3(-3, 1, 0) })
+        {
+            if (body != null || drawn.Count == 0) break;
+            _game.Survivor.PlaceOutside(World(side).ToNumerics());
+            foreach (int x in _drive.Wait(20)) yield return x;
+            eye = _game.Survivor.WorldEye();
+            body = drawn.FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
+        }
+        if (body == null) Fail($"the sky draws no world of the system to pick ({drawn.Count} drawn, each behind another from every side of the table)");
         else
         {
             foreach (int x in _drive.LookAt(table.Shown(body), 6)) yield return x;

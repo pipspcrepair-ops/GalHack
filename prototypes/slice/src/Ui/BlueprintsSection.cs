@@ -260,7 +260,8 @@ public sealed class BlueprintsSection : IMenuSection
         void Row(string label, string value, Color colour)
         {
             g.Text(label, new Vector2(r.Position.X, y + 2), C.Dim, 14);
-            g.TextIn(value, new Rect2(r.Position.X + 150, y - 2, r.Size.X - 150, 24), colour, 16, HorizontalAlignment.Right, UiTheme.Mono);
+            float from = DiegeticUi.Theme.Paint.TextWidth(UiTheme.Label, 14, label) + 12; // (the value may use all its label leaves: TURN's is long)
+            g.TextIn(value, new Rect2(r.Position.X + from, y - 2, r.Size.X - from, 24), colour, 16, HorizontalAlignment.Right, UiTheme.Mono);
             y += 26;
         }
         Row("SIZE", SizeText(e), C.Text);

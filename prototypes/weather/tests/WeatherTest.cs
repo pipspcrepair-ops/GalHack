@@ -39,6 +39,7 @@ public partial class WeatherTest : Node
         SameSeedSameWeather();
         Section("Forecasts and warnings");
         ForecastsLeadTheWeather();
+        NothingWarnedAsHereBeforeItsTime();
         Section("Wind and mass");
         WindScalesWithMass();
         Section("Tornado");
@@ -198,6 +199,57 @@ public partial class WeatherTest : Node
         bool warnedEarly = warnings.Any(w => w.Text.Contains("Funnel forming"));
         Check(warnedEarly && _data.Tornado.FormSeconds >= 8f,
             $"a tornado is warned the moment it starts forming, {_data.Tornado.FormSeconds:F0} s before touchdown");
+    }
+
+    /// <summary>
+    /// A weather that carries on under the front before it (a tornado storm after a thunderstorm) comes at its own time, not when the
+    /// front did: none is warned as here while the one before it is still in. On fresh worlds of every archetype, small and large, at
+    /// a point anywhere on them. And a jump into a front's storm stands in it, however narrow its world makes the front.
+    /// </summary>
+    void NothingWarnedAsHereBeforeItsTime()
+    {
+        Random roll = Rolls.Of("warned before its time");
+        var warnings = new List<WarningEntry>();
+        double falsely = 0, storm = 0, jumps = 0, missed = 0;
+        int carried = 0;
+        string first = "", narrow = "";
+        const float step = 1f;
+        foreach (Archetype archetype in _data.Archetypes)
+            foreach (Vector2 size in new[] { new Vector2(8000f, 4000f), new Vector2(16000f, 8000f), new Vector2(32000f, 16000f) })
+            {
+                ulong seed = (ulong)roll.NextInt64(1, long.MaxValue);
+                var sim = new WeatherSim(_data, archetype.Id, seed) { WorldSize = size };
+                var me = new Vector3(roll.NextSingle() * size.X, 0f, roll.NextSingle() * size.Y);
+                while (sim.Time < 3 * 3600)
+                {
+                    sim.Step(step, me);
+                    Segment now = sim.Timeline.Last(s => s.Start <= sim.Time);
+                    if (sim.Timeline.Any(s => s.FrontRun != null && s.Start > sim.Time && s.Start < sim.Time + 600)) carried++;
+                    sim.GetWarnings(warnings, me);
+                    var here = warnings.Where(w => w.Kind is WeatherKind k && k != WeatherKind.DustStorm && w.Eta <= 0).ToList();
+                    if (here.Count > 0) storm += step;
+                    // Here now can only be the weather that is in, or the first of a front's, whose edge has come over the point.
+                    // (A weather the next front has come in over is still warned of till its own end: not judged here.)
+                    var can = sim.Timeline.Where(s => s == now || s.End > sim.Time && s.FrontRun == null && s.FrontFrom <= sim.Time).Select(s => s.Kind).ToList();
+                    if (here.GroupBy(w => w.Kind).All(g => g.Count() <= can.Count(k => k == g.Key))) continue;
+                    falsely += step;
+                    if (first == "") first = $"; first on {archetype.Id} {size.X:F0} m seed {seed} at {sim.Time:F0} s: {string.Join(" and ", here.Select(w => w.Kind))} warned as here in {now.Kind}";
+                }
+                // The jump, as a debug key or a test makes it.
+                foreach (WeatherKind kind in new[] { WeatherKind.Thunderstorm, WeatherKind.Tornado })
+                {
+                    sim.Step(step, me);
+                    sim.Snap(kind);
+                    sim.GetWarnings(warnings, me);
+                    jumps++;
+                    if (warnings.Count(w => w.Kind == kind && w.Eta <= 0) == 1) continue;
+                    missed++;
+                    if (narrow == "") narrow = $"; first {kind} on {archetype.Id} {size.X:F0} m, the front {sim.Front?.Depth:F0} m deep and {-sim.Front?.AheadAt(me, sim.Time):F0} m past: warned of {string.Join(", ", warnings.Select(w => w.Kind))}";
+                }
+            }
+        Check(carried > 0, $"a front carried a second weather on in these worlds ({carried} s with one within ten minutes)");
+        Check(falsely == 0, $"no weather is warned as here before its own time ({falsely:F0} s of {storm:F0} s under a warned storm{first})");
+        Check(missed == 0, $"a jump into a front's storm stands in it, and is warned of it once ({missed:F0} of {jumps:F0} missed{narrow})");
     }
 
     void WindScalesWithMass()

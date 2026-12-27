@@ -766,9 +766,29 @@ public partial class RespawnTest : FocusScene
         s.Body.Shape = shape;
     }
 
+    /// <summary>A pod's cabin: an 11 by 11 room, its machines and the cryopod with their backs to its walls, and a command chair.</summary>
+    internal static S.Structure PodRoom(S.Catalogue cat, string name, bool ship, bool gravity, S.Int3 cell, S.Int3 chair)
+    {
+        var s = new S.Structure(cat) { Name = name, Mode = ship ? S.CoreMode.Flight : S.CoreMode.Base, GravityOn = gravity };
+        // Its room: an 11 by 11 floor, walls four high and a roof, shut all round (a cabin, as a pod stands in one); its machines by its walls.
+        for (int x = -5; x <= 5; x++)
+            for (int y = 0; y <= 5; y++)
+                for (int z = -5; z <= 5; z++)
+                    if (y == 0 || y == 5 || Math.Abs(x) == 5 || Math.Abs(z) == 5) s.Set(new S.Int3(x, y, z), S.Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new S.Int3(-4, 1, -4), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        foreach (var (c, id, front) in new[] { (new S.Int3(4, 1, -4), "generator-t1", S.Dir.PosZ), (new S.Int3(-4, 1, -2), "capacitor-t1", S.Dir.PosX), (new S.Int3(-4, 1, 2), "container-t1", S.Dir.PosX), (cell, "cryopod", S.Dir.NegZ), (chair, "command-chair", S.Dir.NegZ) })
+        {
+            var (at, block) = LivingTest.At(s, cat.Type(id), c, LivingTest.Facing(front));
+            if (S.Building.Place(s, at, block, GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
+                throw new InvalidOperationException($"the tilted structure's {id}: {why}");
+        }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
     /// <summary>
     /// A pod holds its body at any tilt its structure stands at, and a held body leans with what holds it (PLANNING, 16 Dec): a small
-    /// structure of ours with a pod in the middle of its room (an 11 by 11 floor walled and roofed, room round the pod for a body standing upright at a steep tilt, its core, a generator, a capacitor and a container of
+    /// structure of ours with a pod by the back wall of its room (an 11 by 11 floor walled and roofed, room before the pod and at its sides for a body standing upright at a steep tilt, its core, a generator, a capacitor and a container of
     /// fuel, and a command chair), level, tilted a few degrees (2 to 5) and steeply (33 to 35, its pod tipped forward), each about a rolled way and heading: as a
     /// wreck lies and as a base stands (fixed, the world's gravity on its deck, <see cref="Slice.Vessels.Vessel.SpawnGroundWreck"/>,
     /// <see cref="Slice.Vessels.Vessel.SpawnBase"/>), and as a ship landed with its core's gravity off and on. Each time the pod takes a
@@ -799,18 +819,8 @@ public partial class RespawnTest : FocusScene
         {
             var (kind, tilt) = cases[n];
             bool ship = kind.StartsWith("ship"), gravity = kind.EndsWith("on,");
-            var s = new S.Structure(cat) { Name = $"Tilted pod {n}", Mode = ship ? S.CoreMode.Flight : S.CoreMode.Base, GravityOn = gravity };
-            // Its room: an 11 by 11 floor, walls four high and a roof, shut all round (a cabin, as a pod stands in one); its machines by its walls.
-            for (int x = -5; x <= 5; x++)
-                for (int y = 0; y <= 5; y++)
-                    for (int z = -5; z <= 5; z++)
-                        if (y == 0 || y == 5 || Math.Abs(x) == 5 || Math.Abs(z) == 5) s.Set(new S.Int3(x, y, z), S.Building.Make(s, cat.Type("iron-plated")));
-            s.SetCore(new S.Int3(-4, 1, -4), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
-            S.Int3 cell = new(0, 1, 0), chair = new(3, 1, 1);
-            foreach (var (c, id) in new[] { (new S.Int3(4, 1, -4), "generator-t1"), (new S.Int3(-4, 1, -2), "capacitor-t1"), (new S.Int3(-4, 1, 2), "container-t1"), (cell, "cryopod"), (chair, "command-chair") })
-                if (S.Building.Place(s, c, S.Building.Make(s, cat.Type(id)), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
-                    throw new InvalidOperationException($"the tilted structure's {id}: {why}");
-            s.DirtyChunks.Clear();
+            S.Int3 cell = new(0, 1, 3), chair = new(3, 1, 1);
+            S.Structure s = PodRoom(cat, $"Tilted pod {n}", ship, gravity, cell, chair);
             // Set down tilted about a rolled level way, on a rolled heading, its floor clear of the ground under it.
             Vector3 spot = _play.FlatSpot(_game.Start, 60f + 30f * n, Rolled.Next(6), span: 14f);
             Vector3 aside = spot + new Vector3(9f, 0f, 9f);
@@ -944,7 +954,7 @@ public partial class RespawnTest : FocusScene
             }
 
             // A free body on its deck, two and a half cells out of the pod's front, clear of what leans over it: nothing holds it, so its up is its gravity's, as today.
-            N.Vector3 deck = new(0f, 0.55f, -2.5f);
+            N.Vector3 deck = new(0f, 0.55f, cell.Z - 2.5f);
             if (ship) _b.Body.PlaceAboard(v, deck);
             else _b.Body.PlaceOutside(v.ToWorld(deck).ToNumerics());
             foreach (int x in Ticks(60)) yield return x;

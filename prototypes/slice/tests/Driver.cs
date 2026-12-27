@@ -243,10 +243,19 @@ public sealed class Driver
                 sideFor += 0.8f;
                 side = sideFor;
                 sideLeft = !sideLeft;
+                if (FallsAway(feet, Sidestep(sideLeft, true))) sideLeft = !sideLeft;
+            }
+            // Never back or sideways off an edge: on toward the place from there. And getting nearer counts afresh from where a sidestep
+            // ends: against the nearest it got before (a hull it can't get into, say) every step back would be no progress, and
+            // it would sidestep again before it was back, further each time, till it was off somewhere else.
+            if (side > 0f)
+            {
+                if (FallsAway(feet, Sidestep(sideLeft, side > sideFor - StepBack))) side = 0f;
+                best = flat;
                 noProgress = 0f;
             }
             Controls.Hold(Key.W, side <= 0f);
-            Controls.Hold(Key.S, side > sideFor - 0.5f && side > 0f);
+            Controls.Hold(Key.S, side > sideFor - StepBack && side > 0f);
             Controls.Hold(Key.A, side > 0f && sideLeft);
             Controls.Hold(Key.D, side > 0f && !sideLeft);
             side -= 1f / 60f;
@@ -270,6 +279,26 @@ public sealed class Driver
         Controls.Hold(Key.Shift, false);
         Controls.Hold(Key.Space, false);
         for (int i = 0; i < 20; i++) yield return 0;
+    }
+
+    /// <summary>The most the ground may rise or fall in a <see cref="Stride"/>, m: what the walker climbs. Off more it slides, and can't climb back.</summary>
+    public const float Drop = 2.3f, Stride = 3f;
+
+    /// <summary>Whether the ground falls away within two strides of a point that way.</summary>
+    bool FallsAway(Vector3 from, Vector3 way)
+    {
+        float H(float d) => Game.Zone.Grounds.Natural(from.X + way.X * d, from.Z + way.Z * d);
+        return H(0f) - H(Stride) > Drop || H(Stride) - H(2f * Stride) > Drop;
+    }
+
+    /// <summary>How long a sidestep begins with S held too, s.</summary>
+    const float StepBack = 0.5f;
+
+    /// <summary>The way a sidestep goes on the flat: A or D, with S as it begins.</summary>
+    Vector3 Sidestep(bool left, bool back)
+    {
+        Vector3 ahead = (Game.Survivor.WorldLook() with { Y = 0f }).Normalized(), aside = left ? Vector3.Up.Cross(ahead) : ahead.Cross(Vector3.Up);
+        return back ? (aside - ahead).Normalized() : aside;
     }
 
     /// <summary>
@@ -404,6 +433,26 @@ public sealed class Driver
     {
         foreach (int x in UntilWidget(id)) yield return x;
         foreach (int x in ClickAt(Game.Menu.RectOf(id).Value.GetCenter(), shift)) yield return x;
+    }
+
+    /// <summary>
+    /// Shift+E at the replicator aimed at. With a list of foods one of <paramref name="item"/> is picked from it, and the list shut again:
+    /// <paramref name="shown"/> runs while it is up, <paramref name="said"/> is told what the pick said.
+    /// </summary>
+    public IEnumerable<int> MakeFood(string item, Action<string> said = null, Action shown = null)
+    {
+        Controls.Hold(Key.Shift);
+        foreach (int x in Tap(Key.E)) yield return x;
+        Controls.Hold(Key.Shift, false);
+        foreach (int x in Wait(2)) yield return x;
+        if (Game.Opened?.Foods is not { } maker) yield break;
+        foreach (int x in Wait(4)) yield return x;
+        shown?.Invoke();
+        foreach (int x in ClickWidget($"order:foods:{item}:1")) yield return x;
+        foreach (int x in Wait(4)) yield return x;
+        said?.Invoke(maker.Last?.Message ?? "");
+        Game.Menu.Close();
+        foreach (int x in Wait(2)) yield return x;
     }
 
     /// <summary>Moves the menu's mouse to a point and clicks there (a body on a map: not a widget of its own).</summary>

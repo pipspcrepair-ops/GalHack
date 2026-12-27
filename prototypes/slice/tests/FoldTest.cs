@@ -694,6 +694,8 @@ public partial class FoldTest : Node
 
     IEnumerable<int> Settle()
     {
+        // A near moon's world still building on a worker would be missing from this reading and in the next: 127 MB that nothing left behind.
+        for (int i = 0; i < 60 * 180 && Zones().Any(z => z.Making && z.Made == null && z.BuildFault == null); i++) yield return 0;
         for (int i = 0; i < 30; i++) yield return 0;
         GC.Collect(2, GCCollectionMode.Forced, true, true);
         GC.WaitForPendingFinalizers();

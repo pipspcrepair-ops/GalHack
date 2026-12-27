@@ -79,13 +79,16 @@ public partial class PlaceOnLegsTest
                 Stood s = Look(v);
                 GD.Print($"  ({plan.Name}, no level ground ahead: {Said(s)}; found in {_job.SiteMs:F0} ms)");
                 if (s.Gaps.Count > 0) v.Controller?.Wake(v.Body);
-                float most = 0f;
+                float aside = 0f, settled = 0f;
                 for (int i = 0; i < 240; i++)
                 {
                     yield return 0;
-                    if (s.Gaps.Count > 0) most = MathF.Max(most, (v.Body.WorldPosition - put).Length());
+                    if (s.Gaps.Count == 0) continue;
+                    N3 gone = v.Body.WorldPosition - put;
+                    (aside, settled) = (MathF.Max(aside, new Vector2(gone.X, gone.Z).Length()), MathF.Max(settled, MathF.Abs(gone.Y)));
                 }
-                if (Hangs(s) || s.Belly < -Sunk || most > Stirs) stands.Add($"{plan.Name}: {Said(s)}, moved {most:F2} m once woken");
+                // (Woken it comes down onto the ground's own faces, which lie a little lower than its cells have it where it is steep and broken: no further than a foot may be off it and stand.)
+                if (Hangs(s) || s.Belly < -Sunk || Look(v).Belly < -Sunk || aside > Stirs || settled > GalHack.Physics.LandingGear.Touch) stands.Add($"{plan.Name}: {Said(s)}, moved {aside:F2} m aside and {settled:F2} m up or down once woken");
             }
             Zone.Remove(v);
             foreach (int x in Play.Drive.Wait(5)) yield return x;
@@ -227,13 +230,17 @@ public partial class PlaceOnLegsTest
             for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
             pressed++;
             string where = $"{plan.Name} pressed at {feet:F0}";
-            if (_job.Vessel is not { } v) { worse.Add($"{where}: {_job.Why}"); continue; }
+            if (_job.Vessel is not { } v)
+            {
+                // (Refused where every spot leaves more than a craft may stand with, it is as the rule has it, and nothing to judge here: the limit has its own check.)
+                float had = Least(feet, yaw, 99f);
+                GD.Print($"  ({where}: {_job.Why}; the least anywhere it looked is {had:F2} m, the most allowed {stands.Most:F2})");
+                if (_job.Why == "NO LEVEL GROUND AHEAD" && had > stands.Most) pressed--;
+                else worse.Add($"{where}: {_job.Why}, where {had:F2} m can be had of {stands.Most:F2} allowed");
+                continue;
+            }
             Vector3 at = v.Body.WorldPosition.ToGodot();
-            float gap = Left(v.Body.WorldRotation.ToBasis(), at) ?? 99f, off = new Vector2(at.X - feet.X, at.Z - feet.Z).Length(), least = gap;
-            // Every spot it looked at, but those something stands on.
-            var land = new Places.LandingGround(Zone.Planet, Zone.Infra, new(), feet.ToNumerics(), 2f * r + 80f, stands.Pad);
-            foreach (var (basis, origin, _, _) in Ahead(Zone, plan, feet, yaw))
-                if (Left(basis, origin) is { } other && other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
+            float gap = Left(v.Body.WorldRotation.ToBasis(), at) ?? 99f, off = new Vector2(at.X - feet.X, at.Z - feet.Z).Length(), least = Least(feet, yaw, gap);
             // Nothing of the scatter's in her hull or under her legs either: its rocks and plants go as she is set down.
             int met = Zone.InTheWay(v.Structure, new Transform3D(v.Body.WorldRotation.ToBasis(), at), 0f, v.Spec.Legs).Count;
             Stood s = Look(v);
@@ -250,6 +257,14 @@ public partial class PlaceOnLegsTest
         Check(worse.Count == 0, $"PLACE sets the biggest craft on legs down where every foot reaches its ground, or with none such ahead, where the least is left under one ({pressed} pressed where the old rule left up to {hung:F2} m: {fitted} fitted, {left:F2} m left at the most{All(worse)})");
 
         float? Left(Basis basis, Vector3 origin) => stands.On(Underfoot.Here(Zone, Zone.Grounds.NaturalAt(origin.X, origin.Z), origin.X, origin.Z, stands.Reach, stands.Pad), basis, origin.X, origin.Z)?.Gap;
+        // The least any spot it looks at leaves under a foot, but those something stands on.
+        float Least(Vector3 from, float yaw, float least)
+        {
+            var land = new Places.LandingGround(Zone.Planet, Zone.Infra, new(), from.ToNumerics(), 2f * r + 80f, stands.Pad);
+            foreach (var (basis, origin, _, _) in Ahead(Zone, plan, from, yaw))
+                if (Left(basis, origin) is { } other && other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
+            return least;
+        }
         // What main's rule left under a foot: at the first dry spot as level as it asked for.
         float? Took(Vector3 from, float yaw)
         {
