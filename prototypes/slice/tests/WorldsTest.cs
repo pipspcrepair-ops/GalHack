@@ -1029,13 +1029,15 @@ public partial class WorldsTest : Node
     /// <summary>
     /// The local sleeper at the Skiff's controls, in its cabin, with two cabins staged inside that one, three deep, a counter in the
     /// deepest: connected, the sleeper keeps their world running and every cabin up the chain steps with it; not connected (with
-    /// the second sleeper), all of it parks. (Nested ships aren't built yet, so the cabins past the first are staged worlds.)
+    /// the second sleeper), all of it parks. (The cabins past the first are staged worlds, no ship round them: each is told where it is, as a
+    /// ship tells its own, since a look from the Skiff reads every cabin in its cabin that holds another.)
     /// </summary>
     IEnumerable<int> ThreeDeep(Vessel v)
     {
         var second = new OwnWorld { Name = "StagedCabin2" };
         var third = new OwnWorld { Name = "StagedCabin3" };
         var deep = new Ticker { Name = "DeepTicker" };
+        second.InWorld = third.InWorld = v.Cabin.InWorld;
         v.Cabin.AddChild(second);
         second.AddChild(third);
         third.AddChild(deep);

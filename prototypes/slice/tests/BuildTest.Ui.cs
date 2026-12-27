@@ -233,7 +233,6 @@ public partial class BuildTest
         {
             bool severe = _game.Zone.Data.Weather.State(kind).Severe;
             string sign = WeatherSim.SignOf(kind);
-            sim.Snap(kind);
             // Where this weather can be itself: the region rules keep a dust storm off wet ground and a
             // tornado storm off broken land, so look from the nearest ground they allow it (the check is of
             // the warning, not the region rules).
@@ -248,10 +247,16 @@ public partial class BuildTest
                 GD.Print($"      ({kind}: no ground on this world within 7 km lets it be itself: a {sim.LocalKind(kind, feet)} here, warned as that)");
                 at = feet;
             }
+            bool possible = sim.LocalKind(kind, at) == kind;
+            // Set round somebody standing there, a tick on from the last: a front's edge and a dust storm come to where they are, and
+            // only who stands in the path of one is warned of it.
+            sim.Step(1f, at);
+            sim.Snap(kind);
+            // (Ground can bear a dust storm and be too thin for one to form on: the warning is what is asked, so one is stood there.)
+            if (kind == WeatherKind.DustStorm && possible && sim.DustStorms.Count == 0) sim.AddDustStorm(at, 1f);
             var list = new List<WarningEntry>();
             sim.GetWarnings(list, at);
             var own = list.Where(w => w.Kind == kind).ToList();
-            bool possible = sim.LocalKind(kind, at) == kind;
             if (severe && !possible) silent++;
             else if (severe)
             {
@@ -264,6 +269,7 @@ public partial class BuildTest
             foreach (WarningEntry w in list)
                 if (w.Level != WarningLevel.Advisory && !Alerts.Specific(w.Sign)) problems.Add($"{kind}: a warning with the sign '{w.Sign ?? "none"}'");
         }
+        sim.Step(1f, feet);
         sim.Snap(WeatherKind.Clear);
         sim.ClearTornadoes();
         sim.ClearHazards();

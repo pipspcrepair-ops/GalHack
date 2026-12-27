@@ -26,7 +26,10 @@ public abstract class BodyBinding
     /// <summary>The host it is bound in, null in none.</summary>
     internal PhysicsHost Host;
 
-    /// <summary>Kinematic bodies move in this order: hulls first, then creatures, then characters (riders need their hull moved first).</summary>
+    /// <summary>What held its body when the host last put its bodies in the order they move in.</summary>
+    internal Body Ordered;
+
+    /// <summary>Kinematic bodies move in this order: hulls first (each after the one it is in), then creatures, then characters (riders need their hull moved first).</summary>
     public virtual int MoveOrder => 0;
 
     /// <summary>Before forces: read anything the engine changed since the last tick.</summary>

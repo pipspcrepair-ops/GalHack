@@ -30,7 +30,7 @@ public sealed partial class Vessel
     (int Edits, int Dressing, Bill Held, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn)? _made;
 
     /// <summary>Where it lies and how it is turned, as its record is written: in an orbit in the frame of the body it goes along with, elsewhere in its zone's.</summary>
-    internal (Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o ? o.Lies(Body) : (null, Body.InParentPosition, Body.InParentRotation);
+    internal (Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o ? o.Lies(Body) : (null, Body.WorldPosition, Body.WorldRotation);
 
     /// <summary>How far it has been shoved from where its plan set it, m, and how far turned, degrees.</summary>
     (float Shoved, float Turned) MovedSince((int, int, Bill, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) made)
