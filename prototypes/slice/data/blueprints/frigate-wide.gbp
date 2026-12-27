@@ -1217,6 +1217,7 @@ block -28 2 -12 combat-plated paint=7e7a76,slate,-,-,-,- lined=+x:h01
 block 5 2 -12 iron-plated paint=-,7e7a76,-,-,7e7a76,7e7a76 lined=-x:h10,+z:h00,-z:h00
 block 6..8 2 -12 iron-plated paint=-,-,7e7a76,-,7e7a76,7e7a76 lined=+z:h10,-z:h00
 block 9 2 -12 iron-plated paint=7e7a76,-,-,-,-,7e7a76 lined=+x:h10,-z:h00
+block 19 2 -12 locker b rot=+y-x
 block 20 2 -12 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
 block 21 2 -12 base-block paint=7e7a76,-,-,-,7e7a76,- lined=+x:h01,+z:h11
 block 27 2 -12 glass-plated
@@ -1225,6 +1226,7 @@ block -21 2 -11 combat-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h
 block 5 2 -11 door-plain-2x2x1 rot=+y+x paint=747a82,747a82,-,-,-,-
 block 6 2 -11 grav-lift
 block 9 2 -11 iron-plated paint=7e7a76,7e7a76,-,-,-,- lined=+x:h10,-x:h10
+block 19 2 -11 locker b rot=+y-x
 block 20 2 -11 iron-plated paint=7e7a76,7e7a76,-,-,7e7a76,- lined=+x:h01,-x:h10,+z:h11
 block 21 2 -11 life-support-t1 rot=+y+z
 block 27 2 -11 glass-plated
@@ -5367,7 +5369,8 @@ block -5 7 -3 combat-plated paint=64493a,747a82,-,-,-,- lined=+x:s02,-x:h12
 block -4 7 -3 counter-1x1x1 rot=+y+x
 block -1 7 -3 sink rot=+y+z
 block 0 7 -3 fridge rot=+y+z
-block 6 7 -3 seat c rot=+y+z
+block 5 7 -3 seat c rot=+y+z
+block 7 7 -3 seat c rot=+y+z
 block 11 7 -3 iron-plated paint=white,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 12 7 -3 locker b rot=+y+x
 block 14 7 -3 base-block paint=white,white,-,-,white,- lined=+x:s02,-x:s02,+z:s02
@@ -5388,9 +5391,7 @@ block -21 7 -2 hardened-plated paint=yellow,-,-,-,-,-
 block -19 7 -2 hardened-plated paint=white,slate,-,-,-,- lined=+x:s02
 block -5 7 -2 combat-plated paint=64493a,747a82,-,-,-,- lined=+x:s02,-x:h12
 block -4 7 -2 replicator-galley rot=+y+x
-block 4 7 -2 seat c rot=+y+x
 block 5 7 -2 table-3x1x1 c
-block 8 7 -2 seat c rot=+y-x
 block 11 7 -2 iron-plated paint=white,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 12 7 -2 locker b rot=+y+x
 block 17 7 -2 hardened-plated paint=slate,white,-,-,-,- lined=-x:s02
@@ -5406,11 +5407,12 @@ block -21 7 -1 hardened-plated paint=black,-,-,-,-,-
 block -19 7 -1 hardened-plated paint=white,slate,-,-,-,- lined=+x:s02
 block -18..-15 7 -1 cryopod
 block -14 7 -1 seat c rot=+y+x
-block -13 7 -1 desk-1x1x1 c rot=+y-x
+block -13 7 -1 desk-1x1x1 c rot=+y-x paint=-,-,white,-,-,-
 block -12 7 -1 combat-plated paint=747a82,white,-,-,-,white lined=+x:h12,-x:s02,-z:s02
 block -5 7 -1 combat-plated paint=64493a,747a82,-,-,-,- lined=+x:s02,-x:h12
 block -4 7 -1 counter-1x1x1 rot=+y+x
-block 6 7 -1 seat c
+block 5 7 -1 seat c
+block 7 7 -1 seat c
 block 11 7 -1 iron-plated paint=white,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 15 7 -1 shower b
 block 17 7 -1 hardened-plated paint=slate,white,-,-,-,- lined=-x:s02
@@ -10990,9 +10992,7 @@ block -22 26 11 base-block paint=-,black,black,-,-,-
 block -21 26 11 base-block paint=black,-,black,-,-,-
 block -22..-21 26 12 base-block slope rot=+y+z paint=yellow,yellow,yellow,-,-,-
 field -20..19 2..11 -34 force-field-t3
-deco suit-rack 19 2 -12 turn=90
 deco gas-cylinders -20 2 -11 turn=270
-deco suit-rack 19 2 -11 turn=90
 deco valve-assembly -20 2 -10 turn=270
 deco cable-winch 10 2 -9
 deco canister-cart 11 2 -9

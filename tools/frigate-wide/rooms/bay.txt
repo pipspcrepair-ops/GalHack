@@ -48,6 +48,8 @@ block 0 2 -9 base-block quarter-post
 block 13 2 -9 base-block quarter-post rot=+y-x
 block 16 2 -9 base-block quarter-post
 block 18 2 -9 bin
+# two lockers where two suit racks stood (Planning, 28 Dec): the rack can't be put up by a player since the locker took its place, and what looks as if it holds things does
+block 19 2 -12..-11 locker b rot=+y-x
 block -20 3 -33 base-block quarter-post rot=+y+x
 block 19 3 -33 base-block quarter-post rot=+y+z
 block -20 3 -29 base-block quarter-post rot=+y+x

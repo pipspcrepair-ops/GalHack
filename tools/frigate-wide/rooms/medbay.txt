@@ -58,6 +58,8 @@ face -18..-13 9 -2 all paint=5b6068
 
 # the healing booth's hood; the door to the core room, this side only; the corridor's door, both sides
 face -18 7 -3 all paint=1f4d38
+# the desk's top, in the room's own white (Planning, 28 Dec: the set's brown was the one dark thing in here)
+face -13 7 -1 +y paint=f4f1e8
 face -12 7 -3 -x paint=747a82
 face -16 7 -4 +z paint=747a82
 face -16 7 -4 -z paint=747a82
