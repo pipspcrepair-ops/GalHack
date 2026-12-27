@@ -97,7 +97,7 @@ public partial class BaseRoomsTest
             var cell = Zone.Planet.Terrain.Canonical(new(x, y, z));
             if (!Zone.Planet.Terrain.Store.IsRemoved(cell) || !undug.IsSolid(cell)) continue;
             var middle = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
-            Int3 p = StructureBridge.CellAt(v.Structure, v.Body.InParentToLocal(middle.ToNumerics()));
+            Int3 p = StructureBridge.CellAt(v.Structure, v.Body.FromWorld(middle.ToNumerics()));
             if (rooms.Contains(p) || v.Structure.Has(p)) continue;
             dug++;
             if (!open.Any(w => InWay(w, middle, 0.1f))) stray ??= $"{middle:F1}";
@@ -286,7 +286,7 @@ public partial class BaseRoomsTest
             WholePlacement job = _game.Builder.PlaceWhole(plan);
             for (int t = 0; t < 1800 && !job.Done; t++) yield return 0;
             if (job.Vessel is not { } v) { Fail($"SET-UP MISS: the box with doors wasn't set down: {job.Why}"); yield break; }
-            if (MathX.Flat(v.Body.InParentPosition - frame.Origin.ToNumerics()).Length() > 0.1f) { Zone.Remove(v); yield return 0; continue; } // (they slid: another spot)
+            if (MathX.Flat(v.Body.WorldPosition - frame.Origin.ToNumerics()).Length() > 0.1f) { Zone.Remove(v); yield return 0; continue; } // (they slid: another spot)
             for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
             foreach (int x in _drive.Wait(5)) yield return x;
             float foot = v.ToWorld(new N.Vector3(4f, -0.5f, 4f)).Y;
@@ -361,11 +361,11 @@ public partial class BaseRoomsTest
             // It comes to rest awake first, so nothing of what it does later is its own settling.
             it.Controller?.Wake(it.Body);
             foreach (int x in _drive.Wait(300)) yield return x;
-            N.Vector3 stood = it.Body.InParentPosition;
+            N.Vector3 stood = it.Body.WorldPosition;
             it.Controller?.Wake(it.Body);
             foreach (int x in _drive.Wait(180)) yield return x;
-            if ((it.Body.InParentPosition - stood).Length() > 0.01f) { GD.Print($"  (the craft slides there by itself, {(it.Body.InParentPosition - stood).Length():F2} m in 3 s: another spot)"); Zone.Remove(it); yield return 0; continue; }
-            stood = it.Body.InParentPosition;
+            if ((it.Body.WorldPosition - stood).Length() > 0.01f) { GD.Print($"  (the craft slides there by itself, {(it.Body.WorldPosition - stood).Length():F2} m in 3 s: another spot)"); Zone.Remove(it); yield return 0; continue; }
+            stood = it.Body.WorldPosition;
             List<Vector3> points = (from i in Enumerable.Range(-3, 7) from j in Enumerable.Range(-3, 7) select it.ToWorld(new N.Vector3(i * 0.5f, 0f, j * 0.5f))).ToList();
             float[] Under() => points.Select(p => new GroundFaces(Zone, p - Vector3.One * 6f, p + Vector3.One * 6f).At(p.X, p.Z).DefaultIfEmpty(-999f).Max()).ToArray();
             float[] was = Under();
@@ -377,7 +377,7 @@ public partial class BaseRoomsTest
             foreach (int x in _drive.Wait(180)) yield return x;
             float[] now = Under();
             GD.Print($"  (the ground under it by the point, m less: {string.Join(" ", was.Zip(now, (a, b) => $"{a - b:F1}"))}; {Ways(v).First(w => w.Name == name).Out:F1} out)");
-            float most = was.Zip(now, (a, b) => MathF.Abs(a - b)).Max(), moved = (it.Body.InParentPosition - stood).Length(), off = MathX.Flat(v.Body.InParentPosition - frame.Origin.ToNumerics()).Length();
+            float most = was.Zip(now, (a, b) => MathF.Abs(a - b)).Max(), moved = (it.Body.WorldPosition - stood).Length(), off = MathX.Flat(v.Body.WorldPosition - frame.Origin.ToNumerics()).Length();
             if (off > 0.1f) { GD.Print($"  (it went down {off:F0} m from there: another spot)"); Zone.Remove(v); Zone.Remove(it); yield return 0; continue; }
             Check(most < 0.02f && moved < 0.05f, $"the ground under a craft standing before a door is left as it was, and the craft with it ({name} door, {Bank(Ways(v).First(w => w.Name == name)):F1} m of earth before it; the ground under it changed by {most:F2} m at most, the craft moved {moved:F2} m in 3 s)");
             foreach (int x in DoorShots(v, Ways(v).Where(w => w.Name == name).ToList(), "craft")) yield return x;
@@ -456,7 +456,7 @@ public partial class BaseRoomsTest
         {
             float yaw = Rolled.NextSingle() * MathF.Tau, a = Rolled.NextSingle() * MathF.Tau, d = 60f + Rolled.NextSingle() * 1500f;
             Vector3 at = Zone.Grounds.NaturalAt(Zone.Start.X + MathF.Cos(a) * d, Zone.Start.Z + MathF.Sin(a) * d);
-            if (Zone.Vessels.Any(v => MathX.Flat(v.Body.InParentPosition - at.ToNumerics()).Length() < 120f) || Zone.Planet.Source.StampsAt(at.X, at.Z).Any() || PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not < 0.45f) continue;
+            if (Zone.Vessels.Any(v => MathX.Flat(v.Body.WorldPosition - at.ToNumerics()).Length() < 120f) || Zone.Planet.Source.StampsAt(at.X, at.Z).Any() || PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) is not < 0.45f) continue;
             foreach (int x in Stood(at, yaw)) yield return x;
             WholePlacement job = _game.Builder.PlaceWhole(plan);
             for (int t = 0; t < 1800 && !job.Done; t++) yield return 0;

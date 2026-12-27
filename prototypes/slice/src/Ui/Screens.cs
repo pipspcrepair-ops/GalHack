@@ -86,7 +86,7 @@ public partial class CockpitConsole : GalHack.Physics.Engine.Drawn
         {
             if (Vessel?.Stats is not HandlingStats st) return Vessel == null ? "none" : $"pod|{Vessel.Structure.Mode}|{Vessel.ModeWarning}";
             VesselController c = Vessel.Controller;
-            return $"{Vessel.Structure.Mode}|{Vessel.ModeWarning}|{st.Mass:F2}|{st.LiftMargin:F0}|{Vessel.Body.InParentVelocity.Length():F0}|{Vessel.Body.InParentPosition.Y:F0}|{Vessel.Flight.Top:F0}|{c?.Gear?.Deployed}|{c?.Frozen}|{Vessel.Flight.State.Cruise}|{c?.ConsoleMessage}";
+            return $"{Vessel.Structure.Mode}|{Vessel.ModeWarning}|{st.Mass:F2}|{st.LiftMargin:F0}|{Vessel.Body.WorldVelocity.Length():F0}|{Vessel.Body.WorldPosition.Y:F0}|{Vessel.Flight.Top:F0}|{c?.Gear?.Deployed}|{c?.Frozen}|{Vessel.Flight.State.Cruise}|{c?.ConsoleMessage}";
         }
 
         public override void _Draw()
@@ -132,7 +132,7 @@ public partial class CockpitConsole : GalHack.Physics.Engine.Drawn
             // Over the cap you are in space: the HUD's own flight line there.
             string state = c == null ? "" : c.Frozen ? "LANDED" : c.Gear?.Deployed == true ? "GEAR DOWN" : "FLYING";
             string line = Vessel.Zone is Slice.Orbit.OrbitZone ? Game.Spaceflight.FlightLine(Vessel)
-                : $"{Vessel.Body.InParentVelocity.Length():F0} m/s   ALT {Vessel.Body.InParentPosition.Y:F0} m   {state}{(Vessel.Flight.State.Cruise ? "  CRUISE" : "")}";
+                : $"{Vessel.Body.WorldVelocity.Length():F0} m/s   ALT {Vessel.Body.WorldPosition.Y:F0} m   {state}{(Vessel.Flight.State.Cruise ? "  CRUISE" : "")}";
             this.Text(UiTheme.Mono, 28, new Vector2(30, y), line, C.Text);
             string message = c?.ConsoleMessageAge < 4f ? c.ConsoleMessage : st.LiftWarning;
             if (!string.IsNullOrEmpty(message)) this.Text(UiTheme.Label, UiTheme.SizeSmall, new Vector2(30, y + 44), message, C.Warn);
@@ -169,7 +169,7 @@ public partial class DebugHud : CanvasLayer
             $"physics step {z.Host.LastStepMs:F2} ms, {z.Physics.Bodies.Count} bodies, creatures {z.Wildlife.Sim?.Creatures.Count}",
         };
         foreach (Vessel v in z.Vessels)
-            lines.Add($"{v.Name}: {v.Structure.Count} blocks, {v.Body.Mass:F0} kg, {(v.Controller?.Frozen == true ? "landed" : "flying")} at {v.Body.InParentPosition.Y:F0} m, storage {v.Storage.UsedSu:F0} SU");
+            lines.Add($"{v.Name}: {v.Structure.Count} blocks, {v.Body.Mass:F0} kg, {(v.Controller?.Frozen == true ? "landed" : "flying")} at {v.Body.WorldPosition.Y:F0} m, storage {v.Storage.UsedSu:F0} SU");
         _label.Text = string.Join("\n", lines);
     }
 }

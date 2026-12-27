@@ -52,7 +52,7 @@ public partial class Game
         body.HitDir = fall;
         sim.Kill(body, killer?.AsTarget); // (a Husk's kill: it kneels on it, Brain.Infest)
         // Nobody goes on fighting a body.
-        Vector3 things = BagOf(dead, dead.Body.Zone, feet)?.Position ?? feet; // (what there is to go through)
+        Vector3 things = BagOf(dead, dead.Body.Zone, feet)?.WorldPosition ?? feet; // (what there is to go through)
         foreach (LifePatch p in patch.Patches) Brain.TargetDied(p.Sim, dead.Target, p.PatchLocal(things));
         foreach (DeepSite site in patch.Sites) Brain.TargetDied(site.Sim, site.FrameOf(dead.Target), site.Local(things));
         foreach (Town t in dead.Body.Zone.Places.Met) t.StandDown();
@@ -61,7 +61,7 @@ public partial class Game
 
     /// <summary>A sleeper's bag (labelled with them) lying nearest a point in a world, or null.</summary>
     static Lootable BagOf(Sleeper s, SurfaceZone world, Vector3 near) =>
-        world.Loot.All.Where(l => l.Kind == LootKind.Bag && l.Owner == s).OrderBy(l => l.Position.DistanceSquaredTo(near)).FirstOrDefault();
+        world.Loot.All.Where(l => l.Kind == LootKind.Bag && l.Owner == s).OrderBy(l => l.WorldPosition.DistanceSquaredTo(near)).FirstOrDefault();
 
     /// <summary>
     /// One held at gunpoint in a world tossed down a bundle of their goods to make you leave: a share of what they carry
@@ -118,14 +118,14 @@ public partial class Game
         if (patch == null) return;
         foreach (Lootable l in world.Loot.All)
         {
-            if (l.Risen == null || patch.Holder(l.Position) is not { } held) continue;
+            if (l.Risen == null || patch.Holder(l.WorldPosition) is not { } held) continue;
             Wildlife.WildSim sim = held.Sim;
             if (sim.Creatures.FirstOrDefault(c => c.Species == l.Risen && !c.Removed && !c.Dead) is { } now)
             {
                 l.RisenNow = now; // (carried across a new patch: the same one)
                 continue;
             }
-            Vector3 bag = held.PatchLocal(world.NearestCopy(l.Position, held.Origin));
+            Vector3 bag = held.PatchLocal(world.NearestCopy(l.WorldPosition, held.Origin));
             if (!sim.Terrain.Inside(bag, 30f)) continue;
             var rng = new Rng(l.Risen.Seed ^ (ulong)_risenTick);
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(4f, 14f);

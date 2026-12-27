@@ -288,7 +288,7 @@ public partial class WorldManager
                 Beside: by is { IsOrbitBody: false } ? by.Body.Anchor.Key : 0, FromPlan: v.FromPlan, Grounded: v.LiesAsItFell, Dressing: v.KeepDressing()),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
             Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId, Look: b.Style),
-            Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.Position.ToNumerics())), null),
+            Lootable l => new ZoneLedger.Placing(l.Id, null, Floats(Here(l.WorldPosition.ToNumerics())), null),
             _ => null,
         };
     }

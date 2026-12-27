@@ -35,10 +35,10 @@ public sealed class Shields
     }
 
     /// <summary>A bubble where it stands in its world now.</summary>
-    public static Ovaloid At(Vessel v, ShieldBubble b) => new(v.Body.InParentPoint(b.Centre), v.Body.InParentRotation, b.Half);
+    public static Ovaloid At(Vessel v, ShieldBubble b) => new(v.Body.WorldPoint(b.Centre), v.Body.WorldRotation, b.Half);
 
     /// <summary>A bubble where it stands, at its full size.</summary>
-    static Ovaloid Whole(Vessel v, ShieldBubble b) => new(v.Body.InParentPoint(b.Centre), v.Body.InParentRotation, b.Full);
+    static Ovaloid Whole(Vessel v, ShieldBubble b) => new(v.Body.WorldPoint(b.Centre), v.Body.WorldRotation, b.Full);
 
     /// <summary>
     /// After its structures' power, once a tick: two bubbles that touch, on one structure or two, growing or standing, both burst, both
@@ -89,7 +89,7 @@ public sealed class Shields
                 ShieldBubble b = bubbles[k];
                 if (!b.Up) continue;
                 Ovaloid at = At(v, b);
-                N.Vector3 start = from + v.Body.InParentPointVelocity(from) * dt;
+                N.Vector3 start = from + v.Body.WorldPointVelocity(from) * dt;
                 if (!at.Enters(start, to, out float share) || share * reach >= distance) continue;
                 (vessel, bubble, distance) = (v, b, share * reach);
                 normal = at.Out(N.Vector3.Lerp(start, to, share));

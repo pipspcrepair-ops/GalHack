@@ -10,6 +10,7 @@ namespace GalHack.Physics;
 /// colliders, outer hull and interior both, at structure-local coordinates. A rider's position,
 /// velocity and orientation are structure-local; its world pose is always structure × local.
 /// However the ship flies, rolls or orbits, the character controller only ever sees a still ship.
+/// A structure may itself be in another's cabin world, to any depth (<see cref="Body.Holders"/>).
 ///
 /// - <b>Joining</b>: a body in the zone's world that lands on (or, in the air, touches) a hull
 ///   joins that structure's cabin world, keeping its world position, velocity and orientation.
@@ -18,7 +19,7 @@ namespace GalHack.Physics;
 /// - <b>On the outer hull</b>, down is the hull face under the rider's feet when mag boots are on
 ///   (otherwise the same as inside), and weather reaches the rider. It lets go of the ship when it
 ///   jumps, or once it has been out of contact for a moment or drifted away from the hull; then it
-///   goes back to the zone's world with its world velocity (ship plus its own) and, in space,
+///   goes into the space the ship is in, one level out, with its velocity there (ship plus its own) and, in space,
 ///   drifts off with that inertia.
 /// </summary>
 public static class Riding
@@ -26,33 +27,30 @@ public static class Riding
     /// <summary>Moves a rider into a structure's cabin world. World position, velocity and orientation are kept.</summary>
     public static void EnterCabin(Body rider, Body structure)
     {
-        Vector3 p = rider.WorldPosition, v = rider.WorldVelocity;
-        Quaternion q = rider.WorldRotation;
-        Vector3 up = rider.Frame == null ? rider.InParentUp : MathX.Rotate(rider.Frame.InParentRotation, rider.InParentUp);
-        rider.Frame = structure;
-        rider.InParentPosition = structure.InParentToLocal(p);
-        rider.InParentVelocity = MathX.Unrotate(structure.InParentRotation, v - structure.InParentPointVelocity(p));
-        rider.InParentRotation = Quaternion.Normalize(Quaternion.Conjugate(structure.InParentRotation) * q);
-        rider.InParentUp = MathX.Unrotate(structure.InParentRotation, up);
-        rider.LostContactFor = 0f;
+        Pose holder = structure.World;
+        Change(rider, structure, rider.World.Into(holder), MathX.Unrotate(holder.Rotation, rider.WorldUp));
     }
 
     /// <summary>
-    /// Moves a rider out of its cabin world into the zone's world, with the structure's velocity
-    /// at that point plus its own, and its orientation as it was.
+    /// Moves a rider out of its cabin world into the space the structure is in, one level out (the zone's world, or the cabin world
+    /// of what holds the structure), with the structure's velocity at that point plus its own, and its orientation as it was.
     /// </summary>
     public static void LeaveCabin(Body rider)
     {
         Body structure = rider.Frame;
         if (structure == null) return;
-        Vector3 p = rider.WorldPosition, v = rider.WorldVelocity;
-        Quaternion q = rider.WorldRotation;
-        Vector3 up = MathX.Rotate(structure.InParentRotation, rider.InParentUp);
-        rider.Frame = null;
         rider.OnOuterHull = false;
-        rider.InParentPosition = p;
-        rider.InParentVelocity = v;
-        rider.InParentRotation = q;
+        Change(rider, structure.Frame, rider.InParent.OutOf(structure.InParent), MathX.Rotate(structure.InParentRotation, rider.InParentUp));
+    }
+
+    /// <summary>The one place a body's space changes: what holds it now, and where it is and how it goes in there. A walker takes no spin from what it leaves or joins.</summary>
+    static void Change(Body rider, Body holder, in Pose there, Vector3 up)
+    {
+        rider.Frame = holder;
+        rider.InParentPosition = there.Position;
+        rider.InParentVelocity = there.Velocity;
+        rider.InParentRotation = there.Rotation;
+        if (rider.Kind is not (BodyKind.Player or BodyKind.Creature)) rider.InParentAngularVelocity = there.AngularVelocity;
         rider.InParentUp = up;
         rider.LostContactFor = 0f;
     }
@@ -89,7 +87,7 @@ public static class Riding
     {
         ground = default;
         if (rider.Frame == null || !rider.OnOuterHull || onHullFloor || zone == null) return false;
-        Vector3 up = MathX.Rotate(rider.Frame.InParentRotation, rider.InParentUp), feet = rider.WorldPosition;
+        Vector3 up = rider.WorldUp, feet = rider.WorldPosition;
         // From a step above the feet, so ground the feet have already sunk to (a tick of falling) still counts.
         if (!zone.Ray(feet + up * reach, feet - up * reach, Layers.Solid, rider.Frame, out RayHit hit)) return false;
         ground = hit.Point;
@@ -126,9 +124,9 @@ public static class Riding
         return MathX.AxisAngle(Vector3.Normalize(Vector3.Cross(from, to)), MathF.Acos(Math.Clamp(d, -1f, 1f)));
     }
 
-    /// <summary>A direction in a structure's frame.</summary>
-    public static Vector3 DirectionToLocal(Body structure, Vector3 worldDirection) => MathX.Unrotate(structure.InParentRotation, worldDirection);
+    /// <summary>A direction in the world, in a structure's frame.</summary>
+    public static Vector3 DirectionToLocal(Body structure, Vector3 worldDirection) => MathX.Unrotate(structure.WorldRotation, worldDirection);
 
     /// <summary>A structure-frame direction in the world.</summary>
-    public static Vector3 DirectionToWorld(Body structure, Vector3 localDirection) => MathX.Rotate(structure.InParentRotation, localDirection);
+    public static Vector3 DirectionToWorld(Body structure, Vector3 localDirection) => MathX.Rotate(structure.WorldRotation, localDirection);
 }

@@ -59,7 +59,7 @@ public partial class PlaceOnLegsTest
             if (isBase) bases++;
             else craft++;
             if (_job.Vessel is not { } v) { refused.Add($"{plan.Name} at {press.At:F0}: {_job.Why}"); continue; }
-            float quarter = MathF.Round(press.Yaw / (Mathf.Pi * 0.5f)) * Mathf.Pi * 0.5f, off = MathF.Abs(GalHack.Physics.MathX.WrapAngle(GalHack.Physics.MathX.Heading(v.Body.InParentRotation) - quarter));
+            float quarter = MathF.Round(press.Yaw / (Mathf.Pi * 0.5f)) * Mathf.Pi * 0.5f, off = MathF.Abs(GalHack.Physics.MathX.WrapAngle(GalHack.Physics.MathX.Heading(v.Body.WorldRotation) - quarter));
             if (off > 0.01f) turned.Add($"{plan.Name}: {Mathf.RadToDeg(off):F0} degrees off it");
             for (int t = 0; t < 600 && (v.PendingShapes > 0 || v.View.Waiting > 0); t++) yield return 0;
             foreach (int x in Play.Drive.Wait(30)) yield return x;
@@ -67,15 +67,15 @@ public partial class PlaceOnLegsTest
             {
                 int raised = v.Structure.Cells().Select(c => (c.pos.X, c.pos.Z)).Distinct().Count(c =>
                 {
-                    Vector3 p = v.Body.InParentPoint(new N3(c.X, 0f, c.Z) * v.Structure.Grid.CellSize).ToGodot();
+                    Vector3 p = v.Body.WorldPoint(new N3(c.X, 0f, c.Z) * v.Structure.Grid.CellSize).ToGodot();
                     return Zone.Grounds.Top(p.X, p.Z) > Zone.Grounds.Natural(p.X, p.Z) + 0.6f;
                 });
-                GD.Print($"  ({plan.Name}, no level ground ahead: placed at {v.Body.InParentPosition.ToGodot():F1}, {v.Structure.BlockCount} blocks of {plan.BlockCount}, the ground raised in {raised} of its columns; found in {_job.SiteMs:F0} ms)");
+                GD.Print($"  ({plan.Name}, no level ground ahead: placed at {v.Body.WorldPosition.ToGodot():F1}, {v.Structure.BlockCount} blocks of {plan.BlockCount}, the ground raised in {raised} of its columns; found in {_job.SiteMs:F0} ms)");
                 if (v.Structure.BlockCount != plan.BlockCount || raised > 0) added.Add($"{plan.Name}: {v.Structure.BlockCount} blocks of {plan.BlockCount}, the ground raised in {raised} columns");
             }
             else
             {
-                N3 put = v.Body.InParentPosition;
+                N3 put = v.Body.WorldPosition;
                 Stood s = Look(v);
                 GD.Print($"  ({plan.Name}, no level ground ahead: {Said(s)}; found in {_job.SiteMs:F0} ms)");
                 if (s.Gaps.Count > 0) v.Controller?.Wake(v.Body);
@@ -83,7 +83,7 @@ public partial class PlaceOnLegsTest
                 for (int i = 0; i < 240; i++)
                 {
                     yield return 0;
-                    if (s.Gaps.Count > 0) most = MathF.Max(most, (v.Body.InParentPosition - put).Length());
+                    if (s.Gaps.Count > 0) most = MathF.Max(most, (v.Body.WorldPosition - put).Length());
                 }
                 if (Hangs(s) || s.Belly < -Sunk || most > Stirs) stands.Add($"{plan.Name}: {Said(s)}, moved {most:F2} m once woken");
             }
@@ -228,14 +228,14 @@ public partial class PlaceOnLegsTest
             pressed++;
             string where = $"{plan.Name} pressed at {feet:F0}";
             if (_job.Vessel is not { } v) { worse.Add($"{where}: {_job.Why}"); continue; }
-            Vector3 at = v.Body.InParentPosition.ToGodot();
-            float gap = Left(v.Body.InParentRotation.ToBasis(), at) ?? 99f, off = new Vector2(at.X - feet.X, at.Z - feet.Z).Length(), least = gap;
+            Vector3 at = v.Body.WorldPosition.ToGodot();
+            float gap = Left(v.Body.WorldRotation.ToBasis(), at) ?? 99f, off = new Vector2(at.X - feet.X, at.Z - feet.Z).Length(), least = gap;
             // Every spot it looked at, but those something stands on.
             var land = new Places.LandingGround(Zone.Planet, Zone.Infra, new(), feet.ToNumerics(), 2f * r + 80f, stands.Pad);
             foreach (var (basis, origin, _, _) in Ahead(Zone, plan, feet, yaw))
                 if (Left(basis, origin) is { } other && other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
             // Nothing of the scatter's in her hull or under her legs either: its rocks and plants go as she is set down.
-            int met = Zone.InTheWay(v.Structure, new Transform3D(v.Body.InParentRotation.ToBasis(), at), 0f, v.Spec.Legs).Count;
+            int met = Zone.InTheWay(v.Structure, new Transform3D(v.Body.WorldRotation.ToBasis(), at), 0f, v.Spec.Legs).Count;
             Stood s = Look(v);
             (hung, left) = (MathF.Max(hung, first), MathF.Max(left, gap));
             if (gap == 0f) fitted++;
@@ -265,10 +265,10 @@ public partial class PlaceOnLegsTest
         if (Arg("shots") is not { } dir || DisplayServer.GetName() == "headless") yield break;
         System.IO.Directory.CreateDirectory(dir);
         for (int t = 0; t < 900 && (v.PendingShapes > 0 || v.View.Waiting > 0); t++) yield return 0;
-        foreach (int x in Harness.Noon(Zone, v.Body.InParentPosition.ToGodot())) yield return x;
+        foreach (int x in Harness.Noon(Zone, v.Body.WorldPosition.ToGodot())) yield return x;
         var (min, max) = v.Structure.Bounds();
         float size = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize;
-        Vector3 at = v.Body.InParentPosition.ToGodot(), side = v.Body.InParentRotation.ToBasis().X, eye = Zone.Grounds.NaturalAt(at.X + side.X * size * 0.8f, at.Z + side.Z * size * 0.8f);
+        Vector3 at = v.Body.WorldPosition.ToGodot(), side = v.Body.WorldRotation.ToBasis().X, eye = Zone.Grounds.NaturalAt(at.X + side.X * size * 0.8f, at.Z + side.Z * size * 0.8f);
         eye.Y = MathF.Max(eye.Y + 2.5f, at.Y - 1f);
         _game.Visor.Visible = false;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);

@@ -374,7 +374,7 @@ public sealed class StructureBar
         for (int k = 0; k < shots; k++)
         {
             var (from, behind) = MuzzleOf(at, b, _volley[at] = _volley.GetValueOrDefault(at) + 1);
-            arms.FireMounted(def, from, ((onto ?? from + from - behind) - from).Normalized(), _v.Body.InParentVelocity.ToGodot(), _v, by, at);
+            arms.FireMounted(def, from, ((onto ?? from + from - behind) - from).Normalized(), _v.Body.WorldVelocity.ToGodot(), _v, by, at);
         }
     }
 

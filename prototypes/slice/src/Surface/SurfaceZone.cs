@@ -803,7 +803,7 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>
     /// Takes a vessel out of the world for good (its last block gone, salvaged, cleared away): anyone seated in it or
-    /// aboard is set out first, so freeing its node frees only its own. It leaves by its handle, and its body, its node and what it draws go.
+    /// aboard is set out first, and any vessel in it, so freeing its node frees only its own. It leaves by its handle, and its body, its node and what it draws go.
     /// </summary>
     public void Remove(Vessel vessel)
     {
@@ -811,6 +811,8 @@ public partial class SurfaceZone : Node3D
         Removing?.Invoke(vessel);
         HolderGone?.Invoke(vessel.Id);
         if (vessel.IsBase) vessel.LetGoOfGround(); // (its blocks let go of theirs one by one as they went; its rooms go with it)
+        foreach (Vessel v in Vessels)
+            if (v.Body.Frame == vessel.Body) v.Leave();
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
@@ -829,6 +831,9 @@ public partial class SurfaceZone : Node3D
             }
         return null;
     }
+
+    /// <summary>The space a body is in, where its node hangs and collides: the world's own, or the cabin of the structure it is in.</summary>
+    public Node SpaceOf(Body body) => body.Frame == null ? this : VesselOf(body.Frame).Cabin;
 
     // ---- Every frame and tick --------------------------------------------------------------
 

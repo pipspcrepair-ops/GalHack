@@ -86,7 +86,7 @@ public sealed class Skyship
         Bound = to;
         Aim(down);
         _rng = new Rng(seed);
-        _heading = MathX.Heading(vessel.Body.InParentRotation);
+        _heading = MathX.Heading(vessel.Body.WorldRotation);
         vessel.Body.InParentVelocity = MathX.Forward(vessel.Body.InParentRotation) * Cruise;
     }
 
@@ -205,7 +205,7 @@ public sealed class Skyship
     void Begin(PoiSite to, SkyTraffic.LandingSpot? down)
     {
         Bound = to;
-        Aim(down ?? new(_traffic.CentreOf(to, Vessel.Body.InParentPosition), 0f));
+        Aim(down ?? new(_traffic.CentreOf(to, Vessel.Body.WorldPosition), 0f));
         _leg++;
         (_retries, _leaving) = (0, false);
         _refused.Clear();
@@ -219,7 +219,7 @@ public sealed class Skyship
     void Aim(in SkyTraffic.LandingSpot down)
     {
         // (Its search takes a while: the frame may have gone round the map meanwhile.)
-        _down = down with { At = _traffic.Zone.Planet.NearestCopy(down.At.ToGodot(), Vessel.Body.InParentPosition.ToGodot()).ToNumerics() };
+        _down = down with { At = _traffic.Zone.Planet.NearestCopy(down.At.ToGodot(), Vessel.Body.WorldPosition.ToGodot()).ToNumerics() };
         _way = null;
         _waited = 0;
         _asked = down.Wooded ? _traffic.InTheWayLater(Vessel, _down) : null;
@@ -228,12 +228,12 @@ public sealed class Skyship
     /// <summary>Across to the next place at a height over whatever lies ahead, slowing as it nears it.</summary>
     void CruiseTo(float dt, float above)
     {
-        N.Vector3 p = Vessel.Body.InParentPosition;
+        N.Vector3 p = Vessel.Body.WorldPosition;
         N.Vector3 to = MathX.Flat(Spot - p);
         float d = to.Length();
         if (_circled >= 0f && d < CircleRadius + 30f) { Phase = SkyPhase.Circling; return; }
         if (_circled < 0f && d < 320f) { Phase = SkyPhase.Approaching; return; }
-        N.Vector3 dir = d > 1e-3f ? to / d : MathX.Forward(Vessel.Body.InParentRotation);
+        N.Vector3 dir = d > 1e-3f ? to / d : MathX.Forward(Vessel.Body.WorldRotation);
         float speed = MathF.Min(Cruise, d * 0.1f + 6f);
         Hold(dir, speed, MathF.Min(d, MathF.Max(450f, speed * 14f)), Clearance, dt, boost: false);
     }
@@ -243,7 +243,7 @@ public sealed class Skyship
     /// <summary>A scout's look round a place: once round it at a lower height, then on.</summary>
     void Circle(float dt)
     {
-        N.Vector3 p = Vessel.Body.InParentPosition, out_ = MathX.Flat(p - Spot);
+        N.Vector3 p = Vessel.Body.WorldPosition, out_ = MathX.Flat(p - Spot);
         float r = MathF.Max(out_.Length(), 1f);
         N.Vector3 radial = out_ / r, tangent = new(-radial.Z, 0f, radial.X);
         float speed = MathF.Min(Cruise, 30f);
@@ -257,7 +257,7 @@ public sealed class Skyship
 
     void Approach(float dt)
     {
-        N.Vector3 p = Vessel.Body.InParentPosition, to = MathX.Flat(Spot - p);
+        N.Vector3 p = Vessel.Body.WorldPosition, to = MathX.Flat(Spot - p);
         float d = to.Length();
         N.Vector3 dir = d > 1e-3f ? to / d : N.Vector3.Zero;
         float speed = Math.Clamp(d * 0.12f, 0f, Cruise);
@@ -270,7 +270,7 @@ public sealed class Skyship
             _altitude = MathF.Max(Spot.Y + 30f, _traffic.HighestAhead(p, dir, d) + Over(_traffic, 25f));
         }
         Steer(dir * speed + N.Vector3.UnitY * Vertical(_altitude, p.Y), _heading);
-        float flat = MathX.Flat(Vessel.Body.InParentVelocity).Length();
+        float flat = MathX.Flat(Vessel.Body.WorldVelocity).Length();
         if (_leaving)
         {
             Depart();
@@ -285,7 +285,7 @@ public sealed class Skyship
             _search = null;
             return;
         }
-        if (d < 6f && flat < 2.5f && MathF.Abs(MathX.WrapAngle(MathX.Heading(Vessel.Body.InParentRotation) - _down.Heading)) < Turned)
+        if (d < 6f && flat < 2.5f && MathF.Abs(MathX.WrapAngle(MathX.Heading(Vessel.Body.WorldRotation) - _down.Heading)) < Turned)
         {
             // The spot is checked again now it can be seen: a hull there, and another is found; somebody under it, and it holds till they are out of its way.
             if (!_traffic.Clear(_down, Vessel))
@@ -351,10 +351,10 @@ public sealed class Skyship
     void Descend()
     {
         Vessel v = Vessel;
-        float height = v.Body.InParentPosition.Y - Spot.Y;
+        float height = v.Body.WorldPosition.Y - Spot.Y;
         if (height is < LooksAgain and > Committed && Waits())
         {
-            Steer(MathX.LimitLength(MathX.Flat(Spot - v.Body.InParentPosition) * 0.6f, 2f) + N.Vector3.UnitY * Math.Clamp((LooksAgain - height) * SkyPilot.Eases, 0f, 1f), _heading);
+            Steer(MathX.LimitLength(MathX.Flat(Spot - v.Body.WorldPosition) * 0.6f, 2f) + N.Vector3.UnitY * Math.Clamp((LooksAgain - height) * SkyPilot.Eases, 0f, 1f), _heading);
             return;
         }
         Fell(height);
@@ -363,7 +363,7 @@ public sealed class Skyship
             Arrive(landed: true);
             return;
         }
-        if (height < 0.4f && !(_down.Deck is { } deck ? v.Controller.GroundDistance < v.Body.InParentPosition.Y - deck + 0.5f : _traffic.Collides(v.Body.InParentPosition)))
+        if (height < 0.4f && !(_down.Deck is { } deck ? v.Controller.GroundDistance < v.Body.WorldPosition.Y - deck + 0.5f : _traffic.Collides(v.Body.WorldPosition)))
         {
             // No collision under it yet (out of the sleeper's reach), its ground's or its bridge's: set down as it stands there.
             v.Controller.PlaceLanded(v.Body, Spot, _heading);
@@ -419,8 +419,8 @@ public sealed class Skyship
     /// <summary>Away from the sleeper flat out, climbing, on the boost when it's ready; then on to a place away from them.</summary>
     void Run(float dt)
     {
-        N.Vector3 p = Vessel.Body.InParentPosition, away = MathX.Flat(p - _traffic.Threat(p));
-        N.Vector3 dir = away.LengthSquared() > 1f ? N.Vector3.Normalize(away) : MathX.Forward(Vessel.Body.InParentRotation);
+        N.Vector3 p = Vessel.Body.WorldPosition, away = MathX.Flat(p - _traffic.Threat(p));
+        N.Vector3 dir = away.LengthSquared() > 1f ? N.Vector3.Normalize(away) : MathX.Forward(Vessel.Body.WorldRotation);
         float top = Vessel.Stats?.TopSpeed ?? 50f;
         Hold(dir, top, 500f, Clearance + 120f, dt, boost: true);
         if ((_fleeFor -= dt) > 0f) return;
@@ -442,7 +442,7 @@ public sealed class Skyship
     /// <summary>On a flat heading at a speed, at a height over the ground ahead (sampled every half second): it climbs before it goes fast.</summary>
     void Hold(N.Vector3 dir, float speed, float ahead, float clearance, float dt, bool boost)
     {
-        N.Vector3 p = Vessel.Body.InParentPosition;
+        N.Vector3 p = Vessel.Body.WorldPosition;
         if ((_altitudeIn -= dt) <= 0f)
         {
             _altitudeIn = 0.5f;

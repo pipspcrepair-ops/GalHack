@@ -25,7 +25,7 @@ public partial class Vessel
     /// <summary>What there is to clear before each of its doors that needs it, a door's own together.</summary>
     internal IEnumerable<List<TerrainDigging.Terrain.StructureVolume>> BeforeDoors()
     {
-        if (!Zone.HasGround || N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation).Y < 0.999999f) yield break;
+        if (!Zone.HasGround || N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation).Y < 0.999999f) yield break;
         Carried carried = null;
         foreach (WayOut w in WayOut.Of(Structure))
             if (Before(w, ref carried) is { Count: > 0 } parts) yield return parts;
@@ -36,8 +36,8 @@ public partial class Vessel
     {
         float cell = Structure.Grid.CellSize;
         int max = Structure.Bounds().max.Y, aside = Math.Max(1, (int)MathF.Round(Aside / cell));
-        N.Vector3 Over(Int3 c) => Body.InParentPoint(StructureBridge.CellCenter(Structure, c));
-        float Ground(float x, float z) => Body.InParentPoint(new N.Vector3(x, w.Foot, z) * cell) is var p ? Zone.Grounds.Natural(p.X, p.Z) : 0f;
+        N.Vector3 Over(Int3 c) => Body.WorldPoint(StructureBridge.CellCenter(Structure, c));
+        float Ground(float x, float z) => Body.WorldPoint(new N.Vector3(x, w.Foot, z) * cell) is var p ? Zone.Grounds.Natural(p.X, p.Z) : 0f;
         float sill = Over(w.First).Y - cell * 0.5f;
         if (w.Floors(sill, Ground, out _) is not { } floors) return null;
 
@@ -68,7 +68,7 @@ public partial class Vessel
                 if (over != int.MaxValue) to = MathF.Min(to, sill + (over - w.Foot) * cell);
                 if (to - from < 0.1f) continue;
                 // (A hair wider than its cell, so a ground cell between two of its cells is one's or the other's, and one on its edge goes whichever way the base is turned.)
-                parts.Add(new(new N.Vector3(p.X, (from + to) * 0.5f, p.Z), Body.InParentRotation, new N.Vector3(cell + Hair, to - from, cell + Hair)));
+                parts.Add(new(new N.Vector3(p.X, (from + to) * 0.5f, p.Z), Body.WorldRotation, new N.Vector3(cell + Hair, to - from, cell + Hair)));
             }
             if (w.Going.Count == 0) break;
         }
@@ -87,15 +87,15 @@ public partial class Vessel
             SurfaceZone zone = self.Zone;
             float Reach(Vessel v) => v.Structure.Bounds() is var (lo, hi) ? new N.Vector3(hi.X - lo.X + 1, hi.Y - lo.Y + 1, hi.Z - lo.Z + 1).Length() * v.Structure.Grid.CellSize : 0f;
             float reach = Reach(self) + WayOut.LevelOut + WayOut.SlopeOut;
-            _world = new LandingGround(zone.Planet, zone.Infra, new(), self.Body.InParentPosition, reach, 0f);
-            foreach (Vessel v in zone.Vessels.Where(v => v != self && (v.Body.InParentPosition - self.Body.InParentPosition).Length() < reach + Reach(v)))
+            _world = new LandingGround(zone.Planet, zone.Infra, new(), self.Body.WorldPosition, reach, 0f);
+            foreach (Vessel v in zone.Vessels.Where(v => v != self && (v.Body.WorldPosition - self.Body.WorldPosition).Length() < reach + Reach(v)))
             {
                 float half = v.Structure.Grid.CellSize * 0.5f;
-                var foot = v.Structure.Cells().Select(c => v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, c.pos))).GroupBy(p => ((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z)))
+                var foot = v.Structure.Cells().Select(c => v.Body.WorldPoint(StructureBridge.CellCenter(v.Structure, c.pos))).GroupBy(p => ((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z)))
                     .Select(g => g.MinBy(p => p.Y)).ToList();
-                float hull = foot.Min(p => p.Y) - half, low = v.Spec is { Legs.Length: > 0 } ? v.Body.InParentPosition.Y + SkyTraffic.Lowest(v) : hull;
+                float hull = foot.Min(p => p.Y) - half, low = v.Spec is { Legs.Length: > 0 } ? v.Body.WorldPosition.Y + SkyTraffic.Lowest(v) : hull;
                 // (Its feet out from under it stand on ground of their own.)
-                if (v.Spec != null) foot.AddRange(v.Spec.Legs.Select(l => v.Body.InParentPoint(l.Hip)));
+                if (v.Spec != null) foot.AddRange(v.Spec.Legs.Select(l => v.Body.WorldPoint(l.Hip)));
                 Stands(zone, foot, half, low, hull);
             }
             foreach (Device d in zone.Devices.Where(d => d.HeldBy == null)) Stands(zone, new() { d.At.Origin.ToNumerics() }, 0.6f, d.At.Origin.Y, d.At.Origin.Y);

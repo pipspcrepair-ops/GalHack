@@ -221,16 +221,16 @@ public partial class SkyTraffic : Node
     {
         Vessel v = Ship.Vessel;
         if (!GodotObject.IsInstanceValid(v.Node)) return;
-        float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.InParentPosition.ToGodot()).Y); // the world's day there, not the sky's at the eye
+        float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.WorldPosition.ToGodot()).Y); // the world's day there, not the sky's at the eye
         if (_night ? day > 0.4f : day < 0.3f) _night = !_night;
         if (Ship.Phase != SkyPhase.Wrecked && v.LightsOn != _night) v.LightsOn = _night;
         Vector3 eye = Zone.Places.EyeAt();
-        bool far = v.Body.InParentPosition.ToGodot().DistanceTo(eye) > StandInFrom;
+        bool far = v.Body.WorldPosition.ToGodot().DistanceTo(eye) > StandInFrom;
         if (far) _standIn.Build(v.Structure);
         _standIn.Visible = far;
         v.View.Visible = !far;
         if (Ship.Phase != SkyPhase.Landed) _settledOnCollision = false;
-        else if (!_settledOnCollision && v.Controller is { Frozen: true } && Collides(v.Body.InParentPosition))
+        else if (!_settledOnCollision && v.Controller is { Frozen: true } && Collides(v.Body.WorldPosition))
         {
             _settledOnCollision = true;
             v.Settle();
@@ -275,7 +275,7 @@ public partial class SkyTraffic : Node
     /// </summary>
     public PoiSite NextStop(Skyship ship, bool lands, bool awayFromThreat = false)
     {
-        N.Vector3 p = ship.Vessel.Body.InParentPosition, threat = Threat(p);
+        N.Vector3 p = ship.Vessel.Body.WorldPosition, threat = Threat(p);
         List<PoiSite> pool = lands || _looks.Count < 2 ? _stops : _looks;
         var ranked = pool.Where(s => s != ship.At && s != ship.Bound).Select(s =>
         {
@@ -385,7 +385,7 @@ public partial class SkyTraffic : Node
     IEnumerable<bool> Candidates(SpotSearch q, PoiSite site, Structure s, Vessel self)
     {
         while (!q.Roads.Taken(Zone.Tick)) yield return false;
-        N.Vector3 c = MathX.Flat(CentreOf(site, self?.Body.InParentPosition ?? _start.ToNumerics()));
+        N.Vector3 c = MathX.Flat(CentreOf(site, self?.Body.WorldPosition ?? _start.ToNumerics()));
         float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f, turn = q.Turn ??= (float)(_rng.Float() * Math.Tau);
         // The open spots round it and how it would stand on each, a few at a time and as far out as it has to look, on a worker: a hull's whole underside is a lot of
         // ground to look at.
@@ -640,7 +640,7 @@ public partial class SkyTraffic : Node
     public bool SomeoneUnder(in LandingSpot spot, Vessel self)
     {
         var (lo, hi) = self.Structure.Bounds();
-        float cell = self.Structure.Grid.CellSize, top = self.Body.InParentPosition.Y, foot = spot.At.Y + Lowest(self) - UnderBy;
+        float cell = self.Structure.Grid.CellSize, top = self.Body.WorldPosition.Y, foot = spot.At.Y + Lowest(self) - UnderBy;
         Vector3 at = spot.At.ToGodot(), least = new Vector3(lo.X - 0.5f, 0f, lo.Z - 0.5f) * cell - new Vector3(Pace, 0f, Pace), most = new Vector3(hi.X + 0.5f, 0f, hi.Z + 0.5f) * cell + new Vector3(Pace, 0f, Pace);
         Basis turned = new Basis(Vector3.Up, spot.Heading).Inverse();
         foreach (Slice.Player.Sleeper s in Zone.Sleepers)
@@ -685,7 +685,7 @@ public partial class SkyTraffic : Node
 
     /// <summary>Where every other hull is and how far off its middle another keeps: a wreck's own reach, more for one that may fly.</summary>
     List<(N.Vector3 At, float Keep)> Hulls(Vessel self) =>
-        Zone.Vessels.Where(v => v != self).Select(v => (v.Body.InParentPosition, v.IsWreck ? Radius(v.Structure) : MathF.Max(25f, Radius(v.Structure))))
+        Zone.Vessels.Where(v => v != self).Select(v => (v.Body.WorldPosition, v.IsWreck ? Radius(v.Structure) : MathF.Max(25f, Radius(v.Structure))))
             .Concat(Zone.Devices.Where(d => d.HeldBy == null).Select(d => (d.At.Origin.ToNumerics(), DeviceReach)))
             .Concat(Zone.Bikes.All.Where(b => !b.Ridden).Select(b => (b.Position.ToNumerics(), -HoverBike.HullMin.Z))).ToList(); // (a ridden one is its rider's to move: SomeoneUnder)
 
