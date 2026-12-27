@@ -180,7 +180,6 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         SwapBody(new FixedBinding(new StaticBody3D { Name = hull.Hull.Name }));
-        Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
         Body.Controller = null;
         Body.InParentVelocity = N.Vector3.Zero;

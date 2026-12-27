@@ -240,7 +240,7 @@ public sealed partial class Vessel
     /// </summary>
     public bool IsPlayers => Structure.Claim.Ours && !IsWreck;
     /// <summary>A structure anchored in Base Mode: it never moves (shared physics' fixed body). One switched to Base Mode in flight is anchored only once it has come to rest.</summary>
-    public bool IsBase => Body.Kind == BodyKind.Base;
+    public bool IsBase => Body.Motion == GalHack.Physics.Motion.Fixed;
     public HandlingStats Stats => Flight?.Stats;
     public string Name => Structure.Name;
 
@@ -278,7 +278,7 @@ public sealed partial class Vessel
         Field = new StructureField(body, structure);
         Hits = new VesselDamage(this);
         body.DamageSink = Hits;
-        if (body.Kind == BodyKind.Vessel)
+        if (body.Kind == BodyKind.Vessel && body.Motion != GalHack.Physics.Motion.Fixed)
         {
             Spec = new StructureVessel(structure, zone.Data.Handling);
             Flight = new HandlingFlight(Spec, zone.Data.Handling);
@@ -440,7 +440,7 @@ public sealed partial class Vessel
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,

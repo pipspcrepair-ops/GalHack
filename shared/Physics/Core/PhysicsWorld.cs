@@ -371,7 +371,7 @@ public sealed class PhysicsWorld
         Rehold(body);
     }
 
-    public static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck;
+    public static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Wreck;
 
     /// <summary>
     /// Whether a structure may hold a body: any may hold anything, but never what it is in itself, and one the engine tumbles holds no structure as heavy as itself

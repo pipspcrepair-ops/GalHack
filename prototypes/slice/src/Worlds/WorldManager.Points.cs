@@ -146,7 +146,7 @@ public partial class WorldManager
     static void UnderHull(SurfaceZone z, Vessels.Vessel v, List<TerrainStreamer.Interest> ground, int points)
     {
         GalHack.Physics.Body b = v.Body;
-        if (v.Controller == null || b.Kind != GalHack.Physics.BodyKind.Vessel || b.Frame != null || v.Structure.Count == 0) return;
+        if (v.Controller == null || b.Frame != null || v.Structure.Count == 0) return;
         var (lo, hi) = Construction.StructureArea.Outline(v);
         bool partly = false;
         for (int i = 0; i < points; i++)

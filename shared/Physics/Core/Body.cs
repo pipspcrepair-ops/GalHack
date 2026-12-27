@@ -6,9 +6,9 @@ namespace GalHack.Physics;
 
 /// <summary>
 /// What a body is. The rules are the same for all of them; only toughness and who moves it differ.
-/// A base is a structure in base mode: it never flies and nothing ever moves it (<see cref="Motion.Fixed"/>).
+/// A base is a vessel in base mode: it never flies and nothing ever moves it (<see cref="Motion.Fixed"/>), in the world or in what holds it.
 /// </summary>
-public enum BodyKind { Vessel, Wreck, Crate, Player, Creature, Base }
+public enum BodyKind { Vessel, Wreck, Crate, Player, Creature }
 
 /// <summary>Who integrates a body's motion.</summary>
 public enum Motion

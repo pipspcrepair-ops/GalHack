@@ -103,7 +103,7 @@ public sealed class Ship
         MassProperties mass = StructureBridge.Mass(s);
         Body body = world.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,
@@ -248,7 +248,7 @@ public sealed class Ship
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);
-                N.Vector3 w = Body.InParentPoint(corner);
+                N.Vector3 w = Body.WorldPoint(corner);
                 min = N.Vector3.Min(min, w);
                 max = N.Vector3.Max(max, w);
             }
@@ -271,8 +271,8 @@ public sealed class Ship
             if (push > 0f)
             {
                 // The blast throws the section away from where it was cut, and up, so it tumbles.
-                N.Vector3 at = Body.InParentPoint(cellCentre * Structure.Grid.CellSize);
-                N.Vector3 away = MathX.SafeNormalize(wreck.Body.InParentCenterOfMass - at, N.Vector3.UnitY);
+                N.Vector3 at = Body.WorldPoint(cellCentre * Structure.Grid.CellSize);
+                N.Vector3 away = MathX.SafeNormalize(wreck.Body.WorldCenterOfMass - at, N.Vector3.UnitY);
                 N.Vector3 throwDir = N.Vector3.Normalize(away + N.Vector3.UnitY * 0.8f);
                 World.Physics.AddImpulseAt(wreck.Body, throwDir * push * wreck.Body.Mass, at, ForceKind.Contact);
             }
@@ -301,8 +301,8 @@ public sealed class Ship
                 foreach (var (p, _) in report.Destroyed) cut += StructureBridge.CellCenter(Structure, p);
                 // The blast throws the section away from the cut and up, from the cut itself, so
                 // it flips over as it goes.
-                N.Vector3 at = Body.InParentPoint(cut / System.Math.Max(1, report.Destroyed.Count));
-                N.Vector3 away = MathX.SafeNormalize(wreck.Body.InParentCenterOfMass - at, N.Vector3.UnitY);
+                N.Vector3 at = Body.WorldPoint(cut / System.Math.Max(1, report.Destroyed.Count));
+                N.Vector3 away = MathX.SafeNormalize(wreck.Body.WorldCenterOfMass - at, N.Vector3.UnitY);
                 N.Vector3 throwDir = N.Vector3.Normalize(away + N.Vector3.UnitY * 0.8f);
                 World.Physics.AddImpulseAt(wreck.Body, throwDir * push * wreck.Body.Mass, at, ForceKind.Contact);
             }
@@ -385,7 +385,7 @@ public sealed class Ship
     }
 
     /// <summary>The structure-frame point of a world point.</summary>
-    public N.Vector3 ToLocal(N.Vector3 world) => Body.InParentToLocal(world);
+    public N.Vector3 ToLocal(N.Vector3 world) => Body.FromWorld(world);
 
     public HandlingStats Stats => Flight?.Stats;
 
@@ -398,7 +398,7 @@ public sealed class Ship
         {
             float bm = Units.Kilograms(s.StatsOf(b).Mass);
             m += bm;
-            p += bm * body.InParentPointVelocity(body.InParentPoint(StructureBridge.BlockCenter(s, cell, b)));
+            p += bm * body.WorldPointVelocity(body.WorldPoint(StructureBridge.BlockCenter(s, cell, b)));
         }
         mass = (float)m;
         return p;

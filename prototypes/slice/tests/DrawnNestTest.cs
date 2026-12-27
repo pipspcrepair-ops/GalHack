@@ -154,7 +154,7 @@ public partial class DrawnNestTest : FocusScene
         var node = new StaticBody3D { Name = name.Replace(" ", "") };
         AddChild(node);
         var h = new Held { Name = name, On = on, Way = way };
-        h.Body = _host.World.Register(new BodySpec { Kind = BodyKind.Base, Motion = Motion.Fixed, Label = name, Mass = 1000f });
+        h.Body = _host.World.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Fixed, Label = name, Mass = 1000f });
         (h.Body.InParentPosition, h.Body.InParentRotation) = h.True(0f);
         Riding.Move(h.Body, on?.Body);
         _host.Bind(h.Body, new FixedBinding(node));

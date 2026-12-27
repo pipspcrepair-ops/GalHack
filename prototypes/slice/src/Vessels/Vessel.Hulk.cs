@@ -84,7 +84,7 @@ public sealed partial class Vessel : ILiftHull
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,

@@ -212,7 +212,7 @@ public sealed class VesselDamage : ILocatedDamageSink
             foreach (Structure piece in Connectivity.SplitOff(S)) _v.Sever(piece);
         _v.ApplyEdits();
         if (S.Count == 0) _v.Zone.Remove(_v);
-        else if (S.Core == null && _v.Body.Kind == BodyKind.Vessel) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power
+        else if (S.Core == null && _v.Body.Kind == BodyKind.Vessel && !_v.IsBase) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power
     }
 
     // ---- Repair -------------------------------------------------------------------------------

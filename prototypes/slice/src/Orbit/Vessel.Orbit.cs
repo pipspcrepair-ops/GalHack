@@ -141,7 +141,7 @@ public sealed partial class Vessel
         else
         {
             Structure.Mode = CoreMode.Base;
-            Body.Kind = BodyKind.Base;
+            Body.Kind = BodyKind.Vessel;
         }
     }
 
