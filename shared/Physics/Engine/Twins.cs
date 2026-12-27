@@ -15,8 +15,6 @@ namespace GalHack.Physics.Engine;
 /// deck flown low doesn't have the hills raked through it.</para>
 ///
 /// <para>One for each shape near, shared by all who are in that cabin. Out of everyone's reach it is switched off, and gone a second later.</para>
-///
-/// <para>Several in one cabin with nothing near any of them ask once for all (<see cref="Company"/>): a ship under way mostly has nothing beside it.</para>
 /// </summary>
 public sealed class Twins
 {
@@ -57,73 +55,12 @@ public sealed class Twins
     public int Count { get; private set; }
     public int Put { get; private set; }
 
-    /// <summary>
-    /// The walkers in one cabin this tick, and what the first of them to move learns for all: whether anything at all stands near any of them, asked once in each
-    /// space out from the cabin, of a box round everything they could reach. Nothing in the box, nothing for any of them; anything in it, and each asks
-    /// for itself. The answer holds all the tick: structures have moved before the first walker does, and between two walkers' turns only other walkers move,
-    /// by less than <see cref="Spare"/>.
-    /// </summary>
-    sealed class Company
-    {
-        public ulong Tick, Found;
-        public int Count;
-        public Vector3 Low, High;
-        public Mask Meets;
-        /// <summary>Whether something is near, by how many spaces out; as many as have been asked.</summary>
-        public readonly List<bool> Near = new();
-    }
-
-    /// <summary>What the box round a company is grown by beyond their reach, m.</summary>
-    const float Spare = 1f;
-
-    readonly Dictionary<Body, Company> _companies = new();
-    readonly BoxShape3D _box = new();
-
-    /// <summary>For tests: each walker asks for itself all the same, <see cref="Spared"/> counts the times it needn't have, and <see cref="Missed"/> those when it found something the one search didn't.</summary>
-    public bool Prove { get; set; }
-    public int Spared { get; private set; }
-    public int Missed { get; private set; }
-
-    /// <summary>Those who walk in a cabin this tick; null where asking once saves nothing: somebody alone in it, or something stood near one of them in the last tick.</summary>
-    Company With(Body cabin, float dt)
-    {
-        if (!_companies.TryGetValue(cabin, out Company c)) _companies[cabin] = c = new Company();
-        if (c.Tick != _tick)
-        {
-            (c.Tick, c.Count, c.Low, c.High, c.Meets) = (_tick, 0, Vector3.Inf, -Vector3.Inf, default);
-            c.Near.Clear();
-            foreach (Body b in _host.World.Bodies)
-            {
-                if (b.Frame != cabin || _host.BindingOf(b) is not CharacterBinding { Carried: false } walker) continue;
-                Vector3 middle = (b.InParentPosition + b.InParentUp * (b.Shape.Height * 0.5f)).ToGodot(), all = Vector3.One * (b.Shape.Height * 0.5f + b.Shape.Radius + Reach(b, dt));
-                (c.Low, c.High) = (c.Low.Min(middle - all), c.High.Max(middle + all));
-                Mask meets = Mask.Of(walker.Character);
-                c.Meets = c.Count++ == 0 ? meets : c.Meets.With(meets);
-            }
-        }
-        return c.Count > 1 && c.Found + 1 < _tick ? c : null;
-    }
-
-    /// <summary>How far from its skin a walker could meet something this tick, m: a step up, down or on from its way.</summary>
-    float Reach(Body walker, float dt) => _host.World.Rules.Walking.StepHeight + 0.05f + walker.InParentVelocity.Length() * dt;
-
-    /// <summary>Whether anything stands near any of a company, <paramref name="moved"/> m further off for how fast what holds them goes. <paramref name="at"/>: the box's middle and axes in the space asked.</summary>
-    bool Anything(Company c, WorldQuery space, Transform3D at, float moved, Mask mask, Rid hull)
-    {
-        Vector3 size = (c.High - c.Low + Vector3.One * (2f * (moved + Spare))).Ceil(); // (whole metres: they walk, and it needn't change with every step)
-        if (_box.Size != size) _box.Size = size;
-        return space.Overlaps(_box, at, mask, 1, hull).Count > 0;
-    }
-
     /// <summary>Before a walker in a cabin moves: everything outside that it could meet on its way this tick, in every space out from the cabin.</summary>
     /// <param name="mask">what it meets, wherever it is</param>
-    internal void Around(Body walker, Mask mask, float dt)
+    /// <param name="reach">how far from its skin it could, m</param>
+    internal void Around(Body walker, Mask mask, float reach)
     {
         if (walker.Frame == null || _host.SpaceOf == null) return;
-        Company all = With(walker.Frame, dt);
-        N.Vector3 centre = all == null ? default : ((all.Low + all.High) * 0.5f).ToNumerics();
-        float reach = Reach(walker, dt), moved = 0f;
-        int level = 0;
         OwnWorld cabin = OwnWorld.Of(_host.SpaceOf(walker));
         N.Vector3 middle = walker.InParentPosition + walker.InParentUp * (walker.Shape.Height * 0.5f);
         Transform3D into = Transform3D.Identity; // (from the space asked to the walker's)
@@ -133,31 +70,17 @@ public sealed class Twins
         foreach (Body h in walker.Holders)
         {
             middle = h.InParentPoint(middle);
-            if (all != null) centre = h.InParentPoint(centre);
             into *= GodotMath.TransformOf(h).AffineInverse();
             still &= h.InParentVelocity.LengthSquared() < PhysicsWorld.Still * PhysicsWorld.Still;
             Node space = _host.SpaceOf(h);
             if (_host.BindingOf(h)?.Collider is not { } hull || !space.IsInsideTree()) return;
-            moved += h.InParentVelocity.Length() * (1f / 60f);
-            WorldQuery query = WorldQuery.Of(space);
-            Basis axes = into.Basis.Inverse();
-            bool near = true;
-            if (all != null)
-            {
-                if (all.Near.Count == level) all.Near.Add(Anything(all, query, new Transform3D(axes, centre.ToGodot()), moved, (still ? all.Meets : all.Meets.Without(Mask.Fixed)).Without(Mask.Twins), hull.GetRid()));
-                near = all.Near[level++];
-                if (!near && !Prove) continue;
-            }
-            bool found = Search(query, cabin.Space, into, new Transform3D(axes * stands, middle.ToGodot()), walker.Shape, reach + moved, still ? mask : mask.Without(Mask.Fixed), hull.GetRid());
-            if (found && _companies.TryGetValue(walker.Frame, out Company c)) c.Found = _tick;
-            if (near) continue;
-            Spared++;
-            if (found) Missed++;
+            reach += h.InParentVelocity.Length() * (1f / 60f);
+            Search(WorldQuery.Of(space), cabin.Space, into, new Transform3D(into.Basis.Inverse() * stands, middle.ToGodot()), walker.Shape, reach, still ? mask : mask.Without(Mask.Fixed), hull.GetRid());
         }
     }
 
-    /// <summary>Stands every shape within a walker's reach in one space, each once however many hits it gave; whether there was any.</summary>
-    bool Search(WorldQuery space, Rid cabin, Transform3D into, Transform3D at, in StuckShape walker, float reach, Mask mask, Rid hull)
+    /// <summary>Stands every shape within a walker's reach in one space, each once however many hits it gave.</summary>
+    void Search(WorldQuery space, Rid cabin, Transform3D into, Transform3D at, in StuckShape walker, float reach, Mask mask, Rid hull)
     {
         float radius = walker.Radius + reach, height = walker.Height + 2f * reach;
         if (_near.Radius < radius || _near.Radius > radius + 0.1f || _near.Height < height || _near.Height > height + 0.1f) (_near.Height, _near.Radius) = (height + 0.05f, radius + 0.05f);
@@ -173,7 +96,6 @@ public sealed class Twins
             if (_twins.TryGetValue((cabin, shape.Real, shape.Index), out Twin t) && t.Asked == _asked) continue;
             Stand(cabin, into, shape.Real, hit[TheCollider].AsGodotObject(), shape.Index);
         }
-        return hits.Count > 0;
     }
 
     void Stand(Rid space, Transform3D into, Rid real, GodotObject collider, int index)
@@ -230,7 +152,6 @@ public sealed class Twins
     /// <summary>A structure left this world: its cabin goes with it, and no twin of this world's is left in there.</summary>
     void Without(Body body)
     {
-        _companies.Remove(body);
         if (_twins.Count == 0 || body.Kind is BodyKind.Player or BodyKind.Creature or BodyKind.Crate) return;
         All();
     }
