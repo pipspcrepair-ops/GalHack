@@ -406,10 +406,10 @@ public partial class BoardingTest : FocusScene
         foreach (int x in Wake(v, s, () => Out(v, new Int3(1, 0, -1)), floor, 90)) yield return x;
         Check(floor.Rested && floor.After is >= 0 and < 20 && floor.Fell > 0.3f && floor.Off < 0.12f && floor.Missed == 0, $"{what}: and falls when the floor under them is taken away ({floor})");
 
-        // Asleep in a pod: the pod taken from round them, in the cabin; then one on the deck's edge, whose floor goes, and it falls with them in it.
+        // Asleep in a pod: the pod taken from round them, in the cabin; then one on a ledge at its side, whose floor goes, and it falls with them in it.
         foreach (bool floorToo in new[] { false, true })
         {
-            Int3 cell = floorToo ? new Int3(2, 1, 4) : new Int3(-1, 1, -2), under = cell - Int3.UnitY;
+            Int3 cell = floorToo ? Ledge(v) : new Int3(-1, 1, -2), under = cell - Int3.UnitY;
             Block block = Building.Make(st, _zone.Data.Catalogue.Type("cryopod"));
             string why = _game.Builder.Restore(v, cell, block, st.MaxHp(block));
             foreach (int x in Play.Drive.Wait(10)) yield return x;
@@ -423,7 +423,7 @@ public partial class BoardingTest : FocusScene
             foreach (int x in Wake(v, s, () => Out(v, floorToo ? under + new Int3(0, 0, 1) : cell), freed, 90)) yield return x;
             if (floorToo)
             {
-                Check(held && freed.Rested && s.HeldIn is { } now && now.Vessel != v && (freed.Went > 0.2f || _zone is OrbitZone) && freed.Off < 0.02f && freed.Missed == 0,
+                Check(held && freed.Rested && s.HeldIn is { } now && now.Vessel != v && (freed.Fell > 0.3f || _zone is OrbitZone) && freed.Off < 0.02f && freed.Missed == 0,
                     $"{what}: and one whose pod falls as the floor under it is taken away goes with it, asleep in it still ({freed}; held by {s.HeldIn?.Vessel.Structure.Name ?? "nothing"})");
                 continue;
             }
@@ -433,6 +433,37 @@ public partial class BoardingTest : FocusScene
             Check(woke && blow.Rested && blow.After is 0 or 1 && blow.Went > 0.4f && blow.Off < 0.12f && blow.Missed == 0,
                 $"{what}: one asleep in a cryopod is at rest too, and stands on their own feet when it is taken away, thrown at once by a blow ({freed}; then {blow})");
         }
+    }
+
+    /// <summary>
+    /// A ledge of four blocks built out from the cabin's side, a block over its floor, on the side with the more room under it: the cell on its outer end for a
+    /// cryopod whose floor goes. (Off the deck itself the ground can lie too near to fall to.)
+    /// </summary>
+    Int3 Ledge(Vessel v)
+    {
+        const float Enough = 1f; // (the check asks for a fall of a third of that)
+        Structure st = v.Structure;
+        Block plate = Building.Make(st, _zone.Data.Catalogue.Type("iron-plated"));
+        int wide = st.Blocks().Where(b => b.pos.Y == 1 && b.pos.Z == -1).Max(b => b.pos.X);
+        float Room(int side)
+        {
+            float room = float.MaxValue;
+            for (float x = 1f; x < 3.1f; x += 0.4f)
+                for (float z = -2f; z < 1.1f; z += 0.4f)
+                {
+                    Vector3 p = v.Body.WorldPoint(new N.Vector3(side * (wide + x), 1.5f, z)).ToGodot();
+                    room = MathF.Min(room, _zone is OrbitZone ? 9f : p.Y - _zone.Grounds.NaturalAt(p.X, p.Z).Y);
+                }
+            return room;
+        }
+        int on = Room(1) >= Room(-1) ? 1 : -1;
+        if (Room(on) < Enough) throw new InvalidOperationException($"SET-UP MISS: no {Enough} m under a cryopod at the {st.Name}'s side ({Room(1):F2} and {Room(-1):F2} m)");
+        foreach (int x in new[] { 1, 2 })
+            foreach (int z in new[] { -1, 0 })
+                if (_game.Builder.Restore(v, new Int3(on * (wide + x), 1, z), plate, st.MaxHp(plate)) is { } why)
+                    throw new InvalidOperationException($"SET-UP MISS: no ledge at the {st.Name}'s side ({why})");
+        GD.Print($"  (set-up: a cryopod {Room(on):F2} m over the ground, on a ledge at the {st.Name}'s side)");
+        return new Int3(on * (wide + 2), 2, -1);
     }
 
     /// <summary>A cryopod built on a craft's hull, wherever one fits.</summary>
