@@ -184,7 +184,7 @@ public static partial class Looks
         return at;
     }
 
-    /// <summary>Stowage: a deep drawer under, a cupboard over, and between them an open place at hand height, lit. It opens as a locker does and holds things.</summary>
+    /// <summary>Stowage: a deep drawer under, a cupboard over, and between them an open place at hand height, lit.</summary>
     static void StowWall(Sheet s, float W, float H, float D)
     {
         WallBody(s, 0.86f, 1.22f, 0.32f);
