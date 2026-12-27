@@ -136,10 +136,10 @@ public static partial class SmallCraft
         l.Coat = i => d.Paint($"coat{i % l.Coats.Length}", Paint.Solid(l.Coats[i % l.Coats.Length]) with { Grime = (byte)l.Grime() });
         bool trader = role == CraftRole.Trader;
 
-        // The body plan lays the form, its machinery room, where its number and band go, and (the box) its pads.
-        bool pads = Forms[form](l, trader, style);
+        // The body plan lays the form, its machinery room, and where its number and band go; then its legs, under all of it.
+        Forms[form](l, trader, style);
         Dress(l, style, number);
-        if (!pads) LandingLegs(l);
+        LandingLegs(l);
         l.Inside.Sort((a, b) => Int3.Dot(a - l.Heart, a - l.Heart).CompareTo(Int3.Dot(b - l.Heart, b - l.Heart)));
 
         // The power and gyro inside, a hold for its fuel; then thrust and the rest, sized by its mass.
@@ -153,8 +153,8 @@ public static partial class SmallCraft
         return d.S;
     }
 
-    /// <summary>The box: a cab up front, a body behind it on a belly with landing gear set in its corners, the role's pods or mast bolted on.</summary>
-    static bool BoxForm(Lay_ l, bool trader, CraftStyle style)
+    /// <summary>The box: a cab up front, a body behind it on a belly, the role's pods or mast bolted on.</summary>
+    static void BoxForm(Lay_ l, bool trader, CraftStyle style)
     {
         Designer d = l.D;
         Random rng = l.Rng;
@@ -186,15 +186,6 @@ public static partial class SmallCraft
         // The role's modules, bolted on.
         if (trader) CargoPods(l, hw, top, zb0, zb, () => l.Coat(rng.Next(l.Coats.Length)), style.Lopsided);
         else SensorMast(l, hw, top, zb0, zb, body, () => l.Coat(rng.Next(l.Coats.Length)), style.Lopsided);
-
-        // Landing gear in the belly's corners, their legs' room kept clear below.
-        foreach (int x in new[] { -hw, hw })
-            foreach (int z in new[] { zf + 1, zb - 2 })
-            {
-                d.Put("gear-standard", P(x, -1, z));
-                for (int k = 1; k <= 3; k++) { l.Reserved.Add(P(x, -1 - k, z)); l.Reserved.Add(P(x, -1 - k, z + 1)); }
-            }
-        return true;
     }
 
     /// <summary>Livery and patches on the plates as laid: a faded band, odd plates patched in another coat or plating, the hull number hand-painted.</summary>
@@ -355,9 +346,10 @@ public static partial class SmallCraft
             BlockType mt = s.TypeOf(m);
             if (mt.IsThruster || mt.IsLight || mt.Function == "gear" || mt.IsCommandChair) return false;
             if (mt.IsArmor && s.ShapeOf(m) != s.Catalogue.Cube || s.AttachCoverage(m, push.Opposite()) == Coverage.None) return false;
-            Int3 tail = cells.OrderBy(c => Int3.Dot(c, exhaust.Vec())).Last();
-            for (int k = 1; k <= 5; k++)
-                if (s.Has(tail + exhaust.Vec() * k) || l.Reserved.Contains(tail + exhaust.Vec() * k)) return false;
+            int face = cells.Max(c => Int3.Dot(c, exhaust.Vec()));
+            foreach (Int3 tail in cells.Where(c => Int3.Dot(c, exhaust.Vec()) == face)) // (a wide one's exhaust is as wide as it is)
+                for (int k = 1; k <= 5; k++)
+                    if (s.Has(tail + exhaust.Vec() * k) || l.Reserved.Contains(tail + exhaust.Vec() * k)) return false;
             return true;
         }
         var (lo, hi) = s.Bounds();
