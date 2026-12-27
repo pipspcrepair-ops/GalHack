@@ -396,7 +396,7 @@ public partial class WarpTest : Node
     void Refusals()
     {
         Orbiter home = Model.Home;
-        float off = _ship.Body.Position.ToGodot().DistanceTo(_game.Orbit.Home.Centre), edge = Flight.HighOrbit(_game.Orbit, _game.Orbit.Home);
+        float off = _ship.Body.InParentPosition.ToGodot().DistanceTo(_game.Orbit.Home.Centre), edge = Flight.HighOrbit(_game.Orbit, _game.Orbit.Home);
         string here = Flight.Route(home).Refusal;
         Check(off < edge + 500f ? here == "HERE" : here == null, $"a warp to the world you are over says HERE inside its highest orbit, and nothing past it ({off:F0} m out, the edge {edge:F0} m: {here ?? "clear"})");
         _ship.Power.ShieldsOn = true;
@@ -541,8 +541,8 @@ public partial class WarpTest : Node
         Vessel wreck = o.Wrecks.FirstOrDefault();
         Check(wreck != null, $"SET-UP MISS, no wreck in the orbit round {Charts.Tidy(target.Name)} to be among");
         if (wreck == null) yield break;
-        _ship.Body.Position = wreck.Body.Position + new System.Numerics.Vector3(0f, 0f, 150f);
-        _ship.Body.Velocity = System.Numerics.Vector3.Zero;
+        _ship.Body.InParentPosition = wreck.Body.InParentPosition + new System.Numerics.Vector3(0f, 0f, 150f);
+        _ship.Body.InParentVelocity = System.Numerics.Vector3.Zero;
         _ship.Binding.Teleport();
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(_game.SleepersFaction.Charts.WrecksAt(Flight.SystemHere.Root.Key).Any(e => e.Key == Charts.WreckKey(wreck)),
@@ -669,7 +669,7 @@ public partial class WarpTest : Node
         Check(o != null && Worlds.OrbitOf(target) == o || o?.Home.Body == target, $"it arrived in the orbit {Charts.Tidy(target.Name)} is in ({_game.Zone.Name})");
         if (o == null) { _ok = false; return; }
         Celestial c = WorldManager.CelestialOf(o, target);
-        N.Vector3 p = _ship.Body.Position;
+        N.Vector3 p = _ship.Body.InParentPosition;
         N.Vector3 centre = c.Centre.ToNumerics();
         float edge = Flight.HighOrbit(o, c), off = N.Vector3.Distance(p, centre);
         Check(MathF.Abs(off - edge) < 25f, $"at its highest orbit's edge: {off:F0} m from its centre, the edge {edge:F0} m ({(o.HasGlobe || !c.IsOrbitBody ? $"{(off - c.GlobeRadius) / 1000:F1} km over its ground, inside where it takes over within {c.GlobeRadius + c.Ceiling + o.Rules.Crossing.Band + o.Rules.Space.ReachPast:F0} m" : $"{off / (float)target.Radius:F2} radii out, {2 * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off))):F0}° across")})");
@@ -678,7 +678,7 @@ public partial class WarpTest : Node
             float across = 2f * Mathf.RadToDeg(MathF.Asin(MathF.Min(1f, (float)target.Radius / off)));
             Check(across is >= 40f and <= 50f && off > target.Radius * (target.Ring?.Outer ?? 1.0), $"{Charts.Tidy(target.Name)} fills the view on arrival: {across:F0}° across, {off / (float)target.Radius:F2} radii out{(target.Ring != null ? ", past its rings" : "")}");
         }
-        Check(_ship.Body.Velocity.Length() < 0.5f && j.ArrivedIn == o.Name, $"at rest in its frame ({_ship.Body.Velocity.Length():F2} m/s, in {j.ArrivedIn})");
+        Check(_ship.Body.InParentVelocity.Length() < 0.5f && j.ArrivedIn == o.Name, $"at rest in its frame ({_ship.Body.InParentVelocity.Length():F2} m/s, in {j.ArrivedIn})");
         float facing = Forward(_ship).Dot(N.Vector3.Normalize(centre - p).ToGodot());
         Check(facing > 0.99f, $"the pilot facing it ({MathF.Acos(Math.Clamp(facing, -1f, 1f)) * 180f / MathF.PI:F1}° off)");
         string inside = null;
@@ -686,7 +686,7 @@ public partial class WarpTest : Node
             if (N.Vector3.Distance(p, b.Centre.ToNumerics()) < b.GlobeRadius + (b == c ? 0f : b.Ceiling)) inside = b.Name;
         foreach (var (body, shell) in o.OtherSolids)
             if (N.Vector3.Distance(p, shell.Position.ToNumerics()) < body.Radius + 500) inside = Charts.Tidy(body.Name);
-        float wreck = !o.Wrecks.Any() ? float.PositiveInfinity : o.Wrecks.Min(w => N.Vector3.Distance(p, w.Body.Position));
+        float wreck = !o.Wrecks.Any() ? float.PositiveInfinity : o.Wrecks.Min(w => N.Vector3.Distance(p, w.Body.InParentPosition));
         Check(inside == null && wreck >= Flight.Warping.WreckClearance - 1f, $"clear of every body and wreck: {(inside != null ? $"inside {inside}" : "outside all")}, the nearest wreck {wreck:F0} m off");
         int burnt = before - _ship.Storage.Count("warp-cell");
         Check(burnt == route.Cells && j.Burnt == route.Cells, $"{burnt} warp cells burnt, as routed ({route.Cells}{(route.Short ? ", a short-range warp is free" : "")})");
@@ -784,13 +784,13 @@ public partial class WarpTest : Node
         foreach (int x in _drive.Harness.Descend(c, _ship, () =>
                  {
                      if (++down % 1200 == 0)
-                         GD.Print($"  ({down / 60} s down: {c.Height(_ship.Body.Position.ToGodot()):F0} m over {name}, sinking {-_ship.Body.Velocity.ToGodot().Dot((_ship.Body.Position.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {_game.Spaceflight.Here.Name}, band {Flight.Band:F2}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.Position.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
+                         GD.Print($"  ({down / 60} s down: {c.Height(_ship.Body.InParentPosition.ToGodot()):F0} m over {name}, sinking {-_ship.Body.InParentVelocity.ToGodot().Dot((_ship.Body.InParentPosition.ToGodot() - c.Centre).Normalized()):F1} m/s, {Attitude(c)}, in {_game.Zone.Name}, frame {_game.Spaceflight.Here.Name}, band {Flight.Band:F2}, streaming {Flight.StreamingAhead}, its surface arrived {c.Surface.Arrived}, ground ready {c.Surface.Streamer.ReadyAround(_ship.Body.InParentPosition.ToGodot(), 1, needCollision: false)}, ceiling {c.Surface.Physics.Zone.Ceiling:F0})");
                  })) yield return x;
         SurfaceZone surface = c.Surface;
         Check(_game.Zone == surface && _ship.Zone == surface && _game.Survivor.Seated == _ship && Flight.Crossings[^1].Audit.Count == 0,
             $"down through its crossing onto {name}'s own surface, seated, nothing lost ({_game.Zone.Name}{(_game.Zone == surface ? "" : $"; {Attitude(c)}")})");
         if (_game.Zone != surface) { _ok = false; yield break; }
-        Vector3 at = _ship.Body.Position.ToGodot();
+        Vector3 at = _ship.Body.InParentPosition.ToGodot();
         Check(at.Y > surface.Grounds.Natural(at.X, at.Z) + 1f, $"it came in over the ground, not under it ({at.Y - surface.Grounds.Natural(at.X, at.Z):F0} m up)");
         // The same site on each world every loop: what streams round where it is set down is then the same, so the levels
         // compare loop to loop. The first loop picks it; later loops are set down there again from wherever they came down.
@@ -833,8 +833,8 @@ public partial class WarpTest : Node
             _ok = false;
             yield break;
         }
-        Vector3 upNow = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.Rotation).ToGodot();
-        Check(_game.InOrbit && Flight.Band >= 1f, $"up off {from} into orbit and over its band ({_game.Zone.Name}; the Skiff at {_ship.Body.Position.ToGodot()}, moving {_ship.Body.Velocity.ToGodot()}, its top {upNow}, power {_ship.Powered}, mode {_ship.Structure.Mode}, seated {_game.Survivor.Seated == _ship})");
+        Vector3 upNow = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.InParentRotation).ToGodot();
+        Check(_game.InOrbit && Flight.Band >= 1f, $"up off {from} into orbit and over its band ({_game.Zone.Name}; the Skiff at {_ship.Body.InParentPosition.ToGodot()}, moving {_ship.Body.InParentVelocity.ToGodot()}, its top {upNow}, power {_ship.Powered}, mode {_ship.Structure.Mode}, seated {_game.Survivor.Seated == _ship})");
         _ok = _game.InOrbit;
     }
 

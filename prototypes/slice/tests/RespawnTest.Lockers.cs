@@ -123,8 +123,8 @@ public partial class RespawnTest
         foreach (int x in Ticks(5)) yield return x;
         isle.Hold(isleCell)?.Storage.AddAll(things);
         Bill lying = Near(world, at, 12f);
-        N.Vector3 hitAt = isle.Body.ToParent(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
-        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.Rotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
+        N.Vector3 hitAt = isle.Body.InParentPoint(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
+        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
         foreach (int x in Ticks(120)) yield return x;
         Vessel cut = world.Vessels.FirstOrDefault(o => o != isle && o.Structure.TryGet(isleCell, out S.Block lb) && o.Structure.TypeOf(lb).IsLocker);
         Check(whyIsle == null && cut != null && !isle.Structure.Has(isleCell) && cut.OwnerOf(isleCell) == A.Id && cut.Hold(isleCell)?.Storage.Contents.Equals(things) == true
@@ -164,7 +164,7 @@ public partial class RespawnTest
         back.Hold(hitCell)?.Storage.AddAll(things);
         where = TestRows.Centre(back, hitCell);
         before = Near(world, where);
-        back.Hits.Shot(hitCell, back.Body.ToParent(StructureBridge.CellCenter(back.Structure, hitCell)), GalHack.Physics.MathX.Rotate(back.Body.Rotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
+        back.Hits.Shot(hitCell, back.Body.InParentPoint(StructureBridge.CellCenter(back.Structure, hitCell)), GalHack.Physics.MathX.Rotate(back.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
         foreach (int x in Ticks(30)) yield return x;
         Bill out2 = Near(world, where).Minus(before);
         Check(whyHit == null && !back.Structure.Has(hitCell) && out2.Equals(things),
@@ -179,11 +179,11 @@ public partial class RespawnTest
     /// <summary>What A's look meets: the collider, where (the structure's frame), and its cell's block.</summary>
     string Met(Vessel v)
     {
-        Vector3 feet = v.Body.ToLocal(A.Body.WorldFeet.ToNumerics()).ToGodot(), look = v.Body.ToLocal((A.Body.WorldEye() + A.Body.WorldLook()).ToNumerics()).ToGodot() - v.Body.ToLocal(A.Body.WorldEye().ToNumerics()).ToGodot();
+        Vector3 feet = v.Body.InParentToLocal(A.Body.WorldFeet.ToNumerics()).ToGodot(), look = v.Body.InParentToLocal((A.Body.WorldEye() + A.Body.WorldLook()).ToNumerics()).ToGodot() - v.Body.InParentToLocal(A.Body.WorldEye().ToNumerics()).ToGodot();
         string from = $"A's feet at {feet.X:F2} {feet.Y:F2} {feet.Z:F2}, looking {look.X:F2} {look.Y:F2} {look.Z:F2}";
         if (!_game.Zone.Look(A.Body, 6f, Mask.Use, out Slice.Game.LookHit hit)) return $"{from}; the look meets nothing";
         string col = hit.Collider is CollisionObject3D c ? $"{c.Name} layer {c.CollisionLayer:X}" : hit.Collider?.GetType().Name ?? "none";
-        Vector3 local = v.Body.ToLocal(hit.Point.ToNumerics()).ToGodot();
+        Vector3 local = v.Body.InParentToLocal(hit.Point.ToNumerics()).ToGodot();
         return $"{from}; the look meets {col} at {local.X:F2} {local.Y:F2} {local.Z:F2}, {hit.Distance:F2} m, {(hit.Vessel == v ? "the base" : hit.Vessel?.Name ?? "no vessel")} cell {hit.Cell}";
     }
 

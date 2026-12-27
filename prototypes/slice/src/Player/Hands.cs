@@ -210,7 +210,7 @@ public partial class Hands : Node3D
         GalHack.Arms.Gun gun = hand == HandKind.Weapon ? g.Local.Guns.InHand : null;
         if (hand == HandKind.Weapon) Slice.Arms.GunModel.Animate(_shown.Root, gun);
         Lower(gun, now, dt);
-        float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.Velocity.X, g.Survivor.Body.Velocity.Z).Length() : 0f;
+        float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.InParentVelocity.X, g.Survivor.Body.InParentVelocity.Z).Length() : 0f;
         _bob += dt * speed * 1.6f;
         float sway = MathF.Min(speed, 6f) / 6f;
         // A snappy kick: back and up at once, then easing home over about 0.15 s.

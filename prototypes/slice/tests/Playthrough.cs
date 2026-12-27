@@ -908,7 +908,7 @@ public sealed class Playthrough
         if (InCell(v, target))
         {
             // Out along the face for a side, aside across the ground for one above or under the block (a leg).
-            N.Vector3 feetHere = v.Body.ToLocal(Game.Survivor.Body.WorldPosition);
+            N.Vector3 feetHere = v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition);
             N.Vector3 aside = new(feetHere.X - centre.X, 0f, feetHere.Z - centre.Z);
             aside = aside.LengthSquared() > 1e-4f ? N.Vector3.Normalize(aside) : N.Vector3.UnitX;
             N.Vector3 outward = face.Vec().Y == 0 ? face.Vec().ToVector3() : aside;
@@ -936,7 +936,7 @@ public sealed class Playthrough
         // The rest of a big block can still reach where the sleeper stands: back off it a metre at a time, as a player would, while the tool says so.
         for (int back = 0; back < 5 && OnFace() && Game.Builder.Verdict.StartsWith("YOU"); back++)
         {
-            N.Vector3 here = v.Body.ToLocal(Game.Survivor.Body.WorldPosition);
+            N.Vector3 here = v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition);
             N.Vector3 off = face.Vec().Y == 0 ? face.Vec().ToVector3() : new(here.X - centre.X, 0f, here.Z - centre.Z);
             Log($"(stepping back from {target} on {v.Name}: {Game.Builder.Verdict}, feet {here} in its frame)");
             foreach (int x in Drive.WalkTo(v.ToWorld(here + N.Vector3.Normalize(off)), 0.3f, 4f)) yield return x;
@@ -949,13 +949,13 @@ public sealed class Playthrough
         if (OnFace()) foreach (int x in Drive.Click()) yield return x;
         foreach (int x in Drive.Wait(2)) yield return x;
         bool ok = v.Structure.Has(target) && v.Structure.Count > before;
-        if (!ok) Log($"(placing at {target} on {v.Name}: {Game.Builder.Verdict}; feet {Game.Survivor.WorldFeet}, {v.Body.ToLocal(Game.Survivor.Body.WorldPosition)} in its frame, ghost {Game.Builder.PlaceCell} on {Game.Builder.TargetVessel?.Name}, aboard {Game.Survivor.Aboard?.Name}, frame {Game.Survivor.Body.Frame?.Id})");
+        if (!ok) Log($"(placing at {target} on {v.Name}: {Game.Builder.Verdict}; feet {Game.Survivor.WorldFeet}, {v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition)} in its frame, ghost {Game.Builder.PlaceCell} on {Game.Builder.TargetVessel?.Name}, aboard {Game.Survivor.Aboard?.Name}, frame {Game.Survivor.Body.Frame?.Id})");
         placed?.Invoke(ok);
     }
 
     bool InCell(Vessel v, Int3 cell)
     {
-        N.Vector3 d = N.Vector3.Abs(v.Body.ToLocal(Game.Survivor.Body.WorldPosition) - StructureBridge.CellCenter(v.Structure, cell));
+        N.Vector3 d = N.Vector3.Abs(v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition) - StructureBridge.CellCenter(v.Structure, cell));
         float reach = v.Structure.Grid.CellSize * 0.5f + 0.8f;
         return d.X < reach && d.Z < reach;
     }
@@ -1034,7 +1034,7 @@ public sealed class Playthrough
     public IEnumerable<int> BuildVessel(Vessel v, IReadOnlyDictionary<string, int> slots, Action<int> placed)
     {
         int ok = 0;
-        Vector3 centre = v.Body.Position.ToGodot();
+        Vector3 centre = v.Body.InParentPosition.ToGodot();
         foreach (var (block, on, face, push) in VesselLayout)
         {
             N.Vector3 cell = StructureBridge.CellCenter(v.Structure, on);
@@ -1214,7 +1214,7 @@ public sealed class Playthrough
         int looked = 0, wet = 0, taken = 0;
         bool Open(Vector3 g) =>
             zone.Planet.Pois.All(s => zone.Places.DistanceTo(s, g) > span) && !PlacesIn(g, span) && (Game.Bunker == null || !Game.Bunker.OnMound(g, span))
-            && zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
+            && zone.Vessels.All(v => v.Body.InParentPosition.ToGodot().DistanceTo(g) > span + 30f) && zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > span + 8f);
         for (int i = 0; i / 16 * 6f <= reach; i++)
         {
             float a = startAngle + i * 0.61f, r = distance + (i / 16) * 6f;
@@ -1273,7 +1273,7 @@ public sealed class Playthrough
 
     /// <summary>The same, whatever grows over it.</summary>
     public bool Room(Vector3 g, float span) =>
-        Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.Position.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
+        Game.Zone.Vessels.All(v => v.IsWreck || v == Game.Bunker?.Ruin || v.Body.InParentPosition.ToGodot().DistanceTo(g) > 14f) && Game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(g) > 8f)
         && (Game.Bunker == null || !Game.Bunker.OnMound(g, 8f)) && !RuinAt(g, span) && !Hollowed(g, span);
 
     /// <summary>Whether the ground within a span of a point has been dug or opens on a cave (a hole the height map doesn't show): the cell just under its natural surface is air.</summary>

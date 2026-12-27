@@ -148,8 +148,8 @@ public partial class Spaceflight
                 {
                     j.Burnt = p.LastJump?.Burnt ?? 0;
                     j.Spooled = 1;
-                    j.HeldAt = j.Carrier.Body.Position;
-                    j.HeldTurn = j.Carrier.Body.Rotation;
+                    j.HeldAt = j.Carrier.Body.InParentPosition;
+                    j.HeldTurn = j.Carrier.Body.InParentRotation;
                     j.Now = Jump.Stage.Tunnel;
                     GD.Print($"[jump: into the tunnel, {j.Burnt} burnt]");
                 }
@@ -193,10 +193,10 @@ public partial class Spaceflight
     static void Hold(Jump j)
     {
         var b = j.Carrier.Body;
-        b.Position = j.HeldAt;
-        b.Rotation = j.HeldTurn;
-        b.Velocity = N.Vector3.Zero;
-        b.AngularVelocity = N.Vector3.Zero;
+        b.InParentPosition = j.HeldAt;
+        b.InParentRotation = j.HeldTurn;
+        b.InParentVelocity = N.Vector3.Zero;
+        b.InParentAngularVelocity = N.Vector3.Zero;
         j.Carrier.Binding.Teleport();
     }
 
@@ -224,12 +224,12 @@ public partial class Spaceflight
         SurfaceZone from = g.Zone, to = a.Zone;
         Survivor s = g.Local.Body;
         Vessel v = j.Carrier;
-        if (v != null) v.Body.AngularVelocity = N.Vector3.Zero;
+        if (v != null) v.Body.InParentAngularVelocity = N.Vector3.Zero;
         // Standing aboard what the arrival says: the sleeper's record into its cabin, by the ledger's move.
         void Board()
         {
             if (a.Aboard is not { } on) return;
-            if (!Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.CabinKeyOf(on), attach: () => s.PlaceAboard(on, on.Body.ToLocal(a.Position)))) Refused();
+            if (!Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.CabinKeyOf(on), attach: () => s.PlaceAboard(on, on.Body.InParentToLocal(a.Position)))) Refused();
         }
         if (v == null)
         {
@@ -259,9 +259,9 @@ public partial class Spaceflight
         }
         else if (to == from)
         {
-            v.Body.Position = a.Position;
-            v.Body.Rotation = a.Rotation;
-            v.Body.Velocity = N.Vector3.Zero;
+            v.Body.InParentPosition = a.Position;
+            v.Body.InParentRotation = a.Rotation;
+            v.Body.InParentVelocity = N.Vector3.Zero;
             v.Binding.Teleport();
             if (s.Body.Frame == v.Body) s.Node.ResetPhysicsInterpolation();
             j.To.Left(this, null); // a short-range warp stays in its zone: the destination only lets go

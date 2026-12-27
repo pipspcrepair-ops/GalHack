@@ -108,9 +108,9 @@ public partial class FrigateTest
 
     IEnumerable<int> AirlockWays()
     {
-        foreach (int x in ToSpace(_v.Body.Position + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
+        foreach (int x in ToSpace(_v.Body.InParentPosition + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
         if (!_game.InOrbit) yield break;
-        _v.Controller.Place(_v.Body, _v.Body.Position, 0f); // STAGING: her up the zone's, as the walk's steps are written
+        _v.Controller.Place(_v.Body, _v.Body.InParentPosition, 0f); // STAGING: her up the zone's, as the walk's steps are written
         foreach (int x in _drive.Wait(60)) yield return x;
         Structure s = _v.Structure;
         Int3 hall = new(17, 2, -5), first = new(21, 2, -5), middle = new(24, 2, -5), last = new(26, 2, -5), outAt = new(27, 2, -5), multi = new(23, 2, -9);
@@ -124,7 +124,7 @@ public partial class FrigateTest
         Int3 wide = Door(new Int3(20, 2, -10)); // (the Utility's door to the bay: the hall has the Utility's air)
         string Air() => $"{Of("hall", hall)}; {Of("airlock", middle)}; {Of("multipurpose room", multi)}; doors: inner {(BlockDoors.IsOpen(_v, inner) ? "open" : "shut")}, outer {(s.TryGet(outer, out _) ? BlockDoors.IsOpen(_v, outer) ? "open" : "shut" : "gone")}, the Utility's to the bay {(BlockDoors.IsOpen(_v, wide) ? "open" : "shut")}";
         s.TryGet(outer, out Block leaf);
-        N.Vector3 Here() => _v.Body.ToLocal((_game.Survivor.WorldFeet + Vector3.Up * 0.9f).ToNumerics());
+        N.Vector3 Here() => _v.Body.InParentToLocal((_game.Survivor.WorldFeet + Vector3.Up * 0.9f).ToNumerics());
         // Without power there is no weight aboard and a sleeper floats on the suit's jets, keeping their way when no key is held: W toward the spot, S to brake, as one plays it.
         IEnumerable<int> Float(Int3 to, string how, List<string> stops, float most = 1.6f)
         {

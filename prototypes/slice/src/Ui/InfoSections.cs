@@ -186,7 +186,7 @@ public sealed class MapSection : IMenuSection
             Mark(m.At, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 7, 1);
         }
         foreach (Vessel v in _game.Zone.Vessels.Where(v => !StructureMarks.Is(v) && !v.IsWreck)) // the rest, as they were
-            Mark(v.Body.Position.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
+            Mark(v.Body.InParentPosition.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
         // Places you have found, and your own marks.
         if (!_game.InOrbit)
         {

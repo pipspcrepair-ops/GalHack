@@ -78,22 +78,22 @@ public partial class RampTest : FocusScene
             if (!_game.Survivor.Sit(v)) throw new InvalidOperationException("SET-UP MISS: the sleeper can't sit in the Rover");
             foreach (int x in _drive.Wait(60)) yield return x;
             int blocks = v.Structure.BlockCount;
-            float hull = v.Body.Integrity, rode = v.Body.Position.Y - ground, slowest = float.MaxValue, best = float.MaxValue;
+            float hull = v.Body.Integrity, rode = v.Body.InParentPosition.Y - ground, slowest = float.MaxValue, best = float.MaxValue;
             // Up: the throttle pulsed for less than full, until it is well inside or time is up.
             int t = 0;
             bool shot = false;
-            for (; t < 60 * 40 && v.Body.Position.Z < site.Z + 7f; t++)
+            for (; t < 60 * 40 && v.Body.InParentPosition.Z < site.Z + 7f; t++)
             {
                 if (t % 20 < 20 * throttle) _game.Controls.Hold(Key.W); else _game.Controls.Hold(Key.W, false);
                 yield return 0;
-                if (v.Body.Position.Z > site.Z - Run - 4f) slowest = MathF.Min(slowest, v.Body.Velocity.Z);
-                best = MathF.Min(best, v.Body.Position.Y - Under(v, bay));
-                if (shot || v.Body.Position.Z < site.Z - Run - 1f) continue;
+                if (v.Body.InParentPosition.Z > site.Z - Run - 4f) slowest = MathF.Min(slowest, v.Body.InParentVelocity.Z);
+                best = MathF.Min(best, v.Body.InParentPosition.Y - Under(v, bay));
+                if (shot || v.Body.InParentPosition.Z < site.Z - Run - 1f) continue;
                 shot = true;
                 foreach (int x in Shoot($"{name.Replace(' ', '-')}-ramp", site)) yield return x;
             }
-            bool up = v.Body.Position.Z >= site.Z + 7f;
-            N.Vector3 stood = v.Body.Position;
+            bool up = v.Body.InParentPosition.Z >= site.Z + 7f;
+            N.Vector3 stood = v.Body.InParentPosition;
             _game.Controls.ReleaseAll();
             foreach (int x in _drive.Wait(180)) yield return x;
             Check(up && v.Structure.BlockCount == blocks && v.Body.Integrity >= hull - 0.01f,
@@ -103,12 +103,12 @@ public partial class RampTest : FocusScene
             // Back out the way it came, in reverse.
             if (up)
             {
-                for (t = 0; t < 60 * 40 && v.Body.Position.Z > site.Z - Run - 8f; t++)
+                for (t = 0; t < 60 * 40 && v.Body.InParentPosition.Z > site.Z - Run - 8f; t++)
                 {
                     if (t % 20 < 20 * throttle) _game.Controls.Hold(Key.S); else _game.Controls.Hold(Key.S, false);
                     yield return 0;
                 }
-                bool down = v.Body.Position.Z <= site.Z - Run - 8f;
+                bool down = v.Body.InParentPosition.Z <= site.Z - Run - 8f;
                 _game.Controls.ReleaseAll();
                 foreach (int x in _drive.Wait(120)) yield return x;
                 Check(down && v.Structure.BlockCount == blocks && v.Body.Integrity >= hull - 0.01f,
@@ -178,7 +178,7 @@ public partial class RampTest : FocusScene
     /// <summary>The height of what a craft is over: the bay's floor, its ramp's slope or the ground.</summary>
     float Under(Vessel v, Vessel bay)
     {
-        N.Vector3 p = v.Body.Position, o = bay.ToWorld(N.Vector3.Zero).ToNumerics();
+        N.Vector3 p = v.Body.InParentPosition, o = bay.ToWorld(N.Vector3.Zero).ToNumerics();
         float z = p.Z - o.Z + 0.5f;
         return MathF.Abs(p.X - o.X) > Half || z < -Run ? _game.Zone.Grounds.Top(p.X, p.Z) : o.Y - 0.5f + (z >= 0f ? Top : Top + z / 2f);
     }

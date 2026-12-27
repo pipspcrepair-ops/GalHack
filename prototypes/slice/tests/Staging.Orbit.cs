@@ -81,7 +81,7 @@ public sealed partial class Staging
         Hurry(4);
         foreach (int x in _drive.Harness.Climb()) yield return x;
         Hurry(1);
-        GD.Print($"(screenshot: {(_game.InOrbit ? "in orbit" : "still on the surface")}, the Skiff at {Skiff.Body.Position.ToGodot()})");
+        GD.Print($"(screenshot: {(_game.InOrbit ? "in orbit" : "still on the surface")}, the Skiff at {Skiff.Body.InParentPosition.ToGodot()})");
         if (!_game.InOrbit) yield break;
         for (int i = 0; i < 30; i++) yield return 0;
     }
@@ -94,7 +94,7 @@ public sealed partial class Staging
             foreach (int x in ToOrbit()) yield return x;
             Hurry(3);
             Vessel wreck = NearestWreck(_ => true);
-            Vector3 at = wreck.Body.Position.ToGodot();
+            Vector3 at = wreck.Body.InParentPosition.ToGodot();
             Vector3 up = (at - _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot()).Normalized();
             foreach (int x in FlyRound(Skiff, at + up * 200f, 200f, 90f)) yield return x;
             Hurry(1);
@@ -135,7 +135,7 @@ public sealed partial class Staging
         void Follow()
         {
             if (!down) return;
-            Vector3 at = v.Body.Position.ToGodot();
+            Vector3 at = v.Body.InParentPosition.ToGodot();
             Vector3 eye = at + new Vector3(0f, -3f, 12f);
             _game.FixedCamera = new Transform3D(Basis.LookingAt(new Vector3(at.X, at.Y - 1000f, at.Z - 700f) - eye, Vector3.Forward), eye);
         }
@@ -153,7 +153,7 @@ public sealed partial class Staging
         _game.Controls.Hold(Key.Space);
         foreach (float height in _args.TryGetValue("heights", out string hs) ? hs.Split(',').Select(float.Parse).ToArray() : new[] { 400f, 650f, 800f, 900f, 1000f })
         {
-            for (int i = 0; i < 60 * 60 && v.Body.Position.Y < height; i++)
+            for (int i = 0; i < 60 * 60 && v.Body.InParentPosition.Y < height; i++)
             {
                 Follow();
                 yield return 0;
@@ -165,7 +165,7 @@ public sealed partial class Staging
             Hurry(3);
         }
         Hurry(1);
-        while (v.Body.Position.Y < ceiling - 3f)
+        while (v.Body.InParentPosition.Y < ceiling - 3f)
         {
             Follow();
             yield return 0;
@@ -181,7 +181,7 @@ public sealed partial class Staging
         Snap("after");
         foreach (float height in new[] { 1200f, 1400f, 1600f, 1800f, 2000f, 2200f })
         {
-            for (int i = 0; i < 60 * 40 && v.Body.Position.Y < height; i++)
+            for (int i = 0; i < 60 * 40 && v.Body.InParentPosition.Y < height; i++)
             {
                 Follow();
                 yield return 0;
@@ -254,7 +254,7 @@ public sealed partial class Staging
         void Look(float yaw)
         {
             if (cabin) return;
-            Vector3 at = v.Body.Position.ToGodot();
+            Vector3 at = v.Body.InParentPosition.ToGodot();
             if (float.IsNaN(yaw))
             {
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(Vector3.Down, Vector3.Forward), at + new Vector3(0f, -3f, 12f));
@@ -284,12 +284,12 @@ public sealed partial class Staging
                 string name = float.IsNaN(yaw) ? $"{tag}-down" : yaws.Length > 1 || !cabin ? $"{tag}-y{yaw:0}" : tag;
                 Snap(name);
                 if (_game.InOrbit && _game.Surface.Planet.StarSystem.Home.Ring != null) GD.Print($"(ring fit {name}: {_game.Orbit.Globe.RingFit.Off:F1} m off the sheet's centre, inner edge {_game.Orbit.Globe.RingFit.Inner:F2} radii of the sheet)");
-                GD.Print($"(frame {name}: y {v.Body.Position.Y:F1}, {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):F2} ms cpu, {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F2} ms gpu, screen {(_game.InOrbit ? "orbit" : "surface")})");
+                GD.Print($"(frame {name}: y {v.Body.InParentPosition.Y:F1}, {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):F2} ms cpu, {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F2} ms gpu, screen {(_game.InOrbit ? "orbit" : "surface")})");
             }
         }
         float[] heights = _args.GetValueOrDefault("heights", "500,700,850,950,1000,1040,1058,1062,1100,1160,1250,1405,1600,1800,2100,2600,3300,4300,5600,7500")
             .Split(',').Select(h => float.Parse(h, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        float Up() => _game.InOrbit ? _game.Orbit.SurfaceHeight(_game.Orbit.ToGlobe(v.Body.Position).Length()) : v.Body.Position.Y;
+        float Up() => _game.InOrbit ? _game.Orbit.SurfaceHeight(_game.Orbit.ToGlobe(v.Body.InParentPosition).Length()) : v.Body.InParentPosition.Y;
         _game.Controls.Hold(Key.Space);
         foreach (float height in heights)
         {
@@ -346,7 +346,7 @@ public sealed partial class Staging
         foreach (int x in ToOrbit()) yield return x;
         foreach (int x in UntilSurfaces()) yield return x;
         // Out of the air, and clear of the hull.
-        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.Position.ToGodot() - world).Normalized();
+        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.InParentPosition.ToGodot() - world).Normalized();
         Hurry(3);
         foreach (int x in _pilot.FlyTo(Skiff, () => world + out0 * (_game.Orbit.ShellRadius + 2500f), 60f, 120f)) yield return x;
         Hurry(1);
@@ -379,7 +379,7 @@ public sealed partial class Staging
                 _game.Spaceflight.ViewFrom = turned.ToGlobe(from);
                 Sighting s = model.See(body, days, turned.ToGlobe(from), turned);
                 Vector3 look = turn * new Vector3((float)s.Direction.X, (float)s.Direction.Y, (float)s.Direction.Z);
-                _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Mathf.Abs(look.Y) > 0.95f ? Vector3.Forward : Vector3.Up), Skiff.Body.Position.ToGodot() + look * 30f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Mathf.Abs(look.Y) > 0.95f ? Vector3.Forward : Vector3.Up), Skiff.Body.InParentPosition.ToGodot() + look * 30f);
                 for (int i = 0; i < 8; i++) yield return 0;
                 Snap($"{tag}-{r:0.0}r");
                 GD.Print($"(frame {tag}: {body.Name} from {s.Distance / 1000:F0} km, {Mathf.RadToDeg(s.Angular):F1} degrees radius)");
@@ -401,7 +401,7 @@ public sealed partial class Staging
         Rid viewport = _game.GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
         Vector3 centre = o.ToWorld(N.Vector3.Zero).ToGodot(), north = (o.ToWorld(N.Vector3.UnitY).ToGodot() - centre).Normalized();
-        Vector3 out0 = v.Body.Position.ToGodot() - centre;
+        Vector3 out0 = v.Body.InParentPosition.ToGodot() - centre;
         Vector3 east = (out0 - north * out0.Dot(north)).Normalized();
         foreach (var (tag, height, latitude) in new (string, float, float)[]
         {
@@ -413,7 +413,7 @@ public sealed partial class Staging
             Hurry(3);
             foreach (int x in FlyRound(v, over, 150f, 120f)) yield return x;
             Hurry(1);
-            Vector3 at = v.Body.Position.ToGodot(), eye = at + (centre - at).Normalized() * 12f;
+            Vector3 at = v.Body.InParentPosition.ToGodot(), eye = at + (centre - at).Normalized() * 12f;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(centre - eye, north), eye);
             for (int i = 0; i < 12; i++) yield return 0;
             Snap(tag);
@@ -430,11 +430,11 @@ public sealed partial class Staging
         _game.Controls.Hold(Key.Space);
         float stop = (float)Num("alt", 480);
         Vessel v = Skiff;
-        for (int i = 0; i < 60 * 60 && v.Body.Position.Y < stop; i++) yield return 0;
+        for (int i = 0; i < 60 * 60 && v.Body.InParentPosition.Y < stop; i++) yield return 0;
         Hurry(1);
         _game.Visor.Visible = _args.GetValueOrDefault("hud") == "1";
         for (int i = 0; i < 10; i++) yield return 0;
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         float heading = (float)Num("heading", 200) * Mathf.Pi / 180f;
         Vector3 eye = at + new Vector3(MathF.Sin(heading) * 14f, -5f, MathF.Cos(heading) * 14f);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at + Vector3.Down * 3f - eye, Vector3.Up), eye);
@@ -450,11 +450,11 @@ public sealed partial class Staging
         _game.Visor.Visible = _args.GetValueOrDefault("hud") == "1";
         // Out a way, to see the globe whole: fly straight out from it.
         Vector3 centre = orbit.ToWorld(N.Vector3.Zero).ToGodot();
-        Vector3 up = (v.Body.Position.ToGodot() - centre).Normalized();
+        Vector3 up = (v.Body.InParentPosition.ToGodot() - centre).Normalized();
         Hurry(3);
         foreach (int x in _pilot.FlyTo(v, () => centre + up * (orbit.ShellRadius + (float)Num("away", 3000)), 40f, 90f)) yield return x;
         Hurry(1);
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         Vector3 side = up.Cross(Vector3.Up).Normalized();
         if (side.LengthSquared() < 0.01f) side = Vector3.Right;
         Vector3 ahead = side.Cross(up);
@@ -469,7 +469,7 @@ public sealed partial class Staging
     Vessel NearestWreck(Func<Vessel, bool> which)
     {
         Vector3 from = _game.Survivor.WorldEye();
-        return _game.Orbit.Wrecks.Where(which).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
+        return _game.Orbit.Wrecks.Where(which).OrderBy(w => w.Body.InParentPosition.ToGodot().DistanceTo(from)).FirstOrDefault();
     }
 
     /// <summary>A wreck field: fragments and cargo boxes adrift, the globe beyond.</summary>
@@ -479,10 +479,10 @@ public sealed partial class Staging
         Vessel v = Skiff;
         Vessel piece = NearestWreck(w => w.Derelict.Site.Kind == "field" && !w.Derelict.Site.Id.Contains("pod"));
         if (piece == null) yield break;
-        Vector3 centre = piece.Body.Position.ToGodot();
+        Vector3 centre = piece.Body.InParentPosition.ToGodot();
         // Its own pieces (a site's kind can stand in more than one place): those of its site.
         ulong field = piece.Derelict.SiteKey;
-        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w != piece && w.Derelict.SiteKey == field)) centre += w.Body.Position.ToGodot();
+        foreach (Vessel w in _game.Orbit.Wrecks.Where(w => w != piece && w.Derelict.SiteKey == field)) centre += w.Body.InParentPosition.ToGodot();
         centre /= _game.Orbit.Wrecks.Count(w => w.Derelict.SiteKey == field);
         Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot();
         Vector3 up = (centre - world).Normalized();
@@ -491,7 +491,7 @@ public sealed partial class Staging
         Hurry(1);
         _game.Visor.Visible = _args.GetValueOrDefault("hud") == "1";
         // From the Skiff's bow, looking down over the field to the globe.
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         Vector3 eye = at + (centre - at).Normalized() * 14f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(centre - up * 30f - eye, up), eye);
         for (int i = 0; i < 12; i++) yield return 0;
@@ -508,7 +508,7 @@ public sealed partial class Staging
         float radius = (over - world).Length();
         Vector3 Along()
         {
-            Vector3 here = (v.Body.Position.ToGodot() - world).Normalized();
+            Vector3 here = (v.Body.InParentPosition.ToGodot() - world).Normalized();
             float left = here.AngleTo(there);
             return world + (left < 0.15f ? there : here.Slerp(there, 0.15f / left)) * radius;
         }
@@ -522,7 +522,7 @@ public sealed partial class Staging
         if (ship == null) return default;
         Int3 cell = ship.Derelict.Door.Value;
         Vector3 door = ship.ToWorld(StructureBridge.CellCenter(ship.Structure, cell));
-        Vector3 outward = MathX.Rotate(ship.Body.Rotation, N.Vector3.UnitX * Math.Sign(cell.X)).ToGodot();
+        Vector3 outward = MathX.Rotate(ship.Body.InParentRotation, N.Vector3.UnitX * Math.Sign(cell.X)).ToGodot();
         return (ship, door, outward);
     }
 
@@ -594,7 +594,7 @@ public sealed partial class Staging
         for (int i = 0; i < 60 * 60 && _game.InOrbit; i++) yield return 0;
         for (int i = 0; i < 60 * 60 && !v.Controller.Frozen; i++)
         {
-            float agl = v.AboveGround, vy = v.Body.Velocity.Y;
+            float agl = v.AboveGround, vy = v.Body.InParentVelocity.Y;
             float wanted = agl > 260f ? -60f : agl > 70f ? -20f : agl > 25f ? -8f : agl > 6f ? -3f : -1.2f;
             bool onGear = agl < 3f && MathF.Abs(vy) < 0.4f;
             _game.Controls.Hold(Key.Ctrl, !onGear && vy > wanted + 0.5f);
@@ -604,7 +604,7 @@ public sealed partial class Staging
         }
         Hurry(1);
         _game.Visor.Visible = _args.GetValueOrDefault("hud") == "1";
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         float heading = (float)Num("heading", 215) * Mathf.Pi / 180f;
         Vector3 eye = at + new Vector3(MathF.Sin(heading) * 15f, 0f, MathF.Cos(heading) * 15f);
         eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2f;

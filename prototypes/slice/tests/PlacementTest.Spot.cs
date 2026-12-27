@@ -45,7 +45,7 @@ public partial class PlacementTest
     }
 
     /// <summary>Whether the floor just under a spot is a structure's own blocks.</summary>
-    static bool On(Vessel v, Vector3 feet) => v.Structure.SolidAt(v.Body.ToLocal((feet + Vector3.Down * 0.15f).ToNumerics()) / v.Structure.Grid.CellSize);
+    static bool On(Vessel v, Vector3 feet) => v.Structure.SolidAt(v.Body.InParentToLocal((feet + Vector3.Down * 0.15f).ToNumerics()) / v.Structure.Grid.CellSize);
 
     IEnumerable<int> Spots()
     {

@@ -418,7 +418,7 @@ public partial class BlockFreezeTest : FocusScene
     {
         Structure s = v.Structure;
         bool Place(Int3 at, Block b) => (bool)_tryPlace.Invoke(_game.Builder, new object[] { v, at, b, true, -1 });
-        Action Shoot(Int3 at) => () => v.Hits.Shot(at, v.Body.ToParent(StructureBridge.CellCenter(s, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic);
+        Action Shoot(Int3 at) => () => v.Hits.Shot(at, v.Body.InParentPoint(StructureBridge.CellCenter(s, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic);
         var armour = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube).Select(b => b.pos).ToList();
         if (armour.Count == 0 && act == "place") armour.Add(s.Core.Value); // (shot down to its core)
         for (int t = 0; t < 400 && armour.Count > 0; t++)

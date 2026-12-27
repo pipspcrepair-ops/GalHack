@@ -130,8 +130,8 @@ public sealed class Player
 
         if (Seated != null)
         {
-            Body.Position = Seated.Seat + N.Vector3.UnitY * 0.05f;
-            Body.Velocity = N.Vector3.Zero;
+            Body.InParentPosition = Seated.Seat + N.Vector3.UnitY * 0.05f;
+            Body.InParentVelocity = N.Vector3.Zero;
             Binding.Teleport();
             return;
         }
@@ -148,8 +148,8 @@ public sealed class Player
         else
         {
             Ship ship = Aboard;
-            Body.OnOuterHull = !ship.Interior.Contains(Body.Position + Body.Up * 0.9f);
-            float distance = ship.DistanceFromHull(Body.Position, rules.LetGoDistance + 0.5f);
+            Body.OnOuterHull = !ship.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
+            float distance = ship.DistanceFromHull(Body.InParentPosition, rules.LetGoDistance + 0.5f);
             if (Riding.LetGo(rules, Body, Legs.Jumped, Binding.Touching, distance, dt))
             {
                 _letGoOf = ship.Body;
@@ -170,7 +170,7 @@ public sealed class Player
         Legs.Pitch = Pitch;
 
         // The camera's frame eases after the body's: edges and airlocks roll the view smoothly.
-        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Slerp(ViewFrame, Body.Rotation, 1f - MathF.Exp(-rules.ViewEase * dt)));
+        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Slerp(ViewFrame, Body.InParentRotation, 1f - MathF.Exp(-rules.ViewEase * dt)));
     }
 
     // ---- Changing frames ------------------------------------------------------------------
@@ -183,9 +183,9 @@ public sealed class Player
     {
         N.Quaternion view = WorldView();
         Riding.EnterCabin(Body, ship.Body);
-        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(ship.Body.Rotation) * view);
+        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(ship.Body.InParentRotation) * view);
         MoveNodeTo(ship.Cabin, inCabin: true);
-        Body.OnOuterHull = !ship.Interior.Contains(Body.Position + Body.Up * 0.9f);
+        Body.OnOuterHull = !ship.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
         if (Body.OnOuterHull && World.Rules.Riding.MagBoots && worldNormal is N.Vector3 n)
             Riding.SetUp(Body, Riding.DirectionToLocal(ship.Body, n));
         _wasOutside = Body.OnOuterHull;
@@ -216,7 +216,7 @@ public sealed class Player
     }
 
     /// <summary>The view frame in the world.</summary>
-    N.Quaternion WorldView() => Body.Frame == null ? ViewFrame : N.Quaternion.Normalize(Body.Frame.Rotation * ViewFrame);
+    N.Quaternion WorldView() => Body.Frame == null ? ViewFrame : N.Quaternion.Normalize(Body.Frame.InParentRotation * ViewFrame);
 
     /// <summary>Sits in a ship's cockpit seat: the body stops simulating and the controls fly the ship.</summary>
     public bool Sit(Ship ship)
@@ -241,7 +241,7 @@ public sealed class Player
         ship.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
         Body.Asleep = false;
         MoveNodeTo(ship.Cabin, inCabin: true);
-        Body.Position = ship.Seat + new N.Vector3(0f, 0.1f, 1.2f);
+        Body.InParentPosition = ship.Seat + new N.Vector3(0f, 0.1f, 1.2f);
         Binding.Teleport();
     }
 
@@ -255,17 +255,17 @@ public sealed class Player
         if (Aboard != ship)
         {
             if (Body.Frame != null) Leave();
-            Body.Position = ship.Body.ToParent(local);
-            Body.Velocity = ship.Body.PointVelocity(Body.Position);
+            Body.InParentPosition = ship.Body.InParentPoint(local);
+            Body.InParentVelocity = ship.Body.InParentPointVelocity(Body.InParentPosition);
             Join(ship);
         }
-        Body.Position = local;
-        Body.Velocity = N.Vector3.Zero;
-        Body.Rotation = N.Quaternion.Identity;
-        Body.Up = N.Vector3.UnitY;
+        Body.InParentPosition = local;
+        Body.InParentVelocity = N.Vector3.Zero;
+        Body.InParentRotation = N.Quaternion.Identity;
+        Body.InParentUp = N.Vector3.UnitY;
         if (up is N.Vector3 face) Riding.SetUp(Body, face);
-        ViewFrame = Body.Rotation;
-        Body.OnOuterHull = !ship.Interior.Contains(local + Body.Up * 0.9f);
+        ViewFrame = Body.InParentRotation;
+        Body.OnOuterHull = !ship.Interior.Contains(local + Body.InParentUp * 0.9f);
         _wasOutside = Body.OnOuterHull;
         Binding.MagBoots = _wasOutside && World.Rules.Riding.MagBoots;
         Binding.Teleport();
@@ -276,10 +276,10 @@ public sealed class Player
     {
         if (Seated != null) StandUp();
         if (Body.Frame != null) Leave();
-        Body.Position = feet;
-        Body.Velocity = velocity;
-        Body.Rotation = N.Quaternion.Identity;
-        Body.Up = N.Vector3.UnitY;
+        Body.InParentPosition = feet;
+        Body.InParentVelocity = velocity;
+        Body.InParentRotation = N.Quaternion.Identity;
+        Body.InParentUp = N.Vector3.UnitY;
         ViewFrame = N.Quaternion.Identity;
         Body.OnFloor = false;
         _letGoOf = null;

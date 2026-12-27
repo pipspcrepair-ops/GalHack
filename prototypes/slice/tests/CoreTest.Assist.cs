@@ -45,15 +45,15 @@ public partial class CoreTest
         foreach (int x in _drive.Wait(1)) yield return x;
         Check(v.Flight.State.AssistOff && ThrusterIcon(v) == HudIcon.ThrustersActive, "I switches assist off: the icon row shows active thrusters");
         float burnt = 0f;
-        float vy0 = v.Body.Velocity.Y; // the climb may not have quite eased out yet
+        float vy0 = v.Body.InParentVelocity.Y; // the climb may not have quite eased out yet
         for (int t = 0; t < 30; t++)
         {
             burnt = MathF.Max(burnt, v.Flight.State.ThrustLocal.Length());
             yield return 0;
         }
-        float g = _game.Zone.Physics.Zone.Strength, fell = vy0 - v.Body.Velocity.Y;
+        float g = _game.Zone.Physics.Zone.Strength, fell = vy0 - v.Body.InParentVelocity.Y;
         Check(MathF.Abs(fell - g * 0.5f) < 0.05f * g && burnt == 0f,
-            $"hands off, it falls: {fell:F2} m/s faster down after half a second at {g:F1} m/s² ({vy0:+0.0;-0.0} to {v.Body.Velocity.Y:+0.0;-0.0}), no thrust fired (most {burnt:F3} m/s²)");
+            $"hands off, it falls: {fell:F2} m/s faster down after half a second at {g:F1} m/s² ({vy0:+0.0;-0.0} to {v.Body.InParentVelocity.Y:+0.0;-0.0}), no thrust fired (most {burnt:F3} m/s²)");
 
         foreach (int x in Hold(Key.Q, 8)) yield return x;
         N.Vector3 spin = v.Controller.LocalSpin;
@@ -63,28 +63,28 @@ public partial class CoreTest
             $"a tap of roll left spinning: it rolls on at {Mathf.RadToDeg(after.Z):F1}°/s half a second later (was {Mathf.RadToDeg(spin.Z):F1})");
 
         _game.Press(Key.I);
-        float last = v.Body.Velocity.Length(), worst = 0f;
+        float last = v.Body.InParentVelocity.Length(), worst = 0f;
         int ticks = 0;
-        for (; ticks < 60 * 6 && (v.Body.Velocity.Length() > 0.05f || v.Controller.LocalSpin.Length() > 1e-4f); ticks++)
+        for (; ticks < 60 * 6 && (v.Body.InParentVelocity.Length() > 0.05f || v.Controller.LocalSpin.Length() > 1e-4f); ticks++)
         {
             yield return 0;
-            float now = v.Body.Velocity.Length();
+            float now = v.Body.InParentVelocity.Length();
             worst = MathF.Max(worst, now - last);
             last = now;
         }
-        float held = v.Body.Position.Y;
+        float held = v.Body.InParentPosition.Y;
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(!v.Flight.State.AssistOff && ThrusterIcon(v) == HudIcon.ThrustersPassive && ticks < 60 * 6 && worst < 0.05f && MathF.Abs(v.Body.Position.Y - held) < 0.2f,
+        Check(!v.Flight.State.AssistOff && ThrusterIcon(v) == HudIcon.ThrustersPassive && ticks < 60 * 6 && worst < 0.05f && MathF.Abs(v.Body.InParentPosition.Y - held) < 0.2f,
             $"I again: assist on, passive thrusters; the fall and the roll ease to a hold in {ticks / 60f:F1} s, never speeding up (worst {worst:+0.000} m/s a tick), then it holds ({v.AboveGround:F0} m up)");
 
         // Standing up with assist off, still aboard: it flies on as set, so it falls (owner, 22 Dec).
         _game.Press(Key.I);
         foreach (int x in _drive.Wait(1)) yield return x;
         _game.Survivor.StandUp();
-        float stood = v.Body.Position.Y, pull = _game.Zone.Physics.Zone.Strength;
+        float stood = v.Body.InParentPosition.Y, pull = _game.Zone.Physics.Zone.Strength;
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(v.Flight.State.AssistOff && v.SleeperAboard && MathF.Abs(stood - v.Body.Position.Y - pull * 0.5f) < 0.1f * pull,
-            $"stood up with assist off, still aboard: it falls on under {pull:F1} m/s² ({v.Body.Position.Y - stood:+0.00;-0.00} m in a second); the switch stays off");
+        Check(v.Flight.State.AssistOff && v.SleeperAboard && MathF.Abs(stood - v.Body.InParentPosition.Y - pull * 0.5f) < 0.1f * pull,
+            $"stood up with assist off, still aboard: it falls on under {pull:F1} m/s² ({v.Body.InParentPosition.Y - stood:+0.00;-0.00} m in a second); the switch stays off");
         foreach (int x in Seat(v)) yield return x;
         Check(_game.Survivor.Seated == v && ThrusterIcon(v) == HudIcon.ThrustersActive, "seated again: still off, still active thrusters");
 

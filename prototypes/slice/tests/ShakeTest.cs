@@ -256,8 +256,8 @@ public partial class ShakeTest : Node
         }
         _game.Controls.ReleaseAll();
         _game.Controls.Look = Vector2.Zero;
-        GD.Print($"-- the vessel flew {v.Body.Velocity.Length():F1} m/s at the end, {v.AboveGround:F0} m up --");
-        Check(v.AboveGround > 3f && v.Body.Velocity.Length() > 3f, $"it flew: {v.AboveGround:F0} m up, {v.Body.Velocity.Length():F1} m/s");
+        GD.Print($"-- the vessel flew {v.Body.InParentVelocity.Length():F1} m/s at the end, {v.AboveGround:F0} m up --");
+        Check(v.AboveGround > 3f && v.Body.InParentVelocity.Length() > 3f, $"it flew: {v.AboveGround:F0} m up, {v.Body.InParentVelocity.Length():F1} m/s");
         GD.Print($"   moved {Stats(_cabinMoved, 1000f, "mm")}; turned {Stats(_cabinTurned, 1000f, "mm")}; view vs draw {_viewVsDraw * 1000f:F2} mm; camera {_far:F0} m from the origin");
         // What is left is float rounding: Godot draws in single precision, and here the world's
         // coordinates run to kilometres (a float's step at 8-16 km is about a millimetre).

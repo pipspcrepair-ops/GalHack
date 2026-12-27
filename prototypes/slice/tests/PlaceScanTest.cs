@@ -114,7 +114,7 @@ public partial class PlaceScanTest : Node
         Vessel ship = SpawnBase(site, tiers[0]);
         float shipRange = _game.ScanRangeOf(ship);
         Check(shipRange == ranges[0], $"a structure carrying a {tiers[0]} reaches {shipRange} m");
-        Vector3 from = ship.Body.Position.ToGodot();
+        Vector3 from = ship.Body.InParentPosition.ToGodot();
         Check(_game.Scan(ship), "its scan goes off");
         foreach (int x in drive.Wait(2)) yield return x;
         var shipWant = Expected(from, shipRange).Select(e => e.Key).ToHashSet();
