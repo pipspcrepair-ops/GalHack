@@ -136,17 +136,17 @@ public partial class FloatInTest : FocusScene
             yield return 0;
         }
         _game.Controls.ReleaseAll();
-        float left = Over(v);
+        (float left, int moved) = (Over(v), rescued);
         N.Vector3 came = Middle();
         // Upside down in the hall, leaning a little across it.
         foreach (int x in Put(v, new N.Vector3(0f, 2f, -3f), N.Vector3.Normalize(new N.Vector3(0.05f, -1f, 0f)), "hall")) yield return x;
-        int turning = 0;
+        (int turning, rescued) = (0, 0);
         for (; turning < 5 * 60 && Over(v) > 1f; turning++) yield return 0;
         Check(Over(v) < 1f && Me.Frame == v.Body && rescued == 0,
             $"upside down in a hall too narrow to turn in sideways they turn along it, and are upright ({Over(v):F0} deg over after {turning / 60f:F1} s, at {Middle():F1}; moved by the stuck guard {rescued} times)");
         ship.Zone.Physics.Rescued -= Rescued;
-        Check(lay && came.Z < 2.6f && left < 1f && rescued == 0,
-            $"lying in a duct too low to turn in they stay as they lie, float out of it by themselves, and turn upright where there is room (after 5 s {over:F0} deg over and {drifted:F2} m off, held by {Me.Frame?.Label ?? "nothing"}; {went / 60f:F1} s on at {came:F1}, {left:F0} deg over; moved by the stuck guard {rescued} times)");
+        Check(lay && came.Z < 2.6f && left < 1f && moved == 0,
+            $"lying in a duct too low to turn in they stay as they lie, float out of it by themselves, and turn upright where there is room (after 5 s {over:F0} deg over and {drifted:F2} m off, held by {Me.Frame?.Label ?? "nothing"}; {went / 60f:F1} s on at {came:F1}, {left:F0} deg over; moved by the stuck guard {moved} times)");
     }
 
     /// <summary>A door of a wreck's into its hull from outside, and the way out by it: shut in at both sides, open before it as far as they are put and behind it for a body. Null: it has none.</summary>
