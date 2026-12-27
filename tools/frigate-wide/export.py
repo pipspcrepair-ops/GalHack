@@ -789,8 +789,9 @@ def told(s):
     box = lambda b: [b[0], b[1] - 1, b[2], b[3] - 1, s.core[4] - b[5] + 1, s.core[4] - b[4]]
     spaces = ',\n'.join('    ' + json.dumps(dict(name=r['name'], deck=r['deck'], box=[int(v) for v in box(r['b'])])) for r in m.s.rooms)
     views = ',\n'.join('    ' + json.dumps(dict(name=r.name, stand=[c[0], c[1], s.core[4] - c[2]], look=[round(float(v), 2) for v in (p[0] - .5, p[1] - .5, s.core[4] + .5 - p[2])])) for r in (m.dress.rooms if m.dress else []) for c, p in r.view)   # where each room's picture is taken from
+    joined = [list(q) for p in m.plans for q in p.joined]                       # rooms that are one open space on purpose: each is lit by both rooms' lamps
     parked = ',\n'.join('    ' + json.dumps(dict(name=c['name'], box=[int(v) for v in box(c['b'])])) for c in m.s.craft)
-    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {(len(m.dress.decos) if m.dress else 0) + len(s.plates)},\n  "views": [\n' + views + '\n  ]\n}\n'
+    return '{\n  "figures": ' + json.dumps(fig) + ',\n  "craft": [\n' + parked + '\n  ],\n  "rooms": [\n' + spaces + '\n  ],\n' + f'  "decos": {(len(m.dress.decos) if m.dress else 0) + len(s.plates)},\n  "joined": ' + json.dumps(joined) + ',\n  "views": [\n' + views + '\n  ]\n}\n'
 
 
 ABOUT = '''# Frigate, open bay: the wide frigate and carrier, one bay for three small ships behind a force field.

@@ -38,7 +38,7 @@ public partial class FrigateTest : FocusScene
     sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
     sealed record Outline(string Name, int[] Box);
     sealed record Seen(string Name, float[] Stand, float[] Look);
-    sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms, int Decos, List<Seen> Views);
+    sealed record Drawing(Figures Figures, List<Outline> Craft, List<Drawn> Rooms, int Decos, List<string[]> Joined, List<Seen> Views);
 
     const float G = 9.81f;
     readonly string _shots = Arg("shots");
@@ -1447,8 +1447,9 @@ public partial class FrigateTest : FocusScene
             {
                 string dir = Path.Combine(into, room.Key.ToLowerInvariant().Replace(' ', '-'));
                 Directory.CreateDirectory(dir);
-                int[] b = _drawn.Rooms.Single(r => r.Name == room.Key).Box;
-                var others = lamps.Where(l => l.pos.X < b[0] - 1 || l.pos.X > b[1] + 1 || l.pos.Y < b[2] || l.pos.Y > b[3] + 1 || l.pos.Z < b[4] - 1 || l.pos.Z > b[5] + 1).ToList(); // (its own: in its box, in the bays of its walls or set into its ceiling)
+                string[] one = _drawn.Joined.Where(j => j.Contains(room.Key)).SelectMany(j => j).Append(room.Key).ToArray(); // (a room joined to another on purpose has both rooms' lamps)
+                var boxes = _drawn.Rooms.Where(r => one.Contains(r.Name)).Select(r => r.Box).ToList();
+                var others = lamps.Where(l => boxes.All(b => l.pos.X < b[0] - 1 || l.pos.X > b[1] + 1 || l.pos.Y < b[2] || l.pos.Y > b[3] + 1 || l.pos.Z < b[4] - 1 || l.pos.Z > b[5] + 1)).ToList(); // (its own: in its box, in the bays of its walls or set into its ceiling)
                 foreach (bool alone in new[] { false, true })
                 {
                     if (alone) foreach (var l in others) s.SetLight(l.pos, l.set with { Color = 0, Color2 = 0 });
