@@ -274,7 +274,7 @@ public partial class SeamTest : BayTest
                 Riding.Move(v.Body, null);
                 sent[1] = v.Node == waits ? 0f : -1f;
             }
-            v.Body.InParentPosition = k == 0 ? new N.Vector3(0f, 4f, mouth + 5f) : (_site + new Vector3(24f, 14f, -20f)).ToNumerics();
+            v.Body.InParentPosition = k == 0 ? new N.Vector3(0f, 4f, mouth + 5f) : (_site + new Vector3(24f, 150f, -20f)).ToNumerics();
             v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N.Vector3.Zero;
             v.Binding.Teleport();
             Zone.Physics.Placed(v.Body);
@@ -283,8 +283,6 @@ public partial class SeamTest : BayTest
             Zone.Physics.AddImpulse(v.Body, N.Vector3.UnitY * v.Body.Mass * 2f, ForceKind.Other);
             foreach (int x in For(0.05f)) yield return x;
             sent[k] += N.Vector3.Distance(Going(), from);
-            Vector3 at = v.Body.WorldPosition.ToGodot();
-            GD.Print($"  (it is in {v.Body.Frame?.Label ?? "the world"}, asleep {v.Body.Asleep}, held over unbuilt ground {Zone.Held.Contains(v.Body)}, {at.Y - Zone.Grounds.Top(at.X, at.Z):F1} m over the ground; its other body {string.Join(", ", Shapes(v).Copies.Select(c => $"{c.As}, {((RigidBody3D)c.Node).LinearVelocity.Length():F2} m/s"))}, its own {((RigidBody3D)v.Node).LinearVelocity.Length():F2})");
         }
         Zone.Physics.Weightless = pull;
         Check(MathF.Abs(sent[0] - 2f) < 0.1f && MathF.Abs(sent[0] - sent[1]) < 0.02f, $"and one push gives it the same speed in the bay and, gone over to the other body, outside ({sent[0]:F2} and {sent[1]:F2} m/s of 2)");

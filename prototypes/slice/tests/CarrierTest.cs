@@ -195,7 +195,7 @@ public partial class CarrierTest : BayTest
 
         // Turning hard, all four in it: round, and over on its side and back.
         float spin = 0f, leaned = 0f;
-        void Lean() => leaned = MathF.Max(leaned, Mathf.RadToDeg(_carrier.Body.WorldUp.ToGodot().AngleTo(Vector3.Up)));
+        void Lean() => leaned = MathF.Max(leaned, Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, _carrier.Body.WorldRotation).ToGodot().AngleTo(Vector3.Up)));
         foreach (int x in Watch(5f, () => { _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.3f, new Vector3(0f, 1f, 0f)); spin = MathF.Max(spin, _carrier.Body.WorldAngularVelocity.Length()); })) yield return x;
         foreach (int x in Watch(2f, () => { _carrier.Flight.Input = PilotInput.Hands(default, new Vector3(0f, 0f, 1f)); Lean(); })) yield return x;
         foreach (int x in Watch(2f, () => _carrier.Flight.Input = PilotInput.Hands(default, new Vector3(0f, 0f, -1f)))) yield return x;
