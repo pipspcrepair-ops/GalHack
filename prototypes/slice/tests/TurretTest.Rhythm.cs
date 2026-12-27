@@ -121,7 +121,7 @@ public partial class TurretTest
             }
             if (_shots != null && builds.Count == 1 && t == builds[0] + 26) Shot("plasma-building.png");
             if (_shots != null && t == 60 * 2 + 25) Shot("line-firing.png");
-            Vector3 carry = v.Body.Velocity.ToGodot();
+            Vector3 carry = v.Body.InParentVelocity.ToGodot();
             int newest = seen;
             foreach (Shot shot in pool.Shots)
             {

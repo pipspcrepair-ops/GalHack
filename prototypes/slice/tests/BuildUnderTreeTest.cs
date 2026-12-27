@@ -228,13 +228,13 @@ public partial class BuildUnderTreeTest : FocusScene
         bool stood = false;
         Vector3 shown = default; // where the blueprint stood as you clicked: its craft goes down there, wherever your look came down on the pad
         float fell = 0f; // the fastest it moved while it was built
-        void Down(Vessel v) => shown = v.Body.Position.ToGodot();
+        void Down(Vessel v) => shown = v.Body.InParentPosition.ToGodot();
         _game.Builder.Started += Down;
         foreach (int x in Play.Drive.Pilot.BuildSkiff(s => skiff = s, pads.Select(p => p.Pad).ToList()))
         {
             // The tick its core is set down: one block of it stands, so nothing of it has met the tree yet.
             if (begun == null && (begun = _game.Builder.Underway) != null) stood = !Zone.Planet.Felled.Contains(On(begun).Tree.Id);
-            if (begun != null && skiff == null) fell = MathF.Max(fell, begun.Body.Velocity.Length());
+            if (begun != null && skiff == null) fell = MathF.Max(fell, begun.Body.InParentVelocity.Length());
             yield return x;
         }
         _game.Builder.Started -= Down;
@@ -243,19 +243,19 @@ public partial class BuildUnderTreeTest : FocusScene
         var (pad, tree, over) = On(skiff);
         Check(!stood, $"the tree over the plan's place is felled as its core is set down: a {tree.Kind}, {2f * tree.Extents.X:F1} m thick there and {2f * tree.Extents.Y:F0} m long, {(over < 0.3f ? "through the hull's place" : $"{over:F1} m over the hull's top")}, "
             + $"{(stood ? "STILL STOOD" : "gone")} with the core alone at {pad}");
-        (Vector3 Pad, FloraSolid Tree, float Over) On(Vessel v) => pads.MinBy(p => p.Pad.DistanceTo(v.Body.Position.ToGodot()));
+        (Vector3 Pad, FloraSolid Tree, float Over) On(Vessel v) => pads.MinBy(p => p.Pad.DistanceTo(v.Body.InParentPosition.ToGodot()));
 
         Check(fell < 0.1f, $"it stands on the ground as it grows, block by block, and never drops from where its finished legs would hold it: at most {fell:F1} m/s");
         foreach (int x in Play.Drive.Wait(30)) yield return x;
         // A tree left standing is never inside the hull: the physics keeps the two apart, so the craft ends up on it or pushed off it.
-        Vector3 off = skiff.Body.Position.ToGodot() - shown;
+        Vector3 off = skiff.Body.InParentPosition.ToGodot() - shown;
         float aside = new Vector2(off.X, off.Z).Length();
         Check(aside < 0.3f && MathF.Abs(off.Y) < Level, $"built, it stands on the ground where its blueprint was shown, not on the tree or pushed off it: {aside:F2} m aside, {off.Y:F2} m up");
 
         foreach (int x in Play.Drive.Pilot.Board(skiff)) yield return x;
         if (_game.Survivor.Seated != skiff) throw new InvalidOperationException($"SET-UP MISS: the sleeper never sat down in the Skiff (seated {_game.Survivor.Seated?.Name ?? "nowhere"})");
-        float from = skiff.Body.Position.Y;
-        float Up() => skiff.Body.Position.Y - from;
+        float from = skiff.Body.InParentPosition.Y;
+        float Up() => skiff.Body.InParentPosition.Y - from;
         var watch = new ClimbStall(_game, skiff);
         _game.Controls.Hold(Key.Space);
         int ticks = 0;

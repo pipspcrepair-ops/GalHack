@@ -227,8 +227,8 @@ public partial class OrbitTest : Node
         HoldSkyForTheClimb();
         _left = _game.Worlds.Holders().ToList();
         float ceiling = _game.Surface.Physics.Zone.Ceiling;
-        Vector3 start = v.Body.Position.ToGodot();
-        double heading = GlobeMap.HeadingDegrees(v.Body.Rotation);
+        Vector3 start = v.Body.InParentPosition.ToGodot();
+        double heading = GlobeMap.HeadingDegrees(v.Body.InParentRotation);
         _game.Controls.Hold(Key.Space);
         bool preloaded = false, sheetFromTheGround = true;
         int ticks = 0;
@@ -238,9 +238,9 @@ public partial class OrbitTest : Node
         while (!_game.InOrbit && ticks++ < 60 * 150)
         {
             watch.Tick();
-            preloaded |= _game.Orbit != null && v.Body.Position.Y < ceiling;
+            preloaded |= _game.Orbit != null && v.Body.InParentPosition.Y < ceiling;
             sheetFromTheGround &= _game.InOrbit || (_game.Orbit?.Ready == true && _game.Orbit.Globe.Visible && _game.Surface.SeaRim == _game.Surface.Streamer.HorizonRim);
-            highestFlying = MathF.Max(highestFlying, v.Body.Position.Y);
+            highestFlying = MathF.Max(highestFlying, v.Body.InParentPosition.Y);
             airStep = MathF.Max(airStep, MathF.Abs(_game.Spaceflight.AirGone - lastAir));
             lastAir = _game.Spaceflight.AirGone;
             yield return 0;
@@ -261,9 +261,9 @@ public partial class OrbitTest : Node
             $"the atmosphere fades with height alone, through the crossing with no step: {airAtCrossing:P0} gone at the crossing, at most {airStep:P1} a tick");
         _game.Controls.ReleaseAll();
         Check(_game.InOrbit, $"the climb crossed into orbit after {ticks / 60f:F0} s ({_game.Spaceflight.Crossings.Count} crossing)"
-            + (_game.InOrbit ? "" : $"; the Skiff {v.Body.Position.Y - start.Y:F1} m up at {v.Body.Velocity}, {v.Body.Mass / 1000f:F1} t, lift {v.Stats?.LiftMargin:F0} kN, "
+            + (_game.InOrbit ? "" : $"; the Skiff {v.Body.InParentPosition.Y - start.Y:F1} m up at {v.Body.InParentVelocity}, {v.Body.Mass / 1000f:F1} t, lift {v.Stats?.LiftMargin:F0} kN, "
                 + $"can lift {v.Stats?.CanLiftOff}, frozen {v.Controller?.Frozen}, gear attached {v.Controller?.Gear?.Attached}, parked on {v.Body.ParkedOn?.Kind.ToString() ?? "nothing"}, "
-                + $"up {MathX.Up(v.Body.Rotation)}, seated {_game.Survivor.Seated == v}, asleep {v.Body.Asleep}, motion {v.Body.Motion}, on floor {v.Body.OnFloor}, "
+                + $"up {MathX.Up(v.Body.InParentRotation)}, seated {_game.Survivor.Seated == v}, asleep {v.Body.Asleep}, motion {v.Body.Motion}, on floor {v.Body.OnFloor}, "
                 + $"in the zone's world {_game.Zone.Physics.Bodies.Contains(v.Body)}, said '{_said}'"));
         if (!_game.InOrbit) yield break;
         Check(preloaded, "orbit started loading below the atmosphere's top, before the crossing (the seam is hidden)");
@@ -302,7 +302,7 @@ public partial class OrbitTest : Node
     N.Vector3 _doorMiddle;
     /// <summary>The middle of its hull door's opening (it spans several cells).</summary>
     Vector3 Door => _wreck.ToWorld(_doorMiddle);
-    Vector3 Outward => MathX.Rotate(_wreck.Body.Rotation, N.Vector3.UnitX * Math.Sign(_door.X)).ToGodot();
+    Vector3 Outward => MathX.Rotate(_wreck.Body.InParentRotation, N.Vector3.UnitX * Math.Sign(_door.X)).ToGodot();
     Vector3 CellAt(int x, int y, int z) => _wreck.ToWorld(StructureBridge.CellCenter(_wreck.Structure, new Int3(x, y, z)));
     /// <summary>From the middle of the body to the eye: a suit floats at any tilt to a drifting hull, and only its middle fits a door's.</summary>
     Vector3 HalfUp => (_game.Survivor.WorldEye() - _game.Survivor.WorldFeet) * 0.5f;
@@ -315,7 +315,7 @@ public partial class OrbitTest : Node
         return _wreck.ToWorld(middle) + HalfUp;
     }
     /// <summary>Half a metre up the hull's own axis: the suit's eye over a door's middle, so the legs clear its sill.</summary>
-    Vector3 Lift => MathX.Rotate(_wreck.Body.Rotation, N.Vector3.UnitY * 0.5f).ToGodot();
+    Vector3 Lift => MathX.Rotate(_wreck.Body.InParentRotation, N.Vector3.UnitY * 0.5f).ToGodot();
 
     static readonly Int3[] Sides = { new(1, 0, 0), new(-1, 0, 0), new(0, 1, 0), new(0, -1, 0), new(0, 0, 1), new(0, 0, -1) };
 
@@ -395,8 +395,8 @@ public partial class OrbitTest : Node
         PlanetSurface.Skies.StarSystem system = _game.Worlds.HomeSystem;
         var planned = Derelicts.Plan(SurfaceZone.PoiCatalog.Library, Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, system, system.Home), orbit.Map, orbit.ShellRadius, OrbitRules.Shared, _game.Zone.Data.Catalogue, _game.Zone.Data.Items, Slice.Places.Decor.Shared);
         Check(planned.Select(p => (p.SiteKey, p.Piece)).SequenceEqual(orbit.Plans.Select(p => (p.SiteKey, p.Piece))), $"the start world's orbit holds the wrecks a world's orbit gets from its own seed, its system's and its body's ({orbit.Plans.Count} pieces, {planned.Count} from that seed)");
-        Vector3 from = v.Body.Position.ToGodot();
-        _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.Position.ToGodot().DistanceTo(from)).FirstOrDefault();
+        Vector3 from = v.Body.InParentPosition.ToGodot();
+        _wreck = orbit.Wrecks.Where(w => Boardable(w.Derelict.Site) && w.Derelict.Door != null).OrderBy(w => w.Body.InParentPosition.ToGodot().DistanceTo(from)).FirstOrDefault();
         if (_wreck == null)
         {
             Fail("no derelict hull with a door in this system");
@@ -404,20 +404,20 @@ public partial class OrbitTest : Node
         }
         _door = _wreck.Derelict.Door.Value;
         _doorMiddle = StructureBridge.BlockCenter(_wreck.Structure, _door, _wreck.Structure.Get(_door));
-        GD.Print($"  flying to {_wreck.Name} ({Slice.Game.Seeds.Record(_wreck.Id)}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.Position.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
+        GD.Print($"  flying to {_wreck.Name} ({Slice.Game.Seeds.Record(_wreck.Id)}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.InParentPosition.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
         double oxygen = _game.Suit.Vitals.Oxygen;
-        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.Position.ToGodot(), Door + Outward * 11f))
+        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
         // Round the hull to its door's side: a door facing away from the way in is behind the hull, and the straight line
         // ran into it (a station's at 150 degrees: the Skiff pushed the hull off and never stopped).
-        Vector3 hull = _wreck.Body.Position.ToGodot();
+        Vector3 hull = _wreck.Body.InParentPosition.ToGodot();
         var (lo, hi) = _wreck.Structure.Bounds();
         float reach = new[] { lo, hi }.Max(c => _wreck.ToWorld(StructureBridge.CellCenter(_wreck.Structure, c)).DistanceTo(hull)) + 6f;
-        foreach (Vector3 way in RoundAbout(hull, reach, reach + 20f, v.Body.Position.ToGodot(), Door + Outward * 11f))
+        foreach (Vector3 way in RoundAbout(hull, reach, reach + 20f, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
             foreach (int x in _pilot.FlyTo(v, () => way, 10f, 60f, through: true)) yield return x;
         foreach (int x in _pilot.FlyTo(v, () => Door + Outward * 11f, 4f, 150f)) yield return x;
-        float off = v.Body.Position.ToGodot().DistanceTo(Door + Outward * 11f);
-        Check(off < 8f && v.Body.Velocity.Length() < 1.5f, $"the Skiff flew there and stopped {Door.DistanceTo(v.Body.Position.ToGodot()):F0} m off its door, {v.Body.Velocity.Length():F1} m/s");
+        float off = v.Body.InParentPosition.ToGodot().DistanceTo(Door + Outward * 11f);
+        Check(off < 8f && v.Body.InParentVelocity.Length() < 1.5f, $"the Skiff flew there and stopped {Door.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off its door, {v.Body.InParentVelocity.Length():F1} m/s");
         Check(v.Stats.TopSpeed > 100f, $"out here it flies by the space rules: top speed {v.Stats.TopSpeed:F0} m/s");
         Check(_game.Spaceflight.Band >= 1f && !_game.Surface.Visible && _game.Spaceflight.AirGone >= 1f, "the surface has gone from the view out here, whichever way it flew: the globe and space are all there is");
         Check(_game.Suit.Vitals.Oxygen < oxygen, $"an open hull is vacuum: the suit's oxygen runs down ({oxygen:F0} to {_game.Suit.Vitals.Oxygen:F0})");
@@ -458,10 +458,10 @@ public partial class OrbitTest : Node
         string what = "nothing, and nothing a metre past it";
         if (met.Count > 0)
         {
-            Int3 cell = StructureBridge.CellAt(ship, _wreck.Body.ToLocal(((Vector3)met["position"] + way * 0.05f).ToNumerics()));
+            Int3 cell = StructureBridge.CellAt(ship, _wreck.Body.InParentToLocal(((Vector3)met["position"] + way * 0.05f).ToNumerics()));
             what = $"{(ship.TryGet(cell, out Block mb) ? $"{ship.TypeOf(mb).Id}{(mb.Open ? " (open)" : "")}" : "no block")} at {cell}, {seen.DistanceTo((Vector3)met["position"]):F2} m on";
         }
-        return $"the eye at cell {_wreck.Body.ToLocal(seen.ToNumerics()) / ship.Grid.CellSize:F2}, {seen.DistanceTo(at):F2} m off, the crosshair {Mathf.RadToDeg(_game.Survivor.WorldLook().AngleTo(way)):F1} degrees off it, on the way to it: {what}; "
+        return $"the eye at cell {_wreck.Body.InParentToLocal(seen.ToNumerics()) / ship.Grid.CellSize:F2}, {seen.DistanceTo(at):F2} m off, the crosshair {Mathf.RadToDeg(_game.Survivor.WorldLook().AngleTo(way)):F1} degrees off it, on the way to it: {what}; "
             + $"drifting {(_game.Survivor.Body.WorldVelocity - _wreck.Body.WorldVelocity).Length():F2} m/s by it; '{_game.UsePrompt()}'";
     }
 
@@ -500,7 +500,7 @@ public partial class OrbitTest : Node
         foreach (int x in _pilot.FloatTo(() => Door + Outward * 2f + HalfUp, 0.25f, 15f)) yield return x;
         foreach (int x in _pilot.FloatTo(() => Door - Outward * 2f + HalfUp, 0.5f, 25f)) yield return x;
         // In cells, the middle of the body: past the door's inner face, and not out by the far side.
-        Vector3 inside = _wreck.Body.ToLocal((_game.Survivor.WorldFeet + HalfUp).ToNumerics()).ToGodot() / ship.Grid.CellSize;
+        Vector3 inside = _wreck.Body.InParentToLocal((_game.Survivor.WorldFeet + HalfUp).ToNumerics()).ToGodot() / ship.Grid.CellSize;
         var (min, max) = ship.Bounds();
         bool within = (_door.X - inside.X) * sx > 0.5f && inside.X > min.X && inside.X < max.X;
         Check(within && _game.Survivor.Binding.Floating && _game.Surface.Physics != null,
@@ -673,16 +673,16 @@ public partial class OrbitTest : Node
         const double heading = 45;
         float over = surface.Physics.Zone.Ceiling + orbit.Rules.Crossing.Band + 500f;
         Vector3 Above() => orbit.ToWorld(orbit.Map.Direction(tx, tz) * orbit.RadiusFor(over)).ToGodot();
-        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.Position.ToGodot(), Above()))
+        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Above()))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
         foreach (int x in _pilot.FlyTo(v, Above, 6f, 150f)) yield return x;
-        Check(v.Body.Position.ToGodot().DistanceTo(Above()) < 12f, $"the Skiff flew to a point over the map's ({tx:F0}, {tz:F0}), {orbit.Under(v.Body.Position.ToGodot()).x:F0} by the globe");
+        Check(v.Body.InParentPosition.ToGodot().DistanceTo(Above()) < 12f, $"the Skiff flew to a point over the map's ({tx:F0}, {tz:F0}), {orbit.Under(v.Body.InParentPosition.ToGodot()).x:F0} by the globe");
         // Nose north-east over that point, top to the sky.
         N.Quaternion toWorld = N.Quaternion.Normalize(orbit.Turn * orbit.Map.Frame(tx, tz));
         Vector3 nose = N.Vector3.Transform(N.Vector3.Transform(-N.Vector3.UnitZ, GlobeChecks.Attitude(heading)), toWorld).ToGodot();
         Vector3 top = N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot();
         foreach (int x in _pilot.TurnTo(v, nose, top)) yield return x;
-        var (lx, lz) = orbit.Under(v.Body.Position.ToGodot());
+        var (lx, lz) = orbit.Under(v.Body.InParentPosition.ToGodot());
         // Straight down its own legs: Ctrl thrusts down.
         int crossings = _game.Spaceflight.Crossings.Count;
         bool streamed = false;
@@ -713,7 +713,7 @@ public partial class OrbitTest : Node
             "the surface is live again and orbit waits, parked");
 
         // Set down on its gear where it came down (the landing is LandingTest's).
-        foreach (int x in _drive.Harness.SetDown(v, _drive.Harness.Pad(v.Body.Position.ToGodot(), 40f))) yield return x;
+        foreach (int x in _drive.Harness.SetDown(v, _drive.Harness.Pad(v.Body.InParentPosition.ToGodot(), 40f))) yield return x;
         TheSkyCameBack();
     }
 
@@ -754,7 +754,7 @@ public partial class OrbitTest : Node
         {
             _game.Controls.Hold(Key.Space);
             int crossings = _game.Spaceflight.Crossings.Count;
-            for (int i = 0; i < 60 * 60 && v.Body.Position.Y < ceiling - 80f; i++) yield return 0;
+            for (int i = 0; i < 60 * 60 && v.Body.InParentPosition.Y < ceiling - 80f; i++) yield return 0;
             double top = 0;
             for (int i = 0; i < 60 * 20 && _game.Spaceflight.Crossings.Count == crossings; i++)
             {

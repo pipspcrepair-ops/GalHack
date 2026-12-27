@@ -144,7 +144,7 @@ public partial class CaptureRoute : Node
             if (_seconds >= _noteAt)
             {
                 _noteAt += 10.0;
-                GD.Print($"  ({_seconds:F0} s: the Skiff at {_skiff.Body.Velocity.Length():F0} m/s, {_skiff.AboveGround:F0} m over the ground, in {_game.Zone.Name}, frozen {_skiff.Controller?.Frozen}, W {C.IsHeld(Key.W)})");
+                GD.Print($"  ({_seconds:F0} s: the Skiff at {_skiff.Body.InParentVelocity.Length():F0} m/s, {_skiff.AboveGround:F0} m over the ground, in {_game.Zone.Name}, frozen {_skiff.Controller?.Frozen}, W {C.IsHeld(Key.W)})");
             }
             yield return x;
         }
@@ -168,7 +168,7 @@ public partial class CaptureRoute : Node
         bool up = false, down = false;
         foreach (int x in steps)
         {
-            float vy = _skiff.Body.Velocity.Y, want = Mathf.Clamp((wanted() - _skiff.Body.Position.Y) * 0.5f, -12f, 12f);
+            float vy = _skiff.Body.InParentVelocity.Y, want = Mathf.Clamp((wanted() - _skiff.Body.InParentPosition.Y) * 0.5f, -12f, 12f);
             up = up ? vy < want : vy < want - HeightBand;
             down = down ? vy > want : vy > want + HeightBand;
             C.Hold(Key.Space, up);
@@ -199,7 +199,7 @@ public partial class CaptureRoute : Node
         foreach (int x in _drive.Harness.Aboard()) yield return x;
         _skiff = _game.Survivor.Seated;
         float Ground(Vector3 p) => zone.Grounds.Natural(p.X, p.Z);
-        float Ahead() { Vector3 p = _skiff.Body.Position.ToGodot(), to = (mid - p) with { Y = 0f }; return MathF.Max(Ground(p), Ground(p + to.Normalized() * MathF.Min(300f, to.Length()))) + Clearance; }
+        float Ahead() { Vector3 p = _skiff.Body.InParentPosition.ToGodot(), to = (mid - p) with { Y = 0f }; return MathF.Max(Ground(p), Ground(p + to.Normalized() * MathF.Min(300f, to.Length()))) + Clearance; }
         var at = start with { Y = Ground(start) + Clearance };
         GD.Print($"CAPTURE setup shortcut: the Skiff put at {at}, {from:F0} m from the place, held till the ground round it has streamed in");
         // Held there (the ground's collision is what keeps it up) till the ground is in, the place round it standing, then turned towards the place.
@@ -213,10 +213,10 @@ public partial class CaptureRoute : Node
         C.Hold(Key.Space, false);
         foreach (int x in AtHeight(_drive.Pilot.TurnTo(_skiff, mid - at with { Y = 0f }, Vector3.Up, 3f, 20f), () => at.Y)) yield return x;
         foreach (int x in Record($"place flight to {what}")) yield return x;
-        Vector3 begin = _skiff.Body.Position.ToGodot();
+        Vector3 begin = _skiff.Body.InParentPosition.ToGodot();
         Vector3 Target() => mid with { Y = Ground(mid) + Clearance };
         foreach (int x in Limited(AtHeight(_drive.Pilot.FlyTo(_skiff, Target, 80f, 80f, through: true), Ahead))) yield return x;
-        Stop($"place flight: {begin.DistanceTo(_skiff.Body.Position.ToGodot()):F0} m flown, now {_skiff.Body.Position.ToGodot().DistanceTo(Target()):F0} m from the place's middle, at {_skiff.Body.Velocity.Length():F0} m/s");
+        Stop($"place flight: {begin.DistanceTo(_skiff.Body.InParentPosition.ToGodot()):F0} m flown, now {_skiff.Body.InParentPosition.ToGodot().DistanceTo(Target()):F0} m from the place's middle, at {_skiff.Body.InParentVelocity.Length():F0} m/s");
         C.ReleaseAll();
     }
 
@@ -226,9 +226,9 @@ public partial class CaptureRoute : Node
     /// <summary>The Skiff put at a point, still.</summary>
     void Put(Vector3 at)
     {
-        _skiff.Body.Position = at.ToNumerics();
-        _skiff.Body.Velocity = N.Vector3.Zero;
-        _skiff.Body.AngularVelocity = N.Vector3.Zero;
+        _skiff.Body.InParentPosition = at.ToNumerics();
+        _skiff.Body.InParentVelocity = N.Vector3.Zero;
+        _skiff.Body.InParentAngularVelocity = N.Vector3.Zero;
         _skiff.Binding.Teleport();
     }
 
@@ -266,7 +266,7 @@ public partial class CaptureRoute : Node
         foreach (int x in _drive.Pilot.TurnTo(_skiff, c.Centre - at, UpFor(c.Centre - at), 3f, 20f)) yield return x;
         for (int i = 0; i < 180; i++) yield return 0; // its globe and the sky settled
         foreach (int x in Record($"world flight to {Charts.Tidy(body.Name)}")) yield return x;
-        Vector3 begin = _skiff.Body.Position.ToGodot();
+        Vector3 begin = _skiff.Body.InParentPosition.ToGodot();
         // Nose on the body's middle at the Skiff's top speed, down to the crossing at its cap (the flight ends a moment after it).
         // (A moon's own orbit world takes the Skiff over part way: the body is looked up again in whichever it is in.)
         foreach (int x in Limited(_drive.Pilot.FlyTo(_skiff, () => (_game.InOrbit ? WorldManager.CelestialOf(_game.Orbit, body) ?? c : c).Centre, 100f, 120f, through: true)))
@@ -275,7 +275,7 @@ public partial class CaptureRoute : Node
             yield return x;
         }
         for (int i = 0; i < 120 && _seconds < MaxSeconds; i++) yield return 0;
-        Stop($"world flight: {begin.DistanceTo(_skiff.Body.Position.ToGodot()) / 1000:F1} km flown, now in {_game.Zone.Name}");
+        Stop($"world flight: {begin.DistanceTo(_skiff.Body.InParentPosition.ToGodot()) / 1000:F1} km flown, now in {_game.Zone.Name}");
         C.ReleaseAll();
     }
 
@@ -332,7 +332,7 @@ public partial class CaptureRoute : Node
         // From orbit, the Skiff turned to look down on the world.
         foreach (int x in _drive.Harness.ToOrbit()) yield return x;
         _skiff = _game.Survivor.Seated;
-        Vector3 down = _game.Orbit.Home.Centre - _skiff.Body.Position.ToGodot();
+        Vector3 down = _game.Orbit.Home.Centre - _skiff.Body.InParentPosition.ToGodot();
         foreach (int x in _drive.Pilot.TurnTo(_skiff, down, UpFor(down), 3f, 30f)) yield return x;
         foreach (int x in _drive.Wait(180)) yield return x;
         Shot("orbit");

@@ -159,7 +159,7 @@ public partial class OrbitTest
                 _firstOverCap ??= $"{shown:P0} of them at {height:F0} m";
             }
         }
-        if (_keep != null) LimbShots(sky, height, cap, _skiff?.Body.Velocity.Y < 0f);
+        if (_keep != null) LimbShots(sky, height, cap, _skiff?.Body.InParentVelocity.Y < 0f);
     }
 
     /// <summary>

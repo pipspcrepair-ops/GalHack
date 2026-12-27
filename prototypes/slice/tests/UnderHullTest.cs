@@ -58,14 +58,14 @@ public partial class UnderHullTest : FocusScene
             foreach (var (cell, h) in hull)
             {
                 if (!v.Structure.Has(cell)) continue; // (knocked off it)
-                Vector3 p = v.Body.ToParent(h).ToGodot();
+                Vector3 p = v.Body.InParentPoint(h).ToGodot();
                 if (z.Streamer.CollidesAt(p)) continue;
                 bare++;
-                Nearest = MathF.Min(Nearest, new Vector2(p.X - v.Body.Position.X, p.Z - v.Body.Position.Z).Length());
+                Nearest = MathF.Min(Nearest, new Vector2(p.X - v.Body.InParentPosition.X, p.Z - v.Body.InParentPosition.Z).Length());
             }
-            if (bare > 0 && Bare++ < 3) When += $"{(When == "" ? "" : "; ")}look {Ticks}: {bare} places, at {v.Body.Position.ToGodot():F0}, {v.Body.Velocity.Length():F0} m/s, its columns wanted {z.Streamer.Interests().Count} points";
+            if (bare > 0 && Bare++ < 3) When += $"{(When == "" ? "" : "; ")}look {Ticks}: {bare} places, at {v.Body.InParentPosition.ToGodot():F0}, {v.Body.InParentVelocity.Length():F0} m/s, its columns wanted {z.Streamer.Interests().Count} points";
             Most = Math.Max(Most, bare);
-            Fastest = MathF.Max(Fastest, v.Body.Velocity.Length());
+            Fastest = MathF.Max(Fastest, v.Body.InParentVelocity.Length());
             Columns = Math.Max(Columns, z.Streamer.LiveColumnCount);
             Extra = Math.Max(Extra, z.Streamer.Interests().Count - z.Game.Worlds.PointsOn(z).Count);
             if (!double.IsNaN(_ms)) WorstMs = Math.Max(WorstMs, z.Streamer.SolidsTotalMs - _ms);
@@ -101,8 +101,8 @@ public partial class UnderHullTest : FocusScene
         GD.Print($"  (staging: it is let go 2 m over the highest ground under it at {site:F0}, unpowered, the sleeper on foot {beside.DistanceTo(site):F0} m from its middle)");
         v.PowerOn = false;
         int knocks = 0;
-        Zone.Physics.Impact += i => { if ((i.Body == v.Body || i.Other == v.Body) && i.Speed > 2f && knocks++ < 12) GD.Print($"  (knock {knocks}: {i.Surface} at {i.Speed:F1} m/s, {i.Point:F0}, the ground there {Zone.Grounds.Top(i.Point.X, i.Point.Z):F1} m high; it goes {v.Body.Velocity.Length():F0} m/s at {v.Body.Position:F0})"); };
-        for (int i = 0; i < 90; i++) { v.Body.Position = new N3(site.X, up, site.Z); v.Body.Velocity = v.Body.AngularVelocity = N3.Zero; yield return 0; } // STAGING: it hangs there a second and a half, as nothing comes out of thin air
+        Zone.Physics.Impact += i => { if ((i.Body == v.Body || i.Other == v.Body) && i.Speed > 2f && knocks++ < 12) GD.Print($"  (knock {knocks}: {i.Surface} at {i.Speed:F1} m/s, {i.Point:F0}, the ground there {Zone.Grounds.Top(i.Point.X, i.Point.Z):F1} m high; it goes {v.Body.InParentVelocity.Length():F0} m/s at {v.Body.InParentPosition:F0})"); };
+        for (int i = 0; i < 90; i++) { v.Body.InParentPosition = new N3(site.X, up, site.Z); v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N3.Zero; yield return 0; } // STAGING: it hangs there a second and a half, as nothing comes out of thin air
         var fell = new Seen();
         for (int i = 0; i < 900 && !(v.Controller?.Frozen == true && i > 60); i++) { yield return 0; fell.Look(Zone, v, _hull); }
         float sunk = Belly(v);
@@ -120,15 +120,15 @@ public partial class UnderHullTest : FocusScene
         float level = high + Over - lo.Y * cell;
         var flown = new Seen();
         Vector3 from = site with { Y = level }, to = from + way * Way;
-        foreach (int x in Playthrough.ClearPad(Zone, v.Body.Position.ToGodot(), v.Structure)) yield return x;
+        foreach (int x in Playthrough.ClearPad(Zone, v.Body.InParentPosition.ToGodot(), v.Structure)) yield return x;
         GD.Print("  (staging: every tree and boulder in its way is felled a second and a half ahead of it: the subject is the ground under it, not what grows there)");
         _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 60 && v.Body.Position.Y < level; i++) { yield return 0; flown.Look(Zone, v, _hull); }
+        for (int i = 0; i < 60 * 60 && v.Body.InParentPosition.Y < level; i++) { yield return 0; flown.Look(Zone, v, _hull); }
         _game.Controls.ReleaseAll();
         foreach (int x in Play.Drive.Pilot.TurnTo(v, way, Vector3.Up, 3f)) { yield return x; flown.Look(Zone, v, _hull); }
         GD.Print($"  (climbed: {flown.Said(_hull.Length)})");
         GD.Print($"  (staging: it is brought to its top speed, {TopSpeed(v):F0} m/s, along the way at 10 m/s²; its own thrust gives {v.Stats.Accel(Direction.Forward):F1} m/s² forward, {v.Stats.TurnRate:F0}°/s)");
-        for (float s = 0f; s < TopSpeed(v); s += 10f / 60f) { v.Body.Velocity = (way * s).ToNumerics(); Fell(v); yield return 0; flown.Look(Zone, v, _hull); }
+        for (float s = 0f; s < TopSpeed(v); s += 10f / 60f) { v.Body.InParentVelocity = (way * s).ToNumerics(); Fell(v); yield return 0; flown.Look(Zone, v, _hull); }
         GD.Print($"  (at speed: {flown.Said(_hull.Length)})");
         foreach (int x in Play.Drive.Pilot.FlyTo(v, () => to, 60f, 60f, through: true)) { Fell(v); yield return x; flown.Look(Zone, v, _hull); }
         GD.Print($"  (along the way: {flown.Said(_hull.Length)})");
@@ -160,17 +160,17 @@ public partial class UnderHullTest : FocusScene
         foreach (int x in Play.Drive.Wait(60)) yield return x;
         var pushed = new Seen();
         float deep = 0f, went = 0f;
-        Vector3 began = v.Body.Position.ToGodot();
+        Vector3 began = v.Body.InParentPosition.ToGodot();
         for (int i = 0; i < 60 * 40; i++)
         {
-            float speed = v.Body.Velocity.ToGodot().Dot(uphill);
+            float speed = v.Body.InParentVelocity.ToGodot().Dot(uphill);
             Play.Drive.Pilot.Aim(v, uphill, Vector3.Up);
             _game.Controls.Hold(Key.W, speed < 4f);
             Fell(v);
             yield return 0;
             pushed.Look(Zone, v, _hull);
-            deep = MathF.Max(deep, _hull.Max(h => Within(v.Body.ToParent(h.Foot).ToGodot())));
-            went = (v.Body.Position.ToGodot() - began).Dot(uphill);
+            deep = MathF.Max(deep, _hull.Max(h => Within(v.Body.InParentPoint(h.Foot).ToGodot())));
+            went = (v.Body.InParentPosition.ToGodot() - began).Dot(uphill);
         }
         _game.Controls.ReleaseAll();
         if (went < 5f) throw new InvalidOperationException($"SET-UP MISS: it never flew at the slope ({went:F1} m)");
@@ -183,16 +183,16 @@ public partial class UnderHullTest : FocusScene
         foreach (int x in Play.Drive.Harness.Ship(s => skiff = s)) yield return x;
         Zone.Remove(v);
         foreach (int x in Play.Drive.Wait(5)) yield return x;
-        _game.Survivor.PlaceOutside(skiff.Body.Position + new N3(8f, 1f, 8f));
+        _game.Survivor.PlaceOutside(skiff.Body.InParentPosition + new N3(8f, 1f, 8f));
         foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
-        GD.Print($"  (set-up: the sleeper sits down in the Skiff from {N3.Distance(_game.Survivor.Body.WorldPosition, skiff.Body.Position):F0} m away, at once)");
+        GD.Print($"  (set-up: the sleeper sits down in the Skiff from {N3.Distance(_game.Survivor.Body.WorldPosition, skiff.Body.InParentPosition):F0} m away, at once)");
         if (!_game.Survivor.Sit(skiff)) throw new InvalidOperationException("SET-UP MISS: no sitting in the Skiff");
         var small = Places(skiff.Structure);
         var little = new Seen();
         _game.Controls.Hold(Key.Space);
         for (int i = 0; i < 240; i++) { yield return 0; little.Look(Zone, skiff, small); }
         _game.Controls.ReleaseAll();
-        Vector3 there = skiff.Body.Position.ToGodot() + way * 400f;
+        Vector3 there = skiff.Body.InParentPosition.ToGodot() + way * 400f;
         there.Y = MathF.Max(there.Y, high + Over);
         foreach (int x in Play.Drive.Pilot.FlyTo(skiff, () => there, 30f, 60f, through: true)) { yield return x; little.Look(Zone, skiff, small); }
         Check(little.Extra == 0 && little.Bare == 0, $"a small craft flown streams the ground its pilot's own point does and no more ({little.Said(small.Length)})");
@@ -204,7 +204,7 @@ public partial class UnderHullTest : FocusScene
         if (_ticks++ % 10 != 0) return;
         var (lo, hi) = v.Structure.Bounds();
         float reach = (hi - lo).ToVector3().Length() * 0.5f * v.Structure.Grid.CellSize + 10f;
-        Vector3 at = v.Body.Position.ToGodot(), ahead = at + v.Body.Velocity.ToGodot() * 1.5f;
+        Vector3 at = v.Body.InParentPosition.ToGodot(), ahead = at + v.Body.InParentVelocity.ToGodot() * 1.5f;
         for (float along = 0f; along <= 1f; along += 0.25f)
         {
             Vector3 near = at.Lerp(ahead, along);
@@ -225,9 +225,9 @@ public partial class UnderHullTest : FocusScene
     void Stage(Vessel v, Vector3 at, Vector3 nose)
     {
         GD.Print($"  (staging: the {v.Name} is put at {at:F0}, its nose along {nose:F2})");
-        v.Body.Position = at.ToNumerics();
-        v.Body.Rotation = System.Numerics.Quaternion.CreateFromAxisAngle(N3.UnitY, MathF.Atan2(-nose.X, -nose.Z));
-        v.Body.Velocity = v.Body.AngularVelocity = N3.Zero;
+        v.Body.InParentPosition = at.ToNumerics();
+        v.Body.InParentRotation = System.Numerics.Quaternion.CreateFromAxisAngle(N3.UnitY, MathF.Atan2(-nose.X, -nose.Z));
+        v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N3.Zero;
         _ticks = 0;
         Fell(v); // (nothing that grows there stands in its hull)
         v.Controller?.Wake(v.Body);
@@ -303,7 +303,7 @@ public partial class UnderHullTest : FocusScene
         float least = float.PositiveInfinity;
         foreach (N3 f in feet)
         {
-            Vector3 p = v.Body.ToParent(f).ToGodot();
+            Vector3 p = v.Body.InParentPoint(f).ToGodot();
             least = MathF.Min(least, p.Y - Zone.Grounds.Top(p.X, p.Z));
         }
         return least;
@@ -337,7 +337,7 @@ public partial class UnderHullTest : FocusScene
                 if (!under.All(p => Dry(p.X, p.Y))) continue;
                 float range = under.Max(p => Zone.Grounds.Natural(p.X, p.Y)) - under.Min(p => Zone.Grounds.Natural(p.X, p.Y));
                 float s = rough ? (range <= 4f ? range : -range) : -range;
-                if (s <= score || Zone.Vessels.Any(o => o.Body.Position.ToGodot().DistanceTo(at) < 90f) || Play.RuinAt(at, 60f) || Play.Hollowed(at, 60f)) continue;
+                if (s <= score || Zone.Vessels.Any(o => o.Body.InParentPosition.ToGodot().DistanceTo(at) < 90f) || Play.RuinAt(at, 60f) || Play.Hollowed(at, 60f)) continue;
                 (best, score) = (at, s);
             }
         if (best is not { } found) throw new InvalidOperationException("SET-UP MISS: no dry, clear ground for the craft within 700 m of the start");
@@ -389,7 +389,7 @@ public partial class UnderHullTest : FocusScene
                     under = Under(2.5f, 2.5f); // (looked at closely only where it would be taken: a hump between the places above holds the hull before it flies)
                     float rise = far - under;
                     if (rise <= best.Rise) continue;
-                    if (Play.RuinAt(at + w * nose, 60f) || Zone.Vessels.Any(o => o.Body.Position.ToGodot().DistanceTo(at) < 90f)) continue;
+                    if (Play.RuinAt(at + w * nose, 60f) || Zone.Vessels.Any(o => o.Body.InParentPosition.ToGodot().DistanceTo(at) < 90f)) continue;
                     best = (at with { Y = under + Hang }, w, rise);
                 }
             }

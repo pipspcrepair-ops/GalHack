@@ -243,29 +243,29 @@ public partial class SkyshipTest : Node
         Vessel v = ship.Vessel;
         Structure s = v.Structure;
         // It comes in from where nobody sees it turn up, and lands by its home: it never stands there of a sudden.
-        float Off() => MathX.Flat(v.Body.Position - _game.Zone.Places.NearestPoint(v.Body.Position.ToGodot()).ToNumerics()).Length();
+        float Off() => MathX.Flat(v.Body.InParentPosition - _game.Zone.Places.NearestPoint(v.Body.InParentPosition.ToGodot()).ToNumerics()).Length();
         float farthest = MathF.Min(sky.RouteReach, 0.45f * (float)Math.Min(_game.Zone.Planet.Width, _game.Zone.Planet.Height));
         SkyPhase first = ship.Phase;
         float firstOff = Off(), firstUp = v.AboveGround, stride = 0f;
         PlanetSurface.Poi.PoiSite home = ship.Bound ?? ship.At;
         int overlaps = 0, looked = 0, landedClear = 0, came = 0, wraps = _game.Zone.Wraps;
         string overlapWhat = "";
-        N.Vector3 was_ = v.Body.Position;
+        N.Vector3 was_ = v.Body.InParentPosition;
         for (; came < 60 * 60 * 8 && ship.Phase is not (SkyPhase.Landed or SkyPhase.Wrecked); came++)
         {
             yield return 0;
-            if (_game.Zone.Wraps == wraps) stride = MathF.Max(stride, (v.Body.Position - was_).Length());
-            (wraps, was_) = (_game.Zone.Wraps, v.Body.Position);
+            if (_game.Zone.Wraps == wraps) stride = MathF.Max(stride, (v.Body.InParentPosition - was_).Length());
+            (wraps, was_) = (_game.Zone.Wraps, v.Body.InParentPosition);
             if (came % 60 == 0 && ship.Phase is SkyPhase.Descending or SkyPhase.Approaching && Overlap(v, sky) is int n0)
             {
                 looked++;
                 if (n0 > 0) { overlaps += n0; overlapWhat = $"{ship.Phase} by {home?.Family.Name}"; }
             }
-            if (came % 1800 == 0) GD.Print($"  coming in, {came / 60} s: {ship.Phase}, {Off():F0} m off, {v.AboveGround:F0} m up, {v.Body.Velocity.Length():F0} m/s");
+            if (came % 1800 == 0) GD.Print($"  coming in, {came / 60} s: {ship.Phase}, {Off():F0} m off, {v.AboveGround:F0} m up, {v.Body.InParentVelocity.Length():F0} m/s");
         }
         Check(first == SkyPhase.Cruising && firstOff >= farthest * 0.98f && firstUp > 30f && stride < 2f && ship.Phase == SkyPhase.Landed && ship.At == home && ship.Landings == 1,
             $"it is seen flying in and lands by its home: {first} {firstOff:F0} m off (its stops lie within {farthest:F0}) and {firstUp:F0} m up as it turned up, {ship.Phase} by {ship.At?.Family.Name ?? "nowhere"} (bound for {home?.Family.Name}) {came / 60f:F0} s later, the most it moved in a tick {stride:F2} m");
-        if (ship.Phase == SkyPhase.Landed && sky.Clear(v.Body.Position, v)) landedClear++;
+        if (ship.Phase == SkyPhase.Landed && sky.Clear(v.Body.InParentPosition, v)) landedClear++;
         for (int i = 0; i < 60 && v.Stats == null; i++) yield return 0;
         GD.Print($"  (its world's ticks so far: {Slice.Surface.TickJobs.ByName})");
         GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name}, trees up to {sky.Growth:F0} m --");
@@ -279,8 +279,8 @@ public partial class SkyshipTest : Node
 
         // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
         Slice.Surface.SurfaceZone z = _game.Zone;
-        double Hour(bool highest) => Harness.SunHour(z, highest, v.Body.Position.ToGodot());
-        float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.Position.ToGodot()).Y);
+        double Hour(bool highest) => Harness.SunHour(z, highest, v.Body.InParentPosition.ToGodot());
+        float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.InParentPosition.ToGodot()).Y);
         double noon = Hour(true), night = Hour(false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);
         Harness.TimeOfDay(z, night);
@@ -295,7 +295,7 @@ public partial class SkyshipTest : Node
         if (ship.At != null) places.Add(ship.At);
         int shifts = _game.Zone.Wraps, flying = 0, thrusting = 0, under = 0;
         float jump = 0f, top = v.Stats?.TopSpeed ?? 70f;
-        N.Vector3 last = v.Body.Position;
+        N.Vector3 last = v.Body.InParentPosition;
         var frames = new List<double>();
         var window = new List<double>();
         double skyMs = 0, skyWorst = 0;
@@ -318,7 +318,7 @@ public partial class SkyshipTest : Node
                     looked++;
                     if (n > 0) { overlaps += n; overlapWhat = $"{ship.Phase} by {ship.At?.Family.Name}"; }
                 }
-            if (landing && sky.Clear(v.Body.Position, v)) landedClear++;
+            if (landing && sky.Clear(v.Body.InParentPosition, v)) landedClear++;
             if (sky.LastTickCollected) collected++; // the game's garbage collected in its tick: not its own work
             else
             {
@@ -343,11 +343,11 @@ public partial class SkyshipTest : Node
                 flying++;
                 if (v.Flight.State.ThrustLocal.LengthSquared() > 1e-4f || v.Flight.Input.AnyThrust) thrusting++;
             }
-            if (_game.Zone.Wraps == shifts) jump = MathF.Max(jump, MathX.Flat(v.Body.Position - last).Length()); // a tick it went round the map moved it a map
+            if (_game.Zone.Wraps == shifts) jump = MathF.Max(jump, MathX.Flat(v.Body.InParentPosition - last).Length()); // a tick it went round the map moved it a map
             shifts = _game.Zone.Wraps;
-            last = v.Body.Position;
+            last = v.Body.InParentPosition;
             if (v.AboveGround < -1f) under++;
-            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.Velocity).Length():F0} m/s; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
+            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.InParentVelocity).Length():F0} m/s; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
         }
         Check(Done(), $"it flew between {places.Count} places ({string.Join(", ", places.Select(p => p.Family.Name))}): {ship.Departures} departures, {ship.Landings} landings at {string.Join(", ", ship.Visited.Select(p => p.Family.Name))}");
         Check(flying > 0 && thrusting > flying * 0.95f, $"under its own thrust: thrusters working {thrusting} of {flying} ticks aloft");
@@ -370,14 +370,14 @@ public partial class SkyshipTest : Node
         // Shot at, it runs.
         for (int t = 0; t < 60 * 120 && ship.Phase != SkyPhase.Cruising; t++) yield return 0;
         SkyPhase was = ship.Phase;
-        float before = MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length();
+        float before = MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length();
         var (cell, _) = s.Blocks().First(b => s.TypeOf(b.block).IsArmor);
-        N.Vector3 at = v.Body.ToParent(StructureBridge.CellCenter(s, cell));
+        N.Vector3 at = v.Body.InParentPoint(StructureBridge.CellCenter(s, cell));
         v.Hits.Shot(cell, at, N.Vector3.Normalize(_game.Survivor.WorldFeet.ToNumerics() - at), 40f, DamageType.Kinetic);
         for (int t = 0; t < 120 && ship.Phase != SkyPhase.Fleeing; t++) yield return 0;
         Check(ship.Phase == SkyPhase.Fleeing, $"shot at ({was}), it runs");
         for (int t = 0; t < 60 * 15; t++) yield return 0;
-        float after = MathX.Flat(v.Body.Position - _game.Survivor.WorldFeet.ToNumerics()).Length();
+        float after = MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length();
         Check(after > before + 150f, $"away from the sleeper: {before:F0} to {after:F0} m in 15 s");
 
         // Destroyed, it is a wreck with its cargo.
@@ -385,8 +385,8 @@ public partial class SkyshipTest : Node
         for (int t = 0; t < 300 && ship.Phase != SkyPhase.Wrecked; t++) yield return 0;
         Check(ship.Phase == SkyPhase.Wrecked && v.IsWreck && _game.Zone.Vessels.Contains(v) && s.Count > 0 && !v.Storage.IsEmpty,
             $"destroyed, it is a wreck of {s.Count} blocks to salvage, its holds still full ({v.Storage.UsedSu:F0} SU)");
-        for (int t = 0; t < 60 * 60 && !(_game.Zone.Held.Contains(v.Body) || v.Body.Velocity.Length() < 0.2f && v.AboveGround < 3f); t++) yield return 0;
-        Check(v.Body.Velocity.Length() < 0.5f && v.AboveGround > -2f, $"it came down and came to rest, over the ground ({v.AboveGround:F1} m up, {v.Body.Velocity.Length():F2} m/s)");
+        for (int t = 0; t < 60 * 60 && !(_game.Zone.Held.Contains(v.Body) || v.Body.InParentVelocity.Length() < 0.2f && v.AboveGround < 3f); t++) yield return 0;
+        Check(v.Body.InParentVelocity.Length() < 0.5f && v.AboveGround > -2f, $"it came down and came to rest, over the ground ({v.AboveGround:F1} m up, {v.Body.InParentVelocity.Length():F2} m/s)");
 
         // What it cost.
         frames.Sort();
@@ -418,18 +418,18 @@ public partial class SkyshipTest : Node
     {
         var (lo, hi) = v.Structure.Bounds();
         float reach = (hi - lo).ToVector3().Length() * v.Structure.Grid.CellSize * 0.5f + 2f;
-        var near = sky.Zone.Scatter.Near(v.Body.Position, reach);
+        var near = sky.Zone.Scatter.Near(v.Body.InParentPosition, reach);
         if (near == null) return null;
         int n = 0;
         foreach (var s in near)
         {
-            Vector3 c = _game.Zone.Planet.NearestCopy(s.Center, v.Body.Position.ToGodot());
+            Vector3 c = _game.Zone.Planet.NearestCopy(s.Center, v.Body.InParentPosition.ToGodot());
             float r = s.IsTrunk ? s.Extents.X : MathF.Min(s.Extents.X, s.Extents.Z) * (s.IsCanopy ? 0.5f * s.Scale : 1f);
             Vector3 axis = s.Basis.Y.Normalized() * (s.IsTrunk ? s.Extents.Y : 0f);
             for (int k = 0; k <= 4; k++)
             {
                 Vector3 p = c + axis * (k / 2f - 1f);
-                if (v.DistanceFromHull(v.Body.ToLocal(p.ToNumerics()), r + 1f) < r - 0.05f) { n++; break; }
+                if (v.DistanceFromHull(v.Body.InParentToLocal(p.ToNumerics()), r + 1f) < r - 0.05f) { n++; break; }
             }
         }
         return n;

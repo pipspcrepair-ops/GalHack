@@ -119,7 +119,7 @@ public partial class SetInLampTest : FocusScene
             foreach (int x in drive.LookAt(v.ToWorld(on), 6)) yield return x;
             foreach (int x in drive.Click()) yield return x;
             foreach (int x in drive.Wait(3)) yield return x;
-            if (!s.TryGet(gap, out Block put)) { GD.Print($"  (nothing went into the gap aimed at towards {side}: {game.Builder.Verdict}, at {game.Builder.PlaceCell} from {v.Body.ToLocal(game.Survivor.WorldEye().ToNumerics())})"); continue; }
+            if (!s.TryGet(gap, out Block put)) { GD.Print($"  (nothing went into the gap aimed at towards {side}: {game.Builder.Verdict}, at {game.Builder.PlaceCell} from {v.Body.InParentToLocal(game.Survivor.WorldEye().ToNumerics())})"); continue; }
             aimed++;
             if (s.LookOf(put).Look == "lamp-set-in" && Orientations.ToWorld(put.Rot, Dir.PosZ) == Dir.PosY) right++;
             else GD.Print($"  (aimed towards {side} its back went {Orientations.ToWorld(put.Rot, Dir.PosZ)})");

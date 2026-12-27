@@ -520,7 +520,7 @@ public partial class ColdStoreTest : FocusScene
 
         ZoneLedger ledger = Written(v, on);
         ulong id = v.Id;
-        A.Body.PlaceOutside(v.Body.Position + new N.Vector3(0f, 1f, 14f));
+        A.Body.PlaceOutside(v.Body.InParentPosition + new N.Vector3(0f, 1f, 14f));
         Zone.Remove(v);
         foreach (int x in _drive.Wait(5)) yield return x;
         v = Read(on, id);

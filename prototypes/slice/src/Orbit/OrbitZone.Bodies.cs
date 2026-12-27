@@ -186,24 +186,24 @@ public partial class OrbitZone
         foreach (Body b in Physics.Bodies)
         {
             if (b.Frame != null) continue; // riders go with what they ride
-            Celestial owner = Carrier(b.Position), was = _held.TryGetValue(b, out Held h) ? h.By : a;
+            Celestial owner = Carrier(b.InParentPosition), was = _held.TryGetValue(b, out Held h) ? h.By : a;
             if (owner != was && VesselOf(b) is { } passed) passed.HandedOn(was, owner);
             if (owner == a) continue;
             N.Quaternion back = N.Quaternion.Conjugate(owner.TurnWas);
             bool held = was == owner;
-            N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.Position - h.At, back) : N.Vector3.Transform(b.Position - owner.ShiftWas, back);
-            N.Quaternion facing = held && b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation);
+            N.Vector3 place = held ? h.Place + N.Vector3.Transform(b.InParentPosition - h.At, back) : N.Vector3.Transform(b.InParentPosition - owner.ShiftWas, back);
+            N.Quaternion facing = held && b.InParentRotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.InParentRotation);
             if (owner.Turn == owner.TurnWas && owner.Shift == owner.ShiftWas)
             {
-                _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
+                _holding[b] = new Held(owner, place, facing, b.InParentPosition, b.InParentRotation);
                 continue;
             }
             N.Quaternion d = N.Quaternion.Normalize(owner.Turn * back);
-            b.Position = owner.Shift + N.Vector3.Transform(place, owner.Turn);
-            b.Rotation = N.Quaternion.Normalize(owner.Turn * facing);
-            _holding[b] = new Held(owner, place, facing, b.Position, b.Rotation);
-            b.Velocity = N.Vector3.Transform(b.Velocity, d);
-            b.Up = N.Vector3.Transform(b.Up, d);
+            b.InParentPosition = owner.Shift + N.Vector3.Transform(place, owner.Turn);
+            b.InParentRotation = N.Quaternion.Normalize(owner.Turn * facing);
+            _holding[b] = new Held(owner, place, facing, b.InParentPosition, b.InParentRotation);
+            b.InParentVelocity = N.Vector3.Transform(b.InParentVelocity, d);
+            b.InParentUp = N.Vector3.Transform(b.InParentUp, d);
             Host.BindingOf(b)?.Follow(); // carried, not put down: its node goes on smoothly from where it was drawn
         }
         (_held, _holding) = (_holding, _held);
@@ -222,11 +222,11 @@ public partial class OrbitZone
     {
         if (!_held.TryGetValue(b, out Held h))
         {
-            Celestial owner = OwnerOf(b.Position.ToGodot());
-            return (owner, owner.ToGlobe(b.Position), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.Rotation));
+            Celestial owner = OwnerOf(b.InParentPosition.ToGodot());
+            return (owner, owner.ToGlobe(b.InParentPosition), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.InParentRotation));
         }
         N.Quaternion back = N.Quaternion.Conjugate(h.By.Turn);
-        return (h.By, h.Place + N.Vector3.Transform(b.Position - h.At, back), b.Rotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.Rotation));
+        return (h.By, h.Place + N.Vector3.Transform(b.InParentPosition - h.At, back), b.InParentRotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.InParentRotation));
     }
 
     /// <summary>Everything the moons carry, by body, and the next tick's, filled as this one's is read: what is gone or out of their reach is in neither.</summary>
