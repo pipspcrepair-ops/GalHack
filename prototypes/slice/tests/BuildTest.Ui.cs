@@ -229,6 +229,7 @@ public partial class BuildTest
         Vector3 feet = _game.Survivor.WorldFeet;
         var problems = new List<string>();
         int warns = 0, silent = 0;
+        bool air = _game.Zone.HasAir; // (no air, no weather: there none of them may warn)
         foreach (WeatherKind kind in Enum.GetValues<WeatherKind>())
         {
             bool severe = _game.Zone.Data.Weather.State(kind).Severe;
@@ -257,7 +258,12 @@ public partial class BuildTest
             var list = new List<WarningEntry>();
             sim.GetWarnings(list, at);
             var own = list.Where(w => w.Kind == kind).ToList();
-            if (severe && !possible) silent++;
+            if (!air)
+            {
+                if (list.Count > 0) problems.Add($"{kind} warns where there is no air ('{list[0].Sign ?? "none"}')");
+                else silent++;
+            }
+            else if (severe && !possible) silent++;
             else if (severe)
             {
                 if (!Alerts.Specific(sign)) problems.Add($"{kind} is severe but its sign '{sign ?? "none"}' is not a sign of its own");
@@ -274,7 +280,7 @@ public partial class BuildTest
         sim.ClearTornadoes();
         sim.ClearHazards();
         sim.ClearCells();
-        Check(problems.Count == 0 && warns > 0, $"every weather kind warns by a sign of its own or not at all: {warns} warn, {silent} never do{(problems.Count == 0 ? "" : ": " + string.Join("; ", problems))}");
+        Check(problems.Count == 0 && warns > 0 == air, $"every weather kind warns by a sign of its own or not at all: {warns} warn, {silent} never do{(air ? "" : " (a world with no air: none may)")}{(problems.Count == 0 ? "" : ": " + string.Join("; ", problems))}");
         Check(WeatherSim.SignOf(WeatherKind.Clear) == null && WeatherSim.SignOf(WeatherKind.Clouds) == null && WeatherSim.SignOf(WeatherKind.Fog) == null,
             "clear skies, clouds and fog name no sign: they cannot raise an alert");
 

@@ -79,13 +79,16 @@ public partial class PlaceOnLegsTest
                 Stood s = Look(v);
                 GD.Print($"  ({plan.Name}, no level ground ahead: {Said(s)}; found in {_job.SiteMs:F0} ms)");
                 if (s.Gaps.Count > 0) v.Controller?.Wake(v.Body);
-                float most = 0f;
+                float aside = 0f, settled = 0f;
                 for (int i = 0; i < 240; i++)
                 {
                     yield return 0;
-                    if (s.Gaps.Count > 0) most = MathF.Max(most, (v.Body.WorldPosition - put).Length());
+                    if (s.Gaps.Count == 0) continue;
+                    N3 gone = v.Body.WorldPosition - put;
+                    (aside, settled) = (MathF.Max(aside, new Vector2(gone.X, gone.Z).Length()), MathF.Max(settled, MathF.Abs(gone.Y)));
                 }
-                if (Hangs(s) || s.Belly < -Sunk || most > Stirs) stands.Add($"{plan.Name}: {Said(s)}, moved {most:F2} m once woken");
+                // (Woken it comes down onto the ground's own faces, which lie a little lower than its cells have it where it is steep and broken: no further than a foot may be off it and stand.)
+                if (Hangs(s) || s.Belly < -Sunk || Look(v).Belly < -Sunk || aside > Stirs || settled > GalHack.Physics.LandingGear.Touch) stands.Add($"{plan.Name}: {Said(s)}, moved {aside:F2} m aside and {settled:F2} m up or down once woken");
             }
             Zone.Remove(v);
             foreach (int x in Play.Drive.Wait(5)) yield return x;

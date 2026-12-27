@@ -109,7 +109,8 @@ public partial class BuildTest
         bool inSpace = _game.Visor.SleeperIcons()[1].On;
         suit.Zone.SpaceStandIn = null;
         foreach (int x in _drive.Wait(4)) yield return x;
-        Check(!before && inSpace && !_game.Visor.SleeperIcons()[1].On, $"the vacuum icon is dark on the planet's air, lit with space outside, dark again on the way back");
+        bool after = _game.Visor.SleeperIcons()[1].On, air = _game.Zone.HasAir;
+        Check(before == !air && inSpace && after == before, $"the vacuum icon is {(air ? "dark on the planet's air" : "lit on a world with none")} ({before}), lit with space outside ({inSpace}), and as it was on the way back ({after})");
 
         // Near one of your cores, and not: a floor round a core with a chair on it, built away from everything else.
         Vector3 site = _play.FlatSpot(_game.Start, 260f, 2.2f, 0.4f, span: 14f);
