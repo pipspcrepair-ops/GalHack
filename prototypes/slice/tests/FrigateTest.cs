@@ -833,6 +833,8 @@ public partial class FrigateTest : FocusScene
         if (!Check(gunners.Count == 2, $"two gunners' command chairs stand beside the pilot's ({_v.Chairs.Count()} chairs)")) yield break;
         var shut = s.Devices().Where(d => s.TypeOf(d.block).Function == "turret").Select(d => (d.pos, Id: s.TypeOf(d.block).Id, At: s.AimOf(d.pos) ?? (0f, 0f))).Where(t => !Arcs.Clear(s, t.pos, t.At.Item1, t.At.Item2)).ToList();
         GD.Print($"  (measured: of the ship's {s.Devices().Count(d => s.TypeOf(d.block).Function == "turret")} turrets, resting with our own hull in their line: {(shut.Count == 0 ? "none" : string.Join(", ", shut.Select(t => $"{t.Id} at {t.pos}")))})");
+        // (A gun holds its fire where a shot straying could meet the ship or pass by another gun: Turrets, by the same looks.)
+        var straying = new Straying(s, s.Devices().Where(d => _game.Zone.Data.Mounts.OfItem(s.TypeOf(d.block).Id) != null).Select(d => d.pos).ToList(), 1f / s.Grid.CellSize);
         foreach (Int3 chair in gunners)
         {
             bool sat = _game.Survivor.Sit(_v, chair);
@@ -858,12 +860,15 @@ public partial class FrigateTest : FocusScene
                 Vector3 From() => _v.ToWorld(s.PointOf(gun, s.Get(gun), aim.Pitch.Pivot) * s.Grid.CellSize);
                 (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.InParentRotation, to.ToNumerics())); return (y, q); }
                 float Off(Vector3 to) { var (y, q) = Want(to); var (ay, aq) = s.AimOf(gun) ?? (0f, 0f); return MathF.Max(MathF.Abs(MathF.IEEERemainder(y - ay, MathF.Tau)), MathF.Abs(q - aq)); }
+                WeaponDef gunned = _game.Zone.Data.Mounts.OfItem(type.Id);
+                float strays = Mathf.DegToRad(gunned.Spread + (gunned.Pellets is { Count: > 1 } shot ? shot.Spread : 0f) + 2f); // (and the turn its own shot gives the ship)
+                bool Free(float y, float q) => straying.Off(gun, y, q) > strays;
                 Vector3 way = default;
                 foreach (Int3 g in guns)
                 {
                     gun = g;
                     way = Enumerable.Range(0, 72).Select(i => (_v.Body.InParentRotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
-                        .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q));
+                        .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q) && Free(y, q));
                     if (way != default) break;
                 }
                 if (!Check(way != default, $"{type.Id} at {gun} has somewhere clear to turn to")) continue;
@@ -873,6 +878,7 @@ public partial class FrigateTest : FocusScene
                 (int Y, int P) Cell(float y, float q) => (((int)MathF.Round(y / Arcs.Step) + 720) % 72, (int)MathF.Round((q - aim.Least) / Arcs.Step));
                 var rest = s.AimOf(gun) ?? (0f, 0f);
                 var reach = new HashSet<(int, int)>();
+                int held = Arcs.Arc(s, gun, s.Get(gun)).Count(a => a.Clear && !Free(a.Yaw, a.Pitch));
                 var todo = new Queue<(int Y, int P)>();
                 todo.Enqueue(Cell(rest.Yaw, rest.Pitch));
                 while (todo.Count > 0) // what it can turn to from where it points, 5° at a time, its barrels never into the ship
@@ -881,7 +887,7 @@ public partial class FrigateTest : FocusScene
                     foreach (var n in new[] { ((y + 1) % 72, q), ((y + 71) % 72, q), (y, q + 1), (y, q - 1) }) if (clear.Contains(n) && reach.Add(n)) todo.Enqueue(n);
                 }
                 var (wy, wq) = Want(way);
-                GD.Print($"  (measured: {type.Id} at {gun}, of {guns.Count}, tilts {Mathf.RadToDeg(aim.Least):F0}° to {Mathf.RadToDeg(aim.Most):F0}° and turns all round at {_game.Zone.Data.Mounts.OfItem(type.Id).Turn:F0}°/s; our own hull in the mark's line {!Arcs.Clear(s, gun, wy, wq)}; it points {Mathf.RadToDeg(rest.Yaw):F0}° round, {Mathf.RadToDeg(rest.Pitch):F0}° up, that way clear {Arcs.Clear(s, gun, rest.Yaw, rest.Pitch)}; {clear.Count} of its bearings clear, {reach.Count} of them reached from there, the mark {(reach.Contains(Cell(wy, wq)) ? "among them" : "NOT among them")} ({Mathf.RadToDeg(wy):F0}° round, {Mathf.RadToDeg(wq):F0}° up))");
+                GD.Print($"  (measured: {type.Id} at {gun}, of {guns.Count}, tilts {Mathf.RadToDeg(aim.Least):F0}° to {Mathf.RadToDeg(aim.Most):F0}° and turns all round at {_game.Zone.Data.Mounts.OfItem(type.Id).Turn:F0}°/s; our own hull in the mark's line {!Arcs.Clear(s, gun, wy, wq)}; it points {Mathf.RadToDeg(rest.Yaw):F0}° round, {Mathf.RadToDeg(rest.Pitch):F0}° up, that way clear {Arcs.Clear(s, gun, rest.Yaw, rest.Pitch)}; {clear.Count} of its bearings clear, its fire held at {held} of them for what strays, {reach.Count} of them reached from there, the mark {(reach.Contains(Cell(wy, wq)) ? "among them" : "NOT among them")} ({Mathf.RadToDeg(wy):F0}° round, {Mathf.RadToDeg(wq):F0}° up))");
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(way, Vector3.Up), From() + way * 6f); // STAGING: the view, turned where the turret can see
                 for (int t = 0; t < 60 * 12 && Off(way) > 0.01f; t++) yield return 0;
                 Check(Off(way) < 0.06f, $"and from it the {type.Id} at {gun} turns onto what they look at ({before:F2} rad off, {Off(way):F2} after)");
@@ -898,7 +904,7 @@ public partial class FrigateTest : FocusScene
                 }
                 (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (false, false);
                 GD.Print($"  (measured: {type.Id}, a shot costs {_game.Zone.Data.Mounts.OfItem(type.Id).Energy:F1} MJ, {_game.Zone.Data.Mounts.OfItem(type.Id).SecondsPerShot:F1} s apart; {_game.Zone.Tick / 60f:F0} s on the clock; at each pull, {string.Join("; ", pulls)}; after, {string.Join(" / ", guns.Select(State))})");
-                Check(_game.Arms.MountedFired > was, $"and the {type.Id} fires on their trigger ({_game.Arms.MountedFired - was} shots, {waited / 60f:F1} s after it is pulled; {(ammo == "" ? "on the ship's power" : $"{_v.Storage.Count(ammo)} {ammo} left")}; the ship's charge {charge:F0} to {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ)");
+                Check(_game.Arms.MountedFired > was, $"and the {type.Id} fires on their trigger ({_game.Arms.MountedFired - was} shots, {waited / 60f:F1} s after it is pulled; {(ammo == "" ? "on the ship's power" : $"{_v.Storage.Count(ammo)} {ammo} left")}; the ship's charge {charge:F0} to {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ{(_v.Turrets.Holding(gun) ? $"; it holds its fire, as a shot straying could meet our own structure or guns: {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item1):F1}° round, {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item2):F1}° up, turning {_v.Body.InParentAngularVelocity.Length():F4} rad/s" : "")})");
                 _game.FixedCamera = null;
                 foreach (int x in _drive.Wait(20)) yield return x;
             }
