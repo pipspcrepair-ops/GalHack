@@ -137,6 +137,7 @@ public partial class FrigateTest : FocusScene
             if (Arg("part") == "proof") foreach (int x in Decos()) yield return x; // (what is built after it is the ship that came back out of its file)
             if (Arg("rooms") is string rooms)
             {
+                if (Arg("places") is string places) { foreach (int x in Places(places, rooms)) yield return x; yield break; }
                 foreach (int x in Rooms(rooms)) yield return x;
                 if (Arg("only") == null) foreach (int x in Spots(rooms)) yield return x;
                 if (Arg("only") is not string some || some.Split(',').Contains("boards")) foreach (int x in Boards(rooms)) yield return x;
@@ -1506,6 +1507,32 @@ public partial class FrigateTest : FocusScene
             foreach (int t in _drive.LookAt(At(at.X, at.Y, 13f - at.Z), 60)) yield return t;
             GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, name + ".png")) == Error.Ok ? $"SHOT {name}" : $"could not save {name}");
         }
+    }
+
+    /// <summary>
+    /// Pictures at a standing sleeper's eyes at night, every lamp aboard on, from a list (--places=FILE): a line each, the picture's name, where one stands
+    /// and what one looks at in the ship file's cells, and the lens in degrees.
+    /// </summary>
+    IEnumerable<int> Places(string list, string into)
+    {
+        Directory.CreateDirectory(into);
+        _game.ClockScale = 0;
+        _game.Visor.Visible = false;
+        float lens = _game.Settings.Fov;
+        foreach (int x in Sun(false)) yield return x;
+        foreach (string line in File.ReadLines(list).Where(l => l.Length > 0 && l[0] != '#'))
+        {
+            string[] t = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            float[] n = t.Skip(1).Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            _game.Settings.Fov = n[6];
+            _game.Camera.Fov = n[6];
+            _game.Survivor.PlaceAboard(_v, new N.Vector3(n[0], n[1] - 0.45f, n[2]));
+            foreach (int x in _drive.Wait(60)) yield return x;
+            foreach (int x in _drive.LookAt(At(n[3], n[4], n[5]), 60)) yield return x;
+            Image shot = GetViewport().GetTexture().GetImage();
+            GD.Print(shot.SavePng(Path.Combine(into, t[0] + ".png")) == Error.Ok ? $"SHOT {t[0]}, {shot.GetWidth()} x {shot.GetHeight()}, lens {_game.Camera.Fov:F0}" : $"could not save {t[0]}");
+        }
+        _game.Settings.Fov = lens;
     }
 
     /// <summary>
