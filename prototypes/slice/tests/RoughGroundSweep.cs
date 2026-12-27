@@ -28,6 +28,8 @@ namespace Slice.Tests;
 /// which of the three kinds of spot each ship takes: clear, one with trees on it, the best of rough ground; and how many stand on a road, on a bridge, or have a spot only
 /// because roads are ground to land on now; and how many the limit on what is left under a foot sends elsewhere (the search done again without it). (What a landing asks of the world's plan is held against what stands there in RoughGroundSweep.Ground.cs.)
 ///
+/// With --worlds=N, --type=K is the kind the first of them is of, the rest following in their order, so short runs cover them all between them.
+///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|doors|cost']
 /// </summary>
 public partial class RoughGroundSweep : FocusScene
@@ -61,7 +63,10 @@ public partial class RoughGroundSweep : FocusScene
     protected override IEnumerable<int> Scenario()
     {
         int? worlds = Arg("worlds") is { } n ? int.Parse(n) : null;
-        foreach (WorldChoice world in World.EveryKind().Take(worlds ?? 22))
+        string kind = Arg("type") ?? World.Kind;
+        int first = worlds == null ? 0 : WorldChoice.Kinds.ToList().IndexOf(kind), loaded = 0;
+        if (first < 0) { Fail($"--type={kind}: no world of that kind to start from (one of {string.Join(", ", WorldChoice.Kinds)})"); yield break; }
+        foreach (WorldChoice world in World.EveryKind().Skip(first).Take(worlds ?? 22))
         {
             if (worlds == null && _furthest > 0f && _yardBuilt > 0) break; // (a ship has landed, and a place it could land in been built: every check has something to look at)
             var game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
@@ -78,6 +83,7 @@ public partial class RoughGroundSweep : FocusScene
             if (broke != null) GD.Print($"sweep | {world} | never played: {broke}");
             else
             {
+                loaded++;
                 if (Arg("part")?.Contains("cost") == true) foreach (int x in Costs(game, world)) yield return x; // (first, before anything has built them)
                 if (Part("land")) foreach (int x in Ships(game, world)) yield return x;
                 Structure craft = game.Zone.Traffic.Ship?.Vessel.Structure ?? SmallCraft.Roll(game.Zone.Data.Catalogue, CraftRole.Trader, CraftStyle.Freeholder, Rolled.Next(), game.Zone.Physics.Zone.Strength);
@@ -93,6 +99,7 @@ public partial class RoughGroundSweep : FocusScene
             yield return 0;
             yield return 0;
         }
+        GD.Print($"sweep | worlds loaded: {loaded}{(worlds is { } wanted ? $" of {wanted} asked for, from {kind} on" : "")}");
         _gaps.Sort();
         GD.Print($"sweep | homes {_homes}: a ship before {_homesBefore}, now {_homesNow}; stops {_stops}: before {_stopsBefore}, now {_stopsNow}; the gaps left where not nothing: {string.Join(" ", _gaps.Select(g => g.ToString("F2")))}");
         GD.Print($"sweep | the kinds of spot: homes {Kinds(_homeKinds)}; other stops {Kinds(_stopKinds)}; {TickJobs.ByName}");
