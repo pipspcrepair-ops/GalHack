@@ -621,10 +621,20 @@ public partial class LivingTest : Node
 
         // E on a world of the projection: the map's target, marked on the visor.
         _game.Spaceflight.Target = null;
-        // A world the sky draws (the visor can mark it), the first along its own look from here (no other in front of it).
+        // A world the sky draws (the visor can mark it), the first along its own look from here (no other in front of it), or from
+        // another side of the table: from one side the few drawn may all stand behind others.
         Vector3 eye = _game.Survivor.WorldEye();
-        var body = HoloTableChecks.DrawnAll(_game, table).FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
-        if (body == null) Fail("the sky draws no world of the system to pick");
+        var drawn = HoloTableChecks.DrawnAll(_game, table).ToList();
+        var body = drawn.FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
+        foreach (Int3 side in new[] { new Int3(3, 1, 0), new Int3(0, 1, 3), new Int3(-3, 1, 0) })
+        {
+            if (body != null || drawn.Count == 0) break;
+            _game.Survivor.PlaceOutside(World(side).ToNumerics());
+            foreach (int x in _drive.Wait(20)) yield return x;
+            eye = _game.Survivor.WorldEye();
+            body = drawn.FirstOrDefault(b => table.Pick(eye, table.Shown(b) - eye) == b);
+        }
+        if (body == null) Fail($"the sky draws no world of the system to pick ({drawn.Count} drawn, each behind another from every side of the table)");
         else
         {
             foreach (int x in _drive.LookAt(table.Shown(body), 6)) yield return x;
