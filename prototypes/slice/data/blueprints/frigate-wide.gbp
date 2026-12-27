@@ -5918,7 +5918,7 @@ block -29..-22 8 -23 base-block
 block -21 8 -23 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 8 -23 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -23 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
-block 24 8 -23 light b rot=+y+x light=ffcf8f:steady:0.5:0:-1
+block 24 8 -23 light d rot=+y+x light=ffcf8f:steady:0.5:0:-1
 block 27 8 -23 glass-plated
 block -30 8 -22 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -29..-22 8 -22 base-block
@@ -5938,7 +5938,7 @@ block -29..-22 8 -20 base-block
 block -21 8 -20 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 8 -20 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -20 iron-plated paint=bone,white,-,-,-,orange lined=+x:s02,-x:s02,-z:s02
-block 26 8 -20 light b light=ffcf8f:steady:0.5:0:-1
+block 26 8 -20 light d light=ffcf8f:steady:0.5:0:-1
 block 27 8 -20 glass-plated
 block -30 8 -19 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -29..-22 8 -19 base-block
@@ -5961,7 +5961,7 @@ block -20 8 -17 base-block quarter-post rot=+y+x paint=slate
 block 19 8 -17 base-block quarter-post rot=+y+z paint=slate
 block 20 8 -17 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -17 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
-block 24 8 -17 light b rot=+y+x light=ffcf8f:steady:0.5:0:-1
+block 24 8 -17 light d rot=+y+x light=ffcf8f:steady:0.5:0:-1
 block 27 8 -17 glass-plated
 block -29 8 -16 hardened-plated slope rot=-x+z paint=-,-,black,slate,black,-
 block -28..-22 8 -16 base-block
@@ -5981,7 +5981,7 @@ block -21 8 -14 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block -20 8 -14 base-block quarter-post paint=slate
 block 20 8 -14 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -14 iron-plated paint=bone,white,-,-,-,orange lined=+x:s02,-x:s02,-z:s02
-block 26 8 -14 light b light=ffcf8f:steady:0.5:0:-1
+block 26 8 -14 light d light=ffcf8f:steady:0.5:0:-1
 block 27 8 -14 glass-plated
 block -28 8 -13 hardened-plated paint=bone,yellow,-,-,-,- lined=+x:s02,+z:s02
 block -25 8 -13 hardened-plated paint=-,bone,-,-,bone,- lined=-x:s02,+z:s02
@@ -6002,7 +6002,7 @@ block 6..8 8 -12 glass-plated
 block 9 8 -12 iron-plated paint=white,-,-,-,-,white lined=+x:h10,-x:h10,-z:h00
 block 20 8 -12 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -12 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
-block 24 8 -12 light b rot=+y+x light=ffcf8f:steady:0.5:0:-1
+block 24 8 -12 light d rot=+y+x light=ffcf8f:steady:0.5:0:-1
 block 27 8 -12 glass-plated
 block -28 8 -11 glass-plated
 block -21 8 -11 iron-plated paint=white,bone,-,-,-,- lined=+x:h10,-x:s02
@@ -6030,7 +6030,7 @@ block 9 8 -9 iron-plated paint=white,orange,-,-,-,- lined=+x:h10,-x:h10
 block 14 8 -9 base-block quarter-post paint=slate
 block 20 8 -9 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
 block 23 8 -9 hardened-plated paint=bone,white,-,-,-,orange lined=+x:s02,-x:s02,-z:s02
-block 26 8 -9 light b light=ffcf8f:steady:0.5:0:-1
+block 26 8 -9 light d light=ffcf8f:steady:0.5:0:-1
 block 27 8 -9 glass-plated
 block -28 8 -8 glass-plated
 block -21 8 -8 iron-plated paint=-,bone,-,-,-,- lined=-x:s02
@@ -6058,7 +6058,7 @@ block 27 8 -8 hardened-plated paint=yellow,-,-,-,-,- lined=+z:s02,-z:s02
 block -28 8 -7 glass-plated
 block -21 8 -7 iron-plated paint=white,bone,-,-,bone,- lined=+x:s02,-x:s02,+z:s02
 block 23 8 -7 hardened-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
-block 24 8 -7 light b rot=+y+x light=ffcf8f:steady:0.5:0:-1
+block 24 8 -7 light d rot=+y+x light=ffcf8f:steady:0.5:0:-1
 block 27 8 -7 glass-plated
 block -28 8 -6 glass-plated
 block 23 8 -6 iron-plated paint=bone,white,-,-,orange,- lined=+x:s02,-x:s02,+z:s02
@@ -6092,7 +6092,7 @@ block 15..16 8 -4 iron-plated paint=-,-,-,-,bone,white lined=+z:s02,-z:s02
 block 17 8 -4 iron-plated paint=white,-,-,-,-,white lined=+x:s02,-z:s02
 block 20 8 -4 iron-plated paint=white,white,-,-,-,orange lined=+x:s02,-x:s02,-z:s02
 block 23 8 -4 iron-plated paint=bone,white,-,-,-,orange lined=+x:s02,-x:s02,-z:s02
-block 26 8 -4 light b light=ffcf8f:steady:0.5:0:-1
+block 26 8 -4 light d light=ffcf8f:steady:0.5:0:-1
 block 27 8 -4 glass-plated
 block -28 8 -3 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-25 8 -3 base-block
