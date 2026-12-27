@@ -78,7 +78,13 @@ public partial class ColdStoreTest : FocusScene
 
     Structure Plan(bool ship)
     {
-        Catalogue cat = Zone.Data.Catalogue;
+        Structure s = PlanOf(Zone.Data.Catalogue, ship, out Int3 far, out Int3 tall, out Int3 low);
+        (_out, _tall, _low) = (far, tall, low);
+        return TestRows.Ours(s);
+    }
+
+    internal static Structure PlanOf(Catalogue cat, bool ship, out Int3 far, out Int3 tall, out Int3 lowOne)
+    {
         var s = new Structure(cat) { Name = ship ? "Cold hold" : "Cold base", Mode = ship ? CoreMode.Flight : CoreMode.Base };
         void Plate(int x, int y, int z) => s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
         for (int x = -12; x <= 7; x++)
@@ -95,9 +101,9 @@ public partial class ColdStoreTest : FocusScene
             if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: {s.Name}'s {id} at {low}: {why}");
             return a;
         }
-        _out = Put("refrigeration", new Int3(-10, 1, 3), true);
-        _tall = Put("refrigeration", new Int3(-5, 1, 3), true);
-        _low = Put("fridge", new Int3(-3, 1, 3), true);
+        far = Put("refrigeration", new Int3(-10, 1, 3), true);
+        tall = Put("refrigeration", new Int3(-5, 1, 3), true);
+        lowOne = Put("fridge", new Int3(-3, 1, 3), true);
         Put("replicator-galley", new Int3(0, 1, 3), true);
         Put("replicator-advanced", new Int3(2, 1, 3), true);
         Put("locker", new Int3(5, 1, 3), true);
@@ -105,13 +111,14 @@ public partial class ColdStoreTest : FocusScene
         Put("container-t1", new Int3(6, 1, -3));
         Put("capacitor-t1", new Int3(3, 1, 0));
         s.DirtyChunks.Clear();
-        return TestRows.Ours(s);
+        return s;
     }
 
     /// <summary>A craft small enough to stand on the deck, with a fridge and a container of its own.</summary>
-    Structure Small()
+    Structure Small() => TestRows.Ours(SmallOf(Zone.Data.Catalogue));
+
+    internal static Structure SmallOf(Catalogue cat)
     {
-        Catalogue cat = Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Tender", Mode = CoreMode.Flight };
         for (int x = -2; x <= 2; x++)
         {
@@ -125,7 +132,7 @@ public partial class ColdStoreTest : FocusScene
             if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: the tender's {id}: {why}");
         }
         s.DirtyChunks.Clear();
-        return TestRows.Ours(s);
+        return s;
     }
 
     static StoragePart In(Vessel v, Int3 fridge) => v.Structure.RecordAt(fridge).Held as StoragePart ?? throw new InvalidOperationException($"SET-UP MISS: no fridge of the store at {fridge}");
@@ -326,7 +333,7 @@ public partial class ColdStoreTest : FocusScene
         _game.Menu.OpenInventory();
         foreach (int x in _drive.Wait(5)) yield return x;
         Rect2? theirs = _game.Menu.RectOf($"stab:{YouSection.ColdKey(craft)}"), own = _game.Menu.RectOf($"stab:{YouSection.ColdKey(v)}");
-        Check(craft.ColdStore != v.ColdStore && v.ColdStore.Count(Meal) == 4 && craft.ColdStore.Count(Meal) == 9 && craft.ColdStore.CapacitySu == 600 && v.ColdStore.Parts.Count == 3
+        Check(craft.ColdStore != v.ColdStore && v.ColdStore.Count(Meal) == 4 && craft.ColdStore.Count(Meal) == 9 && craft.ColdStore.CapacitySu == Zone.Data.Catalogue.Type("fridge").Storage && v.ColdStore.Parts.Count == 3
               && theirs != null && own != null && theirs != own && !fed.Ok && craft.Storage.Count(Biomass) == 50,
             $"a craft docked on the {on}'s deck keeps its own cold store and its own tab: {craft.ColdStore.Count(Meal)} meals in {craft.ColdStore.Parts.Count} fridge, {v.ColdStore.Count(Meal)} in the {on}'s {v.ColdStore.Parts.Count}; the {on}'s replicator finds none of the craft's biomass (\"{fed.Message}\")");
         _game.Menu.Close();
@@ -511,7 +518,7 @@ public partial class ColdStoreTest : FocusScene
         foreach (int x in _drive.Wait(3)) yield return x;
         string replaced = Wrong(c => In(v, c)), third = Text(out _);
         int bags = Zone.Loot.All.Count(l => !known.Contains(l));
-        Check(replaced == null && bags == 0 && v.ColdStore.Parts.Count == 3 && v.ColdStore.CapacitySu == 3600, $"on a {on}, a fridge replaced where it stands by a bigger one keeps what was in it, and nothing is set down: {replaced ?? "every fridge its own"}, {bags} bags, {v.ColdStore.CapacitySu:F0} SU");
+        Check(replaced == null && bags == 0 && v.ColdStore.Parts.Count == 3 && v.ColdStore.CapacitySu == 3 * cat.Type("refrigeration").Storage, $"on a {on}, a fridge replaced where it stands by a bigger one keeps what was in it, and nothing is set down: {replaced ?? "every fridge its own"}, {bags} bags, {v.ColdStore.CapacitySu:F0} SU");
         Check(first == null && unedited && second == null && third == null,
             $"on a {on}, a save written again tells what each fridge holds then, its food changed with no edit, and a fridge replaced: {first ?? "right"}; {second ?? "right"}{(unedited ? "" : " (counted as an edit)")}; {third ?? "right"}");
         string design = Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy");
