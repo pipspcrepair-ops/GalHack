@@ -1285,7 +1285,7 @@ block -21 2 -7 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h01
 block -20 2 -7 base-block
 block -19 2 -7 iron-plated paint=7e7a76,-,-,-,-,- lined=+x:h11
 block -1 2 -7 door-plain-2x2x1 rot=+y+x paint=yellow,yellow,-,-,-,-
-block 10 2 -7 door-plain-2x2x1 rot=+y+x paint=yellow,747a82,-,-,-,-
+block 10 2 -7 door-plain-2x2x1 rot=+y+x paint=747a82,747a82,-,-,-,-
 block 22..25 2 -7 locker
 block 27 2 -7 glass-plated
 block -28 2 -6 combat-plated paint=7e7a76,slate,-,-,-,- lined=+x:h01
@@ -1307,8 +1307,8 @@ block -1 2 -5 combat-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h11
 block 7 2 -5 iron-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h10,-z:h00
 block 10 2 -5 iron-plated paint=64493a,7e7a76,-,-,-,64493a lined=+x:s00,-x:h10,-z:s00
 block 12 2 -5 teleporter rot=+y+x
-block 20 2 -5 door-plain-2x2x1 rot=+y+x paint=747a82,yellow,-,-,-,-
-block 27 2 -5 door-plain-2x2x1 rot=+y+x paint=-,yellow,-,-,-,-
+block 20 2 -5 door-plain-2x2x1 rot=+y+x paint=747a82,747a82,-,-,-,-
+block 27 2 -5 door-plain-2x2x1 rot=+y+x paint=-,747a82,-,-,-,-
 block -28 2 -4 hardened-plated paint=-,slate,-,-,-,-
 block -27..-24 2 -4 base-block
 block -23 2 -4 hardened-plated lined=+x:h00,+z:h00
@@ -9315,7 +9315,6 @@ block -6 13 -23 base-block paint=black,-,-,-,-,-
 block 2 13 -23 hardened-plated paint=-,red,-,-,7e7a76,- lined=+z:h12
 block 3..4 13 -23 iron-plated paint=-,-,-,-,7e7a76,- lined=+z:h12
 block 5 13 -23 iron-plated paint=64493a,-,-,-,64493a,- lined=+x:s02,+z:s02
-block 6 13 -23 cabinet rot=+y+x
 block 9 13 -23 iron-plated paint=teal,64493a,-,-,64493a,- lined=-x:s02
 block 12 13 -23 seat rot=+y+z
 block 14 13 -23 seat rot=+y+z
@@ -9343,7 +9342,6 @@ block -6 13 -19 base-block paint=black,-,-,-,-,-
 block 2 13 -19 hardened-plated paint=-,red,-,-,-,7e7a76 lined=-z:h12
 block 3..4 13 -19 iron-plated paint=-,-,-,-,-,7e7a76 lined=-z:h12
 block 5 13 -19 iron-plated paint=64493a,-,-,-,-,64493a lined=+x:s02,-z:s02
-block 6 13 -19 cabinet rot=+y+x
 block 9 13 -19 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
 block 10 13 -19 counter-2x1x1 rot=+y+x
 block 12 13 -19 seat
@@ -9399,7 +9397,6 @@ block -6 13 -14 base-block paint=black,-,-,-,-,-
 block 2 13 -14 hardened-plated paint=-,yellow,-,-,-,-
 block 3..4 13 -14 base-block
 block 5 13 -14 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
-block 6 13 -14 planter rot=+y+z
 block 9 13 -14 iron-plated paint=-,64493a,-,-,-,- lined=-x:s02
 block 10..17 13 -14 base-block
 block 18 13 -14 hardened-plated slope rot=+y+x paint=-,-,yellow,-,yellow,yellow
@@ -9785,7 +9782,6 @@ block -6 14 -23 base-block slope rot=+y+x paint=-,-,black,-,black,black
 block 2 14 -23 hardened-plated paint=-,red,-,-,7e7a76,- lined=+z:h12
 block 3..4 14 -23 iron-plated paint=-,-,-,-,7e7a76,- lined=+z:h12
 block 5 14 -23 iron-plated paint=bone,-,-,-,bone,- lined=+x:s02,+z:s02
-block 6 14 -23 screen rot=+y+x
 block 9 14 -23 iron-plated paint=bone,bone,-,-,bone,- lined=-x:s02
 block 17 14 -23 glass-plated
 block -14 14 -22 base-block slope rot=+y-x paint=-,-,black,-,black,black

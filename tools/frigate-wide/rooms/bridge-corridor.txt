@@ -3,6 +3,12 @@ in "Corridor"
 view "Corridor" 7 13 -13 7 14.2 -26
 view "Corridor" 7 13 -25 7 14.2 -12
 
+# out: the plant and the two chests of drawers (no loose furniture on the agreed corridor), and the wall screen, whose graph reads nothing real
+out 6 13 -14 planter
+out 6 13 -23 cabinet
+out 6 13 -19 cabinet
+out 6 14 -23 screen
+
 # the same again, and the bridge's door at its end is deep blue
 # light on its floor, darkest / middle / brightest: today 0.14 / 0.38 / 0.70, here 0.25 / 0.63 / 1.10
 # whole blocks, by side

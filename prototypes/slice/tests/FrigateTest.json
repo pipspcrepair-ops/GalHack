@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3737.1, "craft": 45, "full": 4097.3, "liftEmpty": 2.877, "liftFull": 2.624, "cargo": 315250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3737.0, "craft": 45, "full": 4097.2, "liftEmpty": 2.877, "liftFull": 2.624, "cargo": 315250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -87,12 +87,12 @@
     {"name": "Galley", "stand": [1, 7, -2], "look": [-4.5, 7.7, -2.0]},
     {"name": "Galley", "stand": [-3, 7, -1], "look": [1.0, 7.8, -3.5]},
     {"name": "Lift lobby", "stand": [0, 2, -6], "look": [8.5, 2.7, -6.5]},
-    {"name": "Lift lobby", "stand": [9, 2, -5], "look": [-0.5, 2.8, -7.0]},
+    {"name": "Lift lobby", "stand": [8, 2, -6], "look": [-0.5, 2.8, -7.0]},
     {"name": "Medbay", "stand": [-13, 7, -2], "look": [-18.5, 7.6, -3.1]},
     {"name": "Medbay", "stand": [-16, 7, -3], "look": [-15.5, 7.5, -0.5]},
     {"name": "Medbay", "stand": [-15.5, 7, -6], "look": [-15.5, 8.1, -0.5]},
     {"name": "Medbay", "stand": [-11, 7, -6], "look": [-15.7, 8.0, -4.4]},
-    {"name": "Utility", "stand": [21, 2, -8], "look": [24.0, 2.9, -18.5]},
+    {"name": "Utility", "stand": [24, 2, -8], "look": [23.5, 2.8, -18.5]},
     {"name": "Utility", "stand": [26, 2, -14], "look": [21.5, 2.7, -20.5]},
     {"name": "Utility", "stand": [26, 2, -17], "look": [25.8, 2.1, -22.5]},
     {"name": "Plant passage", "stand": [8, 2, -5], "look": [7.5, 2.6, 0.5]},

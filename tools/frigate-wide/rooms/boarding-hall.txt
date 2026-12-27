@@ -89,10 +89,10 @@ face 18..19 1 -6..-5 +y base=3a4150 lined=+y:c13
 face 17 1 -5 +y base=3a4150 lined=+y:c13
 face 19 1 -4 +y base=3a4150 lined=+y:c13
 # doors, this side
-face 10 2 -7 +x paint=yellow
+face 10 2 -7 +x paint=747a82      # the lift lobby: no machines
 face 13 2 -3 -z paint=yellow
 face 14 2 -8 +z paint=yellow
-face 20 2 -5 -x paint=yellow
+face 20 2 -5 -x paint=747a82      # the airlock: no machines
 # lamps
 out 15 5 -6 light
 block 15 5 -6 light rot=+z-y light=ffe2b0:steady:0.5:0:1
