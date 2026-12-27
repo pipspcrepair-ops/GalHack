@@ -129,8 +129,8 @@ public sealed class CharacterBinding : BodyBinding
         }
         Vector3 before = b.InParentVelocity.ToGodot();
         float step = host.World.Rules.Walking.StepHeight;
-        // What stands outside is met in here: all it could reach this tick, a step up, down or on from its way.
-        if (b.Frame != null && !_carried) host.Twins.Around(b, Mask.Of(Character), step + 0.05f + b.InParentVelocity.Length() * dt);
+        // What stands outside is met in here: all it could reach this tick.
+        if (b.Frame != null && !_carried) host.Twins.Around(b, Mask.Of(Character), dt);
         Character.FloorSnapLength = step + 0.05f; // steps down a ledge up to a step deep without leaving the floor
         Character.Velocity = before;
         Character.MoveAndSlide();

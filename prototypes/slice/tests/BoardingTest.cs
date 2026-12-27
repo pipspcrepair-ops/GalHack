@@ -54,6 +54,7 @@ public partial class BoardingTest : FocusScene
         if (!space) GD.Print($"  (set-up: {Playthrough.Clearing(_zone, _site, 60f)} trees and boulders felled round {_site})");
         foreach (int x in Play.Drive.Harness.AddSleeper(Play.Drive.Harness.Here(), by + new Vector3(4f, 0f, 3f), s => _b = s)) yield return x;
         Harness.Spare(_game, "the second sleeper too");
+        _zone.Host.Twins.Prove = true; // (all through: where one search for all aboard finds nothing, each looks for itself too)
 
         foreach (bool fixedOne in new[] { false, true })
         {
@@ -62,11 +63,24 @@ public partial class BoardingTest : FocusScene
             foreach (int x in space ? OffInSpace(v) : OffAndBack(v)) yield return x;
             foreach (int x in Gone(v)) yield return x;
         }
-        if (space) yield break;
+        if (space)
+        {
+            Proved();
+            yield break;
+        }
         foreach (int x in NoFloor()) yield return x;
         foreach (int x in OnABase()) yield return x;
         foreach (int x in OverRubble()) yield return x;
         foreach (int x in UnderWay()) yield return x;
+        foreach (int x in Company()) yield return x;
+        Proved();
+    }
+
+    /// <summary>All the run's steps, on decks, in cabins, among crafts and by the ground: one search for all aboard never found nothing where one of them would have found something.</summary>
+    void Proved()
+    {
+        Twins t = _zone.Host.Twins;
+        Check(t.Spared > 100 && t.Missed == 0, $"all the while, where one search for everybody aboard found nothing near, none of them found anything searching for themselves ({t.Spared} searches it spares, {t.Missed} of them had found something)");
     }
 
     // ---- Staging --------------------------------------------------------------------------------------
@@ -423,7 +437,7 @@ public partial class BoardingTest : FocusScene
             foreach (int x in Wake(v, s, () => Out(v, floorToo ? under + new Int3(0, 0, 1) : cell), freed, 90)) yield return x;
             if (floorToo)
             {
-                Check(held && freed.Rested && s.HeldIn is { } now && now.Vessel != v && (freed.Fell > 0.3f || _zone is OrbitZone) && freed.Off < 0.02f && freed.Missed == 0,
+                Check(held && freed.Rested && s.HeldIn is { } now && now.Vessel != v && (freed.Went > 0.2f || _zone is OrbitZone) && freed.Off < 0.02f && freed.Missed == 0,
                     $"{what}: and one whose pod falls as the floor under it is taken away goes with it, asleep in it still ({freed}; held by {s.HeldIn?.Vessel.Structure.Name ?? "nothing"})");
                 continue;
             }
@@ -680,6 +694,100 @@ public partial class BoardingTest : FocusScene
         for (int t = 0; t < 180 && !_a.Body.Body.OnFloor; t++) { yield return 0; on.Tick(); }
         for (int t = 0; t < 30; t++) { yield return 0; on.Tick(); }
         Check(on.Changes == 1 && on.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"and come down on its hull from the air they are its own, once ({on}; at {v.Body.InParentVelocity.Length():F0} m/s)");
+        foreach (int x in Gone(v)) yield return x;
+    }
+
+    // ---- Several aboard ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A Frigate under way, one sleeper on top of it, one by the door in its hangar, open astern, and a third in the world just beside it: with nothing near, one
+    /// search does for both aboard; and a loose crate that goes along by the door stops the one there, and one on top the one on top, as it would one alone.
+    /// </summary>
+    IEnumerable<int> Company()
+    {
+        GD.Print("-- a Frigate under way, one on top of it, one by its hangar's door --");
+        Sleeper beside = null;
+        foreach (int x in Play.Drive.Harness.AddSleeper(Play.Drive.Harness.Here(), _site + new Vector3(30f, 0f, 6f), s => beside = s)) yield return x;
+        Harness.Spare(_game, "the third sleeper too");
+        Vector3 at = _zone.Grounds.NaturalAt(_site.X, _site.Z) + Vector3.Up * 120f;
+        Vessel v = Vessel.Spawn(_zone, TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/frigate.gbp")), _zone.Data.Catalogue, out _)), at.ToNumerics(), 0f, landed: false);
+        v.Storage.Add(v.Power.Rules.Fuels[^1].Id, 40);
+        foreach (int x in Ready(v)) yield return x;
+        if (!_a.Body.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name}");
+        foreach (int x in Play.Drive.Wait(20)) yield return x;
+        Play.Drive.Controls.Hold(Key.W);
+        for (int t = 0; t < 600 && v.Body.InParentVelocity.Length() < 10f; t++) yield return 0;
+        _game.Press(Key.C); // cruising
+        Play.Drive.Controls.ReleaseAll();
+        yield return 0;
+        _a.Body.StandUp();
+        Int3 door = v.Structure.Devices().First(b => v.Structure.TypeOf(b.block).Id.StartsWith("door")).pos;
+        N.Vector3 top = HullTop(v), by = StructureBridge.CellCenter(v.Structure, door) + new N.Vector3(0.5f, -0.45f, 2f);
+        _a.Body.PlaceAboard(v, top);
+        _b.Body.PlaceAboard(v, by);
+        foreach (int x in Play.Drive.Wait(60)) yield return x;
+        var both = new[] { (Who: _a.Body, Where: "on top"), (Who: _b.Body, Where: "by the door") };
+        if (both.Any(o => o.Who.Aboard != v || !o.Who.Body.OnFloor)) throw new InvalidOperationException($"SET-UP MISS: not both on their feet on the {v.Structure.Name} ({_a.Body.Aboard?.Structure.Name ?? "the world"}, {_b.Body.Aboard?.Structure.Name ?? "the world"})");
+
+        Twins twins = _zone.Host.Twins;
+        const float Half = 0.3f;
+        var crate = new StaticBody3D { Name = "Crate", CollisionLayer = Layers.Props, CollisionMask = 0, Position = at + Vector3.Up * 500f };
+        crate.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One * Half * 2f } });
+        _zone.AddChild(crate);
+        // A place that goes along with the ship, where it will have moved to in the coming tick.
+        N.Vector3 Along(N.Vector3 own) => v.Body.WorldPoint(own) + v.Body.InParentVelocity * (1f / 60f);
+        void Third()
+        {
+            // In the world, a hand's breadth off its side, at the height of the one on top.
+            float side = (v.Structure.Bounds().max.X + 0.5f) * v.Structure.Grid.CellSize + 0.45f;
+            if (beside.Body.Aboard != null) Riding.Move(beside.Body.Body, null);
+            beside.Body.Body.InParentPosition = Along(new N.Vector3(side, top.Y, top.Z));
+            beside.Body.Body.InParentVelocity = v.Body.InParentVelocity;
+            beside.Body.Binding.Teleport();
+        }
+
+        int spared = twins.Spared, most = 0;
+        for (int t = 0; t < 120; t++) { Third(); yield return 0; most = Math.Max(most, twins.Count); }
+        spared = twins.Spared - spared;
+        float going = v.Body.InParentVelocity.Length();
+        Check(spared > 200 && twins.Missed == 0 && most == 0 && going > 5f, $"on a Frigate doing {going:F0} m/s with nothing near but a sleeper of the world's beside it, one search does for the two aboard ({spared} spared in 120 ticks, {twins.Missed} missed, {most} things met)");
+
+        twins.Prove = false; // (as it is played)
+        foreach (var (who, where) in both)
+        {
+            N.Vector3 from = who.Body.InParentPosition, stands = from + new N.Vector3(1.6f, 0.4f, 0f);
+            N.Vector3 own = MathX.Unrotate(who.WorldViewFrame, N.Vector3.Transform(N.Vector3.UnitX, v.Body.WorldRotation));
+            who.Yaw = MathF.Atan2(-own.X, -own.Z);
+            float near = 9f;
+            most = 0;
+            for (int t = 0; t < 90; t++)
+            {
+                crate.GlobalTransform = new Transform3D(new Basis(v.Body.WorldRotation.ToGodot()), Along(stands).ToGodot());
+                if (who == _a.Body) Play.Drive.Controls.Hold(Key.W, t < 70); // (the local one walks by the keys)
+                else who.Legs.Move = t < 70 ? new N.Vector2(0f, -1f) : N.Vector2.Zero;
+                yield return 0;
+                near = MathF.Min(near, stands.X - who.Body.InParentPosition.X);
+                most = Math.Max(most, twins.Count);
+            }
+            Check(near is > Half + 0.3f and < Half + 0.6f && most > 0 && who.Aboard == v, $"and a loose crate that goes along {where} stops the one {where}, wherever the other is ({near - Half:F2} m from its face at the nearest, their middle; {most} thing met)");
+        }
+
+        // Round about both of them, near and off again.
+        twins.Prove = true;
+        spared = twins.Spared;
+        most = 0;
+        for (int t = 0; t < 240; t++)
+        {
+            Third();
+            N.Vector3 middle = both[t / 120].Who.Body.InParentPosition + N.Vector3.UnitY * 0.9f;
+            float off = 0.8f + 7f * MathF.Abs(MathF.Sin(t * 0.05f)), turn = t * 0.13f;
+            crate.GlobalTransform = new Transform3D(new Basis(v.Body.WorldRotation.ToGodot()), Along(middle + new N.Vector3(MathF.Cos(turn) * off, 0f, MathF.Sin(turn) * off)).ToGodot());
+            yield return 0;
+            most = Math.Max(most, twins.Count);
+        }
+        Check(twins.Spared > spared && twins.Missed == 0 && most > 0, $"and as it goes round each of them, near and off again, the one search finds whatever either's own does ({twins.Spared - spared} spared, {twins.Missed} missed, {most} thing met)");
+        crate.QueueFree();
+        beside.Body.PlaceOutside((_zone.Grounds.NaturalAt(_site.X + 30f, _site.Z + 6f) + Vector3.Up * 0.2f).ToNumerics());
         foreach (int x in Gone(v)) yield return x;
     }
 
