@@ -553,6 +553,11 @@ uniform int coat_base[6];
 uniform int coat_accent[6];
 uniform vec3 box_at;
 uniform vec3 box_size;
+// A direction board (DecoPiece.Places): how many places it has across and down its front, its coats one to a place; its rim and how far apart they are, metres.
+uniform ivec2 places = ivec2(0);
+uniform vec3 board_size = vec3(0.03, 0.22, 0.23);
+const vec3 BOARD_FIELD = vec3(0.937, 0.918, 0.859);
+const float BOARD_SIGN = 0.175, BOARD_STRIPE = 0.022, BOARD_IN = 0.012; // a sign's size, a stripe's width, and how far both stand off the field's edge
 const vec3 SIDE_RIGHT[6] = { vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0) };
 const vec3 SIDE_UP[6] = { vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0) };
 vec3 coat_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0; }
@@ -570,6 +575,32 @@ vec3 coat_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255)
     vec2 on = vec2(dot(v_obj - box_at, right), dot(v_obj - box_at, up_side)) / cell + 0.5;
     vec2 on_x = vec2(dot(gp_x, right), dot(gp_x, up_side)) / cell, on_y = vec2(dot(gp_y, right), dot(gp_y, up_side)) / cell;
     float band = livery((coat >> 1) & 7, on);
+    vec2 at_field = vec2(dot(v_obj - box_at, right), dot(v_obj - box_at, up_side)) + 0.5 * over - board_size.x, field_size = over - 2.0 * board_size.x;
+    bool on_board = places.x > 0 && side == 5 && all(greaterThan(at_field, vec2(0.0))) && all(lessThan(at_field, field_size));
+    if (places.x > 0) coated = false;
+    if (on_board) {
+        ivec2 spot = clamp(ivec2(int(at_field.x / board_size.y), places.y - 1 - int(at_field.y / board_size.z)), ivec2(0), places - 1);
+        vec2 middle = vec2((float(spot.x) + 0.5) * board_size.y, (float(places.y - 1 - spot.y) + 0.5) * board_size.z);
+        middle.x += spot.x == 0 ? BOARD_IN : spot.x == places.x - 1 ? -BOARD_IN : 0.0;
+        int row = spot.y * places.x, here = row + spot.x, sign_of = coats[here] >> 9;
+        vec3 c = BOARD_FIELD;
+        vec2 px_x = vec2(dot(gp_x, right), dot(gp_x, up_side)), px_y = vec2(dot(gp_y, right), dot(gp_y, up_side));
+        vec2 f = (at_field - middle) / BOARD_SIGN + 0.5;
+        // At a row's end its line's stripe; the lower half the colour of the place beside it, where two lines go one way.
+        bool left_end = at_field.x < 0.5 * field_size.x;
+        int end = left_end ? row : row + places.x - 1, beside = left_end ? end + 1 : end - 1;
+        float in_from = left_end ? at_field.x : field_size.x - at_field.x, low = at_field.y - middle.y;
+        vec3 line = coat_rgb(coat_base[end]), other = coat_rgb(coat_base[beside]);
+        if ((coats[end] & 1) == 1 && distance(line, BOARD_FIELD) > 0.15)
+        {
+            if ((coats[beside] & 1) == 1 && distance(other, BOARD_FIELD) > 0.15 && low < 0.0) line = other;
+            c = mix(c, line, aastep(BOARD_IN, in_from) * (1.0 - aastep(BOARD_IN + BOARD_STRIPE, in_from)) * (1.0 - aastep(0.5 * board_size.z - 0.015, abs(low))));
+        }
+        if (sign_of > 0 && all(greaterThanEqual(f, vec2(0.0))) && all(lessThanEqual(f, vec2(1.0))))
+            c = mix(c, coat_rgb(coat_accent[here]), sign_of < 16 ? digit(sign_of - 1, f) : stencilled(sign_of - 16, f, px_x / BOARD_SIGN, px_y / BOARD_SIGN, max(max(length(px_x), length(px_y)) / BOARD_SIGN, 1e-5)));
+        if (places.y > 1) c = mix(c, vec3(0.357, 0.376, 0.408), 1.0 - aastep(0.004, abs(at_field.y - 0.5 * field_size.y)));
+        col = to_linear(c);
+    }
     if (coated) {
         vec3 second = coat_rgb(coat_accent[side]);
         vec3 c = mix(coat_rgb(coat_base[side]), second, band);
@@ -591,7 +622,7 @@ vec3 coat_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255)
     }
 ");
         return With(code, "    ALBEDO = col;\n", @"
-    if (coated) metal *= 0.35;
+    if (coated || on_board) metal *= 0.35;
     EMISSION = coat_glow;
 ");
     }

@@ -20,7 +20,8 @@ namespace Slice.Tests;
 /// Wall panels and the floor on a player's own blocks (T7.39; owner, 24 Dec: "Your picks on all counts."), by hand in the real game: the paint gun
 /// set to panels on its table covers the walls, the ceiling and the floor of a room the player stands in, a side at a time with the button held, using
 /// nothing up and leaving the paint; one set of sheets runs on over each wall whichever side was done first; the other button bares
-/// a side; a window, a slope and a device take none; and what was laid is there in the structure's blueprint and once it is loaded again.
+/// a side; a window, a slope and a device take none; and what was laid is there in the structure's blueprint and once it is loaded again. Carpet, picked by
+/// itself, goes on floors alone, comes off again and keeps the paint (owner, 24 Dec: "Carpet texture on floors in living areas").
 /// With a window, pictures of the room (--dir=).
 ///
 /// The shortcuts, printed: the room set down whole; the sleeper stood in it; the paint gun put in hand.
@@ -102,10 +103,7 @@ public partial class PanelsTest : FocusScene
         foreach (int x in _drive.Tap(Key.Q)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         LiningKind? picked = gun.Panel;
-        _game.Controls.SecondaryPressed = _game.Controls.Secondary = true;
-        foreach (int x in _drive.Wait(3)) yield return x;
-        _game.Controls.Secondary = false;
-        foreach (int x in _drive.Wait(2)) yield return x;
+        foreach (int x in TakeOff()) yield return x;
         Check(named.Contains("Heavy panels") && picked == LiningKind.Heavy && S.LiningAt(one.At, one.Side).Kind == LiningKind.None && S.LiningAt(far[1].At, far[1].Side).Kind == LiningKind.Heavy && Building.PaintOf(S, one.At, one.Side) == Coat(one.At),
             $"the gun names what is there, the pick key takes it, and the other button takes the panel off that side alone and leaves its paint (\"{named}\", then {picked}, then {S.LiningAt(one.At, one.Side).Kind})");
 
@@ -121,8 +119,50 @@ public partial class PanelsTest : FocusScene
         foreach (int x in Set("base:0a9396")) yield return x;
         foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(far[1].At, far[1].Side)), 6)) yield return x;
         Check(gun.Panel == null && Building.PaintOf(S, far[1].At, far[1].Side)?.Base == 0x0a9396 && S.LiningAt(far[1].At, far[1].Side).Kind == LiningKind.Heavy, $"a colour picked puts it back to paint, which goes over the panel ({gun.Verdict})");
+
+        // Carpet: picked by itself, over the steel on part of the floor; a wall takes none.
+        foreach (int x in Set("panel:Carpet")) yield return x;
+        var rug = floor.Where(c => c.At.Z < 0 && Open(c.At, c.Side)).ToList();
+        var rest = floor.Where(c => c.At.Z >= 0 && Open(c.At, c.Side)).ToDictionary(c => c.At, c => S.LiningAt(c.At, c.Side));
+        foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(far[2].At, far[2].Side)), 6)) yield return x;
+        string wall = gun.Verdict;
+        foreach (int x in Lay(rug, LiningKind.Carpet)) yield return x;
+        int soft = rug.Count(c => S.LiningAt(c.At, c.Side).Kind == LiningKind.Carpet);
+        Check(gun.Panel == LiningKind.Carpet && rug.Count > 10 && soft == rug.Count && rest.All(r => S.LiningAt(r.Key, Dir.PosY) == r.Value) && Held() == bag && rug.All(c => Building.PaintOf(S, c.At, c.Side) == Coat(c.At)),
+            $"carpet picked on the table goes over the steel floor where it is laid and nowhere else, for nothing, the paint as it was ({soft} of {rug.Count} sides, \"{gun.Verdict}\")");
+        Check(wall.EndsWith("CARPET GOES ON FLOORS") && S.LiningAt(far[2].At, far[2].Side).Kind == LiningKind.Heavy, $"a wall takes no carpet, and the gun says so (\"{wall}\", {S.LiningAt(far[2].At, far[2].Side).Kind})");
+        foreach (int x in Pictures("carpet")) yield return x;
+        Structure again = Blueprint.Load(Blueprint.Save(S), _game.Zone.Data.Catalogue, out errors);
+        Check(errors.Count == 0 && rug.All(c => again.LiningAt(c.At, c.Side).Kind == LiningKind.Carpet), "the room's blueprint keeps its carpet");
+
+        // The pick key takes steel, then carpet; the other button takes the carpet off one side; a coat goes over what is left and lays none where it is bare.
+        (Int3 At, Dir Side) hard = (rest.Keys.First(p => p.X == 1 && p.Z == 1), Dir.PosY), off = rug.First(c => c.At.X == 0 && c.At.Z == -2), left = rug.First(c => c.At.X == 1 && c.At.Z == -2);
+        var took = new List<LiningKind?>();
+        foreach (var c in new[] { hard, off })
+        {
+            foreach (int x in _drive.LookAt(_v.ToWorld(Mid(c.At, c.Side)), 4)) yield return x;
+            foreach (int x in _drive.Tap(Key.Q)) yield return x;
+            foreach (int x in _drive.Wait(2)) yield return x;
+            took.Add(gun.Panel);
+        }
+        foreach (int x in TakeOff()) yield return x;
+        Check(took[0] == LiningKind.Smooth && took[1] == LiningKind.Carpet && S.LiningAt(off.At, off.Side).Kind == LiningKind.None && S.LiningAt(left.At, left.Side).Kind == LiningKind.Carpet && Building.PaintOf(S, off.At, off.Side) == Coat(off.At),
+            $"the pick key tells carpet from steel, and the other button takes it off that side alone and leaves its paint ({string.Join(", ", took)}, then {S.LiningAt(off.At, off.Side).Kind})");
+        foreach (int x in Set("base:7a4a2a")) yield return x;
+        foreach (var c in new[] { off, left }) foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(c.At, c.Side)), 6)) yield return x;
+        Check(new[] { off, left }.All(c => Building.PaintOf(S, c.At, c.Side)?.Base == 0x7a4a2a) && S.LiningAt(off.At, off.Side).Kind == LiningKind.None && S.LiningAt(left.At, left.Side).Kind == LiningKind.Carpet,
+            $"paint goes over carpet and leaves it, and painting a bare floor lays none ({S.LiningAt(left.At, left.Side).Kind}, {S.LiningAt(off.At, off.Side).Kind})");
         _game.QueueFree();
         yield return 0;
+    }
+
+    /// <summary>The other button, held a moment on what the sleeper looks at.</summary>
+    IEnumerable<int> TakeOff()
+    {
+        _game.Controls.SecondaryPressed = _game.Controls.Secondary = true;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        _game.Controls.Secondary = false;
+        foreach (int x in _drive.Wait(2)) yield return x;
     }
 
     static Paint Coat(Int3 p) => Paint.Solid(p.Y == 0 ? 0x54585cu : 0xd8d3c6u);
@@ -144,12 +184,12 @@ public partial class PanelsTest : FocusScene
     /// <summary>A side one can cover: its block takes panels, and nothing stands against it.</summary>
     bool Open(Int3 at, Dir side) => S.TakesLining(at, side) && !S.TryGetBlock(at + side.Vec(), out _, out _);
 
-    /// <summary>Sprays each side in turn, the button held, from where the sleeper stands.</summary>
-    IEnumerable<int> Lay(List<(Int3 At, Dir Side)> sides)
+    /// <summary>Sprays each side in turn, the button held, from where the sleeper stands, till it has a covering (or the one named).</summary>
+    IEnumerable<int> Lay(List<(Int3 At, Dir Side)> sides, LiningKind? till = null)
     {
         foreach (var (at, side) in sides)
             if (Open(at, side))
-                foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(at, side)), 12, () => S.LiningAt(at, side).Kind != LiningKind.None)) yield return x;
+                foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(at, side)), 12, () => S.LiningAt(at, side).Kind is not LiningKind.None and var k && (till == null || k == till))) yield return x;
     }
 
     /// <summary>Picks a tile on the gun's table, as a player does: the shape key, the page, the tile, the shape key.</summary>

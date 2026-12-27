@@ -46,11 +46,15 @@ public static class DecoPaint
                 own.SetShaderParameter("box_size", box.Size);
                 shown.SetSurfaceOverrideMaterial(i, own);
             }
+            own.SetShaderParameter("places", Places(d));
             own.SetShaderParameter("coats", d.Coats.Select(Packed).ToArray());
             own.SetShaderParameter("coat_base", d.Coats.Select(c => (int)(c?.IsLamp == true ? c.Value.Lamp.Value.Color : c?.Base ?? 0)).ToArray());
             own.SetShaderParameter("coat_accent", d.Coats.Select(c => (int)(c?.Accent ?? 0)).ToArray());
         }
     }
+
+    /// <summary>A direction board's places, across and down; none on any other piece.</summary>
+    static Vector2I Places(DecoPlaced d) => Slice.Places.Decor.Shared.Catalogue.TryGet(d.Piece, out var piece) ? new(piece.Places.Across, piece.Places.Down) : default;
 
     /// <summary>Is every surface of it that takes paint drawn in the coats it has, by the sky's light, and with none but its own where it is bare?</summary>
     public static bool Drawn(DecoPlaced d)
@@ -70,7 +74,8 @@ public static class DecoPaint
 
     /// <summary>
     /// Where a look first meets a piece's box, and on which of its sides (in its own frame): <paramref name="eye"/> and
-    /// <paramref name="look"/> in its structure's frame. Null where it misses, or starts inside.
+    /// <paramref name="look"/> in its structure's frame. Null where it misses, or starts inside. A direction board takes a coat to each place on
+    /// its front, so there it's the number of the place met; none on its rim or its back.
     /// </summary>
     public static (float Distance, Dir Side)? Met(DecoPlaced d, Vector3 eye, Vector3 look)
     {
@@ -87,6 +92,14 @@ public static class DecoPaint
             if (near > enter) (enter, side) = (near, (Dir)(a * 2 + (along[a] > 0f ? 1 : 0)));
             leave = MathF.Min(leave, far);
         }
-        return side is Dir s && enter <= leave ? (enter, s) : null;
+        if (side is not Dir s || enter > leave) return null;
+        Vector2I places = Places(d);
+        if (places.X == 0) return (enter, s);
+        if (s != Dir.NegZ) return null;
+        Vector3 at = from + along * enter; // (its front faces -z: whoever reads it has +x on their left)
+        const float Rim = GalHack.Deco.DecoModels.BoardRim;
+        float across = box.End.X - Rim - at.X, down = box.End.Y - Rim - at.Y;
+        int i = Mathf.FloorToInt(across / GalHack.Deco.DecoModels.BoardPlace.X), j = Mathf.FloorToInt(down / GalHack.Deco.DecoModels.BoardPlace.Y);
+        return i >= 0 && j >= 0 && i < places.X && j < places.Y ? (enter, (Dir)(j * places.X + i)) : null;
     }
 }
