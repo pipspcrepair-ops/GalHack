@@ -54,11 +54,12 @@ public static partial class Looks
         });
         foreach (var (end, x) in new[] { (!minus, 0f), (!plus, 0.85f) })
             if (end) s.Box(x + 0.02f, 0.60f, 0.27f, x + 0.13f, 0.615f, 0.88f, PADL); // a pad along each arm
-        s.Hull(PAD, Cut(x0 + 0.004f, 0.30f, 0.235f, x1 - 0.004f, 0.45f, 0.95f, 0.022f, false));
+        float c0 = minus ? 0.004f : x0, c1 = plus ? 0.996f : x1; // (against an arm, a joint to its neighbour's)
+        s.Hull(PAD, Cut(c0, 0.30f, 0.235f, c1, 0.45f, 0.95f, 0.022f, false));
         // the cushion one leans on, standing on the seat and lying against the back
-        Vector3 At(float x, float y, float off) => new(x, y, 0.23f - (y - 0.30f) * 0.186f + off);
+        Vector3 At(float x, float y, float off) => new(x, y, 0.23f - (y - 0.30f) * (0.105f / 0.565f) + off);
         const float c = 0.02f;
-        s.Hull(PADL, new[] { x0 + 0.012f, x1 - 0.012f }.SelectMany((x, i) => new[] { At(x, 0.455f, 0.002f), At(x, 0.82f, 0.002f), At(x, 0.455f, 0.10f), At(x, 0.80f, 0.075f), At(x + (i == 0 ? c : -c), 0.455f, 0.125f), At(x + (i == 0 ? c : -c), 0.78f, 0.095f) }).ToArray());
+        s.Hull(PADL, new[] { c0, c1 }.SelectMany((x, i) => new[] { At(x, 0.45f, 0), At(x, 0.82f, 0), At(x, 0.45f, 0.10f), At(x, 0.80f, 0.075f), At(x + (i == 0 ? c : -c), 0.45f, 0.125f), At(x + (i == 0 ? c : -c), 0.78f, 0.095f) }).ToArray());
     }
 
     /// <summary>The table built in among a sofa's places: as deep as the sofa, level with its arms, a tray let into its top and a drawer under it.</summary>
@@ -120,7 +121,7 @@ public static partial class Looks
         void Face() => s.Plane(body.x0, body.Item2, body.Item3, body.x1, body.Item5, body.LockerFace);
         Face();
         foreach (var (u0, v0, u1, v1) in new[] { (0.07f, 0.05f, 0.93f, 0.056f), (0.07f, 1.684f, 0.93f, 1.69f), (0.07f, 0.056f, 0.076f, 1.684f), (0.924f, 0.056f, 0.93f, 1.684f) }) s.Rect("+z", u0 - x0, v0, u1 - x0, v1, KICK); // the door's joint
-        s.Recess(new Sheet.Hollow("+z", R(0.775f - x0, 0.70f, 0.835f - x0, 1.10f), 0.03f, KICK, KICK)).Stand(R(0.795f - x0, 0.74f, 0.815f - x0, 1.06f), STEELY); // a bar standing in its cup
+        s.Recess(new Sheet.Hollow("+z", R(0.771f - x0, 0.70f, 0.839f - x0, 1.10f), 0.03f, KICK, KICK)).Stand(R(0.795f - x0, 0.74f, 0.815f - x0, 1.06f), STEELY); // a bar standing in its cup
         for (int k = 0; k < 4; k++) { Face(); s.Recess(new Sheet.Hollow("+z", R(0.30f - x0, 1.44f + k * 0.05f, 0.70f - x0, 1.46f + k * 0.05f), 0.015f, KICK, KICK)); }
         s.Plane(x0, 0.16f, 0, x1, 1.9f, LockerFace);
         s.Rect("+z", 0.785f - x0, 1.13f, 0.825f - x0, 1.145f, CYN, true);
@@ -130,9 +131,9 @@ public static partial class Looks
     static void ShipChest(Sheet s, bool keel)
     {
         Stand(s, keel, 0.09f, 0.91f, 0, 0.44f, 0.30f, 0.06f, ends: 0.05f, bare: true); // (small, and picked up and put down: it stands on its own floor)
-        s.Box(0.10f, 0.30f, 0, 0.90f, 0.312f, 0.43f, KICK);
-        Painted(s, () => Mould(s, 0.09f, 0.312f, 0, 0.91f, 0.46f, 0.44f, 0.022f, MOULD));
-        s.Plane(0.09f, 0.312f, 0, 0.91f, 0.46f, 0.44f);
+        s.Box(0.10f, 0.30f, 0, 0.90f, 0.322f, 0.418f, KICK);
+        Painted(s, () => Mould(s, 0.09f, 0.322f, 0, 0.91f, 0.46f, 0.44f, 0.022f, MOULD));
+        s.Plane(0.09f, 0.322f, 0, 0.91f, 0.46f, 0.44f);
         s.Rect("+y", 0.06f, 0.06f, 0.76f, 0.38f, INLAY);
         Trim(s, () => { foreach (float x in new[] { 0.24f, 0.68f }) { s.Box(x, 0.27f, 0.44f, x + 0.08f, 0.36f, 0.455f, KICK); s.Box(x + 0.02f, 0.285f, 0.455f, x + 0.06f, 0.32f, 0.465f, STEELY); } });
     }
@@ -184,9 +185,9 @@ public static partial class Looks
         Painted(s, () => s.Box(minus ? 0 : 0.08f, 0.74f, 0, plus ? 1 : 0.92f, 0.85f, 0.48f, CERAMIC));
         float w = minus ? 0 : 0.08f;
         (float U, float V)[] Bowl(float rx, float rz) => Enumerable.Range(0, 24).Select(i => MathF.Tau * i / 24).Select(a => (0.5f - w + rx * MathF.Cos(a), 0.20f + rz * MathF.Sin(a))).ToArray();
-        s.Recess(new Sheet.Hollow("+y", Bowl(0.26f, 0.145f), 0.095f, CERAMIC, 0xdad8cf));
+        s.Recess(new Sheet.Hollow("+y", Bowl(0.26f, 0.145f), 0.085f, CERAMIC, 0xdad8cf));
         s.Plane(minus ? 0 : 0.08f, 0.74f, 0, plus ? 1 : 0.92f, 0.85f, 0.48f);
-        Trim(s, () => Pipe(s, 1, 0.5f, 0.28f, 0.02f, 0.755f, 0.76f, CHROME, 12));
+        Trim(s, () => Pipe(s, 1, 0.5f, 0.28f, 0.02f, 0.765f, 0.77f, CHROME, 12));
         Tap(s, 0.5f, 0.85f, 0.07f, 0.17f);
     }
 
