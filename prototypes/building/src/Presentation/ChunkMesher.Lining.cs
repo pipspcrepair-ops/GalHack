@@ -9,7 +9,8 @@ namespace GalHack.Structures.Presentation;
 /// The covering on a plated wall (<see cref="Lining"/>), drawn as part of the wall's own mesh: each sheet stands 3 cm out of the face with a cut
 /// edge, over a dark ground that shows in the joints. A heavy one has a raised rim and a bolt in each corner. What a side of a sheet does is
 /// asked of the cells beside it (<see cref="Side"/>), across chunks too, so a sheet ends where its wall does: at a door, a window, a rib, a
-/// corner or a hole. It keeps its face's paint, stencil and scuffs.
+/// corner or a hole. It keeps its face's paint, stencil and scuffs. A floor's steel plates lie nearly flush, and so does carpet, one sheet with no
+/// joint however far it goes, its pile drawn by the shader (<see cref="BlockMaterials.Pile"/>).
 /// </summary>
 public static partial class ChunkMesher
 {
@@ -17,13 +18,19 @@ public static partial class ChunkMesher
 
     /// <summary>
     /// A sheet's build, in cells: how far it stands out, half its joint, how far it ends from a covered wall that meets it, its cut edge, its rim and
-    /// the step down inside that, a bolt in each corner or none, and whether its field has a grip to walk on.
+    /// the step down inside that, a bolt in each corner or none, and what its field and its rim are to walk on (<see cref="BlockMaterials.Grip"/>).
+    /// Carpet's rim is its bound edge: it has none where it runs up to a covered wall.
     /// </summary>
-    readonly record struct SheetBuild(float Out, float Gap, float Inner, float Cut, float Rim, float Step, bool Bolts, bool Grip);
-    static readonly SheetBuild SmoothSheet = new(Lining.Out, 0.015f, Lining.Out, 0.012f, 0f, 0f, false, false), HeavySheet = new(Lining.Out, 0.03f, Lining.Out, 0.01f, 0.14f, 0.014f, true, false),
-        FloorPlate = new(0.004f, 0.01f, Lining.Out + 0.012f, 0.002f, 0.12f, 0f, false, true);
+    readonly record struct SheetBuild(float Out, float Gap, float Inner, float Cut, float Rim, float Step, bool Bolts, int Field, int Edge)
+    {
+        /// <summary>How far in from the border its rim goes, on a side it ends <paramref name="inset"/> inside of.</summary>
+        public float RimAt(float inset) => Edge == BlockMaterials.Binding && inset > Gap ? inset + Cut : Rim;
+    }
+    static readonly SheetBuild SmoothSheet = new(Lining.Out, 0.015f, Lining.Out, 0.012f, 0f, 0f, false, 0, 0), HeavySheet = new(Lining.Out, 0.03f, Lining.Out, 0.01f, 0.14f, 0.014f, true, 0, 0),
+        FloorPlate = new(0.004f, 0.01f, Lining.Out + 0.012f, 0.002f, 0.12f, 0f, false, BlockMaterials.Grip, 0),
+        Carpet = new(0.004f, 0.002f, Lining.Out + 0.002f, 0.002f, 0.025f, 0f, false, BlockMaterials.Pile, BlockMaterials.Binding);
 
-    static SheetBuild BuildOf(LiningKind kind, Dir d) => d == Dir.PosY ? FloorPlate : kind == LiningKind.Heavy ? HeavySheet : SmoothSheet;
+    static SheetBuild BuildOf(LiningKind kind, Dir d) => kind == LiningKind.Carpet ? Carpet : d == Dir.PosY ? FloorPlate : kind == LiningKind.Heavy ? HeavySheet : SmoothSheet;
 
     const uint JointColor = 0x16181b;
     const long JointKey = 1L << 62;
@@ -45,8 +52,8 @@ public static partial class ChunkMesher
 
     static int Floor(int a, int n) => (a >= 0 ? a : a - n + 1) / n;
 
-    /// <summary>Which sheet of its wall a cell lies in: across and up, or overhead across and along.</summary>
-    public static (int, int) SheetOf(in Lining l, Int3 p, Dir d) => d.Axis() switch
+    /// <summary>Which sheet of its wall a cell lies in: across and up, or overhead across and along. Carpet is all one.</summary>
+    public static (int, int) SheetOf(in Lining l, Int3 p, Dir d) => l.Kind == LiningKind.Carpet ? (0, 0) : d.Axis() switch
     {
         1 => l.Kind == LiningKind.Cross ? (Floor(p.Z + l.Across, 2), Floor(p.X + l.Up, 4)) : (Floor(p.X + l.Across, 2), Floor(p.Z + l.Up, 4)),
         0 => (l.Kind == LiningKind.Heavy ? Floor(p.Z + l.Across, 2) : p.Z, Floor(p.Y - l.Up, 3)),
@@ -247,12 +254,12 @@ public static partial class ChunkMesher
         public Vector3 Way(float s, float t, float o) => Corner(A, U, V, D.Sign() * o, s, t).Normalized();
     }
 
-    /// <summary>A sheet's front, with its wall's paint and marks on a smooth surface; the field inside its rim, a floor's with its grip; and its cut edges, with the paint alone.</summary>
+    /// <summary>A sheet's front, with its wall's paint and marks on a smooth surface; the field inside its rim, a floor's with its grip or its pile; and its cut edges, with the paint alone.</summary>
     static (FaceLook Front, FaceLook Field, FaceLook Side) Faces(in FaceLook face, in SheetBuild b)
     {
         const int Marks = 7 << BlockMaterials.PatternShift | 15 << BlockMaterials.StencilShift | 7 << LightSettings.AnimShift, Surface = 3 << BlockMaterials.TextureShift | 3 << BlockMaterials.MetalShift;
-        FaceLook front = face with { Flags = face.Flags & ~Surface | (int)FaceTexture.Smooth << BlockMaterials.TextureShift };
-        FaceLook field = b.Grip ? front with { Flags = front.Flags | BlockMaterials.Grip } : front;
+        FaceLook front = face with { Flags = face.Flags & ~Surface | (int)FaceTexture.Smooth << BlockMaterials.TextureShift | b.Edge };
+        FaceLook field = front with { Flags = front.Flags & ~b.Edge | b.Field };
         return (front, field, front with { Flags = front.Flags & ~Marks, Accent = Paint.DefaultAccent });
     }
 
@@ -269,15 +276,15 @@ public static partial class ChunkMesher
         Quad(At(nu, 0, SheetOut - cut), At(nu, nv, SheetOut - cut), At(fu, fv, SheetOut), At(fu, 0, SheetOut), p.Way(-du, 0, 1), side);
         Quad(At(0, nv, 0), At(nu, nv, 0), At(nu, nv, SheetOut - cut), At(0, nv, SheetOut - cut), p.Way(0, -dv, 0), side);
         Quad(At(0, nv, SheetOut - cut), At(nu, nv, SheetOut - cut), At(fu, fv, SheetOut), At(0, fv, SheetOut), p.Way(0, -dv, 1), side);
-        float rim = b.Rim > 0f ? b.Rim : 0.5f;
-        Flat(fu, rim, 0, rim, SheetOut, front);
-        Flat(0, fu, fv, rim, SheetOut, front);
+        float ru = b.Rim > 0f ? b.RimAt(nu) : 0.5f, rv = b.Rim > 0f ? b.RimAt(nv) : 0.5f;
+        if (ru > fu) Flat(fu, ru, 0, rv, SheetOut, front);
+        if (rv > fv) Flat(0, fu, fv, rv, SheetOut, front);
         if (b.Rim <= 0f) return;
-        float inner = rim + RimStep, low = SheetOut - RimStep;
-        if (b.Step > 0f) Quad(At(rim, 0, SheetOut), At(rim, rim, SheetOut), At(inner, inner, low), At(inner, 0, low), p.Way(du, 0, 1), side);
-        if (b.Step > 0f) Quad(At(0, rim, SheetOut), At(rim, rim, SheetOut), At(inner, inner, low), At(0, inner, low), p.Way(0, dv, 1), side);
-        Flat(inner, 0.5f, 0, 0.5f, low, field);
-        Flat(0, inner, inner, 0.5f, low, field);
+        float iu = ru + RimStep, iv = rv + RimStep, low = SheetOut - RimStep;
+        if (b.Step > 0f) Quad(At(ru, 0, SheetOut), At(ru, rv, SheetOut), At(iu, iv, low), At(iu, 0, low), p.Way(du, 0, 1), side);
+        if (b.Step > 0f) Quad(At(0, rv, SheetOut), At(ru, rv, SheetOut), At(iu, iv, low), At(0, iv, low), p.Way(0, dv, 1), side);
+        Flat(iu, 0.5f, 0, 0.5f, low, field);
+        Flat(0, iu, iv, 0.5f, low, field);
     }
 
     static void Sheet(MeshBuffers m, in Plate p, in SheetBuild b, float u0, float u1, float v0, float v1, Side su0, Side su1, Side sv0, Side sv1, in FaceLook face)
@@ -314,7 +321,7 @@ public static partial class ChunkMesher
         }
         if (b.Rim <= 0f) { Flat(quad, f0, f1, g0, g1, SheetOut, front); return; }
 
-        float R(Side x) => x == Side.On ? 0 : of.Rim;
+        float R(Side x) => x == Side.On ? 0 : of.RimAt(Inset(x, of));
         float r0 = u0 + R(su0), r1 = u1 - R(su1), h0 = v0 + R(sv0), h1 = v1 - R(sv1);
         Flat(quad, f0, r0, g0, g1, SheetOut, front);
         Flat(quad, r1, f1, g0, g1, SheetOut, front);

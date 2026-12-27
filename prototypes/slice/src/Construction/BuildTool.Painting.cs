@@ -19,7 +19,7 @@ namespace Slice.Construction;
 /// the coat off again. It uses nothing up (owner, 21 Dec: "paint guns do NOT need paint ammo to use. They have unlimited usages"). The
 /// pick key takes the coat of the side aimed at; what the coat is made of is picked on the tile table. The plating owns its surface and
 /// the coat goes over it, so there is no surface to pick here (owner, 13 Nov). Set to panels, it lays a covering on a plated wall, ceiling or
-/// floor instead, just as freely (owner, 24 Dec), and leaves the paint there as it is (<see cref="PanelOn"/>).
+/// floor (carpet too) instead, just as freely (owner, 24 Dec), and leaves the paint there as it is (<see cref="PanelOn"/>).
 /// </summary>
 public sealed partial class BuildTool
 {
