@@ -196,7 +196,7 @@ public partial class BacksTest : Node
             }
             Decos(s);
         }
-        GD.Print($"  {kind}: {tally.Places} places, {tally.Pieces} pieces of furniture and {tally.Machines} machines with a back; out: {tally.Furniture.Select(f => (f.Where, f.Out.At)).Distinct().Count()} and {tally.Devices.Select(f => (f.Where, f.Out.At)).Distinct().Count()}, in {tally.Bad.Count} places; {tally.Kept} let stay; machines not judged out: {tally.Behind} hard against another machine, {tally.Shaped} against a shaped block, {tally.Outside} open to no room");
+        GD.Print($"  {kind}: {tally.Places} places, {tally.Pieces} pieces of furniture and {tally.Machines} machines with a back; out: {tally.Furniture.Select(f => (f.Where, f.Out.At)).Distinct().Count()} and {tally.Devices.Select(f => (f.Where, f.Out.At)).Distinct().Count()}, in {tally.Bad.Count} places; {tally.Kept} let stay; machines backed by no wall yet out in no room: {tally.Behind} hard against another machine, {tally.Shaped} against a shaped block, {tally.Outside} open to no room");
         Check(tally.Places > 0 && tally.Furniture.Count == 0, $"no furniture's back or solid side faces out in {kind}: {Names(tally.Furniture)}");
         Check(tally.Places > 0 && tally.Devices.Count == 0, $"no machine's back faces out in {kind}: {Names(tally.Devices)}");
     }
