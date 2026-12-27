@@ -4539,10 +4539,10 @@ block -27..-24 6 -4 base-block
 block -23 6 -4 hardened-plated lined=+z:h00
 block -22 6 -4 base-block
 block -21..-19 6 -4 iron-plated
-block -18 6 -4 iron-plated paint=-,-,-,white,-,- lined=-y:c13
-block -17 6 -4 iron-plated paint=-,-,slate,white,-,- lined=+y:c12,-y:c13
+block -18..-17 6 -4 iron-plated paint=-,-,-,white,-,- lined=-y:c13
 block -16 6 -4 iron-plated paint=-,-,slate-arrow-1-3f7d2c,white,-,- lined=+y:c12,-y:c13
-block -15..-13 6 -4 iron-plated paint=-,-,-,white,-,- lined=-y:c13
+block -15 6 -4 iron-plated paint=-,-,slate,white,-,- lined=+y:c12,-y:c13
+block -14..-13 6 -4 iron-plated paint=-,-,-,white,-,- lined=-y:c13
 block -12..-4 6 -4 combat-plated paint=-,-,-,white,-,- lined=-y:c13
 block -3..-2 6 -4 combat-plated paint=-,-,slate,white,-,- lined=+y:c10,-y:c13
 block -1..2 6 -4 combat-plated
@@ -5329,8 +5329,8 @@ block 27 7 -6 hardened-plated paint=yellow,teal,-,-,-,- lined=-x:s02
 block -28 7 -5 hardened-plated paint=64493a,yellow,-,-,-,- lined=+x:s02,-z:s02
 block -27..-26 7 -5 base-block half paint=64493a
 block -21 7 -5 iron-plated paint=orange,64493a,-,-,-,64493a lined=+x:s02,-x:s02,-z:s02
-block -20..-18 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
-block -15..-4 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
+block -20..-17 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
+block -14..-4 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
 block -1..2 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
 block 10..12 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
 block 14..17 7 -5 base-block slope-2-low paint=orange,orange,747a82,white,orange,orange
@@ -5344,10 +5344,11 @@ block -23 7 -4 iron-plated paint=-,-,-,-,-,2f6466 lined=+z:h00,-z:s02
 block -22 7 -4 base-block paint=-,-,-,-,-,2f6466 lined=-z:s02
 block -21 7 -4 iron-plated
 block -20..-19 7 -4 iron-plated paint=-,-,-,-,-,orange lined=-z:s02
-block -18 7 -4 iron-plated paint=white,-,-,-,white,orange lined=+x:s02,+z:s02,-z:s02
-block -17 7 -4 door-plain-2x2x1 paint=-,-,-,-,747a82,747a82
-block -15 7 -4 iron-plated paint=-,white,-,-,white,orange lined=-x:s02,+z:s02,-z:s02
-block -14..-13 7 -4 iron-plated paint=-,-,-,-,white,orange lined=+z:s02,-z:s02
+block -18 7 -4 iron-plated paint=-,-,-,-,white,orange lined=+z:s02,-z:s02
+block -17 7 -4 iron-plated paint=white,-,-,-,white,orange lined=+x:s02,+z:s02,-z:s02
+block -16 7 -4 door-plain-2x2x1 paint=-,-,-,-,747a82,747a82
+block -14 7 -4 iron-plated paint=-,white,-,-,white,orange lined=-x:s02,+z:s02,-z:s02
+block -13 7 -4 iron-plated paint=-,-,-,-,white,orange lined=+z:s02,-z:s02
 block -12 7 -4 combat-plated paint=-,-,-,-,white,orange lined=+z:s02,-z:s02
 block -11..-6 7 -4 combat-plated paint=-,-,-,-,red,orange lined=+z:h12,-z:s02
 block -5 7 -4 combat-plated paint=-,-,-,-,-,orange lined=-z:s02
@@ -6071,9 +6072,10 @@ block -24 8 -4 base-block paint=-,-,-,-,-,2f6466 lined=-z:s02
 block -23..-22 8 -4 iron-plated paint=-,-,-,-,-,2f6466 lined=+z:h00,-z:s02
 block -21 8 -4 iron-plated
 block -20..-19 8 -4 iron-plated paint=-,-,-,-,-,white lined=-z:s02
-block -18 8 -4 iron-plated paint=white,-,-,-,white,white lined=+x:s02,+z:s02,-z:s02
-block -15 8 -4 iron-plated paint=-,white,-,-,white,white lined=-x:s02,+z:s02,-z:s02
-block -14..-13 8 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
+block -18 8 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
+block -17 8 -4 iron-plated paint=white,-,-,-,white,white lined=+x:s02,+z:s02,-z:s02
+block -14 8 -4 iron-plated paint=-,white,-,-,white,white lined=-x:s02,+z:s02,-z:s02
+block -13 8 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
 block -12 8 -4 combat-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
 block -11..-6 8 -4 combat-plated paint=-,-,-,-,dfe3e6,white lined=+z:h12,-z:s02
 block -5 8 -4 combat-plated paint=-,-,-,-,-,white lined=-z:s02
@@ -6824,9 +6826,9 @@ block -26 9 -7 base-block half rot=-y-z paint=5b6068
 block -25..-23 9 -7 base-block panel rot=-y-z paint=bone
 block -22 9 -7 light rot=+z-y
 block -21 9 -7 iron-plated paint=white,bone,-,-,-,- lined=+x:s02,-x:s02
-block -20..-16 9 -7 base-block slope-2-low rot=-y+z paint=white,white,747a82,white,white,white
-block -15 9 -7 base-block slope-2-high rot=-y+z paint=white,white,747a82,white,white,white
-block -14..-11 9 -7 base-block slope-2-low rot=-y+z paint=white,white,747a82,white,white,white
+block -20..-15 9 -7 base-block slope-2-low rot=-y+z paint=white,white,747a82,white,white,white
+block -14 9 -7 base-block slope-2-high rot=-y+z paint=white,white,747a82,white,white,white
+block -13..-11 9 -7 base-block slope-2-low rot=-y+z paint=white,white,747a82,white,white,white
 block -10 9 -7 base-block slope-2-high rot=-y+z paint=white,white,747a82,white,white,white
 block -9..-6 9 -7 base-block slope-2-low rot=-y+z paint=white,white,747a82,white,white,white
 block -5 9 -7 base-block slope-2-high rot=-y+z paint=white,white,747a82,white,white,white
@@ -6847,7 +6849,7 @@ block -28 9 -6 glass-plated
 block -26 9 -6 base-block slope-2-high rot=-y-z paint=5b6068
 block -25..-22 9 -6 base-block slope-3-mid rot=-y-z paint=bone
 block -21 9 -6 iron-plated paint=white,bone,-,bone,-,- lined=+x:s02,-x:s02,-y:s00
-block -15 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
+block -14 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block -10 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block -5 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block 0 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
@@ -6865,9 +6867,9 @@ block -27 9 -5 light b rot=+z-y
 block -26 9 -5 base-block paint=bone,5b6068,-,5b6068,-,bone
 block -25..-22 9 -5 base-block slope-3-high rot=-y-z paint=bone
 block -21 9 -5 iron-plated paint=white,bone,-,-,-,- lined=+x:s02,-x:s02
-block -20..-16 9 -5 base-block slope-2-low rot=-y-z paint=white,white,747a82,white,white,white
-block -15 9 -5 base-block slope-2-high rot=-y-z paint=white,white,747a82,white,white,white
-block -14..-11 9 -5 base-block slope-2-low rot=-y-z paint=white,white,747a82,white,white,white
+block -20..-15 9 -5 base-block slope-2-low rot=-y-z paint=white,white,747a82,white,white,white
+block -14 9 -5 base-block slope-2-high rot=-y-z paint=white,white,747a82,white,white,white
+block -13..-11 9 -5 base-block slope-2-low rot=-y-z paint=white,white,747a82,white,white,white
 block -10 9 -5 base-block slope-2-high rot=-y-z paint=white,white,747a82,white,white,white
 block -9..-6 9 -5 base-block slope-2-low rot=-y-z paint=white,white,747a82,white,white,white
 block -5 9 -5 base-block slope-2-high rot=-y-z paint=white,white,747a82,white,white,white
@@ -6891,9 +6893,9 @@ block -24 9 -4 base-block paint=-,-,-,-,-,bone lined=-z:s02
 block -23..-22 9 -4 iron-plated paint=-,-,-,-,-,bone lined=+z:h00,-z:s02
 block -21 9 -4 iron-plated
 block -20..-19 9 -4 iron-plated paint=-,-,-,-,-,white lined=-z:s02
-block -18 9 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
-block -17..-16 9 -4 iron-plated paint=-,-,-,white,white,white lined=-y:s00,+z:s02,-z:s02
-block -15..-13 9 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
+block -18..-17 9 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
+block -16..-15 9 -4 iron-plated paint=-,-,-,white,white,white lined=-y:s00,+z:s02,-z:s02
+block -14..-13 9 -4 iron-plated paint=-,-,-,-,white,white lined=+z:s02,-z:s02
 block -12 9 -4 combat-plated paint=-,-,-,-,-,white lined=-z:s02
 block -11..-6 9 -4 combat-plated paint=-,-,-,-,dfe3e6,white lined=+z:h12,-z:s02
 block -5 9 -4 combat-plated paint=-,-,-,-,-,white lined=-z:s02
@@ -10976,7 +10978,7 @@ deco sign-plate 8 8 -9 on=-x paint=d8d3c6-count_2-black
 deco sign-plate 22 8 -9 on=-x paint=d8d3c6-count_2-black
 deco sign-plate -20 8 -7 on=+x paint=d8d3c6-lounge-black
 deco sign-plate 9 8 -7 on=+z paint=d8d3c6-lift-black
-deco sign-plate -15 8 -5 on=-z paint=d8d3c6-medical-black
+deco sign-plate -14 8 -5 on=-z paint=d8d3c6-medical-black
 deco sign-plate -4 8 -5 on=-z paint=d8d3c6-galley-black
 deco sign-plate 14 8 -5 on=-z paint=d8d3c6-washroom-black
 deco sign-plate 22 8 -4 on=-x paint=d8d3c6-count_1-black

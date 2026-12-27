@@ -70,6 +70,8 @@
     {"name": "Galley", "stand": [1, 7, -2], "look": [-4.5, 7.7, -2.0]},
     {"name": "Medbay", "stand": [-13, 7, -2], "look": [-18.5, 7.6, -3.1]},
     {"name": "Medbay", "stand": [-16, 7, -3], "look": [-15.5, 7.5, -0.5]},
+    {"name": "Medbay", "stand": [-15.5, 7, -6], "look": [-15.5, 8.1, -0.5]},
+    {"name": "Medbay", "stand": [-11, 7, -6], "look": [-15.7, 8.0, -4.4]},
     {"name": "Utility", "stand": [21, 2, -8], "look": [24.0, 2.9, -18.5]},
     {"name": "Utility", "stand": [26, 2, -14], "look": [21.5, 2.7, -20.5]},
     {"name": "Reactor room", "stand": [-4, 2, 2], "look": [-9.5, 3.5, 7.5]},
