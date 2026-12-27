@@ -472,7 +472,7 @@ public partial class CombatTest : Node
         for (int i = 0; i < 10; i++) { game.Suit.Vitals.Health = max; yield return 0; }
         ShieldBubble bubble = over.Power.Bubbles[0];
         Vector3 at = Middle(held), off = open.Off;
-        over.Body.Position += at.ToNumerics() + off.ToNumerics() * ((MathF.Abs(off.X) > 0.5f ? bubble.Full.X : bubble.Full.Z) - 1f) - over.Body.ToParent(bubble.Centre); // STAGING: its edge a metre past them
+        over.Body.InParentPosition += at.ToNumerics() + off.ToNumerics() * ((MathF.Abs(off.X) > 0.5f ? bubble.Full.X : bubble.Full.Z) - 1f) - over.Body.InParentPoint(bubble.Centre); // STAGING: its edge a metre past them
         WeaponDef shell = game.Arms.Table.All.First(w => w.Blast != null);
         var blast = new BlastPart(6f, 40f, 10f);
         over.Power.ShieldHp = blast.Damage * blast.Blocks * 0.5; // STAGING: up, and holding half of what is coming

@@ -31,7 +31,7 @@ public sealed partial class Staging
         foreach (int x in _drive.Wait(2)) yield return x;
         _game.Controls.Hold(Key.Space, false);
         foreach (int x in _drive.Wait(14)) yield return x;
-        GD.Print($"(sleeper: jump: floor {s.Body.OnFloor}, up {s.Body.Velocity.Y:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.Grounds.Natural(s.WorldFeet.X, s.WorldFeet.Z):F2})");
+        GD.Print($"(sleeper: jump: floor {s.Body.OnFloor}, up {s.Body.InParentVelocity.Y:F2}, feet {s.WorldFeet.Y:F2}, ground {_game.Zone.Grounds.Natural(s.WorldFeet.X, s.WorldFeet.Z):F2})");
         foreach (int x in Shot(Path.Combine(dir, "2-mid-jump.png"))) yield return x;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(60)) yield return x;

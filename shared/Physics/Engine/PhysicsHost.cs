@@ -210,7 +210,7 @@ public partial class PhysicsHost : Node
     void WakeIn(Region region)
     {
         foreach (BodyBinding b in _bindings)
-            if (region.Contains(b.Body.Position) || region.Contains(b.Body.CenterOfMassPosition))
+            if (region.Contains(b.Body.InParentPosition) || region.Contains(b.Body.InParentCenterOfMass))
                 b.Wake();
     }
 }

@@ -147,8 +147,8 @@ public partial class PowerTest
 
         // Holding itself up on its bank alone, here and with half as much gravity again.
         foreach (ItemDef f in data.Power.Fuels) v.Storage.Remove(f.Id, v.Storage.Count(f.Id));
-        v.Body.Rotation = N.Quaternion.Identity; // STAGING: level again, its roll left it lying on its one side jet
-        v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
+        v.Body.InParentRotation = N.Quaternion.Identity; // STAGING: level again, its roll left it lying on its one side jet
+        v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N.Vector3.Zero;
         double[] gone = new double[2];
         for (int heavy = 0; heavy < 2; heavy++)
         {

@@ -105,7 +105,7 @@ namespace Slice.Surface
             if (!Query.Look(eye, dir, reach, mask, out QueryHit q, from, skip?.GetRid() ?? default)) return false;
             Vessel v = q.Thing is FieldPart part ? part.Vessel : q.Cabin != null ? aboard : q.Thing == null ? VesselOf(Host.BodyOf(q.Collider)) : null;
             Int3 cell = q.Thing is FieldPart p ? p.Cell : v == null ? default
-                : CellOf(v, v.Body.ToLocal(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, q.Normal.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, dir.ToNumerics()).ToGodot());
+                : CellOf(v, v.Body.InParentToLocal(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.InParentRotation, q.Normal.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.InParentRotation, dir.ToNumerics()).ToGodot());
             hit = new LookHit(q.Point, q.Normal, q.Distance, v, cell, q.Collider, q.Shape, q.Thing, q.Rid);
             return true;
         }
