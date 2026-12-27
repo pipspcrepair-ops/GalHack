@@ -472,9 +472,9 @@ public partial class LivingTest : Node
         P("bed", new Int3(-5, 1, -4), Dir.PosZ); P("bed", new Int3(-5, 2, -4), Dir.PosZ);
         P("locker", new Int3(-3, 1, -4), Dir.PosZ); P("locker", new Int3(-2, 1, -4), Dir.PosZ);
         P("chest", new Int3(-1, 1, -1), Dir.NegX);
-        // Washroom: toilet and two basins on the north wall, the shower in the corner.
+        // Washroom: toilet and two basins on the north wall, the shower in the corner, both its tiled sides to the walls, its door clear of the basin.
         P("toilet", new Int3(1, 1, -4), Dir.PosZ); P("basin", new Int3(2, 1, -4), Dir.PosZ); P("basin", new Int3(3, 1, -4), Dir.PosZ);
-        P("shower", new Int3(4, 1, -4), Dir.PosZ);
+        P("shower", new Int3(4, 1, -4), Dir.NegX);
         // Galley, high tech: a run on the south wall (counter, sink, replicator, refrigeration), its corner unit, and a run up the
         // west wall (a counter, the fridge under it).
         maker = "old-high";

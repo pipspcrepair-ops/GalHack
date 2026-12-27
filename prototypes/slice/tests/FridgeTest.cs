@@ -546,8 +546,8 @@ public partial class FridgeTest : FocusScene
         }
         Put(Fridges[0].Id, new Int3(-1, 1, 3), GreySheetTest.Facing(cat.Type(Fridges[0].Id)));
         Put("locker", new Int3(-3, 1, 3), GreySheetTest.Facing(cat.Type("locker")));
-        Put("capacitor-t1", new Int3(2, 1, -3), Orientations.Identity);
-        Put("container-t1", new Int3(-3, 1, 0), Orientations.Identity);
+        Put("capacitor-t1", new Int3(2, 1, -3), LivingTest.Facing(Dir.PosZ));
+        Put("container-t1", new Int3(-3, 1, 0), LivingTest.Facing(Dir.PosX));
         Put("container-t1", new Int3(0, 5, 0), Orientations.Identity);
         if (heated) Put("life-support-t1", new Int3(3, 1, 3), Orientations.Identity);
         s.DirtyChunks.Clear();

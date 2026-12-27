@@ -490,13 +490,13 @@ public partial class GreySheetTest : Node
             Vector3 mid = cells.Aggregate(Vector3.Zero, (m, q) => m + new Vector3(q.X, q.Y, q.Z)) / cells.Count;
             labels.Add((Catalogue.StyledKey(t, style), new Vector3(mid.X, cells.Min(q => q.Y) - 0.5f, mid.Z), false));
         }
-        // Quarters: the bunk along the west wall, used from the room; a locker in the corner; the desk on the back wall, its seat drawn up.
-        P("bed", new Int3(0, 1, 1), Dir.PosZ);
-        P("bed", new Int3(0, 2, 1), Dir.PosZ);
+        // Quarters: the bunk along the west wall, its head to the front wall, used from the room; a chest by the desk; a locker in the corner; the desk on the back wall, its seat drawn up.
+        P("bed", new Int3(0, 1, 0), Dir.PosZ);
+        P("bed", new Int3(0, 2, 0), Dir.PosZ);
         P("locker", new Int3(0, 1, 3));
         P("desk-1x1x1", new Int3(1, 1, 3));
         P("seat", new Int3(1, 1, 2), Dir.PosZ);
-        P("chest", new Int3(0, 1, 0), Dir.PosX);
+        P("chest", new Int3(2, 1, 3));
         P("rug", new Int3(2, 1, 1));
         // The galley corner: counter and hob along the back wall, the L unit in the corner, the sink and fridge down the east wall.
         P("counter-1x1x1", new Int3(3, 1, 3));

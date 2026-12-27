@@ -147,6 +147,7 @@ public partial class ContainersTest : FocusScene
         Put("fabricator-t1", Press);
         if (!two) return Done();
         Put("container-t1", E);
+        for (int y = 1; y <= 2; y++) s.Set(new Int3(Locker.X, y, Locker.Z + 1), Building.Make(s, cat.Type("iron-plated"))); // a wall to its back
         Put("locker", Locker);
         return Done();
         Structure Done()
