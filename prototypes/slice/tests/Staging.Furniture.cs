@@ -67,7 +67,7 @@ public sealed partial class Staging
             Set(s, "capacitor-t1", new Int3(w - 1, 5, 1), Dir.NegZ, "a");
             foreach (var (type, x, z, front, style) in things)
             {
-                Set(s, type, new Int3(x, 1, z), front, style);
+                Set(s, type, z < 0 ? new Int3(x, 2, z + 10) : new Int3(x, 1, z), front, style); // (ten less: a metre up)
             }
             s.DirtyChunks.Clear();
             return s;
@@ -80,6 +80,22 @@ public sealed partial class Staging
         }
         rows.Add(("walls", 7, new (string, int, int, Dir, string)[] { ("shelf", 0, 0, Dir.PosZ, "a"), ("shelf", 2, 0, Dir.PosZ, "b"), ("shelf", 4, 0, Dir.PosZ, "c"), ("shelf", 6, 0, Dir.PosZ, "d") }, new(3f, 1.1f, 4.6f), new(3f, 0.45f, 0f), 50f));
         rows.Add(("chairs", 7, new (string, int, int, Dir, string)[] { ("seat", 1, 2, Dir.PosZ, "a"), ("seat", 3, 2, Dir.PosZ, "b"), ("seat", 5, 2, Dir.PosZ, "c") }, new(4.0f, 1.1f, 4.6f), new(3f, -0.1f, 2f), 52f));
+        // The second sheet: today's on one picture, the ship's on the next, from the same place.
+        foreach (string k in new[] { "a", "b" })
+        {
+            bool ours = k == "b";
+            string S(string of) => ours ? of : "a";
+            var lounge = new List<(string, int, int, Dir, string)>();
+            for (int x = 1; x <= 5; x++) lounge.Add(ours && x == 3 ? ("cabinet", x, 0, Dir.PosZ, "c") : ("bench", x, 0, Dir.PosZ, S("c")));
+            lounge.Add(("table-3x1x1", 2, 2, Dir.NegZ, S("d")));
+            rows.Add(($"lounge-{k}", 7, lounge.ToArray(), new(5.3f, 0.75f, 4.2f), new(3f, -0.45f, 0.6f), 56f));
+            var wall = new List<(string, int, int, Dir, string)>();
+            for (int x = 2; x <= 4; x++) wall.Add(("cabinet", x, 0, Dir.PosZ, S("b")));
+            if (ours) for (int x = 2; x <= 4; x++) wall.Add(("screen-1x1x1", x, -10, Dir.PosZ, "b"));
+            rows.Add(($"media-{k}", 7, wall.ToArray(), new(4.3f, 0.75f, 3.2f), new(3f, 0.1f, 0f), 56f));
+            rows.Add(($"wash-{k}", 7, new[] { ("toilet", 0, 0, Dir.PosZ, S("b")), ("basin", 2, 0, Dir.PosZ, S("b")), ("basin", 3, 0, Dir.PosZ, S("b")), ("shower", 5, 0, Dir.PosZ, S("b")) }, new(2.4f, 0.75f, 3.9f), new(2.9f, -0.2f, 0f), 74f));
+            rows.Add(($"stow-{k}", 7, new[] { ("locker", 0, 0, Dir.PosZ, S("b")), ("locker", 1, 0, Dir.PosZ, S("b")), ("chest", 3, 0, Dir.PosZ, S("b")), ("bench", 4, 0, Dir.NegZ, S("b")), ("bench", 5, 0, Dir.NegZ, S("b")), ("bench", 6, 0, Dir.NegZ, S("b")) }, new(3.3f, 0.75f, 3.7f), new(2.9f, -0.15f, 0f), 74f));
+        }
         string only = _args.GetValueOrDefault("only", "");
         int n = 0;
         foreach (var (name, wide, things, eye, to, wideness) in rows)

@@ -34,6 +34,10 @@ public static partial class Looks
         ["table-b"] = Own(ShipTable), ["table-c"] = Own(KeelTable), ["desk-b"] = Own(ShipDesk), ["desk-c"] = Own(KeelDesk),
         ["seat-b"] = Own(ShipSeat), ["seat-c"] = Own(KeelSeat), ["bed-b"] = Own(ShipBed), ["bed-c"] = Own(KeelBed),
         ["shelf-b"] = Own(StowWall), ["shelf-c"] = Own(ShipBoard), ["shelf-d"] = Own(SuitBay),
+        ["bench-b"] = Own((s, W, H, D) => ShipBench(s, true)), ["bench-c"] = Own((s, W, H, D) => ShipSofa(s, true)), ["cabinet-b"] = Own((s, W, H, D) => ShipCabinet(s, true)),
+        ["cabinet-c"] = Own((s, W, H, D) => SofaTable(s, true)), ["table-d"] = Own((s, W, H, D) => LowTable(s, W, D, true)), ["locker-b"] = Own((s, W, H, D) => ShipLocker(s, true)),
+        ["chest-b"] = Own((s, W, H, D) => ShipChest(s, true)), ["screen-b"] = Own((s, W, H, D) => ShipScreen(s, H)), ["toilet-b"] = Own((s, W, H, D) => ShipToilet(s, true)),
+        ["basin-b"] = Own((s, W, H, D) => ShipBasin(s, true)), ["shower-b"] = Own((s, W, H, D) => ShipShower(s)),
         ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
     };
 

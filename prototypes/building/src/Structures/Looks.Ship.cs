@@ -205,29 +205,12 @@ public static partial class Looks
         s.Fine = false;
     }
 
-    /// <summary>The ship's board: her outline, and three bars that stand for her air, her power and her hull, over a closed cupboard.</summary>
+    /// <summary>The ship's board over a closed cupboard: dark glass, as it has nothing of its structure's to show yet.</summary>
     static void ShipBoard(Sheet s, float W, float H, float D)
     {
         WallBody(s, 0.98f, 1.76f, 0.05f);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.37f);
         s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE);
-        // The ship from above, bow up: her hull in three sections, a strut and an engine pod to each side.
-        s.Decal("+z", new[] { (0.435f, 1.51f), (0.525f, 1.51f), (0.515f, 1.60f), (0.495f, 1.645f), (0.465f, 1.645f), (0.445f, 1.60f) }, CYN, true);
-        s.Decal("+z", new[] { (0.42f, 1.36f), (0.54f, 1.36f), (0.526f, 1.50f), (0.434f, 1.50f) }, CYN, true);
-        s.Decal("+z", new[] { (0.435f, 1.225f), (0.525f, 1.225f), (0.54f, 1.35f), (0.42f, 1.35f) }, CYN, true);
-        foreach (int side in new[] { -1, 1 })
-        {
-            float X(float x) => 0.48f + side * x;
-            s.Rect("+z", MathF.Min(X(0.07f), X(0.115f)), 1.30f, MathF.Max(X(0.07f), X(0.115f)), 1.335f, CYN, true);
-            s.Decal("+z", new[] { (X(0.125f), 1.215f), (X(0.185f), 1.215f), (X(0.185f), 1.40f), (X(0.165f), 1.44f), (X(0.145f), 1.44f), (X(0.125f), 1.40f) }, CYN, true);
-        }
-        foreach (var (k, share, col) in new[] { (0, 0.9f, CYN), (1, 0.7f, BAND), (2, 1f, GRN) })
-        {
-            float v = 1.12f - k * 0.065f;
-            s.Rect("+z", 0.26f, v - 0.018f, 0.82f, v + 0.018f, HB);
-            s.Rect("+z", 0.26f, v - 0.018f, 0.26f + 0.56f * share, v + 0.018f, col, true);
-            s.Decal("+z", s.Disc("+z", 0.17f, v, 0.02f, 10), col, true);
-        }
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         foreach (var (u0, u1, grip) in new[] { (0.05f, 0.475f, 0.40f), (0.485f, 0.91f, 0.52f) })
         {
