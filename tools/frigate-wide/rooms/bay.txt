@@ -339,3 +339,27 @@ out 10 11 -13 light
 block 10 11 -13 light rot=+z-y light=e6edf4:steady:0.5:0:3
 out 17 11 -13 light
 block 17 11 -13 light rot=+z-y light=e6edf4:steady:0.5:0:3
+
+# under the floor lines the dark base, as in every room with a steel floor (the lines read 2.2 to 2.6 to 1 on it, 1.35 on the steel)
+face -10 1 -33..-10 +y base=3a4150
+face 9 1 -33..-15 +y base=3a4150
+face -20 1 -32..-30 +y base=3a4150
+face 19 1 -32..-30 +y base=3a4150
+face -20 1 -28..-26 +y base=3a4150
+face 19 1 -28..-26 +y base=3a4150
+face -20 1 -24..-23 +y base=3a4150
+face 19 1 -24..-22 +y base=3a4150
+face -20 1 -21..-18 +y base=3a4150
+face 19 1 -20..-19 +y base=3a4150
+face -19 1 -18..-10 +y base=3a4150
+face -14 1 -18..-15 +y base=3a4150
+face -6 1 -17..-15 +y base=3a4150
+face -13..-11 1 -15 +y base=3a4150
+face -9..-7 1 -15 +y base=3a4150
+face -5..8 1 -15 +y base=3a4150
+face 3 1 -14..-10 +y base=3a4150
+face -9..-6 1 -11 +y base=3a4150
+face 4 1 -11..-10 +y base=3a4150
+face -18..-11 1 -10 +y base=3a4150
+face -9..2 1 -10 +y base=3a4150
+face -6 1 -9 +y base=3a4150

@@ -60,3 +60,8 @@ face -1 1 -7..-6 +y base=3a4150 lined=+y:c13
 # doors, this side
 face -8 2 -8 +z paint=5b6068
 face -1 2 -7 -x paint=yellow
+
+# under the floor lines the dark base, as in every room with a steel floor (the lines read 2.2 to 2.6 to 1 on it, 1.35 on the steel)
+face -3 1 -7..0 +y base=3a4150 lined=+y:c13
+face -2 1 -7..-6 +y base=3a4150 lined=+y:c13
+face -11..-4 1 -6 +y base=3a4150 lined=+y:c13
