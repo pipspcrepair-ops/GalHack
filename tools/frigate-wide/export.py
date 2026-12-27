@@ -719,7 +719,7 @@ class Ship:
                 if b is None: bad.append(f'{who}: nothing stands there'); continue
                 if (q['at'], f) in done: bad.append(f"{who}: said already, {done[q['at'], f]}"); continue
                 done[q['at'], f] = who; plain = b['type'] in PLATING.values() and b['type'] != PLATING[5]
-                if q['lined'] and not (plain and not b['form'] and re.fullmatch(r'..:[shc][01][0-3]', q['lined'])): bad.append(f'{who}: {q["lined"]} on a {b["type"]} {b["form"]}'); continue
+                if q['lined'] and not (plain and not b['form'] and re.fullmatch(r'..:[shc][01][0-3]|\+y:k00', q['lined'])): bad.append(f'{who}: {q["lined"]} on a {b["type"]} {b["form"]}'); continue
                 if q['paint']:
                     if b['type'] == PLATING[5] or not (q['paint'] in named or re.fullmatch('[0-9a-f]{6}', q['paint'])): bad.append(f"{who}: no paint {q['paint']} there"); continue
                     old = b['paint'].get(f)

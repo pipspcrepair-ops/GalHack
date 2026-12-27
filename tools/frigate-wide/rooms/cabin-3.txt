@@ -25,3 +25,9 @@ block 26 8 -14 light d light=ffcf8f:steady:0.5:0:-1
 block 26 9 -17 base-block slope-2-high rot=-y+z
 block 26 9 -16..-15 base-block half rot=-y-z
 block 26 9 -14 base-block slope-2-high rot=-y-z
+
+# carpet, the lounge's brown, on every floor block one sees: the owner's yes, 25 Dec
+face 24..25 6 -17 +y paint=7a5040 lined=+y:k00
+face 24..26 6 -16..-15 +y paint=7a5040 lined=+y:k00
+face 24..25 6 -14 +y paint=7a5040 lined=+y:k00
+face 27 7 -17..-14 +y lined=+y:s00                 # the window's sill, as on the bridge

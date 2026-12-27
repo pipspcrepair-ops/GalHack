@@ -10,7 +10,7 @@ One file a room. Its lines are the blueprint's own, with one word before what is
   out 6 10 -4 iron-plated                what stands there goes: the block, or the device, lamp, door or decoration whose own cell it is (out x y z deco rug)
   block 6 9 -4 base-block half rot=...   what comes, as the blueprint writes it: a block, a device or a lamp
   face -21 7 -11..-7 -x paint=64493a lined=-x:s02      one side of the blocks there (or `all`): its paint, by name or as rrggbb, and its covering as the blueprint writes it. No paint=: it keeps
-                                         its own. No lined=: that side is bare. finish=carpet: bare in its paint until the game has a carpet. A side with a sign or a line on it takes no paint
+                                         its own. No lined=: that side is bare. Carpet, on a floor alone, is lined=+y:k00. A side with a sign or a line on it takes no paint
   door -17 7 -4 -16 7 -4                a drawn door moves along its wall: the one whose low corner stands at the first cell to the second, and the wall it comes into to the cells it leaves
   view "Mess" 6 7 -5 6.5 8.1 0           where its picture is taken from, and the point looked at
 
@@ -48,7 +48,7 @@ class Plan:
                 elif t[0] == 'view': self.view.append((t[1], tuple(int(v) if float(v) % 1 == 0 else float(v) for v in t[2:5]), tuple(float(v) for v in t[5:8])))
                 elif t[0] == 'face':
                     kv = dict(k.split('=', 1) for k in t[5:]); sides = ['+x', '-x', '+y', '-y', '+z', '-z']
-                    if set(kv) - {'paint', 'lined', 'finish'} or not kv or kv.get('finish', 'carpet') != 'carpet' or t[4] not in (*sides, 'all') or 'lined' in kv and kv['lined'][:3] != t[4] + ':': raise ValueError('a word this file does not take')
+                    if set(kv) - {'paint', 'lined'} or not kv or t[4] not in (*sides, 'all') or 'lined' in kv and kv['lined'][:3] != t[4] + ':': raise ValueError('a word this file does not take')
                     self.face += [dict(at=(x, y, z), side=f, paint=kv.get('paint'), lined=kv.get('lined'), line=n) for z in span(t[3]) for y in span(t[2]) for x in span(t[1]) for f in (sides if t[4] == 'all' else [t[4]])]
                 elif t[0] in ('out', 'block'):
                     kv = dict(k.split('=', 1) for k in t[5:] if '=' in k); form = next((k for k in t[5:] if '=' not in k), '')

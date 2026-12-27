@@ -4,7 +4,7 @@
 
 # people live here
 room "Medbay" wall=s@0,8,0 over=s@-18,-3 floor=c@-18,-3
-room "Observation lounge" wall=s@0,8,0 over=s@-28,-13          # (its floor gets carpet, and so do the cabins')
+room "Observation lounge" wall=s@0,8,0 over=s@-28,-13          # (its floor has carpet, and so have the cabins': their rooms' files lay it)
 room "Bridge" wall=s@0,14,0 over=s@6,-37 floor=s@3,-36
 room "Bay gallery" wall=s@0,8,0 over=s@-20,-7 floor=c@0,-7
 room "Mess" wall=s@0,8,0 over=s@5,-3 floor=c@0,-3

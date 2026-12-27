@@ -64,8 +64,9 @@ block -27..-25 9 -4 iron-plated
 
 # ---- colours, covering and lamps of the trial (paper.md 33, step-a\colours-1.txt, 25 Dec)
 # floor, walls, ceiling: whole blocks, by side
-face -27..-22 6 -11..-7 +y paint=7a5040
-face -25..-22 6 -6..-5 +y paint=7a5040
+face -27..-22 6 -11..-7 +y paint=7a5040 lined=+y:k00
+face -25..-22 6 -6..-5 +y paint=7a5040 lined=+y:k00
+face -28 6 -12..-6 +y paint=7a5040 lined=+y:k00                 # and on under the glass, which stands on the floor
 face -21 6 -6 +y lined=+y:s12
 face -28 8..9 -13 +x paint=bone lined=+x:s02
 face -28 8..9 -5 +x paint=bone lined=+x:s02

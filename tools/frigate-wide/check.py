@@ -123,7 +123,7 @@ def dressing(m, a, trim, turn, cat, full, RM):
 
 # What each room wears (decisions.md: 23 Dec, the walls and overhead; 24 Dec, the floors). Written out again here, so that covering.txt is held against it.
 SMOOTH = {'Medbay', 'Observation lounge', 'Bridge', 'Bay gallery', 'Mess', 'Galley', 'Washroom', 'Cabin passage', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Corridor', 'Boarding hall'}
-CARPET = {'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (their floors wait for it, bare)
+CARPET = {'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (on their floors, from wall to wall)
 ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
 
 
@@ -132,9 +132,9 @@ def sheets(m, blocks, back):
     at = {b['at']: b for b in blocks}; plate = {v for k, v in X.PLATING.items() if k in (2, 3, 4)}; whole = lambda b: b is not None and b['type'] in X.PLATING.values() and not b['form']
     lined = [(b, f, w) for b in blocks for f, w in b['lined'].items()]
     if not lined: return
-    odd = [(b['at'], f) for b, f, w in lined if not (whole(b) and b['type'] != X.PLATING[5] or b['type'] == 'light' and b['form'] == 'c' and f != '-y') or w[0] not in ('sc' if f[1] == 'y' else 'sh')]
+    odd = [(b['at'], f) for b, f, w in lined if not (whole(b) and b['type'] != X.PLATING[5] or b['type'] == 'light' and b['form'] == 'c' and f != '-y') or w[0] not in ('sck' if f == '+y' else 'sc' if f == '-y' else 'sh')]
     row('every covering on a side that takes one', not odd, f'{len(lined)} sides {odd[:4]}')
-    hatch = {back(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set(); bare, other, still, n_ = [], [], [], Counter()
+    hatch = {back(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set(); bare, other, still, n_, soft = [], [], [], Counter(), []
     mine = set()
     for r in sorted(m.s.rooms, key=lambda r: r['kind'] == 'bay'):              # (the lift stands in the bay's box: its own cells first)
         low = r['b'][2]
@@ -146,14 +146,18 @@ def sheets(m, blocks, back):
                 q = tuple(p[k] - w[k] for k in range(3)); b = at.get(q)
                 if not whole(b): continue
                 w = b['lined'].get(f); k = 'floor' if f == '+y' else 'over' if f == '-y' else 'wall'
+                if k == 'floor' and q[1] < low and not (p in at and at[p]['type'] in X.PLATING.values()):      # (a floor one sees: no slope or bench of blocks stands on it)
+                    if (w == 'k00') != (r['name'] in CARPET): soft.append((r['name'], q, w))
+                    if r['name'] in CARPET: n_['carpet'] += 1; continue
                 want = None if r['name'] in ASBUILT or k == 'floor' and (r['name'] in CARPET or r['kind'] == 'bay' or q[1] >= low) else 'sc' if k != 'wall' else 's' if r['name'] in SMOOTH else 'h'
                 if (q, f) in FACED: continue
                 if want is None: still += [(r['name'], q, f)] if w and not (k == 'floor' and q[1] == low) else []
                 elif not w: bare += [(r['name'], q, f)] if b['type'] in plate and p not in hatch else []
                 else: n_[k] += 1; other += [(r['name'], q, f, w)] if w[0] not in want else []
-    row('every plate seen in a room covered, the ready room, the bay\'s floor and the floors that wait for carpet aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
+    row('every plate seen in a room covered, the ready room and the bay\'s floor aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
     row('smooth sheets where people live, on the corridors and the bridge, heavy ones on the working rooms\' walls', not other, str(other[:5]))
-    row('nothing covered in the ready room, on the bay\'s floor or under a carpet to come', not still, str(still[:5]))
+    row('nothing covered in the ready room or on the bay\'s floor', not still, str(still[:5]))
+    row('carpet on every floor of the lounge and the four cabins, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
 
 
 def unclad(m, blocks, back, S, fields):
@@ -193,7 +197,7 @@ def unclad(m, blocks, back, S, fields):
             p = tuple(a[k] + w[k] for k in range(3))
             if f in b['lined'] or (a, f) in FACED or full_(p) or p in out or p in crawl or p in kept_ or p in held: continue
             r = room.get(p) or next((room[e] for v in X.VEC.values() for e in [tuple(p[k] + v[k] for k in range(3))] if e in room), None)
-            if f == '+y' and (r is None or r['name'] in CARPET or r['kind'] == 'bay' or a[1] >= r['b'][2] and not glass(at.get(p))): continue      # (a floor that waits for its carpet, the bay's, the top of a bank)
+            if f == '+y' and (r is None or r['kind'] == 'bay' or a[1] >= r['b'][2] and not glass(at.get(p))): continue      # (the bay's floor, the top of a bank)
             n = np.array(w, float); u = np.array([n[1], n[2], n[0]]); v = np.cross(n, u); spots = [np.array(a) + n * .53 + u * i + v * j for i, j in ((0, 0), (.35, .35), (-.35, .35), (.35, -.35), (-.35, -.35))]
             c_ = at.get(p); spots = [t for t in spots if not (c_ is not None and c_['form'] and c_['type'] in any_ and inside_(c_, t - p))]
             near = eyes[(np.abs(eyes - a) <= 14).all(1) & ((eyes - np.array(a)) @ n > .5)]
