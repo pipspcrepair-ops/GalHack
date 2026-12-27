@@ -236,9 +236,9 @@ public partial class BuildTest
             foreach (int x in _drive.Wait(20)) yield return x;
             Check(v.Powered && v.StructureStats.Powered, $"{e.Name}: powers on ({v.StructureStats.PowerOut:F2} MW)");
             // (A world builds one chunk of collision a tick, for the first of its structures with any to build: whose come before its own.)
-            var ahead = _game.Zone.Vessels.TakeWhile(o => o != v).Where(o => o.PendingShapes > 0).Select(o => $"{o.Name}'s {o.PendingShapes}").ToList();
+            var others = _game.Zone.Vessels.TakeWhile(o => o != v).Where(o => o.PendingShapes > 0).Select(o => $"{o.Name}'s {o.PendingShapes}").ToList();
             Check(v.PendingShapes == 0 && v.View.Waiting == 0,
-                $"{e.Name}: its collision and look all built ({v.PendingShapes} and {v.View.Waiting} chunks to come{(ahead.Count > 0 ? $", behind {string.Join(", ", ahead)}" : "")})");
+                $"{e.Name}: its collision and look all built ({v.PendingShapes} and {v.View.Waiting} chunks to come{(others.Count > 0 ? $", behind {string.Join(", ", others)}" : "")})");
             foreach (int x in Moves(e, v)) yield return x;
         }
 
