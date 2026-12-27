@@ -58,7 +58,11 @@ public static class Skin
                 if (r.Loops == null || r.Pieces[0].Of.Normals != null) continue;
                 Vector3 n = r.Pieces[0].Of.Normal;
                 float was = r.Pieces.Sum(p => points.Area(p.At, n));
-                r.Made = Fill(points, r.Loops.Select(loop => loop.Where(kept.Contains).ToList()).ToList(), n, r.Pieces.Count > 1 ? into : null);
+                var loops = r.Loops.Select(loop => loop.Where(kept.Contains).ToList()).ToList();
+                // (Cut up plainly, which comes out in the fewest corners. A skin that would turn over so as it slides is cut with care, whichever way has fewer.)
+                r.Made = Fill(points, loops, n, r.Pieces.Count > 1 ? into : null);
+                if (r.Made == null && into != null && r.Pieces.Count > 1)
+                    r.Made = new[] { Cut.Mended, Cut.Swept }.Select(cut => Fill(points, loops, n, into, cut)).Where(made => made != null).MinBy(made => made.Sum(m => m.Length));
                 // (The same area, or it isn't the same skin.)
                 if (r.Made != null && MathF.Abs(r.Made.Sum(m => points.Area(m, n)) - was) <= 1e-4f * was + 1e-7f) continue;
                 (r.Made, r.Loops, again) = (null, null, true);
@@ -83,6 +87,12 @@ public static class Skin
         public float Plump;
         public bool Gone;
     }
+
+    /// <summary>
+    /// How a skin is cut up: plainly; the same, but with the cuts beside a triangle the slide turns over laid by its way, and no two pieces put together that it
+    /// would turn over as one; or with every cut laid by its way.
+    /// </summary>
+    enum Cut { Plain, Mended, Swept }
 
     readonly record struct Piece(Polygon Of, int[] At);
 
@@ -192,7 +202,7 @@ public static class Skin
     }
 
     /// <summary>What lies inside the loops, as few pieces with no hollow corner, every corner of the loops a corner of theirs. Null where it can't be cut so.</summary>
-    static List<int[]> Fill(Points points, List<List<int>> loops, Vector3 n, Vector3? into)
+    static List<int[]> Fill(Points points, List<List<int>> loops, Vector3 n, Vector3? into = null, Cut cut = Cut.Plain)
     {
         if (loops.Any(l => l.Count < 3)) return null;
         Vector3 x = Vector3.Normalize(MathF.Abs(n.X) > 0.7f ? Vector3.Cross(n, Vector3.UnitY) : Vector3.Cross(n, Vector3.UnitX)), y = Vector3.Cross(n, x);
@@ -292,21 +302,22 @@ public static class Skin
 
         // Of a skin that slides, no cut across the four corners of two neighbours stands on the one that goes in last, where the other cut can be made: what a
         // sweep from the far end lays, each corner joined to those already in, which stand in one row on the line. So none turns over.
-        if (slides)
+        if (slides && cut != Cut.Plain)
         {
             (float, float) Late(int i) => (MathF.Round(Vector2.Dot(flat[i], way) / Same), way.X * flat[i].Y - way.Y * flat[i].X);
             var beside = new Dictionary<(int, int), int>();
             var look = new Stack<(int, int)>();
             void Has(int k) { foreach (var s in Sides(tris[k])) { beside[s] = k; look.Push(s); } }
             for (int k = 0; k < tris.Count; k++) Has(k);
-            for (int left = tris.Count * tris.Count + 100; look.TryPop(out var cut);)
+            for (int left = tris.Count * tris.Count + 100; look.TryPop(out var side);)
             {
-                (int a, int b) = cut;
+                (int a, int b) = side;
                 if (!beside.TryGetValue((a, b), out int i) || !beside.TryGetValue((b, a), out int j)) continue;
                 int c = tris[i].First(q => q != a && q != b), d = tris[j].First(q => q != a && q != b);
                 if (c == d || !Left(c, a, d) || !Left(d, b, c)) continue;
                 var last = Late(a).CompareTo(Late(b)) < 0 ? Late(a) : Late(b);
                 if (last.CompareTo(Late(c)) > 0 || last.CompareTo(Late(d)) > 0) continue;
+                if (cut == Cut.Mended && !Turns(tris[i][0], tris[i][1], tris[i][2]) && !Turns(tris[j][0], tris[j][1], tris[j][2])) continue;
                 if (left-- == 0) return null;
                 beside.Remove((a, b));
                 beside.Remove((b, a));
@@ -314,8 +325,8 @@ public static class Skin
                 Has(i);
                 Has(j);
             }
-            if (tris.Any(t => Turns(t[0], t[1], t[2]))) return null;
         }
+        if (cut != Cut.Plain && tris.Any(t => Turns(t[0], t[1], t[2]))) return null;
 
         // Then put together again over every cut whose two ends stay full corners.
         var parts = tris.Select(t => t.ToList()).ToList();
@@ -331,17 +342,25 @@ public static class Skin
             bool full = true;
             for (int k = 0; k < one.Count && full; k++) full = Left(one[(k + one.Count - 1) % one.Count], one[k], one[(k + 1) % one.Count]);
             if (!full || one.Distinct().Count() != one.Count) continue;
-            // (A piece is drawn as triangles round its first corner: that has to be one from which none turns over.)
-            int first = 0;
-            if (slides) while (first < one.Count && Enumerable.Range(1, one.Count - 2).Any(k => Turns(one[first], one[(first + k) % one.Count], one[(first + k + 1) % one.Count]))) first++;
-            if (first == one.Count) continue;
-            one = one.Skip(first).Concat(one.Take(first)).ToList();
+            if (cut != Cut.Plain && !Steady(one)) continue;
             parts[i] = one;
             parts[j] = null;
             foreach (var s in Sides(one.ToArray())) owner[s] = i;
             owner.Remove((a, b));
             owner.Remove((b, a));
         }
-        return parts.Where(p => p != null).Select(p => p.ToArray()).ToList();
+        parts.RemoveAll(p => p == null);
+        return slides && !parts.All(Steady) ? null : parts.Select(p => p.ToArray()).ToList();
+
+        // A piece is drawn as triangles round its first corner: the first from which none turns over is put there, if there is one.
+        bool Steady(List<int> piece)
+        {
+            int first = 0;
+            if (slides) while (first < piece.Count && Enumerable.Range(1, piece.Count - 2).Any(k => Turns(piece[first], piece[(first + k) % piece.Count], piece[(first + k + 1) % piece.Count]))) first++;
+            if (first == piece.Count) return false;
+            piece.AddRange(piece.Take(first).ToList());
+            piece.RemoveRange(0, first);
+            return true;
+        }
     }
 }
