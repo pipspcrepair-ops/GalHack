@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
@@ -32,12 +33,15 @@ public sealed class LampSight
         default, new(0.45f, 0f, 0f), new(-0.45f, 0f, 0f), new(0f, 0.45f, 0f), new(0f, -0.45f, 0f), new(0f, 0f, 0.45f), new(0f, 0f, -0.45f),
     };
 
-    sealed record Seen(LampAt Lamp, int Number, SInt3[] Cells);
+    /// <summary>A lamp, its number, the cells of air it is seen from, and of those the ones that show its light, from the box's corner (<see cref="SeenFrom"/>).</summary>
+    sealed record Seen(LampAt Lamp, int Number, SInt3[] Cells, SInt3[] Shown);
 
     readonly Dictionary<SInt3, Seen> _lamps = new();
     SInt3 _min, _size;
     /// <summary>What each cell sees now, and what it saw before the last change by today's numbers.</summary>
     uint[] _now = Array.Empty<uint>(), _was = Array.Empty<uint>();
+    /// <summary>What stops light, by the same cells.</summary>
+    bool[] _solid = Array.Empty<bool>();
 
     /// <summary>Lamps there was no number left for: they light through walls, as a lamp of no structure does.</summary>
     public int Unnumbered { get; private set; }
@@ -61,7 +65,7 @@ public sealed class LampSight
     /// </summary>
     public static LampSight Of(SInt3 min, SInt3 size, float cell, bool[] solid, IReadOnlyList<LampAt> lamps, LampSight was)
     {
-        var sight = new LampSight { _min = min, _size = size };
+        var sight = new LampSight { _min = min, _size = size, _solid = solid };
         var stamp = new int[solid.Length];
         var seen = new SInt3[lamps.Count][];
         for (int i = 0; i < lamps.Count; i++) seen[i] = sight.Look(lamps[i], cell, solid);
@@ -101,7 +105,7 @@ public sealed class LampSight
         sight._was = (uint[])sight._now.Clone();
         for (int i = 0; i < lamps.Count; i++)
         {
-            var mine = new Seen(lamps[i], numbers[i], seen[i]);
+            var mine = new Seen(lamps[i], numbers[i], seen[i], sight.Shown(seen[i], solid));
             sight._lamps[lamps[i].Cell] = mine;
             if (numbers[i] == 0) continue;
             sight.Mark(sight._now, mine.Cells, numbers[i]);
@@ -148,6 +152,7 @@ public sealed class LampSight
     static (int From, int To) Span(float at, float reach, int size) => (Math.Max(0, (int)MathF.Floor(at - reach)), Math.Min(size - 1, (int)MathF.Ceiling(at + reach)));
 
     /// <summary>Does nothing stop light between two spots, in cells (a cell's middle on the whole number)? The cell the first is in doesn't count: a lamp's own.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (hundreds of thousands of steps at its first use: the quick first compile makes that ten times as long)
     bool Clear(N.Vector3 from, N.Vector3 to, bool[] solid)
     {
         N.Vector3 way = to - from;
@@ -164,6 +169,126 @@ public sealed class LampSight
             if ((uint)x < (uint)_size.X && (uint)y < (uint)_size.Y && (uint)z < (uint)_size.Z && solid[Index(x, y, z)]) return false;
         }
         return true;
+    }
+
+    /// <summary>From where it is asked what is in sight (<see cref="SeenFrom"/>): the viewer's own spot, and those a step from it they may be at by the time it is answered, cells.</summary>
+    static readonly N.Vector3[] About =
+    {
+        default, new(1f, 0f, 0f), new(-1f, 0f, 0f), new(0f, 0f, 1f), new(0f, 0f, -1f), new(0f, 1f, 0f), new(0f, -1f, 0f),
+    };
+
+    /// <summary>How far a spot is from its box, cells; 0 in it.</summary>
+    public float Off(N.Vector3 eye)
+    {
+        var lo = new N.Vector3(_min.X, _min.Y, _min.Z);
+        return N.Vector3.Distance(eye, N.Vector3.Clamp(eye, lo, lo + new N.Vector3(_size.X - 1, _size.Y - 1, _size.Z - 1)));
+    }
+
+    /// <summary>
+    /// The lamps whose light may be seen from a spot (in cells) or a step about it: each with a surface it lights at the end of a straight line
+    /// from there that nothing stops. Null where the viewer is in what stops light, a camera pressed into a wall.
+    /// </summary>
+    public HashSet<SInt3> SeenFrom(N.Vector3 eye)
+    {
+        eye -= new N.Vector3(_min.X, _min.Y, _min.Z);
+        if (Solid((int)MathF.Round(eye.X), (int)MathF.Round(eye.Y), (int)MathF.Round(eye.Z))) return null;
+        var seen = new HashSet<SInt3>();
+        bool[] near = System.Buffers.ArrayPool<bool>.Shared.Rent(_solid.Length);
+        var rows = new bool[_size.Y * _size.Z];
+        try
+        {
+            foreach (N.Vector3 d in About)
+            {
+                if (d != default && (Solid((int)MathF.Round(eye.X + d.X), (int)MathF.Round(eye.Y + d.Y), (int)MathF.Round(eye.Z + d.Z)) || !Open(eye, eye + d))) continue;
+                Reached(eye + d, near, rows);
+                foreach (var (cell, lamp) in _lamps)
+                    if (!seen.Contains(cell) && Shows(lamp, eye + d, near, rows)) seen.Add(cell);
+            }
+        }
+        finally { System.Buffers.ArrayPool<bool>.Shared.Return(near); }
+        return seen;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    bool Shows(Seen lamp, N.Vector3 eye, bool[] near, bool[] rows)
+    {
+        foreach (SInt3 c in lamp.Shown)
+            if (rows[c.Y * _size.Z + c.Z] && near[Index(c.X, c.Y, c.Z)] && Open(eye, new N.Vector3(c.X, c.Y, c.Z))) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The cells a line from a spot may come to (<paramref name="near"/>, to be read only in a row of them that <paramref name="rows"/> says has
+    /// any): every one it does, and some that it doesn't. A line comes into a cell from one beside it that is nearer the spot, so one with
+    /// none of those reached isn't either: one pass out from the spot, and no line need be walked to the lamps behind walls, most of them.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Reached(N.Vector3 from, bool[] near, bool[] rows)
+    {
+        int ax = (int)MathF.Round(from.X), ay = (int)MathF.Round(from.Y), az = (int)MathF.Round(from.Z);
+        bool[] solid = _solid;
+        for (int j = 0; j < _size.Y; j++)
+        {
+            (int y, int ty, bool sy) = Out(ay, _size.Y, j);
+            for (int k = 0; k < _size.Z; k++)
+            {
+                (int z, int tz, bool sz) = Out(az, _size.Z, k);
+                int row = y * _size.Z + z, first = row * _size.X, up = ty * _size.Z * _size.X, along = tz * _size.X;
+                bool any = false, all = sy || sz, own = ty == 0 && tz == 0, over = ty != 0 && rows[row + ty * _size.Z], beside = tz != 0 && rows[row + tz];
+                rows[row] = false;
+                // (Nothing comes to this row from the rows nearer the spot, and it isn't the spot's own nor one a line comes into the box by.)
+                if (!all && !own && !over && !beside && ax >= 0 && ax < _size.X) continue;
+                for (int i = 0; i < _size.X; i++)
+                {
+                    (int x, int tx, bool sx) = Out(ax, _size.X, i);
+                    int c = first + x;
+                    any |= near[c] = !solid[c] && (all || sx || own && tx == 0 || tx != 0 && near[c + tx] || over && near[c + up] || beside && near[c + along]);
+                }
+                rows[row] = any;
+            }
+        }
+    }
+
+    /// <summary>The cells along one side of the box, each after the one that is nearer a spot at <paramref name="at"/>: the cell, the step back toward the spot (0: level with it), and whether a line from a spot past the box comes in by it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static (int Cell, int Toward, bool Enters) Out(int at, int size, int i)
+    {
+        if (at < 0) return (i, i == 0 ? 0 : -1, i == 0);
+        if (at >= size) return (size - 1 - i, i == 0 ? 0 : 1, i == 0);
+        return at + i < size ? (at + i, i == 0 ? 0 : -1, false) : (size - 1 - i, 1, false);
+    }
+
+    bool Solid(int x, int y, int z) => (uint)x < (uint)_size.X && (uint)y < (uint)_size.Y && (uint)z < (uint)_size.Z && _solid[Index(x, y, z)];
+
+    /// <summary>Does nothing stop light between two spots, in cells from the box's corner? A line that starts past the box is followed from where it comes into it.</summary>
+    bool Open(N.Vector3 from, N.Vector3 to)
+    {
+        N.Vector3 way = to - from;
+        float enter = 0f;
+        for (int a = 0; a < 3; a++)
+        {
+            float past = from[a] < -1f ? -1f - from[a] : from[a] > SizeOf(a) ? SizeOf(a) - from[a] : 0f; // (to the box's near side)
+            if (past == 0f) continue;
+            if (past / way[a] is not (> 0f and < 1f)) return true; // it never comes to the box
+            enter = MathF.Max(enter, past / way[a]);
+        }
+        return Clear(enter > 0f ? from + way * enter : from, to, _solid);
+    }
+
+    int SizeOf(int axis) => axis == 0 ? _size.X : axis == 1 ? _size.Y : _size.Z;
+
+    /// <summary>Those of a lamp's cells where there is something for its light to fall on: beside what stops it, or at the box's edge, past which the ground may lie.</summary>
+    SInt3[] Shown(SInt3[] cells, bool[] solid)
+    {
+        var list = new List<SInt3>();
+        foreach (SInt3 c in cells)
+        {
+            int x = c.X - _min.X, y = c.Y - _min.Y, z = c.Z - _min.Z;
+            if (x == 0 || y == 0 || z == 0 || x == _size.X - 1 || y == _size.Y - 1 || z == _size.Z - 1
+                || solid[Index(x - 1, y, z)] || solid[Index(x + 1, y, z)] || solid[Index(x, y - 1, z)] || solid[Index(x, y + 1, z)] || solid[Index(x, y, z - 1)] || solid[Index(x, y, z + 1)])
+                list.Add(new SInt3(x, y, z));
+        }
+        return list.ToArray();
     }
 
     /// <summary>The same to look at as another: nothing for the shader to take again.</summary>
