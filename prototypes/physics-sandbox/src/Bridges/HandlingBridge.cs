@@ -109,7 +109,7 @@ public sealed class HandlingFlight : IFlightRules
         FlightState s = State;
         s.Velocity = Godot.Vector3.Zero;
         s.AngularVelocity = Godot.Vector3.Zero;
-        s.Orientation = body.Rotation.ToBasis();
+        s.Orientation = body.InParentRotation.ToBasis();
         s.Cruise = false;
         FlightModel.Step(ref s, input, _live, Conditions(zone), Tunables, dt);
         return s.Velocity.Y > 0f;

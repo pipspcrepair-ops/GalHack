@@ -203,7 +203,7 @@ public partial class WeaponTest : Node
     /// <summary>The middle of a structure's block nearest the eye: a point on its hull to shoot at.</summary>
     Vector3 HullPoint(Vessel v)
     {
-        Vector3 best = v.Body.Position.ToGodot();
+        Vector3 best = v.Body.InParentPosition.ToGodot();
         float bestD = float.MaxValue;
         foreach (var (pos, _) in v.Structure.Blocks())
         {
@@ -889,7 +889,7 @@ public partial class WeaponTest : Node
         Vessel v = Vessel.Spawn(Zone, TestRows.Ours(s), new N.Vector3(g.X, g.Y + 3f, g.Z), 0f, landed: true);
         foreach (int x in _drive.Wait(90)) yield return x;
         placed = Arms.Placements;
-        Vector3 aim = v.Body.Position.ToGodot();
+        Vector3 aim = v.Body.InParentPosition.ToGodot();
         foreach (int x in Shoot(d, Lead(d, aim))) yield return x;
         foreach (int x in Until(() => Arms.Placements > placed, 180)) yield return x;
         slot = Array.FindIndex(Arms.Pool.Shots, sh => sh.Live && sh.Def.Base.Id == d.Id && sh.State == ShotState.Armed && sh.Anchor.Thing == v);
@@ -898,7 +898,7 @@ public partial class WeaponTest : Node
         {
             Vector3 before = Arms.Pool.Shots[slot].Pos.ToGodot();
             N.Vector3 lift = new(0f, 2.5f, 0f);
-            v.Body.Position += lift;
+            v.Body.InParentPosition += lift;
             Zone.Host.BindingOf(v.Body)?.Teleport();
             foreach (int x in _drive.Wait(2)) yield return x;
             Vector3 after = Arms.Pool.Shots[slot].Pos.ToGodot();
@@ -907,7 +907,7 @@ public partial class WeaponTest : Node
             {
                 yield return 0;
                 if (!Arms.Pool.Shots[slot].Live) break;
-                drift = MathF.Max(drift, (v.Body.ToParent(Arms.Pool.Shots[slot].Anchor.Local) - Arms.Pool.Shots[slot].Pos).Length());
+                drift = MathF.Max(drift, (v.Body.InParentPoint(Arms.Pool.Shots[slot].Anchor.Local) - Arms.Pool.Shots[slot].Pos).Length());
             }
             Check(MathF.Abs(after.Y - before.Y - 2.5f) < 0.3f && drift < 0.02f && Arms.Pool.Shots[slot].Live,
                 $"the vessel moves and the mine goes with it: up {after.Y - before.Y:F2} m, and as it settles it stays on its spot (off by {drift:F3} m at most), its own vessel never tripping it");
@@ -1028,7 +1028,7 @@ public partial class WeaponTest : Node
             // A vessel.
             float onShip = DealtTo(ship), shipDamage = ship.Body.Damage;
             Vector3 sm = HullPoint(ship);
-            mines += $"; from the eye to the wall {Arms.Probe(Eye, wm)}, to the hull {Arms.Probe(Eye, sm)} (the vessel at {ship.Body.Position}, its nearest block at {sm})";
+            mines += $"; from the eye to the wall {Arms.Probe(Eye, wm)}, to the hull {Arms.Probe(Eye, sm)} (the vessel at {ship.Body.InParentPosition}, its nearest block at {sm})";
             if (d.Placed != null)
             {
                 foreach (int x in Shoot(d, Lead(d, sm))) yield return x;
@@ -1061,7 +1061,7 @@ public partial class WeaponTest : Node
             // And what the blasts cut off them: a piece is a vessel of its own, and would stand before a later one's target.
             foreach (Vessel piece in Zone.Vessels.Where(v => !standing.Contains(v)).ToList())
             {
-                GD.Print($"      {d.Code} cut off {piece.Structure.Name}, {piece.Structure.Count} blocks, {piece.Body.Position.ToGodot().DistanceTo(Feet):F1} m off: taken away");
+                GD.Print($"      {d.Code} cut off {piece.Structure.Name}, {piece.Structure.Count} blocks, {piece.Body.InParentPosition.ToGodot().DistanceTo(Feet):F1} m off: taken away");
                 Remove(piece);
             }
         }

@@ -251,7 +251,7 @@ public partial class RespawnTest : FocusScene
             if (_game.Zone.Look(A.Body, 6f, Mask.Solid, out LookHit hit))
             {
                 string col = hit.Collider is CollisionObject3D c ? $"{c.Name} layer {c.CollisionLayer:X}" : hit.Collider?.GetType().Name ?? "none";
-                Vector3 local = bunker.Ruin.Body.ToLocal(hit.Point.ToNumerics()).ToGodot();
+                Vector3 local = bunker.Ruin.Body.InParentToLocal(hit.Point.ToNumerics()).ToGodot();
                 string block = s.TryGet(hit.Cell, out GalHack.Structures.Block blk) ? $"{s.TypeOf(blk).Id}{(blk.IsFiller ? " filler" : "")}" : "empty";
                 met = $"{col} shape {hit.Shape}, at {local.X:F2} {local.Y:F2} {local.Z:F2}, normal {hit.Normal.X:F1} {hit.Normal.Y:F1} {hit.Normal.Z:F1}, {(hit.Vessel == bunker.Ruin ? "the bunker" : hit.Vessel?.Structure.Name ?? "no vessel")} cell {hit.Cell}: {block}";
             }
@@ -278,7 +278,7 @@ public partial class RespawnTest : FocusScene
     {
         GalHack.Structures.Structure s = pod.Vessel.Structure;
         float cell = s.Grid.CellSize;
-        System.Numerics.Vector3 feet = pod.Vessel.Body.ToLocal(feetWorld.ToNumerics()) / cell;
+        System.Numerics.Vector3 feet = pod.Vessel.Body.InParentToLocal(feetWorld.ToNumerics()) / cell;
         s.TryGet(pod.Cell, out GalHack.Structures.Block b);
         GalHack.Structures.BlockType t = s.TypeOf(b);
         float r = Slice.Player.Survivor.Radius / cell, h = Slice.Player.Survivor.Height / cell, sides = float.MaxValue, under = float.MaxValue;
@@ -677,8 +677,8 @@ public partial class RespawnTest : FocusScene
         CryoPod onIsle = isle.Pods.GetValueOrDefault(podCell);
         bool homed = onIsle != null && _game.SetHome(A, onIsle);
         PodId isleId = onIsle?.Id ?? default;
-        N.Vector3 hitAt = isle.Body.ToParent(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
-        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.Rotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
+        N.Vector3 hitAt = isle.Body.InParentPoint(StructureBridge.CellCenter(isle.Structure, Spar) - N.Vector3.UnitZ * 0.5f);
+        isle.Hits.Shot(Spar, hitAt, GalHack.Physics.MathX.Rotate(isle.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, S.DamageType.Kinetic);
         foreach (int x in Ticks(120)) yield return x;
         CryoPod cut = onIsle == null ? null : _game.Pod(isleId);
         if (cut != null) GD.Print($"  (the island came to rest with its pod tilted {Tilt(cut):F1} degrees)");
@@ -766,9 +766,29 @@ public partial class RespawnTest : FocusScene
         s.Body.Shape = shape;
     }
 
+    /// <summary>A pod's cabin: an 11 by 11 room, its machines and the cryopod with their backs to its walls, and a command chair.</summary>
+    internal static S.Structure PodRoom(S.Catalogue cat, string name, bool ship, bool gravity, S.Int3 cell, S.Int3 chair)
+    {
+        var s = new S.Structure(cat) { Name = name, Mode = ship ? S.CoreMode.Flight : S.CoreMode.Base, GravityOn = gravity };
+        // Its room: an 11 by 11 floor, walls four high and a roof, shut all round (a cabin, as a pod stands in one); its machines by its walls.
+        for (int x = -5; x <= 5; x++)
+            for (int y = 0; y <= 5; y++)
+                for (int z = -5; z <= 5; z++)
+                    if (y == 0 || y == 5 || Math.Abs(x) == 5 || Math.Abs(z) == 5) s.Set(new S.Int3(x, y, z), S.Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new S.Int3(-4, 1, -4), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        foreach (var (c, id, front) in new[] { (new S.Int3(4, 1, -4), "generator-t1", S.Dir.PosZ), (new S.Int3(-4, 1, -2), "capacitor-t1", S.Dir.PosX), (new S.Int3(-4, 1, 2), "container-t1", S.Dir.PosX), (cell, "cryopod", S.Dir.NegZ), (chair, "command-chair", S.Dir.NegZ) })
+        {
+            var (at, block) = LivingTest.At(s, cat.Type(id), c, LivingTest.Facing(front));
+            if (S.Building.Place(s, at, block, GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
+                throw new InvalidOperationException($"the tilted structure's {id}: {why}");
+        }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
     /// <summary>
     /// A pod holds its body at any tilt its structure stands at, and a held body leans with what holds it (PLANNING, 16 Dec): a small
-    /// structure of ours with a pod in the middle of its room (an 11 by 11 floor walled and roofed, room round the pod for a body standing upright at a steep tilt, its core, a generator, a capacitor and a container of
+    /// structure of ours with a pod by the back wall of its room (an 11 by 11 floor walled and roofed, room before the pod and at its sides for a body standing upright at a steep tilt, its core, a generator, a capacitor and a container of
     /// fuel, and a command chair), level, tilted a few degrees (2 to 5) and steeply (33 to 35, its pod tipped forward), each about a rolled way and heading: as a
     /// wreck lies and as a base stands (fixed, the world's gravity on its deck, <see cref="Slice.Vessels.Vessel.SpawnGroundWreck"/>,
     /// <see cref="Slice.Vessels.Vessel.SpawnBase"/>), and as a ship landed with its core's gravity off and on. Each time the pod takes a
@@ -799,18 +819,8 @@ public partial class RespawnTest : FocusScene
         {
             var (kind, tilt) = cases[n];
             bool ship = kind.StartsWith("ship"), gravity = kind.EndsWith("on,");
-            var s = new S.Structure(cat) { Name = $"Tilted pod {n}", Mode = ship ? S.CoreMode.Flight : S.CoreMode.Base, GravityOn = gravity };
-            // Its room: an 11 by 11 floor, walls four high and a roof, shut all round (a cabin, as a pod stands in one); its machines by its walls.
-            for (int x = -5; x <= 5; x++)
-                for (int y = 0; y <= 5; y++)
-                    for (int z = -5; z <= 5; z++)
-                        if (y == 0 || y == 5 || Math.Abs(x) == 5 || Math.Abs(z) == 5) s.Set(new S.Int3(x, y, z), S.Building.Make(s, cat.Type("iron-plated")));
-            s.SetCore(new S.Int3(-4, 1, -4), S.Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
-            S.Int3 cell = new(0, 1, 0), chair = new(3, 1, 1);
-            foreach (var (c, id) in new[] { (new S.Int3(4, 1, -4), "generator-t1"), (new S.Int3(-4, 1, -2), "capacitor-t1"), (new S.Int3(-4, 1, 2), "container-t1"), (cell, "cryopod"), (chair, "command-chair") })
-                if (S.Building.Place(s, c, S.Building.Make(s, cat.Type(id)), GalHack.Claims.Claim.None) is var why && why != S.PlaceError.None)
-                    throw new InvalidOperationException($"the tilted structure's {id}: {why}");
-            s.DirtyChunks.Clear();
+            S.Int3 cell = new(0, 1, 3), chair = new(3, 1, 1);
+            S.Structure s = PodRoom(cat, $"Tilted pod {n}", ship, gravity, cell, chair);
             // Set down tilted about a rolled level way, on a rolled heading, its floor clear of the ground under it.
             Vector3 spot = _play.FlatSpot(_game.Start, 60f + 30f * n, Rolled.Next(6), span: 14f);
             Vector3 aside = spot + new Vector3(9f, 0f, 9f);
@@ -832,21 +842,21 @@ public partial class RespawnTest : FocusScene
             else
             {
                 v = ship ? Slice.Vessels.Vessel.Spawn(world, TestRows.Ours(s), at.ToNumerics(), 0f, landed: true) : Slice.Vessels.Vessel.SpawnBase(world, TestRows.Ours(s), at.ToNumerics(), 0f);
-                v.Body.Rotation = turn; // set down at that tilt, held where it stands
+                v.Body.InParentRotation = turn; // set down at that tilt, held where it stands
                 v.Binding.Teleport();
             }
             v.Storage.Add("biofuel", 20); // its generator's fuel
             foreach (int x in Ticks(30)) yield return x;
             // A ship stands landed where it was set (as Vessel.Spawn landed leaves it); an edit to its blocks wakes it, and at 33 degrees
             // it would slide down the slope, so after one it is set landed again just as it stood.
-            N.Vector3 stoodAt = v.Body.Position;
-            N.Quaternion stoodAs = v.Body.Rotation;
+            N.Vector3 stoodAt = v.Body.InParentPosition;
+            N.Quaternion stoodAs = v.Body.InParentRotation;
             void StandAgain()
             {
                 if (!ship) return;
                 v.Controller.PlaceLanded(v.Body, stoodAt, 0f);
-                v.Body.Rotation = stoodAs;
-                v.Body.Velocity = N.Vector3.Zero;
+                v.Body.InParentRotation = stoodAs;
+                v.Body.InParentVelocity = N.Vector3.Zero;
                 v.Binding.Teleport();
             }
             CryoPod pod = v.Pods.GetValueOrDefault(cell);
@@ -895,7 +905,7 @@ public partial class RespawnTest : FocusScene
             S.ShapeDef thin = cat.Shape("panel");
             S.Block solid = S.Building.Make(v.Structure, cat.Type("iron-plated"));
             S.Block[] walls = { solid, S.Building.Make(v.Structure, cat.Type("iron-plated"), thin, Enumerable.Range(0, 24).First(r => N.Vector3.Dot(S.Orientations.Matrix(r).Apply(-N.Vector3.UnitY), -podAhead) > 0.99f)) }; // its slab on the pod's side
-            S.Int3 stepCell = PhysicsSandbox.Bridges.StructureBridge.CellAt(v.Structure, v.Body.ToLocal((pod.Step + pod.Up * 0.5f).ToNumerics())); // the lowest of them: where its step ends
+            S.Int3 stepCell = PhysicsSandbox.Bridges.StructureBridge.CellAt(v.Structure, v.Body.InParentToLocal((pod.Step + pod.Up * 0.5f).ToNumerics())); // the lowest of them: where its step ends
             var refusals = walls.SelectMany(w => Enumerable.Range(0, 3).Select(y => _game.Builder.Restore(v, stepCell + S.Int3.UnitY * y, w, v.Structure.MaxHp(w)))).ToList();
             StandAgain();
             foreach (int x in Ticks(2)) yield return x;
@@ -944,7 +954,7 @@ public partial class RespawnTest : FocusScene
             }
 
             // A free body on its deck, two and a half cells out of the pod's front, clear of what leans over it: nothing holds it, so its up is its gravity's, as today.
-            N.Vector3 deck = new(0f, 0.55f, -2.5f);
+            N.Vector3 deck = new(0f, 0.55f, cell.Z - 2.5f);
             if (ship) _b.Body.PlaceAboard(v, deck);
             else _b.Body.PlaceOutside(v.ToWorld(deck).ToNumerics());
             foreach (int x in Ticks(60)) yield return x;
@@ -968,7 +978,7 @@ public partial class RespawnTest : FocusScene
             foreach (int x in Ticks(60)) yield return x;
             float stoodOff = Mathf.RadToDeg(A.Body.WorldUp().AngleTo(GravityUp(A.Body)));
             Check(sat && seated && seatLean < 0.5f && A.Body.Seated == null && A.Body.HeldIn == null && stoodOff < 0.5f && A.Body.Body.OnFloor,
-                $"A's seat {where} holds them leaning with it, then stands them up to their gravity's up ({(sat ? $"{seatLean:F1} degrees off the chair's up seated, {(seated ? "held" : "not held")}; stood, {stoodOff:F1} off their gravity's, {(A.Body.Body.OnFloor ? "on their feet" : "off their feet")} {A.Body.WorldFeet.DistanceTo(rose):F2} m from where they rose, at {A.Body.Body.Velocity.Length():F2} m/s, {(A.Body.HeldIn == null ? "let go" : "still held")}" : "refused the seat")})");
+                $"A's seat {where} holds them leaning with it, then stands them up to their gravity's up ({(sat ? $"{seatLean:F1} degrees off the chair's up seated, {(seated ? "held" : "not held")}; stood, {stoodOff:F1} off their gravity's, {(A.Body.Body.OnFloor ? "on their feet" : "off their feet")} {A.Body.WorldFeet.DistanceTo(rose):F2} m from where they rose, at {A.Body.Body.InParentVelocity.Length():F2} m/s, {(A.Body.HeldIn == null ? "let go" : "still held")}" : "refused the seat")})");
 
             // Out of it, hurt: what A heals a second with nothing holding them, to set what the pod adds against.
             foreach (int x in StandAt(_game, aside)) yield return x;

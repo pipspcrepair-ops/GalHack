@@ -246,7 +246,7 @@ public partial class ClimbTest : Node
             var r = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 2.5f, Layers.World | Layers.Props));
             heights.Add(r.Count == 0 ? "-" : $"{place.FromWorld(r["position"].AsVector3()).Y:F2}{((r["collider"].AsGodotObject() as Node)?.Name.ToString().StartsWith("Blocks") == true ? "p" : "t")}");
         }
-        return $"stuck at {l:F2} (cell {place.CellAt(feet)}), on floor {s.Body.OnFloor}, v {s.Body.Velocity.ToGodot():F2} (move {s.Legs.Move}, climb {s.Legs.Climb}, crouched {s.Crouched}, asleep {s.Body.Asleep}, in worms {game.InWorms}, dead {game.Suit.Dead}, steps {s.Binding.StepsTaken}); touching {(hits.Count == 0 ? "nothing" : string.Join("; ", hits))}; floor ahead from -0.3 m (p place, t terrain): {string.Join(" ", heights)}";
+        return $"stuck at {l:F2} (cell {place.CellAt(feet)}), on floor {s.Body.OnFloor}, v {s.Body.InParentVelocity.ToGodot():F2} (move {s.Legs.Move}, climb {s.Legs.Climb}, crouched {s.Crouched}, asleep {s.Body.Asleep}, in worms {game.InWorms}, dead {game.Suit.Dead}, steps {s.Binding.StepsTaken}); touching {(hits.Count == 0 ? "nothing" : string.Join("; ", hits))}; floor ahead from -0.3 m (p place, t terrain): {string.Join(" ", heights)}";
     }
 
     // ---- Ladders --------------------------------------------------------------------------------
@@ -411,7 +411,7 @@ public partial class ClimbTest : Node
         }
         c.Hold(key, false);
         LadderHold l = game.Survivor.Legs.Ladder;
-        if (note != null) note += $" at {Where?.Invoke(game.Survivor.WorldFeet) ?? $"{game.Survivor.WorldFeet:F2}"}, on floor {game.Survivor.Body.OnFloor}, climb {game.Survivor.Legs.Climb}, v {game.Survivor.Body.Velocity.ToGodot():F2}"
+        if (note != null) note += $" at {Where?.Invoke(game.Survivor.WorldFeet) ?? $"{game.Survivor.WorldFeet:F2}"}, on floor {game.Survivor.Body.OnFloor}, climb {game.Survivor.Legs.Climb}, v {game.Survivor.Body.InParentVelocity.ToGodot():F2}"
                                   + $", ladder out {l.Out.ToGodot():F1} backed {l.Backed} below {l.Below} top {l.Top}, first {first}";
         done(note);
     }
@@ -461,7 +461,7 @@ public partial class ClimbTest : Node
         // block and Ctrl (down) until it stops: zero g keeps what it was given, so it coasts on up into the top block.
         float fuel = legs.JetpackFuel, y0 = game.Survivor.WorldFeet.Y, top = W(0f, 0.5f + 2f * (LiftStack - 1), 0f).Y;
         float Off() => new Vector2(shaft.X - game.Survivor.WorldFeet.X, shaft.Z - game.Survivor.WorldFeet.Z).Length();
-        float Middle() => game.Survivor.Body.CenterOfMassPosition.Y;
+        float Middle() => game.Survivor.Body.InParentCenterOfMass.Y;
         void Level() => drive.Face(new Vector3(shaft.X, game.Survivor.WorldEye().Y, shaft.Z) + (Off() < 0.05f ? into : Vector3.Zero));
         for (t = 0; t < 600 && Middle() < top - 1f; t++)
         {
@@ -472,7 +472,7 @@ public partial class ClimbTest : Node
         }
         game.Controls.Hold(Key.Space, false);
         game.Controls.Hold(Key.W, false);
-        for (int k = 0; k < 120 && game.Survivor.Body.Velocity.Y > 0.05f; k++, t++)
+        for (int k = 0; k < 120 && game.Survivor.Body.InParentVelocity.Y > 0.05f; k++, t++)
         {
             Level();
             game.Controls.Hold(Key.Ctrl, true);
@@ -489,7 +489,7 @@ public partial class ClimbTest : Node
         for (t = 0; t < 300 && float.IsNaN(landed); t++)
         {
             yield return 0;
-            fell |= !legs.Floating && game.Survivor.Body.Velocity.Y < -1f;
+            fell |= !legs.Floating && game.Survivor.Body.InParentVelocity.Y < -1f;
             if (t > 5 && game.Survivor.Body.OnFloor) landed = game.Survivor.WorldFeet.Y - floor.Y;
         }
         foreach (int x in drive.Wait(30)) yield return x;
@@ -562,8 +562,8 @@ public partial class ClimbTest : Node
         foreach (int x in drive.Wait(30)) yield return x;
         Vessel v = Vessel.SpawnBase(game.Zone, s, (site + Vector3.Up * (cell * 0.5f + 0.05f)).ToNumerics(), 0f);
         foreach (int x in drive.Wait(60)) yield return x;
-        Vector3 W(float x, float y, float z) => v.Body.ToParent(new System.Numerics.Vector3(x, y, z) * cell).ToGodot();
-        Where = w => $"{(v.Body.ToLocal(w.ToNumerics()) / cell).ToGodot():F2} in the base's cells (riding it {game.Survivor.Body.Frame == v.Body})";
+        Vector3 W(float x, float y, float z) => v.Body.InParentPoint(new System.Numerics.Vector3(x, y, z) * cell).ToGodot();
+        Where = w => $"{(v.Body.InParentToLocal(w.ToNumerics()) / cell).ToGodot():F2} in the base's cells (riding it {game.Survivor.Body.Frame == v.Body})";
         Vector3 floor = W(0f, 0.5f, -2f), deck = W(0f, Tall + 0.5f, 1.5f);
         Vector3 into = W(0f, 0.5f, 0.5f) - W(0f, 0.5f, 0f);
         // Up: from the floor in front, W into it and up, and over the top onto the deck.

@@ -158,12 +158,20 @@ public partial class DisplayTest : Node
 
     // ---- a room on a base ------------------------------------------------------------------------------
 
-    IEnumerable<int> Room(Playthrough play)
+    /// <summary>The rooms this test hangs displays in, as it stands them (BacksTest looks at them without the game).</summary>
+    internal static IEnumerable<Structure> RoomsOf(Catalogue cat)
     {
-        GD.Print("-- a room on a base --");
-        FieldRig rig = FieldRig.Build(_game, play.FlatSpot(_game.Start, 30f, span: 12f));
-        Vessel v = rig.Room;
-        Structure s = v.Structure;
+        Structure room = FieldRig.PlanOf(cat), edited = FieldRig.PlanOf(cat);
+        Furnish(room);
+        room.Name = "room";
+        HangPower(edited);
+        edited.Name = "edited base";
+        return new[] { room, edited };
+    }
+
+    /// <summary>The field rig's room with every kind in it, one outside, the ship's board, and a panel on its roof: each one's anchor.</summary>
+    static Dictionary<string, Int3> Furnish(Structure s)
+    {
         var refused = new List<string>();
         Dictionary<string, Int3> hung = new();
         void Hang(string name, string id, Int3 low, Dir front, int style = 0)
@@ -180,6 +188,16 @@ public partial class DisplayTest : Node
         Hang("outer", "display-air", new Int3(8, 3, 4), Dir.PosX);
         Hang("sun", "solar-t1", new Int3(3, 6, 2), Dir.NegZ);
         Set(refused.Count == 0, $"a display can't hang there: {string.Join("; ", refused)}");
+        return hung;
+    }
+
+    IEnumerable<int> Room(Playthrough play)
+    {
+        GD.Print("-- a room on a base --");
+        FieldRig rig = FieldRig.Build(_game, play.FlatSpot(_game.Start, 30f, span: 12f));
+        Vessel v = rig.Room;
+        Structure s = v.Structure;
+        Dictionary<string, Int3> hung = Furnish(s);
         v.ApplyEdits();
         _game.Survivor.PlaceAboard(v, rig.Local(4f, 0.55f, 1.6f));
         Harness.TimeOfDay(_game.Zone, Harness.SunHour(_game.Zone, true));
@@ -337,7 +355,7 @@ public partial class DisplayTest : Node
         Vessel v = null;
         foreach (int x in _drive.Harness.Ship(ship => v = ship)) yield return x;
         Structure s = v.Structure;
-        // On whatever upright faces of hers have room before them: this is about what they read, not where they hang.
+        // On whatever whole upright walls of hers have room before them: this is about what they read, not where they hang.
         Dictionary<string, Int3> hung = new();
         foreach (string kind in new[] { "flight", "air", "power" })
             foreach (var (c, _) in s.Blocks().OrderBy(b => (b.pos.Y, b.pos.Z, b.pos.X)).ToList())
@@ -348,6 +366,7 @@ public partial class DisplayTest : Node
                     BlockType t = s.Catalogue.Type("display-" + kind);
                     var (at, b) = LivingTest.At(s, t, c + front.Vec(), LivingTest.Facing(front));
                     if (Building.Place(s, at, b, GalHack.Claims.Claim.Sleepers) != PlaceError.None) continue;
+                    if (Backs.Of(s).Any(o => o.Type == t)) { s.Clear(at); continue; } // (its back to a wall, as every piece's)
                     hung[kind] = at;
                     break;
                 }
@@ -363,7 +382,7 @@ public partial class DisplayTest : Node
         double Speed()
         {
             N.Vector3 now = v.Body.WorldPosition;
-            step = v.Zone == zone && (now - last).Length() < 100f ? (now - last) * (float)Engine.PhysicsTicksPerSecond : v.Body.Velocity;
+            step = v.Zone == zone && (now - last).Length() < 100f ? (now - last) * (float)Engine.PhysicsTicksPerSecond : v.Body.InParentVelocity;
             (last, zone) = (now, v.Zone);
             return Math.Min(1, step.Length() / v.Flight.Stats.TopSpeed);
         }
@@ -381,7 +400,7 @@ public partial class DisplayTest : Node
         Watch("flight", () => On("flight"), DisplayFigure.Height, () =>
         {
             if (!v.Zone.HasGround) return -1;
-            Vector3 at = v.Body.Position.ToGodot();
+            Vector3 at = v.Body.InParentPosition.ToGodot();
             double up = Math.Clamp((v.AboveGround - v.Body.Shape.FeetBelowOrigin) / 100.0, 0, 1);
             highest = Math.Max(highest, up);
             return up;
@@ -412,7 +431,7 @@ public partial class DisplayTest : Node
             looks++;
             off.AddRange(Off().Select(o => $"{n / 60} s: {o}"));
             // The way it really moves, against its own nose: from the last tick's step, turned into its frame.
-            N.Vector3 way = N.Vector3.Transform(step, N.Quaternion.Conjugate(v.Body.Rotation));
+            N.Vector3 way = N.Vector3.Transform(step, N.Quaternion.Conjugate(v.Body.InParentRotation));
             float drift = Of(On("flight"), DisplayFigure.Drift);
             if (new N.Vector2(way.X, way.Z).Length() < 8f || drift < 0) continue;
             double apart = Math.Abs(Math.IEEERemainder(drift - Math.Atan2(way.X, -way.Z) / Math.Tau, 1));

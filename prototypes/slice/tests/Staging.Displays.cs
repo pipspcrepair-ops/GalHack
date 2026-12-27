@@ -44,6 +44,8 @@ public partial class Staging
         // The cabins' desk screens in the ship's own style.
         foreach (Int3 c in new[] { new Int3(25, 7, -23), new Int3(25, 7, -12) })
             if (s.TryGetBlock(c, out Int3 a, out Block b) && s.TypeOf(b).Id == "screen") { s.Clear(a); s.Set(a, Building.Make(s, s.TypeOf(b), rot: b.Rot, style: 1)); }
+        var outs = Backs.Of(s).Where(o => o.Type.Function.StartsWith("display-") || o.Type.Function == "screen").ToList();
+        if (outs.Count > 0) throw new InvalidOperationException($"SET-UP MISS: a back to no wall: {string.Join("; ", outs)}");
         Vector3 spot = Play.FlatSpot(_game.Start, 120f, span: 80f);
         Playthrough.Clearing(zone, spot, 70f);
         Vessel v = Vessel.SpawnBase(zone, s, (spot + Vector3.Up * (1f - s.Bounds().min.Y * s.Grid.CellSize)).ToNumerics(), 0f);

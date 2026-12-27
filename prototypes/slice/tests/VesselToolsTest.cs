@@ -167,7 +167,7 @@ public partial class VesselToolsTest : Node
         v.Settle();
         v.Storage.Add("biofuel", 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
         v.TakeChair(Chair);
         Check(_game.Survivor.Sit(v) && _game.Survivor.Seated == v, $"seated in {v.Name}'s command chair");
@@ -399,7 +399,7 @@ public partial class VesselToolsTest : Node
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(scout), (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
         bool sat = _game.Survivor.Sit(v);
         _game.Controls.Hold(Key.Space);
@@ -790,12 +790,12 @@ public partial class VesselToolsTest : Node
             {
                 // (pushed on at 4 m/s, blades running, through what grows there: the rig has no engine of its own)
                 int felled = v.Bar.Work.Felled;
-                N.Vector3 from = v.Body.Position;
+                N.Vector3 from = v.Body.InParentPosition;
                 _drawn = new List<double>();
                 _went.Clear();
-                foreach (int x in Hold(60 * 10, () => v.Body.Velocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.Velocity.Y)) yield return x;
+                foreach (int x in Hold(60 * 10, () => v.Body.InParentVelocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.InParentVelocity.Y)) yield return x;
                 driven = _drawn.ToList();
-                GD.Print($"  (driven {(v.Body.Position - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
+                GD.Print($"  (driven {(v.Body.InParentPosition - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
             }
             _drawn = null;
             v.Bar.Picked.Remove("harvesters");
@@ -948,7 +948,7 @@ public partial class VesselToolsTest : Node
     // ---- Comms ---------------------------------------------------------------------------------------------------------
 
     /// <summary>A small powered base: a 5 by 5 deck, its core, a generator, a container, a capacitor bank and the comms block named (none: null).</summary>
-    Vessel CommsBase(Catalogue cat, string comms, Vector3 at, bool pod = false)
+    internal static Structure CommsBaseOf(Catalogue cat, string comms, bool pod)
     {
         var s = new Structure(cat) { Name = comms ?? "No comms", Mode = CoreMode.Base };
         for (int x = -2; x <= 2; x++)
@@ -958,6 +958,13 @@ public partial class VesselToolsTest : Node
             if (id != null && Building.Place(s, cell, Building.Make(s, cat.Type(id)), Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"the base's {id}: {why}");
         CoreCraft.Bank(s, cat, Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 0)));
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The comms' base (<see cref="CommsBaseOf"/>) set down at <paramref name="at"/>, charged and fuelled.</summary>
+    Vessel CommsBase(Catalogue cat, string comms, Vector3 at, bool pod = false)
+    {
+        Structure s = CommsBaseOf(cat, comms, pod);
         Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
         v.Storage.Add("biofuel", 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;

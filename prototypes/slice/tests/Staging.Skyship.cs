@@ -32,13 +32,13 @@ public sealed partial class Staging
         for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
         if (sky.Ship is not { } ship) { GD.PrintErr($"skyship: none ({sky.Missing ?? "its world's roll gives it none"})"); yield break; }
         Vessel v = ship.Vessel;
-        Vector3 At() => v.Body.Position.ToGodot();
+        Vector3 At() => v.Body.InParentPosition.ToGodot();
         Vector3 stands = SkyGround(_game.Survivor.WorldFeet + new Vector3(0f, 0f, 14f), 4f), spot = ship.Spot.ToGodot();
-        float whole = MathX.Flat(v.Body.Position - ship.Spot).Length();
+        float whole = MathX.Flat(v.Body.InParentPosition - ship.Spot).Length();
         int came = 0;
         foreach (var (name, share) in new[] { ("far", 1f), ("half", 0.5f), ("near", 0.06f), ("down", -1f) })
         {
-            for (; came < 60 * 60 * 8 && ship.Phase != SkyPhase.Landed && MathX.Flat(v.Body.Position - ship.Spot).Length() > whole * share; came++)
+            for (; came < 60 * 60 * 8 && ship.Phase != SkyPhase.Landed && MathX.Flat(v.Body.InParentPosition - ship.Spot).Length() > whole * share; came++)
             {
                 _game.FixedCamera = SkyLook(stands, At());
                 yield return 0;
@@ -76,13 +76,13 @@ public sealed partial class Staging
         _game.ClockScale = 0;
 
         // Landed by its home place: from the ground off its flank, the place beyond it.
-        Vector3 at = v.Body.Position.ToGodot(), home = _game.Zone.Traffic.CentreOf(ship.At, v.Body.Position).ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot(), home = _game.Zone.Traffic.CentreOf(ship.At, v.Body.InParentPosition).ToGodot();
         Vector3 away = (at - home) with { Y = 0f };
         away = away.LengthSquared() > 1f ? away.Normalized() : Vector3.Back;
         Vector3 side = away.Cross(Vector3.Up).Normalized();
         Vector3 eye = SkyGround(at + away * 26f + side * 14f, 1.7f);
-        foreach (int x in SkyHold(eye, () => v.Body.Position.ToGodot() + Vector3.Up * 1.5f, 300)) yield return x;
-        GD.Print($"skyship: landed {ship.Phase}, {eye.DistanceTo(v.Body.Position.ToGodot()):F0} m off, by {ship.At?.Family.Name}");
+        foreach (int x in SkyHold(eye, () => v.Body.InParentPosition.ToGodot() + Vector3.Up * 1.5f, 300)) yield return x;
+        GD.Print($"skyship: landed {ship.Phase}, {eye.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off, by {ship.At?.Family.Name}");
         foreach (int x in Shot($"{dir}/skyship-landed.png")) yield return x;
 
         // Overhead in daylight, then at night with its lights.
@@ -97,25 +97,25 @@ public sealed partial class Staging
                 yield return 0;
             }
             // On the ground where it will be in a while, looking up at it as it comes over.
-            N.Vector3 p = v.Body.Position, vel = MathX.Flat(v.Body.Velocity);
+            N.Vector3 p = v.Body.InParentPosition, vel = MathX.Flat(v.Body.InParentVelocity);
             Vector3 under = SkyGround((p + vel * 9f).ToGodot() + side * 25f, 1.7f);
-            foreach (int x in SkyHold(under, () => v.Body.Position.ToGodot(), 60)) yield return x;
-            foreach (int x in Open(under, v.Body.Position.ToGodot(), q => under = q)) yield return x;
-            for (int i = 0; i < 60 * 20 && MathX.Flat(v.Body.Position - under.ToNumerics()).Length() > 90f; i++)
+            foreach (int x in SkyHold(under, () => v.Body.InParentPosition.ToGodot(), 60)) yield return x;
+            foreach (int x in Open(under, v.Body.InParentPosition.ToGodot(), q => under = q)) yield return x;
+            for (int i = 0; i < 60 * 20 && MathX.Flat(v.Body.InParentPosition - under.ToNumerics()).Length() > 90f; i++)
             {
-                _game.FixedCamera = SkyLook(under, v.Body.Position.ToGodot());
+                _game.FixedCamera = SkyLook(under, v.Body.InParentPosition.ToGodot());
                 yield return 0;
             }
-            GD.Print($"skyship: {name} {ship.Phase}, {under.DistanceTo(v.Body.Position.ToGodot()):F0} m off, {v.AboveGround:F0} m up, lights {(v.LightsOn ? "on" : "off")}, daylight {sky.Daylight:F2}");
-            _game.FixedCamera = SkyLook(under, v.Body.Position.ToGodot());
+            GD.Print($"skyship: {name} {ship.Phase}, {under.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off, {v.AboveGround:F0} m up, lights {(v.LightsOn ? "on" : "off")}, daylight {sky.Daylight:F2}");
+            _game.FixedCamera = SkyLook(under, v.Body.InParentPosition.ToGodot());
             foreach (int x in Shot($"{dir}/skyship-{name}.png")) yield return x;
         }
         // At night from about 800 m off: its lamps carry as far points, as a town's do.
-        Vector3 off = SkyGround(v.Body.Position.ToGodot() + side * 800f, 1.7f);
-        foreach (int x in SkyHold(off, () => v.Body.Position.ToGodot(), 150)) yield return x;
-        foreach (int x in Open(off, v.Body.Position.ToGodot(), q => off = q)) yield return x;
-        _game.FixedCamera = SkyLook(off, v.Body.Position.ToGodot());
-        GD.Print($"skyship: night-far {ship.Phase}, {off.DistanceTo(v.Body.Position.ToGodot()):F0} m off, {v.AboveGround:F0} m up, lights {(v.LightsOn ? "on" : "off")}");
+        Vector3 off = SkyGround(v.Body.InParentPosition.ToGodot() + side * 800f, 1.7f);
+        foreach (int x in SkyHold(off, () => v.Body.InParentPosition.ToGodot(), 150)) yield return x;
+        foreach (int x in Open(off, v.Body.InParentPosition.ToGodot(), q => off = q)) yield return x;
+        _game.FixedCamera = SkyLook(off, v.Body.InParentPosition.ToGodot());
+        GD.Print($"skyship: night-far {ship.Phase}, {off.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off, {v.AboveGround:F0} m up, lights {(v.LightsOn ? "on" : "off")}");
         foreach (int x in Shot($"{dir}/skyship-night-far.png")) yield return x;
         _game.FixedCamera = null;
     }

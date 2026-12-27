@@ -45,7 +45,7 @@ public static class BunkerPoints
         /// <summary>The doorway of the side room a point of the world is in; null anywhere else.</summary>
         public BuriedPlan.Doorway? SideDoor(Vector3 p)
         {
-            float x = b.Ruin.Body.ToLocal(p.ToNumerics()).X;
+            float x = b.Ruin.Body.InParentToLocal(p.ToNumerics()).X;
             foreach (BuriedPlan.Doorway d in BuriedPlan.Doors)
                 if (d.Side && x * MathF.Sign(d.X) > MathF.Abs(d.X) * Cell) return d;
             return null;

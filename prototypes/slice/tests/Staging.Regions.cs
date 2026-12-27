@@ -226,7 +226,7 @@ public partial class Staging
             foreach (int x in Shot(string.Format(pattern, f))) yield return x;
             for (int i = 0; i < every; i++) yield return 0;
             if (f % 10 == 0)
-                GD.Print($"(frame {f}: tornado at {t.Position.X - row.X:F0} m; hovercraft {small.Body.WorldPosition.Y - At(10f).Y:F1} m up, tilt {Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, small.Body.Rotation).ToGodot().AngleTo(Vector3.Up)):F0}°, damage {small.Body.Damage:F2}; flyer tilt {Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, flyer.Body.Rotation).ToGodot().AngleTo(Vector3.Up)):F0}°; tank moved {N.Vector3.Distance(tank.Body.WorldPosition, (At(50f) + Vector3.Up * 4f).ToNumerics()):F1} m; survivor {_game.Survivor.WorldFeet.Y - At(-15f).Y:F1} m up; trees torn {_game.Zone.Weather.TreesTorn})");
+                GD.Print($"(frame {f}: tornado at {t.Position.X - row.X:F0} m; hovercraft {small.Body.WorldPosition.Y - At(10f).Y:F1} m up, tilt {Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, small.Body.InParentRotation).ToGodot().AngleTo(Vector3.Up)):F0}°, damage {small.Body.Damage:F2}; flyer tilt {Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, flyer.Body.InParentRotation).ToGodot().AngleTo(Vector3.Up)):F0}°; tank moved {N.Vector3.Distance(tank.Body.WorldPosition, (At(50f) + Vector3.Up * 4f).ToNumerics()):F1} m; survivor {_game.Survivor.WorldFeet.Y - At(-15f).Y:F1} m up; trees torn {_game.Zone.Weather.TreesTorn})");
         }
     }
 

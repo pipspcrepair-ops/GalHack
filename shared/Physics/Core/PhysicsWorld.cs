@@ -103,10 +103,10 @@ public sealed class PhysicsWorld
             DragArea = spec.DragArea,
             CenterOfMass = spec.CenterOfMass,
             Inertia = spec.Inertia,
-            Position = spec.Position,
-            Rotation = spec.Rotation,
-            Velocity = spec.Velocity,
-            AngularVelocity = spec.AngularVelocity,
+            InParentPosition = spec.Position,
+            InParentRotation = spec.Rotation,
+            InParentVelocity = spec.Velocity,
+            InParentAngularVelocity = spec.AngularVelocity,
             Shape = spec.Shape,
             Tag = spec.Tag,
         };
@@ -218,7 +218,7 @@ public sealed class PhysicsWorld
     {
         if (kind == ForceKind.Weather && IsSheltered(body)) return;
         AddImpulse(body, impulse, kind);
-        body.PendingAngularImpulse += Vector3.Cross(point - body.CenterOfMassPosition, impulse);
+        body.PendingAngularImpulse += Vector3.Cross(point - body.InParentCenterOfMass, impulse);
     }
 
     /// <summary>Whether a zero-g volume holds the body (a powered grav lift): no gravity at all there, wherever it is. Null: none.</summary>
@@ -232,12 +232,12 @@ public sealed class PhysicsWorld
     public Vector3 GravityAt(Body body)
     {
         if (Weightless?.Invoke(body) == true) return Vector3.Zero;
-        if (body.Frame == null) return Zone.At(body.Position);
+        if (body.Frame == null) return Zone.At(body.InParentPosition);
         // Out on a hull in mag boots, down is the face under the feet, whatever the core does.
-        if (body.OnOuterHull && Rules.Riding.MagBoots) return -body.Up * Rules.Riding.MagBootGravity;
+        if (body.OnOuterHull && Rules.Riding.MagBoots) return -body.InParentUp * Rules.Riding.MagBootGravity;
         if (body.Frame.Core is { On: true } core) return core.Local;
         // Core gravity off: the zone's gravity, turned into the structure's frame (none in space).
-        return MathX.Unrotate(body.Frame.Rotation, Zone.At(body.WorldPosition));
+        return MathX.Unrotate(body.Frame.InParentRotation, Zone.At(body.WorldPosition));
     }
 
     // ---- Water ------------------------------------------------------------------------
@@ -250,9 +250,9 @@ public sealed class PhysicsWorld
     public WaterState WaterStateOf(Body b)
     {
         if (Water == null || b.Frame != null || b.Motion == Motion.Fixed) return WaterState.Dry;
-        Vector3 p = b.CenterOfMassPosition;
+        Vector3 p = b.InParentCenterOfMass;
         if (!Water.SurfaceAt(p, out float surface)) return WaterState.Dry;
-        float feet = b.Position.Y - b.Shape.FeetBelowOrigin;
+        float feet = b.InParentPosition.Y - b.Shape.FeetBelowOrigin;
         return new WaterState(surface, WaterForces.SubmergedFraction(feet, b.WaterHeight ?? b.Shape.Height, surface));
     }
 
@@ -270,7 +270,7 @@ public sealed class PhysicsWorld
     Vector3 WaterForce(Body b, float dt)
     {
         float fraction = b.Water.Fraction;
-        Vector3 v = b.Motion == Motion.Free ? b.PointVelocity(b.CenterOfMassPosition) : b.Velocity;
+        Vector3 v = b.Motion == Motion.Free ? b.InParentPointVelocity(b.InParentCenterOfMass) : b.InParentVelocity;
         return WaterForces.Buoyancy(b.Mass, b.Density, fraction, GravityAt(b), Rules.Water)
                + WaterForces.Drag(b.Mass, b.DragArea, v, fraction, Rules.Water, dt);
     }
@@ -321,7 +321,7 @@ public sealed class PhysicsWorld
     }
 
     /// <summary>Its centre of mass, in the world.</summary>
-    static Vector3 Middle(Body b) => b.Frame == null ? b.CenterOfMassPosition : b.Frame.ToParent(b.CenterOfMassPosition);
+    static Vector3 Middle(Body b) => b.Frame == null ? b.InParentCenterOfMass : b.Frame.InParentPoint(b.InParentCenterOfMass);
 
     /// <summary>How big a body is, m3 (its upright cylinder).</summary>
     static float Room(Body b) => b.Shape.Height * b.Shape.Radius * b.Shape.Radius;
@@ -345,8 +345,8 @@ public sealed class PhysicsWorld
         if (!CanHost(host, body)) return false;
         Unpark(body);
         body.ParkedOn = host;
-        body.HostStartPosition = host.Position;
-        body.HostStartRotation = host.Rotation;
+        body.HostStartPosition = host.InParentPosition;
+        body.HostStartRotation = host.InParentRotation;
         Parked?.Invoke(body, host);
         return true;
     }
@@ -381,16 +381,16 @@ public sealed class PhysicsWorld
         if (host == null || !_carried.Add(b)) return;
         Carry(host);
         if (!b.Asleep) return;
-        if (host.Position != b.HostStartPosition || host.Rotation != b.HostStartRotation)
+        if (host.InParentPosition != b.HostStartPosition || host.InParentRotation != b.HostStartRotation)
         {
-            Quaternion turn = Quaternion.Normalize(host.Rotation * Quaternion.Conjugate(b.HostStartRotation));
-            b.Position = host.Position + MathX.Rotate(turn, b.Position - b.HostStartPosition);
-            b.Rotation = Quaternion.Normalize(turn * b.Rotation);
+            Quaternion turn = Quaternion.Normalize(host.InParentRotation * Quaternion.Conjugate(b.HostStartRotation));
+            b.InParentPosition = host.InParentPosition + MathX.Rotate(turn, b.InParentPosition - b.HostStartPosition);
+            b.InParentRotation = Quaternion.Normalize(turn * b.InParentRotation);
         }
-        b.Velocity = host.PointVelocity(b.Position);
-        b.AngularVelocity = host.AngularVelocity;
-        b.HostStartPosition = host.Position;
-        b.HostStartRotation = host.Rotation;
+        b.InParentVelocity = host.InParentPointVelocity(b.InParentPosition);
+        b.InParentAngularVelocity = host.InParentAngularVelocity;
+        b.HostStartPosition = host.InParentPosition;
+        b.HostStartRotation = host.InParentRotation;
     }
 
     // ---- Stepping ---------------------------------------------------------------------
@@ -405,8 +405,8 @@ public sealed class PhysicsWorld
         foreach (Body b in _bodies)
         {
             if (b.ParkedOn == null) continue;
-            b.HostStartPosition = b.ParkedOn.Position;
-            b.HostStartRotation = b.ParkedOn.Rotation;
+            b.HostStartPosition = b.ParkedOn.InParentPosition;
+            b.HostStartRotation = b.ParkedOn.InParentRotation;
             for (Body h = b.ParkedOn; h != null; h = h.ParkedOn) h.Carried += b.Mass;
         }
     }
@@ -471,12 +471,12 @@ public sealed class PhysicsWorld
 
     Vector3 Slowed(Body body, Vector3 velocity, Body around, float dt)
     {
-        Vector3 rest = around?.PointVelocity(body.CenterOfMassPosition) ?? Vector3.Zero;
+        Vector3 rest = around?.InParentPointVelocity(body.InParentCenterOfMass) ?? Vector3.Zero;
         return velocity - MathX.LimitLength(velocity - rest, Rules.Drift.Brake * dt);
     }
 
     /// <summary>In the zone's own world, carried by nothing, where nothing pulls: not weightless in a grav lift, whose world still does.</summary>
-    bool IsAdrift(Body b) => b.Motion != Motion.Fixed && b.Frame == null && b.ParkedOn == null && Zone.At(b.Position) == Vector3.Zero;
+    bool IsAdrift(Body b) => b.Motion != Motion.Fixed && b.Frame == null && b.ParkedOn == null && Zone.At(b.InParentPosition) == Vector3.Zero;
 
     void Slow(Body b, float dt)
     {
@@ -487,11 +487,11 @@ public sealed class PhysicsWorld
             _holdersKnown = true; // (until the next tick: nothing moves while forces are added)
         }
         Body around = Around(b);
-        Vector3 velocity = b.PointVelocity(b.CenterOfMassPosition);
+        Vector3 velocity = b.InParentPointVelocity(b.InParentCenterOfMass);
         AddForce(b, (Slowed(b, velocity, around, dt) - velocity) * (b.Mass / dt), ForceKind.Other);
         // Its outermost point loses as much of its turning as the whole does of its way.
         float reach = MathF.Max(0.5f, MathF.Sqrt(b.Shape.Radius * b.Shape.Radius + b.Shape.Height * b.Shape.Height * 0.25f));
-        b.PendingSpin = -MathX.LimitLength(b.AngularVelocity - (around?.AngularVelocity ?? Vector3.Zero), Rules.Drift.Brake / reach * dt);
+        b.PendingSpin = -MathX.LimitLength(b.InParentAngularVelocity - (around?.InParentAngularVelocity ?? Vector3.Zero), Rules.Drift.Brake / reach * dt);
     }
 
     /// <summary>
@@ -505,7 +505,7 @@ public sealed class PhysicsWorld
     {
         _holders.Clear();
         foreach (IStuckField f in StuckFields)
-            if (f.Owner is { } o) _holders.Add((o.Position, f.Reach * f.Reach, o));
+            if (f.Owner is { } o) _holders.Add((o.InParentPosition, f.Reach * f.Reach, o));
     }
 
     /// <summary>The structure a body is in (<see cref="IsWithin"/>), of those <see cref="FindHolders"/> found: the innermost of several (a crate in a craft in a ship's bay is in the craft), or null.</summary>
@@ -532,8 +532,8 @@ public sealed class PhysicsWorld
             if (b.Motion != Motion.Kinematic || b.Asleep) continue;
             Vector3 impulse = b.PendingImpulse;
             (b.Controller as VesselController)?.Take(b, ref impulse, b.PendingAngularImpulse);
-            b.Velocity += b.PendingForce / b.Mass * dt + impulse / b.Mass;
-            b.AngularVelocity += b.PendingSpin;
+            b.InParentVelocity += b.PendingForce / b.Mass * dt + impulse / b.Mass;
+            b.InParentAngularVelocity += b.PendingSpin;
         }
     }
 
@@ -570,7 +570,7 @@ public sealed class PhysicsWorld
         Region near = region.Grow(2f);
         foreach (Body b in _bodies)
         {
-            if (b.Frame != null || !near.Contains(b.Position) && !near.Contains(b.CenterOfMassPosition)) continue;
+            if (b.Frame != null || !near.Contains(b.InParentPosition) && !near.Contains(b.InParentCenterOfMass)) continue;
             if (b.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(b, footingGone);
             else b.Asleep = false;
             Stuck.Check(b);
@@ -697,7 +697,7 @@ public sealed class PhysicsWorld
         return held;
 
         // It falls away from the craft's middle, the way the craft was going.
-        Vector3 Away(int i) => contacts[i].Point - body.CenterOfMassPosition + met;
+        Vector3 Away(int i) => contacts[i].Point - body.InParentCenterOfMass + met;
 
         void Give(int i, long tree)
         {
@@ -732,7 +732,7 @@ public sealed class PhysicsWorld
         float mass = body.Mass + body.Carried, into = MathF.Max(0f, -Vector3.Dot(velocity, normal));
         after = into;
         if (tree.Mass <= 0f) return true;
-        float swung = MathF.Max(into, -Vector3.Dot(velocity + Vector3.Cross(body.AngularVelocity, point - body.Position), normal));
+        float swung = MathF.Max(into, -Vector3.Dot(velocity + Vector3.Cross(body.InParentAngularVelocity, point - body.InParentPosition), normal));
         // Pushing is level: what bears down on it is its weight's.
         float push = MathF.Max(0f, -Vector3.Dot(body.PendingTotalForce with { Y = 0f }, normal));
         if (rules.Through(mass, tree, swung, into <= Rules.Contacts.EventSpeed ? push : 0f) is { } through)
@@ -752,7 +752,7 @@ public sealed class PhysicsWorld
     /// </summary>
     public bool Footing(Body body, Vector3 from, Vector3 to, out RayHit hit, out long tree)
     {
-        Vector3 along = Vector3.Normalize(to - from), down = new(0f, MathF.Min(0f, body.Velocity.Y), 0f);
+        Vector3 along = Vector3.Normalize(to - from), down = new(0f, MathF.Min(0f, body.InParentVelocity.Y), 0f);
         tree = 0;
         for (int i = 0; i < 8; i++)
         {
@@ -796,7 +796,7 @@ public sealed class PhysicsWorld
     /// </summary>
     Vector3 Ram(Body body, Body other, in Contact c, Vector3 before, Vector3 velocity)
     {
-        Vector3 otherVelocity = other.Frame == null ? other.PointVelocity(c.Point) : other.WorldVelocity;
+        Vector3 otherVelocity = other.Frame == null ? other.InParentPointVelocity(c.Point) : other.WorldVelocity;
         float closing = -Vector3.Dot(before - otherVelocity, c.Normal);
         if (closing <= 0f) return velocity;
         if (!_pairs.Add(Pair(body, other))) return velocity; // already resolved from the other side this tick
@@ -807,7 +807,7 @@ public sealed class PhysicsWorld
 
         // The slide already took out this body's normal speed; put back the exchange instead.
         velocity += c.Normal * (Vector3.Dot(before, c.Normal) + impulse / m);
-        if (other.Motion == Motion.Kinematic) other.Velocity -= c.Normal * (impulse / mo);
+        if (other.Motion == Motion.Kinematic) other.InParentVelocity -= c.Normal * (impulse / mo);
         else if (other.Motion == Motion.Free) AddImpulse(other, -c.Normal * impulse, ForceKind.Contact);
         if (other.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(other);
         other.Asleep = false;
@@ -918,14 +918,14 @@ public sealed class PhysicsWorld
     {
         if (!_hits.TryGetValue(other != null ? Pair(body, other) : (0, body.Id), out Hit hit) || hit.Body != body) return;
         hit.Clear = 0f;
-        hit.On = MathF.Min(hit.On, -Vector3.Dot(body.Velocity - (other?.Velocity ?? Vector3.Zero), MathX.SafeNormalize(hit.Stopped, hit.Normal)));
+        hit.On = MathF.Min(hit.On, -Vector3.Dot(body.InParentVelocity - (other?.InParentVelocity ?? Vector3.Zero), MathX.SafeNormalize(hit.Stopped, hit.Normal)));
     }
 
     /// <summary>The velocity a body meets another with: a loose one's from before the engine's step, which its hit has already changed.</summary>
-    static Vector3 Meets(Body b, Vector3 at) => b.Motion == Motion.Free ? b.Coming : b.Frame == null ? b.PointVelocity(at) : b.WorldVelocity;
+    static Vector3 Meets(Body b, Vector3 at) => b.Motion == Motion.Free ? b.InParentComing : b.Frame == null ? b.InParentPointVelocity(at) : b.WorldVelocity;
 
     /// <summary>How fast a loose body's own point was going before the engine's step, its spin and all.</summary>
-    static Vector3 ComingAt(Body b, Vector3 at) => b.Coming + Vector3.Cross(b.Turning, at - b.CenterOfMassPosition);
+    static Vector3 ComingAt(Body b, Vector3 at) => b.InParentComing + Vector3.Cross(b.InParentTurning, at - b.InParentCenterOfMass);
 
     /// <summary>A face drags by friction less than it pushes back, so what it does to a body's speed lies within this of its own way: the cosine of 45 degrees.</summary>
     const float Explained = 0.7f;
@@ -964,9 +964,9 @@ public sealed class PhysicsWorld
             Crash(body, main, n, closing, unexplained);
             return;
         }
-        float given = -Vector3.Dot(loose.Blow, n), through = Math.Clamp(closing - given * loose.Mass / body.Mass, 0f, closing);
+        float given = -Vector3.Dot(loose.InParentBlow, n), through = Math.Clamp(closing - given * loose.Mass / body.Mass, 0f, closing);
         float met = Vector3.Dot(ComingAt(loose, main.Point) - ComingAt(body, main.Point), n); // (two that fall together and touch have not struck each other, whatever stops one of them)
-        Crash(body, main, n, MathF.Min(closing + given, met), unexplained - loose.Blow, 1f - through / closing);
+        Crash(body, main, n, MathF.Min(closing + given, met), unexplained - loose.InParentBlow, 1f - through / closing);
         Contact under = main with { Other = null, Surface = Surface.Ground }; // (where the engine names nothing else it touches that could have held the two)
         foreach (Contact c in contacts) if (c.Other is not { Motion: Motion.Free } && Vector3.Dot(c.Normal, n) >= Explained) under = c;
         Crash(body, under, n, through, unexplained * (through / closing));
@@ -987,7 +987,7 @@ public sealed class PhysicsWorld
         }
         if (hit == null) _hits[key] = hit = new Hit { Body = body };
         else if (hit.Body != body) return; // the other side of a crash that is judged by the first
-        Vector3 came = body.Coming - (main.Other != null ? Meets(main.Other, main.Point) : Vector3.Zero);
+        Vector3 came = body.InParentComing - (main.Other != null ? Meets(main.Other, main.Point) : Vector3.Zero);
         if (came.LengthSquared() > hit.Came.LengthSquared()) hit.Came = came;
         hit.Lost += lost;
         hit.Stopped += closing * n;
@@ -1035,10 +1035,10 @@ public sealed class PhysicsWorld
     {
         wreck.Kind = BodyKind.Wreck;
         wreck.Motion = Motion.Free;
-        wreck.Position = parent.Position;
-        wreck.Rotation = parent.Rotation;
-        wreck.Velocity = parent.Velocity;
-        wreck.AngularVelocity = parent.AngularVelocity;
+        wreck.Position = parent.InParentPosition;
+        wreck.Rotation = parent.InParentRotation;
+        wreck.Velocity = parent.InParentVelocity;
+        wreck.AngularVelocity = parent.InParentAngularVelocity;
         Body body = Register(wreck);
         parent.Mass = parentMass;
         parent.CenterOfMass = parentCenterOfMass;

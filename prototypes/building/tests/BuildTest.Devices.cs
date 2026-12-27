@@ -24,6 +24,7 @@ public partial class BuildTest
         Run("Device data: inside the box, nothing laid on anything", () => TestDeviceForms(Looks(Devices)));
         Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything",
             () => TestDeviceForms(Looks(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory"))));
+        Run("Skins", TestSkins);
         Run("Displays and bays on the front only", TestDisplayFaces);
         Run("Nothing floats: every detail piece touches its block", TestDetailTouches);
         Run("Blocks flush on every face of a core and a fabricator: no gap, nothing through", TestFlush);
@@ -696,7 +697,7 @@ public partial class BuildTest
                         float len = d.Length();
                         if (len < 2f * Near) continue;
                         N.Vector3 b = a + d;
-                        if (flat.Any(g => Enumerable.Range(0, g.P.Length).Any(j => N.Vector3.Distance(g.P[j], b) < Same && N.Vector3.Distance(g.P[(j + 1) % g.P.Length], a) < Same))) continue; // (one edge, shared whole)
+                        if (faces.Any(g => g.Of == f.Of && N.Vector3.Dot(g.N, f.N) > 0.999f && Enumerable.Range(0, g.P.Length).Any(j => N.Vector3.Distance(g.P[j], b) < Same && N.Vector3.Distance(g.P[(j + 1) % g.P.Length], a) < Same))) continue; // (one edge, shared whole: asked of all of them, as two pieces of one plane can round to either side of a step)
                         d /= len;
                         foreach (N.Vector3 c in corners)
                         {

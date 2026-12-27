@@ -86,7 +86,7 @@ public partial class JetpackAlertTest : FocusScene
         bool warnedRising = false;
         void Watch()
         {
-            float vy = _game.Survivor.Body.Velocity.Y;
+            float vy = _game.Survivor.Body.InParentVelocity.Y;
             up = MathF.Max(up, vy);
             if (vy > 0.5f && (Warnings() & Alert.Fall) != 0) warnedRising = true;
         }

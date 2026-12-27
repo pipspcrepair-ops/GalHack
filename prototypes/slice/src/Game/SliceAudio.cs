@@ -237,7 +237,7 @@ public partial class SliceAudio : Node
         }
 
         // Footsteps on the ground: a soft tap per stride.
-        float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.Velocity.X, g.Survivor.Body.Velocity.Z).Length() : 0f;
+        float speed = g.Survivor.Body.OnFloor ? new Vector2(g.Survivor.Body.InParentVelocity.X, g.Survivor.Body.InParentVelocity.Z).Length() : 0f;
         if (speed > 0.8f && g.Survivor.Seated == null)
         {
             _stepTimer -= dt * speed;

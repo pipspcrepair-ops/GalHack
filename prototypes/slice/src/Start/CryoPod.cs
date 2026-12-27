@@ -132,8 +132,8 @@ public partial class CryoPod : Node3D
         var (capsule, at) = Body(feet, shape);
         var names = World.Query.Overlaps(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(h =>
             h["collider"].AsGodotObject() is Node n ? $"{n.GetParent()?.Name}/{n.Name} shape {h["shape"]}" : $"body {h["rid"].AsRid().Id} shape {h["shape"]} at {PhysicsServer3D.BodyGetState(h["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D().Origin}");
-        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.ToLocal(p.ToNumerics()).ToString("F2"));
-        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.ToLocal(feet.ToNumerics()):F2}";
+        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.InParentToLocal(p.ToNumerics()).ToString("F2"));
+        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.InParentToLocal(feet.ToNumerics()):F2}";
     }
 
     /// <summary>
@@ -192,7 +192,7 @@ public partial class CryoPod : Node3D
     /// <summary>A point lies inside the pod: in its block's cells on its structure, behind its front face (the cells before that are its way out).</summary>
     public bool In(Vector3 p)
     {
-        N.Vector3 at = Vessel.Body.ToLocal(p.ToNumerics());
+        N.Vector3 at = Vessel.Body.InParentToLocal(p.ToNumerics());
         return Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, at), out Int3 anchor, out _) && anchor == Cell && N.Vector3.Dot(at - _face, _ahead) <= 0f;
     }
 

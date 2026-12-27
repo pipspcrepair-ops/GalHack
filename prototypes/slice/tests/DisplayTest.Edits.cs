@@ -14,13 +14,19 @@ namespace Slice.Tests;
 /// <summary>A display on a structure whose blocks change without a pause (EditedTest has the rest of what such a one shows).</summary>
 public partial class DisplayTest
 {
+    /// <summary>A power display on the field rig's west wall.</summary>
+    static void HangPower(Structure s)
+    {
+        var (at, b) = LivingTest.At(s, s.Catalogue.Type("display-power"), new Int3(1, 2, 1), LivingTest.Facing(Dir.PosX));
+        Set(Building.Place(s, at, b, GalHack.Claims.Claim.Sleepers) == PlaceError.None, "a display won't hang");
+    }
+
     IEnumerable<int> Edited(Playthrough play)
     {
         GD.Print("-- a base whose blocks change every tick --");
         FieldRig rig = FieldRig.Build(_game, play.FlatSpot(_game.Start, 30f, span: 12f));
         Vessel v = rig.Room;
-        var (at, b) = LivingTest.At(v.Structure, v.Structure.Catalogue.Type("display-power"), new Int3(1, 2, 1), LivingTest.Facing(Dir.PosX));
-        Set(Building.Place(v.Structure, at, b, GalHack.Claims.Claim.Sleepers) == PlaceError.None, "a display won't hang");
+        HangPower(v.Structure);
         v.ApplyEdits();
         _game.Survivor.PlaceAboard(v, rig.Local(4f, 0.55f, 1.6f));
         foreach (int x in _drive.Wait(90)) yield return x;

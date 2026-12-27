@@ -205,7 +205,7 @@ public partial class TeleportTest : FocusScene
 
     /// <summary>How far a sleeper's feet are from a structure's teleporter's pad; far off if it has none there.</summary>
     static float Off(Survivor s, Vessel v, Int3 cell) =>
-        v.Structure.TryGet(cell, out Block b) && v.Structure.TypeOf(b).IsTeleporter ? N.Vector3.Distance(s.Body.WorldPosition, v.Body.ToParent(Pad(v, cell))) : float.MaxValue;
+        v.Structure.TryGet(cell, out Block b) && v.Structure.TypeOf(b).IsTeleporter ? N.Vector3.Distance(s.Body.WorldPosition, v.Body.InParentPoint(Pad(v, cell))) : float.MaxValue;
 
     static double Leak(Vessel v, double seconds) => v.Power.CapacityMJ * v.Power.Rules.LeakPerHour * seconds / 3600 + 1e-6;
 
@@ -230,7 +230,7 @@ public partial class TeleportTest : FocusScene
         for (int z = -2; z <= 2; z++)
         for (int x = -2; x <= 2; x++) text.Append($"block {x} 0 {z} iron-plated\n");
         text.Append($"block {OnDeck.X} {OnDeck.Y} {OnDeck.Z} teleporter\nblock -2 1 2 core\nblock 2 1 2 capacitor-t1\n");
-        Vessel v = Vessel.SpawnBase(zone, Load(text.ToString()), ship.Body.Position + new N.Vector3(60f, 0f, 0f), 0f);
+        Vessel v = Vessel.SpawnBase(zone, Load(text.ToString()), ship.Body.InParentPosition + new N.Vector3(60f, 0f, 0f), 0f);
         return Charged(v);
     }
 
