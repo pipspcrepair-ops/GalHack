@@ -205,7 +205,7 @@ public partial class BunkerTest : FocusScene
         Quiet(Game);
         Game.FreePower = false; // (the ship's set-up, done with: the bunker's generator burns its own fuel)
         Ruin.SwitchMode(CoreMode.Flight);
-        Handover.Move(home, moon, a.Body, Ruin, (a.Body.WorldFeet + Vector3.Up * 200f).ToNumerics(), Ruin.Body.Rotation, System.Numerics.Vector3.Zero);
+        Handover.Move(home, moon, a.Body, Ruin, (a.Body.WorldFeet + Vector3.Up * 200f).ToNumerics(), Ruin.Body.InParentRotation, System.Numerics.Vector3.Zero);
         GD.Print($"  (SETUP SHORTCUT: the bunker switched to Flight and handed over from {home.Name} to {moon.Name} as it stands, with no flight between)");
         // A crossing takes only what is in view: the bunker, taken here from a world hidden as its sleeper left it, is drawn again as it was.
         foreach (Node3D n in drawn.Where(IsInstanceValid)) n.Visible = true;

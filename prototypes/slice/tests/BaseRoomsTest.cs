@@ -224,7 +224,7 @@ public partial class BaseRoomsTest : FocusScene
         {
             float a = Rolled.NextSingle() * MathF.Tau, d = 60f + Rolled.NextSingle() * 1500f;
             Vector3 at = Zone.Grounds.NaturalAt(Zone.Start.X + MathF.Cos(a) * d, Zone.Start.Z + MathF.Sin(a) * d);
-            if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Zone.Vessels.Any(v => MathX.Flat(v.Body.Position - at.ToNumerics()).Length() < 150f) || Zone.Planet.Source.StampsAt(at.X, at.Z).Any()) continue;
+            if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Zone.Vessels.Any(v => MathX.Flat(v.Body.InParentPosition - at.ToNumerics()).Length() < 150f) || Zone.Planet.Source.StampsAt(at.X, at.Z).Any()) continue;
             if (plan == null || !PlaceOnLegsTest.LevelAhead(Zone, plan, at, yaw, out int dry) && dry >= 40 && PlaceOnLegsTest.LeastRise(Zone, plan, at, yaw) < Zone.Data.Rules.Build.BaseFall) return at;
         }
         return null;
@@ -258,7 +258,7 @@ public partial class BaseRoomsTest : FocusScene
         foreach (int x in _drive.Wait(5)) yield return x;
 
         ChunkStore undug = new(Zone.Planet.Terrain.Store.Base);
-        Int3 At(TerrainDigging.Terrain.Int3 cell) => StructureBridge.CellAt(v.Structure, v.Body.ToLocal(new N.Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f)));
+        Int3 At(TerrainDigging.Terrain.Int3 cell) => StructureBridge.CellAt(v.Structure, v.Body.InParentToLocal(new N.Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f)));
         // What of its rooms was in the ground, and what of the ground round it is gone.
         var (lo, hi) = Box(v, 8f);
         var (rooms, gone) = (c.Room.ToHashSet(), new List<Int3>());
@@ -325,7 +325,7 @@ public partial class BaseRoomsTest : FocusScene
             GD.Print($"  (off at, by its own cells: {string.Join(" ", spots.Take(24))})");
         }
         if (apart > 0) round.Add($"{c.Name}: the ground's top not as it was at {apart} of {points} points, {most:F2} m the most, at {worst}");
-        GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.Position.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");
+        GD.Print($"  ({c.Name}: {v.Structure.BlockCount} blocks at {v.Body.InParentPosition.ToGodot():F1}, the ground under it falling {fall:F1} m; {buried} cells of its {c.Room.Count} of room were in the ground, {left.Count} hold earth; {gone.Count} cells gone outside; {over} points over its roof; at its openings {edges} points before the wall lie up to {edge:F2} m lower; worst tick {job.WorstTickMs:F1} ms, ground {job.GroundMs:F1} ms; {TickJobs.Report})");
         foreach (int x in Shots(c, "placed")) yield return x;
     }
 
@@ -381,7 +381,7 @@ public partial class BaseRoomsTest : FocusScene
         for (int i = (min.X - wide) * 2; i <= (max.X + wide) * 2; i++) for (int j = (min.Z - wide) * 2; j <= (max.Z + wide) * 2; j++)
         {
             Vector3 p = v.ToWorld(new N.Vector3(i * 0.5f + 0.25f, 0f, j * 0.5f + 0.25f));
-            at[(i, j)] = faces.At(p.X, p.Z).Select(y => y - v.Body.Position.Y).ToList();
+            at[(i, j)] = faces.At(p.X, p.Z).Select(y => y - v.Body.InParentPosition.Y).ToList();
         }
         return at;
     }

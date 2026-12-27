@@ -55,7 +55,7 @@ public sealed partial class Staging
         s.Name = "Crashed";
         N.Vector3 site = DamageSite();
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), site + new N.Vector3(0f, 9f, 0f), 0.5f, landed: false);
-        v.Body.Velocity = new N.Vector3(4f, -(float)Num("speed", 38), 3f);
+        v.Body.InParentVelocity = new N.Vector3(4f, -(float)Num("speed", 38), 3f);
         foreach (int x in _drive.Wait(90)) yield return x;
         AimAtDamage(v, 3.4f, 1.3f);
         foreach (int x in _drive.Wait(4)) yield return x;
@@ -72,7 +72,7 @@ public sealed partial class Staging
 
         // Each bolt really cast at the hull from the side, as a gunner would, landing where it lands.
         var rng = new Random(3);
-        Vector3 at = v.Body.Position.ToGodot() + Vector3.Up * 1.2f;
+        Vector3 at = v.Body.InParentPosition.ToGodot() + Vector3.Up * 1.2f;
         Vector3 from = at + new Vector3(6f, 0.8f, -6f);
         for (int volley = 0; volley < 70; volley++)
         {

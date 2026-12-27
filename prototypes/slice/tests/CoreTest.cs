@@ -158,11 +158,11 @@ public partial class CoreTest : Node
     /// <summary>What may hold a craft up or down: the trees standing within 12 m of it (vessels collide with their trunks and crowns), and what is under it.</summary>
     string Near(Vessel v)
     {
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         var q = PhysicsRayQueryParameters3D.Create(at, at + Vector3.Down * 40f, uint.MaxValue, new Godot.Collections.Array<Rid> { v.Binding.Collider.GetRid() });
         var hit = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(q);
         string under = hit.Count == 0 ? "nothing" : hit["collider"].AsGodotObject() is CollisionObject3D c ? $"{c.GetPath()} (layer {c.CollisionLayer}) {at.Y - hit["position"].AsVector3().Y:F1} m down" : "?";
-        return $"{_game.Zone.Streamer.FloraNear(at, 12f).Count()} trees within 12 m, under it {under}, at {at}, {v.Body.Velocity.Length():F1} m/s";
+        return $"{_game.Zone.Streamer.FloraNear(at, 12f).Count()} trees within 12 m, under it {under}, at {at}, {v.Body.InParentVelocity.Length():F1} m/s";
     }
 
     IEnumerable<int> Hold(Key key, int ticks)
@@ -206,7 +206,7 @@ public partial class CoreTest : Node
         float falling = 0f;
         for (int t = 0; t < 60 * 12 && !v.Controller.Frozen; t++)
         {
-            falling = MathF.Min(falling, v.Body.Velocity.Y);
+            falling = MathF.Min(falling, v.Body.InParentVelocity.Y);
             yield return 0;
         }
         Check(falling < -4f, $"it loses lift and falls ({falling:F1} m/s at worst)");
@@ -244,10 +244,10 @@ public partial class CoreTest : Node
         foreach (int x in Switch(v, CoreMode.Hover)) yield return x;
         Check(v.Controller.Hover != null && v.Controller.Gear == null && v.Stats.IsHover && v.Stats.CanLiftOff, $"Hover Mode: the same craft on its plates, its legs folded (lift margin {v.Stats.LiftMargin:+0} kN)");
         Check(v.Stats.UpwardThrust == lift.PlateLift, "in Hover Mode lift is the plates' alone: thrusters only push it along");
-        Vector3 from = v.Body.Position.ToGodot();
+        Vector3 from = v.Body.InParentPosition.ToGodot();
         foreach (int x in Hold(Key.W, 60)) yield return x;
         foreach (int x in _drive.Wait(60)) yield return x;
-        Vector3 to = v.Body.Position.ToGodot();
+        Vector3 to = v.Body.InParentPosition.ToGodot();
         float ride = v.Stats.RideHeight;
         Check(new Vector2(to.X - from.X, to.Z - from.Z).Length() > 4f, $"thrusters push it along ({new Vector2(to.X - from.X, to.Z - from.Z).Length():F0} m)");
         Check(v.Controller.Hover.Grounded, $"riding on its plates ({v.Controller.Hover.Clearance:F2} m clear, rides at {ride:F1}; {Near(v)})");
@@ -257,22 +257,22 @@ public partial class CoreTest : Node
 
         _game.Controls.Hold(Key.W);
         foreach (int x in _drive.Wait(40)) yield return x;
-        N.Vector3 before = v.Body.Velocity;
+        N.Vector3 before = v.Body.InParentVelocity;
         foreach (int x in Switch(v, CoreMode.Flight)) yield return x;
         _game.Controls.Hold(Key.W, false);
         Check(s.Mode == CoreMode.Flight && v.Controller.Hover == null && v.Controller.Gear != null && !v.Controller.Frozen, "switched to Flight Mode on the move: its thrusters take over at once");
-        Check(new Vector2(v.Body.Velocity.X, v.Body.Velocity.Z).Length() > new Vector2(before.X, before.Z).Length() * 0.4f, $"it keeps going, no reset ({before.Length():F0} m/s then {v.Body.Velocity.Length():F0})");
+        Check(new Vector2(v.Body.InParentVelocity.X, v.Body.InParentVelocity.Z).Length() > new Vector2(before.X, before.Z).Length() * 0.4f, $"it keeps going, no reset ({before.Length():F0} m/s then {v.Body.InParentVelocity.Length():F0})");
         foreach (int x in Hold(Key.Space, 150)) yield return x; // the Skiff lifts 1.5 times its weight, less with the plates fitted
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(v.AboveGround > 8f, $"Flight Mode climbs ({v.AboveGround:F0} m up; {Near(v)})");
-        float was = v.Body.Position.Y;
+        float was = v.Body.InParentPosition.Y;
         blocks = CoreCraft.Blocks(s);
         foreach (int x in Switch(v, CoreMode.Hover)) yield return x;
         Check(s.Mode == CoreMode.Hover && CoreCraft.SameBlocks(s, blocks), "flipped in both directions in flight, no block rebuilt");
         bool sank = false;
         for (int t = 0; t < 60 * 12 && !(v.Controller.Hover?.Grounded ?? false); t++)
         {
-            sank |= v.Body.Position.Y < was - 1f;
+            sank |= v.Body.InParentPosition.Y < was - 1f;
             yield return 0;
         }
         Check(sank && v.Controller.Hover?.Grounded == true, "switched to Hover Mode up there it sinks until the ground is back in range, then rides");
@@ -284,19 +284,19 @@ public partial class CoreTest : Node
         for (int t = 0; t < 60 * 90 && _game.Orbit?.Ready != true; t++)
         {
             // Carried to the edge of space in Hover Mode, which no climb could do: it still doesn't cross.
-            v.Body.Position = v.Body.Position with { Y = _game.Surface.Physics.Zone.Ceiling + 2f };
+            v.Body.InParentPosition = v.Body.InParentPosition with { Y = _game.Surface.Physics.Zone.Ceiling + 2f };
             v.Binding.Teleport();
-            v.Body.Velocity = new N.Vector3(0f, 40f, 0f);
+            v.Body.InParentVelocity = new N.Vector3(0f, 40f, 0f);
             yield return 0;
         }
         Check(_game.Orbit?.Ready == true, "orbit is loaded and waiting");
         for (int t = 0; t < 120; t++)
         {
-            v.Body.Velocity = new N.Vector3(0f, 40f, 0f);
+            v.Body.InParentVelocity = new N.Vector3(0f, 40f, 0f);
             yield return 0;
         }
         Check(!_game.InOrbit && _game.Zone == _game.Surface, "a craft in Hover Mode doesn't cross into orbit, whatever carried it up");
-        Check(v.Body.Position.Y < _game.Surface.Physics.Zone.Ceiling, $"it is held under the ceiling and falls from there ({v.Body.Position.Y:F0} m, ceiling {_game.Surface.Physics.Zone.Ceiling:F0})");
+        Check(v.Body.InParentPosition.Y < _game.Surface.Physics.Zone.Ceiling, $"it is held under the ceiling and falls from there ({v.Body.InParentPosition.Y:F0} m, ceiling {_game.Surface.Physics.Zone.Ceiling:F0})");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(5)) yield return x;
         // A kilometre's fall would break it over whatever comes next: a craft set down there was crushed by its wreckage.
@@ -332,10 +332,10 @@ public partial class CoreTest : Node
         Check(s.Mode == CoreMode.Flight && !v.IsBase && v.Flight != null && v.Body.Motion == GalHack.Physics.Motion.Kinematic && CoreCraft.SameBlocks(s, blocks),
             $"switched to Flight Mode: the same structure on the flight model, no block changed ({s.Mode}, {v.Body.Motion}, {CoreCraft.Changed(s, blocks)} blocks changed, {v.Hits.HitsTaken} hits)");
         Check(_game.Survivor.Seated == v, "the pilot stays in their chair");
-        float rest = v.Body.Position.Y;
+        float rest = v.Body.InParentPosition.Y;
         foreach (int x in Hold(Key.Space, 30)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
-        Check(v.Body.Position.Y > rest + 4f, $"it lifts off ({v.Body.Position.Y - rest:F1} m up)");
+        Check(v.Body.InParentPosition.Y > rest + 4f, $"it lifts off ({v.Body.InParentPosition.Y - rest:F1} m up)");
         foreach (int x in _drive.Wait(60)) yield return x;
 
         blocks = CoreCraft.Blocks(s);
@@ -344,7 +344,7 @@ public partial class CoreTest : Node
         float falling = 0f;
         for (int t = 0; t < 60 * 15 && !v.IsBase; t++)
         {
-            falling = MathF.Min(falling, v.Body.Velocity.Y);
+            falling = MathF.Min(falling, v.Body.InParentVelocity.Y);
             yield return 0;
         }
         Check(falling < -2f, $"its engines cut and it falls ({falling:F1} m/s at worst)");
@@ -355,9 +355,9 @@ public partial class CoreTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
 
         foreach (int x in Switch(v, CoreMode.Flight)) yield return x;
-        rest = v.Body.Position.Y;
+        rest = v.Body.InParentPosition.Y;
         foreach (int x in Hold(Key.Space, 60)) yield return x;
-        Check(v.Body.Position.Y > rest + 4f && CoreCraft.SameBlocks(s, blocks), "and back again: it lifts off a second time");
+        Check(v.Body.InParentPosition.Y > rest + 4f && CoreCraft.SameBlocks(s, blocks), "and back again: it lifts off a second time");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(5)) yield return x;
 
@@ -463,10 +463,10 @@ public partial class CoreTest : Node
         Check(_game.Survivor.Seated == v, "in its chair");
         if (_game.Survivor.Seated != v) yield break;
 
-        Vector3 from = v.Body.Position.ToGodot();
+        Vector3 from = v.Body.InParentPosition.ToGodot();
         foreach (int x in Hold(Key.W, 120)) yield return x;
         foreach (int x in _drive.Wait(90)) yield return x;
-        Vector3 to = v.Body.Position.ToGodot();
+        Vector3 to = v.Body.InParentPosition.ToGodot();
         float driven = new Vector2(to.X - from.X, to.Z - from.Z).Length(), ride = v.Stats.RideHeight;
         HoverController hover = v.Controller.Hover;
         Check(driven > 4f, $"its thrusters drive it ({driven:F0} m; frozen {v.Controller.Frozen}, pilot {v.Roles.Pilot}, said '{v.Controller.ConsoleMessage}')");

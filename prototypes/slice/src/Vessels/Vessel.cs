@@ -86,8 +86,8 @@ public sealed partial class Vessel
     public void HoldOnStand()
     {
         if (Stand is not N.Vector3 at || Controller is not VesselController c) return;
-        if (c.Frozen && N.Vector3.DistanceSquared(Body.Position, at) < 1e-6f) return;
-        c.PlaceLanded(Body, at, MathX.Heading(Body.Rotation));
+        if (c.Frozen && N.Vector3.DistanceSquared(Body.InParentPosition, at) < 1e-6f) return;
+        c.PlaceLanded(Body, at, MathX.Heading(Body.InParentRotation));
         Binding.Teleport();
     }
 
@@ -684,12 +684,12 @@ public sealed partial class Vessel
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float heading = MathX.Heading(Body.Rotation); // (it is set down level, whichever way it leaned)
+        float heading = MathX.Heading(Body.InParentRotation); // (it is set down level, whichever way it leaned)
         var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
-        N.Vector3 at = Body.Position;
+        N.Vector3 at = Body.InParentPosition;
         float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
-        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.Position.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.Position.X, y, Body.Position.Z), heading);
+        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.InParentPosition.Y) < 0.01f) return;
+        c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), heading);
         Binding.Teleport();
     }
 
@@ -707,9 +707,9 @@ public sealed partial class Vessel
         Body.Controller = NewController();
         if (old?.Frozen ?? true)
         {
-            N.Quaternion rotation = Body.Rotation;
-            Controller.PlaceLanded(Body, Body.Position, MathX.Heading(rotation));
-            Body.Rotation = rotation;
+            N.Quaternion rotation = Body.InParentRotation;
+            Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
+            Body.InParentRotation = rotation;
             // It stood on gear that's gone now (a pad shot off): no longer attached, it drops onto its hull.
             Controller.Gear?.Probe(Zone.Physics, Body);
             if (old?.Gear?.Attached == true && Controller.Gear?.Attached != true) Controller.Wake(Body);
@@ -982,7 +982,7 @@ public sealed partial class Vessel
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);
-                N.Vector3 w = Body.ToParent(corner);
+                N.Vector3 w = Body.InParentPoint(corner);
                 min = N.Vector3.Min(min, w);
                 max = N.Vector3.Max(max, w);
             }
@@ -1077,7 +1077,7 @@ public sealed partial class Vessel
     {
         get
         {
-            Vector3 p = Body.Position.ToGodot();
+            Vector3 p = Body.InParentPosition.ToGodot();
             float natural = p.Y - Zone.Grounds.Natural(p.X, p.Z);
             float probe = Controller?.GroundDistance ?? float.PositiveInfinity;
             return float.IsFinite(probe) ? MathF.Min(probe, natural) : natural;
@@ -1091,5 +1091,5 @@ public sealed partial class Vessel
     public StructureStats StructureStats => StructureStats.Compute(Structure);
 
     /// <summary>A structure-local point in the world.</summary>
-    public Vector3 ToWorld(N.Vector3 local) => Body.ToParent(local).ToGodot();
+    public Vector3 ToWorld(N.Vector3 local) => Body.InParentPoint(local).ToGodot();
 }

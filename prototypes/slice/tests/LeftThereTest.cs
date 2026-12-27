@@ -142,7 +142,7 @@ public partial class LeftThereTest : FocusScene
         v.Storage.Add("iron-ore", 44);
         v.Power.ChargeMJ = v.Power.CapacityMJ * 0.6;
         _left.Add(new Left(Ship, "the orbit", _game.Worlds.WorldKeyOf(o), v.Id, new State(default, default, null, null, 0, 0, false, false)));
-        GD.Print($"  (a ship beside {m.Name}, {(v.Body.Position.ToGodot() - m.Centre).Length() / 1000f:F1} km from its middle, {(m.Centre - o.Home.Centre).Length() / 1000f:F1} km round its world)");
+        GD.Print($"  (a ship beside {m.Name}, {(v.Body.InParentPosition.ToGodot() - m.Centre).Length() / 1000f:F1} km from its middle, {(m.Centre - o.Home.Centre).Length() / 1000f:F1} km round its world)");
     }
 
     int _ticks;
@@ -151,10 +151,10 @@ public partial class LeftThereTest : FocusScene
     /// <summary>STAGING: truly landed, its lowest foot (or its hull) on its ground: one put down "landed" in the air hovers there once a shot wakes it, on its own power till that is gone.</summary>
     static void SetDown(Vessel v)
     {
-        float Over(N.Vector3 local) => v.Body.ToParent(local) is var p ? p.Y - v.Zone.Grounds.Top(p.X, p.Z) : 0f;
+        float Over(N.Vector3 local) => v.Body.InParentPoint(local) is var p ? p.Y - v.Zone.Grounds.Top(p.X, p.Z) : 0f;
         float over = v.Spec?.Legs is { Length: > 0 } legs ? legs.Min(l => Over(l.Hip) - l.Length)
             : v.Structure.Cells().Min(c => Over(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, c.pos))) - v.Structure.Grid.CellSize * 0.5f;
-        v.Controller.PlaceLanded(v.Body, v.Body.Position - N.Vector3.UnitY * over, GalHack.Physics.MathX.Heading(v.Body.Rotation));
+        v.Controller.PlaceLanded(v.Body, v.Body.InParentPosition - N.Vector3.UnitY * over, GalHack.Physics.MathX.Heading(v.Body.InParentRotation));
         v.Binding.Teleport();
     }
 
@@ -167,12 +167,12 @@ public partial class LeftThereTest : FocusScene
         for (int t = 0; t < 600 && Up().Count > 0; t++) yield return 0;
         foreach (Vessel v in Up())
         {
-            GD.Print($"  (set-up: on {where} {v.Name} hangs {v.AboveGround:F1} m up, {v.Body.Velocity.Length():F2} m/s: set down again)");
+            GD.Print($"  (set-up: on {where} {v.Name} hangs {v.AboveGround:F1} m up, {v.Body.InParentVelocity.Length():F2} m/s: set down again)");
             SetDown(v);
         }
         foreach (int x in _drive.Wait(120)) yield return x;
         if (Up() is { Count: > 0 } up)
-            throw new InvalidOperationException($"SET-UP MISS: on {where} {string.Join(", ", up.Select(v => $"{v.Name} at {v.Body.Position:F1}, {v.AboveGround:F1} m up, its feet touching {v.Controller.Gear?.Contact}, {v.Spec?.Legs?.Length ?? 0} legs"))} never came to rest");
+            throw new InvalidOperationException($"SET-UP MISS: on {where} {string.Join(", ", up.Select(v => $"{v.Name} at {v.Body.InParentPosition:F1}, {v.AboveGround:F1} m up, its feet touching {v.Controller.Gear?.Contact}, {v.Spec?.Legs?.Length ?? 0} legs"))} never came to rest");
     }
 
     void Trace()
@@ -180,7 +180,7 @@ public partial class LeftThereTest : FocusScene
         if (_ticks++ % 300 != 0) return;
         foreach (Left l in _left.Where(l => l.Kind is Ship or ShotUp && l.Where is "the ground" or "the moon"))
             foreach (Vessel v in _game.Worlds.AllZones().Where(z => z != null && z.IsNodeReady()).SelectMany(z => z.Vessels).Where(v => v.Id == l.Id))
-                GD.Print($"  (trace {_ticks / 60} s: {l.Kind} on {l.Where}: at {v.Body.Position:F1}, {v.Body.Velocity.Length():F2} m/s, at rest {v.Controller?.Frozen}, {v.Structure.BlockCount} blocks, a core {v.Structure.Core != null}, {v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ, power {v.PowerOn}, {v.Structure.Devices().Count(d => d.Item2.Broken)} devices broken, lift {v.Stats?.LiftMargin:F0} kN)");
+                GD.Print($"  (trace {_ticks / 60} s: {l.Kind} on {l.Where}: at {v.Body.InParentPosition:F1}, {v.Body.InParentVelocity.Length():F2} m/s, at rest {v.Controller?.Frozen}, {v.Structure.BlockCount} blocks, a core {v.Structure.Core != null}, {v.Power.ChargeMJ:F1} of {v.Power.CapacityMJ:F0} MJ, power {v.PowerOn}, {v.Structure.Devices().Count(d => d.Item2.Broken)} devices broken, lift {v.Stats?.LiftMargin:F0} kN)");
     }
 
     static void Fault(Dictionary<string, List<string>> faults, string kind, string what)
@@ -362,8 +362,8 @@ public partial class LeftThereTest : FocusScene
                 continue;
             }
             foreach (Vessel v in z.Vessels.Where(v => v.Id == l.Id))
-                found.Add(new State(o != null ? o.OwnerOf(v.Body.Position.ToGodot()).ToGlobe(v.Body.Position) : v.Body.Position,
-                    o != null ? N.Quaternion.Conjugate(o.OwnerOf(v.Body.Position.ToGodot()).Turn) * v.Body.Rotation : v.Body.Rotation, v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id), v.Storage.Contents.Clone(), v.Power.ChargeMJ, 0,
+                found.Add(new State(o != null ? o.OwnerOf(v.Body.InParentPosition.ToGodot()).ToGlobe(v.Body.InParentPosition) : v.Body.InParentPosition,
+                    o != null ? N.Quaternion.Conjugate(o.OwnerOf(v.Body.InParentPosition.ToGodot()).Turn) * v.Body.InParentRotation : v.Body.InParentRotation, v.Structure.Blocks().ToDictionary(b => b.pos, b => v.Structure.TypeOf(b.block).Id), v.Storage.Contents.Clone(), v.Power.ChargeMJ, 0,
                     v.IsBase, v.IsBase || v.Controller?.Frozen == true, !v.IsBase && v.Controller == null, Each: v.Storage.Parts.ToDictionary(p => p.At, p => new Bill(p))));
             foreach (Lootable b in z.Loot.All.Where(b => b.Id == l.Id)) found.Add(new State(At(b.Position.ToNumerics()), N.Quaternion.Identity, null, b.Storage.Contents.Clone(), 0, 0, false, true));
             foreach (Device d in z.Devices.Where(d => d.Id == l.Id))
@@ -413,7 +413,7 @@ public partial class LeftThereTest : FocusScene
         if (now.Wrecked != was.Wrecked)
         {
             Vessel v = z.Vessels.First(v => v.Id == l.Id);
-            return $"{(now.Wrecked ? "a wreck with no controls now" : "whole again")}: {v.Body.Damage:F0} of its {v.Body.Integrity:F0} hull points gone, a core {v.Structure.Core != null}, {v.Structure.BlockCount} blocks, moving {v.Body.Velocity.Length():F1} m/s";
+            return $"{(now.Wrecked ? "a wreck with no controls now" : "whole again")}: {v.Body.Damage:F0} of its {v.Body.Integrity:F0} hull points gone, a core {v.Structure.Core != null}, {v.Structure.BlockCount} blocks, moving {v.Body.InParentVelocity.Length():F1} m/s";
         }
         if (now.Look != was.Look) return $"in look {now.Look}, in {was.Look} when left";
         if (now.Fixed != was.Fixed || now.Still != was.Still) return $"{(was.Fixed ? "standing fixed" : was.Still ? "set down" : "afloat")} then, {(now.Fixed ? "standing fixed" : now.Still ? "set down" : "afloat")} now";

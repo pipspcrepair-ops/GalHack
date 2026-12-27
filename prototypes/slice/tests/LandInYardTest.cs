@@ -434,8 +434,8 @@ public partial class LandInYardTest : FocusScene
         foreach (int x in Beside(site)) yield return x;
         int inside = 0;
         foreach (int x in Landed(ship, site, clear, (i, _) => inside = i)) yield return x;
-        float least = box.Structure.Cells().Min(c => (box.ToWorld(StructureBridge.CellCenter(box.Structure, c.pos)) - v.Body.Position.ToGodot()) is var d ? new Vector2(d.X, d.Z).Length() : 0f);
-        foreach (int x in Snap("container", box.Body.Position.ToGodot(), v.Body.Position.ToGodot(), reach)) yield return x;
+        float least = box.Structure.Cells().Min(c => (box.ToWorld(StructureBridge.CellCenter(box.Structure, c.pos)) - v.Body.InParentPosition.ToGodot()) is var d ? new Vector2(d.X, d.Z).Length() : 0f);
+        foreach (int x in Snap("container", box.Body.InParentPosition.ToGodot(), v.Body.InParentPosition.ToGodot(), reach)) yield return x;
         Check(ship.Phase == SkyPhase.Landed && inside == 0 && least > reach, $"a ship lands clear of a container put down in {site.Name} where it would have landed: {(clear.InPlace ? "in the place" : "by it")}, the container {least:F0} m from its middle, {reach:F0} m its reach, {inside} of the place's blocks in its hull");
         Zone.Remove(box);
         yield return 0;
@@ -470,7 +470,7 @@ public partial class LandInYardTest : FocusScene
         Yard now = Read();
         List<N.Vector3> looked = now.Spots(c).Take(SkyTraffic.YardLooks).ToList(), open = looked.Where(p => now.Open(At(p).X, At(p).Z)).ToList();
         var shut = new List<(N.Vector3 At, List<PInt3> Way)>();
-        foreach (N.Vector3 p in looked.Except(open).Where(p => Apart(p, v.Body.Position) > reach * 2f))
+        foreach (N.Vector3 p in looked.Except(open).Where(p => Apart(p, v.Body.InParentPosition) > reach * 2f))
         {
             var way = InWay(p);
             yield return 0;
@@ -501,7 +501,7 @@ public partial class LandInYardTest : FocusScene
             foreach (int x in Snap("gap-cut", seen, Middle(site), reach)) yield return x;
             foreach (int x in Landed(ship, site, there, (i, _) => inside = i)) yield return x;
             foreach (int x in Snap("gap", seen, Middle(site), reach)) yield return x;
-            Check(ship.Phase == SkyPhase.Landed && inside == 0 && Apart(v.Body.Position, p) < 1f, $"a ship lands in a gap cut in what stood in its way: {way.Count} blocks cut in {site.Name}, and it came down {Apart(v.Body.Position, p):F1} m from the middle of the gap, {inside} of the place's blocks in its hull");
+            Check(ship.Phase == SkyPhase.Landed && inside == 0 && Apart(v.Body.InParentPosition, p) < 1f, $"a ship lands in a gap cut in what stood in its way: {way.Count} blocks cut in {site.Name}, and it came down {Apart(v.Body.InParentPosition, p):F1} m from the middle of the gap, {inside} of the place's blocks in its hull");
             yield break;
         }
         gap.Lacked($"{World}: {site.Name}, {shut.Count} spots with something in the way that can be cut, none it would stand on with that cut");
@@ -521,11 +521,11 @@ public partial class LandInYardTest : FocusScene
     {
         int inside = 0;
         float cell = v.Structure.Grid.CellSize, size = RoughGroundSweep.Reach(v.Structure) + (v.Structure.Bounds().max.Y - v.Structure.Bounds().min.Y) * cell;
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         foreach (var (c, b) in p.Grid().Blocks())
         {
             if (!BlockInfo.Collides(b.Type)) continue;
-            N.Vector3 l = v.Body.ToLocal(zone.Planet.NearestCopy(new Vector3(p.Origin.X + c.X + 0.5f, p.Origin.Y + c.Y + 0.5f, p.Origin.Z + c.Z + 0.5f), at).ToNumerics()) / cell;
+            N.Vector3 l = v.Body.InParentToLocal(zone.Planet.NearestCopy(new Vector3(p.Origin.X + c.X + 0.5f, p.Origin.Y + c.Y + 0.5f, p.Origin.Z + c.Z + 0.5f), at).ToNumerics()) / cell;
             if (l.Length() * cell < size && v.Structure.Has(new Int3((int)MathF.Round(l.X), (int)MathF.Round(l.Y), (int)MathF.Round(l.Z)))) inside++;
         }
         return inside;

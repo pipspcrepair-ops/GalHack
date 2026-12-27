@@ -77,7 +77,7 @@ public partial class PlaceOnLegsTest : FocusScene
                 foreach (int x in Place(plan, at, made => v = made)) yield return x;
                 if (v == null) { GD.Print($"  ({plan.Name}, {what}: PLACE took none of it at {at}: {_why})"); continue; }
                 string which = $"{plan.Name}, {what}, {range:F1} m from its lowest to its highest";
-                N3 put = v.Body.Position;
+                N3 put = v.Body.InParentPosition;
                 Stood s = Look(v);
                 stood++;
                 if (range > 0.6f) uneven++;
@@ -90,26 +90,26 @@ public partial class PlaceOnLegsTest : FocusScene
                 for (int i = 0; i < 240; i++)
                 {
                     yield return 0;
-                    most = MathF.Max(most, (v.Body.Position - put).Length());
-                    fastest = MathF.Max(fastest, v.Body.Velocity.Length());
+                    most = MathF.Max(most, (v.Body.InParentPosition - put).Length());
+                    fastest = MathF.Max(fastest, v.Body.InParentVelocity.Length());
                 }
                 if (most > Stirs) stirred.Add($"{which}: {most:F2} m, at {fastest:F1} m/s");
                 if (legs && v.Stats?.CanLiftOff == true)
                 {
                     var met = new List<string>(); // (what it touched on the way: a scratch is a fault only if the landing gave it)
                     float trees = 0f; // (a crown it goes up through costs it by the trees' own rule, wherever it lands)
-                    void Met(ImpactInfo i) { if (i.Body != v.Body) return; if (i.Surface == GalHack.Physics.Surface.Flora) trees += i.Damage; met.Add($"{i.Surface}{(i.Other != null ? " " + i.Other.Label : "")} at {i.Speed:F1} m/s, {i.Damage:F4}, {v.Body.Position.Y - put.Y:F1} m up"); }
+                    void Met(ImpactInfo i) { if (i.Body != v.Body) return; if (i.Surface == GalHack.Physics.Surface.Flora) trees += i.Damage; met.Add($"{i.Surface}{(i.Other != null ? " " + i.Other.Label : "")} at {i.Speed:F1} m/s, {i.Damage:F4}, {v.Body.InParentPosition.Y - put.Y:F1} m up"); }
                     Zone.Physics.Impact += Met;
                     foreach (int x in UpAndDown(v, put)) yield return x;
                     Zone.Physics.Impact -= Met;
                     Stood after = Look(v);
                     float harm = v.Body.Damage - trees;
-                    float aside = new Vector2(v.Body.Position.X - put.X, v.Body.Position.Z - put.Z).Length();
+                    float aside = new Vector2(v.Body.InParentPosition.X - put.X, v.Body.InParentPosition.Z - put.Z).Length();
                     bool still = v.Controller?.Frozen == true;
                     GD.Print($"    (flown up and landed {aside:F1} m aside: {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees; it met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
                     if (after.Belly < -Sunk) GD.Print($"    (its hull's deepest: {Under(after.Lowest, v)}; as placed, there: {s.Belly:F2} at {s.Lowest:F1})");
-                    var bare = v.Structure.Cells().Select(c => v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c.pos)).ToGodot()).Where(p => !Zone.Streamer.CollidesAt(p)).ToList();
-                    GD.Print($"    ({bare.Count} of its {v.Structure.Count} blocks stand over ground that has no collision{(bare.Count == 0 ? "" : $", the nearest {bare.Min(p => new Vector2(p.X - v.Body.Position.X, p.Z - v.Body.Position.Z).Length()):F0} m from its origin")})");
+                    var bare = v.Structure.Cells().Select(c => v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, c.pos)).ToGodot()).Where(p => !Zone.Streamer.CollidesAt(p)).ToList();
+                    GD.Print($"    ({bare.Count} of its {v.Structure.Count} blocks stand over ground that has no collision{(bare.Count == 0 ? "" : $", the nearest {bare.Min(p => new Vector2(p.X - v.Body.InParentPosition.X, p.Z - v.Body.InParentPosition.Z).Length()):F0} m from its origin")})");
                     flown++;
                     if (!still || Hangs(after) || after.Belly < -Sunk || MathF.Abs(after.Over - s.Over) > Apart || harm > 1e-5f)
                         landed.Add($"{which}: as placed {Said(s)}; landed {Said(after)}, at rest {still}, damage {v.Body.Damage:F4}, {trees:F4} of it from trees, having met {(met.Count == 0 ? "nothing" : string.Join("; ", met))}");
@@ -140,7 +140,7 @@ public partial class PlaceOnLegsTest : FocusScene
     /// <summary>How it stands against the ground's own shape: each foot's gap with its leg full out, its hull's lowest underside over the ground, its origin over the mean ground under its feet (or middle).</summary>
     Stood Look(Vessel v)
     {
-        float Over(N3 local) { Vector3 p = v.Body.ToParent(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
+        float Over(N3 local) { Vector3 p = v.Body.InParentPoint(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
         Vector3 lowest = default;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
         var gaps = legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
@@ -151,11 +151,11 @@ public partial class PlaceOnLegsTest : FocusScene
             for (int k = 0; k < 4; k++)
             {
                 N3 corner = under + new N3((k & 1) - 0.5f, 0f, (k >> 1) - 0.5f) * (cell * 0.98f);
-                if (Over(corner) is var o && o < belly) (belly, lowest) = (o, v.Body.ToParent(corner).ToGodot());
+                if (Over(corner) is var o && o < belly) (belly, lowest) = (o, v.Body.InParentPoint(corner).ToGodot());
             }
         }
-        N3 at = v.Body.Position;
-        float ground = legs.Length > 0 ? legs.Average(l => v.Body.ToParent(l.Hip).ToGodot() is var p ? Zone.Grounds.Top(p.X, p.Z) : 0f) : Zone.Grounds.Top(at.X, at.Z);
+        N3 at = v.Body.InParentPosition;
+        float ground = legs.Length > 0 ? legs.Average(l => v.Body.InParentPoint(l.Hip).ToGodot() is var p ? Zone.Grounds.Top(p.X, p.Z) : 0f) : Zone.Grounds.Top(at.X, at.Z);
         return new Stood(at.Y - ground, gaps, belly, lowest);
     }
 
@@ -163,7 +163,7 @@ public partial class PlaceOnLegsTest : FocusScene
     string Under(Vector3 p, Vessel v)
     {
         var hit = Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(p with { Y = Zone.Grounds.Top(p.X, p.Z) + 6f }, p + Vector3.Down * 10f, GalHack.Physics.Engine.Mask.Rest.Bits));
-        return $"{p:F1}, the ground's top there {Zone.Grounds.Top(p.X, p.Z):F2}, natural {Zone.Grounds.NaturalAt(p.X, p.Z).Y:F2}, solid just under its top {Zone.Grounds.Solid(p with { Y = Zone.Grounds.Top(p.X, p.Z) - 0.1f })}; the first that collides {(hit.Count == 0 ? "nothing" : $"{hit["position"].AsVector3().Y:F2}, {(hit["collider"].AsGodotObject() as Node)?.GetPath()}")}; {_game.Survivor.WorldFeet.DistanceTo(p):F0} m from the sleeper, {new Vector2(p.X - v.Body.Position.X, p.Z - v.Body.Position.Z).Length():F0} m from the point collision streams round, and the ground collides there: {Zone.Streamer.CollidesAt(p)}";
+        return $"{p:F1}, the ground's top there {Zone.Grounds.Top(p.X, p.Z):F2}, natural {Zone.Grounds.NaturalAt(p.X, p.Z).Y:F2}, solid just under its top {Zone.Grounds.Solid(p with { Y = Zone.Grounds.Top(p.X, p.Z) - 0.1f })}; the first that collides {(hit.Count == 0 ? "nothing" : $"{hit["position"].AsVector3().Y:F2}, {(hit["collider"].AsGodotObject() as Node)?.GetPath()}")}; {_game.Survivor.WorldFeet.DistanceTo(p):F0} m from the sleeper, {new Vector2(p.X - v.Body.InParentPosition.X, p.Z - v.Body.InParentPosition.Z).Length():F0} m from the point collision streams round, and the ground collides there: {Zone.Streamer.CollidesAt(p)}";
     }
 
     Slice.Construction.WholePlacement _job;
@@ -191,9 +191,9 @@ public partial class PlaceOnLegsTest : FocusScene
         if (_game.Survivor.Seated != v && !_game.Survivor.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: no sitting in the {v.Name}");
         foreach (int x in Play.Drive.Wait(20)) yield return x;
         _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 1200 && v.Body.Position.Y < put.Y + 10f; i++) yield return 0;
+        for (int i = 0; i < 1200 && v.Body.InParentPosition.Y < put.Y + 10f; i++) yield return 0;
         _game.Controls.ReleaseAll();
-        if (v.Body.Position.Y < put.Y + 5f) throw new InvalidOperationException($"SET-UP MISS: the {v.Name} never rose off its spot ({v.Body.Position.Y - put.Y:F1} m up)");
+        if (v.Body.InParentPosition.Y < put.Y + 5f) throw new InvalidOperationException($"SET-UP MISS: the {v.Name} never rose off its spot ({v.Body.InParentPosition.Y - put.Y:F1} m up)");
         foreach (int x in Play.Drive.Pilot.Land(v, put.ToGodot(), 60f)) yield return x;
         foreach (int x in Play.Drive.Wait(120)) yield return x;
     }
@@ -225,7 +225,7 @@ public partial class PlaceOnLegsTest : FocusScene
                         dry = h > 1f && !(Zone.Water != null && Zone.Water.LiquidAt(x, z, out _));
                     }
                 at.Y = Zone.Grounds.Natural(at.X, at.Z);
-                if (!dry || top - low > takes || Zone.Vessels.Any(o => o.Body.Position.ToGodot().DistanceTo(at) < radius + 30f)
+                if (!dry || top - low > takes || Zone.Vessels.Any(o => o.Body.InParentPosition.ToGodot().DistanceTo(at) < radius + 30f)
                     || Zone.Devices.Any(d => d.GlobalPosition.DistanceTo(at) < radius + 8f) || Play.RuinAt(at, radius + 4f) || Play.Hollowed(at, radius)) continue;
                 found.Add((at, top - low));
             }

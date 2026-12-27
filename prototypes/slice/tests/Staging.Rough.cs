@@ -134,14 +134,14 @@ public sealed partial class Staging
             {
                 if (ship.TurnedAway == left) (who.Pos, who.Path, who.Run) = (SkyGround(spot.At.ToGodot(), 0f) - town.World(Vector3.Zero), null, null); // STAGING: they stay there
                 Vector3 eye = SkyGround(spot.At.ToGodot() + new Vector3(38f, 0f, 16f), 1.7f); // (the one under it and the ship over them both in it)
-                _game.FixedCamera = SkyLook(eye, (ship.TurnedAway == left ? spot.At.ToGodot() + Vector3.Up * 26f : v.Body.Position.ToGodot()));
+                _game.FixedCamera = SkyLook(eye, (ship.TurnedAway == left ? spot.At.ToGodot() + Vector3.Up * 26f : v.Body.InParentPosition.ToGodot()));
                 yield return 0;
                 if (taken || ship.Waited < 120) continue;
                 taken = true;
-                GD.Print($"rough: it holds {v.Body.Position.Y - spot.At.Y:F0} m over where it would stand, somebody under it");
+                GD.Print($"rough: it holds {v.Body.InParentPosition.Y - spot.At.Y:F0} m over where it would stand, somebody under it");
                 foreach (int x in Shot($"{dir}/people-waits.png")) yield return x;
             }
-            Vector3 stood = v.Body.Position.ToGodot();
+            Vector3 stood = v.Body.InParentPosition.ToGodot();
             GD.Print($"rough: it held {ship.LongestWait} ticks over them, was turned away {ship.TurnedAway - left} times, and is {ship.Phase} {new Vector2(stood.X - spot.At.X, stood.Z - spot.At.Z).Length():F0} m from there");
             ship.Stay(3600f);
             Vector3 off = (spot.At.ToGodot() - stood) with { Y = 0f };
@@ -156,7 +156,7 @@ public sealed partial class Staging
             if (plan == null || Open(plan) is not { } at) { GD.Print($"rough: no open ground by the town for the {name}'s ship"); continue; }
             Structure s = Blueprint.Load(Blueprint.Save(plan), plan.Catalogue, out _);
             Vessel v = Vessel.Spawn(zone, s, at.At, at.Heading, landed: true);
-            Vector3 centre = v.Body.Position.ToGodot();
+            Vector3 centre = v.Body.InParentPosition.ToGodot();
             _game.Survivor.PlaceOutside(SkyGround(centre + new Vector3(16f, 0f, 16f), 0.2f).ToNumerics());
             foreach (int x in _drive.UntilSettled(40)) yield return x;
             foreach (int x in Harness.Noon(zone, centre)) yield return x; // (at dusk they turn for home)
@@ -164,8 +164,8 @@ public sealed partial class Staging
             // The line along the hull with the most blocks a walker would be in, 0.3 to 1.7 m over the ground.
             float cell = s.Grid.CellSize;
             bool Hit(Vector3 w) => Enumerable.Range(0, 4).Any(i => s.Has(Cell(w + Vector3.Up * (0.3f + i * 0.45f))));
-            Int3 Cell(Vector3 w) { N.Vector3 l = v.Body.ToLocal(w.ToNumerics()) / cell; return new Int3((int)MathF.Round(l.X), (int)MathF.Round(l.Y), (int)MathF.Round(l.Z)); }
-            Basis turned = v.Body.Rotation.ToBasis();
+            Int3 Cell(Vector3 w) { N.Vector3 l = v.Body.InParentToLocal(w.ToNumerics()) / cell; return new Int3((int)MathF.Round(l.X), (int)MathF.Round(l.Y), (int)MathF.Round(l.Z)); }
+            Basis turned = v.Body.InParentRotation.ToBasis();
             float reach = RoughGroundSweep.Reach(s) + 4f;
             var (way, inside) = Enumerable.Range(-6, 13).SelectMany(o => new[] { (turned.X, turned.Z), (turned.Z, turned.X) }.Select(a => Enumerable.Range(0, (int)(reach * 2f / 0.5f) + 1)
                 .Select(i => SkyGround(centre + a.Item1 * (i * 0.5f - reach) + a.Item2 * (o * 0.5f), 0f)).ToList())).Select(l => (l, l.Count(Hit))).MaxBy(l => l.Item2);
@@ -202,7 +202,7 @@ public sealed partial class Staging
     {
         var (min, max) = v.Structure.Bounds();
         float size = (max - min).ToVector3().Length() * v.Structure.Grid.CellSize, near = size * 0.5f + 6f;
-        Vector3 at = v.Body.Position.ToGodot(), right = v.Body.Rotation.ToBasis().X, ahead = -v.Body.Rotation.ToBasis().Z;
+        Vector3 at = v.Body.InParentPosition.ToGodot(), right = v.Body.InParentRotation.ToBasis().X, ahead = -v.Body.InParentRotation.ToBasis().Z;
         _game.Survivor.PlaceOutside(SkyGround(at + right * (near + 4f), 0.2f).ToNumerics());
         foreach (int x in _drive.UntilSettled(40)) yield return x;
         // The places it stands by or in stand up, as anybody's walking up to it has them do.
@@ -216,7 +216,7 @@ public sealed partial class Staging
         // What of them is in its own cells, or under its legs.
         int inside = by.Where(p => zone.Places.PlaceOf(p) is { Ready: true }).Sum(p => LandInYardTest.Within(zone, v, p));
         if (by.Count > 0) GD.Print($"rough:   {string.Join(", ", by.Select(p => p.Name).Distinct())} stands round it ({by.Count(p => zone.Places.PlaceOf(p) is { Ready: true })} of {by.Count}): {inside} of its blocks in the hull");
-        at = v.Body.Position.ToGodot();
+        at = v.Body.InParentPosition.ToGodot();
         GD.Print($"rough: {System.IO.Path.GetFileName(file)}: {v.Name}, {what}: {RoughFeet(v)}");
         foreach (var (name, way) in new[] { ("side", right), ("nose", (ahead + right * 0.35f).Normalized()) })
         {
@@ -248,11 +248,11 @@ public sealed partial class Staging
     {
         var grounds = _game.Zone.Grounds;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
-        var hips = legs.Select(l => v.Body.ToParent(l.Hip).ToGodot()).ToList();
+        var hips = legs.Select(l => v.Body.InParentPoint(l.Hip).ToGodot()).ToList();
         var tops = hips.Select(h => grounds.Top(h.X, h.Z)).ToList();
         float belly = v.Structure.Cells().GroupBy(c => (c.pos.X, c.pos.Z)).Min(g =>
         {
-            Vector3 p = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, g.MinBy(c => c.pos.Y).pos)).ToGodot();
+            Vector3 p = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, g.MinBy(c => c.pos.Y).pos)).ToGodot();
             return p.Y - v.Structure.Grid.CellSize * 0.5f - grounds.Top(p.X, p.Z);
         });
         string feet = legs.Length == 0 ? "no legs" : $"its feet {string.Join(", ", hips.Select((h, i) => MathF.Max(0f, h.Y - tops[i] - legs[i].Length).ToString("F2")))} m off the ground, which falls {tops.Max() - tops.Min():F2} m between them";
@@ -344,14 +344,14 @@ public sealed partial class Staging
                     Vessel v = Vessel.SpawnBase(zone, s, origin.ToNumerics(), heading);
                     v.ClearGround(rooms: true); // (as PLACE does, all at once)
                     var rooms = RoomsOf(v);
-                    Vector3 door = v.Body.ToParent(front.At.ToNumerics()).ToGodot(), before = door + faces * (front.Edge + 1f);
+                    Vector3 door = v.Body.InParentPoint(front.At.ToNumerics()).ToGodot(), before = door + faces * (front.Edge + 1f);
                     float sill = door.Y - cell * 0.5f, bank = 0f;
                     if (dug)
                     {
                         // STAGING: the earth from before its door, 3 m wide, open to the sky and 3 m out from its plan's edge, by the clearing a block's placing does, and let go of as
                         // when a block is taken off, so the hole is drawn as the hole it is.
                         List<(VolumeKey, StructureVolume)> Parts(int owner, IEnumerable<Int3> cells) => cells.Distinct()
-                            .Select(c => (new VolumeKey(owner, c.X, c.Y, c.Z), new StructureVolume(v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c)), v.Body.Rotation, new N.Vector3(cell)))).ToList();
+                            .Select(c => (new VolumeKey(owner, c.X, c.Y, c.Z), new StructureVolume(v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, c)), v.Body.InParentRotation, new N.Vector3(cell)))).ToList();
                         zone.Edits.ClearForStructure(Parts(DoorKey, OpenBefore(v, front.At, front.Out, front.Edge + 3f, 1.5f, MathF.Max(3f, top - sill + 1f)).Except(rooms.Select(r => r.Cell))));
                         zone.Edits.ReleaseStructures(DoorKey);
                         Vector3 end = door + faces * (front.Edge + 4f);
@@ -366,7 +366,7 @@ public sealed partial class Staging
                     foreach (int x in _drive.UntilSettled(40)) yield return x;
                     foreach (int x in _drive.Wait(90)) yield return x;
                     string what = $"{plan.Name} door {(downhill ? "downhill" : "uphill")}, {name}";
-                    Vector3 middle = v.Body.ToParent(centre.ToNumerics()).ToGodot();
+                    Vector3 middle = v.Body.InParentPoint(centre.ToNumerics()).ToGodot();
                     GD.Print($"rough: {what}: the ground falls {top - low:F1} m under it (a {slope.Grade * 100f:F0}% slope); before its door the ground is {zone.Grounds.Top(before.X, before.Z) - sill:F2} m over the door's foot{(dug ? $", and past what was cleared before it {bank:F2} m" : "")}; {zone.Planet.Palette.BiomeAt(Planets.Gen.Mathx.WrapX(slope.Site.X, zone.Planet.Width), Planets.Gen.Mathx.Wrap(slope.Site.Z, zone.Planet.Height))}, {slope.Site.Y:F0} m up");
                     float ceiling = RoughRooms(v, rooms, door - faces * 2.5f, what);
 
@@ -375,7 +375,7 @@ public sealed partial class Staging
                     Vector3 view = side;
                     (float Near, float Across, Vector3 Middle) seen = TallFrom(v, view, slope.Down), other = TallFrom(v, -view, slope.Down);
                     if (other.Near < seen.Near) (view, seen) = (-side, other);
-                    Vector3 foot = seen.Middle with { Y = v.Body.ToParent(lo.ToNumerics()).Y };
+                    Vector3 foot = seen.Middle with { Y = v.Body.InParentPoint(lo.ToNumerics()).Y };
                     Vector3 eye = foot + view * MathF.Max(seen.Across * 0.5f + 3f, seen.Near + 4f);
                     eye.Y = MathF.Max(SkyGround(eye, 1.6f).Y, foot.Y + 1.6f);
                     foreach (int x in RoughShot(eye, foot + Vector3.Up * 1.2f, size, $"{file}-side.png")) yield return x;
@@ -447,7 +447,7 @@ public sealed partial class Staging
         float cell = v.Structure.Grid.CellSize, near = float.MinValue, lo = float.MaxValue, hi = float.MinValue, back = float.MaxValue, all = float.MinValue;
         foreach (var column in v.Structure.Cells().GroupBy(c => (c.pos.X, c.pos.Z)))
         {
-            Vector3 p = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, column.First().pos)).ToGodot();
+            Vector3 p = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, column.First().pos)).ToGodot();
             float d = p.Dot(from), a = p.Dot(across);
             all = MathF.Max(all, d);
             if (column.Max(c => c.pos.Y) - column.Min(c => c.pos.Y) < 2f / cell) continue;
@@ -466,11 +466,11 @@ public sealed partial class Staging
     {
         var zone = _game.Zone;
         float cell = v.Structure.Grid.CellSize, ceiling = near.Y + 1f, nearest = float.MaxValue;
-        Vector3 World(Int3 c) => v.Body.ToParent(StructureBridge.CellCenter(v.Structure, c)).ToGodot();
+        Vector3 World(Int3 c) => v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, c)).ToGodot();
         var stretches = rooms.GroupBy(r => r.Over).Select(g => (Low: World(g.MinBy(r => r.Cell.Y).Cell), High: World(g.Key).Y - cell * 0.5f)).ToList();
         // The drawn ground's triangles round it.
         var faces = new List<(Vector3 A, Vector3 B, Vector3 C)>();
-        Vector3 mid = v.Body.ToParent(N.Vector3.Zero).ToGodot();
+        Vector3 mid = v.Body.InParentPoint(N.Vector3.Zero).ToGodot();
         foreach (var (mesh, offset) in zone.Streamer.DrawnVoxels())
         {
             if ((mesh.GetAabb().GetCenter() + offset - mid).Length() > 60f) continue;

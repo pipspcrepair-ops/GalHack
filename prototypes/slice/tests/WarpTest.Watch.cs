@@ -24,19 +24,19 @@ public partial class WarpTest
     static bool Windowed => DisplayServer.GetName() != "headless";
 
     /// <summary>The pilot's forward in the world: the way the ship flies.</summary>
-    static Vector3 Forward(Vessel v) => N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.Rotation).ToGodot();
+    static Vector3 Forward(Vessel v) => N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.InParentRotation).ToGodot();
 
     /// <summary>The Skiff's top kept as near as it goes while its nose turns to <paramref name="forward"/>.</summary>
     Vector3 TopFor(Vector3 forward)
     {
-        Vector3 top = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.Rotation).ToGodot(), up = top - forward * top.Dot(forward);
+        Vector3 top = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.InParentRotation).ToGodot(), up = top - forward * top.Dot(forward);
         return up.LengthSquared() > 1e-4f ? up.Normalized() : forward.Cross(Vector3.Right).Normalized();
     }
 
     /// <summary>The way to a body of the system from the Skiff, in the world of the orbit it is in.</summary>
     Vector3 Toward(Orbiter target)
     {
-        D3 d = Model.Position(target, _game.Surface.Sky.Days) - Spaceflight.ToSystem(_game.Orbit, _ship.Body.Position);
+        D3 d = Model.Position(target, _game.Surface.Sky.Days) - Spaceflight.ToSystem(_game.Orbit, _ship.Body.InParentPosition);
         var v = new N.Vector3((float)d.X, (float)d.Y, (float)d.Z);
         return N.Vector3.Transform(v, N.Quaternion.Conjugate(Spaceflight.WorldToSystem(_game.Orbit))).ToGodot().Normalized();
     }
@@ -134,7 +134,7 @@ public partial class WarpTest
     /// </summary>
     IEnumerable<int> SkyAway(string shot, Action<double> measured)
     {
-        Vector3 fromStar = -Toward(Model.Star), fromBody = _game.Spaceflight.Here is { } c && c.Body != Model.Star ? (_ship.Body.Position.ToGodot() - c.Centre).Normalized() : fromStar;
+        Vector3 fromStar = -Toward(Model.Star), fromBody = _game.Spaceflight.Here is { } c && c.Body != Model.Star ? (_ship.Body.InParentPosition.ToGodot() - c.Centre).Normalized() : fromStar;
         Vector3 away = fromStar + fromBody;
         away = away.LengthSquared() > 0.09f ? away.Normalized() : fromStar.Cross(MathF.Abs(fromStar.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized();
         _game.FixedCamera = new Transform3D(Basis.LookingAt(away, MathF.Abs(away.Y) < 0.9f ? Vector3.Up : Vector3.Right), _game.Camera.GlobalPosition + away * 40f);
@@ -242,13 +242,13 @@ public partial class WarpTest
     /// <summary>The Skiff's attitude over a body: its top against the sky over it (and the map's up there), its spin and its controls' state.</summary>
     string Attitude(Celestial c)
     {
-        Vector3 at = _ship.Body.Position.ToGodot(), radial = (at - c.Centre).Normalized();
-        Vector3 top = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.Rotation).ToGodot();
+        Vector3 at = _ship.Body.InParentPosition.ToGodot(), radial = (at - c.Centre).Normalized();
+        Vector3 top = N.Vector3.Transform(N.Vector3.UnitY, _ship.Body.InParentRotation).ToGodot();
         var (x, z) = c.Under(at);
         Vector3 mapUp = N.Vector3.Transform(N.Vector3.UnitY, N.Quaternion.Normalize(c.Turn * c.Map.Frame(x, z))).ToGodot();
         var st = _ship.Flight.State;
         Vector3 nose = Forward(_ship), north = N.Vector3.Transform(-N.Vector3.UnitZ, N.Quaternion.Normalize(c.Turn * c.Map.Frame(x, z))).ToGodot();
         return $"its top {Mathf.RadToDeg(top.AngleTo(radial)):F0}° off the sky over it (the map's up there {Mathf.RadToDeg(mapUp.AngleTo(radial)):F0}° off it), its nose {Mathf.RadToDeg(nose.AngleTo(north)):F0}° off the map's north and {Mathf.RadToDeg(nose.AngleTo(-radial)):F0}° off straight down, " +
-            $"turning {_ship.Body.AngularVelocity.Length():F2} rad/s (asked {_ship.Flight.Input.Turn}, seated {(_ship.Flight.Input.Seated ? "yes" : "NO")} {(_game.Survivor.Seated == _ship ? "here" : "elsewhere")}, pilot {(_ship.Roles.Pilot == Vessel.Player ? "you" : "not you")}, frozen {_ship.Controller?.Frozen}, settling {_ship.Controller?.Settling}, tossed {_ship.Body.Tossed:F1}, look {_game.Controls.Look}, turn rate {_ship.Stats?.TurnRate:F0}°/s, menu {(_game.Menu.IsOpen ? "open" : "shut")}), pushing {st.ThrustLocal.Length():F1} m/s² along its own {st.ThrustLocal.Normalized()}, cruise {(st.Cruise ? "on" : "off")}, assist {(st.AssistOff ? "off" : "on")}";
+            $"turning {_ship.Body.InParentAngularVelocity.Length():F2} rad/s (asked {_ship.Flight.Input.Turn}, seated {(_ship.Flight.Input.Seated ? "yes" : "NO")} {(_game.Survivor.Seated == _ship ? "here" : "elsewhere")}, pilot {(_ship.Roles.Pilot == Vessel.Player ? "you" : "not you")}, frozen {_ship.Controller?.Frozen}, settling {_ship.Controller?.Settling}, tossed {_ship.Body.Tossed:F1}, look {_game.Controls.Look}, turn rate {_ship.Stats?.TurnRate:F0}°/s, menu {(_game.Menu.IsOpen ? "open" : "shut")}), pushing {st.ThrustLocal.Length():F1} m/s² along its own {st.ThrustLocal.Normalized()}, cruise {(st.Cruise ? "on" : "off")}, assist {(st.AssistOff ? "off" : "on")}";
     }
 }

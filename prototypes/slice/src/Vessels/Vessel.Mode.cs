@@ -132,14 +132,14 @@ public sealed partial class Vessel
             else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) (Controller.Held, _held, _moved) = (false, false, true); // cut free: it climbs
         }
         TickLift(1f / 60f);
-        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.Position, from) > LetGoAfter * LetGoAfter)
+        if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.InParentPosition, from) > LetGoAfter * LetGoAfter)
         {
             _liftedFrom = null;
             LetGoOfGround();
         }
         if (!Unanchored || Controller == null) return;
         bool afloat = Zone.Physics.GravityAt(Body).LengthSquared() < 1e-6f;
-        if (Controller.Frozen || afloat && Body.Velocity.Length() < 0.2f)
+        if (Controller.Frozen || afloat && Body.InParentVelocity.Length() < 0.2f)
         {
             Anchor();
             return;
@@ -155,7 +155,7 @@ public sealed partial class Vessel
         if (Binding is FixedBinding anchored)
         {
             SwapBody(new HullBinding(new CharacterBody3D { Name = anchored.Static.Name }, HullShapes));
-            _liftedFrom = Body.Position;
+            _liftedFrom = Body.InParentPosition;
         }
         Body.Kind = BodyKind.Vessel;
         Body.Motion = GalHack.Physics.Motion.Kinematic;
@@ -163,10 +163,10 @@ public sealed partial class Vessel
         Spec = new StructureVessel(Structure, Zone.Data.Handling);
         Flight = new HandlingFlight(Spec, Zone.Data.Handling);
         _legsKey = LegsKey();
-        N.Quaternion rotation = Body.Rotation;
+        N.Quaternion rotation = Body.InParentRotation;
         Body.Controller = NewController();
-        Controller.PlaceLanded(Body, Body.Position, MathX.Heading(rotation));
-        Body.Rotation = rotation;
+        Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
+        Body.InParentRotation = rotation;
         // Switching mode never moves it (T1.16). Keyed into the ground, it stays held there until it lifts off.
         (Lifting, _cut, _cutLast, _cutDone) = (null, null, null, 0);
         Controller.Held = _held = KeyedIn();
@@ -185,8 +185,8 @@ public sealed partial class Vessel
         Body.Kind = BodyKind.Base;
         Body.Motion = GalHack.Physics.Motion.Fixed;
         Body.Controller = null;
-        Body.Velocity = N.Vector3.Zero;
-        Body.AngularVelocity = N.Vector3.Zero;
+        Body.InParentVelocity = N.Vector3.Zero;
+        Body.InParentAngularVelocity = N.Vector3.Zero;
         Body.Asleep = false;
         Binding.Teleport();
         Spec = null;
@@ -278,7 +278,7 @@ public sealed partial class Vessel
                     TerrainDigging.Terrain.Int3 beside = new(dug.X + d.X, dug.Y + d.Y, dug.Z + d.Z);
                     if (!store.IsSolid(Zone.Planet.Terrain.Canonical(beside))) continue;
                     N.Vector3 face = (dug.Center + beside.Center) * 0.5f, half = new(0.45f);
-                    if (Structure.Has(StructureBridge.CellAt(Structure, Body.ToLocal(face)))) continue; // (a wall stands between)
+                    if (Structure.Has(StructureBridge.CellAt(Structure, Body.InParentToLocal(face)))) continue; // (a wall stands between)
                     go.UnionWith(by.Where(o => VolumeOf(o).BoundsOverlap(face - half, face + half)));
                     // The rest of the cell goes on holding the ground a floor's own blocks cleared from being drawn over the floor: it draws back past the dug cell, no more.
                     if (Back(cut.TryGetValue(c, out var less) ? less : Zone.Edits.Held(GroundKey(c)).Value, dug.Center, beside.Center - dug.Center) is { } rest) cut[c] = rest;
@@ -302,7 +302,7 @@ public sealed partial class Vessel
         else lo[k] = MathF.Max(lo[k], at[k] + Hair);
         if (hi[k] - lo[k] < 0.1f) return null;
         N.Vector3 mid = (lo + hi) * 0.5f;
-        return new TerrainDigging.Terrain.StructureVolume(v.Center + v.AxisX * mid.X + v.AxisY * mid.Y + v.AxisZ * mid.Z, Body.Rotation, hi - lo);
+        return new TerrainDigging.Terrain.StructureVolume(v.Center + v.AxisX * mid.X + v.AxisY * mid.Y + v.AxisZ * mid.Z, Body.InParentRotation, hi - lo);
     }
 
     /// <summary>All the ground it held off its faces and out of its rooms let go of: it has lifted away, or is gone.</summary>
@@ -342,7 +342,7 @@ public sealed partial class Vessel
     {
         var groups = new SortedDictionary<(int, int), List<(TerrainDigging.Terrain.VolumeKey, TerrainDigging.Terrain.StructureVolume)>>();
         // (Standing upright, the cells one over another stand on one spot of ground: its height is asked for once.)
-        bool upright = N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation).Y > 0.999999f;
+        bool upright = N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation).Y > 0.999999f;
         var heights = new Dictionary<(int, int), float>();
         var room = (rooms ?? new()).ToHashSet();
         bool Outside(Int3 p) => !room.Contains(p) && !Structure.Has(p);
@@ -382,14 +382,14 @@ public sealed partial class Vessel
                         if (d.Vec().Y == 0 && beside.Vec() is { Y: 0 } b && b.X * d.Vec().X + b.Z * d.Vec().Z == 0 && !Outside(p + b) && !Outside(p + d.Vec() + b)) Inward(p, d.Vec() + b);
                 }
             if (open && inRoom) _openings.Add(p);
-            list.Add((GroundKey(p), new(Body.ToParent(StructureBridge.CellCenter(Structure, p) + (lo + hi) * 0.5f), Body.Rotation, hi - lo)));
+            list.Add((GroundKey(p), new(Body.InParentPoint(StructureBridge.CellCenter(Structure, p) + (lo + hi) * 0.5f), Body.InParentRotation, hi - lo)));
         }
         return groups.Values.ToList();
 
         // The block across the edge has nothing outside it to stop short of, and would take them where the base is turned so that they are its.
         void Inward(Int3 p, Int3 to)
         {
-            N.Vector3 edge = Body.ToParent(StructureBridge.CellCenter(Structure, p) + new N.Vector3(to.X, 0f, to.Z) * (Structure.Grid.CellSize * 0.5f));
+            N.Vector3 edge = Body.InParentPoint(StructureBridge.CellCenter(Structure, p) + new N.Vector3(to.X, 0f, to.Z) * (Structure.Grid.CellSize * 0.5f));
             var cell = TerrainDigging.Terrain.Int3.Floor(edge);
             if (MathF.Abs(cell.Center.X - edge.X) > Hair || MathF.Abs(cell.Center.Z - edge.Z) > Hair) return;
             for (int y = -1; y <= 1; y++)
@@ -412,7 +412,7 @@ public sealed partial class Vessel
     }
 
     TerrainDigging.Terrain.StructureVolume VolumeOf(Int3 cell) =>
-        new(Body.ToParent(StructureBridge.CellCenter(Structure, cell)), Body.Rotation, new N.Vector3(Structure.Grid.CellSize));
+        new(Body.InParentPoint(StructureBridge.CellCenter(Structure, cell)), Body.InParentRotation, new N.Vector3(Structure.Grid.CellSize));
 
     /// <summary>A block's hold on the ground.</summary>
     public TerrainDigging.Terrain.VolumeKey GroundKey(Int3 cell) => new(Body.Id, cell.X, cell.Y, cell.Z);

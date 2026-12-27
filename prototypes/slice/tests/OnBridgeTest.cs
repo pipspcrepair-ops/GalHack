@@ -74,7 +74,7 @@ public partial class OnBridgeTest : FocusScene
             {
                 Structure skiff = _game.StarterPlan;
                 // (Clear of the world's own ship, which may still stand on one of them.)
-                bool Free(OnDeck d) => Zone.Traffic.Ship?.Vessel is not { } own || Zone.Planet.NearestCopy(d.Spot.At.ToGodot(), own.Body.Position.ToGodot()).DistanceTo(own.Body.Position.ToGodot()) > 100f;
+                bool Free(OnDeck d) => Zone.Traffic.Ship?.Vessel is not { } own || Zone.Planet.NearestCopy(d.Spot.At.ToGodot(), own.Body.InParentPosition.ToGodot()).DistanceTo(own.Body.InParentPosition.ToGodot()) > 100f;
                 var decks = DeckSpots(Zone, skiff).Where(d => d.Over > Deep && Free(d) && Beside(d, RoughGroundSweep.Reach(skiff))).ToList();
                 if (decks.Count > 0)
                 {
@@ -177,7 +177,7 @@ public partial class OnBridgeTest : FocusScene
         for (; came < 60 * 60 * 10 && ship.Phase != SkyPhase.Landed; came++) yield return 0;
         if (ship.Phase != SkyPhase.Landed) { Fail($"SET-UP MISS: it never landed on the bridge ({ship.Phase})"); yield break; }
         ship.Stay(3600f);
-        bool solid = Zone.Streamer.CollidesAt(v.Body.Position.ToGodot());
+        bool solid = Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot());
         N3 set = Local(v);
         float most = 0f;
         bool woke = false;
@@ -187,25 +187,25 @@ public partial class OnBridgeTest : FocusScene
             woke |= v.Controller is not { Frozen: true };
         }
         // Up to it along the bridge: set down where the deck is about to collide, then on foot.
-        Vector3 along = at.Along.ToGodot(), start = v.Body.Position.ToGodot() + along * 45f;
-        LandingGround land = Zone.Traffic.GroundRound(v.Body.Position, 60f, v);
+        Vector3 along = at.Along.ToGodot(), start = v.Body.InParentPosition.ToGodot() + along * 45f;
+        LandingGround land = Zone.Traffic.GroundRound(v.Body.InParentPosition, 60f, v);
         start.Y = (land.DeckAt(start.ToNumerics()) ?? Zone.Grounds.Natural(start.X, start.Z)) + 0.1f;
         _game.Survivor.PlaceOutside(start.ToNumerics());
         for (int i = 0; i < 1200 && (_game.Survivor.HeldAt != null || i < 60); i++) { Watch(); yield return 0; }
         float reach = RoughGroundSweep.Reach(v.Structure);
-        foreach (int x in Play.Drive.WalkTo(v.Body.Position.ToGodot() + along * (reach + 2f), 1f, 40f, dig: false, hop: false)) { Watch(); yield return x; }
+        foreach (int x in Play.Drive.WalkTo(v.Body.InParentPosition.ToGodot() + along * (reach + 2f), 1f, 40f, dig: false, hop: false)) { Watch(); yield return x; }
         for (int i = 0; i < 180; i++) { Watch(); yield return 0; }
         // (Its feet, or the lowest of its hull where that is what it stands on.)
         var stands = new Standing(v.Structure, v.Spec.Legs, v.Zone.Data.Rules.Build.CraftGap);
-        var feet = stands.Legs.Select(l => Over(v, v.Body.ToParent(l.Hip).ToGodot()) - l.Length).ToList();
-        if (feet.Count == 0) feet.Add(stands.Underside.Min(p => Over(v, v.Body.ToParent(p.ToNumerics()).ToGodot())));
-        string what = $"set down {(solid ? "where the ground collides" : "with nobody near")} {at.Over:F1} m over the ground after {came / 60f:F0} s; walked up to {(_game.Survivor.WorldFeet - v.Body.Position.ToGodot()).Length():F0} m off it, it moved {most:F3} m at most and {(woke ? "woke" : "never woke")}; its {(stands.Legs.Count > 0 ? "feet" : "hull, which it stands on,")} {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the solid deck with its legs all the way out (under nothing: drawn in that far)";
-        foreach (int x in Snap("ship", v.Body.Position.ToGodot(), along, reach, at)) yield return x;
+        var feet = stands.Legs.Select(l => Over(v, v.Body.InParentPoint(l.Hip).ToGodot()) - l.Length).ToList();
+        if (feet.Count == 0) feet.Add(stands.Underside.Min(p => Over(v, v.Body.InParentPoint(p.ToNumerics()).ToGodot())));
+        string what = $"set down {(solid ? "where the ground collides" : "with nobody near")} {at.Over:F1} m over the ground after {came / 60f:F0} s; walked up to {(_game.Survivor.WorldFeet - v.Body.InParentPosition.ToGodot()).Length():F0} m off it, it moved {most:F3} m at most and {(woke ? "woke" : "never woke")}; its {(stands.Legs.Count > 0 ? "feet" : "hull, which it stands on,")} {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off the solid deck with its legs all the way out (under nothing: drawn in that far)";
+        foreach (int x in Snap("ship", v.Body.InParentPosition.ToGodot(), along, reach, at)) yield return x;
         Check(!solid && most < Stirs && feet.Count > 0 && feet.Max() is < 0.1f and > -0.1f, $"a ship that set itself down on a bridge far from anyone still stands on it when somebody walks up: {what}");
     }
 
     /// <summary>Where a vessel is on the map, whichever way round it the frame has gone.</summary>
-    N3 Local(Vessel v) => Zone.Planet.NearestCopy(v.Body.Position.ToGodot(), Vector3.Zero).ToNumerics();
+    N3 Local(Vessel v) => Zone.Planet.NearestCopy(v.Body.InParentPosition.ToGodot(), Vector3.Zero).ToNumerics();
 
     /// <summary>How far a point is over the first solid thing under it (the bridge's deck as it collides), m.</summary>
     float Over(Vessel craft, Vector3 p)
@@ -236,14 +236,14 @@ public partial class OnBridgeTest : FocusScene
         Structure s = Blueprint.Load(Blueprint.Save(plan), plan.Catalogue, out _);
         Vessel v = Vessel.Spawn(Zone, s, spot.At, spot.Heading, landed: true); // STAGING: parked there
         foreach (int x in Play.Drive.Wait(60)) yield return x;
-        float before = v.Body.Position.Y - spot.At.Y;
+        float before = v.Body.InParentPosition.Y - spot.At.Y;
         foreach (int x in Snap("parked-before", spot.At.ToGodot(), at.Along.ToGodot(), reach, at)) yield return x;
         foreach (int x in Play.BlockToToolbar("steel", 5)) yield return x;
         foreach (int x in Play.Drive.Tap(Key.Tab)) yield return x;
         bool built = false;
         if (Facing(v, "steel") is var (on, face)) foreach (int x in Play.PlaceBlock(5, v, on, face, ok => built = ok)) yield return x;
         foreach (int x in Play.Drive.Wait(120)) yield return x;
-        float after = v.Body.Position.Y - spot.At.Y;
+        float after = v.Body.InParentPosition.Y - spot.At.Y;
         foreach (int x in Snap("parked-after", spot.At.ToGodot(), at.Along.ToGodot(), reach, at)) yield return x;
         if (!built) Fail($"SET-UP MISS: no block went on the parked ship ({_game.Builder.Verdict})");
         else Check(MathF.Abs(after) < 0.1f, $"a player's ship parked on a bridge {at.Over:F1} m over the ground stays on it when a block is built on it: {before:F2} m from where it was parked before, {after:F2} m after");
@@ -278,7 +278,7 @@ public partial class OnBridgeTest : FocusScene
         SkyTraffic.LandingSpot spot = Here(at);
         Vector3 deck = spot.At.ToGodot() with { Y = spot.Deck.Value };
         float shown = float.NaN;
-        void Down(Vessel made) => shown = made.Body.Position.Y;
+        void Down(Vessel made) => shown = made.Body.InParentPosition.Y;
         _game.Builder.Started += Down;
         _game.Builder.Project(plan);
         for (int i = 0; i < 300 && !_game.Builder.PlanShown; i++) foreach (int x in Play.Drive.LookAt(deck, 1)) yield return x;
@@ -287,9 +287,9 @@ public partial class OnBridgeTest : FocusScene
         Vessel v = _game.Builder.Underway;
         _game.Builder.Started -= Down;
         if (v == null) { Fail($"SET-UP MISS: the projector set nothing down on the deck ({_game.Builder.Verdict})"); yield break; }
-        float stood = v.Body.Position.Y;
+        float stood = v.Body.InParentPosition.Y;
         foreach (int x in Built(v)) yield return x;
-        float left = v.Body.Position.Y - spot.Deck.Value;
+        float left = v.Body.InParentPosition.Y - spot.Deck.Value;
         foreach (int x in Snap("projected", spot.At.ToGodot(), at.Along.ToGodot(), reach, at)) yield return x;
         Check(left > 0f && left < 6f, $"a blueprint set down on a bridge {at.Over:F1} m over the ground is built on it: shown {shown - spot.Deck.Value:F2} m over the deck, set down {stood - spot.Deck.Value:F2}, and built ({v.Structure.Count} of {plan.Count} blocks) {left:F2}");
         if (_game.Builder.Projecting) _game.Builder.StopProjecting();
@@ -326,9 +326,9 @@ public partial class OnBridgeTest : FocusScene
         foreach (int x in Play.Drive.Wait(60)) yield return x;
         // (Its deck is the one it is on: the bridge can climb or fall a metre or two on the way to it.)
         float? over = null;
-        if (job.Vessel is { } made && Zone.Traffic.GroundRound(made.Body.Position, reach + 4f, made).DeckAt(made.Body.Position) is { } deck) over = made.Body.Position.Y - deck;
-        string where = job.Vessel is not { } put ? $"nowhere: {job.Why}" : $"{MathX.Flat(put.Body.Position - spot.At).Length():F0} m from the spot ahead, {(over is { } o ? $"{o:F1} m over the deck there" : $"off the bridge, {put.Body.Position.Y - spot.Deck.Value:F1} m over the deck's height ahead")}";
-        foreach (int x in Snap("placed", (job.Vessel?.Body.Position ?? spot.At).ToGodot(), at.Along.ToGodot(), reach, at)) yield return x;
+        if (job.Vessel is { } made && Zone.Traffic.GroundRound(made.Body.InParentPosition, reach + 4f, made).DeckAt(made.Body.InParentPosition) is { } deck) over = made.Body.InParentPosition.Y - deck;
+        string where = job.Vessel is not { } put ? $"nowhere: {job.Why}" : $"{MathX.Flat(put.Body.InParentPosition - spot.At).Length():F0} m from the spot ahead, {(over is { } o ? $"{o:F1} m over the deck there" : $"off the bridge, {put.Body.InParentPosition.Y - spot.Deck.Value:F1} m over the deck's height ahead")}";
+        foreach (int x in Snap("placed", (job.Vessel?.Body.InParentPosition ?? spot.At).ToGodot(), at.Along.ToGodot(), reach, at)) yield return x;
         Check(over is > 0f and < 6f, $"PLACE pressed on a bridge {at.Over:F1} m over the ground puts the craft on it: {where}");
         if (job.Vessel != null) foreach (int x in Away(job.Vessel)) yield return x;
     }
@@ -398,7 +398,7 @@ public partial class OnBridgeTest : FocusScene
                 Vessel v;
                 string why;
                 float shown = float.NaN;
-                void Begun(Vessel made) => shown = made.Body.Position.Y;
+                void Begun(Vessel made) => shown = made.Body.InParentPosition.Y;
                 if (projector)
                 {
                     Vector3 foot = Mine() with { Y = Zone.Grounds.Natural(spot.At.X, spot.At.Z) };
@@ -426,12 +426,12 @@ public partial class OnBridgeTest : FocusScene
                 if (v == null) said.Add($"{how} under {name}: nothing set down, {why}");
                 else
                 {
-                    var at = new Transform3D(v.Body.Rotation.ToBasis(), v.Body.Position.ToGodot());
-                    LandingGround land = Zone.Traffic.GroundRound(v.Body.Position, reach + 10f, v);
+                    var at = new Transform3D(v.Body.InParentRotation.ToBasis(), v.Body.InParentPosition.ToGodot());
+                    LandingGround land = Zone.Traffic.GroundRound(v.Body.InParentPosition, reach + 10f, v);
                     int within = InDeck(v.Structure, at, land);
-                    string line = $"{how} under {name}: set down {(v.Body.Position.ToGodot() - Mine()).Length():F0} m from the spot under it, {within} blocks in the deck{(projector ? $", {v.Body.Position.Y - shown:F1} m over where it was shown" : "")}";
+                    string line = $"{how} under {name}: set down {(v.Body.InParentPosition.ToGodot() - Mine()).Length():F0} m from the spot under it, {within} blocks in the deck{(projector ? $", {v.Body.InParentPosition.Y - shown:F1} m over where it was shown" : "")}";
                     said.Add(line);
-                    if (within > 0 || projector && MathF.Abs(v.Body.Position.Y - shown) > 1.5f) through.Add(line); // (shown under the deck and ended up on it)
+                    if (within > 0 || projector && MathF.Abs(v.Body.InParentPosition.Y - shown) > 1.5f) through.Add(line); // (shown under the deck and ended up on it)
                 }
                 Vector3 along = new Basis(Vector3.Up, spot.Look) * Vector3.Right;
                 foreach (int x in Snap($"{(tooLow ? "low" : "high")}-under-{(projector ? "projector" : "place")}", Mine(), along, reach, new(new(spot.At.ToNumerics(), 0f, Deck: spot.At.Y + 3f), along.ToNumerics(), 0f, default))) yield return x;

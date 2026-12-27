@@ -46,7 +46,7 @@ public partial class PlaceOnLegsTest
             foreach (int x in Press(plan, stand, way)) yield return x;
             string where = $"on a {route.Kind} at {at:F0}";
             if (_job.Vessel is not { } v) { misses.Add($"{where}: {_job.Why}"); roads++; continue; }
-            float off = new Vector2(v.Body.Position.X - at.X, v.Body.Position.Z - at.Z).Length();
+            float off = new Vector2(v.Body.InParentPosition.X - at.X, v.Body.InParentPosition.Z - at.Z).Length();
             Stood s = Look(v);
             GD.Print($"  ({plan.Name}, pressed {where}: {off:F1} m from the spot ahead; {Said(s)})");
             if (off > r || Hangs(s) || s.Belly < -Sunk) misses.Add($"{where}: put {off:F1} m from the spot ahead, {Said(s)}");
@@ -72,7 +72,7 @@ public partial class PlaceOnLegsTest
             string where = $"in the yard of the {site.Family.Name}";
             yards++;
             if (_job.Vessel is not { } v) { misses.Add($"{where}: {_job.Why}"); continue; }
-            Vector3 on = v.Body.Position.ToGodot();
+            Vector3 on = v.Body.InParentPosition.ToGodot();
             double x0 = Mathx.WrapDelta(on.X - pad.MinX, planet.Width), z0 = Mathx.WrapDelta(on.Z - pad.MinZ, planet.Height);
             Stood s = Look(v);
             GD.Print($"  ({plan.Name}, pressed {where}: {Said(s)})");

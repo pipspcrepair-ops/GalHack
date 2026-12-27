@@ -286,7 +286,7 @@ public partial class TickMatchTest : Node
         {
             if (against != null && tick == _plant)
             {
-                _game.Survivor.Body.Velocity.X += 0.001f;
+                _game.Survivor.Body.InParentVelocity.X += 0.001f;
                 GD.Print($"  (planted: the sleeper's body nudged sideways on tick {tick}, this run only)");
             }
             Print p = Fingerprint(zone, phase);
@@ -458,8 +458,8 @@ public partial class TickMatchTest : Node
         }
         IEnumerable<int> Fly()
         {
-            Vector3 far = ship.Body.Position.ToGodot() + new Vector3(-4000f, 0f, -4000f);
-            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.Grounds.Natural(far.X, far.Z), zone.Grounds.Natural(ship.Body.Position.X, ship.Body.Position.Z)) + 45f }, 20f, FlightTicks / 60f, through: true)) yield return x;
+            Vector3 far = ship.Body.InParentPosition.ToGodot() + new Vector3(-4000f, 0f, -4000f);
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => far with { Y = MathF.Max(zone.Grounds.Natural(far.X, far.Z), zone.Grounds.Natural(ship.Body.InParentPosition.X, ship.Body.InParentPosition.Z)) + 45f }, 20f, FlightTicks / 60f, through: true)) yield return x;
         }
         foreach (int x in Recorded("flight", Board(), Fly(), FlightTicks)) yield return x;
 
@@ -471,7 +471,7 @@ public partial class TickMatchTest : Node
             // SETUP SHORTCUT (printed): the Skiff set down landed 400 m short of a flavour ruin 1.5 to 4 km off (2 km on where none is).
             // (Broken to a wreck in the flight, as on a lava world's ground: the harness's next Skiff, boarded.)
             if (ship?.Controller == null) foreach (int x in Board()) yield return x; // (or the flight was judged on a world before)
-            Vector3 from = ship.Body.Position.ToGodot();
+            Vector3 from = ship.Body.InParentPosition.ToGodot();
             float Away(Vector3 c) => new Vector2(c.X - from.X, c.Z - from.Z).Length();
             var ruins = (zone.Planet.Infra?.Ruins ?? new()).Select(r => zone.Planet.NearestCopy(new Vector3((float)r.Center.X, 0f, (float)r.Center.Z), from))
                 .Where(c => Away(c) > 1500f && Away(c) < 4000f).OrderBy(c => MathF.Abs(Away(c) - 2000f)).ToList();
@@ -482,7 +482,7 @@ public partial class TickMatchTest : Node
             ship.Binding.Teleport();
             GD.Print($"  (setup: the Skiff set down landed at {pad}, 400 m short of {(ruins.Count > 0 ? "a ruin" : "a point")} at {ruinAt}, and left to settle)");
             // Settled as a set-down is: held (landed, frozen) till the ground, trees and ruins round it are in.
-            for (int i = 0; i < 600 && !(streamer.CollisionAround(ship.Body.Position.ToGodot(), 2) && streamer.Arrivals.Pending == 0); i++) yield return 0;
+            for (int i = 0; i < 600 && !(streamer.CollisionAround(ship.Body.InParentPosition.ToGodot(), 2) && streamer.Arrivals.Pending == 0); i++) yield return 0;
         }
         IEnumerable<int> FlyIn()
         {
@@ -490,8 +490,8 @@ public partial class TickMatchTest : Node
             for (int i = 0; i < 180 && ship.Controller is { Frozen: true }; i++) { _game.Controls.Hold(Key.Space); yield return 0; }
             for (int i = 0; i < 40; i++) { _game.Controls.Hold(Key.Space); yield return 0; }
             _game.Controls.Hold(Key.Space, false);
-            Vector3 beyond = ruinAt + new Vector3(ruinAt.X - ship.Body.Position.X, 0f, ruinAt.Z - ship.Body.Position.Z).Normalized() * 1500f;
-            foreach (int x in _drive.Pilot.FlyTo(ship, () => beyond with { Y = MathF.Max(zone.Grounds.Natural(beyond.X, beyond.Z), zone.Grounds.Natural(ship.Body.Position.X, ship.Body.Position.Z)) + 30f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
+            Vector3 beyond = ruinAt + new Vector3(ruinAt.X - ship.Body.InParentPosition.X, 0f, ruinAt.Z - ship.Body.InParentPosition.Z).Normalized() * 1500f;
+            foreach (int x in _drive.Pilot.FlyTo(ship, () => beyond with { Y = MathF.Max(zone.Grounds.Natural(beyond.X, beyond.Z), zone.Grounds.Natural(ship.Body.InParentPosition.X, ship.Body.InParentPosition.Z)) + 30f }, 20f, ArriveTicks / 60f, through: true)) yield return x;
         }
         foreach (int x in Recorded("fly-in", SetDownFar(), FlyIn(), ArriveTicks)) yield return x;
 
@@ -525,7 +525,7 @@ public partial class TickMatchTest : Node
         p.Rider.Add(Of("the sleeper's vitals", VitalFields, (float)health, (float)food, (float)vitals.Stamina, (float)vitals.Oxygen, (float)vitals.BodyTemperature, (float)vitals.Breath));
         p.World.Add(Of("the time of day", TimeFields, (float)zone.Sky.TimeOfDay));
         p.World.Add(Of("the wind", WindFields, zone.Weather.Wind2D.X, zone.Weather.Wind2D.Y));
-        p.Sleeper = $"feet {_game.Survivor.Body.Position}, moving {_game.Survivor.Body.Velocity}, health {health:F3}, food {food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
+        p.Sleeper = $"feet {_game.Survivor.Body.InParentPosition}, moving {_game.Survivor.Body.InParentVelocity}, health {health:F3}, food {food:F3}, stamina {vitals.Stamina:F3}, body {vitals.BodyTemperature:F3} °C, time of day {zone.Sky.TimeOfDay:F5}, wind {zone.Weather.Wind2D}";
         foreach (var s in zone.Streamer.LiveSolids()) p.Solids.Add(s);
         foreach (var s in zone.Infra.LiveSolids()) p.Solids.Add(s);
         foreach (PlanetSurface.Poi.PoiSite site in zone.Planet.Pois)
@@ -536,7 +536,7 @@ public partial class TickMatchTest : Node
         if (_game.Survivor.OnBike is { } bike) p.Rider.Add(Of("the bike", MotionFields, bike.Position.X, bike.Position.Y, bike.Position.Z, bike.Velocity.X, bike.Velocity.Y, bike.Velocity.Z));
         if (_game.Survivor.Seated is Vessel v) rider.Add(v.Body);
         foreach (Body b in zone.Physics.Bodies.OrderBy(b => b.Id))
-            (rider.Contains(b) ? p.Rider : p.Bodies).Add(Of($"body {b.Id} {b.Kind}", MotionFields, b.Position.X, b.Position.Y, b.Position.Z, b.Velocity.X, b.Velocity.Y, b.Velocity.Z));
+            (rider.Contains(b) ? p.Rider : p.Bodies).Add(Of($"body {b.Id} {b.Kind}", MotionFields, b.InParentPosition.X, b.InParentPosition.Y, b.InParentPosition.Z, b.InParentVelocity.X, b.InParentVelocity.Y, b.InParentVelocity.Z));
         foreach (LifePatch patch in zone.Wildlife.Patches)
             foreach (Creature c in patch.Sim.Creatures.OrderBy(c => c.Id))
                 p.Creatures.Add(Of($"creature {c.Id} {c.Species.CommonName} of the patch at {patch.Origin}", MotionFields, c.Position.X, c.Position.Y, c.Position.Z, c.Velocity.X, c.Velocity.Y, c.Velocity.Z));

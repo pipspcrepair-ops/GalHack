@@ -63,7 +63,7 @@ public partial class PhysicsTest
         Player P => _t._w.Player;
         public Body Body => Who?.Body ?? P.Body;
         public WalkController Legs => Who?.Legs ?? P.Legs;
-        public N.Vector3 Local => Aboard ? Body.Position : On.Body.ToLocal(Body.Position);
+        public N.Vector3 Local => Aboard ? Body.InParentPosition : On.Body.InParentToLocal(Body.InParentPosition);
 
         public float Yaw
         {
@@ -82,13 +82,13 @@ public partial class PhysicsTest
             Legs.Jump = Legs.Jetpack = false;
             if (Who != null)
             {
-                Who.Body.Position = On.Body.ToParent(local);
-                Who.Body.Velocity = N.Vector3.Zero;
+                Who.Body.InParentPosition = On.Body.InParentPoint(local);
+                Who.Body.InParentVelocity = N.Vector3.Zero;
                 Who.Body.OnFloor = false;
                 Who.Binding.Teleport();
             }
             else if (Aboard) P.PlaceAboard(On, local);
-            else P.PlaceOutside(On.Body.ToParent(local));
+            else P.PlaceOutside(On.Body.InParentPoint(local));
             _last = Local;
             _settle = 5; // set down by hand: the engine may nudge a wide body clear of what it was set beside
 
@@ -176,7 +176,7 @@ public partial class PhysicsTest
         foreach (var (label, radius, height) in new[] { ("an animal", 0.45f, 1.4f), ("a giant", 1.2f, 4f) })
         {
             var log = new StandLog();
-            var beasts = lanes.Select(l => Creature.Spawn(_w, pad.Body.ToParent(new N.Vector3(l.Origin.X, 0.6f, l.Origin.Z + 3f)), radius, height)).ToList();
+            var beasts = lanes.Select(l => Creature.Spawn(_w, pad.Body.InParentPoint(new N.Vector3(l.Origin.X, 0.6f, l.Origin.Z + 3f)), radius, height)).ToList();
             foreach (int x in Together(lanes.Select((l, i) => TryLane(new StandRig(this, pad, aboard: false, beasts[i]), yard, l, log)))) yield return x;
             Report($"{label} on a base", log, standOnly: radius > 1f);
             foreach (Creature beast in beasts) _w.Remove(beast);
@@ -290,7 +290,7 @@ public partial class PhysicsTest
         {
             rig.Legs.Move = new N.Vector2(0f, -1f);
             foreach (int x in rig.Tick()) yield return x;
-            if (N.Vector3.Dot(rig.Body.Velocity, rig.Body.Up) > 4f) launches++;
+            if (N.Vector3.Dot(rig.Body.InParentVelocity, rig.Body.InParentUp) > 4f) launches++;
             crossed = rig.Local.Z < (o.Z - 2f) * cell;
         }
         rig.Legs.Move = N.Vector2.Zero;

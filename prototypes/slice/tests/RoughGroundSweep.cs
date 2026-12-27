@@ -261,7 +261,7 @@ public partial class RoughGroundSweep : FocusScene
     static bool OnlyByRoads(SkyTraffic sky, PoiSite site, Structure s, Vessel self)
     {
         float r = Reach(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
-        N.Vector3 c = sky.CentreOf(site, self.Body.Position);
+        N.Vector3 c = sky.CentreOf(site, self.Body.InParentPosition);
         LandingGround land = sky.GroundRound(c, half + 260f + r, self);
         for (float ring = half + r + 10f; ring < half + 260f; ring += 14f)
             for (int k = 0; k < 16; k++)
@@ -294,7 +294,7 @@ public partial class RoughGroundSweep : FocusScene
     {
         SurfaceZone z = sky.Zone;
         float r = Reach(s);
-        N.Vector3 c = sky.CentreOf(site, self?.Body.Position ?? z.Start.ToNumerics());
+        N.Vector3 c = sky.CentreOf(site, self?.Body.InParentPosition ?? z.Start.ToNumerics());
         float half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
         worst = 0;
         var clock = Stopwatch.StartNew();
@@ -325,7 +325,7 @@ public partial class RoughGroundSweep : FocusScene
             if (planet.Map.IsSea(cx, cz) || planet.Source.WaterSurfaceAt(cx, cz, out _)) return "wet";
             if (Built(z, p, r) is { } built) return built;
             foreach (Vessel v in z.Vessels)
-                if (v != self && !v.IsWreck && GalHack.Physics.MathX.Flat(v.Body.Position - p).Length() < r + 25f) return "hull";
+                if (v != self && !v.IsWreck && GalHack.Physics.MathX.Flat(v.Body.InParentPosition - p).Length() < r + 25f) return "hull";
             float h0 = z.Grounds.Natural(p.X, p.Z);
             if (!float.IsFinite(h0) || h0 < planet.Source.WaterLevel + 1f) return "wet";
             for (int k = 0; k < 8; k++)
