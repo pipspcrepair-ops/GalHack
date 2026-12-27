@@ -24,6 +24,9 @@ public static partial class Looks
             return _ex * q.X + _ey * q.Y + _ez * q.Z;
         }
 
+        /// <summary>The most a hose turns at one of its rings, rad: 18 degrees, five to a square corner.</summary>
+        const float MaxTurn = MathF.PI / 10;
+
         /// <summary>A round hose swept along a path in true metres, each corner rounded to <paramref name="bend"/>, its ends open: its straight runs, each a convex piece of its own.</summary>
         IEnumerable<List<Polygon>> Swept(Vector3[] path, float r, float bend)
         {
@@ -33,9 +36,12 @@ public static partial class Looks
             {
                 Vector3 a = path[i - 1] - path[i], b = path[i + 1] - path[i];
                 float cut = MathF.Min(bend, 0.49f * MathF.Min(a.Length(), b.Length()));
-                if (cut < 1e-3f) { at.Add(path[i]); continue; }
+                // Rounded in as many steps as it turns by: a loop laid as many short runs turns a little at each, and needs none.
+                float turn = MathF.PI - MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)), -1f, 1f));
+                int steps = Math.Min(6, (int)MathF.Ceiling(turn / MaxTurn - 0.05f));
+                if (cut < 1e-3f || steps <= 1) { at.Add(path[i]); continue; }
                 Vector3 p = path[i] + Vector3.Normalize(a) * cut, q = path[i] + Vector3.Normalize(b) * cut;
-                for (int k = 0; k <= 6; k++) { float t = k / 6f; at.Add((1 - t) * (1 - t) * p + 2 * t * (1 - t) * path[i] + t * t * q); }
+                for (int k = 0; k <= steps; k++) { float t = k / (float)steps; at.Add((1 - t) * (1 - t) * p + 2 * t * (1 - t) * path[i] + t * t * q); }
             }
             at.Add(path[^1]);
             Vector3 d = Vector3.Normalize(at[1] - at[0]), u = Vector3.Normalize(Vector3.Cross(d, MathF.Abs(d.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX)), v = Vector3.Cross(d, u);
