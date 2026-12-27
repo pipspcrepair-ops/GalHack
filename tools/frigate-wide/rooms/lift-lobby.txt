@@ -1,0 +1,48 @@
+# Lift lobby: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+in "Lift lobby"
+
+# working grey under a steel ceiling; the lines on the floor are its colour
+# light on its floor, darkest / middle / brightest: today 0.21 / 0.36 / 0.50, here 0.18 / 0.32 / 0.43
+# whole blocks, by side
+face 2..3 1 -8 +y paint=5b6068 lined=+y:s00
+face 6 1 -8 +y paint=5b6068 lined=+y:s00
+face 0..6 1 -5 +y paint=5b6068 lined=+y:s00
+face 9 1 -5..-4 +y paint=5b6068 lined=+y:s00
+face 1 2..3 -8 +x paint=7e7a76 lined=+x:h10
+face 5 2..4 -8 +x paint=7e7a76 lined=+x:h10
+face -1 2..5 -5 +x paint=7e7a76 lined=+x:h10
+face 7 2..5 -5..-4 +x paint=7e7a76 lined=+x:h10
+face -1 4..5 -7..-6 +x paint=7e7a76 lined=+x:h10
+face 4 2..3 -8 -x paint=7e7a76 lined=-x:h10
+face 9 2..4 -8 -x paint=7e7a76 lined=-x:h10
+face 7 2..5 -5 -x paint=7e7a76 lined=-x:h10
+face 10 2..5 -5..-4 -x paint=7e7a76 lined=-x:h10
+face 10 4..5 -7..-6 -x paint=7e7a76 lined=-x:h10
+face 0..1 2..5 -8 +z paint=7e7a76 lined=+z:h00
+face 4..5 2..5 -8 +z paint=7e7a76 lined=+z:h00
+face 9 2..5 -8 +z paint=7e7a76 lined=+z:h00
+face 2..3 4..5 -8 +z paint=7e7a76 lined=+z:h00
+face 6..8 5 -8 +z paint=7e7a76 lined=+z:h00
+face 7 2..5 -5 -z paint=7e7a76 lined=-z:h00
+face 2..6 2..5 -4 -z paint=7e7a76 lined=-z:h00
+face 0..1 4..5 -4 -z paint=7e7a76 lined=-z:h00
+face 6..8 5 -8 -y paint=5b6068 lined=-y:s03
+face 0..9 6 -7..-6 -y paint=5b6068 lined=-y:s03
+face 0..6 6 -5 -y paint=5b6068 lined=-y:s03
+face 8..9 6 -5..-4 -y paint=5b6068 lined=-y:s03
+face 2..3 4 -8 -y paint=7e7a76 lined=-y:s03
+# under the floor lines
+face 7..8 1 -8..-6 +y base=5b6068 lined=+y:s00
+face 0..6 1 -7..-6 +y base=5b6068 lined=+y:s00
+face 9 1 -7..-6 +y base=5b6068 lined=+y:s00
+face 8 1 -5..-4 +y base=5b6068 lined=+y:s00
+# doors, this side
+face -1 2 -7 +x paint=yellow
+face 2 2 -8 +z paint=yellow
+face 6 2 -8 +z paint=747a82
+face 10 2 -7 -x paint=747a82
+# lamps
+out 2 5 -6 light
+block 2 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+out 7 5 -6 light
+block 7 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0

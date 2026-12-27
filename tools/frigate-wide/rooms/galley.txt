@@ -23,11 +23,51 @@ block -3 7 0 refrigeration
 block -2 7 0 counter-2x1x1
 block 0 7 0 shelf
 block -4 8 0 base-block
-block -4 9 -3 light c rot=+z-y
-block -2 9 -3 light rot=+z-y
+block -4 9 -3 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -2 9 -3 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block -4 9 -2 base-block
-block -4 9 -1 light c rot=+z-y
+block -4 9 -1 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block -4..-3 9 0 base-block
-block -2 9 0 light c rot=+z-y
-block -1 9 0 light c rot=+z-y
+block -2 9 0 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -1 9 0 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block 0 9 0 base-block
+
+# ---- colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the mess's walls carried on, but a pale stone floor to wash down
+# light on its floor, darkest / middle / brightest: today 1.23 / 2.08 / 2.47, here 0.47 / 0.87 / 1.08
+# whole blocks, by side
+face -4..0 6 -3..-1 +y paint=b9b4a6 lined=+y:c11
+face -3..0 6 0 +y paint=b9b4a6 lined=+y:c11
+face -5 8 -3..-1 +x paint=bone lined=+x:s02
+face -4 8 0 +x paint=bone lined=+x:s02
+face -4 9 -2 +x paint=bone lined=+x:s02
+face -5 7 -3..-1 +x paint=64493a lined=+x:s02
+face -4 7 0 +x paint=64493a lined=+x:s02
+face 1 8 0 -x paint=bone lined=-x:s02
+face 1 7 0 -x paint=64493a lined=-x:s02
+face -4 8 -4 +z paint=bone lined=+z:s02
+face -1..0 8..9 -4 +z paint=bone lined=+z:s02
+face -3..-2 9 -4 +z paint=bone lined=+z:s02
+face -4 7 -4 +z paint=64493a lined=+z:s02
+face -1..0 7 -4 +z paint=64493a lined=+z:s02
+face -4 8 0 -z paint=bone lined=-z:s02
+face -3..0 8 1 -z paint=bone lined=-z:s02
+face -3 9 0 -z paint=bone lined=-z:s02
+face 0 9 0 -z paint=bone lined=-z:s02
+face -4 7 0 -z paint=64493a lined=-z:s02
+face -3..0 7 1 -z paint=64493a lined=-z:s02
+face -4 9 -2 -y paint=bone lined=-y:s03
+face -3 9 0 -y paint=bone lined=-y:s03
+face 0 9 0 -y paint=bone lined=-y:s03
+face -3..0 10 -3 -y paint=bone lined=-y:s03
+face -3..0 10 -1 -y paint=bone lined=-y:s03
+# thin shapes
+face -3..-1 9 -2 all paint=bone
+face 0 9 -2 -x paint=bone
+face 0 9 -2 +y paint=bone
+face 0 9 -2 -y paint=bone
+face 0 9 -2 +z paint=bone
+face 0 9 -2 -z paint=bone
+# lamps
+out -2 9 -1 light
+block -2 9 -1 light rot=+z-y light=ffe2b0:steady:0.5:0:-1

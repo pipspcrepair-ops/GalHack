@@ -1,0 +1,24 @@
+# Grav shaft 1: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+in "Grav shaft 1"
+
+# working grey from bottom to top; two lamps of its own
+# light on its floor, darkest / middle / brightest: today 0.00 / 0.00 / 0.04, here 0.33 / 0.38 / 0.42
+# whole blocks, by side
+face 6..8 1 -11..-10 +y paint=5b6068 lined=+y:c12
+face 6 1 -9 +y paint=5b6068
+face 5 2..5 -9 +x paint=7e7a76 lined=+x:h10
+face 5 4 -11..-10 +x paint=7e7a76 lined=+x:h10
+face 9 2..5 -11..-9 -x paint=7e7a76 lined=-x:h10
+face 9 6 -11..-10 -x paint=7e7a76 lined=-x:h10
+face 6..8 2 -12 +z paint=7e7a76 lined=+z:h10
+face 6..8 5 -8 -z paint=7e7a76 lined=-z:h00
+face 6..8 6 -9 -z paint=yellow lined=-z:h10
+face 6..8 6 -9 -y paint=3a4150 lined=-y:s03
+# under the floor lines
+face 7..8 1 -9 +y base=5b6068
+# doors, this side
+face 5 2 -11 +x paint=747a82
+face 6 2 -8 -z paint=747a82
+# lamps
+block 8 5 -11 light d rot=+y-x light=e6edf4:steady:0.5:0:1      # a slim strip on the starboard wall, beside the ladder: the port side is the grav lift's own
+block 8 11 -11 light d rot=+y-x light=e6edf4:steady:0.5:0:1      # a slim strip on the starboard wall, beside the ladder: the port side is the grav lift's own

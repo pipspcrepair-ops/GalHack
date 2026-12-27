@@ -19,18 +19,18 @@ block 5 2 5 warp-drive-t2
 block 0 2 6 capacitor-t4
 block 12 2 6 capacitor-t2 rot=+y+z
 block 10 2 10 fold-drive-t1 rot=+y-x
-block 6 5 2 light rot=+y+z
+block 6 5 2 light rot=+y+z light=e6edf4:steady:0.5:0:1
 block 1 5 3 base-block pipe-flange rot=+x+y
 block 11 5 3 base-block pipe-flange rot=+x+y
-block 0 5 5 light rot=+y+x
+block 0 5 5 light rot=+y+x light=e6edf4:steady:0.5:0
 block 6 5 5 base-block pipe-flange rot=+x+y
 block 11 5 5 base-block pipe-flange rot=+x+y
 block 6 5 7 base-block pipe-flange rot=+x+y
-block 12 5 7 light rot=+y-x light=ffe2b0:steady:0.5:0:-1
+block 12 5 7 light rot=+y-x light=e6edf4:steady:0.5:0:1
 block 11 5 8 base-block pipe-flange rot=+x+y
 block 6 5 9 base-block pipe-flange rot=+x+y
-block 4 5 10 light light=ffe2b0:steady:0.5:0:-1
-block 8 5 10 light
+block 4 5 10 light light=e6edf4:steady:0.5:0
+block 8 5 10 light light=e6edf4:steady:0.5:0
 block 4 6 2 base-block slope rot=-y+z
 block 8 6 2 base-block slope rot=-y+z
 block 1 6 3 base-block pipe rot=+y+x
@@ -61,3 +61,91 @@ block 1 8 4 base-block pipe rot=+x+y
 block 2 8 4 base-block pipe-elbow rot=+x-z
 block 2 8 5 base-block pipe rot=+z+x
 block 2 8 6 base-block pipe-elbow rot=+y+z
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# working grey, dark above; two yellow trusses over the machines, red pipes
+# light on its floor, darkest / middle / brightest: today 0.00 / 0.16 / 0.28, here 0.13 / 0.33 / 0.48
+# whole blocks, by side
+face 7..8 1 1..10 +y paint=5b6068 lined=+y:c00
+face 0..6 1 2..10 +y paint=5b6068 lined=+y:c00
+face 9..12 1 2..10 +y paint=5b6068 lined=+y:c00
+face 13 2 7 +y paint=7e7a76
+face 6 2..3 1 +x paint=7e7a76 lined=+x:h00
+face -1 2..7 2..10 +x paint=7e7a76 lined=+x:h00
+face -1 8..9 2 +x paint=7e7a76 lined=+x:h00
+face -1 8..9 5..10 +x paint=7e7a76 lined=+x:h00
+face -1 9 3..4 +x paint=7e7a76 lined=+x:h00
+face 9 2..3 1 -x paint=7e7a76 lined=-x:h00
+face 13 2 2..10 -x paint=7e7a76 lined=-x:h00
+face 13 3..9 2..6 -x paint=7e7a76 lined=-x:h00
+face 13 3..9 8..10 -x paint=7e7a76 lined=-x:h00
+face 13 5..9 7 -x paint=7e7a76 lined=-x:h00
+face 0..6 2..5 1 +z paint=7e7a76 lined=+z:h00
+face 9..12 2..9 1 +z paint=7e7a76 lined=+z:h00
+face 7..8 4..5 1 +z paint=7e7a76 lined=+z:h00
+face 0..3 6..9 1 +z paint=7e7a76 lined=+z:h00
+face 5..7 6..9 1 +z paint=7e7a76 lined=+z:h00
+face 4 8..9 1 +z paint=7e7a76 lined=+z:h00
+face 8 8..9 1 +z paint=7e7a76 lined=+z:h00
+face 13 3..4 6 +z paint=7e7a76
+face 0..12 2..5 11 -z paint=7e7a76 lined=-z:h00
+face 0..3 6..8 11 -z paint=7e7a76 lined=-z:h00
+face 5..7 6..8 11 -z paint=7e7a76 lined=-z:h00
+face 9..12 6..8 11 -z paint=7e7a76 lined=-z:h00
+face 4 8 11 -z paint=7e7a76 lined=-z:h00
+face 8 8 11 -z paint=7e7a76 lined=-z:h00
+face 13 3..4 8 -z paint=7e7a76
+face 0..12 10 2..9 -y paint=3a4150 lined=-y:s12
+face 5..6 11 10 -y paint=3a4150 lined=-y:s12
+face 10..11 11 10 -y paint=3a4150 lined=-y:s12
+face 7..8 4 1 -y paint=7e7a76 lined=-y:s12
+face 13 5 7 -y paint=3a4150
+# thin shapes
+face 4 6 2 all paint=3a4150
+face 8 6 2 all paint=3a4150
+face 4 6 10 all paint=3a4150
+face 8 6 10 all paint=3a4150
+face 5 7 2..10 all paint=5b6068
+face 7 7 2..10 all paint=5b6068
+face 1 5..8 3 all paint=8a2f20
+face 11 5..6 3 all paint=8a2f20
+face 6 5..6 5 all paint=8a2f20
+face 11 5..6 5 all paint=8a2f20
+face 6 5..6 7 all paint=8a2f20
+face 11 5..6 8 all paint=8a2f20
+face 6 5..6 9 all paint=8a2f20
+face 11 6 4 all paint=8a2f20
+face 6 6 6 all paint=8a2f20
+face 11 6 6..7 all paint=8a2f20
+face 4..10 6 8 all paint=8a2f20
+face 2 7..8 6 all paint=8a2f20
+face 0 8 3..4 all paint=8a2f20
+face 1..2 8 4 all paint=8a2f20
+face 2 8 5 all paint=8a2f20
+face 4 7 2..10 all paint=yellow
+face 8 7 2..10 all paint=yellow
+face 4..7 10 10 +x paint=3a4150
+face 4..7 10 10 -x paint=3a4150
+face 4..7 10 10 +y paint=3a4150
+face 4..7 10 10 -y paint=3a4150
+face 4..7 10 10 -z paint=3a4150
+face 9..12 10 10 +x paint=3a4150
+face 9..12 10 10 -x paint=3a4150
+face 9..12 10 10 +y paint=3a4150
+face 9..12 10 10 -y paint=3a4150
+face 9..12 10 10 -z paint=3a4150
+face 0..12 9 11 +x paint=3a4150
+face 0..12 9 11 -x paint=3a4150
+face 0..12 9 11 -y paint=3a4150
+face 0..12 9 11 -z paint=3a4150
+face 0..3 10 10 +x paint=3a4150
+face 0..3 10 10 -x paint=3a4150
+face 0..3 10 10 -y paint=3a4150
+face 0..3 10 10 -z paint=3a4150
+face 8 10 10 +x paint=3a4150
+face 8 10 10 -x paint=3a4150
+face 8 10 10 -y paint=3a4150
+face 8 10 10 -z paint=3a4150
+# doors, this side
+face 7 2 1 +z paint=yellow
+face 13 3 7 -x paint=yellow

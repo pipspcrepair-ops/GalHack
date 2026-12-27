@@ -23,8 +23,34 @@ block 12 7 0 basin
 block 14 8 -3 base-block
 block 14 9 -3 base-block
 block 12 9 -3..0 base-block cove rot=+x-y
-block 13 9 -2 light rot=+z-y
+block 13 9 -2 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block 15 9 -2 base-block half-wall rot=+y+x
 block 16 9 -2 light rot=+z-y
 block 14 9 -2..0 base-block cove rot=-x-y
-block 13 9 -1 light rot=+z-y
+block 13 9 -1 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# white walls lit warm, deep teal floor
+# light on its floor, darkest / middle / brightest: today 0.56 / 1.04 / 1.40, here 0.35 / 0.71 / 0.77
+# whole blocks, by side
+face 12..13 6 -3..0 +y paint=2f6466 lined=+y:c11
+face 15..16 6 -3..0 +y paint=2f6466 lined=+y:c11
+face 14 6 -2..0 +y paint=2f6466 lined=+y:c11
+face 11 7..9 -3..0 +x paint=white lined=+x:s02
+face 14 7..9 -3 +x paint=white lined=+x:s02
+face 14 7..9 -3 -x paint=white lined=-x:s02
+face 17 7..9 -3..0 -x paint=white lined=-x:s02
+face 12 7..9 -4 +z paint=white lined=+z:s02
+face 15..16 7..9 -4 +z paint=white lined=+z:s02
+face 14 7..9 -3 +z paint=white lined=+z:s02
+face 13 9 -4 +z paint=white lined=+z:s02
+face 12..16 7..9 1 -z paint=white lined=-z:s02
+face 12..13 10 -3..0 -y paint=white lined=-y:s13
+face 15..16 10 -3..0 -y paint=white lined=-y:s13
+face 14 10 -2..0 -y paint=white lined=-y:s13
+# thin shapes
+face 12 9 -3..0 all paint=white
+face 14..15 9 -2 all paint=white
+face 14 9 -1..0 all paint=white
+# doors, this side
+face 13 7 -4 +z paint=747a82

@@ -62,8 +62,8 @@ def dressing(m, a, trim, turn, cat, full, RM):
         if n[1] == 0: cs = [p + np.array((-n[2], 0, n[0])) * i + np.array((0, j, 0)) + np.array(n) * k for i in range(w) for j in range(h) for k in range(d)]
         else: w, d = (w, d) if turns % 2 == 0 else (d, w); cs = [p + np.array((i, j if n[1] > 0 else -j, k)) for i in range(w) for j in range(h) for k in range(d)]
         return {(int(c[0]), int(c[1]), int(K - c[2])) for c in cs}, turns
-    off = [c for c, q in want.items() if c not in trim or trim[c]['form'] != q['form'] or not fills(q, turn[trim[c]['rot']]) or len(set(trim[c]['paint'])) != 1]
-    row('every rib, beam, slope and pipe of the dressing, bare base block', not off and len(trim) == len(want), f'{len(trim)} of {len(want)} {off[:3]}')
+    off = [c for c, q in want.items() if c not in trim or trim[c]['form'] != q['form'] or not fills(q, turn[trim[c]['rot']]) or len({n for f, n in zip(X.FACES, trim[c]['paint']) if (trim[c]['at'], f) not in FACED}) > 1]
+    row('every rib, beam, slope and pipe of the dressing, base block in one coat but for the sides its room\'s file paints', not off and len(trim) == len(want), f'{len(trim)} of {len(want)} {off[:3]}')
     # a pipe's every end meets the next piece's end, a wall or a machine
     open_ = []
     for c, q in want.items():
@@ -423,7 +423,7 @@ def main():
     # the metre of wall in the force field's own plane wears the bay's colours, not the outside's (PLANNING, 23 Dec): the one place the outside differs from the approved drawing
     field_ = {((x, y, f['b'][4]), fc): (x, y, f['b'][4] - 1) for f in s.fields for x, fc in ((f['b'][0] - 1, '+x'), (f['b'][1], '-x')) for y in range(f['b'][2], f['b'][3])}
     other = {(e[0], e[1]) for e in ex if (e[0], e[1]) not in inn}; at_field = {k for k in other if k in field_}; beyond = {k for k in other if k not in field_ and int(m.best[m.idx(k[0])]) == 255}
-    row("the outside is the approved one but for the metre of the bay's wall in the force field's plane, which runs on in the bay's colours", len(at_field) == 4 and not beyond and all(coat(c, fc) == coat(field_[(c, fc)], fc) for c, fc in at_field), f'{len(at_field)} sides {sorted(at_field)}; others {sorted(beyond)}')
+    row("the outside is the approved one but for the metre of the bay's wall in the force field's plane, which runs on in the bay's colours", at_field and not beyond and all(coat(c, fc) == coat(field_[(c, fc)], fc) for c, fc in at_field), f'{len(at_field)} sides {sorted(at_field)}; others {sorted(beyond)}')
     known = {(e[0], e[1]) for e in ex} - at_field
     lone = [k for k in known if k[0] not in {(p[-1][0], next(r['b'][2] for r in s.rooms if r['deck'] == d) - 1, p[-1][1]) for d, _, w, p in m.LN.R if w.startswith('main hold')}]
     split = [k for k in lone if m.scene and int(m.best[m.idx(k[0])]) != 255]

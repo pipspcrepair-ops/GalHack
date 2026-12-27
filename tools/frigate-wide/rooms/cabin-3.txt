@@ -31,3 +31,28 @@ face 24..25 6 -17 +y paint=7a5040 lined=+y:k00
 face 24..26 6 -16..-15 +y paint=7a5040 lined=+y:k00
 face 24..25 6 -14 +y paint=7a5040 lined=+y:k00
 face 27 7 -17..-14 +y lined=+y:s00                 # the window's sill, as on the bridge
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# cabin 1 again
+# light on its floor, darkest / middle / brightest: today 0.70 / 0.98 / 1.05, here 0.70 / 0.98 / 1.05
+# whole blocks, by side
+face 23 8..9 -17..-16 +x paint=bone lined=+x:s02
+face 23 8..9 -14 +x paint=bone lined=+x:s02
+face 23 9 -15 +x paint=bone lined=+x:s02
+face 23 7 -17..-16 +x paint=64493a lined=+x:s02
+face 23 7 -14 +x paint=64493a lined=+x:s02
+face 27 9 -17..-14 -x paint=bone lined=-x:s02
+face 27 7 -17..-14 -x paint=64493a lined=-x:s02
+face 24..27 8 -18 +z paint=bone lined=+z:s02
+face 24..25 9 -18 +z paint=bone lined=+z:s02
+face 24..25 7 -18 +z paint=64493a lined=+z:s02
+face 24..27 8 -13 -z paint=bone lined=-z:s02
+face 24..25 9 -13 -z paint=bone lined=-z:s02
+face 24..25 7 -13 -z paint=64493a lined=-z:s02
+face 27 9 -17..-14 -y paint=bone lined=-y:s11
+face 25 10 -17..-14 -y paint=bone lined=-y:s11
+# thin shapes
+face 26 7 -17 all paint=64493a
+face 26 7 -14 all paint=64493a
+face 24 9 -17..-14 all paint=bone
+face 26 9 -17..-14 all paint=bone

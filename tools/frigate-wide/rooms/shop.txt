@@ -32,14 +32,68 @@ block -27 5 -20 base-block pipe-elbow
 block -27 5 -19 base-block pipe-flange rot=+x-z
 block -27..-26 5 -18 base-block
 block -27 5 -17 base-block pipe-flange rot=+x+z
-block -26 5 -16 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -26 5 -16 light rot=+z-y light=e6edf4:steady:0.5:0
 block -27 5 -16..-15 base-block pipe rot=+z+x
 block -27 5 -14 base-block pipe-flange rot=+x-z
 block -27..-25 5 -13..-6 base-block
 block -24 5 -13..-6 base-block slope rot=-y+x
 block -22 5 -13..-6 base-block slope rot=-y-x
-block -23 5 -12 light rot=+z-y
-block -23 5 -7 light rot=+z-y
+block -23 5 -12 light rot=+z-y light=e6edf4:steady:0.5:0
+block -23 5 -7 light rot=+z-y light=e6edf4:steady:0.5:0
 block -27..-26 6 -22..-15 base-block
 block -25 6 -18 base-block slope rot=+x-z
 block -25 6 -17..-15 base-block
+
+# ---- colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# working grey; the wall behind the machines is pale, so one sees one's work
+# light on its floor, darkest / middle / brightest: today 0.03 / 0.26 / 0.35, here 0.11 / 0.42 / 0.56
+# whole blocks, by side
+face -25..-22 1 -22..-15 +y paint=5b6068 lined=+y:s12
+face -21 1 -21..-17 +y paint=5b6068 lined=+y:s12
+face -27..-26 1 -20..-19 +y paint=5b6068 lined=+y:s12
+face -27..-26 1 -17..-15 +y paint=5b6068 lined=+y:s12
+face -22 1 -23 +y paint=5b6068
+face -26 2..6 -22..-21 +x paint=c9cdd1 lined=+x:h01
+face -28 2..5 -20..-19 +x paint=c9cdd1 lined=+x:h01
+face -26 2..5 -18 +x paint=c9cdd1 lined=+x:h01
+face -28 2..5 -17..-15 +x paint=c9cdd1 lined=+x:h01
+face -26 6 -20..-19 +x paint=c9cdd1 lined=+x:h01
+face -25 6 -17..-15 +x paint=7e7a76 lined=+x:h01
+face -23 2..3 -23 +x paint=7e7a76
+face -21 2..3 -23 -x paint=7e7a76
+face -21 2..6 -22 -x paint=7e7a76 lined=-x:h01
+face -21 2..6 -16..-15 -x paint=7e7a76 lined=-x:h01
+face -27..-26 2..5 -21 +z paint=c9cdd1 lined=+z:h11
+face -27..-26 2..4 -18 +z paint=c9cdd1 lined=+z:h11
+face -26 5 -18 +z paint=c9cdd1 lined=+z:h11
+face -25..-23 2..6 -23 +z paint=7e7a76 lined=+z:h11
+face -21 2..6 -22 +z paint=7e7a76 lined=+z:h11
+face -22 4..6 -23 +z paint=7e7a76 lined=+z:h11
+face -27..-26 2..4 -18 -z paint=c9cdd1 lined=-z:h11
+face -26 5 -18 -z paint=c9cdd1 lined=-z:h11
+face -21 2..6 -16 -z paint=7e7a76 lined=-z:h11
+face -24..-22 6 -14 -z paint=7e7a76 lined=-z:h11
+face -27..-26 6 -20..-19 -y paint=3a4150 lined=-y:s12
+face -27..-25 6 -17..-15 -y paint=3a4150 lined=-y:s12
+face -25..-22 7 -22..-18 -y paint=3a4150 lined=-y:s12
+face -21 7 -21..-17 -y paint=3a4150 lined=-y:s12
+face -24..-22 7 -17..-15 -y paint=3a4150 lined=-y:s12
+face -22 4 -23 -y paint=7e7a76
+# thin shapes
+face -25 6 -18 all paint=3a4150
+face -27 4..5 -20 all paint=8a2f20
+face -27 5 -19 all paint=8a2f20
+face -27 5 -17..-16 all paint=8a2f20
+face -27 5 -15 +x paint=8a2f20
+face -27 5 -15 -x paint=8a2f20
+face -27 5 -15 +y paint=8a2f20
+face -27 5 -15 -y paint=8a2f20
+face -27 5 -15 -z paint=8a2f20
+# doors, this side
+face -22 2 -23 +z paint=yellow
+face -21 2 -21 -x paint=5b6068
+# lamps
+out -23 6 -20 light
+block -23 6 -20 light rot=+z-y light=e6edf4:steady:0.5:0:1
+out -23 6 -17 light
+block -23 6 -17 light rot=+z-y light=e6edf4:steady:0.5:0

@@ -39,7 +39,7 @@ def asked():
             elif t[0] == 'door': q['door'].append((tuple(int(v) for v in t[1:4]), tuple(int(v) for v in t[4:7])))
             elif t[0] == 'face':
                 kv = dict(v.split('=', 1) for v in t[5:])
-                for c in ((x, y, z) for x in span(t[1]) for y in span(t[2]) for z in span(t[3])): q['face'] += [(c, f, kv.get('paint'), kv.get('lined')) for f in (X.FACES if t[4] == 'all' else [t[4]])]
+                for c in ((x, y, z) for x in span(t[1]) for y in span(t[2]) for z in span(t[3])): q['face'] += [(c, f, kv.get('paint'), kv.get('lined'), kv.get('base')) for f in (X.FACES if t[4] == 'all' else [t[4]])]
             elif t[0] in ('out', 'block'):
                 kv = dict(v.split('=', 1) for v in t[5:] if '=' in v); w = [v for v in t[5:] if '=' not in v]
                 for y in span(t[2]):
@@ -74,11 +74,12 @@ class Rooms:
         """The sides a room's file says for itself (its `face` lines), and the row that holds them."""
         at = {b['at']: b for b in self.blocks}; own = {}; bad = []; any_ = any(b['lined'] for b in self.blocks)
         for n, f in self.files.items():
-            for c, side, paint, lined in f['face']:
+            for c, side, paint, lined, base in f['face']:
                 b = at.get(c); own[c, side] = n
                 if b is None: bad.append((n, c, 'nothing there')); continue
                 has = paints.get(b['paint'][X.FACES.index(side)], {})
                 if paint and (has.get('base') != (paints[paint]['base'] if paint in paints else paint) or 'stencil' in has or 'pattern' in has): bad.append((n, c, side, paint, has))
+                if base and (has.get('base') != base or 'stencil' not in has): bad.append((n, c, side, 'base', base, has))
                 if any_ and b['lined'].get(side) != (lined[3:] if lined else None): bad.append((n, c, side, lined, b['lined'].get(side)))
         if own: self.row('every side a room\'s file paints or covers is as it says', not bad, f"{', '.join(f'{k} {v}' for k, v in Counter(own.values()).items())} {bad[:4]}")
         return own

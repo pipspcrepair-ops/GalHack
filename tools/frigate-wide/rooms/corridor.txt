@@ -76,23 +76,23 @@ block 1..2 9 -5 base-block slope-2-low rot=-y-z
 block 10..13 9 -5 base-block slope-2-low rot=-y-z
 block 14 9 -5 base-block slope-2-high rot=-y-z
 block 15..19 9 -5 base-block slope-2-low rot=-y-z
-block -20 10 -6 light c rot=+z-y
+block -20 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block -18 10 -6 light c rot=+z-y
 block -17 10 -6 light c rot=+z-y
 block -13 10 -6 light c rot=+z-y
 block -12 10 -6 light c rot=+z-y
-block -8 10 -6 light c rot=+z-y
-block -7 10 -6 light c rot=+z-y
-block -3 10 -6 light c rot=+z-y
-block -2 10 -6 light c rot=+z-y
-block 2 10 -6 light c rot=+z-y
-block 3 10 -6 light c rot=+z-y
-block 7 10 -6 light c rot=+z-y
-block 11 10 -6 light c rot=+z-y
-block 12 10 -6 light c rot=+z-y
-block 16 10 -6 light c rot=+z-y
-block 17 10 -6 light c rot=+z-y
-block 19 10 -6 light c rot=+z-y
+block -8 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -7 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -3 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -2 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 2 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 3 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 7 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 11 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 12 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 16 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 17 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 19 10 -6 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block -20 11 -6 hardened-plated
 block -18..-17 11 -6 hardened-plated
 block -13..-12 11 -6 hardened-plated
@@ -103,3 +103,202 @@ block 7 11 -6 hardened-plated
 block 11..12 11 -6 hardened-plated
 block 16..17 11 -6 hardened-plated
 block 19 11 -6 hardened-plated
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# bone over brown, steel floor with its lines; the brown runs along both low slopes. Brightest before the medbay and at the mess
+# light on its floor, darkest / middle / brightest: today 0.67 / 1.04 / 1.81, here 0.24 / 0.55 / 1.35
+# whole blocks, by side
+face -19..-16 6 -8 +y paint=5b6068 lined=+y:c10
+face -14..-11 6 -8 +y paint=5b6068 lined=+y:c10
+face -9..-6 6 -8 +y paint=5b6068 lined=+y:c10
+face -4..-1 6 -8 +y paint=5b6068 lined=+y:c10
+face 1..4 6 -8 +y paint=5b6068 lined=+y:c10
+face 6 6 -8..-7 +y paint=5b6068 lined=+y:c10
+face 10..13 6 -8 +y paint=5b6068 lined=+y:c10
+face 15..18 6 -8 +y paint=5b6068 lined=+y:c10
+face -15 6 -5 +y paint=5b6068 lined=+y:c10
+face -3..-2 6 -5..-4 +y paint=5b6068 lined=+y:c10
+face 3..7 6 -5..-4 +y paint=5b6068 lined=+y:c10
+face 9 6 -5..-4 +y paint=5b6068 lined=+y:c10
+face 18..20 6 -5 +y paint=5b6068 lined=+y:c10
+face 18..19 6 -4 +y paint=5b6068 lined=+y:c10
+face -20 8..9 -8 +x paint=bone lined=+x:s02
+face -15 8..9 -8 +x paint=bone lined=+x:s02
+face -10 8..9 -8 +x paint=bone lined=+x:s02
+face -5 8..9 -8 +x paint=bone lined=+x:s02
+face 0 8..9 -8 +x paint=bone lined=+x:s02
+face 5 8 -8 +x paint=bone lined=+x:s02
+face 9 8..9 -8 +x paint=bone lined=+x:s02
+face 14 8..9 -8 +x paint=bone lined=+x:s02
+face -21 8..9 -7 +x paint=bone lined=+x:s02
+face -21 8..9 -5 +x paint=bone lined=+x:s02
+face -4 8 -4 +x paint=bone lined=+x:s02
+face 2 8..9 -4 +x paint=bone lined=+x:s02
+face 12 8 -4 +x paint=bone lined=+x:s02
+face 17 8 -4 +x paint=bone lined=+x:s02
+face -21 9 -6 +x paint=bone lined=+x:s02
+face -20 7 -8 +x paint=64493a lined=+x:s02
+face -15 7 -8 +x paint=64493a lined=+x:s02
+face -10 7 -8 +x paint=64493a lined=+x:s02
+face -5 7 -8 +x paint=64493a lined=+x:s02
+face 0 7 -8 +x paint=64493a lined=+x:s02
+face 5 7 -8 +x paint=64493a lined=+x:s02
+face 9 7 -8 +x paint=64493a lined=+x:s02
+face 14 7 -8 +x paint=64493a lined=+x:s02
+face -21 7 -7 +x paint=64493a lined=+x:s02
+face -21 7 -5 +x paint=64493a lined=+x:s02
+face -4 7 -4 +x paint=64493a lined=+x:s02
+face 2 7 -4 +x paint=64493a lined=+x:s02
+face 12 7 -4 +x paint=64493a lined=+x:s02
+face 17 7 -4 +x paint=64493a lined=+x:s02
+face -15 8..9 -8 -x paint=bone lined=-x:s02
+face -10 8..9 -8 -x paint=bone lined=-x:s02
+face -5 8..9 -8 -x paint=bone lined=-x:s02
+face 0 8..9 -8 -x paint=bone lined=-x:s02
+face 5 8..9 -8 -x paint=bone lined=-x:s02
+face 9 8 -8 -x paint=bone lined=-x:s02
+face 14 8..9 -8 -x paint=bone lined=-x:s02
+face 19 8..9 -8 -x paint=bone lined=-x:s02
+face -1 8 -4 -x paint=bone lined=-x:s02
+face 10 8..9 -4 -x paint=bone lined=-x:s02
+face 14 8 -4 -x paint=bone lined=-x:s02
+face 20 8 -4 -x paint=bone lined=-x:s02
+face -15 7 -8 -x paint=64493a lined=-x:s02
+face -10 7 -8 -x paint=64493a lined=-x:s02
+face -5 7 -8 -x paint=64493a lined=-x:s02
+face 0 7 -8 -x paint=64493a lined=-x:s02
+face 5 7 -8 -x paint=64493a lined=-x:s02
+face 9 7 -8 -x paint=64493a lined=-x:s02
+face 14 7 -8 -x paint=64493a lined=-x:s02
+face 19 7 -8 -x paint=64493a lined=-x:s02
+face -1 7 -4 -x paint=64493a lined=-x:s02
+face 10 7 -4 -x paint=64493a lined=-x:s02
+face 14 7 -4 -x paint=64493a lined=-x:s02
+face 20 7 -4 -x paint=64493a lined=-x:s02
+face -20 8..9 -8 +z paint=bone lined=+z:s02
+face -15 8..9 -8 +z paint=bone lined=+z:s02
+face -10 8 -8 +z paint=bone lined=+z:s02
+face -5 8 -8 +z paint=bone lined=+z:s02
+face 0 8 -8 +z paint=bone lined=+z:s02
+face 5 8 -8 +z paint=bone lined=+z:s02
+face 9 8 -8 +z paint=bone lined=+z:s02
+face 14 8 -8 +z paint=bone lined=+z:s02
+face 19..20 8 -8 +z paint=bone lined=+z:s02
+face 19 9 -8 +z paint=bone lined=+z:s02
+face -20 7 -8 +z paint=64493a lined=+z:s02
+face -15 7 -8 +z paint=64493a lined=+z:s02
+face -10 7 -8 +z paint=64493a lined=+z:s02
+face -5 7 -8 +z paint=64493a lined=+z:s02
+face 0 7 -8 +z paint=64493a lined=+z:s02
+face 5 7 -8 +z paint=64493a lined=+z:s02
+face 9 7 -8 +z paint=64493a lined=+z:s02
+face 14 7 -8 +z paint=64493a lined=+z:s02
+face 19 7 -8 +z paint=64493a lined=+z:s02
+face -20..-17 8..9 -4 -z paint=bone lined=-z:s02
+face -14..-4 8 -4 -z paint=bone lined=-z:s02
+face -1..2 8 -4 -z paint=bone lined=-z:s02
+face 10..12 8..9 -4 -z paint=bone lined=-z:s02
+face 14..17 8 -4 -z paint=bone lined=-z:s02
+face 20 8 -4 -z paint=bone lined=-z:s02
+face 18..19 8 -3 -z paint=bone lined=-z:s02
+face -16..-15 9 -4 -z paint=bone lined=-z:s02
+face -13..-11 9 -4 -z paint=bone lined=-z:s02
+face -9..-6 9 -4 -z paint=bone lined=-z:s02
+face -4..-1 9 -4 -z paint=bone lined=-z:s02
+face 1..2 9 -4 -z paint=bone lined=-z:s02
+face 13 9 -4 -z paint=bone lined=-z:s02
+face 15..19 9 -4 -z paint=bone lined=-z:s02
+face -20..-17 7 -4 -z paint=64493a lined=-z:s02
+face -14..-4 7 -4 -z paint=64493a lined=-z:s02
+face -1..2 7 -4 -z paint=64493a lined=-z:s02
+face 10..12 7 -4 -z paint=64493a lined=-z:s02
+face 14..17 7 -4 -z paint=64493a lined=-z:s02
+face 20 7 -4 -z paint=64493a lined=-z:s02
+face 18..19 7 -3 -z paint=64493a lined=-z:s02
+face 18..19 9 -4 -y paint=bone lined=-y:s03
+face -19..-16 10 -8 -y paint=bone lined=-y:s03
+face -14..-11 10 -8 -y paint=bone lined=-y:s03
+face -9..-6 10 -8 -y paint=bone lined=-y:s03
+face -4..-1 10 -8 -y paint=bone lined=-y:s03
+face 1..4 10 -8 -y paint=bone lined=-y:s03
+face 10..13 10 -8 -y paint=bone lined=-y:s03
+face 15..18 10 -8 -y paint=bone lined=-y:s03
+face -19 10 -6 -y paint=bone lined=-y:s03
+face -16..-15 10 -6 -y paint=bone lined=-y:s03
+face -11 10 -6 -y paint=bone lined=-y:s03
+face -9 10 -6 -y paint=bone lined=-y:s03
+face -6 10 -6 -y paint=bone lined=-y:s03
+face -4 10 -6 -y paint=bone lined=-y:s03
+face -1 10 -6 -y paint=bone lined=-y:s03
+face 1 10 -6 -y paint=bone lined=-y:s03
+face 4 10 -6 -y paint=bone lined=-y:s03
+face 6 10 -6 -y paint=bone lined=-y:s03
+face 8 10 -6 -y paint=bone lined=-y:s03
+face 10 10 -6 -y paint=bone lined=-y:s03
+face 13 10 -6 -y paint=bone lined=-y:s03
+face 15 10 -6 -y paint=bone lined=-y:s03
+face 18 10 -6 -y paint=bone lined=-y:s03
+face 20 10 -6 -y paint=bone lined=-y:s03
+face -3..-2 9 -4 -y paint=5b6068 lined=-y:s03
+face 13 9 -4 -y paint=5b6068 lined=-y:s03
+# thin shapes
+face -20..5 7 -7 all paint=64493a
+face 9..18 7 -7 all paint=64493a
+face -20..-17 7 -5 all paint=64493a
+face -14..-4 7 -5 all paint=64493a
+face -1..2 7 -5 all paint=64493a
+face 10..12 7 -5 all paint=64493a
+face 14..17 7 -5 all paint=64493a
+face -20..5 9 -7 all paint=bone
+face 9..18 9 -7 all paint=bone
+face -14 9 -6..-5 all paint=bone
+face -10 9 -6..-5 all paint=bone
+face -5 9 -6..-5 all paint=bone
+face 0 9 -6..-5 all paint=bone
+face 5 9 -6..-5 all paint=bone
+face 9 9 -6..-5 all paint=bone
+face 14 9 -6..-5 all paint=bone
+face -20..-15 9 -5 all paint=bone
+face -13..-11 9 -5 all paint=bone
+face -9..-6 9 -5 all paint=bone
+face -4..-1 9 -5 all paint=bone
+face 1..4 9 -5 all paint=bone
+face 6..8 9 -5 all paint=bone
+face 10..13 9 -5 all paint=bone
+face 15..18 9 -5 all paint=bone
+face 19 7 -7 -x paint=64493a
+face 19 7 -7 +y paint=64493a
+face 19 7 -7 -y paint=64493a
+face 19 7 -7 +z paint=64493a
+face 19 7 -7 -z paint=64493a
+face 6..8 9 -7 +x paint=bone
+face 6..8 9 -7 -x paint=bone
+face 6..8 9 -7 +y paint=bone
+face 6..8 9 -7 -y paint=bone
+face 6..8 9 -7 +z paint=bone
+face 3..9 9 -4 +x paint=bone
+face 3..9 9 -4 -x paint=bone
+face 3..9 9 -4 +y paint=bone
+face 3..9 9 -4 -y paint=bone
+face 3..9 9 -4 -z paint=bone
+face 19 9 -7 -x paint=bone
+face 19 9 -7 +y paint=bone
+face 19 9 -7 -y paint=bone
+face 19 9 -7 +z paint=bone
+face 19 9 -7 -z paint=bone
+face 19 9 -5 -x paint=bone
+face 19 9 -5 +y paint=bone
+face 19 9 -5 -y paint=bone
+face 19 9 -5 +z paint=bone
+face 19 9 -5 -z paint=bone
+# under the floor lines
+face 7..8 6 -8..-6 +y base=5b6068 lined=+y:c10
+face -20..6 6 -6 +y base=5b6068 lined=+y:c10
+face 9..20 6 -6 +y base=5b6068 lined=+y:c10
+face -16 6 -5 +y base=5b6068 lined=+y:c10
+face 8 6 -5..-4 +y base=5b6068 lined=+y:c10
+face 13 6 -5..-4 +y base=5b6068 lined=+y:c10
+# doors, this side
+face 6 7 -8 +z paint=747a82
+face 13 7 -4 -z paint=747a82
+face 20 7 -7 -x paint=747a82

@@ -10,6 +10,31 @@ out -10 9 -1 light
 
 block -10 8 0 base-block
 block -10 9 -3..-1 base-block beam
-block -11 9 -2 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -11 9 -2 light rot=+z-y light=e6edf4:steady:0.5:0:1
 block -11 9 0 base-block beam rot=+y+x
 block -10 9 0 base-block
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the bridge's greys in heavy sheets; the beams from the core to the shield are power red
+# light on its floor, darkest / middle / brightest: today 0.00 / 0.04 / 0.34, here 0.05 / 0.23 / 0.96
+# whole blocks, by side
+face -11..-6 6 -3..0 +y paint=3a4150 lined=+y:s13
+face -12 7..9 -1..0 +x paint=747a82 lined=+x:h12
+face -12 9 -3..-2 +x paint=747a82 lined=+x:h12
+face -10 8..9 0 +x paint=5b6068
+face -10 8..9 0 -x paint=5b6068
+face -5 7..9 -3..0 -x paint=747a82 lined=-x:h12
+face -11..-6 7..9 -4 +z paint=747a82 lined=+z:h12
+face -11..-6 7 1 -z paint=747a82 lined=-z:h12
+face -11 8..9 1 -z paint=747a82 lined=-z:h12
+face -9..-6 8..9 1 -z paint=747a82 lined=-z:h12
+face -10 8..9 0 -z paint=5b6068
+face -11..-6 10 -3..-1 -y paint=3a4150 lined=-y:s13
+face -11 10 0 -y paint=3a4150 lined=-y:s13
+face -9..-6 10 0 -y paint=3a4150 lined=-y:s13
+face -10 8 0 -y paint=5b6068
+# thin shapes
+face -10 9 -3..-1 all paint=8a2f20
+face -11 9 0 all paint=8a2f20
+# doors, this side
+face -12 7 -3 +x paint=747a82

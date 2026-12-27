@@ -344,7 +344,7 @@ class Ship:
         if m.dress: m.dress.place(self)
         if lined: self.linings()
         else: CHOICES.append(('the walls\' covering is off until it merges (--lined)', 'off', 1))
-        self.faces()
+        self.faces(); self.to_field()
         if not levels: CHOICES.append(('lamp brightness is off until its setting merges (proto/daylit); every lamp is at today\'s one level', 'off', len(m.lamps)))
 
     def game(self, c): return int(c[0]), int(c[1]), int(self.core[4] - c[2])
@@ -712,6 +712,15 @@ class Ship:
         CHOICES.append(('sides covered: ' + ', '.join(f'{v} {k}' for k, v in n_.items()), 'covering', sum(n_.values())))
         CHOICES.append(('rooms with no covering, on purpose', 'bare', [n for n in names if n not in C.rooms]))
 
+    def to_field(self):
+        """The metre of the bay's wall in the force field's plane takes what the wall beside it has in the end, its room's file read (mouth() did it for the drawn paint)."""
+        for f in self.m.s.fields:
+            b = f['b']
+            for x, face in ((b[0] - 1, '+x'), (b[1], '-x')):
+                for y in range(b[2], b[3]):
+                    c, q = self.by.get((x, y, b[4])), self.by.get((x, y, b[4] - 1))
+                    if c and q and q['paint'].get(face): c['paint'][face] = tuple(q['paint'][face][:3])
+
     def faces(self):
         """What the rooms' files say of single sides (their `face` lines): paint, and the covering on or off. Last, over the drawn paint and covering.txt."""
         named = {n: c for c, n in self.names.items()}; bad, done = [], {}; NONE = self.m.LV.NONE
@@ -722,6 +731,10 @@ class Ship:
                 if (q['at'], f) in done: bad.append(f"{who}: said already, {done[q['at'], f]}"); continue
                 done[q['at'], f] = who; plain = b['type'] in PLATING.values() and b['type'] != PLATING[5]
                 if q['lined'] and not (plain and not b['form'] and re.fullmatch(r'..:[shc][01][0-3]|\+y:k00', q['lined'])): bad.append(f'{who}: {q["lined"]} on a {b["type"]} {b["form"]}'); continue
+                if q['base']:
+                    old = b['paint'].get(f)
+                    if not (old and len(old) > 3) or not re.fullmatch('[0-9a-f]{6}', q['base']): bad.append(f"{who}: base={q['base']}: no line or sign is on it"); continue
+                    b['paint'][f] = (tuple(int(q['base'][i:i + 2], 16) for i in (0, 2, 4)), *old[1:])
                 if q['paint']:
                     if b['type'] == PLATING[5] or not (q['paint'] in named or re.fullmatch('[0-9a-f]{6}', q['paint'])): bad.append(f"{who}: no paint {q['paint']} there"); continue
                     old = b['paint'].get(f)
