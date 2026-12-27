@@ -13,7 +13,8 @@ namespace BlockBuilding;
 /// <summary>
 /// The covering on plated walls (<see cref="Lining"/>), on rooms of random shape with doors, windows and pillars in them, across chunks: no
 /// view of it goes through an open edge, no two faces share a plane, it stays within its depth, a change beside it redraws all it touches, and a
-/// ship's file brings it back. Run with:
+/// ship's file brings it back. Carpet lies on part of each room's floor: one piece whatever is under it, only where the steel floor may lie, and what was
+/// saved before there was any is steel still. Run with:
 ///   .\tools\test.ps1 -Project prototypes/building -Scene res://tests/LiningTest.tscn
 /// </summary>
 public partial class LiningTest : Node
@@ -34,7 +35,7 @@ public partial class LiningTest : Node
     {
         _cat = GameData.Catalogue;
         Random rand = Rolls.Of(nameof(LiningTest));
-        int through = 0, twice = 0, deep = 0, met = 0, walls = 0, covered = 0, stale = 0, changes = 0, lost = 0;
+        int through = 0, twice = 0, deep = 0, met = 0, walls = 0, covered = 0, stale = 0, changes = 0, lost = 0, carpets = 0;
         string first = null, second2 = null, third = null, left = null;
         for (int r = 0; r < Rooms; r++)
         {
@@ -64,6 +65,7 @@ public partial class LiningTest : Node
                 if (MathF.Min(MathF.Abs(off.X), MathF.Min(MathF.Abs(off.Y), MathF.Abs(off.Z))) > Lining.Out + 0.007f) { deep++; third ??= $"room {r}, a face {off} from a border at {at}"; }
             }
             covered += s.Blocks().Sum(b => Dirs.All.Count(d => s.LiningAt(b.pos, d).Kind != LiningKind.None));
+            carpets += s.Blocks().Count(b => s.LiningAt(b.pos, Dir.PosY).Kind == LiningKind.Carpet);
 
             // Its file, and what a copy of it keeps.
             Structure back = Blueprint.Load(Blueprint.Save(s), _cat, out List<string> errors);
@@ -94,13 +96,110 @@ public partial class LiningTest : Node
                 left ??= $"room {r}, chunk {c}: drawn {string.Join(" ", Only(was, now))}, now {string.Join(" ", Only(now, was))}; changed: {string.Join(", ", changed)}";
             }
         }
-        if (covered < Rooms * 100 || walls < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {walls} looks met a wall");
+        if (covered < Rooms * 100 || carpets < Rooms * 3 || walls < Rooms * Rays / 2) throw new InvalidOperationException($"SET-UP MISS: {covered} faces covered, {carpets} of them in carpet, {walls} looks met a wall");
         Check(through == 0, $"no look at a covered wall goes in through an open edge ({through} of {walls}, {covered} faces covered; {first ?? "-"})");
         Check(twice == 0, $"no two faces of a covering share a plane ({twice} of {walls}; {second2 ?? "-"})");
         Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {walls}; {third ?? "-"})");
-        Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not)");
+        Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not, {carpets} in carpet)");
         Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were; {left ?? "-"})");
         Bare(rand);
+        Carpets(rand);
+    }
+
+    /// <summary>Carpet: where it goes, that it is one piece, and that a floor covered before there was any is steel still.</summary>
+    void Carpets(Random rand)
+    {
+        // Every shape turned at random, every type of block, every side: on a floor where the steel plates go, and nowhere else.
+        int tried = 0, laid = 0;
+        string wrong = null;
+        void Try(Block b, Structure s, string what)
+        {
+            s.Set(Int3.Zero, b);
+            foreach (Dir d in Dirs.All)
+            {
+                bool steel = s.SetLining(Int3.Zero, d, new Lining(LiningKind.Smooth));
+                s.SetLining(Int3.Zero, d, default);
+                bool carpet = s.SetLining(Int3.Zero, d, new Lining(LiningKind.Carpet)), there = s.LiningAt(Int3.Zero, d).Kind == LiningKind.Carpet;
+                tried++;
+                if (carpet) laid++;
+                if (carpet != (steel && d == Dir.PosY) || there != carpet) wrong ??= $"{what}, {d}: steel {steel}, carpet {carpet}, there {there}";
+                s.SetLining(Int3.Zero, d, default);
+            }
+        }
+        foreach (ShapeDef shape in _cat.Shapes)
+        {
+            var s = new Structure(_cat);
+            Try(Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rand.Next(Orientations.Count)), s, $"iron plate, {shape.Id}");
+        }
+        foreach (BlockType type in _cat.Types.Skip(1).Where(t => !t.IsCore))
+        {
+            var s = new Structure(_cat);
+            Try(Building.Make(s, type), s, type.Id);
+        }
+        Check(wrong == null && laid > 3 && laid < tried / 6, $"carpet goes on a floor where the steel plates do, and nowhere else ({laid} of {tried} sides; {wrong ?? "-"})");
+
+        // A floor of mixed plating across chunks, in two coats: no edge inside it, and a bound one all round.
+        int wide = rand.Next(5, 9), deep = rand.Next(5, 9);
+        var at = new Int3(rand.Next(-20, 20), rand.Next(-20, 20), rand.Next(-20, 20));
+        Structure Floor(Lining over)
+        {
+            var s = new Structure(_cat);
+            string[] plates = { "iron-plated", "hardened-plated", "combat-plated", "concrete-plated" };
+            for (int x = 0; x < wide; x++)
+                for (int z = 0; z < deep; z++)
+                {
+                    Int3 p = at + new Int3(x, 0, z);
+                    s.Set(p, Building.Make(s, _cat.Type(plates[(x + 3 * z) % plates.Length])));
+                    Building.PaintFace(s, p, Dir.PosY, Paint.Solid(x < wide / 2 ? 0x7a5040u : 0x2c4a50u));
+                    s.SetLining(p, Dir.PosY, over);
+                }
+            s.SetCore(at + new Int3(0, -1, 0), Building.Make(s, _cat.CoreType), Claim.Sleepers);
+            return s;
+        }
+        List<(Tri T, int Flags)> Drawn(Structure s) => s.Chunks.Keys.SelectMany(c => Tris(ChunkMesher.Build(s, c, colliders: false).Opaque)).Where(t => t.A.Y > at.Y + 0.5001f || t.B.Y > at.Y + 0.5001f || t.C.Y > at.Y + 0.5001f)
+            .Select(t => (t, (int)t.Look.Item2.Y)).ToList();
+        const int Finish = BlockMaterials.Pile | BlockMaterials.Binding; // (the bits that tell pile, bound edge and grip apart)
+        float Area(List<(Tri T, int Flags)> of, int finish) => of.Where(t => (t.Flags & Finish) == finish && t.T.Out.Y > 0.99f).Sum(t => (t.T.B - t.T.A).Cross(t.T.C - t.T.A).Length() / 2f);
+        bool Inside(Tri t) => new[] { t.A, t.B, t.C }.All(v => v.X > at.X - 0.4f && v.X < at.X + wide - 0.6f && v.Z > at.Z - 0.4f && v.Z < at.Z + deep - 0.6f);
+        List<(Tri T, int Flags)> rug = Drawn(Floor(new Lining(LiningKind.Carpet))), steel = Drawn(Floor(new Lining(LiningKind.Smooth)));
+        int cuts = rug.Count(t => t.T.Out.Y < 0.99f && Inside(t.T)), joints = steel.Count(t => t.T.Out.Y < 0.99f && Inside(t.T));
+        float pile = Area(rug, BlockMaterials.Pile), bound = Area(rug, BlockMaterials.Binding), whole = (wide - 0.008f) * (deep - 0.008f);
+        Check(cuts == 0 && joints > 0 && MathF.Abs(pile + bound - whole) < 0.01f && bound > 0.01f && bound < 0.1f * (wide + deep), $"carpet runs through as one piece over any plating, across chunks, and ends in a thin bound edge ({wide} by {deep} m: {cuts} edges inside it, {joints} in steel; {pile:F2} m2 of pile and {bound:F2} of edge, of {whole:F2})");
+
+        // In a file: its own letter. What was written before there was carpet reads, is drawn and is written again as the steel it was.
+        string text = Blueprint.Save(Floor(new Lining(LiningKind.Carpet)));
+        Structure back = Blueprint.Load(text, _cat, out List<string> errors);
+        int kept = back.Blocks().Count(b => back.LiningAt(b.pos, Dir.PosY).Kind == LiningKind.Carpet);
+        Check(errors.Count == 0 && kept == wide * deep && text.Contains("lined=+y:k00") && Blueprint.Save(back) == text, $"a structure's file keeps its carpet ({kept} of {wide * deep} blocks)");
+
+        // Saved once, then changed: a structure keeps what it last wrote until something on it counts as a change (Structure.Touched).
+        Structure home = Floor(new Lining(LiningKind.Smooth));
+        Int3 one = at + new Int3(1, 0, 1);
+        string first = Blueprint.Save(home);
+        int touched = home.Touched;
+        home.SetLining(one, Dir.PosY, new Lining(LiningKind.Carpet));
+        string second = Blueprint.Save(home);
+        bool noted = home.Touched != touched;
+        touched = home.Touched;
+        home.SetLining(one, Dir.PosY, default);
+        string third = Blueprint.Save(home);
+        noted &= home.Touched != touched;
+        LiningKind? Read(string file) => Blueprint.Load(file, _cat, out _)?.LiningAt(one, Dir.PosY).Kind;
+        Check(noted && Read(first) == LiningKind.Smooth && Read(second) == LiningKind.Carpet && Read(third) == LiningKind.None,
+            $"carpet laid, then taken up, after a save is in the next one, and counts as a change to the structure (saved as {Read(first)}, {Read(second)}, {Read(third)}; {(noted ? "each noted" : "not noted")})");
+
+        var said = new List<string>();
+        foreach (string old in new[] { "s00", "s13", "c00", "c12", "h01" })
+        {
+            string before = text.Replace("+y:k00", $"+y:{old}");
+            Structure was = Blueprint.Load(before, _cat, out errors);
+            List<(Tri T, int Flags)> drawn = Drawn(was);
+            bool steels = was.Blocks().Where(b => !was.TypeOf(b.block).IsCore).All(b => was.LiningAt(b.pos, Dir.PosY).Kind is LiningKind.Smooth or LiningKind.Heavy or LiningKind.Cross);
+            if (errors.Count > 0 || !steels || Area(drawn, BlockMaterials.Grip) < 0.3f * whole || Area(drawn, BlockMaterials.Pile) > 0f || Blueprint.Save(was) != before) said.Add(old);
+        }
+        Check(said.Count == 0, $"a floor written before there was carpet is steel plates still ({(said.Count == 0 ? "each way it was written" : $"not {string.Join(", ", said)}")})");
+        Blueprint.Load(text.Replace("+y:k00", "+x:k00"), _cat, out errors);
+        Check(errors.Count > 0, $"a file with carpet on a wall is told so ({(errors.Count > 0 ? errors[0] : "nothing said")})");
     }
 
     /// <summary>The blocks round a spot, each with the sides it has covered: what a corner is made of.</summary>
@@ -176,9 +275,10 @@ public partial class LiningTest : Node
         HashSet<Int3> joined = Connectivity.Reachable(s, core);
         foreach (var (p, _) in s.Blocks().ToList()) if (!joined.Contains(p)) { s.Clear(p); if (Inside(p)) air.Add(p); }
         var kinds = Dirs.All.Select(_ => new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4))).ToArray();
+        int split = low.X + rand.Next(1, size.X + 1); // (the floor is carpet up to here, steel past it)
         foreach (Int3 p in air)
             foreach (Dir d in Dirs.All)
-                if (rand.Next(12) > 0) s.SetLining(p + d.Vec(), (Dir)((int)d ^ 1), kinds[(int)d]);
+                if (rand.Next(12) > 0) s.SetLining(p + d.Vec(), (Dir)((int)d ^ 1), d == Dir.NegY && p.X <= split ? new Lining(LiningKind.Carpet) : kinds[(int)d]);
         return (s, air, core);
     }
 
