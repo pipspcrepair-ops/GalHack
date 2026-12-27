@@ -67,8 +67,11 @@ public sealed partial class WeatherSim
     /// <summary>How far ahead of a front's weather its front may come into the sky, s: in sight at the slowest a front goes, and its weather half in.</summary>
     double FrontLead => Data.Cells.FrontSight / 7f + 600.0;
 
-    /// <summary>A jump straight into a front's weather puts you this far behind its edge, under it, metres.</summary>
-    const float JumpedPast = 1500f;
+    /// <summary>A jump straight into a front's weather puts you this far behind its edge, metres, and never past the middle of its deck: a small world's front is narrow.</summary>
+    static float JumpedPast(Front f) => MathF.Min(1500f, f.Depth * DeckShare * 0.5f);
+
+    /// <summary>How much of a front's depth its deck is, from its edge back: under it, its weather holds.</summary>
+    const float DeckShare = 0.75f;
 
     /// <summary>Its front ids stand clear of the hazards' counted ones.</summary>
     const int FrontIds = 1 << 24;
@@ -123,7 +126,7 @@ public sealed partial class WeatherSim
         float speed = FrontSpeed(s.To.WindSpeed);
         Front f = MakeFront(anchor, 0f, s.To.Wind, speed, rng, FrontIds + s.Index);
         f.Origin = f.Centre;
-        f.Since = s.Start + s.Transition * 0.5 - (Snapped(s) ? JumpedPast / speed : 0f);
+        f.Since = s.Start + s.Transition * 0.5 - (Snapped(s) ? JumpedPast(f) / speed : 0f);
         (s.FrontShape, s.FrontSpan) = (f, WorldSize);
         return f;
     }
@@ -168,17 +171,18 @@ public sealed partial class WeatherSim
 
     /// <summary>
     /// When a weather is over a point, and until when: the timeline's for most; a front weather's while its front's deck is over it,
-    /// from when its edge reaches it (none if its weather is over first: a storm that passes by never comes).
+    /// from when its edge reaches it (none if its weather is over first: a storm that passes by never comes). One carried on under the
+    /// front before it comes at its own start, however long the front has been over the point.
     /// </summary>
     bool Reaches(Segment s, Vector3 p, out double from, out double until)
     {
         (from, until) = (s.Start, s.End);
         if (FrontsOff || _placedFront != null || double.IsNaN(s.FrontFrom) || s.FrontFrom <= _frontCut) return true;
         Front f = ShapeOf(s);
-        float ahead = f.AheadAt(p, Time), deck = f.Depth * 0.75f;
+        float ahead = f.AheadAt(p, Time), deck = f.Depth * DeckShare;
         if (ahead <= -deck) ahead += f.Spacing; // its deck has passed: the next copy's edge
         double edge = Time + ahead / f.Speed;
-        from = Math.Max(edge, s.FrontFrom);
+        from = Math.Max(edge, s.FrontRun == null ? s.FrontFrom : s.Start);
         until = Math.Min(s.End, edge + deck / f.Speed);
         return from < until;
     }
