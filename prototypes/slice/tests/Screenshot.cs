@@ -54,6 +54,7 @@ public partial class Screenshot : Node
             int eq = arg.IndexOf('=');
             if (arg.StartsWith("--") && eq > 2) _args[arg[2..eq]] = arg[(eq + 1)..];
         }
+        MinSpec.Apply(_args); // --minspec=1: at the least settings, for the views that print times
         if (_args.TryGetValue("out", out string o)) _out = o;
         if (_args.TryGetValue("view", out string v)) _view = v;
         // A shot waits for drawn frames, and a headless run draws none: it would sit there until the watchdog.
