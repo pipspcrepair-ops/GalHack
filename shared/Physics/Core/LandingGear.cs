@@ -144,7 +144,7 @@ public sealed class LandingGear
         for (int i = 0; i < _legs.Length; i++)
         {
             GearLeg leg = _legs[i];
-            Vector3 hip = body.ToParent(leg.Hip);
+            Vector3 hip = body.InParentPoint(leg.Hip);
             float reach = leg.Length + t.DeployAltitude + t.Hysteresis + 5f;
             FootFound[i] = world.Footing(body, hip + Vector3.UnitY * 0.5f, hip - Vector3.UnitY * reach, out RayHit ground, out FootTree[i]);
             FootBody[i] = FootFound[i] ? ground.Body : null;

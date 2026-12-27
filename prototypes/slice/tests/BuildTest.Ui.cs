@@ -311,7 +311,7 @@ public partial class BuildTest
         // own ground: both pages of its settings column, which must end above the alerts' corner.
         Vector3 home = _game.Survivor.WorldFeet;
         Slice.Vessels.Vessel was = _game.Survivor.Aboard;
-        System.Numerics.Vector3 wasAt = was?.Body.ToLocal(_game.Survivor.Body.WorldPosition) ?? default;
+        System.Numerics.Vector3 wasAt = was?.Body.InParentToLocal(_game.Survivor.Body.WorldPosition) ?? default;
         Vector3 site = _play.FlatSpot(home, 150f, span: 14f);
         Slice.Vessels.Vessel full = BarTest.Rig(_game, site, 0f, out _);
         foreach (bool numbers in new[] { false, true })

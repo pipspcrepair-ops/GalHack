@@ -381,7 +381,7 @@ public partial class LoopTest : FocusScene
         foreach (var (block, slot) in new[] { ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8) })
             foreach (int x in Play.BlockToToolbar(block, slot)) yield return x;
         foreach (int x in Play.CloseMenu()) yield return x;
-        Vector3 core = _base.Body.Position.ToGodot();
+        Vector3 core = _base.Body.InParentPosition.ToGodot();
         int placed = 0;
         var steps = new (string block, int slot)[] { ("container", 4), ("container", 4), ("generator", 5), ("smallfab", 6), ("steel", 8), ("steel", 8) };
         foreach (var (block, slot) in steps)
@@ -408,7 +408,7 @@ public partial class LoopTest : FocusScene
     /// <summary>Back to the base's constructor from a dig (MakeAll's way back): up to its core, however far, and its CORE panel open on it.</summary>
     IEnumerable<int> BackToBase()
     {
-        Vector3 core = _base.Body.Position.ToGodot();
+        Vector3 core = _base.Body.InParentPosition.ToGodot();
         for (int tries = 0; tries < 3 && _game.Survivor.WorldFeet.DistanceTo(core) > 12f; tries++)
             foreach (int x in Drive.WalkTo(core, 6f, MathF.Max(60f, 30f + _game.Survivor.WorldFeet.DistanceTo(core) / 3f))) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
@@ -421,7 +421,7 @@ public partial class LoopTest : FocusScene
     IEnumerable<int> Craft()
     {
         GD.Print("-- a vessel: its parts and core from the base's constructor, built on its core --");
-        Vector3 core = _base.Body.Position.ToGodot();
+        Vector3 core = _base.Body.InParentPosition.ToGodot();
         foreach (int x in Drive.WalkTo(core, 6f, 30f)) yield return x;
         foreach (int x in Play.OpenMenu(MenuTab.Core)) yield return x;
         foreach (int x in Play.PickCore(_base)) yield return x;
@@ -493,7 +493,7 @@ public partial class LoopTest : FocusScene
 
     void Steer(Vessel v, Vector3 to, float flat)
     {
-        N.Vector3 f = MathX.Forward(v.Body.Rotation);
+        N.Vector3 f = MathX.Forward(v.Body.InParentRotation);
         float heading = MathF.Atan2(-f.X, -f.Z), wanted = MathF.Atan2(-to.X, -to.Z);
         float err = Mathf.Wrap(wanted - heading, -MathF.PI, MathF.PI);
         _game.Controls.Look = new Vector2(Math.Clamp(-err * 12f, -4f, 4f), 0f);
@@ -512,7 +512,7 @@ public partial class LoopTest : FocusScene
         foreach (int x in Drive.Board(v)) yield return x;
         Step(_game.Survivor.Seated == v, "F at its command chair");
         if (_game.Survivor.Seated != v) yield break;
-        Vector3 start = v.Body.Position.ToGodot();
+        Vector3 start = v.Body.InParentPosition.ToGodot();
         _pad = start;
         float built = v.Body.Damage;
         double harm = BodyHarm();
@@ -522,30 +522,30 @@ public partial class LoopTest : FocusScene
         float top = 0f;
         for (int t = 0; t < 60 * 120; t++)
         {
-            Vector3 p = v.Body.Position.ToGodot(), to = target - p;
+            Vector3 p = v.Body.InParentPosition.ToGodot(), to = target - p;
             float flat = new Vector2(to.X, to.Z).Length();
             if (flat < 30f) break;
             Steer(v, to, flat);
             // Height over the ground under it and over what it is flying at: at 70 m/s a hillside arrives faster than a look straight down can tell.
             float agl = v.AboveGround;
             for (float ahead = 1f; ahead <= 5f; ahead += 1f)
-                agl = MathF.Min(agl, p.Y - _game.Zone.Grounds.Natural(p.X + v.Body.Velocity.X * ahead, p.Z + v.Body.Velocity.Z * ahead));
+                agl = MathF.Min(agl, p.Y - _game.Zone.Grounds.Natural(p.X + v.Body.InParentVelocity.X * ahead, p.Z + v.Body.InParentVelocity.Z * ahead));
             _game.Controls.Hold(Key.Space, agl < 45f);
             _game.Controls.Hold(Key.Ctrl, agl > 80f);
             if (agl < 20f) _game.Controls.Hold(Key.W, false);
-            top = MathF.Max(top, v.Body.Velocity.Length());
+            top = MathF.Max(top, v.Body.InParentVelocity.Length());
             yield return 0;
         }
         _game.Controls.ReleaseAll();
-        float flown = new Vector2(v.Body.Position.X - start.X, v.Body.Position.Z - start.Z).Length();
+        float flown = new Vector2(v.Body.InParentPosition.X - start.X, v.Body.InParentPosition.Z - start.Z).Length();
         Step(flown >= 500f, $"it flew {flown:F0} m, top speed {top:F0} m/s");
         if (!Milestone($"flew: lifted off and flew 500 m, burning fuel")) yield break;
         for (int t = 0; t < 60 * 90 && v.Controller is { Frozen: false }; t++)
         {
-            Vector3 p = v.Body.Position.ToGodot(), to = target - p;
+            Vector3 p = v.Body.InParentPosition.ToGodot(), to = target - p;
             Steer(v, to, new Vector2(to.X, to.Z).Length());
             _game.Controls.Hold(Key.W, false);
-            float agl = v.AboveGround, vy = v.Body.Velocity.Y, wanted = agl > 20f ? -5f : agl > 5f ? -2.5f : -1.0f;
+            float agl = v.AboveGround, vy = v.Body.InParentVelocity.Y, wanted = agl > 20f ? -5f : agl > 5f ? -2.5f : -1.0f;
             _game.Controls.Hold(Key.Ctrl, vy > wanted + 0.4f);
             _game.Controls.Hold(Key.Space, vy < wanted - 0.4f);
             yield return 0;
@@ -579,7 +579,7 @@ public partial class LoopTest : FocusScene
         // And clear of trees (a fall into a crown hangs the bag up in it).
         bool Treeless(Vector3 p) => !_game.Zone.Streamer.FloraNear(p, 12f).Any(f => Slice.Player.TreeFx.IsTree(f.Kind));
         bool Clear(Vector3 p) => Dry(p) && Treeless(p) && !b.Over(p, 8f) && _game.Zone.Devices.All(d => d.GlobalPosition.DistanceTo(p) > 8f)
-            && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v == _game.Bunker?.Ruin || new Vector2(v.Body.Position.X - p.X, v.Body.Position.Z - p.Z).Length() > 24f);
+            && _game.Zone.Vessels.All(v => v == _vessel || v.IsWreck || v == _game.Bunker?.Ruin || new Vector2(v.Body.InParentPosition.X - p.X, v.Body.InParentPosition.Z - p.Z).Length() > 24f);
         void Try(Vector3 p)
         {
             float h = _game.Zone.Grounds.Natural(p.X, p.Z), spread = 0f;
@@ -600,7 +600,7 @@ public partial class LoopTest : FocusScene
             GD.Print($"  (the drop: over ground that rises at most {bestSpread:F2} m a metre, {best.DistanceTo(b.Outside):F0} m from the way out)");
             return best;
         }
-        foreach (Vector3 place in new[] { pad, _base.Body.Position.ToGodot(), _fab.GlobalPosition })
+        foreach (Vector3 place in new[] { pad, _base.Body.InParentPosition.ToGodot(), _fab.GlobalPosition })
             for (float d = 16f; d <= 64f; d += 8f)
                 for (int k = 0; k < 16; k++)
                     Try(place + new Vector3(MathF.Cos(k * MathF.Tau / 16f), 0f, MathF.Sin(k * MathF.Tau / 16f)) * d);
@@ -618,23 +618,23 @@ public partial class LoopTest : FocusScene
         Vector3 over = FlattestOut(_game.Bunker, _pad);
         for (int t = 0; t < 60 * 60; t++)
         {
-            Vector3 to = over - v.Body.Position.ToGodot();
+            Vector3 to = over - v.Body.InParentPosition.ToGodot();
             float flat = new Vector2(to.X, to.Z).Length();
-            N.Vector3 vel = v.Body.Velocity;
+            N.Vector3 vel = v.Body.InParentVelocity;
             float speed = new Vector2(vel.X, vel.Z).Length();
             if (v.AboveGround >= 220f && flat < 4f && speed < 3f) break;
-            if (v.Body.Position.Y > _game.Zone.Physics.Zone.Ceiling - 500f) break;
+            if (v.Body.InParentPosition.Y > _game.Zone.Physics.Zone.Ceiling - 500f) break;
             Steer(v, to, flat);
             // Right over it, not near it: forward while far and slow enough to stop, back thrust to brake.
-            _game.Controls.Hold(Key.W, MathF.Abs(Mathf.Wrap(MathF.Atan2(-to.X, -to.Z) - MathF.Atan2(-MathX.Forward(v.Body.Rotation).X, -MathX.Forward(v.Body.Rotation).Z), -MathF.PI, MathF.PI)) < 0.35f && speed < flat * 0.5f);
+            _game.Controls.Hold(Key.W, MathF.Abs(Mathf.Wrap(MathF.Atan2(-to.X, -to.Z) - MathF.Atan2(-MathX.Forward(v.Body.InParentRotation).X, -MathX.Forward(v.Body.InParentRotation).Z), -MathF.PI, MathF.PI)) < 0.35f && speed < flat * 0.5f);
             _game.Controls.Hold(Key.S, speed > flat * 0.6f + 1f);
             _game.Controls.Hold(Key.Space, v.AboveGround < 220f);
             yield return 0;
         }
         _game.Controls.ReleaseAll();
-        for (int t = 0; t < 60 * 15 && MathF.Abs(v.Body.Velocity.Y) > 2f; t++)
+        for (int t = 0; t < 60 * 15 && MathF.Abs(v.Body.InParentVelocity.Y) > 2f; t++)
         {
-            _game.Controls.Hold(Key.Ctrl, v.Body.Velocity.Y > 2f);
+            _game.Controls.Hold(Key.Ctrl, v.Body.InParentVelocity.Y > 2f);
             yield return 0;
         }
         _game.Controls.ReleaseAll();
@@ -670,14 +670,14 @@ public partial class LoopTest : FocusScene
             if (!OnBoard()) break;
         }
         if (OnBoard())
-            GD.Print($"  (still on the {v.Name} after every side: aboard {_game.Survivor.Aboard == v}, frame {_game.Survivor.Body.Frame?.Label}, on floor {_game.Survivor.Body.OnFloor}, at {v.Body.ToLocal(_game.Survivor.Body.WorldPosition)} in its frame)");
+            GD.Print($"  (still on the {v.Name} after every side: aboard {_game.Survivor.Aboard == v}, frame {_game.Survivor.Body.Frame?.Label}, on floor {_game.Survivor.Body.OnFloor}, at {v.Body.InParentToLocal(_game.Survivor.Body.WorldPosition)} in its frame)");
         _game.Controls.ReleaseAll();
         // On the way down, steered back over the flat ground (the step off carries the body on; a landing on a slope only glances).
         // Down onto the craft's own underside (a leg, a lift jet): off it again, away from its middle, and on down.
         bool Down() => _game.Survivor.Body.OnFloor && _game.Survivor.WorldFeet.Y - _game.Zone.Grounds.Natural(_game.Survivor.WorldFeet.X, _game.Survivor.WorldFeet.Z) < 3f;
         for (int t = 0; t < 60 * 40 && !_game.Suit.Dead && !Down(); t++)
         {
-            Vector3 feet = _game.Survivor.WorldFeet, away = feet - (v.Body.Position.ToGodot() with { Y = feet.Y });
+            Vector3 feet = _game.Survivor.WorldFeet, away = feet - (v.Body.InParentPosition.ToGodot() with { Y = feet.Y });
             away = away.LengthSquared() < 0.01f ? Vector3.Right : away.Normalized();
             Vector3 aim = _game.Survivor.Body.OnFloor ? feet + away * 6f : over;
             Drive.Face(new Vector3(aim.X, _game.Survivor.WorldEye().Y, aim.Z));

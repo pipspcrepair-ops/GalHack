@@ -172,10 +172,10 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>Puts the vessel somewhere, at rest, flying. Damage is kept.</summary>
     public void Place(Body body, Vector3 position, float headingRadians)
     {
-        body.Position = position;
-        body.Rotation = MathX.Yaw(headingRadians);
-        body.Velocity = Vector3.Zero;
-        body.AngularVelocity = Vector3.Zero;
+        body.InParentPosition = position;
+        body.InParentRotation = MathX.Yaw(headingRadians);
+        body.InParentVelocity = Vector3.Zero;
+        body.InParentAngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
         Frozen = false;
         body.Asleep = false;
@@ -210,8 +210,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     public void Dock(PhysicsWorld world, Body body, Body host)
     {
-        body.Velocity = host.PointVelocity(body.Position);
-        body.AngularVelocity = host.AngularVelocity;
+        body.InParentVelocity = host.InParentPointVelocity(body.InParentPosition);
+        body.InParentAngularVelocity = host.InParentAngularVelocity;
         LocalSpin = Vector3.Zero;
         _settleLeft = 0f;
         _lowering = false;
@@ -267,7 +267,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     public void Drive(PhysicsWorld world, Body body, float dt)
     {
         // (Its height over the crossing where this tick ends: a dive's cap is the crossing's by the time it gets there.)
-        Zone = new FlightZone(world.Zone.Strength, world.Zone.InAtmosphere(body.Position), world.Zone.AboveCrossing(body.Position + body.Velocity * dt));
+        Zone = new FlightZone(world.Zone.Strength, world.Zone.InAtmosphere(body.InParentPosition), world.Zone.AboveCrossing(body.InParentPosition + body.InParentVelocity * dt));
         Stats = Flight.Stats(body, Zone);
         ConsoleMessageAge += dt;
 
@@ -292,13 +292,13 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         }
 
         SimulatedTicks++;
-        GroundDistance = world.Query.Ray(body.Position, body.Position - Vector3.UnitY * 5000f, Layers.ProbeMask, body, out RayHit ground)
-            ? body.Position.Y - ground.Point.Y : float.PositiveInfinity;
+        GroundDistance = world.Query.Ray(body.InParentPosition, body.InParentPosition - Vector3.UnitY * 5000f, Layers.ProbeMask, body, out RayHit ground)
+            ? body.InParentPosition.Y - ground.Point.Y : float.PositiveInfinity;
 
         if (body.Tossed > 0f && Tossed(world, body, dt)) return;
 
-        Vector3 v0 = body.Velocity;
-        Quaternion before = body.Rotation;
+        Vector3 v0 = body.InParentVelocity;
+        Quaternion before = body.InParentRotation;
         var motion = new FlightMotion { Velocity = v0, Rotation = before, LocalSpin = LocalSpin, Parked = Parked };
         Flight.Step(body, ref motion, Zone, dt);
         LocalSpin = motion.LocalSpin;
@@ -311,8 +311,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             Hover.Step(world, body, ref v, ref rotation, Stats.RideHeight, canHover, Zone.Gravity, Flight.Seated && Flight.Jump, dt);
         }
         else if (Stats.IsHover) v.Y -= Zone.Gravity * dt; // Hover Mode with no plates fitted: nothing holds it up
-        body.Rotation = rotation;
-        body.AngularVelocity = AngularVelocity(before, rotation, dt);
+        body.InParentRotation = rotation;
+        body.InParentAngularVelocity = AngularVelocity(before, rotation, dt);
         Gear?.Step(world, body, dt);
 
         // The flight rules said what velocity they want; the engines make the force for it. The
@@ -344,7 +344,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     Vector3 OnItsLegs(PhysicsWorld world, Body body, Vector3 v0, Vector3 v, float dt)
     {
-        Vector3 under = Gear.StandingOn is Body deck ? deck.PointVelocity(body.Position) : Vector3.Zero;
+        Vector3 under = Gear.StandingOn is Body deck ? deck.InParentPointVelocity(body.InParentPosition) : Vector3.Zero;
         Vector3 off = v0 - under;
         float load = Zone.Gravity + MathF.Max(-off.Y, 0f) / dt;
         var along = new Vector3(off.X, 0f, off.Z);
@@ -359,8 +359,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         // Coming down onto its last feet, it came less than half as far as it was let, or was turned aside (a steep slope under its hull is no
         // floor, and holds it as well as one): there it stands.
         if (Settling)
-            _lowering &= _lowerFrom - body.Position.Y > 0.5f * _lowerBy
-                && MathF.Max(MathF.Abs(body.Position.X - _downAt.X), MathF.Abs(body.Position.Z - _downAt.Z)) < 0.02f;
+            _lowering &= _lowerFrom - body.InParentPosition.Y > 0.5f * _lowerBy
+                && MathF.Max(MathF.Abs(body.InParentPosition.X - _downAt.X), MathF.Abs(body.InParentPosition.Z - _downAt.Z)) < 0.02f;
         else CheckLanding(world, body, dt);
 
         // Attached to another structure by its gear (or resting on it on its hull), with nobody
@@ -391,7 +391,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             return false; // the pilot has it again: the flight model rights and flies it from here
         }
         StrikeUnstreamedGround(world, body, dt);
-        bool resting = body.Velocity.Length() < 1.5f && (body.OnFloor || GroundDistance < body.Shape.FeetBelowOrigin + 1.5f);
+        bool resting = body.InParentVelocity.Length() < 1.5f && (body.OnFloor || GroundDistance < body.Shape.FeetBelowOrigin + 1.5f);
         _restFor = resting ? _restFor + dt : 0f;
         if (_restFor > 0.6f || _tossedFor > 40f)
         {
@@ -402,10 +402,10 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             return true;
         }
         body.Tossed = MathF.Max(body.Tossed - dt, resting ? 0f : 0.5f); // airborne or rolling, it stays the weather's
-        Quaternion spun = Quaternion.Normalize(body.Rotation * MathX.AxisAngle(Vector3.UnitY, LocalSpin.Y * dt)
+        Quaternion spun = Quaternion.Normalize(body.InParentRotation * MathX.AxisAngle(Vector3.UnitY, LocalSpin.Y * dt)
             * MathX.AxisAngle(Vector3.UnitX, LocalSpin.X * dt) * MathX.AxisAngle(Vector3.UnitZ, LocalSpin.Z * dt));
-        body.AngularVelocity = AngularVelocity(body.Rotation, spun, dt);
-        body.Rotation = spun;
+        body.InParentAngularVelocity = AngularVelocity(body.InParentRotation, spun, dt);
+        body.InParentRotation = spun;
         Flight.Halt();
         return true;
     }
@@ -423,10 +423,10 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         var flat = new Vector3(push.X, 0f, push.Z);
         // Shear tips it (the push acts above its middle); uneven lift across its width turns it end over end
         // about its own beam, whichever way the flow round it pushes; the vortex turns it round with it.
-        Vector3 torque = Vector3.Cross(Vector3.UnitY * (0.35f * h), push) + MathX.Rotate(body.Rotation, Vector3.UnitX) * (push.Length() * r * 0.2f)
+        Vector3 torque = Vector3.Cross(Vector3.UnitY * (0.35f * h), push) + MathX.Rotate(body.InParentRotation, Vector3.UnitX) * (push.Length() * r * 0.2f)
             + Vector3.UnitY * (flat.Length() * r * 0.3f);
-        Vector3 spin = MathX.Rotate(body.Rotation, LocalSpin);
-        Vector3 up = MathX.Up(body.Rotation);
+        Vector3 spin = MathX.Rotate(body.InParentRotation, LocalSpin);
+        Vector3 up = MathX.Up(body.InParentRotation);
         Vector3 axis = Vector3.Cross(up, Vector3.UnitY);
         float tilt = MathF.Atan2(axis.Length(), Vector3.Dot(up, Vector3.UnitY));
         axis = axis.LengthSquared() > 1e-8f ? Vector3.Normalize(axis) : Vector3.Zero;
@@ -435,7 +435,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         // On the ground its turning stops against it: it rolls to rest rather than spinning in place.
         float drag = body.OnFloor || GroundDistance < body.Shape.FeetBelowOrigin + 0.5f ? 6f : 0.2f;
         spin = MathX.LimitLength((spin + (torque / inertia + level) * dt) * MathF.Exp(-drag * dt), 5f);
-        LocalSpin = MathX.Unrotate(body.Rotation, spin);
+        LocalSpin = MathX.Unrotate(body.InParentRotation, spin);
     }
 
     /// <summary>
@@ -445,26 +445,26 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     static void StrikeUnstreamedGround(PhysicsWorld world, Body body, float dt)
     {
-        Vector3 v = body.Velocity;
+        Vector3 v = body.InParentVelocity;
         if (v.Y >= 0f) return;
         float below = body.Shape.FeetBelowOrigin;
-        Vector3 com = body.CenterOfMassPosition;
-        Vector3 keel = new Vector3(com.X, body.Position.Y - below, com.Z) + v * dt; // under its middle, at its lowest
+        Vector3 com = body.InParentCenterOfMass;
+        Vector3 keel = new Vector3(com.X, body.InParentPosition.Y - below, com.Z) + v * dt; // under its middle, at its lowest
         float top = float.NegativeInfinity;
         foreach (IStuckField f in world.StuckFields)
             if (f.Applies(body)) top = MathF.Max(top, f.TopAt(body, keel.X, keel.Z));
         if (!float.IsFinite(top) || keel.Y > top) return;
-        if (world.Query.Ray(body.Position, keel - Vector3.UnitY, Layers.ProbeMask, body, out _)) return; // streamed: the hull's own sweep meets it
-        Strike(world, body, new Vector3(keel.X, top, keel.Z), new Vector3(body.Position.X + v.X * dt, top + below, body.Position.Z + v.Z * dt));
+        if (world.Query.Ray(body.InParentPosition, keel - Vector3.UnitY, Layers.ProbeMask, body, out _)) return; // streamed: the hull's own sweep meets it
+        Strike(world, body, new Vector3(keel.X, top, keel.Z), new Vector3(body.InParentPosition.X + v.X * dt, top + below, body.InParentPosition.Z + v.Z * dt));
     }
 
     /// <summary>It comes down on ground whose collision isn't streamed: hit at a point by the one impact rule at the speed it falls, and stopped at a place there, most of its way along lost.</summary>
     public static void Strike(PhysicsWorld world, Body body, Vector3 point, Vector3 at)
     {
-        Vector3 v = body.Velocity;
+        Vector3 v = body.InParentVelocity;
         world.ResolveImpact(body, null, point, Vector3.UnitY, -v.Y, Surface.Ground);
-        body.Position = at;
-        body.Velocity = new Vector3(v.X * 0.3f, 0f, v.Z * 0.3f);
+        body.InParentPosition = at;
+        body.InParentVelocity = new Vector3(v.X * 0.3f, 0f, v.Z * 0.3f);
     }
 
     /// <summary>
@@ -482,7 +482,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             impulse.Y = 0f;
             return;
         }
-        Vector3 local = MathX.Unrotate(body.Rotation, turn), inertia = body.Inertia;
+        Vector3 local = MathX.Unrotate(body.InParentRotation, turn), inertia = body.Inertia;
         LocalSpin += new Vector3(inertia.X > 0f ? local.X / inertia.X : 0f, inertia.Y > 0f ? local.Y / inertia.Y : 0f, inertia.Z > 0f ? local.Z / inertia.Z : 0f);
     }
 
@@ -498,7 +498,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     public void OnContact(PhysicsWorld world, Body body, in Contact contact, float closingSpeed)
     {
         if (Hover != null && contact.Other == null && closingSpeed > 0f)
-            body.Rotation = HoverController.Kick(body.Rotation, contact.Normal, closingSpeed);
+            body.InParentRotation = HoverController.Kick(body.InParentRotation, contact.Normal, closingSpeed);
     }
 
     /// <summary>The world-frame spin that turns one orientation into the next over a tick.</summary>
@@ -517,8 +517,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>Lies landed where and as it is now, not simulated, until a pilot lifts it off or something knocks it loose.</summary>
     public void Rest(PhysicsWorld world, Body body)
     {
-        body.Velocity = Vector3.Zero;
-        body.AngularVelocity = Vector3.Zero;
+        body.InParentVelocity = Vector3.Zero;
+        body.InParentAngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
         _settleLeft = _idle = 0f;
         _footingGone = false;
@@ -540,17 +540,17 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         // Attached by its gear, or resting on its hull: nothing floats. A craft riding working hover
         // plates never sets down on its hull: they hold it off whatever it touches.
         Body deckUnder = world.CanHost(body.Underfoot, body) ? body.Underfoot : null;
-        if (body.OnFloor || deckUnder != null) _rest = (deckUnder, deckUnder?.ToLocal(body.Position) ?? body.Position);
-        else if (_rest is var (on, at) && Vector3.DistanceSquared(on?.ToParent(at) ?? at, body.Position) > LandingGear.Touch * LandingGear.Touch) _rest = null;
+        if (body.OnFloor || deckUnder != null) _rest = (deckUnder, deckUnder?.InParentToLocal(body.InParentPosition) ?? body.InParentPosition);
+        else if (_rest is var (on, at) && Vector3.DistanceSquared(on?.InParentPoint(at) ?? at, body.InParentPosition) > LandingGear.Touch * LandingGear.Touch) _rest = null;
         bool onGround = Gear is { Attached: true } || _rest != null && (Hover == null || tooHeavy);
         // Slow against whatever it is standing on: a deck can be moving.
-        Vector3 under = RestingOn(body) is Body deck ? deck.PointVelocity(body.Position) : Vector3.Zero;
-        bool slow = (body.Velocity - under).Length() < t.LandSpeed;
+        Vector3 under = RestingOn(body) is Body deck ? deck.InParentPointVelocity(body.InParentPosition) : Vector3.Zero;
+        bool slow = (body.InParentVelocity - under).Length() < t.LandSpeed;
         if (onGround && slow && (tooHeavy || _idle >= t.IdleBeforeLanding))
         {
             _settleLeft = t.SettleTime;
             _lowering = Gear is { Attached: true, StandingOn: null }; // (a deck is level, and may be moving)
-            _downAt = body.Position;
+            _downAt = body.InParentPosition;
             Flight.Halt();
         }
     }
@@ -565,10 +565,10 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// </summary>
     void Settle(PhysicsWorld world, Body body, float dt)
     {
-        body.Velocity = Vector3.Zero;
-        body.AngularVelocity = Vector3.Zero;
+        body.InParentVelocity = Vector3.Zero;
+        body.InParentAngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
-        body.Rotation = Quaternion.Normalize(Quaternion.Slerp(body.Rotation, MathX.Level(body.Rotation), 1f - MathF.Exp(-10f * dt)));
+        body.InParentRotation = Quaternion.Normalize(Quaternion.Slerp(body.InParentRotation, MathX.Level(body.InParentRotation), 1f - MathF.Exp(-10f * dt)));
         if (_lowering)
         {
             Gear.Probe(world, body);
@@ -576,7 +576,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             _lowering = left > Flush;
             // Its lift lets it down at this speed: what the world adds on top (gravity, buoyancy) is held.
             var down = new Vector3(0f, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), 0f);
-            (_lowerFrom, _lowerBy) = (body.Position.Y, -down.Y * dt);
+            (_lowerFrom, _lowerBy) = (body.InParentPosition.Y, -down.Y * dt);
             if (_lowering) world.AddForce(body, body.Mass * (down / dt - world.GravityAt(body)) - world.BuoyancyOn(body), ForceKind.Thrust);
         }
         _settleLeft = MathF.Max(_settleLeft - dt, _lowering ? dt : 0f); // (still settling while it comes down)

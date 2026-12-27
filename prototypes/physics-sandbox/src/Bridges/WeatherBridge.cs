@@ -115,7 +115,7 @@ public sealed class WeatherBridge : IForceProvider
             get
             {
                 // Players register at their feet; the force module wants the middle of the body.
-                N.Vector3 up = _body.Frame == null ? _body.Up : MathX.Rotate(_body.Frame.Rotation, _body.Up);
+                N.Vector3 up = _body.Frame == null ? _body.InParentUp : MathX.Rotate(_body.Frame.InParentRotation, _body.InParentUp);
                 N.Vector3 p = _body.WorldPosition + up * (_body.Kind == BodyKind.Player ? 0.9f : 0f);
                 return new GVector3(p.X, p.Y, p.Z);
             }
@@ -131,11 +131,11 @@ public sealed class WeatherBridge : IForceProvider
         {
             get
             {
-                if (_body.Frame != null) return MathX.Rotate(_body.Frame.Rotation, _body.Velocity).ToGodot();
+                if (_body.Frame != null) return MathX.Rotate(_body.Frame.InParentRotation, _body.InParentVelocity).ToGodot();
                 if (_body.Kind == BodyKind.Vessel && _body.Motion == GalHack.Physics.Motion.Kinematic
                     && _bridge.Forces.PhaseOf(this) != VortexPhase.Caught && _body.Tossed <= 0f)
                     return GVector3.Zero;
-                return _body.Velocity.ToGodot();
+                return _body.InParentVelocity.ToGodot();
             }
         }
 
@@ -160,7 +160,7 @@ public sealed class WeatherBridge : IForceProvider
         {
             if (_body.Motion != GalHack.Physics.Motion.Free || _body.Frame != null || _body.Water.InWater) return false;
             if (_bridge.Forces.PhaseOf(this) == VortexPhase.Caught) return false;
-            bool still = _body.Asleep || (_body.Velocity.Length() < 0.1f && _body.AngularVelocity.Length() < 0.2f);
+            bool still = _body.Asleep || (_body.InParentVelocity.Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f);
             if (!still) return false;
             float weight = _body.Mass * _bridge._world.GravityAt(_body).Length();
             return force.Length() < FreeBinding.Friction * weight;
@@ -174,7 +174,7 @@ public sealed class WeatherBridge : IForceProvider
         }
 
         /// <summary>A world push in the axes the body integrates in (its ship's, out on a hull).</summary>
-        N.Vector3 IntoFrame(GVector3 v) => _body.Frame == null ? v.ToNumerics() : MathX.Unrotate(_body.Frame.Rotation, v.ToNumerics());
+        N.Vector3 IntoFrame(GVector3 v) => _body.Frame == null ? v.ToNumerics() : MathX.Unrotate(_body.Frame.InParentRotation, v.ToNumerics());
     }
 }
 

@@ -36,21 +36,21 @@ public partial class PlaceOnLegsTest
             foreach (int x in Play.Drive.Wait(120)) yield return x;
             if (v.Controller is not { Frozen: true } || v.Spec?.Legs is not { Length: > 0 }) throw new InvalidOperationException($"SET-UP MISS: the {v.Name} isn't standing landed on legs");
             tried++;
-            N3 put = v.Body.Position;
+            N3 put = v.Body.InParentPosition;
             float worst = 0f;
             for (int k = 0; k < 10; k++)
             {
-                N3 from = v.Body.Position;
+                N3 from = v.Body.InParentPosition;
                 float way = k * 2.4f;
-                v.Body.Velocity += new N3(MathF.Cos(way), k % 3 == 0 ? -1f : 0f, MathF.Sin(way)) * Knock;
+                v.Body.InParentVelocity += new N3(MathF.Cos(way), k % 3 == 0 ? -1f : 0f, MathF.Sin(way)) * Knock;
                 v.Controller.Wake(v.Body);
                 for (int i = 0; i < 90; i++)
                 {
                     yield return 0;
-                    worst = MathF.Max(worst, (v.Body.Position - from).Length());
+                    worst = MathF.Max(worst, (v.Body.InParentPosition - from).Length());
                 }
             }
-            GD.Print($"  (legs hold, {what}, {range:F1} m from its lowest to its highest: ten knocks of {Knock} m/s move it {worst * 1000f:F1} mm at the most, {(v.Body.Position - put).Length() * 1000f:F1} mm in all; landed again {v.Controller.Frozen})");
+            GD.Print($"  (legs hold, {what}, {range:F1} m from its lowest to its highest: ten knocks of {Knock} m/s move it {worst * 1000f:F1} mm at the most, {(v.Body.InParentPosition - put).Length() * 1000f:F1} mm in all; landed again {v.Controller.Frozen})");
             if (worst > Holds || !v.Controller.Frozen) slid.Add($"{what}: {worst * 1000f:F0} mm, landed again {v.Controller.Frozen}");
 
             // Another of them let down onto its deck and pressed there, its pilot holding "down".
@@ -64,11 +64,11 @@ public partial class PlaceOnLegsTest
             if (!_game.Survivor.Sit(other)) throw new InvalidOperationException("SET-UP MISS: no sitting in the second craft");
             var (lo, hi) = plan.Bounds();
             float tall = (hi.Y - lo.Y + 1) * plan.Grid.CellSize;
-            other.Controller.Place(other.Body, v.Body.Position + N3.UnitY * (tall + 4f), 0f); // STAGING: over it, as if flown there
+            other.Controller.Place(other.Body, v.Body.InParentPosition + N3.UnitY * (tall + 4f), 0f); // STAGING: over it, as if flown there
             _game.Controls.Hold(Key.Space);
             foreach (int x in Play.Drive.Wait(3)) yield return x;
             _game.Controls.ReleaseAll();
-            N3 before = v.Body.Position;
+            N3 before = v.Body.InParentPosition;
             float deepest = 0f, aside = 0f;
             int on = 0;
             _game.Controls.Hold(Key.Ctrl);
@@ -76,7 +76,7 @@ public partial class PlaceOnLegsTest
             {
                 yield return 0;
                 if (other.Body.Underfoot == v.Body || other.Controller.Gear?.StandingOn == v.Body) on++;
-                N3 off = v.Body.Position - before;
+                N3 off = v.Body.InParentPosition - before;
                 (deepest, aside) = (MathF.Max(deepest, -off.Y), MathF.Max(aside, new Vector2(off.X, off.Z).Length()));
             }
             _game.Controls.ReleaseAll();
@@ -90,11 +90,11 @@ public partial class PlaceOnLegsTest
             Zone.Remove(other);
             foreach (int x in Play.Drive.Wait(60)) yield return x;
 
-            N3 stood = v.Body.Position;
-            v.Body.Velocity += new N3(Shove, 0f, 0f);
+            N3 stood = v.Body.InParentPosition;
+            v.Body.InParentVelocity += new N3(Shove, 0f, 0f);
             v.Controller.Wake(v.Body);
             foreach (int x in Play.Drive.Wait(120)) yield return x;
-            float went = (v.Body.Position - stood).Length();
+            float went = (v.Body.InParentPosition - stood).Length();
             GD.Print($"  (shoved at {Shove} m/s it goes {went:F2} m, and rests again {v.Controller.Frozen})");
             if (went < 0.2f || !v.Controller.Frozen) stuck.Add($"{what}: {went:F2} m, at rest again {v.Controller.Frozen}");
             Zone.Remove(v);
