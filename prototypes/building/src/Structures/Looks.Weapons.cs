@@ -146,11 +146,11 @@ public static partial class Looks
         Rear(s, gun, 2 * sw, y1 - fy);
         float len = z1 - z0, h = y1 - fy, boss = MathF.Min(0.3f, MathF.Min(y1 - pv, pv - fy) - 0.03f);
         s.Box(c - hw, fy, c + z0, c - sw, y1, c + z1, ST);
-        s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Rect("-x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true).Finish = ReadyLamp;
         s.Decal("+x", s.Disc("+x", z1, pv - fy, boss), DK);
         Flank(s, gun, false, len, h, hw - sw);
         s.Box(c + sw, fy, c + z0, c + hw, y1, c + z1, ST);
-        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true);
+        s.Rect("+x", 0.1f, h - 0.2f, len - 0.1f, h - 0.12f, CYN, true).Finish = ReadyLamp;
         s.Decal("-x", s.Disc("-x", -z0, pv - fy, boss), DK);
         Flank(s, gun, true, len, h, hw - sw);
         float sign = MathF.Min(0.32f, hw - sw - 0.08f);
@@ -246,8 +246,8 @@ public static partial class Looks
         s.HBox(c - 0.45f, pv - 0.35f, c - 0.3f, c + 0.45f, pv + 0.35f, c + 1.08f, ST, new[] { (0.22f, 0.18f), (0.68f, 0.18f), (0.22f, 0.52f), (0.68f, 0.52f) }
             .Select(q => new Sheet.Hollow("+z", s.Disc("+z", q.Item1, q.Item2, 0.15f, 16), 0.9f, HB, BOREHOLE, Bore: true)).ToArray());
         Pod(s);
-        s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
-        s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true);
+        s.Rect("+x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true).Finish = ReadyLamp;
+        s.Rect("-x", 0.1f, 0.55f, 1.28f, 0.62f, CYN, true).Finish = ReadyLamp;
         s.Moving = null;
     }
 

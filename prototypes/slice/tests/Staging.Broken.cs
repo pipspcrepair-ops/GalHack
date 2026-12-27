@@ -39,10 +39,10 @@ public sealed partial class Staging
             s.Set(at, Building.Make(s, t));
             s.Set(new Int3(0, 1, 5) - Footprint.Box(cat.Type("capacitor-t1"), Orientations.Identity).min, Building.Make(s, cat.Type("capacitor-t1")));
             s.SetCore(new Int3(i < 4 ? 2 : 4, 1, 5), Building.Make(s, cat.CoreType), Claim.Sleepers);
+            s.Set(new Int3(-1, 1, 6), Building.Make(s, cat.Type("container-t1")));
             s.DirtyChunks.Clear();
             Vessel v = Vessel.SpawnBase(_game.Zone, s, (site + (i < 4 ? new Vector3((i - 1.5f) * 4.2f, 0.55f, -4f) : new Vector3((i - 5f) * 6.5f, 0.55f, 5f))).ToNumerics(), 0f);
             foreach (var (c, _) in s.Blocks().ToList()) v.ClearGround(c);
-            v.Storage.CapacitySu = 10000;
             v.Storage.Add("iron-bar", 250);
             v.Storage.Add("graphite", 250);
             bases.Add(v);

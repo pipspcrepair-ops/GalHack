@@ -58,6 +58,7 @@ public sealed class PlaceSeat
     /// The sleeper set down at a place's way in (the game holds them there till the ground's collision is built), and it standing
     /// round them and that collision round their feet. Waited for by the clock, two minutes at most, not by frames: a place is
     /// built on a worker, which a loaded machine slows while the fixed-rate frames run on (a city's lots stand one after another).
+    /// The wait is the test's, many minutes of the world's time without a window: it costs the sleeper nothing.
     /// </summary>
     public IEnumerable<int> Arrive(PoiSite site)
     {
@@ -65,8 +66,12 @@ public sealed class PlaceSeat
         Place = null;
         Vector3 at = Local(site, site.Layout.EntranceCell) + Vector3.Up * 0.2f;
         Game.Survivor.PlaceOutside(at.ToNumerics());
+        var vitals = Game.Suit.Vitals;
+        bool spared = vitals.Spared;
+        vitals.Spared = true;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < 120 && (Game.Zone.Places.PlaceOf(site) is not { Ready: true } || !Game.Zone.Streamer.ReadyAround(at, 1, needCollision: true))) yield return 0;
+        vitals.Spared = spared;
         Place place = Game.Zone.Places.PlaceOf(site);
         Check(place is { Ready: true }, $"the {site.Family.Id} stands as a structure round the sleeper at its way in");
         if (place is { Ready: true }) Place = place;

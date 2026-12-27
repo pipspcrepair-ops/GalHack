@@ -137,10 +137,11 @@ public partial class RespawnTest
         foreach (int x in StandAt(_game, spot + new Vector3(6f, 0f, 6f))) yield return x;
         Slice.Orbit.ZoneLedger.Placing kept = Slice.Worlds.WorldManager.PlacingOf(v, world);
         string record = Slice.Game.Seeds.Record(v.Id);
-        Bill items = _game.Worlds.Holders().First(h => h.Id == record).Items;
+        Slice.Orbit.Holder holder = _game.Worlds.Holders().First(h => h.Id == record);
+        Bill items = holder.Items;
         world.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
-        Vessel back = Slice.Worlds.WorldManager.PutBack(world, record, kept, items);
+        Vessel back = Slice.Worlds.WorldManager.PutBack(world, record, kept, holder.Rest);
         foreach (int x in Ticks(10)) yield return x;
         Check(back != null && back.OwnerOf(cell) == A.Id && back.Hold(cell)?.Storage.Contents.Equals(things) == true && back.Storage.Contents.Equals(shared)
                 && items.Equals(shared.Clone().Add(things)),

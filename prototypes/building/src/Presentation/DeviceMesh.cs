@@ -94,6 +94,8 @@ public sealed class DeviceDraws
         /// <summary>It is a lid: drawn open as well as shut.</summary>
         public bool Stays;
         public float Open;
+        /// <summary>It is a turret shown holding its fire.</summary>
+        public bool Holds;
         /// <summary>The clock its pieces were last turned to.</summary>
         public double Clock;
 

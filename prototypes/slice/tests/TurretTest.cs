@@ -87,12 +87,12 @@ public partial class TurretTest : Node
     }
 
     /// <summary>The turret's anchor: on top of a two-block mast amidships, so it sees all round over its deck.</summary>
-    static readonly Int3 Gun = new(0, 3, 0);
+    internal static readonly Int3 Gun = new(0, 3, 0);
 
     /// <summary>A command chair on the deck, beside the mast (F40's gunner).</summary>
-    static readonly Int3 Chair = new(-1, 1, -1);
+    internal static readonly Int3 Chair = new(-1, 1, -1);
 
-    static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
+    internal static Structure Deck(Catalogue cat, string turret, bool shield = false, bool chair = false)
     {
         var s = new Structure(cat) { Name = "Turret deck", Mode = GalHack.Structures.CoreMode.Base };
         Block Make(string id) => Building.Make(s, cat.Type(id));
@@ -157,11 +157,13 @@ public partial class TurretTest : Node
         float heading = BarTest.Clearest(_game, site, 34f);
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         Vector3 Ground(Vector3 at) => at with { Y = zone.Grounds.Natural(at.X, at.Z) };
+        foreach (int x in Playthrough.ClearPad(zone, site, Deck(cat, "turret-minigun"))) yield return x; // (every deck of the run stands here)
         Vector3 aside = Ground(site + side * 12f) + Vector3.Up * 0.2f;
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         _wild = wild;
         Keep(); // STAGING: only what is put here is near, for the whole run
+        foreach (Vessel own in zone.Vessels.Where(o => o.Structure.Claim.Ours).ToList()) zone.Remove(own); // STAGING: and nothing of ours behind a mark, or a turret rightly holds its fire (crystal 6989815455166936025: 48.7 m off, past the Husk)
         Vessel v = Vessel.SpawnBase(zone, TestRows.Ours(Deck(cat, "turret-minigun")), (Ground(site) + Vector3.Up * 0.5f).ToNumerics(), heading);
         Structure s = v.Structure;
         v.Storage.Add("biofuel", 20);
@@ -203,7 +205,7 @@ public partial class TurretTest : Node
             Vector3 mark = _game.Arms.Where(c, out N.Vector3 m) ? m.ToGodot() : wild.WorldOf(c);
             string wet = zone.Water != null && zone.Water.LiquidAt(mark.X, mark.Z, out float top) ? $", in liquid to {top - mark.Y:F1} m over its mark" : "";
             bool met = _game.Arms.Sweep(eyes.ToNumerics(), (mark + (mark - eyes).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit hit);
-            return $"; one still up {mark.DistanceTo(eyes):F1} m off{wet}, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}";
+            return $"; one still up {mark.DistanceTo(eyes):F1} m off{wet}, its line met by {(met ? $"{hit.Kind} at {hit.Distance:F1} m ({(hit.Thing is Node n ? $"{n.GetPath()} in {string.Join(",", n.GetGroups())}" : hit.Thing is Rid rid && zone.Streamer.SolidHit(rid, hit.CellX, out FloraSolid tree) ? $"a plant of kind {tree.Id}" : hit.Thing ?? "the voxel ground")}) {hit.Point.Y - eyes.Y:F1} m up from the gun" : "nothing")}; stopped by {string.Join(", ", v.Structure.Devices().Where(d => v.Structure.TypeOf(d.Item2).Function == "turret").Select(d => v.Turrets.Stops(d.Item1, c, _game.Arms)))}";
         }
 
         // ---- A grazer --------------------------------------------------------------------------------------
@@ -250,14 +252,19 @@ public partial class TurretTest : Node
         hidden = Now(hidden); // (as it is now: see Now)
         Check(Fired() == was && !hidden.Dead && v.Turrets.TargetOf(Gun) == null, $"a Husk behind a wall: it can't see it, and doesn't fire ({Fired() - was} rounds, {(hidden.Dead ? "the Husk down" : "the Husk up")}, its target {v.Turrets.TargetOf(Gun)?.ToString() ?? "none"})");
         zone.Remove(wall);
-        Vector3 toward = wild.WorldOf(Now(hidden)) + Vector3.Up * 0.9f - eyes;
         v.SwitchBlocks(t => t.Function == "turret", false);
-        _game.Survivor.PlaceOutside(Ground(eyes + toward * 0.9f).ToNumerics());
+        // Stood where its line to the Husk's middle meets them nearest the chest (they stop it from 0.3 m over their feet to the top of their head, 1.95 m): on rough ground a fixed share of the way can put them in a dip, the line over their head.
+        if (!_game.Arms.Where(Now(hidden), out N.Vector3 middle)) throw new InvalidOperationException("SET-UP MISS: the Husk behind the wall is gone");
+        Vector3 toward = middle.ToGodot() - eyes;
+        (Vector3 At, float High) stand = Enumerable.Range(0, 46).Select(k => eyes + toward * (0.95f - 0.01f * k)).Select(on => (At: Ground(on), High: on.Y - Ground(on).Y)).MinBy(p => MathF.Abs(p.High - 1.1f));
+        if (MathF.Abs(stand.High - 1.1f) > 0.65f) throw new InvalidOperationException($"SET-UP MISS: nowhere on its line to the Husk does it cross a standing sleeper (nearest {stand.High:F2} m over the ground)");
+        _game.Survivor.PlaceOutside(stand.At.ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(s.Get(Gun).Off && Fired() == was, "switched off, the wall gone: it doesn't fire");
         v.SwitchBlocks(t => t.Function == "turret", true);
         foreach (int x in _drive.Wait(150)) yield return x;
         hidden = Now(hidden); // (as it is now: see Now)
+        GD.Print($"  (measured: its line {stand.High:F2} m over the sleeper's feet, {stand.At.DistanceTo(eyes):F0} m off; {Fired() - was} rounds)");
         Check(Fired() == was && !hidden.Dead, "on again, a sleeper standing in its line to the Husk: it holds its fire");
         _game.Survivor.PlaceOutside(aside.ToNumerics());
         for (int t = 0; t < 60 * 6 && !Now(hidden).Dead; t++) yield return 0;
@@ -332,6 +339,25 @@ public partial class TurretTest : Node
         off = Now(off); // (as it is now: see Now)
         Check(held && off.Dead && Fired() - was >= 1 && v.Structure.Blocks().All(b => !b.block.Broken),
             $"a rocket turret ({burst:F0} m burst) holds its fire at a Husk by its own deck, and brings one 30 m off down with its pairs ({Fired() - was} rockets; {(held ? "held" : "not held")}, {v.Structure.Blocks().Count(b => b.block.Broken)} blocks broken{Why(off)})");
+        // ---- Left alone for its own wait, nothing to fire at: it is ready for the next (T7.55) ----------------
+        WeaponDef pairs = zone.Data.Mounts.OfItem("turret-rocket");
+        float alone = MathF.Max(pairs.Pause, pairs.Reload);
+        // Its pair finished first: with one of two still to go it owes the pair's own 0.4 s, not the wait between pairs, and that proves nothing.
+        for (int more = 0; (Fired() - was) % pairs.Burst != 0; more++)
+        {
+            if (more == 8) throw new InvalidOperationException($"SET-UP MISS: the rocket turret never finished its pair ({Fired() - was} rockets)");
+            int had = Fired();
+            Creature rest = Husk(Open(ahead, 30f, Mathf.Pi));
+            for (int t = 0; t < 900 && Fired() == had && !Now(rest).Dead; t++) yield return 0;
+            wild.SimOf(Now(rest), out _).Kill(Now(rest), null);
+            yield return 0;
+        }
+        for (int t = 0; t < (int)(alone * 60f) + 20; t++) { v.Power.ChargeMJ = v.Power.CapacityMJ; yield return 0; }
+        was = Fired();
+        Creature next = Husk(Open(ahead, 30f, Mathf.Pi / 2f)); // (off to one side: the first one's rockets left a hole, and its rim hides who stands in it)
+        int ready = 0;
+        while (ready < 900 && Fired() == was) { ready++; yield return 0; }
+        Check(ready <= 120, $"a rocket turret left with nothing to fire at for its own wait, {alone:F1} s, fires by its own aim {ready / 60f:F1} s after the next Husk stands there, its last pair whole{Why(next)}");
         zone.Remove(v);
 
         // ---- A gunner's hand (F40): a sleeper in the chair takes the turret group, aims it and fires it; standing up hands it back --

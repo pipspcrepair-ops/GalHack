@@ -24,7 +24,16 @@ public enum DepositKind : byte
 }
 
 /// <summary>One deposit: a surface outcrop (Depth 0) or a shallow one a few metres down.</summary>
-public readonly record struct Deposit(double X, double Y, DepositKind Kind, float Amount, float Depth);
+public readonly record struct Deposit(double X, double Y, DepositKind Kind, float Amount, float Depth)
+{
+    /// <summary>Radius of its ore body, m.</summary>
+    public float Radius => RadiusOf(Amount);
+
+    public static float RadiusOf(float amount) => 1.4f + 1.3f * amount;
+
+    /// <summary>How far its ore may reach from its centre, in radii: the outline is lumpy.</summary>
+    public const float Lumps = 1.15f;
+}
 
 /// <summary>
 /// How an ore is laid down on a world: one deposit to every <see cref="Every"/> base cells of ground
@@ -38,7 +47,7 @@ public readonly record struct OreRule(float Every, float Size, float Start = 0f)
 /// has its own grid of cells, sized by its line in <see cref="Ores"/> (the tuning table) and the world
 /// type's <see cref="ArchetypeDef.DepositCount"/>; every cell with usable land gets one deposit of it,
 /// <see cref="OreRule.Size"/> times the base amount times the world type's
-/// <see cref="ArchetypeDef.DepositSize"/>. So from any walkable spot the nearest of each common ore is
+/// <see cref="ArchetypeDef.DepositSize"/>, and never in another's ore. So from any walkable spot the nearest of each common ore is
 /// at most its cell's diagonal away (about 490 m), the first ores are promised near the start, and the
 /// uncommon ores are fewer still but never absent (design 626). Each world type's signature resource
 /// is scattered on top, without the promise.
@@ -131,7 +140,7 @@ public sealed class DepositField
     public static bool IsScarce(DepositKind kind) => kind >= DepositKind.Magnesium && kind <= DepositKind.Gravium;
 
     /// <summary>The largest ore body any deposit can have (m): how far round a chunk to look for one that reaches into it.</summary>
-    public static float MaxBodyRadius => 1.4f + 1.3f * 1.6f * Ores.Values.Max(r => r.Size) * RichCommon * 1.5f;
+    public static float MaxBodyRadius => Deposit.RadiusOf(1.6f * Ores.Values.Max(r => r.Size) * RichCommon * 1.5f);
 
     readonly WorldMap _map;
     readonly int _nx, _ny;
@@ -230,7 +239,8 @@ public sealed class DepositField
                 if (r > rule.Start - _map.CellSize || !Usable(_map, cell) || !Allowed(kind, cell) || Math.Abs(r - ring) >= best) continue;
                 (best, bx, by) = (Math.Abs(r - ring), x, y);
             }
-            if (best < double.MaxValue && Place(bx - 1, by - 1, 2, 2, Hash.Of(h, 24), kind, out Deposit near, size)) Add(near);
+            double half = _map.CellSize * 0.5; // (the whole of that map cell where its middle holds another ore)
+            if (best < double.MaxValue && (Place(bx - 1, by - 1, 2, 2, Hash.Of(h, 24), kind, out Deposit near, size) || Place(bx - half, by - half, 2 * half, 2 * half, Hash.Of(h, 25), kind, out near, size))) Add(near);
         }
     }
 
@@ -259,7 +269,22 @@ public sealed class DepositField
 
     bool Allowed(DepositKind kind, int cell) => kind != DepositKind.Water || IceAllowed(_map, cell);
 
-    /// <summary>A deposit of a kind somewhere in a cell (its corner, width and height in metres), on usable land, or false if the cell has none.</summary>
+    /// <summary>Whether a deposit of this amount would lie in another's ore: the one laid first would own what they share, all of it where both lie on one spot.</summary>
+    bool Taken(double x, double y, float amount)
+    {
+        float body = Deposit.RadiusOf(amount), reach = (body + MaxBodyRadius) * Deposit.Lumps;
+        foreach (Deposit d in InRect(x - reach, y - reach, x + reach, y + reach))
+        {
+            double dx = Mathx.WrapDelta(d.X - x, _map.WidthMeters), dy = Mathx.WrapDelta(d.Y - y, _map.HeightMeters), apart = (body + d.Radius) * Deposit.Lumps;
+            if (dx * dx + dy * dy < apart * apart) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Points of a map cell, in its sizes, from its middle out: ores that share a scrap of usable land lie beside each other in it.</summary>
+    static readonly (double X, double Y)[] Within = (from j in Enumerable.Range(-2, 5) from i in Enumerable.Range(-2, 5) orderby i * i + j * j select (i / 5.0, j / 5.0)).ToArray();
+
+    /// <summary>A deposit of a kind somewhere in a cell (its corner, width and height in metres), on usable land and clear of the ores laid before it, or false if the cell has no room for one.</summary>
     bool Place(double x0, double y0, double w, double hgt, ulong h, DepositKind kind, out Deposit deposit, float size = 1f)
     {
         float amount = Mathx.Lerp(0.6f, 1.6f, Hash.Unit(h, 40)) * size;
@@ -275,7 +300,7 @@ public sealed class DepositField
             double x = Mathx.WrapX(x0 + (0.5 + (Hash.Unit(h, attempt * 2) - 0.5) * spread) * w, _map.WidthMeters);
             double y = Mathx.Wrap(y0 + (0.5 + (Hash.Unit(h, attempt * 2 + 1) - 0.5) * spread) * hgt, _map.HeightMeters);
             int cell = _map.CellAt(x, y);
-            if (!Usable(_map, cell) || (pass == 0 && _map.AboveSea(cell) < SafeElevation) || !Allowed(kind, cell)) continue;
+            if (!Usable(_map, cell) || (pass == 0 && _map.AboveSea(cell) < SafeElevation) || !Allowed(kind, cell) || Taken(x, y, amount)) continue;
             deposit = new Deposit(x, y, kind, amount, depth);
             return true;
         }
@@ -287,14 +312,15 @@ public sealed class DepositField
         int mi0 = (int)Math.Floor(x0 / _map.CellSize), mi1 = (int)Math.Floor((x1 - 1e-6) / _map.CellSize);
         int mj0 = (int)Math.Floor(y0 / _map.CellSize), mj1 = (int)Math.Floor((y1 - 1e-6) / _map.CellSize);
         for (int pass = 0; pass < 2 && best == double.MaxValue; pass++)
+        for (int at = 0; at < Within.Length && best == double.MaxValue; at++)
         for (int mj = mj0; mj <= mj1; mj++)
         for (int mi = mi0; mi <= mi1; mi++)
         {
             int cell = _map.Index(mi, mj);
             if (!Usable(_map, cell) || (pass == 0 && _map.AboveSea(cell) < SafeElevation) || !Allowed(kind, cell)) continue;
-            double x = Math.Clamp(_map.CellX(mi), x0 + 0.5, x1 - 0.5), y = Math.Clamp(_map.CellY(mj), y0 + 0.5, y1 - 0.5);
+            double x = Math.Clamp(_map.CellX(mi) + Within[at].X * _map.CellSize, x0 + 0.5, x1 - 0.5), y = Math.Clamp(_map.CellY(mj) + Within[at].Y * _map.CellSize, y0 + 0.5, y1 - 0.5);
             double d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-            if (d < best)
+            if (d < best && !Taken(x, y, amount))
             {
                 best = d;
                 bx = Mathx.WrapX(x, _map.WidthMeters);

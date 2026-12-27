@@ -878,7 +878,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     }
 
     /// <summary>Radius in metres of a deposit's ore body.</summary>
-    public static float OreRadius(Deposit d) => 1.4f + 1.3f * d.Amount;
+    public static float OreRadius(Deposit d) => d.Radius;
 
     /// <summary>Centre of a deposit's ore body: outcrops break the surface, shallow ones sit a few metres down.</summary>
     public void OreCentre(Deposit d, out double x, out double y, out double z)

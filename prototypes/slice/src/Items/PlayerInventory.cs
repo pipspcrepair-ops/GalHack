@@ -77,10 +77,11 @@ public sealed class PlayerInventory
     readonly Slot _virtual = new();
     readonly Dictionary<SharedStorage, int> _colours = new();
 
-    public PlayerInventory(ItemCatalogue items)
+    /// <param name="clock">the game's, its food ages by (none for a pack in no game)</param>
+    public PlayerInventory(ItemCatalogue items, Func<double> clock = null)
     {
         _items = items;
-        Storage = new SharedStorage(items, "Pack", Capacity);
+        Storage = new SharedStorage(items, "Pack", Capacity) { Clock = clock };
         Grid = new ItemGrid(Storage, Columns, Rows, ToolbarSlots);
     }
 

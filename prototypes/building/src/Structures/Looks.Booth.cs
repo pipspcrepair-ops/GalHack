@@ -65,6 +65,23 @@ public static partial class Looks
             foreach (List<Polygon> run in Swept(path.Select(p => ToTrue(Point(p.X, p.Y, p.Z))).ToArray(), r, bend)) Add(run, col, false, detail: true);
         }
 
+        /// <summary>
+        /// A device's foot over the whole floor of its box, its top edges crimped as a whole box's are (owner, 22 Dec: "the
+        /// base of the device should have crimping along the top of its base"), drawn so only: solid it is the box. Its back edge stays
+        /// square, flush with what stands on it there, and its floor whole, over what it stands on.
+        /// </summary>
+        public Part Foot(float high, uint col)
+        {
+            Part foot = Box(0, 0, 0, W, high, D, col);
+            float cx = Crimp / _k.X, cy = Crimp / _k.Y, cz = Crimp / _k.Z;
+            foot.Shown = Geometry.ConvexHull(new[] { (At: 0f, In: cx), (At: W, In: -cx) }.SelectMany(x => new[]
+            {
+                Point(x.At, 0, 0), Point(x.At, high - cy, 0), Point(x.At + x.In, high, 0),
+                Point(x.At, 0, D), Point(x.At, high - cy, D), Point(x.At + x.In, high, D - cz),
+            }).ToList());
+            return foot;
+        }
+
         /// <summary>A flat link between two joints turning about x, each at (y, z): its ends round, <paramref name="r"/>, from x0 to x1.</summary>
         public Part Link((float Y, float Z) from, (float Y, float Z) to, float r, float x0, float x1, uint col) =>
             Hull(col, new[] { from, to }.SelectMany(e => Enumerable.Range(0, 8).SelectMany(i => new[] { x0, x1 }.Select(x =>
@@ -87,7 +104,7 @@ public static partial class Looks
     /// </summary>
     static void HealingArm(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, W, 0.1f, D, DK); // the foot, the whole floor of its box
+        s.Foot(0.1f, DK); // the whole floor of its box
         var under = s.Face("-y", "levelling feet, the mains gland").Cut(0.08f, 0.08f, 0.92f, 0.92f, 0.08f);
         foreach (float u in new[] { 0.22f, 0.78f })
         {
@@ -167,7 +184,7 @@ public static partial class Looks
     /// </summary>
     static void HealingDispenser(Sheet s, float W, float H, float D)
     {
-        s.Box(0, 0, 0, W, 0.08f, D, DK); // the foot, the whole floor of its box
+        s.Foot(0.08f, DK); // the whole floor of its box
         var under = s.Face("-y", "a cast foot, ribbed corner to corner").Cut(Octagon(0.08f, 0.08f, 0.92f, 0.92f, 0.16f), 0.06f);
         foreach (int k in new[] { -1, 1 }) under.Bar(0.2f, 0.5f - 0.3f * k, 0.8f, 0.5f + 0.3f * k, 0.07f, 0.07f, 0.03f, MID);
         under.Disc(0.5f, 0.5f, 0.15f, 0.042f, MID).Ring(0.5f, 0.5f, 0.03f, 0.08f, 0.053f, LT).Bolts(0.5f, 0.5f, 0.4f, 4, 0.04f, 0.052f, MathF.PI / 4);

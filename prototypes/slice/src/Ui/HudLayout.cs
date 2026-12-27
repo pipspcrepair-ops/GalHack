@@ -9,12 +9,12 @@ namespace Slice.Ui;
 /// The visor's layout (design: Visor HUD layout), worked out in one place so nothing overlaps at any resolution or UI
 /// scale. Bottom left, the sleeper's gauges with their icon row above them and the hazards' row above that; bottom
 /// right, seated, the structure's gauges and icon row, mirroring them; the upper left, the temperature. Bottom middle,
-/// from the bottom up: the toolbar with its name at its left, the selected item's line, the key hints, the deco gallery
+/// from the bottom up: the toolbar with its name at its left and its pages at its right, the selected item's line, the key hints, the deco gallery
 /// with the deco block in hand. The suit's lines sit above it all at the left; the jetpack's gauge stands alone at the
 /// right edge, a little above the middle.
 /// </summary>
 public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 SleeperIcons, Rect2 Surroundings, Rect2 Structure, Rect2 StructureIcons,
-    Rect2 Toolbar, Rect2 ItemLine, Rect2 Hints, Rect2 Gallery, Rect2 Lines, Rect2 Jet, Rect2 Compass, Rect2 Alerts, Rect2 MenuAlerts, Rect2 BarName,
+    Rect2 Toolbar, Rect2 ItemLine, Rect2 Hints, Rect2 Gallery, Rect2 Lines, Rect2 Jet, Rect2 Compass, Rect2 Alerts, Rect2 MenuAlerts, Rect2 BarName, Rect2 BarPage,
     Rect2 Flight, Rect2 Mode, Rect2 Notices)
 {
     public const int Slots = 9;
@@ -60,7 +60,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
     {
         ("sleeper gauges", Sleeper), ("sleeper icons", SleeperIcons), ("surroundings", Surroundings), ("structure gauges", Structure), ("structure icons", StructureIcons),
         ("toolbar", Toolbar), ("item line", ItemLine), ("hints", Hints), ("gallery", Gallery), ("lines", Lines), ("jetpack gauge", Jet),
-        ("compass", Compass), ("alerts", Alerts), ("bar name", BarName), ("flight line", Flight), ("mode plate", Mode), ("notices", Notices),
+        ("compass", Compass), ("alerts", Alerts), ("bar name", BarName), ("bar page", BarPage), ("flight line", Flight), ("mode plate", Mode), ("notices", Notices),
     };
 
     /// <summary>A gauge panel's rows, top to bottom.</summary>
@@ -94,6 +94,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
         Rect2 hints = Row(item.Position.Y - (2 + 16) * s, WideRow, 16);
         Rect2 gallery = Row(hints.Position.Y - (4 + 58) * s, barW, 58);
         var barName = new Rect2(toolbar.Position.X - (BarNameW + 8) * s, toolbar.Position.Y + Cell * s / 2f - 9 * s, BarNameW * s, 18 * s);
+        var barPage = new Rect2(toolbar.End.X + 8 * s, toolbar.Position.Y, BarNameW * s, Cell * s);
         // The gauge panels in the bottom corners, each with its icon row above it.
         float PanelH(int rows) => (rows * GaugeH + (rows - 1) * GaugeGap + 2 * GaugePad) * s;
         var sleeper = new Rect2(Edge * s, size.Y - Foot * s - PanelH(SleeperRows), PanelW * s, PanelH(SleeperRows));
@@ -127,7 +128,7 @@ public readonly record struct HudLayout(float Scale, Rect2 Sleeper, Rect2 Sleepe
             : new Rect2(right - MathF.Min(nw, right - flight.End.X - 12 * s), compass.End.Y + 8 * s, MathF.Min(nw, right - flight.End.X - 12 * s),
                 MathF.Min(nh, jet.Position.Y - 8 * s - (compass.End.Y + 8 * s)));
         return new HudLayout(s, sleeper, sleeperIcons, surroundings, structure, structureIcons, toolbar, item, hints, gallery, lines, jet, compass, alerts, menuAlerts,
-            barName, flight, mode, notices);
+            barName, barPage, flight, mode, notices);
     }
 
     /// <summary>The first two boxes that overlap or leave the window, or null if the layout is sound.</summary>

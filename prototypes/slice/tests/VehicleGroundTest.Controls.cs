@@ -28,12 +28,21 @@ public partial class VehicleGroundTest
         _game.Survivor.Yaw = YawOf(way);
         Vector3 feet = _game.Survivor.WorldFeet;
         foreach (int x in _drive.LookAt(_game.Zone.Grounds.NaturalAt(feet.X + way.X * 2.5f, feet.Z + way.Z * 2.5f), 6)) yield return x;
+        // The shape key's table holds its looks: the racer's tile clicked, that is what is set down.
+        foreach (int x in _drive.Tap(Key.B)) yield return x;
+        bool table = _game.Menu.Tiles.Visible;
+        int tiles = table ? _game.Menu.Tiles.Pages.Sum(p => p.Tiles.Count) : 0;
+        foreach (int x in _drive.ClickWidget("tile:b")) yield return x;
+        foreach (int x in _drive.Wait(5)) yield return x;
+        Check(table && tiles == BikeModel.Styles.Length && !_game.Menu.Tiles.Visible && _game.Builder.BikeStyle == "b",
+            $"Survival: the shape key opens a table of the hover bike's {tiles} looks, and a click picks the racer ('{_game.Visor.ItemLine()}')");
         int bikes = _game.Bikes.All.Count;
         foreach (int x in _drive.Click()) yield return x;
         foreach (int x in _drive.Wait(20)) yield return x;
         HoverBike bike = _game.Bikes.All.Count == bikes + 1 ? _game.Bikes.All[^1] : null;
         Check(bike != null && _game.Pack["hover-bike"] == 0, $"Survival: a click on the open ground sets the hover bike down there and takes it from the pack ('{_game.Visor.ItemLine()}')");
         if (bike == null) yield break;
+        Check(bike.Style == "b", $"Survival: the hover bike set down wears the look picked ({bike.Style})");
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         if (!Check(_game.Survivor.OnBike == bike, "Survival: F gets on the hover bike"))
         {

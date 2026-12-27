@@ -62,6 +62,7 @@ public partial class PopRoute : Node
         _drive = new Driver(_game);
         _pacing = new FramePacing { Name = "Pacing", Camera = () => _game.Camera };
         AddChild(_pacing);
+        if (FoodEverywhere.Asked) AddChild(new FoodEverywhere(_game)); // --food=1: food in every store, for what its ageing costs
         _run = Routes().GetEnumerator();
     }
 

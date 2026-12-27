@@ -81,7 +81,7 @@ public partial class Device : Drawn, IEnergySource, IPlaced
     public static Device PlaceKit(SurfaceZone zone, ItemDef item, Vector3 at, float yaw, Claim claim, ulong id = 0)
     {
         if (item.Kit == DeviceKit.None) throw new ArgumentException($"{item.Id} is no survival kit device");
-        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom);
+        var storage = new SharedStorage(zone.Data.Items, "Fuel", FuelRoom) { Clock = zone.Game.ClockNow };
         var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = item.Name.Replace(" ", ""), Label = item.Name, ItemId = item.Id, Kit = item.Kit, Claim = claim, _burn = zone.Data.Rules.ClimateNode.BurnPerSecond, Grid = new ItemGrid(storage, 1, 1) };
         if (item.Kit == DeviceKit.Replicator) d.Replicator = new Replicator { Tier = zone.Data.Food.Portable, Energy = d };
         return SetDown(zone, d, at, yaw);
@@ -106,8 +106,8 @@ public partial class Device : Drawn, IEnergySource, IPlaced
     void IEnergySource.Draw(double amount) => Take(amount / Replicator.Tier.EnergyPerFuelUnit);
 
     /// <summary>
-    /// A device its record kept put back where it stood, turned as it was, holding what it held (what waited in its tray in its hopper) with its
-    /// fuel still alight. The jobs it had queued aren't kept, as no machine's are.
+    /// A device its record kept put back where it stood, turned as it was, holding what it held (what its run had taken in its hopper, and what
+    /// that has no room for set down by it) with its fuel still alight. The jobs it had queued aren't kept, as no machine's are.
     /// </summary>
     internal static Device PutBack(SurfaceZone zone, string itemId, Transform3D at, Claim claim, ulong id, Bill held, double alight)
     {
@@ -115,7 +115,7 @@ public partial class Device : Drawn, IEnergySource, IPlaced
         if (!items.TryGet(itemId, out ItemDef item)) { GD.PrintErr($"fold: a {itemId} didn't come back: the game has none"); return null; }
         Device d = item.Kit != DeviceKit.None ? PlaceKit(zone, item, at.Origin, 0f, claim, id) : Place(zone, items.Machines.All.First(m => m.ItemId == itemId), itemId, at.Origin, 0f, claim, id);
         d.GlobalTransform = at;
-        d.Storage.AddAll(items.Still(held));
+        zone.Loot.Spill(d.Storage.AddAll(items.Still(held)), d.Front, claim, null);
         d._units = alight;
         d.Grid.Reconcile();
         return d;
@@ -123,10 +123,10 @@ public partial class Device : Drawn, IEnergySource, IPlaced
 
     public static Device Place(SurfaceZone zone, MachineDef machine, string itemId, Vector3 at, float yaw, Claim claim, ulong id = 0)
     {
-        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity);
+        var storage = new SharedStorage(zone.Data.Items, machine.Name, Capacity) { Clock = zone.Game.ClockNow };
         var d = new Device { Id = id != 0 ? id : zone.Game.Worlds.Made(zone), Name = machine.Name.Replace(" ", ""), Label = machine.Name, ItemId = itemId, Claim = claim };
         d.Grid = new ItemGrid(storage, 8, 5, growable: true);
-        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules);
+        d.Constructor = new Constructor(zone.Data.Items, machine, storage, zone.Settings.Rules) { SetDown = left => zone.Loot.Spill(left, d.Front, claim, null) };
         return SetDown(zone, d, at, yaw);
     }
 
@@ -211,7 +211,7 @@ public partial class Device : Drawn, IEnergySource, IPlaced
                 return;
         }
         Constructor.Tick(dt);
-        if (_panelMaterial != null) _panelMaterial.Glow = Constructor.Current != null ? 2.2f : 0.6f;
+        if (_panelMaterial != null) _panelMaterial.Glow = Constructor.Works ? 2.2f : 0.6f;
     }
 
     /// <summary>Where it stands, at the middle of its front.</summary>

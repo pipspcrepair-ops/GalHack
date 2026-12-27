@@ -19,8 +19,8 @@ Mass is in tonnes and thrust in kN, so thrust / mass reads straight as m/s².
 | Rule | How it works |
 | --- | --- |
 | Thrust | Each thruster pushes along its facing. Acceleration in a direction is that direction's thrust / mass. Bigger thrusters give more per tonne (small 100 kN/t, large 150, capital 200). |
-| Turning | Turn rate (°/s) is total gyro torque / mass, never below a floor of 12°/s. Roll is 1.5× faster. Thrusters never add torque, so a lopsided build flies true. |
-| Top speed | By mass band: under 100 t 70 in air, 130 in space; 100 to 1,000 t 60 and 100; over 1,000 t 50 and 80. Hover Mode 50 m/s whatever its mass. The turn rate is capped by band too: 90, 60, 30 and 15 °/s at under 20, 20 to 100, 100 to 1,000 and over 1,000 t. Thrust can never push total speed past it, even mid-turn. |
+| Turning | Turn rate (°/s) is total gyro torque / mass whatever a ship's size, never below a floor of 12°/s nor over a top of 90. Its weight is felt in the time it takes to gather into its full turn, and as long to come out of it: 0.25 s up to 20 t, longer from there as the cube root of its mass (1.4 s at 3,800 t). An autopilot turns no faster than its gyros can still stop in what is left. Roll is 1.5× faster. Thrusters never add torque, so a lopsided build flies true. |
+| Top speed | 70 m/s in air and 200 in space for every ship, whatever its mass. Hover Mode 50 m/s. Thrust can never push total speed past it, even mid-turn. |
 | Lift margin | Upward thrust (plus hover lift) minus weight on the planet. Negative means it can't take off, and the console says so before anyone tries. In air, climbing acceleration is lift margin / mass. |
 | Flight assist | Always on. Per ship axis the vessel chases stick × top speed. Let go and it brakes with whichever thrusters face the right way (never weaker than 8 m/s²), easing out the last few m/s: smooth, no overshoot. Cruise (C) holds a speed. With the pilot out of the seat (F) the autopilot holds course. Assist never turns the ship: a flying vessel keeps whatever attitude the pilot leaves it in, in air and in space (no horizon assist, no self-levelling). |
 | Boost | Shift: 1.5× thrust for 1.5 s, then a 4 s cooldown. Never raises top speed. |
@@ -40,14 +40,14 @@ Mass is in tonnes and thrust in kN, so thrust / mass reads straight as m/s².
 | Mass | 8.2 t | 33.7 t | 970 t |
 | Accel fwd / back / up / side | 12.2 / 6.1 / hover / 6.1 | 17.8 / 17.8 / 17.8 / 8.9 | 9.9 / 4.9 / 12.4 / 0.6 |
 | Turn | 73°/s | 53°/s | 12°/s (floor; gyros give 10.3) |
-| Top speed | 50 | 70 air / 130 space | 60 air / 100 space |
+| Top speed | 50 | 70 air / 200 space | 70 air / 200 space |
 | Lift margin | +80 kN (8 t spare) | +270 kN (28 t spare) | +2494 kN (254 t spare) |
 
 The Kestrel is the first ship a player flies, so it's forgiving: two chin retros stop it from 70 m/s in 4.8 s, and its wingtip jets jink it 50 m sideways (67 m boosted) in the 3.3 s a 300 m/s capital shot takes to cross 1000 m.
 
 ## Tunables
 
-Every number lives in [`data/handling.json`](data/handling.json), with a note per section saying what each one means: the planet (gravity, atmosphere ceiling), top speeds and turn caps by mass band, turning (floor, roll factor, spin-up), assist (brake floor, ease rate, cruise), boost and the parts catalogue (thrust and mass per thruster size, gyro torque, hover lift and ride height, gear length).
+Every number lives in [`data/handling.json`](data/handling.json), with a note per section saying what each one means: the planet (gravity, atmosphere ceiling), top speeds by mode, turning (floor, top, roll factor, the time to gather), assist (brake floor, ease rate, cruise), boost and the parts catalogue (thrust and mass per thruster size, gyro torque, hover lift and ride height, gear length).
 
 ## Test it
 
@@ -59,7 +59,8 @@ Runs `tests/HandlingTest.tscn` headless and exits 0 or 1. It checks the pure mod
 - acceleration is thrust / mass on all six axes; doubling the mass halves it and leaves top speed alone; in flight it really accelerates at its number
 - turn rate is torque / mass, with the floor for the capital ship, and it really turns at that rate
 - a lopsided build has the same numbers and full thrust adds zero spin
-- mass band top speeds and turn caps are right, air is below space, and neither full boost nor hard turns at full boost ever pass them
+- a ship turns as fast as its gyros give, up to one top rate; a heavier one takes longer to gather and as long to come out; a second gyro adds what the console says it would; an autopilot's half turn ends on its heading
+- top speeds are right whatever the mass, air is below space, and neither full boost nor hard turns at full boost ever pass them
 - let go at top speed and each vessel stops within the expected time, with no overshoot
 - boost is ×1.5, lasts its duration, is refused during its cooldown and fires again after
 - lift margin is correct at 0, 3.7, 9.8 and 24 m/s²; an overloaded ship gets the console warning and sinks at its deficit

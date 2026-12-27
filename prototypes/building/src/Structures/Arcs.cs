@@ -65,6 +65,23 @@ public static class Arcs
         return arc;
     }
 
+    /// <summary>Does a line ahead of a point go through a box, and from how far to how far (behind the point: less than none)?</summary>
+    internal static bool Through(Vector3 from, Vector3 way, Vector3 min, Vector3 max, out float enters, out float leaves)
+    {
+        (enters, leaves) = (float.MinValue, float.MaxValue);
+        for (int k = 0; k < 3; k++)
+        {
+            if (MathF.Abs(way[k]) < 1e-9f)
+            {
+                if (from[k] < min[k] || from[k] > max[k]) return false;
+                continue;
+            }
+            float a = (min[k] - from[k]) / way[k], b = (max[k] - from[k]) / way[k];
+            (enters, leaves) = (MathF.Max(enters, MathF.Min(a, b)), MathF.Min(leaves, MathF.Max(a, b)));
+        }
+        return leaves >= MathF.Max(0f, enters);
+    }
+
     /// <summary>Does a line from a point run out past every block of the structure meeting none but the one anchored here?</summary>
     static bool Clear(Structure s, Int3 anchor, Vector3 from, Vector3 dir)
     {
