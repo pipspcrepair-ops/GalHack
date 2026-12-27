@@ -45,6 +45,26 @@ public sealed class TechLayout
         ("WARP", new[] { "warp-drive" }),
     };
 
+    /// <summary>
+    /// How the Structures lanes stand on the page, in the lanes' own order: shelves from the top down, each of one or two stacks
+    /// side by side, so a lane of few tiers fills the room beside a tall one. A lane named on none stands on a shelf of its own.
+    /// </summary>
+    static readonly string[][][] StructureShelves =
+    {
+        new[] { new[] { "HULL" }, new[] { "INTERIOR" } },
+        new[] { new[] { "POWER" }, new[] { "STORAGE", "PRODUCTION", "HOVER" } },
+        new[] { new[] { "FLIGHT" }, new[] { "WARP" } },
+    };
+
+    /// <summary>The lanes this page has, by shelf and stack.</summary>
+    public List<List<List<(string Name, List<Cell> Cells, int Rows)>>> Shelves()
+    {
+        var shelves = StructureShelves.Select(shelf => shelf.Select(stack => Lanes.Where(l => stack.Contains(l.Name)).ToList()).Where(stack => stack.Count > 0).ToList())
+            .Where(shelf => shelf.Count > 0).ToList();
+        foreach (var lane in Lanes.Where(l => !StructureShelves.Any(shelf => shelf.Any(stack => stack.Contains(l.Name))))) shelves.Add(new() { new() { lane } });
+        return shelves;
+    }
+
     public readonly List<Cell> Cells = new();
     public readonly Dictionary<string, Cell> ById = new();
     /// <summary>Structures: the lanes in order, each with its cells and rows.</summary>
@@ -103,10 +123,10 @@ public sealed class TechLayout
             var taken = new HashSet<(int Row, int Col)>();
             var heads = cells.Where(c => c.Parent?.Lane != name).OrderBy(c => c.Node.Level).ThenBy(c => c.Node.Name, StringComparer.Ordinal).ToList();
             foreach (Cell h in heads.Where(h => Next(h).Any())) Place(h, 0, 0, taken);
-            // Loose heads pack into rows as wide as the lane's trees, or wide enough for all of them in one,
-            // below the lane's first line of tiers, so none reads as that line's next tier.
+            // Loose heads pack into rows as wide as the lane's trees, below the lane's first line of tiers,
+            // so none reads as that line's next tier.
             var loose = heads.Where(h => !Next(h).Any()).ToList();
-            int width = Math.Max(taken.Count == 0 ? 0 : taken.Max(t => t.Col) + 1, 2 * loose.Count - 1);
+            int width = taken.Count == 0 ? 1 : taken.Max(t => t.Col) + 1;
             int first = taken.Count == 0 ? 0 : width;
             foreach (Cell h in loose)
             {
@@ -162,6 +182,8 @@ public sealed class TechSection : IMenuSection
 
     /// <summary>Tile sizes: the largest a tile grows to, the smallest it may shrink to, the gaps, and the lane label's width.</summary>
     public const float MaxTileW = 230, MaxTileH = 46, MinTileH = 26, Gap = 4, LaneW = 100;
+    /// <summary>The size a tile's name is written at.</summary>
+    public const int NameSize = 13;
 
     string _layoutKey;
     TechLayout _layout;
@@ -205,31 +227,68 @@ public sealed class TechSection : IMenuSection
         g.TextIn(text, new Rect2(x + 8, y, LaneW - 12, Math.Min(h, 22)), tone, size, HorizontalAlignment.Left, UiTheme.Display);
     }
 
-    /// <summary>Structures: a lane per device family, the tiers left to right, a wire from each node to what it opens in its lane.</summary>
+    // Structures: the tiles' height, and each lane's corner and its columns' widths; kept until the grid's area or its nodes change.
+    (TechLayout Of, Rect2 Area, float TileH, Dictionary<string, (Vector2 At, float[] Wide)> Lanes) _shelves;
+    const float ColGap = 12, LaneGap = 8, StackGap = 18;
+
+    /// <summary>
+    /// Lays the lanes on their shelves: every row one height, the tallest at which all of them fit the page, and each column as wide as its
+    /// longest name, what is left over shared among the shelf's columns. A shelf beside the visor's alerts' row (bottom left, over every
+    /// menu) starts right of it; only the last may, as it is the narrowest.
+    /// </summary>
+    void Shelve(TechLayout lay)
+    {
+        if (_shelves.Of == lay && _shelves.Area == GridArea) return;
+        Rect2 alerts = HudLayout.Compute(new Vector2(Gui.Width, Gui.Height), 1f).MenuAlerts.Grow(4);
+        var shelves = lay.Shelves();
+        static int Rows(List<(string Name, List<TechLayout.Cell> Cells, int Rows)> stack) => stack.Sum(l => l.Rows);
+        // A shelf's height is its tallest stack's, whose lanes stand a gap apart.
+        float Fit(int count, float bottom, float tileH)
+        {
+            float High(float h) => shelves.Take(count).Sum(f => f.Max(k => Rows(k) * (h + Gap) - Gap + LaneGap * (k.Count - 1))) + LaneGap * (count - 1);
+            while (tileH > 1f && GridArea.Position.Y + High(tileH) > bottom) tileH -= 0.25f;
+            return tileH;
+        }
+        float tileH = Fit(shelves.Count, GridArea.End.Y, MaxTileH);
+        if (shelves.Count > 1) tileH = Fit(shelves.Count - 1, alerts.Position.Y, tileH);
+        var lanes = new Dictionary<string, (Vector2, float[])>();
+        float y = GridArea.Position.Y;
+        foreach (var shelf in shelves)
+        {
+            float StackH(List<(string Name, List<TechLayout.Cell> Cells, int Rows)> k) => Rows(k) * (tileH + Gap) - Gap + LaneGap * (k.Count - 1);
+            float high = shelf.Max(StackH);
+            float left = new Rect2(GridArea.Position.X, y, GridArea.Size.X, high).Intersects(alerts) ? alerts.End.X : GridArea.Position.X;
+            var wide = shelf.Select(k => Enumerable.Range(0, k.Max(l => l.Cells.Max(c => c.Col)) + 1)
+                .Select(col => k.SelectMany(l => l.Cells).Where(c => c.Col == col).Select(c => Paint.TextWidth(UiTheme.Label, NameSize, c.Node.Name) + 15f).DefaultIfEmpty(0f).Max()).ToArray()).ToList();
+            float spare = GridArea.End.X - left - StackGap * (shelf.Count - 1) - wide.Sum(w => LaneW + w.Sum() + ColGap * (w.Length - 1));
+            float more = spare / wide.Sum(w => w.Length);
+            for (int i = 0; i < shelf.Count; i++)
+            {
+                float[] cols = wide[i].Select(w => Math.Min(MaxTileW, w + more)).ToArray();
+                float at = y;
+                foreach (var lane in shelf[i])
+                {
+                    lanes[lane.Name] = (new Vector2(left, at), cols);
+                    at += lane.Rows * (tileH + Gap) - Gap + LaneGap;
+                }
+                left += LaneW + cols.Sum() + ColGap * (cols.Length - 1) + StackGap;
+            }
+            y += high + LaneGap;
+        }
+        _shelves = (lay, GridArea, tileH, lanes);
+    }
+
+    /// <summary>Structures: a lane per device family on its shelf, the tiers left to right, a wire from each node to what it opens in its lane.</summary>
     void LaneGrid(Gui g, Progress p, TechLayout lay, Dictionary<TechLayout.Cell, Rect2> at)
     {
-        const float ColGap = 16, LaneGap = 8;
-        int rows = lay.Lanes.Sum(l => l.Rows);
-        float tileH = Math.Min(MaxTileH, (GridArea.Size.Y - LaneGap * (lay.Lanes.Count - 1) + Gap) / rows - Gap);
-        // A lane beside the visor's alerts' row (bottom left, over every menu) starts right of it.
-        Rect2 alerts = HudLayout.Compute(new Vector2(Gui.Width, Gui.Height), 1f).MenuAlerts.Grow(4);
-        var bands = new List<(float Y, float H, float X, int Cols)>();
-        float y = GridArea.Position.Y;
-        foreach (var (_, cells, laneRows) in lay.Lanes)
+        Shelve(lay);
+        float tileH = _shelves.TileH;
+        foreach (var (name, cells, rows) in lay.Lanes)
         {
-            float laneH = laneRows * (tileH + Gap) - Gap;
-            bool beside = new Rect2(GridArea.Position.X, y, GridArea.Size.X, laneH).Intersects(alerts);
-            bands.Add((y, laneH, beside ? alerts.End.X : GridArea.Position.X, cells.Max(c => c.Col) + 1));
-            y += laneH + LaneGap;
-        }
-        float tileW = Math.Min(MaxTileW, bands.Min(b => (GridArea.End.X - b.X - LaneW + ColGap) / b.Cols - ColGap));
-        for (int i = 0; i < lay.Lanes.Count; i++)
-        {
-            var (name, cells, _) = lay.Lanes[i];
-            var (top, h, x, _) = bands[i];
-            LaneLabel(g, name, x, top, h);
+            var (corner, wide) = _shelves.Lanes[name];
+            LaneLabel(g, name, corner.X, corner.Y, rows * (tileH + Gap) - Gap);
             foreach (TechLayout.Cell c in cells)
-                at[c] = new Rect2(x + LaneW + c.Col * (tileW + ColGap), top + c.Row * (tileH + Gap), tileW, tileH);
+                at[c] = new Rect2(corner.X + LaneW + wide.Take(c.Col).Sum() + ColGap * c.Col, corner.Y + c.Row * (tileH + Gap), wide[c.Col], tileH);
         }
         if (!g.Drawing) return;
         // Out of the parent's right edge, down the gap beside it, into the child's left edge.
@@ -377,6 +436,13 @@ public sealed class TechSection : IMenuSection
         return (text, "", min);
     }
 
+    /// <summary>A name on one line: the largest size (down to <paramref name="min"/>) at which it fits, cut if it still doesn't.</summary>
+    static (string One, string Two, int Size) OneLine(string text, int size, int min, float width, Font font)
+    {
+        var (fit, at) = Paint.Fit(font, size, min, text, width);
+        return (fit, "", at);
+    }
+
     /// <summary>One tile: the state's colour down its edge, the item's icon, its name (two lines when it is tall enough), and its cost or what it waits for.</summary>
     void Tile(Gui g, Progress p, TechLayout.Cell c, Rect2 r, bool lit, bool hot)
     {
@@ -385,9 +451,10 @@ public sealed class TechSection : IMenuSection
         Color tone = state switch { UnlockState.Unlocked => C.Good, UnlockState.Affordable => C.Accent, UnlockState.NeedsPoints => C.Accent2, _ => C.Dim };
         if (g.Button($"tech:{n.Id}", r, "", tone, enabled: state == UnlockState.Affordable, lit: false) && p.Unlock(n.Id)) g.Sound = "unlock";
         string name = n.Name;
-        bool tall = r.Size.Y >= 42;
-        float icon = Math.Min(r.Size.Y - 6, 40);
-        float textX = r.Position.X + 9 + icon + 5, textW = r.End.X - 4 - textX;
+        // Tall: the icon beside it all. Stacked (Structures): the name along the top, the icon, the level it waits for and the cost under it.
+        bool tall = r.Size.Y >= 42, stacked = !tall && r.Size.Y >= MinTileH;
+        float icon = stacked ? r.Size.Y - 16 : Math.Min(r.Size.Y - 6, 40);
+        float textX = r.Position.X + 9 + (stacked ? 0 : icon + 5), textW = r.End.X - 4 - textX;
         const float BadgeW = 24, BadgeH = 14;
         string status = state switch
         {
@@ -400,11 +467,11 @@ public sealed class TechSection : IMenuSection
         string cost = state == UnlockState.Unlocked ? "" : $"{n.Cost}";
         // Tall: the name on two lines, the status and the cost under it. Short: the name on one line, the level it waits for and the cost beside it.
         string waits = !tall && state == UnlockState.NeedsLevel ? $"LV {n.Level}" : "";
-        float waitsW = waits == "" ? 0 : Paint.TextWidth(UiTheme.Mono, 10, waits) + 6, nameW = textW - BadgeW - 4 - waitsW;
-        var (one, two, ns) = tall ? Wrap(name, 12, 9, textW, UiTheme.Label) : (Paint.Fit(UiTheme.Label, 12, 9, name, nameW).Text, "", Paint.Fit(UiTheme.Label, 12, 9, name, nameW).Size);
-        var badge = tall ? new Rect2(r.End.X - BadgeW - 3, r.End.Y - BadgeH - 3, BadgeW, BadgeH) : new Rect2(r.End.X - BadgeW - 3, r.Position.Y + (r.Size.Y - BadgeH) / 2f, BadgeW, BadgeH);
-        var line1 = new Rect2(textX, r.Position.Y + 2, tall ? textW : nameW, tall ? 14 : r.Size.Y - 4);
-        var waitsAt = new Rect2(badge.Position.X - 4 - waitsW, r.Position.Y, waitsW, r.Size.Y);
+        float waitsW = waits == "" ? 0 : Paint.TextWidth(UiTheme.Mono, 10, waits) + 6, nameW = stacked ? textW : textW - BadgeW - 4 - waitsW;
+        var (one, two, ns) = tall ? Wrap(name, 12, 9, textW, UiTheme.Label) : OneLine(name, stacked ? NameSize : 12, 9, nameW, UiTheme.Label);
+        var badge = tall || stacked ? new Rect2(r.End.X - BadgeW - 3, r.End.Y - BadgeH - (tall ? 3 : 2), BadgeW, BadgeH) : new Rect2(r.End.X - BadgeW - 3, r.Position.Y + (r.Size.Y - BadgeH) / 2f, BadgeW, BadgeH);
+        var line1 = new Rect2(textX, r.Position.Y + 2, tall ? textW : nameW, stacked ? NameSize + 1 : tall ? 14 : r.Size.Y - 4);
+        var waitsAt = new Rect2(badge.Position.X - 4 - waitsW, stacked ? badge.Position.Y : r.Position.Y, waitsW, stacked ? BadgeH : r.Size.Y);
         var line2 = new Rect2(textX, r.Position.Y + 15, textW, 14);
         var line3 = new Rect2(textX, r.End.Y - BadgeH - 3, badge.Position.X - 4 - textX, BadgeH);
         var (st, ss) = Paint.Fit(UiTheme.Label, 10, 8, status, line3.Size.X);
@@ -424,7 +491,7 @@ public sealed class TechSection : IMenuSection
         g.Fill(new Rect2(r.Position, new Vector2(5, r.Size.Y)), F(tone));
         if (hot || state == UnlockState.Affordable) g.Outline(r, F(hot ? C.Text : tone), hot ? 3f : 2f);
         Texture2D tex = ItemIcons.Shared.Get(n.ItemId);
-        var iconBox = new Rect2(r.Position.X + 9, r.Position.Y + (r.Size.Y - icon) / 2f, icon, icon);
+        var iconBox = new Rect2(r.Position.X + 9, stacked ? r.End.Y - icon - 1 : r.Position.Y + (r.Size.Y - icon) / 2f, icon, icon);
         if (tex != null) g.Canvas.DrawTextureRect(tex, iconBox, false, new Color(1, 1, 1, (state == UnlockState.Unlocked || state == UnlockState.Affordable ? 1f : 0.45f) * fade));
         else g.Fill(iconBox, F(new Color(tone, 0.25f)));
         Color ink = F(state is UnlockState.Unlocked or UnlockState.Affordable ? C.Text : C.Dim);
