@@ -92,9 +92,9 @@ public static partial class Looks
     {
         ShipTop(s, 0, 0, W, 0.8f);
         s.Box(W * 0.18f + 0.03f, 0, 0, W * 0.82f - 0.03f, 0.045f, 0.19f, KICK);
-        Painted(s, () => s.Hull(MOULD, new[] { 0.06f, W - 0.06f }.SelectMany(x => new[] { new Vector3(x, 0.68f, 0), new Vector3(x, 0.68f, 0.36f), new Vector3(x, 0.60f, 0.36f) })
+        Painted(s, () => s.Hull(MOULD, new[] { 0.06f, W - 0.06f }.SelectMany(x => new[] { new Vector3(x, 0.66f, 0), new Vector3(x, 0.66f, 0.36f), new Vector3(x, 0.58f, 0.36f) })
             .Concat(new[] { W * 0.18f, W * 0.82f }.SelectMany(x => new[] { new Vector3(x, 0.045f, 0), new Vector3(x, 0.045f, 0.22f) })).ToArray()));
-        s.Box(0.1f, 0.68f, 0, W - 0.1f, 0.70f, 0.32f, KICK);
+        s.Box(0.1f, 0.66f, 0, W - 0.1f, 0.70f, 0.32f, KICK);
     }
 
     // ==================================================================== SEATS
@@ -103,8 +103,8 @@ public static partial class Looks
     {
         Painted(s, () =>
         {
-            Mould(s, 0.262f, 0.35f, 0.485f, 0.738f, 0.425f, 0.975f, 0.02f, MOULD, low: true);
-            Mould(s, 0.285f, 0.425f, 0.465f, 0.715f, 0.90f, 0.515f, 0.016f, MOULD, low: true);
+            Mould(s, 0.262f, 0.35f, 0.465f, 0.738f, 0.425f, 0.975f, 0.02f, MOULD, low: true);
+            Mould(s, 0.285f, 0.425f, 0.465f, 0.715f, 0.90f, 0.515f, 0.016f, MOULD); // (it stands on the pan)
             if (winged)
                 foreach (float x in new[] { 0.262f, 0.713f })
                     s.Prism(new[] { (0.425f, 0.515f), (0.62f, 0.515f), (0.60f, 0.57f), (0.425f, 0.80f) }, x, x + 0.025f, MOULD);
@@ -112,8 +112,9 @@ public static partial class Looks
         s.Plane(0.285f, 0.425f, 0.465f, 0.715f, 0.90f, 0.515f); // (its back is what one sees at a table: a shell let into it, and a hold to pull it out by)
         s.Rect("-z", 0.04f, 0.05f, 0.39f, 0.435f, INLAY);
         s.Rect("-z", 0.13f, 0.375f, 0.30f, 0.41f, KICK);
-        s.Box(0.297f, 0.425f, 0.535f, 0.703f, 0.45f, 0.955f, PAD);
-        foreach (float v in new[] { 0.14f, 0.27f }) s.Rect("+y", 0.02f, v, 0.386f, v + 0.008f, PADL);
+        float px = winged ? 0.287f : 0.297f; // (between its wings, or short of the pan's cut edge)
+        s.Box(px, 0.425f, 0.535f, 1 - px, 0.45f, 0.955f, PAD);
+        foreach (float v in new[] { 0.14f, 0.27f }) s.Rect("+y", 0.02f, v, 0.98f - 2 * px, v + 0.008f, PADL);
         s.Box(0.315f, 0.53f, 0.515f, 0.685f, 0.865f, 0.535f, PAD);
         foreach (float v in new[] { 0.11f, 0.22f }) s.Rect("+z", 0.02f, v, 0.35f, v + 0.008f, PADL);
     }
@@ -156,7 +157,7 @@ public static partial class Looks
         Painted(s, () => s.Box(0.03f, 0.36f, 0.0f, 0.97f, 0.42f, 1.98f, MOULD));
         Painted(s, () => { foreach (float x in new[] { 0.012f, 0.95f }) s.Prism(new[] { (0.40f, 0.045f), (0.70f, 0.045f), (0.70f, 0.30f), (0.52f, 0.62f), (0.40f, 0.62f) }, x, x + 0.038f, MOULD); });
         Head(s);
-        Bedding(s, 0.5f, 0.05f, 0.95f, PAD, PADL);
+        Bedding(s, 0.5f, 0.08f, 0.92f, PAD, PADL); // (a hand's way in between it and the raised sides)
     }
 
     /// <summary>A berth's head: a moulded panel, a pad let into it and a warm strip along its top.</summary>
@@ -190,7 +191,7 @@ public static partial class Looks
             s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f); // (each front from the body's own face: a grip drawn moves it)
             LetIn(s, "+z", 0.05f, y0 - 0.06f, 0.91f, y1 - 0.06f, MOULD, GROOVE, 0.006f);
             float grip = y1 < 1 ? y1 - 0.09f : y0 + 0.05f;
-            s.Box(0.36f, grip, 0.42f, 0.64f, grip + 0.028f, 0.44f, KICK);
+            s.Box(0.36f, grip, 0.414f, 0.64f, grip + 0.028f, 0.44f, KICK); // (on the front, which is let in)
         }
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         s.Rect("+z", 0.08f, 1.172f, 0.88f, 1.19f, WARM, true);
@@ -212,7 +213,7 @@ public static partial class Looks
         {
             s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
             LetIn(s, "+z", u0, 0.06f, u1, 0.84f, MOULD, GROOVE, 0.006f);
-            s.Box(grip + 0.026f, 0.48f, 0.42f, grip + 0.054f, 0.68f, 0.44f, KICK);
+            s.Box(grip + 0.026f, 0.48f, 0.414f, grip + 0.054f, 0.68f, 0.44f, KICK);
         }
     }
 

@@ -326,7 +326,7 @@ public partial class ColdStoreTest : FocusScene
         _game.Menu.OpenInventory();
         foreach (int x in _drive.Wait(5)) yield return x;
         Rect2? theirs = _game.Menu.RectOf($"stab:{YouSection.ColdKey(craft)}"), own = _game.Menu.RectOf($"stab:{YouSection.ColdKey(v)}");
-        Check(craft.ColdStore != v.ColdStore && v.ColdStore.Count(Meal) == 4 && craft.ColdStore.Count(Meal) == 9 && craft.ColdStore.CapacitySu == 600 && v.ColdStore.Parts.Count == 3
+        Check(craft.ColdStore != v.ColdStore && v.ColdStore.Count(Meal) == 4 && craft.ColdStore.Count(Meal) == 9 && craft.ColdStore.CapacitySu == Zone.Data.Catalogue.Type("fridge").Storage && v.ColdStore.Parts.Count == 3
               && theirs != null && own != null && theirs != own && !fed.Ok && craft.Storage.Count(Biomass) == 50,
             $"a craft docked on the {on}'s deck keeps its own cold store and its own tab: {craft.ColdStore.Count(Meal)} meals in {craft.ColdStore.Parts.Count} fridge, {v.ColdStore.Count(Meal)} in the {on}'s {v.ColdStore.Parts.Count}; the {on}'s replicator finds none of the craft's biomass (\"{fed.Message}\")");
         _game.Menu.Close();
@@ -511,7 +511,7 @@ public partial class ColdStoreTest : FocusScene
         foreach (int x in _drive.Wait(3)) yield return x;
         string replaced = Wrong(c => In(v, c)), third = Text(out _);
         int bags = Zone.Loot.All.Count(l => !known.Contains(l));
-        Check(replaced == null && bags == 0 && v.ColdStore.Parts.Count == 3 && v.ColdStore.CapacitySu == 3600, $"on a {on}, a fridge replaced where it stands by a bigger one keeps what was in it, and nothing is set down: {replaced ?? "every fridge its own"}, {bags} bags, {v.ColdStore.CapacitySu:F0} SU");
+        Check(replaced == null && bags == 0 && v.ColdStore.Parts.Count == 3 && v.ColdStore.CapacitySu == 3 * cat.Type("refrigeration").Storage, $"on a {on}, a fridge replaced where it stands by a bigger one keeps what was in it, and nothing is set down: {replaced ?? "every fridge its own"}, {bags} bags, {v.ColdStore.CapacitySu:F0} SU");
         Check(first == null && unedited && second == null && third == null,
             $"on a {on}, a save written again tells what each fridge holds then, its food changed with no edit, and a fridge replaced: {first ?? "right"}; {second ?? "right"}{(unedited ? "" : " (counted as an edit)")}; {third ?? "right"}");
         string design = Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy");
