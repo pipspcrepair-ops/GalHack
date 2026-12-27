@@ -214,9 +214,24 @@ public static class Geometry
         {
             List<Vector3> onPlane = points.Where(p => MathF.Abs(Vector3.Dot(n, p) - d) < Eps).ToList();
             if (onPlane.Count < 3) continue;
-            polygons.Add(MakePolygon(SortAround(onPlane, n), n));
+            polygons.Add(MakePolygon(Outline(SortAround(onPlane, n), n), n));
         }
         return polygons;
+    }
+
+    /// <summary>A hull's face by its corners alone: a point that lies inside it (its outline gave one, bent inwards) would be taken into its edge and leave a notch in it to see through.</summary>
+    static List<Vector3> Outline(List<Vector3> sorted, Vector3 n)
+    {
+        // Round and round till a whole turn takes nothing out: one gone may bare the one before it.
+        for (int i = 0, kept = 0; kept < sorted.Count && sorted.Count > 3;)
+        {
+            i %= sorted.Count;
+            Vector3 a = sorted[(i + sorted.Count - 1) % sorted.Count], b = sorted[(i + 1) % sorted.Count], along = b - a;
+            if (Vector3.Dot(Vector3.Cross(along, sorted[i] - a), n) <= Eps * along.Length()) { i++; kept++; continue; } // (a corner, or on the line)
+            sorted.RemoveAt(i);
+            kept = 0;
+        }
+        return sorted;
     }
 
     /// <summary>Orders coplanar points counter-clockwise around the plane normal.</summary>
