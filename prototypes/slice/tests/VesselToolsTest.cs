@@ -948,7 +948,7 @@ public partial class VesselToolsTest : Node
     // ---- Comms ---------------------------------------------------------------------------------------------------------
 
     /// <summary>A small powered base: a 5 by 5 deck, its core, a generator, a container, a capacitor bank and the comms block named (none: null).</summary>
-    Vessel CommsBase(Catalogue cat, string comms, Vector3 at, bool pod = false)
+    internal static Structure CommsBaseOf(Catalogue cat, string comms, bool pod)
     {
         var s = new Structure(cat) { Name = comms ?? "No comms", Mode = CoreMode.Base };
         for (int x = -2; x <= 2; x++)
@@ -958,6 +958,13 @@ public partial class VesselToolsTest : Node
             if (id != null && Building.Place(s, cell, Building.Make(s, cat.Type(id)), Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"the base's {id}: {why}");
         CoreCraft.Bank(s, cat, Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 0)));
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The comms' base (<see cref="CommsBaseOf"/>) set down at <paramref name="at"/>, charged and fuelled.</summary>
+    Vessel CommsBase(Catalogue cat, string comms, Vector3 at, bool pod = false)
+    {
+        Structure s = CommsBaseOf(cat, comms, pod);
         Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) - 0.2f }).ToNumerics(), 0f);
         v.Storage.Add("biofuel", 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
