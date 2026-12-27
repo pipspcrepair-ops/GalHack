@@ -211,12 +211,12 @@ public partial class CapitalTest : Node
         b = Bastion;
         string before = Fingerprint(b);
         Health was = HealthOf(b);
-        N.Vector3 pose = b.Body.Position;
-        N.Quaternion turn = b.Body.Rotation;
+        N.Vector3 pose = b.Body.InParentPosition;
+        N.Quaternion turn = b.Body.InParentRotation;
         string reply = _w.SwitchMode(b, CoreMode.Base);
         yield return 0;
         Health now = HealthOf(b);
-        Check(b.IsBase && b.State == CraftState.Anchored && Fingerprint(b) == before && b.Body.Position == pose && b.Body.Rotation == turn,
+        Check(b.IsBase && b.State == CraftState.Anchored && Fingerprint(b) == before && b.Body.InParentPosition == pose && b.Body.InParentRotation == turn,
             $"base mode at the core console: anchored where it stood, every block and the pose unchanged ({reply})");
         Check(was == now, $"storage, power and life support carry on through the switch: {now}");
         Check(LiftRefusedAsBase(b), "a base can't fly: lift-off is refused in base mode, and its handling model has no thrust");
@@ -269,7 +269,7 @@ public partial class CapitalTest : Node
         for (; t < limit; t++)
         {
             c = _w.CraftById(id);
-            airborne |= c.State == CraftState.Flying && c.Body.Velocity.Y > 0.5f || MathX.Flat(c.Body.Position - over).Length() <= 3f;
+            airborne |= c.State == CraftState.Flying && c.Body.InParentVelocity.Y > 0.5f || MathX.Flat(c.Body.InParentPosition - over).Length() <= 3f;
             if (airborne && c.State != CraftState.Flying && !c.Vessel.Settling) break;
             if (!airborne)
             {
@@ -277,25 +277,25 @@ public partial class CapitalTest : Node
                 yield return 0;
                 continue;
             }
-            float across = MathX.Flat(c.Body.Position - over).Length();
-            c.Flight.Input = across > 3f && c.Body.Position.Y < over.Y - 6f
+            float across = MathX.Flat(c.Body.InParentPosition - over).Length();
+            c.Flight.Input = across > 3f && c.Body.InParentPosition.Y < over.Y - 6f
                 ? Pilot.Velocity(c, N.Vector3.UnitY * 8f)
-                : across > 3f ? Pilot.Toward(c, new N.Vector3(over.X, c.Body.Position.Y, over.Z), 30f) : Pilot.Land(c, spot, 3f);
+                : across > 3f ? Pilot.Toward(c, new N.Vector3(over.X, c.Body.InParentPosition.Y, over.Z), 30f) : Pilot.Land(c, spot, 3f);
             yield return 0;
         }
         for (int i = 0; i < 40; i++) yield return 0;
         LandingGear gear = c.Vessel.Gear;
         Check(t < limit, $"{c.Name} landed at ({spot.X:F0}, {spot.Y:F0}) after {t / 60f:F1} s of flight" + (t < limit ? "" :
-            $" (still {c.State}: {MathX.Flat(c.Body.Position - over).Length():F1} m off the spot, {c.Body.Position.Y - altitude:+0.0;-0.0} m from the altitude asked, " +
-            $"{c.Body.Velocity.Length():F2} m/s, gear out {gear?.Extension:F2}, attached {gear?.Attached}, {(gear == null ? 0 : Enumerable.Range(0, gear.Count).Count(gear.Touching))} feet touching, on a floor {c.Body.OnFloor})"));
+            $" (still {c.State}: {MathX.Flat(c.Body.InParentPosition - over).Length():F1} m off the spot, {c.Body.InParentPosition.Y - altitude:+0.0;-0.0} m from the altitude asked, " +
+            $"{c.Body.InParentVelocity.Length():F2} m/s, gear out {gear?.Extension:F2}, attached {gear?.Attached}, {(gear == null ? 0 : Enumerable.Range(0, gear.Count).Count(gear.Touching))} feet touching, on a floor {c.Body.OnFloor})"));
     }
 
     bool PadPoseKept()
     {
         Craft p = Prospector, b = Bastion;
         if (p.Pin is not { Docked: true } pin) return false;
-        N.Vector3 expected = b.Body.ToParent(pin.Position);
-        return N.Vector3.Distance(p.Body.Position, expected) < 1e-3f;
+        N.Vector3 expected = b.Body.InParentPoint(pin.Position);
+        return N.Vector3.Distance(p.Body.InParentPosition, expected) < 1e-3f;
     }
 
     bool LiftRefusedAsBase(Craft b)
@@ -314,9 +314,9 @@ public partial class CapitalTest : Node
     {
         _w.Weather.Calm = false;
         _w.Weather.Sim.Snap(WeatherKind.Hurricane);
-        if (expectMoved) c.PlaceFlying(c.Body.Position, c.Body.Rotation, MathX.Forward(c.Body.Rotation) * 12f);
-        N.Vector3 start = c.Body.Position, velocity = c.Body.Velocity;
-        N.Quaternion turn = c.Body.Rotation;
+        if (expectMoved) c.PlaceFlying(c.Body.InParentPosition, c.Body.InParentRotation, MathX.Forward(c.Body.InParentRotation) * 12f);
+        N.Vector3 start = c.Body.InParentPosition, velocity = c.Body.InParentVelocity;
+        N.Quaternion turn = c.Body.InParentRotation;
         float most = 0f;
         for (int i = 0; i < 180; i++)
         {
@@ -325,7 +325,7 @@ public partial class CapitalTest : Node
             most = MathF.Max(most, c.Body.LastForce(ForceKind.Weather).Length());
         }
         // Where it would be with no wind (holding course), and where it is.
-        float moved = N.Vector3.Distance(c.Body.Position, start + velocity * 3f);
+        float moved = N.Vector3.Distance(c.Body.InParentPosition, start + velocity * 3f);
         float wind = _w.Weather.Sim.WindAt(start.ToGodotVector()).Length();
         _w.Weather.Calm = true;
         _w.Weather.Sim.Snap(WeatherKind.Clear);
@@ -339,7 +339,7 @@ public partial class CapitalTest : Node
             }
         }
         else
-            Check(moved == 0f && c.Body.Rotation == turn && most == 0f, $"no wind moves a {what}: a {wind:F0} m/s hurricane for 3 s, 0 N on it, moved exactly 0 m");
+            Check(moved == 0f && c.Body.InParentRotation == turn && most == 0f, $"no wind moves a {what}: a {wind:F0} m/s hurricane for 3 s, 0 N on it, moved exactly 0 m");
     }
 
     IEnumerable<int> BuildOnto(int n)
@@ -422,7 +422,7 @@ public partial class CapitalTest : Node
             {
                 if (Enumerable.Range(1, 6).Any(d => s.Has(new SInt3(x, -d, z)))) continue;
                 if (!s.Has(new SInt3(x, 0, z))) continue;
-                N.Vector3 bottom = b.Body.ToParent(new N.Vector3(x * 2f, -7f, z * 2f));
+                N.Vector3 bottom = b.Body.InParentPoint(new N.Vector3(x * 2f, -7f, z * 2f));
                 float depth = _w.GroundTop(bottom.X, bottom.Z) - bottom.Y;
                 if (depth > bestDepth)
                 {
@@ -439,7 +439,7 @@ public partial class CapitalTest : Node
         int items = _w.Inventory.Total, removed = 0;
         foreach (N.Vector3 local in new[] { new N.Vector3(-17f, 0f, -6f), new N.Vector3(17f, 0f, 12f), new N.Vector3(-4f, 0f, 26f) })
         {
-            N.Vector3 at = b.Body.ToParent(local);
+            N.Vector3 at = b.Body.InParentPoint(local);
             at.Y = _w.GroundTop(at.X, at.Z) - 1f;
             removed += _w.Dig(at, 2f).Removed.Count;
             yield return 0;
@@ -449,13 +449,13 @@ public partial class CapitalTest : Node
 
         // Dig anywhere: tunnel right under the base (under its keel and any landing foot on the
         // ground). The ground goes; the base stays exactly where it was built.
-        N.Vector3 pose = b.Body.Position;
-        N.Quaternion turn = b.Body.Rotation;
+        N.Vector3 pose = b.Body.InParentPosition;
+        N.Quaternion turn = b.Body.InParentRotation;
         string before = Fingerprint(b);
         int under = 0, refused = 0;
         foreach (N.Vector3 local in new[] { new N.Vector3(0f, 0f, 0f), new N.Vector3(-4f, 0f, 6f), new N.Vector3(4f, 0f, -6f) })
         {
-            N.Vector3 at = b.Body.ToParent(local);
+            N.Vector3 at = b.Body.InParentPoint(local);
             at.Y = _w.GroundTop(at.X, at.Z) - 1.5f;
             PlanetEdit edit = _w.Dig(at, 2f);
             under += edit.Removed.Count;
@@ -463,7 +463,7 @@ public partial class CapitalTest : Node
             yield return 0;
         }
         for (int i = 0; i < 30; i++) yield return 0;
-        Check(under > 0 && refused == 0 && b.State == CraftState.Anchored && b.Body.Position == pose && b.Body.Rotation == turn && Fingerprint(b) == before,
+        Check(under > 0 && refused == 0 && b.State == CraftState.Anchored && b.Body.InParentPosition == pose && b.Body.InParentRotation == turn && Fingerprint(b) == before,
             $"dug right under the base: {under} cells, none refused; it stands exactly where it was built (pose and every block unchanged to the bit)");
         Conserved("dug around");
     }
@@ -484,7 +484,7 @@ public partial class CapitalTest : Node
         Check(p.State == CraftState.Flying && p.Pin == null, "thrust lifts Prospector 3 off the pad: no longer parked");
 
         // Out to a patch of ground beside the base, land, drill twice.
-        N.Vector3 field = b.Body.ToParent(new N.Vector3(26f, 0f, -24f));
+        N.Vector3 field = b.Body.InParentPoint(new N.Vector3(26f, 0f, -24f));
         foreach (int x in LandAt(p, new N.Vector2(field.X, field.Z), 10f, 2400)) yield return x;
         p = Prospector;
         int dug = 0, home = 0;
@@ -500,7 +500,7 @@ public partial class CapitalTest : Node
         Conserved("farmed");
 
         // Back to the pad.
-        N.Vector3 pad = Bastion.Body.ToParent(Pad);
+        N.Vector3 pad = Bastion.Body.InParentPoint(Pad);
         foreach (int x in LandOn(p, new N.Vector2(pad.X, pad.Z), pad.Y + 8f, 2400)) yield return x;
         for (int i = 0; i < 10; i++) yield return 0;
         p = Prospector;
@@ -518,7 +518,7 @@ public partial class CapitalTest : Node
         int edits = _w.Ground.History.Count;
         string hostBlocks = Fingerprint(b), vesselBlocks = Fingerprint(p);
         var counts = _w.Count();
-        N.Vector3 hostStart = b.Body.Position, vesselStart = p.Body.Position;
+        N.Vector3 hostStart = b.Body.InParentPosition, vesselStart = p.Body.InParentPosition;
         int rescues = _rescues.Count(r => r.Body == b.Body || r.Body == p.Body);
         int impacts = _impacts.Count(i => i.Body == b.Body && i.Other == null);
 
@@ -533,7 +533,7 @@ public partial class CapitalTest : Node
         int t = 0;
         for (; t < 1800 && _w.IsLiftingOff(b); t++)
         {
-            if (Bastion.Body.Position.Y - hostStart.Y > run.Plan.Climb + 2f) break;
+            if (Bastion.Body.InParentPosition.Y - hostStart.Y > run.Plan.Climb + 2f) break;
             yield return 0;
         }
         b = Bastion;
@@ -543,7 +543,7 @@ public partial class CapitalTest : Node
         int newImpacts = _impacts.Count(i => i.Body == b.Body && i.Other == null) - impacts;
         Check(_rescues.Count(r => r.Body == b.Body || r.Body == p.Body) == rescues && newImpacts == 0,
             "no stuck rescue and no impact with the ground on the way out");
-        N.Vector3 hostMoved = b.Body.Position - hostStart, vesselMoved = p.Body.Position - vesselStart;
+        N.Vector3 hostMoved = b.Body.InParentPosition - hostStart, vesselMoved = p.Body.InParentPosition - vesselStart;
         Check(p.State == CraftState.Docked && PadPoseKept() && vesselMoved.Length() > 0.5f * hostMoved.Length(),
             $"the parked vessel rode along: still exactly on the pad, carried {vesselMoved.Length():F2} m up with its host ({hostMoved.Length():F2} m at the core)");
         Check(Fingerprint(b) == hostBlocks && Fingerprint(p) == vesselBlocks && _w.Count() == counts && _w.Crafts.Count == 3,
@@ -611,15 +611,15 @@ public partial class CapitalTest : Node
             Prospector.Flight.Input = Pilot.Velocity(Prospector, N.Vector3.UnitY * 4f);
             yield return 0;
         }
-        N.Vector3 field = Bastion.Body.ToParent(new N.Vector3(-30f, 0f, 20f));
+        N.Vector3 field = Bastion.Body.InParentPoint(new N.Vector3(-30f, 0f, 20f));
         foreach (int x in Hover(Prospector, field, 4f, 900)) yield return x;
         Craft p = Prospector;
 
         // Out of range: 1.2 km from Home it keeps what it digs.
-        N.Vector3 home = Bastion.Body.Position;
+        N.Vector3 home = Bastion.Body.InParentPosition;
         var far = new N.Vector3(home.X + 1200f, 0f, home.Z);
         far.Y = _w.GroundTop(far.X, far.Z) + 4f;
-        p.PlaceFlying(far, p.Body.Rotation, N.Vector3.Zero);
+        p.PlaceFlying(far, p.Body.InParentRotation, N.Vector3.Zero);
         int homeHeld = Bastion.Cargo.Total;
         foreach (int x in Hold(p, far, 30)) yield return x;
         CapitalWorld.DrillResult r = _w.Drill(p);
@@ -631,10 +631,10 @@ public partial class CapitalTest : Node
         p = Prospector;
 
         // Back in range: what it holds goes across by itself.
-        N.Vector3 near = Bastion.Body.ToParent(new N.Vector3(-30f, 0f, 20f));
+        N.Vector3 near = Bastion.Body.InParentPoint(new N.Vector3(-30f, 0f, 20f));
         near.Y = _w.GroundTop(near.X, near.Z) + 4f;
         int holding = p.Cargo.Total;
-        p.PlaceFlying(near, p.Body.Rotation, N.Vector3.Zero);
+        p.PlaceFlying(near, p.Body.InParentRotation, N.Vector3.Zero);
         foreach (int x in Hold(p, near, 45)) yield return x;
         Check(p.Cargo.Total == 0 && Bastion.Cargo.Total == homeHeld + holding && p.Link.State == LinkState.InRange,
             $"back in range, the {holding} units it held went to Home by themselves within {_w.Rules.AutoTransmit.Interval:F1} s");
@@ -648,9 +648,9 @@ public partial class CapitalTest : Node
         outpost.Cargo.Add("rock", stock);
         outpost.CargoChanged();
         _w.Declare(stock, 0); // a full store to test against, made on purpose
-        N.Vector3 byOutpost = outpost.Body.ToParent(new N.Vector3(14f, 0f, 10f));
+        N.Vector3 byOutpost = outpost.Body.InParentPoint(new N.Vector3(14f, 0f, 10f));
         byOutpost.Y = _w.GroundTop(byOutpost.X, byOutpost.Z) + 4f;
-        p.PlaceFlying(byOutpost, p.Body.Rotation, N.Vector3.Zero);
+        p.PlaceFlying(byOutpost, p.Body.InParentRotation, N.Vector3.Zero);
         foreach (int x in Hold(p, byOutpost, 30)) yield return x;
         int bastionHeld = Bastion.Cargo.Total, outpostHeld = outpost.Cargo.Total;
         r = _w.Drill(p);
@@ -686,8 +686,8 @@ public partial class CapitalTest : Node
         for (int i = 0; i < 900 && _w.IsLiftingOff(Bastion); i++) yield return 0;
         b = Bastion;
         Craft p = Prospector;
-        N.Vector3 hover = p.Body.Position;
-        N.Vector3 start = b.Body.Position;
+        N.Vector3 hover = p.Body.InParentPosition;
+        N.Vector3 start = b.Body.InParentPosition;
         var away = new N.Vector3(start.X + 1300f, start.Y + 80f, start.Z);
         int deliveredMoving = 0, heldFar = 0, drills = 0;
         float fastest = 0f, farthest = 0f;
@@ -707,15 +707,15 @@ public partial class CapitalTest : Node
             // Back once Home is well out of range, or once it has got where it was sent: how far
             // that leaves it from the drilling vessel depends on Home's attitude (flying vessels keep
             // theirs, nothing levels them) and on how far the drill line has crept toward it.
-            if (!returned && (d > 1250f || N.Vector3.Distance(b.Body.Position, away) < 15f)) returned = true;
+            if (!returned && (d > 1250f || N.Vector3.Distance(b.Body.InParentPosition, away) < 15f)) returned = true;
             if (t % 90 == 45)
             {
                 int homeBefore = b.Cargo.Total;
                 CapitalWorld.DrillResult r = _w.Drill(p);
                 drills++;
-                if (r.Refusal == null && d < 900f && !returned && b.Body.Velocity.Length() > 10f && b.Cargo.Total - homeBefore == r.Dug) deliveredMoving += r.Dug;
+                if (r.Refusal == null && d < 900f && !returned && b.Body.InParentVelocity.Length() > 10f && b.Cargo.Total - homeBefore == r.Dug) deliveredMoving += r.Dug;
                 if (r.Refusal == null && d > 1050f) heldFar += r.Aboard;
-                fastest = MathF.Max(fastest, b.Body.Velocity.Length());
+                fastest = MathF.Max(fastest, b.Body.InParentVelocity.Length());
             }
             if (returned && d < 900f && heldFar > 0)
             {
@@ -841,7 +841,7 @@ public partial class CapitalTest : Node
         {
             Body b = c.Body;
             string host = c.Pin is { Docked: true } pin ? _w.CraftOf(pin.Host)?.Id : "-";
-            lines.Add($"{c.Id} {c.State} {Fingerprint(c)} pos {b.Position.X:R},{b.Position.Y:R},{b.Position.Z:R} rot {b.Rotation.X:R},{b.Rotation.Y:R},{b.Rotation.Z:R},{b.Rotation.W:R} " +
+            lines.Add($"{c.Id} {c.State} {Fingerprint(c)} pos {b.InParentPosition.X:R},{b.InParentPosition.Y:R},{b.InParentPosition.Z:R} rot {b.InParentRotation.X:R},{b.InParentRotation.Y:R},{b.InParentRotation.Z:R},{b.InParentRotation.W:R} " +
                       $"cargo [{c.Cargo}] host {host} tx {c.AutoTransmit}");
         }
         lines.Add($"home {_w.Home.HomeId} creative {_w.Inventory.Creative} inventory {string.Join(",", _w.Inventory.Items.Select(kv => $"{kv.Key}:{kv.Value}"))}");

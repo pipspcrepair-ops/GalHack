@@ -343,7 +343,7 @@ public partial class PowerTest : Node
         down(v);
     }
 
-    float Height(Vessel v) => v.Body.Position.Y - _game.Zone.Grounds.Natural(v.Body.Position.X, v.Body.Position.Z);
+    float Height(Vessel v) => v.Body.InParentPosition.Y - _game.Zone.Grounds.Natural(v.Body.InParentPosition.X, v.Body.InParentPosition.Z);
 
     /// <summary>The draw, averaged over some ticks.</summary>
     IEnumerable<int> Average(Vessel v, int ticks, Action<double> got)
@@ -367,7 +367,7 @@ public partial class PowerTest : Node
         Vessel bare = null, v = null;
         foreach (int x in SetDown(Craft(data, seed, banked: false), 40f, s => bare = s)) yield return x;
         bare.Storage.Add("energy-cell", 30);
-        _game.Survivor.PlaceOutside((bare.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((bare.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         _game.Survivor.Sit(bare);
         foreach (int x in _drive.Wait(60 * 2)) yield return x;
         float rest = Height(bare);
@@ -385,7 +385,7 @@ public partial class PowerTest : Node
         int caps = v.Structure.Blocks().Count(b => v.Structure.TypeOf(b.block).Function == "capacitor");
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(caps > 0 && !v.Powered && !v.View.Powered, $"{v.Name} with its {caps} Capacitor T1: set down with nothing in its storage, no power and its lights dark");
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         bool sat = _game.Survivor.Sit(v);
         c.Hold(Key.Space);
         foreach (int x in _drive.Wait(90)) yield return x;
@@ -408,7 +408,7 @@ public partial class PowerTest : Node
         foreach (int x in Average(v, 30, d => climbing = d)) yield return x;
         if (Height(v) < ground + 1f) GD.Print($"      it never left the ground: seated {_game.Survivor.Seated != null}, frozen {v.Controller.Frozen}, console {(v.Controller.ConsoleMessageAge < 4f ? v.Controller.ConsoleMessage : null) ?? "nothing"} (as long as the screen shows it), powered {v.Powered}, lacks {string.Join(", ", v.MissingFor(CoreMode.Flight))}");
         c.Hold(Key.Space, false);
-        for (int t = 0; t < 600 && MathF.Abs(v.Body.Velocity.Y) > 0.3f; t++) yield return 0;
+        for (int t = 0; t < 600 && MathF.Abs(v.Body.InParentVelocity.Y) > 0.3f; t++) yield return 0;
         foreach (int x in _drive.Wait(60)) yield return x;
         v.Power.ChargeMJ = v.Power.CapacityMJ; // STAGING: charged, so what it burns is what they draw
         double units = v.Power.FuelUnits, drawn = 0;
@@ -444,12 +444,12 @@ public partial class PowerTest : Node
         float fell = top - Height(v), g = _game.Zone.Physics.Zone.Strength, freeFall = g * 0.75f * 0.75f / 2;
         Check(dark && !v.View.Powered && v.Power.ChargeMJ == 0, "its bank empty and no fuel: no power, its lights dark");
         // Its world's own gravity: a falling craft covers half of free fall's drop and gains 40% of its speed or more.
-        Check(fell > freeFall * 0.5f && v.Body.Velocity.Y < -g * 0.75f * 0.4f && v.Flight.Throttle.All(th => th == 0f),
-            $"it loses thrust and falls under its world's gravity: {fell:F1} m in 0.75 s ({freeFall:F1} in free fall at {g:F1} m/s²), {-v.Body.Velocity.Y:F1} m/s down, its thrusters idle");
+        Check(fell > freeFall * 0.5f && v.Body.InParentVelocity.Y < -g * 0.75f * 0.4f && v.Flight.Throttle.All(th => th == 0f),
+            $"it loses thrust and falls under its world's gravity: {fell:F1} m in 0.75 s ({freeFall:F1} in free fall at {g:F1} m/s²), {-v.Body.InParentVelocity.Y:F1} m/s down, its thrusters idle");
         // Fuel back before it lands hard: the assist catches it.
         v.Storage.Add("energy-cell", 10);
-        for (int t = 0; t < 300 && v.Body.Velocity.Y < -0.5f && !v.Controller.Frozen; t++) yield return 0;
-        Check(v.Powered && (v.Body.Velocity.Y > -0.5f || v.Controller.Frozen), $"fuel in its storage again, its power comes back and the assist stops the fall ({v.Body.Velocity.Y:F1} m/s)");
+        for (int t = 0; t < 300 && v.Body.InParentVelocity.Y < -0.5f && !v.Controller.Frozen; t++) yield return 0;
+        Check(v.Powered && (v.Body.InParentVelocity.Y > -0.5f || v.Controller.Frozen), $"fuel in its storage again, its power comes back and the assist stops the fall ({v.Body.InParentVelocity.Y:F1} m/s)");
         _game.Survivor.StandUp();
         _game.Zone.Remove(v); // taken away the moment the sleeper stands up (destroyed, or claimed)
         foreach (int x in _drive.Wait(5)) yield return x;
@@ -471,7 +471,7 @@ public partial class PowerTest : Node
         foreach (int x in SetDown(tank, 70f, s => v = s)) yield return x;
         if (!Check(v.Structure.Mode == CoreMode.Hover, $"{v.Name}: a hover craft")) yield break;
         v.Storage.Add("energy-cell", 30);
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         _game.Survivor.Sit(v);
         foreach (int x in _drive.Wait(10)) yield return x;
         double idle = v.Power.DrawMW; // on the ground: its chair and its lights

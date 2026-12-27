@@ -190,7 +190,7 @@ public partial class TurretTest : Node
                 if (zone.Water != null && zone.Water.LiquidAt(at.X, at.Z, out _)) continue; // (a body in a sea or a lake is under its surface)
                 Block gun = v.Structure.Get(Gun);
                 Aiming turn = Aiming.Of(v.Structure.LookOf(gun)).Value;
-                var (yaw, pitch) = Arcs.Angles(v.Structure, gun, turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (at + Vector3.Up - eyes).ToNumerics()));
+                var (yaw, pitch) = Arcs.Angles(v.Structure, gun, turn, GalHack.Physics.MathX.Unrotate(v.Body.InParentRotation, (at + Vector3.Up - eyes).ToNumerics()));
                 if (pitch < turn.Least || pitch > turn.Most || !Arcs.Clear(v.Structure, Gun, yaw, pitch)) continue;
                 if (Enumerable.Range(0, 4).All(h => !_game.Arms.Sweep(eyes.ToNumerics(), (at + Vector3.Up * (0.5f + 0.4f * h)).ToNumerics(), v, 0, 1f, out _))) return at;
             }
@@ -425,7 +425,7 @@ public partial class TurretTest : Node
         ship.Storage.Add("energy-cell", 50);
         ship.Storage.Add("belt-12mm", 40);
         ship.Power.ChargeMJ = ship.Power.CapacityMJ;
-        _game.Survivor.PlaceOutside(ship.Body.Position + N.Vector3.UnitY * 4f);
+        _game.Survivor.PlaceOutside(ship.Body.InParentPosition + N.Vector3.UnitY * 4f);
         bool aboard = _game.Survivor.Sit(ship);
         foreach (int x in _drive.Wait(10)) yield return x;
         _game.Controls.Hold(Key.Space);
@@ -443,7 +443,7 @@ public partial class TurretTest : Node
         Vector3 way = Enumerable.Range(0, 36).Select(k => side.Rotated(Vector3.Up, Mathf.DegToRad(10f * k)))
             .FirstOrDefault(w =>
             {
-                var (y, p) = Arcs.Angles(sk, rt, rtAim, GalHack.Physics.MathX.Unrotate(ship.Body.Rotation, (w * 40f + Vector3.Up * 2f).ToNumerics()));
+                var (y, p) = Arcs.Angles(sk, rt, rtAim, GalHack.Physics.MathX.Unrotate(ship.Body.InParentRotation, (w * 40f + Vector3.Up * 2f).ToNumerics()));
                 return p >= rtAim.Least && p <= rtAim.Most && Arcs.Clear(sk, top, y, p) && MathF.Abs(MathF.IEEERemainder(y - rtYaw, MathF.Tau)) > 0.8f;
             });
         if (way == Vector3.Zero) throw new InvalidOperationException("setup: no way round the Skiff its turret can point");
@@ -507,7 +507,7 @@ public partial class TurretTest : Node
         Structure s = v.Structure;
         if (_game.Survivor.Seated != v)
         {
-            _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 3f);
+            _game.Survivor.PlaceOutside(v.Body.InParentPosition + N.Vector3.UnitY * 3f);
             _game.Survivor.Sit(v, Chair);
             foreach (int x in _drive.Wait(10)) yield return x;
         }
@@ -523,7 +523,7 @@ public partial class TurretTest : Node
         Vector3 From() => v.ToWorld(s.PointOf(gun, s.Get(gun), turn.Pitch.Pivot) * s.Grid.CellSize);
         float Off()
         {
-            var (yaw, pitch) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (aim - From()).ToNumerics()));
+            var (yaw, pitch) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.InParentRotation, (aim - From()).ToNumerics()));
             var (y, p) = s.AimOf(gun) ?? (0f, 0f);
             return MathF.Max(MathF.Abs(MathF.IEEERemainder(yaw - y, MathF.Tau)), MathF.Abs(Math.Clamp(pitch, turn.Least, turn.Most) - p));
         }
@@ -539,7 +539,7 @@ public partial class TurretTest : Node
             last = now;
         }
         float off = Off();
-        var (wy, wp) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (aim - From()).ToNumerics()));
+        var (wy, wp) = Arcs.Angles(s, s.Get(gun), turn, GalHack.Physics.MathX.Unrotate(v.Body.InParentRotation, (aim - From()).ToNumerics()));
         var (ay, ap) = s.AimOf(gun) ?? (0f, 0f);
         string angles = $"wanted {wy:F2}/{wp:F2}, at {ay:F2}/{ap:F2}, clear there {Arcs.Clear(s, gun, wy, Math.Clamp(wp, turn.Least, turn.Most))}";
         near = Now(near); // (as it is now: see Now)

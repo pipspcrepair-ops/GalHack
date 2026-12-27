@@ -126,7 +126,7 @@ public sealed partial class Staging
         // (its near side just inside the cone, the line itself clear past it)
         var (low, high) = rover.Structure.Bounds();
         Vector3 mid = rover.ToWorld((low.ToVector3() + high.ToVector3()) * 0.5f * cell), beside = Ground(site) + ahead * 24f + side * ((high.X - low.X + 1) * 0.5f * cell + 0.3f);
-        rover.Body.Position += new N.Vector3(beside.X - mid.X, 0f, beside.Z - mid.Z);
+        rover.Body.InParentPosition += new N.Vector3(beside.X - mid.X, 0f, beside.Z - mid.Z);
         rover.Settle();
         zone.Wildlife.Frozen = true; // (it stands where it is put)
         foreach (int x in _drive.Wait(60)) yield return x;

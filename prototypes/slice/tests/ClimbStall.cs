@@ -59,7 +59,7 @@ public sealed class ClimbStall
         _game = game;
         _ship = ship ?? game.Survivor?.Seated;
         if (_ship == null) return;
-        _from = _best = _ship.Body.Position.Y;
+        _from = _best = _ship.Body.InParentPosition.Y;
         _was = Facts();
     }
 
@@ -80,9 +80,9 @@ public sealed class ClimbStall
             if (_changes.Count > MostChanges) _changes.RemoveAt(0);
             _was = now;
         }
-        if (Body.Position.Y >= _best + Rise)
+        if (Body.InParentPosition.Y >= _best + Rise)
         {
-            _best = Body.Position.Y;
+            _best = Body.InParentPosition.Y;
             _still = 0;
             _asItStopped = null;
             return;
@@ -108,14 +108,14 @@ public sealed class ClimbStall
         Checks.Shot($"{_name}-end");
         // From outside, over its shoulder, near enough to see what it touches; the view given back after.
         Transform3D? view = _game.FixedCamera;
-        Vector3 at = Body.Position.ToGodot(), eye = at + new Vector3(9f, 7f, 11f);
+        Vector3 at = Body.InParentPosition.ToGodot(), eye = at + new Vector3(9f, 7f, 11f);
         _game.FixedCamera = new Transform3D(Basis.LookingAt(at - eye, Vector3.Up), eye);
         for (int i = 0; i < 20; i++) yield return 0;
         Checks.Shot($"{_name}-outside");
         _game.FixedCamera = view;
     }
 
-    string When => $"{_ticks / 60f:F1} s, {Body.Position.Y:F1} m up";
+    string When => $"{_ticks / 60f:F1} s, {Body.InParentPosition.Y:F1} m up";
 
     static IEnumerable<Fact> Names(Fact of) => Enum.GetValues<Fact>().Where(f => f != Fact.None && of.HasFlag(f));
 
@@ -157,7 +157,7 @@ public sealed class ClimbStall
         else if (_ship.Roles.Pilot != Vessel.Player) why.Add($"the sleeper doesn't hold the pilot role ({_ship.Roles.Pilot ?? "nobody"} does)");
         else if (!_game.Controls.IsHeld(Key.Space)) why.Add("Space isn't held");
         if (_ship.Structure.Mode != CoreMode.Flight) why.Add($"it is in {_ship.Structure.Mode} Mode");
-        if (Body.Position.Y >= Cap - 0.5f)
+        if (Body.InParentPosition.Y >= Cap - 0.5f)
         {
             if (_game.Orbit?.Ready != true) why.Add($"it is at the cap and the ORBIT ISN'T READY ({(_game.Orbit == null ? "not begun" : "being made")})");
             else if (!suit.Dead) why.Add($"it is at the cap, the orbit ready, and NO CROSSING is made ({_game.Worlds.Ledger.Trouble ?? "the ledger names no trouble"})");
@@ -182,7 +182,7 @@ public sealed class ClimbStall
         if (_ship.Controller is { Stats.CanLiftOff: false } c) why.Add($"it CAN'T LIFT: {c.Stats.LiftWarning}");
     }
 
-    float Tilt => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation).ToGodot().AngleTo(Vector3.Up));
+    float Tilt => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation).ToGodot().AngleTo(Vector3.Up));
 
     // ---- The state ------------------------------------------------------------------------------------
 
@@ -192,7 +192,7 @@ public sealed class ClimbStall
         var p = _ship.Power;
         var suit = _game.Suit;
         var stats = _ship.Stats;
-        Vector3 at = Body.Position.ToGodot(), v = Body.Velocity.ToGodot();
+        Vector3 at = Body.InParentPosition.ToGodot(), v = Body.InParentVelocity.ToGodot();
         float g = World.Physics.Zone.Strength, weight = Body.Mass * g;
         string Of(ForceKind k) => (Body.LastForce(k) / MathF.Max(weight, 1f)).ToGodot().ToString("F2");
         var jets = _ship.Structure.Devices().Where(d => _ship.Structure.TypeOf(d.block).IsThruster && Vessel.PushOf(d.block) == Direction.Up).ToList();
@@ -226,7 +226,7 @@ public sealed class ClimbStall
         KinematicCollision3D hit = hull.MoveAndCollide(move, true, hull.SafeMargin, true, 16);
         for (int k = 0; k < (hit?.GetCollisionCount() ?? 0); k++)
         {
-            Vector3 n = hit.GetNormal(k), off = hit.GetPosition(k) - Body.Position.ToGodot();
+            Vector3 n = hit.GetNormal(k), off = hit.GetPosition(k) - Body.InParentPosition.ToGodot();
             if (blocking && n.Y > -0.1f) continue;
             string what = NameOf(hit, k);
             if (!met.Exists(m => m.StartsWith(what, StringComparison.Ordinal))) met.Add($"{what} at {off.ToString("F1")} from it, facing {n.ToString("F1")}, {hit.GetDepth() * 100f:F1} cm deep");

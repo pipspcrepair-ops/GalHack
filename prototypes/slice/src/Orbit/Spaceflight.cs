@@ -203,7 +203,7 @@ public partial class Spaceflight : Node
             string parent = Charts.KeyOf(model, o.Home.Body);
             foreach (Vessel w in o.Wrecks)
             {
-                Vector3 p = w.Body.Position.ToGodot();
+                Vector3 p = w.Body.InParentPosition.ToGodot();
                 N.Vector3 q = o.ToGlobe(p.ToNumerics());
                 Charts.SeeWreck(model.Root.Key, Charts.WreckKey(w), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
             }
@@ -261,7 +261,7 @@ public partial class Spaceflight : Node
     void WatchSurface()
     {
         Vessel carrier = Carrier();
-        float y = carrier != null ? carrier.Body.Position.Y : Game.Local.Body.WorldFeet.Y;
+        float y = carrier != null ? carrier.Body.InParentPosition.Y : Game.Local.Body.WorldFeet.Y;
         if (y > Ceiling * Rules.Crossing.PreloadAt) StartOrbit();
         if (y < Ceiling)
         {
@@ -280,12 +280,12 @@ public partial class Spaceflight : Node
     void HoldAtCap(Vessel carrier)
     {
         Body b = carrier?.Body ?? Game.Local.Body.Body;
-        if (b.Position.Y > Ceiling)
+        if (b.InParentPosition.Y > Ceiling)
         {
-            b.Position = b.Position with { Y = Ceiling };
+            b.InParentPosition = b.InParentPosition with { Y = Ceiling };
             (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
         }
-        HighestInAir = MathF.Max(HighestInAir, b.Position.Y);
+        HighestInAir = MathF.Max(HighestInAir, b.InParentPosition.Y);
     }
 
     /// <summary>
@@ -328,10 +328,10 @@ public partial class Spaceflight : Node
         Celestial c = Here;
         if (to is OrbitZone)
         {
-            double x = Mathx.WrapX(b.Position.X, from.Planet.Width), z = Mathx.Wrap(b.Position.Z, from.Planet.Height);
-            return (c.FromSurface(x, z, b.Position.Y), c.SurfaceTurn(x, z), x, z);
+            double x = Mathx.WrapX(b.InParentPosition.X, from.Planet.Width), z = Mathx.Wrap(b.InParentPosition.Z, from.Planet.Height);
+            return (c.FromSurface(x, z, b.InParentPosition.Y), c.SurfaceTurn(x, z), x, z);
         }
-        Vector3 p = SurfacePoint(b.Position.ToGodot(), out double mx, out double mz);
+        Vector3 p = SurfacePoint(b.InParentPosition.ToGodot(), out double mx, out double mz);
         return (p.ToNumerics(), N.Quaternion.Conjugate(c.SurfaceTurn(mx, mz)), mx, mz);
     }
 
@@ -351,8 +351,8 @@ public partial class Spaceflight : Node
         bool up = from is not OrbitZone, down = to is not OrbitZone;
         (to as OrbitZone)?.Move(); // the bodies where the clock has them now: the orbit stood parked while you were down, and a moon goes on at up to 50 m/s
         var (at, turn, x, z) = Mapped(from, to, b);
-        N.Vector3 p = b.Position, v = b.Velocity;
-        N.Quaternion r = b.Rotation;
+        N.Vector3 p = b.InParentPosition, v = b.InParentVelocity;
+        N.Quaternion r = b.InParentRotation;
         Celestial left = Here;
         if (!Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn), join => Enter(from, to, join)))
         {
@@ -363,8 +363,8 @@ public partial class Spaceflight : Node
         GD.Print($"[crossing {(up ? "up" : "down")} into {to.Name}, ms in all by: {_steps}]");
         if (up) g.Local.Progress.Discover(Discoveries.Orbit(Worlds.WorldKeyOf(to)), 60, "reached orbit");
         else if (down) g.Local.Progress.Discover(Discoveries.Landing(Worlds.WorldKeyOf(to)), 120, to.Body is { Kind: PlanetSurface.Skies.OrbiterKind.Moon } ? "landed on a moon" : "landed on a world");
-        N.Quaternion surfaceTurn = up ? r : b.Rotation; // its heading over the map, where there is one
-        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.Position, b.Rotation, b.Velocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
+        N.Quaternion surfaceTurn = up ? r : b.InParentRotation; // its heading over the map, where there is one
+        Crossings.Add(new Crossing(up, x, z, double.IsNaN(x) ? double.NaN : GlobeMap.HeadingDegrees(surfaceTurn), p, r, v, b.InParentPosition, b.InParentRotation, b.InParentVelocity, turn, watch.Elapsed.TotalMilliseconds, Worlds.Ledger.Audit(Worlds.Holders(), totals)));
         Report();
     }
 
@@ -427,8 +427,8 @@ public partial class Spaceflight : Node
     {
         Vessel carrier = Carrier();
         Body b = carrier?.Body ?? Game.Local.Body.Body;
-        Vector3 at = carrier != null ? b.Position.ToGodot() : Game.Local.Body.WorldFeet;
-        Vector3 v = (carrier != null ? b.Velocity : b.WorldVelocity).ToGodot();
+        Vector3 at = carrier != null ? b.InParentPosition.ToGodot() : Game.Local.Body.WorldFeet;
+        Vector3 v = (carrier != null ? b.InParentVelocity : b.WorldVelocity).ToGodot();
         if (Here.Surface == null) return; // no ground under a giant's, the star's or a belt's space: no crossing
         float y = Height(at);
         Vector3 up = (at - Here.Centre).Normalized();
@@ -443,7 +443,7 @@ public partial class Spaceflight : Node
             return;
         }
         // The ground isn't there yet: the crossing waits at the cap until it is.
-        b.Velocity -= (up * inwards).ToNumerics();
+        b.InParentVelocity -= (up * inwards).ToNumerics();
         (carrier?.Binding as BodyBinding ?? Game.Local.Body.Binding).Teleport();
     }
 
@@ -485,18 +485,18 @@ public partial class Spaceflight : Node
             if (v == carrier && v.Structure.Mode != CoreMode.Hover || v.Flight == null || v.Controller?.Frozen != false) continue;
             if (g.Zone is OrbitZone orbit)
             {
-                Vector3 p = v.Body.Position.ToGodot();
+                Vector3 p = v.Body.InParentPosition.ToGodot();
                 Celestial near = orbit.OwnerOf(p);
                 if (near.AboveShell(p) > 1f) continue;
                 Vector3 up = (p - near.Centre).Normalized();
-                v.Body.Position = (near.Centre + up * (near.ShellRadius + 1f)).ToNumerics();
-                float inward = v.Body.Velocity.ToGodot().Dot(up);
-                if (inward < 0f) v.Body.Velocity -= (up * inward).ToNumerics();
+                v.Body.InParentPosition = (near.Centre + up * (near.ShellRadius + 1f)).ToNumerics();
+                float inward = v.Body.InParentVelocity.ToGodot().Dot(up);
+                if (inward < 0f) v.Body.InParentVelocity -= (up * inward).ToNumerics();
             }
-            else if (v.Body.Position.Y > Ceiling - 1f)
+            else if (v.Body.InParentPosition.Y > Ceiling - 1f)
             {
-                v.Body.Position = v.Body.Position with { Y = Ceiling - 1f };
-                if (v.Body.Velocity.Y > 0f) v.Body.Velocity = v.Body.Velocity with { Y = 0f };
+                v.Body.InParentPosition = v.Body.InParentPosition with { Y = Ceiling - 1f };
+                if (v.Body.InParentVelocity.Y > 0f) v.Body.InParentVelocity = v.Body.InParentVelocity with { Y = 0f };
             }
             else continue;
             v.Binding.Teleport();

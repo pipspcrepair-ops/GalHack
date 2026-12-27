@@ -46,7 +46,7 @@ public partial class BlueprintTest
     }
 
     /// <summary>The way W takes a craft, level.</summary>
-    static Vector3 Ahead(Vessel v) => (-(v.Body.Rotation.ToBasis() * v.ChairBasis).Z with { Y = 0f }).Normalized();
+    static Vector3 Ahead(Vessel v) => (-(v.Body.InParentRotation.ToBasis() * v.ChairBasis).Z with { Y = 0f }).Normalized();
 
     /// <summary>The eighths of a turn a leg is looked for at: straight on, then an eighth either side, on round.</summary>
     static readonly int[] Eighths = { 0, -1, 1, -2, 2, -3, 3, 4 };
@@ -81,7 +81,7 @@ public partial class BlueprintTest
                 inWay.Add($"{eighths * 45}°: {fixedThere[0]}");
             }
             if (inWay.Count == 0) break;
-            GD.Print($"    (set-up: {plan.Name} taken up and set down farther on: no way out of {v.Body.Position:F0} for its leg: {string.Join("; ", inWay)})");
+            GD.Print($"    (set-up: {plan.Name} taken up and set down farther on: no way out of {v.Body.InParentPosition:F0} for its leg: {string.Join("; ", inWay)})");
             _game.Zone.Remove(v);
             v = null;
             foreach (int x in _drive.Wait(10)) yield return x;
@@ -115,8 +115,8 @@ public partial class BlueprintTest
                 for (int i = 0, steady = 0; i < 1200 && steady < 20; i++)
                 {
                     _game.Controls.Hold(Key.W, v.Controller.Frozen); // (parked, a craft wakes to thrust, never to a turn: VesselController.TryWake)
-                    pilot.Aim(v, (-v.Body.Rotation.ToBasis().Z).Rotated(Vector3.Up, Ahead(v).SignedAngleTo(way, Vector3.Up))); // (it aims the hull's nose; the chair may face another way)
-                    steady = Ahead(v).AngleTo(way) < 0.03f && v.Body.AngularVelocity.Length() < 0.02f ? steady + 1 : 0;
+                    pilot.Aim(v, (-v.Body.InParentRotation.ToBasis().Z).Rotated(Vector3.Up, Ahead(v).SignedAngleTo(way, Vector3.Up))); // (it aims the hull's nose; the chair may face another way)
+                    steady = Ahead(v).AngleTo(way) < 0.03f && v.Body.InParentAngularVelocity.Length() < 0.02f ? steady + 1 : 0;
                     yield return 0;
                 }
                 _game.Controls.ReleaseAll();
@@ -147,7 +147,7 @@ public partial class BlueprintTest
             }
             inWay.Add($"{eighths * 45}°: {string.Join(", ", fixedThere.Distinct().Take(3))}");
         }
-        found(Check(clear, $"{name}: nothing stands on the leg it is to take, {run:F0} m by its own thrust and brakes{(clear ? "" : $": SET-UP MISS, no way clear round {v.Body.Position}: {string.Join("; ", inWay)}")}"));
+        found(Check(clear, $"{name}: nothing stands on the leg it is to take, {run:F0} m by its own thrust and brakes{(clear ? "" : $": SET-UP MISS, no way clear round {v.Body.InParentPosition}: {string.Join("; ", inWay)}")}"));
     }
 
     /// <summary>
@@ -161,11 +161,11 @@ public partial class BlueprintTest
         SurfaceZone zone = _game.Zone;
         TerrainStreamer ground = zone.Streamer;
         bool hover = v.Structure.Mode == CoreMode.Hover;
-        Vector3 at = v.Body.Position.ToGodot() + Vector3.Up * rise, right = way.Cross(Vector3.Up).Normalized();
+        Vector3 at = v.Body.InParentPosition.ToGodot() + Vector3.Up * rise, right = way.Cross(Vector3.Up).Normalized();
         // The hull's box along the way and across it, from its own blocks.
         var (lo, hi) = v.Structure.Bounds();
         N.Vector3 half = N.Vector3.One * 0.5f * v.Structure.Grid.CellSize, a = StructureBridge.CellCenter(v.Structure, lo) - half, b = StructureBridge.CellCenter(v.Structure, hi) + half;
-        var corners = Enumerable.Range(0, 8).Select(k => v.ToWorld(new N.Vector3((k & 1) == 0 ? a.X : b.X, (k & 2) == 0 ? a.Y : b.Y, (k & 4) == 0 ? a.Z : b.Z)) - v.Body.Position.ToGodot()).ToList();
+        var corners = Enumerable.Range(0, 8).Select(k => v.ToWorld(new N.Vector3((k & 1) == 0 ? a.X : b.X, (k & 2) == 0 ? a.Y : b.Y, (k & 4) == 0 ? a.Z : b.Z)) - v.Body.InParentPosition.ToGodot()).ToList();
         float left = corners.Min(c => c.Dot(right)) - Beside, wide = corners.Max(c => c.Dot(right)) + Beside;
         float tail = corners.Min(c => c.Dot(way)), nose = corners.Max(c => c.Dot(way)) + run + Beyond;
         float under = corners.Min(c => c.Y), over = corners.Max(c => c.Y);
@@ -243,11 +243,11 @@ public partial class BlueprintTest
         var (lo, hi) = v.Structure.Bounds();
         N.Vector3 half = N.Vector3.One * 0.5f * v.Structure.Grid.CellSize, a = StructureBridge.CellCenter(v.Structure, lo) - half, b = StructureBridge.CellCenter(v.Structure, hi) + half;
         var box = new BoxShape3D { Size = (b - a).ToGodot() + Vector3.Up * rise };
-        var at = new Transform3D(v.Body.Rotation.ToBasis(), v.ToWorld((a + b) / 2f) + Vector3.Up * rise / 2f);
+        var at = new Transform3D(v.Body.InParentRotation.ToBasis(), v.ToWorld((a + b) / 2f) + Vector3.Up * rise / 2f);
         var there = new List<string>();
         foreach (var hit in _game.Zone.GetWorld3D().DirectSpaceState.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = box, Transform = at, CollisionMask = Layers.VesselMask }, 64))
             if (hit["collider"].AsGodotObject() is Node n) { if (n != v.Node && !v.Node.IsAncestorOf(n)) there.Add(n.GetPath()); }
-            else if (Grown(hit["rid"].AsRid(), (int)hit["shape"], out FloraSolid s, out long id)) there.Add($"{(PhysicsServer3D.BodyGetCollisionLayer(hit["rid"].AsRid()) == Layers.Canopy ? "the crown of " : "")}a {s.Kind} {id}, {s.Extents * 2f:F1} m, its middle {(PhysicsServer3D.BodyGetState(hit["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D() * s.Center - v.Body.Position.ToGodot()):F1} from the craft's");
+            else if (Grown(hit["rid"].AsRid(), (int)hit["shape"], out FloraSolid s, out long id)) there.Add($"{(PhysicsServer3D.BodyGetCollisionLayer(hit["rid"].AsRid()) == Layers.Canopy ? "the crown of " : "")}a {s.Kind} {id}, {s.Extents * 2f:F1} m, its middle {(PhysicsServer3D.BodyGetState(hit["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D() * s.Center - v.Body.InParentPosition.ToGodot()):F1} from the craft's");
         return there.Count == 0 ? "nothing over it" : "over it " + string.Join(", ", there.Distinct().Take(6));
     }
 

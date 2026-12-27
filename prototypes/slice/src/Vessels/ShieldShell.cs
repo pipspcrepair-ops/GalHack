@@ -125,7 +125,7 @@ void fragment() {
                 _flash = 0f;
                 _vessel.Zone.Arms.Sounds.Play(GalHack.Arms.CombatSound.Shatter, GlobalPosition, 0.92f + 0.16f * ((Bubble.Cell.X * 7 + Bubble.Cell.Y * 13 + Bubble.Cell.Z * 29) & 15) / 15f, 2f, loud: true);
                 _material.SetShaderParameter("flash", 1f);
-                N.Vector3 carried = _vessel.Body.Velocity;
+                N.Vector3 carried = _vessel.Body.InParentVelocity;
                 _vessel.Zone.Shields.Shards.Burst(GlobalTransform, new Vector3(carried.X, carried.Y, carried.Z),
                     (uint)(Bubble.Cell.X * 73856093 ^ Bubble.Cell.Y * 19349663 ^ Bubble.Cell.Z * 83492791) ^ (uint)GetInstanceId());
                 Push();

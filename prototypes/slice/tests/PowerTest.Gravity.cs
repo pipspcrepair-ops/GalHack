@@ -37,7 +37,7 @@ public partial class PowerTest
         Vector3 pad = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 30f, span: 12f);
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(s), (pad + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Power.ChargeMJ = v.Power.CapacityMJ; // its core's own charge, full
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 7f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 7f).ToGodot().ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
         v.TakeChair(GravityChair);
         Check(_game.Survivor.Sit(v), $"seated in its chair, up over the cap ({_game.Zone.Physics.Zone.Ceiling:F0} m)");
@@ -47,14 +47,14 @@ public partial class PowerTest
         var watch = new ClimbStall(_game, v);
         for (int i = 0; i < 60 * 30 && !_game.InOrbit; i++)
         {
-            v.Body.Position = v.Body.Position with { Y = _game.Zone.Physics.Zone.Ceiling + 1f };
-            v.Body.Velocity = N.Vector3.Zero;
+            v.Body.InParentPosition = v.Body.InParentPosition with { Y = _game.Zone.Physics.Zone.Ceiling + 1f };
+            v.Body.InParentVelocity = N.Vector3.Zero;
             v.Binding.Teleport();
             watch.Tick();
             yield return 0;
         }
         if (!_game.InOrbit) foreach (int x in watch.End()) yield return x;
-        Check(_game.InOrbit && v.Zone == _game.Orbit, $"the cabin is in orbit ({_game.Zone.Name}; seated {_game.Survivor.Seated?.Name}, {v.Structure.Mode}, flight {v.Flight != null}, orbit ready {_game.Spaceflight.Orbit?.Ready}, {v.Body.Position.Y:F0} m)");
+        Check(_game.InOrbit && v.Zone == _game.Orbit, $"the cabin is in orbit ({_game.Zone.Name}; seated {_game.Survivor.Seated?.Name}, {v.Structure.Mode}, flight {v.Flight != null}, orbit ready {_game.Spaceflight.Orbit?.Ready}, {v.Body.InParentPosition.Y:F0} m)");
         if (!_game.InOrbit) yield break;
         _game.Survivor.StandUp();
 
@@ -62,10 +62,10 @@ public partial class PowerTest
         float overFloor = 0f;
         IEnumerable<int> LetGo(string shot)
         {
-            v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
+            v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N.Vector3.Zero;
             _game.Survivor.PlaceAboard(v, new N.Vector3(0f, 3f, 1.5f));
             foreach (int x in _drive.Wait(180)) yield return x;
-            overFloor = v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics()).Y - 0.5f;
+            overFloor = v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics()).Y - 0.5f;
             if (shots == null) yield break;
             foreach (int x in _drive.LookAt(v.ToWorld(new N.Vector3(0f, 1f, -1f)), 20)) yield return x;
             foreach (int x in _drive.Wait(10)) yield return x;

@@ -31,7 +31,7 @@ public partial class PhysicsTest
 
         // Ten seconds running east, a 4-tick tap of Space every half second.
         const int Every = 30, Press = 4, Ticks = 600;
-        N.Vector3 from = p.Body.Position;
+        N.Vector3 from = p.Body.InParentPosition;
         int taps = 0, answered = 0, jumps = 0, bursts = 0, waiting = -1;
         for (int t = 0; t < Ticks; t++)
         {
@@ -57,7 +57,7 @@ public partial class PhysicsTest
         }
         p.Legs.Move = N.Vector2.Zero;
         p.Legs.Sprint = p.Legs.Jump = p.Legs.Jetpack = false;
-        float ran = MathX.Flat(p.Body.Position - from).Length();
+        float ran = MathX.Flat(p.Body.InParentPosition - from).Length();
         GD.Print($"  (jetpack surfing: {taps} taps, {jumps} jumps, {bursts} bursts on the tap, {ran / (Ticks * Dt):F2} m/s over the ground)");
         Check(answered == taps, $"tapping Space while running skims the lane: every tap answered by a jump or a burst ({answered} of {taps}), {ran / (Ticks * Dt):F1} m/s over the ground");
 
@@ -105,7 +105,7 @@ public partial class PhysicsTest
                 p.Yaw = d * MathF.PI / 2f;
                 p.Pitch = 0f;
                 for (int i = 0; i < 40; i++) yield return 0;
-                N.Vector3 from = p.Body.Position;
+                N.Vector3 from = p.Body.InParentPosition;
                 for (int t = 0; t < 240; t++)
                 {
                     p.Legs.Move = new N.Vector2(0f, -1f);
@@ -113,7 +113,7 @@ public partial class PhysicsTest
                 }
                 p.Legs.Move = N.Vector2.Zero;
                 walks++;
-                float moved = MathX.Flat(p.Body.Position - from).Length();
+                float moved = MathX.Flat(p.Body.InParentPosition - from).Length();
                 if (moved < 3f)
                 {
                     stuck++;
