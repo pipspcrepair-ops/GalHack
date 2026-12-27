@@ -123,7 +123,7 @@ def dressing(m, a, trim, turn, cat, full, RM):
 
 # What each room wears (decisions.md: 23 Dec, the walls and overhead; 24 Dec, the floors). Written out again here, so that covering.txt is held against it.
 SMOOTH = {'Medbay', 'Observation lounge', 'Bridge', 'Bay gallery', 'Mess', 'Galley', 'Washroom', 'Cabin passage', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Corridor', 'Boarding hall'}
-CARPET = {'Mess', 'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (on their floors, from wall to wall)
+CARPET = {'Mess', 'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Cabin passage'}      # (on their floors, from wall to wall)
 ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
 
 
@@ -157,7 +157,7 @@ def sheets(m, blocks, back):
     row('every plate seen in a room covered, the ready room and the bay\'s floor aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
     row('smooth sheets where people live, on the corridors and the bridge, heavy ones on the working rooms\' walls', not other, str(other[:5]))
     row('nothing covered in the ready room or on the bay\'s floor', not still, str(still[:5]))
-    row('carpet on every floor of the mess, the lounge and the four cabins, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
+    row('carpet on every floor of the mess, the lounge, the four cabins and their passage, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
 
 
 def unclad(m, blocks, back, S, fields):

@@ -31,20 +31,18 @@ block 22 9 -10..-8 base-block slope-2-low rot=-y-x
 block 21 9 -6 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
 block 22 9 -6 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
 
+# carpet, as the cabins' (the owner, 27 Dec: "Carpet"); the teal line ends in the doorway from the corridor, the cabins' own signs and teal doors say the rest
+face 21..22 6 -23..-4 +y paint=7a5040 lined=+y:k00
+
 # ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
 # the same as the corridor, and its cabin doors are deep teal
 # light on its floor, darkest / middle / brightest: today 0.57 / 1.04 / 1.33, here 0.22 / 0.44 / 0.59
 # whole blocks, by side
-face 21..22 6 -23..-22 +y paint=3a4150 lined=+y:s13
 face 23 6 -21 +y paint=3a4150 lined=+y:s13
-face 22 6 -20..-16 +y paint=3a4150 lined=+y:s13
 face 23 6 -15 +y paint=3a4150 lined=+y:s13
-face 22 6 -14..-11 +y paint=3a4150 lined=+y:s13
 face 23 6 -10 +y paint=3a4150 lined=+y:s13
-face 22 6 -9..-6 +y paint=3a4150 lined=+y:s13
 face 20 6 -7 +y paint=3a4150 lined=+y:s13
 face 23 6 -5 +y paint=3a4150 lined=+y:s13
-face 21..22 6 -4 +y paint=3a4150 lined=+y:s13
 face 20 8 -23..-8 +x paint=bone lined=+x:s02
 face 20 8..9 -4 +x paint=bone lined=+x:s02
 face 20 9 -23..-14 +x paint=bone lined=+x:s02
@@ -103,12 +101,6 @@ face 21..22 9 -23..-22 all paint=bone
 face 21..22 9 -20..-17 all paint=bone
 face 21..22 9 -15..-12 all paint=bone
 face 21..22 9 -10..-8 all paint=bone
-# under the floor lines
-face 21..22 6 -21 +y base=3a4150 lined=+y:s13
-face 21 6 -20..-5 +y base=3a4150 lined=+y:s13
-face 22 6 -15 +y base=3a4150 lined=+y:s13
-face 22 6 -10 +y base=3a4150 lined=+y:s13
-face 22 6 -5 +y base=3a4150 lined=+y:s13
 # doors, this side
 face 20 7 -7 +x paint=747a82
 face 23 7 -21 -x paint=2f6466

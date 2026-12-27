@@ -67,11 +67,11 @@ noline 2 "core room, through the medbay"
 hang G 2 8 -4 -z "medical >green"
 line 2 teal "observation lounge" -17 -6 -21 -6
 
-# the cabins' lines run up to their doors and have no arrow: in the doorway it lies under the door's own sill, where nobody sees it
-line 2 teal "cabin 4" 8 -9 8 -6 21 -6 21 -21 22 -21 .
-line 2 teal "cabin 1" 21 -6 21 -5 22 -5 .
-line 2 teal "cabin 2" 21 -10 22 -10 .
-line 2 teal "cabin 3" 21 -15 22 -15 .
+# the cabins' passage has the cabins' carpet, which takes no line (the owner, 27 Dec): teal ends in the doorway to it, with no arrow, and the four doors are in sight with a sign each
+line 2 teal "cabin 4" 8 -9 8 -6 20 -6 .
+noline 2 "cabin 1"
+noline 2 "cabin 2"
+noline 2 "cabin 3"
 
 # deck 3: the bridge, with the landing and the comms room in it
 plate "Ready room" 9 14 -23 -x ready_room
