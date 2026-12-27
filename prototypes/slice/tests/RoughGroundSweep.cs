@@ -225,7 +225,9 @@ public partial class RoughGroundSweep : FocusScene
             string on = "";
             if (now is { } stood)
             {
-                float far = GalHack.Physics.MathX.Flat(stood.At - sky.CentreOf(site, sky.Ship.Vessel.Body.Position)).Length(), most = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f + SkyTraffic.RoundIt;
+                // (The short way round the world, as the ship goes: it has moved since its search began, which may have been nearer another copy of the place.)
+                N.Vector3 middle = sky.CentreOf(site, stood.At);
+                float far = GalHack.Physics.MathX.Flat(stood.At - middle).Length(), most = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f + SkyTraffic.RoundIt;
                 _furthest = MathF.Max(_furthest, far);
                 if (far > most) _strayed.Add($"{world}, {site.Family.Name}: {far:F0} m from its middle, {most:F0} m at most");
                 var (hx, hz) = (Mathx.WrapX(stood.At.X, z.Planet.Width), Mathx.Wrap(stood.At.Z, z.Planet.Height));
