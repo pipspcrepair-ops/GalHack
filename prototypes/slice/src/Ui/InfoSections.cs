@@ -183,7 +183,7 @@ public sealed class MapSection : IMenuSection
         }
         foreach (Lootable l in _game.Zone.Loot.All)
             if (l.Kind != LootKind.Cache) // a place's caches are found by going in, not from the map
-                Thing(l, l.Position, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
+                Thing(l, l.WorldPosition, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
         foreach (Device d in _game.Zone.Devices) Thing(d, d.GlobalPosition, d.Label.ToUpperInvariant(), C.Accent2, 6f, 4);
         Levels.NearStructuresShown.Clear();
         foreach (StructureMarks.Mark m in StructureMarks.Of(_game.Zone)) // ours, each at its core
@@ -192,7 +192,7 @@ public sealed class MapSection : IMenuSection
             Mark(m.At, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 7, 1);
         }
         foreach (Vessel v in _game.Zone.Vessels.Where(v => !StructureMarks.Is(v) && !v.IsWreck)) // the rest, as they were
-            Mark(v.Body.InParentPosition.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
+            Mark(v.Body.WorldPosition.ToGodot(), v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 7, 1);
         // Places you have found, and your own marks.
         if (!_game.InOrbit)
         {

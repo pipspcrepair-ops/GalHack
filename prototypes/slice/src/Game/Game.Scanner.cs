@@ -81,7 +81,7 @@ public partial class Game
     }
 
     /// <summary>A structure's scan, from where it is, at its scanners' range (false with none aboard).</summary>
-    public bool Scan(Vessel v) => ScanRangeOf(v) is > 0f and var r && Scan(v.Body.InParentPosition.ToGodot(), r);
+    public bool Scan(Vessel v) => ScanRangeOf(v) is > 0f and var r && Scan(v.Body.WorldPosition.ToGodot(), r);
 
     /// <summary>The places within <paramref name="range"/> of <paramref name="feet"/> across the ground, as marks lasting until <paramref name="until"/>: each site, a typed place's parts as one mark on its anchor, the city's buildings as one at its middle.</summary>
     public List<Ping> PlacesInScan(Vector3 feet, float range, double until)

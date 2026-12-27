@@ -249,7 +249,7 @@ public partial class Visor : CanvasLayer
     {
         seconds = float.PositiveInfinity;
         if (Game.InSpace || v?.Flight == null || v.Controller == null || v.Controller.Frozen || Game.Survivor?.Seated != v) return false;
-        return ImpactSoon(-v.Body.InParentVelocity.Y, v.AboveGround, Game.Zone.Physics.Rules.Contacts.SafeSpeed, out seconds);
+        return ImpactSoon(-v.Body.WorldVelocity.Y, v.AboveGround, Game.Zone.Physics.Rules.Contacts.SafeSpeed, out seconds);
     }
 
     /// <summary>Coming down at <paramref name="down"/> m/s, faster than the safe speed, with <paramref name="aboveGround"/> m left: how long, and whether that is within <see cref="ImpactSeconds"/>.</summary>
@@ -421,7 +421,7 @@ public partial class Visor : CanvasLayer
             if (survivor.Aboard != m.Vessel) marks.Add(new(m.Name.ToUpperInvariant(), m.At, C.Good, 1f, m.Vessel.IsBase ? "base" : "vessel"));
         // Every bag of theirs (labelled with them) until it is emptied: whatever a sleeper drops follows the death bag's rule (DESIGN.md 705).
         foreach (Slice.Items.Lootable l in Game.Zone.Loot.All)
-            if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.Position, C.Danger, 1f, "bag"));
+            if (l.Kind == Slice.Items.LootKind.Bag && l.Owner == Game.Local) marks.Add(new("BAG", l.WorldPosition, C.Danger, 1f, "bag"));
         // Your map marks on the body you're on.
         if (!Game.InOrbit && Game.Zone.Planet != null)
             foreach (Slice.Orbit.ChartMark m in Game.SleepersFaction.Charts.OfKind("mark", Game.Worlds.WorldKeyOf(Game.Zone)))
@@ -705,7 +705,7 @@ public partial class Visor : CanvasLayer
         var c = v.Controller;
         string gear = c?.Gear == null ? "NO GEAR" : c.Gear.Deployed ? "GEAR DOWN" : "GEAR UP";
         string line = Game.InOrbit ? Game.Spaceflight.FlightLine(v)
-            : $"{v.Body.InParentVelocity.Length():F0} m/s   ALT {v.Body.InParentPosition.Y:F0} m   AGL {v.AboveGround:F0} m   {gear}{(v.Flight.State.Cruise ? "   CRUISE" : "")}";
+            : $"{v.Body.WorldVelocity.Length():F0} m/s   ALT {v.Body.WorldPosition.Y:F0} m   AGL {v.AboveGround:F0} m   {gear}{(v.Flight.State.Cruise ? "   CRUISE" : "")}";
         // Under the compass, clear of the cockpit console.
         Rect2 flight = Layout.Flight;
         var band = new Rect2(flight.Position, new Vector2(flight.Size.X, 34 * s));

@@ -26,7 +26,6 @@ public partial class QueryTest
         if (!Check(ship?.Cabin != null, $"aboard the Skiff, in its cabin world ({ship?.Name})")) yield break;
         SurfaceZone zone = _game.Zone;
         Transform3D frame = GodotMath.TransformOf(ship.Body);
-        var from = new Aboard(ship.Cabin, frame, ship.Binding.Collider.GetRid());
         Vector3 eye = _game.Survivor.WorldEye();
         int met = 0, same = 0, open = 0, tried = 0;
         var said = new List<string>();
@@ -34,7 +33,7 @@ public partial class QueryTest
         {
             Vector3 dir = (frame.Basis * local).Normalized();
             tried++;
-            bool hit = zone.Query.Look(eye, dir, 12f, Mask.Solid, out QueryHit q, from);
+            bool hit = zone.Query.Look(eye, dir, 12f, Mask.Solid, out QueryHit q, ship.Cabin);
             // The cabin's own space, asked directly (the test's own probe): structure-local, on its one layer.
             Transform3D toLocal = frame.AffineInverse();
             var probe = PhysicsRayQueryParameters3D.Create(toLocal * eye, toLocal * (eye + dir * 12f), Layers.Interior);

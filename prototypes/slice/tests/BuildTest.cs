@@ -168,17 +168,34 @@ public partial class BuildTest : Node
             foreach (int x in Blueprints()) yield return x;
             yield break;
         }
-        foreach (int x in Founding()) yield return x;
-        foreach (int x in Sources()) yield return x;
-        foreach (int x in BackIntoInventories()) yield return x;
-        foreach (int x in Areas()) yield return x;
-        foreach (int x in Machines()) yield return x;
-        TechTabs();
-        foreach (int x in DeviceUnlock()) yield return x;
-        foreach (int x in MenuChecks()) yield return x;
-        foreach (int x in UiRound()) yield return x;
-        foreach (int x in Creative()) yield return x;
-        foreach (int x in Blueprints()) yield return x;
+        // Each part runs whatever became of the one before it: one that throws fails by its own name, and the rest are still judged.
+        IEnumerable<int> Tabs() { TechTabs(); yield break; }
+        var parts = new List<(string Name, Func<IEnumerable<int>> Run)>
+        {
+            ("the base founded", Founding), ("the toolbar's sources", Sources), ("taking down", BackIntoInventories), ("areas", Areas), ("machines", Machines),
+            ("the tech tree", Tabs), ("a device's tier", DeviceUnlock), ("the menus", MenuChecks), ("the UI round", UiRound), ("Creative", Creative), ("blueprints", Blueprints),
+        };
+        if (only == "base") parts.RemoveRange(7, 4); // -- --only=base: what is done at the founded base alone.
+        foreach (var (name, run) in parts)
+            foreach (int x in Part(name, run())) yield return x;
+    }
+
+    /// <summary>One part to its end. One that throws is a failure of its own, by its name, and ends there: what comes after it is still run.</summary>
+    IEnumerable<int> Part(string name, IEnumerable<int> part)
+    {
+        using IEnumerator<int> run = part.GetEnumerator();
+        while (true)
+        {
+            bool more;
+            try { more = run.MoveNext(); }
+            catch (Exception e)
+            {
+                Fail($"{name} stopped partway, its checks from there not judged: {e}");
+                more = false;
+            }
+            if (!more) yield break;
+            yield return run.Current;
+        }
     }
 
     // ---- Pure checks ---------------------------------------------------------------------------
@@ -466,9 +483,10 @@ public partial class BuildTest : Node
                  })
         {
             // The first craft right beside the base, inside its area (a flat spot keeps 14 m from every structure), on the ground as
-            // the site's levelling left it (the undug ground's height over a cut is air).
-            Vector3 spot = slot == 5 ? Ground(_site + offset) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
-            foreach (int x in StandAt(spot + new Vector3(5, 0, 0))) yield return x;
+            // the site's levelling left it (the undug ground's height over a cut is air), and on its -X side: the test builds and
+            // aims from the other two.
+            Vector3 spot = slot == 5 ? Ground(_base.ToWorld(new N.Vector3(-offset.X, 0, 0))) : _play.FlatSpot(_site + offset, 4f, 1.4f, 0.5f);
+            foreach (int x in StandAt(slot == 5 ? _base.ToWorld(new N.Vector3(-offset.X - 5f, 0, 0)) : spot + new Vector3(5, 0, 0))) yield return x;
             var before = _game.Zone.Vessels.ToList();
             foreach (int x in Carry(core, 1, slot)) yield return x;
             foreach (int x in _play.PlaceOnGround(slot, spot)) yield return x;
@@ -507,8 +525,7 @@ public partial class BuildTest : Node
         _base.StorageGrid.Reconcile();
 
         // Your own toolbar uses your stack, and only that: a block onto the container's far end, wherever its size puts it.
-        Structure bs = _base.Structure;
-        Int3 end = bs.TryGetBlock(new Int3(0, 0, 1), out Int3 box, out Block held) ? bs.CellsOf(box, held).MaxBy(c => c.Z) : new Int3(0, 0, 1);
+        Int3 end = ContainerEnd();
         foreach (int x in Carry(steel, 2, 2)) yield return x;
         foreach (int x in _play.PlaceBlock(2, _base, end, Dir.PosZ, p => on = p)) yield return x;
         Check(on && Pack[steel] == 1 && _base.Storage.Count(steel) == 5, "placed from your toolbar: one from your stack, the base's storage untouched");
@@ -750,11 +767,11 @@ public partial class BuildTest : Node
         Check(wall.Why == null && wall.Cells.Count >= 1, $"a wall piece mounts against a side face ({wall.Why})");
 
         // Placing through the game: one block each, flat, whatever the piece.
-        foreach (int x in StandByBase(0, 8)) yield return x;
+        int zmax = RowEnd().Z;
+        foreach (int x in StandByBase(0, 2f * (zmax + 3))) yield return x; // (clear of the row's end, however long its blocks make it)
         Pack.Remove(block.Id, Pack[block.Id]);
         foreach (int x in Carry(block.Id, 2, 5)) yield return x;
         tool.DecoPieceId = "junction-box";
-        int zmax = Enumerable.Range(0, 12).Where(z => _base.Structure.Has(new Int3(0, 0, z))).Max();
         tool.DecoYaw = 0;
         int decos = _base.Decos.Count;
         foreach (int x in _play.PlaceBlock(5, _base, new Int3(0, 0, zmax), Dir.PosZ)) yield return x;
@@ -777,6 +794,21 @@ public partial class BuildTest : Node
         _game.Progress.AllOpen = false;
         Pack.Remove(block.Id, Pack[block.Id]);
     }
+    /// <summary>The base's container's far cell, wherever its size puts it: what is built on along +Z goes onto this.</summary>
+    Int3 ContainerEnd()
+    {
+        Structure bs = _base.Structure;
+        return bs.TryGetBlock(new Int3(0, 0, 1), out Int3 box, out Block held) ? bs.CellsOf(box, held).MaxBy(c => c.Z) : new Int3(0, 0, 1);
+    }
+
+    /// <summary>The last block of the row built out from the core along +Z, whatever has been put on it or taken off by now.</summary>
+    Int3 RowEnd()
+    {
+        int z = 0;
+        while (_base.Structure.Has(new Int3(0, 0, z + 1))) z++;
+        return new Int3(0, 0, z);
+    }
+
     IEnumerable<int> BackIntoInventories()
     {
         GD.Print("-- taking down: nothing is lost --");
@@ -787,34 +819,30 @@ public partial class BuildTest : Node
         _game.Builder.Remove(_base, coreCell);
         Check(_base.Structure.Has(coreCell) && _game.Zone.Vessels.Count == vessels && Pack[PlayerInventory.Core] == coreItems,
             $"deconstruct refuses a core ({_base.Structure.TypeOf(coreBlock).Name}): it can only be destroyed or hijacked");
-        foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
-        N.Vector3 Face(Int3 c) => StructureBridge.CellCenter(_base.Structure, c) + new N.Vector3(_base.Structure.Grid.CellSize * 0.5f, 0, 0); // its +x face
-        foreach (int x in StandByBase(6, 4)) yield return x;
+        // The blocks the sources were tried with, from the far end in, so that nothing is left hanging: the container, and what it holds, stays.
+        Int3 end = ContainerEnd(), farther = end + new Int3(0, 0, 2), nearer = end + new Int3(0, 0, 1);
+        bool taken = false;
+        foreach (int x in StandByBase(6, 2f * farther.Z)) yield return x;
 
         // To the bag.
         int bag = Pack[steel];
-        foreach (int x in _drive.LookAt(_base.ToWorld(Face(new Int3(0, 0, 3))), 8)) yield return x;
-        foreach (int x in _drive.Click()) yield return x;
-        foreach (int x in _drive.Wait(3)) yield return x;
-        Check(!_base.Structure.Has(new Int3(0, 0, 3)) && Pack[steel] == bag + 1, "deconstruct gives the block's item back to your bag");
+        foreach (int x in _play.TakeDown(_base, farther, Dir.PosX, t => taken = t)) yield return x;
+        Check(taken && Pack[steel] == bag + 1, $"deconstruct gives the block's item back to your bag (taken down {taken}, bag {bag} -> {Pack[steel]})");
 
         // A full bag: to the base's storage.
         Pack.Storage.Add("stone", Pack.Storage.RoomFor("stone"));
         Pack.Grid.Reconcile();
-        int stored = _base.Storage.Count(steel);
-        foreach (int x in _drive.LookAt(_base.ToWorld(Face(new Int3(0, 0, 2))), 8)) yield return x;
-        foreach (int x in _drive.Click()) yield return x;
-        foreach (int x in _drive.Wait(3)) yield return x;
-        Check(!_base.Structure.Has(new Int3(0, 0, 2)) && _base.Storage.Count(steel) == stored + 1 && Pack[steel] == bag + 1,
-            $"with a full bag, it goes to the structure's storage (taken down {!_base.Structure.Has(new Int3(0, 0, 2))}, storage {stored} -> {_base.Storage.Count(steel)} steel, bag {bag + 1} -> {Pack[steel]})");
+        int stored = _base.Storage.Count(steel), held = Pack[steel];
+        foreach (int x in _play.TakeDown(_base, nearer, Dir.PosX, t => taken = t)) yield return x;
+        Check(taken && _base.Storage.Count(steel) == stored + 1 && Pack[steel] == held,
+            $"with a full bag, it goes to the structure's storage (taken down {taken}, storage {stored} -> {_base.Storage.Count(steel)} steel, bag {held} -> {Pack[steel]})");
 
         // Both full: a container on the ground.
         double room = _base.Storage.FreeSu;
         _base.Storage.Add("stone", (int)(room / Items.Item("stone").VolumeSu));
         int spills = _game.Zone.Loot.All.Count();
-        foreach (int x in _drive.LookAt(_base.ToWorld(StructureBridge.CellCenter(_base.Structure, new Int3(1, 0, 0)) + new N.Vector3(0, 0, _base.Structure.Grid.CellSize * 0.5f)), 8)) yield return x;
-        foreach (int x in _drive.Click()) yield return x;
-        foreach (int x in _drive.Wait(3)) yield return x;
+        foreach (int x in StandByBase(6, 2)) yield return x;
+        foreach (int x in _play.TakeDown(_base, new Int3(1, 0, 0), Dir.PosX)) yield return x;
         Check(_game.Zone.Loot.All.Count() == spills + 1 && _game.Zone.Loot.All.Any(l => l.Grid.Storage.Count(steel) == 1), "with both full, it goes into a spill container on the ground: nothing lost");
         Pack.Storage.Remove("stone", Pack.Storage.Count("stone"));
         _base.Storage.Remove("stone", _base.Storage.Count("stone"));
@@ -913,14 +941,14 @@ public partial class BuildTest : Node
         Pack.SetRemote(5, _base.Storage, _base.Name, gen);
         foreach (int x in _drive.Tap(Key.Y)) yield return x;
         bool on = false;
-        foreach (int x in _play.PlaceBlock(4, _base, new Int3(0, 0, 1), Dir.PosZ, p => on = p)) yield return x;
+        foreach (int x in _play.PlaceBlock(4, _base, ContainerEnd(), Dir.PosZ, p => on = p)) yield return x;
         foreach (int x in StandByBase(7, 1)) yield return x;
         foreach (int x in _play.PlaceBlock(5, _base, Int3.Zero, Dir.PosX, p => on &= p)) yield return x;
         foreach (int x in _drive.Tap(Key.Y)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x; // a tick of its power: the generator takes up its fuel
         Check(on && _base.Machines.Count == 1 && _base.Powered, $"a constructor and a generator built on the base from its own storage, its fuel in it (placed {on}, {_base.Machines.Count} machines, powered {_base.Powered}; in storage {_base.Storage.Count(fab)} {fab}, {_base.Storage.Count(gen)} {gen}, {_base.Storage.FreeSu:F0} SU free)");
-        if (_base.Machines.Count == 0) yield break;
         _game.Progress.AllOpen = false;
+        if (_base.Machines.Count == 0) yield break;
         Constructor c = _base.Machines.Values.First();
         // A plated block is its base block (polymer, from stone) and its plates (iron and carbon).
         Bill ores = Bill.Of(("iron-ore", 60), ("carbon-ore", 60), ("stone", 10));
@@ -987,11 +1015,11 @@ public partial class BuildTest : Node
         Check(stranded.Count == 0, $"every one of {fresh.Nodes.Count} nodes is reached through its prerequisites from a node that needs none{(stranded.Count > 0 ? ": not " + string.Join(", ", stranded.Take(8)) : "")}");
         var banded = fresh.Nodes.Where(n => n.Level > 1).Select(n => $"{n.Id} {n.Level}").ToList();
         Check(banded.Count == 0, $"no node sits behind a level band: {banded.Count} of {fresh.Nodes.Count} wait for a level{(banded.Count > 0 ? " (" + string.Join(", ", banded.Take(8)) + ")" : "")}");
-        // Every structure block (not deco, not a weapon) is on Structures and grows from the core.
+        // Every structure block (not deco, not a weapon, not a part a device brings with it: a field's emitters) is on Structures and grows from the core.
         string Root(TechNode n) { while (n?.Unlock.Parent != null) n = fresh.Node(n.Unlock.Parent); return n?.Id; }
         bool Weapon(GalHack.Items.ItemDef item) => data.Catalogue.TryGetType(item.BlockId, out BlockType t) && t.Function is "weapon" or "turret"; // (a laser has no ammo)
-        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && !Weapon(b.Item) && !b.Unlock.Found)
-            .Select(b => fresh.Node(b.Item.Id)).Where(n => n == null || n.Tab != "structures" || Root(n) != "core").Select(n => n?.Id ?? "?").ToList();
+        var offTree = data.Items.Blocks.All.Where(b => b.Family != BlockFamily.Deco && !b.Item.IsPart && !Weapon(b.Item) && !b.Unlock.Found)
+            .Where(b => fresh.Node(b.Item.Id) is not TechNode n || n.Tab != "structures" || Root(n) != "core").Select(b => $"{b.Item.Id} ({(fresh.Node(b.Item.Id) is TechNode n ? $"on {n.Tab}, from {Root(n)}" : "no node")})").ToList();
         Check(fresh.Node("core").Tab == "structures" && fresh.Node("core").Unlock.Parent == null && offTree.Count == 0,
             $"the core heads the Structures tab, every structure block on it and reached from the core{(offTree.Count > 0 ? ": not " + string.Join(", ", offTree) : "")}");
         // A tier hangs under the tier below and opens no sooner. Its family is its unlock chain, as the data lays it (the drill T1, then
@@ -1125,11 +1153,12 @@ public partial class BuildTest : Node
     {
         GD.Print("-- Creative: free, unlimited, every block; the same rules of structure --");
         _game.Mode = GameMode.Creative;
-        foreach (int x in StandByBase(0, 12)) yield return x;
+        Int3 end = RowEnd();
+        foreach (int x in StandByBase(0, 2f * (end.Z + 3))) yield return x;
         Pack.Grid.SetBlock(2, Item("steel"));
         Bill bag = Pack.Storage.Contents;
         bool on = false;
-        foreach (int x in _play.PlaceBlock(2, _base, new Int3(0, 0, 2), Dir.PosZ, p => on = p)) yield return x;
+        foreach (int x in _play.PlaceBlock(2, _base, end, Dir.PosZ, p => on = p)) yield return x;
         Check(on && Pack.Storage.Contents.Equals(bag), "a block from the palette places free: nothing used");
         _game.Mode = GameMode.Survival;
     }

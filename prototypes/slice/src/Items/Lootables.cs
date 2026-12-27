@@ -43,8 +43,11 @@ public sealed class Lootable : IPlaced
     public ulong Id { get; init; }
     public LootKind Kind { get; init; }
     public string Name { get; init; }
-    /// <summary>Where it is: a bag's or a body's bottom, a cache's floor.</summary>
+    /// <summary>Where it is, in the frame of what holds it (the world's own for none): a bag's or a body's bottom, a cache's floor.</summary>
     public Vector3 Position;
+    /// <summary>The same place in the world, and its up there, whatever holds it.</summary>
+    public Vector3 WorldPosition => SurfaceZone.Frame(HeldBy) * Position;
+    public Vector3 WorldUp => SurfaceZone.Frame(HeldBy).Basis * Up;
     public float Radius = 0.6f;
     public ItemGrid Grid { get; init; }
     public SharedStorage Storage => Grid.Storage;
@@ -174,7 +177,7 @@ public partial class Lootables : Node3D, ILookTargets
     public Lootable Spill(Bill items, Vector3 at, Claim claim, object owner)
     {
         if (items == null || items.IsEmpty) return null;
-        Lootable near = All.Where(l => l.Kind == LootKind.Bag && l.Claim == claim && Equals(l.Owner, owner) && l.Flying == null && l.Position.DistanceTo(at) < 2.5f).OrderBy(l => l.Position.DistanceTo(at)).FirstOrDefault();
+        Lootable near = All.Where(l => l.Kind == LootKind.Bag && l.Claim == claim && Equals(l.Owner, owner) && l.Flying == null && l.WorldPosition.DistanceTo(at) < 2.5f).OrderBy(l => l.WorldPosition.DistanceTo(at)).FirstOrDefault();
         if (near == null) return Kept(items, at, claim, owner, 0);
         near.Storage.AddAll(items);
         near.Grid.Reconcile();
@@ -223,7 +226,7 @@ public partial class Lootables : Node3D, ILookTargets
                 best = l;
                 continue;
             }
-            Vector3 c = l.Position + l.Up * (l.Kind switch { LootKind.Corpse => l.Radius * 0.6f, LootKind.Bag => BagHeight * 0.5f, _ => 0.25f });
+            Vector3 c = l.WorldPosition + l.WorldUp * (l.Kind switch { LootKind.Corpse => l.Radius * 0.6f, LootKind.Bag => BagHeight * 0.5f, _ => 0.25f });
             float r = l.Radius + 0.25f, along = (c - eye).Dot(dir), off = (eye + dir * along - c).Length();
             if (off > r) continue;
             float enter = along - MathF.Sqrt(r * r - off * off);

@@ -243,6 +243,7 @@ public partial class ShakeTest : Node
         foreach (int x in _drive.Wait(10)) yield return x;
         Check(S.Seated == v, "in the vessel's chair");
         if (S.Seated != v) yield break;
+        _game.ThirdPerson = false; // sitting down shows the ship from outside; this is the cabin about the pilot's own eye (the outside view, PilotCamTest)
         _vessel = v;
         Begin(Watch.Vessel);
         _game.Controls.Hold(Key.Space);

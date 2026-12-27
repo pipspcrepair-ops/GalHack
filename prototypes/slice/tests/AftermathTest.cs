@@ -479,14 +479,15 @@ public partial class AftermathTest : Node
         return h;
     }
 
-    /// <summary>Off somewhere open under the sky, well away, with nothing about: and waits for the patch round there to settle.</summary>
+    /// <summary>Off somewhere open under the sky, well away, on dry ground (nobody comes to a body in the sea), with nothing about: and waits for the patch round there to settle.</summary>
     IEnumerable<int> Out(float far)
     {
         Vector3 start = _game.Survivor.WorldFeet;
+        var play = new Playthrough(_game);
         for (int tries = 0; tries < 24; tries++)
         {
             float turn = (float)_rng.NextDouble() * MathF.Tau;
-            Vector3 open = start + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * (far + tries * 30f);
+            Vector3 open = play.OpenSpot(start, far + tries * 30f, 18f, turn);
             foreach (int x in Go(open)) yield return x;
             Vector3 feet = _game.Survivor.WorldFeet;
             Vector3 n = Slope(feet);

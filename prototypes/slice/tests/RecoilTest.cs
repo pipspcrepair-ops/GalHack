@@ -23,6 +23,8 @@ namespace Slice.Tests;
 /// gun deck (an iron deck 7 by 9 with its core, chair, power and bank) flown or set down in the world, the pilot seated.
 /// - Aim: landed facing a wall, the visor's cursor (<see cref="StructureBar.AimPoint"/>) lies on the wall in first person and in the
 ///   chase camera alike (one point, from the guns), and the picked cannons' shots, fired from the bar, hit it in both views.
+/// - Up in the air, with a post a few metres before one of the two cannons, the cursor lies on the wall where the other's shot lands, never in
+///   the air between; with one before each, on the posts.
 /// - Recoil is a real push at the gun (its round's momentum times mounted.json's recoilScale), held by the ship's own thrusters and
 ///   gyros (owner, 13 Dec: "against the force of thrusters"): one shot of a cannon on the roof of a one-gyro deck pitches it up 2 to
 ///   5° and pushes it back, and its gyros stop the turn; a volley spread above and below its centre pushes it back with near no
@@ -167,6 +169,7 @@ public partial class RecoilTest : Node
         foreach (int x in _drive.Wait(20)) yield return x;
 
         foreach (int x in Aim(site, heading)) yield return x;
+        foreach (int x in AimBlocked(site + Vector3.Up * 60f, heading)) yield return x;
         Vector3 sky = site + Vector3.Up * 40f;
 
         // ---- Fixed cannons on the roof: one shot, then a volley spread round the centre ---------------------
@@ -270,6 +273,106 @@ public partial class RecoilTest : Node
             Leave(v);
             _game.Zone.Remove(wall);
         }
+    }
+
+    /// <summary>
+    /// T7.55, up in the air, where nothing else stands in a gun's way. A post before one cannon, then one before each: the cursor where the gun with
+    /// a clear line lands, and on the posts with none clear (it hung in the air between the post and the wall, where neither shot goes). Then a ship that
+    /// drifts on the edge of the rule, and one longer than the most the rule reaches.
+    /// </summary>
+    IEnumerable<int> AimBlocked(Vector3 sky, float heading)
+    {
+        const float Post = 7f, Wall = 19f; // metres ahead of the muzzles
+        Vector3 ahead = BarTest.Ahead(heading);
+        foreach (int posts in new[] { 1, 2 })
+        {
+            Vessel v = Spawn(Deck("Gun deck", Plain, Roof), sky, heading);
+            foreach (int x in Armed(v)) yield return x;
+            List<Vector3> mouths = v.Bar.Muzzles().ToList();
+            var stand = new List<Vessel> { Plate(Middle(mouths) + ahead * Wall, heading, 5) };
+            foreach (Vector3 mouth in mouths.Take(posts)) stand.Add(Plate(mouth + ahead * Post, heading, 0));
+            foreach (int x in _drive.Wait(30)) yield return x;
+            Shot(posts == 1 ? "aim-one-blocked.png" : "aim-both-blocked.png");
+            float at = Cursor(v, mouths[0], ahead);
+            if (posts == 1) Check(mouths.Count == 2 && MathF.Abs(at - Wall) < 0.5f, $"with a post before one of its two cannons, the cursor lies on the wall where the other's shot lands ({at:F1} m ahead; the post {Post:F1}, the wall {Wall:F1})");
+            else Check(mouths.Count == 2 && MathF.Abs(at - Post) < 0.5f, $"with a post before each cannon, the cursor lies on the posts ({at:F1} m ahead; the posts {Post:F1}, the wall {Wall:F1})");
+            foreach (int x in _drive.Wait(3)) yield return x;
+            Leave(v);
+            foreach (Vessel p in stand) _game.Zone.Remove(p);
+        }
+
+        // Drifting to and fro where a post starts to count as near: half as far off as the wall, or as far as the ship is long with the wall farther.
+        foreach (float wall in new[] { 19f, 50f })
+        {
+            const float Sway = 0.5f, Jump = 2f; // metres
+            Vessel v = Spawn(Deck("Gun deck", Plain, Roof), sky, heading);
+            foreach (int x in Armed(v)) yield return x;
+            List<Vector3> mouths = v.Bar.Muzzles().ToList();
+            float length = Length(v), limit = MathF.Min(MathF.Min(length, 20f), wall * 0.5f);
+            Vessel[] stand = { Plate(Middle(mouths) + ahead * wall, heading, 5), Plate(mouths[0] + ahead * limit, heading, 0) };
+            foreach (int x in _drive.Wait(30)) yield return x;
+            N.Vector3 stood = v.Body.InParentPosition;
+            int jumps = 0;
+            float was = Cursor(v, mouths[0], ahead), least = was, most = was;
+            for (int t = 1; t <= 120; t++)
+            {
+                v.Body.InParentPosition = stood + (ahead * (Sway * MathF.Sin(t * MathF.Tau / 30f))).ToNumerics();
+                v.Binding.Teleport();
+                yield return 0;
+                float now = Cursor(v, mouths[0], ahead);
+                if (MathF.Abs(now - was) > Jump) jumps++;
+                (was, least, most) = (now, MathF.Min(least, now), MathF.Max(most, now));
+            }
+            Check(jumps <= 1 && MathF.Abs(most - wall) < 1f, $"a ship that drifts to and fro where a post starts to count as near has its cursor jump once at most ({jumps} time(s) in four sways of {Sway} m; the post {limit:F1} m ahead, the ship {length:F0} m long, the wall {wall:F0} m; the cursor {least:F1} to {most:F1} m ahead)");
+            Leave(v);
+            foreach (Vessel p in stand) _game.Zone.Remove(p);
+        }
+
+        // A long ship (its mast) whose one gun hits something 21 m ahead, the other's shot going on: that far off it is no obstacle beside it.
+        {
+            const float Hit = 21f, Far = 50f;
+            Vessel v = Spawn(Deck("Gun deck", Plain, d => { Roof(d); d.Fill(P(3, 1, -4), P(3, 28, -4), "iron-plated"); }), sky, heading);
+            foreach (int x in Armed(v)) yield return x;
+            List<Vector3> mouths = v.Bar.Muzzles().ToList();
+            Vessel[] stand = { Plate(Middle(mouths) + ahead * Far, heading, 5), Plate(mouths[0] + ahead * Hit, heading, 0) };
+            foreach (int x in _drive.Wait(30)) yield return x;
+            float at = Cursor(v, mouths[0], ahead), middle = (Hit + Far) * 0.5f;
+            Check(Length(v) > Hit && MathF.Abs(at - middle) < 1f, $"a long ship counts what one of its guns hits farther off than what stands beside it (the cursor {at:F1} m ahead, the middle of what they hit {middle:F1}; one hits at {Hit:F0} m, the other at {Far:F0}, the ship {Length(v):F0} m long)");
+            Leave(v);
+            foreach (Vessel p in stand) _game.Zone.Remove(p);
+        }
+    }
+
+    /// <summary>Its pilot seated and its cannons picked.</summary>
+    IEnumerable<int> Armed(Vessel v)
+    {
+        foreach (int x in _drive.Wait(5)) yield return x;
+        foreach (int x in Seat(v)) yield return x;
+        foreach (int x in Pick(v, "gun-cannon")) yield return x;
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>How far ahead of a point its aim cursor is, m.</summary>
+    float Cursor(Vessel v, Vector3 from, Vector3 ahead) => v.Bar.AimPoint(_game.Arms) is Vector3 a ? (a - from).Dot(ahead) : float.NaN;
+
+    static Vector3 Middle(List<Vector3> of) => of.Aggregate(Vector3.Zero, (a, b) => a + b) / of.Count;
+
+    static float Length(Vessel v)
+    {
+        var (low, high) = v.Structure.Bounds();
+        return (Math.Max(high.X - low.X, Math.Max(high.Y - low.Y, high.Z - low.Z)) + 1) * v.Structure.Grid.CellSize;
+    }
+
+    /// <summary>A square of iron held in the air, the middle of its near face at a point: one block, or that many more on each side; its core behind it.</summary>
+    Vessel Plate(Vector3 face, float heading, int half)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = half == 0 ? "Post" : "Wall" };
+        for (int x = -half; x <= half; x++)
+            for (int y = -half; y <= half; y++) s.Set(new Int3(x, y, 0), Building.Make(s, cat.Type("iron-plated")));
+        s.Set(new Int3(0, 0, -1), Building.Make(s, cat.CoreType));
+        s.DirtyChunks.Clear();
+        return Vessel.SpawnBase(_game.Zone, s, (face + BarTest.Ahead(heading) * (cat.Grid.CellSize * 0.5f)).ToNumerics(), heading);
     }
 
     // ---- Flying -------------------------------------------------------------------------------------------------

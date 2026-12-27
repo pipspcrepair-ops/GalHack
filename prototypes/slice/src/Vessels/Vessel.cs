@@ -70,6 +70,20 @@ public sealed partial class Vessel
     public SharedStorage Storage { get; private set; }
     public ItemGrid StorageGrid { get; private set; }
 
+    /// <summary>
+    /// Its one cold store beside that (F36, owner, 23 Dec): every fridge on it adds to it, and each ages its food by its own cold. Sleepers
+    /// and its replicators use it; no other machine does. <see cref="ColdGrid"/> is how it shows in the inventory view.
+    /// </summary>
+    public SharedStorage ColdStore { get; private set; }
+    public ItemGrid ColdGrid { get; private set; }
+
+    /// <summary>Its shared storage and its cold store matched to the containers and fridges it has now: the one way, whatever changed its blocks.</summary>
+    internal void FitStores()
+    {
+        Containers.Fit(Structure, Storage);
+        Containers.Fit(Structure, ColdStore, cold: true);
+    }
+
     /// <summary>Its production machines (constructors), one per machine block, by cell.</summary>
     public readonly SortedDictionary<Int3, Constructor> Machines = new(CellOrder);
 
@@ -286,6 +300,8 @@ public sealed partial class Vessel
         }
         Storage = Containers.StoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
         StorageGrid = new ItemGrid(Storage, 8, 6, growable: true);
+        ColdStore = Containers.ColdStoreOf(zone.Data.Items, structure, zone.Game?.ClockNow);
+        ColdGrid = new ItemGrid(ColdStore, 8, 6, growable: true);
         Power = new StructurePower(zone.Data.Power, structure, Storage);
         Roles.PilotChanged += FollowPilot;
         ReadyChairs(structure);
@@ -465,12 +481,12 @@ public sealed partial class Vessel
         return vessel;
     }
 
-    /// <summary>A section severed off another structure: a free rigid body with the parent's motion.</summary>
+    /// <summary>A section severed off another structure: a free rigid body with the parent's motion, in the space the parent stands in.</summary>
     static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body, ulong id = 0)
     {
         var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        zone.AddChild(rigid);
+        zone.SpaceOf(body).AddChild(rigid);
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
@@ -520,6 +536,7 @@ public sealed partial class Vessel
         Drawn.AddChild(Fx);
         Fx.Setup(this);
         Cabin = CabinWorld.Create("CabinWorld");
+        Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
         owner.AddChild(Cabin);
         if (drawLater) foreach (ChunkColliders c in colliders) _pendingShapes.Enqueue((Cabin.Shapes, c));
         else Cabin.Shapes.Apply(colliders);
@@ -582,6 +599,20 @@ public sealed partial class Vessel
         return a;
     }
 
+    /// <summary>Out of the structure it is in, into the space that one stands in, its node with it: where it is in the world and how it goes there are kept.</summary>
+    public void Leave()
+    {
+        Riding.LeaveCabin(Body);
+        Node.Reparent(Zone.SpaceOf(Body), false);
+        Binding.Teleport();
+    }
+
+    /// <summary>Out of every structure it is in, into the zone's world.</summary>
+    public void LeaveAll()
+    {
+        while (Body.Frame != null) Leave();
+    }
+
     void OnWrapped(Body body, Vector3 by)
     {
         if (body == Body) Wrapped?.Invoke(by);
@@ -599,7 +630,7 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
-        Containers.Fit(Structure, Storage);
+        FitStores();
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
         Structure.DirtyChunks.Clear();
@@ -633,17 +664,17 @@ public sealed partial class Vessel
         Zone.Physics.NotifyChanged(RegionOf(dirty));
     }
 
-    /// <summary>What it held as it was last weighed: its shared storage and its lockers and fridges, by how often each has changed.</summary>
-    (int Store, int Holds) _weighed = (-1, -1);
+    /// <summary>What it held as it was last weighed: its shared storage, its cold store and its lockers, by how often each has changed.</summary>
+    (int Store, int Cold, int Holds) _weighed = (-1, -1, -1);
 
-    (int Store, int Holds) Holding
+    (int Store, int Cold, int Holds) Holding
     {
         get
         {
             int holds = 0;
             foreach (Int3 at in _holds)
                 if (Structure.RecordAt(at).Held is LockerHold hold) holds = HashCode.Combine(holds, at, hold.Storage.Version);
-            return (Storage.Version, holds);
+            return (Storage.Version, ColdStore.Version, holds);
         }
     }
 
@@ -671,6 +702,8 @@ public sealed partial class Vessel
         Structure.HeldMass.Clear();
         foreach (Int3 at in _holds)
             if (Structure.RecordAt(at).Held is LockerHold { Storage.MassKg: > 0 } hold) Structure.HeldMass[at] = hold.Storage.MassKg / 1000;
+        foreach (StoragePart p in ColdStore.Parts)
+            if (p.MassKg > 0) Structure.HeldMass[new Int3(p.At.X, p.At.Y, p.At.Z)] = p.MassKg / 1000;
         MassProperties mass = StructureBridge.Mass(Structure);
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
@@ -980,7 +1013,7 @@ public sealed partial class Vessel
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);
-                N.Vector3 w = Body.InParentPoint(corner);
+                N.Vector3 w = Body.WorldPoint(corner);
                 min = N.Vector3.Min(min, w);
                 max = N.Vector3.Max(max, w);
             }
@@ -990,7 +1023,7 @@ public sealed partial class Vessel
     /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
     public Vessel Sever(Structure piece)
     {
-        Containers.Fit(Structure, Storage);
+        FitStores();
         piece.CargoMass = Containers.MassKg(piece) / 1000;
         MassProperties remaining = MassOf(Structure);
         MassProperties mass = StructureBridge.Mass(piece);
@@ -1029,7 +1062,7 @@ public sealed partial class Vessel
     void SwapBody(BodyBinding to)
     {
         CollisionObject3D from = Binding.Collider, onto = to.Collider;
-        Zone.AddChild(onto);
+        Zone.SpaceOf(Body).AddChild(onto);
         onto.GlobalTransform = from.GlobalTransform;
         HullShapes.MoveTo(onto);
         Cabin.Reparent(onto, false);
@@ -1075,7 +1108,7 @@ public sealed partial class Vessel
     {
         get
         {
-            Vector3 p = Body.InParentPosition.ToGodot();
+            Vector3 p = Body.WorldPosition.ToGodot();
             float natural = p.Y - Zone.Grounds.Natural(p.X, p.Z);
             float probe = Controller?.GroundDistance ?? float.PositiveInfinity;
             return float.IsFinite(probe) ? MathF.Min(probe, natural) : natural;
@@ -1089,5 +1122,5 @@ public sealed partial class Vessel
     public StructureStats StructureStats => StructureStats.Compute(Structure);
 
     /// <summary>A structure-local point in the world.</summary>
-    public Vector3 ToWorld(N.Vector3 local) => Body.InParentPoint(local).ToGodot();
+    public Vector3 ToWorld(N.Vector3 local) => Body.WorldPoint(local).ToGodot();
 }

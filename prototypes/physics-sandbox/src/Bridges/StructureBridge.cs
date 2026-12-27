@@ -480,8 +480,9 @@ public sealed class InteriorMap
 /// inside if it is inside a block's real shape, exactly as it collides (<see cref="Structure.SolidAt"/>):
 /// the air over a half block, a slope or a stair's step is open, so standing on one is never being
 /// inside it. It keeps out everything in the zone's world and its own riders (inside or on its hull:
-/// a block placed where someone stands); a rider rescued from its own ship's blocks stays aboard. A
-/// structure never rescues itself, and riders of other ships are their ships' business.
+/// a block placed where someone stands); a rider rescued from its own ship's blocks stays aboard. In the cabin of a structure that holds
+/// others, the same of whatever is in that cabin with it. A structure never rescues itself, and riders of other ships are their ships'
+/// business.
 /// </summary>
 public sealed class StructureField : IStuckField
 {
@@ -499,9 +500,9 @@ public sealed class StructureField : IStuckField
     public Body Owner => Body;
 
     public bool Applies(Body body) =>
-        body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == null ? body != Body : body.Frame == Body);
+        body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == Body.Frame ? body != Body : body.IsIn(Body));
 
-    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.InParentToLocal(point));
+    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.FromWorld(point));
 
     /// <summary>To the farthest corner of its blocks, and a block over.</summary>
     public float Reach
@@ -519,7 +520,7 @@ public sealed class StructureField : IStuckField
     float _reach;
     int _reachOf = -1;
 
-    public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.InParentToLocal(point) / Structure.Grid.CellSize);
+    public bool IsSolid(Body body, N.Vector3 point) => Structure.SolidAt(Body.FromWorld(point) / Structure.Grid.CellSize);
 
     /// <summary>Inside: any point on the body's core axis (a radius in from each end) is in a block.</summary>
     public bool IsInside(Body body, N.Vector3 feet, StuckShape shape)
@@ -559,7 +560,7 @@ public sealed class StructureField : IStuckField
         var (min, max) = Structure.Bounds();
         float cell = Structure.Grid.CellSize, fine = 0.02f;
         float above = (max.Y + 2) * cell, below = (min.Y - 1) * cell;
-        N.Vector3 top = Body.InParentPoint(new N.Vector3(0, above, 0)), bottom = Body.InParentPoint(new N.Vector3(0, below, 0));
+        N.Vector3 top = Body.WorldPoint(new N.Vector3(0, above, 0)), bottom = Body.WorldPoint(new N.Vector3(0, below, 0));
         for (float y = MathF.Max(top.Y, bottom.Y); y >= MathF.Min(top.Y, bottom.Y); y -= fine)
             if (IsSolid(body, new N.Vector3(x, y, z))) return y + fine;
         return float.NegativeInfinity;

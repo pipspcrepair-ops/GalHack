@@ -229,7 +229,7 @@ public partial class Spaceflight
         void Board()
         {
             if (a.Aboard is not { } on) return;
-            if (!Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.CabinKeyOf(on), attach: () => s.PlaceAboard(on, on.Body.InParentToLocal(a.Position)))) Refused();
+            if (!Worlds.Ledger.Move(Worlds.Holders().ToList(), Crosser(null), Worlds.CabinKeyOf(on), attach: () => s.PlaceAboard(on, on.Body.FromWorld(a.Position)))) Refused();
         }
         if (v == null)
         {
@@ -241,7 +241,7 @@ public partial class Spaceflight
             else
             {
                 s.LetGo(); // out of a seat or a pod first: a held body rests on what holds it
-                if (s.Body.Frame != null) s.Leave(); // off the structure it was sent from, into its world's frame, to move alone
+                s.LeaveAll(); // off the structure it was sent from, into its world's frame, to move alone
                 if (!Move(from, to, s, null, a.Position, a.Rotation, N.Vector3.Zero, join => Enter(from, to, join)))
                 {
                     Refused();
@@ -259,11 +259,12 @@ public partial class Spaceflight
         }
         else if (to == from)
         {
+            v.LeaveAll();
             v.Body.InParentPosition = a.Position;
             v.Body.InParentRotation = a.Rotation;
             v.Body.InParentVelocity = N.Vector3.Zero;
             v.Binding.Teleport();
-            if (s.Body.Frame == v.Body) s.Node.ResetPhysicsInterpolation();
+            if (s.Body.IsIn(v.Body)) s.Node.ResetPhysicsInterpolation();
             j.To.Left(this, null); // a short-range warp stays in its zone: the destination only lets go
         }
         else

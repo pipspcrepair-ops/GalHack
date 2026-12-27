@@ -120,13 +120,13 @@ public partial class Spaceflight : Node
     /// <summary>Ticks spent waiting at the cap for the orbit to be ready (tests read this).</summary>
     public int TicksHeldAtCap { get; private set; }
 
-    /// <summary>What crosses with you: the vessel you sit in or ride in its cabin (null: you alone).</summary>
+    /// <summary>What crosses with you: the vessel you sit in or ride in its cabin, or the outermost one that is in (null: you alone).</summary>
     Vessel Carrier()
     {
         Survivor s = Game.Local.Body;
-        if (s.Seated != null) return s.Seated;
-        Vessel aboard = s.Aboard;
-        return aboard != null && !aboard.IsDerelict && aboard.Flight != null ? aboard : null;
+        if ((s.Seated ?? s.Aboard) is not Vessel inside) return null;
+        Vessel v = inside.Body.Frame == null ? inside : s.Zone.VesselOf(inside.Body.Outermost);
+        return v == s.Seated || !v.IsDerelict && v.Flight != null ? v : null;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -203,7 +203,7 @@ public partial class Spaceflight : Node
             string parent = Charts.KeyOf(model, o.Home.Body);
             foreach (Vessel w in o.Wrecks)
             {
-                Vector3 p = w.Body.InParentPosition.ToGodot();
+                Vector3 p = w.Body.WorldPosition.ToGodot();
                 N.Vector3 q = o.ToGlobe(p.ToNumerics());
                 Charts.SeeWreck(model.Root.Key, Charts.WreckKey(w), w.Derelict.Name, p.DistanceTo(at), q.Length() / (o.GlobeRadius * 4f), MathF.Atan2(q.Z, q.X), w.Derelict.Site.Kind, parent);
             }
@@ -328,10 +328,11 @@ public partial class Spaceflight : Node
         Celestial c = Here;
         if (to is OrbitZone)
         {
-            double x = Mathx.WrapX(b.InParentPosition.X, from.Planet.Width), z = Mathx.Wrap(b.InParentPosition.Z, from.Planet.Height);
-            return (c.FromSurface(x, z, b.InParentPosition.Y), c.SurfaceTurn(x, z), x, z);
+            N.Vector3 on = b.WorldPosition;
+            double x = Mathx.WrapX(on.X, from.Planet.Width), z = Mathx.Wrap(on.Z, from.Planet.Height);
+            return (c.FromSurface(x, z, on.Y), c.SurfaceTurn(x, z), x, z);
         }
-        Vector3 p = SurfacePoint(b.InParentPosition.ToGodot(), out double mx, out double mz);
+        Vector3 p = SurfacePoint(b.WorldPosition.ToGodot(), out double mx, out double mz);
         return (p.ToNumerics(), N.Quaternion.Conjugate(c.SurfaceTurn(mx, mz)), mx, mz);
     }
 
@@ -351,8 +352,8 @@ public partial class Spaceflight : Node
         bool up = from is not OrbitZone, down = to is not OrbitZone;
         (to as OrbitZone)?.Move(); // the bodies where the clock has them now: the orbit stood parked while you were down, and a moon goes on at up to 50 m/s
         var (at, turn, x, z) = Mapped(from, to, b);
-        N.Vector3 p = b.InParentPosition, v = b.InParentVelocity;
-        N.Quaternion r = b.InParentRotation;
+        N.Vector3 p = b.WorldPosition, v = b.WorldVelocity;
+        N.Quaternion r = b.WorldRotation;
         Celestial left = Here;
         if (!Move(from, to, s, carrier, at, N.Quaternion.Normalize(turn * r), N.Vector3.Transform(v, turn), join => Enter(from, to, join)))
         {
@@ -482,7 +483,7 @@ public partial class Spaceflight : Node
         Vessel carrier = g.Local.Suit.Dead ? null : Carrier();
         foreach (Vessel v in g.Zone.Vessels)
         {
-            if (v == carrier && v.Structure.Mode != CoreMode.Hover || v.Flight == null || v.Controller?.Frozen != false) continue;
+            if (v == carrier && v.Structure.Mode != CoreMode.Hover || v.Flight == null || v.Controller?.Frozen != false || v.Body.Frame != null) continue; // (one in another is held with it)
             if (g.Zone is OrbitZone orbit)
             {
                 Vector3 p = v.Body.InParentPosition.ToGodot();
