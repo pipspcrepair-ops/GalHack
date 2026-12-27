@@ -277,11 +277,12 @@ public partial class ItemsTest : TestBase
     void TestDecoItems()
     {
         ItemCatalogue items = ItemCatalogue.LoadDirectory(DataPaths.Items);
-        DecoCatalogue deco = DecoCatalogue.LoadDirectory(DataPaths.Items);
+        // One piece kept off the list, as none of ours is.
+        DecoCatalogue deco = DecoCatalogue.Load(File.ReadAllText(Path.Combine(DataPaths.Items, DecoCatalogue.FileName)).Replace("\"id\": \"sign-plate\",", "\"id\": \"sign-plate\", \"listed\": false,"));
         int before = items.Items.Count;
         deco.AddBillsTo(items);
         List<DecoPiece> listed = deco.Pieces.Where(p => p.Listed).ToList();
-        Check(listed.Count > 0 && items.Items.Count == before + listed.Count, $"every intact deco piece listed is one block item, and one that isn't is none ({listed.Count}, {deco.Pieces.Count - listed.Count} not listed)");
+        Check(listed.Count == deco.Pieces.Count - 1 && items.Items.Count == before + listed.Count, $"every intact deco piece listed is one block item, and one that isn't is none ({listed.Count}, {deco.Pieces.Count - listed.Count} not listed)");
         DecoPiece first = listed[0];
         ItemDef d = items.BlockItem(first.Id);
         Check(d != null && d.Family == BlockFamily.Deco && d.Name == first.Name && d.Group == first.Set && d.Unlock?.Tab == "deco" && d.Recipe.InputsFor(1).Equals(first.Bill),
