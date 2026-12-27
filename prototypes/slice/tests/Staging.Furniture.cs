@@ -96,6 +96,8 @@ public sealed partial class Staging
             rows.Add(($"wash-{k}", 7, new[] { ("toilet", 0, 0, Dir.PosZ, S("b")), ("basin", 2, 0, Dir.PosZ, S("b")), ("basin", 3, 0, Dir.PosZ, S("b")), ("shower", 5, 0, Dir.PosZ, S("b")) }, new(2.4f, 0.75f, 3.9f), new(2.9f, -0.2f, 0f), 74f));
             rows.Add(($"stow-{k}", 7, new[] { ("locker", 0, 0, Dir.PosZ, S("b")), ("locker", 1, 0, Dir.PosZ, S("b")), ("chest", 3, 0, Dir.PosZ, S("b")), ("bench", 4, 0, Dir.NegZ, S("b")), ("bench", 5, 0, Dir.NegZ, S("b")), ("bench", 6, 0, Dir.NegZ, S("b")) }, new(3.3f, 0.75f, 3.7f), new(2.9f, -0.15f, 0f), 74f));
         }
+        // The chest close to, today's and the ship's side by side.
+        rows.Add(("chests", 7, new (string, int, int, Dir, string)[] { ("chest", 2, 0, Dir.PosZ, "a"), ("chest", 4, 0, Dir.PosZ, "b") }, new(3.4f, 0.55f, 2.6f), new(3f, -0.3f, 0.3f), 52f));
         string only = _args.GetValueOrDefault("only", "");
         int n = 0;
         foreach (var (name, wide, things, eye, to, wideness) in rows)
