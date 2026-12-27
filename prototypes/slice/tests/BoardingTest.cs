@@ -27,9 +27,10 @@ namespace Slice.Tests;
 /// off the open deck of a landed craft and of a base onto the dirt and back, off the hull of a craft under way and back onto it, and in space out of
 /// a cabin, off its deck and back. Each tick reads what holds them, the pull they feel and where they look. A deck pulls till the step off it and no further,
 /// a hop changes nothing, each way is one change, and the second sleeper, in the cabin all along, sees none of it. Then a landed bay with walls, a roof
-/// and no floor, walked into on the ground, and a craft standing on a base's deck, walked into and aboard.
+/// and no floor, walked into on the ground, and a craft standing on a base's deck, walked into and aboard. Last, an armed raider after a sleeper who
+/// steps on and off a base (BoardingTest.Raider.cs).
 ///
-/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/BoardingTest.tscn (-Extra '--type=dune', or '--start=moon', '--start=orbit')
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/BoardingTest.tscn (-Extra '--type=dune', or '--start=moon', '--start=orbit'; '--only=raider': the last part alone)
 /// </summary>
 public partial class BoardingTest : FocusScene
 {
@@ -55,6 +56,11 @@ public partial class BoardingTest : FocusScene
         foreach (int x in Play.Drive.Harness.AddSleeper(Play.Drive.Harness.Here(), by + new Vector3(4f, 0f, 3f), s => _b = s)) yield return x;
         Harness.Spare(_game, "the second sleeper too");
 
+        if (Arg("only") == "raider")
+        {
+            foreach (int x in Hunted()) yield return x;
+            yield break;
+        }
         foreach (bool fixedOne in new[] { false, true })
         {
             Vessel v = Put(Plan(fixedOne ? "Boarding base" : "Boarding craft", 2, 5, floor: true, fixedOne), _site, fixedOne);
@@ -67,6 +73,7 @@ public partial class BoardingTest : FocusScene
         foreach (int x in OnABase()) yield return x;
         foreach (int x in OverRubble()) yield return x;
         foreach (int x in UnderWay()) yield return x;
+        foreach (int x in Hunted()) yield return x;
     }
 
     // ---- Staging --------------------------------------------------------------------------------------
@@ -107,10 +114,10 @@ public partial class BoardingTest : FocusScene
         return s;
     }
 
-    /// <summary>Set down at a spot, turned as the run rolls it, its bank full.</summary>
-    Vessel Put(Structure s, Vector3 at, bool fixedOne, float up = 0.42f)
+    /// <summary>Set down at a spot, turned as the run rolls it (or as told), its bank full.</summary>
+    Vessel Put(Structure s, Vector3 at, bool fixedOne, float up = 0.42f, float? turned = null)
     {
-        float heading = 0.4f + (float)Rolled.NextDouble() * 0.8f;
+        float heading = turned ?? 0.4f + (float)Rolled.NextDouble() * 0.8f;
         N.Vector3 on = (at + Vector3.Up * up).ToNumerics();
         return fixedOne ? Vessel.SpawnBase(_zone, s, on, heading) : Vessel.Spawn(_zone, s, on, heading, landed: true);
     }
