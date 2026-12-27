@@ -963,3 +963,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (27 Dec), on the pictures of the frigate's medbay, lounge, reactor room and cabin 1: "Yes, they look good aside from the furniture"
 - To Planning (27 Dec), after the pictures of the frigate's rooms: "The footlocker, can it be used? Needs an alt look"
 - To Planning (27 Dec), asked whether the footlocker should hold things, as a small store with its own contents: "Yes definitely. Anything that looks like it can hold things should be able to hold things"
+- To Planning (27 Dec), shown what each storing piece of furniture would hold: "Hm, have an agent make sure storage capacity of everything is appropriate for what it is"
