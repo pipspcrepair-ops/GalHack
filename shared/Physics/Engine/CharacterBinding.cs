@@ -311,15 +311,22 @@ public sealed class CharacterBinding : BodyBinding
         b.InParentPosition = feet.ToNumerics();
     }
 
-    /// <summary>Is there room for it with its up another way, about its middle, once moved off what it only grazes? Where its feet would be.</summary>
+    /// <summary>
+    /// Is there room for it with its up another way, about its middle, once moved off what is that close to it? Where its feet would be. With a little air left all round: one that
+    /// touched floor and ceiling both would catch on every seam between two plates, and never get on.
+    /// </summary>
     bool Fits(N.Vector3 up, out Vector3 feet)
     {
-        const float Grazed = 0.02f; // m
+        const float Off = 0.02f, Air = 0.01f; // m
         feet = Character.GlobalPosition + ((Body.InParentUp - up) * (Body.Shape.Height * 0.5f)).ToGodot();
         var at = new Transform3D(Riding.FromTo(N.Vector3.UnitY, up).ToBasis(), feet);
-        if (!Character.TestMove(at, Vector3.Zero, _grazed, Character.SafeMargin, true)) return true;
-        at.Origin = feet += _grazed.GetTravel();
-        return !Character.TestMove(at, Vector3.Zero, _grazed, Character.SafeMargin, true) || _grazed.GetTravel().Length() < Grazed;
+        for (int i = 0; i < 2; i++) // (told by how close it is still, not by how far it was moved: between two walls the one push undoes the other)
+        {
+            if (!Character.TestMove(at, Vector3.Zero, _grazed, Off, true)) return true;
+            at.Origin = feet += _grazed.GetTravel();
+            if (_grazed.GetDepth() < Off - Air) return true;
+        }
+        return false;
     }
 
     readonly KinematicCollision3D _grazed = new();

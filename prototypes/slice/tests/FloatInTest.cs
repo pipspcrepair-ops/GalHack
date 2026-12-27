@@ -7,6 +7,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
+using Slice.Orbit;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
 using N = System.Numerics;
@@ -15,7 +16,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Weightless, a body lies any way up. Round a start world, a sleeper afloat goes in at wrecks' hull doors with their body across the opening or upside down in it, and comes down on
-/// their own craft's roof the same way: they right themselves with what they touch, are in, or are pulled by (CharacterBinding.Right), about their middle, and are never thrown.
+/// their own craft's roof the same way; in a duct too low to turn in they lie as they are, and get out of it: they right themselves with what they touch, are in, or are pulled by (CharacterBinding.Right), about their middle, and are never thrown.
 /// <para>Shortcuts, printed: up to orbit by the harness; the sleeper put before each door, and over the roof, another way up each time; the doors opened by their world's own rule.</para>
 /// Run: tools\test.ps1 -Project prototypes/slice -Scene res://tests/FloatInTest.tscn   (in a window with --shots=name: pictures, a tenth of a second apart, from the touch on)
 /// </summary>
@@ -32,6 +33,7 @@ public partial class FloatInTest : FocusScene
 
     protected override IEnumerable<int> Scenario()
     {
+        World = OrbitTest.WorldWithAShip();
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = World };
         AddChild(_game);
         _drive = new Driver(_game);
@@ -78,6 +80,8 @@ public partial class FloatInTest : FocusScene
         }
         Check(stuck.Count == 0, $"floating with their body across a wreck's door, or upside down in it, they get in: {tried - stuck.Count} of {tried}{(stuck.Count == 0 ? "" : $" ({string.Join("; ", stuck)})")}");
 
+        foreach (int x in Low(ship)) yield return x;
+
         // Down on their own roof, whose core pulls: over the highest block of it, once the craft lies still (left alone it brakes to a stop).
         for (int t = 0; t < 60 * 60 && (ship.Body.WorldVelocity.Length() > 0.02f || ship.Body.InParentAngularVelocity.Length() > 0.01f); t++) yield return 0;
         var top = ship.Structure.Blocks().OrderByDescending(b => b.pos.Y).ThenBy(b => (b.pos.X * b.pos.X) + (b.pos.Z * b.pos.Z)).First().pos;
@@ -93,6 +97,47 @@ public partial class FloatInTest : FocusScene
         Check(stands && Me.IsIn(ship.Body), $"come down upside down over their own craft, its pull stands them on it ({Over(ship):F0} deg over, held by {Me.Frame?.Label ?? "nothing"}, on their feet {Me.OnFloor}, the craft going {ship.Body.WorldVelocity.Length():F1} m/s)");
         GetTree().PhysicsFrame -= Watch;
         Check(_far < Thrown, $"what they touch, are in or are pulled by turns them about their middle and never throws them: in no tick did their eye go {Thrown} m further than they floated ({_far:F2} m, {_where})");
+    }
+
+    /// <summary>
+    /// A dead hull adrift: a room three metres high, and out of it a duct a metre square, shut at its far end. The sleeper lies in the duct, their head to the room: there is no room to
+    /// turn there for good. They lie as they are, and float out into the room by their own thrusters, where they turn upright.
+    /// </summary>
+    IEnumerable<int> Low(Vessel ship)
+    {
+        Catalogue cat = ship.Structure.Catalogue;
+        var s = new Structure(cat) { Name = "Duct" };
+        for (int x = -2; x <= 2; x++)
+            for (int y = 0; y <= 4; y++)
+                for (int z = 0; z <= 10; z++)
+                {
+                    bool room = z < 5, shell = room ? Math.Abs(x) == 2 || y is 0 or 4 || z is 0 or 4 : Math.Abs(x) <= 1 && y <= 2;
+                    if (shell && !(x == 0 && y == 1 && z is >= 4 and < 10)) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+                }
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.PutBack(ship.Zone, s, ship.Body.WorldPoint(new N.Vector3(0f, 90f, 0f)), ship.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
+        for (int t = 0; t < 60; t++) yield return 0;
+        int rescued = 0;
+        void Rescued(RescueInfo r) { if (r.Body == Me) rescued++; }
+        ship.Zone.Physics.Rescued += Rescued;
+        var lies = new N.Vector3(0f, 1f, 7f);
+        foreach (int x in Put(v, lies, -N.Vector3.UnitZ, "duct")) yield return x;
+        N.Vector3 Middle() => v.Body.FromWorld(Me.WorldPosition + Me.WorldUp * (Me.Shape.Height * 0.5f));
+        for (int t = 0; t < 5 * 60; t++) yield return 0;
+        float over = Over(v), drifted = N.Vector3.Distance(Middle(), lies);
+        bool lay = over > 60f && drifted < 0.3f && Me.Frame == v.Body && rescued == 0;
+        int went = 0;
+        for (; went < 20 * 60 && !(Middle().Z < 2.6f && Over(v) < 1f); went++)
+        {
+            // Along the duct's middle, then up to the room's.
+            N.Vector3 at = Middle(), to = new N.Vector3(0f, at.Z > 3.2f ? 1f : 2f, at.Z) - at;
+            Go(v, to * 2f, -N.Vector3.UnitZ * Math.Clamp((at.Z - 2f) * 1.5f, -0.5f, 0.8f), v.ToWorld(new N.Vector3(0f, 1.5f, -6f)));
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        ship.Zone.Physics.Rescued -= Rescued;
+        Check(lay && Middle().Z < 2.6f && Over(v) < 1f && rescued == 0,
+            $"lying in a duct too low to turn in they stay as they lie, float out of it by themselves, and turn upright where there is room (after 5 s {over:F0} deg over and {drifted:F2} m off, held by {Me.Frame?.Label ?? "nothing"}; {went / 60f:F1} s on at {Middle():F1}, {Over(v):F0} deg over; moved by the stuck guard {rescued} times)");
     }
 
     /// <summary>A door of a wreck's into its hull from outside, and the way out by it: shut in at both sides, open before it as far as they are put and behind it for a body. Null: it has none.</summary>
