@@ -21,6 +21,8 @@ public static class SkyLit
     const string Globals = @"
 global uniform sampler3D sky_a : filter_linear, repeat_disable;
 global uniform sampler3D sky_b : filter_linear, repeat_disable;
+global uniform sampler3D sky_air_a : filter_linear, repeat_disable;
+global uniform sampler3D sky_air_b : filter_linear, repeat_disable;
 global uniform vec3 sky_a_min;
 global uniform vec3 sky_b_min;
 global uniform float sky_new;
@@ -43,7 +45,9 @@ float sky_inside(vec3 q) {
 	return clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
 }
 
-float sky_facing(vec4 cell, vec3 n) { return clamp(cell.r + dot(cell.gba - 0.5, n), 0.0, 1.0); }
+// By the cells of air round the spot alone (air: how much of what is blended there is air), solid ones left out: they hold no light, and
+// blended in they drew a black band along the foot of every wall and in every corner under the open sky.
+float sky_facing(vec4 cell, float air, vec3 n) { return air > 0.02 ? clamp((cell.r + dot(cell.gba - 0.5, n)) / air, 0.0, 1.0) : 0.0; }
 
 float sky_open(vec3 p, vec3 n) {
 	vec3 q = p + n;
@@ -59,13 +63,13 @@ float sky_open(vec3 p, vec3 n) {
 	}
 	if (inside <= 0.0) return far_away;
 	vec4 field = sky_new < 0.5 ? textureLod(sky_a, u.xzy, 0.0) : textureLod(sky_b, u.xzy, 0.0);
-	float near = sky_facing(field, n);
+	float near = sky_facing(field, sky_new < 0.5 ? textureLod(sky_air_a, u.xzy, 0.0).r : textureLod(sky_air_b, u.xzy, 0.0).r, n);
 	near *= near;
 	if (sky_turn < 1.0) {
 		vec3 w = (q - sky_was_min()) / sky_field_size;
 		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
 			vec4 was = sky_new < 0.5 ? textureLod(sky_b, w.xzy, 0.0) : textureLod(sky_a, w.xzy, 0.0);
-			float before = sky_facing(was, n);
+			float before = sky_facing(was, sky_new < 0.5 ? textureLod(sky_air_b, w.xzy, 0.0).r : textureLod(sky_air_a, w.xzy, 0.0).r, n);
 			near = mix(before * before, near, sky_turn);
 		}
 	}
@@ -154,6 +158,11 @@ void light() {
         Keep.Add(field);
         var ground = ImageTexture.CreateFromImage(Image.CreateFromData(1, 1, false, Image.Format.Rf, new byte[4]));
         Keep.Add(ground);
+        var all = new ImageTexture3D();
+        all.Create(Image.Format.R8, 1, 1, 1, false, new Godot.Collections.Array<Image> { Image.CreateFromData(1, 1, false, Image.Format.R8, new byte[] { 255 }) });
+        Keep.Add(all);
+        GalHack.View.Render.Add("sky_air_a", RenderingServer.GlobalShaderParameterType.Sampler3D, all.GetRid());
+        GalHack.View.Render.Add("sky_air_b", RenderingServer.GlobalShaderParameterType.Sampler3D, all.GetRid());
         GalHack.View.Render.Add("sky_a", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
         GalHack.View.Render.Add("sky_b", RenderingServer.GlobalShaderParameterType.Sampler3D, field.GetRid());
         GalHack.View.Render.Add("sky_a_min", RenderingServer.GlobalShaderParameterType.Vec3, Nowhere);

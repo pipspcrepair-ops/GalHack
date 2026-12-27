@@ -161,6 +161,79 @@ public partial class DarkTest : Node
         return Light.LightAt(p);
     }
 
+    /// <summary>
+    /// A wall under the open sky is lit at its foot and in its corner as it is higher up, whether its blocks stand on the light's own metres or
+    /// half a metre off them: the solid cells beside it are no dark of its own.
+    /// </summary>
+    IEnumerable<int> WallFoot(Vector3 outside)
+    {
+        SurfaceZone zone = _game.Zone;
+        // A slab with two walls on it that meet in a corner, 4 m high.
+        Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -6..6 0 -6..6 iron-plated\n"
+            + "block -6..6 1..4 -6 iron-plated\nblock -6 1..4 -5..6 iron-plated\nblock 5 1 5 core\n", zone.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"SET-UP MISS: the walls' blueprint doesn't load: {string.Join("; ", errors)}");
+        float top = float.MinValue;
+        var at = new Vector3(outside.X - 34f, 0f, outside.Z);
+        for (int x = -9; x <= 9; x += 3) for (int z = -9; z <= 9; z += 3) top = MathF.Max(top, zone.Grounds.NaturalAt(at.X + x, at.Z + z).Y);
+        foreach (float off in new[] { 0f, 0.5f })
+        {
+            // Its blocks' middles in the middles of the light's cells, or on the lines between them.
+            var set = new Vector3(MathF.Floor(at.X) + 0.5f + off, MathF.Floor(top) + 2.5f + off, MathF.Floor(at.Z) + 0.5f + off);
+            Vessel walls = Vessel.SpawnBase(zone, TestRows.Ours(s), set.ToNumerics(), 0f);
+            foreach (int x in Refreshed()) yield return x;
+            Vector3 origin = walls.ToWorld(System.Numerics.Vector3.Zero), o = walls.ToWorld(s.CentreOf(new Int3(0, 0, 0), s.Get(new Int3(0, 0, 0)))) - origin;
+            float slab = o.Y + 0.5f, wall = o.Z - 5.5f, side = o.X - 5.5f; // the slab's top, the two walls' faces
+            float open = Light.Field.Facing(origin + new Vector3(o.X + 2f, slab + 3f, wall), Vector3.Back), least = 1f, corner = 1f;
+            // From the slab's top (off the grid: from the light's next metre) up the wall, along the slab from its foot, and up the corner.
+            for (float d = off == 0f ? 0.05f : 0.55f; d < 2f; d += 0.1f)
+            {
+                least = MathF.Min(least, Light.Field.Facing(origin + new Vector3(o.X + 2f, slab + d, wall), Vector3.Back));
+                least = MathF.Min(least, Light.Field.Facing(origin + new Vector3(o.X + 2f, slab, wall + d), Vector3.Up));
+                corner = MathF.Min(corner, Light.Field.Facing(origin + new Vector3(side + d, slab + 2f, wall), Vector3.Back));
+            }
+            string how = off == 0f ? "on the light's metres" : "half a metre off them";
+            Check(open > 0.2f && least > open * 0.5f && corner > open * 0.5f, $"a wall {how} is lit at its foot and its corner under the open sky ({open:F2} high up, {least:F2} the least at its foot, {corner:F2} in its corner)");
+            zone.Remove(walls);
+            foreach (int x in Refreshed()) yield return x;
+        }
+    }
+
+    /// <summary>
+    /// In a room the sky lights through one side, floor and walls are as lit where they meet as they are out in the room: no black edge there, and no
+    /// bright one either.
+    /// </summary>
+    IEnumerable<int> LitRoom(Vector3 outside)
+    {
+        SurfaceZone zone = _game.Zone;
+        // 11 m across, 12 m deep and 4 m high, its front open.
+        Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Lit room\"\ngrid 1m\nmode base\ngravity off\nblock -6..6 0 -6..6 iron-plated\n"
+            + "block -6..6 5 -6..6 iron-plated\nblock -6 1..4 -6..6 iron-plated\nblock 6 1..4 -6..6 iron-plated\nblock -5..5 1..4 6 iron-plated\nblock 5 1 5 core\n", zone.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"SET-UP MISS: the lit room's blueprint doesn't load: {string.Join("; ", errors)}");
+        float top = float.MinValue;
+        var at = new Vector3(outside.X - 34f, 0f, outside.Z);
+        for (int x = -9; x <= 9; x += 3) for (int z = -9; z <= 9; z += 3) top = MathF.Max(top, zone.Grounds.NaturalAt(at.X + x, at.Z + z).Y);
+        foreach (float off in new[] { 0f, 0.5f })
+        {
+            var set = new Vector3(MathF.Floor(at.X) + 0.5f + off, MathF.Floor(top) + 2.5f + off, MathF.Floor(at.Z) + 0.5f + off);
+            Vessel hall = Vessel.SpawnBase(zone, TestRows.Ours(s), set.ToNumerics(), 0f);
+            foreach (int x in Refreshed()) yield return x;
+            Vector3 o = hall.ToWorld(s.CentreOf(new Int3(0, 0, 0), s.Get(new Int3(0, 0, 0))));
+            float floor = o.Y + 0.5f, side = o.X - 5.5f, near = off == 0f ? 0.05f : 0.55f, least = float.MaxValue, most = 0f, lit = 1f;
+            // Three places from the front to the back: the floor by the wall against the floor 1.5 m off it, and the wall by the floor against the wall 1.5 m up.
+            foreach (float z in new[] { -3f, 0f, 3f })
+            {
+                float ground = Light.Field.Facing(new Vector3(side + 1.5f, floor, o.Z + z), Vector3.Up), face = Light.Field.Facing(new Vector3(side, floor + 1.5f, o.Z + z), Vector3.Right);
+                lit = MathF.Min(lit, MathF.Min(ground, face));
+                foreach (float part in new[] { Light.Field.Facing(new Vector3(side + near, floor, o.Z + z), Vector3.Up) / ground, Light.Field.Facing(new Vector3(side, floor + near, o.Z + z), Vector3.Right) / face })
+                    (least, most) = (MathF.Min(least, part), MathF.Max(most, part));
+            }
+            string how = off == 0f ? "on the light's metres" : "half a metre off them";
+            Check(lit > 0.01f && least > 0.5f && most < 1.5f, $"in a room {how}, lit by its open front, floor and wall are as lit where they meet as out in the room ({least:F2} to {most:F2} of it; {lit:F2} the darkest of those)");
+            zone.Remove(hall);
+            foreach (int x in Refreshed()) yield return x;
+        }
+    }
+
     /// <summary>A sealed box of iron, a core inside: 10 m across inside, and nothing in it that lights.</summary>
     static string SealedRoom()
     {
@@ -214,6 +287,12 @@ public partial class DarkTest : Node
         Check(noonIn < NearZero, $"a sealed room is black at noon ({noonIn:F4})");
         Check(nightIn < NearZero, $"and at midnight ({nightIn:F4})");
         Check(Mathf.Abs(noonIn - nightIn) < 0.001f, "the same at both hours");
+        float within = 0f; // the light on its inside faces, right into their corners
+        for (float u = -4.95f; u <= 4.96f; u += 0.9f)
+        for (float h = 1.6f; h <= 7.4f; h += 0.7f)
+            foreach (var (p, n) in new[] { (new Vector3(5f, h, u), Vector3.Left), (new Vector3(-5f, h, u), Vector3.Right), (new Vector3(u, h, 5f), Vector3.Forward), (new Vector3(u, h, -5f), Vector3.Back) })
+                within = MathF.Max(within, Light.Field.Facing(room.ToWorld(p.ToNumerics()), n));
+        Check(within < NearZero, $"and no daylight falls on its walls from inside ({within:F4} at the most)");
 
         // A vessel carries its dark with it, field or no field (flying, in orbit).
         StructureSky own = new StructureSky().Flood(new GalHack.Structures.CellMap(s));
@@ -240,6 +319,8 @@ public partial class DarkTest : Node
         Check(byHole > 0.15f, $"a breach lets daylight in ({byHole:F2} beside it)");
         Check(farSide < byHole, $"and it fades across the room ({farSide:F3} on the far side)");
         foreach (int x in DoorHeld()) yield return x;
+        foreach (int x in WallFoot(outside)) yield return x;
+        foreach (int x in LitRoom(outside)) yield return x;
         foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
 

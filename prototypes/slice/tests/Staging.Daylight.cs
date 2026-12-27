@@ -15,7 +15,8 @@ public sealed partial class Staging
 {
     /// <summary>
     /// Daylight indoors at the sun's highest: --view=daylight --out=DIR. A bare room with one doorway, a cabin with one window lit by its
-    /// vessel's own field (as in flight), and the nearest cave's mouth, each looked at from inside both ways; every wall's brightness printed.
+    /// vessel's own field (as in flight), a sealed room and the foot of its walls outside, and the nearest cave's mouth, each looked at from inside
+    /// both ways; every wall's brightness printed.
     /// </summary>
     IEnumerable<int> DaylightView()
     {
@@ -84,6 +85,18 @@ public sealed partial class Staging
         foreach (int x in Look(cabin, "cabin", 2.5f)) yield return x;
         zone.Light.Active = true;
         zone.Light.Touch();
+        // One with no opening at all, from inside, and the foot of its wall from outside, in the open.
+        Vessel shut = Box("Sealed", ground + new Vector3(-24f, 0.5f, 0f), _ => false, null);
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        foreach (int x in Look(shut, "sealed", 1.5f)) yield return x;
+        foreach (var (side, eye, to) in new[] { ("front", new Vector3(3f, 2.2f, -6f), new Vector3(-1f, 0.8f, -0.5f)), ("side", new Vector3(10f, 2.2f, 3f), new Vector3(4.5f, 0.8f, 6f)) })
+        {
+            Vector3 at = shut.ToWorld(eye.ToNumerics()), look = shut.ToWorld(to.ToNumerics());
+            at.Y = MathF.Max(at.Y, zone.Grounds.Natural(at.X, at.Z) + 1.2f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((look - at).Normalized(), Vector3.Up), at);
+            foreach (int x in _drive.Wait(90)) yield return x;
+            foreach (int x in Shot($"{dir}/foot-{side}.png")) yield return x;
+        }
 
         if (NearestCave(_game) is { } cave)
         {
