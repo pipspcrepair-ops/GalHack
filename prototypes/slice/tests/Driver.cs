@@ -406,6 +406,26 @@ public sealed class Driver
         foreach (int x in ClickAt(Game.Menu.RectOf(id).Value.GetCenter(), shift)) yield return x;
     }
 
+    /// <summary>
+    /// Shift+E at the replicator aimed at. With a list of foods one of <paramref name="item"/> is picked from it, and the list shut again:
+    /// <paramref name="shown"/> runs while it is up, <paramref name="said"/> is told what the pick said.
+    /// </summary>
+    public IEnumerable<int> MakeFood(string item, Action<string> said = null, Action shown = null)
+    {
+        Controls.Hold(Key.Shift);
+        foreach (int x in Tap(Key.E)) yield return x;
+        Controls.Hold(Key.Shift, false);
+        foreach (int x in Wait(2)) yield return x;
+        if (Game.Opened?.Foods is not { } maker) yield break;
+        foreach (int x in Wait(4)) yield return x;
+        shown?.Invoke();
+        foreach (int x in ClickWidget($"order:foods:{item}:1")) yield return x;
+        foreach (int x in Wait(4)) yield return x;
+        said?.Invoke(maker.Last?.Message ?? "");
+        Game.Menu.Close();
+        foreach (int x in Wait(2)) yield return x;
+    }
+
     /// <summary>Moves the menu's mouse to a point and clicks there (a body on a map: not a widget of its own).</summary>
     public IEnumerable<int> ClickAt(Vector2 at, bool shift = false)
     {

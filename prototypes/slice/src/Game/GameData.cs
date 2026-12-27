@@ -94,8 +94,15 @@ public sealed class GameData
         };
         data.Deposits.CheckHardness(items, Enum.GetNames<Planets.Gen.DepositKind>());
         foreach (ReplicatorTier t in data.Food.Replicators)
-            if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
-                throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");
+        {
+            if (t.Foods.Count == 0 || t.Foods.DistinctBy(f => f.Item).Count() < t.Foods.Count) throw new InvalidDataException($"replicator '{t.Id}': its foods are at least one, each listed once");
+            foreach (ReplicatorFood f in t.Foods)
+            {
+                if (f.Item == null || !items.TryGet(f.Item, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
+                    throw new InvalidDataException($"replicator '{t.Id}': '{f.Item}' is not a replicator's food that feeds");
+                if (f.From.Count == 0 || f.From.Any(p => p.Value < 1 || !items.TryGet(p.Key, out _))) throw new InvalidDataException($"replicator '{t.Id}': '{f.Item}' has no bill of known items");
+            }
+        }
         return data;
     }
 

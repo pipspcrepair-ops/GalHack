@@ -28,8 +28,8 @@ namespace Slice.Tests;
 ///
 /// Cold keeps food where it lies (owner, 21 Dec): the same meat in a heated room, a cold one, a fridge and on frozen ground ages fastest
 /// to not at all, by the temperature the sleeper's own suit reads standing there; a fridge in a colder place takes the place's cold; out
-/// on the world as it is, and in space's vacuum, the pack and a bag age by what the suit reads. The replicators' three foods age side by
-/// side, paste spoiling first, the meal later, the long-haul ration never, each feeding by what its age has left.
+/// on the world as it is, and in space's vacuum, the pack and a bag age by what the suit reads. The replicators' four foods age side by
+/// side, paste spoiling first, then the meat meal, then the meal, the long-haul ration never, each feeding its full value.
 ///
 /// Nothing asks how cold every store is at once: with sixty bags of meat on the ground a few are asked a tick, and each is as old as its
 /// time makes it whenever it is read, moved, merged or copied for a save between its turns. A parked world's food runs on at the rate last
@@ -43,7 +43,7 @@ public partial class FridgeTest : FocusScene
 {
     const string Meat = "meat", Into = "biomass";
     /// <summary>The 24-minute days each other food keeps at room temperature (owner, 23 Dec: "they should last half as long in every instance"); raw meat keeps one.</summary>
-    static readonly Dictionary<string, double> Days = new() { ["ration-paste"] = 3, ["trail-ration"] = 15, ["meal"] = 30, ["long-haul-ration"] = double.PositiveInfinity };
+    static readonly Dictionary<string, double> Days = new() { ["ration-paste"] = 3, ["trail-ration"] = 15, ["meal"] = 30, ["meat-meal"] = 15, ["long-haul-ration"] = double.PositiveInfinity };
     const int Ten = 10;
     static readonly (string Id, Int3 Low)[] Fridges = { ("refrigeration", new Int3(-2, 1, 3)), ("fridge", new Int3(1, 1, 3)) };
 
@@ -225,7 +225,7 @@ public partial class FridgeTest : FocusScene
         foreach (var (_, store, _) in stores) Out(store);
     }
 
-    static readonly string[] Three = { "ration-paste", "meal", "long-haul-ration" };
+    static readonly string[] Four = { "ration-paste", "meal", "long-haul-ration", "meat-meal" };
 
     /// <summary>The rate the temperature read by the suit gives (slice.json food): none at 0 °C or colder, all of it at 20 °C or warmer, evenly between.</summary>
     static double RateOf(double c) => Math.Clamp(c / RoomC, 0, 1);
@@ -252,28 +252,28 @@ public partial class FridgeTest : FocusScene
 
     void Empty(SharedStorage store)
     {
-        foreach (string id in Three.Append(Meat).Append(Into)) store.Remove(id, store.Count(id));
+        foreach (string id in Four.Append(Meat).Append(Into)) store.Remove(id, store.Count(id));
     }
 
-    /// <summary>The replicators' three foods side by side in the pack at room temperature: eaten at half the paste's shelf life, then run past it, then past the meal's.</summary>
+    /// <summary>The replicators' four foods side by side in the pack at room temperature: eaten at half the paste's shelf life, then run past it, past the meat meal's, then past the meal's.</summary>
     IEnumerable<int> Foods()
     {
         var items = _game.Zone.Data.Items;
         SharedStorage pack = A.Pack.Storage;
         Empty(pack);
-        foreach (string id in Three) pack.Add(id, 3);
-        double paste = items.Item(Three[0]).ShelfSeconds, meal = items.Item(Three[1]).ShelfSeconds, max = A.Suit.Sim.Data.Vitals.Food.Max;
+        foreach (string id in Four) pack.Add(id, 3);
+        double paste = items.Item(Four[0]).ShelfSeconds, meal = items.Item(Four[1]).ShelfSeconds, meat = items.Item(Four[3]).ShelfSeconds, max = A.Suit.Sim.Data.Vitals.Food.Max;
         foreach (int x in _drive.Wait(5)) yield return x;
-        string Now() => string.Join(", ", Three.Select(id => $"{pack.Count(id)} {id} at {pack.SpentOf(id):F3}")) + $", {pack.Count(Into)} biomass";
+        string Now() => string.Join(", ", Four.Select(id => $"{pack.Count(id)} {id} at {pack.SpentOf(id):F3}")) + $", {pack.Count(Into)} biomass";
         double start = _game.Clock;
         foreach (int x in Pass(paste * 0.5, paste / 12)) yield return x;
         double ran = _game.Clock - start;
-        bool aged = Math.Abs(pack.SpentOf(Three[0]) - ran / paste) < 0.02 && Math.Abs(pack.SpentOf(Three[1]) - ran / meal) < 0.02 && pack.SpentOf(Three[2]) == 0;
+        bool aged = Math.Abs(pack.SpentOf(Four[0]) - ran / paste) < 0.02 && Math.Abs(pack.SpentOf(Four[1]) - ran / meal) < 0.02 && pack.SpentOf(Four[2]) == 0 && Math.Abs(pack.SpentOf(Four[3]) - ran / meat) < 0.02;
         // Each eaten hungry: its full value, whatever its freshness.
         var fed = new List<double>();
         var told = new List<string>();
         bool right = true;
-        foreach (string id in Three)
+        foreach (string id in Four)
         {
             double fresh = 1 - pack.SpentOf(id), worth = _game.Zone.Data.Consumables[id].Food * max;
             double hungry = A.Suit.Vitals.Food = max * 0.1;
@@ -284,15 +284,18 @@ public partial class FridgeTest : FocusScene
             fed.Add(worth);
             told.Add($"{id} at {fresh * 100:F0} of 100 gives {got:F1} of its {worth:F0}");
         }
-        Check(right && pack.SpentOf(Three[0]) > 0.4 && fed[0] < fed[1] && fed[1] < fed[2],
-            $"each replicator food feeds its full value at any freshness, the paste least and the long-haul ration most: {string.Join(", ", told)}");
+        Check(right && pack.SpentOf(Four[0]) > 0.4 && fed[0] < fed[1] && fed[1] < fed[2] && fed[2] < fed[3],
+            $"each replicator food feeds its full value at any freshness, the paste least and the meat meal most: {string.Join(", ", told)}");
         string half = Now();
         foreach (int x in Pass(paste * 0.55, paste / 12)) yield return x;
-        bool first = pack.Count(Three[0]) == 0 && pack.Count(Into) == 2 && pack.Count(Three[1]) == 2 && pack.Count(Three[2]) == 2;
+        bool first = pack.Count(Four[0]) == 0 && pack.Count(Into) == 2 && new[] { 1, 2, 3 }.All(i => pack.Count(Four[i]) == 2);
         string second = Now();
-        foreach (int x in Pass(meal, meal / 12)) yield return x;
-        bool then = pack.Count(Three[1]) == 0 && pack.Count(Into) == 4 && pack.Count(Three[2]) == 2 && pack.SpentOf(Three[2]) == 0;
-        Check(aged && first && then, $"side by side at room temperature the paste spoils first, the meal later, the long-haul ration never: {half}; past the paste's {paste:F0} s, {second}; past the meal's {meal:F0} s, {Now()}");
+        foreach (int x in Pass(meat, meal / 12)) yield return x;
+        bool next = pack.Count(Four[3]) == 0 && pack.Count(Into) == 4 && pack.Count(Four[1]) == 2 && pack.Count(Four[2]) == 2;
+        string third = Now();
+        foreach (int x in Pass(meal - meat, meal / 12)) yield return x;
+        bool then = pack.Count(Four[1]) == 0 && pack.Count(Into) == 6 && pack.Count(Four[2]) == 2 && pack.SpentOf(Four[2]) == 0;
+        Check(aged && first && next && then, $"side by side at room temperature the paste spoils first, then the meat meal, then the meal, the long-haul ration never: {half}; past the paste's {paste:F0} s, {second}; past the meat meal's {meat:F0} s, {third}; past the meal's {meal:F0} s, {Now()}");
         Empty(pack);
     }
 

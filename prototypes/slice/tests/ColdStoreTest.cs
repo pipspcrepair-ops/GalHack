@@ -35,13 +35,12 @@ namespace Slice.Tests;
 /// one fridge is replaced, one destroyed, one taken down and the outrigger cut off.
 ///
 /// The shortcuts, printed: the outside held at room temperature round the open deck, each structure set down whole, its bank kept charged,
-/// what the stores hold put in by hand, the clock run fast while food ages, and a replicator's bill changed to meat, the test's alone: no recipe
-/// the game has uses anything that spoils.
+/// what the stores hold put in by hand, and the clock run fast while food ages.
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/ColdStoreTest.tscn   (windowed with -Extra '--shots=DIR' it pictures the tab)
 /// </summary>
 public partial class ColdStoreTest : FocusScene
 {
-    const string Meat = "meat", Meal = "meal", Biomass = Replicator.Biomass, Filler = "stone";
+    const string Meat = "meat", Meal = "meal", MeatMeal = "meat-meal", Biomass = Replicator.Biomass, Filler = "stone";
     const double RoomC = 20;
     static readonly Int3 Joint = new(-7, 0, 2);
 
@@ -338,21 +337,13 @@ public partial class ColdStoreTest : FocusScene
 
     static Int3 Galley(Vessel v) => v.Structure.Devices().First(d => v.Structure.TypeOf(d.Item2).Id == "replicator-galley").Item1;
 
-    IEnumerable<int> ShiftE()
-    {
-        _game.Controls.Hold(Key.Shift);
-        foreach (int x in _drive.Tap(Key.E)) yield return x;
-        _game.Controls.Hold(Key.Shift, false);
-        foreach (int x in _drive.Wait(2)) yield return x;
-    }
-
     /// <summary>What a replicator draws: a bill's things from the cargo and the cold store together, and of an item that spoils the units with the least time left.</summary>
     IEnumerable<int> Draws(Vessel v, string on)
     {
         ReplicatorTier tier = Zone.Data.Food.OfBlock("replicator-galley");
         Int3 cell = Galley(v);
         foreach (int x in Before(v, new Int3(0, 1, 3))) yield return x;
-        int bill = tier.From[Biomass];
+        int bill = tier.Food(Meal).From[Biomass];
         var told = new List<string>();
         bool right = true;
         foreach (var (cargo, cold) in new[] { (bill, 0), (0, bill), (bill - 2, 2), (bill - 3, 2) })
@@ -365,7 +356,7 @@ public partial class ColdStoreTest : FocusScene
             v.Power.ChargeMJ = v.Power.CapacityMJ;
             string prompt = _game.UsePrompt();
             _said = "";
-            foreach (int x in ShiftE()) yield return x;
+            foreach (int x in _drive.MakeFood(Meal, s => _said = s)) yield return x;
             int left = v.Storage.Count(Biomass) + v.ColdStore.Count(Biomass);
             bool enough = cargo + cold >= bill;
             right &= prompt.Contains($"BIOMASS {cargo + cold} ") && A.Pack[Meal] == (enough ? 1 : 0) && left == (enough ? 0 : cargo + cold) && (enough || _said.Contains($"BIOMASS · {cargo + cold} / {bill}"));
@@ -373,26 +364,70 @@ public partial class ColdStoreTest : FocusScene
         }
         Check(right, $"on a {on}, a replicator makes a meal of {bill} biomass from the cargo, the cold store or both, and one short takes nothing: cargo and cold store {string.Join("; ", told)}");
 
-        // Meat for its bill, by this test alone: the cargo's fresher than a working fridge's and nearer to spoiling, another fridge's nearer yet, a broken one's between.
-        Dictionary<string, int> own = tier.From;
-        tier.From = new() { [Meat] = 5 };
-        GD.Print("  (set-up: the galley replicator's bill is 5 meat, this test's own)");
+        // The meat meal: its meat from either store or both; a meat short, or biomass in its place, none is made.
+        int meat = tier.Food(MeatMeal).From[Meat], bio = tier.Food(MeatMeal).From[Biomass];
+        told.Clear();
+        right = true;
+        foreach (var (cargo, cold, spare) in new[] { (meat, 0, 0), (0, meat, 0), (1, meat - 1, 0), (1, meat - 2, 0), (0, 0, 40) })
+        {
+            Empty(v.Storage);
+            Empty(v.ColdStore);
+            v.Storage.Add(Meat, cargo);
+            v.ColdStore.Add(Meat, cold);
+            v.Storage.Add(Biomass, 1 + spare); // (one of the two in each store)
+            v.ColdStore.Add(Biomass, bio - 1);
+            A.Pack.Remove(MeatMeal, A.Pack[MeatMeal]);
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            _said = "";
+            foreach (int x in _drive.MakeFood(MeatMeal, s => _said = s)) yield return x;
+            int m = v.Storage.Count(Meat) + v.ColdStore.Count(Meat), b = v.Storage.Count(Biomass) + v.ColdStore.Count(Biomass);
+            bool enough = cargo + cold >= meat;
+            right &= A.Pack[MeatMeal] == (enough ? 1 : 0) && m == (enough ? 0 : cargo + cold) && b == (enough ? 0 : bio + spare) && (enough ? _said.StartsWith("MADE") : _said.Contains($"RAW MEAT · {cargo + cold} / {meat}"));
+            told.Add($"{cargo} and {cold} beside {bio + spare} biomass: {A.Pack[MeatMeal]} made, {m} meat and {b} biomass left, \"{_said}\"");
+        }
+        Check(right, $"on a {on}, a meat meal of {meat} meat and {bio} biomass is made from the cargo, the cold store or both; a meat short, or with biomass in its place, it says so and takes nothing: meat in cargo and cold store {string.Join("; ", told)}");
+
+        // Which meat: the cargo's fresher than a working fridge's and nearer to spoiling, another fridge's nearer yet, a broken one's between.
         Empty(v.Storage);
+        Empty(v.ColdStore);
+        v.Storage.Add(Biomass, 3 * bio);
+        A.Pack.Remove(MeatMeal, A.Pack[MeatMeal]);
         Break(v, _out, true);
-        foreach (var (p, spent) in new[] { (v.Storage.Parts[0], 0.4), (In(v, _tall), 0.5), (In(v, _low), 0.9), (In(v, _out), 0.3) }) Lay(p, Of(Meat, 3, spent));
+        foreach (var (p, spent) in new[] { (v.Storage.Parts[0], 0.4), (In(v, _tall), 0.5), (In(v, _low), 0.9), (In(v, _out), 0.3) }) Lay(p, Of(Meat, 2, spent));
         foreach (int x in Run(v, 3, 1)) yield return x; // (each store's own rate found)
         string Left() => $"{v.Storage.Count(Meat)} in the cargo, {In(v, _tall).Count(Meat)} in the tall fridge, {In(v, _low).Count(Meat)} in the low, {In(v, _out).Count(Meat)} in the broken";
         bool Is(int cargo, int tall, int low, int broken) => v.Storage.Count(Meat) == cargo && In(v, _tall).Count(Meat) == tall && In(v, _low).Count(Meat) == low && In(v, _out).Count(Meat) == broken;
-        Outcome first = _game.Make(A, v, cell);
-        bool nearest = first.Ok && Is(1, 3, 0, 3);
+        Outcome first = _game.Make(A, v, cell, MeatMeal);
+        bool nearest = first.Ok && Is(1, 2, 0, 2);
         string after = Left();
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        Outcome second = _game.Make(A, v, cell);
+        Outcome second = _game.Make(A, v, cell, MeatMeal);
         nearest &= second.Ok && Is(0, 2, 0, 0);
-        Outcome third = _game.Make(A, v, cell);
-        nearest &= !third.Ok && third.Message.Contains("2 / 5") && Is(0, 2, 0, 0);
-        Check(nearest, $"on a {on}, of an item that spoils a replicator takes the units with the least time left, not the least fresh, wherever they lie: of 3 each at 60 of 100 in the cargo, 50 in the tall fridge, 10 in the low and 70 in a broken one, 5 leave {after}; 5 more {Left()}; then \"{third.Message}\"");
-        tier.From = own;
+        Outcome third = _game.Make(A, v, cell, MeatMeal);
+        nearest &= !third.Ok && third.Message.Contains("2 / 3") && Is(0, 2, 0, 0);
+        Check(nearest, $"on a {on}, of its meat a replicator takes the units with the least time left, not the least fresh, wherever they lie: of 2 each at 60 of 100 in the cargo, 50 in the tall fridge, 10 in the low and 70 in a broken one, a meat meal leaves {after}; another {Left()}; then \"{third.Message}\"");
+
+        // How fresh the meat is changes nothing: a meal of meat nearly spoiled and one of fresh meat, each eaten hungry.
+        double max = A.Suit.Sim.Data.Vitals.Food.Max, worth = _game.Zone.Data.Consumables[MeatMeal].Food * max;
+        told.Clear();
+        right = true;
+        foreach (double spent in new[] { 0.95, 0 })
+        {
+            Empty(v.Storage);
+            Empty(v.ColdStore);
+            A.Pack.Remove(MeatMeal, A.Pack[MeatMeal]);
+            v.Storage.Add(Biomass, bio);
+            Lay(v.Storage.Parts[0], Of(Meat, meat, spent));
+            v.Power.ChargeMJ = v.Power.CapacityMJ;
+            Outcome made = _game.Make(A, v, cell, MeatMeal);
+            double aged = A.Pack.Storage.SpentOf(MeatMeal);
+            A.Suit.Vitals.Food = 0.1 * max;
+            bool ate = made.Ok && _game.Consume(A.Pack.Grid.Slots.FindIndex(s => s.Item == MeatMeal));
+            double fed = A.Suit.Vitals.Food - 0.1 * max;
+            right &= ate && aged < 0.001 && Math.Abs(fed - worth) < 0.01 * max;
+            told.Add($"of meat {100 - spent * 100:F0} of 100 fresh, one {100 - aged * 100:F0} fresh feeding {fed:F1}");
+        }
+        Check(right, $"on a {on}, how fresh the meat is changes nothing in the meat meal made of it: {string.Join("; ", told)} (its row's {worth:F0})");
         Break(v, _out, false);
         Empty(v.Storage);
         Empty(v.ColdStore);
@@ -404,7 +439,7 @@ public partial class ColdStoreTest : FocusScene
     {
         SharedStorage pack = A.Pack.Storage;
         Int3 cell = Galley(v);
-        int bill = Zone.Data.Food.OfBlock("replicator-galley").From[Biomass];
+        int bill = Zone.Data.Food.OfBlock("replicator-galley").Food(Meal).From[Biomass];
         double meal = Items.Item(Meal).VolumeSu;
         Empty(pack);
         A.Pack.Grid.Reconcile();
@@ -425,7 +460,7 @@ public partial class ColdStoreTest : FocusScene
             var was = Meals();
             int bags = Bags(), biomass = v.Storage.Count(Biomass);
             v.Power.ChargeMJ = v.Power.CapacityMJ;
-            Outcome made = _game.Make(A, v, cell);
+            Outcome made = _game.Make(A, v, cell, Meal);
             var now = Meals();
             var went = (now.Pack - was.Pack, now.Cold - was.Cold, now.Cargo - was.Cargo);
             int paid = biomass - v.Storage.Count(Biomass);
