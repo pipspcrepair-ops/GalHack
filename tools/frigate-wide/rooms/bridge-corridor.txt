@@ -12,6 +12,10 @@ out 6 13 -16 bench
 out 6 13 -15 bench
 out 6 13 -25 bin
 out 6 14 -19 deco junction-box
+# out: the two frames' legs; what is overhead stays, wall to wall under the ceiling, as in deck 2's corridor, and the 3 m to the bridge's door are clear
+out 6 13..14 -24 base-block
+out 8 13..14 -24 base-block
+out 6 13..14 -18 base-block
 
 # the same again, and the bridge's door at its end is deep blue
 # light on its floor, darkest / middle / brightest: today 0.14 / 0.38 / 0.70, here 0.25 / 0.63 / 1.10
@@ -46,9 +50,9 @@ face 6 16 -18 -y paint=bone lined=-y:s12
 face 8 16 -18..-12 -y paint=bone lined=-y:s12
 face 9 15 -22..-21 -y paint=5b6068
 # thin shapes
-face 6 13..15 -24 all paint=5b6068
-face 8 13..15 -24 all paint=5b6068
-face 6 13..15 -18 all paint=5b6068
+face 6 15 -24 all paint=5b6068
+face 8 15 -24 all paint=5b6068
+face 6 15 -18 all paint=5b6068
 face 7 15 -24 all paint=5b6068
 face 7..8 15 -18 all paint=5b6068
 face 8 15 -23..-19 all paint=bone
