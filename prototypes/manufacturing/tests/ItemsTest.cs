@@ -277,11 +277,13 @@ public partial class ItemsTest : TestBase
     void TestDecoItems()
     {
         ItemCatalogue items = ItemCatalogue.LoadDirectory(DataPaths.Items);
-        DecoCatalogue deco = DecoCatalogue.LoadDirectory(DataPaths.Items);
+        // One piece kept off the list, as none of ours is.
+        DecoCatalogue deco = DecoCatalogue.Load(File.ReadAllText(Path.Combine(DataPaths.Items, DecoCatalogue.FileName)).Replace("\"id\": \"sign-plate\",", "\"id\": \"sign-plate\", \"listed\": false,"));
         int before = items.Items.Count;
         deco.AddBillsTo(items);
-        Check(items.Items.Count == before + deco.Pieces.Count, $"every intact deco piece is one block item ({deco.Pieces.Count})");
-        DecoPiece first = deco.Pieces[0];
+        List<DecoPiece> listed = deco.Pieces.Where(p => p.Listed).ToList();
+        Check(listed.Count == deco.Pieces.Count - 1 && items.Items.Count == before + listed.Count, $"every intact deco piece listed is one block item, and one that isn't is none ({listed.Count}, {deco.Pieces.Count - listed.Count} not listed)");
+        DecoPiece first = listed[0];
         ItemDef d = items.BlockItem(first.Id);
         Check(d != null && d.Family == BlockFamily.Deco && d.Name == first.Name && d.Group == first.Set && d.Unlock?.Tab == "deco" && d.Recipe.InputsFor(1).Equals(first.Bill),
             $"{d?.Name}: a deco block item, made from its bill, on the deco tab, in its set ({d?.Group})");
@@ -291,8 +293,8 @@ public partial class ItemsTest : TestBase
         foreach (string p in problems.Take(10)) Note("rule broken: " + p);
         Check(problems.Count == 0, $"the catalogue with deco keeps every design rule ({problems.Count} broken)");
         var decon = new Deconstructor(items, items.Machines.Deconstructor, SharedStorage.Unbounded(items, "bench"), new GameRules());
-        var gives = deco.Pieces.Where(p => decon.ReturnsOf(items.BlockItem(p.Id), 1).Any(r => r.Key == "field-emitter")).Select(p => p.Id).ToList();
-        Check(gives.Count == 0, $"scrapping a deco piece never gives a field emitter, the costly part ({gives.Count} of {deco.Pieces.Count} do{(gives.Count > 0 ? ": " + string.Join(", ", gives) : "")})");
+        var gives = listed.Where(p => decon.ReturnsOf(items.BlockItem(p.Id), 1).Any(r => r.Key == "field-emitter")).Select(p => p.Id).ToList();
+        Check(gives.Count == 0, $"scrapping a deco piece never gives a field emitter, the costly part ({gives.Count} of {listed.Count} do{(gives.Count > 0 ? ": " + string.Join(", ", gives) : "")})");
     }
 
     void TestNoCycles()
