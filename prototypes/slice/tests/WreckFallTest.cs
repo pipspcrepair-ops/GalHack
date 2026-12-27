@@ -136,7 +136,7 @@ public partial class WreckFallTest : Node
         float before = lying.Body.Damage, mass = lying.Body.Mass;
         int had = lying.Structure.Count;
         Fall f = null;
-        foreach (int x in Drop(lying.Body.CenterOfMassPosition.ToGodot(), 22f, g => f = g, onto: lying)) yield return x;
+        foreach (int x in Drop(lying.Body.InParentCenterOfMass.ToGodot(), 22f, g => f = g, onto: lying)) yield return x;
         if (f.Met < 12f) throw new InvalidOperationException($"SET-UP MISS: the one dropped on the other met it at {f.Met:F1} m/s: it glanced off, or missed it");
         float under = lying.Body.Damage - before;
         float ram = 0.75f * Impacts.Damage(Impacts.ReducedMass(mass, f.Mass), f.Met, Zone.Physics.Rules.Contacts);
@@ -160,7 +160,7 @@ public partial class WreckFallTest : Node
             for (int x = 1; x >= 0; x--) // the block that holds it first, then the stump
             {
                 N.Vector3 local = StructureBridge.CellCenter(own, new Int3(x, 0, 0)) - N.Vector3.UnitZ * own.Grid.CellSize * 0.5f;
-                post.Hits.Shot(new Int3(x, 0, 0), post.Body.ToParent(local), MathX.Rotate(post.Body.Rotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
+                post.Hits.Shot(new Int3(x, 0, 0), post.Body.InParentPoint(local), MathX.Rotate(post.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
                 foreach (int t in _drive.Wait(2)) yield return t;
             }
             crates.AddRange(Zone.Vessels.Where(v => !before.Contains(v) && v.IsWreck && v.Structure.Count == 1));
@@ -170,9 +170,9 @@ public partial class WreckFallTest : Node
         Random rng = Rolls.From(WorldChoice.Tested.Seed);
         foreach (Vessel v in crates) // STAGING: each at the height whose fall ends just under the safe speed, turned its own way
         {
-            (v.Body.Velocity, v.Body.AngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
-            v.Body.Rotation = N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau);
-            v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y + v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)) + high };
+            (v.Body.InParentVelocity, v.Body.InParentAngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
+            v.Body.InParentRotation = N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau);
+            v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y + v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)) + high };
             v.Binding.Teleport();
         }
         float[] whole = crates.Select(v => v.Structure.Blocks().Sum(b => b.block.Hp)).ToArray();
@@ -215,23 +215,23 @@ public partial class WreckFallTest : Node
         for (int x = 1; x >= 0; x--) // the block that holds it first, then the stump
         {
             N.Vector3 local = StructureBridge.CellCenter(own, new Int3(x, 0, 0)) - N.Vector3.UnitZ * own.Grid.CellSize * 0.5f;
-            post.Hits.Shot(new Int3(x, 0, 0), post.Body.ToParent(local), MathX.Rotate(post.Body.Rotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
+            post.Hits.Shot(new Int3(x, 0, 0), post.Body.InParentPoint(local), MathX.Rotate(post.Body.InParentRotation, -N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
             foreach (int t in _drive.Wait(2)) yield return t;
         }
         Vessel v = Zone.Vessels.SingleOrDefault(w => !before.Contains(w) && w.IsWreck && w.Structure.Count == 1) ?? throw new InvalidOperationException("SET-UP MISS: the slope came to no wreck of its own");
         float Clear() => Real(v).Min(p => p.Y - Zone.Grounds.Top(p.X, p.Z));
         // STAGING: turned so that the edge the slope cuts off its cell is the lowest, and let go a metre up, at rest.
-        v.Body.Rotation = N.Quaternion.Identity;
+        v.Body.InParentRotation = N.Quaternion.Identity;
         v.Binding.Teleport();
         yield return 0;
         List<Vector3> corners = Real(v);
-        N.Vector3 cell = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, v.Structure.Blocks().Single().pos)), cut = N.Vector3.Normalize(cell - corners.Aggregate(Vector3.Zero, (a, b) => a + b).ToNumerics() / corners.Count);
+        N.Vector3 cell = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, v.Structure.Blocks().Single().pos)), cut = N.Vector3.Normalize(cell - corners.Aggregate(Vector3.Zero, (a, b) => a + b).ToNumerics() / corners.Count);
         N.Vector3 axis = N.Vector3.Cross(cut, -N.Vector3.UnitY);
-        v.Body.Rotation = MathX.AxisAngle(MathX.SafeNormalize(axis, N.Vector3.UnitX), MathF.Acos(Math.Clamp(-cut.Y, -1f, 1f)));
-        (v.Body.Velocity, v.Body.AngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
+        v.Body.InParentRotation = MathX.AxisAngle(MathX.SafeNormalize(axis, N.Vector3.UnitX), MathF.Acos(Math.Clamp(-cut.Y, -1f, 1f)));
+        (v.Body.InParentVelocity, v.Body.InParentAngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
         v.Binding.Teleport();
         yield return 0;
-        v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + 1f };
+        v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y - Clear() + 1f };
         v.Binding.Teleport();
         for (int t = 0; t < 60 * 10 && !Zone.Held.Contains(v.Body); t++) yield return 0;
         yield return 0;
@@ -259,9 +259,9 @@ public partial class WreckFallTest : Node
         for (int t = 0; t < 60 && !v.IsWreck; t++) yield return 0;
         if (!v.IsWreck) throw new InvalidOperationException("SET-UP MISS: the ship took the damage and is no wreck");
         // STAGING: set level (or turned) and still at the one height, whatever it did as it broke.
-        (v.Body.Rotation, v.Body.Velocity, v.Body.AngularVelocity) = (turned ?? N.Quaternion.Identity, N.Vector3.Zero, N.Vector3.Zero);
-        v.Body.Position = v.Body.Position with { X = at.X, Z = at.Z };
-        v.Body.Position = v.Body.Position with { Y = v.Body.Position.Y - Clear() + High };
+        (v.Body.InParentRotation, v.Body.InParentVelocity, v.Body.InParentAngularVelocity) = (turned ?? N.Quaternion.Identity, N.Vector3.Zero, N.Vector3.Zero);
+        v.Body.InParentPosition = v.Body.InParentPosition with { X = at.X, Z = at.Z };
+        v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y - Clear() + High };
         v.Binding.Teleport();
         float speed = 0f, damage = 0f, deepest = 0f, met = 0f, mass = v.Body.Mass, whole = v.Body.Damage;
         int strikes = 0, blocks = v.Structure.Count, tick = 0;
@@ -277,7 +277,7 @@ public partial class WreckFallTest : Node
             speed = MathF.Max(speed, i.Speed);
             damage += i.Damage;
             strikes++;
-            GD.Print($"  strike {strikes}, tick {tick}: {i.Speed:F1} m/s on {i.Surface}, {i.Damage:F1} damage, normal {i.Normal:F2}, {(i.Point - v.Body.CenterOfMassPosition):F1} from its middle; it goes at {v.Body.Velocity:F1}, turning {v.Body.AngularVelocity:F2}");
+            GD.Print($"  strike {strikes}, tick {tick}: {i.Speed:F1} m/s on {i.Surface}, {i.Damage:F1} damage, normal {i.Normal:F2}, {(i.Point - v.Body.InParentCenterOfMass):F1} from its middle; it goes at {v.Body.InParentVelocity:F1}, turning {v.Body.InParentAngularVelocity:F2}");
         }
         Zone.Physics.Impact += Struck;
         // (14 s at least; then till it has been still for a second, as one can roll on a good way after it has struck, and rocks to a stop: it is slow
@@ -287,12 +287,12 @@ public partial class WreckFallTest : Node
         {
             yield return 0;
             tick = t;
-            still = v.Body.Velocity.Length() < 0.1f ? still + 1 : 0;
+            still = v.Body.InParentVelocity.Length() < 0.1f ? still + 1 : 0;
             deepest = MathF.Max(deepest, Sunk(v));
-            if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.Velocity.Y:F1} m/s down, {v.Body.Velocity.Length():F1} in all, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
+            if (t % 60 == 0) GD.Print($"  {off:F0} m off, {t / 60} s: {Clear():F1} m up, {-v.Body.InParentVelocity.Y:F1} m/s down, {v.Body.InParentVelocity.Length():F1} in all, {v.Structure.Count} blocks, held {Zone.Held.Contains(v.Body)}, asleep {v.Body.Asleep}");
         }
         Zone.Physics.Impact -= Struck;
-        foreach (int x in _drive.LookAt(v.Body.CenterOfMassPosition.ToGodot(), 5)) yield return x;
+        foreach (int x in _drive.LookAt(v.Body.InParentCenterOfMass.ToGodot(), 5)) yield return x;
         fell(new Fall(mass, speed, damage, v.Body.Damage - whole, Impacts.Damage(mass, speed, Zone.Physics.Rules.Contacts, v.Body.Kind), strikes, blocks, v.Structure.Count, deepest, Sunk(v), Clear(),
             still >= 60 ? (tick + 1) / 60f : float.PositiveInfinity, Off(v), v, met));
     }

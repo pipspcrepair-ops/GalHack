@@ -188,7 +188,7 @@ public partial class Game
         // Hauled in: the legs dragged its way, as if walking there at the pull's pace (never a jump);
         // walking away, what's left of their pace fights it.
         var pull = new N.Vector3(toward.X, 0f, toward.Z) * (rules.MassPull / s.Legs.WalkSpeed);
-        N.Vector3 local = N.Vector3.Transform(pull, N.Quaternion.Inverse(N.Quaternion.Normalize(s.Body.Rotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, s.Legs.Yaw))));
+        N.Vector3 local = N.Vector3.Transform(pull, N.Quaternion.Inverse(N.Quaternion.Normalize(s.Body.InParentRotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, s.Legs.Yaw))));
         s.Legs.Move += new N.Vector2(local.X, local.Z);
         WormHauled += rules.MassPull * dt;
         WormSeconds += dt;

@@ -1060,7 +1060,7 @@ public partial class SurfaceZone : Node3D
             if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
             if (!Held.Contains(b))
             {
-                System.Numerics.Vector3 under = b.CenterOfMassPosition, going = b.PointVelocity(under);
+                System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
                 if (craft == null ? b.Asleep : at.Y - Grounds.Top(at.X, at.Z) > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // it lies still as it is, or its thrusters hold it up
                 float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
@@ -1068,13 +1068,13 @@ public partial class SurfaceZone : Node3D
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
                     // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
-                    if (free != null) (b.Velocity, b.AngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
-                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.Position + System.Numerics.Vector3.UnitY * dy);
+                    if (free != null) (b.InParentVelocity, b.InParentAngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
+                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
                     continue;
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
-                else b.Position += System.Numerics.Vector3.UnitY * dy; // as it lies
+                else b.InParentPosition += System.Numerics.Vector3.UnitY * dy; // as it lies
                 Held.Add(b);
                 v.Binding.Teleport();
             }
@@ -1086,8 +1086,8 @@ public partial class SurfaceZone : Node3D
             free.Rigid.LinearVelocity = Vector3.Zero;
             free.Rigid.AngularVelocity = Vector3.Zero;
             free.Rigid.Sleeping = true;
-            b.Velocity = System.Numerics.Vector3.Zero;
-            b.AngularVelocity = System.Numerics.Vector3.Zero;
+            b.InParentVelocity = System.Numerics.Vector3.Zero;
+            b.InParentAngularVelocity = System.Numerics.Vector3.Zero;
             b.Asleep = true;
         }
     }
@@ -1139,7 +1139,7 @@ public partial class SurfaceZone : Node3D
         Vector3 focus = Focus();
         void Round(Body body, Vector3 by)
         {
-            body.Position += by.ToNumerics();
+            body.InParentPosition += by.ToNumerics();
             Host.BindingOf(body)?.Teleport();
             BodyWrapped?.Invoke(body, by);
         }
@@ -1155,7 +1155,7 @@ public partial class SurfaceZone : Node3D
         foreach (Body body in Physics.Bodies)
         {
             if (body.Frame != null) continue; // riders live in their ship's frame and go with it
-            Vector3 by = WrapOf(body.Position.ToGodot());
+            Vector3 by = WrapOf(body.InParentPosition.ToGodot());
             if (by == Vector3.Zero) continue;
             Round(body, by);
             Wraps++;

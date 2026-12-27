@@ -42,7 +42,7 @@ public static partial class OffWorld
         foreach (int x in drive.Click()) yield return x;
         foreach (int x in drive.Wait(10)) yield return x;
         Check(ours.Structure.Count > blocks && g.Builder.Placed > placed && g.Builder.Zone == here,
-            $"{where}: a block placed on a row of the sleeper's own: {ours.Structure.Count - blocks} more blocks ({said}; the build tool on {g.Builder.Zone.Name}, the row {ours.Body.Position.ToGodot().DistanceTo(g.Survivor.WorldEye()):F1} m off)");
+            $"{where}: a block placed on a row of the sleeper's own: {ours.Structure.Count - blocks} more blocks ({said}; the build tool on {g.Builder.Zone.Name}, the row {ours.Body.InParentPosition.ToGodot().DistanceTo(g.Survivor.WorldEye()):F1} m off)");
         here.Remove(ours);
 
         // A device and a blueprint set down where the row stood, clear now (behind the sleeper may be their own craft).

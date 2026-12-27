@@ -16,16 +16,16 @@ public static class Pilot
     public static PilotInput Velocity(Craft c, N.Vector3 world)
     {
         float top = c.Flight.Stats?.TopSpeed ?? c.World.Handling.Speeds.Flight.TopSpeedAir;
-        return PilotInput.Hands(MathX.Unrotate(c.Body.Rotation, world / top).ToGodot());
+        return PilotInput.Hands(MathX.Unrotate(c.Body.InParentRotation, world / top).ToGodot());
     }
 
     /// <summary>Toward a point, slowing as it nears it.</summary>
     public static PilotInput Toward(Craft c, N.Vector3 target, float speed) =>
-        Velocity(c, MathX.LimitLength((target - c.Body.Position) * 0.5f, speed));
+        Velocity(c, MathX.LimitLength((target - c.Body.InParentPosition) * 0.5f, speed));
 
     /// <summary>Within this of a point (and slow), it counts as there.</summary>
     public static bool At(Craft c, N.Vector3 target, float within) =>
-        N.Vector3.Distance(c.Body.Position, target) < within && c.Body.Velocity.Length() < 1.5f;
+        N.Vector3.Distance(c.Body.InParentPosition, target) < within && c.Body.InParentVelocity.Length() < 1.5f;
 
     /// <summary>
     /// Lands at a point (x, z) on whatever is under it: holds over it, comes down at
@@ -35,7 +35,7 @@ public static class Pilot
     public static PilotInput Land(Craft c, N.Vector2 spot, float rate)
     {
         if (c.Vessel.Gear is { Contact: true } || c.Body.OnFloor || c.HullClearance < Craft.TouchClearance) return PilotInput.LetGo;
-        N.Vector3 p = c.Body.Position;
+        N.Vector3 p = c.Body.InParentPosition;
         var across = new N.Vector3(spot.X - p.X, 0f, spot.Y - p.Z);
         N.Vector3 horizontal = MathX.LimitLength(across * 0.5f, 8f);
         float height = c.Vessel.Gear != null && float.IsFinite(c.Vessel.Gear.FootAltitude) ? c.Vessel.Gear.FootAltitude : 30f;

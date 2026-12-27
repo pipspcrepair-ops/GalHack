@@ -162,8 +162,8 @@ public partial class WorldManager
         for (int iz = 0; iz < nz; iz++)
         for (int ix = 0; ix < nx; ix++)
         {
-            Vector3 at = new(lo.X + size.X * (ix + 0.5f) / nx, b.Position.Y, lo.Y + size.Y * (iz + 0.5f) / nz);
-            ground.Add(new TerrainStreamer.Interest(at, 1, b.PointVelocity(at.ToNumerics()).ToGodot(), still));
+            Vector3 at = new(lo.X + size.X * (ix + 0.5f) / nx, b.InParentPosition.Y, lo.Y + size.Y * (iz + 0.5f) / nz);
+            ground.Add(new TerrainStreamer.Interest(at, 1, b.InParentPointVelocity(at.ToNumerics()).ToGodot(), still));
         }
     }
 
@@ -187,11 +187,11 @@ public partial class WorldManager
     static TerrainStreamer.Interest PointOf(Sleeper s, bool waiting)
     {
         Survivor b = s.Body;
-        Vector3 at = PointAt(b), moving = b.OnBike is Vehicles.HoverBike bike ? bike.Velocity : b.Seated is Vessels.Vessel v ? v.Body.Velocity.ToGodot() : b.Body.Velocity.ToGodot();
+        Vector3 at = PointAt(b), moving = b.OnBike is Vehicles.HoverBike bike ? bike.Velocity : b.Seated is Vessels.Vessel v ? v.Body.InParentVelocity.ToGodot() : b.Body.InParentVelocity.ToGodot();
         bool still = waiting || b.HeldAt != null || b.Seated?.Controller?.Frozen == true;
         return new TerrainStreamer.Interest(at, TerrainStreamer.Interest.Columns, moving, still, (ulong)s.Id + 1);
     }
 
     /// <summary>Where a sleeper's body is as a point (zone frame): their feet, or the bike or vessel they ride.</summary>
-    public static Vector3 PointAt(Survivor b) => b.OnBike is Vehicles.HoverBike bike ? bike.Position : b.Seated is Vessels.Vessel v ? v.Body.Position.ToGodot() : b.WorldFeet;
+    public static Vector3 PointAt(Survivor b) => b.OnBike is Vehicles.HoverBike bike ? bike.Position : b.Seated is Vessels.Vessel v ? v.Body.InParentPosition.ToGodot() : b.WorldFeet;
 }

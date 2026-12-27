@@ -115,6 +115,6 @@ public sealed class GameStats
             }
         }
         _last = at;
-        if (game.Local.Body.Seated is Vessel v) TopSpeed = MathF.Max(TopSpeed, v.Body.Velocity.Length());
+        if (game.Local.Body.Seated is Vessel v) TopSpeed = MathF.Max(TopSpeed, v.Body.InParentVelocity.Length());
     }
 }

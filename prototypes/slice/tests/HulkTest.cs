@@ -137,7 +137,7 @@ public partial class HulkTest : Node
         Check(!v.Storage.IsEmpty, "its holds carry salvage");
         int starsilver = wrecks.Sum(w => w.Storage.Count("starsilver-bar")), crystal = wrecks.Sum(w => w.Storage.Count("fold-crystal"));
         Check(starsilver > 0 && crystal > 0, $"#746: its holds carry its drives' materials: {starsilver} starsilver bars (its warp drive), {crystal} fold crystals (its fold drive)");
-        float pitch = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation), N.Vector3.UnitY) * 180f / MathF.PI;
+        float pitch = MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.InParentRotation), N.Vector3.UnitY) * 180f / MathF.PI;
         float cell = v.Structure.Grid.CellSize, ground = site.Origin.Y;
         int buried = v.Structure.Blocks().Count(b => v.ToWorld(StructureBridge.CellCenter(v.Structure, b.pos)).Y + cell * 0.5f < ground);
         Check(buried > 100, $"it lies in the ground as it came down: pitched {pitch:F1} deg, {buried} blocks below the ground it came down on");
@@ -149,7 +149,7 @@ public partial class HulkTest : Node
             foreach (Vessel x in wrecks)
             {
                 var (lo, hi) = x.Structure.Bounds();
-                N.Vector3 l = x.Body.ToLocal(w.ToNumerics()) / cell;
+                N.Vector3 l = x.Body.InParentToLocal(w.ToNumerics()) / cell;
                 if (l.X > lo.X && l.X < hi.X && l.Y > lo.Y && l.Y < hi.Y && l.Z > lo.Z && l.Z < hi.Z) inside++;
             }
         }
@@ -165,11 +165,11 @@ public partial class HulkTest : Node
         v.SwitchMode(GalHack.Structures.CoreMode.Flight);
         foreach (int x in _drive.Wait(30)) yield return x;
         // Left and come back to before it has lifted: from its record, and it is this one that lifts off below.
-        var (lay, pose) = (v.Body.Position, v.Body.Rotation);
+        var (lay, pose) = (v.Body.InParentPosition, v.Body.InParentRotation);
         v = Kept(v, site);
         foreach (int x in _drive.Wait(30)) yield return x;
-        Check(v is { Held: true, IsBase: false, LiesAsItFell: true } && v.Structure.Mode == GalHack.Structures.CoreMode.Flight && N.Vector3.Distance(v.Body.Position, lay) < 0.05f && MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation), N.Vector3.Transform(N.Vector3.UnitY, pose)) < 0.002f,
-            $"claimed, switched to fly and left in its ground, it comes back from its record held there as it lay, ready to lift off (held {v.Held}, a base {v.IsBase}, {v.Structure.Mode}, {N.Vector3.Distance(v.Body.Position, lay):F3} m off)");
+        Check(v is { Held: true, IsBase: false, LiesAsItFell: true } && v.Structure.Mode == GalHack.Structures.CoreMode.Flight && N.Vector3.Distance(v.Body.InParentPosition, lay) < 0.05f && MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.InParentRotation), N.Vector3.Transform(N.Vector3.UnitY, pose)) < 0.002f,
+            $"claimed, switched to fly and left in its ground, it comes back from its record held there as it lay, ready to lift off (held {v.Held}, a base {v.IsBase}, {v.Structure.Mode}, {N.Vector3.Distance(v.Body.InParentPosition, lay):F3} m off)");
         var missingFor = v.MissingFor(GalHack.Structures.CoreMode.Flight);
         stats = StructureStats.Compute(v.Structure);
         double weight = stats.Mass * StructureStats.G * _game.Zone.Physics.Zone.Strength / 9.81;
@@ -180,7 +180,7 @@ public partial class HulkTest : Node
 
         for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Zone.Places.PlaceOf(site)?.Ready ?? false}) --");
-        N.Vector3 start = v.Body.Position;
+        N.Vector3 start = v.Body.InParentPosition;
         // Its pilot throttles up: lifted by its engines, the ground it lies in crumbles through the spool-up and it climbs.
         _game.Survivor.Sit(v);
         _game.Controls.Hold(Key.Space);
@@ -196,14 +196,14 @@ public partial class HulkTest : Node
         LiftOff run = v.Lifting;
         Check(run.Phase == LiftOffPhase.Done && run.Climbed >= cut.Climb - 0.1f && run.Stalls == 0,
             $"it climbed {run.Climbed:F1} m straight up in {run.ClimbTicks / 60f:F1} s (waited {run.CuttingTicks} ticks for the ground), {run.Stalls} stalls, {run.Sideways:F2} m sideways, top rise {run.TopRise:F2} m/s");
-        Check(v.Body.Position.Y - start.Y >= cut.Climb - 0.1f, $"clear of the ground: {v.Body.Position.Y - start.Y:F1} m up");
+        Check(v.Body.InParentPosition.Y - start.Y >= cut.Climb - 0.1f, $"clear of the ground: {v.Body.InParentPosition.Y - start.Y:F1} m up");
 
         GD.Print("-- left again, off the ground it fell in --");
-        N.Vector3 up2 = v.Body.Position;
+        N.Vector3 up2 = v.Body.InParentPosition;
         _game.Survivor.PlaceOutside(gate.ToNumerics());
         v = Kept(v, site);
-        Check(v is { LiesAsItFell: false, IsBase: false, Held: false, Controller: not null } && N.Vector3.Distance(v.Body.Position, up2) < 0.05f,
-            $"once it has flown it comes back from its record a craft like any other, where it was (held {v.Held}, a base {v.IsBase}, {N.Vector3.Distance(v.Body.Position, up2):F3} m off)");
+        Check(v is { LiesAsItFell: false, IsBase: false, Held: false, Controller: not null } && N.Vector3.Distance(v.Body.InParentPosition, up2) < 0.05f,
+            $"once it has flown it comes back from its record a craft like any other, where it was (held {v.Held}, a base {v.IsBase}, {N.Vector3.Distance(v.Body.InParentPosition, up2):F3} m off)");
         yield return 0;
     }
 

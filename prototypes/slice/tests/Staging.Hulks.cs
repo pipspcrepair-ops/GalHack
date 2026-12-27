@@ -90,11 +90,11 @@ public sealed partial class Staging
         }
         // Flown up to (round the globe as a pilot does), so it stands near enough to be drawn.
         var (lo, hi) = ship.Structure.Bounds();
-        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), hull = ship.Body.Position.ToGodot();
+        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), hull = ship.Body.InParentPosition.ToGodot();
         Hurry(3);
         foreach (int x in FlyRound(Skiff, hull + (hull - world).Normalized() * (hi.Z - lo.Z), 30f, 240f)) yield return x;
         Hurry(1);
-        GD.Print($"derelict: the Skiff {Skiff.Body.Position.ToGodot().DistanceTo(ship.Body.Position.ToGodot()):F0} m off it");
+        GD.Print($"derelict: the Skiff {Skiff.Body.InParentPosition.ToGodot().DistanceTo(ship.Body.InParentPosition.ToGodot()):F0} m off it");
         _game.Visor.Visible = false;
         // (A fixed camera wants the scene's own points: where the hull is drawn, which in orbit is not its physics frame.)
         Vector3 Local(float x, float y, float z) => ship.Node.ToGlobal(new Vector3(x, y, z));

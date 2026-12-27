@@ -327,7 +327,7 @@ public sealed partial class Staging
             _game.Camera.Fov = zoom;
             _game.FixedCamera = new Transform3D(Basis.LookingAt(toSun, MathF.Abs(toSun.Y) > 0.95f ? Vector3.Forward : Vector3.Up), eye);
             for (int i = 0; i < 20; i++) yield return 0;
-            GD.Print($"(sun: {tag} at {v.Body.Position.Y:F0} m, the air {_game.Spaceflight.AirGone:P0} gone, {(_game.InOrbit ? $"in orbit, band {_game.Spaceflight.Band:F2}" : "the surface's sky")}; the sun {Mathf.RadToDeg(MathF.Asin(Math.Clamp(toSun.Y, -1f, 1f))):F0} degrees up)");
+            GD.Print($"(sun: {tag} at {v.Body.InParentPosition.Y:F0} m, the air {_game.Spaceflight.AirGone:P0} gone, {(_game.InOrbit ? $"in orbit, band {_game.Spaceflight.Band:F2}" : "the surface's sky")}; the sun {Mathf.RadToDeg(MathF.Asin(Math.Clamp(toSun.Y, -1f, 1f))):F0} degrees up)");
             Snap(tag);
             _game.FixedCamera = null;
             _game.Settings.Fov = wide;
@@ -336,7 +336,7 @@ public sealed partial class Staging
         foreach (int x in Shoot("a-ground", false)) yield return x;
         Hurry(3);
         _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 120 && v.Body.Position.Y < (float)Num("top", 1035); i++) yield return 0;
+        for (int i = 0; i < 60 * 120 && v.Body.InParentPosition.Y < (float)Num("top", 1035); i++) yield return 0;
         foreach (int x in Shoot("b-climb", false)) yield return x;
         Hurry(4);
         foreach (int x in _drive.Harness.Climb()) yield return x;
@@ -354,7 +354,7 @@ public sealed partial class Staging
     {
         foreach (int x in ToOrbit()) yield return x;
         foreach (int x in UntilSurfaces()) yield return x;
-        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.Position.ToGodot() - world).Normalized();
+        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.InParentPosition.ToGodot() - world).Normalized();
         Hurry(3);
         foreach (int x in _pilot.FlyTo(Skiff, () => world + out0 * (_game.Orbit.ShellRadius + 2500f), 60f, 120f)) yield return x;
         Hurry(1);
@@ -400,7 +400,7 @@ public sealed partial class Staging
             Vector3 look = (turn * new Vector3((float)s.Direction.X, (float)s.Direction.Y, (float)s.Direction.Z)).Normalized();
             float fov = Math.Clamp(2f * Mathf.RadToDeg(MathF.Atan(MathF.Tan(s.Angular) * 2.6f / 0.62f)), 0.3f, 75f);
             _game.Camera.Fov = fov;
-            _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Mathf.Abs(look.Y) > 0.95f ? Vector3.Forward : Vector3.Up), Skiff.Body.Position.ToGodot() + look * 30f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(look, Mathf.Abs(look.Y) > 0.95f ? Vector3.Forward : Vector3.Up), Skiff.Body.InParentPosition.ToGodot() + look * 30f);
             for (int i = 0; i < 10; i++) yield return 0;
             string tag = r == 0.0 ? "a-from-orbit" : r > 0.0 ? $"b-{r:00}r" : $"c-night-{-r:00}r";
             Snap(tag);
