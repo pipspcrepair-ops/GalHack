@@ -364,7 +364,7 @@ public sealed class DecoCatalogue
     public List<string> Validate(ItemCatalogue items = null)
     {
         var problems = new List<string>();
-        var nodes = new HashSet<string>(_pieces.Select(p => p.Id));
+        var nodes = new HashSet<string>(_pieces.Where(p => p.Listed).Select(p => p.Id));
         foreach (DecoPiece p in _pieces)
         {
             if (items != null)
@@ -391,11 +391,13 @@ public sealed class DecoCatalogue
     /// Integration: adds every intact deco piece to the shared catalogue as a block (its bill and the
     /// cells it fills) and as a craftable block item, with the piece's tech-tree node
     /// on the deco tab (mapped to the shared <see cref="Unlock"/>) and its theme set as the item's
-    /// group. Damaged and knocked-over states are Creative and POI blocks: they get no bill and no item.
+    /// group. Damaged and knocked-over states are Creative and POI blocks: they get no bill and no item. Nor does a
+    /// piece that isn't <see cref="DecoPiece.Listed"/>, so nothing that goes through the items can offer it: not the
+    /// tech tree, a constructor, a list or a search. (A piece that stands is billed as the one universal block.)
     /// </summary>
     public void AddBillsTo(ItemCatalogue items)
     {
-        foreach (DecoPiece p in _pieces)
+        foreach (DecoPiece p in _pieces.Where(p => p.Listed))
         {
             if (items.Blocks.TryGet(p.Id, out _)) throw new InvalidDataException($"deco piece '{p.Id}' clashes with a block id");
             var bill = new BlockBill
