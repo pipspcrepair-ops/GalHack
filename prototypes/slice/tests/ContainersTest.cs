@@ -124,9 +124,10 @@ public partial class ContainersTest : FocusScene
     // ---- The craft ---------------------------------------------------------------------------------
 
     /// <summary>A deck with a core, a bank, a fabricator, a locker and three containers, and a fourth on an outrigger held by the one block at <see cref="Joint"/>, or <paramref name="two"/> there.</summary>
-    Structure Plan(string name, bool ship, bool two)
+    Structure Plan(string name, bool ship, bool two) => PlanOf(Zone.Data.Catalogue, name, ship, two);
+
+    internal static Structure PlanOf(Catalogue cat, string name, bool ship, bool two)
     {
-        Catalogue cat = Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = name, Mode = ship ? CoreMode.Flight : CoreMode.Base };
         void Plate(int x, int z) => s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         for (int z = 0; z < 5; z++)

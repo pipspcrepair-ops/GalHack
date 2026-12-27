@@ -531,9 +531,8 @@ public partial class FridgeTest : FocusScene
     }
 
     /// <summary>A sealed steel room 7 m across inside: refrigeration, a locker, a container in it and one on its roof, a core and a capacitor; life support in it if it is heated.</summary>
-    Vessel Larder(string name, Vector3 at, bool heated, Slice.Surface.SurfaceZone world = null)
+    internal static Structure LarderOf(Catalogue cat, string name, bool heated)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = $"{name} larder", Mode = CoreMode.Base };
         for (int x = -4; x <= 4; x++)
         for (int z = -4; z <= 4; z++)
@@ -552,6 +551,13 @@ public partial class FridgeTest : FocusScene
         Put("container-t1", new Int3(0, 5, 0), Orientations.Identity);
         if (heated) Put("life-support-t1", new Int3(3, 1, 3), Orientations.Identity);
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>A larder (<see cref="LarderOf"/>) set down over <paramref name="at"/>.</summary>
+    Vessel Larder(string name, Vector3 at, bool heated, Slice.Surface.SurfaceZone world = null)
+    {
+        Structure s = LarderOf(_game.Zone.Data.Catalogue, name, heated);
         return Vessel.SpawnBase(world ?? _game.Zone, TestRows.Ours(s), (at + Vector3.Up * 4f).ToNumerics(), 0f);
     }
 
@@ -629,9 +635,8 @@ public partial class FridgeTest : FocusScene
     void Save(string name) => GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shots, name));
 
     /// <summary>A deck open to the sky: refrigeration and the counter fridge along a wall, a locker, a container, a core and a capacitor.</summary>
-    Vessel Galley(CoreMode mode, Vector3 open)
+    internal static Structure GalleyOf(Catalogue cat, CoreMode mode)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = $"Galley {mode}", Mode = mode };
         for (int x = -5; x <= 5; x++)
         for (int z = -4; z <= 4; z++)
@@ -648,6 +653,13 @@ public partial class FridgeTest : FocusScene
         Put("container-t1", new Int3(4, 1, -4), Orientations.Identity);
         Put("locker", new Int3(-5, 1, 3), GreySheetTest.Facing(cat.Type("locker")));
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The galley (<see cref="GalleyOf"/>) set down at <paramref name="open"/>.</summary>
+    Vessel Galley(CoreMode mode, Vector3 open)
+    {
+        Structure s = GalleyOf(_game.Zone.Data.Catalogue, mode);
         N.Vector3 at = (open + Vector3.Up * (mode == CoreMode.Base ? 4f : 1.5f)).ToNumerics();
         Vessel v = mode == CoreMode.Base ? Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), at, 0f) : Vessel.Spawn(_game.Zone, TestRows.Ours(s), at, 0f, landed: true);
         GD.Print($"  (set-up: {v.Name} set down whole, its bank {v.Power.CapacityMJ:F1} MJ, the clock run fast to pass a shelf life in seconds)");

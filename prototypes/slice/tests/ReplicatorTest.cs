@@ -286,9 +286,8 @@ public partial class ReplicatorTest : FocusScene
     }
 
     /// <summary>A deck open to the sky: both replicators along a wall, a locker, a container, a core and a capacitor, with nothing that makes power.</summary>
-    Vessel Galley(CoreMode mode, Vector3 open)
+    internal static Structure GalleyOf(Catalogue cat, CoreMode mode)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = $"Galley {mode}", Mode = mode };
         for (int x = -5; x <= 5; x++)
         for (int z = -4; z <= 4; z++)
@@ -305,6 +304,13 @@ public partial class ReplicatorTest : FocusScene
         Put("container-t1", new Int3(4, 1, -4), Orientations.Identity);
         Put("locker", new Int3(-5, 1, 3), GreySheetTest.Facing(cat.Type("locker")));
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The galley (<see cref="GalleyOf"/>) set down at <paramref name="open"/>.</summary>
+    Vessel Galley(CoreMode mode, Vector3 open)
+    {
+        Structure s = GalleyOf(_game.Zone.Data.Catalogue, mode);
         N.Vector3 at = (open + Vector3.Up * (mode == CoreMode.Base ? 4f : 1.5f)).ToNumerics();
         Vessel v = mode == CoreMode.Base ? Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), at, 0f) : Vessel.Spawn(_game.Zone, TestRows.Ours(s), at, 0f, landed: true);
         GD.Print($"  (set-up: {v.Name} set down whole, its bank {v.Power.CapacityMJ:F1} MJ)");

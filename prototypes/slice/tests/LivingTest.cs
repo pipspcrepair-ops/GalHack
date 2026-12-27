@@ -575,9 +575,8 @@ public partial class LivingTest : Node
     /// bridge; the table shows the sky's system; E on a world of it sets the map's target and the visor marks it; E on its pedestal
     /// is the jump key for the base, refused as J refuses a structure with no warp drive.
     /// </summary>
-    IEnumerable<int> Bridge(Playthrough play)
+    Structure BridgeRoom()
     {
-        GD.Print("-- a bridge: the holo-table --");
         var s = new Structure(_cat) { Name = "Bridge", Mode = CoreMode.Base };
         Block Make(string id, int rot = Orientations.Identity) => Building.Make(s, _cat.Type(id), rot: rot);
         for (int x = -5; x <= 6; x++)
@@ -605,6 +604,22 @@ public partial class LivingTest : Node
         P("holo-table", new Int3(-1, 1, -1));
         for (int x = -2; x <= 2; x++) P("screen", new Int3(x, 1, -4), Dir.PosZ);
         Check(refused.Count == 0, $"the bridge is furnished in high-tech styles by the one pick: {string.Join("; ", refused)}");
+        return s;
+    }
+
+    /// <summary>The rooms this test furnishes, for the check on backs (BacksTest).</summary>
+    internal static List<Structure> RoomsOf(Catalogue cat)
+    {
+        var made = new LivingTest { _cat = cat };
+        try { return new List<Structure> { made.Furnished(), made.BridgeRoom() }; }
+        finally { made.Free(); }
+    }
+
+    /// <summary>The bridge (<see cref="BridgeRoom"/>) set down and used.</summary>
+    IEnumerable<int> Bridge(Playthrough play)
+    {
+        GD.Print("-- a bridge: the holo-table --");
+        Structure s = BridgeRoom();
         var rooms = Rooms.Detect(s).Rooms;
         string purpose = rooms.FirstOrDefault(r => r.Cells.Contains(new Int3(0, 1, -3))) is Room room ? RoomUse.Of(s, room) : null;
         Check(purpose == "bridge", $"a room with a holo-table is read as a bridge ({purpose ?? "none"})");

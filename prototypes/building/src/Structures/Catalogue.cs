@@ -245,6 +245,10 @@ public sealed class BlockType
     public Dir? Front;
     /// <summary>Faces that face out of a hull (the data's "outside": a thruster's nozzle end, a solar panel's top, a hover plate's underside, a gun's muzzle).</summary>
     public int OutsideFaces;
+    /// <summary>The sides that stand to a wall, never out into a room (the data's "backs": a shower's two tiled sides, a cabinet's back): <see cref="Backs"/>.</summary>
+    public int BackFaces;
+    /// <summary>The data says which sides stand to a wall, if any (a data check: every piece of furniture must, with no default).</summary>
+    public bool BacksStated;
     /// <summary>Its outside faces must see the sky: nothing of its structure out past them (the data's "sky": a weather forecast block's mast top).</summary>
     public bool Sky;
     /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
@@ -849,6 +853,8 @@ public sealed partial class Catalogue
             }
             t.AttachFaces = Faces(c, "attach", 0x3f);
             t.OutsideFaces = Faces(c, "outside", 0);
+            t.BackFaces = Faces(c, "backs", 0);
+            t.BacksStated = c.TryGetProperty("backs", out _);
             t.Sky = Bool(c, "sky", false);
             if (c.TryGetProperty("front", out JsonElement front))
                 t.Front = Dirs.TryParse(front.GetString(), out Dir d) ? d : throw new InvalidDataException($"{t.Id}: bad front '{front.GetString()}'");

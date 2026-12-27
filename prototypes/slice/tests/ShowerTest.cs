@@ -186,9 +186,8 @@ public partial class ShowerTest : FocusScene
     }
 
     /// <summary>A wash house open to the sky with no power in it at all: a core, three showers, and a wall before one of them.</summary>
-    Vessel House()
+    internal static Structure HouseOf(Catalogue cat)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Wash house", Mode = CoreMode.Base };
         for (int x = -8; x <= 7; x++)
         for (int z = -4; z <= 5; z++)
@@ -201,6 +200,13 @@ public partial class ShowerTest : FocusScene
             if (Building.Place(s, a, b, Claim.None) is var why && why != PlaceError.None) throw new InvalidOperationException($"set-up: the shower at {low}: {why}");
         }
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The wash house (<see cref="HouseOf"/>) set down by the start.</summary>
+    Vessel House()
+    {
+        Structure s = HouseOf(_game.Zone.Data.Catalogue);
         Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), Up(Play.FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 10f)), 0f);
         GD.Print($"  (set-up: {v.Name} set down whole, no generator and no capacitor in it: powered {v.Powered})");
         return v;
