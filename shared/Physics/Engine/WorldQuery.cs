@@ -25,6 +25,9 @@ public readonly struct Mask
     /// <summary>This one without another's layers.</summary>
     public Mask Without(Mask other) => new(Bits & ~other.Bits, Aimed);
 
+    /// <summary>This one and another's layers too.</summary>
+    public Mask With(Mask other) => new(Bits | other.Bits, Aimed);
+
     // ---- Aimed ------------------------------------------------------------------------------------
 
     /// <summary>
@@ -101,7 +104,7 @@ public readonly struct QueryHit
 {
     public readonly Vector3 Point, Normal;
     public readonly float Distance;
-    /// <summary>The cabin it was met in (a look from aboard), or null: met in the world asked.</summary>
+    /// <summary>The cabin it was met in (a look from aboard one, or into one), or null: met in the world asked.</summary>
     public readonly OwnWorld Cabin;
     /// <summary>A look target's thing, or null for a collider.</summary>
     public readonly object Thing;
@@ -131,8 +134,6 @@ public interface ILookTargets
     bool Along(uint layers, Vector3 from, Vector3 dir, float reach, out LookTarget hit);
 }
 
-/// <summary>Where a look starts aboard a structure: its cabin world, the structure's frame in the world asked, and its hull there.</summary>
-public readonly record struct Aboard(OwnWorld Cabin, Transform3D Frame, Rid Hull);
 
 /// <summary>
 /// Every ray and shape query of one world, on its own physics space (ARCHITECTURE.md rule 2 and section 6): one per world, held
@@ -140,7 +141,8 @@ public readonly record struct Aboard(OwnWorld Cabin, Transform3D Frame, Rid Hull
 /// <list type="bullet">
 /// <item><b>The look</b> (<see cref="Look"/>): the nearest thing along a line, a collider or a look target, whatever it is.</item>
 /// <item><b>The cabin</b>: a look from aboard a structure reads that structure's cabin world for it (structure-local), and the
-/// world beyond it, never the structure's own hull there.</item>
+/// world beyond it, never the structure's own hull there; that world may be a cabin too, to any depth, and the cabins of the structures a
+/// look passes, where they hold others, are read for those.</item>
 /// <item><b>The ignore list</b>: bodies that only keep bodies apart (the creatures' and people's blockers); an aimed query passes them.</item>
 /// </list>
 /// Its rays are cast by two ray nodes of its own (aimed and not, each keeping its exceptions), set and cast in place: a ray here
@@ -310,34 +312,32 @@ public partial class WorldQuery : RefCounted
 
     /// <summary>
     /// The look: the nearest thing along a line from <paramref name="eye"/> (unit <paramref name="dir"/>) within reach, on a mask,
-    /// a collider or a look target. From aboard a structure, its cabin answers for it (structure-local), and the world beyond
-    /// is asked past the structure's own hull; <paramref name="skip"/> is passed too (the camera's own craft).
+    /// a collider or a look target. From aboard a structure (<paramref name="aboard"/>: its cabin), its cabin answers for it (structure-local),
+    /// and the space it stands in is asked past the structure's own hull, out through every cabin to this world;
+    /// <paramref name="skip"/> is passed too (the camera's own craft).
     /// </summary>
-    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, Aboard aboard = default, Rid skip = default)
+    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, OwnWorld aboard = null, Rid skip = default)
     {
         hit = default;
         float best = reach;
         bool found = false;
         if (mask.Physics != 0)
         {
-            // Inside: the cabin world, structure-local.
-            if (aboard.Cabin != null)
+            // Out from where the look starts: each cabin it is in, itself on the cabin's one layer and whatever stands in it on the look's own.
+            OwnWorld from = null;
+            for (OwnWorld w = aboard; w != null && w.Query != this; w = w.Outer)
             {
-                Transform3D toLocal = aboard.Frame.AffineInverse();
-                if (aboard.Cabin.Query.Ray(toLocal * eye, toLocal * (eye + dir * reach), Mask.Cabin, out QueryHit c))
-                {
-                    best = c.Distance;
-                    hit = new QueryHit(aboard.Frame * c.Point, (aboard.Frame.Basis * c.Normal).Normalized(), c.Distance, aboard.Cabin, null, c.Collider, c.Rid, c.Shape);
-                    found = true;
-                }
+                found |= Nearest(w, eye, dir, mask.With(Mask.Cabin), from, skip, ref best, ref hit);
+                from = w;
             }
-            // The world, never the structure you are in (its cabin answered for it).
-            if (Ray(eye, eye + dir * best, mask, out QueryHit w, aboard.Hull, skip, true) && w.Distance <= best)
+            // Then this world, never the structure the look starts in (its cabin answered for it).
+            if (Ray(eye, eye + dir * best, mask, out QueryHit m, from?.Hull.GetRid() ?? default, skip, true) && m.Distance <= best)
             {
-                best = w.Distance;
-                hit = w;
+                best = m.Distance;
+                hit = m;
                 found = true;
             }
+            if (_world is OwnWorld own) found |= Within(own, eye, dir, mask, from, skip, ref best, ref hit);
         }
         foreach (ILookTargets t in _targets)
         {
@@ -346,6 +346,29 @@ public partial class WorldQuery : RefCounted
             hit = new QueryHit(eye + dir * m.Distance, m.Normal, m.Distance, null, m.Thing);
             found = true;
         }
+        return found;
+    }
+
+    /// <summary>What a look meets in a cabin nearer than the best so far, and in the cabins of the structures in it; never the hull of the one it comes out of.</summary>
+    static bool Nearest(OwnWorld cabin, Vector3 eye, Vector3 dir, Mask mask, OwnWorld from, Rid skip, ref float best, ref QueryHit hit)
+    {
+        bool found = false;
+        Transform3D frame = cabin.InWorld(), toLocal = frame.AffineInverse();
+        if (cabin.Query.Ray(toLocal * eye, toLocal * (eye + dir * best), mask, out QueryHit c, from?.Hull.GetRid() ?? default, skip, true) && c.Distance <= best)
+        {
+            best = c.Distance;
+            hit = new QueryHit(frame * c.Point, (frame.Basis * c.Normal).Normalized(), c.Distance, cabin, null, c.Collider, c.Rid, c.Shape);
+            found = true;
+        }
+        return found | Within(cabin, eye, dir, mask.Without(Mask.Cabin), from, skip, ref best, ref hit);
+    }
+
+    /// <summary>The same in the cabins of the structures standing in a world, those that hold structures of their own: a structure's own walls are met as its hull, out here.</summary>
+    static bool Within(OwnWorld world, Vector3 eye, Vector3 dir, Mask mask, OwnWorld but, Rid skip, ref float best, ref QueryHit hit)
+    {
+        bool found = false;
+        foreach (OwnWorld w in world.Holding)
+            if (w != but) found |= Nearest(w, eye, dir, mask, null, skip, ref best, ref hit);
         return found;
     }
 
