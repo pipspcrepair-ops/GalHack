@@ -364,7 +364,7 @@ public static class Blueprint
             else if (key == "lined")
             {
                 if (Linings.TryParse(v, out Linings lined)) proto.Lined = lined;
-                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02)");
+                else error($"bad lined '{v}' (each covered face with s, h or c and where its sheets begin, as +z:h02, or carpet, on a floor alone, as +y:k00)");
             }
             else if (key == "paint")
             {
