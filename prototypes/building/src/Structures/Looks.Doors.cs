@@ -474,6 +474,7 @@ public static partial class Looks
             var body = new List<Polygon>();
             var painted = new Dictionary<uint, List<Polygon>>();
             Work(body, painted, work, us, vs, z0, z1, x0, x1, y0, y1, meets, edge);
+            Skin.Join(painted.Values.Prepend(body).ToList()); // (the grid lays a plate as hundreds of pieces)
             Coat = true;
             Box(x0, y0, z0, x1, y1, z1, col).Shown = body; // what seals and collides is the plain slab the work is cut in
             Coat = false;
