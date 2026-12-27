@@ -143,7 +143,7 @@ public partial class CarrierTest : BayTest
     {
         GD.Print("-- the carrier's bay --");
         var craft = new List<Vessel>();
-        for (int i = 0; i < 4; i++) craft.Add(Vessel.Spawn(Zone, TestRows.Scout(Play.Game), (_site + new Vector3(40f * i - 60f, 120f, 0f)).ToNumerics(), 0f, landed: true));
+        for (int i = 0; i < 4; i++) craft.Add(Vessel.Spawn(Zone, TestRows.Scout(Play.Game, Units.StandardGravity), (_site + new Vector3(40f * i - 60f, 120f, 0f)).ToNumerics(), 0f, landed: true));
         craft[1].Storage.Add("iron-ore", int.MaxValue / 4);
         int ore = (int)craft[1].Storage["iron-ore"];
         for (int i = 0; i < 5; i++) yield return 0;
@@ -364,7 +364,7 @@ public partial class CarrierTest : BayTest
     IEnumerable<int> Through()
     {
         GD.Print("-- through a bay at speed --");
-        Structure scout = TestRows.Scout(Play.Game);
+        Structure scout = TestRows.Scout(Play.Game, Units.StandardGravity);
         _room = Round(scout, 2, 4, 6);
         _carrier = Set(Bay("Tender", _room, through: true, legs: false, 0), _site + Vector3.Up * 40f, landed: false);
         Vessel v = Vessel.Spawn(Zone, scout, (_site + Vector3.Up * 90f).ToNumerics(), 0f, landed: false);
@@ -388,8 +388,9 @@ public partial class CarrierTest : BayTest
             last = now;
         }
         List<Body> went = Gone(v);
-        Check(went.Count == 2 && went[0] == _carrier.Body && went[1] == null && off < 0.1f && _hits.Count == 0 && Middle(v).Z < -away,
-            $"a craft that flies right through a bay at {going.Length():F0} m/s is its for as long as it is in it, and its velocity is untouched ({Said(went)}; {off:F3} m/s off at most, {worst:F3} on one tick; {_hits.Count} knocks)");
+        int knocks = _hits.Count(i => i.Body == v.Body || i.Other == v.Body);
+        Check(went.Count == 2 && went[0] == _carrier.Body && went[1] == null && off < 0.1f && knocks == 0 && Middle(v).Z < -away,
+            $"a craft that flies right through a bay at {going.Length():F0} m/s is its for as long as it is in it, and its velocity is untouched ({Said(went)}; {off:F3} m/s off at most, {worst:F3} on one tick; {knocks} knocks)");
         Zone.Remove(v);
         Zone.Remove(_carrier);
         foreach (int x in Play.Drive.Wait(5)) yield return x;

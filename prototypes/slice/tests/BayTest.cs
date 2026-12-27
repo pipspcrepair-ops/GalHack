@@ -76,7 +76,7 @@ public partial class BayTest : FocusScene
         for (int k = 0; k < 120; k++)
         {
             StructureStats st = StructureStats.Compute(s);
-            if (st.Thrust[(int)Dir.PosY] >= (st.Mass + carries) * Gravity * 1.8) break;
+            if (st.Thrust[(int)Dir.PosY] >= (st.Mass + carries) * MathF.Max(Gravity, Units.StandardGravity) * 1.8) break;
             Put(s, "thruster-t2", flanks, Direction.Up);
             CoreCraft.Bank(s, Cat);
         }
@@ -244,7 +244,7 @@ public partial class BayTest : FocusScene
     {
         string how = $"a bay {(through ? "open at both ends" : "with one mouth")}, the big one {(!up ? "on its legs" : through ? "hovering low, its legs out over nothing" : "hovering 60 m up")}";
         GD.Print($"-- {how} --");
-        Structure scout = TestRows.Scout(Play.Game);
+        Structure scout = TestRows.Scout(Play.Game, Units.StandardGravity);
         Room room = Round(scout, 2, 3, 3);
         Vessel small = Vessel.Spawn(Zone, scout, (_site + Vector3.Up * 60f).ToNumerics(), 0f, landed: true);
         Vessel big = Set(Bay("Tender", room, through, legs: true, small.Body.Mass / 1000f), _site + Vector3.Up * (!up ? 6f : through ? 16f : 60f), landed: !up);
@@ -332,7 +332,7 @@ public partial class BayTest : FocusScene
     IEnumerable<int> Nested()
     {
         GD.Print("-- a craft in a craft in a craft --");
-        Structure scout = TestRows.Scout(Play.Game);
+        Structure scout = TestRows.Scout(Play.Game, Units.StandardGravity);
         Room inner = Round(scout, 2, 2, 2);
         Vessel small = Vessel.Spawn(Zone, scout, (_site + Vector3.Up * 90f).ToNumerics(), 0f, landed: true);
         Structure middle = Bay("Tender", inner, through: false, legs: true, small.Body.Mass / 1000f);
@@ -369,7 +369,7 @@ public partial class BayTest : FocusScene
     IEnumerable<int> FromAbove()
     {
         GD.Print("-- a big craft on a smaller one, from above --");
-        Vessel small = Set(TestRows.Scout(Play.Game), _site + Vector3.Up * 6f, landed: true);
+        Vessel small = Set(TestRows.Scout(Play.Game, Units.StandardGravity), _site + Vector3.Up * 6f, landed: true);
         var (min, max) = small.Structure.Bounds();
         Vessel big = Set(Bay("Tender", new Room(4, 6, 6), through: false, legs: false, 0), new Vector3(small.Body.WorldPosition.X + (min.X + max.X) * 0.5f, small.Body.WorldPosition.Y + max.Y + 5f, small.Body.WorldPosition.Z + (min.Z + max.Z) * 0.5f), landed: false);
         bool sat = Play.Game.Survivor.Sit(big);

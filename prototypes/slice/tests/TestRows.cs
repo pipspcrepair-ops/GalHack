@@ -76,11 +76,11 @@ public static class TestRows
         return design;
     }
 
-    /// <summary>A freeholder's scout of the run's seed that flies on this world's gravity, a sleeper's own.</summary>
-    public static S.Structure Scout(Game.Game game)
+    /// <summary>A freeholder's scout of the run's seed that flies on this world's gravity, or on <paramref name="least"/> where that is more (the bay of a ship with its gravity on), a sleeper's own.</summary>
+    public static S.Structure Scout(Game.Game game, float least = 0f)
     {
         for (int i = 0, seed = game.World.Seed.GetHashCode() & 0xFFFFFF; i < 120; i++)
-            if (S.SmallCraft.Roll(game.Zone.Data.Catalogue, S.CraftRole.Scout, S.CraftStyle.Freeholder, seed + i, game.Zone.Physics.Zone.Strength) is { } s && S.Building.Refused(s).Count == 0) return Ours(s);
+            if (S.SmallCraft.Roll(game.Zone.Data.Catalogue, S.CraftRole.Scout, S.CraftStyle.Freeholder, seed + i, MathF.Max(least, game.Zone.Physics.Zone.Strength)) is { } s && S.Building.Refused(s).Count == 0) return Ours(s);
         throw new InvalidOperationException("SET-UP MISS: no scout of 120 rolled flies here");
     }
 
