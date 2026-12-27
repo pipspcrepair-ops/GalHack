@@ -361,11 +361,13 @@ public static partial class PoiSiting
         b.AppendLine("block -8 1 1 generator-t1");
         b.AppendLine("block -8 2 1 container-t1");
         b.AppendLine("block -7 1 -2 capacitor-t1 rot=+y+z");
-        // The bunks' room: two stacks of two along its outer wall, a cabinet between them; a table with its two seats and a shelf along the
-        // inner wall; a rug before the cabinet.
-        foreach (int z in new[] { -2, 1 })
+        // The bunks' room: two stacks of two in its outer corners, one along the front wall and one along the outer, their heads and far sides
+        // to the walls (T7.40), a cabinet between them; a table with its two seats and a shelf along the inner wall; a rug before the cabinet.
         for (int y = 1; y <= 2; y++)
-            b.AppendLine($"block 8 {y} {z} bed");
+        {
+            b.AppendLine($"block 7 {y} -2 bed rot=+y-x");
+            b.AppendLine($"block 8 {y} 1 bed");
+        }
         b.AppendLine("block 8 1 0 cabinet rot=+y-x");
         b.AppendLine("block 5 1 0 shelf rot=+y+x");
         b.AppendLine("block 5 1 1 table-2x1x1 rot=+y+x");

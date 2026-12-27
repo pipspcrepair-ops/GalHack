@@ -175,14 +175,16 @@ public partial class BunkerTest
     /// <summary>A body lain on a bunk as the people sleep (their rig's lying pose), on its back on the mattress, its head to the end away from the rungs, as far up past it as keeps the longest body's feet in the bed's own cells: how it lies, its drawn triangles in the structure's frame, and the body's place in it.</summary>
     static (string How, List<Vector3[]> Tris, Transform3D Place) Lain(Structure s, Int3 at, Block bed, Sitter who)
     {
-        var mattress = s.LookOf(bed).Parts.Select(p => SeatedTest.PartBox(s, at, bed, p)).Where(b => b.Size.Z > 1.7f && b.Size.X > 0.7f).MaxBy(b => b.End.Y);
+        Vector3 Way(Dir d) { Int3 v = Orientations.ToWorld(bed.Rot, d).Vec(); return new(v.X, v.Y, v.Z); }
+        var turned = new Basis(Way(Dir.PosX), Way(Dir.PosY), Way(Dir.PosZ)); // (the bunk's own frame: along its z however it stands)
+        var mattress = s.LookOf(bed).Parts.Select(p => new Transform3D(turned.Transposed(), Vector3.Zero) * SeatedTest.PartBox(s, at, bed, p)).Where(b => b.Size.Z > 1.7f && b.Size.X > 0.7f).MaxBy(b => b.End.Y);
         who.Rig.Drive(new Gesture { Down = 1f });
         var round = new Basis(Vector3.Left, Vector3.Up, Vector3.Forward); // (its feet toward +z)
         var lain = who.Triangles().Select(t => t.Select(v => round * v).ToArray()).ToList();
         var all = lain.SelectMany(t => t).ToList();
         Vector3 lo = all.Aggregate((a, b) => a.Min(b)), hi = all.Aggregate((a, b) => a.Max(b));
         var move = new Vector3(mattress.GetCenter().X - (lo.X + hi.X) * 0.5f, mattress.End.Y + 0.001f - lo.Y, MathF.Min(mattress.Position.Z, mattress.GetCenter().Z + 1f - (hi.Z - lo.Z)) - lo.Z);
-        return ($"{at}: {hi.X - lo.X:F2} m across, {hi.Z - lo.Z:F2} long on {mattress.Size.Z:F2}, {hi.Y - lo.Y:F2} high", lain.Select(t => t.Select(v => v + move).ToArray()).ToList(), new Transform3D(round, move));
+        return ($"{at}: {hi.X - lo.X:F2} m across, {hi.Z - lo.Z:F2} long on {mattress.Size.Z:F2}, {hi.Y - lo.Y:F2} high", lain.Select(t => t.Select(v => turned * (v + move)).ToArray()).ToList(), new Transform3D(turned * round, turned * move));
     }
 
     /// <summary>Every doorway of the bunker's opened by hand from both sides.</summary>
