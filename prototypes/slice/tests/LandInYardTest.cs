@@ -131,7 +131,7 @@ public partial class LandInYardTest : FocusScene
                 $"a ship's search has the same spot in {(typed ? "a typed place" : "a place")}, on the same tick but for what its build came late, whether it had the place built itself or somebody had: {p.Name}, {Parts(p).Count} part(s), {Parts(p).Sum(o => o.Filled)} cells, built for the first search in {(here > 0 ? Zone.Traffic.PlacesBuilt[built].Ms : 0):F0} ms, {found[0].Ticks} ticks ({late} of them late) and {found[1].Ticks}, the spots {(found[0].Spot is { } a && found[1].Spot is { } b ? $"{(a.At - b.At).Length():F2} m apart" : "not both found")}; its blocks {(made ? "made" : "not made")} again to ask");
             yield break;
         }
-        first.Lacked($"{World}: no {(typed ? "typed " : "")}place nobody had built with a spot clear of trees");
+        first.Lacked($"{World}: no {(typed ? "typed " : "")}place nobody had built with a spot clear of trees; of {Zone.Planet.Pois.Count(p => p.Generated)}, {Zone.Planet.Pois.Count(p => p.Generated && p.Over == null)} nobody had, {Roomy(ship.Vessel.Structure, typed).Count(p => Parts(p).Any(o => o.Over == null))} of them with room");
     }
 
     /// <summary>A place's build held back on its worker (planted): ten seconds at the least, then till the test lets it go.</summary>
@@ -256,12 +256,25 @@ public partial class LandInYardTest : FocusScene
 
     IEnumerable<int> Arrive()
     {
+        // SET-UP: the far drawing's own building stopped, on its thread, at the first place it makes away from the sleeper's start, so what makes one further off is the search or the sleeper. (It begins as the
+        // world is made, before any tick of this, and has every place of a world with few of them built by the time the world is up.)
+        using var held = new System.Threading.ManualResetEventSlim();
+        void Stop(PoiSite made)
+        {
+            if (System.Threading.Thread.CurrentThread.Name != "Place builds" || Play.Game.Zone.Planet is not { } planet) return;
+            // (Nearest first: every one nearer than this is built.)
+            Vector3 start = new((float)planet.Landing.X, 0f, (float)planet.Landing.Y);
+            if ((planet.NearestCopy(new Vector3((float)made.Center.X, 0f, (float)made.Center.Z), start) - start).Length() > Far) held.Wait();
+        }
+        PoiSite.Made += Stop;
         foreach (int x in Begin()) yield return x;
+        PoiSite.Made -= Stop;
         _game = Play.Game;
         Quiet(_game);
         Harness.Spare(_game, "the subject is the ship and the place, never the sleeper's body");
         _game.Mode = GalHack.Items.GameMode.Creative;
-        Zone.Pois.Builds.Hold = () => true; // SET-UP: the far drawing's own building held off, so what makes a place here is the search or the sleeper
+        Zone.Pois.Builds.Hold = () => true;
+        held.Set();
         for (int i = 0; i < 7200 && !Zone.Traffic.Rolled; i++) yield return 0;
     }
 

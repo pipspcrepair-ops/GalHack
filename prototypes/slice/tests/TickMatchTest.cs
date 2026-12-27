@@ -34,8 +34,8 @@ namespace Slice.Tests;
 /// the walk and a stand by a town; with --hostile every place's people are hostile to the sleeper, so they fight and run (rule 12:
 /// whether a world is drawn never changes its simulation).
 ///
-/// With --landing the route is the world's ship coming down in a place as the sleeper walks up to it: that place is looked over by its plan and built for the search
-/// while it stands up round the sleeper, and both runs' ships must come down on the same spot on the same tick (a world whose ship comes down in no place is rolled again). Where a run's workers
+/// With --landing the route is the world's ship coming down in a place as the sleeper walks up to it: that place is looked over by its plan and asked what stands in it
+/// while it stands up round the sleeper (so seldom built for the search: LandInYardTest has those), and both runs' ships must come down on the same spot on the same tick (a world whose ship comes down in no place is rolled again). Where a run's workers
 /// didn't have that place built by its tick, no tick waited for it: its ship came down later, so there the spot alone is judged, and the ticks on another world.
 ///
 /// With --plant=N the second run's sleeper is nudged on tick N, to show a part told by its field.
@@ -338,6 +338,7 @@ public partial class TickMatchTest : Node
             for (int i = 0; i < 60 * 60 * 8 && (sky.Ship == null ? !sky.Rolled : sky.Ship.Phase is not (SkyPhase.Descending or SkyPhase.Landed)); i++) yield return 0;
             _inPlace = sky.Ship is { Down.InPlace: true };
             _down = (sky.Ship?.Down, sky.PlacesBuilt.Sum(p => Math.Max(0, p.Late)));
+            GD.Print($"  (its searches asked {sky.PlacesAsked} place(s) what stands in them, {sky.PlacesBuilt.Count} of them not built yet{string.Concat(sky.PlacesBuilt.Select(p => $"; {p.Site.Name}, {(p.Site.Whole?.Parts.Sum(o => o.Filled) ?? p.Site.Filled)} cells, {p.Ms:F0} ms on its worker of the at least {PoiPlaces.LeadOf(p.Site.Whole?.Parts.Sum(o => o.Filled) ?? p.Site.Filled) * 1000 / 60} ms it is given, its answer {p.Late} ticks late"))})");
             GD.Print($"  (its ship {(sky.Ship is { } s ? $"comes down {(s.Down.InPlace ? $"in {s.Bound?.Name}" : $"by {s.Bound?.Name}, in no place")} at {s.Spot}, {s.Phase} on the world's tick {zone.Tick}" : $": none, {sky.Missing ?? "by its roll"}")})");
         }
         IEnumerable<int> Down()
