@@ -271,6 +271,45 @@ public partial class BoardingTest : FocusScene
         Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f,
             $"{what}: nothing jumps in their eyes as they step off and on (the eye {MathF.Max(off.Skip, back.Skip) * 100f:F1} cm from where its speed took it, the look turned {MathF.Max(off.Turn, back.Turn):F1}°)");
         Check(inside.Changes == 0 && inside.Wrong == 0 && _b.Body.Aboard == v, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
+        foreach (int x in Resting(v, what)) yield return x;
+    }
+
+    /// <summary>
+    /// The second sleeper stands in the cabin, walks a few steps and stands again. The engine steps a space only while something in it is active, so one who
+    /// stands still is at rest to it; and it has them where they are, still or walking.
+    /// </summary>
+    IEnumerable<int> Resting(Vessel v, string what)
+    {
+        Survivor s = _b.Body;
+        var body = (CollisionObject3D)_zone.Host.BindingOf(s.Body).Collider;
+        bool Rests() => (bool)PhysicsServer3D.BodyGetState(body.GetRid(), PhysicsServer3D.BodyState.Sleeping);
+        // From 1 m off along the cabin's x, at half their height: how far they are, along it, from where the engine has them.
+        float Off()
+        {
+            Vector3 at = (s.Body.InParentPosition + s.Body.InParentUp * (s.Body.Shape.Height * 0.5f)).ToGodot();
+            return WorldQuery.Of(body).Ray(at + Vector3.Right, at, Mask.Rules(body.CollisionLayer), out QueryHit hit) ? MathF.Abs(hit.Distance - (1f - s.Body.Shape.Radius)) : 1f;
+        }
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        (bool stood, float still) = (Rests(), Off());
+        N.Vector3 own = MathX.Unrotate(s.WorldViewFrame, N.Vector3.Transform(N.Vector3.UnitX, v.Body.WorldRotation)), from = s.Body.InParentPosition;
+        s.Yaw = MathF.Atan2(-own.X, -own.Z);
+        s.Legs.Move = new N.Vector2(0f, -1f);
+        float walking = 0f;
+        int rested = 0;
+        for (int i = 0; i < 14; i++)
+        {
+            yield return 0;
+            if (i < 4) continue; // (getting under way)
+            walking = MathF.Max(walking, Off());
+            if (Rests()) rested++;
+        }
+        s.Legs.Move = N.Vector2.Zero;
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        float went = N.Vector3.Distance(from, s.Body.InParentPosition), again = Off();
+        Check(stood && Rests() && rested == 0 && went > 0.2f,
+            $"{what}: one standing still in its cabin is at rest to the engine, so its space needn't be stepped for them, and active as they walk (at rest {stood}, then {Rests()} after {went:F2} m; {rested} ticks at rest on the way)");
+        Check(still < 0.01f && again < 0.01f && walking < 0.12f,
+            $"{what}: and the engine has them where they stand, and within a tick's walk as they go ({still * 100f:F1} and {again * 100f:F1} cm off standing, {walking * 100f:F1} walking)");
     }
 
     // ---- A bay with no floor ------------------------------------------------------------------------------
@@ -514,5 +553,6 @@ public partial class BoardingTest : FocusScene
         Check(back.Changes == 1 && back.Wrong == 0 && _a.Body.Aboard == v && _a.Body.Body.OnFloor, $"{what}: floated back in they are its own, once, and stand on its floor ({back}; on it {_a.Body.Body.OnFloor}, at {v.Body.FromWorld(_a.Body.Body.WorldPosition):F1})");
         Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f, $"{what}: nothing jumps in their eyes either way ({MathF.Max(off.Skip, back.Skip) * 100f:F1} cm, {MathF.Max(off.Turn, back.Turn):F1}°)");
         Check(inside.Changes == 0 && inside.Wrong == 0 && _b.Body.Aboard == v, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
+        foreach (int x in Resting(v, what)) yield return x;
     }
 }

@@ -286,9 +286,9 @@ public sealed class CharacterBinding : BodyBinding
     /// <summary>Turns the capsule (and the controller's idea of up) to the body's up.</summary>
     void Align()
     {
-        Vector3 up = Body.InParentUp.ToGodot();
-        Character.UpDirection = up;
-        Character.GlobalBasis = Riding.FromTo(N.Vector3.UnitY, Body.InParentUp).ToBasis();
+        Character.UpDirection = Body.InParentUp.ToGodot();
+        Basis stands = Riding.FromTo(N.Vector3.UnitY, Body.InParentUp).ToBasis();
+        if (Character.GlobalBasis != stands) Character.GlobalBasis = stands;
     }
 
     // ---- Mag boots ---------------------------------------------------------------------------
@@ -402,6 +402,23 @@ public sealed class CharacterBinding : BodyBinding
         return false;
     }
 
+    Transform3D _was;
+    int _still;
+
+    /// <summary>
+    /// The tick's moves are in. One who hasn't moved is at rest to the engine too. The controller tells it their place every tick, the same or not, which wakes
+    /// their body, and with it the whole space it is in: a cabin where nothing else moves would be stepped only for somebody standing in it (0.1 ms).
+    /// </summary>
+    public override void Flush(PhysicsHost host, float dt)
+    {
+        Transform3D at = Character.GlobalTransform;
+        if (at.Basis.IsEqualApprox(_was.Basis) && at.Origin.DistanceSquaredTo(_was.Origin) < 1e-6f) _still++;
+        else (_was, _still) = (at, 0);
+        if (_still < 2) return; // (its last move was stepped, so its body is where it stands)
+        Character.ForceUpdateTransform(); // (now, not when the tree tells of the tick's moves, which would wake it again)
+        PhysicsServer3D.BodySetState(Character.GetRid(), PhysicsServer3D.BodyState.Sleeping, true);
+    }
+
     protected override void Put() => Place(true);
 
     /// <summary>Puts the character where its body was set this tick, drawn moving there from where it was (a script carrying it along a path).</summary>
@@ -410,7 +427,10 @@ public sealed class CharacterBinding : BodyBinding
     void Place(bool jump)
     {
         Align();
-        Character.GlobalPosition = Body.InParentPosition.ToGodot();
+        // Only where that is somewhere else: one held still (seated, lying) is put there every tick, and each telling of the engine wakes its body, and
+        // with it the whole space it is in, which costs a step of its own.
+        Vector3 at = Body.InParentPosition.ToGodot();
+        if (Character.GlobalPosition != at) Character.GlobalPosition = at;
         Character.Velocity = Body.InParentVelocity.ToGodot();
         if (jump) Character.ResetPhysicsInterpolation();
         _touched.Clear();
