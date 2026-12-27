@@ -562,7 +562,7 @@ public partial class LivingTest : Node
         {
             foreach (Int3 c in via.Append(room))
                 foreach (int x in _drive.WalkTo(World(c), 0.45f, 20f, sprint: false, dig: false, hop: false)) yield return x;
-            float off = (_game.Survivor.Body.Position.ToGodot() - World(room)).Length();
+            float off = (_game.Survivor.Body.InParentPosition.ToGodot() - World(room)).Length();
             Check(off < 1.2f, $"walked through the doors to the room at {room} ({off:0.0} m off)");
         }
         Check(v.Powered, $"the cabin's generator runs its lamps ({v.Power.Supply:0.###} MW)");

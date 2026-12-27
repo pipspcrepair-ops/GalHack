@@ -115,7 +115,7 @@ public sealed class Craft : ILiftHull
         structure.DirtyChunks.Clear();
         world.Physics.StuckFields.Add(Field);
         Vessel.Place(Body, position, 0f);
-        Body.Rotation = rotation;
+        Body.InParentRotation = rotation;
         Binding.Teleport();
     }
 
@@ -192,7 +192,7 @@ public sealed class Craft : ILiftHull
         Shapes.Apply(StructureBridge.Colliders(Structure, dirty));
         _view?.Rebuild(dirty);
         RefreshMass();
-        World.Physics.NotifyChanged(Region.Around(Body.CenterOfMassPosition, 1f));
+        World.Physics.NotifyChanged(Region.Around(Body.InParentCenterOfMass, 1f));
     }
 
     /// <summary>A cell's box in the world, as the cut-free planner and the build tool see it.</summary>
@@ -200,7 +200,7 @@ public sealed class Craft : ILiftHull
     {
         float size = Structure.Grid.CellSize;
         N.Vector3 local = StructureBridge.CellCenter(Structure, cell);
-        return new BlockBox(Body.ToParent(local), Body.Rotation, new N.Vector3(size * 0.5f), local.Length());
+        return new BlockBox(Body.InParentPoint(local), Body.InParentRotation, new N.Vector3(size * 0.5f), local.Length());
     }
 
     /// <summary>Every block's box (components and slopes count as whole cells).</summary>
@@ -210,7 +210,7 @@ public sealed class Craft : ILiftHull
     }
 
     /// <summary>How far the hull is tilted from level, radians.</summary>
-    public float Tilt => MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.Rotation), N.Vector3.UnitY);
+    public float Tilt => MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.InParentRotation), N.Vector3.UnitY);
 
     // ---- Pinning ---------------------------------------------------------------------------
 
@@ -244,19 +244,19 @@ public sealed class Craft : ILiftHull
     public void Release()
     {
         if (Pin == null) return;
-        N.Vector3 velocity = Body.Velocity;
+        N.Vector3 velocity = Body.InParentVelocity;
         Pin = null;
         Body.Controller = Vessel;
         Body.Motion = GalHack.Physics.Motion.Kinematic;
-        PlaceLanded(Body.Position, Body.Rotation);
-        Body.Velocity = velocity;
+        PlaceLanded(Body.InParentPosition, Body.InParentRotation);
+        Body.InParentVelocity = velocity;
     }
 
     /// <summary>Settled at a pose, gear down, not simulating.</summary>
     public void PlaceLanded(N.Vector3 position, N.Quaternion rotation)
     {
         Vessel.PlaceLanded(Body, position, MathX.Heading(rotation));
-        Body.Rotation = rotation;
+        Body.InParentRotation = rotation;
         Binding.Teleport();
     }
 
@@ -264,8 +264,8 @@ public sealed class Craft : ILiftHull
     public void PlaceFlying(N.Vector3 position, N.Quaternion rotation, N.Vector3 velocity)
     {
         Vessel.Place(Body, position, MathX.Heading(rotation));
-        Body.Rotation = rotation;
-        Body.Velocity = velocity;
+        Body.InParentRotation = rotation;
+        Body.InParentVelocity = velocity;
         Flight.State.Velocity = velocity.ToGodot();
         Binding.Teleport();
     }
@@ -291,24 +291,24 @@ public sealed class Craft : ILiftHull
     public bool CheckRestingOnHull(float dt)
     {
         bool near = Pin == null && !Vessel.Frozen && !Vessel.Settling && !Body.Asleep
-                    && Body.Velocity.Length() < 6f && (Vessel.Gear == null || Vessel.Gear.FootAltitude < 6f);
+                    && Body.InParentVelocity.Length() < 6f && (Vessel.Gear == null || Vessel.Gear.FootAltitude < 6f);
         HullClearance = near ? MeasureClearance() : float.PositiveInfinity;
 
         // Asked to come down near the ground and not moving: something under the hull holds it.
-        bool held = near && HullClearance < 1f && Body.Velocity.Y < -0.2f && MathF.Abs(Body.Position.Y - _lastY) < 0.1f * MathF.Abs(Body.Velocity.Y) * dt;
+        bool held = near && HullClearance < 1f && Body.InParentVelocity.Y < -0.2f && MathF.Abs(Body.InParentPosition.Y - _lastY) < 0.1f * MathF.Abs(Body.InParentVelocity.Y) * dt;
         _heldFor = held ? _heldFor + dt : 0f;
-        _lastY = Body.Position.Y;
+        _lastY = Body.InParentPosition.Y;
         if (_heldFor > 0.3f) HullClearance = 0f;
 
         bool idle = !Flight.Seated || !Flight.AnyThrust;
         bool resting = near && idle && (Body.OnFloor || HullClearance < TouchClearance)
-                       && Body.Velocity.Length() < World.PhysicsRules.Gear.LandSpeed && !(Vessel.Gear is { Contact: true });
+                       && Body.InParentVelocity.Length() < World.PhysicsRules.Gear.LandSpeed && !(Vessel.Gear is { Contact: true });
         _restingFor = resting ? _restingFor + dt : 0f;
         if (_restingFor < 0.5f) return false;
         _restingFor = 0f;
         Flight.Halt();
         N.Vector3 down = float.IsFinite(HullClearance) ? N.Vector3.UnitY * MathF.Max(0f, HullClearance - 0.02f) : N.Vector3.Zero;
-        PlaceLanded(Body.Position - down, Body.Rotation);
+        PlaceLanded(Body.InParentPosition - down, Body.InParentRotation);
         return true;
     }
 
@@ -328,7 +328,7 @@ public sealed class Craft : ILiftHull
             for (int k = 0; k < 5; k++)
             {
                 N.Vector3 at = k == 0 ? centre : centre + new N.Vector3((k & 1) == 0 ? -inset : inset, 0f, k < 3 ? -inset : inset);
-                N.Vector3 bottom = Body.ToParent(at);
+                N.Vector3 bottom = Body.InParentPoint(at);
                 for (float d = 0f; d < MathF.Min(best, Reach); d += Step)
                     if (World.Ground.Store.SampleDensity(bottom - N.Vector3.UnitY * d) > 0f)
                     {
@@ -480,7 +480,7 @@ public partial class CraftView : Node3D
 
         // Thrust as the ship feels it, in its own frame: each engine burns by its share.
         bool burning = !body.Asleep && _craft.Pin == null;
-        N.Vector3 thrust = burning ? MathX.Unrotate(body.Rotation, body.LastForce(ForceKind.Thrust)) / body.Mass : N.Vector3.Zero;
+        N.Vector3 thrust = burning ? MathX.Unrotate(body.InParentRotation, body.LastForce(ForceKind.Thrust)) / body.Mass : N.Vector3.Zero;
         float cell = _craft.Structure.Grid.CellSize;
         foreach (var (flame, push, exhaust) in _flames)
         {

@@ -204,7 +204,7 @@ public partial class PowerTest
     /// <summary>Where a line from far outside its middle, along one of its structure's directions, goes into a bubble: how far from its middle, metres (the test shots meet bubbles by).</summary>
     static float Reach(Vessel v, ShieldBubble b, N.Vector3 way)
     {
-        N.Vector3 centre = v.Body.ToParent(b.Centre), dir = N.Vector3.Normalize(N.Vector3.Transform(way, v.Body.Rotation));
+        N.Vector3 centre = v.Body.InParentPoint(b.Centre), dir = N.Vector3.Normalize(N.Vector3.Transform(way, v.Body.InParentRotation));
         N.Vector3 from = centre + dir * 200f;
         return Shields.At(v, b).Enters(from, centre, out float share) ? 200f * (1f - share) : -1f;
     }
@@ -272,7 +272,7 @@ public partial class PowerTest
 
         // Its look shows its health: drained by hits, it thins in step.
         ShieldShell shell = Shields.ShellOf(v, fore);
-        N.Vector3 top = v.Body.ToParent(fore.Centre + N.Vector3.UnitY * r);
+        N.Vector3 top = v.Body.InParentPoint(fore.Centre + N.Vector3.UnitY * r);
         var seen = new List<(double Health, float Shown)>();
         foreach (double left in new[] { 1.0, 0.5, 0.05 })
         {
@@ -407,17 +407,17 @@ public partial class PowerTest
         foreach (int x in _drive.Wait((int)(60 * data.Power.ShieldGrowSeconds) + 10)) yield return x;
         fore = v.Power.Bubbles[0];
         Ovaloid stood = Shields.At(v, fore);
-        N.Vector3 deck = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 13)) + N.Vector3.UnitY * 0.5f);
+        N.Vector3 deck = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, new Int3(0, 0, 13)) + N.Vector3.UnitY * 0.5f);
         N.Vector3 was = _game.Survivor.WorldFeet.ToNumerics();
         _game.Survivor.PlaceOutside(deck);
         double max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Suit.Vitals.Health = max;
         foreach (int x in _drive.Wait(10)) yield return x;
-        var inside = v.Structure.Blocks().Where(b => b.pos != fore.Cell && stood.Holds(v.Body.ToParent(StructureBridge.CellCenter(v.Structure, b.pos)))).ToDictionary(b => b.pos, b => b.block.Hp);
+        var inside = v.Structure.Blocks().Where(b => b.pos != fore.Cell && stood.Holds(v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, b.pos)))).ToDictionary(b => b.pos, b => b.block.Hp);
         var outside = v.Structure.Blocks().Where(b => b.pos != fore.Cell && !inside.ContainsKey(b.pos)).ToDictionary(b => b.pos, b => b.block.Hp);
         WeaponDef rocket = _game.Arms.Table.All.Where(d => d.Blast != null && d.Placed == null && d.Bounce == null && d.Homing == null && d.Stick == null && d.Swarm == null && d.Delivery == Delivery.Bolt).OrderByDescending(d => d.Blast.Radius).First(); // (flies straight, goes off where it lands)
         fore.Hp = rocket.Blast.Damage * rocket.Blast.Blocks * 0.3; // STAGING: holding less than what is coming
-        N.Vector3 aim = v.Body.ToParent(StructureBridge.CellCenter(v.Structure, new Int3(0, 1, 14))), from = aim + N.Vector3.Normalize(N.Vector3.Transform(N.Vector3.UnitZ, v.Body.Rotation)) * 30f;
+        N.Vector3 aim = v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, new Int3(0, 1, 14))), from = aim + N.Vector3.Normalize(N.Vector3.Transform(N.Vector3.UnitZ, v.Body.InParentRotation)) * 30f;
         int slot = _game.Arms.Pool.Spawn(rocket, 0, from, N.Vector3.Normalize(aim - from) * MathF.Max(60f, rocket.Speed), rocket.Damage);
         for (int t = 0; t < 120 && _game.Arms.Pool.Shots[slot].Live; t++) yield return 0;
         foreach (int x in _drive.Wait(3)) yield return x;

@@ -155,7 +155,7 @@ public partial class DrawnNestTest : FocusScene
         AddChild(node);
         var h = new Held { Name = name, On = on, Way = way };
         h.Body = _host.World.Register(new BodySpec { Kind = BodyKind.Base, Motion = Motion.Fixed, Label = name, Mass = 1000f });
-        (h.Body.Position, h.Body.Rotation) = h.True(0f);
+        (h.Body.InParentPosition, h.Body.InParentRotation) = h.True(0f);
         if (on != null) Riding.EnterCabin(h.Body, on.Body);
         _host.Bind(h.Body, new FixedBinding(node));
         _host.Draws(h.Body, h.Drawn = new Drawn { Name = node.Name });
@@ -188,14 +188,14 @@ public partial class DrawnNestTest : FocusScene
         _ticks++;
         foreach (Held h in _held)
         {
-            if (h.Body.Frame == h.On?.Body) (h.Body.Position, h.Body.Rotation) = h.Way(MathF.Min(Clock, h.Rests));
+            if (h.Body.Frame == h.On?.Body) (h.Body.InParentPosition, h.Body.InParentRotation) = h.Way(MathF.Min(Clock, h.Rests));
             else
             {
                 (N.Vector3 at, N.Quaternion turn) = h.True(Clock);
                 Held on = _held.FirstOrDefault(o => o.Body == h.Body.Frame);
                 (N.Vector3 p, N.Quaternion q) = on?.True(Clock) ?? (N.Vector3.Zero, N.Quaternion.Identity);
                 N.Quaternion back = N.Quaternion.Conjugate(q);
-                (h.Body.Position, h.Body.Rotation) = (N.Vector3.Transform(at - p, back), N.Quaternion.Normalize(back * turn));
+                (h.Body.InParentPosition, h.Body.InParentRotation) = (N.Vector3.Transform(at - p, back), N.Quaternion.Normalize(back * turn));
             }
         }
         _host.Step(Dt);

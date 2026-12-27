@@ -176,7 +176,7 @@ public partial class HoldingTest : FocusScene
             int Lying() => Zone.Loot.All.Where(l => l.Position.DistanceTo(at) < 60f).Sum(l => l.Storage.Contents[Filler]);
             int before = Lying();
             bool shot = i % 2 == 1;
-            if (shot) v.Hits.Shot(p.At, v.Body.ToParent(p.Front * v.Structure.Grid.CellSize), GalHack.Physics.MathX.Rotate(v.Body.Rotation, N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
+            if (shot) v.Hits.Shot(p.At, v.Body.InParentPoint(p.Front * v.Structure.Grid.CellSize), GalHack.Physics.MathX.Rotate(v.Body.InParentRotation, N.Vector3.UnitZ), 1e6f, DamageType.Kinetic);
             else _game.Builder.Remove(v, p.At);
             foreach (int x in _drive.Wait(12)) yield return x;
             int out_ = Lying() - before;

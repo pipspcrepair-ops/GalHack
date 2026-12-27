@@ -167,7 +167,7 @@ public partial class ToolHarmTest : FocusScene
             foreach (int x in _drive.Wait(2)) yield return x;
             var bubble = held.Power.Bubbles[0];
             N.Vector3 lens = v.ToWorld(new N.Vector3(0.5f, 1.5f, 0f)).ToNumerics();
-            held.Body.Position += lens - new N.Vector3(0f, 0f, bubble.Half.Z + 3f) - Shields.At(held, bubble).Centre;
+            held.Body.InParentPosition += lens - new N.Vector3(0f, 0f, bubble.Half.Z + 3f) - Shields.At(held, bubble).Centre;
             held.Binding.Teleport();
             double full1 = bubble.Hp;
             for (int t = 0; t < 240; t++) { Hold(); yield return 0; }

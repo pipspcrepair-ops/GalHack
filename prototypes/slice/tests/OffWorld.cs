@@ -50,7 +50,7 @@ public static partial class OffWorld
         arms.Dealt -= Dealt;
         float shot = Total();
         Check(arms.BlockHits > hits && shot < was && home.Fired == homeFired,
-            $"{where}: a pistol's bolts fly in this world's own shots and land on a raiders' hull: {arms.Fired - fired} fired, {arms.BlockHits - hits} block hits ({onRow:F0} hp dealt to the hull, {elsewhere:F0} elsewhere; it took {row.Hits.ShotsTaken - taken} of them in {row.Hits.Flushes} flushes), {was - shot:F0} hp off ({home.Fired - homeFired} fired on the start world; the hull {row.Body.Position.ToGodot().DistanceTo(g.Survivor.WorldEye()):F1} m off; the probe: {arms.Probe(g.Survivor.WorldEye(), Face())})");
+            $"{where}: a pistol's bolts fly in this world's own shots and land on a raiders' hull: {arms.Fired - fired} fired, {arms.BlockHits - hits} block hits ({onRow:F0} hp dealt to the hull, {elsewhere:F0} elsewhere; it took {row.Hits.ShotsTaken - taken} of them in {row.Hits.Flushes} flushes), {was - shot:F0} hp off ({home.Fired - homeFired} fired on the start world; the hull {row.Body.InParentPosition.ToGodot().DistanceTo(g.Survivor.WorldEye()):F1} m off; the probe: {arms.Probe(g.Survivor.WorldEye(), Face())})");
         // In within the tool's reach of it (a slope or a crater may have set it further off than its 6 m): walked to the ground under
         // it, never up on the jetpack (in low gravity a climb flies off), but no nearer than 5 m, past an in-world screen's reach (on the
         // ground the row is a base: its core's screen would take the trigger); floating, and still, in space.

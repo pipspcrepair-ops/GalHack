@@ -230,7 +230,7 @@ public sealed class PlaceWalk
             if (flat <= within && MathF.Abs(to.Y - feet.Y) < 1.2f) { done(true); yield break; }
             _drive.Face(new Vector3(to.X, _game.Survivor.WorldEye().Y, to.Z));
             // Easing off short of the mark, as a person does at a corner, so a turn doesn't carry you past it.
-            N.Vector3 v = _game.Survivor.Body.Velocity;
+            N.Vector3 v = _game.Survivor.Body.InParentVelocity;
             float speed = new Vector2(v.X, v.Z).Length();
             Controls.Hold(Key.W, flat > within + speed * speed / 90f || speed < 1.5f);
             Controls.Hold(Key.Shift, false);

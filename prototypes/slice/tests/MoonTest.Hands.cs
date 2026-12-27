@@ -14,7 +14,7 @@ public partial class MoonTest
     IEnumerable<int> HandsInOrbit()
     {
         GD.Print("-- hands in orbit --");
-        Vector3 held = _skiff.Body.Position.ToGodot(); // the Skiff brought to a stop first: let go, it holds its course, and would carry on away
+        Vector3 held = _skiff.Body.InParentPosition.ToGodot(); // the Skiff brought to a stop first: let go, it holds its course, and would carry on away
         foreach (int x in _pilot.FlyTo(_skiff, () => held, 40f, 30f)) yield return x;
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -29,10 +29,10 @@ public partial class MoonTest
         foreach (int x in OffWorld.Claims(_game, _drive, "in orbit")) yield return x;
         // Floated back beside the chair (no ground to walk to it on; beside it, as a suit's thrusters only push where it looks, and
         // the look can't turn straight down onto it from over the cabin), and in.
-        Vector3 Chair() => _skiff.Body.ToParent(_skiff.Seat.Value).ToGodot();
+        Vector3 Chair() => _skiff.Body.InParentPoint(_skiff.Seat.Value).ToGodot();
         Vector3 side = (_game.Survivor.WorldEye() - Chair()) with { Y = 0f };
         side = (side.LengthSquared() > 1e-4f ? side.Normalized() : Vector3.Right) * 2.5f + Vector3.Up * 0.5f;
-        GD.Print($"  (floating back from {_game.Survivor.WorldEye().DistanceTo(Chair()):F1} m off the chair, {_game.Survivor.Body.WorldVelocity.Length():F1} m/s, the Skiff {_skiff.Body.Velocity.Length():F1} m/s)");
+        GD.Print($"  (floating back from {_game.Survivor.WorldEye().DistanceTo(Chair()):F1} m off the chair, {_game.Survivor.Body.WorldVelocity.Length():F1} m/s, the Skiff {_skiff.Body.InParentVelocity.Length():F1} m/s)");
         foreach (int x in _pilot.FloatTo(() => Chair() + side, 1f, 40f)) yield return x;
         foreach (int x in _pilot.Stop()) yield return x;
         foreach (int x in _pilot.Board(_skiff)) yield return x;
@@ -52,7 +52,7 @@ public partial class MoonTest
         foreach (int x in OffWorld.OnHull(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.Gathers(_game, _drive, on)) yield return x;
         var rng = Rolls.From(_game.World.Seed);
-        foreach (int x in OffWorld.RaiderFires(_game, _drive, rng, _game.Survivor.WorldFeet - _skiff.Body.Position.ToGodot(), on)) yield return x;
+        foreach (int x in OffWorld.RaiderFires(_game, _drive, rng, _game.Survivor.WorldFeet - _skiff.Body.InParentPosition.ToGodot(), on)) yield return x;
         Vector3 stood = _game.Survivor.WorldFeet;
         foreach (int x in OffWorld.Builds(_game, _drive, on)) yield return x;
         foreach (int x in OffWorld.Claims(_game, _drive, on)) yield return x;

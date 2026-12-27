@@ -265,7 +265,7 @@ public sealed class Harness
         foreach (int x in Ship(_ => { })) yield return x;
         if (Game.PodOf(Game.Local) is { Open: false }) foreach (int x in _drive.Tap(Key.F)) yield return x; // out of the cryopod first
         var play = new Playthrough(Game);
-        Vector3 from = play.WalksFrom(Game.Survivor.WorldFeet), seat = _ship.Body.ToParent(_ship.Seat.Value).ToGodot();
+        Vector3 from = play.WalksFrom(Game.Survivor.WorldFeet), seat = _ship.Body.InParentPoint(_ship.Seat.Value).ToGodot();
         if (Game.Survivor.Seated == _ship || play.Walkable(from, seat))
             foreach (int x in Board(_ship)) yield return x;
         else if (Game.Survivor.Sit(_ship))
@@ -307,8 +307,8 @@ public sealed class Harness
         foreach (int x in UntilUp(o, c)) yield return x;
         if (Flight.Here != c || !c.Surface.Arrived) throw new InvalidOperationException($"harness: {c.Name}'s globe and ground never came up");
         foreach (int x in Descend(c, _ship)) yield return x;
-        if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.Position.ToGodot()):F0} m up, in {Game.Zone.Name})");
-        foreach (int x in SetDown(_ship, pad ?? Pad(_ship.Body.Position.ToGodot(), 40f))) yield return x;
+        if (Game.Zone != c.Surface) throw new InvalidOperationException($"harness: the descent onto {c.Name} never crossed onto its ground ({c.Height(_ship.Body.InParentPosition.ToGodot()):F0} m up, in {Game.Zone.Name})");
+        foreach (int x in SetDown(_ship, pad ?? Pad(_ship.Body.InParentPosition.ToGodot(), 40f))) yield return x;
         foreach (int x in StepOut(_ship, 7f)) yield return x;
     }
 
@@ -333,7 +333,7 @@ public sealed class Harness
         Game.Controls.ReleaseAll();
         float from = v.AboveGround;
         foreach (int x in Playthrough.ClearPad(v.Zone, pad, v.Structure)) yield return x;
-        v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.Rotation));
+        v.Controller.PlaceLanded(v.Body, pad.ToNumerics() + N.Vector3.UnitY * v.Body.Shape.FeetBelowOrigin, MathX.Heading(v.Body.InParentRotation));
         v.Binding.Teleport();
         GD.Print($"  (setup: the {v.Name} set down on its gear at {pad}, from {from:F0} m up: the landing is LandingTest's)");
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -388,7 +388,7 @@ public sealed class Harness
     }
 
     /// <summary>Ready to warp: its spool's charge (<see cref="Charge"/>), and a short-range warp (a body of the world you are round) goes from speed: W held, nose first, till past the speed it needs (20 s at most), and left held through the spool.</summary>
-    static Vector3 Forward(Vessel v) => N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.Rotation).ToGodot();
+    static Vector3 Forward(Vessel v) => N.Vector3.Transform((v.PilotBasis * Vector3.Forward).ToNumerics(), v.Body.InParentRotation).ToGodot();
 
     public IEnumerable<int> WarpSpeed(Vessel v, Orbiter body)
     {
@@ -404,18 +404,18 @@ public sealed class Harness
             Game.Controls.ReleaseAll();
             for (int i = 0; i < 45; i++) yield return 0;
             PlanetSurface.Skies.StarSystem model = Flight.SystemHere;
-            D3 d = model.Position(body, Game.DaysIn(model)) - Spaceflight.ToSystem(Game.Orbit, v.Body.Position);
+            D3 d = model.Position(body, Game.DaysIn(model)) - Spaceflight.ToSystem(Game.Orbit, v.Body.InParentPosition);
             Vector3 to = N.Vector3.Transform(new N.Vector3((float)d.X, (float)d.Y, (float)d.Z), N.Quaternion.Conjugate(Spaceflight.WorldToSystem(Game.Orbit))).ToGodot().Normalized();
-            Basis hull = new Basis(v.Body.Rotation.ToGodot()), seat = v.Flight.State.Seat;
+            Basis hull = new Basis(v.Body.InParentRotation.ToGodot()), seat = v.Flight.State.Seat;
             Vector3 top = hull * seat * Vector3.Up, up = top - to * top.Dot(to);
             if (up.LengthSquared() < 1e-4f) up = to.Cross(hull * seat * Vector3.Right);
             Basis seatWorld = Basis.LookingAt(to, up.Normalized());
             N.Quaternion turned = (seatWorld * seat.Inverse()).Orthonormalized().GetRotationQuaternion().ToNumerics();
             float off = Mathf.RadToDeg(Forward(v).AngleTo(to));
             Game.Controls.ReleaseAll();
-            v.Body.Rotation = turned;
-            v.Body.Velocity = N.Vector3.Zero;
-            v.Body.AngularVelocity = N.Vector3.Zero;
+            v.Body.InParentRotation = turned;
+            v.Body.InParentVelocity = N.Vector3.Zero;
+            v.Body.InParentAngularVelocity = N.Vector3.Zero;
             ShipHandling.Handling.FlightState st = v.Flight.State;
             (st.Orientation, st.Velocity, st.AngularVelocity, st.Cruise) = (new Basis(turned.ToGodot()), Vector3.Zero, Vector3.Zero, false);
             v.Flight.State = st;
@@ -426,7 +426,7 @@ public sealed class Harness
             yield break;
         }
         Game.Controls.Hold(Key.W);
-        for (int i = 0; i < 60 * 20 && v.Body.Velocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
+        for (int i = 0; i < 60 * 20 && v.Body.InParentVelocity.Length() < Flight.Warping.ShortRangeSpeed + 2f; i++) yield return 0;
     }
 
     /// <summary>
@@ -467,17 +467,17 @@ public sealed class Harness
     /// </summary>
     public IEnumerable<int> Descend(Celestial c, Vessel v, Action each = null, Func<bool> until = null)
     {
-        float Off() => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, v.Body.Rotation).ToGodot().AngleTo((v.Body.Position.ToGodot() - c.Centre).Normalized()));
+        float Off() => Mathf.RadToDeg(N.Vector3.Transform(N.Vector3.UnitY, v.Body.InParentRotation).ToGodot().AngleTo((v.Body.InParentPosition.ToGodot() - c.Centre).Normalized()));
         for (int turns = 0; turns < 3 && (turns == 0 || Off() > 20f); turns++)
         {
-            var (x0, z0) = c.Under(v.Body.Position.ToGodot());
+            var (x0, z0) = c.Under(v.Body.InParentPosition.ToGodot());
             N.Quaternion toWorld = N.Quaternion.Normalize(c.Turn * c.Map.Frame(x0, z0));
             foreach (int x in _pilot.TurnTo(v, N.Vector3.Transform(-N.Vector3.UnitZ, toWorld).ToGodot(), N.Vector3.Transform(N.Vector3.UnitY, toWorld).ToGodot())) yield return x;
         }
         int crossings = Flight.Crossings.Count;
         for (int i = 0; i < 60 * 150 && Flight.Crossings.Count == crossings && until?.Invoke() != true; i++)
         {
-            Game.Controls.Hold(Key.Ctrl, -v.Body.Velocity.ToGodot().Dot((v.Body.Position.ToGodot() - c.Centre).Normalized()) < 40f);
+            Game.Controls.Hold(Key.Ctrl, -v.Body.InParentVelocity.ToGodot().Dot((v.Body.InParentPosition.ToGodot() - c.Centre).Normalized()) < 40f);
             each?.Invoke();
             yield return 0;
         }
@@ -490,11 +490,11 @@ public sealed class Harness
     /// </summary>
     public IEnumerable<int> Upright(Vessel v)
     {
-        Vector3 Up() => Game.InOrbit ? (v.Body.Position.ToGodot() - Flight.Here.Centre).Normalized() : Vector3.Up;
-        Vector3 Roof() => MathX.Rotate(v.Body.Rotation, N.Vector3.UnitY).ToGodot();
+        Vector3 Up() => Game.InOrbit ? (v.Body.InParentPosition.ToGodot() - Flight.Here.Centre).Normalized() : Vector3.Up;
+        Vector3 Roof() => MathX.Rotate(v.Body.InParentRotation, N.Vector3.UnitY).ToGodot();
         for (int turns = 0; turns < 3 && Mathf.RadToDeg(Roof().AngleTo(Up())) > 20f; turns++)
         {
-            Vector3 up = Up(), nose = MathX.Rotate(v.Body.Rotation, -N.Vector3.UnitZ).ToGodot();
+            Vector3 up = Up(), nose = MathX.Rotate(v.Body.InParentRotation, -N.Vector3.UnitZ).ToGodot();
             float along = nose.Dot(up);
             if (MathF.Abs(along) > 0.98f) nose = -Roof() * MathF.Sign(along); // nosed straight down or up: pitched level, its roof leads
             foreach (int x in _pilot.TurnTo(v, (nose - up * nose.Dot(up)).Normalized(), up)) yield return x;
@@ -506,7 +506,7 @@ public sealed class Harness
     {
         for (int tries = 0; tries < 2 && v.Controller?.Frozen != true; tries++)
         {
-            if (tries > 0) pad = Pad(v.Body.Position.ToGodot(), 30f);
+            if (tries > 0) pad = Pad(v.Body.InParentPosition.ToGodot(), 30f);
             foreach (int x in Playthrough.ClearPad(v.Zone, pad, v.Structure)) yield return x;
             foreach (int x in _pilot.Land(v, pad))
             {
@@ -522,7 +522,7 @@ public sealed class Harness
     {
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(20)) yield return x;
-        Vector3 there = v.Body.Position.ToGodot() + MathX.Rotate(v.Body.Rotation, N.Vector3.UnitX).ToGodot() * off;
+        Vector3 there = v.Body.InParentPosition.ToGodot() + MathX.Rotate(v.Body.InParentRotation, N.Vector3.UnitX).ToGodot() * off;
         there.Y = Game.Zone.Grounds.Natural(there.X, there.Z);
         to?.Invoke(there);
         foreach (int x in _drive.WalkTo(there, 0.8f, 40f, sprint: false, dig: false, hop: false)) yield return x;

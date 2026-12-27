@@ -290,8 +290,8 @@ public partial class BuildTest
         {
             if (!v.Structure.IsSolid(b)) continue;
             N.Vector3 c = StructureBridge.CellCenter(v.Structure, p);
-            bool inside = store.SampleDensity(v.Body.ToParent(c)) > 0.25f;
-            if (!v.IsBase && !inside) inside = store.SampleDensity(v.Body.ToParent(c - N.Vector3.UnitY * cell * 0.45f)) > 0.25f;
+            bool inside = store.SampleDensity(v.Body.InParentPoint(c)) > 0.25f;
+            if (!v.IsBase && !inside) inside = store.SampleDensity(v.Body.InParentPoint(c - N.Vector3.UnitY * cell * 0.45f)) > 0.25f;
             if (inside) n++;
         }
         return n;
@@ -307,7 +307,7 @@ public partial class BuildTest
         }
         Check(_game.Survivor.Sit(v), $"{e.Name}: in its seat");
         foreach (int x in _drive.Wait(10)) yield return x;
-        Vector3 from = v.Body.Position.ToGodot();
+        Vector3 from = v.Body.InParentPosition.ToGodot();
         float high = v.AboveGround;
         if (v.Structure.Mode == CoreMode.Hover)
         {
@@ -315,7 +315,7 @@ public partial class BuildTest
             foreach (int x in _drive.Wait(60)) yield return x;
             _game.Controls.Hold(Key.W, false);
             foreach (int x in _drive.Wait(15)) yield return x;
-            Vector3 to = v.Body.Position.ToGodot();
+            Vector3 to = v.Body.InParentPosition.ToGodot();
             // And brakes, before getting out.
             _game.Controls.Hold(Key.S);
             foreach (int x in _drive.Wait(45)) yield return x;

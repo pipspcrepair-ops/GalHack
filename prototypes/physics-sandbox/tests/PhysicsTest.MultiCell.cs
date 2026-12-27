@@ -44,7 +44,7 @@ public partial class PhysicsTest
         // A base on it, and a crate dropped onto the container's top.
         N.Vector3 ground = _w.Ground(-60f, 60f) + N.Vector3.UnitY * 4f;
         Ship pad = Ship.SpawnBase(_w, s, ground, 0f);
-        N.Vector3 top = pad.Body.ToParent(StructureBridge.BlockCenter(s, boxAt, s.Get(boxAt)) + N.Vector3.UnitY * cell * 0.5f * Footprint.WorldSize(box, s.Get(boxAt).Rot).Y);
+        N.Vector3 top = pad.Body.InParentPoint(StructureBridge.BlockCenter(s, boxAt, s.Get(boxAt)) + N.Vector3.UnitY * cell * 0.5f * Footprint.WorldSize(box, s.Get(boxAt).Rot).Y);
         Crate crate = Crate.Spawn(_w, top + N.Vector3.UnitY * 3f, 1);
         for (int i = 0; i < 240; i++) yield return 0;
         N.Vector3 at = crate.Body.WorldPosition;

@@ -54,14 +54,14 @@ public partial class VesselToolsTest
     IEnumerable<int> Run(Vessel v, N.Vector3 way, float speed, bool blades, int ticks, Func<bool> done)
     {
         var assist = Game.GameData.Shared.Handling.Assist;
-        N.Vector3 line = v.Body.Position, across = N.Vector3.Cross(way, N.Vector3.UnitY);
+        N.Vector3 line = v.Body.InParentPosition, across = N.Vector3.Cross(way, N.Vector3.UnitY);
         for (int t = 0; t < ticks && !done(); t++)
         {
             if (v.Controller is { } c && (c.Frozen || c.Settling)) c.Wake(v.Body); // (set down at rest: as its pilot's thrust would)
-            float now = N.Vector3.Dot(v.Body.Velocity, way), braked = Math.Clamp(now * assist.EaseRate, -assist.MinBrake, assist.MinBrake);
+            float now = N.Vector3.Dot(v.Body.InParentVelocity, way), braked = Math.Clamp(now * assist.EaseRate, -assist.MinBrake, assist.MinBrake);
             _game.Zone.Physics.AddForce(v.Body, way * v.Body.Mass * (Math.Clamp((speed - now) * 60f, -Drive, Drive) + braked), ForceKind.Thrust);
             // (and steered back to its line, as whoever flies it would, when a trunk has put it off it)
-            float off = N.Vector3.Dot(v.Body.Position - line, across), drift = N.Vector3.Dot(v.Body.Velocity, across);
+            float off = N.Vector3.Dot(v.Body.InParentPosition - line, across), drift = N.Vector3.Dot(v.Body.InParentVelocity, across);
             _game.Zone.Physics.AddForce(v.Body, across * v.Body.Mass * (Math.Clamp((Math.Clamp(-2f * off, -2f, 2f) - drift) * 60f, -Drive, Drive) + Math.Clamp(drift * assist.EaseRate, -assist.MinBrake, assist.MinBrake)), ForceKind.Thrust);
             _game.Controls.Primary = blades;
             yield return 0;
@@ -109,8 +109,8 @@ public partial class VesselToolsTest
             if (v == null) yield break;
             foreach (int x in Press(v, "harvesters")) yield return x;
             foreach (int x in Hold(60 * 2)) yield return x; // (spun up)
-            N.Vector3 ahead = way.ToNumerics(), start = v.Body.Position;
-            float On() => N.Vector3.Dot(v.Body.Position - start, ahead);
+            N.Vector3 ahead = way.ToNumerics(), start = v.Body.InParentPosition;
+            float On() => N.Vector3.Dot(v.Body.InParentPosition - start, ahead);
             // What stands in its way: rooted between its drum's ends.
             float Off(Vector3 root) => MathF.Abs((root - v.ToWorld(new N.Vector3(lateral, 0f, -face))).Dot(side));
             List<Grove.Stood> lane = wood.Where(t => Off(t.Root) < half - 0.1f).ToList();
@@ -121,8 +121,8 @@ public partial class VesselToolsTest
             foreach (int x in Run(v, ahead, WorkSpeed, true, 60 * 90, () => On() > WoodLong + 8f || v.Controller == null))
             {
                 ticks++;
-                worst = MathF.Max(worst, v.Body.Velocity.Length());
-                stuck = N.Vector3.Dot(v.Body.Velocity, ahead) < 0.3f ? stuck + 1f / 60f : 0f;
+                worst = MathF.Max(worst, v.Body.InParentVelocity.Length());
+                stuck = N.Vector3.Dot(v.Body.InParentVelocity, ahead) < 0.3f ? stuck + 1f / 60f : 0f;
                 if (stuck > 20f) break;
                 if (_shots != null && shot == 0 && On() > WoodLong * 0.45f)
                 {
@@ -162,7 +162,7 @@ public partial class VesselToolsTest
     /// <summary>A picture from ahead and to one side of a rig at work, over the wood it has yet to clear, its blades still running.</summary>
     IEnumerable<int> Picture(Vessel v, Vector3 way, Vector3 side, float half, string name)
     {
-        Vector3 at = v.Body.Position.ToGodot(), eye = at - way * 16f - side * (half + 10f);
+        Vector3 at = v.Body.InParentPosition.ToGodot(), eye = at - way * 16f - side * (half + 10f);
         eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z);
         foreach (int x in Frame(at + way * 8f, eye + Vector3.Up * 9f)) yield return x;
         Shot(name);
@@ -210,19 +210,19 @@ public partial class VesselToolsTest
                     float damage = v.Body.Damage;
                     (float Blades, float Hull) was = Worn(v, id);
                     v.Controller.Wake(v.Body);
-                    v.Body.Velocity = way.ToNumerics() * Fast;
-                    N.Vector3 start = v.Body.Position;
+                    v.Body.InParentVelocity = way.ToNumerics() * Fast;
+                    N.Vector3 start = v.Body.InParentPosition;
                     var cells = v.Structure.Blocks().SelectMany(b => Footprint.Cells(b.pos, v.Structure.TypeOf(b.block), b.block.Rot).Select(c => (Cell: c, Blade: v.Structure.TypeOf(b.block).Id == id))).ToList();
                     bool? onBlades = null; // where the first blow that hurt fell
                     void Met(ImpactInfo hit)
                     {
                         if (hit.Body != v.Body || hit.Damage <= 0f || onBlades != null) return;
-                        N.Vector3 p = v.Body.ToLocal(hit.Point) / v.Structure.Grid.CellSize;
+                        N.Vector3 p = v.Body.InParentToLocal(hit.Point) / v.Structure.Grid.CellSize;
                         float Off(Int3 c) => N.Vector3.Max(N.Vector3.Abs(p - new N.Vector3(c.X, c.Y, c.Z)) - new N.Vector3(0.5f), N.Vector3.Zero).Length();
                         onBlades = cells.Where(c => c.Blade).Min(c => Off(c.Cell)) <= cells.Where(c => !c.Blade).Min(c => Off(c.Cell));
                     }
                     _game.Zone.Physics.Impact += Met;
-                    foreach (int x in Run(v, way.ToNumerics(), Fast, running, 90, () => v.Body.Damage > damage || N.Vector3.Dot(v.Body.Position - start, way.ToNumerics()) > 40f)) yield return x;
+                    foreach (int x in Run(v, way.ToNumerics(), Fast, running, 90, () => v.Body.Damage > damage || N.Vector3.Dot(v.Body.InParentPosition - start, way.ToNumerics()) > 40f)) yield return x;
                     foreach (int x in _drive.Wait(5)) yield return x;
                     _game.Zone.Physics.Impact -= Met;
                     (float Blades, float Hull) now = v.Controller == null ? (float.MaxValue, float.MaxValue) : Worn(v, id);

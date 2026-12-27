@@ -88,17 +88,17 @@ public sealed class LiftOff
                 if (world.Pending > 0) return;
                 Hull.LetGoOfGround();
                 world.Settle(Hull);
-                _start = body.Position;
+                _start = body.InParentPosition;
                 Phase = LiftOffPhase.Climbing;
                 Hull.Flight.Input = Climb(world);
                 return;
 
             case LiftOffPhase.Climbing:
                 ClimbTicks++;
-                Climbed = body.Position.Y - _start.Y;
-                float rise = body.Velocity.Y;
+                Climbed = body.InParentPosition.Y - _start.Y;
+                float rise = body.InParentVelocity.Y;
                 TopRise = MathF.Max(TopRise, rise);
-                Sideways = MathF.Max(Sideways, MathX.Flat(body.Position - _start).Length());
+                Sideways = MathF.Max(Sideways, MathX.Flat(body.InParentPosition - _start).Length());
                 // Once up to speed, the climb never slows: a snag on the ground would stall it.
                 float speed = world.ClimbSpeed;
                 if (TopRise >= speed * 0.9f && rise < speed * 0.5f && Climbed < Plan.Climb) Stalls++;
@@ -117,7 +117,7 @@ public sealed class LiftOff
     PilotInput Climb(ILiftGround world)
     {
         float top = world.TopSpeed(Hull);
-        N.Vector3 local = MathX.Unrotate(Hull.Body.Rotation, N.Vector3.UnitY * (world.ClimbSpeed / top));
+        N.Vector3 local = MathX.Unrotate(Hull.Body.InParentRotation, N.Vector3.UnitY * (world.ClimbSpeed / top));
         return PilotInput.Hands(local.ToGodot());
     }
 }

@@ -111,7 +111,7 @@ public partial class IdsTest : FocusScene
         ulong id = v.Id;
         WorldKey cabin = worlds.CabinKeyOf(v);
         for (int i = 0; i < 5; i++) yield return 0;
-        v.Body.Position += new System.Numerics.Vector3(3f, 0f, 2f);
+        v.Body.InParentPosition += new System.Numerics.Vector3(3f, 0f, 2f);
         v.Binding.Teleport();
         string built = game.Builder.Restore(v, new SInt3(0, 1, 0), Building.Make(s, cat.Type("iron-plated")), 1f);
         for (int i = 0; i < 5; i++) yield return 0;

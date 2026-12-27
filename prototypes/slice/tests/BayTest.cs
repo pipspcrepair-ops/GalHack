@@ -106,14 +106,14 @@ public partial class BayTest : FocusScene
     {
         var (min, max) = v.Structure.Bounds();
         var at = new N.Vector3(-(min.X + max.X) * 0.5f, 0.5f + Feet(v) + 0.02f, -(min.Z + max.Z) * 0.5f);
-        v.Controller.PlaceLanded(v.Body, bay.Body.ToParent(at), MathX.Heading(bay.Body.Rotation));
+        v.Controller.PlaceLanded(v.Body, bay.Body.InParentPoint(at), MathX.Heading(bay.Body.InParentRotation));
         v.Binding.Teleport();
     }
 
     /// <summary>Whether it stands landed in the bay: its middle between the walls, the floor and the ceiling.</summary>
     static bool StandsIn(Vessel v, Vessel bay, Room r)
     {
-        N.Vector3 at = bay.Body.ToLocal(v.Body.CenterOfMassPosition);
+        N.Vector3 at = bay.Body.InParentToLocal(v.Body.InParentCenterOfMass);
         return v.Controller.Frozen && MathF.Abs(at.X) < r.Wide && MathF.Abs(at.Z) < r.Long && at.Y > 0f && at.Y < r.High;
     }
 
@@ -145,7 +145,7 @@ public partial class BayTest : FocusScene
 
     Pair Watch(Vessel big, Vessel small)
     {
-        var p = new Pair { Big = big, Small = small, From = big.Body.Position };
+        var p = new Pair { Big = big, Small = small, From = big.Body.InParentPosition };
         _watched.Add(p);
         return p;
     }
@@ -169,7 +169,7 @@ public partial class BayTest : FocusScene
                 p.Under |= p.Big.Body.Underfoot == p.Small.Body || c.RestsOn == p.Small.Body || c.Gear?.StandingOn == p.Small.Body;
                 p.Rested |= p.Knock != null && (c.Settling || c.Frozen);
                 p.Load = MathF.Max(p.Load, p.Small.Body.Carried);
-                N.Vector3 off = p.Big.Body.Position - p.From;
+                N.Vector3 off = p.Big.Body.InParentPosition - p.From;
                 (p.Drop, p.Far) = (MathF.Max(p.Drop, -off.Y), MathF.Max(p.Far, off.Length()));
             }
         }
@@ -224,7 +224,7 @@ public partial class BayTest : FocusScene
     {
         Play.Game.Controls.Hold(Key.Ctrl);
         int still = 0;
-        float Over() => v.Body.Position.Y - on.Body.Position.Y;
+        float Over() => v.Body.InParentPosition.Y - on.Body.InParentPosition.Y;
         foreach (int x in For(1f)) yield return x;
         float least = Over();
         foreach (int x in For(15f, () => still > 30))
@@ -261,13 +261,13 @@ public partial class BayTest : FocusScene
             $"{how}: the scout lifted into its ceiling ({Knocked(p.Knock)}), nobody at the big one's controls: {p.Said}, and it {(p.Rested ? "CAME TO REST" : "went on flying")}{(sat && stands && posed ? "" : $"; NOT SET UP: seated {sat}, standing in it {stands}, the big one as it should be {posed}")}");
         foreach (int x in Down(small, big)) yield return x;
         Check(small.Body.ParkedOn == big.Body && big.Body.ParkedOn == null && small.Stats.CanLiftOff && p.Free && !(up && p.Rested),
-            $"{how}: and it comes down on its deck again and parks there ({(small.Body.ParkedOn == null ? "parked on nothing" : $"parked on {small.Body.ParkedOn.Label}")}; the big one on {big.Body.ParkedOn?.Label ?? "nothing"}, {big.Body.Position.Y - p.From.Y:+0.00;-0.00} m from where it was)");
+            $"{how}: and it comes down on its deck again and parks there ({(small.Body.ParkedOn == null ? "parked on nothing" : $"parked on {small.Body.ParkedOn.Label}")}; the big one on {big.Body.ParkedOn?.Label ?? "nothing"}, {big.Body.InParentPosition.Y - p.From.Y:+0.00;-0.00} m from where it was)");
 
         // Half out: its middle a metre past the end of the floor, its tail under the lip.
         _watched.Clear();
         float mouth = -room.Long - 0.5f, middle = small.Body.CenterOfMass.Z;
         var (min, max) = small.Structure.Bounds();
-        small.Controller.Place(small.Body, big.Body.ToParent(new N.Vector3(-(min.X + max.X) * 0.5f, 0.5f + Feet(small) + 0.8f, mouth - 1f - middle)), MathX.Heading(big.Body.Rotation));
+        small.Controller.Place(small.Body, big.Body.InParentPoint(new N.Vector3(-(min.X + max.X) * 0.5f, 0.5f + Feet(small) + 0.8f, mouth - 1f - middle)), MathX.Heading(big.Body.InParentRotation));
         small.Binding.Teleport();
         p = Watch(big, small);
         foreach (int x in LiftInto(p)) yield return x;
@@ -284,11 +284,11 @@ public partial class BayTest : FocusScene
         var room = new Room(4, 6, 5);
         Vessel big = Set(Bay("Tender", room, through: false, legs: true, 0), _site + Vector3.Up * 25f, landed: false);
         foreach (int x in For(0.5f)) yield return x;
-        N.Vector3 from = big.Body.Position;
+        N.Vector3 from = big.Body.InParentPosition;
         Body crate = Zone.Physics.Register(new BodySpec
         {
             Kind = BodyKind.Crate, Motion = GalHack.Physics.Motion.Free, Label = "crate", Mass = 200f, DragArea = 0.75f, Density = 450f,
-            Shape = new StuckShape(0.8f, 0.4f, 0.4f), Position = big.Body.ToParent(new N.Vector3(2f, 1.5f, 0f)),
+            Shape = new StuckShape(0.8f, 0.4f, 0.4f), Position = big.Body.InParentPoint(new N.Vector3(2f, 1.5f, 0f)),
         });
         var node = new RigidBody3D { Name = "Crate", CollisionLayer = Layers.Props, CollisionMask = Layers.PropMask };
         node.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One * 0.8f } });
@@ -298,23 +298,23 @@ public partial class BayTest : FocusScene
         node.LinearVelocity = Vector3.Up * (MathF.Sqrt(2f * Gravity * room.High) + 3f);
         var survivor = Play.Game.Survivor;
         survivor.PlaceAboard(big, new N.Vector3(-2f, 0.55f, 0f));
-        survivor.Body.Velocity = N.Vector3.UnitY * 14f;
+        survivor.Body.InParentVelocity = N.Vector3.UnitY * 14f;
         float crateTop = 0f, headTop = 0f, moved = 0f;
         bool stood = false, within = true, crateIn = true, sleeperIn = true;
         for (int i = 0; i < Ticks(4f); i++)
         {
             yield return 0;
-            crateTop = MathF.Max(crateTop, big.Body.ToLocal(crate.Position).Y + 0.4f);
-            if (survivor.Body.Frame == big.Body) headTop = MathF.Max(headTop, survivor.Body.Position.Y + survivor.Body.Shape.Height);
+            crateTop = MathF.Max(crateTop, big.Body.InParentToLocal(crate.InParentPosition).Y + 0.4f);
+            if (survivor.Body.Frame == big.Body) headTop = MathF.Max(headTop, survivor.Body.InParentPosition.Y + survivor.Body.Shape.Height);
             within &= survivor.Body.Frame == big.Body;
             crateIn &= Zone.Physics.IsWithin(crate, big.Body);
             sleeperIn &= Zone.Physics.IsWithin(survivor.Body, big.Body);
             stood |= big.Body.Underfoot != null || big.Body.ParkedOn != null || big.Controller.RestsOn != null || big.Controller.Gear?.StandingOn != null;
-            moved = MathF.Max(moved, N.Vector3.Distance(big.Body.Position, from));
+            moved = MathF.Max(moved, N.Vector3.Distance(big.Body.InParentPosition, from));
         }
         float ceiling = room.High + 0.5f;
         survivor.PlaceOutside((_site + new Vector3(20f, 0.5f, 0f)).ToNumerics());
-        node.GlobalPosition = big.Body.ToParent(new N.Vector3(2f, -4f, 0f)).ToGodot(); // (under its floor)
+        node.GlobalPosition = big.Body.InParentPoint(new N.Vector3(2f, -4f, 0f)).ToGodot(); // (under its floor)
         node.LinearVelocity = Vector3.Zero;
         foreach (int x in For(0.2f)) yield return x;
         bool crateOut = !Zone.Physics.IsWithin(crate, big.Body), sleeperOut = !Zone.Physics.IsWithin(survivor.Body, big.Body);
@@ -369,7 +369,7 @@ public partial class BayTest : FocusScene
         GD.Print("-- a big craft on a smaller one, from above --");
         Vessel small = Set(TestRows.Scout(Play.Game), _site + Vector3.Up * 6f, landed: true);
         var (min, max) = small.Structure.Bounds();
-        Vessel big = Set(Bay("Tender", new Room(4, 6, 6), through: false, legs: false, 0), new Vector3(small.Body.Position.X + (min.X + max.X) * 0.5f, small.Body.Position.Y + max.Y + 5f, small.Body.Position.Z + (min.Z + max.Z) * 0.5f), landed: false);
+        Vessel big = Set(Bay("Tender", new Room(4, 6, 6), through: false, legs: false, 0), new Vector3(small.Body.InParentPosition.X + (min.X + max.X) * 0.5f, small.Body.InParentPosition.Y + max.Y + 5f, small.Body.InParentPosition.Z + (min.Z + max.Z) * 0.5f), landed: false);
         bool sat = Play.Game.Survivor.Sit(big);
         foreach (int x in For(0.5f)) yield return x;
         float first = 0f;
@@ -377,9 +377,9 @@ public partial class BayTest : FocusScene
         for (; presses < 4 && big.Body.ParkedOn == null; presses++) // (let go of as it bounces, it hangs on its lift a hand over what it met: its pilot presses again)
         {
             foreach (int x in Down(big, small)) yield return x;
-            if (presses == 0) first = big.Body.Position.Y;
+            if (presses == 0) first = big.Body.InParentPosition.Y;
         }
-        GD.Print($"  (measured: Ctrl {presses} times; {first - big.Body.Position.Y:F2} m lower at the end than after the first; the scout counts as in the big one: {Zone.Physics.IsWithin(small.Body, big.Body)})");
+        GD.Print($"  (measured: Ctrl {presses} times; {first - big.Body.InParentPosition.Y:F2} m lower at the end than after the first; the scout counts as in the big one: {Zone.Physics.IsWithin(small.Body, big.Body)})");
         Check(sat && big.Body.ParkedOn == small.Body && big.Controller.RestsOn == small.Body && MathF.Abs(small.Body.Carried - big.Body.Mass) < 1f,
             $"a big craft ({big.Body.Mass / 1000f:F0} t) let down on a smaller one ({small.Body.Mass / 1000f:F0} t) from above rests on it: parked on {big.Body.ParkedOn?.Label ?? "nothing"}, its hull on {big.Controller.RestsOn?.Label ?? "nothing"}, {small.Body.Carried / 1000f:F0} t carried");
         Clear(big, small);
@@ -395,9 +395,9 @@ public partial class BayTest : FocusScene
         var lamp = new OmniLight3D { OmniRange = 40f, LightEnergy = 3f };
         AddChild(cam);
         AddChild(lamp);
-        Vector3 at = big.Body.ToParent(new N.Vector3(room.Wide * 0.9f, room.High * 0.75f, -room.Long - 1.6f * MathF.Max(room.High, 2 * room.Wide))).ToGodot();
-        cam.LookAtFromPosition(at, big.Body.ToParent(new N.Vector3(0f, room.High * 0.45f, 0f)).ToGodot());
-        lamp.Position = big.Body.ToParent(new N.Vector3(0f, room.High * 0.6f, -room.Long - 1f)).ToGodot();
+        Vector3 at = big.Body.InParentPoint(new N.Vector3(room.Wide * 0.9f, room.High * 0.75f, -room.Long - 1.6f * MathF.Max(room.High, 2 * room.Wide))).ToGodot();
+        cam.LookAtFromPosition(at, big.Body.InParentPoint(new N.Vector3(0f, room.High * 0.45f, 0f)).ToGodot());
+        lamp.Position = big.Body.InParentPoint(new N.Vector3(0f, room.High * 0.6f, -room.Long - 1f)).ToGodot();
         for (int i = 0; i < 6; i++)
         {
             cam.MakeCurrent();

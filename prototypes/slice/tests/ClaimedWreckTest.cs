@@ -361,12 +361,12 @@ public partial class ClaimedWreckTest : FocusScene
         Check(not.Count == 0, $"three minutes beside {all.Count} wrecks, {(_game.Clock - from) / 3600:F1} h of the galaxy's clock and a change of light, change nothing on them ({string.Join("; ", not.Select(v => $"{v.Name}: {v.SincePlanned()}"))})");
         // Shoved off its place, as by a craft flown into it, it is changed; and set back to the hair, it isn't.
         Vessel nudged = all.OrderBy(v => v.Structure.Count).First();
-        N.Vector3 lay = nudged.Body.Position;
-        nudged.Body.Position = lay + new N.Vector3(0f, 4f, 0f);
+        N.Vector3 lay = nudged.Body.InParentPosition;
+        nudged.Body.InParentPosition = lay + new N.Vector3(0f, 4f, 0f);
         nudged.Binding.Teleport();
         foreach (int x in _drive.Wait(30)) yield return x;
         bool moved = !nudged.AsPlanned(nudged.Cargo());
-        nudged.Body.Position = lay;
+        nudged.Body.InParentPosition = lay;
         nudged.Binding.Teleport();
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(moved && nudged.AsPlanned(nudged.Cargo()), $"a wreck shoved 4 m off its place is changed, and set back it isn't ({nudged.Name}: shoved changed {moved}; back {nudged.SincePlanned()})");
@@ -409,7 +409,7 @@ public partial class ClaimedWreckTest : FocusScene
         shot.ApplyEdits();
         shot.Structure.TryGet(cell, out Block broken);
         var (item, _) = taken.Storage.Contents.First();
-        taken.Body.Position += new N.Vector3(0f, 4f, 0f); // (and shoved: it is to be where it was shoved to)
+        taken.Body.InParentPosition += new N.Vector3(0f, 4f, 0f); // (and shoved: it is to be where it was shoved to)
         taken.Binding.Teleport();
         int took = taken.Storage.TryTake(GalHack.Items.Bill.Of((item, 1))) ? 1 : 0;
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -439,8 +439,8 @@ public partial class ClaimedWreckTest : FocusScene
         Vector3 on = -w.Node.GlobalBasis.X.Normalized(), up = w.Node.GlobalBasis.Y.Normalized(), aside = on.Cross(up);
         Left before = Of(w);
         float whole = w.Body.Damage;
-        ship.Body.Rotation = Basis.LookingAt(on, up).GetRotationQuaternion().ToNumerics();
-        ship.Body.Position = (mid - on * (half + ours + 10f) + aside * MathF.Min(half * 0.25f, 3f)).ToNumerics();
+        ship.Body.InParentRotation = Basis.LookingAt(on, up).GetRotationQuaternion().ToNumerics();
+        ship.Body.InParentPosition = (mid - on * (half + ours + 10f) + aside * MathF.Min(half * 0.25f, 3f)).ToNumerics();
         ship.Binding.Teleport();
         const float Speed = 12f;
         ImpactInfo met = null;
@@ -448,24 +448,24 @@ public partial class ClaimedWreckTest : FocusScene
         _game.Orbit.Physics.Impact += Met;
         for (int t = 0; t < 60 * 20 && met == null; t++)
         {
-            ship.Body.Velocity = (on * Speed).ToNumerics();
+            ship.Body.InParentVelocity = (on * Speed).ToNumerics();
             yield return 0;
         }
         _game.Orbit.Physics.Impact -= Met;
         if (met == null) throw new InvalidOperationException($"SET-UP MISS: the ship never met the {w.Name}");
-        ship.Body.Velocity = N.Vector3.Zero;
-        ship.Body.Position -= (on * 60f).ToNumerics(); // (out of its way, to be told from a push that goes on)
+        ship.Body.InParentVelocity = N.Vector3.Zero;
+        ship.Body.InParentPosition -= (on * 60f).ToNumerics(); // (out of its way, to be told from a push that goes on)
         ship.Binding.Teleport();
         int still = 0, ticks = 0;
-        for (N.Vector3 at = w.Body.Position; ticks < 60 * 180 && still < 60; ticks++)
+        for (N.Vector3 at = w.Body.InParentPosition; ticks < 60 * 180 && still < 60; ticks++)
         {
             yield return 0;
-            still = N.Vector3.Distance(at, w.Body.Position) < 0.0005f && w.Body.AngularVelocity.Length() < 0.0005f ? still + 1 : 0;
-            at = w.Body.Position;
+            still = N.Vector3.Distance(at, w.Body.InParentPosition) < 0.0005f && w.Body.InParentAngularVelocity.Length() < 0.0005f ? still + 1 : 0;
+            at = w.Body.InParentPosition;
         }
         Left now = Of(w);
         var (off, turned) = Apart(now, before);
-        GD.Print($"  (set-up: the {ship.Name}, {ship.Body.Mass / 1000f:F0} t, flown into the {w.Name}, {w.Body.Mass / 1000f:F1} t, at {met.Speed:F1} m/s: shoved {off:F2} m and turned {turned:F1}°, {(still >= 60 ? $"still after {ticks / 60f:F0} s" : $"still going at {w.Body.Velocity.Length():F2} m/s")}, damage {w.Body.Damage - whole:F2}, {before.Blocks.Count - now.Blocks.Count} blocks gone, {w.Body.Motion})");
+        GD.Print($"  (set-up: the {ship.Name}, {ship.Body.Mass / 1000f:F0} t, flown into the {w.Name}, {w.Body.Mass / 1000f:F1} t, at {met.Speed:F1} m/s: shoved {off:F2} m and turned {turned:F1}°, {(still >= 60 ? $"still after {ticks / 60f:F0} s" : $"still going at {w.Body.InParentVelocity.Length():F2} m/s")}, damage {w.Body.Damage - whole:F2}, {before.Blocks.Count - now.Blocks.Count} blocks gone, {w.Body.Motion})");
         Check(off > Off && !w.AsPlanned(w.Cargo()), $"a wreck rammed by a ship at {met.Speed:F0} m/s is shoved, and changed by it (the {w.Name}, {off:F2} m off and turned {turned:F1}°: {w.SincePlanned()})");
     }
 
@@ -475,7 +475,7 @@ public partial class ClaimedWreckTest : FocusScene
         Celestial home = ((OrbitZone)v.Zone).Home;
         double days = v.Zone.Days;
         PlanetSurface.Skies.D3 toStar = home.Orient(days).ToGlobe(home.Seen.Position(home.Body, days) * -1);
-        return N.Vector3.Dot(N.Vector3.Normalize(home.ToGlobe(v.Body.Position)), N.Vector3.Normalize(new N.Vector3((float)toStar.X, (float)toStar.Y, (float)toStar.Z)));
+        return N.Vector3.Dot(N.Vector3.Normalize(home.ToGlobe(v.Body.InParentPosition)), N.Vector3.Normalize(new N.Vector3((float)toStar.X, (float)toStar.Y, (float)toStar.Z)));
     }
 
     readonly Dictionary<ulong, N.Vector3> _lay = new();
@@ -493,10 +493,10 @@ public partial class ClaimedWreckTest : FocusScene
         }
         foreach (Vessel v in o.Wrecks)
         {
-            if (_lay.TryGetValue(v.Id, out N.Vector3 was) && N.Vector3.Distance(was, v.Body.Position) is > 0.001f and var by)
-                GD.Print($"  (watch: {v.Name} went {by:F4} m, moving {v.Body.Velocity.Length():F3} m/s, {v.Body.Motion}, {v.Body.Position.Length() / 1000:F1} km out, day {o.Days:F7}, with {o.OwnerOf(v.Body.Position.ToGodot()).Name}, whose centre moved {(o.OwnerOf(v.Body.Position.ToGodot()) is var by2 ? N.Vector3.Distance(by2.Shift, by2.ShiftWas) : 0f):F4} m, nearest {o.Vessels.Where(w => w != v).OrderBy(w => N.Vector3.Distance(w.Body.Position, v.Body.Position)).Select(w => $"{w.Name} {N.Vector3.Distance(w.Body.Position, v.Body.Position):F0} m off").FirstOrDefault()})");
+            if (_lay.TryGetValue(v.Id, out N.Vector3 was) && N.Vector3.Distance(was, v.Body.InParentPosition) is > 0.001f and var by)
+                GD.Print($"  (watch: {v.Name} went {by:F4} m, moving {v.Body.InParentVelocity.Length():F3} m/s, {v.Body.Motion}, {v.Body.InParentPosition.Length() / 1000:F1} km out, day {o.Days:F7}, with {o.OwnerOf(v.Body.InParentPosition.ToGodot()).Name}, whose centre moved {(o.OwnerOf(v.Body.InParentPosition.ToGodot()) is var by2 ? N.Vector3.Distance(by2.Shift, by2.ShiftWas) : 0f):F4} m, nearest {o.Vessels.Where(w => w != v).OrderBy(w => N.Vector3.Distance(w.Body.InParentPosition, v.Body.InParentPosition)).Select(w => $"{w.Name} {N.Vector3.Distance(w.Body.InParentPosition, v.Body.InParentPosition):F0} m off").FirstOrDefault()})");
             else if (_lay.ContainsKey(v.Id)) continue;
-            _lay[v.Id] = v.Body.Position;
+            _lay[v.Id] = v.Body.InParentPosition;
         }
     }
 
@@ -517,7 +517,7 @@ public partial class ClaimedWreckTest : FocusScene
     (float[] Tops, HashSet<Int3> Clear) GroundOf(Vessel v)
     {
         var tops = new List<float>();
-        N.Vector3 mid = v.Body.Position;
+        N.Vector3 mid = v.Body.InParentPosition;
         float r = v.Body.Shape.Radius + 6f;
         for (float x = -r; x <= r; x += 2f) for (float z = -r; z <= r; z += 2f) tops.Add(Ground.Grounds.Top(mid.X + x, mid.Z + z));
         return (tops.ToArray(), v.Structure.Cells().Select(c => c.pos).Where(c => !InGround(v, c)).ToHashSet());
@@ -537,7 +537,7 @@ public partial class ClaimedWreckTest : FocusScene
     static bool Whole(Vessel v, Int3 c)
     {
         Vector3 mid = StructureBridge.CellCenter(v.Structure, c).ToGodot(), at = v.ToWorld(StructureBridge.CellCenter(v.Structure, c));
-        N.Vector3 off = v.Body.ToLocal(new N.Vector3(MathF.Floor(at.X) + 0.5f, MathF.Floor(at.Y) + 0.5f, MathF.Floor(at.Z) + 0.5f)) - mid.ToNumerics();
+        N.Vector3 off = v.Body.InParentToLocal(new N.Vector3(MathF.Floor(at.X) + 0.5f, MathF.Floor(at.Y) + 0.5f, MathF.Floor(at.Z) + 0.5f)) - mid.ToNumerics();
         return Math.Max(MathF.Abs(off.X), Math.Max(MathF.Abs(off.Y), MathF.Abs(off.Z))) < 0.45f;
     }
 
@@ -581,7 +581,7 @@ public partial class ClaimedWreckTest : FocusScene
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
         s.SetCore(new Int3(2, 1, 2), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
         s.DirtyChunks.Clear();
-        N.Vector3 at = by.Body.Position + new N.Vector3(by.Body.Shape.Radius + 30f, 0f, 0f);
+        N.Vector3 at = by.Body.InParentPosition + new N.Vector3(by.Body.Shape.Radius + 30f, 0f, 0f);
         float highest = Enumerable.Range(0, 36).Max(i => Ground.Grounds.Natural(at.X + i % 6, at.Z + i / 6));
         return Vessel.SpawnBase(Ground, s, new N.Vector3(at.X, highest - 0.3f, at.Z), 0f);
     }

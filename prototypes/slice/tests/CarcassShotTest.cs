@@ -70,7 +70,7 @@ public partial class CarcassShotTest : FocusScene
             yield return 0;
         }
         // (The spot is in the copy of the world the game keeps the rig and the sleeper in, across a seam too: Playthrough.Held.)
-        GD.Print($"  (set-up: the rig's ground {ground}, at {site.X:F0}, {site.Z:F0}; the rig held at {v.Body.Position.X:F0}, {v.Body.Position.Z:F0})");
+        GD.Print($"  (set-up: the rig's ground {ground}, at {site.X:F0}, {site.Z:F0}; the rig held at {v.Body.InParentPosition.X:F0}, {v.Body.InParentPosition.Z:F0})");
 
         // The carcass: the biggest walker, down 20 m ahead (as far as the turret looks down to low ground) of the guns.
         PlanetFauna fauna = CreatureShotTest.FaunaOf(_game);
@@ -199,7 +199,7 @@ public partial class CarcassShotTest : FocusScene
         bool met = _game.Arms.Sweep(pivot.ToNumerics(), (Mark() + (Mark() - pivot).Normalized()).ToNumerics(), v, 0, 1f, out ShotHit sweep);
         GalHack.Structures.Block tb = v.Structure.Get(turret);
         GalHack.Structures.Aiming aim = GalHack.Structures.Aiming.Of(v.Structure.LookOf(tb)).Value;
-        var (ty, tp) = Arcs.Angles(v.Structure, tb, aim, GalHack.Physics.MathX.Unrotate(v.Body.Rotation, (Mark() - pivot).ToNumerics()));
+        var (ty, tp) = Arcs.Angles(v.Structure, tb, aim, GalHack.Physics.MathX.Unrotate(v.Body.InParentRotation, (Mark() - pivot).ToNumerics()));
         bool can = tp >= aim.Least && tp <= aim.Most && Arcs.Clear(v.Structure, turret, ty, tp);
         string after = $"{(can ? "it can point there" : $"it can't point there (pitch {tp:F2} in {aim.Least:F2}..{aim.Most:F2}, clear of its own structure {Arcs.Clear(v.Structure, turret, ty, Math.Clamp(tp, aim.Least, aim.Most))})")}, {(Slice.Vessels.Turrets.Hostile(Live()) ? "hostile" : "not hostile")}, its target {(v.Turrets.TargetOf(turret) is Creature tc ? tc.Species.CommonName : v.Turrets.TargetOf(turret)?.ToString() ?? "none")}, its line met by {(met ? $"{sweep.Kind} at {sweep.Distance:F1} m" : "nothing")}";
         Check(hits > 0 && _game.Arms.MountedFired > was && !turretLine.StartsWith("NOT"),
