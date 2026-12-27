@@ -914,6 +914,7 @@ public sealed class Playthrough
             N.Vector3 outward = face.Vec().Y == 0 ? face.Vec().ToVector3() : aside;
             Log($"(stepping out of {target} on {v.Name}: feet {feetHere} in its frame)");
             foreach (int x in Drive.WalkTo(v.ToWorld(centre + outward * (cell * 1.5f + 2f)), 0.6f, 8f)) yield return x;
+            foreach (int x in WaitFor(() => Game.Survivor.Body.OnFloor, 3)) yield return x; // (down off a hop over what stood in the way)
         }
         // Where the ground stands against the face, aim at what shows of it, as a player would.
         var aims = new List<N.Vector3> { centre };
@@ -951,6 +952,30 @@ public sealed class Playthrough
         bool ok = v.Structure.Has(target) && v.Structure.Count > before;
         if (!ok) Log($"(placing at {target} on {v.Name}: {Game.Builder.Verdict}; feet {Game.Survivor.WorldFeet}, {v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition)} in its frame, ghost {Game.Builder.PlaceCell} on {Game.Builder.TargetVessel?.Name}, aboard {Game.Survivor.Aboard?.Name}, frame {Game.Survivor.Body.Frame?.Id})");
         placed?.Invoke(ok);
+    }
+
+    /// <summary>
+    /// The Sleeper tool's shot at one block of a structure, from where the sleeper stands: aimed at its face, or at what shows of it
+    /// where the ground stands against it, and fired only with the tool on that very cell, as a player would. A shot at anything else
+    /// takes down the wrong thing. Says whether that cell is empty after it.
+    /// </summary>
+    public IEnumerable<int> TakeDown(Vessel v, Int3 cell, Dir face, Action<bool> taken = null)
+    {
+        foreach (int x in Tool(Slice.Player.ToolMode.Gather)) yield return x;
+        float size = v.Structure.Grid.CellSize;
+        N.Vector3 centre = StructureBridge.CellCenter(v.Structure, cell) + face.Vec().ToVector3() * (size * 0.49f);
+        bool OnCell() => Game.Builder.HasTarget && Game.Builder.TargetVessel == v && Game.Builder.TargetCell == cell;
+        foreach (float up in face.Vec().Y == 0 ? new[] { 0f, 0.4f } : new[] { 0f })
+        {
+            foreach (int x in Drive.LookAt(v.ToWorld(centre + N.Vector3.UnitY * (size * up)), 6)) yield return x;
+            if (OnCell()) break;
+        }
+        bool on = OnCell();
+        // Held until it goes: the tool waits between its shots.
+        if (on) foreach (int x in Drive.HoldPrimary(null, 120, () => !v.Structure.Has(cell))) yield return x;
+        else Log($"(no shot at {cell} on {v.Name}: on {(Game.Builder.HasTarget ? $"{Game.Builder.TargetCell} of {Game.Builder.TargetVessel?.Name ?? "the ground"}" : "nothing")}; feet {v.Body.InParentToLocal(Game.Survivor.Body.WorldPosition)} in its frame)");
+        foreach (int x in Drive.Wait(3)) yield return x;
+        taken?.Invoke(on && !v.Structure.Has(cell));
     }
 
     bool InCell(Vessel v, Int3 cell)
