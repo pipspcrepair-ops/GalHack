@@ -107,6 +107,13 @@ public sealed class DecoPiece
     /// <summary>A hazard's explosion (a blasting crate, a fuel drum, gas): null for anything that doesn't go up.</summary>
     public DecoBlast Blast { get; init; }
     public bool Outdoor { get; init; }
+    /// <summary>
+    /// A direction board's places, across and down, or (0, 0). Its six coats are then its places from the top left along each row, not its
+    /// sides: a coat's second colour draws the sign, and at a row's ends its first is the stripe of the floor line that goes that way.
+    /// </summary>
+    public (int Across, int Down) Places { get; init; }
+    /// <summary>Is it offered to be built? One that isn't stands only where a blueprint has it.</summary>
+    public bool Listed { get; init; } = true;
     /// <summary>Its palette, if not its set's (the alien looks).</summary>
     public string Palette { get; init; }
     public int Hp { get; init; }
@@ -300,8 +307,14 @@ public sealed class DecoCatalogue
             int level = DataJson.Int(j, "level", set.Level), cost = DataJson.Int(j, "cost", root == null ? set.Cost : 0);
             if (level < 1 || cost < 0) throw new InvalidDataException($"{where}: unlock level must be at least 1 and cost not negative");
 
+            int[] places = j.TryGetProperty("places", out JsonElement pl) ? pl.EnumerateArray().Select(x => x.GetInt32()).ToArray() : new[] { 0, 0 };
+            if (places.Length != 2 || places.Any(n => n < 0) || places[0] * places[1] > 6 || places[0] == 0 != (places[1] == 0))
+                throw new InvalidDataException($"{where}: places are how many across and down, six at most in all");
+
             var piece = new DecoPiece
             {
+                Places = (places[0], places[1]),
+                Listed = DataJson.Bool(j, "listed", true),
                 Id = id,
                 Name = DataJson.Str(j, "name"),
                 Set = setId,
@@ -351,7 +364,7 @@ public sealed class DecoCatalogue
     public List<string> Validate(ItemCatalogue items = null)
     {
         var problems = new List<string>();
-        var nodes = new HashSet<string>(_pieces.Select(p => p.Id));
+        var nodes = new HashSet<string>(_pieces.Where(p => p.Listed).Select(p => p.Id));
         foreach (DecoPiece p in _pieces)
         {
             if (items != null)
@@ -378,11 +391,13 @@ public sealed class DecoCatalogue
     /// Integration: adds every intact deco piece to the shared catalogue as a block (its bill and the
     /// cells it fills) and as a craftable block item, with the piece's tech-tree node
     /// on the deco tab (mapped to the shared <see cref="Unlock"/>) and its theme set as the item's
-    /// group. Damaged and knocked-over states are Creative and POI blocks: they get no bill and no item.
+    /// group. Damaged and knocked-over states are Creative and POI blocks: they get no bill and no item. Nor does a
+    /// piece that isn't <see cref="DecoPiece.Listed"/>, so nothing that goes through the items can offer it: not the
+    /// tech tree, a constructor, a list or a search. (A piece that stands is billed as the one universal block.)
     /// </summary>
     public void AddBillsTo(ItemCatalogue items)
     {
-        foreach (DecoPiece p in _pieces)
+        foreach (DecoPiece p in _pieces.Where(p => p.Listed))
         {
             if (items.Blocks.TryGet(p.Id, out _)) throw new InvalidDataException($"deco piece '{p.Id}' clashes with a block id");
             var bill = new BlockBill
