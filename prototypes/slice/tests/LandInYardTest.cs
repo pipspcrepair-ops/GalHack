@@ -142,11 +142,14 @@ public partial class LandInYardTest : FocusScene
             $"what a place's kept map says stands over its ground is what its blocks have there, column by column, on every kind of place in the world: {kinds} kinds, {columns} columns, {over} of them built over, {most} bytes the biggest map{(off.Count > 0 ? $"; unlike: {string.Join("; ", off.Take(5))}" : "")}");
     }
 
-    /// <summary>A place's columns, a pace round it with them, those its blocks (or a wreck lying there) have something solid over, and those its map says otherwise of. Worker-safe.</summary>
+    /// <summary>A place's columns, a pace round it with them, those its blocks, a wreck lying there or a room's floor take, and those its map says otherwise of. Worker-safe.</summary>
     internal static (int All, int Solid, int Wrong) Unlike(PoiSite p)
     {
         BlockGrid blocks = p.Grid();
         HashSet<(int, int)> lies = CapitalHull.Of(p.Layout)?.Lies().Select(v => ((int)MathF.Floor(v.X), (int)MathF.Floor(v.Z))).ToHashSet() ?? new();
+        foreach (PlacedModule m in p.Layout.Modules.Where(m => m.Kind is ModuleKind.Room or ModuleKind.Hall or ModuleKind.Vault)) // (furnished as somebody comes near)
+            foreach (PInt3 c in m.Cells)
+                if (c.Y >= 0) lies.Add((c.X, c.Z));
         (int all, int over, int wrong) = (0, 0, 0);
         for (int x = blocks.Min.X - 2; x <= blocks.Max.X + 2; x++)
             for (int z = blocks.Min.Z - 2; z <= blocks.Max.Z + 2; z++)

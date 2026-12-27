@@ -7,7 +7,8 @@ namespace PlanetSurface.Poi;
 
 /// <summary>
 /// Which columns of a place have anything solid over its ground (a wall, a roof, a crate: whatever collides from the ground up), a bit each, by the cells of its own grid. A place keeps its own from
-/// its first build (<see cref="PoiSite.Over"/>), so it can be asked what stands in it after its blocks have gone. It is of the place as its seed makes it: it says nothing of what play has changed there.
+/// its first build (<see cref="PoiSite.Over"/>), so it can be asked what stands in it after its blocks have gone. A room's floor counts, its roof on or gone: it is furnished as somebody comes near, and
+/// its furniture is no block of the place's (<see cref="RoomDecor.Dresses"/>). It is of the place as its seed makes it: it says nothing of what play has changed there.
 /// </summary>
 public sealed class StoodOver
 {
@@ -21,6 +22,7 @@ public sealed class StoodOver
     {
         // (A crashed ship is a wreck of its own, set down in its hollow as somebody comes near: its plan has where it lies.)
         List<(int X, int Z)> lies = CapitalHull.Of(layout)?.Lies().Select(p => ((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z))).Distinct().ToList() ?? new();
+        lies.AddRange(layout.Modules.Where(m => RoomDecor.Dresses(m.Kind)).SelectMany(m => m.Cells).Where(c => c.Y >= 0).Select(c => (c.X, c.Z)).Distinct());
         (_x0, _z0) = (lies.Select(p => p.X).Append(blocks.Min.X).Min(), lies.Select(p => p.Z).Append(blocks.Min.Z).Min());
         (_wide, _deep) = (lies.Select(p => p.X).Append(blocks.Max.X).Max() + 1 - _x0, lies.Select(p => p.Z).Append(blocks.Max.Z).Max() + 1 - _z0);
         _bits = new ulong[(_wide * _deep + 63) / 64];

@@ -33,11 +33,14 @@ public static class RoomDecor
         return rooms;
     }
 
+    /// <summary>Whether a module is a room to the library, its roof on or gone: what may be furnished. Never a yard, a road or a corridor.</summary>
+    public static bool Dresses(ModuleKind kind) => kind is ModuleKind.Room or ModuleKind.Hall or ModuleKind.Vault;
+
     /// <summary>The room the library dresses for a module, or null where the generator's props stay.</summary>
     public static Dressable? Room(PoiInstance inst, PlacedModule m, NavGrid nav, HashSet<Int3> reserved)
     {
         Layout layout = inst.Layout;
-        if (m.Kind is not (ModuleKind.Room or ModuleKind.Hall or ModuleKind.Vault)) return null;
+        if (!Dresses(m.Kind)) return null;
         if (inst.Extras.Secrets.Any(s => s.Module == m.Index)) return null; // a hidden room keeps what the generator left
         if (Interior(inst, m) is not { } room0) return null;
         var (y, x0, x1, z0, z1, height, open, floor) = room0;
