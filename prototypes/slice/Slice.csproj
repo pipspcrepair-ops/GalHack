@@ -75,6 +75,7 @@
     <Compile Include="..\planet-surface\src\Sky\**\*.cs" />
     <Compile Include="..\planet-surface\src\World\**\*.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.cs" />
+    <Compile Include="..\planet-surface\src\Poi\StoodOver.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.Plan.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.Types.cs" />
     <Compile Include="..\planet-surface\src\Poi\PoiSiting.Buried.cs" />
@@ -101,6 +102,7 @@
     <Compile Include="..\building\src\Presentation\DeviceMesh.cs" />
     <Compile Include="..\building\src\Presentation\BlockMaterials.cs" />
     <Compile Include="..\building\src\Presentation\SignSet.cs" />
+    <Compile Include="..\building\src\Presentation\DisplayArt.cs" />
     <Compile Include="..\building\src\Presentation\DamageFx.cs" />
     <Compile Include="..\building\src\Presentation\GhostPreview.cs" />
     <Compile Include="..\diegetic-ui\src\Theme\**\*.cs" />

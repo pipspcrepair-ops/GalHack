@@ -7,6 +7,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using Planets.Look;
 using Slice.Game;
 using Slice.Ui;
 using Slice.Vessels;
@@ -50,10 +51,12 @@ public sealed partial class BuildTool
         return Part(16) | Part(8) | Part(0);
     }
 
-    static string NameOf(uint colour)
+    /// <summary>A colour in words: its name on the table, or the name of the table's colour that looks nearest to it.</summary>
+    public static string NameOf(uint colour)
     {
-        foreach (var (name, c) in Rack) if (c == colour) return name;
-        return $"#{Paint.Hex(colour)}";
+        static Oklab Seen(uint c) => Oklab.Of(new Rgb((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f));
+        Oklab it = Seen(colour);
+        return Rack.MinBy(r => Oklab.Gap(Seen(r.Colour), it)).Name;
     }
 
     /// <summary>What a coat is, in words: its colour, and whatever is on it.</summary>
@@ -74,6 +77,33 @@ public sealed partial class BuildTool
     /// <summary>The coat as plain paint: a glowing one keeps only its colour.</summary>
     static Paint Unlit(Paint p) => p.IsLamp ? Paint.Solid(p.Lamp.Value.Color) : p;
 
+    /// <summary>What the gun was on at its last tick; null where there was nothing to paint.</summary>
+    (Vessel Vessel, DecoPlaced Deco, Int3 Cell, Dir Side, string Name)? _painting;
+
+    /// <summary>The corners, in the world, of what the verdict is about: the ghost of what is about to be placed, or, with the gun in hand, the piece or block it is on; none where there is neither.</summary>
+    public IEnumerable<Vector3> NamedCorners(bool gun)
+    {
+        foreach (var (at, ghost) in _ghosts.Shown().Concat(new[] { _decoGhost, _fieldGhost, _planGhost, _deviceGhost }.Where(g => g is { Visible: true, Mesh: not null }).Select(g => (g.GlobalTransform, g.Mesh.GetAabb()))))
+            for (int i = 0; i < 8; i++) yield return at * ghost.GetEndpoint(i);
+        if (!gun || _painting is not { } on || !GodotObject.IsInstanceValid(on.Vessel.Drawn)) yield break;
+        Transform3D frame;
+        Aabb box;
+        if (on.Deco != null)
+        {
+            if (!GodotObject.IsInstanceValid(on.Deco.Node)) yield break;
+            (frame, box) = (on.Deco.Node.GlobalTransform, on.Deco.Node.MeshInstance.Mesh.GetAabb());
+        }
+        else
+        {
+            Structure s = on.Vessel.Structure;
+            if (!s.TryGetBlock(on.Cell, out Int3 anchor, out Block b)) yield break;
+            Int3 w = Footprint.WorldSize(s.TypeOf(b), b.Rot);
+            Vector3 size = new Vector3(w.X, w.Y, w.Z) * s.Grid.CellSize;
+            (frame, box) = (on.Vessel.DrawTransform, new Aabb(s.CentreOf(anchor, b).ToGodot() * s.Grid.CellSize - size / 2f, size));
+        }
+        for (int i = 0; i < 8; i++) yield return frame * box.GetEndpoint(i);
+    }
+
     /// <summary>One tick of the paint gun: the verdict for the side aimed at; the button held sprays each side it comes to, the other bares it.</summary>
     public void TickPaint(bool spray, bool strip)
     {
@@ -81,12 +111,14 @@ public sealed partial class BuildTool
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
         Aim();
+        _painting = null;
         if (AimedSide() is not { } on)
         {
             _ghosts.HideOutline();
             Verdict = "PAINT · NOTHING TO PAINT";
             return;
         }
+        _painting = on;
         if (Panel != null)
         {
             LayPanel(on, spray, strip);

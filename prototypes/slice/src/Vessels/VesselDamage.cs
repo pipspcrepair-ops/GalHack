@@ -206,7 +206,7 @@ public sealed class VesselDamage : ILocatedDamageSink
             Worked.Remove(p);
         }
         if (_v.IsBase)
-            foreach (var (p, _) in report.Destroyed) _v.Zone.Edits?.ReleaseStructure(new TerrainDigging.Terrain.VolumeKey(_v.Body.Id, p.X, p.Y, p.Z));
+            foreach (var (p, _) in report.Destroyed) _v.ReleaseGround(p);
 
         if (S.Count > 0)
             foreach (Structure piece in Connectivity.SplitOff(S)) _v.Sever(piece);

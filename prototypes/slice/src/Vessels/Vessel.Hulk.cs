@@ -63,7 +63,7 @@ public sealed partial class Vessel : ILiftHull
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
-    void ILiftHull.LetGoOfGround() => Zone.Edits?.ReleaseStructures(Body.Id);
+    void ILiftHull.LetGoOfGround() => LetGoOfGround();
 
     /// <summary>Came down on a planet as a wreck (<see cref="SpawnGroundWreck"/>): a wreck until a core claims it.</summary>
     public bool GroundWreck { get; private set; }

@@ -32,6 +32,22 @@ public sealed class OpenContainer
     public Lootable Loot;
     public Vessel Vessel;
     public Device Device;
+    /// <summary>A replicator's foods to pick from, in place of what the grid holds (then its fuel slot, or the structure's shared storage).</summary>
+    public FoodMaker Foods;
+}
+
+/// <summary>A replicator in the world as one sleeper uses it to make food for carrying: the portable one, or one built into a structure.</summary>
+public sealed class FoodMaker
+{
+    public ReplicatorTier Tier;
+    /// <summary>How many of an item it has to draw on.</summary>
+    public Func<string, int> Have;
+    /// <summary>Makes one of a food of its tier's, by its item's id.</summary>
+    public Func<string, Outcome> Make;
+    /// <summary>Why it doesn't work now; null while it does, empty once it is no longer there.</summary>
+    public Func<string> Stopped;
+    /// <summary>What the last one made from the list said, or null before any.</summary>
+    public Outcome? Last;
 }
 
 public partial class Game
@@ -122,11 +138,11 @@ public partial class Game
                 door.Vessel.Zone.Doors.Use(door.Vessel, door.Cell);
                 break;
             case UseKind.Device:
-                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699), Shift+E makes its food for carrying; a climate pod's fuel slot
+                // The full panel: hopper beside the recipes and queue. E at a replicator feeds you (DESIGN 699), Shift+E makes food for carrying; a climate pod's fuel slot
                 // opens beside the bag. A kit device's slot is a storage tab while it is in reach (YouSection), and the tool packs it up.
                 var device = (Device)aim.Thing;
                 if (device.Constructor != null) Menu.OpenCore(device);
-                else if (device.Replicator != null && Controls.ModifierHeld(Godot.Key.Shift)) Report(Make(Local, device));
+                else if (device.Replicator != null && Controls.ModifierHeld(Godot.Key.Shift)) MakeFood(device.Label, device.Grid, MakerOf(Local, device), () => device.GlobalPosition);
                 else if (device.Replicator != null) Report(Feed(Local, device));
                 else Open(new OpenContainer { Title = device.Label, Grid = device.Grid, Device = device, Where = () => device.GlobalPosition });
                 break;
@@ -171,7 +187,9 @@ public partial class Game
                 Wash(Local, (Vessel)aim.Thing, look.Cell);
                 break;
             case UseKind.Replicator when Controls.ModifierHeld(Godot.Key.Shift):
-                Report(Make(Local, (Vessel)aim.Thing, look.Cell)); // Shift+E: its food for carrying
+                var kitchen = (Vessel)aim.Thing; // Shift+E: food for carrying
+                if (MakerOf(Local, kitchen, look.Cell) is { } maker)
+                    MakeFood(maker.Tier.Name, kitchen.StorageGrid, maker, () => kitchen.ToWorld(StructureBridge.CellCenter(kitchen.Structure, look.Cell)));
                 break;
             case UseKind.Replicator:
                 Report(Feed(Local, (Vessel)aim.Thing, look.Cell));
@@ -196,7 +214,7 @@ public partial class Game
         aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth or UseKind.Replicator } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
 
     /// <summary>The name of the block holding things of its own at a cell: a locker.</summary>
-    static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b).Name : "Locker";
+    static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b) is { Group: { } family } ? char.ToUpperInvariant(family[0]) + family[1..] : v.Structure.TypeOf(b).Name : "Locker";
 
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()
@@ -263,34 +281,57 @@ public partial class Game
     public Outcome Feed(Sleeper s, Vessel v, Int3 cell) =>
         Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, LarderOf(v)) : no;
 
-    /// <summary>One of the food a survival replicator makes for carrying, into a sleeper's pack, out of what is in it.</summary>
-    public Outcome Make(Sleeper s, Device replicator) =>
-        s.Pack.Storage.RoomFor(replicator.Replicator.Tier.Makes) < 1 ? Outcome.No("BAG FULL")
-            : Make(s, replicator.Replicator, LarderOf(s), s.Pack.Grid); // (more than its slots show is set down, as anything put in the pack is)
+    /// <summary>Shift+E at a replicator: its one food made at once, or with more than one its list opened beside the bag to pick from, as another maker's is.</summary>
+    void MakeFood(string title, ItemGrid grid, FoodMaker maker, Func<Vector3> where)
+    {
+        if (maker.Tier.Foods.Count == 1) Report(maker.Make(maker.Tier.Foods[0].Item));
+        else Open(new OpenContainer { Title = title, Grid = grid, Foods = maker, Where = where });
+    }
+
+    /// <summary>The portable replicator as a sleeper makes food at it.</summary>
+    FoodMaker MakerOf(Sleeper s, Device d) => new()
+    {
+        Tier = d.Replicator.Tier,
+        Have = item => LarderOf(s).Count(item),
+        Make = food => Make(s, d, food),
+        Stopped = () => IsInstanceValid(d) && !d.IsQueuedForDeletion() ? null : "",
+    };
+
+    /// <summary>The replicator built into a structure at a cell as a sleeper makes food at it, or null for none.</summary>
+    FoodMaker MakerOf(Sleeper s, Vessel v, Int3 cell) => ReplicatorAt(v, cell) is not { } tier ? null : new()
+    {
+        Tier = tier,
+        Have = item => LarderOf(v).Count(item),
+        Make = food => Make(s, v, cell, food),
+        Stopped = () => !v.Zone.Vessels.Contains(v) || ReplicatorAt(v, cell) != tier ? "" : Installed(v, cell, out Outcome no) == null ? no.Message : null,
+    };
+
+    /// <summary>One of a food a survival replicator makes for carrying, into a sleeper's pack, out of what is in it.</summary>
+    public Outcome Make(Sleeper s, Device replicator, string food) =>
+        s.Pack.Storage.RoomFor(food) < 1 ? Outcome.No("BAG FULL")
+            : Make(s, replicator.Replicator, food, LarderOf(s), s.Pack.Grid); // (more than its slots show is set down, as anything put in the pack is)
 
     /// <summary>
-    /// One of the food a built-in replicator makes for carrying, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>):
+    /// One of a food a built-in replicator makes for carrying, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>):
     /// into the sleeper's pack, else the structure's cold store, else its shared storage (owner, 23 Dec), saying which when it isn't the
     /// pack. A pack with no free slot for it is full. With no room in any it says so, and takes nothing.
     /// </summary>
-    public Outcome Make(Sleeper s, Vessel v, Int3 cell)
+    public Outcome Make(Sleeper s, Vessel v, Int3 cell, string food)
     {
         if (Installed(v, cell, out Outcome no) is not { } replicator) return no;
-        string food = replicator.Tier.Makes;
         foreach (var (to, where) in new[] { (s.Pack.Grid, ""), (v.ColdGrid, " · COLD STORE"), (v.StorageGrid, " · CARGO") })
         {
             if (!to.Takes(food)) continue;
-            Outcome made = Make(s, replicator, LarderOf(v), to);
+            Outcome made = Make(s, replicator, food, LarderOf(v), to);
             return made.Ok ? made with { Message = made.Message + where } : made;
         }
         return Outcome.No("NO ROOM");
     }
 
-    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, into a store with room for it, for its bill and the energy of feeding what it is worth; with too little to pay it says so and takes nothing.</summary>
-    static Outcome Make(Sleeper s, Replicator replicator, Larder from, ItemGrid to)
+    /// <summary>One of a replicator's foods for carrying (food.json "foods"), fresh, into a store with room for it, for its bill and the energy of feeding what it is worth; with too little to pay it says so and takes nothing.</summary>
+    static Outcome Make(Sleeper s, Replicator replicator, string food, Larder from, ItemGrid to)
     {
-        string food = replicator.Tier.Makes;
-        Outcome made = replicator.Make(s.Body.Zone.Data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, from);
+        Outcome made = replicator.Make(replicator.Tier.Food(food), s.Body.Zone.Data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, from);
         if (!made.Ok) return made;
         to.Storage.Add(food, 1);
         to.Reconcile();
@@ -300,8 +341,9 @@ public partial class Game
     /// <summary>The replicator tier a structure's block is, or null.</summary>
     static ReplicatorTier ReplicatorAt(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Zone.Data.Food.OfBlock(v.Structure.TypeOf(b).Id) : null;
 
-    /// <summary>The prompt's words for what a replicator makes for carrying.</summary>
-    string Makes(ReplicatorTier tier) => $"   ·   Shift+E  Make {Local.Body.Zone.Data.Items.Item(tier.Makes).Name.ToLowerInvariant()}";
+    /// <summary>The prompt's words for what Shift+E does at a replicator: its one food named, or that there is a choice.</summary>
+    string Makes(ReplicatorTier tier) =>
+        $"   ·   Shift+E  {(tier.Foods.Count == 1 ? $"Make {Local.Body.Zone.Data.Items.Item(tier.Foods[0].Item).Name.ToLowerInvariant()}" : "Choose a food")}";
 
     /// <summary>The replicator built into a structure at a cell, on its bank's energy, or null, saying why it doesn't work.</summary>
     static Replicator Installed(Vessel v, Int3 cell, out Outcome no)
@@ -708,8 +750,8 @@ public partial class Game
             SetDown(over, Local.Body.WorldFeet);
         }
         AutoTransmit(dt);
-        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once.
-        if (Opened != null && (Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
+        // A structure's storage stays open while you are in its reach (its area, its comms); anything else within a few steps; an emptied bag is gone at once, and so is a replicator's list with the replicator.
+        if (Opened != null && (Opened.Foods is { } foods && foods.Stopped() == "" || Opened.Loot != null && !Local.Body.Zone.Loot.All.Contains(Opened.Loot) || (Opened.Vessel != null
                 ? !InReach(Opened.Vessel, Local.Body.Zone, Local.Body.WorldFeet)
                 : Opened.Where().DistanceTo(Local.Body.WorldFeet) > 6f))) CloseContainer();
     }

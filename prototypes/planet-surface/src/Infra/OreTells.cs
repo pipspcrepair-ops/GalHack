@@ -114,7 +114,7 @@ public partial class InfraLayer
         public override void Into(TileBuilder b)
         {
             Deposit d = Deposit;
-            if (b.World.Felled.Contains(TellId(d))) return;
+            if (b.Gone(TellId(d))) return;
             // The world's own rock, with a little of the ground it lies in: the ore shows in its veins, in its own colour on every
             // world, the rock giving way where it would hide them (DepositLook.Around).
             PlanetWorld world = b.World;

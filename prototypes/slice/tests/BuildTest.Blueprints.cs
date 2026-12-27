@@ -284,21 +284,23 @@ public partial class BuildTest
             .Count(p => toLocal * p.Root is Vector3 at && at.X > lo.X && at.X < hi.X && at.Z > lo.Z && at.Z < hi.Z);
     }
 
-    /// <summary>Blocks whose middle is in the ground (natural or dug), and for a vessel the middle of its lowest face too.</summary>
+    /// <summary>
+    /// A vessel's blocks whose middle is in the ground (natural or dug), or the middle of their lowest face; a base's with a face of the ground in them, as it is drawn and solid, or in earth
+    /// nothing holds off them. (The ground's cells with their middle on a base's own faces stay: a pillar out from a wall has earth at all four corners and none in it.)
+    /// </summary>
     int Buried(Vessel v)
     {
         var store = _game.Zone.Planet.Terrain.Store;
         float cell = v.Structure.Grid.CellSize;
-        int n = 0;
-        foreach (var (p, b) in v.Structure.Blocks())
-        {
-            if (!v.Structure.IsSolid(b)) continue;
-            N.Vector3 c = StructureBridge.CellCenter(v.Structure, p);
-            bool inside = store.SampleDensity(v.Body.InParentPoint(c)) > 0.25f;
-            if (!v.IsBase && !inside) inside = store.SampleDensity(v.Body.InParentPoint(c - N.Vector3.UnitY * cell * 0.45f)) > 0.25f;
-            if (inside) n++;
-        }
-        return n;
+        var solid = v.Structure.Blocks().Where(b => v.Structure.IsSolid(b.Item2)).Select(b => (Cell: b.Item1, Mid: StructureBridge.CellCenter(v.Structure, b.Item1))).ToList();
+        if (!v.IsBase) return solid.Count(b => InEarth(b.Mid) || InEarth(b.Mid - N.Vector3.UnitY * cell * 0.45f));
+        var at = solid.Select(b => v.ToWorld(b.Mid)).ToList();
+        var faces = new GroundFaces(_game.Zone, at.Aggregate((a, b) => a.Min(b)) - Vector3.One * cell, at.Aggregate((a, b) => a.Max(b)) + Vector3.One * cell);
+        return solid.Where((b, i) => Faced(at[i]) || InEarth(b.Mid) && _game.Zone.Edits.Held(v.GroundKey(b.Cell)) == null).Count();
+
+        bool InEarth(N.Vector3 mid) => store.SampleDensity(v.Body.WorldPoint(mid)) > 0.25f;
+        bool Faced(Vector3 mid) => new[] { Vector2.Zero, new(0.4f, 0.4f), new(-0.4f, 0.4f), new(0.4f, -0.4f), new(-0.4f, -0.4f) }
+            .Any(o => faces.At(mid.X + o.X * cell, mid.Z + o.Y * cell).Any(y => MathF.Abs(y - mid.Y) < 0.45f * cell));
     }
 
     /// <summary>Into its seat, and does it move as its mode says: Flight climbs on its thrusters, Hover runs along the ground on its plates.</summary>

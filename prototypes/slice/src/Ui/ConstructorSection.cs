@@ -59,9 +59,6 @@ public sealed class ConstructorSection : IMenuSection
         _ => 4,
     };
 
-    /// <summary>A recipe row's height and the gap under it.</summary>
-    public const float RowH = 30, RowGap = 2;
-
     /// <summary>The list's fewest rows, however little room the page leaves it (a long bar over it): the orders then start lower.</summary>
     public const int LeastRows = 4;
 
@@ -87,50 +84,24 @@ public sealed class ConstructorSection : IMenuSection
         var list = view.Apply(Recipes(c, p), i => c.Storage.Count(i.Id));
         if (view.Sort == ItemSort.Slot) list = list.OrderBy(i => !c.Knows(i)).ThenBy(i => !p.ItemAllowed(i)).ToList();
         float listTop = o.Y + 54 + FilterBar.Height;
-        int perPage = Math.Max(LeastRows, (int)((area.End.Y - QueueH - 40 - listTop) / (RowH + RowGap)));
+        int perPage = Math.Max(LeastRows, (int)((area.End.Y - QueueH - 40 - listTop) / MakerList.Step));
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, (list.Count - 1) / perPage));
-        float y = listTop;
-        const float ButtonW = 42, TimeW = 44;
-        // The inputs' slots line up down the list; the name takes what they leave (narrow on an in-world screen).
-        float slot = Ingredients.Slot(RowH, list);
-        float room = area.Size.X - (RowH + 8) - 6 - TimeW - 6 - 3 * (ButtonW + 3);
-        float nameW = Math.Clamp(room - Ingredients.Room(slot, list), 130, 220);
-        for (int i = 0; i < perPage; i++)
+        MakerList.Draw(g, _game, _key, new Rect2(o.X, listTop, area.Size.X, perPage * MakerList.Step), list, _scroll * perPage, perPage, new MakerRows
         {
-            int k = _scroll * perPage + i;
-            if (k >= list.Count) break;
-            ItemDef item = list[k];
-            bool known = c.Knows(item), allowed = p.ItemAllowed(item);
-            var row = new Rect2(o.X, y, area.Size.X, RowH);
-            g.Fill(row, g.Back(new Color(known && allowed ? C.Panel : C.Glass, 0.75f)));
-            g.Fill(new Rect2(row.Position, new Vector2(4, row.Size.Y)), new Color(Rarities.Color(item.Rarity) << 8 | 0xff));
-            if (ItemIcons.Shared.Get(item) is Texture2D icon)
-                g.Image(icon, new Rect2(row.Position + new Vector2(7, 2), new Vector2(RowH - 4, RowH - 4)), new Color(1, 1, 1, known && allowed ? 1f : 0.45f));
-            float x = row.Position.X + RowH + 8;
-            g.TextIn(HudLayout.Fit(UiTheme.Label, 14, $"{item.Name}{(item.Ordered.Count > 1 ? $" ×{item.Ordered.Count}" : "")}", nameW), new Rect2(x, y, nameW, RowH), known && allowed ? C.Text : C.Dim, 14);
-            x += nameW + 6;
-            float buttons = row.End.X - 3 * (ButtonW + 3);
-            float inputsW = buttons - TimeW - 6 - x;
-            // The row's tooltip first: an input's own, over its icon, wins.
-            g.SetTip(new Rect2(row.Position, new Vector2(buttons - row.Position.X, row.Size.Y)), () => Tooltips.For(_game, item, 0));
-            if (!known || !allowed)
-                g.TextIn(HudLayout.Fit(UiTheme.Label, 12, !known ? $"{c.Items.Machines.TierName(item.Ordered.Tier).ToUpperInvariant()} CONSTRUCTOR" : $"LV {p.Node(item.Id)?.Level}", inputsW), new Rect2(x, y, inputsW, RowH), C.Warn, 12);
-            else Ingredients.Draw(g, _game, new Rect2(x, y, inputsW, RowH), item.Ordered.Inputs, slot, input => c.Storage.Count(input.Id), i => i.Recipe != null && c.Knows(i));
-            g.TextIn($"{c.RunSeconds(item.Ordered):0.#}s", new Rect2(buttons - TimeW - 4, y, TimeW, RowH), C.Dim, 12, HorizontalAlignment.Right, UiTheme.Mono);
-            int[] counts = { 1, 5, 10 };
-            for (int n = 0; n < counts.Length; n++)
+            Inputs = i => i.Ordered.Inputs,
+            Count = i => i.Ordered.Count,
+            Note = i => $"{c.RunSeconds(i.Ordered):0.#}s",
+            Barred = i => !c.Knows(i) ? $"{c.Items.Machines.TierName(i.Ordered.Tier).ToUpperInvariant()} CONSTRUCTOR" : !p.ItemAllowed(i) ? $"LV {p.Node(i.Id)?.Level}" : null,
+            Have = i => c.Storage.Count(i.Id),
+            Made = i => i.Recipe != null && c.Knows(i),
+            Order = (i, n) =>
             {
-                var b = new Rect2(buttons + n * (ButtonW + 3), row.Position.Y + 2, ButtonW, RowH - 4);
-                if (g.Button($"order:{_key}:{item.Id}:{counts[n]}", b, $"+{counts[n]}", C.Accent, known && allowed, size: 13))
-                {
-                    OrderResult r = c.Order(item.Id, counts[n]);
-                    _said = r.Ok ? "" : r.Message;
-                    g.Sound = r.Ok ? "queued" : "refused";
-                }
-            }
-            y += RowH + RowGap;
-        }
-        y = listTop + perPage * (RowH + RowGap) + 2;
+                OrderResult r = c.Order(i.Id, n);
+                _said = r.Ok ? "" : r.Message;
+                return r.Ok;
+            },
+        });
+        float y = listTop + perPage * MakerList.Step + 2;
         int pages = Math.Max(1, (list.Count + perPage - 1) / perPage);
         {
             if (g.Button($"{_key}:up", new Rect2(o.X, y, 70, 26), "UP", C.Accent2, _scroll > 0, size: 13)) _scroll--;

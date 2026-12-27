@@ -3,8 +3,10 @@
 // Every replicator can feed the player straight to full. Feeding costs biomass and energy in
 // proportion to how hungry the player is; higher tiers get more nourishment from each unit. Nothing stands
 // in for biomass (owner, 23 Dec: "biomass and meat shouldn't be interchangeable. It should works like any other recipe").
-// Each tier also makes a food of its own for carrying ("makes", an item id), one at a time, for its bill ("from": items and counts)
-// and the energy of feeding that much; the food's nourishment and shelf life are its item's (slice/data/items.json).
+// Each tier also makes foods for carrying ("foods": the item made, and its bill "from", items and counts), one at a time, for the
+// bill and the energy of feeding that much; a food's nourishment and shelf life are its item's (slice/data/items.json). With one food
+// it is made at once, with more the player picks from a list, in this order. Meat goes only into the meat meal, made by the two built
+// in: every other food is of biomass alone, and neither stands in for the other (owner, 23 Dec).
 {
   "replicators": [
     {
@@ -13,20 +15,20 @@
       "tier": 1, "id": "survival", "name": "Survival replicator", "portable": true,
       "nourishmentPerBiomass": 25, "energyPerNourishment": 0.2,
       "energyPerFuelUnit": 50,
-      "makes": "ration-paste", "from": { "biomass": 4 }
+      "foods": [ { "item": "ration-paste", "from": { "biomass": 4 } } ]
     },
     {
       // Small vessels, bases and capital vessels. Built in ("block"), it takes biomass from its structure's shared storage and
       // its energy off the structure's bank; a unit of energy is worth what the portable's fuel gives it, in the generators' MJ.
       "tier": 2, "id": "galley", "block": "replicator-galley", "name": "Galley replicator", "portable": false,
       "nourishmentPerBiomass": 40, "energyPerNourishment": 0.15,
-      "makes": "meal", "from": { "biomass": 5 }
+      "foods": [ { "item": "meal", "from": { "biomass": 5 } }, { "item": "meat-meal", "from": { "meat": 3, "biomass": 2 } } ]
     },
     {
       // Bases and capital vessels.
       "tier": 3, "id": "advanced", "block": "replicator-advanced", "name": "Advanced replicator", "portable": false,
       "nourishmentPerBiomass": 60, "energyPerNourishment": 0.1,
-      "makes": "long-haul-ration", "from": { "biomass": 5 }
+      "foods": [ { "item": "long-haul-ration", "from": { "biomass": 5 } }, { "item": "meat-meal", "from": { "meat": 3, "biomass": 2 } } ]
     }
   ]
 }

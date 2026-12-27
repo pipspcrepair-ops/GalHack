@@ -66,4 +66,37 @@ static class LampCraft
         s.DirtyChunks.Clear();
         return (s, fore, rest);
     }
+
+    /// <summary>The corridor's length inside and the rooms along each side of it; its air is x -1 to 1, y 1 to 3, z 0 to <see cref="Long"/> - 1.</summary>
+    public const int Long = 96, RoomsASide = Long / 6;
+    public static int DoorAt(int room) => room * 6 + 2;
+    /// <summary>The corridor's own lamps, down the middle of its ceiling.</summary>
+    public static IEnumerable<Int3> Down => Enumerable.Range(0, Long / 3).Select(i => new Int3(0, 3, i * 3 + 1));
+
+    /// <summary>A long corridor, a door in each wall every six metres to a room with nine lamps and a window, and panes over it between its lamps.</summary>
+    public static Structure Corridor(Catalogue cat)
+    {
+        var s = new Structure(cat) { Name = "Long corridor", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, cat.Type("iron-plated")), pane = Building.Make(s, cat.Type("glass-plated"));
+        BlockType lamp = cat.Type("light"), door = cat.Type("door-plain-1x2x1");
+        int hung = Rot(Dir.PosZ, Dir.PosY), across = Rot(Dir.PosY, Dir.PosX);
+        Int3 foot = Footprint.Box(door, across).min;
+        foreach (int side in new[] { -1, 1 })
+            for (int r = 0; r < RoomsASide; r++) s.Set(new Int3(side * 2, 1, DoorAt(r)) - foot, Building.Make(s, door, rot: across));
+        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 4; y++) for (int z = -1; z <= Long; z++)
+        {
+            int out_ = Math.Abs(x), along = z % 6;
+            var p = new Int3(x, y, z);
+            bool shell = y is 0 or 4 || z is -1 or Long || out_ is 2 or 9 || out_ > 2 && along == 5;
+            if (!shell || s.Has(p)) continue;
+            bool glass = y == 4 && x == 0 && z % 3 == 2 && z < Long || out_ == 9 && y == 2 && along is 1 or 2 or 3 && z is >= 0 and < Long;
+            s.Set(p, glass ? pane : wall);
+        }
+        foreach (Int3 at in Down) s.Set(at, Building.Make(s, lamp, rot: hung));
+        foreach (int side in new[] { -1, 1 }) for (int r = 0; r < RoomsASide; r++) for (int i = 0; i < 9; i++)
+            s.Set(new Int3(side * (4 + i % 3 * 2), 3, r * 6 + i / 3 * 2), Building.Make(s, lamp, rot: hung));
+        s.SetCore(new Int3(3, 1, 0), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        return s;
+    }
 }

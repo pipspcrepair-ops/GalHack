@@ -36,6 +36,13 @@ public partial class InfraLayer
     {
         public FlavourRuin Ruin;
 
+        /// <summary>Its whole pad, laid for its walls, its yard and what it spilled: its blocks aren't built to ask.</summary>
+        protected override IEnumerable<Stand> StandsOn(PlanetWorld world)
+        {
+            var (x, z) = Ruin.Center;
+            yield return new Stand(x, z, 1, 0, (Ruin.Stamp.MaxX - Ruin.Stamp.MinX) / 2.0, (Ruin.Stamp.MaxZ - Ruin.Stamp.MinZ) / 2.0);
+        }
+
         public override void Emit(TileBuilder b)
         {
             PoiInstance inst = Ruin.Spawn(b.World.Profile, b.World.Source);

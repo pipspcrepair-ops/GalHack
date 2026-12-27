@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -53,6 +54,45 @@ public partial class SurfaceZone : IFloraField
         _goneAt.Add(at);
         if (!broken) TakeBroken();
         return true;
+    }
+
+    /// <summary>
+    /// The plants and rocks in a structure's way where it is set down, whether or not they have streamed in: the one rule for PLACE and for a ship that lands
+    /// among trees. Those with any part in the box of its blocks, a metre round it, or in the room over it (<paramref name="over"/>, m). Given its
+    /// <paramref name="legs"/>, only those that its own blocks and legs would meet coming straight down there. Each with where it is rooted and how high
+    /// it stands over the structure's origin.
+    /// </summary>
+    public List<(long Plant, N.Vector3 Root, float Top)> InTheWay(GalHack.Structures.Structure s, Transform3D frame, float over, GearLeg[] legs = null) =>
+        Scatter.Standing(InTheWayLater(s, frame, over, legs));
+
+    /// <summary>The same worked out by a worker, for a caller that knows ahead: read by <see cref="ScatterSolids.Standing"/>.</summary>
+    public Task<List<(long Plant, N.Vector3 Root, float Top)>> InTheWayLater(GalHack.Structures.Structure s, Transform3D frame, float over, GearLeg[] legs = null) =>
+        Scatter.InLater(frame, Way(s, over, legs, out Vector3 hi, out var parts), hi, parts);
+
+    static Vector3 Way(GalHack.Structures.Structure s, float over, GearLeg[] legs, out Vector3 hi, out List<(Vector3 Lo, Vector3 Hi)> parts)
+    {
+        var (min, max) = s.Bounds();
+        float cell = s.Grid.CellSize, round = cell * 0.5f + (legs == null ? 1f : 0.5f);
+        Vector3 lo = new Vector3(min.X, min.Y, min.Z) * cell - Vector3.One * round;
+        hi = new Vector3(max.X, max.Y, max.Z) * cell + Vector3.One * round + Vector3.Up * over;
+        parts = null;
+        if (legs == null) return lo;
+        parts = new();
+        int wide = max.X - min.X + 1;
+        int[] under = s.Undersides();
+        for (int i = 0; i < under.Length; i++)
+            if (under[i] != int.MaxValue)
+            {
+                Vector3 at = new Vector3(min.X + i % wide, under[i], min.Z + i / wide) * cell;
+                parts.Add((at - Vector3.One * round, new Vector3(at.X + round, hi.Y, at.Z + round)));
+            }
+        foreach (GearLeg leg in legs)
+        {
+            Vector3 hip = leg.Hip.ToGodot();
+            parts.Add((hip - new Vector3(round, leg.Length, round), new Vector3(hip.X + round, hi.Y, hip.Z + round)));
+            lo.Y = Mathf.Min(lo.Y, hip.Y - leg.Length);
+        }
+        return lo;
     }
 
     public void Uproot(IEnumerable<(long Plant, N.Vector3 Root)> plants)

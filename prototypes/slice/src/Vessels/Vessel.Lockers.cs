@@ -109,8 +109,8 @@ public sealed partial class Vessel
         foreach (var (cell, b) in Structure.Devices())
         {
             if (!Structure.TypeOf(b).HoldsOwn) continue;
-            Hold(cell);
             _holds.Add(cell);
+            if (Structure.RecordAt(cell).Held != null) Hold(cell); // (furniture nobody has opened has no store yet: a town is full of it)
             if (!Structure.TypeOf(b).IsLocker) continue;
             present.Add(cell);
             if (!_lockerFaces.ContainsKey(cell)) _lockerFaces[cell] = LockerFace.On(this, cell, at);
@@ -133,7 +133,7 @@ public sealed partial class Vessel
                 foreach (StoragePart p in store.Parts)
                     if (p.Spoils) yield return (p, new Int3(p.At.X, p.At.Y, p.At.Z));
         foreach (Int3 cell in _holds)
-            if (Hold(cell) is { Storage.Spoils: true } hold) yield return (hold.Storage.Parts[0], cell);
+            if (Structure.RecordAt(cell).Held is LockerHold { Storage.Spoils: true } hold) yield return (hold.Storage.Parts[0], cell);
     }
 
     /// <summary>
