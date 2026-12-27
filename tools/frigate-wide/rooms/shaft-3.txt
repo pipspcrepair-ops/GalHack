@@ -21,3 +21,5 @@ face 6..8 16 -10 -y paint=3a4150
 face 6..8 16 -10 -z paint=3a4150
 # doors, this side
 face 6 13 -12 +z paint=747a82
+# lamps
+block 8 15 -11 light d rot=+y-x light=e6edf4:steady:0.5:0:1      # a slim strip on the starboard wall beside the ladder, as on the decks below

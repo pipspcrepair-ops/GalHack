@@ -122,7 +122,8 @@ face -15 6 -5 +y paint=5b6068 lined=+y:c10
 face -3..-2 6 -5..-4 +y paint=5b6068 lined=+y:c10
 face 3..7 6 -5..-4 +y paint=5b6068 lined=+y:c10
 face 9 6 -5..-4 +y paint=5b6068 lined=+y:c10
-face 18..20 6 -5 +y paint=5b6068 lined=+y:c10
+face 18..19 6 -5 +y paint=5b6068 lined=+y:c10
+face 20 6 -5 +y paint=3a4150 lined=+y:c10      # the cabin passage's sill, dark like the rest of it
 face 18..19 6 -4 +y paint=5b6068 lined=+y:c10
 face -20 8..9 -8 +x paint=bone lined=+x:s02
 face -15 8..9 -8 +x paint=bone lined=+x:s02

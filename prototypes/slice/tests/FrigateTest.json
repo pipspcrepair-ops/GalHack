@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3737.0, "craft": 45, "full": 4097.2, "liftEmpty": 2.877, "liftFull": 2.624, "cargo": 315250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3736.9, "craft": 45, "full": 4097.1, "liftEmpty": 2.877, "liftFull": 2.624, "cargo": 315250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -39,7 +39,7 @@
     {"name": "Observation lounge", "deck": 2, "box": [-27, -22, 7, 9, -12, -6]},
     {"name": "Roof airlock", "deck": 3, "box": [3, 4, 13, 15, -22, -20]}
   ],
-  "decos": 65,
+  "decos": 64,
   "joined": [["Air plant", "Main hold"], ["Vehicle workshop", "Port hold"]],
   "views": [
     {"name": "Corridor", "stand": [7, 13, -13], "look": [6.5, 13.7, -26.5]},

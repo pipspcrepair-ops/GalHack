@@ -8,14 +8,18 @@ out 6 13 -14 planter
 out 6 13 -23 cabinet
 out 6 13 -19 cabinet
 out 6 14 -23 screen
+out 6 13 -16 bench
+out 6 13 -15 bench
+out 6 13 -25 bin
+out 6 14 -19 deco junction-box
 
 # the same again, and the bridge's door at its end is deep blue
 # light on its floor, darkest / middle / brightest: today 0.14 / 0.38 / 0.70, here 0.25 / 0.63 / 1.10
 # whole blocks, by side
-face 6 12 -25..-12 +y paint=5b6068 lined=+y:s12
-face 8 12 -25..-22 +y paint=5b6068 lined=+y:s12
-face 5 12 -22..-20 +y paint=5b6068 lined=+y:s12
-face 9 12 -22 +y paint=5b6068
+face 6 12 -25..-12 +y paint=3a4150 lined=+y:s12
+face 8 12 -25..-22 +y paint=3a4150 lined=+y:s12
+face 5 12 -22..-20 +y paint=3a4150 lined=+y:s12
+face 9 12 -22 +y paint=3a4150
 face 5 14..15 -25..-23 +x paint=bone lined=+x:s02
 face 5 14 -19..-12 +x paint=bone lined=+x:s02
 face 5 15 -19..-13 +x paint=bone lined=+x:s02
