@@ -29,8 +29,8 @@ room "Main hold" wall=h@-11,4,-7 over=c@-11,-7 floor=c@-11,-7
 room "Utility" wall=h@21,4,-22 over=s@21,-22 floor=c@24,-22
 room "Airlock" wall=h@22,4,-5 over=c@23,-5 floor=c@21,-5
 room "Fuel store" wall=h@0,3,0 over=s@0,-3 floor=s@0,-4
-room "Lift lobby" wall=h@0,3,1 over=s@0,-7 floor=s@0,-8
-room "Plant passage" wall=h@0,3,1 over=s@7,-3 floor=s@7,-3
+room "Lift lobby" wall=h@1,3,0 over=s@0,-7 floor=s@0,-8
+room "Drive room passage" wall=h@0,3,0 over=s@7,-3 floor=s@7,-3
 room "Grav shaft 1" wall=h@7,3,-11 floor=c@6,-11
 room "Grav shaft 2" wall=h@7,3,-11
 room "Grav shaft 3" wall=h@7,3,-11 over=c@6,-10
