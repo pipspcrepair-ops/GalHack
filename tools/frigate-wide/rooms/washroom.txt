@@ -14,13 +14,13 @@ out 14 9 -2 light
 out 14 9 -1 light
 out 12..16 9 0 base-block
 
-block 12 7 -3 locker rot=+y+x
+block 12 7 -3 locker b rot=+y+x
 block 14 7 -3 base-block
-block 15 7 -3 toilet rot=+y+z
-block 16 7 -3 toilet rot=+y+z
-block 12 7 -2 locker rot=+y+x
-block 15 7 -1 shower
-block 12 7 0 basin
+block 15 7 -3 toilet b rot=+y+z
+block 16 7 -3 toilet b rot=+y+z
+block 12 7 -2 locker b rot=+y+x
+block 15 7 -1 shower b
+block 12 7 0 basin b
 block 14 8 -3 base-block
 block 14 9 -3 base-block
 block 12 9 -3..0 base-block cove rot=+x-y
@@ -55,3 +55,12 @@ face 14..15 9 -2 all paint=white
 face 14 9 -1..0 all paint=white
 # doors, this side
 face 13 7 -4 +z paint=747a82
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+out 13 7 0 basin
+out 14 7 0 basin
+block 12 8 0 mirror
+block 13 7 0 basin b
+block 13 8 0 mirror
+block 14 7 0 basin b
+block 14 8 0 mirror

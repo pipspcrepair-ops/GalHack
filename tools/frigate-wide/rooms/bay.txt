@@ -363,3 +363,7 @@ face 4 1 -11..-10 +y base=3a4150
 face -18..-11 1 -10 +y base=3a4150
 face -9..2 1 -10 +y base=3a4150
 face -6 1 -9 +y base=3a4150
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+out 17 2 -9 chest
+block 17 2 -9 chest b

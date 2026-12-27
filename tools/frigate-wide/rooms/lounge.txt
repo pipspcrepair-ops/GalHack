@@ -34,12 +34,12 @@ out -27..-25 9 -4 base-block
 block -27..-26 7 -13 base-block half
 block -27..-26 7 -12 base-block slope-2-low rot=+y+z
 block -25..-22 7 -12 base-block half
-block -22 7 -11 bench rot=+y+x
-block -22 7 -10 bench rot=+y+x
-block -22 7 -9 bench rot=+y+x
-block -24 7 -8 table-3x1x1 rot=+y-x
-block -22 7 -8 bench rot=+y+x
-block -22 7 -7 bench rot=+y+x
+block -22 7 -11 bench c rot=+y-x
+block -22 7 -10 bench c rot=+y-x
+block -22 7 -9 cabinet c rot=+y-x
+block -24 7 -8 table-3x1x1 d rot=+y-x
+block -22 7 -8 bench c rot=+y-x
+block -22 7 -7 bench c rot=+y-x
 block -27..-26 7 -6 base-block slope-2-low
 block -27..-26 7 -5 base-block half
 block -27..-25 7 -4 iron-plated
@@ -127,3 +127,11 @@ face -21 7 -6 -x paint=747a82
 # NEW: a small caged lamp under the ceiling of each bay beside the window
 block -27 9 -13 light b rot=+z-y light=ffe2b0:steady:0.5:0
 block -27 9 -5 light b rot=+z-y light=ffe2b0:steady:0.5:0
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+block -24 7 -5 cabinet b
+block -24 8 -5 screen-1x1x1 b
+block -23 7 -5 cabinet b
+block -23 8 -5 screen-1x1x1 b
+block -22 7 -5 cabinet b
+block -22 8 -5 screen-1x1x1 b

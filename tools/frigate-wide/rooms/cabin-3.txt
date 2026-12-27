@@ -14,12 +14,12 @@ out 26 8 -17 shelf
 out 26 9 -16..-15 base-block
 out 26 9 -14 light
 
-block 24 7 -17 desk-1x1x1 rot=+y+z
-block 25 7 -17 shelf rot=+y+z
+block 24 7 -17 desk-1x1x1 c rot=+y+z
+block 25 7 -17 shelf c rot=+y+z
 block 26 7 -17 base-block slope-2-high rot=+y+z
-block 24 7 -16 seat
-block 26 7 -16 bed
-block 25 7 -14 chest
+block 24 7 -16 seat c
+block 26 7 -16 bed c
+block 25 7 -14 chest b
 block 26 7 -14 base-block slope-2-high
 block 24 8 -17 light d rot=+y+x light=ffcf8f:steady:0.5:0:-1
 block 26 8 -14 light d light=ffcf8f:steady:0.5:0:-1
@@ -57,3 +57,7 @@ face 26 7 -17 all paint=64493a
 face 26 7 -14 all paint=64493a
 face 24 9 -17..-14 all paint=bone
 face 26 9 -17..-14 all paint=bone
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+out 24 7 -14 locker
+block 24 7 -14 locker b

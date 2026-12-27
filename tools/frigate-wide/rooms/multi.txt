@@ -53,16 +53,16 @@ block 25 2 -22..-20 combat-plated
 block 27 2 -22..-7 glass-plated
 block 22 2 -21 container-t2 rot=+y-x
 block 22..24 2 -20 combat-plated
-block 23 2 -19 bed rot=+y-x
+block 23 2 -19 bed c rot=+y-x
 block 25 2 -19 base-block
-block 22 2 -16 shower rot=+y+x
+block 22 2 -16 shower b rot=+y+x
 block 22 2 -14 healing-booth rot=+y+z
 block 21 2 -12 base-block
 block 21 2 -11 life-support-t1 rot=+y+z
-block 22 2 -7 locker
-block 23 2 -7 locker
-block 24 2 -7 locker
-block 25 2 -7 locker
+block 22 2 -7 locker b
+block 23 2 -7 locker b
+block 24 2 -7 locker b
+block 25 2 -7 locker b
 block 25 3 -22..-20 combat-plated
 block 27 3 -22..-7 glass-plated
 block 22..24 3 -20 combat-plated

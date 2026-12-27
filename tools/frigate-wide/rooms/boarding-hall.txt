@@ -10,9 +10,9 @@ out 15 2 -4 bench
 out 16 2 -4 bench
 out 17 2 -4 counter-2x1x1
 
-block 14 2 -4 bench rot=+y+z
-block 15 2 -4 bench rot=+y+z
-block 16 2 -4 bench rot=+y+z
+block 14 2 -4 bench b rot=+y+z
+block 15 2 -4 bench b rot=+y+z
+block 16 2 -4 bench b rot=+y+z
 block 13 4 -7 base-block slope rot=-y+z
 block 17 4 -7 base-block slope rot=-y+z
 block 13..17 4 -4 base-block slope rot=-y-z

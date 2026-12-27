@@ -14,7 +14,7 @@ TAKEN = {('container-t3', (-27, 2, -13)): 'the hold\'s container pair, both faci
          **{('bed', (26, 7, z)): f'cabin {n}\'s bed, its head against the foot of the sloped wall' for n, z in ((1, -6), (2, -11), (3, -16), (4, -22))}}
 SHUT = {('container-t3', (-27, 2, -9)): 'the hold\'s container pair: its front is shut by the one before it'}       # the same ruling, seen from the front
 OFF = .05                                                                   # how far a piece may stand off the wall its back is on, m (PLANNING, 25 Dec)
-LOOK = {'chest': '', 'toilet': 'its bowl and tank', 'suit-rack': '', 'gas-cylinders': '', 'valve-assembly': ''}     # looks known to stand further off: said by name each run, until the ship furniture job mends them
+LOOK = {'toilet': 'its bowl and tank', 'suit-rack': '', 'gas-cylinders': '', 'valve-assembly': ''}     # looks known to stand further off: said by name each run, until the ship furniture job mends them
 BENCH = {(10, 13, -24), (11, 13, -24), (6, 13, -16), (6, 13, -15)}            # the ready room's four, which stand half a metre off their wall: named, not touched
 DECO = {'suit-rack': .26, 'gas-cylinders': .28, 'valve-assembly': .28}      # decorations stand in the middle of their cells: measured from their drawings, 24 Dec
 N, HALF, TALL, STEP = 10, 3, 18, 5                                          # voxels a metre; half the body's width beside its own voxel (0.7 m), its height, the step it takes
@@ -132,8 +132,9 @@ class Rooms:
     def faces(self, b):
         """(the ways its backs look, the ways it is used from): a type's front is its -z unless its living data names the side it is used from."""
         R = self.turn[b['rot']]; g = lambda k: tuple(int(v) for v in R @ np.array(X.VEC[k]) * X.FLIP); t = self.cat[b['type']]; use = [g(k) for k in (t.get('living') or {}).get('use') or ['-z']]
-        if b['type'] in NONE or b['type'] == 'bench' or 'table' in b['type']: return [], [g(k) for k in ('+x', '-x', '+z', '-z')]
-        if t.get('function') in ('seat', 'bench', 'command-chair') or 'chair' in b['type']: use = [g(k) for k in ('+x', '-x', '+z', '-z')]
+        sofa = b['type'] == 'bench' and b['form'] == 'c'                         # the one bench with a backrest
+        if b['type'] in NONE or b['type'] == 'bench' and not sofa or 'table' in b['type']: return [], [g(k) for k in ('+x', '-x', '+z', '-z')]
+        if not sofa and t.get('function') in ('seat', 'bench', 'command-chair') or 'chair' in b['type']: use = [g(k) for k in ('+x', '-x', '+z', '-z')]
         return [('back', g('+z'))] + ([('long side', tuple(-v for v in use[0]))] if b['type'] == 'bed' else [('tiled side', g('+x'))] if b['type'] == 'shower' else []), use
 
     def backs(self):
@@ -162,7 +163,7 @@ class Rooms:
         for r in self.m.s.rooms:
             for b in self.blocks:
                 if 'box' not in b or b['type'] in ('light', 'ladder', 'grav-lift') or b['type'] in FREE or b['type'].startswith(('door-', 'forcefield', 'thruster')) or not X.inside(r['b'], b['cells'][0]): continue
-                if b['type'] == 'bench':                                      # no backrest, so no back: it stands flat on its wall either way round, its seat the front half of its cell
+                if b['type'] == 'bench' and b['form'] != 'c':                 # no backrest, so no back: it stands flat on its wall either way round, its seat the front half of its cell
                     c = b['cells'][0]; f = b['front']; flat = self.whole(tuple(int(v) for v in np.array(c) + f), tuple(-v for v in f)) >= .99; near = self.whole(tuple(int(v) for v in np.array(c) - f), f) > 0; n += 1
                     if near and not flat: (bench if self.low(b) in BENCH else poor).append((b['type'], self.low(b), r['name'], far['bench', 'a']))
                     continue

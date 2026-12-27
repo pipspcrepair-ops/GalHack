@@ -16,8 +16,8 @@ out -15 9 -2 light
 
 block -18 7 -1 cryopod
 block -17 7 -1 cryopod
-block -14 7 -1 seat rot=+y+x
-block -13 7 -1 desk-1x1x1 rot=+y-x
+block -14 7 -1 seat c rot=+y+x
+block -13 7 -1 desk-1x1x1 c rot=+y-x
 block -14..-13 7 0 base-block
 block -14..-13 8 0 base-block
 block -17 9 -3 light rot=+z-y light=ffffff:steady:0.5:0:1

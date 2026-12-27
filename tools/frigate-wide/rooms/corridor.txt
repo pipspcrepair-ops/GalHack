@@ -42,8 +42,8 @@ block -14..-4 7 -5 base-block slope-2-low
 block -1..2 7 -5 base-block slope-2-low
 block 10..12 7 -5 base-block slope-2-low
 block 14..17 7 -5 base-block slope-2-low
-block 18 7 -4 locker
-block 19 7 -4 locker
+block 18 7 -4 locker b
+block 19 7 -4 locker b
 block -20..-15 9 -7 base-block slope-2-low rot=-y+z
 block -14 9 -7 base-block slope-2-high rot=-y+z
 block -13..-11 9 -7 base-block slope-2-low rot=-y+z

@@ -22,7 +22,7 @@ block -4 7 -1 counter-1x1x1 rot=+y+x
 block -4 7 0 base-block
 block -3 7 0 refrigeration
 block -2 7 0 counter-2x1x1
-block 0 7 0 shelf
+block 0 7 0 shelf b
 block -4 8 0 base-block
 block -4 9 -3 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
 block -2 9 -3 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
