@@ -104,7 +104,7 @@ public partial class PlaceOnLegsTest
     internal static float MostOf(Standing stands) => stands.Legs.Count > 0 ? stands.Most : 0f;
 
     /// <summary>The least any spot PLACE looks at ahead of someone leaves under a craft's feet as the ground lies, m.</summary>
-    static float LeastGap(SurfaceZone z, Structure plan, Standing stands, Vector3 from, float look) =>
+    internal static float LeastGap(SurfaceZone z, Structure plan, Standing stands, Vector3 from, float look) =>
         Ahead(z, plan, from, look).Select(s => GapAt(z, stands, s.Turn, s.Origin)).DefaultIfEmpty(float.PositiveInfinity).Min();
 
     static float GapAt(SurfaceZone z, Standing stands, Basis turn, Vector3 at) =>

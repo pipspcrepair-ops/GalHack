@@ -402,7 +402,7 @@ public sealed class SliceRules
     {
         public float Share { get; set; } = 0.2f;
         public float Least { get; set; } = 0.75f;
-        public float Most { get; set; } = 6f;
+        public float Most { get; set; } = 2f;
 
         public float Of(float half) => Math.Clamp(Share * half, Least, Most);
     }

@@ -166,9 +166,9 @@
     // The most the ground may fall under a base's footprint for PLACE to set its blueprint down there, m,
     // whatever its size: it sits half way, so a door on the uphill side can end up half of this deep.
     "baseFall": 6,
-    // The most a landed craft may leave under a foot, m: a share of half its footprint's diagonal, within limits. One without legs
+    // The most a landed craft may leave under a foot, m: a share of half its footprint's diagonal, 2 m at most (owner, 27 Dec). One without legs
     // may have as much under its lowest layer. Past it, PLACE says NO LEVEL GROUND AHEAD and a visiting ship looks elsewhere.
-    "craftGap": { "share": 0.2, "least": 0.75, "most": 6 },
+    "craftGap": { "share": 0.2, "least": 0.75, "most": 2 },
     "starterBlueprint": "starter.gbp",
     // The BLUEPRINTS tab's starter set, in data/blueprints.
     "library": ["starter.gbp", "rover.gbp", "dart.gbp", "shuttle.gbp", "outpost.gbp", "tank.gbp", "hauler.gbp", "frigate.gbp"],
