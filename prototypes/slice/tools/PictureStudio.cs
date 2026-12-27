@@ -431,6 +431,20 @@ public sealed class PictureStudio
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.18f, Height = 0.4f, RadialSegments = 8 }, dark, Vector3.Zero, 0.3f, rotate: new Vector3(90, 0, 0)));
                 root.AddChild(Part(new BoxMesh { Size = new Vector3(0.22f, 0.22f, 0.22f) }, light, new Vector3(0.5f, 0.1f, 0), 0.4f));
                 break;
+            case ItemCategory.Consumable when item.Id == "meat-meal":
+                // An open tray, not the other foods' tin: a browned steak on its bone with a pale rim of fat, and its green side.
+                root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.08f, 0.95f) }, new Color("7d8791"), new Vector3(0, -0.12f, 0), 0.35f));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.2f, 0.06f) }, new Color("aab3bb"), new Vector3(0, -0.05f, side * 0.475f), 0.35f));
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(0.06f, 0.2f, 0.95f) }, new Color("aab3bb"), new Vector3(side * 0.65f, -0.05f, 0), 0.35f));
+                }
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.42f, Height = 0.14f, RadialSegments = 20 }, new Color("e8c9a0"), new Vector3(-0.18f, 0f, 0), 0.6f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.36f, Height = 0.18f, RadialSegments = 20 }, new Color("8c2f1b"), new Vector3(-0.18f, 0.01f, 0), 0.55f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 0.2f, RadialSegments = 12 }, new Color("f4ead6"), new Vector3(-0.26f, 0.02f, 0.06f), 0.6f));
+                foreach (var (z, size) in new[] { (-0.24f, 0.15f), (0.02f, 0.17f), (0.27f, 0.14f) })
+                    root.AddChild(Part(new SphereMesh { Radius = size, Height = size * 1.7f, RadialSegments = 10, Rings = 5 }, new Color("5fae3a"), new Vector3(0.43f, 0.02f, z), 0.9f));
+                break;
             case ItemCategory.Consumable:
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.4f, Height = 0.8f, RadialSegments = 12 }, tone, Vector3.Zero, 0.5f));
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.42f, BottomRadius = 0.42f, Height = 0.16f, RadialSegments = 12 }, light, new Vector3(0, 0.45f, 0), 0.4f));

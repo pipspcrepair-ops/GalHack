@@ -595,7 +595,7 @@ public sealed partial class BuildTool
     /// <summary>
     /// Where a base is founded on the ground at a point: its core's centre, the core's foot on the ground. The base is level from
     /// there, whatever the ground does under the rest of it, and every block of it at or under the ground clears it flush
-    /// (<see cref="Vessel.ClearGround()"/>). The one way a base meets uneven ground; a whole blueprint set down (<see cref="FindSite"/>) asks level enough ground first.
+    /// (<see cref="Vessel.ClearGround(bool)"/>). The one way a base meets uneven ground; a whole blueprint set down (<see cref="FindSite"/>) looks for level enough ground first.
     /// </summary>
     public static Vector3 Founded(Vector3 ground, float cell) => ground + Vector3.Up * (cell * 0.5f);
 
@@ -646,8 +646,14 @@ public sealed partial class BuildTool
                 if (pressed) Said?.Invoke(Verdict, Tones.Caution); // a click that can't place never goes unanswered
                 return;
             }
-            Transform3D frame = AnchorFrame(_groundPoint);
+            Transform3D frame = AnchorFrame(_groundPoint, out bool clears);
             ShowPlan(frame, all: true);
+            if (!clears)
+            {
+                Verdict = "BRIDGE · IN THE WAY";
+                if (pressed) Said?.Invoke(Verdict, Tones.Caution);
+                return;
+            }
             Verdict = $"{Plan.Name} · {Plan.BlockCount} BLOCKS · {Items.Describe(TotalCost(Plan), 4)}   [LMB] SET DOWN";
             if (pressed) StartFromPlan(frame);
             return;
@@ -752,21 +758,25 @@ public sealed partial class BuildTool
         return null;
     }
 
-    /// <summary>Where a blueprint stands on the ground, as the craft built from it will (<see cref="Standing"/>); aimed at something over the ground, on that at its full height.</summary>
-    Transform3D AnchorFrame(Vector3 ground)
+    /// <summary>Where a blueprint stands on the ground or a bridge, as the craft built from it will (<see cref="Standing"/>); aimed at something else over the ground, on that at its full height.</summary>
+    /// <param name="clears">A craft there is under any bridge's deck over it, none of it in the deck.</param>
+    Transform3D AnchorFrame(Vector3 ground, out bool clears)
     {
         var basis = new Basis(Vector3.Up, _survivor.Yaw + YawOfFrame());
         if (_standing.Of != Plan || _standing.Version != Plan.Version) _standing = (Plan, Plan.Version, StandingOf(Plan), Feet(Plan));
-        float y = _standing.Stands.Height(Zone.Grounds, basis, ground.X, ground.Z);
-        if (!(ground.Y <= Zone.Grounds.Top(ground.X, ground.Z) + 0.3f)) y = MathF.Max(y, ground.Y + _standing.Feet + 0.02f);
-        return new Transform3D(basis, new Vector3(ground.X, y, ground.Z));
+        Underfoot on = Underfoot.Here(Zone, ground, ground.X, ground.Z, _standing.Stands.Reach, _standing.Stands.Pad);
+        float y = _standing.Stands.Height(on, basis, ground.X, ground.Z);
+        if (!(ground.Y <= on.Top(ground.X, ground.Z) + 0.3f)) y = MathF.Max(y, ground.Y + _standing.Feet + 0.02f);
+        var at = new Vector3(ground.X, y, ground.Z);
+        clears = Plan.Mode == CoreMode.Base || _standing.Stands.Clears(on, basis, at);
+        return new Transform3D(basis, at);
     }
 
     /// <summary>How the plan shown stands, worked out once for each build of it.</summary>
     (Structure Of, int Version, Standing Stands, float Feet) _standing;
 
     /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
-    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs);
+    Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, _rules.CraftGap);
 
     void ShowPlan(Transform3D frame, bool all)
     {

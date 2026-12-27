@@ -94,8 +94,15 @@ public sealed class GameData
         };
         data.Deposits.CheckHardness(items, Enum.GetNames<Planets.Gen.DepositKind>());
         foreach (ReplicatorTier t in data.Food.Replicators)
-            if (t.Makes == null || !items.TryGet(t.Makes, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
-                throw new InvalidDataException($"replicator '{t.Id}': '{t.Makes}' is not a replicator's food that feeds");
+        {
+            if (t.Foods.Count == 0 || t.Foods.DistinctBy(f => f.Item).Count() < t.Foods.Count) throw new InvalidDataException($"replicator '{t.Id}': its foods are at least one, each listed once");
+            foreach (ReplicatorFood f in t.Foods)
+            {
+                if (f.Item == null || !items.TryGet(f.Item, out var food) || food.Source != GalHack.Items.ItemSource.Replicated || !consumables.TryGetValue(food.Id, out var eaten) || eaten.Food <= 0)
+                    throw new InvalidDataException($"replicator '{t.Id}': '{f.Item}' is not a replicator's food that feeds");
+                if (f.From.Count == 0 || f.From.Any(p => p.Value < 1 || !items.TryGet(p.Key, out _))) throw new InvalidDataException($"replicator '{t.Id}': '{f.Item}' has no bill of known items");
+            }
+        }
         return data;
     }
 
@@ -386,12 +393,25 @@ public sealed class SliceRules
     {
         public float Reach { get; set; } = 9f;
         public float BlueprintPlacesPerSecond { get; set; } = 8f;
+        /// <summary>The most the ground may fall under a base's footprint where PLACE sets one down, m.</summary>
+        public float BaseFall { get; set; } = 6f;
+        public CraftGapRules CraftGap { get; set; } = new();
         public string StarterBlueprint { get; set; } = "starter.gbp";
         /// <summary>The BLUEPRINTS tab's starter set (data/blueprints), Large and Small together.</summary>
         public List<string> Library { get; set; } = new() { "starter.gbp" };
         /// <summary>Where blueprints the player saves go (the library's Yours).</summary>
         public string Saved { get; set; } = "user://blueprints";
         public AreaRules Area { get; set; } = new();
+    }
+
+    /// <summary>The most a landed craft may leave under a foot (<see cref="Vessels.Standing.Most"/>): a share of half its footprint's diagonal, within limits, m.</summary>
+    public sealed class CraftGapRules
+    {
+        public float Share { get; set; } = 0.2f;
+        public float Least { get; set; } = 0.75f;
+        public float Most { get; set; } = 2f;
+
+        public float Of(float half) => Math.Clamp(Share * half, Least, Most);
     }
 
     /// <summary>A structure's area: its bounding box plus one margin and a share of its size, m.</summary>

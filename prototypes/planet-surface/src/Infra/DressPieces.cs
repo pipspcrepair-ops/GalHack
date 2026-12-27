@@ -26,7 +26,7 @@ public partial class InfraLayer
         public override void Into(TileBuilder b)
         {
             long id = DressId(Item);
-            if (b.World.Felled.Contains(id)) return;
+            if (b.Gone(id)) return;
             b.Part = id; // gone, its collision goes with it
             b.Dress(Item);
             b.Part = 0;

@@ -18,11 +18,30 @@ public sealed class Room
     /// <summary>More holes than are worth listing: the room is open to the outside.</summary>
     public bool WideOpen => Holes.Wide;
 
-    (List<Face> Faces, bool Wide) Holes => (_holes ??= new(Find ?? (() => (new List<Face>(), false)))).Value;
+    (List<Face> Faces, bool Wide) Holes => (_holes ??= new(() => Find == null ? (new List<Face>(), false) : Find(null))).Value;
     Lazy<(List<Face>, bool)> _holes;
 
-    /// <summary>How its leaks are found; null for a sealed room, which has none.</summary>
-    internal Func<(List<Face>, bool)> Find;
+    /// <summary>How its leaks are found, with what is behind them noted if asked for; null for a sealed room, which has none.</summary>
+    internal Func<Inside, (List<Face>, bool)> Find;
+
+    /// <summary>What is on a room's side of its leaks: its own cells and the open air in line with a hole or a doorway, up to it; and how many faces of that are leaks, and how many are shut.</summary>
+    public sealed class Inside
+    {
+        public List<Int3> Cells;
+        public int Open, Shut;
+    }
+
+    /// <summary>
+    /// All the room there is, were its leaks sealed (<see cref="Inside"/>), found each time it is asked for and never kept: only a base's ground clearing wants it. A sealed room, or one
+    /// open too wide to list its leaks, has its own cells.
+    /// </summary>
+    public Inside Whole()
+    {
+        var inside = new Inside();
+        Find?.Invoke(inside);
+        inside.Cells ??= Cells;
+        return inside;
+    }
 }
 
 public sealed class RoomReport
@@ -140,7 +159,7 @@ public static class Rooms
             if (cells.All(grid.HasBlock)) continue;
             var room = new Room { Sealed = false };
             foreach (int c in cells) room.Cells.Add(grid.CellOf(c));
-            room.Find = () => FindLeaks(grid, label, Outside, cells);
+            room.Find = inside => FindLeaks(grid, label, Outside, cells, inside);
             report.Add(room, cells, grid.N);
         }
         return report;
@@ -168,7 +187,7 @@ public static class Rooms
     /// Edmonds–Karp from the room to the bounding box over faces of capacity one. Each augmenting
     /// path is one more independent hole; the final residual graph gives the cut.
     /// </summary>
-    static (List<Face>, bool Wide) FindLeaks(AirGrid grid, int[] label, int outside, List<int> roomCells)
+    static (List<Face>, bool Wide) FindLeaks(AirGrid grid, int[] label, int outside, List<int> roomCells, Room.Inside inside)
     {
         var leaks = new List<Face>();
         var flow = new Dictionary<long, int>(); // (cell * 6 + dir) → flow along that face
@@ -246,6 +265,8 @@ public static class Rooms
                 if (reachable.Add(n)) queue.Enqueue(n);
             }
         }
+        if (inside != null)
+            (inside.Cells, inside.Open, inside.Shut) = (reachable.Select(grid.CellOf).ToList(), leaks.Count, reachable.Sum(c => Enumerable.Range(0, 6).Count(d => !grid.Passable(c, d))));
         return (leaks, false);
     }
 

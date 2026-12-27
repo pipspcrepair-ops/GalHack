@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Terrain;
 using Godot;
 using PlanetSurface.Poi;
+using PhysicsSandbox.Bridges;
 using Planets.Gen;
 using PoiGenerator.Gen;
 using Slice.Surface;
+using Slice.Vehicles;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -82,6 +85,13 @@ public partial class SkyTraffic : Node
     /// <summary>The longest a spot search took in one tick, ms (tests).</summary>
     public double SearchWorstMs { get; private set; }
 
+    /// <summary>
+    /// The places searches have asked what stands in them, and those of them not all built yet, each once (a typed one by its first part), with how long the build took the
+    /// worker, ms, and how many ticks past its own the answer came (tests).
+    /// </summary>
+    public int PlacesAsked { get; private set; }
+    public readonly List<(PoiSite Site, double Ms, long Late)> PlacesBuilt = new();
+
     List<GalHack.Structures.Int3> _lamps = new();
     int _firstLamp = -1;
 
@@ -129,6 +139,12 @@ public partial class SkyTraffic : Node
     /// <summary>Its ship on the way in: what it is, whose place it stands by, and the spot being looked for there. Null before its roll.</summary>
     (Structure Craft, CraftRole Role, PoiSite Home, SpotSearch Spot)? _coming;
 
+    /// <summary>Whose place its ship comes in to, from its roll on (tests).</summary>
+    public PoiSite Home => _coming?.Home;
+
+    /// <summary>The search for where it comes in to land (tests).</summary>
+    internal SpotSearch Came => _coming?.Spot;
+
     /// <summary>The world's roll, once, then its ship's spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
     void Coming()
     {
@@ -136,7 +152,7 @@ public partial class SkyTraffic : Node
         else if (Advance(c.Spot))
         {
             Rolled = true;
-            if (c.Spot.Spot is N.Vector3 at) FlyIn(c.Craft, c.Role, c.Home, at);
+            if (c.Spot.Spot is { } at) FlyIn(c.Craft, c.Role, c.Home, at);
             else Missing = "no clear ground by its home";
         }
     }
@@ -155,9 +171,7 @@ public partial class SkyTraffic : Node
         if (s == null) { Missing = "no roll met its needs"; return; }
         // Its home: the nearest inhabited place to the start that isn't on top of it.
         PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
-        SpotSearch q = Search(home, s, null);
-        q.From = Zone.Tick + ComingLead;
-        _coming = (s, role, home, q);
+        _coming = (s, role, home, Search(home, s, null, RoadsLead, ComingLead));
         Rolled = false;
     }
 
@@ -165,16 +179,16 @@ public partial class SkyTraffic : Node
     /// In the air on its way to its spot, on the far side of it from the sleeper: as far from them as its stops lie, or half its world round, where
     /// it is too small to be seen turning up.
     /// </summary>
-    void FlyIn(Structure s, CraftRole role, PoiSite home, N.Vector3 spot)
+    void FlyIn(Structure s, CraftRole role, PoiSite home, LandingSpot down)
     {
-        N.Vector3 off = MathX.Flat(spot - Zone.Places.NearestPoint(spot.ToGodot()).ToNumerics());
+        N.Vector3 spot = down.At, off = MathX.Flat(spot - Zone.Places.NearestPoint(spot.ToGodot()).ToNumerics());
         float d = off.Length(), far = MathF.Min(RouteReach, 0.45f * (float)Math.Min(Zone.Planet.Width, Zone.Planet.Height));
         N.Vector3 out_ = d > 1f ? off / d : N.Vector3.UnitX, from = spot + out_ * MathF.Max(far - d, 600f);
         from.Y = Skyship.Height(this, from, -out_, role);
         Vessel v = Vessel.Spawn(Zone, s, from, SkyPilot.HeadingOf(-out_), landed: false);
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
-        Ship = new Skyship(this, v, role, home, spot, _rng.Next());
+        Ship = new Skyship(this, v, role, home, down, _rng.Next());
         v.Wrapped += Ship.Shift; // its route is bound to its ship, round the map with it
         _standIn = new StandIn { Name = "StandIn", Visible = false };
         v.Drawn.AddChild(_standIn);
@@ -200,7 +214,9 @@ public partial class SkyTraffic : Node
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }
 
-    /// <summary>A few times a second: its lights by the daylight, its stand-in by the distance, and a landed hull set on the ground's collision once it streams in.</summary>
+    /// <summary>
+    /// A few times a second: its lights by the daylight, its stand-in by the distance, and a landed hull set on the ground's collision once it streams in.
+    /// </summary>
     void Upkeep()
     {
         Vessel v = Ship.Vessel;
@@ -271,28 +287,65 @@ public partial class SkyTraffic : Node
         return ranked.Count == 0 ? null : ranked[_rng.Below(ranked.Count)].s;
     }
 
+    /// <summary>
+    /// Where a hull means to put down: where its origin comes to rest there, the heading it stands on, the most left under one of its feet, m
+    /// (<see cref="Standing.On"/>), whether trees stand in its reach, so that it fells what it comes down through, on a bridge its deck's height there,
+    /// and whether it is inside a place (<see cref="Yard"/>).
+    /// </summary>
+    public readonly record struct LandingSpot(N.Vector3 At, float Heading, float Gap = 0f, bool Wooded = false, float? Deck = null, bool InPlace = false);
+
     /// <summary>A search for a clear spot to put down by a place, worked a little each tick (<see cref="Advance"/>) so no frame pays for all of it.</summary>
     public sealed class SpotSearch
     {
         public PoiSite Site;
         public bool Done;
-        public N.Vector3? Spot;
+        public LandingSpot? Spot;
         internal IEnumerator<bool> Steps;
         /// <summary>No spot's trees are read before this tick of the world.</summary>
         internal long From;
+        /// <summary>The roads' plan, on the tick the search starts: what stands beside the roads is known then, on every machine.</summary>
+        internal TickJob<Dictionary<long, List<PlanetSurface.Infra.InfraLayer.Piece>>> Roads;
+        internal List<N.Vector3> But;
+        /// <summary>How far round its rings of spots are turned: the world's roll as it starts.</summary>
+        public float? Turn { get; internal set; }
+        /// <summary>What it looks for a spot for.</summary>
+        internal Structure Craft;
+        /// <summary>What a spot has to leave less than under a foot, in place of the craft's own (tests).</summary>
+        internal float? Past;
+        /// <summary>The place whose open ground it looks at, at most one a search, and the spots there it could stand on.</summary>
+        internal Yard Yard;
+        internal List<LandingSpot> Yards = new();
+        /// <summary>The place it had built to ask what stands there, a typed one's first part (tests).</summary>
+        public PoiSite Built => Yards.Count > 0 ? Yard?.Builds.FirstOrDefault() : null;
     }
 
-    /// <summary>Starts looking for a spot by a place: flat, dry, off every place's and road's ground, away from other hulls and trees.</summary>
-    public SpotSearch FindSpot(PoiSite site, Vessel ship) => Search(site, ship.Structure, ship);
+    /// <summary>
+    /// Starts looking for a spot by a place: dry, away from other hulls, rocks and whatever stands there (<see cref="LandingGround"/>). One clear of trees whose ground its
+    /// legs can stand on: in the place's own open ground, or the nearest round it, a road's or a bridge's as good as any, or where the place has no room, in the nearest other's
+    /// there; with none, the nearest such ground with trees on it; with none of that either, the one that leaves the least under a foot, if its size allows that
+    /// (<see cref="Standing.Past"/>).
+    /// </summary>
+    /// <param name="but">Spots it has been turned away from: it looks elsewhere.</param>
+    public SpotSearch FindSpot(PoiSite site, Vessel ship, IEnumerable<N.Vector3> but = null) => Search(site, ship.Structure, ship, 0, 0, but);
 
-    SpotSearch Search(PoiSite site, Structure s, Vessel self)
+    /// <summary>A search done again with no limit on what is left under a foot (tests: what the limit alone turns away).</summary>
+    internal SpotSearch Unlimited(SpotSearch q, Vessel ship)
     {
-        var q = new SpotSearch { Site = site };
+        SpotSearch again = Search(q.Site, q.Craft, ship, 0, 0, q.But);
+        (again.Turn, again.Past) = (q.Turn, float.PositiveInfinity);
+        return again;
+    }
+
+    /// <param name="roads">Ticks from now it starts on.</param>
+    /// <param name="woods">Ticks from now before which no spot's trees are read.</param>
+    SpotSearch Search(PoiSite site, Structure s, Vessel self, int roads, int woods, IEnumerable<N.Vector3> but = null)
+    {
+        var q = new SpotSearch { Site = site, Craft = s, From = Zone.Tick + woods, Roads = new(Zone.Infra.Planning, Zone.Tick + roads, "the roads' plan"), But = but?.ToList() ?? new() };
         q.Steps = Candidates(q, site, s, self).GetEnumerator();
         return q;
     }
 
-    /// <summary>Candidate spots a search looks at in a tick: a count, never a time (T1.11), so where a ship sets down is the seed's.</summary>
+    /// <summary>Steps a search takes in a tick (a spot's trees asked for, or read): a count, never a time (T1.11), so where a ship sets down is the seed's.</summary>
     const int StepsPerTick = 24;
 
     /// <summary>
@@ -304,113 +357,363 @@ public partial class SkyTraffic : Node
     /// <summary>The same as a world lets its ship in: every worker is on the ground and the places round whoever has just come.</summary>
     const int ComingLead = 600;
 
+    /// <summary>
+    /// Ticks from a world's ship rolled to its search's start, when the roads' plan is read: a worker makes it as the world is set up, so it is
+    /// long done by then, and a tick waits for it if it isn't.
+    /// </summary>
+    const int RoadsLead = 120;
+
+    /// <summary>How far out from a place's edge a ship looks for its spot, m: on the ground round it, or in the open ground of another place.</summary>
+    public const float RoundIt = 260f;
+
+    /// <summary>Ways a hull is turned on a spot, an eighth of a turn apart: half round, as its feet lie much the same with its nose where its tail was.</summary>
+    const int Headings = 4;
+
     /// <summary>Spots whose trees are asked for together, so a wooded place's many are not each waited out in turn.</summary>
     const int SpotsAhead = 8;
 
     /// <summary>Works a search on by this many steps (a tick's); true once it is done (found, or nowhere fits).</summary>
     public bool Advance(SpotSearch q, int steps = StepsPerTick)
     {
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        double start = Clock();
         for (int i = 0; i < steps && !q.Done; i++)
             if (!q.Steps.MoveNext()) q.Done = true;
-        SearchWorstMs = Math.Max(SearchWorstMs, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        SearchWorstMs = Math.Max(SearchWorstMs, Clock() - start);
         return q.Done;
     }
 
     IEnumerable<bool> Candidates(SpotSearch q, PoiSite site, Structure s, Vessel self)
     {
-        N.Vector3 c = CentreOf(site, self?.Body.WorldPosition ?? _start.ToNumerics());
-        float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f;
-        float turn = (float)(_rng.Float() * Math.Tau);
-        // What the scatter grows at each spot that fits, worked out for its chunks as the terrain does, never streamed in: read on its
-        // tick, a fixed lead on, whether its chunks were worked out already or not, and in the order the spots were looked at.
-        var asked = new Queue<(N.Vector3 At, TickJob<List<PlanetSurface.Terrain.FloraSolid>> Woods)>();
-        for (float ring = half + r + 10f; ring < half + 260f; ring += 14f)
-            for (int k = 0; k < 16; k++)
+        while (!q.Roads.Taken(Zone.Tick)) yield return false;
+        N.Vector3 c = MathX.Flat(CentreOf(site, self?.Body.WorldPosition ?? _start.ToNumerics()));
+        float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f, turn = q.Turn ??= (float)(_rng.Float() * Math.Tau);
+        // The open spots round it and how it would stand on each, a few at a time and as far out as it has to look, on a worker: a hull's whole underside is a lot of
+        // ground to look at.
+        var stands = new Standing(s, new StructureVessel(s, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
+        (var planet, var infra, var hulls, float furthest) = (Zone.Planet, Zone.Infra, Hulls(self), half + RoundIt);
+        hulls.AddRange(q.But.Select(b => (b, r)));
+        IEnumerator<LandingSpot?> looks = null;
+        // What the scatter grows at each spot it could stand on, worked out for its chunks as the terrain does, never streamed in: read on its
+        // tick, a fixed lead on, whether its chunks were worked out already or not, and in the order the spots were told.
+        var asked = new Queue<(LandingSpot At, TickJob<List<PlanetSurface.Terrain.FloraSolid>> Woods)>();
+        LandingSpot? wooded = null;
+        foreach (bool _ in InPlace(own: true)) yield return false;
+        if (q.Spot != null) yield break;
+        bool another = q.Yards.Count == 0; // (one place a search)
+        for (var ground = Look(); ground != null;)
+        {
+            while (!ground.Taken(Zone.Tick)) yield return false;
+            (List<LandingSpot> spots, bool more) = ground.Task.Result;
+            ground = more ? Look() : null; // (the next few looked at while these ones' trees are waited for)
+            foreach (LandingSpot spot in spots)
             {
-                float a = turn + k * MathF.Tau / 16f;
-                var p = new N.Vector3(c.X + MathF.Cos(a) * ring, 0f, c.Z + MathF.Sin(a) * ring);
-                if (Fits(p, r, self) is not float y)
+                // (Every spot that fits is told before the first that doesn't.)
+                if (spot.Gap > 0f && another)
                 {
-                    yield return false;
-                    continue;
+                    another = false;
+                    foreach (bool _ in InPlace(own: false)) yield return false;
+                    if (q.Spot != null) yield break;
                 }
-                asked.Enqueue((p with { Y = y }, new(Zone.Scatter.Later(p, r + CrownReach), Math.Max(q.From, Zone.Tick + WoodsLead), "a landing spot's trees")));
+                if (spot.Gap > 0f && wooded != null) { ground = null; break; }
+                Ask(spot);
                 yield return false;
-                while (asked.Count == SpotsAhead)
+            }
+            while (asked.Count > 0)
+            {
+                if (First()) yield break;
+                yield return false;
+            }
+        }
+        if (another) foreach (bool _ in InPlace(own: false)) yield return false;
+        q.Spot ??= wooded;
+
+        void Ask(in LandingSpot spot) => asked.Enqueue((spot, new(Zone.Scatter.Later(spot.At, r + CrownReach), Math.Max(q.From, Zone.Tick + WoodsLead), "a landing spot's trees")));
+
+        // The open ground of the place itself, or of the nearest other with room.
+        IEnumerable<bool> InPlace(bool own)
+        {
+            List<PoiSite> sites = own ? new() { site } : Yard.Round(planet, site, furthest);
+            // (One that play has changed is read as it stands, a row a step: its plan and its seed are no word for it.)
+            var read = new Dictionary<PoiSite, Yard>();
+            foreach (PoiSite p in sites)
+            {
+                if (p.Whole != null || !Zone.Places.Changed(p)) continue;
+                Yard yard = read[p] = Yard.Of(planet, p, r, planned: false);
+                for (int row = 0; row < yard?.Rows; row++)
                 {
-                    if (First()) yield break;
+                    yard.Read(p, Zone.Places.PlaceOf(p).Inst.Blocks, row);
                     yield return false;
                 }
             }
-        while (asked.Count > 0)
-        {
-            if (First()) yield break;
-            yield return false;
+            foreach (bool _ in InYard(q, () => Room(stands, sites.Select(p => read.TryGetValue(p, out Yard y) ? y : Yard.Of(planet, p, r)).Where(y => y != null),
+                y => new LandingGround(planet, infra, hulls, c, furthest + r, s.Grid.CellSize * 0.5f, y), c, furthest))) yield return false;
+            foreach (LandingSpot spot in q.Yards)
+            {
+                Ask(spot);
+                yield return false;
+            }
+            while (asked.Count > 0)
+            {
+                if (First()) yield break;
+                yield return false;
+            }
         }
+
+        TickJob<(List<LandingSpot> Spots, bool More)> Look() => new(Task.Run(() =>
+        {
+            looks ??= Standable(stands, new LandingGround(planet, infra, hulls, c, furthest + r, s.Grid.CellSize * 0.5f), c, half + r + 10f, furthest, turn, r, q.Past ?? stands.Past).GetEnumerator();
+            var told = new List<LandingSpot>();
+            for (int i = 0; i < LooksEach && told.Count < SpotsAhead; i++)
+                if (!looks.MoveNext()) return (told, false);
+                else if (looks.Current is { } spot) told.Add(spot);
+            return (told, true);
+        }), Zone.Tick + GroundLead, "a landing's ground");
 
         // The first of those asked for, once its tick has come: the spot if nothing grows there, else it is passed over.
         bool First()
         {
             var (at, woods) = asked.Peek();
+            if (at.Gap > 0f && wooded != null)
+            {
+                q.Spot = wooded;
+                return true;
+            }
             if (!woods.Taken(Zone.Tick)) return false;
             asked.Dequeue();
-            if (!Unwooded(at, r, woods.Task.Result)) return false;
+            if (at.InPlace && Zone.Places.Obstructs(at.At, r)) return false;
+            Grown grown = GrownAt(at.At, r, woods.Task.Result, at.Deck);
+            if (grown == Grown.Rocks) return false;
+            at = at with { Wooded = grown == Grown.Trees };
+            if (at is { Wooded: true, Gap: 0f })
+            {
+                wooded ??= at;
+                return false;
+            }
             q.Spot = at;
             return true;
         }
     }
 
-    /// <summary>Whether a spot it means to put down on is still clear of other hulls (its trees and rocks were known when it was picked).</summary>
-    public bool Clear(N.Vector3 spot, Vessel self) => Fits(spot, Radius(self.Structure), self) != null && Unwooded(spot, Radius(self.Structure)) != false;
-
-    /// <summary>The ground's height at a spot if a hull this wide can put down there: dry, off every place, road and roadside piece, flat, no other hull.</summary>
-    float? Fits(N.Vector3 p, float r, Vessel self)
+    /// <summary>
+    /// Finds the place with room by its plan and the spots there a hull can stand on, then asks on a worker what it is built with and leaves those that nothing stands on: a place its plan
+    /// has no room in is never built to ask, and one that has been built, by whoever wanted it, is asked by the map that left (<see cref="PoiSite.Over"/>). Its ticks are its plan's (<see cref="PoiPlaces.LeadOf(int)"/>), and as many more as whatever
+    /// a sleeper is walking up to may take first. No tick waits for the build: a ship flies on, or holds where it is, till the worker is done, and never goes elsewhere because it was slow.
+    /// The spots are picked before it and it only leaves some out, so the ship comes down on the same one whenever the answer comes.
+    /// </summary>
+    IEnumerable<bool> InYard(SpotSearch q, Func<(Yard, List<LandingSpot>)> look)
     {
-        var planet = Zone.Planet;
-        double cx = Mathx.WrapX(p.X, planet.Width), cz = Mathx.Wrap(p.Z, planet.Height);
-        if (planet.Map.IsSea(cx, cz) || planet.Source.WaterSurfaceAt(cx, cz, out _)) return null;
-        // Off every stamp (a place's pad, its cuttings, a road) by its reach and a margin, looked up in the ground's own buckets.
-        float m = r + 4f;
-        foreach (var (ox, oz) in new[] { (0f, 0f), (-m, -m), (m, -m), (-m, m), (m, m) })
-            foreach (int i in planet.Source.StampsAt(cx + ox, cz + oz))
-            {
-                TerrainStamp st = planet.Source.Stamps[i];
-                double dx = Mathx.WrapDelta(cx - st.MinX, planet.Width), dz = Mathx.WrapDelta(cz - st.MinZ, planet.Height);
-                if (dx > -m && dx < st.MaxX - st.MinX + m && dz > -m && dz < st.MaxZ - st.MinZ + m) return null;
-            }
-        // Nor by anything the roads and the ground lay beside them: poles, wreck sites, ruins, ore tells.
-        if (Zone.Infra == null || Zone.Infra.PieceNear(cx, cz, r + 14f)) return null;
-        foreach (Vessel v in Zone.Vessels)
-            if (v != self && !v.IsWreck && MathX.Flat(v.Body.WorldPosition - p).Length() < r + 25f) return null;
-        float h0 = Zone.Grounds.Natural(p.X, p.Z);
-        if (!float.IsFinite(h0) || h0 < planet.Source.WaterLevel + 1f) return null;
-        for (int k = 0; k < 8; k++)
+        var plan = new TickJob<(Yard, List<LandingSpot>)>(Task.Run(look), Zone.Tick + GroundLead, "a landing's places by their plans");
+        while (!plan.Taken(Zone.Tick)) yield return false;
+        (q.Yard, q.Yards) = plan.Task.Result;
+        if (q.Yards.Count == 0 || q.Yard.Builds.Count == 0) yield break;
+        IReadOnlyList<PoiSite> parts = q.Yard.Builds;
+        long start = Zone.Tick + GiveWay, due = start + PoiPlaces.LeadOf(parts.Sum(p => p.Filled));
+        while (Zone.Places.Working && Zone.Tick < start) yield return false;
+        Yard yard = q.Yard;
+        List<LandingSpot> spots = q.Yards;
+        TickJob<(List<LandingSpot> Open, double BuildMs)> built = Zone.Later(_ =>
         {
-            float b = k * MathF.Tau / 8f;
-            foreach (float d in new[] { r, r * 0.5f })
-                if (MathF.Abs(Zone.Grounds.Natural(p.X + MathF.Cos(b) * d, p.Z + MathF.Sin(b) * d) - h0) > 0.9f) return null;
+            bool there = parts.All(p => p.Over != null);
+            double from = Clock();
+            yard.AsBuilt();
+            return (spots.Where(s => yard.Open(Mathx.WrapX(s.At.X, Zone.Planet.Width), Mathx.Wrap(s.At.Z, Zone.Planet.Height))).ToList(), there ? 0 : Clock() - from);
+        }, (int)(due - Zone.Tick), "a landing's place");
+        while (!built.There(Zone.Tick)) yield return false;
+        if (built.Task.IsFaulted)
+        {
+            Zone.Fault($"building {parts[0].Name} at {parts[0].Origin} for a ship to land in", built.Task.Exception);
+            q.Yards = new();
+            yield break;
         }
-        return h0;
+        var (open, ms) = built.Task.Result;
+        PlacesAsked++;
+        if (ms > 0) PlacesBuilt.Add((parts[0], ms, Zone.Tick - built.Due));
+        // (What play has changed is asked as it stands too, as each spot is picked: PoiPlaces.Obstructs. The blocks of one it built go as those of any other the game builds do: PoiLayer.Keeps.)
+        q.Yards = open;
     }
+
+    /// <summary>Ticks a search gives whatever place a sleeper is walking up to before its own is built: the most one is given on a worker.</summary>
+    const int GiveWay = PoiPlaces.MostLead;
+
+    /// <summary>The first of some places with a spot in its open ground a hull can stand on, by their plans, and the best few there, no further off than any spot round the place it is bound for. Worker-safe.</summary>
+    static (Yard, List<LandingSpot>) Room(Standing stands, IEnumerable<Yard> near, Func<Yard, LandingGround> round, N.Vector3 c, float furthest)
+    {
+        foreach (Yard yard in near)
+        {
+            LandingGround land = round(yard);
+            var open = new List<LandingSpot>();
+            foreach (N.Vector3 at in yard.Spots(c).Where(p => (p - c).Length() < furthest).Take(YardLooks))
+            {
+                if (land.Taken(at, yard.Hull)) continue;
+                if (Best(stands, land, new Candidate(at, N.Vector3.UnitZ, null), land.FloorAt(at, yard.Hull)) is { Gap: 0f } fits) open.Add(fits with { InPlace = true });
+                if (open.Count == SpotsAhead) break;
+            }
+            if (open.Count > 0) return (yard, open);
+        }
+        return (null, new());
+    }
+
+    /// <summary>Spots of a place's open ground a search looks at, at most.</summary>
+    internal const int YardLooks = 200;
+
+    /// <summary>
+    /// The open spots round a place a hull can stand on, whatever grows there, one look at a time (null: that one is none): those where every foot reaches its ground and
+    /// its hull is clear of it, ring by ring outward, sixteen a ring and along the bridges' decks as far out as that; then the best <see cref="Rough"/> of the rest, the
+    /// least left under a foot first (never by a bridge's deck: a foot off that hangs in the air). On the undug ground, as nobody is near. Worker-safe.
+    /// </summary>
+    /// <param name="past">What is left under a foot has to be less than this.</param>
+    static IEnumerable<LandingSpot?> Standable(Standing stands, LandingGround land, N.Vector3 c, float nearest, float furthest, float turn, float r, float past)
+    {
+        // Those that don't fit, by the least that can be left there till that is known to be left, then by what is.
+        var rough = new PriorityQueue<(Candidate Spot, LandingSpot? Known), (float Gap, int Order)>();
+        int order = 0;
+        for (float ring = nearest; ring < furthest; ring += 14f)
+            foreach (Candidate o in Enumerable.Range(0, 16).Select(k => turn + k * MathF.Tau / 16f).Select(a => new N.Vector3(MathF.Cos(a), 0f, MathF.Sin(a))).Select(out_ => new Candidate(c + out_ * ring, out_, null))
+                .Concat(land.OnDecks(c, ring, ring + 14f).Select(d => new Candidate(d.At, d.Along, SkyPilot.HeadingOf(d.Along))))) // (its nose down the bridge, or it stands off its sides)
+            {
+                order++;
+                LandingSpot? fits = null;
+                if (!land.Taken(o.At, r))
+                {
+                    Underfoot floor = land.FloorAt(o.At, r);
+                    float least = Turns(stands, o, floor).Min(t => t.Least);
+                    LandingSpot? best = least > 0f ? null : Best(stands, land, o, floor);
+                    if (best is { Gap: 0f }) fits = best;
+                    else if (!floor.ByDeck && (best?.Gap ?? least) < past) rough.Enqueue((o, best), (best?.Gap ?? least, order));
+                }
+                yield return fits;
+            }
+        for (int told = 0; told < Rough && rough.TryDequeue(out var next, out var at);)
+        {
+            if (next.Known != null) told++;
+            else if (Best(stands, land, next.Spot, land.FloorAt(next.Spot.At, r)) is { } best && best.Gap < past) rough.Enqueue((next.Spot, best), (best.Gap, at.Order));
+            yield return next.Known;
+        }
+    }
+
+    /// <summary>The ways it may stand on a spot, its nose away from the place or turned from there, with the least each can leave under a foot.</summary>
+    static IEnumerable<(float Heading, float Least)> Turns(Standing stands, Candidate o, Underfoot floor) =>
+        (o.Along is { } along ? new[] { along } : Enumerable.Range(0, Headings).Select(h => SkyPilot.HeadingOf(o.Out) + h * MathF.PI / Headings))
+        .Select(h => (h, stands.LeastOn(floor, new Basis(Vector3.Up, h), o.At.X, o.At.Z)));
+
+    /// <summary>The way that leaves the least there; null where it can't stand at all.</summary>
+    static LandingSpot? Best(Standing stands, LandingGround land, Candidate o, Underfoot floor)
+    {
+        LandingSpot? best = null;
+        foreach (var (heading, least) in Turns(stands, o, floor).OrderBy(t => t.Least))
+        {
+            if (least >= (best?.Gap ?? float.PositiveInfinity)) break;
+            if (stands.On(floor, new Basis(Vector3.Up, heading), o.At.X, o.At.Z, best?.Gap) is var (y, gap)) best = new(o.At with { Y = y }, heading, gap, Deck: land.DeckAt(o.At));
+        }
+        return best;
+    }
+
+    /// <summary>A spot a search asks its ground of: which way is out from the place, and on a bridge the one heading it can stand on.</summary>
+    readonly record struct Candidate(N.Vector3 At, N.Vector3 Out, float? Along);
+
+    /// <summary>Spots that don't fit a search is told of: enough that one of them has no rock on it.</summary>
+    const int Rough = 32;
+
+    /// <summary>Open spots a worker looks at the ground of in one go, at most (<see cref="SpotsAhead"/> it can stand on end it sooner).</summary>
+    const int LooksEach = 48;
+
+    /// <summary>Ticks from a landing's ground asked of a worker to the tick it is taken on: a few tenths of a second's work, and nobody waits the lead out (<see cref="WoodsLead"/>).</summary>
+    internal const int GroundLead = 120;
+
+    /// <summary>
+    /// Whether a spot it means to put down on is still clear, asked as it hovers there: of another hull that has come since it was picked, of what has been built in a place, and of rocks. Its ground, what
+    /// stands on it and its trees (<see cref="InTheWay"/>) are as they were then; who is under it is asked apart (<see cref="SomeoneUnder"/>).
+    /// </summary>
+    public bool Clear(in LandingSpot spot, Vessel self)
+    {
+        float r = Radius(self.Structure);
+        return !LandingGround.HullNear(Zone.Planet, Hulls(self), spot.At, r) && !(spot.InPlace && Zone.Places.Obstructs(spot.At, r)) && !(Zone.Scatter.Near(spot.At, r + CrownReach) is { } near && GrownAt(spot.At, r, near, spot.Deck) == Grown.Rocks);
+    }
+
+    /// <summary>The ground a ship may put down on round a point, as its search has it (tests).</summary>
+    public LandingGround GroundRound(N.Vector3 at, float reach, Vessel self) => new(Zone.Planet, Zone.Infra, Hulls(self), at, reach, self.Structure.Grid.CellSize * 0.5f);
+
+    /// <summary>
+    /// Whether anybody is where a ship would come down: a sleeper or one of a town's people, up and about or not, within a pace of its hull as it will stand there, under
+    /// it. They make way in their own time: it waits for them (<see cref="Skyship"/>).
+    /// </summary>
+    public bool SomeoneUnder(in LandingSpot spot, Vessel self)
+    {
+        var (lo, hi) = self.Structure.Bounds();
+        float cell = self.Structure.Grid.CellSize, top = self.Body.WorldPosition.Y, foot = spot.At.Y + Lowest(self) - UnderBy;
+        Vector3 at = spot.At.ToGodot(), least = new Vector3(lo.X - 0.5f, 0f, lo.Z - 0.5f) * cell - new Vector3(Pace, 0f, Pace), most = new Vector3(hi.X + 0.5f, 0f, hi.Z + 0.5f) * cell + new Vector3(Pace, 0f, Pace);
+        Basis turned = new Basis(Vector3.Up, spot.Heading).Inverse();
+        foreach (Slice.Player.Sleeper s in Zone.Sleepers)
+            if (Under(s.Body.WorldFeet)) return true;
+        foreach (Town town in Zone.Places.Towns)
+            foreach (Town.Person p in town.People)
+                if (!p.Dead && !p.Gone && Under(town.World(p.Pos))) return true;
+        return false;
+
+        bool Under(Vector3 feet)
+        {
+            feet = Zone.Planet.NearestCopy(feet, at);
+            Vector3 p = turned * (feet - at);
+            return p.X > least.X && p.X < most.X && p.Z > least.Z && p.Z < most.Z && feet.Y > foot && feet.Y < top;
+        }
+    }
+
+    /// <summary>How near its hull's sides somebody is still under it, m; and how far under its lowest foot as it stands there (the ground falling away: deeper is a tunnel's, a cellar's or under a bridge).</summary>
+    const float Pace = 1f, UnderBy = 1.5f;
+
+    /// <summary>The lowest of a craft from its origin, its legs all the way out, m.</summary>
+    internal static float Lowest(Vessel v)
+    {
+        float low = (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
+        foreach (GearLeg leg in v.Spec.Legs) low = MathF.Min(low, leg.Hip.Y - leg.Length);
+        return low;
+    }
+
+    /// <summary>
+    /// The trees still standing that a ship comes down through onto a spot (<see cref="InTheWayLater"/>), the last to be met first, each with how high its origin is
+    /// over where it comes to rest as its hull or a leg meets it.
+    /// </summary>
+    public List<(long Plant, N.Vector3 Root, float Meets)> InTheWay(Vessel v, Task<List<(long Plant, N.Vector3 Root, float Top)>> asked)
+    {
+        float low = Lowest(v);
+        return Zone.Scatter.Standing(asked).Select(t => (t.Plant, t.Root, t.Top - low)).OrderBy(t => t.Item3).ThenBy(t => t.Plant).ToList();
+    }
+
+    /// <summary>Those trees asked of a worker, a flight ahead of the landing: up to over the tallest there are.</summary>
+    public Task<List<(long Plant, N.Vector3 Root, float Top)>> InTheWayLater(Vessel v, in LandingSpot at) =>
+        Zone.InTheWayLater(v.Structure, new Transform3D(new Basis(Vector3.Up, at.Heading), at.At.ToGodot()), Growth * 1.5f, v.Spec.Legs);
+
+    /// <summary>Where every other hull is and how far off its middle another keeps: a wreck's own reach, more for one that may fly.</summary>
+    List<(N.Vector3 At, float Keep)> Hulls(Vessel self) =>
+        Zone.Vessels.Where(v => v != self).Select(v => (v.Body.WorldPosition, v.IsWreck ? Radius(v.Structure) : MathF.Max(25f, Radius(v.Structure))))
+            .Concat(Zone.Devices.Where(d => d.HeldBy == null).Select(d => (d.At.Origin.ToNumerics(), DeviceReach)))
+            .Concat(Zone.Bikes.All.Where(b => !b.Ridden).Select(b => (b.Position.ToNumerics(), -HoverBike.HullMin.Z))).ToList(); // (a ridden one is its rider's to move: SomeoneUnder)
+
+    /// <summary>How far out from its middle a device set down on the ground (a constructor, a climate pod) reaches, m.</summary>
+    const float DeviceReach = 1f;
 
     /// <summary>How far round a spot the scatter is looked at: a crown reaches out over its trunk.</summary>
     const float CrownReach = 12f;
 
-    /// <summary>Nothing of the scatter within a hull's reach of a spot (true), something there (false), or not known yet (null).</summary>
-    bool? Unwooded(N.Vector3 p, float r) => Zone.Scatter.Near(p, r + CrownReach) is { } near ? Unwooded(p, r, near) : null;
+    /// <summary>What the scatter has within a hull's reach of a spot: nothing, plants that can be felled alone, or something that can't (a rock, a crystal).</summary>
+    enum Grown { Nothing, Trees, Rocks }
 
-    bool Unwooded(N.Vector3 p, float r, List<PlanetSurface.Terrain.FloraSolid> near)
+    /// <param name="deck">On a bridge, its deck's height: what grows wholly under it is in nobody's way.</param>
+    Grown GrownAt(N.Vector3 p, float r, List<PlanetSurface.Terrain.FloraSolid> near, float? deck = null)
     {
         var planet = Zone.Planet;
+        Grown grown = Grown.Nothing;
         double cx = Mathx.WrapX(p.X, planet.Width), cz = Mathx.Wrap(p.Z, planet.Height);
         foreach (var s in near)
         {
             float dx = (float)Mathx.WrapDelta(s.Center.X - cx, planet.Width), dz = (float)Mathx.WrapDelta(s.Center.Z - cz, planet.Height);
             float reach = r + 1.5f + ScatterSolids.Reach(s);
-            if (dx * dx + dz * dz < reach * reach) return false;
+            if (dx * dx + dz * dz >= reach * reach || planet.Felled.Contains(s.Id)) continue;
+            if (s.Center.Y + s.Extents.Length() * (s.IsCanopy ? s.Scale : 1f) < deck) continue;
+            if (!(PlanetSurface.Terrain.FarBuilder.Solids.Of(s.Kind)?.Wood > 0)) return Grown.Rocks;
+            grown = Grown.Trees;
         }
-        return true;
+        return grown;
     }
 
     /// <summary>Its reach round its middle on the ground, m.</summary>
