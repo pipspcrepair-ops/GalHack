@@ -955,3 +955,8 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (27 Dec), on the same displays, relayed: "Yeah, if we have a working version of different deco displays, it makes them more interesting and useful. Would make it worthwhile then to have these run places around the ship, including the bridge."
 - To the designer (27 Dec), on the same displays, relayed: "Could have different deco displays showing different things about the core structure they attached to."
 - To Planning (27 Dec), after the drawings of the live displays: "If we do have a cross section off a ship on a deco screen, it must be derived from the actual core structure."
+- To Planning (27 Dec), on the ship furniture, set 1 (square bases) or 2 (narrowing): "Your picks but keep the others as alts"
+- To Planning (27 Dec), on what replaces the bookshelf, the cupboards, the ship's board or the suit bay: "Your pick. Keep others as alts."
+- To Planning (27 Dec), on the drawings of the live displays: "They're good except speed, it needs more detail like power levels at such."
+- To Planning (27 Dec), on carpet in the mess: "Carpet, definitely."
+- To Planning (27 Dec), on whether players can build the direction boards: "Yes! Everything on our ship must be able to be made by hand by a player."
