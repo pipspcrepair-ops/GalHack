@@ -7,6 +7,10 @@ namespace GalHack.Deco;
 
 public static partial class DecoModels
 {
+    /// <summary>A direction board's steel rim, and how far apart its places are across and down it, metres.</summary>
+    public const float BoardRim = 0.03f;
+    public static readonly Vector2 BoardPlace = new(0.22f, 0.23f);
+
     static void Prison(Dictionary<string, Action<DecoBuilder>> r)
     {
         r["prison-bunk"] = b =>
@@ -218,6 +222,21 @@ public static partial class DecoModels
             b.Box(-0.2f, 0.022f, 0.22f, -0.178f, 0.378f, 0.232f, Body);
             b.Box(0.178f, 0.022f, 0.22f, 0.2f, 0.378f, 0.232f, Body);
         };
+
+        // A direction board for a junction, at eye height: a row for each way, a sign to each of its places (DecoPiece.Places, in the paint's drawing).
+        // Its field lies a centimetre inside a steel rim of BoardRim, its places BoardPlace apart. The short one is for a way with one place on it.
+        void Board(DecoBuilder b, int across, int down)
+        {
+            float w = BoardRim + across * BoardPlace.X * 0.5f, h = BoardRim + down * BoardPlace.Y * 0.5f, lo = 0.5f - h, hi = 0.5f + h;
+            b.Box(-w, lo, 0.232f, w, hi, 0.25f, Paper);
+            b.Box(-w, lo, 0.22f, w, lo + BoardRim, 0.232f, Metal);
+            b.Box(-w, hi - BoardRim, 0.22f, w, hi, 0.232f, Metal);
+            b.Box(-w, lo + BoardRim, 0.22f, BoardRim - w, hi - BoardRim, 0.232f, Metal);
+            b.Box(w - BoardRim, lo + BoardRim, 0.22f, w, hi - BoardRim, 0.232f, Metal);
+        }
+        r["sign-board-short"] = b => Board(b, 2, 1);
+        r["sign-board"] = b => Board(b, 3, 1);
+        r["sign-board-double"] = b => Board(b, 3, 2);
 
         r["galley-unit"] = b =>
         {

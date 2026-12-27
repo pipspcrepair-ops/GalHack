@@ -240,7 +240,7 @@ public partial class PlatingTest : Node
             {
                 ("a block", () => Face(block), () => S.Building.PaintOf(s, block, S.Dir.PosZ)),
                 ("a device", () => Face(device), () => S.Building.PaintOf(s, device, S.Dir.PosZ)),
-                ("a deco piece", () => deco.Node.GlobalTransform * size.GetCenter(), () => Array.Find(deco.Coats, c => c != null)),
+                ("a deco piece", () => deco.Node.GlobalTransform * new Vector3(size.GetCenter().X, size.GetCenter().Y, size.Position.Z), () => Array.Find(deco.Coats, c => c != null)),
             })
             {
                 builder.PickPaint("base:0a9396");
@@ -255,7 +255,7 @@ public partial class PlatingTest : Node
                 foreach (int x in _drive.Wait(1)) yield return x;
                 S.Paint picked = builder.Coat;
                 _game.Controls.SecondaryPressed = _game.Controls.Secondary = true;
-                foreach (int x in _drive.Wait(3)) yield return x;
+                for (int i = 0; i < 60 && (i < 3 || coat() != null); i++) yield return 0; // (the gun works a frame at a time, and a slow frame takes several ticks)
                 _game.Controls.Secondary = false;
                 foreach (int x in _drive.Wait(1)) yield return x;
                 Check(sprayed == made && picked == made && coat() == null,
@@ -263,6 +263,43 @@ public partial class PlatingTest : Node
             }
 
             Check(drawn && DecoPaint.Drawn(deco), $"a deco piece on {kind} is drawn in its coat while it has one, and as it is made once bared");
+
+            // A direction board takes a coat to each place on its front: whoever stands before it meets them row by row from the top left, and paints nothing by its rim or its back.
+            var catalogue = Slice.Places.Decor.Shared.Catalogue;
+            foreach (string id in new[] { "sign-board-short", "sign-board", "sign-board-double" })
+            {
+                var piece = catalogue.Piece(id);
+                var spot = new S.Int3(1, 0, 1);
+                var set = builder.PlanDeco(on, piece, new S.Int3(1, 0, 0), spot, 0);
+                DecoPlaced board = on.AddDeco(id, spot, 0, set.Cells, set.Local);
+                Aabb front = board.Node.MeshInstance.Mesh.GetAabb();
+                (float, S.Dir Side)? At(float right, float down, float side) // from its front's top left corner, as it is read
+                {
+                    Transform3D it = board.Node.Transform;
+                    return DecoPaint.Met(board, it * new Vector3(front.End.X - right, front.End.Y - down, side * 0.6f), it.Basis * new Vector3(0f, 0f, -side));
+                }
+                var met = new List<string>();
+                bool right = true;
+                for (int j = 0; j < piece.Places.Down; j++)
+                    for (int i = 0; i < piece.Places.Across; i++)
+                    {
+                        var got = At(0.03f + (i + 0.5f) * 0.22f, 0.03f + (j + 0.5f) * 0.23f, -1f);
+                        met.Add(got == null ? "none" : $"{(int)got.Value.Side}");
+                        right &= got != null && (int)got.Value.Side == j * piece.Places.Across + i;
+                    }
+                bool rim = At(0.015f, 0.1f, -1f) != null, rear = At(0.2f, 0.1f, 1f) != null;
+                Check(right && !rim && !rear && met.Count is 2 or 3 or 6, $"a direction board on {kind} is painted place by place, left to right and down, and not by its rim or its back ({id}: met {string.Join(" ", met)}, rim {rim}, back {rear})");
+                on.RemoveDeco(board);
+            }
+            bool open = _game.Progress.AllOpen;
+            _game.Progress.AllOpen = true;
+            Check(catalogue.Piece("sign-plate").Listed && _game.Builder.DecoChoices().Any(c => c.Id == "sign-plate") && !_game.Builder.DecoChoices().Any(c => c.Id.StartsWith("sign-board")), $"building on {kind} offers the sign plate and no direction board");
+            var goods = _game.Zone.Data.Items;
+            var unlisted = catalogue.Pieces.Where(p => !p.Listed).Select(p => p.Id).ToList();
+            var sold = unlisted.Where(id => _game.Progress.Node(id) != null || goods.Has(id) || goods.BlockItem(id) != null).ToList();
+            var lost = catalogue.Pieces.Where(p => p.Listed && (goods.BlockItem(p.Id) == null || _game.Progress.Node(p.Id) == null)).Select(p => p.Id).ToList();
+            Check(unlisted.Count >= 3 && sold.Count == 0 && lost.Count == 0, $"no piece kept off the gallery on {kind} has a node in the tech tree or an item to make, and every other has both ({unlisted.Count} kept off; offered all the same: {(sold.Count == 0 ? "none" : string.Join(", ", sold))}; missing: {(lost.Count == 0 ? "none" : string.Join(", ", lost.Take(5)))})");
+            _game.Progress.AllOpen = open;
 
             // A hundred sprays, each a change, with no paint anywhere: the bag is as it was.
             var items = _game.Zone.Data.Items.Items;
