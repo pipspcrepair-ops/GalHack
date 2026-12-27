@@ -15,6 +15,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 
 - Why do the left and right differ? Can the reader tell why from the page?
 - What stands in front of a view, a seat, a door or the way through?
+- Do a shower's solid sides stand to walls, in every picture, test rooms included? (Owner, 27 Dec: "again for the millionth time".) Is the room shown the ship's own, and is it the right size for what is in it?
 - Does any piece show its back to the room? Backs go to a wall (owner, 24 Dec: "Having the back facing out is against our design principles"). Take which side is the back from the game's own block, not from the drawing. Pieces Planning let stay are named with the rule in craft-design-rules.md, section 4.
 - Does each seat face something, with room to sit and to walk behind? Is the table on the middle of the room's own shape?
 - With the furniture taken out, is it a plain box?

@@ -966,3 +966,5 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (27 Dec), shown what each storing piece of furniture would hold: "Hm, have an agent make sure storage capacity of everything is appropriate for what it is"
 - To Planning (27 Dec), on the new drawings of the speed and power display and the ship's diagram (displays-2.jpg): "Yes, build both displays"
 - To Planning (27 Dec), asked three things after the storage review (a limit on bags, bodies and loot boxes; fridges about halved; 100 of storage on every hover bike): "I agree with your storage picks except the hover bike, since we can pick one up and put in our inventory"
+- To the designer (27 Dec), on the draft of the second furniture sheet, of the new footlocker, relayed: "Why is there a base on this footlocker?"
+- To the designer (27 Dec), next, of the washroom on the same draft (a 7 m test room, not the frigate's own), relayed: "The washroom looks way too big and empty for what's inside it. Plus, again for the millionth time, the shower her should be rotated 90 degrees clockwise. It would help if there was a mirror-like surface on the wall behind the wash basin"
