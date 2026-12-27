@@ -175,10 +175,16 @@ public sealed class MapSection : IMenuSection
         if (!_game.InOrbit)
             foreach (ChartMark m in _game.SleepersFaction.Charts.OfKind("deposit", _game.Worlds.WorldKeyOf(_game.Zone))) Mark(Levels.NearYou(m.X, m.Z), m.Label.ToUpperInvariant(), C.Holo, 6f, 6);
         foreach (Game.Game.Ping p in _game.Pings) Mark(p.At, p.Place != null ? "?" : p.Label.ToUpperInvariant(), new Color(p.Place != null ? C.Accent : C.Holo, _game.PingAlpha(p)), 5f, 7);
+        Levels.NearThingsShown.Clear();
+        void Thing(object thing, Vector3 at, string label, Color colour, float r, int priority)
+        {
+            Levels.NearThingsShown.Add((thing, at));
+            Mark(at, label, colour, r, priority);
+        }
         foreach (Lootable l in _game.Zone.Loot.All)
             if (l.Kind != LootKind.Cache) // a place's caches are found by going in, not from the map
-                Mark(l.Position, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
-        foreach (Device d in _game.Zone.Devices) Mark(d.GlobalPosition, d.Label.ToUpperInvariant(), C.Accent2, 6f, 4);
+                Thing(l, l.Position, l.Claim.Ours ? "YOUR BAG" : null, l.Claim.Ours ? C.Danger : C.Accent2, l.Claim.Ours ? 8 : 4, 2);
+        foreach (Device d in _game.Zone.Devices) Thing(d, d.GlobalPosition, d.Label.ToUpperInvariant(), C.Accent2, 6f, 4);
         Levels.NearStructuresShown.Clear();
         foreach (StructureMarks.Mark m in StructureMarks.Of(_game.Zone)) // ours, each at its core
         {
