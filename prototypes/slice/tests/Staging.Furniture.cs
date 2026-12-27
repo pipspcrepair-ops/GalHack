@@ -116,24 +116,68 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(90)) yield return x;
             _game.Camera.Fov = wideness;
             foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
-            if (name == "mirror") foreach (int x in Mirrored(v, dir)) yield return x;
+            if (name == "mirror") foreach (int x in Mirrored(v, dir, new(4f, 0.55f, 1.5f), new(4f, 1.95f, 0f))) yield return x;
             _game.Zone.Remove(v);
         }
         _game.Camera.Fov = fov;
         _game.FixedCamera = null;
     }
 
+    /// <summary>
+    /// "washroom": a ship's own washroom (--file=FILE.gbp) by its lamps, the sleeper at the basins with somebody beside: --stand and --to (x,y,z in cells) say where and
+    /// at what, --beside where the other stands. Its pictures from the door and as the sleeper sees it, with the room in the mirror and with the sheen alone, and what each costs.
+    /// </summary>
+    IEnumerable<int> WashroomView()
+    {
+        string dir = _args["dir"];
+        System.IO.Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1920, 1080));
+        var zone = _game.Zone;
+        zone.Weather.Sim.Snap(WeatherKind.Clear);
+        zone.Wildlife.Frozen = true;
+        System.Numerics.Vector3 Given(string name, string or)
+        {
+            float[] p = _args.GetValueOrDefault(name, or).Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            return new(p[0], p[1], p[2]);
+        }
+        Structure s = GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(_args["file"]), zone.Data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: {_args["file"]}: {string.Join("; ", errors.Take(5))}");
+        s.Mode = CoreMode.Base;
+        Vector3 spot = Play.FlatSpot(_game.Start, 120f, span: 80f);
+        Playthrough.Clearing(zone, spot, 70f);
+        Vessel v = Vessel.SpawnBase(zone, s, (spot + Vector3.Up * (1f - s.Bounds().min.Y * s.Grid.CellSize)).ToNumerics(), 0f);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        System.Numerics.Vector3 stand = Given("stand", "13,6.55,-1.2"), to = Given("to", "13,8.1,0.4"), beside = Given("beside", "14.2,6.5,-1.35");
+        _game.Survivor.PlaceAboard(v, stand);
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        for (int i = 0; i < 1800 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        Harness.TimeOfDay(zone, HighSun(_game, highest: false));
+        _game.Visor.Visible = false;
+        Node3D other = Slice.Player.CharacterModel.Build(own: false);
+        _game.AddChild(other);
+        Vector3 at = v.ToWorld(beside), looks = v.ToWorld(to with { X = beside.X - 0.5f, Y = beside.Y });
+        other.GlobalTransform = new Transform3D(Basis.LookingAt((looks - at).Normalized(), Vector3.Up), at);
+        // From the door: the two of them at the basins, and the room behind them in the glass.
+        System.Numerics.Vector3 door = Given("door", "12.9,8.1,-3.2");
+        _game.FixedCamera = new Transform3D(Basis.LookingAt((v.ToWorld(to) - v.ToWorld(door)).Normalized(), Vector3.Up), v.ToWorld(door));
+        foreach (int x in _drive.Wait(90)) yield return x;
+        foreach (int x in Shot($"{dir}/from-the-door.png")) yield return x;
+        foreach (int x in Mirrored(v, dir, stand, to)) yield return x;
+        other.QueueFree();
+        zone.Remove(v);
+    }
+
     /// <summary>The mirror from the side and as the sleeper stands at it, with the room in it and with its sheen alone, and the frame's time each way.</summary>
-    IEnumerable<int> Mirrored(Vessel v, string dir)
+    IEnumerable<int> Mirrored(Vessel v, string dir, System.Numerics.Vector3 stand, System.Numerics.Vector3 to)
     {
         var mirror = _game.GetNode<MirrorView>("Mirror");
         mirror.Off = true;
         foreach (int x in _drive.Wait(10)) yield return x;
         foreach (int x in Shot($"{dir}/mirror-sheen.png")) yield return x;
         _game.FixedCamera = null;
-        _game.Survivor.PlaceAboard(v, new System.Numerics.Vector3(4f, 0.55f, 1.5f));
+        _game.Survivor.PlaceAboard(v, stand);
         foreach (int x in _drive.UntilSettled(60)) yield return x;
-        foreach (int x in _drive.LookAt(v.ToWorld(new System.Numerics.Vector3(4f, 1.95f, 0f)), 30)) yield return x;
+        foreach (int x in _drive.LookAt(v.ToWorld(to), 30)) yield return x;
         Rid main = _game.GetViewport().GetViewportRid();
         foreach (Rid r in new[] { main, mirror.View }) RenderingServer.ViewportSetMeasureRenderTime(r, true);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -143,7 +187,7 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(30)) yield return x;
             double cpu = 0, gpu = 0, own = 0, ownGpu = 0;
             int frames = 0;
-            ulong last = Engine.GetProcessFrames();
+            ulong last = Engine.GetProcessFrames(), first = last;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 120; i++)
             {
@@ -157,7 +201,7 @@ public sealed partial class Staging
                 own += RenderingServer.ViewportGetMeasuredRenderTimeCpu(mirror.View);
                 ownGpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(mirror.View);
             }
-            GD.Print($"mirror {(mirror.Off ? "sheen" : "room ")}: the view {cpu / frames:F2} ms cpu, {gpu / frames:F2} gpu; the mirror's own {own / frames:F2} cpu, {ownGpu / frames:F2} gpu ({frames} frames looked at in {clock.ElapsedMilliseconds} ms; shown {mirror.Shown != null})");
+            GD.Print($"mirror {(mirror.Off ? "sheen" : "room ")}: the view {cpu / frames:F2} ms cpu, {gpu / frames:F2} gpu; the mirror's own {own / frames:F2} cpu, {ownGpu / frames:F2} gpu (a frame {clock.Elapsed.TotalMilliseconds / Math.Max(1UL, Engine.GetProcessFrames() - first):F2} ms; {frames} frames looked at in {clock.ElapsedMilliseconds} ms; shown {mirror.Shown != null})");
             if (turn < 2) foreach (int x in Shot($"{dir}/mirror-at-{(mirror.Off ? "sheen" : "room")}.png")) yield return x;
         }
     }

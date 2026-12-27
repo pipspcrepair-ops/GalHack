@@ -223,6 +223,7 @@ public sealed partial class Staging
             "flash" => FlashView(),
             "lined" => LinedView(),
             "furniture" => FurnitureView(),
+            "washroom" => WashroomView(),
             "carpet" => CarpetView(),
             _ => DoorViews(view),
         };
