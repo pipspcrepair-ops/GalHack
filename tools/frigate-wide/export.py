@@ -455,7 +455,7 @@ class Ship:
             step = have.index(level) - have.index('NORMAL') if self.levels else 0
             if step or l.get('glow'): tail = f"light={l.get('glow') or self.cat['light']['glow']}:steady:0.5:0" + (f":{step}" if step else '')
             out = tuple(int(v) for v in np.array(WAYS[l['on']]) * FLIP) if l.get('on') else (0, -1, 0)
-            self.put(self.game(l['c']), 'light', l.get('style', 'b' if l.get('on') else ''), turn=self.turner.hung(out), src='lamp', tail=tail, cell=tuple(l['c']))
+            self.put(self.game(l['c']), 'light', l.get('style', 'b' if l.get('on') else ''), turn=l.get('rot') or self.turner.hung(out), src='lamp', tail=tail, cell=tuple(l['c']))
 
     def thin(self):
         """The agreed rooms' thin shapes: what the drawing's eight corners can't hold."""

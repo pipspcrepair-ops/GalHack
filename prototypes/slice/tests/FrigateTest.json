@@ -1,5 +1,5 @@
 {
-  "figures": {"empty": 3735.2, "craft": 45, "full": 4091.4, "liftEmpty": 2.878, "liftFull": 2.628, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
+  "figures": {"empty": 3735.3, "craft": 45, "full": 4091.5, "liftEmpty": 2.878, "liftFull": 2.628, "cargo": 311250, "powerMW": 168.8, "bankMW": 429.5},
   "craft": [
     {"name": "Light fighter", "box": [-8, 7, 2, 6, -30, -19]},
     {"name": "Skiff", "box": [-18, -12, 2, 4, -29, -20]},
@@ -65,6 +65,8 @@
     {"name": "Airlock", "stand": [21, 2, -5], "look": [25.5, 2.8, -4.5]},
     {"name": "Boarding hall", "stand": [19, 2, -5], "look": [14.4, 2.2, -4.1]},
     {"name": "Boarding hall", "stand": [12, 2, -7], "look": [19.5, 2.7, -5.0]},
+    {"name": "Cabin passage", "stand": [21, 7, -6], "look": [21.1, 7.8, -23.5]},
+    {"name": "Cabin passage", "stand": [22, 7, -21], "look": [20.9, 7.8, -4.5]},
     {"name": "Core room", "stand": [-11, 7, -3], "look": [-9.9, 7.4, 0.5]},
     {"name": "Bay gallery", "stand": [19, 7, -6], "look": [-0.5, 7.95, -6.0]},
     {"name": "Drive room", "stand": [9, 2, 1], "look": [4.5, 3.5, 7.5]},

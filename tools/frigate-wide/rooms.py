@@ -158,7 +158,7 @@ def apply(m, X, todo):
                 front, up = (tuple(int(v) for v in w * X.FLIP) for w in (-R[:, 2], R[:, 1]))
                 if q['type'] == 'light':
                     v = (q['light'] or '').split(':'); step = int(v[4]) if len(v) > 4 else 0; glow = v[0] if v[0] and v[0] != cat['light']['glow'] else None
-                    m.lamps.append(dict(c=c, deck=deck_of(s, c), level=X.levels()[X.levels().index('NORMAL') + step], room=p.room or p.id, glow=glow, style=q['form'], on=next(k for k, w in X.WAYS.items() if w == front)))
+                    m.lamps.append(dict(c=c, deck=deck_of(s, c), level=X.levels()[X.levels().index('NORMAL') + step], room=p.room or p.id, glow=glow, style=q['form'], rot=q['rot'], on=next(k for k, w in X.WAYS.items() if w == front)))
                     if m.lamps[-1]['on'] == 'y-': m.lamps[-1]['on'] = None      # (overhead: the rule for a lamp that names no wall)
                 else:
                     b = tuple(int(v) for k in range(3) for v in (min(n[k] for n in q['cells']), max(n[k] for n in q['cells']) + 1))

@@ -1,0 +1,28 @@
+# The cabin passage, deck 2: the corridor's shape as far as 2 m of width lets it (paper.md 21; build\passage\section.png, the coordinator's yes, 27 Dec).
+# The ceiling's two slopes meet in the middle, one frame between cabins 2 and 3, the floor flat. The ceiling is the hull's own skin, so no lamp is set into it: strips along the passage in four
+# gaps of 1 m, in the panels' colour and step. The slopes stop at the 3 m door from the corridor, z -7..-5, and the 1 m left after it stays flat.
+in "Cabin passage"
+view "Cabin passage" 21 7 -6 21.6 8.3 -23
+view "Cabin passage" 22 7 -21 21.4 8.3 -4
+
+out 21..22 9 -21 light
+out 21..22 9 -16 light
+out 21..22 9 -11 light
+out 21..22 9 -6 light
+
+block 21 9 -23..-22 base-block slope-2-low rot=-y+x
+block 22 9 -23..-22 base-block slope-2-low rot=-y-x
+block 21..22 9 -21 light d rot=+x-y
+block 21 9 -20..-17 base-block slope-2-low rot=-y+x
+block 22 9 -20..-17 base-block slope-2-low rot=-y-x
+block 21..22 9 -16 light d rot=+x-y
+block 21 9 -15..-14 base-block slope-2-low rot=-y+x
+block 22 9 -15..-14 base-block slope-2-low rot=-y-x
+block 21 9 -13 base-block slope-2-high rot=-y+x
+block 22 9 -13 base-block slope-2-high rot=-y-x
+block 21 9 -12 base-block slope-2-low rot=-y+x
+block 22 9 -12 base-block slope-2-low rot=-y-x
+block 21..22 9 -11 light d rot=+x-y
+block 21 9 -10..-8 base-block slope-2-low rot=-y+x
+block 22 9 -10..-8 base-block slope-2-low rot=-y-x
+block 21..22 9 -6 light d rot=+x-y

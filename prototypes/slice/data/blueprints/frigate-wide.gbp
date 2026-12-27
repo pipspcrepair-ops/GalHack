@@ -6646,6 +6646,8 @@ block -29 9 -23 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -28..-22 9 -23 base-block
 block -21 9 -23 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -23 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -23 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -23 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -23 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -23 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -23 base-block slope-2-high rot=-y+z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6654,6 +6656,8 @@ block -29 9 -22 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -28..-22 9 -22 base-block
 block -21 9 -22 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -22 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -22 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -22 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -22 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -22 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -22 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6665,7 +6669,7 @@ block -21 9 -21 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block -20 9 -21 base-block quarter-post rot=+y+x paint=slate
 block 19 9 -21 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -21 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
-block 21..22 9 -21 light rot=+z-y
+block 21..22 9 -21 light d rot=+x-y
 block 23 9 -21 iron-plated paint=bone,white,-,slate,-,- lined=+x:s02,-x:s02,-y:s13
 block 24 9 -21 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -21 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6675,6 +6679,8 @@ block -29 9 -20 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block -28..-22 9 -20 base-block
 block -21 9 -20 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -20 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -20 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -20 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -20 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -20 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -20 base-block slope-2-high rot=-y-z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6683,6 +6689,8 @@ block -29 9 -19 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -28..-22 9 -19 base-block
 block -21 9 -19 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -19 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -19 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -19 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -19 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 24..26 9 -19 iron-plated paint=-,-,-,-,-,bone lined=-z:s02
 block 27 9 -19 hardened-plated paint=yellow,-,-,-,-,-
@@ -6690,6 +6698,8 @@ block -29 9 -18 hardened-plated slope rot=+y-x paint=-,-,black,-,black,black
 block -28..-22 9 -18 base-block
 block -21 9 -18 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -18 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -18 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -18 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -18 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 24..26 9 -18 iron-plated paint=-,-,-,-,bone,- lined=+z:s02
 block 27 9 -18 hardened-plated paint=yellow,-,-,-,-,-
@@ -6699,6 +6709,8 @@ block -21 9 -17 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block -20 9 -17 base-block quarter-post rot=+y+x paint=slate
 block 19 9 -17 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -17 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -17 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -17 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -17 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -17 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -17 base-block slope-2-high rot=-y+z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6707,7 +6719,7 @@ block -29 9 -16 hardened-plated hip-45 rot=-x+z paint=-,-,yellow,slate,yellow,ye
 block -28..-22 9 -16 base-block
 block -21 9 -16 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -16 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
-block 21..22 9 -16 light rot=+z-y
+block 21..22 9 -16 light d rot=+x-y
 block 23 9 -16 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -16 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -16 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6717,6 +6729,8 @@ block -28 9 -15 hardened-plated paint=-,yellow,-,-,-,-
 block -27..-22 9 -15 base-block
 block -21 9 -15 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block 20 9 -15 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -15 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -15 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -15 iron-plated paint=bone,white,-,slate,-,- lined=+x:s02,-x:s02,-y:s13
 block 24 9 -15 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -15 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6729,6 +6743,8 @@ block -25..-22 9 -14 base-block
 block -21 9 -14 iron-plated paint=white,-,-,-,-,- lined=+x:h10
 block -20 9 -14 base-block quarter-post paint=slate
 block 20 9 -14 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -14 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -14 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -14 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -14 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -14 base-block slope-2-high rot=-y-z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6743,6 +6759,8 @@ block 5 9 -13 base-block quarter-post paint=slate
 block 9 9 -13 base-block quarter-post rot=+y-x paint=slate
 block 19 9 -13 base-block quarter-post rot=+y+z paint=slate
 block 20 9 -13 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -13 base-block slope-2-high rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -13 base-block slope-2-high rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -13 iron-plated paint=-,white,-,-,-,- lined=-x:s02
 block 24..26 9 -13 iron-plated paint=-,-,-,-,bone,bone lined=+z:s02,-z:s02
 block 27 9 -13 hardened-plated paint=yellow,-,-,-,-,-
@@ -6754,6 +6772,8 @@ block 5 9 -12 iron-plated paint=-,white,-,-,-,white lined=+x:h10,-x:h10,+z:h00,-
 block 6..8 9 -12 glass-plated
 block 9 9 -12 iron-plated paint=white,-,-,-,-,white lined=+x:h10,-x:h10,-z:h00
 block 20 9 -12 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -12 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -12 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -12 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -12 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -12 base-block slope-2-high rot=-y+z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6766,7 +6786,7 @@ block -21 9 -11 iron-plated paint=white,bone,-,-,-,- lined=+x:h10,-x:s02
 block 5 9 -11 glass-plated
 block 9 9 -11 iron-plated paint=white,white,-,-,-,- lined=+x:h10,-x:h10
 block 20 9 -11 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
-block 21..22 9 -11 light rot=+z-y
+block 21..22 9 -11 light d rot=+x-y
 block 23 9 -11 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -11 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -11 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6780,6 +6800,8 @@ block 5 9 -10 glass-plated
 block 8 9 -10 ladder rot=+y-x
 block 9 9 -10 iron-plated paint=white,white,-,-,-,- lined=+x:h10,-x:h10
 block 20 9 -10 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -10 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -10 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -10 iron-plated paint=bone,white,-,slate,-,- lined=+x:s02,-x:s02,-y:s13
 block 24 9 -10 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -10 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
@@ -6798,6 +6820,8 @@ block 5 9 -9 iron-plated paint=orange,white,-,-,-,- lined=+x:h10,-x:h10,-z:h00
 block 9 9 -9 iron-plated paint=white,orange,-,-,-,- lined=+x:h10,-x:h10
 block 14 9 -9 base-block quarter-post paint=slate
 block 20 9 -9 iron-plated paint=white,white,-,-,-,- lined=+x:s02,-x:h10
+block 21 9 -9 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -9 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -9 hardened-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -9 base-block slope-2-low rot=-y+x paint=bone
 block 26 9 -9 base-block slope-2-high rot=-y-z paint=bone,bone,7a4a2a,bone,bone,bone
@@ -6823,6 +6847,8 @@ block 14 9 -8 iron-plated paint=-,-,-,-,white,white lined=+x:s02,-x:s02,+z:s02,-
 block 15..18 9 -8 glass-plated
 block 19 9 -8 iron-plated paint=-,-,-,-,white,white lined=-x:s02,+z:s02,-z:h00
 block 20 9 -8 iron-plated paint=white,-,-,-,orange,- lined=+x:s02,+z:s02
+block 21 9 -8 base-block slope-2-low rot=-y+x paint=white,white,747a82,white,white,white
+block 22 9 -8 base-block slope-2-low rot=-y-x paint=white,white,747a82,white,white,white
 block 23 9 -8 hardened-plated paint=-,white,-,-,-,- lined=-x:s02
 block 24 9 -8 hardened-plated paint=-,-,-,-,bone,bone lined=+z:s02,-z:s02
 block 25..26 9 -8 iron-plated paint=-,-,-,-,bone,bone lined=+z:s02,-z:s02
@@ -6862,7 +6888,7 @@ block 0 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block 5 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block 9 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
 block 14 9 -6 base-block half rot=-y-z paint=white,white,747a82,white,white,white
-block 21..22 9 -6 light rot=+z-y
+block 21..22 9 -6 light d rot=+x-y
 block 23 9 -6 iron-plated paint=bone,white,-,-,-,- lined=+x:s02,-x:s02
 block 24 9 -6 base-block slope-2-low rot=-y+x paint=bone
 block 25 9 -6 light rot=+z-y light=ffcf8f:steady:0.5:0:-1
