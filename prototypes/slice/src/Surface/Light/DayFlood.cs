@@ -347,8 +347,8 @@ public sealed class DayFlood
     /// <summary>
     /// Every cell's <see cref="Most"/> into <paramref name="most"/> and its <see cref="Shown"/> into <paramref name="shown"/> (four
     /// bytes a cell): the open sky and the cells no light reached written straight out, the rest from their light. A wall's own cell
-    /// shows what the darkest room beside it does (the open sky left out), so a surface read between a room's last cell and its wall
-    /// has no black edge, and nothing shows through a wall: beside a sealed room it stays black.
+    /// holds none, so nothing shows through a wall; whoever blends cells leaves the solid ones out (<see cref="SkyLit"/>, sky_facing), or a room's last
+    /// cell and its wall would make a black edge between them.
     /// </summary>
     public void All(byte[] most, byte[] shown)
     {
@@ -359,17 +359,6 @@ public sealed class DayFlood
             (most[c], all[c]) = (full, 0x80808000u | full);
         }
         for (int s = 0; s < _slots; s++) { int c = _cellOf[s]; most[c] = Most(c); Shown(c, shown, c * 4); }
-        for (int s = 0; s < _slots; s++)
-            for (int k = 0; k < Ways; k++)
-            {
-                if (_next[s * Ways + k] != Wall) continue;
-                int wall = Next(_cellOf[s], k);
-                if ((byte)all[wall] != 0) continue; // (done from another side)
-                uint darkest = uint.MaxValue;
-                for (int j = 0; j < Ways; j++)
-                    if (Next(wall, j) is var m && m >= 0 && _solid[m] == 0 && _open[m] == 0 && (byte)all[m] < (byte)darkest) darkest = all[m];
-                all[wall] = darkest;
-            }
     }
 
     /// <summary>The most light passing through cell <paramref name="c"/> any way, 0 to 255: how lit the spot is, for senses and tests.</summary>

@@ -19,7 +19,8 @@ namespace Slice.Tests;
 /// A big ship's lights (<see cref="StructureMesh"/>): from each end and the middle of a hall like the wide frigate's bay every lamp of it
 /// burns in full, though a hundred others are nearer; its floor, ten metres under them at their brightest, is lit from end to end; every
 /// spotlight is lit when stood by, and all that light the ground ahead are lit together from the pilot's chair, however many others
-/// there are; on a craft with more than can be lit no lamp jumps as the viewer walks; setting one lamp leaves the others' lights be;
+/// there are; on a craft with more than can be lit no lamp jumps as the viewer walks, and those in sight are lit before any behind walls;
+/// setting one lamp leaves the others' lights be;
 /// and a spotlight's beam is seen only in air, the bay's own or the world's, though it lights as much without.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/LampsTest.tscn
@@ -80,6 +81,7 @@ public partial class LampsTest : Node
         Vector3 start = _game.Start + Vector3.Right * (_craft == null ? 0f : 120f); // (clear of the one before it)
         _craft = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), new Vector3(start.X, _game.Zone.Grounds.NaturalAt(start.X, start.Z).Y + 60f, start.Z).ToNumerics(), 0f); // (over the ground, out of everything's way)
         foreach (int x in _drive.Wait(60)) yield return x;
+        for (int i = 0; i < 600 && _craft.View.Sight == null; i++) yield return 0; // (its lamps are lit once a worker has gone over it)
         if (!_craft.Powered) Fail($"set-up: the craft has no power ({_craft.Structure.Count} blocks)");
     }
 
@@ -179,6 +181,8 @@ public partial class LampsTest : Node
         var after = Burning(false).ToDictionary(l => l.Key, l => l.Value.GetInstanceId());
         int kept = before.Count(l => after.TryGetValue(l.Key, out ulong id) && id == l.Value);
         Check(kept == before.Count - 1 && after.ContainsKey(one), $"one lamp's colour set leaves the other {before.Count - 1} lights as they stand ({kept})");
+
+        foreach (int x in Corridor(cat)) yield return x;
 
         // A spotlight in a sealed bay and one out on the hull, in space: the bay's beam is seen while it has air.
         BlockType spot = cat.Type("spotlight");
