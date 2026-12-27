@@ -51,6 +51,9 @@ public partial class RoughGroundSweep : FocusScene
     /// <summary>Ships the limit on what is left under a foot sent elsewhere, worlds it left with none (and those of them main's rule had a spot in), and spots taken past it.</summary>
     readonly List<string> _sent = new(), _shipless = new(), _hung = new();
     int _shiplessNow;
+    /// <summary>Presses main's rule had a spot for, every one of which leaves more under a foot than its size allows.</summary>
+    readonly List<string> _tooFar = new();
+
     /// <summary>Why PLACE refused, by craft.</summary>
     readonly SortedDictionary<string, int> _placeNot = new();
     int _onRoad, _onDeck, _inPlace, _inPlaceNew, _ships, _rolledCraft;
@@ -105,7 +108,7 @@ public partial class RoughGroundSweep : FocusScene
         GD.Print($"sweep | the kinds of spot: homes {Kinds(_homeKinds)}; other stops {Kinds(_stopKinds)}; {TickJobs.ByName}");
         GD.Print($"sweep | the limit on what is left under a foot: {_sent.Count} of {_homes + _stops} ships sent elsewhere by it alone{All(_sent)}; {_shipless.Count} worlds with no ship because of it, {_shiplessNow} of them with one by main's rule{All(_shipless)}; the most left under a visiting ship's foot {_gaps.DefaultIfEmpty().Max():F2} m; PLACE's refusals: {string.Join(", ", _placeNot.Select(p => $"{p.Value} {p.Key}"))}");
         GD.Print($"sweep | ships with legs {_ships}, {_onBelly.Count} of them standing on what hangs under them with no foot down{All(_onBelly)}; of {_rolledCraft} more craft rolled the same way {_rolledOnBelly.Count}{All(_rolledOnBelly.Take(6).ToList())}");
-        GD.Print($"sweep | PLACE {_tries}: before {_placedBefore}, now {_placedNow}, {_fitsNow} of them fitting");
+        GD.Print($"sweep | PLACE {_tries}: before {_placedBefore}, now {_placedNow}, {_fitsNow} of them fitting; {_tooFar.Count} main's rule took are past what may be left under a foot{All(_tooFar)}");
         foreach (var (name, gaps) in _placedGaps)
             GD.Print($"sweep | PLACE leaves under a foot of the {name}, of {gaps.Count} presses: nothing {gaps.Count(g => g.Gap <= 0f)}, {string.Join(", ", new[] { 1f, 2f, 3f, 4f, 6f, 9f }.Select(m => $"over {m:F0} m {gaps.Count(g => g.Gap > m)}"))}, at most {gaps.Max(g => g.Gap):F2} m; where main's rule took a spot too, at most {gaps.Where(g => g.Before).Select(g => g.Gap).DefaultIfEmpty().Max():F2} m");
         GD.Print($"sweep | landings in a place {_inPlace} ({_inPlaceNew} where main's rule had none; {_inOther.Count} of them not the one it was bound for, {_inOther.DefaultIfEmpty().Max():F0} m off that one's edge at most), on a road {_onRoad}, on a bridge {_onDeck}; places with a spot only because roads are ground now: {_byRoads.Count}{All(_byRoads)}");
@@ -125,7 +128,7 @@ public partial class RoughGroundSweep : FocusScene
         Check(_homes > 0 && _lost.Count == 0, $"no landing spot main's rule had is lost ({_homes} homes and {_stops} stops{All(_lost)})");
         Check(_homes > 0 && _hung.Count == 0, $"no visiting ship's spot leaves more under a foot than its size allows ({_homes} homes and {_stops} stops, {_gaps.DefaultIfEmpty().Max():F2} m left at the most{All(_hung)})");
         Check(_axed.Count == 0, $"no tree falls where there is a clear spot that fits ({_homesBefore + _stopsBefore} places where main's rule had one{All(_axed)})");
-        Check(_tries > 0 && _refused.Count == 0, $"PLACE refuses nothing main's rule took ({_tries} presses{All(_refused)})");
+        Check(_tries > 0 && _refused.Count == 0, $"PLACE refuses nothing main's rule took, but where every spot in reach leaves more under a foot than its size allows ({_tries} presses, {_tooFar.Count} of those{All(_refused)})");
         Check(_pieces.Count > 0 && _out.Count == 0, $"nothing by the roads or on them stands out of the box its plan states, which a landing keeps off ({_pieces.Values.Sum(p => p.Seen)} pieces of {_pieces.Count} kinds{All(_out)})");
         if (_none.Count > 0) GD.Print($"sweep | no spot at all: {string.Join("; ", _none)}");
     }
@@ -382,7 +385,13 @@ public partial class RoughGroundSweep : FocusScene
                     gaps.Add((gap, before));
                 }
                 line.Add($"{plan.Name} {(before ? "y" : "n")}>{(now ? "y" : $"n ({why})")}{(gap > 0f ? $" gap {gap:F2}" : "")} {ms:F0}ms");
-                if (before && !now) _refused.Add($"{world}, {plan.Name} from {stand:F0} facing {game.Survivor.Yaw:F2}: {why}");
+                if (before && !now)
+                {
+                    // (Main's rule knew no such limit: where every spot in reach leaves more than it allows, a refusal is the limit's own.)
+                    var stands = plan.Mode == CoreMode.Base ? null : new Standing(plan, new StructureVessel(plan, z.Data.Handling).Legs, z.Data.Rules.Build.CraftGap);
+                    float least = stands == null ? 0f : PlaceOnLegsTest.LeastGap(z, plan, stands, game.Survivor.WorldFeet, game.Survivor.Yaw);
+                    (stands != null && least > PlaceOnLegsTest.MostOf(stands) ? _tooFar : _refused).Add($"{world}, {plan.Name} from {stand:F0} facing {game.Survivor.Yaw:F2}: {why}, {least:F2} m the least left under a foot");
+                }
                 yield return 0;
             }
         }
