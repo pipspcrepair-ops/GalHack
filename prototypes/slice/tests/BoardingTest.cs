@@ -12,6 +12,7 @@ using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Orbit;
 using Slice.Player;
+using Slice.Start;
 using Slice.Surface;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
@@ -133,6 +134,8 @@ public partial class BoardingTest : FocusScene
             off += new Vector3(3f, 0f, 0f);
         }
         _zone.Remove(v);
+        foreach (Vessel piece in _loose) _zone.Remove(piece);
+        _loose.Clear();
         foreach (int x in Play.Drive.Wait(10)) yield return x;
     }
 
@@ -272,25 +275,34 @@ public partial class BoardingTest : FocusScene
             $"{what}: nothing jumps in their eyes as they step off and on (the eye {MathF.Max(off.Skip, back.Skip) * 100f:F1} cm from where its speed took it, the look turned {MathF.Max(off.Turn, back.Turn):F1}°)");
         Check(inside.Changes == 0 && inside.Wrong == 0 && _b.Body.Aboard == v, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
         foreach (int x in Resting(v, what)) yield return x;
+        foreach (int x in Waking(v, what)) yield return x;
+    }
+
+    /// <summary>Whether the engine has a sleeper's body at rest: it steps a space only while something in it is active.</summary>
+    bool Rests(Survivor s) => (bool)PhysicsServer3D.BodyGetState(((CollisionObject3D)_zone.Host.BindingOf(s.Body).Collider).GetRid(), PhysicsServer3D.BodyState.Sleeping);
+
+    /// <summary>
+    /// How far a sleeper is from where the engine has them, m, along their space's x: met from 1 m off at half their height (1: not met at all). Held, nothing
+    /// meets them, and it is the engine's own word for where they are.
+    /// </summary>
+    float Off(Survivor s)
+    {
+        var body = (CollisionObject3D)_zone.Host.BindingOf(s.Body).Collider;
+        if (s.HeldIn != null) return ((Transform3D)PhysicsServer3D.BodyGetState(body.GetRid(), PhysicsServer3D.BodyState.Transform)).Origin.DistanceTo(s.Body.InParentPosition.ToGodot());
+        Vector3 at = (s.Body.InParentPosition + s.Body.InParentUp * (s.Body.Shape.Height * 0.5f)).ToGodot();
+        return WorldQuery.Of(body).Ray(at + Vector3.Right, at, Mask.Rules(body.CollisionLayer), out QueryHit hit) ? MathF.Abs(hit.Distance - (1f - s.Body.Shape.Radius)) : 1f;
     }
 
     /// <summary>
-    /// The second sleeper stands in the cabin, walks a few steps and stands again. The engine steps a space only while something in it is active, so one who
-    /// stands still is at rest to it; and it has them where they are, still or walking.
+    /// The second sleeper stands in the cabin, walks a few steps and stands again. One who stands still is at rest to the engine, and it has them where they
+    /// are, still or walking.
     /// </summary>
     IEnumerable<int> Resting(Vessel v, string what)
     {
         Survivor s = _b.Body;
-        var body = (CollisionObject3D)_zone.Host.BindingOf(s.Body).Collider;
-        bool Rests() => (bool)PhysicsServer3D.BodyGetState(body.GetRid(), PhysicsServer3D.BodyState.Sleeping);
-        // From 1 m off along the cabin's x, at half their height: how far they are, along it, from where the engine has them.
-        float Off()
-        {
-            Vector3 at = (s.Body.InParentPosition + s.Body.InParentUp * (s.Body.Shape.Height * 0.5f)).ToGodot();
-            return WorldQuery.Of(body).Ray(at + Vector3.Right, at, Mask.Rules(body.CollisionLayer), out QueryHit hit) ? MathF.Abs(hit.Distance - (1f - s.Body.Shape.Radius)) : 1f;
-        }
+        s.PlaceAboard(v, new N.Vector3(-0.8f, 0.55f, -1f));
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        (bool stood, float still) = (Rests(), Off());
+        (bool stood, float still) = (Rests(s), Off(s));
         N.Vector3 own = MathX.Unrotate(s.WorldViewFrame, N.Vector3.Transform(N.Vector3.UnitX, v.Body.WorldRotation)), from = s.Body.InParentPosition;
         s.Yaw = MathF.Atan2(-own.X, -own.Z);
         s.Legs.Move = new N.Vector2(0f, -1f);
@@ -300,16 +312,196 @@ public partial class BoardingTest : FocusScene
         {
             yield return 0;
             if (i < 4) continue; // (getting under way)
-            walking = MathF.Max(walking, Off());
-            if (Rests()) rested++;
+            walking = MathF.Max(walking, Off(s));
+            if (Rests(s)) rested++;
         }
         s.Legs.Move = N.Vector2.Zero;
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        float went = N.Vector3.Distance(from, s.Body.InParentPosition), again = Off();
-        Check(stood && Rests() && rested == 0 && went > 0.2f,
-            $"{what}: one standing still in its cabin is at rest to the engine, so its space needn't be stepped for them, and active as they walk (at rest {stood}, then {Rests()} after {went:F2} m; {rested} ticks at rest on the way)");
+        float went = N.Vector3.Distance(from, s.Body.InParentPosition), again = Off(s);
+        Check(stood && Rests(s) && rested == 0 && went > 0.2f,
+            $"{what}: one standing still in its cabin is at rest to the engine, so its space needn't be stepped for them, and active as they walk (at rest {stood}, then {Rests(s)} after {went:F2} m; {rested} ticks at rest on the way)");
         Check(still < 0.01f && again < 0.01f && walking < 0.12f,
             $"{what}: and the engine has them where they stand, and within a tick's walk as they go ({still * 100f:F1} and {again * 100f:F1} cm off standing, {walking * 100f:F1} walking)");
+    }
+
+    // ---- What wakes one at rest ---------------------------------------------------------------------------
+
+    /// <summary>One at rest to whom something is done: at rest before, ticks till the engine had them active, how far they went and fell (their craft's frame), the most the engine was off them, ticks it didn't meet them at all as they went from one space to another and at any other time, and at rest again.</summary>
+    sealed class Woke
+    {
+        public bool Rested, Again;
+        public int After = -1, Crossing, Missed;
+        public float Went, Fell, Off;
+        public override string ToString() => $"at rest {Rested}, active after {After} ticks, {Went:F2} m gone, {Fell:F2} down, the engine at most {Off * 100f:F1} cm off{(Crossing + Missed > 0 ? $", not meeting them for {Crossing} ticks as they changed spaces and {Missed} others" : "")}, at rest again {Again}";
+    }
+
+    /// <summary>A block out of a structure, as the game takes one: what it held up comes off with it, and its hull and its cabin have the edit at once.</summary>
+    void Out(Vessel v, Int3 cell)
+    {
+        var were = _zone.Vessels.ToHashSet();
+        foreach (Structure piece in Building.Remove(v.Structure, cell, null).Wrecks) v.Sever(piece);
+        v.ApplyEdits();
+        _loose.AddRange(_zone.Vessels.Where(o => !were.Contains(o)));
+    }
+
+    /// <summary>What came off a structure, taken out of the world with it (<see cref="Gone"/>).</summary>
+    readonly List<Vessel> _loose = new();
+
+    IEnumerable<int> Wake(Vessel v, Survivor s, Action done, Woke w, int ticks = 60)
+    {
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        w.Rested = Rests(s);
+        N.Vector3 from = v.Body.FromWorld(s.Body.WorldPosition);
+        done();
+        int since = 9;
+        for (int i = 0; i < ticks; i++)
+        {
+            Body held = s.Body.Frame;
+            yield return 0;
+            since = s.Body.Frame != held ? 0 : since + 1;
+            if (!Rests(s) && w.After < 0) w.After = i;
+            N.Vector3 now = v.Body.FromWorld(s.Body.WorldPosition);
+            w.Went = MathF.Max(w.Went, N.Vector3.Distance(from, now));
+            w.Fell = MathF.Max(w.Fell, from.Y - now.Y);
+            float off = Off(s);
+            if (off < 1f) w.Off = MathF.Max(w.Off, off);
+            else if (since < 2) w.Crossing++;
+            else w.Missed++;
+        }
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        w.Again = Rests(s);
+    }
+
+    /// <summary>
+    /// The second sleeper at rest in the cabin, on their feet and then in a cryopod: struck, pushed, met by a sleeper thrown against them, the floor taken from under
+    /// them, and the pod taken from round them.
+    /// </summary>
+    IEnumerable<int> Waking(Vessel v, string what)
+    {
+        Survivor s = _b.Body, other = _a.Body;
+        Vector3 Its(float x, float y, float z) => N.Vector3.Transform(new N.Vector3(x, y, z), v.Body.WorldRotation).ToGodot();
+        other.PlaceAboard(v, new N.Vector3(0f, 0.55f, 4.5f));
+        s.PlaceAboard(v, new N.Vector3(0.9f, 0.55f, -1f));
+        var blow = new Woke();
+        foreach (int x in Wake(v, s, () => s.Knock(Its(-4f, 0f, 0f)), blow)) yield return x;
+        Check(blow.Missed == 0 && blow.Rested && blow.After is 0 or 1 && blow.Went > 0.4f && blow.Off < 0.12f && blow.Again, $"{what}: one at rest in its cabin is thrown at once by a blow ({blow})");
+
+        s.PlaceAboard(v, new N.Vector3(0.9f, 0.55f, -1f));
+        var push = new Woke();
+        N.Vector3 hard = Its(-4f, 0f, 0f).ToNumerics() * s.Body.Mass;
+        foreach (int x in Wake(v, s, () => _zone.Physics.AddImpulse(s.Body, hard, ForceKind.Contact), push)) yield return x;
+        Check(push.Missed == 0 && push.Rested && push.After is 0 or 1 && push.Went > 0.05f && push.Off < 0.12f && push.Again, $"{what}: and by a push on their body ({push})");
+
+        s.PlaceAboard(v, new N.Vector3(0f, 0.55f, 0.2f));
+        other.PlaceAboard(v, new N.Vector3(0f, 0.55f, -1.3f));
+        var met = new Woke();
+        float near = 9f;
+        foreach (int x in Wake(v, s, () => other.Knock(Its(0f, 0f, 5f)), met)) { near = MathF.Min(near, N.Vector3.Distance(s.Body.InParentPosition with { Y = 0f }, other.Body.InParentPosition with { Y = 0f })); yield return x; }
+        Check(met.Missed == 0 && met.Rested && near is > 0.65f and < 0.8f && met.Off < 0.01f, $"{what}: and stops one thrown against them, as anyone does ({near:F2} m off at the nearest; {met})");
+
+        Structure st = v.Structure;
+        other.PlaceAboard(v, new N.Vector3(-1f, 0.55f, 4.5f));
+        s.PlaceAboard(v, new N.Vector3(1f, 0.55f, -1f));
+        var floor = new Woke();
+        foreach (int x in Wake(v, s, () => Out(v, new Int3(1, 0, -1)), floor, 90)) yield return x;
+        Check(floor.Rested && floor.After is >= 0 and < 20 && floor.Fell > 0.3f && floor.Off < 0.12f && floor.Missed == 0, $"{what}: and falls when the floor under them is taken away ({floor})");
+
+        // Asleep in a pod: the pod taken from round them, in the cabin; then one on the deck's edge, whose floor goes, and it falls with them in it.
+        foreach (bool floorToo in new[] { false, true })
+        {
+            Int3 cell = floorToo ? new Int3(2, 1, 4) : new Int3(-1, 1, -2), under = cell - Int3.UnitY;
+            Block block = Building.Make(st, _zone.Data.Catalogue.Type("cryopod"));
+            string why = _game.Builder.Restore(v, cell, block, st.MaxHp(block));
+            foreach (int x in Play.Drive.Wait(10)) yield return x;
+            if (v.Pods.GetValueOrDefault(cell) is not { } pod) throw new InvalidOperationException($"SET-UP MISS: no cryopod on the {st.Name} at {cell} ({why ?? "placed"})");
+            if (floorToo) Out(v, under); // (its back holds it to the block behind this one)
+            s.PlaceAboard(v, pod.Holder.At);
+            s.StandIn(pod.Holder);
+            foreach (int x in Play.Drive.Wait(60)) yield return x; // (stepping in)
+            bool held = s.HeldIn == pod.Holder;
+            var freed = new Woke();
+            foreach (int x in Wake(v, s, () => Out(v, floorToo ? under + new Int3(0, 0, 1) : cell), freed, 90)) yield return x;
+            if (floorToo)
+            {
+                Check(held && freed.Rested && s.HeldIn is { } now && now.Vessel != v && (freed.Fell > 0.3f || _zone is OrbitZone) && freed.Off < 0.02f && freed.Missed == 0,
+                    $"{what}: and one whose pod falls as the floor under it is taken away goes with it, asleep in it still ({freed}; held by {s.HeldIn?.Vessel.Structure.Name ?? "nothing"})");
+                continue;
+            }
+            bool woke = held && freed.Rested && s.HeldIn == null && freed.After is >= 0 and < 20 && freed.Off < 0.12f && freed.Missed == 0;
+            blow = new Woke();
+            foreach (int x in Wake(v, s, () => s.Knock(Its(4f, 0f, 0f)), blow)) yield return x;
+            Check(woke && blow.Rested && blow.After is 0 or 1 && blow.Went > 0.4f && blow.Off < 0.12f && blow.Missed == 0,
+                $"{what}: one asleep in a cryopod is at rest too, and stands on their own feet when it is taken away, thrown at once by a blow ({freed}; then {blow})");
+        }
+    }
+
+    /// <summary>A cryopod built on a craft's hull, wherever one fits.</summary>
+    CryoPod OnHull(Vessel v)
+    {
+        Structure s = v.Structure;
+        Block block = Building.Make(s, _zone.Data.Catalogue.Type("cryopod"));
+        string why = "";
+        foreach (Int3 p in s.Blocks().Select(b => b.pos + Int3.UnitY).Where(p => !s.Has(p)).OrderByDescending(p => p.Y).ToList())
+        {
+            why = _game.Builder.Restore(v, p, block, s.MaxHp(block));
+            if (why == null && v.Pods.GetValueOrDefault(p) is { } pod) return pod;
+        }
+        throw new InvalidOperationException($"SET-UP MISS: no cryopod fits on the {s.Name}'s hull ({why})");
+    }
+
+    /// <summary>
+    /// The second sleeper at rest in a hovering craft as it sets off, on their feet and then in a cryopod on its hull: they go as it goes, the engine has them
+    /// there, and a hop as they fly is a hop.
+    /// </summary>
+    IEnumerable<int> SetsOff(Vessel v)
+    {
+        Survivor s = _b.Body;
+        _a.Body.StandUp();
+        N.Vector3 behind = _a.Body.Body.InParentPosition; // (a step behind its seat)
+        N.Vector3 top = HullTop(v);
+        _a.Body.PlaceAboard(v, top);
+        s.PlaceAboard(v, behind);
+        if (!_a.Body.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name} again");
+        CryoPod pod = null;
+        foreach (string who in new[] { "standing", "in a cryopod" })
+        {
+            if (who != "standing")
+            {
+                pod = OnHull(v);
+                foreach (int x in Play.Drive.Wait(10)) yield return x;
+                s.PlaceAboard(v, pod.Holder.At);
+                s.StandIn(pod.Holder);
+            }
+            for (int t = 0; t < 900 && (t < 60 || v.Body.InParentVelocity.Length() > 0.5f); t++) yield return 0;
+            bool rested = Rests(s);
+            float slow = v.Body.InParentVelocity.Length(), off = 0f, shift = 0f;
+            N.Vector3 from = s.Body.InParentPosition, was = v.Body.WorldPosition;
+            Play.Drive.Controls.Hold(Key.W);
+            for (int t = 0; t < 600 && (v.Body.InParentVelocity.Length() < 8f || N.Vector3.Distance(was, v.Body.WorldPosition) < 10f); t++)
+            {
+                yield return 0;
+                off = MathF.Max(off, Off(s));
+                shift = MathF.Max(shift, N.Vector3.Distance(from, s.Body.InParentPosition));
+            }
+            float going = v.Body.InParentVelocity.Length(), gone = N.Vector3.Distance(was, v.Body.WorldPosition);
+            Check(rested && slow < 0.5f && going > 7.5f && gone > 9f && s.Body.Frame == v.Body && shift < 0.03f && off < 0.01f,
+                $"one at rest {who} in a craft goes with it as it sets off, and the engine has them there (at rest {rested}; from {slow:F1} to {going:F1} m/s over {gone:F0} m they moved {shift * 100f:F1} cm in it, the engine at most {off * 100f:F1} cm off)");
+            var hop = new Woke();
+            if (pod == null) foreach (int x in Wake(v, s, () => s.Knock(Vector3.Up * 3f), hop)) yield return x;
+            else foreach (int x in Wake(v, s, () => Out(v, pod.Cell), hop)) yield return x;
+            Play.Drive.Controls.ReleaseAll();
+            if (pod == null) Check(hop.Missed == 0 && hop.Rested && hop.After is 0 or 1 && hop.Went > 0.15f && hop.Off < 0.12f && hop.Again, $"and as it flies a push throws them at once ({hop})");
+            else
+            {
+                // On their feet on its hull now: a push moves them as it moves anyone.
+                var push = new Woke();
+                foreach (int x in Wake(v, s, () => s.Knock(Vector3.Up * 3f), push)) yield return x;
+                Check(s.HeldIn == null && s.Body.Frame == v.Body && push.Rested && push.After is 0 or 1 && push.Went > 0.15f && push.Off < 0.12f, $"and let go as it flies they stand on its hull, and a push throws them at once ({hop}; then {push})");
+            }
+        }
+        s.PlaceOutside((_zone.Grounds.NaturalAt(_site.X, _site.Z) + Vector3.Up * 0.2f).ToNumerics());
+        _a.Body.StandUp();
+        if (!_a.Body.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name} once more");
     }
 
     // ---- A bay with no floor ------------------------------------------------------------------------------
@@ -456,6 +648,7 @@ public partial class BoardingTest : FocusScene
         foreach (int x in Ready(v)) yield return x;
         if (!_a.Body.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the sleeper can't sit in the {v.Structure.Name}");
         foreach (int x in Play.Drive.Wait(20)) yield return x;
+        foreach (int x in SetsOff(v)) yield return x;
         var c = Play.Drive.Controls;
         c.Hold(Key.W);
         for (int t = 0; t < 600 && v.Body.InParentVelocity.Length() < 15f; t++) yield return 0;
@@ -554,5 +747,6 @@ public partial class BoardingTest : FocusScene
         Check(MathF.Max(off.Skip, back.Skip) < 0.12f && MathF.Max(off.Turn, back.Turn) < 6f, $"{what}: nothing jumps in their eyes either way ({MathF.Max(off.Skip, back.Skip) * 100f:F1} cm, {MathF.Max(off.Turn, back.Turn):F1}°)");
         Check(inside.Changes == 0 && inside.Wrong == 0 && _b.Body.Aboard == v, $"{what}: the sleeper in its cabin stays its own, under its pull, all the while ({inside})");
         foreach (int x in Resting(v, what)) yield return x;
+        foreach (int x in Waking(v, what)) yield return x;
     }
 }
