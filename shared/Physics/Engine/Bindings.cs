@@ -173,15 +173,18 @@ public sealed class HullBinding : BodyBinding
     {
         copy.Node.CollisionLayer = copy.As switch { Waits.Inside => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
         copy.Node.CollisionMask = copy.As switch { Waits.Inside => Layers.Hull, Waits.Outside => Layers.OutsideMask, _ => 0u };
-        PhysicsServer3D.BodySetMode(copy.Node.GetRid(), copy.As == Waits.Inside ? PhysicsServer3D.BodyMode.Kinematic : PhysicsServer3D.BodyMode.Static);
+        PhysicsServer3D.BodySetMode(copy.Node.GetRid(), PhysicsServer3D.BodyMode.Static); // (till it has its place)
     }
 
     internal override void PutThere(HullCopy copy, Transform3D to, Body past, float dt)
     {
         Transform3D at = to * GodotMath.TransformOf(Body);
         if (copy.Was == at) return;
+        Rid rid = copy.Node.GetRid();
+        PhysicsServer3D.BodySetState(rid, PhysicsServer3D.BodyState.Transform, at); // (the engine's body alone: its node is put when it is taken up)
+        // Put there the first time, then moved from tick to tick as a hull is: what rests on it wakes in the step that moves it, and goes with it.
+        if (copy.Was == null) PhysicsServer3D.BodySetMode(rid, PhysicsServer3D.BodyMode.Kinematic);
         copy.Was = at;
-        PhysicsServer3D.BodySetState(copy.Node.GetRid(), PhysicsServer3D.BodyState.Transform, at); // (the engine's body alone: its node is put when it is taken up)
     }
 
     /// <summary>How far along gravity a still hull feels for what it rests on, m.</summary>
@@ -463,16 +466,20 @@ public sealed class HullBinding : BodyBinding
 public sealed class FixedBinding : BodyBinding
 {
     public readonly StaticBody3D Static;
+    readonly StructureShapes _shapes;
 
-    public FixedBinding(StaticBody3D body)
+    /// <param name="shapes">the structure's shapes, on this node now or about to be moved onto it</param>
+    public FixedBinding(StaticBody3D body, StructureShapes shapes)
     {
         Static = body;
+        _shapes = shapes;
         body.CollisionLayer = Layers.Hull | Layers.Fixed;
         body.CollisionMask = 0;
     }
 
     public override Node3D Node => Static;
     public override CollisionObject3D Collider => Static;
+    public override StructureShapes Shapes => _shapes;
 
     protected override void Put()
     {

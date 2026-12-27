@@ -376,14 +376,14 @@ public partial class NestTest : FocusScene
     /// </summary>
     IEnumerable<int> OutAndBack(string what, params Vessel[] hulls)
     {
-        var all = hulls.Select(v => (Name: v == _deck ? "the base" : "the craft", v.Body, v.Binding, Node: v.Node)).ToList();
-        all.Add(("the first sleeper", _a.Body.Body, _a.Body.Binding, _a.Body.Node));
-        all.Add(("the second sleeper", _b.Body.Body, _b.Body.Binding, _b.Body.Node));
+        var all = hulls.Select(v => (Name: v == _deck ? "the base" : "the craft", v.Body, v.Binding)).ToList();
+        all.Add(("the first sleeper", _a.Body.Body, _a.Body.Binding));
+        all.Add(("the second sleeper", _b.Body.Body, _b.Body.Binding));
         // (What holds the first of them, if anything, stays: it goes without it, and is its again once it stands there again.)
         List<Body> within = all.Select(t => t.Body.Frame).ToList();
         Body held = hulls[0].Body.Frame;
         within[0] = null;
-        List<Vector3> at = all.Select(t => Of(t.Node).Origin).ToList();
+        List<Vector3> at = all.Select(t => Of(t.Binding.Node).Origin).ToList(); // (a structure's node is another one in another space)
         var amiss = new List<string>();
         Handover.Leaving l = Handover.Leave(_zone, _a.Body, hulls[0]);
         foreach (var t in all)
@@ -401,7 +401,7 @@ public partial class NestTest : FocusScene
         if (new[] { _a.Body, _b.Body }.Any(p => !p.Attached.Joined || p.Zone != _zone)) amiss.Add("a sleeper isn't joined to the world");
         Check(amiss.Count == 0, $"{what} goes out of a world and into one whole ({(amiss.Count == 0 ? "each with its body, its binding and what it was in" : string.Join(", ", amiss))})");
         foreach (int x in Play.Drive.Wait(20)) yield return x;
-        List<Vector3> now = all.Select(t => Of(t.Node).Origin).ToList();
+        List<Vector3> now = all.Select(t => Of(t.Binding.Node).Origin).ToList();
         float moved = Enumerable.Range(0, all.Count).Max(i => now[i].DistanceTo(at[i])), read = Enumerable.Range(0, all.Count).Max(i => all[i].Body.WorldPosition.ToGodot().DistanceTo(now[i]));
         Check(moved < 0.1f && read < Near && hulls[0].Body.Frame == held, $"a third of a second later each stands where it stood ({Far(moved)} off at most, {Far(read)} as read, {(hulls[0].Body.Frame == held ? "" : "NOT ")}in what held it; {what})");
     }

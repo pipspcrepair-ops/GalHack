@@ -109,6 +109,7 @@ public sealed class HullCopies
         if (now != c.As || !c.Told)
         {
             (c.As, c.Told, c.Was) = (now, true, null);
+            c.Node.ForceUpdateTransform(); // (the tree tells the engine where a node is as the frame ends, one just made or moved: told now, or it would undo what is put after)
             b.Wait(c);
         }
         Rid holder = now == Waits.Outside && _host.BindingOf(b.Body.Frame)?.Collider is { } o ? o.GetRid() : default;

@@ -472,8 +472,8 @@ public sealed partial class Vessel
         var vessel = new Vessel(zone, s, body, id);
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(node);
-        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
         vessel.HullShapes = new StructureShapes(node);
+        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
         vessel.Furnish(drawLater);
         vessel.Binding.Teleport();
         vessel.Attach(zone);

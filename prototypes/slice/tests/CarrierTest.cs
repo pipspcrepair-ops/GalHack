@@ -60,7 +60,7 @@ public partial class CarrierTest : BayTest
         if (space) _site = Play.Game.Survivor.WorldFeet + new Vector3(0f, 80f, 160f);
         else
         {
-            _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 70f, span: 34f);
+            _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 70f, span: 24f);
             GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site}; gravity {Gravity:F1} m/s2)");
             foreach (int x in StandAt(Play.Game, _site + new Vector3(34f, 0f, 0f))) yield return x;
             if (FailShots != null) foreach (int x in Harness.Noon(Zone)) yield return x;
@@ -100,14 +100,15 @@ public partial class CarrierTest : BayTest
     }
 
     /// <summary>Whether all that stand in the bay have been the carrier's on every tick, held where they stand, with their weight in its.</summary>
-    void Theirs(string how)
+    /// <param name="beside">what else is in it: its weight counts</param>
+    void Theirs(string how, params Vessel[] beside)
     {
-        float mass = _stands.Sum(s => s.V.Body.Mass + s.V.Body.Carried), carried = _carrier.Body.Carried;
+        float mass = _stands.Select(s => s.V).Concat(beside).Sum(v => v.Body.Mass + v.Body.Carried), carried = _carrier.Body.Carried;
         int lost = _stands.Max(s => s.Lost);
         float moved = _stands.Max(s => s.Moved);
         var hurt = _hits.Where(i => i.Damage > 0f && _stands.Any(s => s.V.Body == i.Body || s.V.Body == i.Other)).ToList();
         Check(lost == 0 && moved < 0.02f && MathF.Abs(carried - mass) < 1f && hurt.Count == 0,
-            $"the craft in its bay are the carrier's all the while, {how} ({_stands.Count} of them; {lost} ticks not its, {moved * 1000f:F0} mm moved at most; {carried / 1000f:F1} t in it of theirs {mass / 1000f:F1} t; {hurt.Count} hit hard)");
+            $"the craft in its bay are the carrier's all the while, {how} ({_stands.Count} of them{(beside.Length > 0 ? $" and {beside.Length} more in it" : "")}; {lost} ticks not its, {moved * 1000f:F0} mm moved at most; {carried / 1000f:F1} t in it of theirs {mass / 1000f:F1} t; {hurt.Count} hit hard)");
         Again();
     }
 
@@ -126,6 +127,12 @@ public partial class CarrierTest : BayTest
 
     IEnumerable<int> FlyTo(Vessel v, N.Vector3 to, float speed, float seconds, Action each = null) =>
         Watch(seconds, () => { Steer(v, to, speed); each?.Invoke(); }, () => N.Vector3.Distance(Middle(v), to) < 0.15f);
+
+    /// <summary>The carrier keeps the speed it has, or doesn't: with nobody at the controls it slows to a stop (its flight assist).</summary>
+    void Cruise(bool on)
+    {
+        if (_carrier.Flight.State.Cruise != on) _carrier.Flight.ToggleCruise();
+    }
 
     List<Body> Gone(Vessel v) => _crossed.Where(c => c.Body == v.Body).Select(c => c.Into).ToList();
     static string Said(List<Body> into) => into.Count == 0 ? "nowhere" : string.Join(", then ", into.Select(b => b?.Label ?? "the world"));
@@ -176,7 +183,7 @@ public partial class CarrierTest : BayTest
         Down(true);
         foreach (int x in Watch(1f)) yield return x;
         Theirs($"{(space ? "adrift" : "landed")}, its field down ({(field.Holding ? "UP" : "down")})");
-        foreach (int x in Watch(6f, () => _carrier.Flight.Input = PilotInput.Hands(Vector3.Up * 0.2f), () => !space && _carrier.Body.WorldPosition.Y > _site.Y + 45f)) yield return x;
+        foreach (int x in Watch(space ? 6f : 15f, () => _carrier.Flight.Input = PilotInput.Hands(Vector3.Up * 0.3f), () => !space && _carrier.Body.WorldPosition.Y > _site.Y + 110f)) yield return x;
         _carrier.Flight.Input = PilotInput.Station;
         foreach (int x in Watch(4f)) yield return x;
         Theirs($"lifting off ({_carrier.Body.WorldPosition.Y - _site.Y:F0} m up), its field down");
@@ -187,14 +194,15 @@ public partial class CarrierTest : BayTest
         if (Failures > 0) foreach (int x in Look(_carrier, _room, "carrier")) yield return x;
 
         // Turning hard, all four in it: round, and over on its side and back.
-        float spin = 0f;
+        float spin = 0f, leaned = 0f;
+        void Lean() => leaned = MathF.Max(leaned, Mathf.RadToDeg(_carrier.Body.WorldUp.ToGodot().AngleTo(Vector3.Up)));
         foreach (int x in Watch(5f, () => { _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.3f, new Vector3(0f, 1f, 0f)); spin = MathF.Max(spin, _carrier.Body.WorldAngularVelocity.Length()); })) yield return x;
-        foreach (int x in Watch(2f, () => _carrier.Flight.Input = PilotInput.Hands(default, new Vector3(0f, 0f, 1f)))) yield return x;
-        float leaned = Mathf.RadToDeg(_carrier.Body.WorldUp.ToGodot().AngleTo(Vector3.Up));
+        foreach (int x in Watch(2f, () => { _carrier.Flight.Input = PilotInput.Hands(default, new Vector3(0f, 0f, 1f)); Lean(); })) yield return x;
         foreach (int x in Watch(2f, () => _carrier.Flight.Input = PilotInput.Hands(default, new Vector3(0f, 0f, -1f)))) yield return x;
+        Cruise(false);
         _carrier.Flight.Input = PilotInput.Station;
         foreach (int x in Watch(4f)) yield return x;
-        Theirs($"flying and turning hard ({Mathf.RadToDeg(spin):F0} degrees a second, leaned over {leaned:F0})");
+        Theirs($"flying and turning hard ({Mathf.RadToDeg(spin):F0} degrees a second, leaned over {leaned:F0} at most)");
         Check((int)craft[1].Storage["iron-ore"] == ore && ore > 0 && Play.Game.Survivor.Seated == craft[2] && craft[2].Body.IsIn(_carrier.Body),
             $"what is in them is still in them (ore {craft[1].Storage["iron-ore"]:F0} of {ore}; the sleeper {(Play.Game.Survivor.Seated == craft[2] ? "at the controls" : "OUT OF THE CHAIR")})");
 
@@ -251,8 +259,9 @@ public partial class CarrierTest : BayTest
         _hits.Clear();
         N.Vector3 from = _carrier.Body.WorldPosition;
         float drift = 0f;
-        foreach (int x in Watch(5f, () => { _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.4f); v.Flight.Input = PilotInput.LetGo; drift = MathF.Max(drift, N.Vector3.Distance(Middle(v), slot)); })) yield return x;
-        _carrier.Flight.Input = PilotInput.Autopilot;
+        foreach (int x in Watch(20f, () => { _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.4f); v.Flight.Input = PilotInput.LetGo; drift = MathF.Max(drift, N.Vector3.Distance(Middle(v), slot)); },
+                     () => _carrier.Body.WorldVelocity.Length() > 6f)) yield return x;
+        Cruise(true);
         float speed = _carrier.Body.WorldVelocity.Length();
         int met = _hits.Count(i => i.Body == v.Body || i.Other == v.Body);
         Check(speed > 4f && drift < 0.5f && met == 0 && Gone(v).Count == 1, $"the carrier moves off and it hangs where it hung, its pilot's hands off the stick ({N.Vector3.Distance(from, _carrier.Body.WorldPosition):F0} m on, at {speed:F0} m/s; {drift:F2} m moved in the bay, {met} knocks)");
@@ -262,7 +271,7 @@ public partial class CarrierTest : BayTest
         v.Flight.Input = PilotInput.Station;
         foreach (int x in Watch(1f)) yield return x;
         Check(v.Controller.Frozen && v.Body.DockedTo == _carrier.Body && Gone(v).Count == 1, $"let down in the bay of the flying carrier it lands there, still the carrier's (landed {v.Controller.Frozen}, on {v.Body.DockedTo?.Label ?? "nothing"}, the carrier at {_carrier.Body.WorldVelocity.Length():F0} m/s)");
-        Theirs("a fourth flying in beside them, the carrier under way");
+        Theirs("a fourth flying in beside them, the carrier under way", v);
         _stands.Add(new Stands { V = v });
         Again();
     }
@@ -271,8 +280,9 @@ public partial class CarrierTest : BayTest
     IEnumerable<int> Out(Vessel v)
     {
         _stands.RemoveAll(s => s.V == v);
-        foreach (int x in Watch(4f, () => _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.1f))) yield return x;
-        _carrier.Flight.Input = PilotInput.Autopilot;
+        foreach (int x in Watch(20f, () => _carrier.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.4f), () => _carrier.Body.WorldVelocity.Length() > 4f)) yield return x;
+        Cruise(true);
+        float under = _carrier.Body.WorldVelocity.Length();
         _crossed.Clear();
         Again();
         var (min, max) = v.Structure.Bounds();
@@ -280,8 +290,10 @@ public partial class CarrierTest : BayTest
         foreach (int x in FlyTo(v, slot, 3f, 8f)) yield return x;
         foreach (int x in FlyTo(v, outside, 5f, 15f)) yield return x;
         List<Body> went = Gone(v);
-        Check(went.Count == 1 && went[0] == null && v.Body.Frame == null, $"it lifts off and flies out of the mouth of the carrier under way ({_carrier.Body.WorldVelocity.Length():F0} m/s): nobody's again, and changed hands once ({Said(went)})");
+        under = MathF.Min(under, _carrier.Body.WorldVelocity.Length());
+        Check(went.Count == 1 && went[0] == null && v.Body.Frame == null && under > 3f, $"it lifts off and flies out of the mouth of the carrier under way ({under:F0} m/s): nobody's again, and changed hands once ({Said(went)})");
         Theirs("one flying out from among them");
+        Cruise(false);
         _carrier.Flight.Input = PilotInput.Station;
         v.Flight.Input = PilotInput.Station;
         Zone.Remove(v);
@@ -311,14 +323,6 @@ public partial class CarrierTest : BayTest
         Zone.Remove(piece);
         foreach (int x in Watch(0.5f)) yield return x;
         Again();
-    }
-
-    void Theirs(string how, Vessel beside)
-    {
-        var also = new Stands { V = beside, At = beside.Body.InParentPosition };
-        _stands.Add(also);
-        Theirs(how);
-        _stands.Remove(also);
     }
 
     /// <summary>One that stands in the bay cut through the middle: both halves are the carrier's, where they stood.</summary>
@@ -351,7 +355,7 @@ public partial class CarrierTest : BayTest
         bool inside = all.All(w => w.Body.Frame == _carrier.Body && Middle(w) is var m && MathF.Abs(m.X) < reach && MathF.Abs(m.Z) < reach && m.Y > 0f);
         Check(pieces.Count > 0 && atOnce && inside && far < s.Bounds().max.Z - min.Z + 6f && !_crossed.Any(c => all.Any(w => w.Body == c.Body)),
             $"a craft cut in half where it stands in the bay: both halves are the carrier's from that tick and lie where it stood ({pieces.Count} piece(s) off it, {pieces.Sum(w => w.Body.Mass) / 1000f:F1} of {mass / 1000f:F1} t, {gone / 1000f:F1} t cut out; {far:F1} m off at most; {(atOnce ? "at once" : "NOT AT ONCE")}, {string.Join(", ", _crossed.Where(c => all.Any(w => w.Body == c.Body)).Select(c => $"{c.Body.Label} went to {c.Into?.Label ?? "the world"}"))})");
-        Theirs("one of them cut in half");
+        Theirs("one of them cut in half", all.ToArray());
     }
 
     // ---- Right through ---------------------------------------------------------------------------

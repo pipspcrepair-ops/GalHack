@@ -1056,7 +1056,11 @@ public partial class SurfaceZone : Node3D
             GalHack.Physics.Body b = v.Body;
             var free = b.Motion == GalHack.Physics.Motion.Free ? v.Binding as GalHack.Physics.Engine.FreeBinding : null;
             GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
-            if (free == null && craft == null || b.Frame != null) continue;
+            if (free == null && craft == null || b.Frame != null)
+            {
+                Held.Remove(b); // (what holds it now bears it: out of that again, it falls as anything does)
+                continue;
+            }
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {

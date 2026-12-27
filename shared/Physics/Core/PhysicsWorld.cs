@@ -194,6 +194,7 @@ public sealed class PhysicsWorld
             b.Id = _nextId++;
             b.Underfoot = null;
             b.Water = WaterState.Dry;
+            if (b.Frame == null) (b.Controller as VesselController)?.Arrived();
             _bodies.Add(b);
             Registered?.Invoke(b);
         }

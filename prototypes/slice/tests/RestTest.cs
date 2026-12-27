@@ -52,7 +52,8 @@ public partial class RestTest : FocusScene
     {
         public string Name;
         public Body Body;
-        public RigidBody3D Node;
+        /// <summary>Its node now: a structure's is another one in another space.</summary>
+        public RigidBody3D Node => ((FreeBinding)Body.Tag).Rigid;
         public Vector3 From;
         public Quaternion Turn;
         public bool Pre;
@@ -119,7 +120,7 @@ public partial class RestTest : FocusScene
         n.AddChild(Look(shape, look ?? new Color("e85d04")));
         Zone.AddChild(n);
         Zone.Host.Bind(b, new FreeBinding(n, b)).Teleport();
-        var t = new Thing { Name = name, Body = b, Node = n };
+        var t = new Thing { Name = name, Body = b };
         All.Add(t);
         return t;
     }
@@ -141,8 +142,9 @@ public partial class RestTest : FocusScene
         {
             All.Remove(t);
             if (Zone.VesselOf(t.Body) is { } v) { Zone.Remove(v); continue; }
+            RigidBody3D node = t.Node;
             Zone.Physics.Unregister(t.Body);
-            t.Node.QueueFree();
+            node.QueueFree();
         }
     }
 
@@ -214,6 +216,7 @@ public partial class RestTest : FocusScene
         if (part is "all" or "stack") foreach (int x in Stacks()) yield return x;
         if (part is "all" or "yard") foreach (int x in Yard()) yield return x;
         if (part is "all" or "wake") foreach (int x in Wakes()) yield return x;
+        if (part is "all" or "wake" or "back") foreach (int x in LiftOff()) yield return x;
     }
 
     /// <summary>The world playing, calm; a deck 41 by 29 m on flat ground, with a Skiff landed on it and the sleeper at its corner.</summary>
@@ -331,7 +334,7 @@ public partial class RestTest : FocusScene
         Vessel skiff = Vessel.Spawn(Zone, plan, (Floor + new Vector3(19f - hi.X, 0.51f - lo.Y, 0f)).ToNumerics(), 0f, landed: false);
         Zone.Physics.MakeWreck(skiff.Body);
         while (skiff.PendingShapes > 0) yield return 0;
-        var hull = new Thing { Name = "a loose Skiff", Body = skiff.Body, Node = ((FreeBinding)skiff.Binding).Rigid };
+        var hull = new Thing { Name = "a loose Skiff", Body = skiff.Body };
         All.Add(hull);
         into.Add(hull);
 
@@ -544,7 +547,6 @@ public partial class RestTest : FocusScene
 
         foreach (int x in Dug()) yield return x;
         Zone.Physics.ForceProviders.Remove(push);
-        foreach (int x in LiftOff()) yield return x;
     }
 
     /// <summary>

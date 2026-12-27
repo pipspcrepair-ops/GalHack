@@ -187,6 +187,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.InParentRotation = MathX.Yaw(headingRadians);
         body.InParentVelocity = Vector3.Zero;
         body.InParentAngularVelocity = Vector3.Zero;
+        (body.Support, body.StandsOn, body.Underfoot, body.OnFloor) = (Support.None, null, null, false); // (what bore it up is where it was)
         LocalSpin = Vector3.Zero;
         Frozen = false;
         body.Asleep = false;
@@ -213,6 +214,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.Asleep = true;
         _lookForHost = true;
     }
+
+    /// <summary>Into a world out of another, or put back: what held it stayed there. Landed, it looks what is under it here.</summary>
+    internal void Arrived() => (Clamped, _lookForHost) = (false, Frozen);
 
     /// <summary>Landed on nothing it could tell, it looks once more what is under it.</summary>
     internal void LookAgain() => _lookForHost |= Frozen && !Clamped;

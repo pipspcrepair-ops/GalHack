@@ -117,8 +117,8 @@ public sealed class Ship
         var ship = new Ship(world, s, body);
         var pad = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         world.AddChild(pad);
-        ship.Binding = world.Host.Bind(body, new FixedBinding(pad));
         ship.HullShapes = new StructureShapes(pad);
+        ship.Binding = world.Host.Bind(body, new FixedBinding(pad, ship.HullShapes));
         ship.Furnish(pad);
         ship.Binding.Teleport();
         ship.Register();

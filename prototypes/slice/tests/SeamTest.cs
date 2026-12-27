@@ -72,13 +72,14 @@ public partial class SeamTest : BayTest
 
     static string Or(string amiss) => amiss == "" ? "the same as its own" : amiss.ToUpperInvariant();
 
-    /// <summary>A cabin of one room, 7 by 3 m, a door 3 m wide in its front and one in its back, a chair on its roof.</summary>
+    /// <summary>A cabin of one room, a door three cells wide in its front and one in its back, each with a porch before it, and a chair on its roof.</summary>
     Structure Booth(out Int3 front, out Int3 back)
     {
         var s = new Structure(Cat) { Name = "Booth", Mode = CoreMode.Flight };
         BlockType plate = Cat.Type("iron-plated");
         void Fill(int x, int y, int z) { if (!s.Has(new Int3(x, y, z))) s.Set(new Int3(x, y, z), Building.Make(s, plate)); }
-        for (int x = -4; x <= 4; x++) for (int z = -3; z <= 3; z++) { Fill(x, 0, z); Fill(x, 4, z); }
+        for (int x = -4; x <= 4; x++) for (int z = -Porch; z <= Porch; z++) Fill(x, 0, z);
+        for (int x = -4; x <= 4; x++) for (int z = -3; z <= 3; z++) Fill(x, 4, z);
         Int3 Door(int z)
         {
             Block door = Building.Make(s, Cat.Type("door-plain-3x3x1"));
@@ -142,23 +143,22 @@ public partial class SeamTest : BayTest
         Vector3 at = _site + new Vector3(-24f, 0f, 14f);
         at.Y = Zone.Grounds.NaturalAt(at.X, at.Z).Y;
         me.StandUp();
+        string held = v.Body.Frame?.Label ?? "the world";
         Riding.Move(v.Body, null);
+        bool taken = v.Node == waited && v.Body.Frame == null;
         v.Controller.PlaceLanded(v.Body, at.ToNumerics() + N.Vector3.UnitY * 1.5f, 0f);
         v.Settle();
         v.Binding.Teleport();
-        bool taken = v.Node == waited && v.Body.Frame == null;
         foreach (int x in For(1f)) yield return x;
-        Check(taken && Shapes(v).All.Any() && v.Node.GetParent() == Zone, $"it goes out, and the body that waited there is its own ({(v.Node == waited ? "taken up" : "NOT TAKEN UP")})");
+        Check(taken && Shapes(v).All.Any() && v.Node.GetParent() == Zone, $"it goes out of {held}, and the body that waited there is its own ({(taken ? "taken up" : "NOT TAKEN UP")}; it is in {v.Body.Frame?.Label ?? "the world"} a second later)");
 
         // By play: through each door, and not when it is shut.
         foreach (var (what, door, way) in new[] { ("the door that was opened", front, 1f), ("the door that was forced", back, -1f) })
         {
             float open = 0f, shut = 0f;
             foreach (int x in Walk(v, way, p => open = p)) yield return x;
-            Zone.Doors.Use(v, door);
-            foreach (int x in For(1f)) yield return x;
-            bool isShut = !BlockDoors.IsOpen(v, door);
-            foreach (int x in Walk(v, way, p => shut = p)) yield return x;
+            bool isShut = false;
+            foreach (int x in Walk(v, way, p => shut = p, before: () => Zone.Doors.Use(v, door), then: () => isShut = !BlockDoors.IsOpen(v, door))) yield return x;
             Check(open > 1.5f && isShut && shut < 0f, $"a sleeper walks in by {what} while it was waiting, and is stopped by it shut ({open:F1} m in past the wall, and {shut:F1})");
         }
 
@@ -178,15 +178,22 @@ public partial class SeamTest : BayTest
         foreach (int x in For(0.3f)) yield return x;
     }
 
+    /// <summary>How far its floor goes on before its doors, cells from its middle.</summary>
+    const int Porch = 7;
+
     static N.Vector3 StructureBridgeCell(Vessel v, Int3 c) => PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, c);
 
-    /// <summary>The sleeper walks at a door from 3 m before its wall, straight: how far in past the wall's outer face they get in 3 s, m (less than nothing: they don't).</summary>
-    IEnumerable<int> Walk(Vessel v, float way, Action<float> got)
+    /// <summary>The sleeper walks at a door from the porch before it, straight: how far in past the wall's outer face they get in 3 s, m (less than nothing: they don't).</summary>
+    /// <param name="before">done as they stand there: a door shut by hand stays shut till they are away from it</param>
+    IEnumerable<int> Walk(Vessel v, float way, Action<float> got, Action before = null, Action then = null)
     {
         var me = Play.Game.Survivor;
         float cell = v.Structure.Grid.CellSize, wall = 3.5f * cell;
-        me.PlaceOutside(v.Body.WorldPoint(new N.Vector3(0f, 0.6f, -way * (wall + 2f))) + N.Vector3.UnitY * 0.5f);
-        foreach (int x in For(0.7f)) yield return x;
+        me.PlaceOutside(v.Body.WorldPoint(new N.Vector3(0f, cell * 0.5f + 0.1f, -way * (wall + 1.4f))));
+        foreach (int x in For(1f)) yield return x;
+        before?.Invoke();
+        foreach (int x in For(1f)) yield return x;
+        then?.Invoke();
         float most = float.NegativeInfinity;
         Play.Game.Controls.Hold(Key.W);
         foreach (int x in For(3f))
@@ -196,7 +203,7 @@ public partial class SeamTest : BayTest
             most = MathF.Max(most, way * v.Body.FromWorld(me.Body.WorldPosition).Z + wall);
         }
         Play.Game.Controls.Hold(Key.W, false);
-        me.PlaceOutside(v.Body.WorldPoint(new N.Vector3(0f, 0.6f, -way * (wall + 6f))) + N.Vector3.UnitY * 0.5f);
+        me.PlaceOutside(v.Body.WorldPoint(new N.Vector3(0f, cell * 0.5f + 0.1f, -way * (Porch * cell - 0.5f))));
         foreach (int x in For(0.3f)) yield return x;
         got(most);
     }
@@ -228,13 +235,13 @@ public partial class SeamTest : BayTest
 
     // ---- Its weight ---------------------------------------------------------------------------------
 
-    /// <summary>A loose piece with a locker in it lies in the bay, a crate outside close by, so that one waits for it out there; cargo goes in, and one push sends both on alike.</summary>
+    /// <summary>A loose piece with a container in it lies in the bay, a crate outside close by, so that one waits for it out there; cargo goes in, and one push sends both on alike.</summary>
     IEnumerable<int> Cargo()
     {
         GD.Print("-- cargo --");
         var s = new Structure(Cat) { Name = "Hulk" };
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, Cat.Type("iron-plated")));
-        Put(s, "locker", Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 1)));
+        Put(s, "container-t1", Enumerable.Range(-2, 5).Select(x => new Int3(x, 1, 1)));
         s.DirtyChunks.Clear();
         float mouth = -_room.Long - 0.5f;
         Vessel v = Vessel.PutBack(Zone, s, _bay.Body.WorldPoint(new N.Vector3(0f, 1.2f, mouth + 4f)), _bay.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
@@ -258,7 +265,7 @@ public partial class SeamTest : BayTest
         // One push in the bay, and the same one out of it (nothing pulls on it while it is looked at).
         var pull = Zone.Physics.Weightless;
         Zone.Physics.Weightless = _ => true;
-        float Pushed() => v.Body.InParentVelocity.Length();
+        N.Vector3 Going() => v.Body.InParentPointVelocity(v.Body.InParentCenterOfMass);
         float[] sent = new float[2];
         for (int k = 0; k < 2; k++)
         {
@@ -272,10 +279,12 @@ public partial class SeamTest : BayTest
             v.Binding.Teleport();
             Zone.Physics.Placed(v.Body);
             foreach (int x in For(0.05f)) yield return x;
-            float from = Pushed();
+            N.Vector3 from = Going();
             Zone.Physics.AddImpulse(v.Body, N.Vector3.UnitY * v.Body.Mass * 2f, ForceKind.Other);
             foreach (int x in For(0.05f)) yield return x;
-            sent[k] += Pushed() - from;
+            sent[k] += N.Vector3.Distance(Going(), from);
+            Vector3 at = v.Body.WorldPosition.ToGodot();
+            GD.Print($"  (it is in {v.Body.Frame?.Label ?? "the world"}, asleep {v.Body.Asleep}, held over unbuilt ground {Zone.Held.Contains(v.Body)}, {at.Y - Zone.Grounds.Top(at.X, at.Z):F1} m over the ground; its other body {string.Join(", ", Shapes(v).Copies.Select(c => $"{c.As}, {((RigidBody3D)c.Node).LinearVelocity.Length():F2} m/s"))}, its own {((RigidBody3D)v.Node).LinearVelocity.Length():F2})");
         }
         Zone.Physics.Weightless = pull;
         Check(MathF.Abs(sent[0] - 2f) < 0.1f && MathF.Abs(sent[0] - sent[1]) < 0.02f, $"and one push gives it the same speed in the bay and, gone over to the other body, outside ({sent[0]:F2} and {sent[1]:F2} m/s of 2)");
@@ -314,21 +323,25 @@ public partial class SeamTest : BayTest
         var told = new List<ImpactInfo>();
         void Met(ImpactInfo i) { if (i.Body == beam.Body && i.Other == lump.Body || i.Body == lump.Body && i.Other == beam.Body) told.Add(i); }
         Zone.Physics.Impact += Met;
-        N.Vector3 Sum() => beam.Body.Mass * beam.Body.WorldVelocity + lump.Body.Mass * lump.Body.WorldVelocity;
-        N.Vector3 before = Sum(), last = before, after = before;
-        N.Vector3 swift = lump.Body.WorldVelocity;
+        static N.Vector3 Going(Vessel v) => v.Body.WorldPointVelocity(v.Body.WorldCenterOfMass);
+        N.Vector3 Sum() => beam.Body.Mass * Going(beam) + lump.Body.Mass * Going(lump);
+        N.Vector3 before = Sum(), after = before;
+        var seen = new List<string>();
+        N.Vector3 swift = Going(lump);
         bool met = false;
         for (int i = 0; i < 120 && !met; i++)
         {
-            last = Sum();
+            if (told.Count == 0 && Going(beam).Length() < 0.05f) before = Sum(); // (whichever of the two has it first)
             yield return 0;
-            met = N.Vector3.Distance(lump.Body.WorldVelocity, swift) > 0.5f;
+            seen.Add($"{Going(lump).Length():F2}/{Going(beam).Length():F2}");
+            met = N.Vector3.Distance(Going(lump), swift) > 0.5f;
         }
         bool across = beam.Body.Frame == _bay.Body && lump.Body.Frame == null;
         foreach (int x in For(3f / 60f)) yield return x;
         after = Sum();
-        float lost = N.Vector3.Distance(after, last) / before.Length();
-        float slowed = N.Vector3.Distance(lump.Body.WorldVelocity, swift), given = N.Vector3.Distance(beam.Body.WorldVelocity, N.Vector3.Zero);
+        float lost = N.Vector3.Distance(after, before) / before.Length();
+        GD.Print($"  (m/s of the one outside and the one that hangs out, by the tick: {string.Join(" ", seen.TakeLast(8))})");
+        float slowed = N.Vector3.Distance(Going(lump), swift), given = Going(beam).Length();
         foreach (int x in For(0.5f)) yield return x;
         Zone.Physics.Impact -= Met;
         Zone.Physics.Weightless = pull;
@@ -341,19 +354,22 @@ public partial class SeamTest : BayTest
 
     // ---- The daylight ----------------------------------------------------------------------------------
 
-    /// <summary>Under a craft's roof it is dark; the craft put down elsewhere, it is dark there and light where it stood. No door moved and no block changed.</summary>
+    /// <summary>In a shut cabin it is dark; the craft put down elsewhere, it is dark there and light where it stood. No door moved and no block changed.</summary>
     IEnumerable<int> Daylight()
     {
         GD.Print("-- the daylight --");
-        Vector3 back = _bay.Body.WorldPoint(new N.Vector3(0f, 2f, _room.Long - 2f)).ToGodot(), step = new(0f, 0f, -40f);
-        foreach (int x in For(1.5f)) yield return x;
-        float under = Zone.Light.Openness(back), beside = Zone.Light.Openness(back + step);
-        _bay.Controller.PlaceLanded(_bay.Body, _bay.Body.InParentPosition + step.ToNumerics(), MathX.Heading(_bay.Body.InParentRotation));
-        _bay.Binding.Teleport();
-        foreach (int x in For(1.5f)) yield return x;
-        float then = Zone.Light.Openness(back), there = Zone.Light.Openness(back + step);
-        Check(under < 0.3f && beside > 0.7f && then > 0.7f && there < 0.3f, $"a craft put down elsewhere takes its dark along: where it stood the daylight is back (under it {under:F2}, then {then:F2}; there {beside:F2}, then {there:F2})");
         Zone.Remove(_bay);
+        Vessel v = Vessel.Spawn(Zone, Booth(out _, out _), (_site + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+        v.Settle();
+        Vector3 step = new(0f, 0f, -20f), stood = v.Body.WorldPoint(new N.Vector3(0f, 2f * v.Structure.Grid.CellSize, 0f)).ToGodot();
+        foreach (int x in For(3f)) yield return x;
+        float under = Zone.Light.Openness(stood), beside = Zone.Light.Openness(stood + step);
+        v.Controller.PlaceLanded(v.Body, v.Body.InParentPosition + step.ToNumerics(), MathX.Heading(v.Body.InParentRotation));
+        v.Binding.Teleport();
+        foreach (int x in For(3f)) yield return x;
+        float then = Zone.Light.Openness(stood), there = Zone.Light.Openness(stood + step);
+        Check(under < 0.3f && beside > 0.7f && then > 0.7f && there < 0.3f, $"a craft put down elsewhere takes its dark along: where it stood the daylight is back (in it {under:F2}, then {then:F2}; there {beside:F2}, then {there:F2})");
+        Zone.Remove(v);
         foreach (int x in For(0.3f)) yield return x;
     }
 }

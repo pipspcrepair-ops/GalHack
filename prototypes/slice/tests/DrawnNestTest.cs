@@ -157,7 +157,7 @@ public partial class DrawnNestTest : FocusScene
         h.Body = _host.World.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Fixed, Label = name, Mass = 1000f });
         (h.Body.InParentPosition, h.Body.InParentRotation) = h.True(0f);
         Riding.Move(h.Body, on?.Body);
-        _host.Bind(h.Body, new FixedBinding(node));
+        _host.Bind(h.Body, new FixedBinding(node, new StructureShapes(node)));
         _host.Draws(h.Body, h.Drawn = new Drawn { Name = node.Name });
         h.Drawn.AddChild(h.Look = new MeshInstance3D { Name = "Look", Mesh = new BoxMesh(), Position = Vector3.One * Reach * 0.5f });
         _held.Add(h);
