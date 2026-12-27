@@ -674,23 +674,23 @@ public sealed class Playthrough
         return left.Where(at => Walkable(from, at)).Cast<Vector3?>().FirstOrDefault() ?? left.Cast<Vector3?>().FirstOrDefault();
     }
 
-    /// <summary>Whether a straight walk from a point to another goes over no drop (2.3 m in 3 m, what the walker climbs) and ends on gentle ground.</summary>
+    /// <summary>Whether a straight walk from a point to another goes over no drop (<see cref="Driver.Drop"/> in a <see cref="Driver.Stride"/>, what the walker climbs) and ends on gentle ground.</summary>
     public bool Walkable(Vector3 from, Vector3 to)
     {
         SurfaceZone zone = Game.Zone;
         Vector3 flat = new(to.X - from.X, 0f, to.Z - from.Z);
-        int steps = (int)MathF.Ceiling(flat.Length() / 3f);
+        int steps = (int)MathF.Ceiling(flat.Length() / Driver.Stride);
         float was = zone.Grounds.Natural(from.X, from.Z);
         for (int i = 1; i <= steps; i++)
         {
             Vector3 p = from + flat * (i / (float)steps);
             float h = zone.Grounds.Natural(p.X, p.Z);
-            if (MathF.Abs(h - was) > 2.3f || h < 0.5f) return false;
+            if (MathF.Abs(h - was) > Driver.Drop || h < 0.5f) return false;
             was = h;
         }
         float g = zone.Grounds.Natural(to.X, to.Z);
         for (int k = 0; k < 8; k++)
-            if (MathF.Abs(zone.Grounds.Natural(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f) - g) > 2.3f) return false;
+            if (MathF.Abs(zone.Grounds.Natural(to.X + MathF.Cos(k * 0.785f) * 6f, to.Z + MathF.Sin(k * 0.785f) * 6f) - g) > Driver.Drop) return false;
         return true;
     }
 
