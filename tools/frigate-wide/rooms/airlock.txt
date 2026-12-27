@@ -39,7 +39,7 @@ face 21 4 -5..-4 all paint=5b6068
 face 23..24 4 -5..-4 all paint=5b6068
 face 26 4 -5..-4 all paint=5b6068
 # under the floor lines
-face 21..26 1 -5..-4 +y base=5b6068 lined=+y:c13
+face 21..26 1 -5..-4 +y base=3a4150 lined=+y:c13
 # doors, this side
 face 20 2 -5 +x paint=747a82
 face 21 2 -3 -z paint=yellow

@@ -102,6 +102,6 @@ face -12 2..5 -4 -y paint=c9cdd1
 face -12 2..5 -4 +z paint=c9cdd1
 face -12 2..5 -4 -z paint=c9cdd1
 # under the floor lines
-face -12 1 -6 +y base=5b6068 lined=+y:c13
+face -12 1 -6 +y base=3a4150 lined=+y:c13
 # doors, this side
 face -15 2 -2 -z paint=yellow

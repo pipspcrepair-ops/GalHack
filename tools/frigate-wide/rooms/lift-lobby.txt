@@ -34,10 +34,10 @@ face 0..6 6 -5 -y paint=5b6068 lined=-y:s03
 face 8..9 6 -5..-4 -y paint=5b6068 lined=-y:s03
 face 2..3 4 -8 -y paint=7e7a76 lined=-y:s03
 # under the floor lines
-face 7..8 1 -8..-6 +y base=5b6068 lined=+y:s00
-face 0..6 1 -7..-6 +y base=5b6068 lined=+y:s00
-face 9 1 -7..-6 +y base=5b6068 lined=+y:s00
-face 8 1 -5..-4 +y base=5b6068 lined=+y:s00
+face 7..8 1 -8..-6 +y base=3a4150 lined=+y:s00
+face 0..6 1 -7..-6 +y base=3a4150 lined=+y:s00
+face 9 1 -7..-6 +y base=3a4150 lined=+y:s00
+face 8 1 -5..-4 +y base=3a4150 lined=+y:s00
 # doors, this side
 face -1 2 -7 +x paint=yellow
 face 2 2 -8 +z paint=yellow

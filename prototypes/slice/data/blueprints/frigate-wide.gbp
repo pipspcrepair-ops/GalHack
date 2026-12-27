@@ -37,16 +37,25 @@ paint 5b6068-arrow-orange base=5b6068 accent=e85d04 stencil=arrow
 paint yellow-black-hazard base=f4a100 accent=1b1b1b pattern=hazard
 paint 5b6068-line_corner-3-blue base=5b6068 accent=1d5fa8 stencil=line_corner:270
 paint 5b6068-cobalt_main-blue base=5b6068 accent=1d5fa8 stencil=cobalt_main
-paint 5b6068-cobalt_main-1-red base=5b6068 accent=c1121f stencil=cobalt_main:90
+paint 3a4150-cobalt_main-1-blue base=3a4150 accent=1d5fa8 stencil=cobalt_main:90
+paint 3a4150-cobalt_main-1-red base=3a4150 accent=c1121f stencil=cobalt_main:90
 paint 5b6068-line_corner-red base=5b6068 accent=c1121f stencil=line_corner
 paint 5b6068-cobalt_main-red base=5b6068 accent=c1121f stencil=cobalt_main
-paint 5b6068-arrow-2-orange base=5b6068 accent=e85d04 stencil=arrow:180
-paint 5b6068-line_corner-1-orange base=5b6068 accent=e85d04 stencil=line_corner:90
-paint 5b6068-line_corner-blue base=5b6068 accent=1d5fa8 stencil=line_corner
-paint 5b6068-arrow-blue base=5b6068 accent=1d5fa8 stencil=arrow
-paint 5b6068-line_t-2-blue base=5b6068 accent=1d5fa8 stencil=line_t:180
-paint 5b6068-line_t-1-blue base=5b6068 accent=1d5fa8 stencil=line_t:90
+paint 3a4150-cobalt_main-red base=3a4150 accent=c1121f stencil=cobalt_main
+paint 3a4150-arrow-2-orange base=3a4150 accent=e85d04 stencil=arrow:180
+paint 3a4150-cobalt_main-orange base=3a4150 accent=e85d04 stencil=cobalt_main
+paint 3a4150-line_corner-1-orange base=3a4150 accent=e85d04 stencil=line_corner:90
+paint 3a4150-line_corner-blue base=3a4150 accent=1d5fa8 stencil=line_corner
+paint 3a4150-arrow-blue base=3a4150 accent=1d5fa8 stencil=arrow
+paint 3a4150-arrow-2-blue base=3a4150 accent=1d5fa8 stencil=arrow:180
+paint 5b6068-cobalt_main-1-red base=5b6068 accent=c1121f stencil=cobalt_main:90
+paint 3a4150-cobalt_main-blue base=3a4150 accent=1d5fa8 stencil=cobalt_main
+paint 3a4150-line_t-2-blue base=3a4150 accent=1d5fa8 stencil=line_t:180
+paint 3a4150-line_t-1-blue base=3a4150 accent=1d5fa8 stencil=line_t:90
+paint 3a4150-line_corner-3-orange base=3a4150 accent=e85d04 stencil=line_corner:270
+paint 3a4150-line_corner-3-blue base=3a4150 accent=1d5fa8 stencil=line_corner:270
 paint 5b6068-arrow-1-red base=5b6068 accent=c1121f stencil=arrow:90
+paint 3a4150-arrow-1-red base=3a4150 accent=c1121f stencil=arrow:90
 paint 7e7a76 base=7e7a76
 paint c9cdd1 base=c9cdd1
 paint 1f4d38 base=1f4d38
@@ -62,25 +71,25 @@ paint black-yellow-chevrons base=1b1b1b accent=f4a100 pattern=chevrons
 paint grey base=8d8d86
 paint 7a5040 base=7a5040
 paint 7a4a2a base=7a4a2a
-paint 5b6068-line_corner-teal base=5b6068 accent=0a9396 stencil=line_corner
-paint 5b6068-cobalt_main-teal base=5b6068 accent=0a9396 stencil=cobalt_main
-paint 5b6068-cobalt_main-1-teal base=5b6068 accent=0a9396 stencil=cobalt_main:90
-paint 5b6068-line_t-3-teal base=5b6068 accent=0a9396 stencil=line_t:270
-paint 5b6068-cobalt_main-1-3f7d2c base=5b6068 accent=3f7d2c stencil=cobalt_main:90
+paint 3a4150-line_corner-teal base=3a4150 accent=0a9396 stencil=line_corner
+paint 3a4150-cobalt_main-teal base=3a4150 accent=0a9396 stencil=cobalt_main
+paint 3a4150-cobalt_main-1-teal base=3a4150 accent=0a9396 stencil=cobalt_main:90
+paint 3a4150-line_t-3-teal base=3a4150 accent=0a9396 stencil=line_t:270
+paint 3a4150-cobalt_main-1-3f7d2c base=3a4150 accent=3f7d2c stencil=cobalt_main:90
 paint slate-arrow-2-teal base=2b2d42 accent=0a9396 stencil=arrow:180
-paint 5b6068-line_corner-3f7d2c base=5b6068 accent=3f7d2c stencil=line_corner
-paint 5b6068-cobalt_main-3f7d2c base=5b6068 accent=3f7d2c stencil=cobalt_main
-paint 5b6068-line_corner-2-3f7d2c base=5b6068 accent=3f7d2c stencil=line_corner:180
-paint 5b6068-line_t-teal base=5b6068 accent=0a9396 stencil=line_t
-paint 5b6068-line_t-1-teal base=5b6068 accent=0a9396 stencil=line_t:90
-paint 5b6068-line_corner-3-teal base=5b6068 accent=0a9396 stencil=line_corner:270
+paint 3a4150-line_corner-3f7d2c base=3a4150 accent=3f7d2c stencil=line_corner
+paint 3a4150-cobalt_main-3f7d2c base=3a4150 accent=3f7d2c stencil=cobalt_main
+paint 3a4150-line_corner-2-3f7d2c base=3a4150 accent=3f7d2c stencil=line_corner:180
+paint 3a4150-line_t-teal base=3a4150 accent=0a9396 stencil=line_t
+paint 3a4150-line_t-1-teal base=3a4150 accent=0a9396 stencil=line_t:90
+paint 3a4150-line_corner-3-teal base=3a4150 accent=0a9396 stencil=line_corner:270
 paint slate-arrow-1-3f7d2c base=2b2d42 accent=3f7d2c stencil=arrow:90
-paint 5b6068-arrow-1-teal base=5b6068 accent=0a9396 stencil=arrow:90
+paint 3a4150-arrow-1-teal base=3a4150 accent=0a9396 stencil=arrow:90
 paint 2f6466 base=2f6466
 paint teal base=0a9396
 paint orange base=e85d04
 paint 3a4150-arrow-3-blue base=3a4150 accent=1d5fa8 stencil=arrow:270
-paint 5b6068-arrow-teal base=5b6068 accent=0a9396 stencil=arrow
+paint 3a4150-arrow-teal base=3a4150 accent=0a9396 stencil=arrow
 paint yellow-black-chevrons base=f4a100 accent=1b1b1b pattern=chevrons
 paint 27486b base=27486b
 paint dfe3e6 base=dfe3e6
@@ -585,8 +594,8 @@ block -6 1 -9 hardened-plated paint=-,-,5b6068-arrow-1-yellow,slate,-,-
 block -5..4 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
 block 5 1 -9 hardened-plated paint=-,-,-,slate,-,-
 block 6 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
-block 7 1 -9 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,-
-block 8 1 -9 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,-
+block 7 1 -9 hardened-plated paint=-,-,3a4150-cobalt_main-1-blue,slate,-,-
+block 8 1 -9 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,-
 block 9 1 -9 hardened-plated paint=-,-,-,slate,-,-
 block 10..19 1 -9 hardened-plated paint=-,-,5b6068,slate,-,-
 block 20..26 1 -9 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c00
@@ -602,8 +611,8 @@ block 0..1 1 -8 hardened-plated paint=-,-,-,slate,-,-
 block 2..3 1 -8 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 4..5 1 -8 hardened-plated paint=-,-,-,slate,-,-
 block 6 1 -8 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
-block 7 1 -8 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,- lined=+y:s00
-block 8 1 -8 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s00
+block 7 1 -8 hardened-plated paint=-,-,3a4150-cobalt_main-1-blue,slate,-,- lined=+y:s00
+block 8 1 -8 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s00
 block 9..13 1 -8 hardened-plated paint=-,-,-,slate,-,-
 block 14..15 1 -8 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
 block 16..20 1 -8 hardened-plated paint=-,-,-,slate,-,-
@@ -616,16 +625,17 @@ block -20..-19 1 -7 hardened-plated paint=-,-,-,slate,-,-
 block -18..-13 1 -7 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
 block -12..-4 1 -7 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
 block -3 1 -7 combat-plated paint=-,-,5b6068-line_corner-red,slate,-,- lined=+y:c13
-block -2..-1 1 -7 combat-plated paint=-,-,5b6068-cobalt_main-red,slate,-,- lined=+y:c13
-block 0..6 1 -7 hardened-plated paint=-,-,5b6068-cobalt_main-red,slate,-,- lined=+y:s00
-block 7 1 -7 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,- lined=+y:s00
-block 8 1 -7 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s00
-block 9 1 -7 hardened-plated paint=-,-,5b6068-arrow-2-orange,slate,-,- lined=+y:s00
-block 10..16 1 -7 hardened-plated paint=-,-,5b6068-cobalt_main-orange,slate,-,- lined=+y:c13
-block 17 1 -7 hardened-plated paint=-,-,5b6068-line_corner-1-orange,slate,-,- lined=+y:c13
+block -2 1 -7 combat-plated paint=-,-,5b6068-cobalt_main-red,slate,-,- lined=+y:c13
+block -1 1 -7 combat-plated paint=-,-,3a4150-cobalt_main-red,slate,-,- lined=+y:c13
+block 0..6 1 -7 hardened-plated paint=-,-,3a4150-cobalt_main-red,slate,-,- lined=+y:s00
+block 7 1 -7 hardened-plated paint=-,-,3a4150-cobalt_main-1-blue,slate,-,- lined=+y:s00
+block 8 1 -7 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s00
+block 9 1 -7 hardened-plated paint=-,-,3a4150-arrow-2-orange,slate,-,- lined=+y:s00
+block 10..16 1 -7 hardened-plated paint=-,-,3a4150-cobalt_main-orange,slate,-,- lined=+y:c13
+block 17 1 -7 hardened-plated paint=-,-,3a4150-line_corner-1-orange,slate,-,- lined=+y:c13
 block 18 1 -7 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
-block 19 1 -7 hardened-plated paint=-,-,5b6068-line_corner-blue,slate,-,- lined=+y:c13
-block 20 1 -7 hardened-plated paint=-,-,5b6068-arrow-blue,slate,-,- lined=+y:c13
+block 19 1 -7 hardened-plated paint=-,-,3a4150-line_corner-blue,slate,-,- lined=+y:c13
+block 20 1 -7 hardened-plated paint=-,-,3a4150-arrow-blue,slate,-,- lined=+y:c13
 block 21..26 1 -7 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c00
 block 27 1 -7 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -6 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
@@ -633,15 +643,16 @@ block -27..-22 1 -6 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:s12
 block -21 1 -6 combat-plated paint=-,-,-,slate,-,-
 block -20..-19 1 -6 hardened-plated paint=-,-,-,slate,-,-
 block -18..-13 1 -6 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
-block -12 1 -6 combat-plated paint=-,-,5b6068-arrow-2-blue,slate,-,- lined=+y:c13
+block -12 1 -6 combat-plated paint=-,-,3a4150-arrow-2-blue,slate,-,- lined=+y:c13
 block -11..-4 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:c13
 block -3 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:c13
-block -2..-1 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:c13
-block 0..6 1 -6 hardened-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:s00
-block 7 1 -6 hardened-plated paint=-,-,5b6068-line_t-2-blue,slate,-,- lined=+y:s00
-block 8..9 1 -6 hardened-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:s00
-block 10..18 1 -6 hardened-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:c13
-block 19 1 -6 hardened-plated paint=-,-,5b6068-line_t-1-blue,slate,-,- lined=+y:c13
+block -2 1 -6 combat-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:c13
+block -1 1 -6 combat-plated paint=-,-,3a4150-cobalt_main-blue,slate,-,- lined=+y:c13
+block 0..6 1 -6 hardened-plated paint=-,-,3a4150-cobalt_main-blue,slate,-,- lined=+y:s00
+block 7 1 -6 hardened-plated paint=-,-,3a4150-line_t-2-blue,slate,-,- lined=+y:s00
+block 8..9 1 -6 hardened-plated paint=-,-,3a4150-cobalt_main-blue,slate,-,- lined=+y:s00
+block 10..18 1 -6 hardened-plated paint=-,-,3a4150-cobalt_main-blue,slate,-,- lined=+y:c13
+block 19 1 -6 hardened-plated paint=-,-,3a4150-line_t-1-blue,slate,-,- lined=+y:c13
 block 20..26 1 -6 hardened-plated paint=-,-,-,slate,-,-
 block 27 1 -6 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,yellow
 block -28 1 -5 combat-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
@@ -656,15 +667,15 @@ block -2 1 -5 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
 block -1 1 -5 combat-plated paint=-,-,-,slate,-,-
 block 0..6 1 -5 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 7 1 -5 hardened-plated paint=-,-,-,slate,-,-
-block 8 1 -5 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s00
+block 8 1 -5 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s00
 block 9 1 -5 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 10 1 -5 hardened-plated paint=-,-,-,slate,-,-
 block 11..16 1 -5 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
-block 17 1 -5 hardened-plated paint=-,-,5b6068-line_corner-3-orange,slate,-,- lined=+y:c13
-block 18 1 -5 hardened-plated paint=-,-,5b6068-cobalt_main-orange,slate,-,- lined=+y:c13
-block 19 1 -5 hardened-plated paint=-,-,5b6068-cobalt_main-1-blue,slate,-,- lined=+y:c13
+block 17 1 -5 hardened-plated paint=-,-,3a4150-line_corner-3-orange,slate,-,- lined=+y:c13
+block 18 1 -5 hardened-plated paint=-,-,3a4150-cobalt_main-orange,slate,-,- lined=+y:c13
+block 19 1 -5 hardened-plated paint=-,-,3a4150-cobalt_main-1-blue,slate,-,- lined=+y:c13
 block 20 1 -5 hardened-plated paint=-,-,yellow-black-hazard,slate,-,- lined=+y:c13
-block 21..26 1 -5 hardened-plated paint=-,-,5b6068-cobalt_main-orange,slate,-,- lined=+y:c13
+block 21..26 1 -5 hardened-plated paint=-,-,3a4150-cobalt_main-orange,slate,-,- lined=+y:c13
 block 27 1 -5 hardened-plated slope rot=-y+x paint=-,-,yellow-black-hazard,slate,yellow,yellow
 block -28 1 -4 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27..-19 1 -4 hardened-plated paint=-,-,-,slate,-,-
@@ -676,13 +687,13 @@ block -1 1 -4 combat-plated paint=-,-,-,slate,-,-
 block 0..1 1 -4 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 2..6 1 -4 combat-plated paint=-,-,-,slate,-,-
 block 7 1 -4 hardened-plated paint=-,-,-,slate,-,-
-block 8 1 -4 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s00
+block 8 1 -4 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s00
 block 9 1 -4 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 10 1 -4 hardened-plated paint=-,-,-,slate,-,-
 block 11..18 1 -4 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
-block 19 1 -4 hardened-plated paint=-,-,5b6068-line_corner-3-blue,slate,-,- lined=+y:c13
+block 19 1 -4 hardened-plated paint=-,-,3a4150-line_corner-3-blue,slate,-,- lined=+y:c13
 block 20 1 -4 hardened-plated paint=-,-,yellow-black-hazard,slate,-,- lined=+y:c13
-block 21..26 1 -4 hardened-plated paint=-,-,5b6068-cobalt_main-blue,slate,-,- lined=+y:c13
+block 21..26 1 -4 hardened-plated paint=-,-,3a4150-cobalt_main-blue,slate,-,- lined=+y:c13
 block 27 1 -4 hardened-plated slope rot=-y+x paint=-,-,yellow-black-hazard,slate,yellow,yellow
 block -28 1 -3 hardened-plated slope rot=-y-x paint=-,-,-,slate,yellow,yellow
 block -27 1 -3 hardened-plated paint=-,-,-,white-black-hazard,-,-
@@ -701,7 +712,7 @@ block -2..-1 1 -3 combat-plated paint=-,-,-,slate,-,-
 block 0..5 1 -3 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 6 1 -3 combat-plated paint=-,-,-,slate,-,-
 block 7 1 -3 hardened-plated paint=-,-,-,slate,-,-
-block 8 1 -3 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s13
+block 8 1 -3 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s13
 block 9 1 -3 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
 block 10..12 1 -3 hardened-plated paint=-,-,-,slate,-,-
 block 13 1 -3 hardened-plated paint=-,-,5b6068,slate,-,-
@@ -729,7 +740,7 @@ block -2..-1 1 -2 combat-plated paint=-,-,-,slate,-,-
 block 0..5 1 -2 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 6 1 -2 combat-plated paint=-,-,-,slate,-,-
 block 7 1 -2 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
-block 8 1 -2 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s13
+block 8 1 -2 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s13
 block 9 1 -2 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
 block 10..16 1 -2 hardened-plated paint=-,-,-,slate,-,-
 block 17 1 -2 hardened-plated paint=slate,-,-,slate,-,-
@@ -753,7 +764,7 @@ block -2..-1 1 -1 combat-plated paint=-,-,-,slate,-,-
 block 0..5 1 -1 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:s00
 block 6 1 -1 combat-plated paint=-,-,-,slate,-,-
 block 7 1 -1 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
-block 8 1 -1 hardened-plated paint=-,-,5b6068-cobalt_main-1-red,slate,-,- lined=+y:s13
+block 8 1 -1 hardened-plated paint=-,-,3a4150-cobalt_main-1-red,slate,-,- lined=+y:s13
 block 9 1 -1 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
 block 10..16 1 -1 hardened-plated paint=-,-,-,slate,-,-
 block 17 1 -1 hardened-plated paint=slate,-,-,slate,-,-
@@ -775,7 +786,7 @@ block -4 1 0 combat-plated paint=-,-,5b6068,slate,-,- lined=+y:c13
 block -3 1 0 combat-plated paint=-,-,5b6068-arrow-1-red,slate,-,- lined=+y:c13
 block -2..6 1 0 combat-plated paint=-,-,-,slate,-,-
 block 7 1 0 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
-block 8 1 0 hardened-plated paint=-,-,5b6068-arrow-1-red,slate,-,- lined=+y:s13
+block 8 1 0 hardened-plated paint=-,-,3a4150-arrow-1-red,slate,-,- lined=+y:s13
 block 9 1 0 hardened-plated paint=-,-,5b6068,slate,-,- lined=+y:s13
 block 10..16 1 0 hardened-plated paint=-,-,-,slate,-,-
 block 17 1 0 hardened-plated paint=slate,-,-,slate,-,-
@@ -4187,8 +4198,8 @@ block -27 6 -21 base-block
 block -26 6 -21 base-block paint=c9cdd1,-,-,-,-,- lined=+x:h01
 block 19 6 -21 base-block quarter-post rot=+y+z paint=5b6068
 block 20 6 -21 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -21 combat-plated paint=-,-,5b6068-line_corner-teal,3a4150,-,- lined=+y:s13,-y:s12
-block 22 6 -21 combat-plated paint=-,-,5b6068-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -21 combat-plated paint=-,-,3a4150-line_corner-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 22 6 -21 combat-plated paint=-,-,3a4150-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -21 combat-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 24 6 -21 combat-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
 block 25..26 6 -21 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
@@ -4200,7 +4211,7 @@ block -27 6 -20 base-block paint=-,-,-,3a4150,-,- lined=-y:s12
 block -26 6 -20 base-block paint=c9cdd1,-,-,3a4150,-,- lined=+x:h01,-y:s12
 block -23 6 -20 light rot=+z-y light=e6edf4:steady:0.5:0:1
 block 20 6 -20 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -20 combat-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -20 combat-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -20 combat-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23 6 -20 combat-plated
 block 24..25 6 -20 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
@@ -4212,7 +4223,7 @@ block -28 6 -19 iron-plated
 block -27 6 -19 base-block paint=-,-,-,3a4150,-,- lined=-y:s12
 block -26 6 -19 base-block paint=c9cdd1,-,-,3a4150,-,- lined=+x:h01,-y:s12
 block 20 6 -19 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -19 combat-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -19 combat-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -19 combat-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23..26 6 -19 combat-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 27 6 -19 combat-plated paint=yellow,-,-,-,-,-
@@ -4224,7 +4235,7 @@ block -27 6 -18 base-block
 block -26 6 -18 base-block lined=+x:h01
 block -25 6 -18 base-block slope rot=+x-z paint=3a4150
 block 20 6 -18 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -18 combat-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -18 combat-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -18 combat-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23..26 6 -18 combat-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 27 6 -18 combat-plated paint=yellow,-,-,-,-,-
@@ -4236,7 +4247,7 @@ block -25 6 -17 base-block paint=7e7a76,-,-,3a4150,-,- lined=+x:h01,-y:s12,-z:h1
 block -23 6 -17 light rot=+z-y light=e6edf4:steady:0.5:0
 block 19 6 -17 base-block quarter-post rot=+y+z paint=5b6068
 block 20 6 -17 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -17 combat-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -17 combat-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -17 combat-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23 6 -17 combat-plated
 block 24..25 6 -17 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
@@ -4249,7 +4260,7 @@ block -25 6 -16 base-block paint=7e7a76,-,-,3a4150,-,- lined=+x:h01,-y:s12
 block -21 6 -16 iron-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h01,-z:h11
 block -20 6 -16 base-block quarter-post rot=+y+x paint=5b6068
 block 20 6 -16 combat-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -16 combat-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -16 combat-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -16 combat-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -16 combat-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 24..26 6 -16 combat-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
@@ -4259,8 +4270,8 @@ block -27..-26 6 -15 base-block paint=-,-,-,3a4150,-,- lined=-y:s12
 block -25 6 -15 base-block paint=7e7a76,-,-,3a4150,-,- lined=+x:h01,-y:s12
 block -21 6 -15 iron-plated paint=7e7a76,7e7a76,-,-,-,- lined=+x:h10,-x:h01
 block 20 6 -15 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -15 iron-plated paint=-,-,5b6068-line_t-3-teal,3a4150,-,- lined=+y:s13,-y:s12
-block 22 6 -15 iron-plated paint=-,-,5b6068-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -15 iron-plated paint=-,-,3a4150-line_t-3-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 22 6 -15 iron-plated paint=-,-,3a4150-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -15 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 24..26 6 -15 iron-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
 block 27 6 -15 hardened-plated paint=yellow,-,-,-,-,-
@@ -4270,7 +4281,7 @@ block -24..-22 6 -14 combat-plated paint=-,-,-,3a4150,-,7e7a76 lined=-y:c10,-z:h
 block -21 6 -14 combat-plated paint=7e7a76,-,-,-,-,- lined=+x:h10
 block -20 6 -14 base-block quarter-post paint=5b6068
 block 20 6 -14 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -14 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -14 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -14 iron-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23 6 -14 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 24..25 6 -14 iron-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
@@ -4287,7 +4298,7 @@ block 5 6 -13 base-block quarter-post paint=5b6068
 block 9 6 -13 base-block quarter-post rot=+y-x paint=5b6068
 block 19 6 -13 base-block quarter-post rot=+y+z paint=5b6068
 block 20 6 -13 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -13 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -13 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -13 iron-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23..26 6 -13 iron-plated
 block 27 6 -13 hardened-plated paint=yellow,-,-,-,-,-
@@ -4301,7 +4312,7 @@ block 5 6 -12 iron-plated paint=7e7a76,7e7a76,-,-,7e7a76,7e7a76 lined=+x:h10,-x:
 block 6..8 6 -12 glass-plated
 block 9 6 -12 iron-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h10,-z:h00
 block 20 6 -12 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -12 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -12 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -12 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -12 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 24..25 6 -12 iron-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
@@ -4317,7 +4328,7 @@ block 5 6 -11 glass-plated
 block 6 6 -11 grav-lift
 block 9 6 -11 iron-plated paint=7e7a76,7e7a76,-,-,-,- lined=+x:h10,-x:h10
 block 20 6 -11 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -11 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -11 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -11 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -11 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 24..26 6 -11 iron-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
@@ -4332,8 +4343,8 @@ block 5 6 -10 glass-plated
 block 8 6 -10 ladder rot=+y-x
 block 9 6 -10 iron-plated paint=7e7a76,7e7a76,-,-,-,- lined=+x:h10,-x:h10
 block 20 6 -10 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -10 iron-plated paint=-,-,5b6068-line_t-3-teal,3a4150,-,- lined=+y:s13,-y:s12
-block 22 6 -10 iron-plated paint=-,-,5b6068-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -10 iron-plated paint=-,-,3a4150-line_t-3-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 22 6 -10 iron-plated paint=-,-,3a4150-cobalt_main-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -10 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 24..26 6 -10 iron-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
 block 27 6 -10 hardened-plated paint=yellow,-,-,-,-,-
@@ -4357,12 +4368,12 @@ block -4 6 -9 base-block quarter-post paint=5b6068
 block 0 6 -9 base-block quarter-post paint=5b6068
 block 5 6 -9 iron-plated paint=-,7e7a76,-,-,-,7e7a76 lined=-x:h10,-z:h00
 block 6 6 -9 iron-plated paint=-,-,5b6068,3a4150,-,yellow lined=-y:s03,-z:h10
-block 7 6 -9 iron-plated paint=-,-,5b6068-cobalt_main-1-3f7d2c,3a4150,-,yellow lined=-y:s03,-z:h10
-block 8 6 -9 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,yellow lined=-y:s03,-z:h10
+block 7 6 -9 iron-plated paint=-,-,3a4150-cobalt_main-1-3f7d2c,3a4150,-,yellow lined=-y:s03,-z:h10
+block 8 6 -9 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,yellow lined=-y:s03,-z:h10
 block 9 6 -9 iron-plated paint=7e7a76,-,-,-,-,- lined=+x:h10
 block 14 6 -9 base-block quarter-post paint=5b6068
 block 20 6 -9 iron-plated paint=-,7e7a76,-,-,-,- lined=-x:h10
-block 21 6 -9 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:s13
+block 21 6 -9 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:s13
 block 22 6 -9 hardened-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23 6 -9 hardened-plated
 block 24 6 -9 hardened-plated paint=-,-,7a5040,-,-,- lined=+y:k00
@@ -4389,15 +4400,15 @@ block 0 6 -8 iron-plated paint=-,-,-,-,-,7e7a76 lined=-z:h00
 block 1..4 6 -8 iron-plated paint=-,-,5b6068,-,-,7e7a76 lined=+y:c10,-z:h00
 block 5 6 -8 iron-plated
 block 6 6 -8 iron-plated paint=-,-,5b6068,-,-,- lined=+y:c10
-block 7 6 -8 iron-plated paint=-,-,5b6068-cobalt_main-1-3f7d2c,-,-,- lined=+y:c10
-block 8 6 -8 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:c10
+block 7 6 -8 iron-plated paint=-,-,3a4150-cobalt_main-1-3f7d2c,-,-,- lined=+y:c10
+block 8 6 -8 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:c10
 block 9 6 -8 iron-plated
 block 10..13 6 -8 iron-plated paint=-,-,5b6068,-,-,7e7a76 lined=+y:c10,-z:h00
 block 14 6 -8 iron-plated paint=-,-,-,-,-,7e7a76 lined=-z:h00
 block 15..18 6 -8 iron-plated paint=-,-,5b6068,-,-,7e7a76 lined=+y:c10,-z:h00
 block 19 6 -8 iron-plated paint=-,-,-,-,-,7e7a76 lined=-z:h00
 block 20 6 -8 iron-plated
-block 21 6 -8 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -8 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -8 hardened-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23..24 6 -8 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 25..26 6 -8 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s12
@@ -4414,8 +4425,8 @@ block -12..-2 6 -7 combat-plated paint=-,-,747a82,3a4150,-,- lined=+y:c10,-y:c13
 block -1 6 -7 combat-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 0..5 6 -7 iron-plated paint=-,-,747a82,5b6068,-,- lined=+y:c10,-y:s03
 block 6 6 -7 iron-plated paint=-,-,5b6068,5b6068,-,- lined=+y:c10,-y:s03
-block 7 6 -7 iron-plated paint=-,-,5b6068-cobalt_main-1-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
-block 8 6 -7 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,5b6068,-,- lined=+y:c10,-y:s03
+block 7 6 -7 iron-plated paint=-,-,3a4150-cobalt_main-1-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
+block 8 6 -7 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,5b6068,-,- lined=+y:c10,-y:s03
 block 9 6 -7 iron-plated paint=-,-,747a82,5b6068,-,- lined=+y:c10,-y:s03
 block 10 6 -7 iron-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 11..12 6 -7 iron-plated paint=-,-,747a82,bone,-,- lined=+y:c10,-y:s03
@@ -4424,7 +4435,7 @@ block 14..16 6 -7 iron-plated paint=-,-,747a82,bone,-,- lined=+y:c10,-y:s03
 block 17 6 -7 iron-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 18..19 6 -7 iron-plated paint=-,-,747a82,bone,-,- lined=+y:c10,-y:s03
 block 20 6 -7 iron-plated paint=-,-,5b6068,-,-,- lined=+y:s13
-block 21 6 -7 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
+block 21 6 -7 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s13,-y:s12
 block 22 6 -7 hardened-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s13,-y:s12
 block 23 6 -7 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s12
 block 24 6 -7 hardened-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:s12
@@ -4438,24 +4449,24 @@ block -24 6 -6 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00,-y:c10
 block -23 6 -6 combat-plated paint=-,-,7a5040,3a4150,-,- lined=+y:k00,-y:c10
 block -22 6 -6 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00,-y:c10
 block -21 6 -6 combat-plated paint=-,-,slate-arrow-2-teal,-,-,- lined=+y:s12
-block -20..-19 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,-,-,- lined=+y:c10
-block -18..-17 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,3a4150,-,- lined=+y:c10,-y:c13
-block -16 6 -6 iron-plated paint=-,-,5b6068-line_corner-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
-block -15..-13 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
-block -12..-2 6 -6 combat-plated paint=-,-,5b6068-cobalt_main-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
-block -1 6 -6 combat-plated paint=-,-,5b6068-cobalt_main-3f7d2c,-,-,- lined=+y:c10
-block 0..6 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
-block 7 6 -6 iron-plated paint=-,-,5b6068-line_corner-2-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
-block 8 6 -6 iron-plated paint=-,-,5b6068-line_t-3-teal,5b6068,-,- lined=+y:c10,-y:s03
-block 9 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,5b6068,-,- lined=+y:c10,-y:s03
-block 10 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,-,-,- lined=+y:c10
-block 11..12 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
-block 13 6 -6 iron-plated paint=-,-,5b6068-line_t-teal,-,-,- lined=+y:c10
-block 14..16 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
-block 17 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,-,-,- lined=+y:c10
-block 18..19 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
-block 20 6 -6 iron-plated paint=-,-,5b6068-cobalt_main-teal,-,-,- lined=+y:c10
-block 21 6 -6 iron-plated paint=-,-,5b6068-line_t-1-teal,-,-,- lined=+y:s13
+block -20..-19 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,-,-,- lined=+y:c10
+block -18..-17 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,3a4150,-,- lined=+y:c10,-y:c13
+block -16 6 -6 iron-plated paint=-,-,3a4150-line_corner-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
+block -15..-13 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
+block -12..-2 6 -6 combat-plated paint=-,-,3a4150-cobalt_main-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
+block -1 6 -6 combat-plated paint=-,-,3a4150-cobalt_main-3f7d2c,-,-,- lined=+y:c10
+block 0..6 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
+block 7 6 -6 iron-plated paint=-,-,3a4150-line_corner-2-3f7d2c,5b6068,-,- lined=+y:c10,-y:s03
+block 8 6 -6 iron-plated paint=-,-,3a4150-line_t-3-teal,5b6068,-,- lined=+y:c10,-y:s03
+block 9 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,5b6068,-,- lined=+y:c10,-y:s03
+block 10 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,-,-,- lined=+y:c10
+block 11..12 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
+block 13 6 -6 iron-plated paint=-,-,3a4150-line_t-teal,-,-,- lined=+y:c10
+block 14..16 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
+block 17 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,-,-,- lined=+y:c10
+block 18..19 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,bone,-,- lined=+y:c10,-y:s03
+block 20 6 -6 iron-plated paint=-,-,3a4150-cobalt_main-teal,-,-,- lined=+y:c10
+block 21 6 -6 iron-plated paint=-,-,3a4150-line_t-1-teal,-,-,- lined=+y:s13
 block 22 6 -6 iron-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 23 6 -6 iron-plated
 block 24..26 6 -6 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
@@ -4466,7 +4477,7 @@ block -25..-22 6 -5 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block -21 6 -5 combat-plated
 block -20..-19 6 -5 iron-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block -18..-17 6 -5 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:c10,-y:c13
-block -16 6 -5 iron-plated paint=-,-,5b6068-cobalt_main-1-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
+block -16 6 -5 iron-plated paint=-,-,3a4150-cobalt_main-1-3f7d2c,3a4150,-,- lined=+y:c10,-y:c13
 block -15 6 -5 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:c10,-y:c13
 block -14..-13 6 -5 iron-plated paint=-,-,747a82,3a4150,-,- lined=+y:c10,-y:c13
 block -12..-4 6 -5 combat-plated paint=-,-,747a82,3a4150,-,- lined=+y:c10,-y:c13
@@ -4475,17 +4486,17 @@ block -1 6 -5 combat-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 0..2 6 -5 iron-plated paint=-,-,747a82,5b6068,-,- lined=+y:c10,-y:s03
 block 3..6 6 -5 iron-plated paint=-,-,5b6068,5b6068,-,- lined=+y:c10,-y:s03
 block 7 6 -5 iron-plated paint=-,-,5b6068,-,-,- lined=+y:c10
-block 8 6 -5 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,5b6068,-,- lined=+y:c10,-y:s03
+block 8 6 -5 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,5b6068,-,- lined=+y:c10,-y:s03
 block 9 6 -5 iron-plated paint=-,-,5b6068,5b6068,-,- lined=+y:c10,-y:s03
 block 10 6 -5 iron-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 11..12 6 -5 iron-plated paint=-,-,747a82,bone,-,- lined=+y:c10,-y:s03
-block 13 6 -5 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,-,-,- lined=+y:c10
+block 13 6 -5 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,-,-,- lined=+y:c10
 block 14..16 6 -5 iron-plated paint=-,-,747a82,bone,-,- lined=+y:c10,-y:s03
 block 17 6 -5 iron-plated paint=-,-,747a82,-,-,- lined=+y:c10
 block 18..19 6 -5 iron-plated paint=-,-,5b6068,bone,-,- lined=+y:c10,-y:s03
 block 20 6 -5 iron-plated paint=-,-,5b6068,-,-,- lined=+y:c10
-block 21 6 -5 iron-plated paint=-,-,5b6068-line_corner-3-teal,-,-,- lined=+y:s13
-block 22 6 -5 iron-plated paint=-,-,5b6068-cobalt_main-teal,-,-,- lined=+y:s13
+block 21 6 -5 iron-plated paint=-,-,3a4150-line_corner-3-teal,-,-,- lined=+y:s13
+block 22 6 -5 iron-plated paint=-,-,3a4150-cobalt_main-teal,-,-,- lined=+y:s13
 block 23 6 -5 iron-plated paint=-,-,5b6068,-,-,- lined=+y:s13
 block 24..26 6 -5 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 27 6 -5 hardened-plated paint=yellow,-,-,-,-,-
@@ -4503,11 +4514,11 @@ block -3..-2 6 -4 combat-plated paint=-,-,5b6068,3a4150,-,- lined=+y:c10,-y:c13
 block -1..2 6 -4 combat-plated
 block 3..6 6 -4 combat-plated paint=-,-,5b6068,-,-,- lined=+y:c10
 block 7 6 -4 iron-plated paint=-,-,5b6068,-,-,- lined=+y:c10
-block 8 6 -4 iron-plated paint=-,-,5b6068-arrow-1-teal,5b6068,-,- lined=+y:c10,-y:s03
+block 8 6 -4 iron-plated paint=-,-,3a4150-arrow-1-teal,5b6068,-,- lined=+y:c10,-y:s03
 block 9 6 -4 iron-plated paint=-,-,5b6068,5b6068,-,- lined=+y:c10,-y:s03
 block 10 6 -4 iron-plated
 block 11..12 6 -4 iron-plated paint=-,-,-,bone,-,- lined=-y:s03
-block 13 6 -4 iron-plated paint=-,-,5b6068-arrow-1-teal,-,-,- lined=+y:c10
+block 13 6 -4 iron-plated paint=-,-,3a4150-arrow-1-teal,-,-,- lined=+y:c10
 block 14..17 6 -4 iron-plated
 block 18..19 6 -4 iron-plated paint=-,-,5b6068,bone,-,- lined=+y:c10,-y:s03
 block 20 6 -4 iron-plated
@@ -8692,7 +8703,7 @@ block -14..-6 12 -25 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -25 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -25 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -25 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -25 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -25 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
 block 8 12 -25 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
 block 9..17 12 -25 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 18..19 12 -25 hardened-plated paint=-,-,black,3a4150,-,- lined=-y:s03
@@ -8703,7 +8714,7 @@ block -14..-6 12 -24 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -24 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -24 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -24 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -24 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -24 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
 block 8 12 -24 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -24 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -24 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
@@ -8716,7 +8727,7 @@ block -14..-6 12 -23 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -23 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -23 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -23 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -23 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -23 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
 block 8 12 -23 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -23 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -23 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
@@ -8728,7 +8739,7 @@ block -20..-15 12 -22 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block -14..-6 12 -22 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -22 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..6 12 -22 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -22 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -22 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
 block 8 12 -22 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -22 iron-plated paint=-,-,5b6068,3a4150,-,- lined=-y:s03
 block 10..16 12 -22 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
@@ -8740,9 +8751,9 @@ block -20..-15 12 -21 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block -14..-6 12 -21 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -21 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..6 12 -21 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -21 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -21 iron-plated paint=-,-,5b6068-line_corner-teal,3a4150,-,- lined=+y:s12,-y:s03
-block 9 12 -21 iron-plated paint=-,-,5b6068-arrow-teal,3a4150,-,- lined=-y:s03
+block 7 12 -21 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -21 iron-plated paint=-,-,3a4150-line_corner-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 9 12 -21 iron-plated paint=-,-,3a4150-arrow-teal,3a4150,-,- lined=-y:s03
 block 10..16 12 -21 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -21 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 18..19 12 -21 hardened-plated paint=-,-,black,3a4150,-,- lined=-y:s03
@@ -8752,8 +8763,8 @@ block -20..-15 12 -20 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block -14..-6 12 -20 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -20 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..6 12 -20 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -20 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -20 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -20 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -20 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -20 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -20 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -20 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8766,8 +8777,8 @@ block -14..-6 12 -19 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -19 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -19 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -19 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -19 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -19 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -19 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -19 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -19 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8779,8 +8790,8 @@ block -14..-6 12 -18 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -18 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -18 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -18 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -18 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -18 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -18 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -18 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -18 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8792,8 +8803,8 @@ block -14..-6 12 -17 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -17 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -17 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -17 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -17 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -17 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -17 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 10..16 12 -17 iron-plated paint=-,-,7a4a2a,3a4150,-,- lined=-y:s03
 block 17 12 -17 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
@@ -8805,8 +8816,8 @@ block -14..-6 12 -16 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -16 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -16 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -16 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -16 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -16 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -16 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -16 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9..17 12 -16 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 18..19 12 -16 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -16 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8816,8 +8827,8 @@ block -14..-6 12 -15 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -15 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -15 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -15 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -15 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -15 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -15 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -15 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -15 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -15 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -15 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8827,8 +8838,8 @@ block -14..-6 12 -14 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -14 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -14 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -14 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -14 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -14 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -14 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -14 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -14 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -14 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -14 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8838,8 +8849,8 @@ block -14..-6 12 -13 hardened-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block -5..1 12 -13 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..5 12 -13 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 6 12 -13 iron-plated paint=-,-,5b6068,3a4150,-,- lined=+y:s12,-y:s03
-block 7 12 -13 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
-block 8 12 -13 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
+block 7 12 -13 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,-,- lined=+y:s12,-y:s03
+block 8 12 -13 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,-,- lined=+y:s12,-y:s03
 block 9..18 12 -13 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -13 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 20 12 -13 hardened-plated slope rot=+y+x paint=-,-,yellow,-,slate,slate
@@ -8850,8 +8861,8 @@ block -5..1 12 -12 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03
 block 2..4 12 -12 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 5 12 -12 iron-plated
 block 6 12 -12 iron-plated paint=-,-,5b6068,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
-block 7 12 -12 iron-plated paint=-,-,5b6068-cobalt_main-1-blue,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
-block 8 12 -12 iron-plated paint=-,-,5b6068-cobalt_main-1-teal,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
+block 7 12 -12 iron-plated paint=-,-,3a4150-cobalt_main-1-blue,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
+block 8 12 -12 iron-plated paint=-,-,3a4150-cobalt_main-1-teal,3a4150,yellow,- lined=+y:s12,-y:s03,+z:h10
 block 9 12 -12 iron-plated
 block 10..18 12 -12 iron-plated paint=-,-,-,3a4150,-,- lined=-y:s03
 block 19 12 -12 hardened-plated paint=-,-,yellow,3a4150,-,- lined=-y:s03

@@ -11,7 +11,7 @@ One file a room. Its lines are the blueprint's own, with one word before what is
   block 6 9 -4 base-block half rot=...   what comes, as the blueprint writes it: a block, a device or a lamp
   face -21 7 -11..-7 -x paint=64493a lined=-x:s02      one side of the blocks there (or `all`): its paint, by name or as rrggbb, and its covering as the blueprint writes it. No paint=: it keeps
                                          its own. No lined=: that side is bare. Carpet, on a floor alone, is lined=+y:k00. A side with a sign or a line on it takes no paint
-  face -20..6 6 -6 +y base=5b6068 lined=+y:c10          a side with a floor line on it: the paint under the line; the line, its way and its colour stay
+  face -20..6 6 -6 +y base=3a4150 lined=+y:c10          a side with a floor line on it: the paint under the line; the line, its way and its colour stay
   door -17 7 -4 -16 7 -4                a drawn door moves along its wall: the one whose low corner stands at the first cell to the second, and the wall it comes into to the cells it leaves
   view "Mess" 6 7 -5 6.5 8.1 0           where its picture is taken from, and the point looked at
 

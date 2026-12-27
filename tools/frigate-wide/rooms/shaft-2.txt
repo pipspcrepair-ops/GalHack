@@ -14,6 +14,6 @@ face 6..8 12 -12 +z paint=yellow lined=+z:h10
 face 6..8 10..12 -9 -z paint=7e7a76 lined=-z:h10
 face 6..8 10 -9 -y paint=3a4150 lined=-y:s03
 # under the floor lines
-face 7..8 6 -9 +y base=5b6068
+face 7..8 6 -9 +y base=3a4150
 # doors, this side
 face 6 7 -8 -z paint=747a82

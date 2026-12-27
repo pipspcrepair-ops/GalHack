@@ -60,9 +60,9 @@ face 6 15 -13 +y paint=bone
 face 6 15 -13 -y paint=bone
 face 6 15 -13 -z paint=bone
 # under the floor lines
-face 9 12 -21 +y base=5b6068
-face 7 12 -25..-12 +y base=5b6068 lined=+y:s12
-face 8 12 -21..-12 +y base=5b6068 lined=+y:s12
+face 9 12 -21 +y base=3a4150
+face 7 12 -25..-12 +y base=3a4150 lined=+y:s12
+face 8 12 -21..-12 +y base=3a4150 lined=+y:s12
 # doors, this side
 face 5 13 -22 +x paint=5b6068
 face 6 13 -26 +z paint=27486b

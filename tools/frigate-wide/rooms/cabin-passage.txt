@@ -104,11 +104,11 @@ face 21..22 9 -20..-17 all paint=bone
 face 21..22 9 -15..-12 all paint=bone
 face 21..22 9 -10..-8 all paint=bone
 # under the floor lines
-face 21..22 6 -21 +y base=5b6068 lined=+y:s13
-face 21 6 -20..-5 +y base=5b6068 lined=+y:s13
-face 22 6 -15 +y base=5b6068 lined=+y:s13
-face 22 6 -10 +y base=5b6068 lined=+y:s13
-face 22 6 -5 +y base=5b6068 lined=+y:s13
+face 21..22 6 -21 +y base=3a4150 lined=+y:s13
+face 21 6 -20..-5 +y base=3a4150 lined=+y:s13
+face 22 6 -15 +y base=3a4150 lined=+y:s13
+face 22 6 -10 +y base=3a4150 lined=+y:s13
+face 22 6 -5 +y base=3a4150 lined=+y:s13
 # doors, this side
 face 20 7 -7 +x paint=747a82
 face 23 7 -21 -x paint=2f6466
