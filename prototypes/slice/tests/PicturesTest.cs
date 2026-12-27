@@ -32,6 +32,7 @@ public partial class PicturesTest : Node
     static void Run()
     {
         var studio = new PictureStudio();
+        Materials(studio); // (first: without one, nothing after it can be drawn)
         Picture[] wanted = studio.Wanted().ToArray();
         GalHack.Testing.Rolls.From(WorldChoice.Tested.Seed).Shuffle(wanted);
         List<PictureFault> faults = studio.Faults(wanted, out _);
@@ -40,6 +41,17 @@ public partial class PicturesTest : Node
         List<string> none = GameData.Shared.Items.Items.Where(i => icons.Get(i) == null).Select(i => i.Id).ToList();
         Check(none.Count == 0, $"every item's picture loads{Said(none)}");
         Signs(wanted);
+    }
+
+    /// <summary>Every raw and refined material is drawn as itself, by a look of its own.</summary>
+    static void Materials(PictureStudio studio)
+    {
+        ItemDef[] all = GameData.Shared.Items.Items.Where(PictureStudio.IsMaterial).ToArray();
+        var none = new List<string>();
+        foreach (ItemDef item in all)
+            try { studio.Render(item).Free(); }
+            catch (KeyNotFoundException) { none.Add(item.Id); }
+        Check(all.Length > 0 && none.Count == 0, $"every raw and refined material has a look of its own to be drawn from ({all.Length} materials){(none.Count == 0 ? "" : $": {string.Join(", ", none)} without")}");
     }
 
     static void Signs(Picture[] wanted)
