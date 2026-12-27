@@ -64,6 +64,7 @@ public partial class BoardingTest : FocusScene
         if (space) yield break;
         foreach (int x in NoFloor()) yield return x;
         foreach (int x in OnABase()) yield return x;
+        foreach (int x in OverRubble()) yield return x;
         foreach (int x in UnderWay()) yield return x;
     }
 
@@ -351,6 +352,55 @@ public partial class BoardingTest : FocusScene
         Check(off.Changes == 1 && _a.Body.Aboard == b && MathF.Max(on.Turn, off.Turn) < 6f && MathF.Max(on.Skip, off.Skip) < 0.12f,
             $"and back onto the base's, once ({off}), with no jump in their eyes ({MathF.Max(on.Skip, off.Skip) * 100f:F1} cm, {MathF.Max(on.Turn, off.Turn):F1}°)");
         foreach (int x in Gone(v)) yield return x;
+        foreach (int x in Gone(b)) yield return x;
+    }
+
+    // ---- Over ground as rough as rubble -------------------------------------------------------------------
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): sheets of small triangles in the thickness of a base's deck, more of them in a sleeper's reach than a search has room for, and a post of
+    /// the world's through the deck. Whatever lies round it, the post is met.
+    /// </summary>
+    IEnumerable<int> OverRubble()
+    {
+        GD.Print("-- a base's deck over rubble --");
+        Vessel b = Put(Plan("Base over rubble", 4, 24, floor: true, fixedOne: true), _site, true, up: 4f);
+        foreach (int x in Ready(b)) yield return x;
+        const float Fine = 0.1f, Half = 2.4f, Post = 0.4f;
+        Vector3 post = At(b, 0f, 1f, 12f);
+        var put = new List<StaticBody3D>();
+        StaticBody3D Stand(string name, Shape3D shape, Transform3D at)
+        {
+            var body = new StaticBody3D { Name = name, CollisionLayer = Layers.World, CollisionMask = 0, Transform = at };
+            body.AddChild(new CollisionShape3D { Shape = shape });
+            _zone.AddChild(body);
+            put.Add(body);
+            return body;
+        }
+        var faces = new List<Vector3>();
+        for (float x = -Half; x < Half - 0.01f; x += Fine)
+            for (float z = -Half; z < Half - 0.01f; z += Fine)
+            {
+                Vector3 a = new(x, 0f, z), c = new(x + Fine, 0f, z + Fine), right = new(x + Fine, 0f, z), down = new(x, 0f, z + Fine);
+                faces.AddRange(new[] { a, right, c, a, c, down });
+            }
+        var turned = new Basis(b.Body.WorldRotation.ToGodot());
+        for (int i = 0; i < 4; i++)
+            Stand($"Rubble {i}", new ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true }, new Transform3D(turned, At(b, 0f, 0.3f - 0.02f * i, 11f)));
+        Stand("Post", new BoxShape3D { Size = new Vector3(Post * 2f, 2.4f, Post * 2f) }, new Transform3D(turned, post));
+        GD.Print($"  (set-up: 4 sheets of {faces.Count / 3} triangles in the {b.Structure.Name}'s deck, and a post through it at {post:F1})");
+        _a.Body.PlaceAboard(b, new N.Vector3(0f, 0.55f, 9f));
+        foreach (int x in Play.Drive.Wait(30)) yield return x;
+        var walk = new Watch(_a.Body, b);
+        float nearest = float.MaxValue;
+        foreach (int x in Walk(At(b, 0f, 0f, 16f), 0.5f, () =>
+        {
+            walk.Tick();
+            nearest = MathF.Min(nearest, 12f - Post - b.Body.FromWorld(_a.Body.Body.WorldPosition).Z);
+        }, ticks: 180, over: false)) yield return x;
+        Check(nearest > 0.2f && nearest < 0.7f && walk.Changes == 0,
+            $"a post of the world's stops a sleeper on a deck, however many triangles of rough ground lie nearer ({nearest:F2} m from its face; {walk})");
+        foreach (StaticBody3D body in put) body.QueueFree();
         foreach (int x in Gone(b)) yield return x;
     }
 

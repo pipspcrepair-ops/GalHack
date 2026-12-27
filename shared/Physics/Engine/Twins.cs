@@ -21,23 +21,29 @@ public sealed class Twins
     readonly PhysicsHost _host;
     readonly Dictionary<(Rid Space, Rid Real, int Shape), Twin> _twins = new();
     readonly List<(Rid, Rid, int)> _gone = new();
-    readonly SphereShape3D _near = new();
-    ulong _tick;
+    readonly CapsuleShape3D _near = new();
+    ulong _tick, _asked;
 
     sealed class Twin
     {
         public Rid Body, Shape, Real;
         public int Index;
         public Transform3D At;
-        public ulong Seen;
+        /// <summary>The tick it was last near anyone, and the search that last stood it.</summary>
+        public ulong Seen, Asked;
         public bool On;
     }
 
     /// <summary>Ticks a twin nobody is near is kept, switched off.</summary>
     const ulong Kept = 60;
 
-    /// <summary>The most shapes round one walker in one space.</summary>
-    const int Most = 64;
+    /// <summary>
+    /// The hits a search has room for. The engine gives one for each triangle of a mesh, so rough ground could fill it by itself and leave out what stands on it:
+    /// a search that comes back full is made again with twice the room, which is kept.
+    /// </summary>
+    int _most = 64;
+
+    static readonly Variant TheBody = "rid", TheShape = "shape", TheCollider = "collider"; // (made once: each is a string of the engine's)
 
     public Twins(PhysicsHost host)
     {
@@ -51,13 +57,14 @@ public sealed class Twins
 
     /// <summary>Before a walker in a cabin moves: everything outside that it could meet on its way this tick, in every space out from the cabin.</summary>
     /// <param name="mask">what it meets, wherever it is</param>
-    /// <param name="reach">how far from its middle it could, m</param>
+    /// <param name="reach">how far from its skin it could, m</param>
     internal void Around(Body walker, Mask mask, float reach)
     {
         if (walker.Frame == null || _host.SpaceOf == null) return;
         OwnWorld cabin = OwnWorld.Of(_host.SpaceOf(walker));
         N.Vector3 middle = walker.InParentPosition + walker.InParentUp * (walker.Shape.Height * 0.5f);
         Transform3D into = Transform3D.Identity; // (from the space asked to the walker's)
+        Basis stands = Riding.FromTo(N.Vector3.UnitY, walker.InParentUp).ToBasis();
         bool still = true;
         mask = mask.Without(Mask.Twins);
         foreach (Body h in walker.Holders)
@@ -68,9 +75,26 @@ public sealed class Twins
             Node space = _host.SpaceOf(h);
             if (_host.BindingOf(h)?.Collider is not { } hull || !space.IsInsideTree()) return;
             reach += h.InParentVelocity.Length() * (1f / 60f);
-            if (_near.Radius < reach || _near.Radius > reach * 1.5f) _near.Radius = reach;
-            foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).Overlaps(_near, new Transform3D(Basis.Identity, middle.ToGodot()), still ? mask : mask.Without(Mask.Fixed), Most, hull.GetRid()))
-                Stand(cabin.Space, into, (Rid)hit["rid"], hit["collider"].AsGodotObject(), (int)hit["shape"]);
+            Search(WorldQuery.Of(space), cabin.Space, into, new Transform3D(into.Basis.Inverse() * stands, middle.ToGodot()), walker.Shape, reach, still ? mask : mask.Without(Mask.Fixed), hull.GetRid());
+        }
+    }
+
+    /// <summary>Stands every shape within a walker's reach in one space, each once however many hits it gave.</summary>
+    void Search(WorldQuery space, Rid cabin, Transform3D into, Transform3D at, in StuckShape walker, float reach, Mask mask, Rid hull)
+    {
+        float radius = walker.Radius + reach, height = walker.Height + 2f * reach;
+        if (_near.Radius < radius || _near.Radius > radius + 0.1f || _near.Height < height || _near.Height > height + 0.1f) (_near.Height, _near.Radius) = (height + 0.05f, radius + 0.05f);
+        Godot.Collections.Array<Godot.Collections.Dictionary> hits;
+        while ((hits = space.Overlaps(_near, at, mask, _most, hull)).Count >= _most) _most *= 2;
+        _asked++;
+        (Rid Real, int Index) last = default;
+        foreach (Godot.Collections.Dictionary hit in hits)
+        {
+            (Rid Real, int Index) shape = ((Rid)hit[TheBody], (int)hit[TheShape]);
+            if (shape == last) continue; // (a mesh's come one after another)
+            last = shape;
+            if (_twins.TryGetValue((cabin, shape.Real, shape.Index), out Twin t) && t.Asked == _asked) continue;
+            Stand(cabin, into, shape.Real, hit[TheCollider].AsGodotObject(), shape.Index);
         }
     }
 
@@ -105,6 +129,7 @@ public sealed class Twins
         if (!t.On) PhysicsServer3D.BodySetCollisionLayer(t.Body, Layers.Twin);
         t.On = true;
         t.Seen = _tick;
+        t.Asked = _asked;
     }
 
     /// <summary>A tick begins: what nobody was near in the last one is switched off, and what nobody has been for a second goes.</summary>
