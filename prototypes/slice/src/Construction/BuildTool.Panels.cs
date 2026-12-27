@@ -15,7 +15,8 @@ namespace Slice.Construction;
 /// The paint gun set to panels (owner, 24 Dec: the wall panels and the floor go on a player's own blocks too): the left button held lays the
 /// covering on each side it comes to, the right one takes it off, and the pick key sets the gun to what is there. It is a finish on the
 /// block's own face: it uses nothing up, and the paint there stays and shows on it. A floor takes its plate and a ceiling its smooth sheets, whichever
-/// panel is picked; the turning key turns those two a quarter.
+/// panel is picked; the turning key turns those two a quarter. Carpet is picked by itself, and goes on floors alone (owner, 24 Dec: "Carpet texture on
+/// floors in living areas").
 /// </summary>
 public sealed partial class BuildTool
 {
@@ -28,7 +29,7 @@ public sealed partial class BuildTool
     /// <summary>Whether what it lays on a floor or a ceiling lies along x, and not along z.</summary>
     public bool PanelTurned { get; private set; }
 
-    static string PanelName(LiningKind kind, Dir side) => kind == LiningKind.None ? null : side == Dir.PosY ? "Floor plate" : kind == LiningKind.Heavy ? "Heavy panels" : "Smooth panels";
+    static string PanelName(LiningKind kind, Dir side) => kind == LiningKind.None ? null : kind == LiningKind.Carpet ? "Carpet" : side == Dir.PosY ? "Floor plate" : kind == LiningKind.Heavy ? "Heavy panels" : "Smooth panels";
 
     /// <summary>What the side aimed at is, in words: the block, its panels if it has any, its coat.</summary>
     static string Seen((Vessel Vessel, DecoPlaced Deco, Int3 Cell, Dir Side, string Name) on, Paint? coat)
@@ -46,6 +47,11 @@ public sealed partial class BuildTool
             Verdict = $"{on.Name} · TAKES NO PANELS";
             return;
         }
+        if (!strip && !Lining.Suits(Panel.Value, on.Side))
+        {
+            Verdict = $"{on.Name} · CARPET GOES ON FLOORS";
+            return;
+        }
         Verdict = Seen(on, Building.PaintOf(s, on.Cell, on.Side));
         if (!lay && !strip) return;
         Lining now = s.LiningAt(on.Cell, on.Side), want = strip ? default : PanelOn(s, on.Cell, on.Side, Panel.Value, PanelTurned);
@@ -60,6 +66,7 @@ public sealed partial class BuildTool
     /// </summary>
     public static Lining PanelOn(Structure s, Int3 p, Dir d, LiningKind kind, bool turned)
     {
+        if (kind == LiningKind.Carpet) return new Lining(kind);
         bool level = d.Axis() == 1;
         if (level) kind = turned ? LiningKind.Cross : LiningKind.Smooth;
         foreach (Dir e in new[] { Dir.NegY, Dir.NegX, Dir.PosX, Dir.NegZ, Dir.PosZ, Dir.PosY })
@@ -77,8 +84,12 @@ public sealed partial class BuildTool
     {
         LiningKind there = on.Deco != null ? LiningKind.None : on.Vessel.Structure.LiningAt(on.Cell, on.Side).Kind;
         if (there == LiningKind.None) { Said?.Invoke($"{on.Name} · NO PANELS", Tones.Caution); return false; }
-        if (on.Side.Axis() == 1) PanelTurned = there == LiningKind.Cross;
-        else Panel = there;
+        if (there == LiningKind.Carpet || on.Side.Axis() != 1) Panel = there;
+        else
+        {
+            PanelTurned = there == LiningKind.Cross;
+            if (Panel == LiningKind.Carpet) Panel = LiningKind.Smooth;
+        }
         return true;
     }
 
@@ -105,6 +116,17 @@ public sealed partial class BuildTool
                 g.Outline(sheet.Grow(-9), joint, 2f);
                 foreach (Vector2 c in new[] { new Vector2(0, 0), new(1, 0), new(0, 1), new(1, 1) })
                     g.Fill(new Rect2(sheet.Position + new Vector2(3f, 3f) + c * (sheet.Size - new Vector2(9f, 9f)), new Vector2(3f, 3f)), joint);
+            }),
+            Of(nameof(LiningKind.Carpet), "Carpet", Panel == LiningKind.Carpet, (g, r) =>
+            {
+                Rect2 b = r.Grow(-10);
+                g.Fill(b, face.Darkened(0.3f));
+                Rect2 pile = b.Grow(-3);
+                g.Fill(pile, face);
+                const float Loop = 4f;
+                for (int y = 0; (y + 1) * Loop <= pile.Size.Y; y++)
+                    for (int x = y % 2; (x + 1) * Loop <= pile.Size.X; x += 2)
+                        g.Fill(new Rect2(pile.Position + new Vector2(x, y) * Loop, new Vector2(Loop, Loop)), (x * 7 + y * 5) % 3 == 0 ? face.Darkened(0.22f) : face.Darkened(0.12f));
             }),
         };
     }
