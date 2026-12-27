@@ -295,6 +295,7 @@
     "curtain": [{"id": "a", "name": "A", "look": "curtain-a", "makers": ["old-low", "old-mid"]}],
     "rug": [{"id": "a", "name": "A", "look": "rug-a", "makers": ["old-low", "old-mid"]}],
     "planter": [{"id": "a", "name": "A", "look": "planter-a", "makers": ["old-low", "old-mid"]}],
+    "mirror": [{"id": "a", "name": "A", "look": "mirror-a", "makers": ["old-mid", "old-high"]}],
     "bin": [{"id": "a", "name": "A", "look": "bin-a", "makers": ["old-mid"]}],
     "replicator": [{"id": "a", "name": "A", "look": "replicator-a", "makers": ["old-high"]}],
     "refrigeration": [{"id": "a", "name": "A", "look": "refrigeration-a", "makers": ["old-high"]}],

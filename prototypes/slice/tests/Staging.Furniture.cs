@@ -93,9 +93,11 @@ public sealed partial class Staging
             for (int x = 2; x <= 4; x++) wall.Add(("cabinet", x, 0, Dir.PosZ, S("b")));
             if (ours) for (int x = 2; x <= 4; x++) wall.Add(("screen-1x1x1", x, -10, Dir.PosZ, "b"));
             rows.Add(($"media-{k}", 7, wall.ToArray(), new(4.3f, 0.75f, 3.2f), new(3f, 0.1f, 0f), 56f));
-            rows.Add(($"wash-{k}", 7, new[] { ("toilet", 0, 0, Dir.PosZ, S("b")), ("basin", 2, 0, Dir.PosZ, S("b")), ("basin", 3, 0, Dir.PosZ, S("b")), ("shower", 5, 0, Dir.PosZ, S("b")) }, new(2.4f, 0.75f, 3.9f), new(2.9f, -0.2f, 0f), 74f));
+            rows.Add(($"wash-{k}", 7, new[] { ("shower", 0, 0, Dir.PosZ, S("b")), ("basin", 3, 0, Dir.PosZ, S("b")), ("basin", 4, 0, Dir.PosZ, S("b")), ("toilet", 6, 0, Dir.PosZ, S("b")) }, new(3.6f, 0.75f, 3.9f), new(3.1f, -0.2f, 0f), 74f)); // (the shower's two solid sides to the walls)
             rows.Add(($"stow-{k}", 7, new[] { ("locker", 0, 0, Dir.PosZ, S("b")), ("locker", 1, 0, Dir.PosZ, S("b")), ("chest", 3, 0, Dir.PosZ, S("b")), ("bench", 4, 0, Dir.NegZ, S("b")), ("bench", 5, 0, Dir.NegZ, S("b")), ("bench", 6, 0, Dir.NegZ, S("b")) }, new(3.3f, 0.75f, 3.7f), new(2.9f, -0.15f, 0f), 74f));
         }
+        // A run of three mirrors over basins: the sleeper stands at it, then it is seen from the side; each with the room in it, then with its sheen alone, and what each costs.
+        rows.Add(("mirror", 7, new (string, int, int, Dir, string)[] { ("shower", 0, 0, Dir.PosZ, "b"), ("basin", 3, 0, Dir.PosZ, "b"), ("basin", 4, 0, Dir.PosZ, "b"), ("basin", 5, 0, Dir.PosZ, "b"), ("mirror", 3, -10, Dir.PosZ, "a"), ("mirror", 4, -10, Dir.PosZ, "a"), ("mirror", 5, -10, Dir.PosZ, "a"), ("locker", 6, 4, Dir.NegX, "b"), ("bench", 2, 7, Dir.PosZ, "b"), ("bench", 3, 7, Dir.PosZ, "b") }, new(1.9f, 0.75f, 2.6f), new(4.4f, 0.6f, 0f), 75f));
         // The chest close to, today's and the ship's side by side.
         rows.Add(("chests", 7, new (string, int, int, Dir, string)[] { ("chest", 2, 0, Dir.PosZ, "a"), ("chest", 4, 0, Dir.PosZ, "b") }, new(3.4f, 0.55f, 2.6f), new(3f, -0.3f, 0.3f), 52f));
         string only = _args.GetValueOrDefault("only", "");
@@ -114,9 +116,49 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(90)) yield return x;
             _game.Camera.Fov = wideness;
             foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
+            if (name == "mirror") foreach (int x in Mirrored(v, dir)) yield return x;
             _game.Zone.Remove(v);
         }
         _game.Camera.Fov = fov;
         _game.FixedCamera = null;
+    }
+
+    /// <summary>The mirror from the side and as the sleeper stands at it, with the room in it and with its sheen alone, and the frame's time each way.</summary>
+    IEnumerable<int> Mirrored(Vessel v, string dir)
+    {
+        var mirror = _game.GetNode<MirrorView>("Mirror");
+        mirror.Off = true;
+        foreach (int x in _drive.Wait(10)) yield return x;
+        foreach (int x in Shot($"{dir}/mirror-sheen.png")) yield return x;
+        _game.FixedCamera = null;
+        _game.Survivor.PlaceAboard(v, new System.Numerics.Vector3(4f, 0.55f, 1.5f));
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
+        foreach (int x in _drive.LookAt(v.ToWorld(new System.Numerics.Vector3(4f, 1.95f, 0f)), 30)) yield return x;
+        Rid main = _game.GetViewport().GetViewportRid();
+        foreach (Rid r in new[] { main, mirror.View }) RenderingServer.ViewportSetMeasureRenderTime(r, true);
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        for (int turn = 0; turn < 6; turn++) // by turns, so a slow moment falls on both
+        {
+            mirror.Off = turn % 2 == 0;
+            foreach (int x in _drive.Wait(30)) yield return x;
+            double cpu = 0, gpu = 0, own = 0, ownGpu = 0;
+            int frames = 0;
+            ulong last = Engine.GetProcessFrames();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 120; i++)
+            {
+                yield return 0;
+                if (Engine.GetProcessFrames() == last) continue;
+                last = Engine.GetProcessFrames();
+                frames++;
+                cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(main) + RenderingServer.GetFrameSetupTimeCpu();
+                gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(main);
+                if (mirror.Off) continue;
+                own += RenderingServer.ViewportGetMeasuredRenderTimeCpu(mirror.View);
+                ownGpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(mirror.View);
+            }
+            GD.Print($"mirror {(mirror.Off ? "sheen" : "room ")}: the view {cpu / frames:F2} ms cpu, {gpu / frames:F2} gpu; the mirror's own {own / frames:F2} cpu, {ownGpu / frames:F2} gpu ({frames} frames looked at in {clock.ElapsedMilliseconds} ms; shown {mirror.Shown != null})");
+            if (turn < 2) foreach (int x in Shot($"{dir}/mirror-at-{(mirror.Off ? "sheen" : "room")}.png")) yield return x;
+        }
     }
 }
