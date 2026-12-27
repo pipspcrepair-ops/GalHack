@@ -586,7 +586,7 @@ public partial class BlockFreezeTest : FocusScene
     sealed partial class Meter : Node
     {
         ulong _at;
-        double _worst, _others, _elseAt, _ownAt, _jitAt, _heldAt;
+        double _worst, _others, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt;
         (int Young, int Middle, int Full) _collections;
         long _opened, _frameAt;
         FrameProbe _probe;
@@ -614,8 +614,9 @@ public partial class BlockFreezeTest : FocusScene
         /// <summary>
         /// Why what it timed says nothing of the edit, or null: other programs had the machine, all through or in a burst over its
         /// worst frame (they share the cores' own halves too, so even its CPU time is more), or that frame was over only by the runtime's
-        /// compiling on the main thread, which it does once for each piece of code and not for the next edit. Tried again, a frame that
-        /// is the edit's own is over again.
+        /// compiling, on the main thread or on another it stood still for (two threads that come to the same new code together: one compiles
+        /// it, the other waits), which it does once for each piece of code and not for the next edit. Tried again, a frame that is the edit's
+        /// own is over again.
         /// </summary>
         public string Spoilt { get; private set; }
 
@@ -644,19 +645,21 @@ public partial class BlockFreezeTest : FocusScene
         {
             ulong now = FrameProbe.Cycles();
             double cpu = (now - _at) / FrameProbe.CyclesPerMs, ms = Math.Max(cpu, _probe.LastMs);
-            double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds;
+            double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds,
+                elsewhere = System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds - jit;
             double held = GC.GetTotalPauseDuration().TotalMilliseconds;
             var collections = (Young: GC.CollectionCount(0), Middle: GC.CollectionCount(1), Full: GC.CollectionCount(2));
             if (ms > _worst)
             {
                 double game = (own - _ownAt) * 1000, theirs = (others - _elseAt) * 1000;
+                double awaited = Math.Clamp(elsewhere - _jitElseAt, 0, Math.Max(0, _probe.LastMs - _probe.LastCpuMs)); // (off its core, while others compiled: no more than either)
                 (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}; "
-                    + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling{((Names || ms >= Frame) && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
+                    + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling, {elsewhere - _jitElseAt:F1} on its other threads{((Names || ms >= Frame) && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
                 _most = ms >= Frame ? Split?.LastFrame(1) : null;
                 if (ms >= Frame && theirs >= Others * wall * 1000) Spoilt = "other programs held it up";
-                else if (ms >= Frame && ms - (jit - _jitAt) < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it";
+                else if (ms >= Frame && ms - (jit - _jitAt) - awaited < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it{(awaited > 0 ? $" and it stood still {awaited:F1} ms for another thread's compiling" : "")}";
             }
-            (_frameAt, _elseAt, _ownAt, _jitAt, _heldAt, _collections) = (Stopwatch.GetTimestamp(), others, own, jit, held, collections);
+            (_frameAt, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt, _collections) = (Stopwatch.GetTimestamp(), others, own, jit, elsewhere, held, collections);
             _at = FrameProbe.Cycles(); // (none of the asking here is the next frame's)
         }
     }
