@@ -68,7 +68,7 @@ public partial class RoughGroundSweep : FocusScene
         if (first < 0) { Fail($"--type={kind}: no world of that kind to start from (one of {string.Join(", ", WorldChoice.Kinds)})"); yield break; }
         foreach (WorldChoice world in World.EveryKind().Skip(first).Take(worlds ?? 22))
         {
-            if (worlds == null && _furthest > 0f && _yardBuilt > 0) break; // (a ship has landed, and a place it could land in been built: every check has something to look at)
+            if (worlds == null && _furthest > 0f && _yardBuilt > 0 && _tries > 0) break; // (a ship has landed, a place it could land in been built and PLACE pressed: every check has something to look at)
             var game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
             AddChild(game);
             var drive = new Driver(game);
@@ -93,7 +93,7 @@ public partial class RoughGroundSweep : FocusScene
                 if (Part("place")) foreach (int x in Places(game, drive, world)) yield return x;
                 if (Part("doors")) foreach (int x in Doors(game, world)) yield return x;
                 Cells(game.Zone);
-                if (Part("maps") && _mapped < MapsWorlds) foreach (int x in Maps(game, world)) yield return x; // (last: it builds every place there is)
+                if (Part("maps") && (_mapped < MapsWorlds || Arg("part") != null)) foreach (int x in Maps(game, world)) yield return x; // (last: it builds every place there is)
             }
             game.QueueFree();
             yield return 0;
@@ -113,7 +113,7 @@ public partial class RoughGroundSweep : FocusScene
         ToldDoors();
         if (Arg("part") is { } part)
         {
-            foreach (var (what, list) in new[] { ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
+            foreach (var (what, list) in new[] { ("solid things a landing's map has nothing of", _unmarked), ("ways in that aren't where their plan says", _waysOff), ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
                 foreach (string one in list.Take(30)) GD.Print($"sweep | {what} ({list.Count}): {one}");
             GD.Print($"sweep | only {part}: its figures, and no check"); // (all of it together is what is checked)
             yield break;
@@ -355,11 +355,12 @@ public partial class RoughGroundSweep : FocusScene
         var stock = game.Menu.Root.Blueprints.Library.Starters.Where(e => e.Plan != null).Select(e => e.Plan).ToList();
         var plans = new List<Structure> { game.StarterPlan, stock.First(p => p.Name == "Hover Rover"), stock.Where(p => p.Mode == CoreMode.Flight).MaxBy(p => p.Count), stock.Where(p => p.Mode == CoreMode.Base).MinBy(p => p.Count), stock.Where(p => p.Mode == CoreMode.Base).MaxBy(p => p.Count) };
         var line = new List<string>();
-        for (int i = 0; i < StandsEach; i++)
+        for (int dry = 0, rolled = 0; dry < StandsEach && rolled < 10 * StandsEach; rolled++) // (one in the water is no stand)
         {
             float a = Rolled.NextSingle() * MathF.Tau, d = 60f + Rolled.NextSingle() * 500f;
             Vector3 stand = z.Grounds.NaturalAt(game.Start.X + MathF.Cos(a) * d, game.Start.Z + MathF.Sin(a) * d);
             if (z.Water != null && z.Water.LiquidAt(stand.X, stand.Z, out _)) continue;
+            dry++;
             game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
             game.Survivor.Yaw = Rolled.NextSingle() * MathF.Tau;
             foreach (int x in drive.UntilSettled(20)) yield return x;

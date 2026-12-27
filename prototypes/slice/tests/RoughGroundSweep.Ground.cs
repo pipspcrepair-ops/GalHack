@@ -43,7 +43,7 @@ public partial class RoughGroundSweep
     readonly SortedDictionary<string, int> _deckKinds = new();
     (double Ms, string What) _slowest, _slowFrame;
 
-    /// <summary>Worlds all of whose places are built for what their maps say and come to.</summary>
+    /// <summary>Worlds all of whose places are built for what their maps say and come to (every world with --part=maps).</summary>
     const int MapsWorlds = 3;
 
     readonly List<string> _mapsOff = new(), _hadBuilt = new(), _unmarked = new(), _waysOff = new();
@@ -85,16 +85,20 @@ public partial class RoughGroundSweep
         long bytes = 0, blocks = 0;
         int maps = 0, most = 0, stood = 0, off = 0;
         string biggest = "";
+        PoiSite reading = null;
+        Func<PoiSite, bool> keeps = z.Pois.Keeps;
+        z.Pois.Keeps = p => p == reading || keeps(p); // SET-UP: the far drawing lets a place's blocks go once it has drawn it, or the city tile it is in: not while they are read here on a worker
         var clock = Stopwatch.StartNew();
         foreach (PoiSite p in z.Planet.Pois.Where(p => p.Generated && p.Laid && !z.Places.Changed(p)).ToList())
         {
+            reading = p;
             // (One that has stood here was furnished, its generator's props gone for the library's: its blocks are no longer those it is built with.)
-            var read = System.Threading.Tasks.Task.Run(() => p.Grid().Print() == p.GridPrint ? (LandInYardTest.Unlike(p), Unmarked(z, p)) : ((0, 0, 0), (0, 0)));
+            var read = System.Threading.Tasks.Task.Run(() => p.Grid().Print() == p.GridPrint ? (LandInYardTest.Unlike(p), Unmarked(z, p)) : ((0, 0, 0), (new(), 0)));
             while (!read.IsCompleted) yield return 0;
             var ((all, _, wrong), (bare, outside)) = read.Result;
             off += outside;
             if (all == 0) stood++;
-            else if (bare > 0) _unmarked.Add($"{world}, {p.Name}{(p.Whole != null ? $"'s {p.Stamp.Name}" : "")}, {p.State}: {bare} columns");
+            else if (bare.Count > 0) _unmarked.Add($"{world}, {(p.Whole != null ? p.Stamp.Name : p.Name)}, {p.State}: {bare.Count} columns ({string.Join("; ", bare.Take(12))}{(bare.Count > 12 ? "; and more" : "")})");
             if (p.WayIn is { } way && all > 0)
             {
                 _typedParts++;
@@ -105,20 +109,31 @@ public partial class RoughGroundSweep
             (maps, bytes, blocks) = (maps + 1, bytes + p.Over.Bytes, blocks + p.Filled);
             if (p.Over.Bytes > most) (most, biggest) = (p.Over.Bytes, p.Name);
         }
+        z.Pois.Keeps = keeps;
         (_mapped, _maps) = (_mapped + 1, _maps + maps - stood);
         GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); {stood} have stood and aren't as built; {off} solid columns of typed places off their ground; built in {clock.Elapsed.TotalSeconds:F0} s");
     }
 
     /// <summary>The columns of a place with anything solid it is built or furnished with, that a landing's map of it (a typed place's plan; any other's, kept from its build) doesn't take; and those of a typed place off its ground, which its map has no word for. Worker-safe.</summary>
-    static (int Bare, int Off) Unmarked(SurfaceZone z, PoiSite p)
+    static (List<string> Bare, int Off) Unmarked(SurfaceZone z, PoiSite p)
     {
-        var solid = p.Grid().Blocks().Where(b => b.Cell.Y >= 0 && BlockInfo.Collides(b.Block.Type)).Select(b => (b.Cell.X, b.Cell.Z)).ToHashSet();
+        var solid = new Dictionary<(int X, int Z), string>();
+        foreach (var (cell, block) in p.Grid().Blocks())
+            if (cell.Y >= 0 && BlockInfo.Collides(block.Type)) solid.TryAdd((cell.X, cell.Z), $"{block.Type} {cell.Y} m up");
         foreach (var room in z.Decor.Plan(new PlaceMemory(p, z.Decor)).Values)
             foreach (PInt3 c in room.Cells)
-                if (c.Y >= 0) solid.Add((c.X, c.Z));
+                if (c.Y >= 0) solid.TryAdd((c.X, c.Z), "furniture");
         Yard typed = p.Whole == null ? null : Yard.Of(z.Planet, p, 0f);
-        var taken = solid.Select(c => p.Whole == null ? p.Over.At(c.X, c.Z) : typed?.Taken(p.Origin.X + c.X + 0.5, p.Origin.Z + c.Z + 0.5)).ToList();
-        return (taken.Count(t => t == false), taken.Count(t => t == null));
+        PInt3 e = p.Layout.EntranceCell;
+        var bare = new List<string>();
+        int off = 0;
+        foreach (var (c, it) in solid)
+        {
+            bool? taken = p.Whole == null ? p.Over.At(c.X, c.Z) : typed?.Taken(p.Origin.X + c.X + 0.5, p.Origin.Z + c.Z + 0.5);
+            if (taken == null) off++;
+            else if (taken == false) bare.Add($"{it}, {c.X - e.X} and {c.Z - e.Z} m from its way in");
+        }
+        return (bare, off);
     }
 
     /// <summary>Every kind of the roads' pieces, some of each at random: nothing drawn or solid of one stands over the ground out of the boxes it states (by a hand).</summary>
