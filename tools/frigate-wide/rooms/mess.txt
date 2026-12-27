@@ -72,3 +72,7 @@ block 3 9 0 base-block slope-2-low rot=-z+x
 block 4..8 9 0 base-block slope-2-low rot=-y+z
 block 9 9 0 base-block slope-2-low rot=-z-x
 block 10 9 0 base-block slope-2-high rot=-z-x
+
+# carpet, as the lounge's and the cabins' (the owner, 27 Dec: "Carpet, definitely."); it ends where the galley's floor begins
+face 1..10 6 -3..-1 +y paint=7a5040 lined=+y:k00
+face 2..10 6 0 +y paint=7a5040 lined=+y:k00

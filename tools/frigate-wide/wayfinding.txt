@@ -3,14 +3,18 @@
 nosigns
 
 # the bay, look A
-plate "Main hold" -11 3 -8 -z storage           # (a rib stands on either side of the door, and a pipe comes down at x -10)
+plate "Main hold" -3 3 -8 -z storage            # (to starboard of the door, past its rib: to port the board BP hangs)
 plate "Boarding hall" 17 3 -8 -z teleporter
 plate "shaft" 5 3 -12 -x lift
 plate "Vehicle workshop" -21 3 -23 +x workshop
 plate "Port hold" -21 4 -13 +x workshop         # the workshop's second door: over it, a rib and the gas cylinders stand beside it
 plate "Utility" 20 4 -10 -x life_support        # over it: the suit racks hang beside it. What one meets first in the multipurpose room is the life support unit
 plate "Utility" 20 3 -20 -x life_support
-hang B -2 5 -8 -z "<orange lift teleporter" "storage generator >yellow"      # over the control desk, not at eye height: the parked craft hide everything lower from whoever climbs out of one
+# the bay's direction sign is two boards, one a side, at eye height: the parked craft hide any one place from half the bay (the coordinator, 27 Dec). Each says what its own side's lines lead to;
+# storage and the generator lie to port and are not on the starboard one. No line runs from the bay to the boarding hall: its arrow there has no stripe
+noboard B
+hang BP -12 3 -8 -z "<orange lift teleporter" "<yellow storage generator"
+hang BS 11 3 -8 -z "< teleporter ." ". lift >orange"
 
 # out to the bay
 plate "Open bay" -4 3 -8 +z hangar

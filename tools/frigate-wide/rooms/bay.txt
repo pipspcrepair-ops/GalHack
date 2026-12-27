@@ -163,3 +163,7 @@ block -10 11 -9 base-block quarter-post
 block -5 11 -9 base-block quarter-post
 block 0 11 -9 base-block quarter-post
 block 14 11 -9 base-block quarter-post
+
+# a strip over each of the bay's two direction boards: the bay's own lamps hang too far up and give them 0.14; with it 0.41
+block -12 5 -9 light d light=ffe2b0:steady:0.5:0
+block 11 5 -9 light d light=ffe2b0:steady:0.5:0

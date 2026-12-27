@@ -123,7 +123,7 @@ def dressing(m, a, trim, turn, cat, full, RM):
 
 # What each room wears (decisions.md: 23 Dec, the walls and overhead; 24 Dec, the floors). Written out again here, so that covering.txt is held against it.
 SMOOTH = {'Medbay', 'Observation lounge', 'Bridge', 'Bay gallery', 'Mess', 'Galley', 'Washroom', 'Cabin passage', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Corridor', 'Boarding hall'}
-CARPET = {'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (on their floors, from wall to wall)
+CARPET = {'Mess', 'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4'}      # (on their floors, from wall to wall)
 ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
 
 
@@ -157,7 +157,7 @@ def sheets(m, blocks, back):
     row('every plate seen in a room covered, the ready room and the bay\'s floor aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
     row('smooth sheets where people live, on the corridors and the bridge, heavy ones on the working rooms\' walls', not other, str(other[:5]))
     row('nothing covered in the ready room or on the bay\'s floor', not still, str(still[:5]))
-    row('carpet on every floor of the lounge and the four cabins, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
+    row('carpet on every floor of the mess, the lounge and the four cabins, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
 
 
 def unclad(m, blocks, back, S, fields):
@@ -489,7 +489,6 @@ def main():
             if any(o != (c, on) and o[1] == on and o[0][1] // 5 == c[1] // 5 and sum(abs(o[0][k] - c[k]) for k in range(3)) == 1 for o in ask): high.append(t['of'] + ', two side by side')
         row('every door sign a small plate of its own, where wayfinding.txt has it, at eye height beside the door or straight over it', hung == {k: t['sym'] for k, t in ask.items()} and not high, f'{len(hung)} plates; missing {[t["of"] for k, t in ask.items() if hung.get(k) != t["sym"]][:4]}, not asked for {[k for k in hung if k not in ask][:4]}; placed otherwise {high[:4]}')
         # the framed boards: each the one asked for, on a whole wall at eye height, nothing before it, and every stripe on it the colour of a floor line in reach on the side its arrow points to
-        HIGH = {('B', 3): 'over the control desk in the bay, 3.5 m up: the parked craft hide everything lower from whoever climbs out of one (the coordinator, 27 Dec)'}      # the one named exception to eye height
         got_ = {}; floor_ = {}
         for c, b in hull.items():
             n = b['paint'][2]
@@ -502,16 +501,13 @@ def main():
         for w in m.sig.hung:
             on = X.closest(np.array((w['n'][0], 0, w['n'][1])) * X.FLIP); c = w['c']; low_ = max(y for y in m.sig.fy.values() if y <= c[1])
             want_[(c, on)] = (w['piece'], ([None if s_ is None and h is None else (s_ + (f':{q * 90}' if q else '') if s_ else None, hx(h or X.BOARD[0]), hx(X.BOARD[1])) for s_, q, h in w['places']] + [None] * 6)[:6])
-            if c[1] != low_ + 1 and (w['key'], c[1] - low_) not in HIGH: off_.append(f"{w['key']} not at eye height")
+            if c[1] != low_ + 1: off_.append(f"{w['key']} not at eye height")
             wide = 2 if w['piece'] == 'sign-board-short' else 3
             for i, (s_, q, h) in enumerate(w['places']):
                 if h is None: continue
                 r = i // wide * wide; side = -1 if w['places'][r][0] == 'arrow' else 1                                                  # (the way its row points)
                 if not any(f_[1] == low_ - 1 and np.hypot(f_[0] - c[0], f_[2] - c[2]) < 9 and (f_[0] - c[0]) * w['n'][0] + (f_[2] - c[2]) * w['n'][1] > 0 and side * ((f_[0] - c[0]) * -w['n'][1] + (f_[2] - c[2]) * w['n'][0]) > 0 for f_ in floor_.get(hx(h), ())): off_.append(f"{w['key']}: no {hx(h)} line that way")
         row('every direction sign the framed board wayfinding.txt has, at eye height on a whole wall, each stripe the colour of a floor line that goes the way its arrow points', got_ == want_ and not off_, f"{''.join(w['key'] for w in m.sig.hung)} {off_} {[k for k in {**got_, **want_} if got_.get(k) != want_.get(k)][:3]}")
-        for w in m.sig.hung:
-            why = HIGH.get((w['key'], w['c'][1] - max(y for y in m.sig.fy.values() if y <= w['c'][1])))
-            if why: print(f"  direction sign {w['key']}, not at eye height on purpose: {why}")
         hatch = []                                                                                                                        # each crawlway's hatch has the radiation sign over it, beside it, or over the lamp that hangs over it
         for n in (m.crawl.WAYS if m.crawl else ()):
             top = max(m.crawl.T(c) for c in m.crawl.WAYS[n]['door']); ks = [k for k, v in left_.items() if v == 'radiation' and max(abs(a - b) for a, b in zip(k[0], top)) == 1] or [k for k, v in left_.items() if v == 'radiation' and (k[0][0], k[0][2]) == (top[0], top[2]) and k[0][1] == top[1] + 2]

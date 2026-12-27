@@ -1525,9 +1525,8 @@ public partial class FrigateTest : FocusScene
             foreach (int x in Sun(day)) yield return x;
             foreach (var (name, stand, look) in new[] {
                 ("a-from-the-airlock", new Vector3(19f, 2f, -5f), new Vector3(16f, 3f, -7.4f)), ("a-close", new Vector3(16f, 2f, -5.5f), new Vector3(16f, 3f, -7.4f)),
-                ("b-from-the-fighter-port", new Vector3(-9f, 2f, -28f), new Vector3(-2f, 5f, -8.7f)), ("b-from-the-fighter-starboard", new Vector3(8f, 2f, -28f), new Vector3(-2f, 5f, -8.7f)),
-                ("b-from-the-skiff", new Vector3(-11f, 2f, -27f), new Vector3(-2f, 5f, -8.7f)), ("b-from-the-rover", new Vector3(10f, 2f, -26f), new Vector3(-2f, 5f, -8.7f)),
-                ("b-from-the-ramp", new Vector3(-10f, 0.6f, -37f), new Vector3(-2f, 5f, -8.7f)), ("b-from-8-m", new Vector3(-2f, 2f, -17f), new Vector3(-2f, 5f, -8.7f)), ("b-close", new Vector3(-2f, 2f, -12f), new Vector3(-2f, 5f, -8.7f)),
+                ("bp-from-the-fighter-port", new Vector3(-9f, 2f, -28f), new Vector3(-12f, 3f, -8.7f)), ("bp-from-the-skiff-starboard", new Vector3(-11f, 2f, -27f), new Vector3(-12f, 3f, -8.7f)), ("bp-from-4-m", new Vector3(-12f, 2f, -12.7f), new Vector3(-12f, 3f, -8.7f)),
+                ("bs-from-the-fighter-starboard", new Vector3(8f, 2f, -28f), new Vector3(11f, 3f, -8.7f)), ("bs-from-the-rover-port", new Vector3(10f, 2f, -26f), new Vector3(11f, 3f, -8.7f)), ("bs-from-4-m", new Vector3(11f, 2f, -12.7f), new Vector3(11f, 3f, -8.7f)),
                 ("c-from-the-reactor-room", new Vector3(-4f, 2f, -1f), new Vector3(-3f, 3f, -7.4f)), ("c-close", new Vector3(-3f, 2f, -5.5f), new Vector3(-3f, 3f, -7.4f)),
                 ("d-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(11f, 8f, -4.6f)), ("d-close", new Vector3(11f, 7f, -6f), new Vector3(11f, 8f, -4.6f)),
                 ("e-out-of-the-lift", new Vector3(7f, 13f, -13f), new Vector3(8.4f, 14f, -16f)), ("e-close", new Vector3(7f, 13f, -16f), new Vector3(8.4f, 14f, -16f)),

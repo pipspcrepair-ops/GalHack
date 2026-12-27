@@ -126,10 +126,11 @@ paint d8d3c6-workshop-black base=d8d3c6 accent=1b1b1b stencil=workshop
 paint orange-arrow-2-14171a base=e85d04 accent=14171a stencil=arrow:180
 paint efeadb-lift-14171a base=efeadb accent=14171a stencil=lift
 paint efeadb-teleporter-14171a base=efeadb accent=14171a stencil=teleporter
+paint yellow-arrow-2-14171a base=f4a100 accent=14171a stencil=arrow:180
 paint efeadb-storage-14171a base=efeadb accent=14171a stencil=storage
 paint efeadb-generator-14171a base=efeadb accent=14171a stencil=generator
-paint yellow-arrow-14171a base=f4a100 accent=14171a stencil=arrow
 paint efeadb-arrow-2-14171a base=efeadb accent=14171a stencil=arrow:180
+paint orange-arrow-14171a base=e85d04 accent=14171a stencil=arrow
 paint efeadb-hangar-14171a base=efeadb accent=14171a stencil=hangar
 paint efeadb-workshop-14171a base=efeadb accent=14171a stencil=workshop
 paint efeadb-command-14171a base=efeadb accent=14171a stencil=command
@@ -3517,12 +3518,14 @@ block -24 5 -9 base-block slope rot=-y+x paint=white,-,-,white,-,-
 block -22 5 -9 base-block slope rot=-y-x paint=-,white,-,white,-,-
 block -21 5 -9 combat-plated paint=white,-,-,-,-,- lined=+x:h10,-x:h01
 block -15 5 -9 base-block quarter-post paint=slate
+block -12 5 -9 light d
 block -10 5 -9 base-block quarter-post paint=slate
 block -9 5 -9 base-block quarter-post rot=+y-x paint=slate
 block -4 5 -9 base-block quarter-post paint=slate
 block 0 5 -9 base-block quarter-post paint=slate
 block 5 5 -9 iron-plated paint=orange,white,-,-,-,- lined=+x:h10,-x:h10,-z:h00
 block 9 5 -9 iron-plated paint=white,orange,-,-,-,- lined=+x:h10,-x:h10
+block 11 5 -9 light d
 block 14 5 -9 base-block quarter-post paint=slate
 block 20 5 -9 iron-plated paint=-,white,-,-,-,- lined=-x:h10
 block 21..25 5 -9 base-block paint=-,-,-,white,white,white lined=-y:s12,+z:h11,-z:h11
@@ -4582,12 +4585,11 @@ block -5 6 -3 combat-plated
 block -4..-3 6 -3 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:c13
 block -2..-1 6 -3 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 0 6 -3 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:s03
-block 1 6 -3 combat-plated paint=-,-,slate,white,-,- lined=+y:c10,-y:s03
-block 2..5 6 -3 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s03
-block 6 6 -3 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
-block 7 6 -3 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
-block 8..9 6 -3 iron-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s13
-block 10 6 -3 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
+block 1..5 6 -3 combat-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s03
+block 6 6 -3 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
+block 7 6 -3 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
+block 8..9 6 -3 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s13
+block 10 6 -3 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 11 6 -3 iron-plated
 block 12..13 6 -3 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 14 6 -3 iron-plated
@@ -4610,11 +4612,10 @@ block -5 6 -2 combat-plated
 block -4..-3 6 -2 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:c13
 block -2..-1 6 -2 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 0 6 -2 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:s03
-block 1 6 -2 combat-plated paint=-,-,slate,white,-,- lined=+y:c10,-y:s03
-block 2..5 6 -2 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s03
-block 6 6 -2 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
-block 7..9 6 -2 iron-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s13
-block 10 6 -2 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
+block 1..5 6 -2 combat-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s03
+block 6 6 -2 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
+block 7..9 6 -2 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s13
+block 10 6 -2 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 11 6 -2 iron-plated
 block 12..16 6 -2 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 17 6 -2 hardened-plated paint=slate,-,-,-,-,-
@@ -4638,11 +4639,10 @@ block -5 6 -1 combat-plated
 block -4..-3 6 -1 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:c13
 block -2..-1 6 -1 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 0 6 -1 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:s03
-block 1 6 -1 combat-plated paint=-,-,slate,white,-,- lined=+y:c10,-y:s03
-block 2..5 6 -1 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s03
-block 6 6 -1 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
-block 7..9 6 -1 iron-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s13
-block 10 6 -1 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
+block 1..5 6 -1 combat-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s03
+block 6 6 -1 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
+block 7..9 6 -1 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s13
+block 10 6 -1 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 11 6 -1 iron-plated
 block 12..16 6 -1 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 17 6 -1 hardened-plated paint=slate,-,-,-,-,-
@@ -4668,9 +4668,9 @@ block -4 6 0 combat-plated paint=-,-,-,white,-,- lined=-y:c13
 block -3 6 0 combat-plated paint=-,-,7a4a2a,white,-,- lined=+y:c11,-y:c13
 block -2..0 6 0 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 1 6 0 combat-plated
-block 2..6 6 0 combat-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
-block 7..9 6 0 iron-plated paint=-,-,7a4a2a,white,-,- lined=+y:c10,-y:s13
-block 10 6 0 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c10
+block 2..6 6 0 combat-plated paint=-,-,7a5040,-,-,- lined=+y:k00
+block 7..9 6 0 iron-plated paint=-,-,7a5040,white,-,- lined=+y:k00,-y:s13
+block 10 6 0 iron-plated paint=-,-,7a5040,-,-,- lined=+y:k00
 block 11 6 0 iron-plated
 block 12..16 6 0 iron-plated paint=-,-,7a4a2a,-,-,- lined=+y:c11
 block 17 6 0 hardened-plated paint=slate,-,-,-,-,-
@@ -10978,7 +10978,7 @@ deco sign-plate 19 3 -20 on=-x paint=d8d3c6-life_support-black
 deco sign-plate 21 3 -20 on=+x paint=d8d3c6-hangar-black
 deco sign-plate 4 3 -12 on=-x paint=d8d3c6-lift-black
 deco sign-plate -22 3 -11 on=-x paint=d8d3c6-hangar-black
-deco sign-plate -11 3 -9 on=-z paint=d8d3c6-storage-black
+deco sign-plate -3 3 -9 on=-z paint=d8d3c6-storage-black
 deco sign-plate 6 3 -9 on=+x paint=d8d3c6-hangar-black
 deco sign-plate 8 3 -9 on=-x paint=d8d3c6-count_1-black
 deco sign-plate 17 3 -9 on=-z paint=d8d3c6-teleporter-black
@@ -11019,9 +11019,10 @@ deco sign-plate -11 8 -1 on=+x paint=d8d3c6-medical-black
 deco sign-plate 8 14 -25 on=-x paint=d8d3c6-command-black
 deco sign-plate 8 14 -23 on=-x paint=d8d3c6-ready_room-black
 deco sign-plate 8 14 -11 on=-x paint=d8d3c6-count_3-black
+deco sign-board-double -12 3 -9 on=-z paint=orange-arrow-2-14171a,efeadb-lift-14171a,efeadb-teleporter-14171a,yellow-arrow-2-14171a,efeadb-storage-14171a,efeadb-generator-14171a
+deco sign-board-double 11 3 -9 on=-z paint=efeadb-arrow-2-14171a,efeadb-teleporter-14171a,-,-,efeadb-lift-14171a,orange-arrow-14171a
 deco sign-board-double -3 3 -7 on=+z paint=efeadb-arrow-2-14171a,efeadb-hangar-14171a,efeadb-workshop-14171a,efeadb-command-14171a,efeadb-lift-14171a,blue-arrow-14171a
 deco sign-board 16 3 -7 on=+z paint=orange-arrow-2-14171a,efeadb-command-14171a,efeadb-medical-14171a,-,-,-
-deco sign-board-double -2 5 -9 on=-z paint=orange-arrow-2-14171a,efeadb-lift-14171a,efeadb-teleporter-14171a,efeadb-storage-14171a,efeadb-generator-14171a,yellow-arrow-14171a
 deco sign-board-short 2 8 -5 on=-z paint=efeadb-medical-14171a,3f7d2c-arrow-14171a,-,-,-,-
 deco sign-board-short 11 8 -5 on=-z paint=teal-arrow-2-14171a,efeadb-quarters-14171a,-,-,-,-
 deco sign-board-double 8 14 -16 on=-x paint=teal-arrow-2-14171a,blue-ready_room-14171a,efeadb-command-14171a,-,efeadb-lift-14171a,efeadb-arrow-14171a
