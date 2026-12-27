@@ -41,6 +41,7 @@ public static partial class Looks
         ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
         ["display-flight-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Flight)), ["display-air-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Air)),
         ["display-power-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Power)), ["display-bay-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Bay)),
+        ["display-ship-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Ship)),
     };
 
     /// <summary>A run's form (<see cref="Joins"/>): a like neighbour at the sheet's -x, at its +x.</summary>

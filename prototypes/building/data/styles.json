@@ -294,6 +294,7 @@
     "display-air": [{"id": "a", "name": "A", "look": "display-air-a", "makers": ["old-high"]}],
     "display-power": [{"id": "a", "name": "A", "look": "display-power-a", "makers": ["old-high"]}],
     "display-bay": [{"id": "a", "name": "A", "look": "display-bay-a", "makers": ["old-high"]}],
+    "display-ship": [{"id": "a", "name": "A", "look": "display-ship-a", "makers": ["old-high"]}],
     "medical-bed": [{"id": "a", "name": "A", "look": "medical-bed-a", "makers": ["old-mid"]}],
     "medical-stand": [{"id": "a", "name": "A", "look": "medical-stand-a", "makers": ["old-mid"]}],
     "curtain": [{"id": "a", "name": "A", "look": "curtain-a", "makers": ["old-low", "old-mid"]}],

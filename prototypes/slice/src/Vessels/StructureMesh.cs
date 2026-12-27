@@ -72,6 +72,7 @@ public partial class StructureMesh : Node3D
     Slice.Surface.StructureSky _sky = new();
     int _litVersion = -1, _litHeadings;
     double _sinceLit, _sinceTold;
+    StructureDiagram _diagram;
     /// <summary>How far its light has turned to what it is from what it was before it last changed (<c>dark_turn</c>).</summary>
     float _turned = 1f;
     /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
@@ -83,6 +84,7 @@ public partial class StructureMesh : Node3D
     public void Setup(Structure structure, bool deferred = false)
     {
         Structure = structure;
+        LetGo();
         foreach (var (blocks, _) in _chunks.Values) blocks.QueueFree();
         _chunks.Clear();
         _own.Clear();
@@ -115,7 +117,11 @@ public partial class StructureMesh : Node3D
     }
 
     /// <summary>Chunks to redraw soon: their blocks wore away or healed, and nothing else about them changed.</summary>
-    public void Queue(IEnumerable<Int3> chunks) => _waiting.UnionWith(chunks);
+    public void Queue(IEnumerable<Int3> chunks)
+    {
+        _waiting.UnionWith(chunks);
+        _diagram?.Changed(chunks);
+    }
 
     public override void _Process(double delta)
     {
@@ -153,9 +159,11 @@ public partial class StructureMesh : Node3D
                 foreach (var (_, devices) in _chunks.Values)
                     foreach (GeometryInstance3D g in devices.Nodes) BlockMaterials.SetReadouts(g, now);
             }
+            if (_diagram != null && !Displays.Any(d => d.Display.Pane.Shows.Views.Count > 0)) LetGo();
             TellDisplays();
             if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
         }
+        _diagram?.Step();
         if (_waiting.Count > 0) DrainShared();
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
     }
@@ -166,13 +174,22 @@ public partial class StructureMesh : Node3D
     /// <summary>Displays read, values handed to them, and the ms it took, since the start (tests).</summary>
     public (int Read, int Told, double Ms) DisplayWork { get; private set; }
 
+    /// <summary>The diagram its boards show, made when the first of them is seen and let go with the last; null while it has none.</summary>
+    public StructureDiagram Diagram => _diagram;
+
+    void LetGo()
+    {
+        _diagram?.Dispose();
+        _diagram = null;
+    }
+
     /// <summary>Reads what each display near enough to the eye shows, and hands it what changed: no mesh is touched.</summary>
     void TellDisplays()
     {
         if (DisplaySource == null || !Powered || GalHack.View.Viewer.Of(this) is not { } eye) return;
         long started = Stopwatch.GetTimestamp();
         Vector3 from = default;
-        bool any = false;
+        bool any = false, drawn = false;
         var (read, told, ms) = DisplayWork;
         foreach (var (_, devices) in _chunks.Values)
             foreach (var (anchor, displays) in devices.Displays)
@@ -180,12 +197,18 @@ public partial class StructureMesh : Node3D
                 {
                     if (!any) (any, from) = (true, GlobalTransform.AffineInverse() * eye.GlobalPosition);
                     if (from.DistanceTo(d.Pane.Middle) > DisplayArt.Seen) continue;
+                    if (d.Pane.Shows.Views.Count > 0)
+                    {
+                        drawn = true;
+                        d.Node.MaterialOverride = (_diagram ??= new StructureDiagram(Structure, Fault)).Material;
+                    }
                     float[] now = Figures.Blank();
                     DisplaySource(anchor, d.Pane.Middle, d.Pane.Shows, now);
                     read++;
                     told += DisplayArt.Show(d.Node, now, d.Shown);
                     d.Shown = now;
                 }
+        if (drawn) _diagram.Refresh();
         DisplayWork = (read, told, ms + Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
@@ -275,6 +298,7 @@ public partial class StructureMesh : Node3D
     {
         if (_edited.Count == 0) _editedOnes.Add(this);
         _edited.UnionWith(chunks);
+        _diagram?.Changed(chunks);
     }
 
     /// <summary>Every edit of every structure since the last frame, at once: one chunk edited twice is drawn once, and four structures' chunks are four cores' work.</summary>
