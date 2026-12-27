@@ -144,8 +144,8 @@ public static partial class Looks
     {
         var (minus, plus) = Run(s);
         float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? 1 : 0.95f;
-        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? 1 : 0.99f, y1 + 0.04f, 0.03f, MOULD));
-        s.Box(x0, y0, 0.03f, x1, y1, 0.042f, PANE);
+        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? 1 : 0.99f, y1 + 0.04f, 0.055f, MOULD));
+        s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
     }
 
     // ==================================================================== WASHING
