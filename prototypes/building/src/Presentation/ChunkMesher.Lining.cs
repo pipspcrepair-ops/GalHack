@@ -63,21 +63,7 @@ public static partial class ChunkMesher
     static Side SideOf(Structure s, Int3 p, Dir d, Dir e, in Lining own)
     {
         Side side = Beside(s, p, d, e, own);
-        if (side == Side.Outer) return Closes(s, p, d, e) ? side : Side.End;
-        if (side != Side.On) return side;
-        // A sheet that goes round a corner beside one cell and ends there beside the next has a joint between the two.
-        Int3 q = p + e.Vec();
-        Lining next = Shown(s, q, d);
-        int along = 3 - d.Axis() - e.Axis();
-        for (int n = 0; n < 2; n++)
-        {
-            Dir f = (Dir)(2 * along + n);
-            Side a = Beside(s, p, d, f, own), b = Beside(s, q, d, f, next);
-            if (a == Side.Outer && !Closes(s, p, d, f)) a = Side.End;
-            if (b == Side.Outer && !Closes(s, q, d, f)) b = Side.End;
-            if (a == Side.Outer && b is Side.End or Side.Inner || b == Side.Outer && a is Side.End or Side.Inner) return Side.End;
-        }
-        return side;
+        return side == Side.Outer && !Closes(s, p, d, e) ? Side.End : side;
     }
 
     /// <summary>Do the sheets on two sides of a cell close the outside corner between them? If not, each ends at its own edge.</summary>
@@ -86,8 +72,8 @@ public static partial class ChunkMesher
     [ThreadStatic] static (Structure Of, int Version, Int3 At, long Mask) _corners;
 
     /// <summary>
-    /// A cell's outside corners that its sheets close, a bit for each pair of sides: where both are built alike and end alike along the corner.
-    /// One that stays open ends its sheets there, which may open the next, where three sides meet: gone round till nothing changes.
+    /// A cell's outside corners that its sheets close, a bit for each pair of sides: where both are built alike, whatever joint or wall either
+    /// ends at along it (<see cref="Mitres"/>). One that stays open ends its sheets there, which may open the next, where three sides meet: gone round till nothing changes.
     /// </summary>
     static long Corners(Structure s, Int3 p)
     {
@@ -110,7 +96,7 @@ public static partial class ChunkMesher
                 {
                     if ((mask >> d * 6 + e & 1) == 0) continue;
                     int f = 2 * (3 - (d >> 1) - (e >> 1));
-                    if (Ends(sides, mask, d, f) == Ends(sides, mask, e, f) && Ends(sides, mask, d, f + 1) == Ends(sides, mask, e, f + 1)) continue;
+                    if (Round(sides, mask, d, f) == Round(sides, mask, e, f) && Round(sides, mask, d, f + 1) == Round(sides, mask, e, f + 1)) continue;
                     mask &= ~(1L << d * 6 + e | 1L << e * 6 + d);
                     again = true;
                 }
@@ -118,7 +104,8 @@ public static partial class ChunkMesher
         _corners = (s, s.Version, p, mask);
         return mask;
 
-        static int Ends(Span<Side> sides, long mask, int d, int f) => sides[d * 6 + f] switch { Side.End => 1, Side.Outer => (mask >> d * 6 + f & 1) != 0 ? 2 : 1, _ => 0 };
+        // (Where three sides meet, one can't go round the third alone.)
+        static bool Round(Span<Side> sides, long mask, int d, int f) => sides[d * 6 + f] == Side.Outer && (mask >> d * 6 + f & 1) != 0;
     }
 
     static Side Beside(Structure s, Int3 p, Dir d, Dir e, in Lining own)
@@ -189,19 +176,25 @@ public static partial class ChunkMesher
                 int cell = c0 + i * Stride[u] + j * Stride[v];
                 float u0 = origin[u] + i - 0.5f, v0 = origin[v] + j - 0.5f;
                 FaceLook look = Look(s, _pad[cell], d, PartStyle.Body, _damage[cell]);
-                if (build.Inner > build.Gap)
+                // Where it runs on beside a cell that ends further in, at a wall that stops here or past a corner it goes round, the step between their ends is closed.
                 {
-                    // Where it runs on beside a cell that ends further in, at a wall that stops here, the step between their ends is closed.
                     Int3 first = origin + Int3.Zero.With(a, k).With(u, i).With(v, j), last = first.With(u, first[u] + w - 1).With(v, first[v] + h - 1);
                     var on = new Plate(a, u, v, d, origin[a] + k + d.Sign() * 0.5f, size);
                     for (int n = 0; n < 4; n++)
                     {
                         bool high = n % 2 == 1, far = n >= 2;
-                        if ((high ? right : c.U0) == Side.End && (far ? top : c.V0) == Side.On && Narrows(s, high ? last : first, far ? last : first, d, u, v, high, far))
-                            Step(data.Opaque, on, build, false, high ? u0 + w : u0, high ? -1 : 1, far ? v0 + h : v0, far ? 1 : -1, look);
-                        if ((high ? top : c.V0) == Side.End && (far ? right : c.U0) == Side.On && Narrows(s, high ? last : first, far ? last : first, d, v, u, high, far))
-                            Step(data.Opaque, on, build, true, high ? v0 + h : v0, high ? -1 : 1, far ? u0 + w : u0, far ? 1 : -1, look);
+                        float here = Inset(high ? right : c.U0, build), next = (far ? top : c.V0) == Side.On ? NextInset(s, high ? last : first, far ? last : first, d, u, v, high, far) : -1f;
+                        if ((high ? right : c.U0) != Side.On && next > here)
+                            Step(data.Opaque, on, build, false, high ? u0 + w : u0, high ? -1 : 1, here, next, far ? v0 + h : v0, far ? 1 : -1, look);
+                        here = Inset(high ? top : c.V0, build);
+                        next = (far ? right : c.U0) == Side.On ? NextInset(s, high ? last : first, far ? last : first, d, v, u, high, far) : -1f;
+                        if ((high ? top : c.V0) != Side.On && next > here)
+                            Step(data.Opaque, on, build, true, high ? v0 + h : v0, high ? -1 : 1, here, next, far ? u0 + w : u0, far ? 1 : -1, look);
                     }
+                    if (c.U0 == Side.Outer || right == Side.Outer || c.V0 == Side.Outer || top == Side.Outer)
+                        for (int y = 0; y < h; y++)
+                            for (int x = 0; x < w; x++)
+                                if (x == 0 || x == w - 1 || y == 0 || y == h - 1) Mitres(s, data.Opaque, on, build, first.With(u, first[u] + x).With(v, first[v] + y), look);
                 }
                 if (c.Nicked)
                 {
@@ -224,27 +217,66 @@ public static partial class ChunkMesher
     }
 
     /// <summary>
-    /// Does the sheet, going on past its end along <paramref name="t"/>, end further in along <paramref name="u"/> there than it does here: at a
-    /// covered wall that meets it? (The cell asked is <paramref name="across"/>'s along u and <paramref name="along"/>'s next one along t.)
+    /// How far inside its cells' border the sheet ends along <paramref name="u"/> in its next cell along <paramref name="t"/>; -1 where it goes on there.
+    /// (The cell asked is <paramref name="across"/>'s along u and <paramref name="along"/>'s next one along t.)
     /// </summary>
-    static bool Narrows(Structure s, Int3 across, Int3 along, Dir d, int u, int t, bool high, bool far)
+    static float NextInset(Structure s, Int3 across, Int3 along, Dir d, int u, int t, bool high, bool far)
     {
         Int3 q = across.With(t, along[t] + (far ? 1 : -1));
-        return SideOf(s, q, d, (Dir)(2 * u + (high ? 0 : 1)), Shown(s, q, d)) == Side.Inner;
+        Lining l = Shown(s, q, d);
+        return SideOf(s, q, d, (Dir)(2 * u + (high ? 0 : 1)), l) is var side && side == Side.On ? -1f : Inset(side, BuildOf(l.Kind, d));
     }
 
-    /// <summary>The small face that closes a sheet's end between its own joint and where it goes on further in, from the wall to its front.</summary>
-    static void Step(MeshBuffers m, in Plate p, in SheetBuild b, bool turned, float edge, float inward, float at, float way, in FaceLook face)
+    /// <summary>The small face that closes a sheet's end between where it ends here and where it goes on further in, from the wall to its front. Round a corner it starts on the mitre.</summary>
+    static void Step(MeshBuffers m, in Plate p, in SheetBuild b, bool turned, float edge, float inward, float here, float next, float at, float way, in FaceLook face)
     {
         Plate q = p;
         FaceLook side = Faces(face, b).Side;
-        float g0 = edge + inward * b.Gap, g1 = edge + inward * b.Inner, cut = inward * b.Cut, mid = b.Out - b.Cut;
-        Vector3 P(float s, float o) => turned ? q.At(at, s, o) : q.At(s, at, o);
+        float mid = b.Out - b.Cut;
+        Vector3 P(float inset, float o) => turned ? q.At(at, edge + inward * inset, o) : q.At(edge + inward * inset, at, o);
+        (float foot, float knee, float head) = here < 0 ? (0f, -mid, -b.Out) : (here, here, here + b.Cut);
         Vector3 facing = turned ? q.Way(way, 0, 0) : q.Way(0, way, 0);
-        Span<Vector3> to = stackalloc Vector3[] { P(g0, 0), P(g1, 0), P(g1, mid), P(g0, mid) };
+        Span<Vector3> to = stackalloc Vector3[] { P(foot, 0), P(next, 0), P(next, mid), P(knee, mid) };
         m.AddPolygon(to, facing, q.D, q.Size, side);
-        (to[0], to[1], to[2], to[3]) = (P(g0, mid), P(g1, mid), P(g1 + cut, b.Out), P(g0 + cut, b.Out));
+        (to[0], to[1], to[2], to[3]) = (P(knee, mid), P(next, mid), P(next + b.Cut, b.Out), P(head, b.Out));
         m.AddPolygon(to, facing, q.D, q.Size, side);
+    }
+
+    /// <summary>
+    /// Round a closed corner a cell's sheet leans on the other's along the mitre between them. Where the other one ends before this one does, at a
+    /// joint or a wall of its own, the mitre is seen: this sheet's side of it is drawn there.
+    /// </summary>
+    static void Mitres(Structure s, MeshBuffers m, in Plate p, in SheetBuild b, Int3 cell, in FaceLook face)
+    {
+        Plate q = p;
+        FaceLook side = Faces(face, b).Side;
+        Lining own = Shown(s, cell, q.D);
+        Span<Vector3> to = stackalloc Vector3[4];
+        float mid = b.Out - b.Cut;
+        for (int n = 0; n < 4; n++)
+        {
+            int across = n < 2 ? q.U : q.V, along = n < 2 ? q.V : q.U;
+            Dir e = (Dir)(2 * across + n % 2);
+            if (SideOf(s, cell, q.D, e, own) != Side.Outer) continue;
+            Lining other = Shown(s, cell, e);
+            for (int k = 0; k < 2; k++)
+            {
+                Dir f = (Dir)(2 * along + k);
+                Side mine = SideOf(s, cell, q.D, f, own);
+                float here = Inset(mine, b), there = Inset(SideOf(s, cell, e, f, other), b), cut = mine == Side.On ? 0 : b.Cut;
+                if (there <= here) continue;
+                Vector3 P(float o, float inset)
+                {
+                    float x = cell[across] + e.Sign() * (0.5f + o), y = cell[along] + f.Sign() * (0.5f - inset);
+                    return across == q.U ? q.At(x, y, o) : q.At(y, x, o);
+                }
+                Vector3 facing = across == q.U ? q.Way(e.Sign(), 0, -1) : q.Way(0, e.Sign(), -1);
+                (to[0], to[1], to[2], to[3]) = (P(0, here), P(mid, here), P(mid, there), P(0, there));
+                m.AddPolygon(to, facing, q.D, q.Size, side);
+                (to[0], to[1], to[2], to[3]) = (P(mid, here), P(b.Out, here + cut), P(b.Out, there + b.Cut), P(mid, there));
+                m.AddPolygon(to, facing, q.D, q.Size, side);
+            }
+        }
     }
 
     /// <summary>The plane a sheet lies on, and the way out of it.</summary>

@@ -102,8 +102,102 @@ public partial class LiningTest : Node
         Check(deep == 0, $"a covering stands no further out than its {Lining.Out * 100:F0} cm and a bolt ({deep} of {walls}; {third ?? "-"})");
         Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not, {carpets} in carpet)");
         Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were; {left ?? "-"})");
+        Pillars(rand);
         Bare(rand);
         Carpets(rand);
+    }
+
+    /// <summary>The covering on two sides of a pillar meets at its corner whatever each side's sheet ends at: a covered floor, a bare one, a slope, or none where it goes on down.</summary>
+    void Pillars(Random rand)
+    {
+        const int Pillars = 96;
+        int open = 0;
+        int hollow = 0, feet = 0;
+        string which = null, where = null;
+        for (int n = 0; n < Pillars; n++)
+        {
+            var s = new Structure(_cat);
+            var at = new Int3(rand.Next(-20, 20), rand.Next(-20, 20), rand.Next(-20, 20));
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.Set(at + new Int3(x, -1, z), Building.Make(s, _cat.Type("iron-plated")));
+            var kind = n % 2 == 0 ? LiningKind.Heavy : LiningKind.Smooth;
+            var lining = new Lining(kind, rand.Next(2), rand.Next(3));
+            Dir[] ways = { rand.Next(2) == 0 ? Dir.PosX : Dir.NegX, rand.Next(2) == 0 ? Dir.PosZ : Dir.NegZ };
+            int high = rand.Next(1, 4);
+            for (int y = 0; y < high; y++)
+            {
+                s.Set(at + new Int3(0, y, 0), Building.Make(s, _cat.Type("iron-plated")));
+                foreach (Dir d in ways) if (!s.SetLining(at + new Int3(0, y, 0), d, lining)) throw new InvalidOperationException("SET-UP MISS: the pillar takes no covering");
+            }
+            // Every pair of ends in turn: what each side's sheet stands over.
+            int[] foot = { n / 2 % 4, n / 8 % 4 };
+            for (int i = 0; i < 2; i++)
+            {
+                Int3 beside = at + ways[i].Vec();
+                if (foot[i] == 0 && !s.SetLining(beside + Dir.NegY.Vec(), Dir.PosY, new Lining(LiningKind.Smooth))) throw new InvalidOperationException("SET-UP MISS: the floor takes no covering");
+                if (foot[i] == 3)
+                {
+                    s.Clear(beside + Dir.NegY.Vec());
+                    if (!s.SetLining(at + Dir.NegY.Vec(), ways[i], lining)) throw new InvalidOperationException("SET-UP MISS: the block below takes no covering");
+                }
+                // (Turned any way but with its whole side against the pillar's, which would hide that sheet.)
+                if (foot[i] == 2)
+                    do s.Set(beside, Building.Make(s, _cat.Type("base-block"), shape: _cat.Shapes.First(h => h.Id == "slope-2-low"), rot: rand.Next(Orientations.Count)));
+                    while (s.TryGet(beside, out Block slope) && (_cat.OccludeMask(slope) & 1 << ((int)ways[i] ^ 1)) != 0);
+            }
+            string Feet() => $"{kind}, {string.Join(" and ", foot.Select(f => f switch { 0 => "a covered floor", 1 => "a bare floor", 2 => "a slope", _ => "a sheet going on down" }))}";
+            if (Deep(s, at, ways) is float deep) { open++; which ??= $"{Feet()}, {deep * 100:F1} cm deep"; }
+            // Where one side's sheet ends before the other's, what is left of the other is closed too: seen along the wall, from past the corner, it is no hollow.
+            if (foot.Contains(2)) continue; // (a slope stands round the foot)
+            feet++;
+            List<Tri> tris = Faces(s);
+            for (int i = 0; i < 2; i++)
+                for (float up = 0.001f; up < 0.036f; up += 0.002f)
+                {
+                    Vector3 from = Mid(at) + Mid(ways[i].Vec()) * (0.5f + Lining.Out * (0.4f + 0.2f * Roll(rand))) + Mid(ways[1 - i].Vec()) * 0.9f + Vector3.Up * (up - 0.5f + 0.001f * Roll(rand)), way = -Mid(ways[1 - i].Vec());
+                    if (Nearest(tris, from, way).Near is not (>= 0, _) near || tris[near.Tri].Out.Dot(way) <= 1e-4f || !Behind(tris, from + Vector3.Up * 2e-4f, way)) continue;
+                    hollow++;
+                    where ??= $"{Feet()}, {up * 100:F1} cm up";
+                    goto next;
+                }
+            next:;
+        }
+        Check(open == 0, $"a covering's sheets meet at a pillar's corner, whatever each ends at below ({open} of {Pillars} open; {which ?? "-"})");
+
+        Check(hollow == 0, $"and where one of the two ends higher up, the other's edge is closed ({hollow} of {feet} hollow; {where ?? "-"})");
+
+        // The corner that showed it, in the frigate's lift lobby: heavy sheets, one down to the covered floor and one to the slope beside it.
+        var lobby = new Structure(_cat);
+        for (int x = 0; x < 3; x++)
+            for (int z = 0; z < 3; z++)
+            {
+                lobby.Set(new Int3(x, 0, z), Building.Make(lobby, _cat.Type("iron-plated")));
+                lobby.SetLining(new Int3(x, 0, z), Dir.PosY, new Lining(LiningKind.Smooth));
+            }
+        for (int y = 1; y < 3; y++)
+        {
+            lobby.Set(new Int3(1, y, 1), Building.Make(lobby, _cat.Type("iron-plated")));
+            lobby.SetLining(new Int3(1, y, 1), Dir.NegX, new Lining(LiningKind.Heavy));
+            lobby.SetLining(new Int3(1, y, 1), Dir.NegZ, new Lining(LiningKind.Heavy));
+        }
+        lobby.Set(new Int3(1, 1, 0), Building.Make(lobby, _cat.Type("base-block"), shape: _cat.Shapes.First(h => h.Id == "slope-2-low")));
+        float? slit = Deep(lobby, new Int3(1, 1, 1), new[] { Dir.NegX, Dir.NegZ });
+        Check(slit == null, $"and in the frigate's lift lobby, where one stands over the floor and one over a slope ({(slit is float cut ? $"open {cut * 100:F1} cm deep" : "closed")})");
+
+        static List<Tri> Faces(Structure s) => s.Chunks.Keys.SelectMany(c => Tris(ChunkMesher.Build(s, c, colliders: false).Opaque)).ToList();
+
+        // How deep the corner between two covered sides of a cell is open: looked at along its diagonal, the edge the two sheets make stands out from the block's own.
+        float? Deep(Structure s, Int3 at, Dir[] ways)
+        {
+            List<Tri> tris = Faces(s);
+            Vector3 out_ = (Mid(ways[0].Vec()) + Mid(ways[1].Vec())).Normalized(), beside = (Mid(ways[0].Vec()) - Mid(ways[1].Vec())).Normalized() * 0.001f, edge = Mid(at) + out_ * (0.5f + Lining.Out) * MathF.Sqrt(2f);
+            for (int i = 0; i < 8; i++)
+            {
+                // (A millimetre to either side of the edge, not along the seam between two faces.)
+                var (near, _) = Nearest(tris, edge + out_ * 0.5f + beside * (i % 2 == 0 ? 1 : -1) + Vector3.Up * Roll(rand) * 0.85f, -out_);
+                if (near.Tri < 0 || near.Far >= 0.505f) return near.Far - 0.5f;
+            }
+            return null;
+        }
     }
 
     /// <summary>Carpet: where it goes, that it is one piece, and that a floor covered before there was any is steel still.</summary>
