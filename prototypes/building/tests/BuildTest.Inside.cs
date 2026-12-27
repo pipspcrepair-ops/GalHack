@@ -53,6 +53,15 @@ public partial class BuildTest
     {
         Structure s = Yacht();
         InsideSet set = s.Inside;
+        _ = set.Box;
+        // The first yard looked for in this run: what finds it was compiled with the first set (left to this moment, it holds up a tick of the game's).
+        long compiled = System.Runtime.JitInfo.GetCompiledILBytes(true);
+        double took = System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds;
+        bool yard = set.Has(new Int3(0, 1, 14));
+        compiled = System.Runtime.JitInfo.GetCompiledILBytes(true) - compiled;
+        took = System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - took;
+        Check(yard && compiled < 3000, $"the first yard ever looked for waits for no long code to be compiled ({compiled} bytes of it, {took:F1} ms)");
+
         bool All(bool inside, params (int X, int Y, int Z)[] cells) => cells.All(c => set.Has(new Int3(c.X, c.Y, c.Z)) == inside);
         Check(All(true, (0, 1, -7), (3, 3, -5), (0, 1, -4)) && set.Roofed(new Int3(0, 2, -7)), "a cabin is inside its ship to its walls and doorway, under a roof");
         Check(All(true, (-4, 1, 0), (4, 3, 3), (0, 2, 0)) && All(false, (-5, 1, 0), (5, 2, 0)) && set.Roofed(new Int3(4, 1, 0)),

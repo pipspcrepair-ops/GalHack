@@ -31,6 +31,16 @@ public sealed class InsideSet
 
     internal InsideSet(Structure s) => _s = s;
 
+    /// <summary>
+    /// What finds a level's yards is compiled with the first set there is, as a world loads, by finding those of one bare row: left to its
+    /// first use it took 4 to 5 ms of the tick in which somebody first stepped past a deck's edge.
+    /// </summary>
+    static InsideSet()
+    {
+        RuntimeHelpers.PrepareMethod(typeof(Level).GetConstructors()[0].MethodHandle);
+        Level.Reach(new ulong[1], 1, 1);
+    }
+
     /// <summary>How many cells harm destroyed that still count as standing.</summary>
     public int Lost => _lost.Chunks.Values.Sum(c => c.Count);
 
@@ -236,36 +246,36 @@ public sealed class InsideSet
                         for (int z = 0; z < Chunk.Size; z++) air[word + z * _words] &= ~((ulong)cells.Row(y & Chunk.Mask, z) << shift);
                     }
                 }
-            if (Reach(air)) _held = air;
+            if (Reach(air, _words, _rows)) _held = air;
         }
 
         /// <summary>Takes from the level's air what its edge reaches; false if none is left.</summary>
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        bool Reach(ulong[] air)
+        internal static bool Reach(ulong[] air, int words, int rows)
         {
             var open = new ulong[air.Length];
-            var next = new Queue<int>(Enumerable.Range(0, _rows));
-            var queued = new bool[_rows];
+            var next = new Queue<int>(Enumerable.Range(0, rows));
+            var queued = new bool[rows];
             Array.Fill(queued, true);
             while (next.TryDequeue(out int z))
             {
                 queued[z] = false;
-                bool more = false, edge = z == 0 || z == _rows - 1;
-                int row = z * _words;
+                bool more = false, edge = z == 0 || z == rows - 1;
+                int row = z * words;
                 // Along the row both ways, a word at a time, from what is open in it, beside it and at its ends.
                 ulong from = 1; // (the edge)
-                for (int w = 0; w < _words; w++)
+                for (int w = 0; w < words; w++)
                 {
                     ulong was = open[row + w], a = air[row + w], o = was | from;
                     if (edge) o = a;
-                    else o |= open[row + w - _words] | open[row + w + _words];
+                    else o |= open[row + w - words] | open[row + w + words];
                     o &= a;
                     for (int k = 1; k < 64; k <<= 1) { o |= a & o << k; a &= a << k; }
                     from = o >> 63;
                     if (o != was) (open[row + w], more) = (o, true);
                 }
                 from = 1ul << 63;
-                for (int w = _words - 1; w >= 0; w--)
+                for (int w = words - 1; w >= 0; w--)
                 {
                     ulong was = open[row + w], a = air[row + w], o = (was | from) & a;
                     for (int k = 1; k < 64; k <<= 1) { o |= a & o >> k; a &= a >> k; }
@@ -274,7 +284,7 @@ public sealed class InsideSet
                 }
                 if (!more) continue;
                 if (z > 0 && !queued[z - 1]) { queued[z - 1] = true; next.Enqueue(z - 1); }
-                if (z < _rows - 1 && !queued[z + 1]) { queued[z + 1] = true; next.Enqueue(z + 1); }
+                if (z < rows - 1 && !queued[z + 1]) { queued[z + 1] = true; next.Enqueue(z + 1); }
             }
             bool left = false;
             for (int i = 0; i < air.Length; i++) left |= (air[i] &= ~open[i]) != 0;
