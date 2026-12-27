@@ -481,12 +481,12 @@ public sealed partial class Vessel
         return vessel;
     }
 
-    /// <summary>A section severed off another structure: a free rigid body with the parent's motion.</summary>
+    /// <summary>A section severed off another structure: a free rigid body with the parent's motion, in the space the parent stands in.</summary>
     static Vessel SpawnWreck(SurfaceZone zone, Structure s, Body body, ulong id = 0)
     {
         var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        zone.AddChild(rigid);
+        zone.SpaceOf(body).AddChild(rigid);
         wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
         wreck.HullShapes = new StructureShapes(rigid);
         wreck.Furnish(rigid);
@@ -536,6 +536,7 @@ public sealed partial class Vessel
         Drawn.AddChild(Fx);
         Fx.Setup(this);
         Cabin = CabinWorld.Create("CabinWorld");
+        Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
         owner.AddChild(Cabin);
         if (drawLater) foreach (ChunkColliders c in colliders) _pendingShapes.Enqueue((Cabin.Shapes, c));
         else Cabin.Shapes.Apply(colliders);
@@ -596,6 +597,20 @@ public sealed partial class Vessel
         a.OnDetach(() => world.Untrack(this));
         a.OnDetach(() => { if (_roomsJob != null) (_roomsJob, _roomsVersion) = (null, -1); }); // (due by its ticks: asked again in the world it goes to)
         return a;
+    }
+
+    /// <summary>Out of the structure it is in, into the space that one stands in, its node with it: where it is in the world and how it goes there are kept.</summary>
+    public void Leave()
+    {
+        Riding.LeaveCabin(Body);
+        Node.Reparent(Zone.SpaceOf(Body), false);
+        Binding.Teleport();
+    }
+
+    /// <summary>Out of every structure it is in, into the zone's world.</summary>
+    public void LeaveAll()
+    {
+        while (Body.Frame != null) Leave();
     }
 
     void OnWrapped(Body body, Vector3 by)
@@ -998,7 +1013,7 @@ public sealed partial class Vessel
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);
-                N.Vector3 w = Body.InParentPoint(corner);
+                N.Vector3 w = Body.WorldPoint(corner);
                 min = N.Vector3.Min(min, w);
                 max = N.Vector3.Max(max, w);
             }
@@ -1047,7 +1062,7 @@ public sealed partial class Vessel
     void SwapBody(BodyBinding to)
     {
         CollisionObject3D from = Binding.Collider, onto = to.Collider;
-        Zone.AddChild(onto);
+        Zone.SpaceOf(Body).AddChild(onto);
         onto.GlobalTransform = from.GlobalTransform;
         HullShapes.MoveTo(onto);
         Cabin.Reparent(onto, false);
@@ -1093,7 +1108,7 @@ public sealed partial class Vessel
     {
         get
         {
-            Vector3 p = Body.InParentPosition.ToGodot();
+            Vector3 p = Body.WorldPosition.ToGodot();
             float natural = p.Y - Zone.Grounds.Natural(p.X, p.Z);
             float probe = Controller?.GroundDistance ?? float.PositiveInfinity;
             return float.IsFinite(probe) ? MathF.Min(probe, natural) : natural;
@@ -1107,5 +1122,5 @@ public sealed partial class Vessel
     public StructureStats StructureStats => StructureStats.Compute(Structure);
 
     /// <summary>A structure-local point in the world.</summary>
-    public Vector3 ToWorld(N.Vector3 local) => Body.InParentPoint(local).ToGodot();
+    public Vector3 ToWorld(N.Vector3 local) => Body.WorldPoint(local).ToGodot();
 }

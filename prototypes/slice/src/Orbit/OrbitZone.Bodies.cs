@@ -222,11 +222,11 @@ public partial class OrbitZone
     {
         if (!_held.TryGetValue(b, out Held h))
         {
-            Celestial owner = OwnerOf(b.InParentPosition.ToGodot());
-            return (owner, owner.ToGlobe(b.InParentPosition), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.InParentRotation));
+            Celestial owner = OwnerOf(b.WorldPosition.ToGodot());
+            return (owner, owner.ToGlobe(b.WorldPosition), N.Quaternion.Normalize(N.Quaternion.Conjugate(owner.Turn) * b.WorldRotation));
         }
         N.Quaternion back = N.Quaternion.Conjugate(h.By.Turn);
-        return (h.By, h.Place + N.Vector3.Transform(b.InParentPosition - h.At, back), b.InParentRotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.InParentRotation));
+        return (h.By, h.Place + N.Vector3.Transform(b.WorldPosition - h.At, back), b.WorldRotation == h.Turn ? h.Facing : N.Quaternion.Normalize(back * b.WorldRotation));
     }
 
     /// <summary>Everything the moons carry, by body, and the next tick's, filled as this one's is read: what is gone or out of their reach is in neither.</summary>
