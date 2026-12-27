@@ -140,7 +140,7 @@ public partial class OrbitTest : Node
     /// among its fields and pods (a pick of its weighted sites, none promised). So a run takes the first of its world and the worlds of its kind rolled from it
     /// that has one (64 rolls); none fails below.
     /// </summary>
-    static WorldChoice WorldWithAShip()
+    internal static WorldChoice WorldWithAShip()
     {
         static bool HasAShip(WorldChoice w) => w.Place() is var start && Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, start.System, start.Body)
             .Any(p => p.Overhead && Boardable(p.Site));
