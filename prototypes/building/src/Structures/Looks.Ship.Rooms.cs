@@ -139,14 +139,59 @@ public static partial class Looks
 
     // ==================================================================== SCREENS
     /// <summary>
-    /// A wall screen set in a moulded frame, a run of them one long screen: dark glass, as it has nothing of its structure's to show yet.
+    /// A wall screen set in a moulded frame, a run of them one long screen: it shows <paramref name="shows"/>, or is dark glass, as it has nothing of its
+    /// structure's to show yet.
     /// </summary>
-    static void ShipScreen(Sheet s, float H)
+    static void ShipScreen(Sheet s, float W, float H, Display shows = null)
     {
         var (minus, plus) = Run(s);
-        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? 1 : 0.95f;
-        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? 1 : 0.99f, y1 + 0.04f, 0.055f, MOULD));
-        s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? W : W - 0.05f;
+        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? W : W - 0.01f, y1 + 0.04f, 0.055f, MOULD));
+        Part glass = s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        if (shows != null) s.Live(glass, "+z", 0, 0, x1 - x0, y1 - y0, shows);
+    }
+
+    // ==================================================================== WORKING
+    /// <summary>
+    /// A console to stand at: a closed body, a sloped top with one dark glass across a run of them, a row of large keys and levers along its near edge and a
+    /// rail to hold in front. A plate closes it where the run ends, so two side by side are one desk.
+    /// </summary>
+    static void ShipConsole(Sheet s, bool keel)
+    {
+        var (minus, plus) = Run(s);
+        const float Low = 0.82f, High = 0.975f, Near = 0.70f, Far = 0.20f, Plate = 0.045f, Side = 0.03f, Top = 0.024f; // the top over 2 cm through its slope, so its glass and the body under it are never a slit
+        float x0 = minus ? 0 : Side, x1 = plus ? 1 : 1 - Side, a = minus ? 0 : Side + Plate, b = plus ? 1 : 1 - Side - Plate;
+        Stand(s, keel, x0, x1, 0, 0.56f, 0.22f, 0.13f, minus, plus);
+        Painted(s, () => s.Box(x0, 0.22f, 0, x1, 0.68f, 0.56f, MOULD));
+        // (It holds nothing, so its front is a machine's: a wide vent to each metre, no door and no grip.)
+        float v0 = 0.10f - (minus ? 0 : Side), v1 = 0.90f - (minus ? 0 : Side);
+        s.Recess(new Sheet.Hollow("+z", R(v0, 0.09f, v1, 0.37f), 0.04f, HW, DP)).Louvre(true, v0, 0.11f, v1, 0.35f, 5, DARK);
+        Painted(s, () => s.Prism(new[] { (0.68f, 0f), (0.68f, 0.56f), (Low - 0.055f, Near), (Low - Top, Near), (High - Top, Far), (High - Top, 0f) }, x0, x1, MOULD)); // the body under the top, leaning out over one's feet
+        s.Prism(new[] { (Low - Top, Near), (Low, Near), (High, Far), (High - Top, Far) }, a, b, KICK); // the working top
+        s.Box(a, High - Top, 0, b, High, Far, HW);                                                      // the shelf behind it
+        // Up the slope: t 0 at the near edge, 1 at the shelf; up: out of its face.
+        Vector2 n = Vector2.Normalize(new Vector2(Near - Far, High - Low));
+        (float Y, float Z) P(float t, float up) => (Low + (High - Low) * t + n.X * up, Near - (Near - Far) * t + n.Y * up);
+        void On(float u0, float u1, float t0, float t1, float high, uint col, float from = 0) => s.Prism(new[] { P(t0, from), P(t1, from), P(t1, high), P(t0, high) }, u0, u1, col);
+        On(a + (minus ? 0 : 0.03f), b - (plus ? 0 : 0.03f), 0.40f, 0.94f, 0.012f, PANE);
+        // The controls: keys, a bank of switches and two levers at a run's first metre; at the next ones the levers come first, so a run doesn't say the same thing twice.
+        void Set(float u0, float u1, float t0, float t1, float high, uint col) { if (minus) On(1 - u1, 1 - u0, t0, t1, high, col); else On(u0, u1, t0, t1, high, col); }
+        Trim(s, () =>
+        {
+            for (int i = 0; i < (minus ? 2 : 3); i++) Set(0.14f + i * 0.09f, 0.205f + i * 0.09f, 0.10f, 0.29f, 0.016f, i == 0 && !minus ? 0xc9853au : 0xb9b8b0u);
+            Set(0.46f, 0.60f, 0.10f, 0.29f, 0.008f, STEELY);
+            for (int i = 0; i < 3; i++) Set(0.475f + i * 0.04f, 0.505f + i * 0.04f, 0.14f, 0.25f, 0.018f, 0xb9b8b0);
+            foreach (var (x, t) in new[] { (0.69f, 0.13f), (0.80f, 0.20f) })
+            {
+                Set(x, x + 0.05f, 0.08f, 0.31f, 0.006f, STEELY);
+                Set(x + 0.005f, x + 0.045f, t, t + 0.06f, 0.045f, KICK);
+            }
+        });
+        if (!minus) Cheek(x0); if (!plus) Cheek(x1 - Plate);
+        void Cheek(float x) => Painted(s, () => s.Prism(new[] { (Low - Top, Near), (Low + 0.02f, Near), (High + 0.02f, Far), (High + 0.02f, 0f), (High - Top, 0f), (High - Top, Far) }, x, x + Plate, MOULD));
+        // The rail stands clear of the near edge, on two arms.
+        foreach (float x in new[] { 0.16f, 0.80f }) s.Box(x, Low - 0.055f, Near, x + 0.04f, Low - Top - 0.002f, Near + 0.09f, KICK);
+        s.Box(minus ? 0 : 0.08f, Low - 0.06f, Near + 0.09f, plus ? 1 : 0.92f, Low - 0.017f, Near + 0.13f, HW);
     }
 
     // ==================================================================== WASHING

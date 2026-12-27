@@ -1009,6 +1009,16 @@ public static partial class Looks
             return part;
         }
 
+        /// <summary>
+        /// A live display on <paramref name="glass"/>, a dark pane of the look: it shows <paramref name="shows"/> on this much of the last box's face
+        /// (<see cref="Structures.Display"/>). With no power, or broken, the glass is all there is.
+        /// </summary>
+        public void Live(Part glass, string face, float u0, float v0, float u1, float v1, Structures.Display shows)
+        {
+            float u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+            glass.Finish = new PartFinish { Color = glass.Finish.Color, Texture = glass.Finish.Texture, Live = new(shows, OnFace(face, u, v), OnFace(face, u1, v), OnFace(face, u, v1)) };
+        }
+
         /// <summary>A sheet direction in the type's frame.</summary>
         Vector3 Axes(Vector3 v) => _ex * v.X + _ey * v.Y + _ez * v.Z;
 
