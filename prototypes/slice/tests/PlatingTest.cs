@@ -240,7 +240,7 @@ public partial class PlatingTest : Node
             {
                 ("a block", () => Face(block), () => S.Building.PaintOf(s, block, S.Dir.PosZ)),
                 ("a device", () => Face(device), () => S.Building.PaintOf(s, device, S.Dir.PosZ)),
-                ("a deco piece", () => deco.Node.GlobalTransform * size.GetCenter(), () => Array.Find(deco.Coats, c => c != null)),
+                ("a deco piece", () => deco.Node.GlobalTransform * new Vector3(size.GetCenter().X, size.GetCenter().Y, size.Position.Z), () => Array.Find(deco.Coats, c => c != null)),
             })
             {
                 builder.PickPaint("base:0a9396");
