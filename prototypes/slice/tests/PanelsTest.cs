@@ -77,16 +77,16 @@ public partial class PanelsTest : FocusScene
         Check(Held() == bag && far.Concat(side).Concat(over).Concat(floor).All(c => Building.PaintOf(S, c.At, c.Side) == Coat(c.At)),
             $"it uses nothing up and leaves the paint as it was (the bag holds {Held()} things, {bag} before)");
 
-        // What takes none: glass, a slope, a device, and a set-in lamp's glass; its closed sides take them.
+        // What takes none: glass, a device, and a set-in lamp's glass; its closed sides take them, and so does a slope.
         var refused = new List<string>();
-        foreach (var (what, at, on, takes) in new[] { ("a window", new Int3(0, 2, 4), Dir.NegZ, false), ("a slope", new Int3(-3, 1, 3), Dir.NegZ, false), ("a device", new Int3(3, 1, 3), Dir.NegZ, false),
+        foreach (var (what, at, on, takes) in new[] { ("a window", new Int3(0, 2, 4), Dir.NegZ, false), ("a slope", new Int3(-3, 1, 3), Dir.NegZ, true), ("a device", new Int3(3, 1, 3), Dir.NegZ, false),
             ("a set-in lamp's glass", Lamp, Dir.PosX, false), ("its closed side", Lamp, Dir.NegZ, true) })
         {
             foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(at, on)), 6)) yield return x;
             string said = gun.Verdict;
             refused.Add($"{what}: {said}{(said.EndsWith("TAKES NO PANELS") == !takes && S.LiningAt(at, on).Kind != LiningKind.None == takes && (takes || S.RecordAt(at).Lined.None) ? "" : " <-- WRONG")}");
         }
-        Check(!refused.Any(r => r.Contains("WRONG")), $"glass, a slope and a device take none, and the gun says so ({string.Join("; ", refused)})");
+        Check(!refused.Any(r => r.Contains("WRONG")), $"glass and a device take none, a slope does, and the gun says so ({string.Join("; ", refused)})");
         foreach (int x in Pictures("laid")) yield return x;
 
         // Kept: in the blueprint, read back the same; the plain room's own text says nothing of panels.

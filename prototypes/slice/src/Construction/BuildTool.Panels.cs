@@ -47,7 +47,7 @@ public sealed partial class BuildTool
             Verdict = $"{on.Name} · TAKES NO PANELS";
             return;
         }
-        if (!strip && !Lining.Suits(Panel.Value, on.Side))
+        if (!strip && !s.TakesLining(on.Cell, on.Side, Panel.Value))
         {
             Verdict = $"{on.Name} · CARPET GOES ON FLOORS";
             return;
