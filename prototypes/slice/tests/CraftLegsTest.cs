@@ -70,7 +70,7 @@ public partial class CraftLegsTest : FocusScene
 
     // ---- Its feet -------------------------------------------------------------------------------------------
 
-    /// <summary>One foot: how far its leg is out, how long it is, how far under its hip the ground there is now (null: nothing solid), and how far its drawn sole is over the ground's own shape, m.</summary>
+    /// <summary>One foot: how far its leg is out, how long it is, how far under its hip the ground there is now (null: nothing solid), and how far its drawn sole is over the ground's face, as it is solid or will be, m.</summary>
     readonly record struct Foot(float Out, float Length, float? Ground, float Sole)
     {
         /// <summary>How far its leg is out past its solid ground, m: over nothing, into the ground; under, short of it. Not past what it can reach.</summary>
@@ -88,7 +88,10 @@ public partial class CraftLegsTest : FocusScene
             GearLeg leg = gear.Leg(i);
             N3 hip = v.Body.WorldPoint(leg.Hip), sole = v.Body.WorldPoint(leg.Hip - N3.UnitY * MathF.Max(0.05f, gear.Reach(i))) - N3.UnitY * Sole;
             float? ground = Zone.Physics.Footing(v.Body, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f, out RayHit hit, out _) ? hip.Y - hit.Point.Y : null;
-            feet.Add(new(gear.Reach(i), leg.Length, ground, sole.Y - Zone.Grounds.Top(sole.X, sole.Z)));
+            // (On steep broken ground its face lies up to 15 cm under the height the plan gives for the point: Grounds.Top.)
+            Vector3 near = new(1f, 6f, 1f);
+            float face = ground != null ? hit.Point.Y : new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
+            feet.Add(new(gear.Reach(i), leg.Length, ground, sole.Y - face));
         }
         return feet;
     }
@@ -105,8 +108,8 @@ public partial class CraftLegsTest : FocusScene
         float half = s.Grid.CellSize * 0.5f;
         return s.Blocks().Where(b => s.TypeOf(b.block).Function != "gear").SelectMany(b => s.CellsOf(b.pos, b.block)).Select(c =>
         {
-            Vector3 p = v.Body.WorldPoint(StructureBridge.CellCenter(s, c) - N3.UnitY * half).ToGodot();
-            return p.Y - Zone.Grounds.Top(p.X, p.Z);
+            N3 p = v.Body.WorldPoint(StructureBridge.CellCenter(s, c) - N3.UnitY * half);
+            return Zone.Physics.Footing(v.Body, p + N3.UnitY * 0.5f, p - N3.UnitY * 60f, out RayHit hit, out _) ? p.Y - hit.Point.Y : float.PositiveInfinity;
         }).DefaultIfEmpty(float.NaN).Min();
     }
 
