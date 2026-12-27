@@ -36,7 +36,7 @@ public sealed class TechLayout
     public static readonly (string Name, string[] Heads)[] StructureLanes =
     {
         ("HULL", Array.Empty<string>()),
-        ("INTERIOR", new[] { "command-chair", "door", "light", "ladder" }),
+        ("INTERIOR", new[] { "command-chair", "door", "light", "ladder", "shelf", "chest", "cabinet", "counter", "sink", "bin", "hob" }),
         ("POWER", new[] { "generator" }),
         ("STORAGE", new[] { "container" }),
         ("PRODUCTION", new[] { "portable-fabricator", "fabricator" }),
@@ -124,14 +124,15 @@ public sealed class TechLayout
             var heads = cells.Where(c => c.Parent?.Lane != name).OrderBy(c => c.Node.Level).ThenBy(c => c.Node.Name, StringComparer.Ordinal).ToList();
             foreach (Cell h in heads.Where(h => Next(h).Any())) Place(h, 0, 0, taken);
             // Loose heads pack into rows as wide as the lane's trees, below the lane's first line of tiers,
-            // so none reads as that line's next tier.
+            // so none reads as that line's next tier: beside one another they may stand, beside a tree's tile never.
             var loose = heads.Where(h => !Next(h).Any()).ToList();
             int width = taken.Count == 0 ? 1 : taken.Max(t => t.Col) + 1;
             int first = taken.Count == 0 ? 0 : width;
+            var trees = taken.ToHashSet();
             foreach (Cell h in loose)
             {
                 int spot = first;
-                while (!Free(taken, spot / width, spot % width, 1)) spot++;
+                while (taken.Contains((spot / width, spot % width)) || !Free(trees, spot / width, spot % width, 1)) spot++;
                 Take(h, spot / width, spot % width, taken);
             }
             Lanes.Add((name, cells, cells.Max(c => c.Row) + 1));
