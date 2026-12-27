@@ -291,24 +291,47 @@ public sealed class CharacterBinding : BodyBinding
 
     /// <summary>
     /// Off its feet a body rights itself about its middle, no more than <paramref name="most"/> (rad) a tick, and is moved off what its head or feet meet on the way.
-    /// Between walls too close to turn in, it is righted at once if it fits that way up, else it stays as it lies till there is room; with a weight to bear it can't
-    /// lie so, and stands up as it is (the stuck guard finds it room).
+    /// With no room to turn it stays as it lies, till it has floated to where there is some. Upside down between walls it turns by a way it has room to lie: along a narrow hall, not
+    /// across it. With a weight to bear it can't lie so, and stands up at once, as it is if need be (the stuck guard finds it room).
     /// </summary>
     void Right(N.Vector3 up, float most, bool weight)
     {
         Body b = Body;
-        float angle = MathX.Angle(b.InParentUp, up);
-        N.Vector3 part = angle <= most ? up : MathX.Rotate(N.Quaternion.Slerp(N.Quaternion.Identity, Riding.FromTo(b.InParentUp, up), most / angle), b.InParentUp);
-        if (!Fits(part, out Vector3 feet) && !Fits(part = up, out feet))
+        if (!Turned(up, most, out N.Vector3 part, out Vector3 feet))
         {
-            if (!weight) return;
-            feet = Character.GlobalPosition;
+            if (weight)
+            {
+                part = up;
+                if (!Fits(up, out feet)) feet = Character.GlobalPosition;
+            }
+            else if (N.Vector3.Dot(b.InParentUp, up) > 0f || Lying() is not N.Vector3 by || !Turned(by, most, out part, out feet)) return;
         }
         if (part == up) _met = null;
         Riding.SetUp(b, part);
         Align();
         Character.GlobalPosition = feet;
         b.InParentPosition = feet.ToNumerics();
+    }
+
+    /// <summary>Its up a tick's turn nearer another way, and where its feet would be. False: no room.</summary>
+    bool Turned(N.Vector3 to, float most, out N.Vector3 part, out Vector3 feet)
+    {
+        N.Vector3 now = Body.InParentUp;
+        float angle = MathX.Angle(now, to);
+        part = angle <= most ? to : MathX.Rotate(N.Quaternion.Slerp(N.Quaternion.Identity, Riding.FromTo(now, to), most / angle), now);
+        return Fits(part, out feet);
+    }
+
+    /// <summary>The way along the decks it has room to lie, the one nearest to how it lies; null: none.</summary>
+    N.Vector3? Lying()
+    {
+        N.Quaternion decks = Body.Frame == null && _met != null ? _met.WorldRotation : N.Quaternion.Identity;
+        N.Vector3 along = MathX.Unrotate(decks, Body.InParentUp);
+        N.Vector3 x = N.Vector3.UnitX * (along.X < 0f ? -1f : 1f), z = N.Vector3.UnitZ * (along.Z < 0f ? -1f : 1f);
+        bool first = System.MathF.Abs(along.X) >= System.MathF.Abs(along.Z);
+        foreach (N.Vector3 way in new[] { first ? x : z, first ? z : x, first ? -z : -x, first ? -x : -z })
+            if (Fits(MathX.Rotate(decks, way), out _)) return MathX.Rotate(decks, way);
+        return null;
     }
 
     /// <summary>

@@ -101,7 +101,8 @@ public partial class FloatInTest : FocusScene
 
     /// <summary>
     /// A dead hull adrift: a room three metres high, and out of it a duct a metre square, shut at its far end. The sleeper lies in the duct, their head to the room: there is no room to
-    /// turn there for good. They lie as they are, and float out into the room by their own thrusters, where they turn upright.
+    /// turn there for good. They lie as they are, and float out into the room by their own thrusters, where they turn upright. Off the room's other side a hall a metre wide, as high as
+    /// the room: upside down in it there is room to turn along it, not across it.
     /// </summary>
     IEnumerable<int> Low(Vessel ship)
     {
@@ -109,10 +110,10 @@ public partial class FloatInTest : FocusScene
         var s = new Structure(cat) { Name = "Duct" };
         for (int x = -2; x <= 2; x++)
             for (int y = 0; y <= 4; y++)
-                for (int z = 0; z <= 10; z++)
+                for (int z = -5; z <= 10; z++)
                 {
-                    bool room = z < 5, shell = room ? Math.Abs(x) == 2 || y is 0 or 4 || z is 0 or 4 : Math.Abs(x) <= 1 && y <= 2;
-                    if (shell && !(x == 0 && y == 1 && z is >= 4 and < 10)) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
+                    bool room = z is >= 0 and < 5, hall = z < 0, shell = room ? Math.Abs(x) == 2 || y is 0 or 4 || z is 0 or 4 : Math.Abs(x) <= 1 && (hall || y <= 2);
+                    if (shell && !(x == 0 && (y == 1 && z is >= 4 and < 10 || y is > 0 and < 4 && z is > -5 and <= 0))) s.Set(new Int3(x, y, z), Building.Make(s, cat.Type("iron-plated")));
                 }
         s.DirtyChunks.Clear();
         Vessel v = Vessel.PutBack(ship.Zone, s, ship.Body.WorldPoint(new N.Vector3(0f, 90f, 0f)), ship.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
@@ -135,9 +136,17 @@ public partial class FloatInTest : FocusScene
             yield return 0;
         }
         _game.Controls.ReleaseAll();
+        float left = Over(v);
+        N.Vector3 came = Middle();
+        // Upside down in the hall, leaning a little across it.
+        foreach (int x in Put(v, new N.Vector3(0f, 2f, -3f), N.Vector3.Normalize(new N.Vector3(0.05f, -1f, 0f)), "hall")) yield return x;
+        int turning = 0;
+        for (; turning < 5 * 60 && Over(v) > 1f; turning++) yield return 0;
+        Check(Over(v) < 1f && Me.Frame == v.Body && rescued == 0,
+            $"upside down in a hall too narrow to turn in sideways they turn along it, and are upright ({Over(v):F0} deg over after {turning / 60f:F1} s, at {Middle():F1}; moved by the stuck guard {rescued} times)");
         ship.Zone.Physics.Rescued -= Rescued;
-        Check(lay && Middle().Z < 2.6f && Over(v) < 1f && rescued == 0,
-            $"lying in a duct too low to turn in they stay as they lie, float out of it by themselves, and turn upright where there is room (after 5 s {over:F0} deg over and {drifted:F2} m off, held by {Me.Frame?.Label ?? "nothing"}; {went / 60f:F1} s on at {Middle():F1}, {Over(v):F0} deg over; moved by the stuck guard {rescued} times)");
+        Check(lay && came.Z < 2.6f && left < 1f && rescued == 0,
+            $"lying in a duct too low to turn in they stay as they lie, float out of it by themselves, and turn upright where there is room (after 5 s {over:F0} deg over and {drifted:F2} m off, held by {Me.Frame?.Label ?? "nothing"}; {went / 60f:F1} s on at {came:F1}, {left:F0} deg over; moved by the stuck guard {rescued} times)");
     }
 
     /// <summary>A door of a wreck's into its hull from outside, and the way out by it: shut in at both sides, open before it as far as they are put and behind it for a body. Null: it has none.</summary>
