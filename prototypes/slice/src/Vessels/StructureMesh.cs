@@ -96,6 +96,7 @@ public partial class StructureMesh : Node3D
         _lampOwn = Slice.Surface.LampSight.NumberFor(this);
         _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
         (_flood, _unlit) = (null, false);
+        (_looking, _lookedBy, _inSight) = (null, null, null);
         (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
         _edited.Clear();
         _editedOnes.Remove(this);
@@ -120,6 +121,7 @@ public partial class StructureMesh : Node3D
     public override void _Process(double delta)
     {
         DrawEdited();
+        _clock += delta;
         AnimateLights();
         if (_warming.Count > 0) Settle();
         Spin((float)delta);

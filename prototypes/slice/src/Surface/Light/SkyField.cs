@@ -24,6 +24,8 @@ public sealed class SkyField
 
     /// <summary>What the shaders get, four bytes a cell, layered by height (one layer a texture slice): how lit it is and from which way (<see cref="DayFlood.Shown"/>).</summary>
     public readonly byte[] Shown = new byte[Count * 4];
+    /// <summary>And with it, a byte a cell in the same layers: 255 a cell of air, 0 a solid one, which the shaders leave out as they blend.</summary>
+    public readonly byte[] Air = new byte[Count];
 
     /// <summary>1 where the column over a cell is open to the sky.</summary>
     readonly byte[] _sky = new byte[Count];
@@ -44,6 +46,28 @@ public sealed class SkyField
         Array.Clear(Roofed);
     }
 
+    /// <summary>
+    /// How lit the sky leaves a surface at <paramref name="p"/> facing <paramref name="n"/>, 0 to 1: the shaders' own sum for a spot well
+    /// inside the field (<see cref="SkyLit"/>, sky_open), worked here for whoever has no picture to read it from.
+    /// </summary>
+    public float Facing(Godot.Vector3 p, Godot.Vector3 n)
+    {
+        Godot.Vector3 q = p + n - new Godot.Vector3(MinX + 0.5f, MinY + 0.5f, MinZ + 0.5f);
+        int x0 = (int)MathF.Floor(q.X), y0 = (int)MathF.Floor(q.Y), z0 = (int)MathF.Floor(q.Z);
+        float light = 0f, air = 0f;
+        for (int k = 0; k < 8; k++)
+        {
+            int x = x0 + (k & 1), y = y0 + (k >> 1 & 1), z = z0 + (k >> 2);
+            if (x < 0 || y < 0 || z < 0 || x >= SizeX || y >= SizeY || z >= SizeZ) return 1f;
+            float part = (1f - MathF.Abs(q.X - x)) * (1f - MathF.Abs(q.Y - y)) * (1f - MathF.Abs(q.Z - z));
+            int c = (y * SizeZ + z) * SizeX + x, b = c * 4;
+            if (Solid[c] == 0) air += part;
+            light += part * (Shown[b] / 255f + (Shown[b + 1] / 255f - 0.5f) * n.X + (Shown[b + 2] / 255f - 0.5f) * n.Y + (Shown[b + 3] / 255f - 0.5f) * n.Z);
+        }
+        float open = air > 0.02f ? Math.Clamp(light / air, 0f, 1f) : 0f;
+        return open * open;
+    }
+
     /// <summary>Fills <see cref="Open"/> and <see cref="Shown"/> from <see cref="Solid"/> and <see cref="Roofed"/>, with <paramref name="day"/>'s buffers.</summary>
     public void Flood(DayFlood day)
     {
@@ -61,6 +85,7 @@ public sealed class SkyField
         }
         day.Run(SizeX, SizeY, SizeZ, 1f, Solid, _sky);
         day.All(Open, Shown);
+        for (int c = 0; c < Air.Length; c++) Air[c] = (byte)(Solid[c] == 0 ? 255 : 0); // (here on the worker, not as it is shown)
     }
 
     /// <summary>0 to 1 at a cell, the best of its neighbours if it is itself solid. Null outside the grid.</summary>
