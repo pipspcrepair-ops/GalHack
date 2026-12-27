@@ -134,6 +134,10 @@ public partial class BaseRoomsTest : FocusScene
 
         WorldKey home = _drive.Harness.Here();
         SurfaceZone old = Zone;
+        // Beside the ship first: the box by a road or a place may stand kilometres off, and nobody walks that far to board (meadow 413461257697197147, 3.4 km).
+        N.Vector3 by = ship.Body.WorldPosition;
+        _game.Survivor.PlaceOutside(new(by.X + 8f, Zone.Grounds.Natural(by.X + 8f, by.Z + 8f) + 0.2f, by.Z + 8f));
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
         foreach (int x in _drive.Harness.FoldTo(homeStar)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
         if (IsInstanceValid(old)) { Fail("SET-UP MISS: at another star, the world they left wasn't put away"); yield break; }
@@ -418,7 +422,9 @@ public partial class BaseRoomsTest : FocusScene
         foreach (int x in _drive.UntilSettled(20)) yield return x;
         (_game.Survivor.Yaw, _game.Survivor.Pitch) = (yaw, 0f);
         foreach (int x in _drive.Wait(10)) yield return x;
-        _game.Builder.BaseFoot = (_, top) => top - 2f; // (its floor a metre under the highest ground)
+        // Its floor half a metre under half way between the lowest and the highest ground under it: that height crosses the box on any slope. (A metre under the
+        // highest left hardly any earth in the room where only a corner of the box stood as high: volcanic 2339813752729968576.)
+        _game.Builder.BaseFoot = (low, top) => (low + top) * 0.5f - 1.5f;
         WholePlacement job = _game.Builder.PlaceWhole(shut.Plan);
         for (int t = 0; t < 1800 && !job.Done && job.Vessel == null; t++) yield return 0;
         _game.Builder.BaseFoot = null;
