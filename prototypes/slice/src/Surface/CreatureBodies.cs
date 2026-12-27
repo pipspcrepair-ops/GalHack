@@ -101,7 +101,7 @@ public partial class CreatureBodies : Node3D
         foreach (var (_, parts) in _parts) InUse += parts.Count;
         MostParts = Math.Max(MostParts, InUse);
         foreach (Vessel v in Zone.Vessels)
-            if (!v.IsBase && !v.IsWreck && v.Body.Velocity.LengthSquared() > 4f) Strike(v, patch);
+            if (!v.IsBase && !v.IsWreck && v.Body.InParentVelocity.LengthSquared() > 4f) Strike(v, patch);
         // (The ticks the pool grew don't count: a shape is made once, and reused from then on.)
         if (!_grew) WorstMs = Math.Max(WorstMs, clock.Elapsed.TotalMilliseconds);
         _grew = false;
@@ -246,7 +246,7 @@ public partial class CreatureBodies : Node3D
                 {
                     Vector4 s = c.Rig.Hits[i];
                     Vector3 p = new Vector3(s.X, s.Y, s.Z) + origin;
-                    if (v.DistanceFromHull(v.Body.ToLocal(p.ToNumerics()), s.W + 0.2f) > s.W) continue;
+                    if (v.DistanceFromHull(v.Body.InParentToLocal(p.ToNumerics()), s.W + 0.2f) > s.W) continue;
                     Hit(v, c, sim, p);
                     _struck[c] = sim.Time;
                     break;
@@ -262,7 +262,7 @@ public partial class CreatureBodies : Node3D
     void Hit(Vessel v, Creature c, WildSim sim, Vector3 at)
     {
         PhysicsRules.ContactData rules = Zone.Physics.Rules.Contacts;
-        Vector3 velocity = v.Body.Velocity.ToGodot() - c.Velocity;
+        Vector3 velocity = v.Body.InParentVelocity.ToGodot() - c.Velocity;
         float closing = velocity.Length();
         if (closing < 1f) return;
         Vector3 dir = velocity / closing;

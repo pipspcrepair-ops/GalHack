@@ -358,7 +358,7 @@ public sealed partial class MapLevels
                 Mark(m.At.X, m.At.Z, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 6f, 1);
             }
             foreach (Vessel v in Shown.Vessels.Where(v => !StructureMarks.Is(v))) // the rest, as they were
-                Mark(v.Body.Position.X, v.Body.Position.Z, v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 6f, 1);
+                Mark(v.Body.InParentPosition.X, v.Body.InParentPosition.Z, v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 6f, 1);
             Mark(ux, uz, "YOU", C.Accent, 7f, 0);
             labels.Flush(g, panel);
         }

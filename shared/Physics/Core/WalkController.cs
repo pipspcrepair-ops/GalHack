@@ -8,9 +8,9 @@ namespace GalHack.Physics;
 /// it too). Walking is a force like any other on the one force path, so wind and tornadoes add
 /// to it, and a character controller (the mover) keeps the body out of the floor.
 ///
-/// It walks on whatever face the body's <see cref="Body.Up"/> says is underfoot: the ground,
+/// It walks on whatever face the body's <see cref="Body.InParentUp"/> says is underfoot: the ground,
 /// a cabin floor, or the side or underside of a hull in mag boots. Its look (<see cref="Yaw"/>,
-/// <see cref="Pitch"/>) is relative to the body's walk frame, <see cref="Body.Rotation"/>.
+/// <see cref="Pitch"/>) is relative to the body's walk frame, <see cref="Body.InParentRotation"/>.
 ///
 /// Numbers are walkable-ship's: brisk on the ground, a little air control that never bleeds off
 /// momentum (jumping off a fast ship keeps its speed), and a short jetpack for climbing back in.
@@ -158,9 +158,9 @@ public sealed class WalkController : IBodyController, IForceReactor
         _jumpWaiting = pressed ? JumpBuffer : MathF.Max(0f, _jumpWaiting - dt);
         _jumpWas = Jump;
         if (body.Asleep) return;
-        Vector3 v = body.Velocity, up = Vector3.Normalize(body.Up);
+        Vector3 v = body.InParentVelocity, up = Vector3.Normalize(body.InParentUp);
         float m = body.Mass;
-        Quaternion frame = body.Rotation;
+        Quaternion frame = body.InParentRotation;
         Quaternion heading = MathX.ThenLocal(frame, MathX.Yaw(Yaw));
 
         PhysicsRules.WaterData water = world.Rules.Water;
@@ -212,7 +212,7 @@ public sealed class WalkController : IBodyController, IForceReactor
             Vector3 across = wishAcross * (ladder ? ClimbSpeed : Sprint ? SprintSpeed : WalkSpeed);
             if (known && !(hold.Top && rise > 0f))
             {
-                Vector3 toLine = hold.Centre - body.Position;
+                Vector3 toLine = hold.Centre - body.InParentPosition;
                 toLine -= up * Vector3.Dot(toLine, up);
                 Vector3 side = Vector3.Normalize(Vector3.Cross(up, outward));
                 float sideways = Vector3.Dot(across, side);

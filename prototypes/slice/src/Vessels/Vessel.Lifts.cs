@@ -27,7 +27,7 @@ public sealed partial class Vessel
         }
         if (_lifts.Count == 0 || !Powered) return false;
         // Its middle in this structure's frame: riding it, its own; in the zone's world, from there; riding another, by where that puts it.
-        System.Numerics.Vector3 local = b.Frame == Body ? b.CenterOfMassPosition : Body.ToLocal(b.Frame == null ? b.CenterOfMassPosition : b.WorldPosition);
+        System.Numerics.Vector3 local = b.Frame == Body ? b.InParentCenterOfMass : Body.InParentToLocal(b.Frame == null ? b.InParentCenterOfMass : b.WorldPosition);
         return _lifts.Contains(Int3.Round(local / Structure.Grid.CellSize));
     }
 }

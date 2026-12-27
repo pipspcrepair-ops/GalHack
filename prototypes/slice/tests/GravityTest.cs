@@ -137,7 +137,7 @@ public partial class GravityTest : Node
         for (int t = 0; t < 30; t++)
         {
             yield return 0;
-            paces.Add(new Vector2(S.Body.Velocity.X, S.Body.Velocity.Z).Length());
+            paces.Add(new Vector2(S.Body.InParentVelocity.X, S.Body.InParentVelocity.Z).Length());
         }
         keys.Hold(Key.W, false);
         float tuned = S.Legs.TunedGravity, pace = paces.Average();
@@ -150,9 +150,9 @@ public partial class GravityTest : Node
         var climb = new List<float>();
         for (int t = 0; t < 300 && climb.Count < 8; t++)
         {
-            float before = S.Body.Velocity.Y;
+            float before = S.Body.InParentVelocity.Y;
             yield return 0;
-            if (t > 2 && !S.Body.OnFloor && S.Legs.JetpackFiring && S.Body.Velocity.Y < 7f && before < 7f) climb.Add((S.Body.Velocity.Y - before) / Dt);
+            if (t > 2 && !S.Body.OnFloor && S.Legs.JetpackFiring && S.Body.InParentVelocity.Y < 7f && before < 7f) climb.Add((S.Body.InParentVelocity.Y - before) / Dt);
             if (t > 2 && S.Body.OnFloor) break;
         }
         keys.Hold(Key.Space, false);
@@ -196,11 +196,11 @@ public partial class GravityTest : Node
         HandlingStats here = v.Stats, standard = HandlingModel.Compute(new StructureVessel(plan, data.Handling), new FlightConditions(9.8f, true), data.Handling);
         Check(here != null && Near(here.Weight / g, standard.Weight / 9.8f, 0.01f) && here.CanLiftOff == here.UpwardThrust >= here.Weight,
             $"{at}: the Skiff weighs {here?.Weight:F0} kN here ({standard.Weight:F0} at 1 g) against {here?.UpwardThrust:F0} kN of lift");
-        float start = v.Body.Position.Y;
+        float start = v.Body.InParentPosition.Y;
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(180)) yield return x;
         _game.Controls.Hold(Key.Space, false);
-        float rose = v.Body.Position.Y - start;
+        float rose = v.Body.InParentPosition.Y - start;
         bool lifts = here?.CanLiftOff == true;
         Check(sat && (lifts ? rose > 3f : rose < 0.5f), $"{at}: seated, Space held 3 s, it {(lifts ? "lifts off" : "stays down, too heavy")}: {rose:+0.0;-0.0} m (lift margin {here?.LiftMargin:+0;-0} kN; console: {v.Controller?.ConsoleMessage})");
         S.StandUp();

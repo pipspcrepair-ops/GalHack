@@ -120,7 +120,7 @@ public partial class BuildTest
         Vessel floor = SeatedTest.Floor(_game, chair, site, 0);
         GalHack.Structures.Int3 core = floor.Structure.Core.Value;
         floor.Structure.SetCore(core, floor.Structure.Get(core), Claim.Sleepers); // as a core placed by hand makes it
-        _game.Survivor.PlaceOutside((floor.Body.Position.ToGodot() + new Vector3(2f, 1.5f, 2f)).ToNumerics());
+        _game.Survivor.PlaceOutside((floor.Body.InParentPosition.ToGodot() + new Vector3(2f, 1.5f, 2f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         bool onIt = _game.Visor.NearCore && _game.Visor.SleeperIcons()[2].On;
         Check(!farOff && onIt, $"the core icon is dark 40 m from any of your cores and lit on your own base ({_game.CoresInReach.Count} in reach)");

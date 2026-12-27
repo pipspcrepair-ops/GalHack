@@ -113,7 +113,7 @@ public sealed partial class Staging
         Playthrough.Clearing(_game.Zone, pad, 30f);
         Vessel ship = Vessel.Spawn(_game.Zone, CoreCraft.Skiff(_game.Zone.Data), (pad + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         ship.Settle();
-        Vector3 shipAt = ship.Body.Position.ToGodot();
+        Vector3 shipAt = ship.Body.InParentPosition.ToGodot();
         foreach (string t in new[] { "day", "dusk" })
         {
             foreach (int x in At(shipAt + new Vector3(7f, 3f, 7f), shipAt, t)) yield return x;

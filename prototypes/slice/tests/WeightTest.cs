@@ -128,7 +128,7 @@ public partial class WeightTest : FocusScene
         foreach (int x in After("and out again", () => v.Hold(top).Storage.TryTake(v.Hold(top).Storage.Contents))) yield return x;
         // Its hold shot away: what no container is left for goes out of it, and its weight with it.
         Int3 at = v.Structure.Blocks().First(b => !b.block.IsFiller && v.Structure.TypeOf(b.block).IsContainer).pos;
-        foreach (int x in After("a container shot away", () => v.Hits.Shot(at, v.Body.ToParent(StructureBridge.CellCenter(v.Structure, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic))) yield return x;
+        foreach (int x in After("a container shot away", () => v.Hits.Shot(at, v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic))) yield return x;
         bool gone = !v.Structure.Has(at);
         foreach (int x in After("emptied", () => v.Storage.TryTake(v.Storage.Contents))) yield return x;
         Check(steps.Count == 0 && gone, $"loaded, unloaded, shot and emptied, it weighs its blocks and what it holds, by each item's own mass, two ticks later ({string.Join("; ", steps)}{(gone ? "" : "; the container still stands")})");
@@ -175,19 +175,19 @@ public partial class WeightTest : FocusScene
         Vessel v = null;
         foreach (int x in Stand(Starter("Shuttle"), 60f, made => v = made)) yield return x;
         v.Storage.Add("fusion-cell", 30);
-        _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * 6f);
+        _game.Survivor.PlaceOutside(v.Body.InParentPosition + N.Vector3.UnitY * 6f);
         bool sat = _game.Survivor.Sit(v);
         _game.Controls.Hold(Key.Space);
         foreach (int x in _drive.Wait(90)) yield return x;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(240)) yield return x;
-        float g = _game.Zone.Physics.Zone.Strength, hung = v.Body.Velocity.Y;
+        float g = _game.Zone.Physics.Zone.Strength, hung = v.Body.InParentVelocity.Y;
         double lift = v.Stats.LiftMargin + v.Stats.Mass * g, over = lift * 1.05 / g * 1000 - v.Body.Mass; // kg to a twentieth past its lift
         // (Of the densest thing there is: its hold is small for its lift.)
         ItemDef dense = Data.Items.Items.MaxBy(i => i.MassKg / i.VolumeSu);
         int n = v.Storage.Add(dense.Id, (int)Math.Ceiling(over / dense.MassKg));
         float worst = 0f;
-        for (int t = 0; t < 120; t++) { worst = MathF.Min(worst, v.Body.Velocity.Y); yield return 0; }
+        for (int t = 0; t < 120; t++) { worst = MathF.Min(worst, v.Body.InParentVelocity.Y); yield return 0; }
         double past = 1 - lift / (v.Body.Mass / 1000.0 * g), pull = past * g * 2; // m/s after two seconds, by the difference alone
         Check(sat && MathF.Abs(hung) < 0.5f && past > 0.01 && worst < -0.2f && -worst < pull * 1.5 + 0.5,
             $"hovering ({hung:F1} m/s), then loaded {past:P1} past its lift with {n} {dense.Id}: it sinks at {-worst:F1} m/s after 2 s, where the difference makes {pull:F1} and a fall {2 * g:F0} (seated {sat})");
@@ -259,7 +259,7 @@ public partial class WeightTest : FocusScene
                     double each = v.Storage.FreeSu / uses.Count;
                     foreach (string id in uses) v.Storage.Add(id, (int)(each / Data.Items.Item(id).VolumeSu));
                 }
-                _game.Survivor.PlaceOutside(v.Body.Position + N.Vector3.UnitY * (v.Body.Shape.Height + 2f));
+                _game.Survivor.PlaceOutside(v.Body.InParentPosition + N.Vector3.UnitY * (v.Body.Shape.Height + 2f));
                 bool sat = _game.Survivor.Sit(v);
                 var said = new List<string>();
                 var flew = new List<string>();
@@ -268,13 +268,13 @@ public partial class WeightTest : FocusScene
                     _game.Zone.Physics.Zone.Strength = g * Units.StandardGravity; // STAGING: a world's pull is its size's; the same ground stands for both
                     foreach (int x in _drive.Wait(10)) yield return x;
                     v.Power.ChargeMJ = v.Power.CapacityMJ;
-                    v.Body.Velocity = N.Vector3.Zero; // (from rest each time: one still climbing from the lighter world rises on this one whatever it weighs)
+                    v.Body.InParentVelocity = N.Vector3.Zero; // (from rest each time: one still climbing from the lighter world rises on this one whatever it weighs)
                     HandlingStats st = v.Stats;
-                    float from = v.Body.Position.Y;
+                    float from = v.Body.InParentPosition.Y;
                     _game.Controls.Hold(Key.Space);
                     foreach (int x in _drive.Wait(180)) yield return x;
                     _game.Controls.ReleaseAll();
-                    float rose = v.Body.Position.Y - from;
+                    float rose = v.Body.InParentPosition.Y - from;
                     said.Add($"{(st.LiftMargin + st.Mass * st.PlanetGravity) / (st.Mass * Units.StandardGravity):F2}");
                     flew.Add($"{(st.CanLiftOff ? "lifts" : "TOO HEAVY")}, {rose:+0.0;-0.0} m in 3 s");
                     if (plan.Mode != CoreMode.Hover && st.CanLiftOff != rose > 0.3f) odd.Add($"{plan.Name} at {g} g: {(st.CanLiftOff ? "said to lift" : "said too heavy")}, went {rose:F1} m");

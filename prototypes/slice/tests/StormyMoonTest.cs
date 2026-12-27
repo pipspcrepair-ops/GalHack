@@ -124,8 +124,8 @@ public partial class StormyMoonTest : Node
         _moon ??= _game.Zone;
         WeatherSim sky = _moon.Weather.Sim;
         Vector3 Me() => _game.Survivor.WorldFeet;
-        if (!Check(_game.Zone == _moon && ship.Zone == _moon && !sky.IsStill && Me().DistanceTo(ship.Body.Position.ToGodot()) < 30f,
-                $"stormy moon: the ship set down on {Charts.Tidy(_moonBody.Name)}, a moon with air, and the sleeper out beside it ({_game.Zone.Name}, the ship in {ship.Zone.Name}, {Me().DistanceTo(ship.Body.Position.ToGodot()):F0} m off it; its weather {(sky.IsStill ? "still" : "alive")})")) yield break;
+        if (!Check(_game.Zone == _moon && ship.Zone == _moon && !sky.IsStill && Me().DistanceTo(ship.Body.InParentPosition.ToGodot()) < 30f,
+                $"stormy moon: the ship set down on {Charts.Tidy(_moonBody.Name)}, a moon with air, and the sleeper out beside it ({_game.Zone.Name}, the ship in {ship.Zone.Name}, {Me().DistanceTo(ship.Body.InParentPosition.ToGodot()):F0} m off it; its weather {(sky.IsStill ? "still" : "alive")})")) yield break;
 
         // Read from orbit on the way down: the moon's world parked, its weather read by its globe alone.
         if (_fromOrbit == 0) Fail("SET-UP MISS, the moon's globe never read its weather while it lay parked under the ship");
@@ -184,7 +184,7 @@ public partial class StormyMoonTest : Node
             if (e.Kind != WeatherEventKind.LightningStrike) return;
             bolts++;
             if (Flat(_moon.Planet.NearestCopy(e.Position, Me()), Me()) <= reach) nearMe++;
-            Vector3 hull = ship.Body.Position.ToGodot();
+            Vector3 hull = ship.Body.InParentPosition.ToGodot();
             if (Flat(_moon.Planet.NearestCopy(e.Position, hull), hull) <= reach) nearShip++;
         }
         _moon.Weather.Happened += Struck;

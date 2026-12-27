@@ -48,15 +48,15 @@ public partial class PhysicsTest
         // Its turn asked for a degree a tick, where it stands: it has what the turn rule gave it of that.
         IEnumerable<int> Turned(Ship ship, N.Vector3 axis, int degrees)
         {
-            N.Vector3 at = ship.Body.Position;
+            N.Vector3 at = ship.Body.InParentPosition;
             for (int i = 0; i <= degrees; i++)
             {
-                (ship.Body.Position, ship.Body.Velocity, ship.Body.AngularVelocity) = (at, N.Vector3.Zero, N.Vector3.Zero);
+                (ship.Body.InParentPosition, ship.Body.InParentVelocity, ship.Body.InParentAngularVelocity) = (at, N.Vector3.Zero, N.Vector3.Zero);
                 if (i > 0) // (a tick where it stands first: a turn starts from where its last tick left it)
-                    ship.Body.Rotation = N.Quaternion.Normalize(N.Quaternion.CreateFromAxisAngle(axis, MathF.PI / 180f) * ship.Body.Rotation);
+                    ship.Body.InParentRotation = N.Quaternion.Normalize(N.Quaternion.CreateFromAxisAngle(axis, MathF.PI / 180f) * ship.Body.InParentRotation);
                 yield return 0;
             }
-            ship.Body.Position = at;
+            ship.Body.InParentPosition = at;
         }
         // Is the ground under the slab, and a metre round it, level within half a metre and whole? (A cell is solid when its middle is under the surface.)
         bool Level(float x, float z)
@@ -71,7 +71,7 @@ public partial class PhysicsTest
                 }
             return true;
         }
-        float Degrees(Ship ship) => 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(ship.Body.Rotation.W))) * 180f / MathF.PI;
+        float Degrees(Ship ship) => 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(ship.Body.InParentRotation.W))) * 180f / MathF.PI;
 
         // Beside a mast it stands half a metre in, level ground 30 cm under it: its nose turned down. The checks before this one leave the ground
         // round the parked craft full of holes: it stands where the ground is as it was made.
@@ -85,13 +85,13 @@ public partial class PhysicsTest
         for (int x = -4; x <= 4; x++)
             for (int z = -6; z <= 6; z++) high = MathF.Max(high, _w.Ground(field.X + x, field.Z + z).Y);
         Ship held = Slab(new N.Vector3(field.X, high + 0.8f, field.Z));
-        Solid(held.Body.Position + new N.Vector3(1.5f - StuckIn + 0.6f, 0f, 0f), new Vector3(1.2f, 0.6f, 0.6f));
+        Solid(held.Body.InParentPosition + new N.Vector3(1.5f - StuckIn + 0.6f, 0f, 0f), new Vector3(1.2f, 0.6f, 0.6f));
         foreach (int x in Turned(held, -N.Vector3.UnitX, 25)) yield return x;
         float under = 0f;
         for (int x = -1; x <= 1; x++)
             foreach (float z in new[] { -4.5f, 4.5f })
             {
-                N.Vector3 keel = held.Body.ToParent(new N.Vector3(x, -0.5f, z));
+                N.Vector3 keel = held.Body.InParentPoint(new N.Vector3(x, -0.5f, z));
                 under = MathF.Max(under, _w.Ground(keel.X, keel.Z).Y - keel.Y);
             }
         Check(Degrees(held) > 1f && under < 0.05f,
@@ -104,7 +104,7 @@ public partial class PhysicsTest
         // In the air between two rocks, one at its nose on its right and one at its tail on its left: a turn to its left frees it of both.
         Ship wedged = Slab(new N.Vector3(field.X, high + 12f, field.Z));
         foreach (int side in new[] { -1, 1 })
-            Solid(wedged.Body.Position + new N.Vector3(-side * (1.5f - StuckIn + 1f), 0f, side * 3.5f), new Vector3(2f, 3f, 1f));
+            Solid(wedged.Body.InParentPosition + new N.Vector3(-side * (1.5f - StuckIn + 1f), 0f, side * 3.5f), new Vector3(2f, 3f, 1f));
         foreach (int x in Turned(wedged, -N.Vector3.UnitY, 10)) yield return x;
         float into = Degrees(wedged);
         foreach (int x in Turned(wedged, N.Vector3.UnitY, 25)) yield return x;

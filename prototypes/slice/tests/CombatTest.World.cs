@@ -121,7 +121,7 @@ public partial class CombatTest
         {
             float a = k * MathF.Tau / 24f, ring = 45f + 30f * (k / 24);
             Vector3 p = game.Zone.Grounds.NaturalAt(feet.X + MathF.Cos(a) * ring, feet.Z + MathF.Sin(a) * ring);
-            if (game.Zone.Places.PlaceAt(p) == null && game.Zone.Places.PlaceAt(p + Vector3.Up * 3f) == null && game.Zone.Vessels.All(v => v.Body.Position.ToGodot().DistanceTo(p) > 20f)) spot = p;
+            if (game.Zone.Places.PlaceAt(p) == null && game.Zone.Places.PlaceAt(p + Vector3.Up * 3f) == null && game.Zone.Vessels.All(v => v.Body.InParentPosition.ToGodot().DistanceTo(p) > 20f)) spot = p;
         }
         Check(spot != default, $"open ground {(spot == default ? 0f : spot.DistanceTo(feet)):F0} m off, clear of places and structures");
         if (spot == default) yield break;

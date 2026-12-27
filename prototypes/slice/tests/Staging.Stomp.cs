@@ -57,7 +57,7 @@ public sealed partial class Staging
         float speed = 0f;
         for (int i = 0; i < 12; i++)
         {
-            speed = MathF.Max(speed, _game.Survivor.Body.Velocity.Length());
+            speed = MathF.Max(speed, _game.Survivor.Body.InParentVelocity.Length());
             yield return 0;
         }
         foreach (int x in Shot(Path.Combine(dir, "after.png"))) yield return x;

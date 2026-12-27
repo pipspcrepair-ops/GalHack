@@ -35,7 +35,7 @@ public partial class PhysicsTest
         var w = new PhysicsWorld(Played);
         Body wreck = w.Register(new BodySpec { Kind = BodyKind.Wreck, Motion = Motion.Free, Mass = tonnes * 1000f, Velocity = coming, Label = "wreck" });
         wreck.DamageSink = hull;
-        wreck.Coming = coming;
+        wreck.InParentComing = coming;
         foreach (Blow b in blows)
         {
             for (int t = 0; t < b.After; t++)
@@ -43,12 +43,12 @@ public partial class PhysicsTest
                 w.BeginTick();
                 if (b.Touching) w.StillTouches(wreck, null);
                 w.EndTick(Dt);
-                wreck.Coming -= N.Vector3.UnitY * pull * Dt;
+                wreck.InParentComing -= N.Vector3.UnitY * pull * Dt;
             }
             w.BeginTick();
             w.FreeBodyImpact(wreck, b.Lost, new[] { new Contact(-b.Face * 2f, b.Face, null, Surface.Ground, Push: 1f) });
             w.EndTick(Dt);
-            wreck.Coming += b.Lost;
+            wreck.InParentComing += b.Lost;
         }
         return wreck.Damage;
     }
@@ -61,11 +61,11 @@ public partial class PhysicsTest
         var w = new PhysicsWorld(Played);
         Body Loose((float Tonnes, float Coming, float Blow) b, string name, Motion moves) => w.Register(new BodySpec { Kind = moves == Motion.Free ? BodyKind.Wreck : BodyKind.Vessel, Motion = moves, Mass = b.Tonnes * 1000f, Label = name });
         Body a = Loose(upper, "upper", Motion.Free), under = Loose(lower, "lower", lowerIs);
-        (a.Coming, a.Blow, under.Coming, under.Blow) = (-Floor * upper.Coming, Floor * upper.Blow, -Floor * lower.Coming, Floor * lower.Blow);
+        (a.InParentComing, a.InParentBlow, under.InParentComing, under.InParentBlow) = (-Floor * upper.Coming, Floor * upper.Blow, -Floor * lower.Coming, Floor * lower.Blow);
         w.BeginTick();
         foreach (Body b in upperFirst ? new[] { a, under } : new[] { under, a })
-            if (b.Blow.Length() > Played.Contacts.EventSpeed) // (as the engine's side asks: PhysicsHost, FreeBinding.Strike)
-                w.FreeBodyImpact(b, b.Blow, new[] { b == a ? new Contact(default, Floor, under, Surface.Body, Push: 1f) : new Contact(default, -Floor, a, Surface.Body, Push: 1f) });
+            if (b.InParentBlow.Length() > Played.Contacts.EventSpeed) // (as the engine's side asks: PhysicsHost, FreeBinding.Strike)
+                w.FreeBodyImpact(b, b.InParentBlow, new[] { b == a ? new Contact(default, Floor, under, Surface.Body, Push: 1f) : new Contact(default, -Floor, a, Surface.Body, Push: 1f) });
         w.EndTick(Dt);
         return (a.Damage, under.Damage);
     }
@@ -161,10 +161,10 @@ public partial class PhysicsTest
         var w = new PhysicsWorld(Played);
         Body Falling(float tonnes) => w.Register(new BodySpec { Kind = BodyKind.Wreck, Motion = Motion.Free, Mass = tonnes * 1000f, Label = "wreck" });
         Body wreck = Falling(28f), one = Falling(1.37f), other = Falling(1.47f);
-        wreck.Coming = new N.Vector3(-1f, -23.4f, -3f);
-        one.Coming = other.Coming = new N.Vector3(-3f, -22.4f, -3.6f);
+        wreck.InParentComing = new N.Vector3(-1f, -23.4f, -3f);
+        one.InParentComing = other.InParentComing = new N.Vector3(-3f, -22.4f, -3.6f);
         w.BeginTick();
-        w.FreeBodyImpact(wreck, wreck.Blow = new N.Vector3(-6f, 15.5f, -2.2f), new[] { new Contact(default, -N.Vector3.UnitX, one, Surface.Body),
+        w.FreeBodyImpact(wreck, wreck.InParentBlow = new N.Vector3(-6f, 15.5f, -2.2f), new[] { new Contact(default, -N.Vector3.UnitX, one, Surface.Body),
             new Contact(default, N.Vector3.Normalize(new N.Vector3(-0.03f, 1f, -0.07f)), null, Surface.Ground), new Contact(default, N.Vector3.Normalize(new N.Vector3(-1f, 0f, -1f)), other, Surface.Body) });
         w.EndTick(Dt);
         Check(wreck.Damage > Impacts.Damage(28000f, 15.5f, Played.Contacts, BodyKind.Wreck) && one.Damage == 0f && other.Damage == 0f,
@@ -174,9 +174,9 @@ public partial class PhysicsTest
         w = new PhysicsWorld(Played);
         wreck = Falling(28f);
         Body parked = w.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Kinematic, Mass = 30000f, Label = "parked" });
-        wreck.Coming = new N.Vector3(0f, -20f, 0f);
+        wreck.InParentComing = new N.Vector3(0f, -20f, 0f);
         w.BeginTick();
-        w.FreeBodyImpact(wreck, wreck.Blow = new N.Vector3(0f, 20f, 0f), new[] { new Contact(default, N.Vector3.UnitX, parked, Surface.Body), new Contact(default, N.Vector3.UnitY, null, Surface.Ground) });
+        w.FreeBodyImpact(wreck, wreck.InParentBlow = new N.Vector3(0f, 20f, 0f), new[] { new Contact(default, N.Vector3.UnitX, parked, Surface.Body), new Contact(default, N.Vector3.UnitY, null, Surface.Ground) });
         w.EndTick(Dt);
         Check(Near(wreck.Damage, Impacts.Damage(28000f, 20f, Played.Contacts, BodyKind.Wreck)) && parked.Damage == 0f,
             $"nor is a parked craft it comes down beside, touching it: {wreck.Damage:F2} to the wreck, {parked.Damage:F2} to the craft");

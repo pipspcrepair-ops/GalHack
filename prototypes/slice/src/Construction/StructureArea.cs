@@ -39,7 +39,7 @@ public static class StructureArea
         float cell = v.Structure.Grid.CellSize;
         N.Vector3 lo = StructureBridge.CellCenter(v.Structure, min) - new N.Vector3(cell * 0.5f);
         N.Vector3 hi = StructureBridge.CellCenter(v.Structure, max) + new N.Vector3(cell * 0.5f);
-        N.Vector3 p = v.Body.ToLocal(world.ToNumerics());
+        N.Vector3 p = v.Body.InParentToLocal(world.ToNumerics());
         N.Vector3 d = N.Vector3.Max(N.Vector3.Zero, N.Vector3.Max(lo - p, p - hi));
         return d.Length();
     }
@@ -53,7 +53,7 @@ public static class StructureArea
         Vector2 least = new(float.PositiveInfinity, float.PositiveInfinity), most = -least;
         for (int k = 0; k < 8; k++)
         {
-            N.Vector3 p = v.Body.ToParent(new N.Vector3((k & 1) == 0 ? lo.X : hi.X, (k & 2) == 0 ? lo.Y : hi.Y, (k & 4) == 0 ? lo.Z : hi.Z));
+            N.Vector3 p = v.Body.InParentPoint(new N.Vector3((k & 1) == 0 ? lo.X : hi.X, (k & 2) == 0 ? lo.Y : hi.Y, (k & 4) == 0 ? lo.Z : hi.Z));
             Vector2 at = new(p.X, p.Z);
             (least, most) = (least.Min(at), most.Max(at));
         }

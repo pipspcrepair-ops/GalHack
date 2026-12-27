@@ -121,8 +121,8 @@ public partial class LandingTest : FocusScene
         Vessel v = _ship;
         SurfaceZone zone = Play.Game.Zone;
         if (v.Stats?.CanLiftOff != true) throw new InvalidOperationException($"set-up: the {v.Name} can't hold itself up {where} (lift margin {v.Stats?.LiftMargin:F0} kN)");
-        Vector3 pad = Play.Drive.Harness.Pad(v.Body.Position.ToGodot(), 30f, Rolled.Next(6));
-        float heading = MathX.Heading(v.Body.Rotation);
+        Vector3 pad = Play.Drive.Harness.Pad(v.Body.InParentPosition.ToGodot(), 30f, Rolled.Next(6));
+        float heading = MathX.Heading(v.Body.InParentRotation);
         if (Given(name) is { } spot)
         {
             pad = new Vector3(spot[0], zone.Grounds.Top(spot[0], spot[1]), spot[1]);
@@ -154,13 +154,13 @@ public partial class LandingTest : FocusScene
         VesselController c = v.Controller;
         LandingGear gear = c?.Gear;
         Check(c?.Frozen == true && gear?.Attached == true,
-            $"{where}: let go {Drop:F0} m up, it comes to rest on its gear (settled {c?.Frozen == true}, gear out {gear?.Deployed == true}, a foot on a surface {gear?.Contact == true}; after {ticks / 60f:F0} s, moving {v.Body.Velocity.Length():F1} m/s)");
-        float tilt = Mathf.RadToDeg(MathX.Up(v.Body.Rotation).ToGodot().AngleTo(Vector3.Up));
+            $"{where}: let go {Drop:F0} m up, it comes to rest on its gear (settled {c?.Frozen == true}, gear out {gear?.Deployed == true}, a foot on a surface {gear?.Contact == true}; after {ticks / 60f:F0} s, moving {v.Body.InParentVelocity.Length():F1} m/s)");
+        float tilt = Mathf.RadToDeg(MathX.Up(v.Body.InParentRotation).ToGodot().AngleTo(Vector3.Up));
         Check(tilt < 5f, $"{where}: it stands upright, its top {tilt:F1}° off the vertical");
         Check(v.Body.Damage == hurt && v.Structure.Count == blocks, $"{where}: undamaged by the landing: {v.Body.Damage - hurt:F2} damage, {v.Structure.Count} of {blocks} blocks");
         float Over(N.Vector3 local, float down)
         {
-            Vector3 p = v.Body.ToParent(local).ToGodot();
+            Vector3 p = v.Body.InParentPoint(local).ToGodot();
             return p.Y - down - zone.Grounds.Top(p.X, p.Z);
         }
         // Each foot (its leg out as far as it reaches) and the bottom of each block of its lowest layer.

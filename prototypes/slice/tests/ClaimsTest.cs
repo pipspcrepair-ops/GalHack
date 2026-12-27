@@ -102,7 +102,7 @@ public partial class ClaimsTest : FocusScene
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         v.Hits.Shot(box, v.ToWorld(StructureBridge.CellCenter(s, box)).ToNumerics(), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
-        Vector3 hold = v.Body.Position.ToGodot();
+        Vector3 hold = v.Body.InParentPosition.ToGodot();
         GD.Print($"  ({v.Name}: its container {(s.Has(box) ? "still stands" : "shot out")}, {v.Storage.Count("stone")} stone left in its hold)");
         spilled(s.Has(box) ? null : G.Zone.Loot.All.Where(l => l.Kind == LootKind.Bag && l.Storage.Count("stone") > 0 && l.Position.DistanceTo(hold) < 6f).OrderBy(l => l.Position.DistanceTo(hold)).FirstOrDefault());
     }
