@@ -161,14 +161,22 @@ public static class FlightModel
         // Pitch, yaw and roll are the seat's; the spin itself is kept in hull axes.
         target = s.Seat * target;
         limit = (s.Seat * limit).Abs();
-        Vector3 spinUp = limit / Mathf.Max(stats.GatherTime, 1e-3f);
+        Vector3 spinUp = limit / Mathf.Max(stats.GatherTime, 1e-3f), slow = limit / Mathf.Max(stats.SettleTime, 1e-3f);
         bool holds = Holds(s, input, stats);
         for (int axis = 0; axis < 3; axis++)
         {
             float now = s.AngularVelocity[axis], want = target[axis];
             // Assist off: the gyros fire only while asked, toward the asked rate, never back from it.
             if (!holds && (Mathf.Abs(want) < 1e-6f || (Mathf.Sign(want) == Mathf.Sign(now) && Mathf.Abs(now) >= Mathf.Abs(want)))) continue;
-            s.AngularVelocity[axis] = Mathf.MoveToward(now, want, spinUp[axis] * dt);
+            // Out of the spin it has at the rate it settles by, and into the one asked for at the rate it gathers by; turned the other way, both in one tick.
+            float left = dt;
+            if (now * want < 0f)
+            {
+                float still = Mathf.Abs(now) / Mathf.Max(slow[axis], 1e-6f);
+                if (still >= dt) want = 0f;
+                else (now, left) = (0f, dt - still);
+            }
+            s.AngularVelocity[axis] = Mathf.MoveToward(now, want, (Mathf.Abs(now) > Mathf.Abs(want) ? slow : spinUp)[axis] * left);
         }
 
         float spin = s.AngularVelocity.Length();

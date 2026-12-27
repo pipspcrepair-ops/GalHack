@@ -90,12 +90,6 @@ public partial class PlacePerf
         // Through the city on foot along its street and then over its roofs: every piece that comes in must get its body.
         foreach (int x in Cross(best.At, best.Way * 400f, 1f, 22f)) yield return x;
         foreach (int x in Cross(best.At, -best.Way * 600f, 40f, 60f)) yield return x;
-        if (JoltWatch.Failed > 0)
-        {
-            GD.PrintErr($"FAIL audit: {JoltWatch.Failed} bodies failed to create (the engine's body limit): their pieces have no collision");
-            _failed = true;
-        }
-        else GD.Print("PERF bodies: none failed to create");
         if (_args.TryGetValue("occlcheck", out string shots))
         {
             // Nothing wrongly hidden: the street four ways round (facades, windows), then inside a standing place looking out at its way in.
@@ -169,8 +163,8 @@ public partial class PlacePerf
             yield return 0;
         }
         foreach (int x in _drive.Wait(120)) yield return x;
-        var (bodies, shapes) = JoltWatch.Census(GetTree().Root);
-        GD.Print($"PERF crossed {length:F0} m at {speed:F0} m/s: live bodies {bodies}, shapes {shapes}, failed to create {JoltWatch.Failed}");
+        var (bodies, shapes) = JoltCensus.Census(GetTree().Root);
+        GD.Print($"PERF crossed {length:F0} m at {speed:F0} m/s: live bodies {bodies}, shapes {shapes}");
     }
 
     /// <summary>

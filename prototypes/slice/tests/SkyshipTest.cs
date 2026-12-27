@@ -109,7 +109,7 @@ public partial class SkyshipTest : Node
         foreach (CraftRole role in new[] { CraftRole.Trader, CraftRole.Scout })
         foreach (CraftForm form in SmallCraft.FormsOf[role])
         {
-            int made = 0, valid = 0, flies = 0, standards = 0, freeholder = 0, unlike = 0, roleParts = 0, balanced = 0;
+            int made = 0, valid = 0, flies = 0, standards = 0, freeholder = 0, unlike = 0, roleParts = 0, balanced = 0, stands = 0;
             var sizes = new HashSet<int>();
             var pack = data.Items.Item("fuel-pack");
             var problems = new List<string>();
@@ -141,13 +141,18 @@ public partial class SkyshipTest : Node
                              && h.Accel(Direction.Down) >= 2f && h.TurnRate >= data.Handling.Turning.Floor && power == null && room;
                 if (meets) standards++;
                 else problems.Add($"seed {seed} g {g:F1}: lift x{h.UpwardThrust / h.Weight:F2}, fwd {h.Accel(Direction.Forward):F1}, back {h.Accel(Direction.Back):F1}, side {side:F1}, down {h.Accel(Direction.Down):F1}, turn {h.TurnRate:F0}, power {power ?? "ok"}, its fuel {(room ? "fits" : "doesn't fit")}");
-                // Every exhaust faces open air, as the player's standards ask.
+                // It stands on its feet: on flat ground they reach it before anything else on the ship does.
+                var legs = new StructureVessel(s, data.Handling).Legs;
+                float foot = legs.Length == 0 ? 0f : legs.Max(l => l.Hip.Y - l.Length), under = s.Blocks().Where(x => s.TypeOf(x.block).Function != "gear").SelectMany(x => s.CellsOf(x.pos, x.block)).Min(c => c.Y) - 0.5f;
+                if (legs.Length >= 3 && foot < under) stands++;
+                else problems.Add($"seed {seed} g {g:F1}: {legs.Length} feet reaching {foot:F2}, the rest of it {under:F2}");
+                // Every exhaust faces open air, as the player's standards ask: all of its width, for five cells.
                 bool open = s.Blocks().Where(x => s.TypeOf(x.block).IsThruster).All(x =>
                 {
                     Dir away = Orientations.ToWorld(x.block.Rot, Dir.PosZ);
                     var cells = s.CellsOf(x.pos, x.block).ToList();
                     int face = cells.Max(c => Int3.Dot(c, away.Vec()));
-                    return !cells.Any(c => Int3.Dot(c, away.Vec()) == face && s.Has(c + away.Vec()));
+                    return !cells.Any(c => Int3.Dot(c, away.Vec()) == face && Enumerable.Range(1, 5).Any(k => s.Has(c + away.Vec() * k)));
                 });
                 if (open) balanced++;
                 else problems.Add($"seed {seed}: an exhaust is blocked");
@@ -163,7 +168,8 @@ public partial class SkyshipTest : Node
             Check(valid == made, $"{role} {form}: {valid} of {made} pass the player's blueprint validation (every block joined to the core, built as a player builds)");
             Check(flies == made, $"{role} {form}: {flies} of {made} lack nothing for Flight Mode, with a positive lift margin on their gravity");
             Check(standards == made, $"{role} {form}: {standards} of {made} meet the player's flight standards: lift 1.3x weight, push and brake 5, slide 2, down 2 m/s², the turn floor, the build rule's power, room for their fuel");
-            Check(balanced == made, $"{role} {form}: {balanced} of {made} have every exhaust facing open air");
+            Check(stands == made, $"{role} {form}: {stands} of {made} stand on their feet on flat ground, nothing else of them touching it");
+            Check(balanced == made, $"{role} {form}: {balanced} of {made} have every exhaust facing open air, all its width for five metres");
             Check(freeholder == made, $"{role} {form}: {freeholder} of {made} in the Freeholder look (theirs, faded mismatched coats, grimy, patched, a hand-painted number)");
             Check(unlike == made, $"{role} {form}: {unlike} of {made} unlike every stock blueprint");
             Check(roleParts == made, $"{role} {form}: {roleParts} of {made} carry their role's parts ({(role == CraftRole.Trader ? "cargo pods of containers" : "a sensor mast")})");

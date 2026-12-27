@@ -58,6 +58,9 @@ public static class BlockMaterials
     /// <summary>The grip on a covered floor's field: the holed bit, which a face otherwise has only at its last damage step, where a covering no longer shows.</summary>
     public const int Grip = 1 << HoledShift;
 
+    /// <summary>Carpet's pile, and the plain bound edge it ends in: the grip's bit with a polish, which a covering never otherwise has.</summary>
+    public const int Pile = Grip | 1 << MetalShift, Binding = Grip | 2 << MetalShift;
+
     /// <summary>
     /// The pattern and stencil bits of a polygon that shows a sign (<see cref="Sign"/>): a symbol past every device symbol. Its UV is its
     /// place on the picture and its accent the picture's layer in the material's <c>signs</c>.
@@ -415,6 +418,11 @@ uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
 uniform float dark_cell = 1.0;
+// Which of the structure's lamps each of its cells sees (the game's LampSight), in the daylight's grid: a bit a lamp's number, the last
+// one for air; the same before it last changed (lamp_saw). lamp_own is the structure's number, 0 till it has lamps to tell apart.
+uniform sampler3D lamp_sees : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler3D lamp_saw : hint_default_white, filter_nearest, repeat_disable;
+uniform float lamp_own = 0.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -446,6 +454,34 @@ float dark_at(vec3 p, vec3 n) {
     float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
     float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
     return 1.0 - mix(b * b, a * a, dark_turn);
+}
+// The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
+varying flat uvec4 lamp_a;
+varying flat uvec4 lamp_b;
+varying flat uvec4 lamp_was_a;
+varying flat uvec4 lamp_was_b;
+varying vec3 lamp_part;
+uint lamp_cell(sampler3D of, ivec3 c) {
+    uvec4 b = uvec4(texelFetch(of, clamp(c, ivec3(0), textureSize(of, 0) - 1), 0) * 255.0 + 0.5);
+    return b.r | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+}
+uvec4 lamp_cells(sampler3D of, ivec3 c) {
+    return uvec4(lamp_cell(of, c), lamp_cell(of, c + ivec3(1, 0, 0)), lamp_cell(of, c + ivec3(0, 1, 0)), lamp_cell(of, c + ivec3(1, 1, 0)));
+}
+// How much of one lamp's light gets to the spot, by the share of the air round it the lamp is seen from (a cell's last bit: it holds air).
+float lamp_share(uint bit, uvec4 a, uvec4 b) {
+    vec4 near = vec4((1.0 - lamp_part.x) * (1.0 - lamp_part.y), lamp_part.x * (1.0 - lamp_part.y), (1.0 - lamp_part.x) * lamp_part.y, lamp_part.x * lamp_part.y);
+    vec4 wa = near * (1.0 - lamp_part.z) * vec4(a >> uvec4(31u)), wb = near * lamp_part.z * vec4(b >> uvec4(31u));
+    float air = dot(wa + wb, vec4(1.0));
+    return air > 0.002 ? (dot(wa, vec4((a >> uvec4(bit)) & uvec4(1u))) + dot(wb, vec4((b >> uvec4(bit)) & uvec4(1u)))) / air : 0.0;
+}
+// How much of a light gets here, known by its shine (LampSight.Shine): all of any that isn't one of the structure's own lamps.
+float own_lamp(float shine) {
+    float k = floor((shine * 0.5 - 0.5) * 4194304.0 + 0.5), n = k - 32.0 * lamp_own;
+    if (lamp_own < 0.5 || n < 1.0 || n > 31.0) return 1.0;
+    uint bit = uint(n) - 1u;
+    float now = lamp_share(bit, lamp_a, lamp_b);
+    return dark_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, dark_turn);
 }
 " + Livery + @"
 float symbol(int s, vec2 g) {
@@ -628,6 +664,30 @@ void alien_detail(vec2 uv, float plane, float coarse, inout float shade, inout v
     tint = mix(vec3(1.0), vec3(0.9, 1.05, 1.08), h * coarse);
 }
 
+// Carpet: a short dense pile of tufts 5 mm across that stand anyhow, each its own tone, in flecks and soft patches. It goes by the place on
+// the floor alone, never by the block, so it has no joints and no repeat. Each size is gone before it nears a pixel (wide: how much floor a
+// pixel covers), and each averages out to nothing, so what is left far off is the same colour, even.
+float pile_seen(float wide, float a_metre) { return 1.0 - smoothstep(0.35, 0.75, wide * a_metre); }
+void carpet_detail(vec2 uv, float wide, inout float shade, inout vec2 slope) {
+    float tufts = pile_seen(wide, 185.0);
+    if (tufts > 0.0) {
+        vec2 t = uv * 185.0, ip = floor(t), fp = fract(t), off = vec2(0.0);
+        float near = 9.0, own = 0.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y)), h = hash2(ip + g);
+            vec2 to = g + 0.1 + 0.8 * h - fp;
+            float d = dot(to, to);
+            if (d < near) { near = d; off = to; own = fract(h.x * 7.0 + h.y * 3.0); }
+        }
+        shade *= 1.0 + ((0.2 - min(near, 0.45)) * 0.75 + (own - 0.5) * 0.6) * tufts;
+        slope -= off * 0.6 * tufts;
+    }
+    shade *= 1.0 + (noise3(vec3(uv * 64.0, 3.7)) - 0.5) * 0.42 * pile_seen(wide, 64.0);
+    shade *= 1.0 + (noise3(vec3(uv * 23.0, 2.2)) - 0.5) * 0.24 * pile_seen(wide, 23.0);
+    shade *= 1.0 + (noise3(vec3(uv * 6.0, 6.1)) - 0.5) * 0.14 * pile_seen(wide, 6.0);
+    shade *= 1.0 + (noise3(vec3(uv * 1.3, 9.4)) - 0.5) * 0.14;
+}
+
 // Metal dents and scorches: scratches through the paint, then bare metal and cracks, then soot and hot tears.
 void wear_metal(int damage, vec2 uv, vec2 f, float edge, float seed, float n, bool holed, inout vec3 col, inout vec3 emission, inout float grit) {
     float scorch = smoothstep(0.66 - float(damage) * 0.1, 0.72 - float(damage) * 0.09, n);
@@ -710,6 +770,7 @@ void fragment() {
     int painted = (flags >> 16) & 1;
     int wear = (flags >> 17) & 3;
     bool holed = ((flags >> 19) & 1) == 1;
+    int carpet = holed && damage < 2 && tex == 1 && glow == 0 ? metal : 0; // (Pile, Binding)
     int lamp = (flags >> 20) & 7;
     bool status = glow == 1 && painted == 0 && metal == 3;
     bool lampPaint = glow == 1 && painted == 1;
@@ -797,6 +858,10 @@ void fragment() {
         shade *= mix(1.0, mix(0.55, 1.0, aastep(0.03, e2)), coarse);
         bevel(h, vec2(1.0), 0.07, 0.45 * coarse, slope);
         rivet(h, vec2(h.x < 0.5 ? 0.13 : 0.87, h.y < 0.5 ? 0.13 : 0.87), 0.045, fine, shade, slope);
+    } else if (carpet == 1) {
+        carpet_detail(uv, max(length(dFdx(uv)), length(dFdy(uv))), shade, slope);
+    } else if (carpet == 2) {  // its bound edge, plain
+        shade = 0.72;
     } else if (holed && damage < 2) { // a covered floor's grip: short low bars, turned one way and the other
         vec2 g = uv * 8.0, cell = floor(g), c = fract(g) - 0.5;
         if (mod(cell.x + cell.y, 2.0) > 0.5) c = c.yx;
@@ -816,7 +881,7 @@ void fragment() {
     // that seams cut into), and the bevels catch the light, so the plates read at any colour.
     float dark = 1.0 - smoothstep(0.02, 0.3, luma(col));
     col *= shade * tint;
-    if (painted == 1 && glow == 0) col += dark * (0.012 * shade + 0.05 * clamp(length(slope), 0.0, 1.0));
+    if (painted == 1 && glow == 0) col += dark * (0.012 * shade + (carpet > 0 ? 0.0 : 0.05) * clamp(length(slope), 0.0, 1.0));
     float gm = 1.0;
     if (lampPaint) {
         // Glowing paint: the whole face, a strip across it, an inset panel or a border; the rest is dark housing.
@@ -846,7 +911,8 @@ void fragment() {
     float seed = block_seed(COLOR.a, uv, v_plane);
     if (damage > 0) {
         float n = fbm3(vec3(uv * 2.3, seed * 7.0 + v_plane * 0.7));
-        if (wear == 1) wear_concrete(damage, uv, f, edge, seed, n, col, grit);
+        if (carpet > 0) col = mix(col, vec3(0.018, 0.016, 0.014), smoothstep(0.56, 0.63, n) * 0.75); // singed: no metal of its own to show
+        else if (wear == 1) wear_concrete(damage, uv, f, edge, seed, n, col, grit);
         else if (wear == 2) wear_alien(damage, uv, seed, n, col, emission, grit);
         else wear_metal(damage, uv, f, edge, seed, n, holed, col, emission, grit);
     }
@@ -856,6 +922,8 @@ void fragment() {
     METALLIC = (painted == 1 || glow == 1 ? 0.04 : float(metal) * 0.17) * (1.0 - grit);
     ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.6), ink.a); // a sign is paint, whatever it is painted on
     METALLIC = mix(METALLIC, min(METALLIC, 0.04), ink.a);
+    SPECULAR = 0.5;
+    if (carpet > 0) { ROUGHNESS = 1.0; METALLIC = 0.0; SPECULAR = 0.0; } // yarn: matt
     if (glow == 0 && (slope.x != 0.0 || slope.y != 0.0))
         NORMAL = normalize(NORMAL + (v_right * slope.x + v_up * slope.y) * (painted == 1 ? 0.42 : 0.3));
     if (glow == 1) {
@@ -891,6 +959,16 @@ void fragment() {
     }
     EMISSION = emission;
     AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
+    if (lamp_own > 0.5) {
+        vec3 at = v_dark_at / dark_cell - dark_min, first = floor(at);
+        lamp_part = (at - first).xzy;
+        lamp_a = lamp_cells(lamp_sees, ivec3(first.xzy));
+        lamp_b = lamp_cells(lamp_sees, ivec3(first.xzy) + ivec3(0, 0, 1));
+        if (dark_turn < 1.0) {
+            lamp_was_a = lamp_cells(lamp_saw, ivec3(first.xzy));
+            lamp_was_b = lamp_cells(lamp_saw, ivec3(first.xzy) + ivec3(0, 0, 1));
+        }
+    }
 }
 ";
     }

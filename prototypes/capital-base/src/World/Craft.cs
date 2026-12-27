@@ -155,13 +155,13 @@ public sealed class Craft : ILiftHull
     public double Tonnes => Stats.Mass;
 
     /// <summary>
-    /// Cargo changed: building's storage reads it as SU (for mass), and its stats and the handling
+    /// Cargo changed: building's structure is told what it weighs, and its stats and the handling
     /// numbers refresh on the structure's version. Bump the version without dirtying any chunk, so
     /// nothing is remeshed for it.
     /// </summary>
     public void CargoChanged()
     {
-        Structure.CargoSu = Cargo.UsedSu(World.Rules.Catalog);
+        Structure.CargoMass = Cargo.UsedSu(World.Rules.Catalog) * 0.001; // (its stand-in items have a size and no mass: a kilogram an SU)
         if (Structure.Core is not GalHack.Structures.Int3 core) return;
         var dirty = new HashSet<GalHack.Structures.Int3>(Structure.DirtyChunks);
         Structure.MarkDirty(core);

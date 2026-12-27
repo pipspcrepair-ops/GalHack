@@ -59,6 +59,16 @@ public partial class FireConeTest : FocusScene
 
     Vector3 Ground(Vector3 at) => at with { Y = Zone.Grounds.Natural(at.X, at.Z) };
 
+    /// <summary>
+    /// STAGING: till the wildlife's patch is laid round where the sleeper was put: a creature spawned in the one they came from ends at its edge,
+    /// a kilometre off (barren 1364743332095373261).
+    /// </summary>
+    IEnumerable<int> Arrived()
+    {
+        for (int t = 0; t < 60 * 30 && !Zone.Wildlife.Settled; t++) yield return 0;
+        if (!Zone.Wildlife.Settled) throw new InvalidOperationException("SET-UP MISS: no wildlife patch round the sleeper in 30 s");
+    }
+
     Creature Husk(Vector3 at)
     {
         Creature c = Zone.Wildlife.Sim.Spawn(Husks.Turn(CharacterModel.Corpse(true), 7, DataFiles.LoadWildlife().Husks), Zone.Wildlife.PatchLocal(Ground(at)));
@@ -95,14 +105,65 @@ public partial class FireConeTest : FocusScene
 
     static float Hp(Vessel v) => v.Structure.Blocks().Sum(b => b.block.Hp);
 
+    /// <summary>
+    /// STAGING: is nothing of ours that the world put here (the start bunker) in the cone of either turret firing this way from the site, its burst
+    /// counted? One that is holds its fire, as it should (rainforest 828846359111937899: the bunker 68 m off, behind the Husk).
+    /// </summary>
+    bool Bare(Vector3 site, Vector3 way, Vessel but = null)
+    {
+        Vector3 from = Ground(site) + Vector3.Up * 3.5f;
+        way = way.Normalized();
+        foreach (Vessel o in Zone.Vessels)
+        {
+            if (o == but || !o.Structure.Claim.Ours || o.Structure.Count == 0) continue;
+            var (low, high) = o.Structure.Bounds();
+            float cell = o.Structure.Grid.CellSize, ball = (high.ToVector3() - low.ToVector3() + N.Vector3.One).Length() * 0.5f * cell;
+            Vector3 to = Zone.NearestCopy(o.ToWorld((low.ToVector3() + high.ToVector3()) * 0.5f * cell), from) - from;
+            float along = to.Dot(way), aside = (to - way * along).Length();
+            foreach (string turret in new[] { "turret-minigun", "turret-rocket" })
+            {
+                WeaponDef def = Zone.Data.Mounts.OfItem(turret);
+                float reach = def.Speed * def.Life, wide = (def.Blast?.Radius ?? 0f) + ball + 3f; // (a few metres over: the Husk moves, and the turret leads it)
+                if (along > -wide && along < reach + wide && aside < MathF.Tan(Mathf.DegToRad(def.Spread + 1f)) * Math.Clamp(along + ball, 0f, reach) + wide) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>How far off the Husk stands, how far past it the craft behind it does, and how far past it and how deep the buried base's middle is, m.</summary>
+    const float Off = 50f, Past = 12f, By = 6f, Deep = 7f;
+
+    /// <summary>
+    /// STAGING: does the ground past the Husk lie as the cases say, going this way? The line to the Husk runs on over open ground into the craft behind it, and
+    /// ground covers the whole buried base, two metres of it at the least. Where a cliff stood up behind the Husk the craft was on top of it,
+    /// out of the line, and the base stuck out of its face: firing past the one and holding for the other was right (glacier 1695110640809077088).
+    /// </summary>
+    bool Lies(Vector3 site, Vector3 way)
+    {
+        Vector3 from = Ground(site) + Vector3.Up * 3.5f, mark = Ground(site + way * Off) + Vector3.Up, side = way.Cross(Vector3.Up).Normalized();
+        float Line(float d) => from.Y + (mark.Y - from.Y) * d / Off;
+        float Land(float d, float aside = 0f) => Ground(site + way * d + side * aside).Y;
+        for (float d = Off; d < Off + Past; d += 0.5f) if (Line(d) < Land(d) + 0.3f) return false;
+        if (Line(Off + Past) - Land(Off + Past) is < 0.4f or > 2.4f) return false; // (the craft is 3 m high)
+        float top = Land(Off + By) - Deep + 1.5f;
+        for (float d = -3f; d <= 3f; d += 0.5f) for (float a = -3f; a <= 3f; a += 0.5f) if (Land(Off + By + d, a) < top + 2f) return false;
+        return true;
+    }
+
     IEnumerable<int> Lines(Vector3 site)
     {
-        const float Off = 50f;
-        var (heading, clears) = BarTest.Sighted(_game, site, Off);
-        if (clears < 0.4f) throw new InvalidOperationException($"SET-UP MISS: no line from the site clears the ground to a Husk {Off} m off (at best {clears:F1} m)");
+        float heading = 0f, clears = 0f;
+        for (int k = 0; k < 10; k++)
+        {
+            if (k > 0) site = Play.FlatSpot(_game.Start, 60f + 35f * k, k * 1.3f, span: 34f);
+            (heading, clears) = BarTest.Sighted(_game, site, Off, way => Bare(site, way) && Lies(site, way));
+            if (clears >= 0.4f) { if (k > 0) Playthrough.Clearing(Zone, site, 90f); break; }
+        }
+        if (clears < 0.4f) throw new InvalidOperationException($"SET-UP MISS: at none of ten sites does a line clear the ground to a Husk {Off} m off and on into a craft behind it, over ground that covers a base, with nothing else of ours past it");
         Vector3 ahead = BarTest.Ahead(heading), side = ahead.Cross(Vector3.Up).Normalized();
         _game.Survivor.PlaceOutside((Ground(site - ahead * 14f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
+        foreach (int x in Arrived()) yield return x;
         Claim theirs = Claim.Of(Faction.Reavers);
         var one = new Int3(1, 3, 1);
         foreach (string turret in new[] { "turret-minigun", "turret-rocket" })
@@ -117,7 +178,7 @@ public partial class FireConeTest : FocusScene
             float half = MathF.Tan(Mathf.DegToRad(def.Spread)); // (m off its line, a metre on)
             // A post of ours 1 m wide and 3 m high, its near side this share of the way from the line out to the cone's edge.
             Vector3 Beside(float along, float share) => eyes + line * along + side * (half * along * share + 0.5f);
-            Vector3 behind = Ground(stand + ahead * 12f) + Vector3.Up * 1.5f;
+            Vector3 behind = Ground(stand + ahead * Past) + Vector3.Up * 1.5f;
             var cases = new List<(string What, bool Holds, Func<List<Vessel>> Put)>();
             void Case(string what, bool holds, params (string Name, Claim Whose, Vector3 At, Int3 Size)[] of) =>
                 cases.Add((what, holds, () => of.Select(p => Parked(p.Name, p.Whose, p.At, heading, p.Size)).ToList()));
@@ -131,7 +192,7 @@ public partial class FireConeTest : FocusScene
                 Case("a craft of ours behind the Husk", true, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)));
                 Case("a craft of ours behind the Husk, all of it past a stranger's wall 5 m thick", false, ("Ours behind", Claim.Sleepers, behind, new Int3(3, 3, 3)),
                     ("Their wall", theirs, Ground(stand + ahead * 6f) + Vector3.Up * 2f, new Int3(25, 9, 5)));
-                Case("a base of ours under the ground by the Husk", false, ("Ours under", Claim.Sleepers, Ground(stand + ahead * 6f) + Vector3.Down * 7f, new Int3(5, 3, 5)));
+                Case("a base of ours under the ground by the Husk", false, ("Ours under", Claim.Sleepers, Ground(stand + ahead * By) + Vector3.Down * Deep, new Int3(5, 3, 5)));
             }
             else Case("a craft of ours out of the cone, but within its burst of the Husk", true,
                 ("Ours in the burst", Claim.Sleepers, stand + Vector3.Up * 1.5f + side * (half * Off + def.Blast.Radius * 0.5f + 0.5f), one));
@@ -179,19 +240,21 @@ public partial class FireConeTest : FocusScene
             {
                 // Two Husks: the nearer one past a craft of ours, the other off to a side, in plain sight.
                 Vector3? open = null;
-                foreach (int deg in new[] { 35, -35, 50, -50, 65, -65, 80, -80 })
+                float clearest = 0.4f; // (over the ground, of every such line the clearest: the Husk walks, and one a step behind a rise leaves only the other to hold for)
+                foreach (int deg in Enumerable.Range(7, 24).SelectMany(k => new[] { k * 5, k * -5 }))
                 {
                     Vector3 there = Ground(site + ahead.Rotated(Vector3.Up, Mathf.DegToRad(deg)) * (Off + 8f)), to = there + Vector3.Up - eyes;
-                    if (Enumerable.Range(1, 57).All(i => (eyes + to * (i / 58f)).Y > Ground(eyes + to * (i / 58f)).Y + 0.4f)) { open = there; break; }
+                    float over = Enumerable.Range(1, 57).Min(i => (eyes + to * (i / 58f)).Y - Ground(eyes + to * (i / 58f)).Y);
+                    if (over > clearest && Bare(site, to, v)) (open, clearest) = (there, over);
                 }
-                if (open is not Vector3 clear) throw new InvalidOperationException("SET-UP MISS: no line over the ground to a second Husk");
+                if (open is not Vector3 clear) throw new InvalidOperationException("SET-UP MISS: no line over the ground to a second Husk, with nothing of ours past it");
                 Keep();
                 Vessel post = Parked("Ours beside", Claim.Sleepers, Beside(Off * 0.5f, 0.4f), heading, one);
                 float whole = Hp(post);
                 foreach (int x in _drive.Wait(20)) yield return x;
                 Creature near = Husk(stand), other = Husk(clear);
                 int was = _game.Arms.MountedFired, shown = 0, t = 0;
-                for (; t < 60 * 10 && !Now(other).Dead; t++) { Keep(); yield return 0; if (Shows(v) && !Now(other).Dead) shown++; }
+                for (; t < 60 * 10 && !Now(other).Dead; t++) { Keep(); yield return 0; if (Shows(v) && !Now(other).Dead && shown++ == 0) GD.Print($"  (held at {t / 60f:F1} s with the other Husk{Line(v, Now(other))})"); }
                 int fired = _game.Arms.MountedFired - was;
                 bool down = Now(other).Dead;
                 Check(down && fired > 0 && shown == 0, $"a {turret} whose nearest Husk is past a craft of ours fires on another it can see, and shows no held fire ({fired} rounds, {(down ? $"down in {t / 60f:F1} s" : "still up")}, {shown} ticks shown)");
@@ -246,6 +309,7 @@ public partial class FireConeTest : FocusScene
         }
         _game.Survivor.PlaceOutside((At(0f, 10f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in Arrived()) yield return x;
         var whole = ours.ToDictionary(o => o, Hp);
         Zone.Wildlife.Frozen = false;
         var husks = new List<Creature>();

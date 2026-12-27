@@ -51,7 +51,7 @@ public partial class StorageTest
             void Fitted(ref string wrong)
             {
                 Containers.Fit(plan, store);
-                if (Math.Abs(plan.CargoSu - rule.Used) > 1e-6) wrong ??= $"{at}: the structure weighed with {plan.CargoSu:F2} SU aboard, {rule.Used:F2} in its containers";
+                if (Math.Abs(plan.CargoMass * 1000 - rule.MassKg) > 1e-6 * (1 + rule.MassKg)) wrong ??= $"{at}: the structure weighed with {plan.CargoMass * 1000:F2} kg aboard, {rule.MassKg:F2} in its containers";
             }
             // What the structure let go, against what it should have: at the slot, all together.
             void LetGo(ref string wrong, Dictionary<string, Lot> want)
@@ -176,7 +176,7 @@ public partial class StorageTest
             for (int z = 0; z < 8; z++) s.Clear(new Int3(side * Apart - 1, 0, z));
             List<Structure> off = Connectivity.SplitOff(s);
             if (off.Count != 1) { Fail($"SET-UP MISS: the deck came apart in {off.Count + 1} pieces ({at})"); continue; }
-            double weighed = Containers.UsedSu(off[0]);
+            double weighed = Containers.MassKg(off[0]);
             SharedStorage theirs = Containers.StoreOf(_items, off[0], () => _now);
             var rest_ = new Rule(_items, s.Grid.StorageCap);
             foreach (Box b in rule.Boxes.Where(b => b.At.X >= side * Apart).ToList())
@@ -188,7 +188,7 @@ public partial class StorageTest
             Fitted(ref cut);
             Compare(ref cut);
             cut ??= (Counts(theirs, rest_) ?? Ages(theirs, rest_)) is { } wrong ? $"{at}, the piece: {wrong}" : null;
-            if (Math.Abs(weighed - rest_.Used) > 1e-6) cut ??= $"{at}: the piece weighed with {weighed:F2} SU aboard, {rest_.Used:F2} in it";
+            if (Math.Abs(weighed - rest_.MassKg) > 1e-6 * (1 + rest_.MassKg)) cut ??= $"{at}: the piece weighed with {weighed:F2} kg aboard, {rest_.MassKg:F2} in it";
             LetGo(ref cut, new());
         }
         Note($"{placed} containers placed, {handed} replaced with things in them ({joined} stacks went on to another, {over} times some had no room), {away} taken away with things in them, {pieces} pieces cut off with things in them; {fuller} containers written holding more than their room, food turned in them");

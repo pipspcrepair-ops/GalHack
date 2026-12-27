@@ -27,6 +27,7 @@ namespace Slice.Tests;
 /// What a blueprint, and the record of a world put away, keep of a structure besides its blocks: a force field over an opening and the deco
 /// pieces set on a floor, a wall and a ceiling, each turned and painted. A room with both is put away and brought back; saved as a
 /// blueprint, costed, loaded and saved again; set down whole in Creative; and built from the bag in Survival, on a fresh random world.
+/// Then thin pieces that belong at a wall, each where the blocks behind it put it: when set, once those blocks have changed, and after its world was put away.
 ///
 /// Run: G:\GalHack\.tools\queue\test-q.ps1 -Project prototypes/slice -Scene res://tests/KeepsTest.tscn
 /// Pictures of the room before and after each: -- --shots=&lt;folder&gt; (windowed).
@@ -51,6 +52,7 @@ public partial class KeepsTest : FocusScene
         foreach (int x in play.MakeTool()) yield return x;
         foreach (int x in Kept(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
         foreach (int x in Copied(play, play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 12f))) yield return x;
+        foreach (int x in Backed(play.FlatSpot(_game.Start, 30f, Rolled.Next(6), span: 16f))) yield return x;
     }
 
     // ---- The room's deco pieces -------------------------------------------------------------------
@@ -261,6 +263,86 @@ public partial class KeepsTest : FocusScene
         foreach (int x in Snap(made, "5-built-from-the-bag")) yield return x;
         foreach (DecoPlaced d in was) d.Node.Free();
         if (made != null) world.Remove(made);
+        foreach (int x in _drive.Wait(5)) yield return x;
+    }
+
+    /// <summary>
+    /// A piece thinner than its cells that belongs at a wall (a suit rack) stands with its back on the wall right behind it, on the wall's
+    /// covering, and in the middle of its cells with none: when it is set, once its wall is gone, built or covered, and after its world was put away.
+    /// Five on one deck, a piece and a turn of the dice's each: one keeps its wall, one loses it, one gets one, one's is covered, and one has a
+    /// door for a wall, which is none, shut or open.
+    /// </summary>
+    IEnumerable<int> Backed(Vector3 spot)
+    {
+        const int Side = 6, Tall = 3;
+        var world = _game.Zone;
+        Catalogue cat = world.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Racks", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, cat.Type("iron-plated"));
+        for (int x = 0; x < Side * 5; x++) for (int z = 0; z < Side; z++) s.Set(new Int3(x, 0, z), wall);
+        s.SetCore(new Int3(0, 1, 0), Building.Make(s, cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        Vessel v = Vessel.SpawnBase(world, s, (spot + Vector3.Up * 0.5f).ToNumerics(), 0f);
+        float cell = s.Grid.CellSize;
+        float Spare(DecoPiece p) => (p.Cells.Z * cell - p.Depth) * 0.5f;
+        DecoPiece[] thin = Decor.Shared.Catalogue.Pieces.Where(p => Decor.Shared.Poi.Arrangements.BacksOnWall(p) && Spare(p) > 0.1f && p.Cells.Y <= Tall).ToArray();
+        if (thin.Length == 0) throw new InvalidOperationException("SET-UP MISS: no piece that belongs at a wall is thinner than its cells");
+
+        var sets = new List<(string What, DecoPiece Piece, Int3 Anchor, Int3 Back, List<Int3> Wall)>();
+        foreach (string what in new[] { "keeps its wall", "loses its wall", "gets a wall", "has its wall covered", "has a door behind it" })
+        {
+            DecoPiece piece = thin[Rolled.Next(thin.Length)];
+            int turns = Rolled.Next(4);
+            var at = new Int3(sets.Count * Side + 2, 1, 2);
+            var plan = v.PlanDeco(piece, at - Int3.UnitY, at, turns);
+            if (plan.Why != null) throw new InvalidOperationException($"SET-UP MISS: no room for {piece.Id}: {plan.Why}");
+            Vector3 b = plan.Local.Basis.Z.Round(); // (a piece's front is its -z)
+            var back = new Int3((int)b.X, 0, (int)b.Z);
+            // As high as the piece, behind all of it.
+            List<Int3> behind = plan.Cells.Select(c => c + back).Where(c => !plan.Cells.Contains(c)).ToList();
+            if (what == "has a door behind it")
+                foreach (Int3 c in behind.Where(c => c.Y == 1)) Building.Place(s, c, Building.Make(s, cat.Type("door-plain-1x2x1"), null, Orientations.Find(new Mat3(new Int3(back.Z, 0, -back.X), Int3.UnitY, back))), GalHack.Claims.Claim.None);
+            else if (what != "gets a wall") foreach (Int3 c in behind) s.Set(c, wall);
+            sets.Add((what, piece, at, back, behind));
+            v.ApplyEdits();
+            plan = v.PlanDeco(piece, at - Int3.UnitY, at, turns);
+            v.AddDeco(piece.Id, at, plan.Yaw, plan.Cells, plan.Local);
+        }
+
+        // How far each piece's back is from the face of the cell behind it, m, measured from where its node stands; and how far it should be.
+        List<float> Gaps(Vessel of) => sets.Select(d =>
+        {
+            DecoPlaced on = of?.Decos.FirstOrDefault(o => o.Anchor == d.Anchor && o.Piece == d.Piece.Id);
+            if (on == null) return float.NaN;
+            var way = new Vector3(d.Back.X, 0, d.Back.Z);
+            float face = d.Wall.Min(c => StructureBridge.CellCenter(of.Structure, c).ToGodot().Dot(way)) - cell * 0.5f;
+            return face - on.Node.Transform.Origin.Dot(way) - d.Piece.Depth * 0.5f;
+        }).ToList();
+        string Said(List<float> gaps, float[] want) => string.Join(", ", sets.Select((d, i) => $"the {d.Piece.Id} that {d.What} {gaps[i]:F2} m of {want[i]:F2}"));
+        bool At(List<float> gaps, float[] want) => gaps.Select((g, i) => Mathf.Abs(g - want[i]) < 0.005f).All(ok => ok);
+
+        float[] first = { 0f, 0f, Spare(sets[2].Piece), 0f, Spare(sets[4].Piece) };
+        List<float> set = Gaps(v);
+        Check(At(set, first), $"a thin piece that belongs at a wall is set with its back on the wall behind it, and in the middle of its cells with none ({Said(set, first)})");
+
+        foreach (Int3 c in sets[1].Wall) s.Clear(c);
+        foreach (Int3 c in sets[2].Wall) s.Set(c, wall);
+        Dir facing = Dirs.Closest(new N.Vector3(-sets[3].Back.X, 0, -sets[3].Back.Z));
+        foreach (Int3 c in sets[3].Wall) if (!s.SetLining(c, facing, new Lining(LiningKind.Heavy))) throw new InvalidOperationException($"SET-UP MISS: the wall at {c} takes no covering");
+        foreach (Int3 c in sets[4].Wall.Where(c => c.Y == 1)) if (!Building.Toggle(s, c)) throw new InvalidOperationException($"SET-UP MISS: the door at {c} doesn't open");
+        v.ApplyEdits();
+        float[] then = { 0f, Spare(sets[1].Piece), 0f, Lining.Out * cell, Spare(sets[4].Piece) };
+        List<float> now = Gaps(v);
+        Check(At(now, then), $"and once its wall is gone, built or covered, or the door behind it opens, it stands where that puts it ({Said(now, then)})");
+
+        ZoneLedger.Placing kept = WorldManager.PlacingOf(v, world);
+        world.Remove(v);
+        foreach (int x in _drive.Wait(5)) yield return x;
+        Vessel back2 = WorldManager.PutBack(world, Slice.Game.Seeds.Record(kept.Id), kept, new Bill());
+        for (int i = 0; i < 600 && back2 != null && back2.PendingDecos > 0; i++) yield return 0;
+        List<float> after = Gaps(back2);
+        Check(At(after, now.ToArray()), $"and after its world was put away and entered again it stands in the same place as before ({Said(after, now.ToArray())})");
+        if (back2 != null) world.Remove(back2);
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 

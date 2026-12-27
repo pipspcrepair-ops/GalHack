@@ -118,6 +118,7 @@ public sealed partial class Staging
             "beam" => BeamView(),
             "warmup" => WarmUpView(),
             "windows" => WindowsView(),
+            "thinpanes" => ThinPanesView(),
             "stencils" => StencilsView(),
             "paints" => PaintsView(),
             "spots" => SpotsView(),
@@ -222,6 +223,7 @@ public sealed partial class Staging
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),
             "lined" => LinedView(),
+            "carpet" => CarpetView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

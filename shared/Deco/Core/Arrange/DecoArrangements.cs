@@ -71,6 +71,8 @@ public sealed class DecoArrangements
     public readonly Dictionary<string, DecoDisorderRules> Disorder = new(StringComparer.Ordinal);
     /// <summary>What a room of an id is arranged round (its focal point), by the roles of the pieces that make it: a kitchen its stove, a bedroom its bed.</summary>
     public readonly Dictionary<string, string[]> Focus = new(StringComparer.Ordinal);
+    /// <summary>Whether a piece is one that stands with its back to a wall: the first piece of an arrangement that goes along one (a rack, a locker, a console).</summary>
+    public bool BacksOnWall(DecoPiece p) => p.Mount == DecoMount.Floor && Templates.Values.Any(t => t.OnWall && t.Anchor.Any(p.Has));
     public static readonly string[] Kinds = { "around", "station", "bay", "row", "line", "rows", "cluster", "conveyor", "single" };
 
     public static DecoArrangements LoadDirectory(string dir, DecoCatalogue cat) => Load(File.ReadAllText(Path.Combine(dir, FileName)), cat);

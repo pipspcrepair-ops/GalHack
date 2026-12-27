@@ -45,6 +45,7 @@ public partial class BlockFreezeTest : FocusScene
 
     Game.Game _game;
     Meter _meter;
+    Random _clicks; // where a structure's edits land: its own dice, so a try made again elsewhere (the warm-up's, spoilt) never moves them
     Catalogue Cat => _game.Zone.Data.Catalogue;
 
     protected override IEnumerable<int> Scenario()
@@ -55,10 +56,12 @@ public partial class BlockFreezeTest : FocusScene
         foreach (int x in Begin(settings: args["settings"])) yield return x;
         _game = Play.Game;
         Quiet(_game);
-        AddChild(_meter = new Meter() { Split = new SystemSplit(this, _game, _game.Zone) });
+        AddChild(_meter = new Meter() { Split = new SystemSplit(this, _game, _game.Zone), Names = Arg("says") != null }); // (--says=1: every worst frame names what it was)
 
         Pieces();
         foreach (int x in Timed()) yield return x;
+        if (Arg("only") is null or "doors") foreach (int x in ByDoors()) yield return x;
+        if (Arg("only") == "doors") yield break;
         foreach (int x in AtOnce()) yield return x;
         if (Arg("only") != null) yield break;
         foreach (int x in Ring()) yield return x;
@@ -90,6 +93,7 @@ public partial class BlockFreezeTest : FocusScene
             if (half > 0f) foreach (int x in Site(half)) yield return x;
             else foreach (int x in Come(_game.Bunker.Outside)) yield return x;
             Vessel v = make();
+            _clicks = Rolls.Of($"edits on {name}");
             foreach (int x in Still(30)) yield return x;
             int middle = half > 9f ? 0 : 4; // (of a room: Hall)
             if (rooms) _game.Survivor.PlaceAboard(v, StructureBridge.CellCenter(v.Structure, new Int3(middle, 0, middle)) - N.Vector3.UnitY * 0.5f);
@@ -111,6 +115,7 @@ public partial class BlockFreezeTest : FocusScene
                 foreach (int x in Judged($"{act} a block on {name}", () => Do(v, act), of, ready: Whole)) yield return x;
             }
             string says = string.Join(", ", worst.Select(w => $"{w.Key} {string.Join("/", w.Value.Select(ms => ms.ToString("F1")))}"));
+            string over = Over();
             if (name == "warm-up")
             {
                 _game.Zone.Remove(v);
@@ -118,11 +123,12 @@ public partial class BlockFreezeTest : FocusScene
             }
 
             var run = new List<double>();
+            _clicks = Rolls.Of($"fast clicks on {name}");
             foreach (int x in Judged($"click fast on {name}", () => Do(v, "place"), run, clicks: 16, then: i => Do(v, i % 8 < 4 ? "place" : "take"))) yield return x;
             List<double> all = worst.Values.SelectMany(w => w).OrderBy(ms => ms).ToList();
             typical[name] = all.ElementAtOrDefault(all.Count / 2);
-            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says})");
-            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms)");
+            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says}{over})");
+            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms{Over()})");
             if (half > 0f) _game.Zone.Remove(v);
             foreach (int x in Still(20)) yield return x;
         }
@@ -131,6 +137,68 @@ public partial class BlockFreezeTest : FocusScene
             Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
         var (packed, plain) = (typical["a base packed with devices"], typical["the same in plain blocks"]);
         Check(packed < plain + 4, $"an edit beside devices costs what it does with plain blocks in their place ({packed:F1} ms, {plain:F1} ms)");
+    }
+
+    /// <summary>A block put down against each door there is, every size in every style: the chunk it is in is drawn again, that door's frame and all.</summary>
+    IEnumerable<int> ByDoors()
+    {
+        foreach (int x in Site(14f)) yield return x;
+        var (s, doors) = Doors();
+        Vessel v = Base(s);
+        foreach (int x in Still(120)) yield return x;
+        BlockType steel = Cat.Type("steel");
+        var worst = new List<(string Door, double Ms)>();
+        foreach (Int3 door in doors)
+        {
+            Block d = s.Get(door);
+            BlockType type = s.TypeOf(d);
+            Int3 over = door + Footprint.Box(type, d.Rot).min + new Int3(0, type.Size.Y, 0);
+            var of = new List<double>();
+            IEnumerable<int> Open() // (a try that was spoilt left its block there)
+            {
+                if (!s.Has(over)) yield break;
+                _game.Builder.Remove(v, over);
+                foreach (int x in Still(Settled)) yield return x;
+            }
+            foreach (int x in Judged($"place a block by {type.Id} {(char)('a' + d.Shape)}", () =>
+            {
+                if (_problem.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel) }) is string no) { GD.Print($"  (over {type.Id} {(char)('a' + d.Shape)}: {no})"); return null; }
+                _game.Pack.Add(Play.BlockItem(steel.Id), 1);
+                return () => { if (!(bool)_tryPlace.Invoke(_game.Builder, new object[] { v, over, Building.Make(s, steel), true, -1 })) Fail($"set-up: no block goes over the door at {door}"); };
+            }, of, ready: Open)) yield return x;
+            if (of.Count > 0) worst.Add(($"{type.Id} {(char)('a' + d.Shape)}", of[0]));
+        }
+        Check(worst.Count == doors.Count && worst.Count >= 20 && worst.All(w => w.Ms < Frame), $"nor does a block put down beside a door hold a frame, whatever the door's size and style ({worst.Count} doors; worst frames {string.Join(", ", worst.OrderByDescending(w => w.Ms).Take(5).Select(w => $"{w.Door} {w.Ms:F1}"))} ms{Over()})");
+        _game.Zone.Remove(v);
+    }
+
+    /// <summary>A wall for each style, every size of door in it between steel posts, open above: laid round its middle, so that it stands clear of the sleeper beside it whichever way it is turned.</summary>
+    (Structure S, List<Int3> Doors) Doors()
+    {
+        var s = new Structure(Cat) { Name = "Doors", Mode = CoreMode.Base };
+        Block steel = Building.Make(s, Cat.Type("steel"));
+        List<BlockType> sizes = Cat.Types.Skip(1).Where(t => t.IsDoor).ToList();
+        int wide = sizes.Sum(t => t.Size.X + 1), styles = sizes.Max(t => t.StyleCount), left = -wide / 2, back = -styles * 3;
+        for (int x = 0; x <= wide; x++) for (int z = 0; z <= styles * 6; z++) s.Set(new Int3(left + x, -1, back + z), steel);
+        s.SetCore(new Int3(left, 0, -back), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        var doors = new List<Int3>();
+        for (int k = 0; k < styles; k++)
+        {
+            int x = left, z = back + k * 6;
+            foreach (BlockType t in sizes)
+            {
+                for (int y = 0; y <= t.Size.Y; y++) { s.Set(new Int3(x, y, z), steel); s.Set(new Int3(x + t.Size.X + 1, y, z), steel); }
+                if (k < t.StyleCount)
+                {
+                    Int3 at = new Int3(x + 1, 0, z) - Footprint.Box(t, Orientations.Identity).min;
+                    s.Set(at, Building.Make(s, t, rot: Orientations.Identity, style: k));
+                    doors.Add(at);
+                }
+                x += t.Size.X + 1;
+            }
+        }
+        s.DirtyChunks.Clear();
+        return (s, doors);
     }
 
     /// <summary>Four structures, four edits, one tick.</summary>
@@ -151,7 +219,7 @@ public partial class BlockFreezeTest : FocusScene
                 List<Action> acts = all.Select(v => Do(v, act)).ToList();
                 return acts.Contains(null) ? null : () => { foreach (Action go in acts) go(); };
             }, worst)) yield return x;
-        Check(worst.Count == 3 && worst.Max() < Frame, $"four blocks on four structures in one tick hold the frame (worst {worst.DefaultIfEmpty().Max():F1} ms)");
+        Check(worst.Count == 3 && worst.Max() < Frame, $"four blocks on four structures in one tick hold the frame (worst {worst.DefaultIfEmpty().Max():F1} ms{Over()})");
         foreach (Vessel v in all.Skip(1)) _game.Zone.Remove(v);
     }
 
@@ -264,7 +332,7 @@ public partial class BlockFreezeTest : FocusScene
     /// <summary>The same structure, made block by block: nothing known of it.</summary>
     Structure Copy(Structure s)
     {
-        var c = new Structure(Cat) { Name = s.Name, Mode = s.Mode, CargoSu = s.CargoSu, DoorFields = s.DoorFields };
+        var c = new Structure(Cat) { Name = s.Name, Mode = s.Mode, CargoMass = s.CargoMass, DoorFields = s.DoorFields };
         foreach (var (p, b) in s.Blocks()) if (p != s.Core) c.Set(p, b);
         if (s.Core is Int3 core) c.SetCore(core, s.Get(core), s.Claim);
         return c;
@@ -311,12 +379,27 @@ public partial class BlockFreezeTest : FocusScene
             }
             foreach (int x in Still(Settled)) yield return x;
             double ms = _meter.Close();
-            if (ms >= Frame) GD.Print($"  ({what}: {_meter.Says}{(_meter.Spoilt is string why ? "; again, " + why : "")})");
-            if (_meter.Spoilt == null) { of.Add(ms); yield break; }
+            if (ms >= Frame || _meter.Names) GD.Print($"  ({what}: {(_meter.Names ? $"{ms:F1} ms; " : "")}{_meter.Says}{(_meter.Spoilt is string why ? "; again, " + why : "")})");
+            if (_meter.Spoilt == null)
+            {
+                of.Add(ms);
+                if (ms >= Frame) _over.Add(_meter.Most);
+                yield break;
+            }
             foreach (int x in Still(120)) yield return x;
         }
         throw new InvalidOperationException($"set-up: never a clean try to {what}: {_meter.Spoilt}");
     }
+
+    /// <summary>What took the most of each frame over the limit since the last time it was asked, for a check's own words: a known failure is known by what it was.</summary>
+    string Over()
+    {
+        string says = _over.Count == 0 ? "" : $"; over it, most of each: {string.Join(", ", _over)}";
+        _over.Clear();
+        return says;
+    }
+
+    readonly List<string> _over = new();
 
     static IEnumerable<int> Still(int ticks)
     {
@@ -340,13 +423,13 @@ public partial class BlockFreezeTest : FocusScene
         if (armour.Count == 0 && act == "place") armour.Add(s.Core.Value); // (shot down to its core)
         for (int t = 0; t < 400 && armour.Count > 0; t++)
         {
-            Int3 on = armour[Rolled.Next(armour.Count)];
+            Int3 on = armour[_clicks.Next(armour.Count)];
             if (s.Name == PackedName && (!Beside(on) || act is "take" or "break" && Building.WouldSever(s, on, out _))) continue; // (beside a device, cutting none loose)
             List<Dir> open = Dirs.All.Where(d => !s.Has(on + d.Vec())).ToList();
             if (open.Count == 0) continue;
             if (act == "take") return () => _game.Builder.Remove(v, on);
             if (act == "break") return Shoot(on);
-            Int3 way = open[Rolled.Next(open.Count)].Vec(), at = on + way;
+            Int3 way = open[_clicks.Next(open.Count)].Vec(), at = on + way;
             BlockType type = Cat.Type(act == "device" ? "generator-t2" : "steel");
             if (_problem.Invoke(_game.Builder, new object[] { v, at, Building.Make(s, type) }) != null) continue; // (a rule, the ground or a body in its way)
             _game.Pack.Add(Play.BlockItem(type.Id), act == "arm" ? 3 : 1);
@@ -503,13 +586,15 @@ public partial class BlockFreezeTest : FocusScene
     sealed partial class Meter : Node
     {
         ulong _at;
-        double _worst, _others, _elseAt, _ownAt, _jitAt, _heldAt;
+        double _worst, _others, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt;
         (int Young, int Middle, int Full) _collections;
         long _opened, _frameAt;
         FrameProbe _probe;
 
         /// <summary>The frame by the game's systems, once there is a game: a frame over its limit names what ran in it.</summary>
         public SystemSplit Split;
+        /// <summary>Every worst frame names what ran in it, not only one over the limit.</summary>
+        public bool Names;
 
         // (After the split's end marker, which closes the frame it is asked for.)
         public Meter() { ProcessPriority = 2_000_001; }
@@ -529,10 +614,15 @@ public partial class BlockFreezeTest : FocusScene
         /// <summary>
         /// Why what it timed says nothing of the edit, or null: other programs had the machine, all through or in a burst over its
         /// worst frame (they share the cores' own halves too, so even its CPU time is more), or that frame was over only by the runtime's
-        /// compiling on the main thread, which it does once for each piece of code and not for the next edit. Tried again, a frame that
-        /// is the edit's own is over again.
+        /// compiling, on the main thread or on another it stood still for (two threads that come to the same new code together: one compiles
+        /// it, the other waits), which it does once for each piece of code and not for the next edit. Tried again, a frame that is the edit's
+        /// own is over again.
         /// </summary>
         public string Spoilt { get; private set; }
+
+        /// <summary>The system that took the most of the worst frame, and its ms.</summary>
+        public string Most => _most is { Length: > 0 } ? _most : "nothing named";
+        string _most;
 
         /// <summary>What the worst frame was.</summary>
         public string Says { get; private set; } = "";
@@ -555,18 +645,21 @@ public partial class BlockFreezeTest : FocusScene
         {
             ulong now = FrameProbe.Cycles();
             double cpu = (now - _at) / FrameProbe.CyclesPerMs, ms = Math.Max(cpu, _probe.LastMs);
-            double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds;
+            double wall = Stopwatch.GetElapsedTime(_frameAt).TotalSeconds, others = Elsewhere(out double own), jit = System.Runtime.JitInfo.GetCompilationTime(currentThread: true).TotalMilliseconds,
+                elsewhere = System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds - jit;
             double held = GC.GetTotalPauseDuration().TotalMilliseconds;
             var collections = (Young: GC.CollectionCount(0), Middle: GC.CollectionCount(1), Full: GC.CollectionCount(2));
             if (ms > _worst)
             {
                 double game = (own - _ownAt) * 1000, theirs = (others - _elseAt) * 1000;
+                double awaited = Math.Clamp(elsewhere - _jitElseAt, 0, Math.Max(0, _probe.LastMs - _probe.LastCpuMs)); // (off its core, while others compiled: no more than either)
                 (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}; "
-                    + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling{(ms >= Frame && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
+                    + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling, {elsewhere - _jitElseAt:F1} on its other threads{((Names || ms >= Frame) && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
+                _most = ms >= Frame ? Split?.LastFrame(1) : null;
                 if (ms >= Frame && theirs >= Others * wall * 1000) Spoilt = "other programs held it up";
-                else if (ms >= Frame && ms - (jit - _jitAt) < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it";
+                else if (ms >= Frame && ms - (jit - _jitAt) - awaited < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it{(awaited > 0 ? $" and it stood still {awaited:F1} ms for another thread's compiling" : "")}";
             }
-            (_frameAt, _elseAt, _ownAt, _jitAt, _heldAt, _collections) = (Stopwatch.GetTimestamp(), others, own, jit, held, collections);
+            (_frameAt, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt, _collections) = (Stopwatch.GetTimestamp(), others, own, jit, elsewhere, held, collections);
             _at = FrameProbe.Cycles(); // (none of the asking here is the next frame's)
         }
     }
