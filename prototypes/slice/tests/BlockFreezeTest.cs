@@ -115,6 +115,7 @@ public partial class BlockFreezeTest : FocusScene
                 foreach (int x in Judged($"{act} a block on {name}", () => Do(v, act), of, ready: Whole)) yield return x;
             }
             string says = string.Join(", ", worst.Select(w => $"{w.Key} {string.Join("/", w.Value.Select(ms => ms.ToString("F1")))}"));
+            string over = Over();
             if (name == "warm-up")
             {
                 _game.Zone.Remove(v);
@@ -126,8 +127,8 @@ public partial class BlockFreezeTest : FocusScene
             foreach (int x in Judged($"click fast on {name}", () => Do(v, "place"), run, clicks: 16, then: i => Do(v, i % 8 < 4 ? "place" : "take"))) yield return x;
             List<double> all = worst.Values.SelectMany(w => w).OrderBy(ms => ms).ToList();
             typical[name] = all.ElementAtOrDefault(all.Count / 2);
-            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says})");
-            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms)");
+            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says}{over})");
+            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms{Over()})");
             if (half > 0f) _game.Zone.Remove(v);
             foreach (int x in Still(20)) yield return x;
         }
@@ -167,29 +168,29 @@ public partial class BlockFreezeTest : FocusScene
             }, of, ready: Open)) yield return x;
             if (of.Count > 0) worst.Add(($"{type.Id} {(char)('a' + d.Shape)}", of[0]));
         }
-        Check(worst.Count == doors.Count && worst.Count >= 20 && worst.All(w => w.Ms < Frame), $"nor does a block put down beside a door hold a frame, whatever the door's size and style ({worst.Count} doors; worst frames {string.Join(", ", worst.OrderByDescending(w => w.Ms).Take(5).Select(w => $"{w.Door} {w.Ms:F1}"))} ms)");
+        Check(worst.Count == doors.Count && worst.Count >= 20 && worst.All(w => w.Ms < Frame), $"nor does a block put down beside a door hold a frame, whatever the door's size and style ({worst.Count} doors; worst frames {string.Join(", ", worst.OrderByDescending(w => w.Ms).Take(5).Select(w => $"{w.Door} {w.Ms:F1}"))} ms{Over()})");
         _game.Zone.Remove(v);
     }
 
-    /// <summary>A wall for each style, every size of door in it between steel posts, open above.</summary>
+    /// <summary>A wall for each style, every size of door in it between steel posts, open above: laid round its middle, so that it stands clear of the sleeper beside it whichever way it is turned.</summary>
     (Structure S, List<Int3> Doors) Doors()
     {
         var s = new Structure(Cat) { Name = "Doors", Mode = CoreMode.Base };
         Block steel = Building.Make(s, Cat.Type("steel"));
         List<BlockType> sizes = Cat.Types.Skip(1).Where(t => t.IsDoor).ToList();
-        int wide = sizes.Sum(t => t.Size.X + 1), styles = sizes.Max(t => t.StyleCount);
-        for (int x = 0; x <= wide; x++) for (int z = 0; z <= styles * 6; z++) s.Set(new Int3(x, -1, z), steel);
-        s.SetCore(new Int3(0, 0, styles * 6), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        int wide = sizes.Sum(t => t.Size.X + 1), styles = sizes.Max(t => t.StyleCount), left = -wide / 2, back = -styles * 3;
+        for (int x = 0; x <= wide; x++) for (int z = 0; z <= styles * 6; z++) s.Set(new Int3(left + x, -1, back + z), steel);
+        s.SetCore(new Int3(left, 0, -back), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
         var doors = new List<Int3>();
         for (int k = 0; k < styles; k++)
         {
-            int x = 0;
+            int x = left, z = back + k * 6;
             foreach (BlockType t in sizes)
             {
-                for (int y = 0; y <= t.Size.Y; y++) { s.Set(new Int3(x, y, k * 6), steel); s.Set(new Int3(x + t.Size.X + 1, y, k * 6), steel); }
+                for (int y = 0; y <= t.Size.Y; y++) { s.Set(new Int3(x, y, z), steel); s.Set(new Int3(x + t.Size.X + 1, y, z), steel); }
                 if (k < t.StyleCount)
                 {
-                    Int3 at = new Int3(x + 1, 0, k * 6) - Footprint.Box(t, Orientations.Identity).min;
+                    Int3 at = new Int3(x + 1, 0, z) - Footprint.Box(t, Orientations.Identity).min;
                     s.Set(at, Building.Make(s, t, rot: Orientations.Identity, style: k));
                     doors.Add(at);
                 }
@@ -218,7 +219,7 @@ public partial class BlockFreezeTest : FocusScene
                 List<Action> acts = all.Select(v => Do(v, act)).ToList();
                 return acts.Contains(null) ? null : () => { foreach (Action go in acts) go(); };
             }, worst)) yield return x;
-        Check(worst.Count == 3 && worst.Max() < Frame, $"four blocks on four structures in one tick hold the frame (worst {worst.DefaultIfEmpty().Max():F1} ms)");
+        Check(worst.Count == 3 && worst.Max() < Frame, $"four blocks on four structures in one tick hold the frame (worst {worst.DefaultIfEmpty().Max():F1} ms{Over()})");
         foreach (Vessel v in all.Skip(1)) _game.Zone.Remove(v);
     }
 
@@ -379,11 +380,26 @@ public partial class BlockFreezeTest : FocusScene
             foreach (int x in Still(Settled)) yield return x;
             double ms = _meter.Close();
             if (ms >= Frame || _meter.Names) GD.Print($"  ({what}: {(_meter.Names ? $"{ms:F1} ms; " : "")}{_meter.Says}{(_meter.Spoilt is string why ? "; again, " + why : "")})");
-            if (_meter.Spoilt == null) { of.Add(ms); yield break; }
+            if (_meter.Spoilt == null)
+            {
+                of.Add(ms);
+                if (ms >= Frame) _over.Add(_meter.Most);
+                yield break;
+            }
             foreach (int x in Still(120)) yield return x;
         }
         throw new InvalidOperationException($"set-up: never a clean try to {what}: {_meter.Spoilt}");
     }
+
+    /// <summary>What took the most of each frame over the limit since the last time it was asked, for a check's own words: a known failure is known by what it was.</summary>
+    string Over()
+    {
+        string says = _over.Count == 0 ? "" : $"; over it, most of each: {string.Join(", ", _over)}";
+        _over.Clear();
+        return says;
+    }
+
+    readonly List<string> _over = new();
 
     static IEnumerable<int> Still(int ticks)
     {
@@ -603,6 +619,10 @@ public partial class BlockFreezeTest : FocusScene
         /// </summary>
         public string Spoilt { get; private set; }
 
+        /// <summary>The system that took the most of the worst frame, and its ms.</summary>
+        public string Most => _most is { Length: > 0 } ? _most : "nothing named";
+        string _most;
+
         /// <summary>What the worst frame was.</summary>
         public string Says { get; private set; } = "";
 
@@ -632,6 +652,7 @@ public partial class BlockFreezeTest : FocusScene
                 double game = (own - _ownAt) * 1000, theirs = (others - _elseAt) * 1000;
                 (_worst, Says, Spoilt) = (ms, $"{cpu:F1} ms of CPU, its callbacks {_probe.LastMs:F1} ms, {_probe.LastCpuMs:F1} of it CPU; all the game's threads {game:F1} ms, other programs {theirs:F0}; "
                     + $"the collector held everything for {held - _heldAt:F1} ms of it ({collections.Full - _collections.Full} full of {collections.Young - _collections.Young} collections), {jit - _jitAt:F1} ms compiling{((Names || ms >= Frame) && Split != null ? $"; most of it in {Split.LastFrame(4)}" : "")}", null);
+                _most = ms >= Frame ? Split?.LastFrame(1) : null;
                 if (ms >= Frame && theirs >= Others * wall * 1000) Spoilt = "other programs held it up";
                 else if (ms >= Frame && ms - (jit - _jitAt) < Frame) Spoilt = $"the runtime compiled for {jit - _jitAt:F1} ms of it";
             }
