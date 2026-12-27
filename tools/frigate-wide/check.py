@@ -80,6 +80,7 @@ def dressing(m, a, trim, turn, cat, full, RM):
     keep, err = list(s.dev), s.err; s.err = []
     sat = {(c[0], c[2]) for d in keep + decos if d['id'] in ('seat', 'command-chair', 'office-chair') for c in X.cells(d['b'])}
     used = {(d['id'], tuple(d['b'])) for d in keep if d['id'].startswith(('console', 'screen', 'shelf', 'desk')) and d['face'] and any((c[0] + X.WAYS[d['face']][0], c[2] + X.WAYS[d['face']][2]) in sat for c in X.cells(d['b']))}      # a console or desk, or a screen over one, before a seat: used sitting down
+    used |= {(d['id'], tuple(d['b'])) for d in keep if d['id'].startswith(check_rooms.READ)}      # only read: check_rooms asks for somebody standing before it
     s.dev = keep + [dict(id='rug' if D.pieces[d['id']].get('walk') else 'table-1x1x1', b=d['b'], face=None, label=d['id']) for d in decos if d['on'] == 'y+'] + [dict(id='ladder', b=tuple(v for k in c for v in (k, k + 1)), face=None, label='') for c in want]
     corner = [c for c, q in want.items() if q['form'] == 'quarter-post' and any((c[0] + i, c[1], c[2]) in full for i in (-1, 1)) and any((c[0], c[1], c[2] + i) in full for i in (-1, 1))]      # a post in a corner: no floor to stand on
     banks = s.solid; s.solid = banks + [(r['name'], (c[0], c[0] + 1, c[1], c[1] + 1, c[2], c[2] + 1)) for c in corner + [q['c'] for q in m.trims] for r in s.rooms if X.inside(r['b'], c)]

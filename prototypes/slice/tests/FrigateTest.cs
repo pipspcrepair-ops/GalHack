@@ -1515,6 +1515,24 @@ public partial class FrigateTest : FocusScene
         }
     }
 
+    /// <summary>For the pictures of what its screens show in use: up 20 m on its own lift and left to hover there, with a stocked one's stores aboard, from which its shields charge by themselves.</summary>
+    IEnumerable<int> Hover()
+    {
+        _v.Storage.AddAll(Slice.Construction.Stores.For(_v.Structure, _game.Zone.Data, _game.Zone.Physics.Zone.Strength).Items); // STAGING: what one set down stocked comes with (BuildTool.Whole.cs)
+        double had = _v.Power.ShieldHp;
+        int full = 0;
+        for (; full < 3600 && _v.Power.ShieldHp < _v.Power.ShieldMaxHp * 0.999; full++) yield return 0;
+        GD.Print($"stocked: {_v.Storage.Contents["fold-crystal"]} fold crystal left, shield from {had:F0} to {_v.Power.ShieldHp:F0} of {_v.Power.ShieldMaxHp:F0} by itself in {full / 60f:F0} s");
+        if (!_game.Survivor.Sit(_v, Pilots)) throw new InvalidOperationException("SET-UP MISS: nobody sits in its command chair");
+        foreach (int x in _drive.Wait(60)) yield return x;
+        float up = Height() + 20f;
+        _game.Controls.Hold(Key.Space);
+        for (int t = 0; t < 1800 && Height() < up; t++) yield return 0;
+        _game.Controls.Hold(Key.Space, false);
+        foreach (int x in _drive.Wait(600)) yield return x;
+        GD.Print($"hovering at {Height():F0} m: made {_v.Power.OutputMW:F1} of {_v.Power.GeneratorMW:F1} MW, used {_v.Power.DrawMW:F1}, bank {_v.Power.ChargeMJ / _v.Power.CapacityMJ:P0}, shield {_v.Power.ShieldHp / _v.Power.ShieldMaxHp:P0}");
+    }
+
     /// <summary>
     /// Pictures at a standing sleeper's eyes at night, every lamp aboard on, from a list (--places=FILE): a line each, the picture's name, where one stands
     /// and what one looks at in the ship file's cells, and the lens in degrees.
@@ -1522,10 +1540,11 @@ public partial class FrigateTest : FocusScene
     IEnumerable<int> Places(string list, string into)
     {
         Directory.CreateDirectory(into);
-        _game.ClockScale = 0;
+        if (Arg("hover") == null) _game.ClockScale = 0; // (its power, its bank and its shields run on the clock: in use, it goes on)
         _game.Visor.Visible = false;
         float lens = _game.Settings.Fov;
         foreach (int x in Sun(false)) yield return x;
+        if (Arg("hover") != null) foreach (int x in Hover()) yield return x;
         foreach (string line in File.ReadLines(list).Where(l => l.Length > 0 && l[0] != '#'))
         {
             string[] t = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);

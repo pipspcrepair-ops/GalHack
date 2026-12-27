@@ -50,7 +50,7 @@ hang A 16 3 -8 +z "<orange command medical"     # in from the airlock
 # deck 2: the corridor's slopes leave one row
 plate "Medbay" -14 8 -4 -z medical
 plate "Medbay" -12 8 -1 +x medical
-plate "Core room" -12 8 -1 -x terminal
+plate "Core room" -12 9 -3 -x terminal        # over its door: beside it, it hangs over the medbay's desk and reads as the desk's (Planning, 28 Dec)
 plate "Observation lounge" -21 8 -7 +x lounge
 plate "Galley" -4 8 -4 -z galley                # on the far side of its doorway, so that it isn't read as board G's next word
 plate "Washroom" 14 8 -4 -z washroom

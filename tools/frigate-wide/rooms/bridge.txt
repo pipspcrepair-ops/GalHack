@@ -231,3 +231,6 @@ face 10 16 -29..-27 all paint=5b6068
 face 5..7 16 -27 all paint=5b6068
 # doors, this side
 face 6 13 -26 -z paint=747a82
+
+# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
+block 11 14 -26 display-flight

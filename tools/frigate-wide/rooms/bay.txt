@@ -1,5 +1,5 @@
 # The open bay, look A: ribs down to the floor every 4 m, or to the frame of the door below them.
-# covering\lining-sheet-4.png, A; paper.md 13, pages 2 to 4; covering\scripts\bay.py ribs. The bin stands where the small door's frame comes down in its old place, so it moves from x 13 to 18
+# covering\lining-sheet-4.png, A; paper.md 13, pages 2 to 4; covering\scripts\bay.py ribs.
 in "Open bay"
 view "Open bay" -4 2 -33 12 5.6 -10
 view "Open bay" 8 2 -33 16.4 5.2 -17
@@ -47,7 +47,6 @@ block -4 2 -9 base-block quarter-post
 block 0 2 -9 base-block quarter-post
 block 13 2 -9 base-block quarter-post rot=+y-x
 block 16 2 -9 base-block quarter-post
-block 18 2 -9 bin
 # two lockers where two suit racks stood (Planning, 28 Dec): the rack can't be put up by a player since the locker took its place, and what looks as if it holds things does
 block 19 2 -12..-11 locker b rot=+y-x
 block -20 3 -33 base-block quarter-post rot=+y+x
@@ -169,6 +168,8 @@ block 14 11 -9 base-block quarter-post
 # a strip over each of the bay's two direction boards: the bay's own lamps hang too far up and give them 0.14; with it 0.41
 block -12 5 -9 light d light=e6edf4:steady:0.5:0:1
 block 11 5 -9 light d light=e6edf4:steady:0.5:0:1
+# and one over the footlocker: no lamp hung in the corner by the yellow door, and it was too dark to see what stands there (Planning, 28 Dec)
+block 17 4 -9 light d light=e6edf4:steady:0.5:0
 
 # what looks like storage holds things (the owner, 27 Dec): two T1 containers end to end between the ribs where the loose crates stood, the netted cargo with nothing in its place
 out -14 2 -9 deco cargo-crate
@@ -178,7 +179,9 @@ block -14 2 -9 container-t1 rot=+y-x
 block -11 2 -9 container-t1 rot=+y+x
 # the control desk is a piece a player can't pick, the Console stands for it: two, their backs to the wall
 out -2 2 -9 deco control-desk
-block -2..-1 2 -9 console
+block -2..-1 2 -9 console b
+# a strip over them (the owner, 27 Dec: "Yes, those look great")
+block -2..-1 4 -9 light d light=e6edf4:steady:0.5:0:-1
 
 # ---- colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 # a hangar: warm grey walls, steel ribs, dark ceiling; yellow only on hazard edges, doors and its marks
@@ -369,3 +372,6 @@ face -6 1 -9 +y base=3a4150
 # set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
 out 17 2 -9 chest
 block 17 2 -9 chest b
+
+# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
+block 18 3 -9 display-bay

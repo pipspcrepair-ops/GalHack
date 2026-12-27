@@ -190,3 +190,6 @@ face -4 2 1 +z paint=yellow
 face -4 2 1 -z paint=yellow
 
 # lamps: cool white, two HIGH and one NORMAL
+
+# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
+block -7 3 2 display-power rot=+y+z

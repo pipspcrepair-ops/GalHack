@@ -63,4 +63,3 @@ block 12 8 0 mirror
 block 13 7 0 basin b
 block 13 8 0 mirror
 block 14 7 0 basin b
-block 14 8 0 mirror

@@ -13,6 +13,7 @@ NONE = {'core', 'planter', 'bin', 'rug', 'holo-table', 'ladder', 'grav-lift', 'l
 TAKEN = {('container-t3', (-27, 2, -13)): 'the hold\'s container pair, both facing the bow as the page has them', ('capacitor-t2', (10, 2, 5)): 'the drive room\'s small capacitor, beside the gyro',
          **{('bed', (26, 7, z)): f'cabin {n}\'s bed, its head against the foot of the sloped wall' for n, z in ((1, -6), (2, -11), (3, -16), (4, -22))}}
 SHUT = {('container-t3', (-27, 2, -9)): 'the hold\'s container pair: its front is shut by the one before it'}       # the same ruling, seen from the front
+READ = 'display-'        # read, never worked: what counts is somebody standing before it with a clear look at it, not against it
 OFF = .05                                                                   # how far a piece may stand off the wall its back is on, m (PLANNING, 25 Dec)
 LOOK = {'toilet': 'its bowl and tank', 'gas-cylinders': '', 'valve-assembly': ''}     # looks known to stand further off: said by name each run, until the ship furniture job mends them
 BENCH = {(10, 13, -24), (11, 13, -24), (6, 13, -16), (6, 13, -15)}            # the ready room's four, which stand half a metre off their wall: named, not touched
@@ -195,6 +196,7 @@ class Rooms:
             else: V[i] = 1
         for c in self.stood:
             if y0 <= c[1] < y1: V[tuple(slice((c[k] - o) * N, (c[k] - o + 1) * N) for k, o in ((0, a[0]), (1, y0), (2, a[1])))] = 1
+        self.__dict__.setdefault('fills', {})[deck] = V
         W = 2 * HALF + 1; F = ndimage.maximum_filter1d(ndimage.maximum_filter1d(V, W, 0, mode='constant', cval=1), W, 2, mode='constant', cval=1)      # something in the body's own width at this height
         up = np.concatenate([np.zeros_like(F[:, :1], np.int16), np.cumsum(F, 1, dtype=np.int16)], 1); H = F.shape[1]; at = np.arange(H); over = lambda lo, hi: up[:, np.clip(at + hi, 0, H)] - up[:, np.clip(at + lo, 0, H)]
         ok = (over(0, TALL) == 0) & (over(-STEP - 1, 0) > 0); L, _ = ndimage.label(ok); r = next(r for r in self.m.s.rooms if r['name'] == start)['b']
@@ -209,6 +211,22 @@ class Rooms:
         for k, (lo, hi) in enumerate(((box[0], box[1]), (box[2] - 1.8 - up, box[3]), (box[4], box[5]))): i.append(slice(max(0, int(round((lo - o[k]) * N))), max(0, int(round((hi - o[k]) * N)))))
         return bool(G[tuple(i)].any())
 
+    def reads(self, deck, x, w):
+        """Somebody stands within 4 m straight in front of a display that is only read, and nothing solid is between their eyes and its middle and both its ends."""
+        G, o = self.walk(deck); V = self.fills[deck].copy(); i = 0 if w[0] else 4;
+        for c, b in self.full.items():      # a chart table is solid to its top; over that is only its light
+            if b['type'] == 'holo-table' and c[1] > min(q[1] for q in b['cells']) and 0 <= (c[1] - o[1]) * N < V.shape[1]: V[tuple(slice((c[k] - o[k]) * N, (c[k] - o[k] + 1) * N) for k in range(3))] = 0
+        ahead = w[i // 2] > 0; far = list(x); far[i], far[i + 1] = (x[i + 1], x[i + 1] + 4) if ahead else (x[i] - 4, x[i])
+        a = [max(0, int(round((far[k] - o[k // 2]) * N))) for k in (0, 2, 4)]; b = [int(round((far[k] - o[k // 2]) * N)) for k in (1, 3, 5)]; a[1] = max(0, a[1] - int(1.4 * N))
+        spots = np.argwhere(G[a[0]:b[0], a[1]:b[1], a[2]:b[2]]) + a
+        if not len(spots): return False
+        eyes = spots / N + np.array(o) + (.5 / N, 1.6, .5 / N); seen = np.ones(len(eyes), bool); side = 4 - i; mid = (x[2] + x[3]) / 2
+        for t in (x[side] + .1, (x[side] + x[side + 1]) / 2, x[side + 1] - .1):
+            at = np.empty(3); at[i // 2] = (x[i + 1] if ahead else x[i]) + (.02 if ahead else -.02); at[side // 2] = t; at[1] = mid
+            for k in np.linspace(0, 1, 100):
+                q = np.floor((eyes + (at - eyes) * k - np.array(o)) * N + 1e-9).astype(int); seen &= V[q[:, 0], np.clip(q[:, 1], 0, V.shape[1] - 1), q[:, 2]] == 0
+        return bool(seen.any())
+
     def ways(self):
         poor, shut, n = [], [], 0; self.got = set(); SIT = ('seat', 'office-chair', 'command-chair')
         for b in self.pieces():
@@ -218,7 +236,7 @@ class Rooms:
             near = lambda c: self.stands(d, (c[0] - 1, c[0] + 2, c[1], c[1] + 1, c[2] - 1, c[2] + 2), .4)      # within two metres of that cell's middle
             face = lambda w: [(q, self.full.get(q)) for q in sorted({tuple(int(v) for v in np.array(c) + w) for c in b['cells']} - set(b['cells']))]
             sat = [q for w in use for q, o in face(w) + [((q[0], q[1] - 1, q[2]), self.full.get((q[0], q[1] - 1, q[2]))) for q, _ in face(w)] if o is not None and o['type'] in SIT]      # used sitting down: what counts is getting to the chair
-            front = any(at.get(w) for w in use) or any(near(q) for q in sat); mend = any(at.values()) or any(near(q) for w in at for q, o in face(w) if o is None or o['type'] in SIT)
+            front = any(at.get(w) for w in use) or any(near(q) for q in sat) or b['type'].startswith(READ) and any(self.reads(d, x, w) for w in use); mend = any(at.values()) or any(near(q) for w in at for q, o in face(w) if o is None or o['type'] in SIT)
             if not front: (shut if k in SHUT else poor).append((*k, 'nobody gets to its front'))
             if not mend: poor.append((*k, 'nobody gets to any side of it'))
             if front and mend: self.got.add((b['type'], tuple(int(v) for v in x)))

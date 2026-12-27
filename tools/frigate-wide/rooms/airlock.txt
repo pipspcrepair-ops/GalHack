@@ -44,3 +44,6 @@ face 21..26 1 -5..-4 +y base=3a4150 lined=+y:c13
 face 20 2 -5 +x paint=747a82
 face 21 2 -3 -z paint=yellow
 face 27 2 -5 -x paint=747a82      # outside: no machines
+
+# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
+block 25 3 -5 display-air rot=+y+z
