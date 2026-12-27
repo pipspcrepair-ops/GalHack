@@ -35,8 +35,8 @@ namespace Slice.Tests;
 /// whether a world is drawn never changes its simulation).
 ///
 /// With --landing the route is the world's ship coming down in a place as the sleeper walks up to it: that place is looked over by its plan and asked what stands in it
-/// while it stands up round the sleeper (so seldom built for the search: LandInYardTest has those), and both runs' ships must come down on the same spot on the same tick (a world whose ship comes down in no place is rolled again). Where a run's workers
-/// didn't have that place built by its tick, no tick waited for it: its ship came down later, so there the spot alone is judged, and the ticks on another world.
+/// while it stands up round the sleeper, and both runs' ships must come down on the same spot on the same tick (a world whose ship comes down in no place is rolled again).
+/// No tick waits for a place a ship's search has built (LandInYardTest), so one the stand-in's workers didn't have by its tick parts the runs: what was built and how late is printed.
 ///
 /// With --plant=N the second run's sleeper is nudged on tick N, to show a part told by its field.
 ///
@@ -57,8 +57,6 @@ public partial class TickMatchTest : Node
     string _stopFile;
     /// <summary>The modes (see above); and the person-ticks of the town's stand in the run paced normally: fighting (aiming, firing or engaged), and running (fleeing or at a run).</summary>
     bool _undrawn, _hostile, _landing, _inPlace;
-    /// <summary>Where the last run's ship comes down, and the ticks its answer came past its own (<see cref="TickJob{T}.There"/>).</summary>
-    (SkyTraffic.LandingSpot? Spot, long Late) _down;
     int _fought, _ran;
     /// <summary>
     /// --plant=N, the test's own proof that a part is told by its field: on tick N of each second run the sleeper's body is nudged
@@ -183,18 +181,10 @@ public partial class TickMatchTest : Node
             _inPlace = false;
             foreach (int x in Play(world, disturbed: false, pending, normal, null)) yield return x;
             if (_landing && !_inPlace && worlds.Count + 1 < Worlds) { worlds.Add($"{world}: its ship came down in no place"); continue; }
-            var first = _down;
             var disturbed = new List<Print>();
             string failed = null;
             GD.Print(_undrawn ? $"-- {world}: again with another world drawn, this one simulated only --" : $"-- {world}: again on the minimum spec's stand-in, under a busy load --");
             foreach (int x in Play(world, disturbed: !_undrawn, pending, disturbed, normal, f => failed = f, undrawn: _undrawn)) yield return x;
-            if (_landing && first.Late + _down.Late > 0)
-            {
-                Check(first.Spot == _down.Spot, $"a ship whose place wasn't built by its tick comes down on the same spot ({world}: {first.Late} ticks late and {_down.Late}, at {first.Spot?.At} and {_down.Spot?.At})");
-                worlds.Add($"{world}: its place built {first.Late} and {_down.Late} ticks late");
-                if (worlds.Count < Worlds) continue;
-                break;
-            }
             if (failed != null || normal.Count != disturbed.Count)
             {
                 Fail($"two runs of one seed match tick for tick ({world}): {failed ?? $"{normal.Count} ticks against {disturbed.Count}"}");
@@ -337,7 +327,6 @@ public partial class TickMatchTest : Node
             // (Not judged tick by tick until it is nearly down: the first tick judged has it, and the world's clock, where that way in took them.)
             for (int i = 0; i < 60 * 60 * 8 && (sky.Ship == null ? !sky.Rolled : sky.Ship.Phase is not (SkyPhase.Descending or SkyPhase.Landed)); i++) yield return 0;
             _inPlace = sky.Ship is { Down.InPlace: true };
-            _down = (sky.Ship?.Down, sky.PlacesBuilt.Sum(p => Math.Max(0, p.Late)));
             GD.Print($"  (its searches asked {sky.PlacesAsked} place(s) what stands in them, {sky.PlacesBuilt.Count} of them not built yet{string.Concat(sky.PlacesBuilt.Select(p => $"; {p.Site.Name}, {(p.Site.Whole?.Parts.Sum(o => o.Filled) ?? p.Site.Filled)} cells, {p.Ms:F0} ms on its worker of the at least {PoiPlaces.LeadOf(p.Site.Whole?.Parts.Sum(o => o.Filled) ?? p.Site.Filled) * 1000 / 60} ms it is given, its answer {p.Late} ticks late"))})");
             GD.Print($"  (its ship {(sky.Ship is { } s ? $"comes down {(s.Down.InPlace ? $"in {s.Bound?.Name}" : $"by {s.Bound?.Name}, in no place")} at {s.Spot}, {s.Phase} on the world's tick {zone.Tick}" : $": none, {sky.Missing ?? "by its roll"}")})");
         }
