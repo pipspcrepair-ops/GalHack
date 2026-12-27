@@ -319,9 +319,9 @@ public partial class PilotCamTest : Node
             {
                 _game.ThirdPerson = third;
                 // Each pass from the same height, level and still: the loops climb, and the crossing to orbit is no place for this.
-                v.Body.Position = (site + Vector3.Up * 220f).ToNumerics();
-                v.Body.Rotation = N.Quaternion.Identity;
-                v.Body.Velocity = v.Body.AngularVelocity = N.Vector3.Zero;
+                v.Body.InParentPosition = (site + Vector3.Up * 220f).ToNumerics();
+                v.Body.InParentRotation = N.Quaternion.Identity;
+                v.Body.InParentVelocity = v.Body.InParentAngularVelocity = N.Vector3.Zero;
                 v.Binding.Teleport();
                 foreach (int x in _drive.Wait(30)) yield return x; // the zoom settles
                 Watch(true);
@@ -330,7 +330,7 @@ public partial class PilotCamTest : Node
                 Watch(false);
                 int frames = _stale.Count, ticks = (int)Engine.GetPhysicsFrames() - ticks0;
                 string view = third ? "third person" : "first person";
-                GD.Print($"-- {view}, {rate}: {frames} frames over {ticks} ticks; {v.Body.Velocity.Length():F0} m/s, {v.AboveGround:F0} m up, {_game.Camera.GlobalPosition.Length() / 1000f:F1} km from the origin --");
+                GD.Print($"-- {view}, {rate}: {frames} frames over {ticks} ticks; {v.Body.InParentVelocity.Length():F0} m/s, {v.AboveGround:F0} m up, {_game.Camera.GlobalPosition.Length() / 1000f:F1} km from the origin --");
                 GD.Print($"   drawn vs this frame's interpolation {Stats(_stale, 1000f, "mm")}; the ship tipped up to {_shipTipped:F0} degrees from the world's up, the view {_viewTipped:F0}");
                 Check(_shipTipped > 150f && _viewTipped > 150f, $"{(third ? "third person" : "first person")}, {rate}: through the bank, the rolls and the loop the view tips with the ship, never kept level to the world (ship {_shipTipped:F0}, view {_viewTipped:F0} degrees from the world's up at most)");
                 GD.Print($"   camera in the vessel's frame: moved {Stats(_moved, 1000f, "mm")}; turned {Stats(_turned, 1f, "deg")}; {_pulledIn} frames brought in short of the ground");
@@ -371,8 +371,8 @@ public partial class PilotCamTest : Node
             if (i == 80 && strip != null) Strip(strip, 6); // turning and rolling
             if (i == 200)
             {
-                v.Body.Velocity += N.Vector3.Transform(new N.Vector3(9f, 3f, 0f), v.Body.Rotation); // a knock
-                v.Body.AngularVelocity += new N.Vector3(0.6f, 0.3f, 0.9f);
+                v.Body.InParentVelocity += N.Vector3.Transform(new N.Vector3(9f, 3f, 0f), v.Body.InParentRotation); // a knock
+                v.Body.InParentAngularVelocity += new N.Vector3(0.6f, 0.3f, 0.9f);
             }
             yield return 0;
         }
@@ -463,7 +463,7 @@ public partial class PilotCamTest : Node
         for (int i = 0; i < 240; i++)
         {
             // The ship rolls on its own keys (the mouse is the camera's) and is pitched round a loop by hand.
-            if (vessel != null) { c.Hold(Key.Q); vessel.Body.Rotation = GalHack.Physics.MathX.ThenLocal(vessel.Body.Rotation, GalHack.Physics.MathX.AxisAngle(N.Vector3.UnitX, 0.025f)); }
+            if (vessel != null) { c.Hold(Key.Q); vessel.Body.InParentRotation = GalHack.Physics.MathX.ThenLocal(vessel.Body.InParentRotation, GalHack.Physics.MathX.AxisAngle(N.Vector3.UnitX, 0.025f)); }
             else if (mode == Game.Game.OrbitMode.Bike) c.Hold(Key.D);
             else S.Yaw += 0.03f;
             if (i == 120) Shot($"{what}-held".Replace(' ', '-'));

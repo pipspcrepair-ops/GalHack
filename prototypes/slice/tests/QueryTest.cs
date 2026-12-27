@@ -369,7 +369,7 @@ public partial class QueryTest : Node
         for (int i = 0; i < 60 * 20 && ship == null; i++)
         {
             ship = _game.Zone.Vessels.Where(v => v.Derelict?.Door != null && OrbitTest.Boardable(v.Derelict.Site))
-                .OrderBy(v => v.Body.Position.ToGodot().DistanceTo(_game.Survivor.WorldFeet)).FirstOrDefault();
+                .OrderBy(v => v.Body.InParentPosition.ToGodot().DistanceTo(_game.Survivor.WorldFeet)).FirstOrDefault();
             if (ship == null) yield return 0;
         }
         if (!Check(ship != null, $"a derelict with a door in orbit ({_game.Zone.Vessels.Count} vessels, {_game.Zone.Vessels.Count(v => v.Derelict != null)} derelicts, {_game.Zone.Vessels.Count(v => v.Derelict?.Door != null)} with a door)")) yield break;
@@ -388,8 +388,8 @@ public partial class QueryTest : Node
         }
         N.Vector3 outward = (Leads(step) ? leaf.Basis.Z : -leaf.Basis.Z).ToNumerics();
         Vector3 Door() => ship.ToWorld(leaf.Origin.ToNumerics());
-        Vector3 Out() => MathX.Rotate(ship.Body.Rotation, outward).ToGodot();
-        Vector3 Up() => MathX.Rotate(ship.Body.Rotation, leaf.Basis.Y.ToNumerics()).ToGodot();
+        Vector3 Out() => MathX.Rotate(ship.Body.InParentRotation, outward).ToGodot();
+        Vector3 Up() => MathX.Rotate(ship.Body.InParentRotation, leaf.Basis.Y.ToNumerics()).ToGodot();
         bool Shut() => !ship.Structure.Get(cell).Open;
         void SetDoor(bool shut) { if (Shut() != shut) { Building.Toggle(ship.Structure, cell); ship.ApplyEdits(); } }
         // Floating upright on the door's own up, off out from the leaf's middle and the feet a hand over its sill (clear of the walls

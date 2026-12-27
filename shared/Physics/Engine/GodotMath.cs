@@ -19,5 +19,5 @@ public static class GodotMath
     public static N.Quaternion ToNumerics(this Basis b) => b.GetRotationQuaternion().ToNumerics();
 
     /// <summary>A body's pose as a Godot transform, in whatever frame its position is in.</summary>
-    public static Transform3D TransformOf(Body b) => new(b.Rotation.ToBasis(), b.Position.ToGodot());
+    public static Transform3D TransformOf(Body b) => new(b.InParentRotation.ToBasis(), b.InParentPosition.ToGodot());
 }

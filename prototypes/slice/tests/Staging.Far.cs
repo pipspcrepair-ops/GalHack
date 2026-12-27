@@ -29,7 +29,7 @@ public sealed partial class Staging
         float[] heights = Floats("heights", "320,700,1000");
         void Look(float yaw)
         {
-            Vector3 eye = v.Body.Position.ToGodot() + Vector3.Up * 5f;
+            Vector3 eye = v.Body.InParentPosition.ToGodot() + Vector3.Up * 5f;
             Vector3 ahead = new Vector3(MathF.Sin(yaw), 0f, -MathF.Cos(yaw)) * MathF.Cos(pitch) + Vector3.Down * MathF.Sin(pitch);
             _game.FixedCamera = new Transform3D(Basis.LookingAt(ahead, Vector3.Up), eye);
         }
@@ -37,7 +37,7 @@ public sealed partial class Staging
         {
             _game.Controls.ReleaseAll();
             Hurry(1);
-            for (int i = 0; i < 240 && v.Body.Velocity.Length() > 2f; i++)
+            for (int i = 0; i < 240 && v.Body.InParentVelocity.Length() > 2f; i++)
             {
                 Look(yaws[0] * Mathf.Pi / 180f);
                 yield return 0;
@@ -55,13 +55,13 @@ public sealed partial class Staging
                 Snap($"{tag}-y{yaw:0}");
             }
             var s = _game.Zone.Streamer;
-            GD.Print($"(far {tag}: at {v.Body.Position.ToGodot()}, far complete {s.FarComplete}, voxels complete to {s.CompleteRadius}, pending {s.Pending}, settled {s.Settled})");
+            GD.Print($"(far {tag}: at {v.Body.InParentPosition.ToGodot()}, far complete {s.FarComplete}, voxels complete to {s.CompleteRadius}, pending {s.Pending}, settled {s.Settled})");
         }
         foreach (float height in heights)
         {
             Hurry(3);
             _game.Controls.Hold(Key.Space);
-            for (int i = 0; i < 60 * 90 && v.Body.Position.Y < height; i++)
+            for (int i = 0; i < 60 * 90 && v.Body.InParentPosition.Y < height; i++)
             {
                 Look(yaws[0] * Mathf.Pi / 180f);
                 yield return 0;

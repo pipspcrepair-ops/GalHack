@@ -173,7 +173,7 @@ public sealed partial class Town
             float most = PartPace * dt;
             foreach (var (who, feet) in _sleepers)
                 if (new Vector2(was.X - feet.X, was.Z - feet.Z).Length() < BodyRadius(p) + Slice.Player.Survivor.Radius + 0.15f)
-                    most = MathF.Max(most, (MathF.Max(PartPace, (who.Sleeper.Body.Body.Velocity with { Y = 0f }).Length()) + PartPace) * dt);
+                    most = MathF.Max(most, (MathF.Max(PartPace, (who.Sleeper.Body.Body.InParentVelocity with { Y = 0f }).Length()) + PartPace) * dt);
             p.Pos = was + (by.LengthSquared() > most * most ? by.Normalized() * most : by);
             OffParts(p, was, 0f); // (never parted into furniture: back where they were if it would)
             if (b.Wait > 0f) p.Yield = MathF.Max(p.Yield, b.Wait);

@@ -149,8 +149,8 @@ public partial class TurnTest : FocusScene
 
     void Hang(Vessel v)
     {
-        v.Body.Position = _sky.ToNumerics();
-        v.Body.Velocity = N.Vector3.Zero;
+        v.Body.InParentPosition = _sky.ToNumerics();
+        v.Body.InParentVelocity = N.Vector3.Zero;
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }
 
@@ -191,11 +191,11 @@ public partial class TurnTest : FocusScene
             bow = On(v);
             GD.Print($"  (someone stands on its bow, {bow.Length():F0} m from its middle, aboard {_game.Survivor.Aboard == v}, on their feet {_game.Survivor.Body.OnFloor})");
         }
-        N.Quaternion was = v.Body.Rotation;
+        N.Quaternion was = v.Body.InParentRotation;
         float Rate() // degrees a second, from this tick's turn
         {
-            N.Quaternion q = N.Quaternion.Normalize(v.Body.Rotation * N.Quaternion.Conjugate(was));
-            was = v.Body.Rotation;
+            N.Quaternion q = N.Quaternion.Normalize(v.Body.InParentRotation * N.Quaternion.Conjugate(was));
+            was = v.Body.InParentRotation;
             return 2f * MathF.Atan2(new N.Vector3(q.X, q.Y, q.Z).Length(), MathF.Abs(q.W)) * 180f / MathF.PI * 60f;
         }
         float rate = 0f, best = 0f, on = 0f, slid = 0f, health = (float)_game.Suit.HealthShare;
@@ -217,7 +217,7 @@ public partial class TurnTest : FocusScene
     }
 
     /// <summary>Where they stand on a craft, in its own frame.</summary>
-    N.Vector3 On(Vessel v) => v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics());
+    N.Vector3 On(Vessel v) => v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics());
 
     /// <summary>Half a turn by its pilot's hands on the stick.</summary>
     IEnumerable<int> HalfTurn(Structure plan, string load = null)
@@ -226,7 +226,7 @@ public partial class TurnTest : FocusScene
         foreach (int x in Up(plan, up => v = up, load)) yield return x;
         if (!_game.Survivor.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: no sitting in the {v.Name}");
         for (int i = 0; i < 30; i++) { Hang(v); yield return 0; }
-        Vector3 nose = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation).ToGodot(), right = nose.Cross(Vector3.Up).Normalized(), want = nose.Rotated(Vector3.Up, -3.1f);
+        Vector3 nose = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation).ToGodot(), right = nose.Cross(Vector3.Up).Normalized(), want = nose.Rotated(Vector3.Up, -3.1f);
         float past = 0f, took = 0f;
         int t = 0;
         foreach (int x in Play.Drive.Pilot.TurnTo(v, want, Vector3.Up, 1.5f, 20f))
@@ -234,7 +234,7 @@ public partial class TurnTest : FocusScene
             Hang(v);
             yield return x;
             t++;
-            Vector3 now = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation).ToGodot();
+            Vector3 now = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation).ToGodot();
             float off = Mathf.RadToDeg(now.AngleTo(want));
             if (off > 3f) took = t / 60f;
             if (t > 60 && now.Cross(want).Y > 0f && off < 90f) past = MathF.Max(past, off); // (it turns to the right: past it, the heading lies to the left)

@@ -146,7 +146,7 @@ public partial class OwnShotsTest : FocusScene
     {
         if (kind != HitKind.Block || thing != _own) return;
         if (_ownHits++ >= 3) return;
-        GD.Print($"  (own hit: {amount:F0}, the craft {_own.AboveGround:F0} m up at {_own.Body.Velocity:F0} m/s, turning {_own.Body.AngularVelocity.Length():F2}; {_game.Arms.Blasts} blasts so far; its youngest shots {string.Join(", ", _game.Arms.Pool.Shots.Where(q => q.Def != null && q.Speed > 0f).OrderBy(q => q.Age).Take(4).Select(q => $"{q.Age:F2} s{(q.Live ? "" : ", spent")} at {_own.Body.ToLocal(q.Pos):F1} on {(q.LastHit is Slice.Arms.Mount ? "its gun" : q.LastHit?.ToString() ?? "nothing")}"))}; its guns aimed {string.Join(", ", _own.Structure.Devices().Select(d => _own.Structure.AimOf(d.Item1)).Where(a => a != null).Select(a => $"{Mathf.RadToDeg(a.Value.Item1):F0}\u00b0 {Mathf.RadToDeg(a.Value.Item2):F0}\u00b0"))})");
+        GD.Print($"  (own hit: {amount:F0}, the craft {_own.AboveGround:F0} m up at {_own.Body.InParentVelocity:F0} m/s, turning {_own.Body.InParentAngularVelocity.Length():F2}; {_game.Arms.Blasts} blasts so far; its youngest shots {string.Join(", ", _game.Arms.Pool.Shots.Where(q => q.Def != null && q.Speed > 0f).OrderBy(q => q.Age).Take(4).Select(q => $"{q.Age:F2} s{(q.Live ? "" : ", spent")} at {_own.Body.InParentToLocal(q.Pos):F1} on {(q.LastHit is Slice.Arms.Mount ? "its gun" : q.LastHit?.ToString() ?? "nothing")}"))}; its guns aimed {string.Join(", ", _own.Structure.Devices().Select(d => _own.Structure.AimOf(d.Item1)).Where(a => a != null).Select(a => $"{Mathf.RadToDeg(a.Value.Item1):F0}\u00b0 {Mathf.RadToDeg(a.Value.Item2):F0}\u00b0"))})");
         // What the last round to burst met, by the shots' own look.
         var spent = _game.Arms.Pool.Shots.Where(q => q.Def != null && !q.Live && q.Speed > 0f).OrderBy(q => q.Age).Take(1).ToList();
         foreach (var q in spent)
@@ -168,9 +168,9 @@ public partial class OwnShotsTest : FocusScene
     /// <summary>STAGING: a craft its guns' kicks have swung 10° off the course it is carried on, turned back onto it, its roll kept.</summary>
     static void OnCourse(Vessel v, N.Vector3 course)
     {
-        N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation), round = N.Vector3.Cross(ahead, course);
+        N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation), round = N.Vector3.Cross(ahead, course);
         float off = MathF.Acos(Math.Clamp(N.Vector3.Dot(ahead, course), -1f, 1f));
-        if (off > Mathf.DegToRad(10f)) v.Body.Rotation = N.Quaternion.Normalize(N.Quaternion.CreateFromAxisAngle(N.Vector3.Normalize(round), off) * v.Body.Rotation);
+        if (off > Mathf.DegToRad(10f)) v.Body.InParentRotation = N.Quaternion.Normalize(N.Quaternion.CreateFromAxisAngle(N.Vector3.Normalize(round), off) * v.Body.InParentRotation);
     }
 
     /// <summary>
@@ -180,7 +180,7 @@ public partial class OwnShotsTest : FocusScene
     static void Roll(Vessel v, float rate)
     {
         v.Controller.LocalSpin = -N.Vector3.UnitZ * rate;
-        v.Body.AngularVelocity = N.Vector3.Transform(v.Controller.LocalSpin, v.Body.Rotation);
+        v.Body.InParentAngularVelocity = N.Vector3.Transform(v.Controller.LocalSpin, v.Body.InParentRotation);
     }
 
     /// <summary>In the open sky over a spot, clear of any peak a craft carried a kilometre on could meet.</summary>
@@ -196,7 +196,7 @@ public partial class OwnShotsTest : FocusScene
         {
             if (only is int one && one % bores != k) continue;
             var (from, behind) = v.Bar.MuzzleOf(at, b, k);
-            _game.Arms.FireMounted(def, from, (from - behind).Normalized(), v.Body.Velocity.ToGodot(), v, null, at);
+            _game.Arms.FireMounted(def, from, (from - behind).Normalized(), v.Body.InParentVelocity.ToGodot(), v, null, at);
         }
     }
 
@@ -215,8 +215,8 @@ public partial class OwnShotsTest : FocusScene
         bool Gone(int aim)
         {
             if (s.Has(at)) return false;
-            string near = string.Join(", ", v.Zone.Vessels.Where(o => o != v).Select(o => $"{o.Name} {(o.Body.Position - v.Body.Position).Length():F0} m off"));
-            GD.Print($"  (the gun at {at} was lost after {aim} aims, {_ownHits} hits of its own ship's: gone {string.Join(", ", v.Hits.Fallen.Select(f => $"{s.TypeOf(f.Value).Id} at {f.Key}"))}; {v.Hits.HitsTaken} hits taken, {v.Hits.ShotsTaken} of them shots or blasts; {s.Count} blocks, {v.Body.Kind}, at {v.Body.Position}, the ground there {_game.Zone.Grounds.Top(v.Body.Position.X, v.Body.Position.Z):F0}, {v.Body.Velocity.Length():F1} m/s; {near})");
+            string near = string.Join(", ", v.Zone.Vessels.Where(o => o != v).Select(o => $"{o.Name} {(o.Body.InParentPosition - v.Body.InParentPosition).Length():F0} m off"));
+            GD.Print($"  (the gun at {at} was lost after {aim} aims, {_ownHits} hits of its own ship's: gone {string.Join(", ", v.Hits.Fallen.Select(f => $"{s.TypeOf(f.Value).Id} at {f.Key}"))}; {v.Hits.HitsTaken} hits taken, {v.Hits.ShotsTaken} of them shots or blasts; {s.Count} blocks, {v.Body.Kind}, at {v.Body.InParentPosition}, the ground there {_game.Zone.Grounds.Top(v.Body.InParentPosition.X, v.Body.InParentPosition.Z):F0}, {v.Body.InParentVelocity.Length():F1} m/s; {near})");
             return true;
         }
         Block b = s.Get(at);
@@ -262,7 +262,7 @@ public partial class OwnShotsTest : FocusScene
         // ---- Behind a block of its own
         v.Bar.Picked.Add("guns.gun-gatling");
         foreach (int x in _drive.Wait(2)) yield return x;
-        N.Vector3 cursor = v.Bar.AimPoint(_game.Arms) is Vector3 p ? v.Body.ToLocal(p.ToNumerics()) / cell : default;
+        N.Vector3 cursor = v.Bar.AimPoint(_game.Arms) is Vector3 p ? v.Body.InParentToLocal(p.ToNumerics()) / cell : default;
         Check(MathF.Abs(cursor.Z - (InWay.Z + 0.5f)) < 0.1f && MathF.Abs(cursor.X - InWay.X) < 0.5f,
             $"a gun behind a block of its own ship: the aim cursor sits on that block's face ({cursor.X:F2}, {cursor.Y:F2}, {cursor.Z:F2}; the block at {InWay}, its face at z {InWay.Z + 0.5f})");
         float whole = s.Get(InWay).Hp;
@@ -282,12 +282,12 @@ public partial class OwnShotsTest : FocusScene
         // ---- The turret, standing: every aim it may fire at, then those where one shot in its spread could meet its craft
         int clear = 0, own = 0, near = 0, met = 0;
         // (STAGING: a big gun's kick shifts a craft standing on the ground, and some 900 of them carried it up to a spire: it is put back.)
-        N.Vector3 stood = v.Body.Position;
-        float heading = MathX.Heading(v.Body.Rotation), carried = 0f;
+        N.Vector3 stood = v.Body.InParentPosition;
+        float heading = MathX.Heading(v.Body.InParentRotation), carried = 0f;
         int back = 0;
         void Back()
         {
-            float off = N.Vector3.Distance(v.Body.Position, stood);
+            float off = N.Vector3.Distance(v.Body.InParentPosition, stood);
             carried = MathF.Max(carried, off);
             if (off < 0.5f || v.Controller is not VesselController c) return;
             c.PlaceLanded(v.Body, stood, heading);
@@ -315,12 +315,12 @@ public partial class OwnShotsTest : FocusScene
         v = Vessel.Spawn(_game.Zone, TestRows.Ours(Deck(turret)), High(site), 0f, landed: false);
         foreach (int x in _drive.Wait(5)) yield return x;
         Watch(v);
-        N.Vector3 course = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation);
+        N.Vector3 course = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation);
         void Go(float roll)
         {
             if (roll != 0f) OnCourse(v, course);
-            N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation), side = N.Vector3.Transform(N.Vector3.UnitX, v.Body.Rotation);
-            v.Body.Velocity = roll == 0f ? side * 70f : ahead * 70f;
+            N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation), side = N.Vector3.Transform(N.Vector3.UnitX, v.Body.InParentRotation);
+            v.Body.InParentVelocity = roll == 0f ? side * 70f : ahead * 70f;
             Roll(v, roll);
         }
         foreach (float roll in new[] { 0f, Mathf.DegToRad(120f) })
@@ -442,7 +442,7 @@ public partial class OwnShotsTest : FocusScene
         foreach (int x in _drive.Wait(30)) yield return x;
         Watch(v);
         foreach (BarSlot f in v.Bar.Functions.Where(f => f.Type == cat.Type(turret)).ToList()) v.Bar.Picked.Add(f.Key);
-        float high = v.Body.ToLocal(v.Bar.MuzzleOf(at, s.Get(at), 0).From.ToNumerics()).Y + 1f;
+        float high = v.Body.InParentToLocal(v.Bar.MuzzleOf(at, s.Get(at), 0).From.ToNumerics()).Y + 1f;
         // Up and off the wall, clear of the deck and the wall by more than any of them strays (a plasma turret's own kick swings a craft this
         // light by degrees while the shot goes past it: level along the wall it rightly holds, meadow 6683802100961030325).
         Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(new N.Vector3(1f, 0.4f, 0.3f) * 300f + N.Vector3.UnitY * high);
@@ -495,7 +495,7 @@ public partial class OwnShotsTest : FocusScene
             for (int t = 0; t < 3600 && _game.Arms.Pool.Shots.Any(q => q.Live); t++) yield return 0;
             if (_game.Arms.Pool.Shots.Count(q => q.Live) is > 0 and var up) throw new InvalidOperationException($"SET-UP MISS: {up} shots still in the air a minute after the last was let go");
             // Level with the bores, so a turret's line to a side goes through the other.
-            float high = v.Bar.MuzzleOf(left, s.Get(left), 0).From is var m ? v.Body.ToLocal(m.ToNumerics()).Y : 0f;
+            float high = v.Bar.MuzzleOf(left, s.Get(left), 0).From is var m ? v.Body.InParentToLocal(m.ToNumerics()).Y : 0f;
             Vector3 eye = v.ToWorld(N.Vector3.UnitY * high), mark = v.ToWorld(way * 300f + N.Vector3.UnitY * high);
             var fired = new HashSet<Int3>();
             double least = v.Power.ChargeMJ;
@@ -539,8 +539,8 @@ public partial class OwnShotsTest : FocusScene
             bool roll = false;
             void Go()
             {
-                N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation);
-                v.Body.Velocity = roll ? ahead * 70f : default;
+                N.Vector3 ahead = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation);
+                v.Body.InParentVelocity = roll ? ahead * 70f : default;
                 Roll(v, roll ? rate : 0f);
             }
             foreach (bool rolling in new[] { false, true })

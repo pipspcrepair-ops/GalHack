@@ -167,7 +167,7 @@ public partial class VesselToolsTest : Node
         v.Settle();
         v.Storage.Add("biofuel", 40);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
         v.TakeChair(Chair);
         Check(_game.Survivor.Sit(v) && _game.Survivor.Seated == v, $"seated in {v.Name}'s command chair");
@@ -399,7 +399,7 @@ public partial class VesselToolsTest : Node
         Vessel v = Vessel.Spawn(_game.Zone, TestRows.Ours(scout), (spot + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
         v.Settle();
         v.Power.ChargeMJ = v.Power.CapacityMJ;
-        _game.Survivor.PlaceOutside((v.Body.Position + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
+        _game.Survivor.PlaceOutside((v.Body.InParentPosition + N.Vector3.UnitY * 4f).ToGodot().ToNumerics());
         foreach (int x in _drive.Wait(10)) yield return x;
         bool sat = _game.Survivor.Sit(v);
         _game.Controls.Hold(Key.Space);
@@ -790,12 +790,12 @@ public partial class VesselToolsTest : Node
             {
                 // (pushed on at 4 m/s, blades running, through what grows there: the rig has no engine of its own)
                 int felled = v.Bar.Work.Felled;
-                N.Vector3 from = v.Body.Position;
+                N.Vector3 from = v.Body.InParentPosition;
                 _drawn = new List<double>();
                 _went.Clear();
-                foreach (int x in Hold(60 * 10, () => v.Body.Velocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.Velocity.Y)) yield return x;
+                foreach (int x in Hold(60 * 10, () => v.Body.InParentVelocity = front with { Y = 0f } * 4f + N.Vector3.UnitY * v.Body.InParentVelocity.Y)) yield return x;
                 driven = _drawn.ToList();
-                GD.Print($"  (driven {(v.Body.Position - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
+                GD.Print($"  (driven {(v.Body.InParentPosition - from).Length():F0} m on, {v.Bar.Work.Felled - felled} plants mowed: {Went()})");
             }
             _drawn = null;
             v.Bar.Picked.Remove("harvesters");

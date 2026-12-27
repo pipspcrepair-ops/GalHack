@@ -31,11 +31,11 @@ public partial class TurnTest
         float on = 0.5f * v.Stats.TurnRate * v.Stats.GatherTime, end = 0f;
         foreach (bool outside in new[] { true, false })
         {
-            Vector3 at = v.Body.Position.ToGodot(), eye = at + new Vector3(95f, 60f, 95f);
+            Vector3 at = v.Body.InParentPosition.ToGodot(), eye = at + new Vector3(95f, 60f, 95f);
             _game.FixedCamera = outside ? new Transform3D(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye) : null;
             for (int i = 0; i < 90; i++) { Hang(v); Play.Drive.Pilot.Stick(Vector2.Zero); yield return 0; }
             float turned = 0f, held = 0f;
-            N.Vector3 was = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation);
+            N.Vector3 was = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation);
             int let = -1;
             for (int t = 0; t < 420 && (let < 0 || t < let + 150); t++)
             {
@@ -44,7 +44,7 @@ public partial class TurnTest
                 Hang(v);
                 Play.Drive.Pilot.Stick(over ? Vector2.Left : Vector2.Zero); // (as the mouse holds it, never the seated sleeper's own hands passed over)
                 yield return 0;
-                N.Vector3 nose = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.Rotation);
+                N.Vector3 nose = N.Vector3.Transform(-N.Vector3.UnitZ, v.Body.InParentRotation);
                 turned += Mathf.RadToDeg(nose.ToGodot().AngleTo(was.ToGodot()));
                 was = nose;
                 if (t % 2 == 0) Keep($"{(outside ? "out" : "in")}-{t / 2:D3}");

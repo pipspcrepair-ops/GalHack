@@ -181,7 +181,7 @@ public partial class RestTest : FocusScene
         probe.AddChild(new CollisionShape3D { Shape = shape });
         Zone.AddChild(probe);
         foreach (Vessel o in Zone.Vessels) if (o != v && o.Node is CollisionObject3D c) probe.AddCollisionExceptionWith(c);
-        Vector3 middle = v.Body.CenterOfMassPosition.ToGodot();
+        Vector3 middle = v.Body.InParentCenterOfMass.ToGodot();
         var at = new Transform3D(turn, new Vector3(middle.X, y, middle.Z) + side * 13f + along);
         var hit = new KinematicCollision3D();
         bool found = probe.TestMove(at, side * -13f, hit, 0.001f) && MathF.Abs(hit.GetNormal().Y) < slant;
@@ -259,7 +259,7 @@ public partial class RestTest : FocusScene
         v.Power.ChargeMJ = 0f;
         for (int i = 0; i < Ticks(10f) && !v.Controller.Frozen; i++) yield return 0;
         foreach (int x in Play.Drive.Wait(30)) yield return x;
-        GD.Print($"  {v.Name}, {v.Body.Mass:F0} kg, on its hull: landed {v.Controller.Frozen}, parked on {v.Body.ParkedOn?.Label ?? "nothing"}, its keel {(v.Body.Position.Y - v.Body.Shape.FeetBelowOrigin - at.Y) * 100f:F0} cm over {at}");
+        GD.Print($"  {v.Name}, {v.Body.Mass:F0} kg, on its hull: landed {v.Controller.Frozen}, parked on {v.Body.ParkedOn?.Label ?? "nothing"}, its keel {(v.Body.InParentPosition.Y - v.Body.Shape.FeetBelowOrigin - at.Y) * 100f:F0} cm over {at}");
         if (!v.Controller.Frozen) throw new InvalidOperationException("SET-UP MISS: the Skiff didn't land on its hull");
         made(v);
     }
@@ -429,7 +429,7 @@ public partial class RestTest : FocusScene
             yield return 0;
         }
         foreach (int x in Shot("before", things)) yield return x;
-        N.Vector3 here = Craft.Body.Position, other = grounded.Body.Position;
+        N.Vector3 here = Craft.Body.InParentPosition, other = grounded.Body.InParentPosition;
         int up = 0;
         foreach (Thing t in things) t.Start();
         Watched = things;
@@ -446,7 +446,7 @@ public partial class RestTest : FocusScene
             Check(t.Far < Still, $"left alone for ten minutes, {t.Name} moves under 1 mm ({t.Said}; first at rest {Seconds(asleep.GetValueOrDefault(t, -1))})");
             Check(t.Slept == t.Ticks, $"and sleeps throughout, {t.Name} ({t.Slept} of {t.Ticks} ticks)");
         }
-        Check(up == 0 && Craft.Body.Position == here && grounded.Body.Position == other, $"and neither landed craft stirs for what leans on it ({up} ticks awake)");
+        Check(up == 0 && Craft.Body.InParentPosition == here && grounded.Body.InParentPosition == other, $"and neither landed craft stirs for what leans on it ({up} ticks awake)");
         foreach (int x in Shot("after", things)) yield return x;
         Clear(things);
         Zone.Remove(grounded);
@@ -521,7 +521,7 @@ public partial class RestTest : FocusScene
         // Struck, as a shot or a blast strikes: an impulse between ticks. (This scene runs after the world's tick: it lands in the next.)
         Thing end = pile[2];
         Vector3 was = end.At;
-        Zone.Physics.AddImpulseAt(end.Body, new N.Vector3(1.5f * 100f, 0f, 0f), end.Body.Position + N.Vector3.UnitY * 0.2f, ForceKind.Contact);
+        Zone.Physics.AddImpulseAt(end.Body, new N.Vector3(1.5f * 100f, 0f, 0f), end.Body.InParentPosition + N.Vector3.UnitY * 0.2f, ForceKind.Contact);
         yield return 0; // (the tick it lands in; the step after it is the first)
         foreach (int x in FirstAwake(both, 30, first)) yield return x;
         Check(first[2] == 1 && first.Take(6).All(f => f is 1 or 2), $"one of a sleeping pile struck: it wakes in that very step, and the rest with it or in the next (steps: {string.Join(" ", first.Take(6))}); it went {(end.At - was).Length() * 1000f:F0} mm");
@@ -627,7 +627,7 @@ public partial class RestTest : FocusScene
         bool sat = Play.Game.Survivor.Sit(Craft);
         foreach (int x in Play.Drive.Wait(10)) yield return x;
         bool asleep = crate.Node.Sleeping;
-        N.Vector3 was = Craft.Body.Position;
+        N.Vector3 was = Craft.Body.InParentPosition;
         Vector3 from = crate.At;
         Play.Game.Controls.Hold(Key.Space);
         int moved = -1, woke = -1;
@@ -635,12 +635,12 @@ public partial class RestTest : FocusScene
         {
             yield return 0;
             if (woke < 0 && !crate.Node.Sleeping) woke = i; // (the step before this tick's)
-            if (moved < 0 && Craft.Body.Position != was) moved = i;
+            if (moved < 0 && Craft.Body.InParentPosition != was) moved = i;
         }
         Play.Game.Controls.Hold(Key.Space, false);
         Check(rest >= 0 && lay && asleep && sat, $"a crate on a landed craft's back comes to rest and sleeps ({Seconds(rest)}, on it {lay}, still so with its pilot seated {asleep})");
         Check(moved >= 0 && woke >= 0 && woke - moved is 0 or 1 && (crate.At - from).Length() > 0.1f,
-            $"the craft lifts off: the crate wakes in the step that moves it ({woke - moved} ticks after; the craft first moved on tick {moved}) and goes with it ({(crate.At - from).Length():F2} m, the craft {(Craft.Body.Position - was).Length():F2} m)");
+            $"the craft lifts off: the crate wakes in the step that moves it ({woke - moved} ticks after; the craft first moved on tick {moved}) and goes with it ({(crate.At - from).Length():F2} m, the craft {(Craft.Body.InParentPosition - was).Length():F2} m)");
         Clear(on);
         Zone.Physics.Zone.Strength = own;
     }
@@ -721,7 +721,7 @@ public partial class RestTest : FocusScene
             List<Thing> clump = left.Where(t => t.At.DistanceTo(at) < 5f).ToList();
             left.RemoveAll(clump.Contains);
             Vector3 middle = clump.Aggregate(Vector3.Zero, (a, t) => a + t.At) / clump.Count;
-            Vector3 off = (middle - Craft.Body.CenterOfMassPosition.ToGodot()) with { Y = 0f };
+            Vector3 off = (middle - Craft.Body.InParentCenterOfMass.ToGodot()) with { Y = 0f };
             Vector3 eye = middle + (off.Length() > 0.1f ? off.Normalized() : Vector3.Right).Rotated(Vector3.Up, 0.9f) * 3.6f;
             eye.Y = MathF.Max(Zone.Grounds.Top(eye.X, eye.Z), middle.Y > Floor.Y - 0.2f ? Floor.Y : float.NegativeInfinity) + 0.05f;
             Play.Game.Survivor.PlaceOutside(eye.ToNumerics());

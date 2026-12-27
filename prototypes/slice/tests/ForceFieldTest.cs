@@ -195,7 +195,7 @@ public partial class ForceFieldTest : Node
             $"nothing in it collides: a ray on every body's layers goes through it to the back wall ({look.Distance:F1} m, block {look.Cell}, the field at {eye.DistanceTo(through):F1} m)");
         foreach (int x in play.Select(slot)) yield return x;
         foreach (int x in _drive.WalkTo(rig.World(3.5f, 0.6f, 2.5f), 0.6f, 40f)) yield return x;
-        N.Vector3 feet = v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
+        N.Vector3 feet = v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
         Check(feet.Z > 1f && f.Holding, $"the sleeper walks in through it (feet at cell {feet.X:F1} {feet.Y:F1} {feet.Z:F1}), the field still up");
         _game.Survivor.PlaceAboard(v, rig.Local(3.5f, 0.55f, 2.5f));
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -280,11 +280,11 @@ public partial class ForceFieldTest : Node
         float widest = 0f;
         foreach (int x in _drive.WalkTo(rig.World(1.88f, 0.6f, 2.5f), 0.4f, 30f))
         {
-            N.Vector3 at = v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
+            N.Vector3 at = v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
             if (MathF.Abs(at.Z) < 0.5f) widest = MathF.Max(widest, MathF.Abs(at.X - 1.88f));
             yield return x;
         }
-        feet = v.Body.ToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
+        feet = v.Body.InParentToLocal(_game.Survivor.WorldFeet.ToNumerics()) / s.Grid.CellSize;
         Check(feet.Z > 1.5f && widest < 0.06f && f.Holding && Enumerable.Range(0, 4).All(Whole),
             $"the sleeper walks straight through an emitter's arm, nothing in the way (feet at cell {feet.X:F2} {feet.Z:F2}, pushed aside {widest * 100f:F0} cm at most)");
         _game.Survivor.PlaceAboard(v, rig.Local(3.5f, 0.55f, 2.5f));
