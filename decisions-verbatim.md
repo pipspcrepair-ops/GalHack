@@ -960,3 +960,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (27 Dec), on the drawings of the live displays: "They're good except speed, it needs more detail like power levels at such."
 - To Planning (27 Dec), on carpet in the mess: "Carpet, definitely."
 - To Planning (27 Dec), on whether players can build the direction boards: "Yes! Everything on our ship must be able to be made by hand by a player."
+- To Planning (27 Dec), on the pictures of the frigate's medbay, lounge, reactor room and cabin 1: "Yes, they look good aside from the furniture"
