@@ -1064,7 +1064,12 @@ public partial class Game : Node3D
         Camera.SetCullMaskValue(Slice.Player.CharacterModel.BodyLayer, outside || Local.Body.Seated != null);
         Camera.SetCullMaskValue(Slice.Player.CharacterModel.HeadLayer, outside);
         Camera.GlobalTransform = FixedCamera ?? View((float)delta);
+        if (_mirror == null) AddChild(_mirror = new Slice.Vessels.MirrorView { Name = "Mirror" });
+        _mirror.Look(Camera, Zone.Vessels);
     }
+
+    /// <summary>The mirror one stands at, if any.</summary>
+    Slice.Vessels.MirrorView _mirror;
 
     Vector3 _focusWas;
     double _focusFor;

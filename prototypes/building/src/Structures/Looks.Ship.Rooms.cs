@@ -151,6 +151,24 @@ public static partial class Looks
     }
 
     // ==================================================================== WASHING
+    /// <summary>A mirror's glass on its wall, from its cell's back corner, m: how far out it stands, its foot and head, and its frame at a run's end.</summary>
+    public const float MirrorFace = 0.05f, MirrorLow = 0.06f, MirrorHigh = 0.94f, MirrorEdge = 0.05f;
+
+    /// <summary>
+    /// A mirror to stand at, over a basin or by itself, a run of them one glass: silver with a sheen across it, in a thin moulded frame. Near by, the room is drawn
+    /// in it (the slice's MirrorView).
+    /// </summary>
+    static void Mirror(Sheet s, float W, float H, float D)
+    {
+        var (minus, plus) = Run(s);
+        float x0 = minus ? 0 : MirrorEdge, x1 = plus ? 1 : 1 - MirrorEdge;
+        Painted(s, () => s.Box(minus ? 0 : MirrorEdge - 0.02f, MirrorLow - 0.02f, 0, plus ? 1 : 1.02f - MirrorEdge, MirrorHigh + 0.02f, 0.042f, MOULD)); // (a wall's panels stand 0.03 out: it stands clear of them)
+        s.Box(x0, MirrorLow, 0.042f, x1, MirrorHigh, MirrorFace, 0xb9c6cb);
+        s.Plane(x0, MirrorLow, 0, x1, MirrorHigh, MirrorFace);
+        foreach (var (u, w) in new[] { (0.18f, 0.10f), (0.33f, 0.03f) }) // the sheen: light lying across it, leaning
+            s.Decal("+z", new[] { (u, 0.05f), (u + w, 0.05f), (u + w + 0.35f, 0.83f), (u + 0.35f, 0.83f) }, 0xd3dde0);
+    }
+
     /// <summary>A toilet: its tank and pipes inside a moulded panel against the wall, its bowl drawn in towards the floor, a lid folded up.</summary>
     static void ShipToilet(Sheet s, bool keel)
     {
