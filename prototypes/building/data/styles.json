@@ -277,7 +277,7 @@
     "desk": [{"id": "a", "name": "A", "look": "desk-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "desk-b", "makers": ["old-high"]}, {"id": "c", "name": "C", "look": "desk-c", "makers": ["old-high"]}],
     "counter": [{"id": "a", "name": "A", "look": "counter-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "counter-b", "makers": ["old-high"]}],
     "sink": [{"id": "a", "name": "A", "look": "sink-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "sink-b", "makers": ["old-high"]}],
-    "hob": [{"id": "a", "name": "A", "look": "hob-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "hob-b", "makers": ["old-high"]}],
+    "hob": [{"id": "a", "name": "A", "look": "hob-a", "makers": ["old-mid"]}],
     "toilet": [{"id": "a", "name": "A", "look": "toilet-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "toilet-b", "makers": ["old-high"]}],
     "basin": [{"id": "a", "name": "A", "look": "basin-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "basin-b", "makers": ["old-high"]}],
     "shower": [{"id": "a", "name": "A", "look": "shower-a", "makers": ["old-mid"]}, {"id": "b", "name": "B", "look": "shower-b", "makers": ["old-high"]}],

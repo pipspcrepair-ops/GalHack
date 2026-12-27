@@ -256,10 +256,10 @@ public static partial class Looks
 
     /// <summary>
     /// A galley unit made with the ship: one body on a foot drawn in for one's toes, a dark line under its top, and a metre at a time three wide
-    /// drawers or two doors, with the dark slots of the set's cabinets to pull by. A sink's bowl is let into the top; a range has an oven behind
-    /// dark glass and one glass plate to cook on. Counters, sinks and ranges in a line run on as one.
+    /// drawers or two doors, with the dark slots of the set's cabinets to pull by. A sink's bowl is let into the top.
+    /// Counters and sinks in a line run on as one. No range: a high-tech galley cooks with a replicator (owner, 13 Dec).
     /// </summary>
-    static void GalleyUnit(Sheet s, float W, float D, bool sink = false, bool hob = false)
+    static void GalleyUnit(Sheet s, float W, float D, bool sink = false)
     {
         const float y0 = 0.14f, y1 = 0.83f;
         float z0 = D - 0.6f, zf = D - 0.03f, bowl = sink ? 0.70f : y1;
@@ -267,7 +267,7 @@ public static partial class Looks
         Stand(s, true, 0, W, z0, zf, y0, 0.08f, minus, plus);
         Painted(s, () => s.Box(0, y0, z0, W, bowl, zf, MOULD));
         var body = (0f, y0, z0, W, bowl, zf);
-        for (int i = 0; i < (hob ? 0 : (int)W); i++)
+        for (int i = 0; i < (int)W; i++)
             if (sink || i % 2 == 1)
                 foreach (var (u0, u1) in new[] { (i + 0.012f, i + 0.494f), (i + 0.506f, i + 0.988f) }) Front(s, body, u0, 0.02f, u1, bowl - y0 - 0.075f, (u0 + 0.13f, bowl - y0 - 0.06f, u1 - 0.13f, bowl - y0 - 0.02f));
             else
@@ -275,13 +275,13 @@ public static partial class Looks
         if (!sink)
         {
             s.Box(0, y1, z0, W, 0.86f, zf - 0.02f, KICK);
-            Painted(s, () => s.Box(0, 0.86f, z0, W, 0.90f, D, INLAY));
+            Painted(s, () => s.Box(0, 0.86f, z0, W, 0.90f, D, SLATE));
         }
         else
         {
             const float a = 0.16f, b = 0.84f, t = 0.025f;
             float back = D - 0.5f, front = D - 0.1f;
-            foreach (var (l, h, end, col) in new[] { (bowl, y1, zf, MOULD), (y1, 0.86f, zf - 0.02f, KICK), (0.86f, 0.90f, D, INLAY) })
+            foreach (var (l, h, end, col) in new[] { (bowl, y1, zf, MOULD), (y1, 0.86f, zf - 0.02f, KICK), (0.86f, 0.90f, D, SLATE) })
             {
                 s.Coat = col != KICK;
                 s.Box(0, l, z0, W, h, back, col); s.Box(0, l, back, a, h, front, col); s.Box(b, l, back, W, h, front, col); s.Box(0, l, front, W, h, end, col);
@@ -293,21 +293,6 @@ public static partial class Looks
             Trim(s, () => Pipe(s, 1, 0.5f, D - 0.3f, 0.035f, bowl + t, bowl + t + 0.006f, DARK, 12));
             Tap(s, 0.5f, 0.9f, D - 0.55f, 0.17f);
         }
-        if (!hob) return;
-        void Face() => s.Plane(0, y0, z0, W, y1, zf);
-        Front(s, body, 0.012f, 0.02f, 0.988f, 0.49f, (0.33f, 0.50f, 0.67f, 0.535f)); // the oven's door, its slot over it, its window in it
-        s.Recess(new Sheet.Hollow("+z", R(0.16f, 0.10f, 0.84f, 0.40f), 0.14f, RUBBER, BOREHOLE)).Rod(true, 0.2f, 0.06f, 0.008f, 0.16f, 0.84f, CHROME).Rod(true, 0.3f, 0.06f, 0.008f, 0.16f, 0.84f, CHROME);
-        Face();
-        s.Pane("+z", R(0.16f, 0.10f, 0.84f, 0.40f));
-        Face();
-        s.Recess(new Sheet.Hollow("+z", R(0.06f, 0.57f, 0.94f, 0.65f), 0.006f, KICK, KICK)); // a dark band for its dials
-        Trim(s, () => { for (int i = 0; i < 4; i++) s.Frustum(2, 0.2f + i * 0.2f, y0 + 0.61f, 0.026f, 0.022f, zf - 0.006f, zf + 0.016f, STEELY, 12); });
-        s.Plane(0, 0.86f, z0, W, 0.90f, D);
-        s.Rect("+y", 0.06f, 0.05f, 0.94f, 0.55f, KICK);
-        Trim(s, () =>
-        {
-            foreach (var (cx, cz, r) in new[] { (0.29f, D - 0.42f, 0.085f), (0.71f, D - 0.42f, 0.105f), (0.29f, D - 0.18f, 0.105f), (0.71f, D - 0.18f, 0.085f) }) Pipe(s, 1, cx, cz, r, 0.9f, 0.904f, DARK, 20);
-        });
     }
 
     /// <summary>The corner of a ship's counter, as <see cref="CounterCorner"/>: the foot, the body and the top turn along the back and the +x walls, a door on each of its two fronts.</summary>
@@ -329,6 +314,6 @@ public static partial class Looks
         s.Plane(x0, y0, d, 1, y1, 1);
         s.Recess(new Sheet.Hollow("-x", R(0.12f, top + 0.015f, 0.33f, top + 0.055f), 0.022f, KICK, KICK));
         s.Box(0, y1, 0, 1, 0.86f, d - 0.02f, KICK); s.Box(x0 + 0.02f, y1, d - 0.02f, 1, 0.86f, 1, KICK);
-        Painted(s, () => { s.Box(0, 0.86f, 0, 1, 0.90f, 0.6f, INLAY); s.Box(0.4f, 0.86f, 0.6f, 1, 0.90f, 1, INLAY); });
+        Painted(s, () => { s.Box(0, 0.86f, 0, 1, 0.90f, 0.6f, SLATE); s.Box(0.4f, 0.86f, 0.6f, 1, 0.90f, 1, SLATE); });
     }
 }
