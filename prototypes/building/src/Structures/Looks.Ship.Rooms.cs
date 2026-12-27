@@ -14,14 +14,14 @@ public static partial class Looks
     const uint STEELY = 0x9aa1a6;
 
     /// <summary>
-    /// A closed body from the floor up to <paramref name="y1"/> on a dark foot. A keel's front (and its back, where it stands free) is drawn in towards the
+    /// A closed body from the floor up to <paramref name="y1"/> on a dark foot set back under it, never out past it, or with no foot (<paramref name="bare"/>). A keel's front (and its back, where it stands free) is drawn in towards the
     /// floor by <paramref name="draw"/>, and so are its ends; an end that joins its neighbour's runs on straight.
     /// </summary>
-    static void Stand(Sheet s, bool keel, float x0, float x1, float z0, float z1, float y1, float draw = 0.14f, bool minus = false, bool plus = false, bool free = false, uint col = MOULD, float ends = 0.09f)
+    static void Stand(Sheet s, bool keel, float x0, float x1, float z0, float z1, float y1, float draw = 0.14f, bool minus = false, bool plus = false, bool free = false, uint col = MOULD, float ends = 0.09f, bool bare = false)
     {
-        float foot = keel ? 0.045f : 0.06f, fz = keel ? draw : 0, fx = keel ? ends : 0, k = keel ? -0.05f : 0.04f;
+        float foot = bare ? 0 : keel ? 0.045f : 0.06f, fz = keel ? draw : 0, fx = keel ? ends : 0, k = keel ? 0.03f : 0.04f;
         float a = x0 + (minus ? 0 : fx), b = x1 - (plus ? 0 : fx), c = z0 + (free ? fz : 0), d = z1 - fz;
-        s.Box(minus ? a : a + k, 0, free ? c + k : c, plus ? b : b - k, foot, d - k, KICK);
+        if (!bare) s.Box(minus ? a : a + k, 0, free ? c + k : c, plus ? b : b - k, foot, d - k, KICK);
         Vector3[] Ring(float l, float n, float r, float f, float y) => new[] { (l, n, 1, 1, !minus && free), (r, n, -1, 1, !plus && free), (r, f, -1, -1, !plus), (l, f, 1, -1, !minus) }
             .SelectMany(p => p.Item5 ? new[] { new Vector3(p.Item1 + p.Item3 * 0.025f, y, p.Item2), new Vector3(p.Item1, y, p.Item2 + p.Item4 * 0.025f) } : new[] { new Vector3(p.Item1, y, p.Item2) }).ToArray();
         Painted(s, () => s.Hull(col, Ring(a, c, b, d, foot).Concat(Ring(x0, z0, x1, z1, y1)).ToArray()));
@@ -61,10 +61,12 @@ public static partial class Looks
         s.Hull(PADL, new[] { x0 + 0.012f, x1 - 0.012f }.SelectMany((x, i) => new[] { At(x, 0.455f, 0.002f), At(x, 0.82f, 0.002f), At(x, 0.455f, 0.10f), At(x, 0.80f, 0.075f), At(x + (i == 0 ? c : -c), 0.455f, 0.125f), At(x + (i == 0 ? c : -c), 0.78f, 0.095f) }).ToArray());
     }
 
-    /// <summary>The table built in among a sofa's places: as deep as the sofa, level with its arms, a tray let into its top.</summary>
+    /// <summary>The table built in among a sofa's places: as deep as the sofa, level with its arms, a tray let into its top and a drawer under it.</summary>
     static void SofaTable(Sheet s, bool keel)
     {
-        Stand(s, keel, 0, 1, 0, 0.92f, 0.56f, 0.16f, true, true);
+        Stand(s, keel, 0, 1, 0, 0.92f, 0.30f, 0.16f, true, true); // (the sofa's own body below, and straight up as its arms are above)
+        Painted(s, () => s.Box(0, 0.30f, 0, 1, 0.56f, 0.88f, MOULD));
+        Front(s, (0, 0.30f, 0, 1, 0.56f, 0.88f), 0.012f, 0.02f, 0.988f, 0.245f, (0.36f, 0.185f, 0.64f, 0.222f)); // the drawer under its top
         Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.92f, MOULD));
         s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY));
         s.Plane(0, 0.56f, 0, 1, 0.60f, 0.92f);
@@ -121,14 +123,13 @@ public static partial class Looks
         s.Recess(new Sheet.Hollow("+z", R(0.775f - x0, 0.70f, 0.835f - x0, 1.10f), 0.03f, KICK, KICK)).Stand(R(0.795f - x0, 0.74f, 0.815f - x0, 1.06f), STEELY); // a bar standing in its cup
         for (int k = 0; k < 4; k++) { Face(); s.Recess(new Sheet.Hollow("+z", R(0.30f - x0, 1.44f + k * 0.05f, 0.70f - x0, 1.46f + k * 0.05f), 0.015f, KICK, KICK)); }
         s.Plane(x0, 0.16f, 0, x1, 1.9f, LockerFace);
-        s.Rect("+z", 0.12f - x0, 0.58f, 0.70f - x0, 0.592f, GROOVE);
         s.Rect("+z", 0.785f - x0, 1.13f, 0.825f - x0, 1.145f, CYN, true);
     }
 
     /// <summary>A chest: a moulded case with its lid's joint all round, two catches and a hold let into each end.</summary>
     static void ShipChest(Sheet s, bool keel)
     {
-        Stand(s, keel, 0.09f, 0.91f, 0, 0.44f, 0.30f, 0.06f, ends: 0.05f);
+        Stand(s, keel, 0.09f, 0.91f, 0, 0.44f, 0.30f, 0.06f, ends: 0.05f, bare: true); // (small, and picked up and put down: it stands on its own floor)
         s.Box(0.10f, 0.30f, 0, 0.90f, 0.312f, 0.43f, KICK);
         Painted(s, () => Mould(s, 0.09f, 0.312f, 0, 0.91f, 0.46f, 0.44f, 0.022f, MOULD));
         s.Plane(0.09f, 0.312f, 0, 0.91f, 0.46f, 0.44f);
@@ -171,7 +172,7 @@ public static partial class Looks
         (float U, float V)[] Up((float X, float Z)[] at) => at.Select(p => (p.X - 0.31f, 0.72f - p.Z)).ToArray();
         s.Rim("+y", Up(Round(0.13f, 0.27f, 0.63f)), Up(Round(0.195f, 0.21f, 0.71f)), 0.028f, STEELY);
         s.Recess(new Sheet.Hollow("+y", Up(Round(0.13f, 0.27f, 0.63f)), 0.12f, CERAMIC, WATER));
-        s.Hull(STEELY, new[] { 0.175f, 0.195f }.SelectMany(z => Round(0.19f, 0.40f, 0.75f).Select(p => new Vector3(p.X, p.Z, z))).ToArray()); // the lid, up
+        s.Hull(STEELY, new[] { 0.17f, 0.19f }.SelectMany(z => Round(0.19f, 0.40f, 0.75f).Select(p => new Vector3(p.X, p.Z, z))).ToArray()); // the lid, up
     }
 
     /// <summary>A basin let into a closed stand, a shelf's edge round it; like neighbours run on as one long stand, a bowl and a tap to each.</summary>

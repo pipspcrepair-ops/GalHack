@@ -196,7 +196,7 @@ public partial class Game
         aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth or UseKind.Replicator } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
 
     /// <summary>The name of the block holding things of its own at a cell: a locker.</summary>
-    static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b).Name : "Locker";
+    static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b) is { Group: { } family } ? char.ToUpperInvariant(family[0]) + family[1..] : v.Structure.TypeOf(b).Name : "Locker";
 
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
     public string UsePrompt()

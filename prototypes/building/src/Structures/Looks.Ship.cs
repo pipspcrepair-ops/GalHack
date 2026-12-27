@@ -65,7 +65,7 @@ public static partial class Looks
     {
         ShipTop(s, 0, 0, W, D);
         float m = D / 2, a = D < 2 ? 0.21f : D * 0.2f, b = D < 2 ? 0.12f : D * 0.12f, x0 = W < 2 ? 0.27f : 0.3f, x1 = W < 2 ? 0.36f : 0.62f;
-        s.Box(x1 - 0.07f, 0, m - b - 0.07f, W - x1 + 0.07f, 0.045f, m + b + 0.07f, KICK);
+        s.Box(x1 + 0.03f, 0, m - b + 0.03f, W - x1 - 0.03f, 0.045f, m + b - 0.03f, KICK);
         Painted(s, () => Keel(s, (x1, m - b, W - x1, m + b), 0.045f, (x0, m - a, W - x0, m + a), 0.66f, 0.03f, MOULD));
         s.Box(x0 - 0.05f, 0.66f, m - a - 0.05f, W - x0 + 0.05f, 0.70f, m + a + 0.05f, KICK);
     }
@@ -91,7 +91,7 @@ public static partial class Looks
     static void KeelDesk(Sheet s, float W, float H, float D)
     {
         ShipTop(s, 0, 0, W, 0.8f);
-        s.Box(W * 0.14f, 0, 0, W * 0.86f, 0.045f, 0.32f, KICK);
+        s.Box(W * 0.18f + 0.03f, 0, 0, W * 0.82f - 0.03f, 0.045f, 0.19f, KICK);
         Painted(s, () => s.Hull(MOULD, new[] { 0.06f, W - 0.06f }.SelectMany(x => new[] { new Vector3(x, 0.68f, 0), new Vector3(x, 0.68f, 0.36f), new Vector3(x, 0.60f, 0.36f) })
             .Concat(new[] { W * 0.18f, W * 0.82f }.SelectMany(x => new[] { new Vector3(x, 0.045f, 0), new Vector3(x, 0.045f, 0.22f) })).ToArray()));
         s.Box(0.1f, 0.68f, 0, W - 0.1f, 0.70f, 0.32f, KICK);
@@ -131,7 +131,7 @@ public static partial class Looks
     /// <summary>A chair on a keel, its pan winged at the hips.</summary>
     static void KeelSeat(Sheet s, float W, float H, float D)
     {
-        s.Box(0.34f, 0, 0.56f, 0.66f, 0.04f, 0.86f, KICK);
+        s.Box(0.42f, 0, 0.62f, 0.58f, 0.04f, 0.77f, KICK);
         Painted(s, () => Keel(s, (0.40f, 0.60f, 0.60f, 0.79f), 0.04f, (0.29f, 0.505f, 0.71f, 0.93f), 0.35f, 0.03f, MOULD));
         ShipPan(s, true);
     }
@@ -143,11 +143,7 @@ public static partial class Looks
         s.Box(0.09f, 0, 0.05f, 0.91f, 0.06f, 1.91f, KICK);
         Painted(s, () => Mould(s, 0.03f, 0.06f, 0.0f, 0.97f, 0.42f, 1.98f, 0.02f, MOULD, low: true));
         s.Plane(0.03f, 0.06f, 0, 0.97f, 0.42f, 1.98f);
-        foreach (string face in new[] { "+x", "-x" })
-        {
-            s.Rect(face, 0.03f, 0.25f, 1.95f, 0.262f, GROOVE);
-            foreach (float u in new[] { 0.66f, 1.32f }) s.Rect(face, u - 0.006f, 0.02f, u + 0.006f, 0.25f, GROOVE);
-        }
+        foreach (string face in new[] { "+x", "-x" }) s.Rect(face, 0.03f, 0.25f, 1.95f, 0.262f, GROOVE); // (one plain line: it holds nothing, so nothing on it looks like a drawer)
         Head(s);
         Bedding(s, 0.5f, 0.05f, 0.95f, PAD, PADL);
     }
@@ -155,7 +151,7 @@ public static partial class Looks
     /// <summary>A berth on a keel, its sides drawn in towards the floor and raised beside the pillow.</summary>
     static void KeelBed(Sheet s, float W, float H, float D)
     {
-        s.Box(0.17f, 0, 0.10f, 0.83f, 0.045f, 1.80f, KICK);
+        s.Box(0.23f, 0, 0.13f, 0.77f, 0.045f, 1.69f, KICK);
         Painted(s, () => Keel(s, (0.20f, 0.10f, 0.80f, 1.72f), 0.045f, (0.03f, 0.0f, 0.97f, 1.98f), 0.36f, 0.03f, MOULD));
         Painted(s, () => s.Box(0.03f, 0.36f, 0.0f, 0.97f, 0.42f, 1.98f, MOULD));
         Painted(s, () => { foreach (float x in new[] { 0.012f, 0.95f }) s.Prism(new[] { (0.40f, 0.045f), (0.70f, 0.045f), (0.70f, 0.30f), (0.52f, 0.62f), (0.40f, 0.62f) }, x, x + 0.038f, MOULD); });

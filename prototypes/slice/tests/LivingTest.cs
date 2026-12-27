@@ -184,7 +184,7 @@ public partial class LivingTest : Node
         string[] devices = { "replicator", "refrigeration", "fridge" };
         Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage > 0) == (t.HoldsOwn || t.IsFridge) && (t.Cold > 0) == (t.Function is "refrigeration" or "fridge")
                 && (t.Power < 0) == devices.Contains(t.Function)),
-            "each names its room roles and use faces; no storage but the personal locker's own and the fridges' (their cold store's, not flavour), only the fridges cold; only the galley devices draw power");
+            "each names its room roles and use faces; what holds things holds its own, or is a fridge (its cold store's), only the fridges cold; only the galley devices draw power");
         Check(new[] { "replicator-galley", "replicator-advanced", "refrigeration" }.All(id => Dirs.All.Where(d => BlockType.Has(_cat.Type(id).AirtightFaces, d)).SequenceEqual(new[] { Dir.PosZ })) && _cat.Type("fridge").AirtightFaces == 0,
             "the replicators and refrigeration seal their back face only; the fridge seals nothing");
     }
@@ -390,7 +390,9 @@ public partial class LivingTest : Node
             $"the deco block's gallery offers each flavour living fitting ({choices.Count(c => c.Living != null)}), first; not the personal locker, placed from an item of its own");
         Check(!choices.Any(c => c.Piece?.Id is "single-bed" or "bunk-bed" or "wc"), "and not the deco pieces they stand for");
         tool.DecoPieceId = "block:table-1x1x1";
-        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == 6, "with a table picked, the deco block in hand is a table: its six sizes on the tile table");
+        var tables = _cat.VariantsOf(_cat.Type("table-1x1x1"));
+        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == tables.Sum(t => t.StyleCount) && tables.Count == 6,
+            $"with a table picked, the deco block in hand is a table: its six sizes in each of their styles on the tile table ({tables.Count} sizes)");
         _game.Progress.AllOpen = false;
     }
 

@@ -106,7 +106,7 @@
     // 632, its cells under the same rule as its capacity (PLANNING, 16 Dec); its 1 W is left out (a lamp's trickle, no power block's
     // worth). It holds what a container of its size holds (PLANNING, 16 Dec): container-t1's 2,000 SU over its two cells, in SU as every storage figure here.
     {
-      "id": "locker", "name": "Locker", "function": "locker", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.0375, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "storage": 2000,
+      "id": "locker", "name": "Locker", "function": "locker", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.0375, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y", "+z"], "storage": 1500,
       "living": {"replaces": ["ship-locker", "gun-locker", "wardrobe", "suit-rack", "weapon-rack"], "roles": ["locker", "stow"], "use": ["-z"], "join": "run"}
     },
     {

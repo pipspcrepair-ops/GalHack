@@ -407,7 +407,7 @@ public static partial class Looks
     static void Screen(Sheet s, float W, float H, float D)
     {
         var (minus, plus) = Run(s);
-        const float y0 = 0.92f, y1 = 1.88f;
+        float y0 = H < 2 ? 0.02f : 0.92f, y1 = y0 + 0.96f; // (the low one is the same screen, a metre further down)
         s.Box(minus ? 0 : 0.02f, y0, 0, plus ? 1 : 0.98f, y1, 0.035f, PANE);
         s.Plane(0.02f, y0, 0, 0.98f, y1, 0.035f); // the sheet's panel face: its pictures measured from it
         if (plus) s.Rect("+z", 0.956f, 0.02f, 0.98f, y1 - y0 - 0.02f, HB); // the joint with the next screen, its half on each
