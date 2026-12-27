@@ -184,6 +184,8 @@ public sealed class TechSection : IMenuSection
     public const float MaxTileW = 230, MaxTileH = 46, MinTileH = 26, Gap = 4, LaneW = 100;
     /// <summary>The size a tile's name is written at.</summary>
     public const int NameSize = 13;
+    /// <summary>The size every family's name is written at on the Structures tab.</summary>
+    public const int FamilySize = 12;
 
     string _layoutKey;
     TechLayout _layout;
@@ -219,16 +221,16 @@ public sealed class TechSection : IMenuSection
     }
 
     /// <summary>A lane's colour bar and name down the left edge.</summary>
-    static void LaneLabel(Gui g, string name, float x, float y, float h, Color? holo = null)
+    static void LaneLabel(Gui g, string name, float x, float y, float h, Color? holo = null, float wide = LaneW)
     {
         Color tone = holo ?? name switch { "HOVER" or "DECO" => C.Holo, "FLIGHT" => C.Accent, _ => C.Accent2 };
         g.Fill(new Rect2(x, y, 4, h), tone);
-        var (text, size) = Paint.Fit(UiTheme.Display, 12, 8, name, LaneW - 12);
-        g.TextIn(text, new Rect2(x + 8, y, LaneW - 12, Math.Min(h, 22)), tone, size, HorizontalAlignment.Left, UiTheme.Display);
+        var (text, size) = Paint.Fit(UiTheme.Display, FamilySize, 8, name, wide - 12);
+        g.TextIn(text, new Rect2(x + 8, y, wide - 12, Math.Min(h, 22)), tone, size, HorizontalAlignment.Left, UiTheme.Display);
     }
 
     // Structures: the tiles' height, and each lane's corner and its columns' widths; kept until the grid's area or its nodes change.
-    (TechLayout Of, Rect2 Area, float TileH, Dictionary<string, (Vector2 At, float[] Wide)> Lanes) _shelves;
+    (TechLayout Of, Rect2 Area, float TileH, Dictionary<string, (Vector2 At, float Label, float[] Wide)> Lanes) _shelves;
     const float ColGap = 12, LaneGap = 8, StackGap = 18;
 
     /// <summary>
@@ -251,7 +253,7 @@ public sealed class TechSection : IMenuSection
         }
         float tileH = Fit(shelves.Count, GridArea.End.Y, MaxTileH);
         if (shelves.Count > 1) tileH = Fit(shelves.Count - 1, alerts.Position.Y, tileH);
-        var lanes = new Dictionary<string, (Vector2, float[])>();
+        var lanes = new Dictionary<string, (Vector2, float, float[])>();
         float y = GridArea.Position.Y;
         foreach (var shelf in shelves)
         {
@@ -260,7 +262,9 @@ public sealed class TechSection : IMenuSection
             float left = new Rect2(GridArea.Position.X, y, GridArea.Size.X, high).Intersects(alerts) ? alerts.End.X : GridArea.Position.X;
             var wide = shelf.Select(k => Enumerable.Range(0, k.Max(l => l.Cells.Max(c => c.Col)) + 1)
                 .Select(col => k.SelectMany(l => l.Cells).Where(c => c.Col == col).Select(c => Paint.TextWidth(UiTheme.Label, NameSize, c.Node.Name) + 15f).DefaultIfEmpty(0f).Max()).ToArray()).ToList();
-            float spare = GridArea.End.X - left - StackGap * (shelf.Count - 1) - wide.Sum(w => LaneW + w.Sum() + ColGap * (w.Length - 1));
+            // (Every family's name is written at one size: a stack's label is as wide as its longest.)
+            var label = shelf.Select(k => k.Max(l => Paint.TextWidth(UiTheme.Display, FamilySize, l.Name)) + 20f).ToList();
+            float spare = GridArea.End.X - left - StackGap * (shelf.Count - 1) - label.Sum() - wide.Sum(w => w.Sum() + ColGap * (w.Length - 1));
             float more = spare / wide.Sum(w => w.Length);
             for (int i = 0; i < shelf.Count; i++)
             {
@@ -268,10 +272,10 @@ public sealed class TechSection : IMenuSection
                 float at = y;
                 foreach (var lane in shelf[i])
                 {
-                    lanes[lane.Name] = (new Vector2(left, at), cols);
+                    lanes[lane.Name] = (new Vector2(left, at), label[i], cols);
                     at += lane.Rows * (tileH + Gap) - Gap + LaneGap;
                 }
-                left += LaneW + cols.Sum() + ColGap * (cols.Length - 1) + StackGap;
+                left += label[i] + cols.Sum() + ColGap * (cols.Length - 1) + StackGap;
             }
             y += high + LaneGap;
         }
@@ -285,10 +289,10 @@ public sealed class TechSection : IMenuSection
         float tileH = _shelves.TileH;
         foreach (var (name, cells, rows) in lay.Lanes)
         {
-            var (corner, wide) = _shelves.Lanes[name];
-            LaneLabel(g, name, corner.X, corner.Y, rows * (tileH + Gap) - Gap);
+            var (corner, label, wide) = _shelves.Lanes[name];
+            LaneLabel(g, name, corner.X, corner.Y, rows * (tileH + Gap) - Gap, wide: label);
             foreach (TechLayout.Cell c in cells)
-                at[c] = new Rect2(corner.X + LaneW + wide.Take(c.Col).Sum() + ColGap * c.Col, corner.Y + c.Row * (tileH + Gap), wide[c.Col], tileH);
+                at[c] = new Rect2(corner.X + label + wide.Take(c.Col).Sum() + ColGap * c.Col, corner.Y + c.Row * (tileH + Gap), wide[c.Col], tileH);
         }
         if (!g.Drawing) return;
         // Out of the parent's right edge, down the gap beside it, into the child's left edge.
@@ -453,7 +457,8 @@ public sealed class TechSection : IMenuSection
         string name = n.Name;
         // Tall: the icon beside it all. Stacked (Structures): the name along the top, the icon, the level it waits for and the cost under it.
         bool tall = r.Size.Y >= 42, stacked = !tall && r.Size.Y >= MinTileH;
-        float icon = stacked ? r.Size.Y - 16 : Math.Min(r.Size.Y - 6, 40);
+        // (A block's picture is clear for its top eighth and reaches down to its foot: stacked, that eighth lies under the name.)
+        float icon = stacked ? (r.Size.Y - 16) * 1.14f : Math.Min(r.Size.Y - 6, 40);
         float textX = r.Position.X + 9 + (stacked ? 0 : icon + 5), textW = r.End.X - 4 - textX;
         const float BadgeW = 24, BadgeH = 14;
         string status = state switch
@@ -491,7 +496,7 @@ public sealed class TechSection : IMenuSection
         g.Fill(new Rect2(r.Position, new Vector2(5, r.Size.Y)), F(tone));
         if (hot || state == UnlockState.Affordable) g.Outline(r, F(hot ? C.Text : tone), hot ? 3f : 2f);
         Texture2D tex = ItemIcons.Shared.Get(n.ItemId);
-        var iconBox = new Rect2(r.Position.X + 9, stacked ? r.End.Y - icon - 1 : r.Position.Y + (r.Size.Y - icon) / 2f, icon, icon);
+        var iconBox = new Rect2(r.Position.X + (stacked ? 7 : 9), stacked ? r.End.Y - icon - 1 : r.Position.Y + (r.Size.Y - icon) / 2f, icon, icon);
         if (tex != null) g.Canvas.DrawTextureRect(tex, iconBox, false, new Color(1, 1, 1, (state == UnlockState.Unlocked || state == UnlockState.Affordable ? 1f : 0.45f) * fade));
         else g.Fill(iconBox, F(new Color(tone, 0.25f)));
         Color ink = F(state is UnlockState.Unlocked or UnlockState.Affordable ? C.Text : C.Dim);
