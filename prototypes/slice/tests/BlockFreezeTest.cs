@@ -315,7 +315,13 @@ public partial class BlockFreezeTest : FocusScene
             Same("bounds", s.Bounds() == copy.Bounds());
             static string RoomsOf(RoomReport r) => string.Join(";", r.Rooms.Select(x => $"{x.Sealed} {x.Cells.Count} {string.Join(",", x.Cells.Select(c => c.ToString()).OrderBy(c => c, StringComparer.Ordinal))}").OrderBy(x => x, StringComparer.Ordinal));
             Same("rooms and their air", RoomsOf(v.Rooms) == RoomsOf(Rooms.Detect(copy)) && v.Rooms.Rooms.All(r => r.Cells.All(c => v.Rooms.At(c) == r)));
+            // (Its own light: where it stands the world's is drawn in its stead.)
+            Func<Slice.Surface.StructureSky> world = v.View.SkySource;
+            v.View.SkySource = null;
+            foreach (int x in Still(2)) yield return x;
+            for (int t = 0; t < 240 && !v.View.Relit; t++) yield return 0;
             Same("light", Lit(_sky.GetValue(v.View)).SequenceEqual(Lit(new Slice.Surface.StructureSky().Flood(new CellMap(copy)))));
+            v.View.SkySource = world;
             Same("pieces", Connectivity.Pieces(copy).Count == 1);
         }
         if (edits < 60 || wrecks == 0 || rooms == 0) Fail($"set-up: {edits} edits, {wrecks} pieces cut loose, {rooms} sealed rooms to begin with");

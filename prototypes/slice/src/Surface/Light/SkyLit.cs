@@ -88,7 +88,8 @@ bool sky_walled(vec3 p, vec3 eye) {
     const string Ending = @"
 	{
 		vec3 sky_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		AO = min(AO, sky_open(sky_at, normalize(mat3(INV_VIEW_MATRIX) * NORMAL)));
+		float open = sky_open(sky_at, normalize(mat3(INV_VIEW_MATRIX) * NORMAL));
+		AO = min(AO, open);
 		if (sky_walled(sky_at, CAMERA_POSITION_WORLD)) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0);
@@ -133,9 +134,11 @@ void light() {
             && !code.Contains("BACKLIGHT") && !code.Contains("SSS_") && !code.Contains("CLEARCOAT") && !code.Contains("RIM =") && !code.Contains("ANISOTROPY");
     }
 
-    /// <summary>A structure's own baked dark, for one standing in the field: the field's word inside it (it knows how the doors stand), its own past it.</summary>
-    const string Standing = @"
-		AO = mix(AO, 1.0, in_sky * sky_inside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));";
+    /// <summary>
+    /// The same for a structure's blocks, which have a light of their own (<see cref="StructureSky"/>), turning from what it was: each of the two alone
+    /// where it was worked out from the world round it, else no lighter than the field has it.
+    /// </summary>
+    const string Own = "AO = mix(min(day_was, max(dark_alone.x, open)), min(day_is, max(dark_alone.y, open)), dark_turn);";
 
     /// <summary>Where the field sits while there is none: everything then reads as open.</summary>
     public static readonly Vector3 Nowhere = new(1e7f, 1e7f, 1e7f);
@@ -184,7 +187,8 @@ void light() {
         string ending = Ending;
         bool stock = Stock(code);
         if (stock) ending += "\n\tsky_f0 = mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, METALLIC);\n";
-        code = code.Insert(close, code.Contains("uniform float in_sky") ? Standing + ending : ending);
+        if (code.Contains("uniform vec2 dark_alone")) ending = ending.Replace("AO = min(AO, open);", Own);
+        code = code.Insert(close, ending);
         // (a structure's blocks know which of its lamps each spot is seen from: BlockMaterials' own_lamp)
         if (stock) code = code.Insert(code.IndexOf("void fragment()", System.StringComparison.Ordinal), Lamps.Replace("LAMP_SEEN", code.Contains("float own_lamp(") ? "own_lamp(SPECULAR_AMOUNT)" : "1.0"));
         return code.Insert(AfterHeader(code), Globals);
