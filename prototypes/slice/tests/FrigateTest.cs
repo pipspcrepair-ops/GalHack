@@ -1530,13 +1530,19 @@ public partial class FrigateTest : FocusScene
                 ("c-from-the-reactor-room", new Vector3(-4f, 2f, -1f), new Vector3(-3f, 3f, -7.4f)), ("c-close", new Vector3(-3f, 2f, -5.5f), new Vector3(-3f, 3f, -7.4f)),
                 ("d-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(11f, 8f, -4.6f)), ("d-close", new Vector3(11f, 7f, -6f), new Vector3(11f, 8f, -4.6f)),
                 ("e-out-of-the-lift", new Vector3(7f, 13f, -13f), new Vector3(8.4f, 14f, -16f)), ("e-close", new Vector3(7f, 13f, -16f), new Vector3(8.4f, 14f, -16f)),
-                ("g-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(2f, 8f, -4.6f)), ("g-close", new Vector3(2f, 7f, -6f), new Vector3(2f, 8f, -4.6f)) })
+                ("g-out-of-the-lift", new Vector3(7f, 7f, -7f), new Vector3(2f, 8f, -4.6f)), ("g-close", new Vector3(2f, 7f, -6f), new Vector3(2f, 8f, -4.6f)),
+                ("container-port", new Vector3(-13.5f, 2f, -11.2f), new Vector3(-13.5f, 2.1f, -9.4f)), ("container-starboard", new Vector3(-11.5f, 2f, -11.2f), new Vector3(-11.5f, 2.1f, -9.4f)),
+                ("containers", new Vector3(-9f, 2f, -14f), new Vector3(-12.5f, 2.4f, -9f)), ("consoles", new Vector3(-1.5f, 2f, -12f), new Vector3(-1.5f, 2.6f, -9f)) })
             {
                 _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, stand.Y - 0.45f, stand.Z));
                 foreach (int x in _drive.Wait(40)) yield return x;
                 foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 60)) yield return x;
                 string file = $"{name}-{(day ? "day" : "night")}";
                 GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, file + ".png")) == Error.Ok ? $"SHOT {file}" : $"could not save {file}");
+                if (!name.StartsWith("container-")) continue;
+                foreach (int x in _drive.Tap(Key.E)) yield return x;
+                GD.Print($"  (measured: E at the {name}, stood in the bay, opens {_game.Opened?.Title ?? "nothing"})");
+                if (_game.Opened != null) foreach (int x in _drive.Tap(Key.Escape)) yield return x;
             }
         }
         foreach (Vessel c in parked) _game.Zone.Remove(c);

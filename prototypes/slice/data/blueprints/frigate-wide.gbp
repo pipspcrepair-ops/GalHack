@@ -1334,9 +1334,12 @@ block -21 2 -9 combat-plated paint=orange,yellow,-,-,-,- lined=+x:h10,-x:h01
 block -19 2 -9 counter-2x1x1
 block -17 2 -9 counter-2x1x1
 block -15 2 -9 base-block quarter-post paint=slate
+block -14 2 -9 container-t1 rot=+y-x
+block -11 2 -9 container-t1 rot=+y+x
 block -10 2 -9 base-block quarter-post paint=slate
 block -9 2 -9 base-block quarter-post rot=+y-x paint=slate
 block -4 2 -9 base-block quarter-post paint=slate
+block -2..-1 2 -9 console
 block 0 2 -9 base-block quarter-post paint=slate
 block 5 2 -9 iron-plated paint=orange,orange,-,-,-,orange lined=+x:h10,-x:h10,-z:h00
 block 9 2 -9 iron-plated paint=orange,orange,-,-,-,- lined=+x:h10,-x:h10
@@ -10961,10 +10964,6 @@ deco suit-rack 19 2 -12 turn=90
 deco gas-cylinders -20 2 -11 turn=270
 deco suit-rack 19 2 -11 turn=90
 deco valve-assembly -20 2 -10 turn=270
-deco cargo-crate -14 2 -9 paint=yellow
-deco cargo-crate -13 2 -9
-deco netted-cargo -12 2 -9
-deco control-desk -2 2 -9
 deco cable-winch 10 2 -9
 deco canister-cart 11 2 -9
 deco canister-cart 12 2 -9

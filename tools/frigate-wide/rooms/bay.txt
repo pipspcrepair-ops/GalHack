@@ -167,3 +167,13 @@ block 14 11 -9 base-block quarter-post
 # a strip over each of the bay's two direction boards: the bay's own lamps hang too far up and give them 0.14; with it 0.41
 block -12 5 -9 light d light=ffe2b0:steady:0.5:0
 block 11 5 -9 light d light=ffe2b0:steady:0.5:0
+
+# what looks like storage holds things (the owner, 27 Dec): two T1 containers end to end between the ribs where the loose crates stood, the netted cargo with nothing in its place
+out -14 2 -9 deco cargo-crate
+out -13 2 -9 deco cargo-crate
+out -12 2 -9 deco netted-cargo
+block -14 2 -9 container-t1 rot=+y-x
+block -11 2 -9 container-t1 rot=+y+x
+# the control desk is a piece a player can't pick, the Console stands for it: two, their backs to the wall
+out -2 2 -9 deco control-desk
+block -2..-1 2 -9 console
