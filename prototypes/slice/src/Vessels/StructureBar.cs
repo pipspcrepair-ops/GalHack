@@ -381,24 +381,50 @@ public sealed class StructureBar
     /// <summary>
     /// Where the picked fixed guns' shots land (the visor's aim cursor): each gun's own line from its muzzle along its barrel, to the
     /// first thing its shot would meet within its reach, a block of its own structure's too, or its reach; the cursor the middle of those points (one line from between
-    /// the guns met a plant standing between them, which their shots passed either side of). Null when none is picked.
+    /// the guns met a plant standing between them, which their shots passed either side of). A gun stopped short is left out of the middle, which would hang in the air
+    /// between what stops it and where the rest land: one whose shot ends nearer than its ship is long (<see cref="ShortAtMost"/> at most, or a long ship would leave
+    /// out the gun that hits when another misses), and not half as far off as the farthest one's. Null when none is picked.
     /// </summary>
     public Vector3? AimPoint(Slice.Arms.ArmsHost arms)
     {
         _ = Functions;
         Structure s = _v.Structure;
-        Vector3 sum = Vector3.Zero;
-        int n = 0;
+        _landing.Clear();
+        float farthest = 0f;
         foreach (var (at, f) in _picks)
         {
             if (!Picked.Contains(f.Key) || !s.TryGet(at, out Block b) || s.TypeOf(b).Function == Turret || _v.Zone.Data.Mounts.OfItem(s.TypeOf(b).Id) is not WeaponDef def) continue;
             var (mouth, behind) = MuzzleOf(at, b, _volley.GetValueOrDefault(at) + 1);
             Vector3 end = mouth + (mouth - behind).Normalized() * (def.Speed * def.Life);
-            sum += arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), MountOf(at), 0, 0f, out var hit) ? hit.Point.ToGodot() : end;
-            n++;
+            if (arms.Sweep(mouth.ToNumerics(), end.ToNumerics(), MountOf(at), 0, 0f, out var hit)) end = hit.Point.ToGodot();
+            float off = mouth.DistanceTo(end);
+            _landing.Add((at, end, off));
+            farthest = MathF.Max(farthest, off);
         }
-        return n == 0 ? null : sum / n;
+        if (_landing.Count == 0) return null;
+        var (low, high) = s.Bounds();
+        Int3 size = high - low + new Int3(1, 1, 1);
+        float near = MathF.Min(MathF.Min(Math.Max(size.X, Math.Max(size.Y, size.Z)) * s.Grid.CellSize, ShortAtMost), farthest * 0.5f);
+        Vector3 sum = Vector3.Zero;
+        int n = 0;
+        foreach (var (at, end, off) in _landing)
+        {
+            if (off < near * (_short.Contains(at) ? BackIn : 1f)) _short.Add(at);
+            else
+            {
+                _short.Remove(at);
+                (sum, n) = (sum + end, n + 1);
+            }
+        }
+        return sum / n; // (the farthest is never left out)
     }
+
+    /// <summary>The farthest off a gun can be stopped and count as stopped short, m; and how much farther than the limit its shot must reach to count again, so that a ship drifting on the limit doesn't shake the cursor.</summary>
+    const float ShortAtMost = 20f, BackIn = 1.15f;
+
+    /// <summary>Where each picked gun's shot lands as the cursor was last asked for, and how far off its muzzle; and the guns stopped short then.</summary>
+    readonly List<(Int3 Gun, Vector3 At, float Off)> _landing = new();
+    readonly HashSet<Int3> _short = new();
 
     /// <summary>The muzzle of every gun on it, world (tests: where its next shots leave from).</summary>
     public IEnumerable<Vector3> Muzzles()
