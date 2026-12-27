@@ -38,7 +38,7 @@ namespace Slice.Tests;
 /// bunker, craft and hulks rolled from the run's seed, a place of every family (the run's world's own where it has one) and the rooms the tests
 /// stage. Each piece out is named with its cell, side and place. Furniture and the machines are held apart: furniture's back is to a wall, a
 /// machine's never faces out into a room; one hidden against another machine or a shaped block of the hull, or outside any room, is counted. Showers have a
-/// check of their own over every place looked at and are named in no other, so nothing known of another piece covers one (PLANNING, 27 Dec). The decorations library's pieces
+/// check of their own over every place looked at and are named in no other, so nothing known of another piece covers one (PLANNING, 27 Dec). A bed stands right with its head or either long side to a wall ("backsAny"). The decorations library's pieces
 /// say which side is their front but not which have a plain back, so they are counted, by role, and hold nothing up.
 ///
 /// Run: tools\test.ps1 -Project prototypes\slice -Scene res://tests/BacksTest.tscn [-Extra '--seed=N'] (--also=PATH: a blueprint more)
@@ -48,10 +48,6 @@ public partial class BacksTest : Node
     /// <summary>What Planning or the owner let stay, by name: the place, the piece, a cell (the piece's low corner, or the open one past its back), its side in its own frame (null: any) and why.</summary>
     static readonly (string Place, string Type, Int3 At, Dir? Side, string Why)[] Let =
     {
-        ("frigate-wide", "bed", new(26, 7, -6), Dir.PosZ, "a cabin's bed head, at the foot of the hull's sloping wall (PLANNING, 24 Dec)"),
-        ("frigate-wide", "bed", new(26, 7, -11), Dir.PosZ, "a cabin's bed head, at the foot of the hull's sloping wall (PLANNING, 24 Dec)"),
-        ("frigate-wide", "bed", new(26, 7, -16), Dir.PosZ, "a cabin's bed head, at the foot of the hull's sloping wall (PLANNING, 24 Dec)"),
-        ("frigate-wide", "bed", new(26, 7, -22), Dir.PosZ, "a cabin's bed head, at the foot of the hull's sloping wall (PLANNING, 24 Dec)"),
         ("frigate-wide", "capacitor-t2", new(10, 2, 5), null, "the drive room's small capacitor, hard against the gyro's side (PLANNING, 24 Dec)"),
         ("frigate-wide", "container-t3", new(-27, 2, -13), null, "the workshop's big container (PLANNING, 24 Dec)"),
         ("frigate-wide", "container-t3", new(-27, 2, -9), null, "the workshop's big container (PLANNING, 24 Dec)"),
@@ -164,6 +160,30 @@ public partial class BacksTest : Node
         int like = Out("iron-plated", new(3, 1, 3), Dir.NegZ, s => Put(s, cabinet, new Int3(3, 1, 4), Dir.PosZ)), front = Out("iron-plated", new(3, 1, 4), Dir.NegZ, s => Put(s, cabinet, new Int3(3, 1, 5), Dir.NegZ));
         Check((wallHeld, glass, door, machine, floor, like, front) == (0, 1, 1, 1, 1, 0, 1),
             $"a wall holds a cabinet's back ({wallHeld} out) and so does another back to back ({like}); glass ({glass}), a shut door ({door}), a machine ({machine}), open floor ({floor}) and another's front ({front}) don't");
+
+        // Every bed there is: its head or either long side is enough, the whole length of it and to a wall; its foot, half a side, a pane or another bed isn't.
+        var beds = _cat.Types.Skip(1).Where(t => t.BackAnyFaces != 0).ToList();
+        var wrongly = new List<string>();
+        foreach (BlockType bed in beds)
+        {
+            int w = bed.Size.X;
+            void Lies(string how, bool stands, string wall, Int3 low, Dir faces, Action<Structure> also = null)
+            {
+                Structure s = Room(wall);
+                also?.Invoke(s);
+                Put(s, bed, low, faces);
+                if (Backs.Of(s).Any(o => o.Type == bed && o.At == low) == stands) wrongly.Add($"{bed.Id} {how} {(stands ? "is named" : "passes")}");
+            }
+            Lies("with its head to a wall", true, "iron-plated", new(2, 1, 4), Dir.NegZ);
+            Lies("with its +x side to a wall", true, "iron-plated", new(6 - w, 1, 3), Dir.NegZ);
+            Lies("with its -x side to a wall", true, "iron-plated", new(1, 1, 3), Dir.NegZ);
+            Lies("with its foot to a wall", false, "iron-plated", new(2, 1, 4), Dir.PosZ);
+            Lies("free in the room", false, "iron-plated", new(2, 1, 2), Dir.NegZ);
+            Lies("with half its side to a wall", false, "iron-plated", new(6 - w, 1, 3), Dir.NegZ, s => s.Clear(new Int3(6, 1, 3)));
+            Lies("with its side to glass", false, "glass-plated", new(2, 1, 6 - w), Dir.NegX);
+            Lies("beside another bed", false, "iron-plated", new(2, 1, 2), Dir.NegZ, s => Put(s, bed, new Int3(2 + w, 1, 2), Dir.NegZ));
+        }
+        Check(beds.Count > 0 && wrongly.Count == 0, $"a bed stands right with its head or either long side to a wall, all its length, and in no other way ({string.Join(", ", beds.Select(t => t.Id))}): {string.Join("; ", wrongly.DefaultIfEmpty("none wrong"))}");
     }
 
     static string Said(IEnumerable<Backs.Out> outs) => string.Join("; ", outs.Select(o => o.ToString()).DefaultIfEmpty("none"));
@@ -182,7 +202,7 @@ public partial class BacksTest : Node
             RoomReport rooms = Rooms.Detect(s);
             foreach (var (_, b) in s.Devices())
                 if (s.TypeOf(b).IsShower) _showers++;
-                else if (s.TypeOf(b) is { BackFaces: not 0 } t) { if (t.Living != null) tally.Pieces++; else tally.Machines++; }
+                else if (s.TypeOf(b) is { StandsToWall: true } t) { if (t.Living != null) tally.Pieces++; else tally.Machines++; }
             foreach (Backs.Out o in Backs.Of(s))
             {
                 if (o.Type.IsShower) // (never let stay by name)
@@ -209,8 +229,8 @@ public partial class BacksTest : Node
             Decos(s);
         }
         GD.Print($"  {kind}: {tally.Places} places, {tally.Pieces} pieces of furniture and {tally.Machines} machines with a back; out: {Met(tally.Furniture)} and {Met(tally.Devices)}, in {tally.Bad.Count} places; {tally.Kept} let stay; machines backed by no wall yet out in no room: {tally.Behind} hard against another machine, {tally.Shaped} against a shaped block, {tally.Outside} open to no room");
-        Check(tally.Places > 0 && tally.Furniture.Count == 0, $"no furniture's back or solid side faces out in {kind}: {Met(tally.Furniture)} of {tally.Pieces} out: {Names(tally.Furniture)}");
-        Check(tally.Places > 0 && tally.Devices.Count == 0, $"no machine's back faces out in {kind}: {Met(tally.Devices)} of {tally.Machines} out: {Names(tally.Devices)}");
+        Check(tally.Places > 0 && tally.Furniture.Count == 0, $"no furniture's back or solid side faces out in {kind}: {Share(Met(tally.Furniture), tally.Pieces)}: {Names(tally.Furniture)}");
+        Check(tally.Places > 0 && tally.Devices.Count == 0, $"no machine's back faces out in {kind}: {Share(Met(tally.Devices), tally.Machines)}: {Names(tally.Devices)}");
     }
 
     /// <summary>What a machine's back that no wall holds is open to: a "room" (its bare air, a pane or a door), else the "outside", another "machine" or a "shaped" block.</summary>
@@ -223,6 +243,9 @@ public partial class BacksTest : Node
 
     /// <summary>The pieces out, one with two sides out once.</summary>
     static int Met(List<(string Where, Backs.Out Out)> outs) => outs.Select(o => (o.Where, o.Out.At)).Distinct().Count();
+
+    /// <summary>How many are out, and their share, rounded up (so one out never reads as none).</summary>
+    static string Share(int outs, int of) => $"{outs} of {of} out, {(of == 0 ? 0 : (100 * outs + of - 1) / of)} in a hundred";
 
     static string Names(List<(string Where, Backs.Out Out)> outs) => outs.Count == 0 ? "none" : string.Join("; ", outs.GroupBy(o => o.Where).Select(g => $"{g.Key}: {string.Join(", ", g.Select(o => $"{o.Out.Type.Id} {o.Out.At} {o.Out.Side.Name()}"))}"));
 
@@ -291,7 +314,7 @@ public partial class BacksTest : Node
     /// <summary>A test that sets a piece with a back and is neither stood up above nor named in <see cref="NoRoom"/> is a staged room nobody looks at.</summary>
     void Unlisted()
     {
-        string ids = string.Join("|", _cat.Types.Skip(1).Where(t => t.BackFaces != 0 && (t.Living != null || t.IsCryopod || t.IsHealingBooth)).Select(t => Regex.Escape(t.Id)));
+        string ids = string.Join("|", _cat.Types.Skip(1).Where(t => t.StandsToWall && (t.Living != null || t.IsCryopod || t.IsHealingBooth)).Select(t => Regex.Escape(t.Id)));
         var sets = new Regex($"\\b(?:Type|P|Put|Make)\\((?:s, )?\"(?:{ids})\"");
         string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
         var unknown = Directory.GetFiles(ProjectSettings.GlobalizePath("res://tests"), "*.cs").Where(f => sets.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName)
@@ -304,7 +327,7 @@ public partial class BacksTest : Node
     /// <summary>
     /// A place of every family the generator lays out, the run's world's own where it has one, else one laid out fresh, its rooms dressed as
     /// the game dresses them. Its consoles, lockers and beds are the generator's own blocks, left where the library dresses no room;
-    /// a console or a locker backs onto a wall and a bed's head is to one (<see cref="PieceFacing"/>). Its decorations are counted.
+    /// a console or a locker backs onto a wall (<see cref="PieceFacing"/>) and a bed stands by the one rule for beds, the bed's own in the data. Its decorations are counted.
     /// </summary>
     void Generated(Random rng)
     {
@@ -314,8 +337,9 @@ public partial class BacksTest : Node
         StartPlace start = choice.Place();
         PlanetWorld world = PlanetWorld.Build(start.Body.Spec, SurfaceZone.PoiCatalog, start.Context());
         GD.Print($"  world {choice}: {world.Pois.Count} places");
-        int looked = 0, own = 0, places = 0, fell = 0;
+        int looked = 0, own = 0, places = 0, fell = 0, along = 0;
         var outs = new List<string>();
+        Dir[] back1 = { Dir.PosZ }, bedSides = Backs.Sides(_cat.Type("bed").BackAnyFaces).ToArray();
         foreach (FamilyDef f in lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
         {
             ulong layoutSeed = (ulong)rng.NextInt64(), spawnSeed = (ulong)rng.NextInt64();
@@ -337,9 +361,16 @@ public partial class BacksTest : Node
                 PInt3 past = p + back.Vec();
                 if (b.Type == PType.Bed && inst.Blocks.Get(past).Type == PType.Bed) continue; // (its foot half: the head's is judged)
                 looked++;
-                if (Holds(inst, past) || inst.Blocks.Get(past) is var o && o.Type == b.Type && o.Facing == b.Facing.Opposite()) continue;
-                if (inst.State != PoiState.Active && Holds(whole ??= PoiFactory.Spawn(lib, inst.Layout, PoiState.Active, spawnSeed), past)) { fell++; continue; }
-                outs.Add($"{inst.Layout.Name} ({f.Id}, {inst.State}): {b.Type} at {p}, its {(b.Type == PType.Bed ? "head" : "back")} to {back}: {Called(inst, past)} behind");
+                // The sides that would do, in the piece's own frame (its back or head +z), each with the cells past the whole of it.
+                bool bed = b.Type == PType.Bed;
+                var cells = new List<PInt3> { p };
+                if (bed && inst.Blocks.Get(p - back.Vec()).Type == PType.Bed) cells.Add(p - back.Vec());
+                bool Side(PoiInstance at, Dir d) => d == Dir.PosZ ? Holds(at, past) : cells.All(c => Holds(at, c + back.RotateCw(d == Dir.PosX ? 1 : 3).Vec()));
+                bool Stands(PoiInstance at) => (bed ? bedSides : back1).Any(d => Side(at, d));
+                if (bed && !Holds(inst, past) && Stands(inst)) along++;
+                if (Stands(inst) || !bed && inst.Blocks.Get(past) is var o && o.Type == b.Type && o.Facing == b.Facing.Opposite()) continue;
+                if (inst.State != PoiState.Active && Stands(whole ??= PoiFactory.Spawn(lib, inst.Layout, PoiState.Active, spawnSeed))) { fell++; continue; }
+                outs.Add($"{inst.Layout.Name} ({f.Id}, {inst.State}): {b.Type} at {p}, {(bed ? "no long side to a wall, its head" : "its back")} to {back}: {Called(inst, past)} behind");
                 GD.Print($"  OUT  {outs[^1]}");
             }
             foreach (PlaceRoom room in memory.Rooms.Values)
@@ -363,8 +394,8 @@ public partial class BacksTest : Node
                 }
             }
         }
-        GD.Print($"  generated places: {places} ({own} of the run's world, a family each), {looked} of the generator's own consoles, lockers and bed heads looked at, {outs.Count} out; {fell} more whose wall fell with the years");
-        Check(places > 0 && looked > 0 && outs.Count == 0, $"no console's or locker's back, and no bed's head, faces out among the generator's own blocks: {outs.Count} of {looked} out: {(outs.Count == 0 ? "none" : string.Join("; ", outs))}");
+        GD.Print($"  generated places: {places} ({own} of the run's world, a family each), {looked} of the generator's own consoles, lockers and beds looked at, {outs.Count} out; {along} beds stand by a long side and not the head; {fell} more whose wall fell with the years");
+        Check(places > 0 && looked > 0 && outs.Count == 0, $"no console's or locker's back faces out, and no bed stands free, among the generator's own blocks: {Share(outs.Count, looked)}: {(outs.Count == 0 ? "none" : string.Join("; ", outs))}");
     }
 
     static string Called(PoiInstance inst, PInt3 c) => inst.Blocks.Get(c) is var b && !b.IsAir && BlockInfo.IsTransparent(b.Material) ? $"glass {b.Type}" : $"{b.Type}";

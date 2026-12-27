@@ -12,6 +12,8 @@
 //              out into a room (Backs.cs reads it, BacksTest holds every craft, base, place and staged room to it). [] for a piece worked
 //              from all sides (a table, an island, a chair) or alike all round (a bin). Every piece here states it, with no default;
 //              a device states it in its own file
+//   backsAny   sides of which one is enough, where "backs" must all stand: a bed's head and its two long sides (PLANNING, 27 Dec). It stands
+//              right with any one of them to a wall the side's whole length; its foot alone is not enough. A bed states this and no "backs"
 //   living     roles   the room roles it fills, one an occupant (a double bed sleeps two): what a room's purpose reads
 //              use     the faces it is used from, in the type's frame (front -z)
 //              join    how like neighbours (the same "with", by default its function, and style) join: run (sides only at a run's
@@ -26,8 +28,8 @@
   "schema": "galhack.components",
   "version": 1,
   "components": [
-    {"id": "bed", "name": "Bed", "function": "bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y", "+y"], "backs": ["+z", "+x"], "living": {"replaces": ["single-bed", "home-bed", "army-cot", "floor-mattress", "pallet-bunk", "cryo-bed", "bunk-bed", "prison-bunk"], "roles": ["bed"], "use": ["-x"], "join": "stack", "most": 3, "headroom": 1}},
-    {"id": "double-bed", "name": "Double bed", "function": "double-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "backs": ["+z"], "living": {"roles": ["bed", "bed"], "use": ["+x", "-x"], "headroom": 1}},
+    {"id": "bed", "name": "Bed", "function": "bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y", "+y"], "backsAny": ["+z", "+x", "-x"], "living": {"replaces": ["single-bed", "home-bed", "army-cot", "floor-mattress", "pallet-bunk", "cryo-bed", "bunk-bed", "prison-bunk"], "roles": ["bed"], "use": ["-x"], "join": "stack", "most": 3, "headroom": 1}},
+    {"id": "double-bed", "name": "Double bed", "function": "double-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "backsAny": ["+z", "+x", "-x"], "living": {"roles": ["bed", "bed"], "use": ["+x", "-x"], "headroom": 1}},
     {"id": "table-1x1x1", "name": "Table 1×1", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "backs": [], "group": "table", "living": {"replaces": ["dining-table", "canteen-table", "cafe-table", "coffee-table", "cocktail-table", "steel-table", "drum-table", "office-desk", "guard-desk", "map-table", "nav-table"], "roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
     {"id": "table-2x1x1", "name": "Table 2×1", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 1], "attach": ["-y"], "backs": [], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
     {"id": "table-2x1x2", "name": "Table 2×2", "function": "table", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [2, 1, 2], "attach": ["-y"], "backs": [], "group": "table", "living": {"roles": ["table"], "use": ["+x", "-x", "+z", "-z"]}},
@@ -53,7 +55,7 @@
     {"id": "bench", "name": "Bench", "function": "bench", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "backs": [], "seat": [0.0, -0.05, -0.25], "living": {"replaces": ["canteen-bench", "pew", "park-bench", "seat-row", "stone-bench", "sofa"], "roles": ["seat"], "use": ["-z"], "join": "run"}},
     {"id": "console", "name": "Console", "function": "console", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y", "+z"], "backs": ["+z"], "living": {"replaces": ["ship-console", "control-panel", "control-desk", "cctv-bank", "cryo-console", "media-screen"], "roles": ["console"], "use": ["-z"]}},
     {"id": "screen", "name": "Wall screen", "function": "screen", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["+z"], "backs": ["+z"], "living": {"roles": ["screen"], "use": ["-z"], "join": "run"}},
-    {"id": "medical-bed", "name": "Medical bed", "function": "medical-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y"], "backs": ["+z"], "living": {"replaces": ["hospital-bed", "gurney", "operating-table"], "roles": ["medical-bed"], "use": ["+x", "-x"]}},
+    {"id": "medical-bed", "name": "Medical bed", "function": "medical-bed", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 2], "attach": ["-y"], "backsAny": ["+z", "+x", "-x"], "living": {"replaces": ["hospital-bed", "gurney", "operating-table"], "roles": ["medical-bed"], "use": ["+x", "-x"]}},
     {"id": "medical-stand", "name": "Medical stand", "function": "medical-stand", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["-y"], "backs": [], "living": {"replaces": ["iv-stand", "vitals-monitor"], "roles": ["medical-stand"], "use": ["-z"]}},
     {"id": "curtain", "name": "Curtain", "function": "curtain", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 2, 1], "attach": ["+y"], "backs": [], "collide": "none", "living": {"replaces": ["privacy-curtain"], "roles": ["curtain"], "use": ["-z"], "join": "run"}},
     {"id": "rug", "name": "Rug", "function": "rug", "hp": 40, "armor": 0, "mass": 0.03, "color": "9aa3b1", "size": [1, 1, 1], "attach": ["-y"], "backs": [], "collide": "none", "living": {"replaces": ["floor-rug"], "roles": ["rug"], "use": ["+y"]}},
