@@ -58,7 +58,7 @@ public static class Airfield
         int Kc = Math.Max(3, part.Int("concourse", 6) / 2), band0 = Kc + 2, band1 = Kc + 6, hall0 = Kc + 8;
         const int P = 3, H = 2;
         int mid = I1 / 2;
-        if (K1 < hall0 + 3) { Shed(p, I1, K1); return; }
+        if (K1 < hall0 + 3) { Shed(p, part, I1, K1); return; }
         storeys = Math.Max(2, storeys);
         for (int s = 0; s < storeys; s++) p.Shell(0, 0, I1, K1, s * P, H, f.Wall, f.Roof);
         p.Plinth(0, 0, I1, K1, 0);
@@ -67,7 +67,7 @@ public static class Airfield
         p.Weathers(-1, 0, -1, I1 + 1, top + 2, K1 + 1, top + 1);
 
         // The landside way in: the approach out past the back wall, a wide mouth into the hall and a door either side.
-        p.Approach(mid, K1 + 2, Dir.South);
+        p.Approach(part);
         int hall = p.Room(ModuleKind.Hall, "check-in hall", 0, 1, 0, hall0, I1 - 1, H - 1, K1 - 1);
         int concourse = p.Room(ModuleKind.Hall, "concourse", 0, 1, 0, 1, I1 - 1, H - 1, Kc);
         p.Mouth(mid - 1, 0, K1, mid + 1, 1, K1, hall, p.Yard);
@@ -211,7 +211,7 @@ public static class Airfield
     /// A small terminal (an airstrip's): one hall through from the landside door to the airside one, benches down it, an
     /// office at one end with the strip's papers and its cache.
     /// </summary>
-    static void Shed(Plot p, int I1, int K1)
+    static void Shed(Plot p, SitePart part, int I1, int K1)
     {
         Canvas c = p.C;
         Fab f = p.F;
@@ -220,7 +220,7 @@ public static class Airfield
         p.Shell(0, 0, I1, K1, 0, H, f.Wall, f.Roof);
         p.Plinth(0, 0, I1, K1, 0);
         p.Weathers(-1, 0, -1, I1 + 1, H + 1, K1 + 1, H);
-        p.Approach(mid, K1 + 2, Dir.South);
+        p.Approach(part);
         int ow = Math.Clamp(I1 / 4 + p.R.Between(-1, 1), 2, Math.Max(2, I1 - 6));
         int office = p.Room(ModuleKind.Vault, "office", 0, 1, 0, 1, ow, H - 1, K1 - 1);
         p.Fill(ow + 1, 0, 1, ow + 1, H - 1, K1 - 1, Solid(f.Panel, Role.Wall));
@@ -322,7 +322,7 @@ public static class Airfield
         int n = Math.Max(2, (int)MathF.Round((part.Num("h", 30) - 8f) / 6f));
         const int P = 3, H = 2;
         int mid = S1 / 2, midK = T1 / 2;
-        p.Approach(mid, -2, Dir.North);
+        p.Approach(part);
         int below = -1;
         for (int s = 0; s < n; s++)
         {
@@ -374,7 +374,7 @@ public static class Airfield
         Fab f = p.F;
         var (I1, K1) = Frame(part);
         int H = Math.Max(4, (int)MathF.Ceiling((part.Num("h", 16) - 2f) / 2f));   // (its top, a block over the hall, at least as high as rolled)
-        p.Approach(I1 / 2, -2, Dir.North);
+        p.Approach(part);
         int hall = p.Hall("hangar floor", ModuleKind.Hall, 0, 0, 0, I1, K1, 0, H, f.Wall, f.Roof);
         int d0 = I1 > 8 ? 2 : 1, d1 = I1 - d0, dh = H - 2;
         p.Mouth(d0, 0, 0, d1, dh, 0, hall, p.Yard);
@@ -414,7 +414,7 @@ public static class Airfield
         Canvas c = p.C;
         Fab f = p.F;
         var (I1, K1) = Frame(part);
-        p.Approach(I1 / 2, -2, Dir.North);
+        p.Approach(part);
         int yard = p.Room(ModuleKind.Outdoor, "fuel farm", 0, 1, 0, 1, I1 - 1, 0, K1 - 1);
         c.Link(p.Yard, yard);
         p.Pave(1, 1, I1 - 1, K1 - 1, f.Floor.Scale(0.8f));
@@ -458,7 +458,7 @@ public static class Airfield
     {
         Fab f = p.F;
         int w = part.Int("fl"), len = part.Int("fd"), u = w / 2;
-        p.Approach(Math.Max(1, u / 2), -2, Dir.North);
+        p.Approach(part);
         int n = 0;
         for (int v = 15; v < len; v += 30, n++)
         {

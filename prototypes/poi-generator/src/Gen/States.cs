@@ -149,6 +149,12 @@ public static partial class StateTransforms
         Litter(inst, rng, rng.Between(7, 12));
     }
 
+    /// <summary>How far from the way in, m either way, what an abandoned place's people dropped lies at most.</summary>
+    public const int LitterReach = 9;
+
+    /// <summary>Whether any of it may lie this far from the way in: never on the path itself.</summary>
+    public static bool Litters(int x, int z) => Math.Abs(x) <= LitterReach && Math.Abs(z) <= LitterReach && Math.Abs(x) + Math.Abs(z) is >= 3 and <= 12;
+
     /// <summary>Junk on open ground near the way in, never on the path.</summary>
     static void Litter(PoiInstance inst, Rng rng, int count)
     {
@@ -156,12 +162,11 @@ public static partial class StateTransforms
         var nav = inst.Nav();
         Int3 e = inst.Layout.EntranceCell;
         var spots = new List<Int3>();
-        for (int z = -9; z <= 9; z++)
-            for (int x = -9; x <= 9; x++)
+        for (int z = -LitterReach; z <= LitterReach; z++)
+            for (int x = -LitterReach; x <= LitterReach; x++)
             {
                 var c = new Int3(e.X + x, 0, e.Z + z);
-                int d = Math.Abs(x) + Math.Abs(z);
-                if (d < 3 || d > 12 || inst.Layout.Occupied[c] || inst.Protected[c] || !g.Get(c).IsAir || !nav.Standable(c)) continue;
+                if (!Litters(x, z) || inst.Layout.Occupied[c] || inst.Protected[c] || !g.Get(c).IsAir || !nav.Standable(c)) continue;
                 spots.Add(c);
             }
         rng.Shuffle(spots);

@@ -46,7 +46,8 @@ public partial class RoughGroundSweep
     /// <summary>Worlds all of whose places are built for what their maps say and come to.</summary>
     const int MapsWorlds = 3;
 
-    readonly List<string> _mapsOff = new(), _hadBuilt = new();
+    readonly List<string> _mapsOff = new(), _hadBuilt = new(), _unmarked = new(), _waysOff = new();
+    int _typedParts;
     int _mapped, _maps, _ownAsked, _ownBuilt, _laterAsked, _laterBuilt;
     double _builtWorst;
     readonly SortedDictionary<string, (int Least, int Most, int Seen)> _cells = new();
@@ -82,23 +83,42 @@ public partial class RoughGroundSweep
     {
         SurfaceZone z = game.Zone;
         long bytes = 0, blocks = 0;
-        int maps = 0, most = 0, stood = 0;
+        int maps = 0, most = 0, stood = 0, off = 0;
         string biggest = "";
         var clock = Stopwatch.StartNew();
         foreach (PoiSite p in z.Planet.Pois.Where(p => p.Generated && p.Laid && !z.Places.Changed(p)).ToList())
         {
             // (One that has stood here was furnished, its generator's props gone for the library's: its blocks are no longer those it is built with.)
-            var read = System.Threading.Tasks.Task.Run(() => p.Grid().Print() == p.GridPrint ? LandInYardTest.Unlike(p) : (0, 0, 0));
+            var read = System.Threading.Tasks.Task.Run(() => p.Grid().Print() == p.GridPrint ? (LandInYardTest.Unlike(p), Unmarked(z, p)) : ((0, 0, 0), (0, 0)));
             while (!read.IsCompleted) yield return 0;
-            var (all, _, wrong) = read.Result;
+            var ((all, _, wrong), (bare, outside)) = read.Result;
+            off += outside;
             if (all == 0) stood++;
+            else if (bare > 0) _unmarked.Add($"{world}, {p.Name}{(p.Whole != null ? $"'s {p.Stamp.Name}" : "")}, {p.State}: {bare} columns");
+            if (p.WayIn is { } way && all > 0)
+            {
+                _typedParts++;
+                if (p.World(p.Layout.EntranceCell) != way) _waysOff.Add($"{world}, {p.Stamp.Name}: {p.World(p.Layout.EntranceCell)}, {way} by its plan");
+            }
             if (wrong > 0) _mapsOff.Add($"{world}, {p.Name}: {wrong} of {all} columns");
             if (!z.Places.Keeps(p)) p.DropGrid();
             (maps, bytes, blocks) = (maps + 1, bytes + p.Over.Bytes, blocks + p.Filled);
             if (p.Over.Bytes > most) (most, biggest) = (p.Over.Bytes, p.Name);
         }
         (_mapped, _maps) = (_mapped + 1, _maps + maps - stood);
-        GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); {stood} have stood and aren't as built; built in {clock.Elapsed.TotalSeconds:F0} s");
+        GD.Print($"sweep |   maps: {maps} of {world}'s {z.Planet.Pois.Count} places, {blocks} cells, {bytes / 1024.0:F1} KB of maps in all, the biggest {most} bytes ({biggest}); {stood} have stood and aren't as built; {off} solid columns of typed places off their ground; built in {clock.Elapsed.TotalSeconds:F0} s");
+    }
+
+    /// <summary>The columns of a place with anything solid it is built or furnished with, that a landing's map of it (a typed place's plan; any other's, kept from its build) doesn't take; and those of a typed place off its ground, which its map has no word for. Worker-safe.</summary>
+    static (int Bare, int Off) Unmarked(SurfaceZone z, PoiSite p)
+    {
+        var solid = p.Grid().Blocks().Where(b => b.Cell.Y >= 0 && BlockInfo.Collides(b.Block.Type)).Select(b => (b.Cell.X, b.Cell.Z)).ToHashSet();
+        foreach (var room in z.Decor.Plan(new PlaceMemory(p, z.Decor)).Values)
+            foreach (PInt3 c in room.Cells)
+                if (c.Y >= 0) solid.Add((c.X, c.Z));
+        Yard typed = p.Whole == null ? null : Yard.Of(z.Planet, p, 0f);
+        var taken = solid.Select(c => p.Whole == null ? p.Over.At(c.X, c.Z) : typed?.Taken(p.Origin.X + c.X + 0.5, p.Origin.Z + c.Z + 0.5)).ToList();
+        return (taken.Count(t => t == false), taken.Count(t => t == null));
     }
 
     /// <summary>Every kind of the roads' pieces, some of each at random: nothing drawn or solid of one stands over the ground out of the boxes it states (by a hand).</summary>

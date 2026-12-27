@@ -12,7 +12,7 @@ namespace Slice.Places;
 
 /// <summary>
 /// The open ground inside a place, for a ship to put down on (the owner, 24 Dec: a place refuses a landing only for what stands in the way): which columns of it have anything
-/// solid over the ground. First by its plan alone. That is all there is to ask of a typed place, whose parts keep inside their footprints; any other place is
+/// solid over the ground. First by its plan alone. That is all there is to ask of a typed place, whose parts keep inside their footprints but for what the abandoned dropped by their ways in; any other place is
 /// littered as it is built (a crate, a barricade), so it is asked again of the map its build leaves (<see cref="AsBuilt"/>). One that play has changed is read as it stands instead
 /// (<see cref="Read"/>). Worker-safe, once read.
 /// </summary>
@@ -49,6 +49,12 @@ public sealed class Yard
                 var (x, z) = At(p.Footprint.Min.X, p.Footprint.Min.Z);
                 for (int j = 0; j <= p.Footprint.Max.Z - p.Footprint.Min.Z; j++)
                     for (int i = 0; i <= p.Footprint.Max.X - p.Footprint.Min.X; i++) Mark(over, x + i, z + j);
+                if (p.State != PoiState.Abandoned || p.WayIn is not { } way) continue;
+                (x, z) = At(way.X, way.Z);
+                const int far = StateTransforms.LitterReach;
+                for (int j = -far; j <= far; j++)
+                    for (int i = -far; i <= far; i++)
+                        if (StateTransforms.Litters(i, j)) Mark(over, x + i, z + j);
             }
         else
         {
@@ -90,6 +96,14 @@ public sealed class Yard
             if (_over[row + to] > _over[row + from]) return false;
         }
         return true;
+    }
+
+    /// <summary>Whether something of the place is over one column of its ground (canonical); null for a column off its ground.</summary>
+    internal bool? Taken(double x, double z)
+    {
+        var (cx, cz) = At(x, z);
+        if (cx < 0 || cz < 0 || cx >= _wide || cz >= _deep) return null;
+        return _over[cz * (_wide + 1) + cx + 1] > _over[cz * (_wide + 1) + cx];
     }
 
     /// <summary>

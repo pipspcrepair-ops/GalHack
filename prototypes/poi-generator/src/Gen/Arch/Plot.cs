@@ -94,12 +94,15 @@ public sealed class Plot
     // ---- the frame -----------------------------------------------------------------------------
 
     /// <summary>A cell of the place's frame on the map. Turning keeps whole blocks whole: cell u maps to -1 - u, not -u.</summary>
-    public Int3 Cell(int u, int y, int v) => _q switch
+    public Int3 Cell(int u, int y, int v) => Turned((Dir)_q, u, y, v) + new Int3(_ox, 0, _oz);
+
+    /// <summary>The same for a frame at the map's own corner whose front looks this way.</summary>
+    public static Int3 Turned(Dir front, int u, int y, int v) => front switch
     {
-        0 => new Int3(_ox + u, y, _oz + v),
-        1 => new Int3(_ox - 1 - v, y, _oz + u),
-        2 => new Int3(_ox - 1 - u, y, _oz - 1 - v),
-        _ => new Int3(_ox + v, y, _oz - 1 - u),
+        Dir.East => new Int3(-1 - v, y, u),
+        Dir.South => new Int3(-1 - u, y, -1 - v),
+        Dir.West => new Int3(v, y, -1 - u),
+        _ => new Int3(u, y, v),
     };
 
     public Dir Turn(Dir d) => d is Dir.Up or Dir.Down ? d : (Dir)(((int)d + _q) % 4);
@@ -760,6 +763,13 @@ public sealed class Plot
 
     public void Spawn(int u, int y, int v, int module) => C.AddSlot(SlotKind.Spawn, Cell(u, y, v), module);
     public void Terminal(int u, int y, int v, int module) => C.AddSlot(SlotKind.Terminal, Cell(u, y, v), module);
+
+    /// <summary>The approach of a typed place's part, where its plan has its way in (<see cref="PartWays"/>).</summary>
+    public void Approach(SitePart part)
+    {
+        var (i, k, facing) = PartWays.Of(part);
+        Approach(i, k, facing);
+    }
 
     /// <summary>The patch of ground at the way in: the place's first room, and where the road ends.</summary>
     public void Approach(int i, int k, Dir facing)

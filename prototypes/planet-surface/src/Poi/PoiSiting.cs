@@ -231,6 +231,9 @@ public sealed class PoiSite
     /// <summary>The cell a visitor stands in outside the way in, in world cells.</summary>
     public TInt3 Entrance;
 
+    /// <summary>A typed place's part: the cell of its way in, in world cells, by its plan and so before it is laid out (null for a run of fence, and for any other place).</summary>
+    public TInt3? WayIn;
+
     public TInt3 World(PInt3 local) => new(Origin.X + local.X, Origin.Y + local.Y, Origin.Z + local.Z);
 
     // ---- what a road, rail or power network needs to join the place up (read-only) ----------

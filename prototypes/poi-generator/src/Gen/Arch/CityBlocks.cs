@@ -78,6 +78,14 @@ public static class CityBlocks
 
     // ---- the lot round a building ---------------------------------------------------------------
 
+    /// <summary>The block along its front a lot's way in is at, for the kinds a typed place has among its parts: the middle of a works' hall and of a fire station's engine bay.</summary>
+    internal static int DoorOf(string kind, int w) => kind switch
+    {
+        "works" => (Math.Max(14, w) - 1) / 2,
+        "fire" => (Math.Max(15, w) - 4) / 2,
+        _ => throw new ArgumentException($"no way in to a '{kind}' by its plan"),
+    };
+
     /// <summary>The way in, just inside the lot line at block i, and the gate the street's crossover meets (cell u on the lot line).</summary>
     static void Gate(Plot p, int i, int gateU)
     {
@@ -375,7 +383,7 @@ public static class CityBlocks
             p.Glazed(i, h - 1, k1, i + 1, k1);
         }
         p.Lamp(2 * (i0 + 4), 2 * h - 1, 2 * (k0 + 4), hall, 1.4f, 16f);
-        int mid = (i0 + i1) / 2;
+        int mid = DoorOf("works", lot.W);
         // The apron: concrete from the lot line to the doors, a hazard stripe across the doorway.
         Gate(p, mid, 2 * mid + 1);
         p.Mouth(mid - 2, 0, k0, mid + 1, 2, k0, p.Yard, hall);
@@ -498,7 +506,7 @@ public static class CityBlocks
         p.C.Link(bay, flight);
         p.C.Link(flight, quarters);
         // Tall doors to the street between piers, their frames painted.
-        Gate(p, (i0 + i1) / 2, 2 * ((i0 + i1) / 2));
+        Gate(p, DoorOf("fire", lot.W), 2 * DoorOf("fire", lot.W));
         for (int a = i0 + 1; a + 2 < i1; a += 4)
         {
             p.Mouth(a, 0, k0, a + 2, 2, k0, p.Yard, bay);

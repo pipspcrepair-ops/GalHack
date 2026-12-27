@@ -66,7 +66,7 @@ public static class Ports
         double rb = Math.Max(4, part.Num("r", 12) / 2.0 - 0.5), rs = Math.Max(2.5, rb * 0.42), rc = Math.Max(rs + 2, part.Num("cab", 9) / 2.0 - 0.5), r1 = Math.Max(rs + 2, rb * 0.7);
         int storeys = Math.Max(2, (int)Math.Round((part.Num("h", 32) - 16) / 6.0));
         int m = (int)Math.Floor(mid);
-        p.Approach(m, (int)Math.Floor(mid - rb) - 2, Dir.North);
+        p.Approach(part);
         // The base: one tall storey, its roof a terrace round an upper tier stepped in, the waiting hall, glazed all round.
         p.Drum(mid, mid, rb, 0, H, f.Wall, j => j == 1 ? new Stuff2(Material.Glass, f.Glass) : f.Wall);
         p.Disc(mid, mid, rb, H + 1, Solid(f.Roof, Role.Roof));
@@ -148,7 +148,7 @@ public static class Ports
         int hw = Math.Max(3, part.Int("span", 26) / 4), storeys = Math.Clamp((int)Math.Round((part.Num("h", 60) / 2.0 - Podium - 5) / P), 3, 14);
         int[] tops = { Podium + 4, (Podium + 4 + 5) / 2, 5 };
         var glass = new Stuff2(Material.Glass, f.Glass);
-        p.Approach(m, (int)Math.Floor(mid - rb) - 2, Dir.North);
+        p.Approach(part);
         // The wings first: their walls run up to the core's.
         var wings = new List<int>();
         string[] uses = { "freight terminal", "ship services", "repair hall" };
@@ -264,7 +264,7 @@ public static class Ports
         Fab f = p.F;
         double mid = part.Int("fl") / 4.0, r = mid - 0.5;
         int m = (int)Math.Floor(mid), h = 1;
-        p.Approach(m, (int)Math.Floor(mid - r) - 2, Dir.North);
+        p.Approach(part);
         p.Drum(mid, mid, r, 0, h, f.Wall);
         p.Cap(mid, mid, r, h + 1, f.Roof);
         Floor(p, mid, r - 1, 0);
@@ -298,9 +298,7 @@ public static class Ports
         }
         var (x, z) = p.At(mid, mid);
         Round.Lay(p.C, x, z, 0, top, _ => (rim, rim - 2), y => y == top ? new Block(BlockType.Cube, f.Plinth.M, f.Hazard, Role.Wall) : Solid(f.Plinth, Role.Wall), Cut);
-        // The way in: at the ramp's foot, inside the cut.
-        int fu = (int)Math.Round(mid + gu * (rim - 4)), fv = (int)Math.Round(mid + gv * (rim - 4));
-        p.Approach(fu / 2, fv / 2, Math.Abs(gu) >= Math.Abs(gv) ? (gu > 0 ? Dir.East : Dir.West) : (gv > 0 ? Dir.South : Dir.North));
+        p.Approach(part);
         // Lights on its top every 8 m or so, clear of the cut.
         int lights = Math.Max(6, (int)(Math.Tau * rim / 8));
         for (int a = 0; a < lights; a++)
@@ -319,7 +317,7 @@ public static class Ports
     {
         Fab f = p.F;
         int w = part.Int("fl"), len = part.Int("fd"), a = Math.Max(0, w / 2 - 2);
-        p.Approach(w / 4, -1, Dir.North);
+        p.Approach(part);
         for (int v = 0; v < len; v++)
         {
             p.Lay(a + 1, 0, v, new Block(BlockType.Quarter, Material.Steel, f.Steel.C, Role.Decor, Dir.West));

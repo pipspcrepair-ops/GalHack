@@ -319,6 +319,7 @@ public static partial class PoiSiting
                 Filled = pw * pd * (top - 12 - best.Pad + sink),
                 Footprint = new CellBox(new TInt3(px0 - 4, best.Pad - sink - 2, pz0 - 4), new TInt3(px0 + pw + 4, top, pz0 + pd + 4)),
                 Gates = new List<PoiGate> { new("entrance", entrance, v.X, v.Z) },
+                WayIn = piece.WayIn is { } way ? new TInt3(origin.X + way.X, origin.Y, origin.Z + way.Z) : null,
                 Lay = () => PoiFactory.BuildLayout(lib, family, variant, family.Rarity, seed, new LayoutHints(front, age, Ruin: profile?.Ruin, Site: plan)),
             };
             site.Make = () => PoiFactory.Spawn(lib, site.Layout, state, seed, profile);
