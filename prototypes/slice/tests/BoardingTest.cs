@@ -385,8 +385,9 @@ public partial class BoardingTest : FocusScene
                 faces.AddRange(new[] { a, right, c, a, c, down });
             }
         var turned = new Basis(b.Body.WorldRotation.ToGodot());
+        float[] along = { 10f, 11f, 13f, 14f }; // (either side of the post: the engine finds bodies in the order they lie, from one end or the other, so sheets come before it)
         for (int i = 0; i < 4; i++)
-            Stand($"Rubble {i}", new ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true }, new Transform3D(turned, At(b, 0f, 0.3f - 0.02f * i, 11f)));
+            Stand($"Rubble {i}", new ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true }, new Transform3D(turned, At(b, 0f, 0.3f - 0.02f * i, along[i])));
         Stand("Post", new BoxShape3D { Size = new Vector3(Post * 2f, 2.4f, Post * 2f) }, new Transform3D(turned, post));
         GD.Print($"  (set-up: 4 sheets of {faces.Count / 3} triangles in the {b.Structure.Name}'s deck, and a post through it at {post:F1})");
         _a.Body.PlaceAboard(b, new N.Vector3(0f, 0.55f, 9f));
