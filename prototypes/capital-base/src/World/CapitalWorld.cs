@@ -127,7 +127,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
 
         Weather = new WeatherBridge(new WeatherSim(weather, spec.Archetype.ToString().ToLowerInvariant(), spec.Seed, WeatherKind.Clear, baseC: (float)Planet.Map.Climate.BaseC));
         Weather.Sim.GroundHeight = (x, z) => Planet.Source.SurfaceHeight(x, z);
-        Weather.Points = into => into.Add((0, Crafts.Count > 0 ? Crafts[0].Body.Position : new N.Vector3(SiteCentre.X, 0, SiteCentre.Y)));
+        Weather.Points = into => into.Add((0, Crafts.Count > 0 ? Crafts[0].Body.InParentPosition : new N.Vector3(SiteCentre.X, 0, SiteCentre.Y)));
         Physics.ForceProviders.Add(Weather);
 
         Physics.Landed += body => { if (CraftOf(body) is Craft c) _landed.Add(c); };
@@ -224,8 +224,8 @@ public partial class CapitalWorld : Node3D, ILiftGround
     public void DockAt(Craft vessel, Craft host, N.Vector3 local, float heading)
     {
         N.Vector3 feet = new(0f, vessel.Spec.LandingGear.Count == 0 ? 0f : vessel.Spec.LandingGear.Min(g => g.Position.Y - g.Length), 0f);
-        N.Vector3 at = host.Body.ToParent(local - feet);
-        N.Quaternion rotation = N.Quaternion.Normalize(host.Body.Rotation * MathX.Yaw(heading));
+        N.Vector3 at = host.Body.InParentPoint(local - feet);
+        N.Quaternion rotation = N.Quaternion.Normalize(host.Body.InParentRotation * MathX.Yaw(heading));
         vessel.PlaceLanded(at, rotation);
         Dock(vessel, host);
     }
@@ -514,7 +514,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
     public DrillResult Drill(Craft v)
     {
         float radius = Rules.Drill.Radius;
-        N.Vector3 from = v.Body.CenterOfMassPosition;
+        N.Vector3 from = v.Body.InParentCenterOfMass;
         float top = GroundTop(from.X, from.Z);
         float clearance = from.Y - top;
         if (clearance > Rules.Drill.Reach + 2f) return new DrillResult($"Nothing to drill within {Rules.Drill.Reach:F0} m.", 0, 0, 0, v.Link.State);
@@ -543,7 +543,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
     public float DistanceToHome(Craft v, Craft home)
     {
         if (home == null) return float.PositiveInfinity;
-        N.Vector3 a = v.Body.CenterOfMassPosition, b = home.Body.ToParent(StructureBridge.CellCenter(home.Structure, home.Structure.Core ?? SInt3.Zero));
+        N.Vector3 a = v.Body.InParentCenterOfMass, b = home.Body.InParentPoint(StructureBridge.CellCenter(home.Structure, home.Structure.Core ?? SInt3.Zero));
         double dx = Mathx.WrapDelta(b.X - a.X, Planet.Width), dz = Mathx.WrapDelta(b.Z - a.Z, Planet.Height);
         return (float)Math.Sqrt(dx * dx + (b.Y - a.Y) * (double)(b.Y - a.Y) + dz * dz);
     }
@@ -602,7 +602,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
     void TryDock(Craft c)
     {
         if (c.Pin != null || !c.Vessel.Frozen) return;
-        N.Vector3 from = c.Body.CenterOfMassPosition;
+        N.Vector3 from = c.Body.InParentCenterOfMass;
         if (!Physics.Query.Ray(from, from - N.Vector3.UnitY * 12f, Layers.Hull, c.Body, out RayHit hit)) return;
         Craft host = CraftOf(hit.Body);
         if (host == null || host == c || host.Pin is { Docked: true }) return;

@@ -89,7 +89,7 @@ public partial class BaseBuildTest : FocusScene
     /// <summary>Set-up: the sleeper stood 3.5 m out from a face of one of the base's blocks.</summary>
     IEnumerable<int> StandOff(Int3 on, Dir face)
     {
-        Vector3 core = _base.Body.Position.ToGodot();
+        Vector3 core = _base.Body.InParentPosition.ToGodot();
         Vector3 faceAt = _base.ToWorld(StructureBridge.CellCenter(_base.Structure, on) + face.Vec().ToVector3());
         Vector3 outward = (faceAt - core) with { Y = 0f };
         foreach (int x in StandAt(_game, faceAt + (outward.LengthSquared() < 0.01f ? Vector3.Right : outward.Normalized()) * 3.5f)) yield return x;
@@ -273,7 +273,7 @@ public partial class BaseBuildTest : FocusScene
         while (_game.Builder.Underway == v && stalls < 240)
         {
             int before = v.Structure.Count;
-            Drive.Face(v.Body.Position.ToGodot());
+            Drive.Face(v.Body.InParentPosition.ToGodot());
             _game.Controls.Primary = true;
             yield return 0;
             stalls = v.Structure.Count > before ? 0 : stalls + 1;

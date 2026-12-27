@@ -97,10 +97,10 @@ public partial class BunkerTest
                 if (walking) walking = walk.MoveNext();
                 else Play.Drive.ReleaseAll();
                 if (letGo >= 0 && i > letGo + 10 && Shut()) shutAt = i;
-                N.Vector3 was = body.Body.Position;
+                N.Vector3 was = body.Body.InParentPosition;
                 Grab();
                 yield return 0;
-                if (body.HeldIn != null) drift = MathF.Max(drift, N.Vector3.Distance(was, body.Body.Position));
+                if (body.HeldIn != null) drift = MathF.Max(drift, N.Vector3.Distance(was, body.Body.InParentPosition));
                 if (body.HeldIn != null) outStep = MathF.Max(outStep, body.HeldStep);
             }
             Play.Drive.ReleaseAll();
@@ -126,10 +126,10 @@ public partial class BunkerTest
                 if (taken < 0 && walking) walking = walk.MoveNext();
                 else Play.Drive.ReleaseAll();
                 if (taken >= 0 && Shut()) shutIn = i;
-                N.Vector3 was = body.Body.Position;
+                N.Vector3 was = body.Body.InParentPosition;
                 Grab();
                 yield return 0;
-                if (taken >= 0) inDrift = MathF.Max(inDrift, N.Vector3.Distance(was, body.Body.Position));
+                if (taken >= 0) inDrift = MathF.Max(inDrift, N.Vector3.Distance(was, body.Body.InParentPosition));
                 if (taken >= 0) stepped = MathF.Max(stepped, body.HeldStep);
             }
             Play.Drive.ReleaseAll();

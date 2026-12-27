@@ -44,7 +44,7 @@ public static class Handover
         vessel?.Attached.Detach();
         if (sleeper) survivor.Attached.Detach();
         List<Body> moving = from.Physics.Release(carried);
-        return new Leaving(survivor, vessel, sleeper, riding, carried, moving, carried.Position, carried.Rotation, carried.Velocity);
+        return new Leaving(survivor, vessel, sleeper, riding, carried, moving, carried.InParentPosition, carried.InParentRotation, carried.InParentVelocity);
     }
 
     /// <summary>
@@ -54,16 +54,16 @@ public static class Handover
     public static void Join(Leaving l, SurfaceZone to, N.Vector3 position, N.Quaternion rotation, N.Vector3 velocity)
     {
         Body carried = l.Carried;
-        N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.Rotation));
-        carried.AngularVelocity = N.Vector3.Transform(carried.AngularVelocity, turn);
+        N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.InParentRotation));
+        carried.InParentAngularVelocity = N.Vector3.Transform(carried.InParentAngularVelocity, turn);
         if (l.Vessel == null)
         {
-            carried.Up = N.Vector3.Transform(carried.Up, turn);
+            carried.InParentUp = N.Vector3.Transform(carried.InParentUp, turn);
             l.Survivor.ViewFrame = N.Quaternion.Normalize(turn * l.Survivor.ViewFrame);
         }
-        carried.Position = position;
-        carried.Rotation = rotation;
-        carried.Velocity = velocity;
+        carried.InParentPosition = position;
+        carried.InParentRotation = rotation;
+        carried.InParentVelocity = velocity;
 
         to.Physics.Adopt(l.Bodies);
         Vessel vessel = l.Vessel;

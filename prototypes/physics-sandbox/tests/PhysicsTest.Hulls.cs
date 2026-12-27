@@ -69,18 +69,18 @@ public partial class PhysicsTest
                     for (int x = 0; x < dims.X; x++)
                         for (int z = 0; z < dims.Z; z++)
                         {
-                            N.Vector3 keel = ship.Body.ToParent(new N.Vector3(x, -0.5f, z));
+                            N.Vector3 keel = ship.Body.InParentPoint(new N.Vector3(x, -0.5f, z));
                             down.From = (keel + N.Vector3.UnitY * 30f).ToGodot();
                             down.To = (keel - N.Vector3.UnitY * 3f).ToGodot();
                             Godot.Collections.Dictionary hit = space.IntersectRay(down);
                             if (hit.Count > 0) sunk = MathF.Max(sunk, hit["position"].AsVector3().Y - keel.Y);
                         }
-                    bool isClear = sunk <= 0.1f, still = ship.Body.Velocity.Length() < 0.3f || ship.Body.Asleep,
+                    bool isClear = sunk <= 0.1f, still = ship.Body.InParentVelocity.Length() < 0.3f || ship.Body.Asleep,
                         held = ship.Body.Asleep || ship.Body.OnFloor || (ship.Binding as HullBinding)?.Contacts > 0;
                     if (isClear) clear++;
                     if (still && held) rested++;
                     if (!isClear || !still || !held)
-                        bad.Add($"{size} hull on {where}, keel {depth:F1} m in: {sunk * 100f:F0} cm under the ground, speed {ship.Body.Velocity.Length():F2} m/s, asleep {ship.Body.Asleep}, contacts {(ship.Binding as HullBinding)?.Contacts}");
+                        bad.Add($"{size} hull on {where}, keel {depth:F1} m in: {sunk * 100f:F0} cm under the ground, speed {ship.Body.InParentVelocity.Length():F2} m/s, asleep {ship.Body.Asleep}, contacts {(ship.Binding as HullBinding)?.Contacts}");
                     _w.Remove(ship);
                     yield return 0;
                 }

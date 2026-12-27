@@ -16,7 +16,7 @@ public sealed partial class Staging
     /// <summary>A side-on camera on a craft, the ground and its height in view.</summary>
     void Beside(Vessel v, float distance)
     {
-        Vector3 at = v.Body.Position.ToGodot();
+        Vector3 at = v.Body.InParentPosition.ToGodot();
         Vector3 eye = at + new Vector3(distance, 0f, distance * 0.6f);
         eye.Y = _game.Zone.Grounds.Natural(eye.X, eye.Z) + 2.2f;
         _game.FixedCamera = new Transform3D(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye);

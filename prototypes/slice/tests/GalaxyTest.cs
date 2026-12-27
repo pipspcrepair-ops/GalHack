@@ -710,7 +710,7 @@ public partial class GalaxyTest : Node
             Vector3 w = sky * (turn.Inverse() * new Vector3(_watch[i].X, _watch[i].Y, _watch[i].Z));
             now[i] = new N.Vector3(w.X, w.Y, w.Z);
         }
-        float y = _game.Survivor?.Seated?.Body.Position.Y ?? 0f;
+        float y = _game.Survivor?.Seated?.Body.InParentPosition.Y ?? 0f;
         string where = inSpace ? "space" : _game.InOrbit ? "over the cap" : y > 300f ? "under the cap" : "the ground";
         if (where == "the ground") _sawSurface = true;
         else if (where == "under the cap") _sawUnder = true;

@@ -72,7 +72,7 @@ public partial class AttachTest : Node
         SurfaceZone moon = _game.Zone;
         if (!Check(moon != start && moon is not OrbitZone && moon.Planet != null, $"the harness reached the moon's ground ({moon.Name})")) yield break;
         Vector3 feet = _game.Survivor.WorldFeet;
-        Vessel ship = moon.Vessels.Where(v => v.Flight != null && v.Structure.Core != null).OrderBy(v => v.Body.Position.ToGodot().DistanceTo(feet)).FirstOrDefault();
+        Vessel ship = moon.Vessels.Where(v => v.Flight != null && v.Structure.Core != null).OrderBy(v => v.Body.InParentPosition.ToGodot().DistanceTo(feet)).FirstOrDefault();
         if (!Check(ship != null, $"the ship that flew there stands on {moon.Name}")) yield break;
 
         Lightning(start, moon, ship);
@@ -87,7 +87,7 @@ public partial class AttachTest : Node
         ship.Power.ShieldsOn = false;
         GD.Print("  (setup: the ship's shields off, so a strike reaches its blocks)");
         int before = ship.Hits.Queued;
-        moon.Weather.Raise(new WeatherEvent(WeatherEventKind.LightningStrike, 0, ship.Body.Position.ToGodot(), default, 1f, 4f));
+        moon.Weather.Raise(new WeatherEvent(WeatherEventKind.LightningStrike, 0, ship.Body.InParentPosition.ToGodot(), default, 1f, 4f));
         Check(ship.Hits.Queued > before, $"a lightning strike on {moon.Name} reaches the handler of the ship there ({ship.Hits.Queued - before} hit(s) queued)");
         var held = new List<string>();
         if (start.Weather.Hears(ship.Hits)) held.Add("weather events");

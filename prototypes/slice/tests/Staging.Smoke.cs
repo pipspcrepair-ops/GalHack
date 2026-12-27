@@ -38,7 +38,7 @@ public sealed partial class Staging
     {
         foreach (int x in ToOrbit()) yield return x;
         foreach (int x in UntilSurfaces()) yield return x;
-        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.Position.ToGodot() - world).Normalized();
+        Vector3 world = _game.Orbit.ToWorld(N.Vector3.Zero).ToGodot(), out0 = (Skiff.Body.InParentPosition.ToGodot() - world).Normalized();
         Hurry(3);
         foreach (int x in _pilot.FlyTo(Skiff, () => world + out0 * (_game.Orbit.ShellRadius + 2500f), 60f, 120f)) yield return x;
         Hurry(1);
@@ -65,7 +65,7 @@ public sealed partial class Staging
         Vector3 cell = SmokingDevice(v);
         Vector3 up = Mathf.Abs(look.Y) > 0.95f ? Vector3.Forward : Vector3.Up;
         // Eye behind the smoke, planet beyond it.
-        Vector3 outward = (cell - v.Body.Position.ToGodot()).Normalized();
+        Vector3 outward = (cell - v.Body.InParentPosition.ToGodot()).Normalized();
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look, up), cell - look * (float)Num("back", 8) + outward * 1.5f);
         for (int i = 0; i < 120; i++) yield return 0;
         GD.Print($"(smoke: {SmokeLooks(v).Count()} puff materials, priority {SmokeLooks(v).FirstOrDefault()?.RenderPriority}, planet {planet.Name} {Mathf.RadToDeg(s.Angular):F1} degrees radius)");
