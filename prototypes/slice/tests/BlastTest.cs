@@ -116,13 +116,13 @@ public partial class BlastTest : FocusScene
         Vessel v = Vessel.SpawnBase(Zone, TestRows.Ours(d.S), (_sky + new Vector3(0f, 0f, 60f)).ToNumerics(), 0f);
         WeaponDef rocket = _game.Arms.Table.All.First(w => w.Blast is { Radius: < 5f and > 3.2f, Blocks: >= 5f });
         // Just off the wall's face, a metre over the floor, where the middle of whoever stands there is.
-        N.Vector3 at = v.Body.ToParent(new N.Vector3(-0.6f, 1.5f, 0f));
+        N.Vector3 at = v.Body.InParentPoint(new N.Vector3(-0.6f, 1.5f, 0f));
         _game.Mode = GameMode.Survival;
         double max = _game.Suit.Sim.Data.Vitals.Health.Max;
         float harm = 0f;
         IEnumerable<int> Strike(float x)
         {
-            _game.Survivor.PlaceOutside(v.Body.ToParent(new N.Vector3(x, 0.55f, 0f)));
+            _game.Survivor.PlaceOutside(v.Body.InParentPoint(new N.Vector3(x, 0.55f, 0f)));
             for (int i = 0; i < 20; i++) { _game.Suit.Vitals.Health = max; yield return 0; }
             float was = _game.Arms.PlayerDamage;
             var s = new Shot { Live = true, Def = rocket, Source = _game.Local.Id, Pos = at, Vel = N.Vector3.UnitX, Damage = rocket.Damage, State = ShotState.Flying };

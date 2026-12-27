@@ -109,7 +109,7 @@ public sealed partial class Town
                 }
                 // Pressed by a sleeper: walking into them moves them aside at their own give; pinned, they stay, and stop the sleeper.
                 {
-                    Vector3 moved = who.Sleeper.Body.Body.Velocity.ToGodot() with { Y = 0f } * dt;
+                    Vector3 moved = who.Sleeper.Body.Body.WorldVelocity.ToGodot() with { Y = 0f } * dt;
                     Vector3 d = new(p.Pos.X - player.X, 0f, p.Pos.Z - player.Z);
                     float dist = d.Length(), contact = r + Slice.Player.Survivor.Radius + 0.12f;
                     if (dist < contact && dist > 1e-3f && MathF.Abs(p.Pos.Y - player.Y) < 1.6f)
@@ -159,7 +159,7 @@ public sealed partial class Town
             if (!People.Contains(p)) { GiveSolid(s); _solidGone.Add(p); }
         foreach (Person p in _solidGone) _solids.Remove(p);
         foreach (Vessel v in _places.Zone.Vessels)
-            if (!v.IsBase && !v.IsWreck && v.Body.Velocity.LengthSquared() > 4f) Strike(v);
+            if (!v.IsBase && !v.IsWreck && v.Body.WorldVelocity.LengthSquared() > 4f) Strike(v);
     }
 
     /// <summary>The place stands down: every capsule, in use or pooled, goes with its nodes, so none is kept to be taken again.</summary>
@@ -184,9 +184,9 @@ public sealed partial class Town
             Vector3 at = World(p.Pos + Vector3.Up * p.Figure.Height * 0.5f);
             if (at.DistanceTo(centre) > reach + 1f) continue;
             float r = BodyRadius(p);
-            if (v.DistanceFromHull(v.Body.ToLocal(at.ToNumerics()), r + 0.2f) > r) continue;
+            if (v.DistanceFromHull(v.Body.FromWorld(at.ToNumerics()), r + 0.2f) > r) continue;
             PhysicsRules.ContactData rules = _places.Zone.Physics.Rules.Contacts;
-            Vector3 velocity = v.Body.Velocity.ToGodot();
+            Vector3 velocity = v.Body.WorldVelocity.ToGodot();
             float closing = velocity.Length();
             if (closing < 1f) continue;
             Vector3 dir = velocity / closing;

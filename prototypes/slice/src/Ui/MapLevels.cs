@@ -47,6 +47,9 @@ public sealed partial class MapLevels
     /// <summary>The structures of ours the world map, and the near map, drew on their last frames, by name and place (what a check reads against the other views).</summary>
     public readonly List<(string Name, Vector3 At)> StructuresShown = new(), NearStructuresShown = new();
 
+    /// <summary>The bags and the devices the near map marked on its last frame, and where (what a check reads against where they are).</summary>
+    public readonly List<(object Thing, Vector3 At)> NearThingsShown = new();
+
     /// <summary>What the panel's picture depends on, so dragging and zooming redraw it at once.</summary>
     public string Signature => $"{Level}|{View?.CentreX:F0}|{View?.CentreZ:F0}|{View?.MetresPerPixel:F2}|{_chart != null}|{_game.SleepersFaction.Charts.Marks.Count()}|{_game.SleepersFaction.Charts.WreckCount}|{_game.Local.Destination}|{Trail.Star}|{_game.Local.ChosenStar}|{Sky?.Yaw:F3}|{Sky?.Pitch:F3}|{Sky?.Distance:F1}|{Sky?.Focus}|{_orbitX:F0}|{_orbitZ:F0}|{_orbitZoom:F2}|{_orbitPan.X:F0},{_orbitPan.Y:F0}|{_sysZoom:F2}|{_sysPan.X:F0},{_sysPan.Y:F0}|{LocalPan.X:F0},{LocalPan.Y:F0}|{LocalRange:F0}|{_body}|{(Level is MapLevel.System or MapLevel.HighOrbit ? _game.DaysIn(_game.Spaceflight.SystemHere) : 0.0):F3}";
 
@@ -358,7 +361,7 @@ public sealed partial class MapLevels
                 Mark(m.At.X, m.At.Z, m.Name.ToUpperInvariant(), m.Vessel.IsBase ? C.Good : C.Text, 6f, 1);
             }
             foreach (Vessel v in Shown.Vessels.Where(v => !StructureMarks.Is(v))) // the rest, as they were
-                Mark(v.Body.Position.X, v.Body.Position.Z, v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 6f, 1);
+                Mark(v.Body.WorldPosition.X, v.Body.WorldPosition.Z, v.Name.ToUpperInvariant(), v.IsBase ? C.Good : C.Text, 6f, 1);
             Mark(ux, uz, "YOU", C.Accent, 7f, 0);
             labels.Flush(g, panel);
         }

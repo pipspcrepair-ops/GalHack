@@ -84,10 +84,10 @@ public sealed class StuckGuard
 
     static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Wreck;
 
-    public static Vector3 Feet(Body b) => b.Position - Vector3.UnitY * b.Shape.FeetBelowOrigin;
+    public static Vector3 Feet(Body b) => b.InParentPosition - Vector3.UnitY * b.Shape.FeetBelowOrigin;
 
     /// <summary>The body's feet in the world, wherever it is simulated.</summary>
-    public static Vector3 WorldFeet(Body b) => b.Frame == null ? Feet(b) : b.Frame.ToParent(Feet(b));
+    public static Vector3 WorldFeet(Body b) => b.Frame == null ? Feet(b) : b.Frame.WorldPoint(Feet(b));
 
     public bool IsStuck(Body body, out string inside)
     {
@@ -110,9 +110,9 @@ public sealed class StuckGuard
             if (!field.Applies(body)) continue;
             // A loose structure's centre of mass may sit in a thin fitting lying on the ground, a few centimetres off the density's
             // surface: it counts as buried only when a little above its centre is solid too.
-            bool stuck = IsStructure(body) ? field.IsSolid(body, body.CenterOfMassPosition)
-                    && (body.Motion != Motion.Free || field.IsSolid(body, body.CenterOfMassPosition + Vector3.UnitY * 0.15f))
-                : body.Frame == null && body.Up.Y > 0.999f ? field.IsInside(body, Feet(body), body.Shape)
+            bool stuck = IsStructure(body) ? field.IsSolid(body, body.WorldCenterOfMass)
+                    && (body.Motion != Motion.Free || field.IsSolid(body, body.WorldCenterOfMass + Vector3.UnitY * 0.15f))
+                : body.Frame == null && body.InParentUp.Y > 0.999f ? field.IsInside(body, Feet(body), body.Shape)
                 : InsideAlongUp(body, field);
             if (stuck) return field;
         }
@@ -127,7 +127,7 @@ public sealed class StuckGuard
     static bool InsideAlongUp(Body body, IStuckField field)
     {
         Vector3 feet = WorldFeet(body);
-        Vector3 up = Vector3.Normalize(body.Frame == null ? body.Up : MathX.Rotate(body.Frame.Rotation, body.Up));
+        Vector3 up = Vector3.Normalize(body.WorldUp);
         float bottom = body.Shape.Radius, top = MathF.Max(body.Shape.Height - body.Shape.Radius, body.Shape.Radius);
         int steps = Math.Max(1, (int)MathF.Ceiling((top - bottom) / 0.25f));
         for (int i = 0; i <= steps; i++)
@@ -137,21 +137,19 @@ public sealed class StuckGuard
 
     /// <summary>
     /// Moves a body to the nearest open space, at rest. A rider found inside its own ship stays
-    /// aboard; one found inside anything else (terrain, another ship) goes back to the zone's world.
+    /// aboard; one found inside anything else (terrain, another ship) goes out to the space that is in: the zone's world, or what holds its ship.
     /// A hull that came down into the ground where it has no collider yet (colliders stand only near
     /// the player) has still crashed: it takes the impact it would have taken on the surface.
     /// </summary>
     public void Rescue(Body body, IStuckField inside)
     {
         Vector3 from = body.WorldPosition;
-        float closing = IsStructure(body) ? -body.Velocity.Y : 0f;
+        float closing = IsStructure(body) ? -body.WorldVelocity.Y : 0f;
         Vector3 feet = IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape);
-        if (body.Frame != null && inside?.Owner != body.Frame) Riding.LeaveCabin(body);
-        body.Position = body.Frame != null
-            ? body.Frame.ToLocal(feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin
-            : feet + Vector3.UnitY * body.Shape.FeetBelowOrigin;
-        body.Velocity = Vector3.Zero;
-        body.AngularVelocity = Vector3.Zero;
+        while (body.Frame != null && inside?.Owner != body.Frame) Riding.LeaveCabin(body);
+        body.InParentPosition = (body.Frame != null ? body.Frame.FromWorld(feet) : feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin;
+        body.InParentVelocity = Vector3.Zero;
+        body.InParentAngularVelocity = Vector3.Zero;
         body.Asleep = false;
         if (body.Controller is VesselController vessel) vessel.Wake(body);
         Rescues++;
@@ -162,9 +160,9 @@ public sealed class StuckGuard
     /// <summary>A whole hull goes straight up until its keel clears the highest ground under its footprint.</summary>
     Vector3 LiftStructure(Body body)
     {
-        Vector3 feet = Feet(body);
+        Vector3 feet = WorldFeet(body);
         float r = MathF.Max(0.5f, body.Shape.Radius), top = float.NegativeInfinity;
-        Vector3 c = body.CenterOfMassPosition;
+        Vector3 c = body.WorldCenterOfMass;
         Span<Vector2> probes = stackalloc Vector2[] { new(0, 0), new(r, 0), new(-r, 0), new(0, r), new(0, -r) };
         foreach (IStuckField field in _world.StuckFields)
         {

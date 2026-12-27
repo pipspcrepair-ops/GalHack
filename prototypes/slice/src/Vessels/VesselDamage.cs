@@ -69,7 +69,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>A crash, from the world's damage path: it lands where it struck.</summary>
     public float TakeAt(Body body, float raw, N.Vector3 point, N.Vector3 into)
     {
-        _queue.Add(new Pending(raw, 0f, body.ToLocal(point) / Cell, MathX.Unrotate(body.Rotation, into), default, default, HitKind.Crash));
+        _queue.Add(new Pending(raw, 0f, body.FromWorld(point) / Cell, MathX.Unrotate(body.WorldRotation, into), default, default, HitKind.Crash));
         return raw;
     }
 
@@ -82,7 +82,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         int version = S.Version;
         float left = (float)_v.Power.Absorb(bubble, amount);
         _broke |= S.Version != version;
-        if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.ToLocal(point));
+        if (left < amount) Shields.ShellOf(_v, bubble).Struck(_v.Body.FromWorld(point));
         return left;
     }
 
@@ -100,15 +100,15 @@ public sealed class VesselDamage : ILocatedDamageSink
     public void Shot(Int3 cell, N.Vector3 point, N.Vector3 normal, float amount, DamageType type, bool wear = false)
     {
         if (amount <= 0f) return;
-        _queue.Add(new Pending(0f, amount, _v.Body.ToLocal(point) / Cell, -MathX.Unrotate(_v.Body.Rotation, normal), cell, type, wear ? HitKind.Wear : HitKind.Shot));
+        _queue.Add(new Pending(0f, amount, _v.Body.FromWorld(point) / Cell, -MathX.Unrotate(_v.Body.WorldRotation, normal), cell, type, wear ? HitKind.Wear : HitKind.Shot));
     }
 
     /// <summary>An explosion, as everything in its way leaves it (<see cref="SurfaceZone.Blast"/>): each block takes what reaches it. False if none of it reaches any.</summary>
     public bool Blast(BlastField blast, DamageType type = DamageType.Explosive)
     {
-        Dictionary<Int3, float> struck = Damage.Struck(S, blast, p => _v.Body.ToLocal(p) / Cell, c => _v.Body.ToParent(c * Cell));
+        Dictionary<Int3, float> struck = Damage.Struck(S, blast, p => _v.Body.FromWorld(p) / Cell, c => _v.Body.WorldPoint(c * Cell));
         if (struck.Count == 0) return false;
-        _queue.Add(new Pending(0f, blast.Amount, _v.Body.ToLocal(blast.Centre) / Cell, default, default, type, HitKind.Blast, struck));
+        _queue.Add(new Pending(0f, blast.Amount, _v.Body.FromWorld(blast.Centre) / Cell, default, default, type, HitKind.Blast, struck));
         return true;
     }
 
@@ -118,7 +118,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         if (e.Kind != WeatherEventKind.LightningStrike || e.DamageRadius <= 0f) return;
         BlastField bolt = _v.Zone.Lightning(e);
         ForceFields.Blast(_v, bolt);
-        if (_v.DistanceFromHull(_v.Body.ToLocal(bolt.Centre), bolt.Radius) < bolt.Radius) Blast(bolt, DamageType.Energy);
+        if (_v.DistanceFromHull(_v.Body.FromWorld(bolt.Centre), bolt.Radius) < bolt.Radius) Blast(bolt, DamageType.Energy);
     }
 
     /// <summary>

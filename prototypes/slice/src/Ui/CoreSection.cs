@@ -147,7 +147,7 @@ public sealed class CoreSection : IMenuSection
         var column = new Rect2(body.Position + new Vector2(1060, 0), new Vector2(area.End.X - body.Position.X - 1060, body.Size.Y));
         StorageColumn(g, column, v2.StorageGrid, v2.Name, () => _game.Open(new OpenContainer
         {
-            Title = $"{v2.Name} storage", Grid = v2.StorageGrid, Vessel = v2, Where = () => v2.Body.Position.ToGodot(),
+            Title = $"{v2.Name} storage", Grid = v2.StorageGrid, Vessel = v2, Where = () => v2.Body.WorldPosition.ToGodot(),
         }));
     }
 

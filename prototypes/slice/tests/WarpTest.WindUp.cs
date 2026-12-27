@@ -46,7 +46,7 @@ public partial class WarpTest
             _game.Controls.ReleaseAll();
             foreach (int x in _drive.Wait(60)) yield return x;
         }
-        float settled = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(far))), drift = _ship.Body.Velocity.Length();
+        float settled = Mathf.RadToDeg(Forward(_ship).AngleTo(Toward(far))), drift = _ship.Body.InParentVelocity.Length();
         WarpRoute route = Flight.Route(far);
         int cells = _ship.Storage.Count("warp-cell"), riders = _ship.Zone.Physics.Bodies.Count(b => b.Frame == _ship.Body);
         string no = Flight.Warp(far);
@@ -100,8 +100,8 @@ public partial class WarpTest
             {
                 if (t2 == 30) { _game.Controls.Tap(Key.C); _game.Controls.ReleaseAll(); }
                 yield return 0;
-                fastest = MathF.Max(fastest, _ship.Body.Velocity.Length());
-                if (t2 > 30) (least, slowest) = (Math.Min(least, _ship.Power.Supply), MathF.Min(slowest, _ship.Body.Velocity.Length()));
+                fastest = MathF.Max(fastest, _ship.Body.InParentVelocity.Length());
+                if (t2 > 30) (least, slowest) = (Math.Min(least, _ship.Power.Supply), MathF.Min(slowest, _ship.Body.InParentVelocity.Length()));
             }
             _game.Controls.ReleaseAll();
             if (_ship.Flight.State.Cruise) foreach (int x in _drive.Tap(Key.C)) yield return x;
@@ -134,7 +134,7 @@ public partial class WarpTest
             for (int i = 0; i < 60 * 8 && j.Now == Jump.Stage.Spool && doing.MoveNext(); i++) yield return 0;
         }
         _game.Controls.ReleaseAll();
-        for (int i = 0; i < 60 * 8 && _ship.Body.Velocity.Length() > 0.3f; i++) yield return 0; // (flight assist brakes it)
+        for (int i = 0; i < 60 * 8 && _ship.Body.InParentVelocity.Length() > 0.3f; i++) yield return 0; // (flight assist brakes it)
         Check(no == null && j.Now == Jump.Stage.Cancelled && j.Trouble == want && _ship.Storage.Count("warp-cell") == cells && heard() == $"WARP STOPPED · {want}",
             $"the wind-up stops as J does when {what}: {j?.Now.ToString() ?? no} ({j?.Trouble}), {cells - _ship.Storage.Count("warp-cell")} warp cells burnt, the visor saying {heard() ?? "nothing"}");
     }

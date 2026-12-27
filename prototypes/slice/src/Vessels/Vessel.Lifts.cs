@@ -26,8 +26,8 @@ public sealed partial class Vessel
                 .SelectMany(x => Structure.CellsOf(x.pos, x.block)).ToHashSet();
         }
         if (_lifts.Count == 0 || !Powered) return false;
-        // Its middle in this structure's frame: riding it, its own; in the zone's world, from there; riding another, by where that puts it.
-        System.Numerics.Vector3 local = b.Frame == Body ? b.CenterOfMassPosition : Body.ToLocal(b.Frame == null ? b.CenterOfMassPosition : b.WorldPosition);
+        // Its middle in this structure's frame: riding it, its own; else by where it is in the world.
+        System.Numerics.Vector3 local = b.Frame == Body ? b.InParentCenterOfMass : Body.FromWorld(b.WorldCenterOfMass);
         return _lifts.Contains(Int3.Round(local / Structure.Grid.CellSize));
     }
 }

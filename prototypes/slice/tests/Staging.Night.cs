@@ -141,12 +141,12 @@ public sealed partial class Staging
         _game.Controls.ReleaseAll();
         // The world under the Skiff, its night side: the clock set so the sun is well down over the start, the view narrowed onto it.
         Vector3 centre0 = _game.Orbit.ToWorld(System.Numerics.Vector3.Zero).ToGodot();
-        SunOver((Skiff.Body.Position.ToGodot() - centre0).Normalized(), -0.6f);
+        SunOver((Skiff.Body.InParentPosition.ToGodot() - centre0).Normalized(), -0.6f);
         float fov = _game.Camera.Fov;
         _game.Camera.Fov = (float)Num("orbitfov", 40);
         for (int i = 0; i < 120; i++)
         {
-            Vector3 at = Skiff.Body.Position.ToGodot(), centre = _game.Orbit.ToWorld(System.Numerics.Vector3.Zero).ToGodot();
+            Vector3 at = Skiff.Body.InParentPosition.ToGodot(), centre = _game.Orbit.ToWorld(System.Numerics.Vector3.Zero).ToGodot();
             Vector3 down = (centre - at).Normalized(), side = down.Cross(Vector3.Right).Normalized();
             Vector3 eye = at + side * 80f - down * 30f;
             _game.FixedCamera = new Transform3D(Basis.LookingAt((centre - eye).Normalized(), side), eye);

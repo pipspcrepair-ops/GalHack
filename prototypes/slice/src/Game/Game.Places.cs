@@ -79,7 +79,7 @@ public partial class Game
         foreach (Vessel v in world.Vessels)
         {
             ForceFields.Blast(v, blast);
-            if (v.DistanceFromHull(v.Body.ToLocal(blast.Centre), radius) < radius) v.Hits.Blast(blast);
+            if (v.DistanceFromHull(v.Body.FromWorld(blast.Centre), radius) < radius) v.Hits.Blast(blast);
         }
         var rng = new RandomNumberGenerator();
         for (int i = 0; i < 5; i++)
@@ -168,8 +168,8 @@ public partial class Game
 
     /// <summary>
     /// A ladder block of a built structure the survivor reaches in their column (<see cref="LadderHold.Reach"/>), as the climber
-    /// holds it: it looks out from the face it is mounted on, in the survivor's own world (the cabin's when they ride the
-    /// structure, the zone's when they don't).
+    /// holds it: it looks out from the face it is mounted on, in the survivor's own world (a cabin's when they are in one,
+    /// the zone's when they aren't).
     /// </summary>
     bool BuiltLadderAt(Survivor s, out LadderHold ladder)
     {
@@ -180,7 +180,7 @@ public partial class Game
             GalHack.Structures.Structure st = v.Structure;
             float cell = st.Grid.CellSize;
             bool riding = s.Body.Frame == v.Body;
-            System.Numerics.Vector3 local = riding ? s.Body.Position : v.Body.ToLocal(world);
+            System.Numerics.Vector3 local = riding ? s.Body.InParentPosition : v.Body.FromWorld(world);
             GalHack.Structures.Int3 column = GalHack.Structures.Int3.Round(local / cell);
             GalHack.Structures.Int3 At(int y) => new(column.X, y, column.Z);
             if (!LadderHold.Reach(local.Y, s.Body.Shape.Height, y => (int)MathF.Floor(y / cell + 0.5f), y => st.TryGet(At(y), out GalHack.Structures.Block b) && st.TypeOf(b).IsLadder,
@@ -193,10 +193,12 @@ public partial class Game
             var o = new System.Numerics.Vector3(-mount.X, -mount.Y, -mount.Z);
             var mid = new System.Numerics.Vector3(at.X, at.Y, at.Z) * cell;
             var behind = new GalHack.Structures.Int3(at.X + mount.X, at.Y + mount.Y, at.Z + mount.Z);
+            System.Numerics.Vector3 outward = System.Numerics.Vector3.Transform(o, v.Body.WorldRotation), centre = v.Body.WorldPoint(mid);
+            Body on = s.Body.Frame;
             ladder = new LadderHold
             {
-                Out = riding ? o : System.Numerics.Vector3.Transform(o, v.Body.Rotation),
-                Centre = riding ? mid : v.Body.ToParent(mid),
+                Out = riding ? o : on == null ? outward : Riding.DirectionToLocal(on, outward),
+                Centre = riding ? mid : on == null ? centre : on.FromWorld(centre),
                 Backed = st.TryGet(behind, out GalHack.Structures.Block wall) && !st.TypeOf(wall).IsLadder,
                 Below = below,
                 Top = top,
@@ -214,7 +216,7 @@ public partial class Game
         h.Place.Memory.Entered = true;
         if (CacheAt(h) is Slice.Items.Lootable loot)
         {
-            Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.Position });
+            Open(new OpenContainer { Title = loot.Name, Grid = loot.Grid, Loot = loot, Where = () => loot.WorldPosition });
             return;
         }
         var (ok, message) = h.Place.UseDoor(h.Door);

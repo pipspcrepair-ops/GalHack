@@ -105,7 +105,7 @@ public interface IStuckField
     bool Holds(Vector3 point) => false;
 
     /// <summary>
-    /// How far from its owner's <see cref="Body.Position"/> a point it <see cref="Holds"/> can be, m: nothing further off is in it, which
+    /// How far from its owner's <see cref="Body.WorldPosition"/> a point it <see cref="Holds"/> can be, m: nothing further off is in it, which
     /// one distance tells without asking its blocks.
     /// </summary>
     float Reach => float.PositiveInfinity;

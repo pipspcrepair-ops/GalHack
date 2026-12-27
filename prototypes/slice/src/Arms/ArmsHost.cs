@@ -160,7 +160,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3 aim = AimPoint(by);
         Vector3 to = aim - muzzle;
         Vector3 dir = to.Length() > 1.5f && to.Normalized().Dot(look) > 0.6f ? to.Normalized() : look;
-        bool moving = new Vector2(sv.Body.Velocity.X, sv.Body.Velocity.Z).Length() > 1.5f;
+        bool moving = new Vector2(sv.Body.InParentVelocity.X, sv.Body.InParentVelocity.Z).Length() > 1.5f;
         float spread = moving ? d.SpreadMoving : d.Spread;
         Fired += shots;
         Slice.Game.SoundCues.Cue(muzzle, 1f); // a shot is a significant sound, as a vessel gun's is (ShotFx.Fire): the sound direction marker marks it
@@ -507,8 +507,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         if (dt > 0f)
         {
             // Where the start of the line, fixed to the structure since the last tick, is now.
-            Vector3 middle = v.Body.Position.ToGodot(), spin = v.Body.AngularVelocity.ToGodot() * dt;
-            Vector3 arm = a - middle + v.Body.Velocity.ToGodot() * dt;
+            Vector3 middle = v.Body.WorldPosition.ToGodot(), spin = v.Body.WorldAngularVelocity.ToGodot() * dt;
+            Vector3 arm = a - middle + v.Body.WorldVelocity.ToGodot() * dt;
             from = middle + (spin.LengthSquared() > 1e-10f ? arm.Rotated(spin.Normalized(), spin.Length()) : arm);
         }
         GalHack.Structures.Structure s = v.Structure;
@@ -1051,10 +1051,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             if (!GodotObject.IsInstanceValid(v.Node)) continue;
             ForceFields.Blast(v, reaches);
-            float gap = v.DistanceFromHull(v.Body.ToLocal(at), r, out N.Vector3 near);
+            float gap = v.DistanceFromHull(v.Body.FromWorld(at), r, out N.Vector3 near);
             if (gap >= r) continue;
             // Its round's push, by the blast's falloff, at the hull nearest it and away from it (on the hull, into its face).
-            N.Vector3 nearWorld = v.Body.ToParent(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
+            N.Vector3 nearWorld = v.Body.WorldPoint(near), away = gap > 1e-3f ? N.Vector3.Normalize(nearWorld - at) : -normal;
             float push = gap > 1e-3f ? reaches.Share(nearWorld - away * MathF.Min(gap, 0.05f)) : 1f; // (just off its face, on the blast's side)
             if (s.Def.Recoil > 0f && push > 0f) Zone.Physics.AddImpulseAt(v.Body, away * s.Def.Recoil * push, nearWorld, ForceKind.Other);
             hulls = true;
@@ -1095,7 +1095,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
                 a = new Anchor
                 {
                     Kind = HitKind.Block, Thing = v, CellX = hit.CellX, CellY = hit.CellY, CellZ = hit.CellZ,
-                    Local = v.Body.ToLocal(hit.Point), LocalNormal = GalHack.Physics.MathX.Unrotate(v.Body.Rotation, hit.Normal),
+                    Local = v.Body.FromWorld(hit.Point), LocalNormal = GalHack.Physics.MathX.Unrotate(v.Body.WorldRotation, hit.Normal),
                 };
                 return true;
             case HitKind.Creature:
@@ -1124,8 +1124,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             case HitKind.Block:
                 var v = (Vessel)a.Thing;
                 if (!GodotObject.IsInstanceValid(v.Node) || !Zone.Vessels.Contains(v) || !v.Structure.Has(new Int3(a.CellX, a.CellY, a.CellZ))) return false;
-                at = v.Body.ToParent(a.Local);
-                normal = GalHack.Physics.MathX.Rotate(v.Body.Rotation, a.LocalNormal);
+                at = v.Body.WorldPoint(a.Local);
+                normal = GalHack.Physics.MathX.Rotate(v.Body.WorldRotation, a.LocalNormal);
                 return true;
             case HitKind.Creature:
                 var c = (Creature)a.Thing;
@@ -1174,8 +1174,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         }
         foreach (Vessel v in Zone.Vessels)
         {
-            if (v == exclude || v.IsBase || v.Body.Velocity.LengthSquared() < 1f) continue;
-            if (v.DistanceFromHull(v.Body.ToLocal(at), radius) < radius) return true;
+            if (v == exclude || v.IsBase || v.Body.WorldVelocity.LengthSquared() < 1f) continue;
+            if (v.DistanceFromHull(v.Body.FromWorld(at), radius) < radius) return true;
         }
         return false;
     }

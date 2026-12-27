@@ -48,7 +48,7 @@ public partial class Spaceflight
     }
 
     /// <summary>A teleporter's pad in its structure's world.</summary>
-    static N.Vector3 PadInWorld(Vessel v, Int3 cell) => v.Structure.TryGet(cell, out Block b) ? v.Body.ToParent(PadAt(v.Structure, cell, b)) : v.Body.Position;
+    static N.Vector3 PadInWorld(Vessel v, Int3 cell) => v.Structure.TryGet(cell, out Block b) ? v.Body.WorldPoint(PadAt(v.Structure, cell, b)) : v.Body.WorldPosition;
 
     /// <summary>The sleepers' teleporter a sleeper stands on, its structure and cell; null if none.</summary>
     public (Vessel Vessel, Int3 Cell)? PadUnder(Survivor s)
@@ -57,7 +57,7 @@ public partial class Spaceflight
         foreach (Vessel v in s.Zone.Vessels)
             if (v.IsPlayers && v.SendMW > 0)
                 foreach (var (cell, b) in v.Structure.Working())
-                    if (v.Structure.TypeOf(b).IsTeleporter && N.Vector3.Distance(v.Body.ToParent(PadAt(v.Structure, cell, b)), feet) < OnPad) return (v, cell);
+                    if (v.Structure.TypeOf(b).IsTeleporter && N.Vector3.Distance(v.Body.WorldPoint(PadAt(v.Structure, cell, b)), feet) < OnPad) return (v, cell);
         return null;
     }
 
@@ -238,7 +238,7 @@ public partial class Spaceflight
         public JumpArrival Arrival(Spaceflight flight, Vessel carrier)
         {
             (_zone as OrbitZone)?.Move();
-            return new JumpArrival(_zone, PadInWorld(_vessel, _pad.Cell), _vessel.Body.Rotation, _vessel);
+            return new JumpArrival(_zone, PadInWorld(_vessel, _pad.Cell), _vessel.Body.WorldRotation, _vessel);
         }
 
         /// <summary>

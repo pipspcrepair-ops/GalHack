@@ -26,7 +26,7 @@ public static class SkyPilot
         HandlingStats stats = v.Stats;
         float top = stats?.TopSpeed ?? 1f;
         Godot.Basis seat = v.Flight.State.Seat;
-        N.Vector3 hull = MathX.Unrotate(v.Body.Rotation, world / MathF.Max(top, 1f));
+        N.Vector3 hull = MathX.Unrotate(v.Body.WorldRotation, world / MathF.Max(top, 1f));
         Godot.Vector3 move = seat.Inverse() * hull.ToGodot();
         return PilotInput.Hands(move, Level(v, heading), boost);
     }
@@ -34,7 +34,7 @@ public static class SkyPilot
     /// <summary>The turn asked to bring the hull level on a heading: pitch, yaw and roll in the seat's frame, each -1..1.</summary>
     public static Godot.Vector3 Level(Vessel v, float heading)
     {
-        N.Quaternion q = v.Body.Rotation, want = MathX.Yaw(heading);
+        N.Quaternion q = v.Body.WorldRotation, want = MathX.Yaw(heading);
         N.Quaternion e = N.Quaternion.Normalize(N.Quaternion.Conjugate(q) * want);
         if (e.W < 0f) e = N.Quaternion.Negate(e);
         float s = MathF.Sqrt(MathF.Max(0f, 1f - e.W * e.W));
@@ -55,7 +55,7 @@ public static class SkyPilot
     public static PilotInput Land(Vessel v, N.Vector2 spot, float height, float heading, float rate = 4f)
     {
         if (v.Controller?.Gear is { Contact: true } || v.Body.OnFloor || height < 0.15f) return PilotInput.LetGo;
-        N.Vector3 p = v.Body.Position;
+        N.Vector3 p = v.Body.WorldPosition;
         var across = new N.Vector3(spot.X - p.X, 0f, spot.Y - p.Z);
         N.Vector3 horizontal = MathX.LimitLength(across * 0.6f, 6f);
         float down = across.Length() > 2.5f ? 0f : -Math.Clamp(height * 0.35f, 0.7f, rate);

@@ -86,7 +86,7 @@ public sealed class FireCone
     {
         far = 0f;
         float stray = Mathf.DegToRad(def.Spread + (def.Pellets is { Count: > 1 } p ? p.Spread : 0f)) + Grain, burst = def.Blast?.Radius ?? 0f;
-        Vector3 flies = dir.Normalized() * def.Speed + _v.Body.Velocity.ToGodot();
+        Vector3 flies = dir.Normalized() * def.Speed + _v.Body.WorldVelocity.ToGodot();
         bool known = true;
         foreach (Vessel o in _v.Zone.Vessels)
         {
@@ -96,7 +96,7 @@ public sealed class FireCone
             N.Vector3 mid = (low.ToVector3() + high.ToVector3()) * 0.5f * cell;
             float ball = (high.ToVector3() - low.ToVector3() + N.Vector3.One).Length() * 0.5f * cell;
             Vector3 centre = o.ToWorld(mid), nearest = _v.Zone.NearestCopy(centre, from), over = centre - nearest;
-            Vector3 way = flies - o.Body.Velocity.ToGodot();
+            Vector3 way = flies - o.Body.WorldVelocity.ToGodot();
             float reach = way.Length() * def.Life;
             way = way.Normalized();
             if (!Within((nearest - from).ToNumerics(), way.ToNumerics(), reach, stray, burst, ball)) continue;
@@ -119,8 +119,8 @@ public sealed class FireCone
     /// <summary>The same of its blocks, by a look kept from before if one still answers.</summary>
     bool? Blocks(Int3 at, Vessel o, Vector3 from, Vector3 way, float reach, float stray, float burst, ArmsHost arms, out float far)
     {
-        N.Quaternion back = N.Quaternion.Conjugate(o.Body.Rotation);
-        N.Vector3 start = o.Body.ToLocal(from.ToNumerics()), along = N.Vector3.Transform(way.ToNumerics(), back);
+        N.Quaternion back = N.Quaternion.Conjugate(o.Body.WorldRotation);
+        N.Vector3 start = o.Body.FromWorld(from.ToNumerics()), along = N.Vector3.Transform(way.ToNumerics(), back);
         Look had = null;
         int kept = 0, oldest = -1;
         for (int i = 0; i < _looks.Count; i++)

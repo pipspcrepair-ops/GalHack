@@ -1095,7 +1095,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
     {
         foreach (var (v, lo, hi) in _bases)
         {
-            System.Numerics.Vector3 l = v.Body.ToLocal(Zone.NearestCopy(at, v.Body.Position.ToGodot()).ToNumerics());
+            System.Numerics.Vector3 l = v.Body.FromWorld(Zone.NearestCopy(at, v.Body.WorldPosition.ToGodot()).ToNumerics());
             if (l.X >= lo.X - margin && l.X <= hi.X + margin && l.Z >= lo.Z - margin && l.Z <= hi.Z + margin && l.Y < hi.Y) return true;
         }
         return false;

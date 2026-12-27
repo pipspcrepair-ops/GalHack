@@ -783,7 +783,7 @@ public partial class WorldsTest : Node
 
         // Down to just over the cap, and stopped there.
         Celestial c = Flight.Here;
-        float Height() => c.Height(v.Body.Position.ToGodot());
+        float Height() => c.Height(v.Body.InParentPosition.ToGodot());
         foreach (int x in _drive.Harness.Descend(c, v, until: () => Height() < c.Ceiling + 150f)) yield return x;
         foreach (int x in _drive.Pilot.Stop()) yield return x;
         Check(_game.InOrbit && _game.GetViewport().World3D == orbit.GetWorld3D() && _game.GetViewport().World3D.Environment == surface.Sky.Environment
@@ -803,10 +803,10 @@ public partial class WorldsTest : Node
         // All the way down, onto the world the second sleeper keeps running: its ground streams under the descent, not round them.
         bool ranThrough = true;
         foreach (int x in _drive.Harness.Descend(Flight.Here, v)) { ranThrough &= !Driver.Parked(surface); yield return x; }
-        Vector3 crossed = v.Body.Position.ToGodot();
+        Vector3 crossed = v.Body.InParentPosition.ToGodot();
         bool drawnUnder = surface.Streamer.ReadyAround(crossed, 1, needCollision: false); // what the crossing waited for
         foreach (int x in _drive.Wait(30)) yield return x;
-        Vector3 under = v.Body.Position.ToGodot();
+        Vector3 under = v.Body.InParentPosition.ToGodot();
         if (!Check(!_game.InOrbit && v.Zone == surface && ranThrough && _second.Connected && drawnUnder && surface.Streamer.CollisionAround(under, 1),
                 $"a descent onto a world another connected sleeper keeps running comes down onto ground streamed under it ({(ranThrough ? "running" : "parked")} all the way down, {(v.Zone == surface ? "down" : "still in " + v.Zone.Name)}, its ground drawn under the crossing {drawnUnder}, collision round the Skiff half a second on {surface.Streamer.CollisionAround(under, 1)}, the second sleeper {_second.Body.WorldFeet.DistanceTo(under):F0} m off)")) yield break;
         foreach (int x in InOwnWorlds("down on the surface after the descent", surface, orbit, v)) yield return x;
@@ -1029,13 +1029,15 @@ public partial class WorldsTest : Node
     /// <summary>
     /// The local sleeper at the Skiff's controls, in its cabin, with two cabins staged inside that one, three deep, a counter in the
     /// deepest: connected, the sleeper keeps their world running and every cabin up the chain steps with it; not connected (with
-    /// the second sleeper), all of it parks. (Nested ships aren't built yet, so the cabins past the first are staged worlds.)
+    /// the second sleeper), all of it parks. (The cabins past the first are staged worlds, no ship round them: each is told where it is, as a
+    /// ship tells its own, since a look from the Skiff reads every cabin in its cabin that holds another.)
     /// </summary>
     IEnumerable<int> ThreeDeep(Vessel v)
     {
         var second = new OwnWorld { Name = "StagedCabin2" };
         var third = new OwnWorld { Name = "StagedCabin3" };
         var deep = new Ticker { Name = "DeepTicker" };
+        second.InWorld = third.InWorld = v.Cabin.InWorld;
         v.Cabin.AddChild(second);
         second.AddChild(third);
         third.AddChild(deep);
@@ -1101,14 +1103,14 @@ public partial class WorldsTest : Node
         Vessel w = orbit.Wrecks.FirstOrDefault();
         if (!Check(w != null, "the start orbit has a wreck to put past its edge")) return;
         float edge = orbit.Rules.Space.ZoneRadius;
-        System.Numerics.Vector3 was = w.Body.Position, outward = System.Numerics.Vector3.Normalize(was);
-        w.Body.Position = outward * (edge + 5000f);
-        w.Body.Velocity = outward * 50f;
+        System.Numerics.Vector3 was = w.Body.InParentPosition, outward = System.Numerics.Vector3.Normalize(was);
+        w.Body.InParentPosition = outward * (edge + 5000f);
+        w.Body.InParentVelocity = outward * 50f;
         orbit.HoldAtEdge();
-        float at = w.Body.Position.Length(), leaving = System.Numerics.Vector3.Dot(w.Body.Velocity, outward);
+        float at = w.Body.InParentPosition.Length(), leaving = System.Numerics.Vector3.Dot(w.Body.InParentVelocity, outward);
         Check(MathF.Abs(at - edge) < 0.5f && leaving <= 0.001f, $"a wreck put {(edge + 5000f) / 1000:F0} km out, drifting on out at 50 m/s, is held at the orbit's edge: {at / 1000:F3} km from its centre, {leaving:F2} m/s outward");
-        w.Body.Position = was;
-        w.Body.Velocity = System.Numerics.Vector3.Zero;
+        w.Body.InParentPosition = was;
+        w.Body.InParentVelocity = System.Numerics.Vector3.Zero;
         w.Binding.Teleport();
     }
 

@@ -312,7 +312,7 @@ public sealed class Turrets
         // How far its hull turns, about its middle, while a shot goes its whole length: at most this much of the shot's line, wherever the gun stands.
         var (low, high) = _v.Structure.Bounds();
         float length = (high.ToVector3() - low.ToVector3() + N.Vector3.One).Length() * _v.Structure.Grid.CellSize;
-        int turned = def.Speed > 0f ? (int)MathF.Ceiling((_v.Body.AngularVelocity.Length() + Kick(at, b, def, yaw, pitch)) * 1.5f * length / def.Speed / (2f * grain) - 0.01f) : 0;
+        int turned = def.Speed > 0f ? (int)MathF.Ceiling((_v.Body.WorldAngularVelocity.Length() + Kick(at, b, def, yaw, pitch)) * 1.5f * length / def.Speed / (2f * grain) - 0.01f) : 0;
         float most = Mathf.DegToRad(def.Spread + (def.Pellets is { Count: > 1 } p ? p.Spread : 0f)) + grain + turned * 2f * grain; // (and as far off as the grain is wide)
         return _straying.Strays(at, MathF.Round(yaw / grain) * grain, MathF.Round(pitch / grain) * grain, most);
     }
@@ -364,7 +364,7 @@ public sealed class Turrets
         return $"{to}: {(shut == null ? "its cone not worked out" : shut == true ? $"a block of ours in its cone {far:F1} m off" : "nothing")}";
     }
 
-    N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.Rotation, dir.ToNumerics());
+    N.Vector3 Local(Vector3 dir) => GalHack.Physics.MathX.Unrotate(_v.Body.WorldRotation, dir.ToNumerics());
 
     /// <summary>Is it what a shot would meet first, and no sleeper nor the structure itself inside its burst? Null: the land on its line isn't known yet.</summary>
     bool? Clear(object who, Int3 at, WeaponDef def, Vector3 from, Vector3 mark, ArmsHost arms)
@@ -406,7 +406,7 @@ public sealed class Turrets
         g.Moves = g.Moving ? g.Moves.Lerp(moves, MathF.Min(1f, dt * 5f)) : Vector3.Zero;
         (g.At, g.Moving) = (mark, true);
         // Its shots carry the structure's own speed, and fall by their row's share of the gravity here.
-        Vector3 by = g.Moves - _v.Body.Velocity.ToGodot(), falls = arms.Gravity(from.ToNumerics()).ToGodot() * def.Gravity;
+        Vector3 by = g.Moves - _v.Body.WorldVelocity.ToGodot(), falls = arms.Gravity(from.ToNumerics()).ToGodot() * def.Gravity;
         Vector3 to = mark - from;
         for (int k = 0; k < 3; k++)
         {

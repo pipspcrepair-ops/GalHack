@@ -124,7 +124,7 @@ public partial class Spaceflight
             Celestial star = o.Home;
             N.Vector3 centre = star.Centre.ToNumerics();
             N.Vector3 at = flight.ClearOf(o, centre, Spaceflight.Toward(o), flight.HighOrbit(o, star), star);
-            N.Quaternion turn = N.Quaternion.Normalize(Between(N.Vector3.Transform(-N.Vector3.UnitZ, carrier.Body.Rotation), N.Vector3.Normalize(centre - at)) * carrier.Body.Rotation);
+            N.Quaternion turn = N.Quaternion.Normalize(Between(N.Vector3.Transform(-N.Vector3.UnitZ, carrier.Body.WorldRotation), N.Vector3.Normalize(centre - at)) * carrier.Body.WorldRotation);
             return new JumpArrival(o, at, turn);
         }
 

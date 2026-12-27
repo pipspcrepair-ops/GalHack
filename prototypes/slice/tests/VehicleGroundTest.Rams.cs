@@ -277,25 +277,25 @@ public partial class VehicleGroundTest
         _game.Zone.Physics.Impact += Met;
         float damage = v.Body.Damage;
         // (the pilot gives it just the push its assists take off it, so it meets the tree at the speed it is tried at)
-        v.Body.Velocity = ahead * speed;
+        v.Body.InParentVelocity = ahead * speed;
         float braked = float.MaxValue; // (the least a tick takes off it: what the assists do, not what else it brushes by)
         // (as far as its stem, under a tall one's crown, and a low one's under the whole of its belly)
         for (int t = 0; t < (6f + crown + nose + tail) / speed * 60f + 60f && stands && got == null; t++)
         {
             yield return 0;
             bool down = _game.Zone.Planet.Felled.Contains(tree[0].Id);
-            if (hit != null || down) got = new Rammed(speed - MathF.Min(braked, 1f), hit?.Speed ?? speed, speed - N.Vector3.Dot(v.Body.Velocity, ahead) - MathF.Min(braked, 1f), v.Body.Damage - damage, down);
+            if (hit != null || down) got = new Rammed(speed - MathF.Min(braked, 1f), hit?.Speed ?? speed, speed - N.Vector3.Dot(v.Body.InParentVelocity, ahead) - MathF.Min(braked, 1f), v.Body.Damage - damage, down);
             else
             {
-                if (t > 2) braked = MathF.Min(braked, speed - N.Vector3.Dot(v.Body.Velocity, ahead));
-                v.Body.Velocity = ahead * speed;
+                if (t > 2) braked = MathF.Min(braked, speed - N.Vector3.Dot(v.Body.InParentVelocity, ahead));
+                v.Body.InParentVelocity = ahead * speed;
             }
         }
         // One that stands may be met on a slant first, and stop it over the next ticks.
         for (int n = 2; n <= 16 && got is { Felled: false } g0; n++)
         {
             yield return 0;
-            got = g0 with { Lost = MathF.Max(g0.Lost, speed - N.Vector3.Dot(v.Body.Velocity, ahead) - MathF.Min(braked, 1f) * n), Damage = v.Body.Damage - damage, Felled = _game.Zone.Planet.Felled.Contains(tree[0].Id) };
+            got = g0 with { Lost = MathF.Max(g0.Lost, speed - N.Vector3.Dot(v.Body.InParentVelocity, ahead) - MathF.Min(braked, 1f) * n), Damage = v.Body.Damage - damage, Felled = _game.Zone.Planet.Felled.Contains(tree[0].Id) };
         }
         _game.Zone.Physics.Impact -= Met;
         if (got is { } all) got = all with { Blows = string.Join("; ", blows), Closing = struck.Count > 0 ? struck.Max() : all.Closing, Struck = struck.ToArray() };
@@ -372,9 +372,9 @@ public partial class VehicleGroundTest
         at.Y = Enumerable.Range(0, 12).Max(i => { Vector3 p = from + way * i * 3f; return _game.Zone.Grounds.Natural(p.X, p.Z); }) + v.Body.Shape.FeetBelowOrigin + 1.5f;
         bool stands = false;
         foreach (int x in Grove.Wait(_game, wood, 26f, () => Put(v, at.ToNumerics(), MathX.Yaw(MathF.Atan2(-way.X, -way.Z)), N.Vector3.Zero), r => stands = r)) yield return x;
-        N.Vector3 ahead = way.ToNumerics(), start = v.Body.Position;
-        float Into() => N.Vector3.Dot(v.Body.Position - start, ahead) - 14f;
-        float Along() => N.Vector3.Dot(v.Body.Velocity, ahead);
+        N.Vector3 ahead = way.ToNumerics(), start = v.Body.InParentPosition;
+        float Into() => N.Vector3.Dot(v.Body.InParentPosition - start, ahead) - 14f;
+        float Along() => N.Vector3.Dot(v.Body.InParentVelocity, ahead);
         // The same way flown first over the tops of it, with nothing to meet: how fast it goes at each metre of it.
         Vector3 over = at with { Y = Enumerable.Range(0, 15).Max(i => CrownTop(from + way * i * 10f, 20f)) + v.Body.Shape.FeetBelowOrigin + 15f };
         var open = new float[(int)Within + 1];
@@ -403,7 +403,7 @@ public partial class VehicleGroundTest
         (float Speed, float Harm) took = default, owes = default;
         int counted = 0, mixed = 0;
         float gain = 0f, harmed = damage; // (what a tick with nothing met adds to its way: its engines')
-        v.Body.Velocity = ahead * Speed;
+        v.Body.InParentVelocity = ahead * Speed;
         _game.Controls.Hold(Key.W);
         int Down() => wood.Count(w => _game.Zone.Planet.Felled.Contains(w.Id));
         int t = 0;
@@ -419,7 +419,7 @@ public partial class VehicleGroundTest
         for (; t < 60 * 20 && v.Controller != null && Into() < Within; t++)
         {
             float along = Along(), tonnes = v.Body.Mass / 1000f;
-            N.Vector3 heading = v.Body.Velocity;
+            N.Vector3 heading = v.Body.InParentVelocity;
             blows.Clear();
             others.Clear();
             yield return 0;
@@ -459,7 +459,7 @@ public partial class VehicleGroundTest
             if (_ramShots == null) continue;
             _game.Controls.ReleaseAll();
             foreach (int x in _drive.Wait(20)) yield return x;
-            foreach (int x in LookOn(v, v.Body.Position.ToGodot() + way * nose, way, side, all[all.Count / 2].Height)) yield return x;
+            foreach (int x in LookOn(v, v.Body.InParentPosition.ToGodot() + way * nose, way, side, all[all.Count / 2].Height)) yield return x;
             RamShot("light-craft-in-wood.png");
             _game.Survivor.Sit(v);
             _game.Controls.Hold(Key.W);
@@ -519,9 +519,9 @@ public partial class VehicleGroundTest
             float on = t / 60f * Speed;
             if (on > Long + 60f) break;
             Vector3 at = At(on + Speed / 60f);
-            N.Vector3 go = (at.ToNumerics() - v.Body.Position) * 60f;
-            v.Body.Rotation = facing;
-            v.Body.Velocity = ahead * Speed + N.Vector3.UnitY * Math.Clamp(go.Y, -8f, 8f);
+            N.Vector3 go = (at.ToNumerics() - v.Body.InParentPosition) * 60f;
+            v.Body.InParentRotation = facing;
+            v.Body.InParentVelocity = ahead * Speed + N.Vector3.UnitY * Math.Clamp(go.Y, -8f, 8f);
             yield return 0;
             steps.Add(_game.Zone.Host.LastStepMs);
         }
@@ -530,7 +530,7 @@ public partial class VehicleGroundTest
         int down = wood.Count(w => _game.Zone.Planet.Felled.Contains(w.Id));
         string Slow(int i) => $"{frames[i]:F0} ms, {lost[i].Trees - lost[Math.Max(0, i - 3)].Trees} trees down and {lost[Math.Max(0, i - 3)].Blocks - lost[i].Blocks} blocks gone in it and the two before";
         GD.Print($"  (slowest frames: {string.Join("; ", Enumerable.Range(0, frames.Count).OrderByDescending(i => frames[i]).Take(4).Select(Slow))})");
-        GD.Print($"WOOD FRAMES: {_bigFlyer.Name} ({v.Body.Mass / 1000f:F0} t) at {Speed:F0} m/s through {Long:F0} m of wood ({wood.Count} trees, {down} down; {(stands ? "all in" : "not all in")}), went {N.Vector3.Dot(v.Body.Position - from.ToNumerics(), ahead):F0} m: "
+        GD.Print($"WOOD FRAMES: {_bigFlyer.Name} ({v.Body.Mass / 1000f:F0} t) at {Speed:F0} m/s through {Long:F0} m of wood ({wood.Count} trees, {down} down; {(stands ? "all in" : "not all in")}), went {N.Vector3.Dot(v.Body.InParentPosition - from.ToNumerics(), ahead):F0} m: "
                  + $"{frames.Count} frames, ms p50 {At_(frames, 0.5):F1}, p95 {At_(frames, 0.95):F1}, p99 {At_(frames, 0.99):F1}, worst {frames.Max():F1}; over 25 ms {frames.Count(f => f > 25)}, over 33 ms {frames.Count(f => f > 33.4)}; "
                  + $"physics step ms p50 {At_(steps, 0.5):F2}, p99 {At_(steps, 0.99):F2}, worst {steps.Max():F2}{(MinSpec.On ? $"; min spec, {MinSpec.Report}" : "")}");
         foreach (int x in Away(v)) yield return x;

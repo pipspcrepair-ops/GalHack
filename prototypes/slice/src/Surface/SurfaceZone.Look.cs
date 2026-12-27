@@ -99,13 +99,12 @@ namespace Slice.Surface
         public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out LookHit hit, Vessel aboard = null, CollisionObject3D skip = null)
         {
             hit = default;
-            Aboard from = aboard?.Cabin is { } cabin
-                ? new Aboard(cabin, GodotMath.TransformOf(aboard.Body), aboard.Binding?.Collider is CollisionObject3D own ? own.GetRid() : default)
-                : default;
-            if (!Query.Look(eye, dir, reach, mask, out QueryHit q, from, skip?.GetRid() ?? default)) return false;
-            Vessel v = q.Thing is FieldPart part ? part.Vessel : q.Cabin != null ? aboard : q.Thing == null ? VesselOf(Host.BodyOf(q.Collider)) : null;
+            if (!Query.Look(eye, dir, reach, mask, out QueryHit q, aboard?.Cabin, skip?.GetRid() ?? default)) return false;
+            // A structure's hull, or, met in a cabin and no structure standing in it, the one whose cabin it is.
+            Vessel v = q.Thing is FieldPart part ? part.Vessel : q.Thing != null ? null
+                : VesselOf(Host.BodyOf(q.Collider)) ?? (q.Cabin != null ? VesselOf(Host.BodyOf(q.Cabin.Hull)) : null);
             Int3 cell = q.Thing is FieldPart p ? p.Cell : v == null ? default
-                : CellOf(v, v.Body.ToLocal(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, q.Normal.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.Rotation, dir.ToNumerics()).ToGodot());
+                : CellOf(v, v.Body.FromWorld(q.Point.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.WorldRotation, q.Normal.ToNumerics()).ToGodot(), MathX.Unrotate(v.Body.WorldRotation, dir.ToNumerics()).ToGodot());
             hit = new LookHit(q.Point, q.Normal, q.Distance, v, cell, q.Collider, q.Shape, q.Thing, q.Rid);
             return true;
         }

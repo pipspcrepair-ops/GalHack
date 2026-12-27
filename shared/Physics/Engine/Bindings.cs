@@ -26,7 +26,10 @@ public abstract class BodyBinding
     /// <summary>The host it is bound in, null in none.</summary>
     internal PhysicsHost Host;
 
-    /// <summary>Kinematic bodies move in this order: hulls first, then creatures, then characters (riders need their hull moved first).</summary>
+    /// <summary>What held its body when the host last put its bodies in the order they move in.</summary>
+    internal Body Ordered;
+
+    /// <summary>Kinematic bodies move in this order: hulls first (each after the one it is in), then creatures, then characters (riders need their hull moved first).</summary>
     public virtual int MoveOrder => 0;
 
     /// <summary>Before forces: read anything the engine changed since the last tick.</summary>
@@ -114,8 +117,8 @@ public sealed class HullBinding : BodyBinding
         Body b = Body;
         // A turn the rules made this tick (the flight model's, a hover's tilt, a hit's or a crash's kick, settling level after
         // a landing) is swept: it never takes the hull into a solid (T1.16). A placement isn't a turn (Teleport: T4.8's).
-        if (_turnedSet && b.Rotation != _turned) b.Rotation = SweptTurn(b, _turned, b.Rotation);
-        _turned = b.Rotation;
+        if (_turnedSet && b.InParentRotation != _turned) b.InParentRotation = SweptTurn(b, _turned, b.InParentRotation);
+        _turned = b.InParentRotation;
         _turnedSet = true;
         // Turning, gear lifts and settling happened in the rules. Where it already stands it isn't set again: every shape and
         // mesh a hull holds is told of a move, and a still wreck of two thousand of them was told every tick.
@@ -131,7 +134,7 @@ public sealed class HullBinding : BodyBinding
             return;
         }
 
-        Vector3 before = b.Velocity.ToGodot(), velocity = before;
+        Vector3 before = b.InParentVelocity.ToGodot(), velocity = before;
         Vector3 motion = before * dt;
         _contacts.Clear();
         _seen.Clear();
@@ -183,8 +186,8 @@ public sealed class HullBinding : BodyBinding
                 }
             }
         }
-        b.Position = Hull.GlobalPosition.ToNumerics();
-        b.Velocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
+        b.InParentPosition = Hull.GlobalPosition.ToNumerics();
+        b.InParentVelocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
     }
 
     /// <summary>One contact per thing met: per node, or per shape of a body made on the physics server alone (the flora's: each a tree's part).</summary>
@@ -200,7 +203,7 @@ public sealed class HullBinding : BodyBinding
 
     protected override void Put()
     {
-        _turned = Body.Rotation; // set, not turned: nothing to sweep
+        _turned = Body.InParentRotation; // set, not turned: nothing to sweep
         Hull.GlobalTransform = GodotMath.TransformOf(Body);
         Hull.ResetPhysicsInterpolation();
     }
@@ -247,7 +250,7 @@ public sealed class HullBinding : BodyBinding
         WorldQuery world = WorldQuery.Of(Hull);
         Rid self = Hull.GetRid();
         Mask solid = Mask.Of(Hull).Without(Mask.Trees); // trees break when a hull meets them: they never hold a turn
-        Vector3 at = b.Position.ToGodot();
+        Vector3 at = b.InParentPosition.ToGodot();
         Transform3D Pose(N.Quaternion q) => new(new Basis(q.ToGodot()), at);
         // Nothing near the turned hull at all (in the air): one query of its bounds, and the turn stands.
         _near ??= new BoxShape3D();
@@ -267,7 +270,7 @@ public sealed class HullBinding : BodyBinding
         {
             if (share < 1f)
             {
-                b.AngularVelocity = N.Vector3.Zero;
+                b.InParentAngularVelocity = N.Vector3.Zero;
                 if (b.Controller is VesselController vessel) vessel.LocalSpin = N.Vector3.Zero;
             }
             return q;
@@ -426,21 +429,21 @@ public sealed class FreeBinding : BodyBinding
     public override CollisionObject3D Collider => Rigid;
 
     /// <summary>Velocity of the centre of mass, which is what the engine keeps.</summary>
-    N.Vector3 ComVelocity(Body b) => b.PointVelocity(b.CenterOfMassPosition);
+    N.Vector3 ComVelocity(Body b) => b.InParentPointVelocity(b.InParentCenterOfMass);
 
     public override void Sync(PhysicsHost host, float dt)
     {
         Body b = Body;
         Transform3D t = Rigid.GlobalTransform;
-        b.Position = t.Origin.ToNumerics();
-        b.Rotation = t.Basis.ToNumerics();
-        b.AngularVelocity = Rigid.AngularVelocity.ToNumerics();
+        b.InParentPosition = t.Origin.ToNumerics();
+        b.InParentRotation = t.Basis.ToNumerics();
+        b.InParentAngularVelocity = Rigid.AngularVelocity.ToNumerics();
         Vector3 vcom = Rigid.LinearVelocity;
-        b.Velocity = vcom.ToNumerics() - N.Vector3.Cross(b.AngularVelocity, b.CenterOfMassPosition - b.Position);
+        b.InParentVelocity = vcom.ToNumerics() - N.Vector3.Cross(b.InParentAngularVelocity, b.InParentCenterOfMass - b.InParentPosition);
         b.Asleep = Rigid.Sleeping;
         b.OnFloor = false;
 
-        b.Blow = (_hasExpected ? vcom - _expected : _slept ? vcom : Vector3.Zero).ToNumerics(); // (one that lay asleep was to stay where it was)
+        b.InParentBlow = (_hasExpected ? vcom - _expected : _slept ? vcom : Vector3.Zero).ToNumerics(); // (one that lay asleep was to stay where it was)
         _slept = false;
     }
 
@@ -449,7 +452,7 @@ public sealed class FreeBinding : BodyBinding
         if (!_hasExpected) return;
         _hasExpected = false;
         Body b = Body;
-        bool blow = b.Blow.Length() > host.World.Rules.Contacts.EventSpeed;
+        bool blow = b.InParentBlow.Length() > host.World.Rules.Contacts.EventSpeed;
         if (!blow && !host.World.Crashing(b)) return;
 
         _contacts.Clear();
@@ -462,14 +465,14 @@ public sealed class FreeBinding : BodyBinding
             _contacts.Add(new Contact(state.GetContactLocalPosition(i).ToNumerics(), state.GetContactLocalNormal(i).ToNumerics(),
                 other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
-        if (blow) host.World.FreeBodyImpact(b, b.Blow, _contacts);
+        if (blow) host.World.FreeBodyImpact(b, b.InParentBlow, _contacts);
         else foreach (Contact c in _contacts) host.World.StillTouches(b, c.Other);
     }
 
     public override void Flush(PhysicsHost host, float dt)
     {
         Body b = Body;
-        b.Coming = b.Turning = N.Vector3.Zero;
+        b.InParentComing = b.InParentTurning = N.Vector3.Zero;
         _slept = b.Asleep;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         if (Rigid.Sleeping) Rigid.Sleeping = false;
@@ -483,7 +486,7 @@ public sealed class FreeBinding : BodyBinding
         if (b.PendingSpin != N.Vector3.Zero) Rigid.AngularVelocity += b.PendingSpin.ToGodot(); // (before the impulse: set after it, it would take the impulse back)
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
         _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
-        (b.Coming, b.Turning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
+        (b.InParentComing, b.InParentTurning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
         _hasExpected = true;
     }
 
@@ -492,7 +495,7 @@ public sealed class FreeBinding : BodyBinding
         Body b = Body;
         Rigid.GlobalTransform = GodotMath.TransformOf(b);
         Rigid.LinearVelocity = ComVelocity(b).ToGodot();
-        Rigid.AngularVelocity = b.AngularVelocity.ToGodot();
+        Rigid.AngularVelocity = b.InParentAngularVelocity.ToGodot();
         Rigid.Sleeping = false;
         Rigid.ResetPhysicsInterpolation();
         _hasExpected = false;

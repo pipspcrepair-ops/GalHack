@@ -47,9 +47,9 @@ public partial class Spaceflight
     /// </summary>
     public string FlightLine(Vessel v)
     {
-        Vector3 p = v.Body.Position.ToGodot();
+        Vector3 p = v.Body.WorldPosition.ToGodot();
         string cruise = v.Flight.State.Cruise ? "   CRUISE" : "";
-        float speed = v.Body.Velocity.Length();
+        float speed = v.Body.WorldVelocity.Length();
         if (NearSurface(p))
         {
             var (x, z) = Here.Under(p);

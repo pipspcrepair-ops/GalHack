@@ -39,7 +39,7 @@ public sealed partial class Vessel
     }
 
     /// <summary>The room (sealed or leaking) of its structure a point of its world is in, or null.</summary>
-    public Room RoomAt(System.Numerics.Vector3 at) => Rooms.At(StructureBridge.CellAt(Structure, Body.ToLocal(at)));
+    public Room RoomAt(System.Numerics.Vector3 at) => Rooms.At(StructureBridge.CellAt(Structure, Body.FromWorld(at)));
 
     Exposure Outside(out double raw)
     {

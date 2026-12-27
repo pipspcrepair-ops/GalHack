@@ -92,16 +92,16 @@ public partial class DriftTest : Node
         var s = new Structure(Cat) { Name = $"Row of {blocks}" };
         for (int x = 0; x < blocks; x++) s.Set(new Int3(x, 0, 0), Building.Make(s, Cat.Type("iron-plated")));
         Vessel v = Vessel.SpawnDerelict(Zone, s, at, N.Quaternion.Identity);
-        (v.Body.Velocity, v.Body.AngularVelocity) = (velocity, spin);
+        (v.Body.InParentVelocity, v.Body.InParentAngularVelocity) = (velocity, spin);
         return v;
     }
 
     /// <summary>A place in space clear of the sleeper's ship.</summary>
     N.Vector3 Off(float up) => _game.Survivor.WorldFeet.ToNumerics() + N.Vector3.UnitY * up;
 
-    static float Speed(Vessel v) => v.Body.PointVelocity(v.Body.CenterOfMassPosition).Length();
+    static float Speed(Vessel v) => v.Body.InParentPointVelocity(v.Body.InParentCenterOfMass).Length();
 
-    static string State(Vessel v) => $"{Speed(v):F2} m/s, {v.Body.AngularVelocity.Length():F3} rad/s, {v.Body.Motion}";
+    static string State(Vessel v) => $"{Speed(v):F2} m/s, {v.Body.InParentAngularVelocity.Length():F3} rad/s, {v.Body.Motion}";
 
     // ---- What drifts ----------------------------------------------------------------------------------
 
@@ -112,11 +112,11 @@ public partial class DriftTest : Node
         foreach (int x in _drive.Wait(60)) yield return x;
         float after = Speed(v);
         foreach (int x in _drive.Wait((int)(after / Rate * 60f) + 30)) yield return x;
-        N.Vector3 at = v.Body.Position;
+        N.Vector3 at = v.Body.InParentPosition;
         string slowed = State(v);
         foreach (int x in _drive.Wait(300)) yield return x;
-        Check(MathF.Abs(after - (Fast - Rate)) < 0.1f && Speed(v) < Still && v.Body.AngularVelocity.Length() < Still && N.Vector3.Distance(v.Body.Position, at) < 0.05f,
-            $"a wreck adrift at {Fast} m/s slows gradually to a stop, its turning with it, and stays there ({after:F2} m/s a second on, then {slowed}; {N.Vector3.Distance(v.Body.Position, at):F3} m in the 5 s after, {State(v)})");
+        Check(MathF.Abs(after - (Fast - Rate)) < 0.1f && Speed(v) < Still && v.Body.InParentAngularVelocity.Length() < Still && N.Vector3.Distance(v.Body.InParentPosition, at) < 0.05f,
+            $"a wreck adrift at {Fast} m/s slows gradually to a stop, its turning with it, and stays there ({after:F2} m/s a second on, then {slowed}; {N.Vector3.Distance(v.Body.InParentPosition, at):F3} m in the 5 s after, {State(v)})");
         Zone.Remove(v);
     }
 
@@ -127,11 +127,11 @@ public partial class DriftTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
         int before = Zone.Vessels.Count;
         var middle = new Int3(4, 0, 0);
-        v.Hits.Shot(middle, v.Body.ToParent(StructureBridge.CellCenter(v.Structure, middle)), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
+        v.Hits.Shot(middle, v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, middle)), N.Vector3.UnitY, 1e7f, DamageType.Kinetic);
         foreach (int x in _drive.Wait(10)) yield return x;
         Vessel piece = Zone.Vessels.Count > before ? Zone.Vessels[^1] : null;
         if (piece == null || piece == v) throw new InvalidOperationException($"SET-UP MISS: the wreck shot through isn't in two ({Zone.Vessels.Count - before} more)");
-        float tumbles = piece.Body.AngularVelocity.Length();
+        float tumbles = piece.Body.InParentAngularVelocity.Length();
         if (tumbles < Turning * 0.3f) throw new InvalidOperationException($"SET-UP MISS: the piece came away without turning ({State(piece)})");
         float most = MathF.Max(Speed(v), Speed(piece));
         string went = $"{State(v)} and {State(piece)}";
@@ -139,8 +139,8 @@ public partial class DriftTest : Node
         Check(most > Fast * 0.5f && Speed(v) < Still && Speed(piece) < Still && piece.Body.Motion == Motion.Free,
             $"both halves of a wreck cut in two slow to a stop at the same rate ({went}; {most / Rate:F1} s on, {State(v)} and {State(piece)})");
         // Tumbling, its outermost point loses what its middle does: seconds, never for good.
-        for (int t = 0; t < 60 * 5 && piece.Body.AngularVelocity.Length() >= Still; t++) yield return 0;
-        Check(piece.Body.AngularVelocity.Length() < Still, $"the piece's tumbling dies away too ({tumbles:F3} rad/s as it came away; {State(piece)})");
+        for (int t = 0; t < 60 * 5 && piece.Body.InParentAngularVelocity.Length() >= Still; t++) yield return 0;
+        Check(piece.Body.InParentAngularVelocity.Length() < Still, $"the piece's tumbling dies away too ({tumbles:F3} rad/s as it came away; {State(piece)})");
         Zone.Remove(piece);
         Zone.Remove(v);
     }
@@ -154,13 +154,13 @@ public partial class DriftTest : Node
         N.Vector3 Middle() => moon.Shift;
         N.Vector3 out1 = N.Vector3.Normalize(-Middle());
         Vessel v = Row(3, Middle() + out1 * (moon.GlobeRadius + moon.Reach) * 0.5f, new N.Vector3(0f, Fast, 0f), default);
-        N.Vector3 Hangs() => N.Vector3.Transform(v.Body.Position - Middle(), N.Quaternion.Conjugate(moon.Turn));
+        N.Vector3 Hangs() => N.Vector3.Transform(v.Body.InParentPosition - Middle(), N.Quaternion.Conjugate(moon.Turn));
         foreach (int x in _drive.Wait((int)(Fast / Rate * 60f) + 30)) yield return x;
-        N.Vector3 at = Hangs(), was = v.Body.Position;
+        N.Vector3 at = Hangs(), was = v.Body.InParentPosition;
         foreach (int x in _drive.Wait(600)) yield return x;
-        float off = N.Vector3.Distance(Hangs(), at), gone = N.Vector3.Distance(v.Body.Position, was);
+        float off = N.Vector3.Distance(Hangs(), at), gone = N.Vector3.Distance(v.Body.InParentPosition, was);
         Check(Speed(v) < Still && off < 0.2f && gone > off,
-            $"a wreck by a moon comes to rest by it and goes round with it ({State(v)}; in 10 s {off:F3} m over its ground, {gone:F1} m with it, {N.Vector3.Distance(v.Body.Position, Middle()):F0} m from its middle, reach {moon.Reach:F0})");
+            $"a wreck by a moon comes to rest by it and goes round with it ({State(v)}; in 10 s {off:F3} m over its ground, {gone:F1} m with it, {N.Vector3.Distance(v.Body.InParentPosition, Middle()):F0} m from its middle, reach {moon.Reach:F0})");
         Zone.Remove(v);
     }
 
@@ -187,11 +187,11 @@ public partial class DriftTest : Node
         _game.Press(Key.C);
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(60)) yield return x;
-        Vessel loose = Row(1, ship.Body.ToParent(StructureBridge.CellCenter(plan, Up(deck, 3))), ship.Body.Velocity, default);
-        loose.Body.Rotation = ship.Body.Rotation;
-        N.Vector3 at = ship.Body.ToLocal(loose.Body.Position), from = ship.Body.Position;
+        Vessel loose = Row(1, ship.Body.InParentPoint(StructureBridge.CellCenter(plan, Up(deck, 3))), ship.Body.InParentVelocity, default);
+        loose.Body.InParentRotation = ship.Body.InParentRotation;
+        N.Vector3 at = ship.Body.InParentToLocal(loose.Body.InParentPosition), from = ship.Body.InParentPosition;
         foreach (int x in _drive.Wait(300)) yield return x;
-        float slid = N.Vector3.Distance(ship.Body.ToLocal(loose.Body.Position), at), flew = N.Vector3.Distance(ship.Body.Position, from);
+        float slid = N.Vector3.Distance(ship.Body.InParentToLocal(loose.Body.InParentPosition), at), flew = N.Vector3.Distance(ship.Body.InParentPosition, from);
         if (flew < Fast * 3f) throw new InvalidOperationException($"SET-UP MISS: the ship didn't fly on ({flew:F1} m in 5 s, {State(ship)})");
         Check(slid < 0.1f, $"a piece loose aboard a ship that flies on goes with it, never left behind to its back wall ({slid:F3} m in 5 s, the ship {flew:F0} m; {State(loose)})");
 
@@ -200,17 +200,17 @@ public partial class DriftTest : Node
         float brakes = Rate * Soon / 60f;
         void Set(N.Vector3 local, N.Vector3 way) // SETUP SHORTCUT: set there, not carried
         {
-            loose.Body.Position = ship.Body.ToParent(local);
-            loose.Body.Velocity = ship.Body.Velocity + way;
+            loose.Body.InParentPosition = ship.Body.InParentPoint(local);
+            loose.Body.InParentVelocity = ship.Body.InParentVelocity + way;
         }
-        N.Vector3 ahead = N.Vector3.Normalize(ship.Body.Velocity);
+        N.Vector3 ahead = N.Vector3.Normalize(ship.Body.InParentVelocity);
         Set(at + new N.Vector3(60f, 0f, 0f), default);
         float with = Speed(loose);
         foreach (int x in _drive.Wait(Soon)) yield return x;
         float lost = with - Speed(loose);
         Set(at, ahead * -0.5f); // (slower than the ship: against open space it would lose more yet)
         foreach (int x in _drive.Wait(Soon)) yield return x;
-        float behind = N.Vector3.Dot(ship.Body.Velocity - loose.Body.Velocity, ahead);
+        float behind = N.Vector3.Dot(ship.Body.InParentVelocity - loose.Body.InParentVelocity, ahead);
         Check(lost > brakes * 0.7f && behind < 0.5f - brakes * 0.7f,
             $"out of the ship it slows against open space, and in it again against the ship, each within a tenth of a second ({lost:F2} m/s lost out there; 0.50 m/s behind the ship as it came in, {behind:F2} after; {brakes:F2} is the most it can)");
         Zone.Remove(loose);

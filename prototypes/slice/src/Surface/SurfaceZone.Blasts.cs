@@ -36,7 +36,7 @@ public partial class SurfaceZone
             if (!GodotObject.IsInstanceValid(v.Node) || v.Structure.Count == 0) continue;
             var (lo, hi) = v.Structure.Bounds();
             float cell = v.Structure.Grid.CellSize;
-            N.Vector3 local = v.Body.ToLocal(at), near = N.Vector3.Clamp(local, (lo.ToVector3() - new N.Vector3(0.5f)) * cell, (hi.ToVector3() + new N.Vector3(0.5f)) * cell);
+            N.Vector3 local = v.Body.FromWorld(at), near = N.Vector3.Clamp(local, (lo.ToVector3() - new N.Vector3(0.5f)) * cell, (hi.ToVector3() + new N.Vector3(0.5f)) * cell);
             if (N.Vector3.DistanceSquared(local, near) < (radius + 1f) * (radius + 1f)) _inBlast.Add(v);
         }
         foreach (Place p in Places.Standing)
@@ -49,7 +49,7 @@ public partial class SurfaceZone
     {
         foreach (Vessel v in _inBlast)
         {
-            GalHack.Structures.Int3 cell = StructureBridge.CellAt(v.Structure, v.Body.ToLocal(p));
+            GalHack.Structures.Int3 cell = StructureBridge.CellAt(v.Structure, v.Body.FromWorld(p));
             if (Damage.Stands(v.Structure, cell, type) is > 0f and var block) return block;
             if (ForceFields.StandsIn(v.Structure, cell) is > 0f and var field) return field;
         }

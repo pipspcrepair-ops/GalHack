@@ -132,8 +132,8 @@ public partial class CryoPod : Node3D
         var (capsule, at) = Body(feet, shape);
         var names = World.Query.Overlaps(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(h =>
             h["collider"].AsGodotObject() is Node n ? $"{n.GetParent()?.Name}/{n.Name} shape {h["shape"]}" : $"body {h["rid"].AsRid().Id} shape {h["shape"]} at {PhysicsServer3D.BodyGetState(h["rid"].AsRid(), PhysicsServer3D.BodyState.Transform).AsTransform3D().Origin}");
-        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.ToLocal(p.ToNumerics()).ToString("F2"));
-        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.ToLocal(feet.ToNumerics()):F2}";
+        var touch = World.Query.Collide(capsule, at, GalHack.Physics.Engine.Mask.Stand, 8).Select(p => Vessel.Body.FromWorld(p.ToNumerics()).ToString("F2"));
+        return $"{string.Join(", ", names)}; touching at {string.Join(" ", touch)} in its structure's frame, the feet at {Vessel.Body.FromWorld(feet.ToNumerics()):F2}";
     }
 
     /// <summary>
@@ -177,14 +177,14 @@ public partial class CryoPod : Node3D
     /// <summary>A bag lies where a body steps out of it: its middle within the widest body's reach of the step, across its up.</summary>
     bool InStep(Slice.Items.Lootable l)
     {
-        Vector3 d = l.Position + l.Up * (Slice.Items.Lootables.BagHeight / 2f) - Step, up = Up;
+        Vector3 d = l.WorldPosition + l.WorldUp * (Slice.Items.Lootables.BagHeight / 2f) - Step, up = Up;
         return (d - up * d.Dot(up)).Length() < Survivor.Radius + Slice.Items.Lootables.BagRadius && System.MathF.Abs(d.Dot(up)) < 1f;
     }
 
     /// <summary>A bag lies in its box: its middle, or its edge at any side.</summary>
     bool Holds(Slice.Items.Lootable l)
     {
-        Vector3 mid = l.Position + l.Up * (Slice.Items.Lootables.BagHeight / 2f);
+        Vector3 mid = l.WorldPosition + l.WorldUp * (Slice.Items.Lootables.BagHeight / 2f);
         const float r = Slice.Items.Lootables.BagRadius;
         return In(mid) || In(mid + new Vector3(r, 0f, 0f)) || In(mid - new Vector3(r, 0f, 0f)) || In(mid + new Vector3(0f, 0f, r)) || In(mid - new Vector3(0f, 0f, r));
     }
@@ -192,7 +192,7 @@ public partial class CryoPod : Node3D
     /// <summary>A point lies inside the pod: in its block's cells on its structure, behind its front face (the cells before that are its way out).</summary>
     public bool In(Vector3 p)
     {
-        N.Vector3 at = Vessel.Body.ToLocal(p.ToNumerics());
+        N.Vector3 at = Vessel.Body.FromWorld(p.ToNumerics());
         return Vessel.Structure.TryGetBlock(StructureBridge.CellAt(Vessel.Structure, at), out Int3 anchor, out _) && anchor == Cell && N.Vector3.Dot(at - _face, _ahead) <= 0f;
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using Godot;
@@ -10,11 +11,12 @@ using N = System.Numerics;
 namespace Slice.Orbit;
 
 /// <summary>
-/// A crossing's move into the next zone (ARCHITECTURE.md 4c), at once, in memory, on the main thread: a vessel with whoever
-/// rides in its cabin (the sleeper in its seat or aboard), or the sleeper alone. Each thing that goes leaves the old world by
-/// its handle and joins the new one by its <c>Attach</c>, so no list of steps is kept here. The bodies keep their identity
+/// A crossing's move into the next zone (ARCHITECTURE.md 4c), at once, in memory, on the main thread: a vessel with all that
+/// is in its cabin, to any depth (every sleeper in a seat or aboard, every craft in it and whoever is in that), or the sleeper alone. Each
+/// thing that goes leaves the old world by its handle, the innermost first, and joins the new one by its <c>Attach</c>, the outermost
+/// first, so no list of steps is kept here. The bodies keep their identity
 /// (shared physics' <see cref="PhysicsWorld.Release"/> and <see cref="PhysicsWorld.Adopt"/>: riders stay aboard, nothing lets
-/// go) and their nodes move under the new zone (a vessel's cabin, and anyone in it, inside its hull; what it draws is hung there as its
+/// go) and their nodes move under the new zone (a vessel's cabin, and all in it, inside its hull; what each draws is hung there as its
 /// body is bound), so nothing is ever in
 /// both zones' worlds or in neither: there is no tick between leaving one and arriving in the other. The ledger's
 /// <see cref="ZoneLedger.Move"/> runs the two halves (<see cref="Leave"/>, then <see cref="Join"/>) after auditing the move, and
@@ -22,8 +24,11 @@ namespace Slice.Orbit;
 /// </summary>
 public static class Handover
 {
-    /// <summary>What is leaving a world: the thing carried (a vessel, or the sleeper alone), whether the sleeper goes with it, and the bodies in the order they left.</summary>
-    public sealed record Leaving(Survivor Survivor, Vessel Vessel, bool Sleeper, bool Riding, Body Carried, List<Body> Bodies,
+    /// <summary>
+    /// What is leaving a world: the thing carried (a vessel, or, null, the sleeper alone), every vessel and every sleeper that goes, each
+    /// after what holds it, and the bodies in the order they left.
+    /// </summary>
+    public sealed record Leaving(Vessel Vessel, List<Vessel> Vessels, List<Survivor> Sleepers, Body Carried, List<Body> Bodies,
         N.Vector3 Position, N.Quaternion Rotation, N.Vector3 Velocity);
 
     /// <summary>The whole move: out of one world and into the other, as one step.</summary>
@@ -35,16 +40,21 @@ public static class Handover
         return l.Bodies;
     }
 
-    /// <summary>Out of the old world: each thing by its handle, then the bodies as they are (its host lets go of each binding).</summary>
+    /// <summary>
+    /// Out of the old world: each thing by its handle, then the bodies as they are (its host lets go of each binding). What is carried
+    /// leaves whatever it is itself in, which stays.
+    /// </summary>
     public static Leaving Leave(SurfaceZone from, Survivor survivor, Vessel vessel)
     {
+        if (vessel == null) survivor.LeaveAll();
+        else vessel.LeaveAll();
         Body carried = vessel?.Body ?? survivor.Body;
-        bool riding = vessel != null && survivor.Body.Frame == vessel.Body;
-        bool sleeper = vessel == null || riding; // the sleeper goes with what is carried
-        vessel?.Attached.Detach();
-        if (sleeper) survivor.Attached.Detach();
-        List<Body> moving = from.Physics.Release(carried);
-        return new Leaving(survivor, vessel, sleeper, riding, carried, moving, carried.Position, carried.Rotation, carried.Velocity);
+        bool Goes(Body b) => b == carried || b.IsIn(carried);
+        List<Vessel> vessels = from.Vessels.Where(v => Goes(v.Body)).OrderBy(v => v.Body.Depth).ToList();
+        List<Survivor> sleepers = from.Sleepers.Select(s => s.Body).Where(s => Goes(s.Body)).OrderBy(s => s.Body.Depth).ToList();
+        for (int i = sleepers.Count - 1; i >= 0; i--) sleepers[i].Attached.Detach();
+        for (int i = vessels.Count - 1; i >= 0; i--) vessels[i].Attached.Detach();
+        return new Leaving(vessel, vessels, sleepers, carried, from.Physics.Release(carried), carried.InParentPosition, carried.InParentRotation, carried.InParentVelocity);
     }
 
     /// <summary>
@@ -54,37 +64,38 @@ public static class Handover
     public static void Join(Leaving l, SurfaceZone to, N.Vector3 position, N.Quaternion rotation, N.Vector3 velocity)
     {
         Body carried = l.Carried;
-        N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.Rotation));
-        carried.AngularVelocity = N.Vector3.Transform(carried.AngularVelocity, turn);
+        N.Quaternion turn = N.Quaternion.Normalize(rotation * N.Quaternion.Conjugate(carried.InParentRotation));
+        carried.InParentAngularVelocity = N.Vector3.Transform(carried.InParentAngularVelocity, turn);
         if (l.Vessel == null)
         {
-            carried.Up = N.Vector3.Transform(carried.Up, turn);
-            l.Survivor.ViewFrame = N.Quaternion.Normalize(turn * l.Survivor.ViewFrame);
+            carried.InParentUp = N.Vector3.Transform(carried.InParentUp, turn);
+            foreach (Survivor alone in l.Sleepers) alone.ViewFrame = N.Quaternion.Normalize(turn * alone.ViewFrame);
         }
-        carried.Position = position;
-        carried.Rotation = rotation;
-        carried.Velocity = velocity;
+        carried.InParentPosition = position;
+        carried.InParentRotation = rotation;
+        carried.InParentVelocity = velocity;
 
         to.Physics.Adopt(l.Bodies);
-        Vessel vessel = l.Vessel;
-        Survivor survivor = l.Survivor;
-        if (vessel != null)
+        foreach (Vessel v in l.Vessels)
         {
-            to.Host.Bind(vessel.Body, vessel.Binding);
-            vessel.Attach(to);
-            vessel.Node.Reparent(to, false);
-            vessel.Binding.Teleport();
+            to.Host.Bind(v.Body, v.Binding);
+            v.Attach(to);
+            Arrive(v.Body, v.Node, v.Binding);
         }
-        if (l.Sleeper)
+        foreach (Survivor s in l.Sleepers)
         {
-            to.Host.Bind(survivor.Body, survivor.Binding);
-            survivor.Attach(to);
-            if (!l.Riding)
-            {
-                survivor.Node.Reparent(to, false);
-                survivor.Binding.Teleport();
-            }
-            survivor.Node.ResetPhysicsInterpolation();
+            to.Host.Bind(s.Body, s.Binding);
+            s.Attach(to);
+            Arrive(s.Body, s.Node, s.Binding);
+            s.Node.ResetPhysicsInterpolation();
+        }
+
+        // What is carried goes under the new world with all that is in its cabin: their nodes hang in it.
+        void Arrive(Body body, Node node, BodyBinding binding)
+        {
+            if (body != carried) return;
+            node.Reparent(to, false);
+            binding.Teleport();
         }
     }
 
@@ -94,8 +105,10 @@ public static class Handover
     /// </summary>
     public static void Back(Leaving l, SurfaceZone to, SurfaceZone from)
     {
-        if (l.Vessel?.Attached.Joined == true) l.Vessel.Attached.Detach();
-        if (l.Sleeper && l.Survivor.Attached.Joined) l.Survivor.Attached.Detach();
+        foreach (Survivor s in l.Sleepers)
+            if (s.Attached.Joined) s.Attached.Detach();
+        foreach (Vessel v in Enumerable.Reverse(l.Vessels))
+            if (v.Attached.Joined) v.Attached.Detach();
         if (WorldsHolding(l.Carried, to) > 0) to.Physics.Release(l.Carried);
         Join(l, from, l.Position, l.Rotation, l.Velocity);
     }

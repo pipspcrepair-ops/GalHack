@@ -30,7 +30,7 @@ public sealed partial class Vessel
     (int Edits, int Dressing, Bill Held, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn)? _made;
 
     /// <summary>Where it lies and how it is turned, as its record is written: in an orbit in the frame of the body it goes along with, elsewhere in its zone's.</summary>
-    internal (Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o ? o.Lies(Body) : (null, Body.Position, Body.Rotation);
+    internal (Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) Lies() => Zone is Slice.Orbit.OrbitZone o ? o.Lies(Body) : (null, Body.WorldPosition, Body.WorldRotation);
 
     /// <summary>How far it has been shoved from where its plan set it, m, and how far turned, degrees.</summary>
     (float Shoved, float Turned) MovedSince((int, int, Bill, Slice.Orbit.Celestial By, N.Vector3 At, N.Quaternion Turn) made)
@@ -169,13 +169,13 @@ public sealed partial class Vessel
         else if (kept.Base)
         {
             v = SpawnBase(zone, s, at, 0f, drawLater, kept.Id, stood: true);
-            v.Body.Rotation = rotation;
+            v.Body.InParentRotation = rotation;
             v.Binding.Teleport();
         }
         else if (s.Core != null)
         {
             v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true);
-            v.Body.Rotation = rotation;
+            v.Body.InParentRotation = rotation;
             v.Binding.Teleport();
         }
         else if (kept.FromPlan) v = SpawnDerelict(zone, s, at, rotation, drawLater: drawLater, id: kept.Id);

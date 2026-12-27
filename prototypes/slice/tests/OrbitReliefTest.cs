@@ -102,7 +102,7 @@ public partial class OrbitReliefTest : Node
         _worstHeight = MathF.Max(_worstHeight, MathF.Abs(d.Height - o.Height(d.Eye)));
         _worstUp = MathF.Max(_worstUp, Mathf.RadToDeg(d.Up.AngleTo(d.Eye - o.Centre)));
         // The ground the sheet stands up under the Skiff, from the map's relief there at the share it is drawn: under it.
-        Vector3 at = _skiff.Body.Position.ToGodot();
+        Vector3 at = _skiff.Body.InParentPosition.ToGodot();
         var (x, z) = o.Map.MapPoint(o.ToGlobe(at.ToNumerics()));
         var map = _game.Surface.Planet.Map;
         float ground = MathF.Max(map.Sample(map.Elevation, x, z), 0f) * d.Relief;
@@ -115,7 +115,7 @@ public partial class OrbitReliefTest : Node
         if (_game?.InOrbit != true || _skiff == null || _game.Spaceflight.Here is not { } o) return;
         _ticks++;
         if (o.Shift != _shiftWas) (_relaid, _shiftWas) = (_relaid + 1, o.Shift);
-        N.Vector3 p = _skiff.Body.Position;
+        N.Vector3 p = _skiff.Body.InParentPosition;
         float h = o.Height(p.ToGodot());
         N.Vector3 down = N.Vector3.Normalize(o.Centre.ToNumerics() - p);
         if (_game.Orbit.Physics.Query.Ray(p + down * 4f, p + down * (h + 50f), Layers.ProbeMask, _skiff.Body, out RayHit hit))
@@ -176,7 +176,7 @@ public partial class OrbitReliefTest : Node
         var map = _game.Surface.Planet.Map;
         int top = Enumerable.Range(0, map.Count).MaxBy(k => map.Elevation[k]);
         N.Vector3 peak = o.Map.Direction(map.CellX(top % map.Width), map.CellY(top / map.Width));
-        N.Vector3 from = N.Vector3.Normalize(o.ToGlobe(_skiff.Body.Position));
+        N.Vector3 from = N.Vector3.Normalize(o.ToGlobe(_skiff.Body.InParentPosition));
         float arc = MathF.Acos(Math.Clamp(N.Vector3.Dot(from, peak), -1f, 1f));
         GD.Print($"  the highest ground, {map.Elevation[top]:F0} m, lies {Mathf.RadToDeg(arc):F0}° round the globe (radius {o.GlobeRadius:F0} m)");
         Vector3 Over(N.Vector3 dir, float height) => _game.Spaceflight.Here.ToWorld(dir * (_game.Spaceflight.Here.GlobeRadius + height)).ToGodot();
@@ -191,11 +191,11 @@ public partial class OrbitReliefTest : Node
             foreach (int x in _pilot.FlyTo(_skiff, () => Over(peak, height), 12f, 120f)) yield return x;
             Hurry(1);
             // Level over the peak, the nose a little down the way it came, so the mountains stand in the picture.
-            Vector3 up = (_skiff.Body.Position.ToGodot() - _game.Spaceflight.Here.Centre).Normalized();
+            Vector3 up = (_skiff.Body.InParentPosition.ToGodot() - _game.Spaceflight.Here.Centre).Normalized();
             Vector3 ahead = (Over(peak, height) - Over(from, height)).Slide(up).Normalized();
             foreach (int x in _pilot.TurnTo(_skiff, (ahead - up * 0.35f).Normalized(), up, 2f, 20f)) yield return x;
             for (int i = 0; i < 60; i++) yield return 0;
-            float h = _game.Spaceflight.Here.Height(_skiff.Body.Position.ToGodot());
+            float h = _game.Spaceflight.Here.Height(_skiff.Body.InParentPosition.ToGodot());
             Check(MathF.Abs(h - height) < 30f, $"the Skiff stopped over the highest ground at {h:F0} m ({height:F0} m wanted)");
             Shot($"{height:F0}");
             Hurry(4);

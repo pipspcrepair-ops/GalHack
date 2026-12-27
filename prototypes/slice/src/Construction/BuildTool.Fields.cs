@@ -94,7 +94,7 @@ public sealed partial class BuildTool
     /// <summary>The axis a structure's grid faces you along most squarely: the plane a field is drawn in is normal to it.</summary>
     int FacingAxis(Vessel v)
     {
-        N.Vector3 look = N.Vector3.Abs(MathX.Unrotate(v.Body.Rotation, _survivor.WorldLook().ToNumerics()));
+        N.Vector3 look = N.Vector3.Abs(MathX.Unrotate(v.Body.WorldRotation, _survivor.WorldLook().ToNumerics()));
         return look.X >= look.Y && look.X >= look.Z ? 0 : look.Y >= look.Z ? 1 : 2;
     }
 
@@ -102,7 +102,7 @@ public sealed partial class BuildTool
     Int3? DragTo(Vessel v, FieldDrag d)
     {
         float cell = v.Structure.Grid.CellSize;
-        N.Vector3 eye = v.Body.ToLocal(_survivor.WorldEye().ToNumerics()) / cell, look = MathX.Unrotate(v.Body.Rotation, _survivor.WorldLook().ToNumerics());
+        N.Vector3 eye = v.Body.FromWorld(_survivor.WorldEye().ToNumerics()) / cell, look = MathX.Unrotate(v.Body.WorldRotation, _survivor.WorldLook().ToNumerics());
         float along = Geometry.Get(look, d.Axis), t = (d.First[d.Axis] - Geometry.Get(eye, d.Axis)) / along;
         if (MathF.Abs(along) < 1e-3f || t <= 0f) return null;
         Int3 at = Int3.Round(eye + look * t).With(d.Axis, d.First[d.Axis]);
