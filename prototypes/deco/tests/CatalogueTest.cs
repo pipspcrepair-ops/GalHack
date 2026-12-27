@@ -69,7 +69,8 @@ public partial class CatalogueTest : TestBase
         ItemCatalogue items2 = ItemCatalogue.LoadDirectory(DataPaths.Items);
         int before = items2.Blocks.Count;
         fresh.AddBillsTo(items2);
-        Check(items2.Blocks.Count == before + fresh.Pieces.Count, $"every deco piece adds a block bill ({before} + {fresh.Pieces.Count})");
+        int listed = fresh.Pieces.Count(p => p.Listed);
+        Check(listed > 0 && items2.Blocks.Count == before + listed && fresh.Pieces.All(p => p.Listed == (items2.BlockItem(p.Id) != null)), $"every deco piece listed adds a block bill and one that isn't adds none ({before} + {listed}, {fresh.Pieces.Count - listed} not listed)");
     }
 
     void TestSets()
