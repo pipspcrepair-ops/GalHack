@@ -66,7 +66,7 @@ public partial class StructureMesh : Node3D
     List<KeyValuePair<Int3, DeviceDraws.Moving>> _own = new();
     Slice.Surface.StructureSky _sky = new();
     int _litVersion = -1, _litHeadings;
-    double _sinceLit;
+    double _sinceLit, _sinceTold;
     /// <summary>How far its light has turned to what it is from what it was before it last changed (<c>dark_turn</c>).</summary>
     float _turned = 1f;
     /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
@@ -135,6 +135,12 @@ public partial class StructureMesh : Node3D
         if ((_sinceLit += delta) > 0.25)
         {
             Relight();
+            UpdateLights();
+        }
+        // What it shows of its state, on a clock of its own: an edit starts the light's again, and one that is shot at or built on without a pause would show nothing new.
+        if ((_sinceTold += delta) > 0.25)
+        {
+            _sinceTold = 0;
             if (PowerSource != null && PowerSource() != Powered) ShowAll("powered", Powered = !Powered);
             if (ReadoutSource != null && ReadoutSource() is var now && now != Readouts)
             {
@@ -143,7 +149,6 @@ public partial class StructureMesh : Node3D
                     foreach (GeometryInstance3D g in devices.Nodes) BlockMaterials.SetReadouts(g, now);
             }
             if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
-            UpdateLights();
         }
         if (_waiting.Count > 0) DrainShared();
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
