@@ -87,14 +87,14 @@ public static partial class Looks
         }
     }
 
-    /// <summary>A desk on one keel at its back, drawn in towards the floor, nothing at its ends.</summary>
+    /// <summary>A desk on one keel at its back, drawn in towards the floor, nothing at its ends: 46 cm clear for a sitter's knees.</summary>
     static void KeelDesk(Sheet s, float W, float H, float D)
     {
         ShipTop(s, 0, 0, W, 0.8f);
-        s.Box(W * 0.14f, 0, 0, W * 0.86f, 0.045f, 0.42f, KICK);
-        Painted(s, () => s.Hull(MOULD, new[] { 0.06f, W - 0.06f }.SelectMany(x => new[] { new Vector3(x, 0.68f, 0), new Vector3(x, 0.68f, 0.52f), new Vector3(x, 0.60f, 0.52f) })
+        s.Box(W * 0.14f, 0, 0, W * 0.86f, 0.045f, 0.32f, KICK);
+        Painted(s, () => s.Hull(MOULD, new[] { 0.06f, W - 0.06f }.SelectMany(x => new[] { new Vector3(x, 0.68f, 0), new Vector3(x, 0.68f, 0.36f), new Vector3(x, 0.60f, 0.36f) })
             .Concat(new[] { W * 0.18f, W * 0.82f }.SelectMany(x => new[] { new Vector3(x, 0.045f, 0), new Vector3(x, 0.045f, 0.22f) })).ToArray()));
-        s.Box(0.1f, 0.68f, 0, W - 0.1f, 0.70f, 0.48f, KICK);
+        s.Box(0.1f, 0.68f, 0, W - 0.1f, 0.70f, 0.32f, KICK);
     }
 
     // ==================================================================== SEATS
@@ -237,12 +237,13 @@ public static partial class Looks
         }
     }
 
-    /// <summary>A suit's own bay: the suit hung in a lit hollow, its helmet over it, the two hoses that fill its air and charge it, boots below.</summary>
+    /// <summary>A suit's own bay: the suit stands on a step in a lit hollow, held at its back by a bracket, with the two hoses that fill its air and charge it.</summary>
     static void SuitBay(Sheet s, float W, float H, float D)
     {
         WallBody(s, 0.14f, 1.80f, 0.36f);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         s.Fine = true;
+        s.Box(0.30f, 0.14f, 0.06f, 0.66f, 0.21f, 0.355f, GEAR); s.Box(0.40f, 1.08f, 0.06f, 0.56f, 1.20f, 0.13f, GEAR); // the step it stands on, the bracket it is held by
         Vector3 P(float x, float y, float z) => new(0.48f + x, y, 0.22f + z);
         void Mirrored(uint col, params (float X, float Y, float Z)[] of) { foreach (int k in new[] { -1, 1 }) s.Hull(col, of.Select(p => P(p.X * k, p.Y, p.Z)).ToArray()); }
         s.Hull(CERAMIC, Cut(0.33f, 0.92f, 0.13f, 0.63f, 1.36f, 0.32f, 0.045f, true));                                                       // its body
