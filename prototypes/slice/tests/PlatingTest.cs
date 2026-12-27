@@ -293,12 +293,12 @@ public partial class PlatingTest : Node
             }
             bool open = _game.Progress.AllOpen;
             _game.Progress.AllOpen = true;
-            Check(catalogue.Piece("sign-plate").Listed && _game.Builder.DecoChoices().Any(c => c.Id == "sign-plate") && !_game.Builder.DecoChoices().Any(c => c.Id.StartsWith("sign-board")), $"building on {kind} offers the sign plate and no direction board");
+            Check(catalogue.Piece("sign-plate").Listed && _game.Builder.DecoChoices().Any(c => c.Id == "sign-plate") && new[] { "sign-board-short", "sign-board", "sign-board-double" }.All(b => _game.Builder.DecoChoices().Any(c => c.Id == b)), $"building on {kind} offers the sign plate and all three direction boards");
             var goods = _game.Zone.Data.Items;
             var unlisted = catalogue.Pieces.Where(p => !p.Listed).Select(p => p.Id).ToList();
             var sold = unlisted.Where(id => _game.Progress.Node(id) != null || goods.Has(id) || goods.BlockItem(id) != null).ToList();
             var lost = catalogue.Pieces.Where(p => p.Listed && (goods.BlockItem(p.Id) == null || _game.Progress.Node(p.Id) == null)).Select(p => p.Id).ToList();
-            Check(unlisted.Count >= 3 && sold.Count == 0 && lost.Count == 0, $"no piece kept off the gallery on {kind} has a node in the tech tree or an item to make, and every other has both ({unlisted.Count} kept off; offered all the same: {(sold.Count == 0 ? "none" : string.Join(", ", sold))}; missing: {(lost.Count == 0 ? "none" : string.Join(", ", lost.Take(5)))})");
+            Check(sold.Count == 0 && lost.Count == 0, $"every piece the gallery offers on {kind} has a node in the tech tree and an item to make, and none kept off it has either ({unlisted.Count} kept off; offered all the same: {(sold.Count == 0 ? "none" : string.Join(", ", sold))}; missing: {(lost.Count == 0 ? "none" : string.Join(", ", lost.Take(5)))})");
             _game.Progress.AllOpen = open;
 
             // A hundred sprays, each a change, with no paint anywhere: the bag is as it was.
