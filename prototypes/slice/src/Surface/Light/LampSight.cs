@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 using N = System.Numerics;
 using SInt3 = GalHack.Structures.Int3;
@@ -151,6 +152,7 @@ public sealed class LampSight
     static (int From, int To) Span(float at, float reach, int size) => (Math.Max(0, (int)MathF.Floor(at - reach)), Math.Min(size - 1, (int)MathF.Ceiling(at + reach)));
 
     /// <summary>Does nothing stop light between two spots, in cells (a cell's middle on the whole number)? The cell the first is in doesn't count: a lamp's own.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (hundreds of thousands of steps at its first use: the quick first compile makes that ten times as long)
     bool Clear(N.Vector3 from, N.Vector3 to, bool[] solid)
     {
         N.Vector3 way = to - from;
@@ -190,21 +192,70 @@ public sealed class LampSight
     {
         eye -= new N.Vector3(_min.X, _min.Y, _min.Z);
         if (Solid((int)MathF.Round(eye.X), (int)MathF.Round(eye.Y), (int)MathF.Round(eye.Z))) return null;
-        var from = new List<N.Vector3>();
-        foreach (N.Vector3 d in About)
-            if (d == default || !Solid((int)MathF.Round(eye.X + d.X), (int)MathF.Round(eye.Y + d.Y), (int)MathF.Round(eye.Z + d.Z)) && Open(eye, eye + d)) from.Add(eye + d);
         var seen = new HashSet<SInt3>();
-        foreach (var (cell, lamp) in _lamps)
-            foreach (N.Vector3 at in from)
-                if (Shows(lamp, at)) { seen.Add(cell); break; }
+        bool[] near = System.Buffers.ArrayPool<bool>.Shared.Rent(_solid.Length);
+        var rows = new bool[_size.Y * _size.Z];
+        try
+        {
+            foreach (N.Vector3 d in About)
+            {
+                if (d != default && (Solid((int)MathF.Round(eye.X + d.X), (int)MathF.Round(eye.Y + d.Y), (int)MathF.Round(eye.Z + d.Z)) || !Open(eye, eye + d))) continue;
+                Reached(eye + d, near, rows);
+                foreach (var (cell, lamp) in _lamps)
+                    if (!seen.Contains(cell) && Shows(lamp, eye + d, near, rows)) seen.Add(cell);
+            }
+        }
+        finally { System.Buffers.ArrayPool<bool>.Shared.Return(near); }
         return seen;
     }
 
-    bool Shows(Seen lamp, N.Vector3 eye)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    bool Shows(Seen lamp, N.Vector3 eye, bool[] near, bool[] rows)
     {
         foreach (SInt3 c in lamp.Shown)
-            if (Open(eye, new N.Vector3(c.X, c.Y, c.Z))) return true;
+            if (rows[c.Y * _size.Z + c.Z] && near[Index(c.X, c.Y, c.Z)] && Open(eye, new N.Vector3(c.X, c.Y, c.Z))) return true;
         return false;
+    }
+
+    /// <summary>
+    /// The cells a line from a spot may come to (<paramref name="near"/>, to be read only in a row of them that <paramref name="rows"/> says has
+    /// any): every one it does, and some that it doesn't. A line comes into a cell from one beside it that is nearer the spot, so one with
+    /// none of those reached isn't either: one pass out from the spot, and no line need be walked to the lamps behind walls, most of them.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Reached(N.Vector3 from, bool[] near, bool[] rows)
+    {
+        int ax = (int)MathF.Round(from.X), ay = (int)MathF.Round(from.Y), az = (int)MathF.Round(from.Z);
+        bool[] solid = _solid;
+        for (int j = 0; j < _size.Y; j++)
+        {
+            (int y, int ty, bool sy) = Out(ay, _size.Y, j);
+            for (int k = 0; k < _size.Z; k++)
+            {
+                (int z, int tz, bool sz) = Out(az, _size.Z, k);
+                int row = y * _size.Z + z, first = row * _size.X, up = ty * _size.Z * _size.X, along = tz * _size.X;
+                bool any = false, all = sy || sz, own = ty == 0 && tz == 0, over = ty != 0 && rows[row + ty * _size.Z], beside = tz != 0 && rows[row + tz];
+                rows[row] = false;
+                // (Nothing comes to this row from the rows nearer the spot, and it isn't the spot's own nor one a line comes into the box by.)
+                if (!all && !own && !over && !beside && ax >= 0 && ax < _size.X) continue;
+                for (int i = 0; i < _size.X; i++)
+                {
+                    (int x, int tx, bool sx) = Out(ax, _size.X, i);
+                    int c = first + x;
+                    any |= near[c] = !solid[c] && (all || sx || own && tx == 0 || tx != 0 && near[c + tx] || over && near[c + up] || beside && near[c + along]);
+                }
+                rows[row] = any;
+            }
+        }
+    }
+
+    /// <summary>The cells along one side of the box, each after the one that is nearer a spot at <paramref name="at"/>: the cell, the step back toward the spot (0: level with it), and whether a line from a spot past the box comes in by it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static (int Cell, int Toward, bool Enters) Out(int at, int size, int i)
+    {
+        if (at < 0) return (i, i == 0 ? 0 : -1, i == 0);
+        if (at >= size) return (size - 1 - i, i == 0 ? 0 : 1, i == 0);
+        return at + i < size ? (at + i, i == 0 ? 0 : -1, false) : (size - 1 - i, 1, false);
     }
 
     bool Solid(int x, int y, int z) => (uint)x < (uint)_size.X && (uint)y < (uint)_size.Y && (uint)z < (uint)_size.Z && _solid[Index(x, y, z)];
