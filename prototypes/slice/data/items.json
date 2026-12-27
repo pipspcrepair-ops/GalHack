@@ -36,13 +36,15 @@
     { "id": "trail-ration", "name": "Trail ration", "short": "RATION", "category": "consumable", "rarity": "common", "mass": 0.4, "volume": 0.5,
       "spoils": { "after": 21600, "into": "biomass" },
       "uses": "Food", "unlock": { "level": 1, "cost": 0, "parent": "sleeper-tool", "tab": "tools" } },
-    // The replicators' foods for carrying, each made by its own tier (DESIGN.md 8; food.json "makes" and its bill), Shift+E at one: paste, low nourishment for a short trip (three 24-minute days); a meal, medium for a long one (thirty); the
-    // long-haul ration, high, never spoiling (no "spoils"). What each feeds is the designer's figure, 22 Dec, for the owner to set. Any food
+    // The replicators' foods for carrying (DESIGN.md 8; food.json "foods", which replicator makes which, and each one's bill), Shift+E at one: paste, low nourishment for a short trip (three 24-minute days); a meal, medium for a long one (thirty); the
+    // long-haul ration, high, never spoiling (no "spoils"); and the meat meal, the only one with meat in it, the most filling, keeping fifteen days. What each feeds is the designer's figure, 22 and 27 Dec, for the owner to set. Any food
     // feeds its full value until it spoils (owner, 23 Dec: "keep food nutrion values flat").
     { "id": "ration-paste", "name": "Ration paste", "short": "PASTE", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
       "spoils": { "after": 4320, "into": "biomass" }, "where": "Survival replicator", "uses": "Food" },
     { "id": "meal", "name": "Meal", "short": "MEAL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.6, "volume": 1,
       "spoils": { "after": 43200, "into": "biomass" }, "where": "Galley replicator", "uses": "Food" },
+    { "id": "meat-meal", "name": "Meat meal", "short": "M-MEAL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.6, "volume": 1,
+      "spoils": { "after": 21600, "into": "biomass" }, "where": "Galley or advanced replicator", "uses": "Food" },
     { "id": "long-haul-ration", "name": "Long-haul ration", "short": "HAUL", "category": "consumable", "rarity": "common", "source": "replicate", "mass": 0.4, "volume": 0.5,
       "where": "Advanced replicator", "uses": "Food · never spoils" },
     { "id": "patch-kit", "name": "Patch kit", "short": "PATCH", "category": "consumable", "rarity": "common", "mass": 0.3, "volume": 0.5,
@@ -174,6 +176,7 @@
     "meat":         { "food": 0.12 },
     "ration-paste": { "food": 0.2 },
     "meal":         { "food": 0.4 },
+    "meat-meal":    { "food": 0.7 },
     "long-haul-ration": { "food": 0.6 },
     "patch-kit":    { "health": 25 },
     "medkit":       { "health": 60 },

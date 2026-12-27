@@ -249,6 +249,15 @@ public sealed class ArmorCatalog
 
 // ---- food.json ----------------------------------------------------------------------------
 
+/// <summary>A food a replicator makes for carrying.</summary>
+public sealed class ReplicatorFood
+{
+    /// <summary>The item it is (its nourishment and shelf life are the item's own).</summary>
+    public string Item { get; set; }
+    /// <summary>What one of it is made from: items and counts, nothing standing in for another.</summary>
+    public Dictionary<string, int> From { get; set; } = new();
+}
+
 public sealed class ReplicatorTier
 {
     public int Tier { get; set; }
@@ -260,10 +269,10 @@ public sealed class ReplicatorTier
     /// <summary>What one biomass feeds.</summary>
     public double NourishmentPerBiomass { get; set; }
     public double EnergyPerNourishment { get; set; }
-    /// <summary>The food it makes for carrying: an item's id (its nourishment and shelf life are the item's own).</summary>
-    public string Makes { get; set; }
-    /// <summary>What one of it is made from: items and counts, nothing standing in for another.</summary>
-    public Dictionary<string, int> From { get; set; } = new();
+    /// <summary>The foods it makes for carrying, in the order they are listed to pick from.</summary>
+    public List<ReplicatorFood> Foods { get; set; } = new();
+    /// <summary>One of its foods by its item's id.</summary>
+    public ReplicatorFood Food(string item) => Foods.First(f => f.Item == item);
     /// <summary>Energy from one unit of fuel drawn from its own storage, for replicators that carry their own (0: a structure's power).</summary>
     public double EnergyPerFuelUnit { get; set; }
 }
