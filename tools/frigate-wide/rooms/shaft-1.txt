@@ -1,5 +1,7 @@
 # Grav shaft 1: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Grav shaft 1"
+view "Grav shaft 1" 7 2 -9 7.6 4.4 -12
+view "Grav shaft 1" 8 2 -11 6 4 -9
 
 # working grey from bottom to top; two lamps of its own
 # light on its floor, darkest / middle / brightest: today 0.00 / 0.00 / 0.04, here 0.33 / 0.38 / 0.42

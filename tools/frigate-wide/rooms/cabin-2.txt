@@ -2,6 +2,7 @@
 # shells\cabin-3-berth.png; paper.md 17, page 3, the window as built (28); cabin.py beside(2). The lamps keep the cabins' warm colour and step of today; the two on the walls are strips, not caged ones, which stood out over the desk (the owner, 27 Dec)
 in "Cabin 2"
 view "Cabin 2" 24 7 -10 27 7.8 -10.4
+view "Cabin 2" 25 7 -11 23 8 -9.6
 
 out 25 7 -12 chest
 out 26 7 -12 bed

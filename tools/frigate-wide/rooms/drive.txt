@@ -2,6 +2,7 @@
 # shells\drive-1-trusses.png; paper.md 24; drive.py pair
 in "Drive room"
 view "Drive room" 9 2 1 5 4 8
+view "Drive room" 9 2 10 4 4 2
 
 out 0 2 3 capacitor-t2
 out 4 2 5 warp-drive-t2

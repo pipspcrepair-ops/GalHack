@@ -2,6 +2,7 @@
 # shells\washroom-3-pier.png; paper.md 20, page 3; washroom.py pier
 in "Washroom"
 view "Washroom" 13 7 -3 14 7.9 0
+view "Washroom" 13 7 -1 14.5 8.2 -4
 
 out 12 7 -3 toilet
 out 12 7 -2 toilet

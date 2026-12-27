@@ -1,5 +1,7 @@
 # Plant passage: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Plant passage"
+view "Plant passage" 8 2 -5 8 3.1 1
+view "Plant passage" 7 2 0 8.5 3.3 -5
 
 # the lobby carried on to the drive room's yellow door
 # light on its floor, darkest / middle / brightest: today 0.52 / 0.65 / 0.74, here 0.28 / 0.38 / 0.47

@@ -2,6 +2,7 @@
 # shells\core-2-conduits.png, B; paper.md 19; core.py beam1
 in "Core room"
 view "Core room" -11 7 -3 -9.4 7.9 1
+view "Core room" -11 7 -1 -8 8.4 -4
 
 out -11 9 -2 light
 out -10 9 -2 light

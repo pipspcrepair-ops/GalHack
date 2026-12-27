@@ -1,5 +1,7 @@
 # Corridor: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Corridor"
+view "Corridor" 7 13 -13 7 14.2 -26
+view "Corridor" 7 13 -25 7 14.2 -12
 
 # the same again, and the bridge's door at its end is deep blue
 # light on its floor, darkest / middle / brightest: today 0.14 / 0.38 / 0.70, here 0.25 / 0.63 / 1.10

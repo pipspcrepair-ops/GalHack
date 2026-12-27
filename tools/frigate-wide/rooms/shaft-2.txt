@@ -1,5 +1,6 @@
 # Grav shaft 2: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Grav shaft 2"
+view "Grav shaft 2" 7 7 -9 7.6 9.6 -12
 
 # the edge one could fall from is yellow
 # light on its floor, darkest / middle / brightest: today 0.00 / 0.25 / 0.32, here 0.29 / 0.57 / 0.63

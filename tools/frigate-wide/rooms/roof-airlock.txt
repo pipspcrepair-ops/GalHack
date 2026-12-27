@@ -1,5 +1,7 @@
 # Roof airlock: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Roof airlock"
+view "Roof airlock" 4 13 -21 2 14.2 -21
+view "Roof airlock" 3 13 -21 5 14.2 -21
 
 # the same without ribs
 # light on its floor, darkest / middle / brightest: today 0.80 / 0.94 / 1.08, here 0.32 / 0.38 / 0.45

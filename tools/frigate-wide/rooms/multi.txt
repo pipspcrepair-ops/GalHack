@@ -6,6 +6,7 @@ gone "Armoury" "Utility"
 box "Utility" 21..26 2..5 -22..-7
 view "Utility" 21 2 -8 24.5 3.4 -18
 view "Utility" 26 2 -14 22 3.2 -20
+view "Utility" 26 2 -17 26.3 2.6 -22      # the lane along the window
 
 out 23 2 -22 counter-2x1x1
 out 24 2 -22 shelf
@@ -187,3 +188,6 @@ face 20 2 -19 +x paint=yellow
 face 20 2 -10 +x paint=yellow
 face 21 2 -23 +z paint=yellow
 face 22 2 -14 all paint=1f4d38
+
+# the lane along the window behind the container (x 26, z -22..-19): nothing stands there and one can walk in, so it has the room's own lamp; its floor from 0.00 to 0.24
+block 26 5 -20 light rot=+z-y light=e6edf4:steady:0.5:0

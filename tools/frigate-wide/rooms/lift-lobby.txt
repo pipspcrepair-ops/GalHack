@@ -1,5 +1,7 @@
 # Lift lobby: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Lift lobby"
+view "Lift lobby" 0 2 -6 9 3.2 -6
+view "Lift lobby" 9 2 -5 0 3.3 -6.5
 
 # working grey under a steel ceiling; the lines on the floor are its colour
 # light on its floor, darkest / middle / brightest: today 0.21 / 0.36 / 0.50, here 0.18 / 0.32 / 0.43

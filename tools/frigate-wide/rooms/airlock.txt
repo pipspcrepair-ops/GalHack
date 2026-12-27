@@ -2,6 +2,7 @@
 # shells\owner\boarding-5-frames.png; paper.md 26; boarding3.py
 in "Airlock"
 view "Airlock" 21 2 -5 26 3.3 -4
+view "Airlock" 26 2 -4 20 3.3 -5
 
 out 22 4 -5 light
 out 25 4 -5 light

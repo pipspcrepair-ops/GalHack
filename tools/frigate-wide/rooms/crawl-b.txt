@@ -31,3 +31,6 @@ block -22 10 -27 iron-plated
 # ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
 # the run overhead is power red
 face -22 4 -29..-24 all paint=8a2f20
+
+# one more slim strip where the floor was black, beside the thruster's repair face, not before it
+block -22 3 -26 light d rot=+y-x light=ffe2b0:steady:0.5:0:-2      # 0.00 to 0.06

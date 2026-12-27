@@ -1,5 +1,6 @@
 # Port hold: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
 in "Port hold"
+view "Port hold" -22 2 -7 -24 3.3 -15
 
 # one room with the workshop, darker under its low vault
 # light on its floor, darkest / middle / brightest: today 0.08 / 0.35 / 0.41, here 0.23 / 0.32 / 0.41

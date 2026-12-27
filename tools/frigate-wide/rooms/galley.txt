@@ -2,6 +2,7 @@
 # shells\galley-2-recesses.png; paper.md 16, page 2; galley.py recess
 in "Galley"
 view "Galley" 1 7 -2 -4 8.2 -1.5
+view "Galley" -3 7 -1 1.5 8.3 -3
 
 out -4 7 -3 shelf
 out -1 7 -3 counter-1x1x1

@@ -3,6 +3,7 @@
 in "Boarding hall"
 view "Boarding hall" 19 2 -5 14.9 2.7 -3.6
 view "Boarding hall" 12 2 -7 20 3.2 -4.5
+view "Boarding hall" 18 2 -7 10 3.2 -5
 
 out 14 2 -4 bench
 out 15 2 -4 bench

@@ -3,6 +3,8 @@
 # Not as drawn: the frame at x -15 stands at -14 and the floor's slope gives way at -16..-15, for the medbay's door moved a block (the coordinator, 27 Dec); at -15 it would end over half of the door.
 in "Bay gallery"
 view "Bay gallery" 19 7 -6 0 8.45 -5.5
+view "Bay gallery" -19 7 -6 0 8.3 -6
+view "Bay gallery" -4 7 -6 6 6.4 -6      # its floor lines
 
 out 18..19 7 -4 iron-plated
 out 18..19 8 -4 iron-plated
