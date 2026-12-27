@@ -60,6 +60,18 @@ public sealed partial class Staging
             var sign = new DecoRecord { Piece = "sign-plate", At = new Int3(-1, 2, -1), On = Dir.NegZ };
             sign.Paint[Dir.NegZ] = s.Palette.Intern(Paint.Solid(0xe8b828).WithStencil("radiation", 0x1f2226));
             s.Decos.Add(sign);
+            // Direction boards, on the wall one looks along the room at: one way with one place, one with two, and two ways.
+            void Board(string piece, int x, params (string Sign, int Turn, uint Stripe)[] places)
+            {
+                var board = new DecoRecord { Piece = piece, At = new Int3(x, 2, -1), On = Dir.NegZ };
+                for (int i = 0; i < places.Length; i++)
+                    if (places[i].Sign != null) board.Paint[(Dir)i] = s.Palette.Intern(Paint.Solid(places[i].Stripe).WithStencil(places[i].Sign, 0x14171a, places[i].Turn));
+                s.Decos.Add(board);
+            }
+            const uint None = 0xefeadb, Orange = 0xe85d04, Yellow = 0xf4a100, Green = 0x3f7d2c, Teal = 0x0a9396, Blue = 0x1d5fa8;
+            Board("sign-board-short", -7, ("medical", 0, None), ("arrow", 0, Green));
+            Board("sign-board", -4, ("arrow", 2, Blue), ("ready_room", 0, Teal), ("command", 0, None));
+            Board("sign-board-double", 4, ("arrow", 2, Orange), ("lift", 0, None), ("teleporter", 0, None), ("storage", 0, None), ("generator", 0, None), ("arrow", 0, Yellow));
             if (walls != LiningKind.None)
                 foreach (var (p, b) in s.Blocks().ToList())
                     if (s.TypeOf(b).IsArmor)
@@ -92,8 +104,14 @@ public sealed partial class Staging
         foreach (int x in _drive.UntilSettled(60)) yield return x;
         _game.Visor.Visible = false;
         float fov = _game.Camera.Fov;
+        string only = _args.GetValueOrDefault("only", "");
         foreach (var (name, eye, to, wide) in new[]
         {
+            ("board-double", new Vector3(4.2f, 2.1f, -2.2f), new Vector3(4f, 2f, -0.5f), 45f),
+            ("board-one", new Vector3(-3.8f, 2.1f, -2.2f), new Vector3(-4f, 2f, -0.5f), 45f),
+            ("board-short", new Vector3(-6.8f, 2.1f, -2.2f), new Vector3(-7f, 2f, -0.5f), 45f),
+            ("board-far", new Vector3(5f, 2.1f, -9f), new Vector3(4f, 2f, -0.5f), 75f),
+            ("board-side", new Vector3(5.3f, 2.1f, -1.1f), new Vector3(4f, 2f, -0.6f), 60f),
             ("room", new Vector3(-4.5f, 2.1f, -9f), new Vector3(1.5f, 1.9f, 0f), 75f),
             ("wall", new Vector3(0f, 2.1f, -5.5f), new Vector3(0f, 2f, 0f), 60f),
             ("low", new Vector3(-6.8f, 1.7f, -1.3f), new Vector3(2f, 1.9f, -0.5f), 45f),
@@ -109,6 +127,7 @@ public sealed partial class Staging
             ("sign", new Vector3(-0.6f, 2.1f, -1.9f), new Vector3(-1f, 2f, -0.5f), 45f),
         })
         {
+            if (!name.StartsWith(only)) continue;
             Vector3 at = v.ToWorld(eye.ToNumerics()), look = v.ToWorld(to.ToNumerics());
             _game.FixedCamera = new Transform3D(Basis.LookingAt((look - at).Normalized(), Vector3.Up), at);
             foreach (int x in _drive.Wait(40)) { _game.Camera.Fov = wide; yield return x; }
