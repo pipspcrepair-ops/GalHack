@@ -321,7 +321,7 @@ public partial class ColdStoreTest : FocusScene
         ((GalHack.Physics.VesselController)craft.Controller).Dock(Zone.Physics, craft.Body, v.Body);
         GD.Print("  (set-up: a small craft docked where it stands on the deck)");
         foreach (int x in _drive.Wait(30)) yield return x;
-        if (craft.Body.ParkedOn != v.Body) throw new InvalidOperationException($"SET-UP MISS: the tender stands on {craft.Body.ParkedOn?.Label ?? "nothing"}, not the {on}'s deck");
+        if (craft.Body.DockedTo != v.Body) throw new InvalidOperationException($"SET-UP MISS: the tender stands on {craft.Body.DockedTo?.Label ?? "nothing"}, not the {on}'s deck");
         Lay(In(v, _tall), Of(Meal, 4));
         craft.ColdStore.Add(Meal, 9);
         craft.Storage.Add(Biomass, 50);

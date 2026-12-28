@@ -203,7 +203,7 @@ public partial class Spaceflight
         _fogSky = env.FogSkyAffect;
         _ambient = env.AmbientLightEnergy;
         Vessel carrier = Carrier();
-        Vector3 p = carrier != null ? carrier.Body.InParentPosition.ToGodot() : Game.Local.Body.WorldFeet;
+        Vector3 p = carrier != null ? carrier.Body.WorldPosition.ToGodot() : Game.Local.Body.WorldFeet;
         AirGone = AirGoneAt(p.Y);
         if (Orbit != null && AirGone > 0f) SkyTurn();
         if (AirGone > 0f || _sky != null) SetSurfaceAir(AirGone, p.Y);

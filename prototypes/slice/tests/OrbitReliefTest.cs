@@ -130,10 +130,10 @@ public partial class OrbitReliefTest : Node
                 _firstSolid ??= $"at {h:F0} m something solid ({hit.Surface}) stood {under:F0} m over sea level under the Skiff, the map's ground there {ground:F0} m";
             }
         }
-        if (_skiff.Body.OnFloor || _skiff.Body.ParkedOn != null)
+        if (_skiff.Body.OnFloor || _skiff.Body.DockedTo != null)
         {
             _touched++;
-            _firstTouch ??= $"at {h:F0} m the Skiff stood on {_skiff.Body.ParkedOn?.ToString() ?? "a floor"}";
+            _firstTouch ??= $"at {h:F0} m the Skiff stood on {_skiff.Body.DockedTo?.ToString() ?? "a floor"}";
         }
     }
 

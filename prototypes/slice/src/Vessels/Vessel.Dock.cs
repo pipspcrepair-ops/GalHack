@@ -5,7 +5,7 @@ namespace Slice.Vessels;
 
 /// <summary>
 /// A craft docked to something (F70; owner, 14 Dec: "Do we have an indicator in the hud and a sound effect when a ship or hovercraft is
-/// docked to something?", "Yes, add it"): its gear on another structure, or its hull resting on one (<c>Body.ParkedOn</c>). Its clamps
+/// docked to something?", "Yes, add it"): its gear on another structure, or its hull resting on one (<c>Body.DockedTo</c>). Its clamps
 /// are heard taking hold and letting go, and the visor's docked icon is lit to whoever sits at its controls.
 /// </summary>
 public sealed partial class Vessel
@@ -21,7 +21,7 @@ public sealed partial class Vessel
     /// <summary>One tick of it, by its holder's tick. One that is put down docked (loaded, spawned) is so without a sound.</summary>
     public void TickDock()
     {
-        bool on = Body.ParkedOn != null;
+        bool on = Body.DockedTo != null;
         if (_dockAge < DockTicks * 2)
         {
             _dockAge++;

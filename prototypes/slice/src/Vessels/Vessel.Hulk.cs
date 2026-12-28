@@ -84,7 +84,7 @@ public sealed partial class Vessel : ILiftHull
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,
@@ -98,9 +98,9 @@ public sealed partial class Vessel : ILiftHull
         var vessel = new Vessel(zone, s, body, id) { GroundWreck = true };
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "") };
         zone.AddChild(node);
-        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
         vessel.HullShapes = new StructureShapes(node);
-        vessel.Furnish(node, drawLater: true, colliders);
+        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
+        vessel.Furnish(drawLater: true, colliders);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;

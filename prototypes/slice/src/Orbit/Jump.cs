@@ -138,9 +138,13 @@ public sealed class Jump
     /// <summary>The fuel items the drive burnt.</summary>
     public int Burnt { get; internal set; }
 
-    /// <summary>Where the structure is held through the tunnel.</summary>
+    /// <summary>Where the structure is held through the tunnel: its place in what holds it.</summary>
     internal N.Vector3 HeldAt;
     internal N.Quaternion HeldTurn;
+    internal GalHack.Physics.Body HeldIn;
+
+    /// <summary>It is held where it is now.</summary>
+    internal void TakeHold() => (HeldIn, HeldAt, HeldTurn) = (Carrier.Body.Frame, Carrier.Body.InParentPosition, Carrier.Body.InParentRotation);
 
     /// <summary>The zone it arrives in has been woken (in the tunnel, so the arrival's tick only moves it).</summary>
     internal bool Woken;

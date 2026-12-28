@@ -119,7 +119,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(hull, drawLater, colliders); // drawn and made solid a chunk at a time later, if it is set adrift in play
+        vessel.Furnish(drawLater, colliders); // drawn and made solid a chunk at a time later, if it is set adrift in play
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -142,7 +142,7 @@ public sealed partial class Vessel
         else
         {
             Structure.Mode = CoreMode.Base;
-            Body.Kind = BodyKind.Base;
+            Body.Kind = BodyKind.Vessel;
         }
     }
 
