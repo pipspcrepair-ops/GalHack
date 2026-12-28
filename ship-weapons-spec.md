@@ -18,7 +18,7 @@ Fired by the pilot, along the vessel's heading. Each is a closed receiver at the
 | Cannon | 1×1×6 | receiver 3 blocks with inlaid coil rings, single barrel, support collar, muzzle brake | SV rail gun 1×6×1, 1,896 kg |
 | Rocket launcher | 1×1×3 | box launcher, 2×2 tubes open at the front face, rear vents | SV rocket launcher 1×3×1, 521 kg |
 | Laser | 1×1×4 | housing 2.2 blocks, stepped emitter with ribs, lens at the end face | SV pulse laser 1×4×1, 1,645 kg |
-| Salvage laser | 1×1×4 | housing 2 blocks, twin prongs with the beam between | Empyrion's multi-tool, as a fixed gun |
+| Salvage laser | 1×1×4 | housing 2 blocks, twin prongs with the beam between, in three styles: blades (default), rails, jaws (owner, 28 Dec) | Empyrion's multi-tool, as a fixed gun |
 
 - "Cannon" is drawn as the railgun (DESIGN 15 names "cannon" in the roster and "railguns" in the starting set); the laser comes from that starting set.
 - The **mining laser** is not redrawn: it is the drill's T2 (2×2×4) and T3 (3×3×5) in device-sizes-table.md (owner, 12 Dec).
@@ -51,7 +51,7 @@ Fixed guns don't raise this: they're straight and fit inside their boxes.
 
 ## Faces, seals and arcs
 
-- **Mount face, the only face that seals:** a fixed gun's receiver underside; a turret's base-plate underside. A turret can stand on a hull opening and close it; a fixed gun built into a hull needs plating between it and any room.
+- **Mount face, the only face that seals:** a fixed gun's receiver underside (not the salvage laser's, whose foot stops flush with its body, 28 Dec); a turret's base-plate underside. A turret can stand on a hull opening and close it; a fixed gun built into a hull needs plating between it and any room.
 - **Front:** the muzzle end, or the turret's zero bearing. No display or bay on any weapon.
 - **Arcs:** a turret never tracks or fires into its own structure. Its clear arc is worked out from the pivot against the structure's blocks and shaded in the build preview. A fixed gun's line of fire ahead is checked clear of its own blocks when placed.
 
