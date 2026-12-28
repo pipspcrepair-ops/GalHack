@@ -46,9 +46,9 @@ public sealed class Seats : IPlacingRoom
 
     public bool Walk(int x, int y, int z) => _nav.StandsOn(At(x, y, z));
 
-    /// <summary>A wall to the eye as well: no pane, no lattice, no door, nothing of glass, and part of the building, not a crate that may go.</summary>
+    /// <summary>A wall to the eye as well: no pane, no lattice, no door, no post (it is thinner than what would back onto it), nothing of glass, and part of the building, not a crate that may go.</summary>
     bool Holds(BlockGrid g, Int3 p) => PieceFacing.Wall(g, _inst.Layout.Occupied, p, _inst.Layout.Extras.InSpace)
-        && g.Get(p) is var b && b.Type is not (BlockType.Pane or BlockType.Lattice or BlockType.SealedDoor) && (b.IsAir || BlockInfo.IsStructure(b.Role) && !BlockInfo.IsTransparent(b.Material));
+        && g.Get(p) is var b && b.Type is not (BlockType.Pane or BlockType.Lattice or BlockType.SealedDoor or BlockType.Pillar or BlockType.Rib) && (b.IsAir || BlockInfo.IsStructure(b.Role) && !BlockInfo.IsTransparent(b.Material));
 
     static int Turn(Dir back) => back switch { Dir.South => 0, Dir.East => 1, Dir.North => 2, _ => 3 };
     static Dir Way(int turn) => turn switch { 0 => Dir.South, 1 => Dir.East, 2 => Dir.North, _ => Dir.West };

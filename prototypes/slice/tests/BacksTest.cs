@@ -429,9 +429,9 @@ public partial class BacksTest : Node
 
     static string Called(PoiInstance inst, PInt3 c) => inst.Blocks.Get(c) is var b && !b.IsAir && BlockInfo.IsTransparent(b.Material) ? $"glass {b.Type}" : $"{b.Type}";
 
-    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door and any block of glass.</summary>
+    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door, a post and any block of glass.</summary>
     static bool Holds(PoiInstance inst, PInt3 c) => PieceFacing.Wall(inst.Blocks, inst.Layout.Occupied, c, inst.Layout.Extras.InSpace)
-        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor) && (b.IsAir || !BlockInfo.IsTransparent(b.Material));
+        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor or PType.Pillar or PType.Rib) && (b.IsAir || !BlockInfo.IsTransparent(b.Material));
 
     // ---- decorations ---------------------------------------------------------------------------------------------------
 
