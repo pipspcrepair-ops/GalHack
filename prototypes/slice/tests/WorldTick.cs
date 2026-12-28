@@ -31,5 +31,6 @@ sealed partial class WorldTick
     public int Over(double ms) => _ms.Count(m => m > ms);
 
     /// <summary>What it took, and how often it took more than so much, ms.</summary>
-    public string Told(double most) => _ms.Count == 0 ? "no ticks" : $"median {Middle:F2} ms, worst {Worst:F2} on tick {_ms.IndexOf(Worst) + 1}, over {most:F0} ms on {_ms.Count(m => m > most)} of {_ms.Count}";
+    public string Told(double most) => _ms.Count == 0 ? "no ticks" : $"median {Middle:F2} ms, worst {Worst:F2} on tick {_ms.IndexOf(Worst) + 1}, over {most:F0} ms on {_ms.Count(m => m > most)} of {_ms.Count}"
+        + (Over(2) is > 0 and var n ? $", over 2 on {n}: {string.Join(", ", _ms.Select((m, i) => (Ms: m, Tick: i + 1)).Where(t => t.Ms > 2).OrderByDescending(t => t.Ms).Take(12).Select(t => $"{t.Ms:F1} on {t.Tick}"))}" : "");
 }

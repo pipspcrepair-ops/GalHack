@@ -45,7 +45,7 @@ public partial class WreckFallTest
         int blocks = v.Structure.Count;
         ticks.Clear();
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
-        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}, over 2 on {ticks.Over(2)}";
+        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}";
         double worst = ticks.Worst;
         bool held = Zone.Held.Contains(v.Body);
         float clear = -v.DepthBelow();

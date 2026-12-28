@@ -43,7 +43,7 @@ public sealed class UnsolidLand(SurfaceZone zone) : ILand
         }
         return true;
 
-        bool Over(float x, float z) => to.Y > zone.Planet.Terrain.Most(x, z);
+        bool Over(float x, float z) => zone.Planet.Terrain.Most(x, z) is { } most && to.Y > most;
     }
 
     float Top(float x, float z, float from, List<InfraLayer.Deck> decks)

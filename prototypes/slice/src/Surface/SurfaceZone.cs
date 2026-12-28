@@ -1077,6 +1077,7 @@ public partial class SurfaceZone : Node3D
     /// </summary>
     void HoldLoose()
     {
+        int ahead = 1; // (squares of land read a tick before one that falls comes near them)
         for (int i = 0; i < Vessels.Count; i++)
         {
             Vessel v = Vessels[i];
@@ -1092,17 +1093,19 @@ public partial class SurfaceZone : Node3D
             if (Streamer.CollidesAt(at))
             {
                 LetGo(b);
+                v.ForgetLand();
                 continue;
             }
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(within: Lies) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
                 float middle = craft == null ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
                 if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
-                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(within: step), middle); // its lowest corner on the ground as it stands, none below it
+                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(step, ref ahead), middle); // its lowest corner on the ground as it stands, none below it
+                long s0 = System.Diagnostics.Stopwatch.GetTimestamp(); if (Vessel.Walked != "" && v.Structure.BlockCount > 5000 && dy + step > 0f) GD.Print($"    trace {Engine.GetPhysicsFrames()}: {Vessel.Walked}"); // SCRATCH
                 if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
@@ -1110,6 +1113,7 @@ public partial class SurfaceZone : Node3D
                     if (free != null) (b.InParentVelocity, b.InParentAngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
                     GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z, under.Y) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
+                    if (v.Structure.BlockCount > 5000) GD.Print($"    trace {Engine.GetPhysicsFrames()}: struck {System.Diagnostics.Stopwatch.GetElapsedTime(s0).TotalMilliseconds:F2} ms"); // SCRATCH
                     continue;
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
@@ -1124,6 +1128,7 @@ public partial class SurfaceZone : Node3D
                 // Fixed to the engine too: only put to sleep, it would be woken by whatever comes to rest on it, and that by it, for good.
                 free.Rigid.FreezeMode = RigidBody3D.FreezeModeEnum.Static;
                 free.Rigid.Freeze = true;
+                if (v.Structure.BlockCount > 5000) GD.Print($"    trace {Engine.GetPhysicsFrames()}: held {System.Diagnostics.Stopwatch.GetElapsedTime(s0).TotalMilliseconds:F2} ms"); // SCRATCH
             }
             else if (b.Asleep) continue;
             // As it lies: a knock harms it, and moves it no more than it would a thing that is fixed.

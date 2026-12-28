@@ -58,7 +58,8 @@ public partial class WreckFallTest
                     long t = Stopwatch.GetTimestamp();
                     float deep = v.DepthBelow();
                     quick += Stopwatch.GetElapsedTime(t).TotalMilliseconds;
-                    float asked = v.DepthBelow(within);
+                    int ahead = 1;
+                    float asked = v.DepthBelow(within, ref ahead);
                     t = Stopwatch.GetTimestamp();
                     float all = v.ShapeCorners().Max(w => Zone.Grounds.Top(w.X, w.Z, w.Y) - w.Y);
                     whole += Stopwatch.GetElapsedTime(t).TotalMilliseconds;
@@ -76,5 +77,19 @@ public partial class WreckFallTest
         }
         Zone.Remove(v);
         yield return 0;
+
+        // And before those squares are read, the height all of it is taken to be well over.
+        float over = 0f;
+        for (int i = 0; i < 3000; i++)
+        {
+            if (i % 20 == 19) yield return 0;
+            float a = rng.NextSingle() * MathF.Tau, d = Mathf.Lerp(150f, 6000f, MathF.Sqrt(rng.NextSingle()));
+            Vector3 at = Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * d, start.Z + MathF.Sin(a) * d);
+            if (i % 2 == 0 && MathF.Abs(Zone.Grounds.Natural(at.X + 4f, at.Z) - at.Y) + MathF.Abs(Zone.Grounds.Natural(at.X, at.Z + 4f) - at.Y) < 4f) continue;
+            GalHack.Terrain.Ground ground = Zone.Grounds.Of(at);
+            GalHack.Terrain.Ground.Bound high = ground.Over(at.X, at.Z, at.X, at.Z);
+            over = MathF.Max(over, high.Most(0) - (ground.Rough(at.X, at.Z, at.X, at.Z) - GalHack.Terrain.Ground.BetweenPoints));
+        }
+        Check(over < GalHack.Terrain.Ground.BetweenPoints * 0.5f, $"no square of land stands anywhere near {GalHack.Terrain.Ground.BetweenPoints:F0} m over the points round it that are asked before it is read ({over:F1} m at the most)");
     }
 }

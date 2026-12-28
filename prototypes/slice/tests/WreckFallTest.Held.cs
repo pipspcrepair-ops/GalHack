@@ -73,21 +73,20 @@ public partial class WreckFallTest
         Check(parts.Count == 2 && parts.All(p => Zone.Held.Contains(p.Body) && MathF.Abs(Gap(p)) < 0.1f),
             $"a wreck held where no ground is solid is cut in two by rockets as any is, and both parts lie on the land ({fired} rockets; {string.Join("; ", parts.Select(Told))})");
 
+        if (parts.Count != 2) yield break;
+
         // The ground blown out from under one of them.
-        if (parts.Count == 2)
-        {
-            Vessel low = parts[1];
-            Vector3 mid = low.Body.WorldCenterOfMass.ToGodot();
-            float from = low.Body.WorldPosition.Y;
-            var land = new List<N.Vector3>();
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) land.Add(new N.Vector3(mid.X + 2.5f * x, Zone.Grounds.Top(mid.X + 2.5f * x, mid.Z + 2.5f * z), mid.Z + 2.5f * z));
-            foreach (N.Vector3 p in land) Zone.Edits.Blast(p, 3.5f);
-            float air = Gap(low);
-            foreach (int x in _drive.Wait(420)) yield return x;
-            GD.Print($"  (the ground blown {air:F1} m from under one: 7 s on {from - low.Body.WorldPosition.Y:F1} m down, {Told(low)})");
-            if (air < 1f) throw new InvalidOperationException($"SET-UP MISS: the ground went only {air:F2} m from under it");
-            Check(MathF.Abs(Gap(low)) < 0.1f && Zone.Held.Contains(low.Body), $"the ground blown out from under a held wreck with nobody near, it comes down onto what is left ({air:F1} m of air under it; 7 s on {from - low.Body.WorldPosition.Y:F1} m down, {Told(low)})");
-        }
+        Vessel low = parts[1];
+        Vector3 mid = low.Body.WorldCenterOfMass.ToGodot();
+        float from = low.Body.WorldPosition.Y;
+        var land = new List<N.Vector3>();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) land.Add(new N.Vector3(mid.X + 2.5f * x, Zone.Grounds.Top(mid.X + 2.5f * x, mid.Z + 2.5f * z), mid.Z + 2.5f * z));
+        foreach (N.Vector3 p in land) Zone.Edits.Blast(p, 3.5f);
+        float air = Gap(low);
+        foreach (int x in _drive.Wait(420)) yield return x;
+        GD.Print($"  (the ground blown {air:F1} m from under one: 7 s on {from - low.Body.WorldPosition.Y:F1} m down, {Told(low)})");
+        if (air < 1f) throw new InvalidOperationException($"SET-UP MISS: the ground went only {air:F2} m from under it");
+        Check(MathF.Abs(Gap(low)) < 0.1f && Zone.Held.Contains(low.Body), $"the ground blown out from under a held wreck with nobody near, it comes down onto what is left ({air:F1} m of air under it; 7 s on {from - low.Body.WorldPosition.Y:F1} m down, {Told(low)})");
 
         // Somebody comes up to them: let go, they lie where they lay, or roll off the one corner they were held on.
         var lay = parts.Select(p => (p.Body.WorldPosition, p.Body.Damage)).ToList();

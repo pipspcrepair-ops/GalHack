@@ -587,7 +587,7 @@ public partial class CraftLegsTest : FocusScene
             Vector3 p = (wide ? middle : foot) + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * (wide ? RoughGroundSweep.Reach(v.Structure) + 6f : 5f);
             return p with { Y = MathF.Max(Zone.Grounds.Natural(p.X, p.Z), foot.Y) + (face is { } deck ? deck.Y - foot.Y + 2f : wide ? 2.5f : 0.9f) };
         }
-        Vector3 mid = wide ? middle with { Y = foot.Y + 2.5f } : foot + Vector3.Up * 0.9f;
+        Vector3 mid = wide ? middle with { Y = face is { } level ? level.Y + 1f : foot.Y + 2.5f } : foot + Vector3.Up * 0.9f;
         Vector3 eye = Eye(new[] { 1, -1, 2, -2, 3, -3, 0 }.MinBy(k => { Vector3 e = Eye(k); return Enumerable.Range(1, 8).Max(i => { Vector3 p = e.Lerp(mid, i / 9f); return Zone.Grounds.Natural(p.X, p.Z) - p.Y; }); }));
         var lamp = new OmniLight3D { Position = eye + Vector3.Up * 1.5f, OmniRange = 22f, LightEnergy = 2.5f }; // (a high latitude's noon is dim)
         Zone.AddChild(lamp);

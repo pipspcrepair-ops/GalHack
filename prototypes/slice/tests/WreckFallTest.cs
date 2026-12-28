@@ -66,6 +66,8 @@ public partial class WreckFallTest : Node
     /// <summary>One fall: how fast its hit on the ground was judged, what every strike in it did together, what that speed is worth by the one rule, how it lay after, and how far what it is measured by is off what it collides with.</summary>
     record Fall(float Mass, float Speed, float Damage, float Harm, float Worth, int Strikes, int Blocks, int Left, float Deepest, float Sunk, float Clear, float Still, float Off, Vessel Wreck, float Met);
 
+    static bool Part(string name) => Asked("part") is not { } only || only.Split('+').Contains(name);
+
     IEnumerable<int> Scenario()
     {
         _game = new Game.Game { Interactive = false, SkipIntro = true, World = WorldChoice.Tested };
@@ -76,11 +78,11 @@ public partial class WreckFallTest : Node
         Zone.Weather.Bridge.Calm = true;
         Zone.Wildlife.Frozen = true;
         Harness.Spare(_game, "the subject is the wreck, not the body");
-        if (Asked("part") is null or "one") foreach (int x in One()) yield return x;
-        if (Asked("part") is null or "big") foreach (int x in Big()) yield return x;
-        if (Asked("part") is null or "held") foreach (int x in Held()) yield return x;
-        if (Asked("part") is null or "walk") foreach (int x in Walk()) yield return x;
-        if (Asked("part") is "roof") foreach (int x in OnARoof()) yield return x;
+        if (Part("one")) foreach (int x in One()) yield return x;
+        if (Part("big")) foreach (int x in Big()) yield return x;
+        if (Part("held")) foreach (int x in Held()) yield return x;
+        if (Part("walk")) foreach (int x in Walk()) yield return x;
+        if (Asked("part")?.Split('+').Contains("roof") == true) foreach (int x in OnARoof()) yield return x;
     }
 
     /// <summary>A Skiff's wreck far off and beside its sleeper, level and tipped, one on another, and wrecks of one block.</summary>

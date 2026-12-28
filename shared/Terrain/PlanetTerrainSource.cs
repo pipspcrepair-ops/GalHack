@@ -517,6 +517,10 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
             () => self.BuildColumn((int)(k >> 32), (int)(k & 0xFFFFFFFF)), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
     }
 
+    /// <summary>The same if somebody has asked for it already, or null: reading one takes a millisecond or two.</summary>
+    public Column ColumnIfRead(int cx, int cz) =>
+        _columns.TryGetValue((long)Mod(cx, ChunksX) << 32 | (uint)Mod(cz, ChunksZ), out Lazy<Column> c) && c.IsValueCreated ? c.Value : null;
+
     Column BuildColumn(int cx, int cz)
     {
         var column = new Column();

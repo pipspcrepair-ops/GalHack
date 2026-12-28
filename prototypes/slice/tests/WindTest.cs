@@ -580,16 +580,16 @@ public partial class WindTest : Node
     static readonly System.Reflection.MethodInfo _spawnLoose = typeof(Vessel).GetMethod("SpawnLoose", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
     /// <summary>
-    /// Where nobody is near and no ground is solid: a tornado takes a parked craft, its power on or off, as it does one beside a sleeper, whether or not something has changed beside it since. A loose piece
+    /// Where nobody is near and no ground is solid: a tornado takes a parked craft, its power on or off, as it does one beside a sleeper (the first), whether or not something has changed beside it since. A loose piece
     /// held there stays where it lies, off the weather (SurfaceZone.Held).
     /// </summary>
     IEnumerable<int> WithNobodyNear()
     {
-        const float off = 180f;
-        var taken = new List<(string What, bool Taken, string How)>();
-        foreach (string what in new[] { "a craft parked", "a craft without power", "a craft something has changed beside", "a craft without power something has changed beside", "a loose piece" })
+        var taken = new List<(float Went, string How)>();
+        foreach (string what in new[] { "one beside a sleeper", "a craft parked", "a craft without power", "a craft something has changed beside", "a craft without power something has changed beside", "a loose piece" })
         {
             Calm();
+            float off = taken.Count == 0 ? 25f : 180f;
             Vector3 at = OpenSpot(-120f + 160f * taken.Count, 420f);
             foreach (int x in Stand(at + new Vector3(0f, 0f, 25f), at)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
@@ -610,8 +610,8 @@ public partial class WindTest : Node
             foreach (int x in _drive.Wait(240)) yield return x;
             foreach (int x in Stand(at + new Vector3(0f, 0f, off), at)) yield return x;
             foreach (int x in _drive.UntilSettled()) yield return x;
-            for (int t = 0; t < 1800 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
-            if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground is still solid with the sleeper {off:F0} m off");
+            for (int t = 0; off > 100f && t < 1800 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
+            if (off > 100f && Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground is still solid with the sleeper {off:F0} m off");
             if (what.Contains("changed")) Zone.Physics.NotifyChanged(Region.Around(v.Body.WorldPosition, 0.5f));
             foreach (int x in _drive.Wait(180)) yield return x;
             N.Vector3 was = v.Body.WorldPosition;
@@ -619,21 +619,20 @@ public partial class WindTest : Node
             Bridge.Calm = false;
             TornadoAt(was.ToGodot() + new Vector3(2f, 0f, 0f), TornadoShape.Cone);
             float went = 0f;
-            bool tossed = false;
             for (int t = 0; t < 60 * 20; t++)
             {
                 yield return 0;
                 went = MathF.Max(went, N.Vector3.Distance(v.Body.WorldPosition, was));
-                tossed |= v.Body.Tossed > 0f;
             }
-            taken.Add((what, went > 3f, $"{what} ({lay}): {(tossed ? "tossed, " : "")}carried {went:F1} m"));
+            taken.Add((went, $"{what} ({lay}) {went:F2} m"));
             GD.Print($"  ({taken[^1].How})");
             Sim.ClearTornadoes();
             Remove(v);
             foreach (int x in _drive.Wait(5)) yield return x;
         }
         Calm();
-        Check(taken.Take(4).All(t => t.Taken) && !taken[4].Taken, $"where nobody is near a tornado takes a parked craft, with power and without, one something has changed beside too, and leaves a loose piece where it lies ({string.Join("; ", taken.Select(t => t.How))})");
+        float near = taken[0].Went;
+        Check(near > 0.2f && taken.Skip(1).Take(4).All(t => t.Went > 0.5f * near && t.Went < 2f * near) && taken[5].Went < 0.05f, $"where nobody is near a tornado carries a parked craft as far as one beside a sleeper, with power and without, one something has changed beside too, and leaves a loose piece where it lies ({string.Join("; ", taken.Select(t => t.How))})");
     }
 
     /// <summary>

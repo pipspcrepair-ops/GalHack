@@ -61,7 +61,7 @@ static class LevelRoof
         Vector3 on = under.ToWorld(new Vector3(mid.X + 0.5f, mid.Y + 1f, mid.Z + 0.5f));
         foreach (int x in off(on)) yield return x;
         if (fits(on + Vector3.Up * 3f) is not { } lies || MathF.Abs(lies - on.Y) > 0.05f) throw new InvalidOperationException($"SET-UP MISS: {none}, and nothing fits the slab laid on {stood.Name}");
-        found(stood, on, $"a slab laid on {stood.Name} for a roof, {none},");
+        found(stood, on, $"a slab laid on {stood.Name} for a roof, {none}");
     }
 
     /// <summary>Half the slab's width, blocks, its middle one not counted; and what it is of.</summary>
