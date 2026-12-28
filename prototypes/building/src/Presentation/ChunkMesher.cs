@@ -268,7 +268,7 @@ public sealed class MeshBuffers
             if (i == 0 || colours[v] != colour)
             {
                 colour = colours[v];
-                for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(colour[k] * 255.0, 0.0, 255.0); // (in doubles, as the engine does it: some shades fall the other side otherwise)
+                for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(colour[k] * 255.0, 0.0, 255.0); // (as the engine does it)
             }
             Span<float> o = other.Slice(i * step, step);
             (o[0], o[1], o[2], o[3], o[4]) = (shade, uvs[v].X, uvs[v].Y, uv2s[v].X, uv2s[v].Y);
