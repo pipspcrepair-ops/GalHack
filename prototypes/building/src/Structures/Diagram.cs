@@ -146,6 +146,16 @@ public sealed class Diagram
     public View Side { get; private init; }
     public View Above { get; private init; }
 
+    /// <summary>Where the view from above lies in the picture, points: the whole structure and nothing round it, its bow at the left.</summary>
+    public (int X, int Y, int Wide, int High) AboveAt
+    {
+        get
+        {
+            var (x, y, each) = Fit(Above, TopAt, 0, TopW, TopH, middle: true);
+            return (x, y, (int)MathF.Round(Above.Across * each), (int)MathF.Round(Above.Down * each));
+        }
+    }
+
     /// <summary>The most its plane had since it was taken, and whether that is floor (else blocks cut).</summary>
     int _had;
     bool _byFloor;
@@ -378,12 +388,17 @@ public sealed class Diagram
         return made;
     }
 
+    /// <summary>A view's first corner and a cell's size, points, as large as all of it fits its room.</summary>
+    static (int X, int Y, float Each) Fit(View v, int x0, int y0, int wide, int high, bool middle)
+    {
+        float each = MathF.Min(wide / (float)v.Across, high / (float)v.Down);
+        return (middle ? x0 + (wide - (int)MathF.Round(v.Across * each)) / 2 : x0, y0 + (high - (int)MathF.Round(v.Down * each)) / 2, each);
+    }
+
     /// <summary>A view as large as the whole structure fits its room, half way down it (not what of it is cut: a hit beside that would move the picture): its cells, then the lines between what differs, two points wide.</summary>
     static void Paint(View v, Span<uint> points, int x0, int y0, int wide, int high, bool middle)
     {
-        float each = MathF.Min(wide / (float)v.Across, high / (float)v.Down);
-        if (middle) x0 += (wide - (int)MathF.Round(v.Across * each)) / 2;
-        y0 += (high - (int)MathF.Round(v.Down * each)) / 2;
+        (x0, y0, float each) = Fit(v, x0, y0, wide, high, middle);
         int X(int c) => x0 + (int)MathF.Round(c * each);
         int Y(int r) => y0 + (int)MathF.Round(r * each);
         int right = X(v.Across), foot = Y(v.Down);
