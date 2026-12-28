@@ -120,7 +120,9 @@ public partial class DarkTest : Node
     IEnumerable<int> DoorHeld()
     {
         foreach (int x in Refreshed()) yield return x;
-        foreach (int x in _drive.Wait(SkyLight.SeenLead * 2)) yield return x; // (none asked for is on its way)
+        // One asked for before the door is drawn as soon as its worker is done, late on a busy machine: none may be on its way.
+        for (int i = 0; i < 600 && !Light.Rests; i++) yield return 0;
+        if (!Light.Rests) { Fail("set-up: the sky's light never rests before the door moves"); yield break; }
         SkyField was = Light.Field;
         Light.DoorMoves();
         int ticks = 0;

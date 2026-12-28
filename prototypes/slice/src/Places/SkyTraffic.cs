@@ -214,6 +214,9 @@ public partial class SkyTraffic : Node
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }
 
+    /// <summary>The daylight where a ship is that its lights come on below, and go off over: apart, so they don't flicker at dusk.</summary>
+    public const float LightsBelow = 0.3f, LightsOver = 0.4f;
+
     /// <summary>
     /// A few times a second: its lights by the daylight, its stand-in by the distance, and a landed hull set on the ground's collision once it streams in.
     /// </summary>
@@ -222,7 +225,7 @@ public partial class SkyTraffic : Node
         Vessel v = Ship.Vessel;
         if (!GodotObject.IsInstanceValid(v.Node)) return;
         float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.WorldPosition.ToGodot()).Y); // the world's day there, not the sky's at the eye
-        if (_night ? day > 0.4f : day < 0.3f) _night = !_night;
+        if (_night ? day > LightsOver : day < LightsBelow) _night = !_night;
         if (Ship.Phase != SkyPhase.Wrecked && v.LightsOn != _night) v.LightsOn = _night;
         Vector3 eye = Zone.Places.EyeAt();
         bool far = v.Body.WorldPosition.ToGodot().DistanceTo(eye) > StandInFrom;
