@@ -63,6 +63,12 @@ public sealed class WalkController : IBodyController, IForceReactor
     /// </summary>
     public LadderHold Ladder;
 
+    /// <summary>The structure whose ladder that is; null: the world's own (a place's).</summary>
+    public Body LadderOf;
+
+    /// <summary>Hanging on a ladder: it bears the body up as a floor does.</summary>
+    public bool OnLadder => Climb == ClimbMode.Ladder && !LetGo;
+
     public float ClimbSpeed = 2.6f, ShaftSpeed = 3.5f;
 
     /// <summary>How far below level the look turns forward on a ladder into a climb down, radians (30°).</summary>
@@ -124,7 +130,7 @@ public sealed class WalkController : IBodyController, IForceReactor
     /// <summary>The pack fired this tick.</summary>
     public bool JetpackFiring { get; private set; }
 
-    /// <summary>The legs pushed off this tick (a deliberate jump: it lets go of a hull at once).</summary>
+    /// <summary>The legs pushed off this tick (a deliberate jump).</summary>
     public bool Jumped { get; private set; }
 
     /// <summary>

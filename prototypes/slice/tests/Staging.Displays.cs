@@ -5,6 +5,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
+using PhysicsSandbox.Bridges;
 using Slice.Vessels;
 using N = System.Numerics;
 using WeatherKind = Weather.Model.WeatherKind;
@@ -32,6 +33,7 @@ public partial class Staging
         foreach (var (kind, low, front) in new[]
         {
             ("flight", new Int3(11, 14, -26), Dir.NegZ), ("air", new Int3(25, 3, -5), Dir.PosZ), ("air", new Int3(19, 3, -6), Dir.NegX), ("power", new Int3(-7, 3, 2), Dir.PosZ), ("bay", new Int3(18, 3, -9), Dir.NegZ),
+            ("ship", new Int3(3, 14, -27), Dir.NegZ), ("ship", new Int3(-24, 8, -5), Dir.NegZ),
         })
         {
             BlockType t = s.Catalogue.Type("display-" + kind);
@@ -62,6 +64,8 @@ public partial class Staging
             foreach (int x in _drive.Wait(90)) yield return x;
             foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
         }
+        foreach (int x in DiagramViews(v, From)) yield return x;
+        if (_args.TryGetValue("only", out string only) && only == "ship") { _game.FixedCamera = null; zone.Remove(v); yield break; }
         foreach (var (name, eye, to) in new[]
         {
             ("bridge", new Vector3(8.2f, 14.6f, -32.6f), new Vector3(8f, 14f, -26f)), ("table", new Vector3(7.4f, 14.1f, -29.2f), new Vector3(11.2f, 13.9f, -25.5f)),
@@ -85,5 +89,39 @@ public partial class Staging
         }
         _game.FixedCamera = null;
         zone.Remove(v);
+    }
+
+    /// <summary>The ship's own diagram on the bridge and in the lounge, near and from the doorway: whole; hit in the cut, on a side pod and on a low deck; and mended (what was shot away set back up).</summary>
+    IEnumerable<int> DiagramViews(Vessel v, Func<string, Vector3, Vector3, IEnumerable<int>> from)
+    {
+        Structure s = v.Structure;
+        (string, Vector3, Vector3)[] near = { ("bridge-near", new(5.2f, 14.6f, -29.6f), new(4f, 14f, -26.5f)), ("lounge-near", new(-23f, 8.6f, -8.2f), new(-23f, 8f, -5f)) },
+            far = { ("bridge", new(8.2f, 14.6f, -32.6f), new(8f, 14f, -26f)), ("bridge-door", new(7f, 14.6f, -28.4f), new(4f, 14f, -26.6f)), ("lounge", new(-24.4f, 8.6f, -10.6f), new(-23.2f, 7.9f, -4.5f)), ("lounge-door", new(-21.8f, 8.6f, -7.4f), new(-23.2f, 8f, -4.6f)) };
+        IEnumerable<int> Look(string state, IEnumerable<(string, Vector3, Vector3)> eyes)
+        {
+            foreach (var (name, eye, to) in eyes) foreach (int x in from($"{name}-{state}", eye, to)) yield return x;
+            var d = v.View.Diagram;
+            GD.Print($"  {state}: cut at {d.Shown.Cut}, {d.Shown.Side.Lost.Count(l => l > 0)} and {d.Shown.Above.Lost.Count(l => l > 0)} cells red, up to date {d.UpToDate}, its blocks at {d.Health.Hp / d.Health.MaxHp:P1}; {d.Work}");
+        }
+        foreach (int x in Look("whole", near.Concat(far))) yield return x;
+        int plane = v.View.Diagram.Shown.Cut.Plane;
+        var hull = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor).Select(b => b.pos).ToList();
+        int top = hull.Where(p => p.X == plane && p.Z < -30).Max(p => p.Y);
+        Int3[] struck = { hull.Where(p => p.X == plane && p.Y == top).MinBy(p => p.Z), hull.MaxBy(p => (p.X, p.Z)), hull.Where(p => p.X < plane - 12).MinBy(p => (p.Y, Math.Abs(p.Z))) };
+        foreach (Int3 at in struck)
+            foreach (Int3 p in hull.Where(p => (p - at) is var d && d.X * d.X + d.Y * d.Y + d.Z * d.Z <= 10))
+            {
+                Int3 d = p - at;
+                float share = d.X * d.X + d.Y * d.Y + d.Z * d.Z is var r && r <= 1 && at == struck[0] ? 3f : 0.85f - 0.06f * r;
+                v.Hits.Shot(p, v.ToWorld(StructureBridge.CellCenter(s, p)).ToNumerics(), N.Vector3.UnitY, s.MaxHp(s.Get(p)) * share, DamageType.Kinetic, wear: true);
+            }
+        foreach (int x in _drive.Wait(60)) yield return x;
+        GD.Print($"  hit at {string.Join(", ", struck)}: {v.Hits.Fallen.Count} blocks gone");
+        foreach (int x in Look("hit", near.Concat(far))) yield return x;
+        foreach (var (at, b) in v.Hits.Fallen.ToList()) _game.Builder.Restore(v, at, b, s.MaxHp(b));
+        v.Hits.Fallen.Clear();
+        foreach (Int3 p in hull) if (s.TryGet(p, out Block b) && b.Hp < s.MaxHp(b)) v.Hits.Heal(p, s.MaxHp(b));
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (int x in Look("mended", near)) yield return x;
     }
 }

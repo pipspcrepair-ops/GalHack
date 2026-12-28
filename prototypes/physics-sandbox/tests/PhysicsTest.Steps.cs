@@ -59,21 +59,21 @@ public partial class PhysicsTest
             p.Yaw = heading + MathF.PI;
             p.Pitch = 0f;
             for (int i = 0; i < 30; i++) yield return 0;
-            N.Vector3 start = flight.Body.InParentToLocal(p.Body.InParentPosition);
+            N.Vector3 start = flight.Body.FromWorld(p.Body.WorldPosition);
             bool onHead = p.Body.OnFloor && MathF.Abs(start.Y - (Flight + 0.5f)) < 0.1f;
             float left = start.Y, drop = 0f;
             int ticks = 0, aloft = 0;
-            for (; ticks < 300 && flight.Body.InParentToLocal(p.Body.InParentPosition).Z < 2f; ticks++)
+            for (; ticks < 300 && flight.Body.FromWorld(p.Body.WorldPosition).Z < 2f; ticks++)
             {
                 p.Legs.Move = new N.Vector2(0f, -1f);
                 yield return 0;
-                float y = flight.Body.InParentToLocal(p.Body.InParentPosition).Y;
+                float y = flight.Body.FromWorld(p.Body.WorldPosition).Y;
                 if (!p.Body.OnFloor) { aloft++; continue; }
                 drop = MathF.Max(drop, left - y);
                 left = y;
             }
             p.Legs.Move = N.Vector2.Zero;
-            N.Vector3 end = flight.Body.InParentToLocal(p.Body.InParentPosition);
+            N.Vector3 end = flight.Body.FromWorld(p.Body.WorldPosition);
             bool atFoot = end.Z >= 2f && MathF.Abs(end.Y - 0.5f) < 0.1f;
             worstDrop = MathF.Max(worstDrop, drop);
             GD.Print($"    (heading {heading:F1}: down the flight from z {start.Z:F1} y {start.Y:F2} to z {end.Z:F1} y {end.Y:F2} in {ticks} ticks, {aloft} off its feet, the most dropped at once {drop:F2} m)");
@@ -178,7 +178,7 @@ public partial class PhysicsTest
                 {
                     p.Legs.Move = new N.Vector2(0f, -1f);
                     yield return 0;
-                    N.Vector3 at = yard.Body.InParentToLocal(p.Body.InParentPosition);
+                    N.Vector3 at = yard.Body.FromWorld(p.Body.WorldPosition);
                     if (p.Body.OnFloor) high = MathF.Max(high, at.Y);
                     if (N.Vector3.Dot(p.Body.InParentVelocity, p.Body.InParentUp) > 4f) launches++;
                     over = at.Z < -run.Length - 1.5f;
@@ -349,7 +349,7 @@ public partial class PhysicsTest
                 {
                     p.Legs.Move = new N.Vector2(0f, -1f);
                     yield return 0;
-                    N.Vector3 at = yard.Body.InParentToLocal(p.Body.InParentPosition), v = p.Body.InParentVelocity - p.Body.InParentUp * N.Vector3.Dot(p.Body.InParentVelocity, p.Body.InParentUp);
+                    N.Vector3 at = yard.Body.FromWorld(p.Body.WorldPosition), v = p.Body.InParentVelocity - p.Body.InParentUp * N.Vector3.Dot(p.Body.InParentVelocity, p.Body.InParentUp);
                     if (N.Vector3.Dot(p.Body.InParentVelocity, p.Body.InParentUp) > 4f) launches++;
                     through = at.Z * way > Deck - 2f && p.Body.OnFloor;
                     bool inDoor = MathF.Abs(at.Z) < 1.2f;
@@ -384,17 +384,17 @@ public partial class PhysicsTest
         p.PlaceOutside(yard.Body.InParentPoint(new N.Vector3(from.X, TopAt(yard.Structure, from.X, from.Y, 20f, 0f) + 0.05f, from.Y)));
         p.Pitch = 0f;
         for (int i = 0; i < 30; i++) yield return 0;
-        float high = float.MinValue, drop = 0f, last = yard.Body.InParentToLocal(p.Body.InParentPosition).Y;
+        float high = float.MinValue, drop = 0f, last = yard.Body.FromWorld(p.Body.WorldPosition).Y;
         int launches = 0, next = 0;
         for (int ticks = 0; ticks < 900 && next < through.Length; ticks++)
         {
-            N.Vector3 at = yard.Body.InParentToLocal(p.Body.InParentPosition);
+            N.Vector3 at = yard.Body.FromWorld(p.Body.WorldPosition);
             N.Vector2 to = through[next] - new N.Vector2(at.X, at.Z);
             if (to.Length() < 0.15f) { next++; continue; }
             p.Yaw = MathF.Atan2(-to.X, -to.Y); // facing the waypoint (yaw 0 faces -z)
             p.Legs.Move = new N.Vector2(0f, -1f);
             yield return 0;
-            at = yard.Body.InParentToLocal(p.Body.InParentPosition);
+            at = yard.Body.FromWorld(p.Body.WorldPosition);
             if (N.Vector3.Dot(p.Body.InParentVelocity, p.Body.InParentUp) > 4f) launches++;
             if (!p.Body.OnFloor) continue;
             high = MathF.Max(high, at.Y);

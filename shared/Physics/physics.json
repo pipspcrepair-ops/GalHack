@@ -90,15 +90,16 @@
   },
 
   "riding": {
-    // A rider of a ship lives in its cabin world, inside it or out on its hull. Out on the hull
-    // it lets go of the ship when it jumps, or once it has been out of contact for letGoAfter (s)
-    // while more than letGoNear (m) off the hull, or is more than letGoDistance (m) off it, so bumps
-    // and edges never drop anyone: walking off a block on a deck (a 1 m drop, 0.45 s) stays near the
-    // deck all the way down. It can't rejoin the same ship for rejoinAfter (s).
-    "letGoAfter": 0.4,
-    "letGoNear": 0.5,
-    "letGoDistance": 1.5,
-    "rejoinAfter": 0.5,
+    // Whose child a body is: what it stands on decides, and with nothing under it the innermost
+    // structure its middle is in (its inside-set: over any of it up to its top, or in a yard walled
+    // round). It is in at the set's edge and out only edge (m) past it, or step (m) past it once it
+    // stands on something else (the ground beside a deck). A walker in the air no more
+    // than hop (m) over what holds it is still its: its own jump's height where that is more (little
+    // gravity), up to hopMost.
+    "edge": 1,
+    "step": 0.35,
+    "hop": 1.4,
+    "hopMost": 8,
     // Out on the hull, down is the gravity the rider is in, as inside: the ship's core gravity,
     // or the zone's when the core is off (none in space, where they float). Walls and undersides
     // can't be walked on; a lip up to a step tall (walking.stepHeight) is stepped over.
@@ -111,6 +112,10 @@
     "insideCorners": false,
     "edgeProbe": 0.35,
     "upFollow": 20,
+    // Off its feet a body turns to a new up (another gravity's, or, weightless, the decks' of the
+    // structure it is in) about its middle, this fast (°/s), as far as there is room round it.
+    // On its feet it turns about them at once.
+    "righting": 240,
     "viewEase": 10
   },
 

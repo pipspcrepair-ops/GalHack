@@ -31,13 +31,19 @@ public sealed partial class Structure
 
     bool GlassAt(Int3 p) => TryGet(p, out Block b) && !b.IsFiller && Catalogue.Types[b.Type] is { IsArmor: true, Transparent: true };
 
-    /// <summary>Harm destroyed a block: its cells are cleared, and those beside glass remembered. Taken out by hand, a block is only cleared.</summary>
+    /// <summary>
+    /// Harm destroyed a block: its cells are cleared, but what is inside the structure still goes by them (<see cref="InsideSet"/>), and those
+    /// beside glass are remembered. Taken out by hand, a block is only cleared.
+    /// </summary>
     public void Destroy(Int3 anchor)
     {
         if (!TryGetBlock(anchor, out anchor, out Block b)) return;
         var stood = new List<(Int3 Cell, Block Block)>();
-        if (_panes > 0 || _shattered.Count > 0) foreach (Int3 c in CellsOf(anchor, b)) if (TryGet(c, out Block raw)) stood.Add((c, raw));
+        foreach (Int3 c in CellsOf(anchor, b)) if (TryGet(c, out Block raw)) stood.Add((c, raw));
+        bool glass = _panes > 0 || _shattered.Count > 0;
         Clear(anchor);
+        foreach (var (c, _) in stood) Inside.Lose(c);
+        if (!glass) return;
         bool Glazed(Int3 c) => GlassAt(c) || _shattered.TryGetValue(c, out Shattered was) && was.IsGlass;
         foreach (var (c, raw) in stood)
         {

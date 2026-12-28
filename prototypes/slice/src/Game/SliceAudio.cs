@@ -276,8 +276,8 @@ public partial class SliceAudio : Node
         {
             AmbientExposure e = g.Exposure;
             bool cockpit = g.Survivor.Seated != null;
-            bool aboard = g.Survivor.Aboard != null && !g.Survivor.OnOuterHull;
-            bool shut = aboard || w.SkyAtEye < 0.2f;
+            g.Survivor.Within(out GalHack.Structures.Room room);
+            bool shut = room != null || w.Enclosed() || w.SkyAtEye < 0.2f;
             float speed = w.Sim.WindAt(w.Camera.GlobalPosition).Length();
             wantWind = AmbientExposure.WindLevel(speed, e.Cover, e.Walled, e.Relief, e.Lee, shut, cockpit) * air;
             wantRain = AmbientExposure.RainLevel(w.RainHere, e.Cover, e.Walled, shut, cockpit) * air;
