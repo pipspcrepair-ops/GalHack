@@ -932,7 +932,7 @@ public partial class LiftOffTest : Node
             foreach (int x in Shot("pressed-at-a-wall")) yield return x;
             _game.FixedCamera = null;
         }
-        string said = $"{big.Count} blocks, {v.HullShapes.ShapeCount} shapes; the physics' longest step {steps.Max():F1} ms, half of them under {steps.Order().ElementAt(60):F1}; turned {turned:F1} of 69 degrees, {deep * 100f:F1} cm in {what} at the end";
+        string said = $"{big.Count} blocks, {v.HullShapes.ShapeCount} shapes; the physics' longest step {steps.Max():F1} ms, the {steps.IndexOf(steps.Max()) + 1}th, half of them under {steps.Order().ElementAt(60):F1}; turned {turned:F1} of 69 degrees, {deep * 100f:F1} cm in {what} at the end";
         if (huge) GD.Print($"  (the biggest there is, pressed at a wall as it turns: {said})");
         else Check(turned is > 0.1f and < 20f && deep < 0.05f && steps.Max() < 33.4, $"a big hull turned at a wall stops at it, and pressed on, no tick is stopped to ask where it would turn to ({said})");
         _game.Zone.Remove(v);

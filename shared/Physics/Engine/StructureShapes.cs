@@ -352,6 +352,32 @@ public sealed class StructureShapes
         Spent(began);
     }
 
+    /// <summary>
+    /// Its structure is gone for good and its bodies go now: every shape goes with them, and nothing waits for whoever still knows the structure to forget it. Off the bodies first, out of
+    /// their spaces, so that none is built again for a shape less.
+    /// </summary>
+    public void Free()
+    {
+        long began = Stopwatch.GetTimestamp();
+        while (_copies.Count > 0) Drop(_copies[^1]);
+        if (GodotObject.IsInstanceValid(_owner))
+        {
+            PhysicsServer3D.BodySetSpace(_own.Rid, new Rid());
+            PhysicsServer3D.BodyClearShapes(_own.Rid);
+        }
+        (_own.Made, _held) = (0, false);
+        foreach (Shape3D s in _list.Select(s => s.Shape).Concat(_boxes.Values).Distinct().ToList()) s.Dispose();
+        _list.Clear();
+        _chunks.Clear();
+        _boxes.Clear();
+        _doors.Clear();
+        _early.Clear();
+        _parts.Clear();
+        _sorted = null;
+        Version++;
+        Spent(began);
+    }
+
     // ---- Where they are -----------------------------------------------------------------------------
 
     int _boundsOf = -1;
@@ -420,13 +446,16 @@ public sealed class StructureShapes
         int at = _parts.Count;
         _parts.Add(new Part(box, first, count, 0));
         if (count <= Few) return;
-        int axis = (int)box.GetLongestAxisIndex();
-        System.Array.Sort(_sorted, first, count, Comparer<HullShape>.Create((a, b) =>
+        // Halved at the middle of its longest side, the shapes put on the side their own middle is (all on one side: by count).
+        int axis = (int)box.GetLongestAxisIndex(), split = first, last = first + count - 1;
+        float middle = box.GetCenter()[axis];
+        while (split <= last)
         {
-            int by = a.Box.GetCenter()[axis].CompareTo(b.Box.GetCenter()[axis]);
-            return by != 0 ? by : a.Index.CompareTo(b.Index); // (the same order in any run)
-        }));
-        int half = count / 2;
+            if (_sorted[split].Box.GetCenter()[axis] < middle) split++;
+            else (_sorted[split], _sorted[last]) = (_sorted[last--], _sorted[split]);
+        }
+        int half = split - first;
+        if (half == 0 || half == count) half = count / 2;
         Halve(first, half);
         _parts[at] = new Part(box, first, count, _parts.Count);
         Halve(first + half, count - half);

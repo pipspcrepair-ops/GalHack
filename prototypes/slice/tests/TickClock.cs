@@ -20,7 +20,7 @@ public sealed partial class TickClock : Node
     }
 
     long _began, _scripts, _frame;
-    double _work, _share, _shareWas;
+    double _work, _share, _shareWas, _paused;
     int _tick;
 
     /// <summary>What part of a tick is asked about by itself, as a sum that only grows, ms.</summary>
@@ -61,6 +61,7 @@ public sealed partial class TickClock : Node
     {
         (Worst, WorstShare, At, What, _tick) = (0, 0, 0, "", 0);
         _shareWas = Share?.Invoke() ?? 0;
+        _paused = GC.GetTotalPauseDuration().TotalMilliseconds;
         Each.Clear();
     }
 
@@ -72,7 +73,9 @@ public sealed partial class TickClock : Node
         double share = Share?.Invoke() ?? 0;
         (_share, _shareWas) = (share - _shareWas, share);
         WorstShare = Math.Max(WorstShare, _share);
-        if (_work > Worst) (Worst, At, What) = (_work, _tick, $"scripts {Ms(_began, _scripts):F1}, the engine's step {Ms(_scripts, _frame):F1}, the frame {_work - Ms(_began, _frame):F1}");
+        double paused = GC.GetTotalPauseDuration().TotalMilliseconds, swept = paused - _paused;
+        _paused = paused;
+        if (_work > Worst) (Worst, At, What) = (_work, _tick, $"scripts {Ms(_began, _scripts):F1}, the engine's step {Ms(_scripts, _frame):F1}, the frame {_work - Ms(_began, _frame):F1}; memory swept {swept:F1} of it");
         _work = 0;
     }
 }

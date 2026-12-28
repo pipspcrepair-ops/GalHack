@@ -391,26 +391,29 @@ public partial class SeamTest : BayTest
     {
         GD.Print("-- what a craft leaves behind --");
         HashSet<ulong> shapes = new(), bodies = new();
-        foreach (int x in Made(shapes, bodies)) yield return x;
+        var known = new List<(string What, WeakReference It)>();
+        foreach (int x in Made(shapes, bodies, known)) yield return x;
         int Left(HashSet<ulong> of) => of.Count(GodotObject.IsInstanceIdValid);
-        int ticks = 0;
-        for (; ticks < 120 && Left(shapes) + Left(bodies) > 0; ticks++)
+        Check(shapes.Count > 20 && bodies.Count == 3 && Left(shapes) + Left(bodies) == 0,
+            $"a craft taken out of the world leaves none of its shapes and bodies in the engine ({shapes.Count} shapes and {bodies.Count} bodies made for it, with a block set and one taken off; {Left(shapes)} and {Left(bodies)} left)");
+        // (What this process still knows of it, once its memory is swept: told, not asked. The engine's part is what is asked.)
+        for (int i = 0; i < 30 && known.Any(k => k.It.IsAlive); i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             yield return 0;
         }
-        Check(shapes.Count > 20 && bodies.Count == 2 && Left(shapes) + Left(bodies) == 0,
-            $"a craft taken out of the world leaves none of its shapes and bodies in the engine ({shapes.Count} shapes and {bodies.Count} bodies made for it, with a block set and one taken off; {Left(shapes)} and {Left(bodies)} left {ticks} ticks after)");
+        GD.Print($"  (known to somebody still, its memory swept: {(known.Any(k => k.It.IsAlive) ? string.Join(", ", known.Where(k => k.It.IsAlive).Select(k => k.What)) : "nothing of it")})");
     }
 
     /// <summary>The craft's whole life, by itself so that nothing of it is held on to: what was made for it is told by its number alone.</summary>
-    IEnumerable<int> Made(HashSet<ulong> shapes, HashSet<ulong> bodies)
+    IEnumerable<int> Made(HashSet<ulong> shapes, HashSet<ulong> bodies, List<(string, WeakReference)> known)
     {
         void Count(Vessel v)
         {
-            foreach (HullShape s in Shapes(v).All) shapes.Add(s.Shape.GetInstanceId());
+            foreach (HullShape s in Shapes(v).All.Concat(v.Cabin.Shapes.All)) shapes.Add(s.Shape.GetInstanceId());
             bodies.Add(v.Node.GetInstanceId());
+            bodies.Add(v.Cabin.Cabin.GetInstanceId());
             foreach (HullCopy c in Shapes(v).Copies) bodies.Add(c.Node.GetInstanceId());
         }
         var me = Play.Game.Survivor;
@@ -419,6 +422,7 @@ public partial class SeamTest : BayTest
         foreach (int x in For(1f)) yield return x;
         me.Sit(v);
         for (int i = 0; i < 60 && CopyIn(v, null) is not { Whole: true }; i++) yield return 0;
+        known.AddRange(new (string, object)[] { ("the vessel", v), ("its structure", v.Structure), ("its body", v.Body), ("its shapes", v.HullShapes), ("its binding", v.Binding), ("its cabin", v.Cabin) }.Select(k => (k.Item1, new WeakReference(k.Item2))));
         Count(v);
         Building.Place(v.Structure, new Int3(-2, 5, 0), Building.Make(v.Structure, Cat.Type("iron-plated")), Claim.None);
         v.ApplyEdits();
