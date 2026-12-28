@@ -28,6 +28,8 @@ public sealed class PlaceAudit
     /// <summary>Rooms by their clear height, m.</summary>
     public readonly Dictionary<int, int> RoomHeights = new();
     public int Doors, Pieces, Rooms;
+    /// <summary>Consoles and lockers left as they were put, whose own wall has fallen since, or whose front the years have blocked.</summary>
+    public int WallGone, FrontBlocked;
 
     public int Count(string kind) => Faults.TryGetValue(kind, out var f) ? f.Count : 0;
     public int FacingFaults => Faults.Where(f => f.Key.Contains("turned") || f.Key.Contains("backwards")).Sum(f => f.Value.Count);
@@ -54,7 +56,7 @@ public sealed class PlaceAudit
         var a = new PlaceAudit();
         bool Wall(Int3 p) => PieceFacing.Wall(g, layout.Occupied, p, layout.Extras.InSpace);
         a.ReadDoors(layout, g, nav, Wall);
-        a.ReadPieces(g, nav, Wall);
+        a.ReadPieces(g, nav, Wall, p => PieceFacing.Wall(layout.Blocks, layout.Occupied, p, layout.Extras.InSpace));
         a.ReadRooms(layout, g, nav);
         return a;
     }
@@ -98,7 +100,7 @@ public sealed class PlaceAudit
         }
     }
 
-    void ReadPieces(BlockGrid g, NavGrid nav, Func<Int3, bool> Wall)
+    void ReadPieces(BlockGrid g, NavGrid nav, Func<Int3, bool> Wall, Func<Int3, bool> Built)
     {
         foreach (var (p, b) in g.Blocks())
         {
@@ -155,8 +157,11 @@ public sealed class PlaceAudit
                         bool front = Wall(p + f.Vec()), back = Wall(p - f.Vec());
                         // Wrong only where its spot offers a right way: a wall to back onto with the room in front.
                         bool could = Dirs.Horizontal.Any(d => Wall(p - d.Vec()) && !Wall(p + d.Vec()));
-                        if (front && !back && Dirs.Horizontal.Any(d => !Wall(p + d.Vec()))) Fault($"{b.Type.ToString().ToLowerInvariant()}: backwards (faces its wall)", p);
-                        else if (!(back && !front) && could) Fault($"{b.Type.ToString().ToLowerInvariant()}: turned (side to its wall)", p);
+                        string? wrong = front && !back && Dirs.Horizontal.Any(d => !Wall(p + d.Vec())) ? "backwards (faces its wall)" : !(back && !front) && could ? "turned (side to its wall)" : null;
+                        if (wrong == null) break;
+                        // One put with its back to a wall and the room before it stays so, though that wall has fallen since or rubble lies before it.
+                        if (Built(p - f.Vec()) && !Built(p + f.Vec())) { if (back) FrontBlocked++; else WallGone++; }
+                        else Fault($"{b.Type.ToString().ToLowerInvariant()}: {wrong}", p);
                     }
                     break;
             }
@@ -207,5 +212,7 @@ public sealed class PlaceAudit
         Doors += o.Doors;
         Pieces += o.Pieces;
         Rooms += o.Rooms;
+        WallGone += o.WallGone;
+        FrontBlocked += o.FrontBlocked;
     }
 }

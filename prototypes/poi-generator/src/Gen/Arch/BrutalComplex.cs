@@ -369,9 +369,11 @@ public static class BrutalComplex
         for (int i = 44; i < 60; i += 5) p.Lamp(2 * i, 5, 2 * 36, mess, 1.2f, 12f);
         int lockers = p.Hall("lockers", ModuleKind.Hall, 0, 62, 28, 82, 44, 0, 3, f.Panel, weather: false);
         p.Door(62, 0, 36, false, mess, lockers);
+        // (rows across the floor, two and two, back to back)
         for (int k = 30; k < 43; k += 3)
             for (int u = 2 * 65; u < 2 * 80; u++)
-                p.Lay(u, 0, 2 * k, new Block(BlockType.Locker, Material.Steel, f.Accent.C, Role.Prop));
+                for (int side = 0; side < 2; side++)
+                    p.Prop(u, 0, 2 * k + side, BlockType.Locker, Material.Steel, f.Accent.C, side == 0 ? Dir.North : Dir.South);
         p.Cache(2 * 80, 0, 2 * 42, lockers);
         return mess;
     }

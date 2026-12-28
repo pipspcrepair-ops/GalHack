@@ -185,6 +185,9 @@ public partial class GunFeelTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         Suit suit = _game.Suit;
         double max = suit.Sim.Data.Vitals.Health.Max;
+        // (Warm air and a warm body: on a frozen world, or a burning one, the climate kills on the last 0.4 before hunger does.)
+        _game.Zone.FieldStandIn = _ => 30;
+        suit.Vitals.BodyTemperature = 37;
         suit.Vitals.Health = 0.4; // the HUD prints "0" (F0) for this, but it is not death
         Check($"{suit.Vitals.Health:F0}" == "0" && !suit.Dead, "health 0.4 prints as 0 on the HUD and is still alive");
         suit.Vitals.Food = 0;

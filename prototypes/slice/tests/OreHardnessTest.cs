@@ -7,6 +7,7 @@ using GalHack.Structures;
 using GalHack.Testing;
 using Godot;
 using Planets.Gen;
+using PlanetSurface.Terrain;
 using Slice.Game;
 using Slice.Vessels;
 using TerrainDigging.Terrain;
@@ -72,6 +73,16 @@ public partial class OreHardnessTest : FocusScene
             int told = 0;
             for (; told < 240 && _game.Tool.OnTell; told++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
             if (told > 0) GD.Print($"  (the {kind} at {cell}: its deposit's marker rock broken first)");
+            // So does a plant standing in the beam: it is felled, and the tool let go, before the cell is timed.
+            int stems = 0;
+            for (; stems < 60 * 20 && PlantAhead(); stems++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
+            if (stems > 0)
+            {
+                _game.Controls.ReleaseAll();
+                foreach (int x in Play.Drive.Wait(30)) yield return x;
+                foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
+                GD.Print($"  (the {kind} at {cell}: a plant in the beam felled first{(PlantAhead() ? ", and one is still there" : "")})");
+            }
             ulong began = Godot.Engine.GetPhysicsFrames(); // (the game's own ticks: a hold of one takes more than one)
             int aside = 0, cut = _game.Tool.PlantsCut;
             string on = null;
@@ -206,6 +217,9 @@ public partial class OreHardnessTest : FocusScene
         var wrong = took.SelectMany(a => took.Where(b => Whole(a.Kind) < Whole(b.Kind) - pulse * 1.5f && a.Took >= b.Took).Select(b => $"{a.Kind} no sooner than {b.Kind}")).ToList();
         Check(took.Count > 3 && wrong.Count == 0, $"with {tool} what is softer goes sooner, soil soonest ({(wrong.Count > 0 ? string.Join("; ", wrong) : "in order")})");
     }
+
+    /// <summary>A plant stands where the sleeper looks, within the tool's reach of plants: the beam takes it before the ground behind.</summary>
+    bool PlantAhead() => _game.Zone.Look(_game.Survivor, _game.Zone.Data.Rules.Tool.CutReach + 0.5f, Mask.Plants, out LookHit on) && on.Thing is TerrainStreamer.PlantSighting;
 
     static Vector3 Mid(TInt3 c) => new(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f);
     float Deep(TInt3 c) => _game.Zone.Grounds.Natural(c.X + 0.5f, c.Z + 0.5f) - c.Y - 0.5f;

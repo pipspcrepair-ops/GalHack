@@ -137,7 +137,7 @@ public partial class SurfaceZone : Node3D
     {
         var root = new Node3D { Name = "Drawn" };
         AddChild(root);
-        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceOf = SpaceOf };
+        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceIn = SpaceIn };
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
     }
@@ -155,7 +155,7 @@ public partial class SurfaceZone : Node3D
         // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
         Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
         AddChild(Dust);
-        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
+        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Beyond | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);
     }
 
@@ -818,6 +818,7 @@ public partial class SurfaceZone : Node3D
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
         vessel.Node.QueueFree();
+        vessel.Cabin.QueueFree();
     }
 
     public Vessel VesselOf(Body body)
@@ -833,8 +834,8 @@ public partial class SurfaceZone : Node3D
         return null;
     }
 
-    /// <summary>The space a body is in, where its node hangs and collides: the world's own, or the cabin of the structure it is in.</summary>
-    public Node SpaceOf(Body body) => body.Frame == null ? this : VesselOf(body.Frame).Cabin;
+    /// <summary>The space in a structure, where the nodes of what it holds hang and collide: its cabin, or the world's own for none.</summary>
+    public Node SpaceIn(Body holder) => holder == null ? this : VesselOf(holder).Cabin;
 
     // ---- Every frame and tick --------------------------------------------------------------
 
@@ -1049,7 +1050,7 @@ public partial class SurfaceZone : Node3D
         Vector3 middle = new(where.GetCenter().X, 0f, where.GetCenter().Y);
         foreach (Vessel v in Vessels)
         {
-            if (v.Controller is not { Frozen: true } craft || v.Body.Frame != null) continue;
+            if (v.Controller is not { Frozen: true } craft) continue;
             Vector3 at = NearestCopy(v.Body.WorldPosition.ToGodot(), middle);
             if (where.Grow(2f * v.Body.Shape.Radius).HasPoint(new Vector2(at.X, at.Z))) craft.LookAgain();
         }
@@ -1074,7 +1075,11 @@ public partial class SurfaceZone : Node3D
             GalHack.Physics.Body b = v.Body;
             var free = b.Motion == GalHack.Physics.Motion.Free ? v.Binding as GalHack.Physics.Engine.FreeBinding : null;
             GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
-            if (free == null && craft == null || b.Frame != null) continue;
+            if (free == null && craft == null || b.Frame != null)
+            {
+                Held.Remove(b); // (what holds it now bears it: out of that again, it falls as anything does)
+                continue;
+            }
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {

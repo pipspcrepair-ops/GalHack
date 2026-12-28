@@ -6,6 +6,7 @@ using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using GalHack.Testing;
 using Godot;
+using N = System.Numerics;
 using static GalHack.Testing.Checks;
 
 namespace BlockBuilding;
@@ -103,6 +104,8 @@ public partial class LiningTest : Node
         Check(lost == 0, $"a structure's file brings back every covered face as it was ({lost} of {covered} not, {carpets} in carpet)");
         Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were; {left ?? "-"})");
         Pillars(rand);
+        Posts(rand);
+        FarOut(rand);
         Bare(rand);
         Carpets(rand);
     }
@@ -183,8 +186,6 @@ public partial class LiningTest : Node
         float? slit = Deep(lobby, new Int3(1, 1, 1), new[] { Dir.NegX, Dir.NegZ });
         Check(slit == null, $"and in the frigate's lift lobby, where one stands over the floor and one over a slope ({(slit is float cut ? $"open {cut * 100:F1} cm deep" : "closed")})");
 
-        static List<Tri> Faces(Structure s) => s.Chunks.Keys.SelectMany(c => Tris(ChunkMesher.Build(s, c, colliders: false).Opaque)).ToList();
-
         // How deep the corner between two covered sides of a cell is open: looked at along its diagonal, the edge the two sheets make stands out from the block's own.
         float? Deep(Structure s, Int3 at, Dir[] ways)
         {
@@ -200,13 +201,119 @@ public partial class LiningTest : Node
         }
     }
 
-    /// <summary>Carpet: where it goes, that it is one piece, and that a floor covered before there was any is steel still.</summary>
+    /// <summary>
+    /// Every face of every shape shows its outside, the smallest ones too (a joint's strip, the tip of a curve), as far from the structure's origin as
+    /// a big ship or a base reaches.
+    /// </summary>
+    void FarOut(Random rand)
+    {
+        ShapeDef[] shapes = _cat.Shapes.Where(h => !h.IsCube).ToArray();
+        int faces = 0, small = 0, back = 0;
+        string which = null;
+        foreach (ShapeDef shape in shapes.Concat(shapes).Concat(shapes))
+        {
+            var s = new Structure(_cat);
+            int Out() => rand.Next(40, 90) * (rand.Next(2) == 0 ? 1 : -1);
+            Int3 at = new(Out(), Out(), Out());
+            int rot = rand.Next(Orientations.Count);
+            var along = (Dir)(2 * rand.Next(3));
+            for (int i = 0; i < 4; i++)
+            {
+                Int3 p = at + along.Vec() * i;
+                s.Set(p, Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rot));
+                foreach (Dir d in Dirs.All) s.SetLining(p, d, new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4)));
+            }
+            foreach (Int3 chunk in s.Chunks.Keys)
+            {
+                MeshBuffers m = ChunkMesher.Build(s, chunk, colliders: false).Opaque;
+                for (int i = 0; i < m.Indices.Count; i += 3)
+                {
+                    var (ia, ib, ic) = (m.Indices[i], m.Indices[i + 1], m.Indices[i + 2]);
+                    Vector3 a = m.Vertices[ia], b = m.Vertices[ib], c = m.Vertices[ic], n = (c - a).Cross(b - a); // (the engine shows a face from where its corners run clockwise)
+                    float thin = n.Length() / MathF.Max((b - a).Length(), MathF.Max((c - a).Length(), (c - b).Length()));
+                    if (!(thin > 2e-4f)) continue; // (no wider than a fifth of a millimetre: its corners' own rounding, and nothing to see)
+                    faces++;
+                    if (n.Length() < 2e-3f) small++; // (ten square centimetres)
+                    if (n.Dot(m.Normals[ia] + m.Normals[ib] + m.Normals[ic]) > 0) continue;
+                    back++;
+                    which ??= $"{shape.Id} turned {rot} at {at}, {n.Length() * 5e5f:F1} mm²";
+                }
+            }
+        }
+        if (small < shapes.Length) throw new InvalidOperationException($"SET-UP MISS: {small} small faces in {shapes.Length} shapes");
+        Check(back == 0, $"every face shows its outside, however small and however far from the structure's origin ({back} of {faces} backwards, {small} of them under ten square centimetres; {which ?? "-"})");
+    }
+
+    /// <summary>
+    /// Posts, slopes and beams: a run of any shape turned any way takes its covering by the sides its faces are painted by, keeps its own
+    /// shape under it, and is parted where the sheets of a wall on the same side are, and nowhere else.
+    /// </summary>
+    void Posts(Random rand)
+    {
+        const int Runs = 120;
+        int sides = 0, parted = 0;
+        string taken = null, shape_ = null, joint = null;
+        ShapeDef[] shapes = _cat.Shapes.Where(h => !h.IsCube).ToArray();
+        for (int n = 0; n < Runs; n++)
+        {
+            ShapeDef shape = shapes[n % shapes.Length];
+            int rot = rand.Next(Orientations.Count), long_ = rand.Next(4, 8);
+            var along = (Dir)(2 * rand.Next(3));
+            var at = new Int3(rand.Next(-20, 20), rand.Next(-20, 20), rand.Next(-20, 20));
+            Lining[] linings = Dirs.All.Select(_ => new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4))).ToArray();
+            string what = $"{shape.Id} turned {rot}, {long_} along {along} from {at}";
+            Structure Run(bool covered)
+            {
+                var s = new Structure(_cat);
+                for (int i = 0; i < long_; i++) s.Set(at + along.Vec() * i, Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rot));
+                if (covered)
+                    for (int i = 0; i < long_; i++)
+                        foreach (Dir d in Dirs.All)
+                            if (s.SetLining(at + along.Vec() * i, d, linings[(int)d]) != shape.TurnedTo(rot).Any(p => p.Slot == d)) taken ??= $"{what}, {d}";
+                return s;
+            }
+            float Area(List<Tri> of) => of.Sum(t => (t.B - t.A).Cross(t.C - t.A).Length() / 2f);
+            List<Tri> bare = Faces(Run(false)), covered = Faces(Run(true));
+            Vector3 Low(List<Tri> of) => of.Aggregate(of[0].A, (v, t) => v.Min(t.A).Min(t.B).Min(t.C));
+            Vector3 High(List<Tri> of) => of.Aggregate(of[0].A, (v, t) => v.Max(t.A).Max(t.B).Max(t.C));
+            if (MathF.Abs(Area(bare) - Area(covered)) > 1e-3f * Area(bare) || Low(bare).DistanceTo(Low(covered)) > 1e-4f || High(bare).DistanceTo(High(covered)) > 1e-4f) shape_ ??= $"{what}: {Area(bare):F3} m² bare, {Area(covered):F3} covered";
+
+            // Its joints: each strip lies at the end of its block, where the next one's sheet is another.
+            Color dark = ChunkMesher.Rgb(0x16181b);
+            var strips = covered.Where(t => t.Look.Item1.IsEqualApprox(dark)).Select(t => (Mid: (t.A + t.B + t.C) / 3f, t.Out)).ToList();
+            // (The side a strip belongs to is its face's own, not the one its slant is nearest: a curve's facets near 45 degrees lie on either.)
+            var faces = shape.TurnedTo(rot).ToList();
+            Dir SlotOf(Vector3 q, Vector3 out_) => faces.MinBy(f => 1f - f.Normal.X * out_.X - f.Normal.Y * out_.Y - f.Normal.Z * out_.Z
+                + MathF.Abs(N.Vector3.Dot(f.Normal, new N.Vector3(q.X, q.Y, q.Z) - f.Points[0]))).Slot;
+            for (int i = 0; i < long_; i++)
+                foreach (Dir d in Dirs.All)
+                    foreach (int end in new[] { -1, 1 })
+                    {
+                        if (d.Axis() == along.Axis() || i + end < 0 || i + end >= long_) continue;
+                        Lining l = linings[(int)d];
+                        Int3 p = at + along.Vec() * i;
+                        float half = l.Kind == LiningKind.Heavy && d != Dir.PosY ? 0.03f : d == Dir.PosY ? 0.01f : 0.015f;
+                        bool reaches = shape.TurnedTo(rot).Any(f => f.Slot == d && f.Points.Any(v => N.Vector3.Dot(v, along.Normal()) * end > 0.5f - half + 1e-3f));
+                        bool wanted = reaches && ChunkMesher.SheetOf(l, p, d) != ChunkMesher.SheetOf(l, p + along.Vec() * end, d);
+                        bool there = strips.Any(t => (t.Mid - Mid(p)).Dot(Mid(along.Vec())) * end is > 0.46f and < 0.5f && SlotOf(t.Mid - Mid(p), t.Out) == d);
+                        sides++;
+                        if (wanted) parted++;
+                        if (wanted != there) joint ??= $"{what}, {d} of block {i}: {(wanted ? "none where the wall's sheets end" : "one where they go on")}";
+                    }
+            if (strips.Any(t => ((t.Mid - Mid(at)).Dot(Mid(along.Vec())) + 0.5f) % 1f is > 0.035f and < 0.965f)) joint ??= $"{what}: one across a block's middle";
+        }
+        if (parted < Runs) throw new InvalidOperationException($"SET-UP MISS: {parted} joints wanted in {Runs} runs");
+        Check(taken == null, $"every shape takes the covering on the sides its faces are painted by ({Runs} runs of {shapes.Length} shapes; {taken ?? "-"})");
+        Check(shape_ == null, $"a covered post, slope or beam keeps its own shape ({shape_ ?? "-"})");
+        Check(joint == null, $"and is parted where a wall's sheets are on the same side, and nowhere else ({parted} joints on {sides} sides; {joint ?? "-"})");
+    }
+
     void Carpets(Random rand)
     {
-        // Every shape turned at random, every type of block, every side: on a floor where the steel plates go, and nowhere else.
+        // Every shape turned at random, every type of block, every side: on a whole block's floor where the steel plates go, and nowhere else.
         int tried = 0, laid = 0;
         string wrong = null;
-        void Try(Block b, Structure s, string what)
+        void Try(Block b, Structure s, string what, bool whole = true)
         {
             s.Set(Int3.Zero, b);
             foreach (Dir d in Dirs.All)
@@ -216,21 +323,21 @@ public partial class LiningTest : Node
                 bool carpet = s.SetLining(Int3.Zero, d, new Lining(LiningKind.Carpet)), there = s.LiningAt(Int3.Zero, d).Kind == LiningKind.Carpet;
                 tried++;
                 if (carpet) laid++;
-                if (carpet != (steel && d == Dir.PosY) || there != carpet) wrong ??= $"{what}, {d}: steel {steel}, carpet {carpet}, there {there}";
+                if (carpet != (steel && whole && d == Dir.PosY) || there != carpet) wrong ??= $"{what}, {d}: steel {steel}, carpet {carpet}, there {there}";
                 s.SetLining(Int3.Zero, d, default);
             }
         }
         foreach (ShapeDef shape in _cat.Shapes)
         {
             var s = new Structure(_cat);
-            Try(Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rand.Next(Orientations.Count)), s, $"iron plate, {shape.Id}");
+            Try(Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rand.Next(Orientations.Count)), s, $"iron plate, {shape.Id}", shape.IsCube);
         }
         foreach (BlockType type in _cat.Types.Skip(1).Where(t => !t.IsCore))
         {
             var s = new Structure(_cat);
             Try(Building.Make(s, type), s, type.Id);
         }
-        Check(wrong == null && laid > 3 && laid < tried / 6, $"carpet goes on a floor where the steel plates do, and nowhere else ({laid} of {tried} sides; {wrong ?? "-"})");
+        Check(wrong == null && laid > 3 && laid < tried / 6, $"carpet goes on a flat floor where the steel plates do, and nowhere else ({laid} of {tried} sides; {wrong ?? "-"})");
 
         // A floor of mixed plating across chunks, in two coats: no edge inside it, and a bound one all round.
         int wide = rand.Next(5, 9), deep = rand.Next(5, 9);
@@ -311,7 +418,7 @@ public partial class LiningTest : Node
         return string.Join("; ", said);
     }
 
-    /// <summary>What is no whole plated block takes no covering, and a wall without any is drawn as it always was.</summary>
+    /// <summary>What isn't plated takes no covering, and a wall without any is drawn as it always was.</summary>
     void Bare(Random rand)
     {
         var s = new Structure(_cat);
@@ -375,6 +482,8 @@ public partial class LiningTest : Node
                 if (rand.Next(12) > 0) s.SetLining(p + d.Vec(), (Dir)((int)d ^ 1), d == Dir.NegY && p.X <= split ? new Lining(LiningKind.Carpet) : kinds[(int)d]);
         return (s, air, core);
     }
+
+    static List<Tri> Faces(Structure s) => s.Chunks.Keys.SelectMany(c => Tris(ChunkMesher.Build(s, c, colliders: false).Opaque)).ToList();
 
     readonly record struct Tri(Vector3 A, Vector3 B, Vector3 C, Vector3 Out, (Color, Vector2) Look);
 

@@ -63,7 +63,7 @@ public partial class WreckTest : FocusScene
         Seconds();
         foreach (int x in Rates()) yield return x;
         foreach (int x in InHand("sleeper-tool")) yield return x;
-        // Up into orbit in a ship of the harness's, stopped, out of the seat and floated clear of its cabin.
+        // Up into orbit in a ship of the harness's, stopped, out of the seat and set down clear of its hull.
         _game.FreePower = true;
         foreach (int x in Hands.Harness.ToOrbit()) yield return x;
         Vessel ship = _game.Survivor.Seated;
@@ -77,9 +77,11 @@ public partial class WreckTest : FocusScene
         foreach (int x in Hands.Tap(Key.F)) yield return x;
         foreach (int x in Hands.Wait(30)) yield return x;
         if (_game.Survivor.Seated != null) { Fail("set-up: the sleeper never left the seat in orbit"); yield break; }
-        _game.Controls.Hold(Key.Space);
-        foreach (int x in Hands.Wait(8)) yield return x;
-        _game.Controls.ReleaseAll();
+        // Out of the seat they are still in its cabin: put past the farthest of its hull the way they look, so nothing of it is between them and a wreck set down ahead.
+        Vector3 ahead = (_game.Survivor.WorldLook() with { Y = 0f }).Normalized(), inside = _game.Survivor.WorldFeet;
+        float past = ship.Structure.Cells().Max(c => (ship.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(ship.Structure, c.Item1)) - inside).Dot(ahead)) + 4f;
+        _game.Survivor.PlaceOutside((inside + ahead * past).ToNumerics());
+        GD.Print($"  (set-up: put outside the ship, {past:F0} m ahead of where they stood in it)");
         foreach (int x in Hands.Wait(40)) yield return x;
         foreach (int x in Hands.Pilot.Stop()) yield return x;
         foreach (int x in DriveOff("in orbit")) yield return x;

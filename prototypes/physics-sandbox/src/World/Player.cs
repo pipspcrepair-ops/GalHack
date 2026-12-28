@@ -172,7 +172,7 @@ public sealed class Player
     }
 
     /// <summary>The view frame in the world.</summary>
-    N.Quaternion WorldView() => Body.Frame == null ? ViewFrame : N.Quaternion.Normalize(Body.Frame.InParentRotation * ViewFrame);
+    N.Quaternion WorldView() => Body.Frame == null ? ViewFrame : N.Quaternion.Normalize(Body.Frame.WorldRotation * ViewFrame);
 
     /// <summary>Sits in a ship's cockpit seat: the body stops simulating and the controls fly the ship.</summary>
     public bool Sit(Ship ship)

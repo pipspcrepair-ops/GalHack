@@ -666,6 +666,9 @@ public partial class SkyTest : Node
 
     // ---- Eclipses -------------------------------------------------------------------------------------
 
+    /// <summary>How many fresh worlds are looked through for an eclipse deep enough to judge: it stops at the first (some runs' first six had none).</summary>
+    const int Worlds = 40;
+
     /// <summary>
     /// A real eclipse, found in a fresh world's own system from where its sky stands, the sun up:
     /// at its deepest the sun's light is down by the share of its disc hidden, the sky's own
@@ -678,7 +681,7 @@ public partial class SkyTest : Node
         var rig = new SkyRig { Name = "Sky" };
         stage.AddChild(rig);
         bool found = false;
-        for (int attempt = 0; attempt < 6 && !found; attempt++)
+        for (int attempt = 0; attempt < Worlds && !found; attempt++)
         {
             PlanetWorld world = Main.StartOf(PlanetSpec.Roll((ulong)Rolls.Of(nameof(Eclipse)).NextInt64(), Archetype.Temperate, 0), Main.Catalog);
             rig.SetWorld(world);
@@ -712,7 +715,7 @@ public partial class SkyTest : Node
                     $"at an eclipse hiding {hidden:P1} of the sun ({world.Spec.Archetype} world, day {at:F4}, its daylight {daylight:F2}), its light falls from {open:F3} to {dimmed:F3}: {dimmed / Math.Max(open, 1e-6f):P1} of it, as {expected:P1} of the disc is in sight");
             }
         }
-        if (!found) Fail("no eclipse of a fifth of the sun or more, with the sun up, in 240 days of six fresh worlds");
+        if (!found) Fail($"SET-UP MISS: no eclipse of a fifth of the sun or more, with the sun up, in 240 days of {Worlds} fresh worlds");
         RemoveChild(stage);
         stage.QueueFree();
         await Frames(1);

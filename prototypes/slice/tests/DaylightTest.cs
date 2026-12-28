@@ -127,7 +127,7 @@ public partial class DaylightTest : Node
     {
         Vector3 mid = v.ToWorld(new System.Numerics.Vector3(0f, 2f, 5f)).Floor() + Vector3.One * 0.5f;
         for (int x = -7; x <= 7; x++) for (int y = -7; y <= 7; y++) for (int z = -7; z <= 7; z++)
-            if (v.Body.InParentToLocal((mid + new Vector3(x, y, z)).ToNumerics()).ToGodot() is var p && MathF.Abs(p.X) <= 3f && p.Y is >= 1f and <= 3f && p.Z is >= 1f and <= 9f) yield return p;
+            if (v.Body.FromWorld((mid + new Vector3(x, y, z)).ToNumerics()).ToGodot() is var p && MathF.Abs(p.X) <= 3f && p.Y is >= 1f and <= 3f && p.Z is >= 1f and <= 9f) yield return p;
     }
 
     /// <summary>The same, on average any way, by the room's own light.</summary>
@@ -140,17 +140,24 @@ public partial class DaylightTest : Node
     }
 
     /// <summary>Waits till creatures see by a field asked for after now, with this structure's light in it, and its blocks are drawn in that.</summary>
-    IEnumerable<int> Settled(Vessel v)
+    IEnumerable<int> Settled(Vessel v, bool must = true)
     {
         for (int i = 0; i < 3; i++) yield return 0;
         int floods = Light.Floods;
         bool There() => Light.Within(v) is { } lit && Of(v.View, "_lit") == lit && (float)Of(v.View, "_turned") >= 1f;
-        for (int i = 0; i < 300 && (Light.Floods < floods + 3 || !There()); i++)
+        for (int i = 0; i < 1200 && (Light.Floods < floods + 3 || !There()); i++) // (three can take over 300 ticks where the worker is slow)
         {
             if (Light.Floods < floods + 3) Light.Touch();
             yield return 0;
         }
-        if (!There()) Fail($"set-up: no light was worked out for {v.Name}");
+        if (must && !There()) Fail($"set-up: no light was worked out for {v.Name}");
+    }
+
+    /// <summary>Waits till nothing is asked of the light and none of it is under way, however long its worker takes.</summary>
+    IEnumerable<int> Rested()
+    {
+        for (int i = 0; i < 1800 && !Light.Rests; i++) yield return 0;
+        if (!Light.Rests) Fail("set-up: the light never came to rest");
     }
 
     /// <summary>A structure stood here, this way round and leaning so far.</summary>
@@ -224,20 +231,29 @@ public partial class DaylightTest : Node
     List<Vector3> Buriable(Vector3 ground)
     {
         SurfaceZone zone = _game.Zone;
-        var found = new List<Vector3>();
         float eye = _game.Survivor.WorldEye().Y;
-        foreach (float hz in new[] { 0f, -32f, -16f, 16f, -48f })
-            foreach (float hx in new[] { -36f, 36f, -46f, 46f, 0f })
-            {
-                if (hx == 0f && hz is > -48f and < 16f) continue; // (by the sleeper, or where the others stood)
-                Vector3 at = zone.Grounds.NaturalAt(ground.X + hx, ground.Z + hz);
-                if (MathF.Abs(at.Y - eye) > 16f || found.Any(p => new Vector2(p.X - at.X, p.Z - at.Z).Length() < 30f)) continue;
-                float lowest = Enumerable.Range(0, 32).Min(i => zone.Grounds.Natural(at.X + MathF.Cos(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f), at.Z + MathF.Sin(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f)));
-                if (lowest < at.Y - 1.5f) continue;
-                found.Add(at);
-                if (found.Count == 4) return found;
-            }
-        return found;
+        // Five rows well apart first, then all between them: rough ground may have none in a row.
+        var ways = (from z in new[] { 0f, -32f, -16f, 16f, -48f } from x in new[] { -36f, 36f, -46f, 46f, 0f } select (X: x, Z: z))
+            .Concat(from z in Enumerable.Range(0, 17) from x in Enumerable.Range(0, 24) select (X: -46f + x * 4f, Z: -48f + z * 4f));
+        var fit = new List<Vector3>();
+        foreach (var (hx, hz) in ways)
+        {
+            if (MathF.Abs(hx) < 36f && hz is > -48f and < 16f) continue; // (by the sleeper, or where the others stood)
+            Vector3 at = zone.Grounds.NaturalAt(ground.X + hx, ground.Z + hz);
+            if (MathF.Abs(at.Y - eye) > 16f) continue;
+            float lowest = Enumerable.Range(0, 32).Min(i => zone.Grounds.Natural(at.X + MathF.Cos(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f), at.Z + MathF.Sin(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f)));
+            if (lowest >= at.Y - 1.5f) fit.Add(at);
+        }
+        // Four of them, whichever is taken first.
+        var most = new List<Vector3>();
+        for (int first = 0; first < fit.Count && most.Count < 4; first++)
+        {
+            var found = new List<Vector3> { fit[first] };
+            foreach (Vector3 at in fit)
+                if (found.Count < 4 && found.TrueForAll(p => new Vector2(p.X - at.X, p.Z - at.Z).Length() >= 30f)) found.Add(at);
+            if (found.Count > most.Count) most = found;
+        }
+        return most;
     }
 
     /// <summary>
@@ -260,9 +276,10 @@ public partial class DaylightTest : Node
             Vessel v = Stand(Room(zone.Data.Catalogue, door: true, gap: true), at, turned, k == 1 ? 0.15f : 0f);
             for (int x = -4; x <= 4; x++) for (int y = 0; y <= 5; y++) for (int z = 0; z <= 10; z++) v.ClearGround(new Int3(x, y, z));
             if (k == 3)
+                foreach (float off in new[] { -2.2f, -1f }) // (the second bares the doorway: from the first alone rock stands before it one time in eight, by how the metres fall)
                 for (int up = 1; up <= 13; up++)
                 {
-                    Vector3 pit = v.ToWorld(new System.Numerics.Vector3(0f, up, -2.2f));
+                    Vector3 pit = v.ToWorld(new System.Numerics.Vector3(0f, up, off));
                     zone.Edits.Dig(new TerrainDigging.Terrain.Int3(Mathf.FloorToInt(pit.X), Mathf.FloorToInt(pit.Y), Mathf.FloorToInt(pit.Z)), 2f);
                 }
             foreach (int x in Settled(v)) yield return x;
@@ -603,6 +620,80 @@ public partial class DaylightTest : Node
         foreach (int x in Gone(v)) yield return x;
     }
 
+    /// <summary>A bay fifteen wide, eight high and seventeen deep inside, its whole z = -2 end open.</summary>
+    static Structure Hall(Catalogue cat)
+    {
+        var s = new Structure(cat) { Name = "Bay", Mode = CoreMode.Base };
+        Block plate = Building.Make(s, cat.Type("iron-plated"));
+        for (int x = -8; x <= 8; x++) for (int y = 0; y <= 9; y++) for (int z = -2; z <= 15; z++)
+            if (Math.Abs(x) == 8 || y is 0 or 9 || z == 15) s.Set(new Int3(x, y, z), plate);
+        s.SetCore(new Int3(0, 10, 15), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>
+    /// A craft that stands in another structure's open bay is that one's: its node is in that one's space, by that one's metres. Its light is of where it is in the world all the same:
+    /// what the same room has, fixed at that very place in that bay; and so once the bay has been moved and has stopped again.
+    /// </summary>
+    IEnumerable<int> InBay(Vector3 corner)
+    {
+        SurfaceZone zone = _game.Zone;
+        Catalogue cat = zone.Data.Catalogue;
+        foreach (int x in Playthrough.ClearPad(zone, corner, Hall(cat))) yield return x;
+        float turn = (float)_rng.NextDouble() * MathF.Tau, ground = corner.Y;
+        for (int x = -18; x <= 18; x += 2) for (int z = -18; z <= 18; z += 2) ground = Math.Max(ground, zone.Grounds.NaturalAt(corner.X + x, corner.Z + z).Y);
+        Vessel bay = Stand(Hall(cat), new Vector3(corner.X + 0.3f, ground + 1f, corner.Z + 0.6f), turn);
+        var place = new System.Numerics.Vector3(0.2f, 1.02f, 2f);
+        Vessel v = Stand(Room(cat, door: true), bay.ToWorld(place), turn + 0.1f, craft: true);
+        v.Controller.PlaceLanded(v.Body, bay.Body.WorldPoint(place), GalHack.Physics.MathX.Heading(v.Body.WorldRotation));
+        v.Binding.Teleport();
+        for (int i = 0; i < 300 && !(v.Body.Frame == bay.Body && v.Controller.Frozen); i++) yield return 0;
+        foreach (int x in _drive.Wait(30)) yield return x;
+        foreach (int x in Settled(v, must: false)) yield return x;
+        // As it stands there, and once the bay has been moved, turned and has stopped again, the craft in it.
+        var stood = new List<(Transform3D At, float[] There, float Things, bool Lit)>();
+        foreach (bool moved in new[] { false, true })
+        {
+            if (moved)
+            {
+                bay.Body.InParentPosition += new System.Numerics.Vector3(3.4f, 0f, -2.7f);
+                bay.Body.InParentRotation = new Basis(Vector3.Up, turn + 0.5f).GetRotationQuaternion().ToNumerics();
+                bay.Binding.Teleport();
+                foreach (int x in Settled(v, must: false)) yield return x;
+            }
+            Transform3D at = GodotMath.WorldTransformOf(v.Body);
+            float apart = v.Node.GlobalPosition.DistanceTo(at.Origin);
+            if (v.Body.Frame != bay.Body || !v.Controller.Frozen || apart < 10f || moved && at.Origin.DistanceTo(stood[0].At.Origin) < 1f)
+                Fail($"set-up: the craft doesn't stand in the bay as its own{(moved ? ", moved with it" : "")} (held by {v.Body.Frame?.ToString() ?? "nobody"}, landed {v.Controller.Frozen}, its node {apart:F0} m from its place in the world)");
+            bool lit = Light.Within(v) != null;
+            stood.Add((at, Spots.Select(p => At(v, p)).ToArray(), lit ? Metres(v).Max(p => MathF.Abs(Things(v, p) - Mean(v, p))) : 1f, lit));
+        }
+        foreach (int x in Gone(v)) yield return x;
+        // (The bay where it is now, then where it was.)
+        for (int k = 1; k >= 0; k--)
+        {
+            var (at, there, things, lit) = stood[k];
+            if (k == 0)
+            {
+                bay.Body.InParentPosition -= new System.Numerics.Vector3(3.4f, 0f, -2.7f);
+                bay.Body.InParentRotation = new Basis(Vector3.Up, turn).GetRotationQuaternion().ToNumerics();
+                bay.Binding.Teleport();
+            }
+            Vessel same = Stand(Room(cat, door: true), at.Origin, turn + 0.1f);
+            same.Body.InParentRotation = at.Basis.GetRotationQuaternion().ToNumerics();
+            same.Binding.Teleport();
+            foreach (int x in Settled(same)) yield return x;
+            float[] still = Spots.Select(p => At(same, p)).ToArray();
+            int worst = Enumerable.Range(0, Spots.Length).MaxBy(i => MathF.Abs(there[i] - still[i]));
+            float off = MathF.Abs(there[worst] - still[worst]);
+            Check(lit && off < 0.02f && things < 0.02f && still[Near] > 0.1f,
+                $"a craft standing in another structure's open bay{(k == 1 ? ", moved and turned with it," : "")} has the light of where it really is ({(lit ? "" : "NONE OF ITS OWN; ")}{off:F3} out at the most from the same room fixed there: {Spots[worst]}, {there[worst]:F2} for {still[worst]:F2}; what is in it {things:F3} off its walls)");
+            foreach (int x in Gone(same)) yield return x;
+        }
+        foreach (int x in Gone(bay)) yield return x;
+    }
+
     // ---- Once for each change --------------------------------------------------------------------------
 
     /// <summary>
@@ -646,11 +737,13 @@ public partial class DaylightTest : Node
         })
         {
             foreach (int x in _drive.Wait(70)) yield return x;
+            foreach (int x in Rested()) yield return x;
             byte[] was = Lit();
             StructureSky before = Light.Within(v);
             int from = Light.Floods;
             change();
-            foreach (int x in _drive.Wait(100)) yield return x;
+            foreach (int x in _drive.Wait(100)) yield return x; // (a field the leaves have done moving, the next look come round)
+            foreach (int x in Rested()) yield return x;
             int worked = Light.Floods - from;
             byte[] now = Lit();
             bool changed = !now.AsSpan().SequenceEqual(was), kept = Light.Within(v) == before;
@@ -658,10 +751,10 @@ public partial class DaylightTest : Node
             flood.GetType().GetField("Lit", Any).SetValue(flood, new Dictionary<Vessel, StructureSky>()); // from nothing
             from = Light.Floods;
             Light.Touch();
-            for (int i = 0; i < 120 && Light.Floods == from; i++) yield return 0;
+            foreach (int x in Rested()) yield return x;
             bool same = now.AsSpan().SequenceEqual(Lit()), anew = Light.Within(v) != before;
             if (changed != lets || worked != floods || !same || !anew) wrong.Add(what);
-            said.Add($"{what}: {worked} worked out, its light {(kept ? "kept" : "new")}, {(same ? "as anew" : "NOT as anew")}");
+            said.Add($"{what}: {worked} worked out, its light {(kept ? "kept" : "new")}{(changed ? " and another" : "")}, {(!anew ? "NEVER worked out anew" : same ? "as anew" : "NOT as anew")}");
         }
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(stood.X, stood.Z) + Vector3.Up * 0.2f).ToNumerics());
         Check(wrong.Count == 0 && keeps > 0, $"the light is worked out once for each change and not for none, and what a room keeps is what it would be anew (wrong: {(wrong.Count == 0 ? "none" : string.Join("; ", wrong))} | {string.Join(" | ", said)})");
@@ -731,6 +824,7 @@ public partial class DaylightTest : Node
         foreach (int x in LiftOff(corner)) yield return x;
         foreach (int x in Creep(corner)) yield return x;
         foreach (int x in Beside(corner)) yield return x;
+        foreach (int x in InBay(corner)) yield return x;
         foreach (int x in Thrown(corner)) yield return x;
         foreach (int x in Kept(corner)) yield return x;
         foreach (int x in Sunk(ground)) yield return x;

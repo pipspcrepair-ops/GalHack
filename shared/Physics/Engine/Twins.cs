@@ -5,12 +5,13 @@ using N = System.Numerics;
 namespace GalHack.Physics.Engine;
 
 /// <summary>
-/// What stands near a cabin outside it, as whoever is in the cabin meets it (ARCHITECTURE.md 2, "Cabins nest to any depth"). A walker lives in one physics
-/// space, so what is really in another is met there as its twin: a body of the physics server's own in the cabin's space, sharing the real one's shape and
-/// put where it is, in the cabin's axes, just before the walker moves. It answers for the real thing (<see cref="PhysicsHost.BodyOf"/>), and is on a layer of its own
+/// What stands near a walker in another space than its own, as it meets it (ARCHITECTURE.md 2, "Cabins nest to any depth"). A walker lives in one physics
+/// space, so what is really in another is met there as its twin: a body of the physics server's own in the walker's space, sharing the real one's shape and
+/// put where it is, in that space's axes, just before the walker moves. It answers for the real thing (<see cref="PhysicsHost.BodyOf"/>), and is on a layer of its own
 /// (<see cref="Layers.Twin"/>), so only a walker's own sweep and the feel of its feet meet it: a look meets the real thing where it is.
 ///
-/// <para>Every space out from the cabin is asked, so in a craft in a ship's bay the ship's own walls and what stands in its bay are met as well as the world. What moves is met
+/// <para>Every space out from the walker's is asked, so in a craft in a ship's bay the ship's own walls and what stands in its bay are met as well as the world; and, on the way, the cabin of
+/// every structure near that holds others, for those: a craft standing half out of a bay is met from the ground beside it. What moves is met
 /// always; what is fixed to a space (its ground, trees, a place) only while all between it and the walker is as good as still in it (<see cref="PhysicsWorld.Still"/>): a
 /// deck flown low doesn't have the hills raked through it.</para>
 ///
@@ -60,13 +61,15 @@ public sealed class Twins
     /// <param name="reach">how far from its skin it could, m</param>
     internal void Around(Body walker, Mask mask, float reach)
     {
-        if (walker.Frame == null || _host.SpaceOf == null) return;
-        OwnWorld cabin = OwnWorld.Of(_host.SpaceOf(walker));
+        if (_host.SpaceIn == null || OwnWorld.Of(_host.SpaceOf(walker)) is not { } own || walker.Frame == null && own.Holding.Count == 0) return;
         N.Vector3 middle = walker.InParentPosition + walker.InParentUp * (walker.Shape.Height * 0.5f);
         Transform3D into = Transform3D.Identity; // (from the space asked to the walker's)
         Basis stands = Riding.FromTo(N.Vector3.UnitY, walker.InParentUp).ToBasis();
         bool still = true;
         mask = mask.Without(Mask.Twins);
+        _reach = walker.Shape.Radius + walker.Shape.Height + reach;
+        Held(own, own.Space, into, new Transform3D(stands, middle.ToGodot()), walker.Shape, reach, mask, null);
+        OwnWorld from = own;
         foreach (Body h in walker.Holders)
         {
             middle = h.InParentPoint(middle);
@@ -75,7 +78,28 @@ public sealed class Twins
             Node space = _host.SpaceOf(h);
             if (_host.BindingOf(h)?.Collider is not { } hull || !space.IsInsideTree()) return;
             reach += h.InParentVelocity.Length() * (1f / 60f);
-            Search(WorldQuery.Of(space), cabin.Space, into, new Transform3D(into.Basis.Inverse() * stands, middle.ToGodot()), walker.Shape, reach, still ? mask : mask.Without(Mask.Fixed), hull.GetRid());
+            var at = new Transform3D(into.Basis.Inverse() * stands, middle.ToGodot());
+            OwnWorld outer = OwnWorld.Of(space);
+            Search(outer.Query, own.Space, into, at, walker.Shape, reach, still ? mask : mask.Without(Mask.Fixed), hull.GetRid());
+            Held(outer, own.Space, into, at, walker.Shape, reach, mask, from);
+            from = outer;
+        }
+    }
+
+    float _reach;
+
+    /// <summary>And what the structures in one space hold, near enough: in their cabins, never the walls of those, which are met as their hulls.</summary>
+    void Held(OwnWorld space, Rid into, Transform3D to, Transform3D at, in StuckShape walker, float reach, Mask mask, OwnWorld but)
+    {
+        foreach (OwnWorld w in space.Holding)
+        {
+            if (w == but || _host.BodyOf(w.Hull) is not Body holder || _host.BindingOf(holder)?.Shapes is not { } shapes) continue;
+            Transform3D its = GodotMath.TransformOf(holder);
+            float far = _reach + reach + shapes.Bounds.Size.Length();
+            if ((its * shapes.Bounds.GetCenter()).DistanceSquaredTo(at.Origin) > far * far) continue;
+            Transform3D there = its.AffineInverse() * at;
+            Search(w.Query, into, to * its, there, walker, reach + holder.InParentVelocity.Length() * (1f / 60f), mask.Without(Mask.Held), default);
+            Held(w, into, to * its, there, walker, reach, mask, null);
         }
     }
 
@@ -85,7 +109,7 @@ public sealed class Twins
         float radius = walker.Radius + reach, height = walker.Height + 2f * reach;
         if (_near.Radius < radius || _near.Radius > radius + 0.1f || _near.Height < height || _near.Height > height + 0.1f) (_near.Height, _near.Radius) = (height + 0.05f, radius + 0.05f);
         Godot.Collections.Array<Godot.Collections.Dictionary> hits;
-        while ((hits = space.Overlaps(_near, at, mask, _most, hull)).Count >= _most) _most *= 2;
+        while ((hits = space.OverlapsHere(_near, at, mask, _most, hull)).Count >= _most) _most *= 2;
         _asked++;
         (Rid Real, int Index) last = default;
         foreach (Godot.Collections.Dictionary hit in hits)

@@ -155,8 +155,8 @@ public sealed class PictureStudio
         },
     };
 
-    /// <summary>A small thing with no model in play, drawn as what it is (<see cref="MaterialLooks"/>): a material, a part, a thing used up or ammunition. The meat meal keeps its plainer drawing (<see cref="Find"/>).</summary>
-    bool IsSmall(ItemDef item) => item.Id != "meat-meal" && SourceOf(item) == Source.StandIn
+    /// <summary>A small thing with no model in play, drawn as what it is (<see cref="MaterialLooks"/>): a material, a part, a thing used up or ammunition.</summary>
+    bool IsSmall(ItemDef item) => SourceOf(item) == Source.StandIn
         && item.Category is ItemCategory.Raw or ItemCategory.Refined or ItemCategory.Part or ItemCategory.Component or ItemCategory.Consumable or ItemCategory.Ammo;
 
     /// <summary>How many times its size a small thing's picture is drawn at, to be shrunk: its veins and worn edges are finer than a picture's dot.</summary>
@@ -476,7 +476,7 @@ public sealed class PictureStudio
     // The Precursors' own colours (the deco's precursor set): bronze that never rusted, jade lines that still glow.
     static readonly Color Bronze = Color.Color8(142, 98, 40), BronzeWorn = Color.Color8(206, 146, 62), BronzeLit = Color.Color8(255, 236, 186), Jade = Color.Color8(86, 226, 170);
 
-    /// <summary>A unique find, or the meat meal, each drawn as what it is: there are few, and nothing stands in for an item that has no picture yet.</summary>
+    /// <summary>A unique find, each drawn as what it is: there are few, and nothing stands in for an item that has no picture yet.</summary>
     static Node3D Find(ItemDef item)
     {
         var root = new Node3D();
@@ -501,20 +501,6 @@ public sealed class PictureStudio
                     Node3D shard = Part(Splinter(0.24f * size, 0.62f * size, 0.42f * size), Jade.Darkened(0.28f * i), new Vector3(0.24f * i - 0.22f, -0.05f * i, 0.16f * i), 0.12f, emissive: i == 0, rotate: new Vector3(0f, 20f, -16f));
                     root.AddChild(shard);
                 }
-                break;
-            case "meat-meal":
-                // An open tray: a browned steak on its bone with a pale rim of fat, and its green side.
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.08f, 0.95f) }, new Color("7d8791"), new Vector3(0, -0.12f, 0), 0.35f));
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.2f, 0.06f) }, new Color("aab3bb"), new Vector3(0, -0.05f, side * 0.475f), 0.35f));
-                    root.AddChild(Part(new BoxMesh { Size = new Vector3(0.06f, 0.2f, 0.95f) }, new Color("aab3bb"), new Vector3(side * 0.65f, -0.05f, 0), 0.35f));
-                }
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.42f, Height = 0.14f, RadialSegments = 20 }, new Color("e8c9a0"), new Vector3(-0.18f, 0f, 0), 0.6f));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.36f, Height = 0.18f, RadialSegments = 20 }, new Color("8c2f1b"), new Vector3(-0.18f, 0.01f, 0), 0.55f));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 0.2f, RadialSegments = 12 }, new Color("f4ead6"), new Vector3(-0.26f, 0.02f, 0.06f), 0.6f));
-                foreach (var (z, size) in new[] { (-0.24f, 0.15f), (0.02f, 0.17f), (0.27f, 0.14f) })
-                    root.AddChild(Part(new SphereMesh { Radius = size, Height = size * 1.7f, RadialSegments = 10, Rings = 5 }, new Color("5fae3a"), new Vector3(0.43f, 0.02f, z), 0.9f));
                 break;
             default:
                 throw new KeyNotFoundException($"{item.Id} is a {item.Category} with no picture of its own drawn (PictureStudio.Find)");

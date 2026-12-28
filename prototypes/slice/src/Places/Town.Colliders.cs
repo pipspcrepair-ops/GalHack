@@ -196,7 +196,7 @@ public sealed partial class Town
             float integrity = MathF.Max(0.01f, Impacts.Integrity(BodyKind.Creature, mass, _places.Zone.Physics.Rules.Integrity));
             Vector3 aside = (dir + new Vector3(dir.Z, 0f, -dir.X) * 0.5f).Normalized() * MathF.Min(mu * closing / mass * 0.15f + 1f, 4f);
             if (Open(p.Pos + new Vector3(aside.X, 0f, aside.Z))) p.Pos += new Vector3(aside.X, 0f, aside.Z);
-            _places.Zone.Physics.AddImpulse(v.Body, -(dir * mu * closing * 0.5f).ToNumerics(), ForceKind.Contact);
+            _places.Zone.Physics.AddImpulse(v.Body, Riding.DirectionToLocal(v.Body.Frame, -(dir * mu * closing * 0.5f).ToNumerics()), ForceKind.Contact);
             p.StruckAt = _clock;
             VesselHits++;
             p.Health.Current -= MathF.Max(damage / integrity * p.Health.Max, closing * 0.5f);

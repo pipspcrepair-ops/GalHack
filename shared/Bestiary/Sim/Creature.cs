@@ -115,6 +115,8 @@ public sealed class Creature
     public int HitSerial;
     public Vector3 HitPoint, HitDir;
     public float HitHeavy;
+    /// <summary>Its weapon has shot what was in it and has nothing in it yet: a bow with no arrow on it, its string let go.</summary>
+    public bool Loosed;
     /// <summary>How the body ends if this hit kills it: falls, blown apart, or burned away.</summary>
     public BodyEnd End;
 

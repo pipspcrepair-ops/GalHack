@@ -491,6 +491,26 @@ public static partial class MaterialLooks
                     Add(Block(0.07f, 0.04f, 0.06f, 0.012f), new("ffe06a", "f0c23a"), new(-0.31f, 0.2f, -0.2f), new(0, 20, 6));
                 });
                 break;
+            case "meat-meal":
+                // A steak on its bone, its rim of fat round it, on a dark plate: round, where the other meal has a tray.
+                Group(new(-34, -18, 0), () =>
+                {
+                    Matter slate = Paint("3a414a", "262b32"), fat = new("ecd2a4", "cfa874") { Edge = "fff0d2", Bump = 0.12f, Grain = 4f }, meat = new("8f4326", "5c2614") { Edge = "c47a4e", Bump = 0.4f, Grain = 5f },
+                        bone = new("f3ead6", "d3c4a2") { Edge = "ffffff", Bump = 0.1f, Grain = 5f }, bean = new("7fb93a", "54852a") { Edge = "c6ea86", Bump = 0.05f };
+                    Add(Turned((0f, -0.05f), (0.4f, -0.05f), (0.62f, 0.03f), (0.64f, 0.055f), (0.61f, 0.06f), (0.46f, 0.005f), (0f, 0.005f)), slate, Vector3.Zero);
+                    IEnumerable<(Vector3, float)> Slab(float grow, float top) => Enumerable.Range(0, 22).Select(i => { float a = MathF.Tau * i / 22f; return (new Vector3(MathF.Cos(a), 0, MathF.Sin(a)), grow + 0.34f + 0.07f * MathF.Cos(a) + 0.035f * MathF.Sin(a * 2f + 0.6f)); }).Concat(new[] { (Vector3.Up, top), (Vector3.Down, 0.06f) });
+                    Vector3 on = new(-0.03f, 0.075f, 0.08f);
+                    Add(Cut(Slab(0.02f, 0.05f), 0.02f, Vector3.One), fat, on);
+                    Add(Cut(Slab(0f, 0.11f), 0.03f, Vector3.One), meat, on);
+                    foreach (var (x, long_) in new[] { (-0.15f, 0.32f), (0.01f, 0.44f), (0.17f, 0.34f) }) Add(Block(0.035f, 0.012f, long_, 0.004f), new("3a1a10", "24100a"), on + new Vector3(x + 0.03f, 0.112f, 0), new(0, 24, 0));
+                    Group(new(0, 38, 0), () =>
+                    {
+                        Add(Rod(0.055f, 0.5f, 20, 0.045f), bone, new(-0.5f, 0.05f, 0), new(0, 0, 90));
+                        foreach (float z in new[] { -0.05f, 0.05f }) Add(Ball(0.075f, 0.14f), bone, new(-0.76f, 0.05f, z));
+                    }, on);
+                    for (int i = 0; i < 7; i++) Add(Rod(0.03f, R(dice, 0.34f, 0.46f), 12), bean, new(0.12f + R(dice, -0.05f, 0.05f), 0.05f + 0.022f * (i % 3), -0.44f + 0.035f * (i % 4)), new(0, R(dice, -14f, 14f), 90));
+                });
+                break;
             case "long-haul-ration":
                 Add(Turned((0f, -0.42f), (0.42f, -0.42f), (0.45f, -0.4f), (0.45f, -0.37f), (0.43f, -0.35f), (0.43f, 0.35f), (0.45f, 0.37f), (0.45f, 0.4f), (0.42f, 0.42f), (0.4f, 0.42f), (0.39f, 0.39f), (0f, 0.39f)), Bright, Vector3.Zero);
                 Add(Turned((0.434f, -0.29f), (0.438f, -0.28f), (0.438f, 0.28f), (0.434f, 0.29f)), Paint("2f6466", "1e4648"), Vector3.Zero);

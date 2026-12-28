@@ -30,6 +30,35 @@ public partial class BuildTest
         return s;
     }
 
+    /// <summary>
+    /// The separate shapes a model is made of, whether each is a mesh of its own or all are drawn as one: the faces that meet at a corner
+    /// are one shape's, so a plain box is one.
+    /// </summary>
+    static int Parts(Node root)
+    {
+        int parts = 0;
+        if (root is MeshInstance3D { Mesh: { } mesh })
+        {
+            var at = new Dictionary<Vector3I, int>();
+            var of = new List<int>();
+            int Top(int k) { while (of[k] != k) k = of[k] = of[of[k]]; return k; }
+            Vector3[] faces = mesh.GetFaces();
+            int Corner(Vector3 v)
+            {
+                var key = (Vector3I)(v * 10000f).Round(); // (to a tenth of a millimetre)
+                if (!at.TryGetValue(key, out int k)) { at[key] = k = of.Count; of.Add(k); }
+                return Top(k);
+            }
+            for (int i = 0; i + 2 < faces.Length; i += 3)
+            {
+                int a = Corner(faces[i]);
+                foreach (int b in new[] { Corner(faces[i + 1]), Corner(faces[i + 2]) }) of[Top(b)] = Top(a);
+            }
+            parts = Enumerable.Range(0, of.Count).Count(k => of[k] == k);
+        }
+        return parts + root.GetChildren().Sum(Parts);
+    }
+
     /// <summary>The icon's source for every tool and weapon, and the models themselves (no game needed).</summary>
     void IconSourceChecks()
     {
@@ -42,8 +71,8 @@ public partial class BuildTest
         foreach (ItemDef item in held)
         {
             ItemModel m = ItemModels.Build(item);
-            int meshes = m == null ? 0 : ItemModels.Signature(m.Root).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
-            Check(m != null && meshes >= 4, $"{item.Id}: a model of {meshes} parts, {(m == null ? "none" : m.Source.ToString().ToLowerInvariant())}");
+            int parts = m == null ? 0 : Parts(m.Root);
+            Check(m != null && parts >= 4, $"{item.Id}: a model of {parts} parts, {(m == null ? "none" : m.Source.ToString().ToLowerInvariant())}");
             m?.Root.Free();
         }
         foreach (string id in PlayerInventory.ToolItems.Append("scanner"))

@@ -59,17 +59,11 @@ public sealed class CharacterBinding : BodyBinding
     }
 
     /// <summary>On the layers of the space it is in: in a cabin it meets that structure and the twins of what is outside, besides all it meets anywhere.</summary>
-    void Collide()
+    internal override void Collide()
     {
         bool cabin = Body.Frame != null;
         Character.CollisionLayer = _carried ? 0u : cabin ? Layers.Interior : _layer;
-        Character.CollisionMask = _carried ? 0u : cabin ? _mask | Layers.CabinMask : _mask;
-    }
-
-    internal override void Cross(Node space)
-    {
-        Collide();
-        base.Cross(space);
+        Character.CollisionMask = _carried ? 0u : _mask | (cabin ? Layers.CabinMask : Layers.Twin);
     }
 
     public CharacterBinding(CharacterBody3D character)
@@ -136,8 +130,8 @@ public sealed class CharacterBinding : BodyBinding
         }
         Vector3 before = b.InParentVelocity.ToGodot();
         float step = host.World.Rules.Walking.StepHeight;
-        // What stands outside is met in here: all it could reach this tick, a step up, down or on from its way.
-        if (b.Frame != null && !_carried) host.Twins.Around(b, Mask.Of(Character), step + 0.05f + b.InParentVelocity.Length() * dt);
+        // What stands in the spaces outside and in those of the structures near is met in here: all it could reach this tick, a step up, down or on from its way.
+        if (!_carried) host.Twins.Around(b, Mask.Of(Character), step + 0.05f + b.InParentVelocity.Length() * dt);
         Character.FloorSnapLength = step + 0.05f; // steps down a ledge up to a step deep without leaving the floor
         if (righted is N.Vector3 right) Right(right, host.World.Rules.Riding.Righting * System.MathF.PI / 180f * dt, pulled);
         Character.Velocity = before;
@@ -226,7 +220,7 @@ public sealed class CharacterBinding : BodyBinding
         Vector3 down = -Body.InParentUp.ToGodot(), from = Character.GlobalPosition - down * 0.3f, to = Character.GlobalPosition + down * reach;
         for (int i = 0; i < 8; i++)
         {
-            if (!world.Ray(from, to, mask, out QueryHit hit, Character.GetRid())) return i > 0;
+            if (!world.RayHere(from, to, mask, out QueryHit hit, Character.GetRid())) return i > 0;
             holder = host.HolderOf(hit.Collider, out bool loose);
             if (!loose) return true;
             (from, to) = (hit.Point + down * 0.02f, hit.Point + down * 4f);

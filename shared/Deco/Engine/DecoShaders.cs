@@ -540,7 +540,8 @@ void fragment() {
     /// <see cref="Surface"/> with a coat of paint over what the piece is made of: one for each of its six sides (told by which way the
     /// surface faces, in the piece's own frame), the grain, the weave and the wear of what is under it still showing through.
     /// <paramref name="livery"/> is the code that draws patterns, numerals and stencils on a face, a block's own (BlockMaterials.Livery).
-    /// A pattern runs a metre to the repeat as on a block, or less on a smaller piece; a stencil stands once, in the middle of its side.
+    /// A pattern runs a metre to the repeat as on a block, or less on a smaller piece; a stencil stands once, in the middle of its side,
+    /// and on no side too narrow to show it (a thin plate's edges).
     /// </summary>
     public static string Painted(string livery)
     {
@@ -553,6 +554,7 @@ uniform int coat_base[6];
 uniform int coat_accent[6];
 uniform vec3 box_at;
 uniform vec3 box_size;
+const float SIGN_LEAST = 0.1; // the narrowest side a numeral or a sign is drawn on, metres: a thin plate's edges take its coat and no scraps of its sign
 // A direction board (DecoPiece.Places): how many places it has across and down its front, its coats one to a place; its rim and how far apart they are, metres.
 uniform ivec2 places = ivec2(0);
 uniform vec3 board_size = vec3(0.03, 0.22, 0.23);
@@ -605,7 +607,7 @@ vec3 coat_rgb(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255)
         vec3 second = coat_rgb(coat_accent[side]);
         vec3 c = mix(coat_rgb(coat_base[side]), second, band);
         int stencil = coat >> 9, lit = (coat >> 6) & 7;
-        if (stencil > 0 && all(greaterThanEqual(on, vec2(0.0))) && all(lessThanEqual(on, vec2(1.0)))) {
+        if (stencil > 0 && min(over.x, over.y) >= SIGN_LEAST && all(greaterThanEqual(on, vec2(0.0))) && all(lessThanEqual(on, vec2(1.0)))) {
             float part = max(length(on_x), length(on_y));
             c = mix(c, second, stencil < 16 ? digit(stencil - 1, on) : stencilled(stencil - 16, on, on_x, on_y, max(part, 1e-5)));
         }
