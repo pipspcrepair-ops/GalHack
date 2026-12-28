@@ -7,15 +7,18 @@ using TInt3 = TerrainDigging.Terrain.Int3;
 namespace CapitalBase.Core;
 
 /// <summary>
-/// One block as a box in the world: its centre, the hull's orientation and half its size.
+/// One block as a box in the world: its centre, the hull's orientation, half its size, and whether another block of the hull is right under it.
 /// </summary>
-public readonly record struct BlockBox(Vector3 Center, Quaternion Rotation, Vector3 Half);
+public readonly record struct BlockBox(Vector3 Center, Quaternion Rotation, Vector3 Half, bool Stacked = false);
 
 /// <summary>What lift-off has to cut, or why it can't.</summary>
 public sealed class CutPlan
 {
     /// <summary>Every terrain cell to remove, sorted, each once.</summary>
     public readonly List<TInt3> Cells = new();
+
+    /// <summary>How many of them stand in the climb's way (the rest lie right under the hull): what the limit is on.</summary>
+    public int InWay;
 
     /// <summary>Cells in the way that the terrain refuses to give up (bedrock: everything else digs).</summary>
     public readonly List<TInt3> Refused = new();
@@ -39,8 +42,9 @@ public sealed class CutPlan
 /// <c>margin</c> of a block anywhere along that climb is cut, before the hull moves:
 /// the sweep of each block's box, grown by the margin, from where it is to where it
 /// will be after the climb. The climb is long enough that every block's column is open sky for
-/// <c>clearBand</c> metres above it. So nothing is left to snag on, and since nothing is cut from
-/// under the hull's path, nothing is left to push it either. A tilted hull climbs at the angle it
+/// <c>clearBand</c> metres above it. So nothing is left to snag on, and nothing under it to push it: the cells that would stand in its lowest
+/// blocks go too (<see cref="Bed"/>). Ground there that can't be cut (bedrock) stops no lift-off, as the hull climbs away from it, and none of it
+/// counts toward the most a lift-off may cut. A tilted hull climbs at the angle it
 /// stood at (nothing levels a flying hull but its pilot), so no block swings on the way up. A plan is a pure function of the
 /// blocks and the terrain, so it is the same on every machine.
 /// </summary>
@@ -78,35 +82,42 @@ public static class CutFree
         }
         plan.Climb = climb;
 
-        // Every cell any block's grown box passes through on the way up.
-        var swept = new HashSet<TInt3>();
+        // Every cell any block's grown box passes through on the way up, and whether it is in the climb's way or only under where a block stood.
+        var swept = new Dictionary<TInt3, bool>();
         var up = Vector3.UnitY;
-        foreach (BlockBox b in blocks)
+        foreach (BlockBox block in blocks)
         {
-            (Vector3 lo, Vector3 hi) = Bounds(b, margin);
-            hi.Y += climb;
+            Take(Over(block, margin), climb, true);
+            if (margin > 0f && !block.Stacked) Take(Bed(block), 0f, false);
+        }
+
+        void Take(BlockBox b, float height, bool inWay)
+        {
+            (Vector3 lo, Vector3 hi) = Bounds(b, 0f);
+            hi.Y += height;
             TInt3 a = TInt3.Floor(lo), z = TInt3.Floor(hi);
             Quaternion inverse = Quaternion.Inverse(b.Rotation);
             Vector3 axisUp = Vector3.Transform(up, inverse);
-            Vector3 half = b.Half + new Vector3(margin);
             for (int y = a.Y; y <= z.Y; y++)
             for (int zz = a.Z; zz <= z.Z; zz++)
             for (int x = a.X; x <= z.X; x++)
             {
                 var cell = new TInt3(x, y, zz);
-                if (swept.Contains(cell)) continue;
-                Vector3 local = Vector3.Transform(cell.Center - b.Center, inverse);
-                if (SweptHits(local, axisUp, half, climb)) swept.Add(cell);
+                if (swept.TryGetValue(cell, out bool known) && (known || !inWay)) continue;
+                if (SweptHits(Vector3.Transform(cell.Center - b.Center, inverse), axisUp, b.Half, height)) swept[cell] = inWay;
             }
         }
 
-        foreach (TInt3 cell in swept)
+        foreach (var (cell, inWay) in swept)
         {
             switch (check(cell))
             {
-                case Verdict.Removable: plan.Cells.Add(cell); break;
+                case Verdict.Removable:
+                    plan.Cells.Add(cell);
+                    if (inWay) plan.InWay++;
+                    break;
                 case Verdict.AlreadyAir: break;
-                default: plan.Refused.Add(cell); break;
+                default: if (inWay) plan.Refused.Add(cell); break;
             }
         }
         plan.Cells.Sort();
@@ -120,8 +131,8 @@ public static class CutFree
                 ? $"LIFT-OFF REFUSED · BEDROCK · {plan.Refused.Count} CELLS"
                 : $"LIFT-OFF REFUSED · {why.ToString().ToUpperInvariant()} · {plan.Refused.Count} CELLS";
         }
-        else if (plan.Cells.Count > rules.MaxCells)
-            plan.Refusal = $"LIFT-OFF REFUSED · GROUND {plan.Cells.Count}/{rules.MaxCells} m³";
+        else if (plan.InWay > rules.MaxCells)
+            plan.Refusal = $"LIFT-OFF REFUSED · GROUND {plan.InWay}/{rules.MaxCells} m³";
         return plan;
     }
 
@@ -155,6 +166,27 @@ public static class CutFree
         buried = MathF.Max(0f, lastSolid + 1 - hi.Y);
         // Climb until the block's top clears the highest cell found, plus the band.
         return MathF.Max(rules.MinClimb, lastSolid + 1 - hi.Y + rules.ClearBand);
+    }
+
+    /// <summary>A block's box grown to its sides and over it by a margin; its underside stays its own.</summary>
+    static BlockBox Over(BlockBox b, float margin) =>
+        new(b.Center + Vector3.Transform(Vector3.UnitY, b.Rotation) * (margin * 0.5f), b.Rotation, b.Half + new Vector3(margin, margin * 0.5f, margin));
+
+    /// <summary>
+    /// The bed a lowest block lies in: the middles of the cells any of which reaches past its underside, and of those one farther out to its sides. Dug ground is drawn
+    /// rounded off where a floor meets a wall, up to a cell out from the wall, so with the wall's foot any nearer the ground would still stand in the block.
+    /// </summary>
+    static BlockBox Bed(BlockBox b)
+    {
+        // How far a cell reaches from its middle along each of the block's own axes.
+        float Reach(Vector3 axis)
+        {
+            Vector3 n = Vector3.Abs(Vector3.Transform(axis, b.Rotation));
+            return (n.X + n.Y + n.Z) * 0.5f;
+        }
+        // (A hair up: a cell whose top only touches the underside stays, and the one over it goes.)
+        return new(b.Center + Vector3.Transform(Vector3.UnitY, b.Rotation) * (0.01f - b.Half.Y), b.Rotation,
+            new Vector3(b.Half.X + 3f * Reach(Vector3.UnitX), Reach(Vector3.UnitY), b.Half.Z + 3f * Reach(Vector3.UnitZ)));
     }
 
     /// <summary>The world box around a block's box, grown by a margin.</summary>

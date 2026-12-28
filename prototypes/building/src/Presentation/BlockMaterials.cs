@@ -400,29 +400,33 @@ instance uniform vec3 aim_axis = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 pitch_axis = vec3(-1.0, 0.0, 0.0);
 // 1 while the turret holds its fire for a block of our own (StructureMesh, from Turrets.Holding).
 instance uniform float holds = 0.0;
-// 1 while it stands where the world's own light is worked out (the game's SkyLit reads this): that light, which knows its doors,
-// says how dark it is in there, not its own (dark_field).
-instance uniform float in_sky = 0.0;
 // What the structure's gauges read (SetReadouts): Reading's figures in its order, four then two, then whether the charge is low. All full till it is set.
 instance uniform vec4 readouts = vec4(1.0);
 instance uniform vec4 readouts2 = vec4(1.0, 1.0, 0.0, 0.0);
 bool is_gauge(int flags) { return ((flags >> 11) & 1) == 1 && ((flags >> 16) & 1) == 0 && ((flags >> 12) & 3) == 3 && ((flags >> 20) & 7) == " + GaugeLamp + @"; }
-// The daylight in the structure's cells (the game's StructureSky, DayFlood.Shown): how lit each is and from which way; the same
-// before it last changed (dark_was); whether each is air, now and then (dark_air); and how far it has turned from then to now.
+// The daylight in the structure's cells (the game's StructureSky, DayFlood.Shown): how lit each is and from which way; what it was
+// before it last changed (dark_was, on that one's own cells); whether each is air (dark_air); and how far it has turned from then to now.
+// dark_alone: whether each of the two, then and now, was worked out from the world round it, and so is all there is to say (the game's SkyLit reads it).
 // All open till it is set (dark_on).
 uniform sampler3D dark_field : hint_default_white, filter_linear, repeat_disable;
 uniform sampler3D dark_was : hint_default_white, filter_linear, repeat_disable;
 uniform sampler3D dark_air : hint_default_white, filter_linear, repeat_disable;
+uniform sampler3D dark_was_air : hint_default_white, filter_linear, repeat_disable;
 uniform float dark_on = 0.0;
 uniform float dark_turn = 1.0;
 uniform vec3 dark_min = vec3(0.0);
 uniform vec3 dark_size = vec3(1.0);
+uniform vec3 dark_was_min = vec3(0.0);
+uniform vec3 dark_was_size = vec3(1.0);
+uniform vec2 dark_alone = vec2(0.0);
 uniform float dark_cell = 1.0;
-// Which of the structure's lamps each of its cells sees (the game's LampSight), in the daylight's grid: a bit a lamp's number, the last
-// one for air; the same before it last changed (lamp_saw). lamp_own is the structure's number, 0 till it has lamps to tell apart.
+// Which of the structure's lamps each of its cells sees (the game's LampSight), in a grid of their own from lamp_min: a bit a lamp's number, the last
+// one for air; the same before it last changed (lamp_saw), and how far it has turned from that (lamp_turn). lamp_own is the structure's number, 0 till it has lamps to tell apart.
 uniform sampler3D lamp_sees : hint_default_white, filter_nearest, repeat_disable;
 uniform sampler3D lamp_saw : hint_default_white, filter_nearest, repeat_disable;
 uniform float lamp_own = 0.0;
+uniform vec3 lamp_min = vec3(0.0);
+uniform float lamp_turn = 1.0;
 const float SPOOL_MARK = " + SpoolMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 const float AIM_MARK = " + AimMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
 
@@ -433,7 +437,7 @@ varying flat vec2 v_paint;
 varying vec2 v_sign;
 varying vec3 v_local;
 varying float v_plane;
-// Where a face's daylight is read, half a cell out from it in the structure's own grid, and which way it faces (dark_at, in the fragment: a
+// Where a face's daylight is read, half a cell out from it in the structure's own grid, and which way it faces (day_at, in the fragment: a
 // big face drawn as one piece reads it all across, not only at its corners).
 varying vec3 v_dark_at;
 varying vec3 v_dark_n;
@@ -444,16 +448,13 @@ varying vec3 v_up;
 const int SYMBOL_A[" + Symbols.Length + @"] = { " + sa + @" };
 const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
-// How dark a surface facing n is at a spot in the structure, 0 open to 1 cut off: by the daylight coming at it in the air round
+// How open to the day a surface facing n is at a spot in the structure, 0 cut off to 1: by the daylight coming at it in the air round
 // the spot, solid cells left out (they hold none, from no way).
-float dark_at(vec3 p, vec3 n) {
-    if (dark_on < 0.5) return 0.0;
-    vec3 at = ((p / dark_cell - dark_min + 0.5) / dark_size).xzy;
-    vec2 air = textureLod(dark_air, at, 0.0).rg;
-    vec4 now = textureLod(dark_field, at, 0.0), was = textureLod(dark_was, at, 0.0);
-    float a = air.r > 0.002 ? clamp((now.r + dot(now.gba - 0.5, n)) / air.r, 0.0, 1.0) : 0.0;
-    float b = air.g > 0.002 ? clamp((was.r + dot(was.gba - 0.5, n)) / air.g, 0.0, 1.0) : 0.0;
-    return 1.0 - mix(b * b, a * a, dark_turn);
+float day_at(sampler3D field, sampler3D air, vec3 at, vec3 n) {
+    float a = textureLod(air, at, 0.0).r;
+    vec4 l = textureLod(field, at, 0.0);
+    float lit = a > 0.002 ? clamp((l.r + dot(l.gba - 0.5, n)) / a, 0.0, 1.0) : 0.0;
+    return lit * lit;
 }
 // The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
 varying flat uvec4 lamp_a;
@@ -481,7 +482,7 @@ float own_lamp(float shine) {
     if (lamp_own < 0.5 || n < 1.0 || n > 31.0) return 1.0;
     uint bit = uint(n) - 1u;
     float now = lamp_share(bit, lamp_a, lamp_b);
-    return dark_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, dark_turn);
+    return lamp_turn >= 1.0 ? now : mix(lamp_share(bit, lamp_was_a, lamp_was_b), now, lamp_turn);
 }
 " + Livery + @"
 float symbol(int s, vec2 g) {
@@ -958,13 +959,19 @@ void fragment() {
         ALBEDO = lampPaint ? col : dark ? mix(vec3(luma(col) * 0.15), col * 0.4, on) : col * 0.4;
     }
     EMISSION = emission;
-    AO = 1.0 - dark_at(v_dark_at, normalize(v_dark_n));
+    float day_is = 1.0, day_was = 1.0;
+    if (dark_on > 0.5) {
+        vec3 at = v_dark_at / dark_cell + 0.5, n = normalize(v_dark_n);
+        day_is = day_was = day_at(dark_field, dark_air, ((at - dark_min) / dark_size).xzy, n);
+        if (dark_turn < 1.0) day_was = day_at(dark_was, dark_was_air, ((at - dark_was_min) / dark_was_size).xzy, n);
+    }
+    AO = mix(day_was, day_is, dark_turn);
     if (lamp_own > 0.5) {
-        vec3 at = v_dark_at / dark_cell - dark_min, first = floor(at);
+        vec3 at = v_dark_at / dark_cell - lamp_min, first = floor(at);
         lamp_part = (at - first).xzy;
         lamp_a = lamp_cells(lamp_sees, ivec3(first.xzy));
         lamp_b = lamp_cells(lamp_sees, ivec3(first.xzy) + ivec3(0, 0, 1));
-        if (dark_turn < 1.0) {
+        if (lamp_turn < 1.0) {
             lamp_was_a = lamp_cells(lamp_saw, ivec3(first.xzy));
             lamp_was_b = lamp_cells(lamp_saw, ivec3(first.xzy) + ivec3(0, 0, 1));
         }
