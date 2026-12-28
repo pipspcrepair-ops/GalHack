@@ -670,7 +670,7 @@ class Ship:
 
     # ---- the covering
     def linings(self):
-        """The covering as covering.txt has it, each side by the room that sees it; a crawlway's plated walls heavy, its floor and ceiling bare (its page, paper.md 23)."""
+        """The covering as covering.txt has it, each side by the room or the crawlway that sees it."""
         m, C = self.m, covering.Cover(); n_ = Counter()
         void = {n: {self.game(c) for c in m.crawl.void[n]} for n in m.crawl.WAYS} if m.crawl else {}
         hatch = {self.game(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set()
@@ -694,12 +694,18 @@ class Ship:
             if not b or not word: return
             if not (whole(p) and b['type'] != PLATING[5] or p in set_in and face != '-y'): return
             b.setdefault('lined', {})[face] = word; n_[('floor' if face == '+y' else 'overhead' if face == '-y' else 'heavy' if ':h' in word else 'smooth')] += 1
-        for n, v in void.items():
-            low = min(c[1] for c in v)
-            for c in sorted(v - hatch):
+        odd = {n for n, v in void.items() if v - hatch} ^ set(C.lanes)
+        if odd: raise SystemExit(f'covering.txt: these crawlways are there or in the file, not both: {sorted(odd)}')
+        for n in C.lanes:
+            low = min(c[1] for c in void[n]); own = sorted(void[n] - hatch); got = set(own)
+            for c in own:                                                       # up past the pipes, the beams and the lamps over the lane, to the plates behind them
+                for w in VEC.values():
+                    e = tuple(int(v) for v in np.add(c, w)); b = self.blocks.get(e)
+                    if e not in got and e not in hatch and b and (b['type'] in ('light', 'ladder') or b['form'] and b['type'] in PLATING.values()): got.add(e); own.append(e)
+            for c in own:
                 for face, w in VEC.items():
-                    p = tuple(np.subtract(c, w))
-                    if face[1] != 'y' and p not in v: cover(p, face, f'{face}:h0{(low + 1) % 3}')
+                    p = tuple(int(v) for v in np.subtract(c, w))
+                    if face != '+y' or p[1] > low: cover(p, face, C.of(n, p, face))
         low = {n: min(c[1] for c in v) for n, v in boxes.items()}
         for c, n in sorted(self.sees.items()):
             if n not in C.rooms: continue

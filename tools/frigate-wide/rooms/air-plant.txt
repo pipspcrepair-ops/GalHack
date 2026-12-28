@@ -96,6 +96,7 @@ face -12 5 -7 +y paint=3a4150
 face -12 5 -7 -y paint=3a4150
 face -12 5 -7 +z paint=3a4150
 face -12 5 -7 -z paint=3a4150
+face -12 2..5 -4 +x paint=c9cdd1          # (the side the main hold sees)
 face -12 2..5 -4 -x paint=c9cdd1
 face -12 2..5 -4 +y paint=c9cdd1
 face -12 2..5 -4 -y paint=c9cdd1

@@ -34,6 +34,7 @@ face -27 5 -14 -x paint=8a2f20
 face -27 5 -14 +y paint=8a2f20
 face -27 5 -14 -y paint=8a2f20
 face -27 5 -14 +z paint=8a2f20
+face -27 5 -14 -z paint=8a2f20          # (the side the workshop sees)
 # doors, this side
 face -22 2 -5 -z paint=yellow
 face -21 2 -13 -x paint=yellow

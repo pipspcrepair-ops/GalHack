@@ -40,4 +40,12 @@ room "Roof airlock" wall=h@3,14,-22 over=s@3,-22 floor=s@3,-22
 room "Open bay" wall=h@0,3,1 over=s@-18,-19                    # (its floor stays as it is)
 at "Open bay" -14..-11 2..11 -8 wall=h@-13,3,1
 
-# not here, so bare: the ready room, which stays exactly as it was built (the owner, 24 Dec). A crawlway's walls are heavy, its floor and ceiling bare (export.py)
+# the crawlways (paper.md 23, step 4: "heavy sheets on the walls, smooth overhead"; PLANNING, 28 Dec: up to the ceiling, and the upper lane's floor): one sheet's width takes in the lane and the reach beside it
+crawlway "A armoury, forward" wall=h@0,3,0 over=s@21,-31 floor=s@21,-31
+crawlway "B workshop, forward" wall=h@0,3,0 over=s@-23,-31 floor=s@-23,-31
+crawlway "C airlock, aft" wall=h@0,3,0 over=s@21,0 floor=s@21,0
+crawlway "D port hold, aft" wall=h@0,3,0 over=s@-23,-3 floor=s@-23,-3
+crawlway "E air plant, aft" wall=h@0,3,0 over=s@-17,-1 floor=s@-17,-1          # (one lane, and so the next: a floor above it is the ledge its thin conduits lie on)
+crawlway "G boarding hall, aft" wall=h@0,3,0 over=s@14,-2 floor=s@14,-2
+
+# not here, so bare: the ready room, which stays exactly as it was built (the owner, 24 Dec), and the crawlways' lower floors, whose plates are smooth themselves

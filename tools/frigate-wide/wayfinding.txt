@@ -79,7 +79,8 @@ plate "Bridge" 9 14 -25 -x command
 hang E 9 14 -16 -x "<teal+blue ready_room command" ". lift >"
 noline 3 "sensor and comms room"
 line 3 blue "bridge" 7 -12 7 -26
-# as on deck 2, the slopes leave one row, the bridge's blue. Teal starts where they give way for the ready room's door; board E says so out of the lift, and the room's own sign is at its door
-line 3 teal "ready room" 8 -20 8 -21 9 -21
+# as on deck 2, the slopes leave one row, the bridge's blue. Teal leaves it where they give way for the ready room's door; board E says so out of the lift, and the room's own sign is at its door
+line 3 teal "ready room" 8 -21 9 -21
+line 3 blue "bridge, its branch to the ready room" 8 -21 7 -21 .        # the blue line's own arm to its block's edge, where the teal goes on
 
 line 1 blue "air plant" 7 -9 7 -6 -12 -6        # as drawn, its arrow kept: the door it ended in is gone with the wall
