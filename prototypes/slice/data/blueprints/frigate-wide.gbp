@@ -8173,11 +8173,8 @@ block -3 10 10 combat-plated slope rot=+y+z paint=slate,slate,slate,3a4150,-,- l
 block -2 10 10 combat-plated slope rot=+y+z paint=slate,slate,slate,-,-,- lined=-x:h00
 block -1 10 10 combat-plated slope rot=+y+z paint=slate,slate,slate,-,-,- lined=+x:h00
 block 0 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,slate,3a4150,-,3a4150 lined=+x:h00,-y:s12
-block 1..3 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,slate,3a4150,-,3a4150 lined=+x:h00,-x:h00,-y:s12
-block 4..7 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,3a4150,3a4150,-,3a4150 lined=+x:h00,-x:h00,-y:s12
-block 8 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,slate,3a4150,-,3a4150 lined=+x:h00,-x:h00,-y:s12
-block 9..11 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,3a4150,3a4150,-,3a4150 lined=+x:h00,-x:h00,-y:s12
-block 12 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,3a4150,3a4150,-,3a4150 lined=-x:h00,-y:s12
+block 1..11 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,slate,3a4150,-,3a4150 lined=+x:h00,-x:h00,-y:s12
+block 12 10 10 hardened-plated slope rot=+y+z paint=3a4150,3a4150,slate,3a4150,-,3a4150 lined=-x:h00,-y:s12
 block 13 10 10 hardened-plated slope rot=+y+z paint=slate,slate,slate,-,-,- lined=-x:h00
 block 20 10 10 hardened-plated paint=-,yellow,-,-,-,-
 block 21 10 10 hardened-plated
@@ -8678,10 +8675,10 @@ block -9 11 10 base-block slope rot=+y+z paint=black,black,yellow,slate,-,- line
 block -8..-7 11 10 base-block slope rot=+y+z paint=black,black,black,slate,-,- lined=-y:c02
 block -6 11 10 base-block slope rot=+y+z paint=black,black,black,slate,-,-
 block 4 11 10 base-block slope rot=-y-x paint=-,-,-,slate,white,white lined=-y:s12
-block 5..6 11 10 base-block paint=-,-,-,3a4150,white,- lined=-y:s12
+block 5..6 11 10 base-block paint=-,-,-,slate,white,- lined=-y:s12
 block 7 11 10 base-block slope rot=-y+x paint=-,-,-,slate,white,white lined=-y:s12
 block 9 11 10 base-block slope rot=-y-x paint=-,-,-,slate,white,white lined=-y:s12
-block 10..11 11 10 base-block paint=-,-,-,3a4150,white,- lined=-y:s12
+block 10..11 11 10 base-block paint=-,-,-,slate,white,- lined=-y:s12
 block 12 11 10 base-block slope rot=-y+x paint=-,-,-,slate,white,white lined=-y:s12
 block 20 11 10 hardened-plated slope rot=+y-x paint=-,-,yellow,-,yellow,yellow
 block 21 11 10 hardened-plated paint=-,-,yellow,-,-,-
@@ -10829,7 +10826,7 @@ block 3..14 17 -25 hardened-plated paint=-,-,red,-,-,-
 block 15..16 17 -25 hardened-plated paint=-,-,red,-,-,red
 block 17 17 -25 hardened-plated slope rot=+y+x paint=-,-,red,-,red,red
 block 1 17 -24 ladder rot=+y-x
-block 2 17 -24 hardened-plated paint=-,-,red,red,red,red
+block 2 17 -24 hardened-plated paint=-,red,red,red,red,red
 block 3 17 -24 hardened-plated paint=-,-,red,-,red,-
 block 4..16 17 -24 hardened-plated paint=-,-,red,-,-,-
 block 17 17 -24 hardened-plated slope rot=+y+x paint=-,-,red,-,red,red
