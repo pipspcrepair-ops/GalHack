@@ -33,7 +33,7 @@ public sealed partial class Staging
         var set = new[] { small, big }.SelectMany(t => Enumerable.Range(0, t.StyleCount).Select(k => (Type: t, Style: k))).ToList();
         int shots = 0;
 
-        Vector3 ground = Play.FlatSpot(_game.Start, 90f, span: 80f);
+        Vector3 ground = Play.FlatSpot(_game.Start, 90f, span: 30f);
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(ground.X, ground.Z + 24f) + Vector3.Up * 0.2f).ToNumerics());
         Fell(ground, 90f);
         // The sun as high as it gets over the wall itself, down to just past half way up.
