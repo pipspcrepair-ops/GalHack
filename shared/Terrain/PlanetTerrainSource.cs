@@ -108,7 +108,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     // there (the gentler side of it), so a cliff's rim and foot lie where the ground is.
 
     /// <summary>The fall between neighbouring 1 m columns from which it is a cliff, m.</summary>
-    const float WallFrom = 2f;
+    internal const float WallFrom = 2f;
 
     /// <summary>Where along a straight line from a (0) to b (1) the ground passes halfway between their heights.</summary>
     float WallCrossing(double ax, double az, double bx, double bz, float ha, float hb)

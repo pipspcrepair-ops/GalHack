@@ -110,13 +110,13 @@ public partial class CraftLegsTest
             if (off > 4.5f) Zone.Edits.Blast(ground, 3f);
             else Zone.Edits.Dig(Cell.Floor(ground - N3.UnitY * 0.3f), MathF.Min(2f, off - 0.5f));
         }
-        float under = v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
+        float under = v.DepthBelow(), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
         if (under >= 0f || stands > 0f) throw new InvalidOperationException($"SET-UP MISS: it doesn't lie on its middle alone (its corners {-under:F2} m over the ground, its middle {stands:F2})");
         float from = v.Body.WorldPosition.Y;
         foreach (int x in Play.Drive.Wait(600)) yield return x;
         ticks.Clear();
         foreach (int x in Play.Drive.Wait(240)) yield return x;
-        string how = $"{Lies(v, from)}, its nearest corner {-v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)):F2} m over the ground; the world's own tick with it parked: {parked}; ten seconds after: {ticks.Told(RestTick)}";
+        string how = $"{Lies(v, from)}, its nearest corner {-v.DepthBelow():F2} m over the ground; the world's own tick with it parked: {parked}; ten seconds after: {ticks.Told(RestTick)}";
         GD.Print($"  (on its middle: {how})");
         Check(v.Controller is { Frozen: true } && ticks.Middle < RestTick, $"a big craft left lying on its middle, the ground blown from under the rest of it with nobody near, is at rest and takes the world no more than {RestTick:F0} ms a tick ({how})");
         Zone.Remove(v);

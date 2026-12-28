@@ -1095,15 +1095,15 @@ public partial class SurfaceZone : Node3D
                 continue;
             }
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(p => Grounds.Top(p.X, p.Z, p.Y)) < -Lies && Held.Remove(b)) free.Wake(); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (_stirred.Remove(b) && v.DepthBelow(within: Lies) < -Lies && Held.Remove(b)) free.Wake(); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
                 float middle = craft == null ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
                 if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
-                float dy = MathF.Max(v.DepthBelow(p => Grounds.Top(p.X, p.Z, p.Y)), middle); // its lowest corner on the ground as it stands, none below it
-                if (dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
+                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(within: step), middle); // its lowest corner on the ground as it stands, none below it
+                if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
                     // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.

@@ -194,6 +194,44 @@ public sealed class Ground
         return Source.ColumnAt(cx, cz).Max + OverNatural;
     }
 
+    /// <summary>
+    /// The same over a rectangle, for asking it of many columns there: how high the ground can stand at all (<see cref="Most"/>), and at one of them (<see cref="At"/>). A face over a column lies between
+    /// the four cells round it, so no higher than the highest of them as they were before any digging; beside a cliff's wall it can stand over them all (<see cref="OverNatural"/>). x and z wrap.
+    /// </summary>
+    public readonly struct Bound
+    {
+        /// <summary>What the density's zero can lie over the cells' own heights on open ground, m: rounding.</summary>
+        const float Slack = 0.02f;
+
+        const int P = S + 2; // (a square's heights, and one past it each way)
+        readonly PlanetTerrainSource.Column[] _squares;
+        readonly int _x, _z, _across;
+
+        public float Most { get; }
+
+        internal Bound(PlanetTerrainSource source, float x0, float z0, float x1, float z1)
+        {
+            (_x, _z) = (Square(x0), Square(z0));
+            _across = Square(x1) - _x + 1;
+            _squares = new PlanetTerrainSource.Column[_across * (Square(z1) - _z + 1)];
+            Most = float.NegativeInfinity;
+            for (int i = 0; i < _squares.Length; i++) Most = MathF.Max(Most, (_squares[i] = source.ColumnAt(_x + i % _across, _z + i / _across)).Max + OverNatural);
+        }
+
+        static int Square(float v) => (int)MathF.Floor((v - 0.5f) / S);
+
+        public float At(float x, float z)
+        {
+            int sx = Square(x), sz = Square(z), k = (int)MathF.Floor(x - 0.5f) - sx * S + 1 + P * ((int)MathF.Floor(z - 0.5f) - sz * S + 1);
+            float[] h = _squares[sx - _x + _across * (sz - _z)].Heights;
+            float a = h[k], b = h[k + 1], c = h[k + P], d = h[k + P + 1], high = MathF.Max(MathF.Max(a, b), MathF.Max(c, d));
+            return high + (high - MathF.Min(MathF.Min(a, b), MathF.Min(c, d)) > PlanetTerrainSource.WallFrom ? OverNatural : Slack);
+        }
+    }
+
+    /// <summary>How high the ground can stand over a rectangle of columns (<see cref="Bound"/>).</summary>
+    public Bound Over(float x0, float z0, float x1, float z1) => new(Source, x0, z0, x1, z1);
+
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
     public bool DugNear(Vector3 p)
     {

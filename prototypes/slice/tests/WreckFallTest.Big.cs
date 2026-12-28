@@ -39,14 +39,16 @@ public partial class WreckFallTest
         ticks.Clear();
         foreach (int x in _drive.Wait(120)) yield return x;
         string quiet = ticks.Told(MostTick);
+        // STAGING: nobody has read this land yet.
+        int squares = Zone.Planet.Source.ForgetColumns((x, z) => Math.Abs(x - Mathf.FloorToInt(Zone.Planet.Canonical(pad).X / 16f)) < 10 && Math.Abs(z - Mathf.FloorToInt(Zone.Planet.Canonical(pad).Z / 16f)) < 10);
         Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(0.7f)); // (its decks level: something is set down on them after)
         int blocks = v.Structure.Count;
         ticks.Clear();
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
-        string fell = ticks.Told(MostTick);
+        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}, over 2 on {ticks.Over(2)}";
         double worst = ticks.Worst;
         bool held = Zone.Held.Contains(v.Body);
-        float clear = -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z));
+        float clear = -v.DepthBelow();
         GD.Print($"  (the world's own tick, nothing falling: {quiet}; while it fell: {fell})");
         Check(held && MathF.Abs(clear) < 0.1f && worst < MostTick, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
 
@@ -83,12 +85,12 @@ public partial class WreckFallTest
         foreach (int x in Off(edge, 300f)) yield return x;
         Playthrough.Clearing(Zone, edge, 70f);
         v = Loose(Hulk(), edge + Vector3.Up * 120f, N.Quaternion.Identity);
-        float falls = -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)), struck = 0f;
+        float falls = -v.DepthBelow(), struck = 0f;
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
         Zone.Physics.Impact += Struck;
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
         Zone.Physics.Impact -= Struck;
-        clear = -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z));
+        clear = -v.DepthBelow();
         float due = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * falls);
         Check(Zone.Held.Contains(v.Body) && MathF.Abs(struck - due) < 0.05f * due && MathF.Abs(clear) < 0.1f,
             $"one let go over a cliff's edge ({drop:F0} m down in 10) strikes as its lowest corner meets the land, and lies there ({falls:F0} m fallen, struck at {struck:F1} m/s for {due:F1}; {clear:F2} m over the ground)");
@@ -123,7 +125,7 @@ public partial class WreckFallTest
         }
         Zone.Physics.Impact -= Struck;
         foreach (int x in Pictured(v, at, "roof")) yield return x;
-        float lies = v.ShapeCorners().Min(c => c.Y) - at.Y, land = -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)), due = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * falls);
+        float lies = v.ShapeCorners().Min(c => c.Y) - at.Y, land = -v.DepthBelow(), due = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * falls);
         GD.Print($"  (on {under}, {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m over the ground: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof; still after {rest / 60f:F1} s, its lowest corner {lies:F2} m over the roof and {land:F2} over the land, {(v.Body.Asleep ? "asleep" : "AWAKE")}, held {Zone.Held.Contains(v.Body)})");
         Check(MathF.Abs(struck - due) < 0.1f * due && MathF.Abs(high) < 0.6f,
             $"one dropped on a place's roof with nobody near strikes the roof, as fast as a fall that far makes it, and not the ground under it ({under}: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof, which is {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m up)");

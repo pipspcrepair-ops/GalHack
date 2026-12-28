@@ -175,7 +175,7 @@ public partial class FlyOnTest : Node
     }
 
     /// <summary>A craft's lowest corner over the ground's own height under it, m (below it: negative), collision or none.</summary>
-    float Clear(Vessel v) => -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z));
+    float Clear(Vessel v) => -v.DepthBelow();
 
     string State(Vessel v) =>
         $"{v.Structure.Name} at {v.Body.InParentPosition:F1}, {(_game.InOrbit ? "" : $"{Clear(v):F1} m over the ground, collision under it {Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot())}, ")}velocity {v.Body.InParentVelocity:F2}, "

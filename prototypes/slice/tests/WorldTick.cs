@@ -28,6 +28,8 @@ sealed partial class WorldTick
     public double Worst => _ms.DefaultIfEmpty(0).Max();
     public double Middle => _ms.Count == 0 ? 0 : _ms.OrderBy(m => m).ElementAt(_ms.Count / 2);
 
+    public int Over(double ms) => _ms.Count(m => m > ms);
+
     /// <summary>What it took, and how often it took more than so much, ms.</summary>
     public string Told(double most) => _ms.Count == 0 ? "no ticks" : $"median {Middle:F2} ms, worst {Worst:F2} on tick {_ms.IndexOf(Worst) + 1}, over {most:F0} ms on {_ms.Count(m => m > most)} of {_ms.Count}";
 }
