@@ -321,7 +321,7 @@ public partial class BacksTest : Node
     {
         string ids = string.Join("|", _cat.Types.Skip(1).Where(t => t.StandsToWall && (t.Living != null || t.IsCryopod || t.IsHealingBooth)).Select(t => Regex.Escape(t.Id)));
         var sets = new Regex($"\\b(?:Type|P|Put|Make)\\((?:s, )?\"(?:{ids})\"");
-        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "ColdStoreTest", "HoldingTest", "DisplayTest", "DisplayTest.Edits", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
+        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "ColdStoreTest", "HoldingTest", "DisplayTest", "DisplayTest.Edits", "DisplayTest.Diagram", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
         var unknown = Directory.GetFiles(ProjectSettings.GlobalizePath("res://tests"), "*.cs").Where(f => sets.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName)
             .Where(f => !NoRoom.ContainsKey(f) && !stood.Contains(Path.GetFileNameWithoutExtension(f))).ToList();
         Check(unknown.Count == 0, $"every test that stages a piece with a back is looked at here, or named with why not: {string.Join(", ", unknown)}");
