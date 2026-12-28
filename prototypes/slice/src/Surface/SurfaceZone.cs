@@ -1085,17 +1085,17 @@ public partial class SurfaceZone : Node3D
             GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
             if (free == null && craft == null || b.Frame != null)
             {
-                Held.Remove(b); // (what holds it now bears it: out of that again, it falls as anything does)
+                LetGo(b); // (what holds it now bears it: out of that again, it falls as anything does)
                 continue;
             }
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {
-                if (Held.Remove(b)) free?.Wake();
+                LetGo(b);
                 continue;
             }
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(within: Lies) < -Lies && Held.Remove(b)) free.Wake(); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (_stirred.Remove(b) && v.DepthBelow(within: Lies) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
@@ -1121,14 +1121,25 @@ public partial class SurfaceZone : Node3D
                     continue;
                 }
                 Held.Add(b);
+                // Fixed to the engine too: only put to sleep, it would be woken by whatever comes to rest on it, and that by it, for good.
+                free.Rigid.FreezeMode = RigidBody3D.FreezeModeEnum.Static;
+                free.Rigid.Freeze = true;
             }
-            free.Rigid.LinearVelocity = Vector3.Zero;
-            free.Rigid.AngularVelocity = Vector3.Zero;
+            else if (b.Asleep) continue;
+            // As it lies: a knock harms it, and moves it no more than it would a thing that is fixed.
+            (b.InParentVelocity, b.InParentAngularVelocity) = (System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
+            free.Teleport();
             free.Rigid.Sleeping = true;
-            b.InParentVelocity = System.Numerics.Vector3.Zero;
-            b.InParentAngularVelocity = System.Numerics.Vector3.Zero;
             b.Asleep = true;
         }
+    }
+
+    /// <summary>One held is free again, and falls as anything does.</summary>
+    void LetGo(GalHack.Physics.Body b)
+    {
+        if (!Held.Remove(b) || _vesselOf.GetValueOrDefault(b)?.Binding is not GalHack.Physics.Engine.FreeBinding free) return;
+        free.Rigid.Freeze = false;
+        free.Wake();
     }
 
     /// <summary>Morning fog pools on the low ground within a kilometre or so (as planet-surface does it).</summary>
