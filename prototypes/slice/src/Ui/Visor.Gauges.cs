@@ -146,7 +146,7 @@ public partial class Visor
     /// name is by the toolbar; empty when it is docked to nothing.
     /// </summary>
     public string DockedTo(Vessel v, HudLayout l) =>
-        v.Docked && v.Body.ParkedOn is { } host && v.Zone.VesselOf(host) is { } on
+        v.Docked && v.Body.DockedTo is { } host && v.Zone.VesselOf(host) is { } on
             ? HudLayout.Fit(UiTheme.Label, DockedNameSize(l), on.Name.ToUpperInvariant(), DockedNameAt(l).Size.X)
             : "";
 

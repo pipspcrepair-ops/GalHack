@@ -251,27 +251,8 @@ public partial class UnderHullTest : FocusScene
     }
 
     /// <summary>The Shuttle with a boom out of each side of it, 32 m to its left and right, 56 m past its nose and 20 behind, each with a post at its end down to the hull's own foot.</summary>
-    Structure Long()
-    {
-        Structure s = Load(System.IO.File.ReadAllText(GameData.Own("data/blueprints/shuttle.gbp")), "the Shuttle");
-        s.Name = "Shuttle with booms";
-        BlockType beam = Zone.Data.Catalogue.Type("iron-plated");
-        int foot = s.Bounds().min.Y + 1;
-        foreach (var (way, reach) in new[] { (new Int3(-1, 0, 0), 32), (new Int3(1, 0, 0), 32), (new Int3(0, 0, -1), 56), (new Int3(0, 0, 1), 20) })
-        {
-            int Along(Int3 p) => p.X * way.X + p.Z * way.Z;
-            // The outermost plain block of the highest row with open air all the way out.
-            bool Open(Int3 p) { for (Int3 q = p + way; Along(q) <= reach; q += way) if (s.Has(q)) return false; return true; }
-            Int3? root = s.Blocks().Where(b => s.TypeOf(b.block).Function == "" && Along(b.pos) > 0 && Open(b.pos) && Building.Check(s, b.pos + way, Building.Make(s, beam)) == PlaceError.None)
-                .OrderByDescending(b => b.pos.Y).ThenByDescending(b => Along(b.pos)).Select(b => (Int3?)b.pos).FirstOrDefault();
-            if (root is not { } r) throw new InvalidOperationException($"SET-UP MISS: no block of the Shuttle takes a boom along {way}");
-            Int3 p = r;
-            void Add() { if (Building.Place(s, p, Building.Make(s, beam), Claim.None) is var e && e != PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: no beam at {p}: {e}"); }
-            while (Along(p) < reach) { p += way; Add(); }
-            while (p.Y > foot) { p += new Int3(0, -1, 0); Add(); }
-        }
-        return s;
-    }
+    Structure Long() => TestRows.Boomed(Load(System.IO.File.ReadAllText(GameData.Own("data/blueprints/shuttle.gbp")), "the Shuttle"), true, false,
+        (new Int3(-1, 0, 0), 32), (new Int3(1, 0, 0), 32), (new Int3(0, 0, -1), 56), (new Int3(0, 0, 1), 20));
 
     /// <summary>Places over the whole of a hull's outline: along every fourth metre of its length and its width, and all round its edge, each the foot of a column of its blocks, in its own frame.</summary>
     (Int3 Cell, N3 Foot)[] Places(Structure s)

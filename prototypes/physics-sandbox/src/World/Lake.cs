@@ -14,7 +14,7 @@ public static class Lake
 {
     const int Segments = 72;
 
-    public static void Build(Node3D parent, bool visuals)
+    public static void Build(Node parent, bool visuals)
     {
         // A fan of triangles: the centre, then the shore all the way round (a hair outside it, so
         // the ground's edge hides the sheet's).

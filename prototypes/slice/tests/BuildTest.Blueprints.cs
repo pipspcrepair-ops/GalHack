@@ -269,7 +269,7 @@ public partial class BuildTest
             Check(buried == 0 && plants == 0, $"{e.Name}: nothing of it in the ground ({buried} blocks in, {(v.IsBase ? "a base: the ground under it cleared flush" : "standing on its lowest point")}), and no plant left under it ({job.Felled} felled)");
             foreach (int x in _drive.Wait(20)) yield return x;
             Check(v.Powered && v.StructureStats.Powered, $"{e.Name}: powers on ({v.StructureStats.PowerOut:F2} MW)");
-            // (A world builds one chunk of collision a tick, for the first of its structures with any to build: whose come before its own.)
+            // (A world builds one chunk of collision a tick, the structure nearest a sleeper first: whose stand before it in the list and still wait.)
             var others = _game.Zone.Vessels.TakeWhile(o => o != v).Where(o => o.PendingShapes > 0).Select(o => $"{o.Name}'s {o.PendingShapes}").ToList();
             Check(v.PendingShapes == 0 && v.View.Waiting == 0,
                 $"{e.Name}: its collision and look all built ({v.PendingShapes} and {v.View.Waiting} chunks to come{(others.Count > 0 ? $", behind {string.Join(", ", others)}" : "")})");
@@ -362,7 +362,7 @@ public partial class BuildTest
             _game.Controls.Hold(Key.S, false);
             foreach (int x in _drive.Wait(30)) yield return x;
             float run = new Vector2(to.X - from.X, to.Z - from.Z).Length();
-            Check(v.Controller.Hover != null && run > 4f && v.AboveGround < 8f, $"{e.Name}: Hover Mode runs along the ground on its plates ({run:F0} m, {v.AboveGround:F1} m up; carries {v.Body.Carried:F0} kg, parked on {v.Body.ParkedOn?.Label ?? "nothing"}, frozen {v.Controller.Frozen}, top {v.Stats?.TopSpeed:F0} m/s, {v.Stats?.Accel(ShipHandling.Handling.Direction.Forward):F1} m/s² ahead, grounded {v.Controller.Hover?.Grounded}, slope refused {v.Controller.Hover?.SlopeRefused})");
+            Check(v.Controller.Hover != null && run > 4f && v.AboveGround < 8f, $"{e.Name}: Hover Mode runs along the ground on its plates ({run:F0} m, {v.AboveGround:F1} m up; carries {v.Body.Carried:F0} kg, parked on {v.Body.DockedTo?.Label ?? "nothing"}, frozen {v.Controller.Frozen}, top {v.Stats?.TopSpeed:F0} m/s, {v.Stats?.Accel(ShipHandling.Handling.Direction.Forward):F1} m/s² ahead, grounded {v.Controller.Hover?.Grounded}, slope refused {v.Controller.Hover?.SlopeRefused})");
         }
         else
         {

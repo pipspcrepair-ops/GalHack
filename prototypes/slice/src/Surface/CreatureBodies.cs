@@ -277,7 +277,7 @@ public partial class CreatureBodies : Node3D
         Vector3 aside = dir + new Vector3(dir.Z, 0.4f, -dir.X) * 0.5f;
         c.Position += aside.Normalized() * MathF.Min(thrown * 0.15f + 1f, c.Rig.BoundsRadius + 3f);
         c.Velocity += dir * MathF.Min(thrown, 25f);
-        Zone.Physics.AddImpulse(v.Body, -(dir * mu * closing * 0.5f).ToNumerics(), ForceKind.Contact);
+        Zone.Physics.AddImpulse(v.Body, Riding.DirectionToLocal(v.Body.Frame, -(dir * mu * closing * 0.5f).ToNumerics()), ForceKind.Contact);
         sim.Damage(c, MathF.Max(share * c.Species.Stats.MaxHealth, closing * 0.5f), null);
         VesselHits++;
     }

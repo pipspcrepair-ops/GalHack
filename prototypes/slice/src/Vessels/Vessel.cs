@@ -99,7 +99,8 @@ public sealed partial class Vessel
     public void HoldOnStand()
     {
         if (Stand is not N.Vector3 at || Controller is not VesselController c) return;
-        if (c.Frozen && N.Vector3.DistanceSquared(Body.InParentPosition, at) < 1e-6f) return;
+        if (c.Frozen && N.Vector3.DistanceSquared(Body.WorldPosition, at) < 1e-4f) return;
+        Riding.Move(Body, null); // (the stand is in the world: whose it is there, it finds itself)
         c.PlaceLanded(Body, at, MathX.Heading(Body.InParentRotation));
         Binding.Teleport();
     }
@@ -253,7 +254,7 @@ public sealed partial class Vessel
     /// </summary>
     public bool IsPlayers => Structure.Claim.Ours && !IsWreck;
     /// <summary>A structure anchored in Base Mode: it never moves (shared physics' fixed body). One switched to Base Mode in flight is anchored only once it has come to rest.</summary>
-    public bool IsBase => Body.Kind == BodyKind.Base;
+    public bool IsBase => Body.Motion == GalHack.Physics.Motion.Fixed;
     public HandlingStats Stats => Flight?.Stats;
     public string Name => Structure.Name;
 
@@ -291,7 +292,7 @@ public sealed partial class Vessel
         Field = new StructureField(body, structure);
         Hits = new VesselDamage(this);
         body.DamageSink = Hits;
-        if (body.Kind == BodyKind.Vessel)
+        if (body.Kind == BodyKind.Vessel && body.Motion != GalHack.Physics.Motion.Fixed)
         {
             Spec = new StructureVessel(structure, zone.Data.Handling);
             Flight = new HandlingFlight(Spec, zone.Data.Handling);
@@ -436,7 +437,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(hull, drawLater);
+        vessel.Furnish(drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
         vessel.Binding.Teleport();
@@ -455,7 +456,7 @@ public sealed partial class Vessel
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,
@@ -471,9 +472,9 @@ public sealed partial class Vessel
         var vessel = new Vessel(zone, s, body, id);
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         zone.AddChild(node);
-        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
         vessel.HullShapes = new StructureShapes(node);
-        vessel.Furnish(node, drawLater);
+        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
+        vessel.Furnish(drawLater);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -484,10 +485,10 @@ public sealed partial class Vessel
     {
         var wreck = new Vessel(zone, s, body, id); // a structure of its own: its world's next count, or the ID it was kept under
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        zone.SpaceOf(body).AddChild(rigid);
-        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body));
+        zone.SpaceIn(body.Frame).AddChild(rigid);
         wreck.HullShapes = new StructureShapes(rigid);
-        wreck.Furnish(rigid);
+        wreck.Binding = zone.Host.Bind(body, new FreeBinding(rigid, body, wreck.HullShapes));
+        wreck.Furnish();
         wreck.MeetWind();
         wreck.Binding.Teleport();
         wreck.Attach(zone);
@@ -518,7 +519,7 @@ public sealed partial class Vessel
     static MassProperties MassOf(Structure s) =>
         s.Count > 0 ? StructureBridge.Mass(s) : new MassProperties(100f, N.Vector3.Zero);
 
-    void Furnish(CollisionObject3D owner, bool drawLater = false, List<ChunkColliders> made = null)
+    void Furnish(bool drawLater = false, List<ChunkColliders> made = null)
     {
         List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
@@ -526,16 +527,17 @@ public sealed partial class Vessel
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(Collides(hull));
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, DisplaySource = Read, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, DisplaySource = Read, SkySource = () => Zone.Light?.Within(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
         Drawn.AddChild(Fx);
         Fx.Setup(this);
-        Cabin = CabinWorld.Create("CabinWorld");
+        Cabin = CabinWorld.Create(Binding.Node.Name + "Cabin");
         Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
-        owner.AddChild(Cabin);
+        Cabin.Told(() => OwnWorld.Of(Zone.SpaceIn(Body.Frame)), () => Binding.Collider);
+        Zone.AddChild(Cabin);
         if (drawLater) foreach (ChunkColliders c in colliders) _pendingShapes.Enqueue((Cabin.Shapes, c));
         else Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
@@ -641,12 +643,7 @@ public sealed partial class Vessel
             Body.DragArea = StructureBridge.DragArea(Structure);
             // Hull points follow what was built (a vessel starts as one core), and don't shrink as it's shot away.
             Body.Integrity = MathF.Max(Body.Integrity, HullPoints(Zone, Body.Mass - Units.Kilograms((float)Structure.CarriedMass))); // (what it holds is no hull)
-            if (Binding is FreeBinding free)
-            {
-                MeetWind();
-                free.Rigid.Mass = Body.Mass;
-                free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
-            }
+            if (Binding is FreeBinding) MeetWind();
         }
         RefreshSeat();
         RefreshLegs();
@@ -680,11 +677,6 @@ public sealed partial class Vessel
         if (_weighed == Holding) return;
         if (Structure.Count == 0) return;
         Weigh();
-        if (Binding is FreeBinding free)
-        {
-            free.Rigid.Mass = Body.Mass;
-            free.Rigid.CenterOfMass = Body.CenterOfMass.ToGodot();
-        }
     }
 
     /// <summary>Its mass and inertia, of its blocks and what it holds now.</summary>
@@ -701,6 +693,7 @@ public sealed partial class Vessel
         Body.Mass = mass.Mass;
         Body.CenterOfMass = mass.CenterOfMass;
         Body.Inertia = mass.Inertia;
+        HullShapes.Weigh(Body.Mass, Body.CenterOfMass.ToGodot());
     }
 
     /// <summary>
@@ -710,12 +703,13 @@ public sealed partial class Vessel
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float heading = MathX.Heading(Body.InParentRotation); // (it is set down level, whichever way it leaned)
+        N.Vector3 at = Body.WorldPosition;
+        float heading = MathX.Heading(Body.WorldRotation); // (it is set down level, whichever way it leaned)
         var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
-        N.Vector3 at = Body.InParentPosition;
         float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
-        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.InParentPosition.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), heading);
+        if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - at.Y) < 0.01f) return;
+        Riding.Move(Body, null); // (the ground is the world's: whose it is there, it finds itself)
+        c.PlaceLanded(Body, at with { Y = y }, heading);
         Binding.Teleport();
     }
 
@@ -1044,7 +1038,7 @@ public sealed partial class Vessel
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        SwapBody(new FreeBinding(rigid, Body));
+        SwapBody(new FreeBinding(rigid, Body, HullShapes));
         HullShapes.Apply(Collides(StructureBridge.Colliders(Structure, null, fittings: true))); // free now: its fittings collide too
         MeetWind();
         Binding.Teleport();
@@ -1057,10 +1051,9 @@ public sealed partial class Vessel
     void SwapBody(BodyBinding to)
     {
         CollisionObject3D from = Binding.Collider, onto = to.Collider;
-        Zone.SpaceOf(Body).AddChild(onto);
+        Zone.SpaceIn(Body.Frame).AddChild(onto);
         onto.GlobalTransform = from.GlobalTransform;
         HullShapes.MoveTo(onto);
-        Cabin.Reparent(onto, false);
         Binding = Zone.Host.Rebind(Body, to);
         from.GetParent().RemoveChild(from);
         from.QueueFree();

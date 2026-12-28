@@ -59,7 +59,7 @@ public sealed partial class Vessel : ILiftHull
     /// over any part of a block counts, though the cell's middle lies past its edge). A structure so set is held where it
     /// stands in Flight or Hover until lift-off cuts it free. Where a world has no ground nothing holds it.
     /// </summary>
-    bool KeyedIn() => Zone.HasGround && PlanCut(Bare) is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+    bool KeyedIn() => Zone.HasGround && new CutAsk(this, Bare).Plan() is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
@@ -84,7 +84,7 @@ public sealed partial class Vessel : ILiftHull
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,
@@ -98,9 +98,9 @@ public sealed partial class Vessel : ILiftHull
         var vessel = new Vessel(zone, s, body, id) { GroundWreck = true };
         var node = new StaticBody3D { Name = s.Name.Replace(" ", "").Replace("(", "").Replace(")", "") };
         zone.AddChild(node);
-        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node));
         vessel.HullShapes = new StructureShapes(node);
-        vessel.Furnish(node, drawLater: true, colliders);
+        vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
+        vessel.Furnish(drawLater: true, colliders);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -125,9 +125,14 @@ public sealed partial class Vessel : ILiftHull
     /// <summary>The spool-up: ticks of lift over which the cut crumbles, before the hull moves (design: "a few seconds").</summary>
     const int SpoolTicks = 180;
 
-    /// <summary>The cut, planned once at the first tick its engines lift it, the ticks of lift it has had and the last ground it cut.</summary>
+    /// <summary>
+    /// The cut, asked of a worker at the first tick its engines lift it (a big hull's takes many frames), the ticks of lift it has had, those of them it waited
+    /// for the cut, and the last ground it cut.
+    /// </summary>
     CutPlan _cut;
-    int _spool, _cutDone;
+    CutAsk _cutAsk;
+    TickJob<(CutPlan Plan, double Ms)> _cutJob;
+    int _spool, _cutFrom, _cutDone;
     GalHack.Terrain.PlanetEdit _cutLast;
     double _planMs;
 
@@ -139,10 +144,10 @@ public sealed partial class Vessel : ILiftHull
 
     /// <summary>
     /// Each tick it is held keyed into the ground: if its engines really lift it (the flight model's own step, its live power
-    /// and fuel, its thrust against its weight here), the cut along its straight climb (planned at the first such tick,
-    /// capital-base's: every terrain cell within the margin of a block anywhere along the climb, bedrock refusing) crumbles a
-    /// share at a time through the spool-up; once it has all crumbled the hull climbs through it. With no lift nothing crumbles
-    /// and the console says why; throttled down, the crumbling stops where it is.
+    /// and fuel, its thrust against its weight here), the cut along its straight climb (asked for at the first such tick and worked
+    /// out while the engines spool up, capital-base's: every terrain cell within the margin of a block anywhere along the climb, bedrock refusing) crumbles a
+    /// share at a time through the rest of the spool-up; once it has all crumbled the hull climbs through it. With no lift nothing crumbles
+    /// and the console says why; throttled down, the crumbling stops where it is. Dug at, built on or moved before any of it is cut, it is asked anew.
     /// </summary>
     void TickHeld(float dt)
     {
@@ -157,19 +162,33 @@ public sealed partial class Vessel : ILiftHull
         if (_cut == null)
         {
             if (_refused > 0) return;
-            var clock = Stopwatch.StartNew();
-            CutPlan plan = PlanCut(LiftRules);
-            _planMs = clock.Elapsed.TotalMilliseconds;
+            if (_cutJob == null) _spool = 0;
+            _spool++;
+            if (_cutJob == null || _cutJob.There(Zone.Tick) && !_cutAsk.Still(this))
+            {
+                CutAsk ask = _cutAsk = new CutAsk(this, LiftRules);
+                _cutJob = Zone.Later(_ =>
+                {
+                    var clock = Stopwatch.StartNew();
+                    return (ask.Plan(), clock.Elapsed.TotalMilliseconds);
+                }, CutLead + Structure.Count / CutBlocks, "a lift-off's cut");
+                return;
+            }
+            if (!_cutJob.There(Zone.Tick)) return;
+            (CutPlan plan, _planMs) = _cutJob.Task.Result;
+            (_cutAsk, _cutJob) = (null, null);
             if (!plan.Ok || TrappedForHover(plan) is string)
             {
                 Controller.Say(plan.Refusal ?? TrappedForHover(plan));
                 _refused = 600; // asked again after a while: the player may have dug it out by hand
                 return;
             }
-            (_cut, _spool) = (plan, 0);
+            // (Never in less than half the spool-up, however often it was asked anew.)
+            _spool = Math.Min(_spool, SpoolTicks / 2);
+            (_cut, _cutFrom) = (plan, _spool);
         }
         _spool++;
-        int due = (int)((long)_cut.Cells.Count * _spool / SpoolTicks);
+        int due = (int)((long)_cut.Cells.Count * (_spool - _cutFrom) / (SpoolTicks - _cutFrom));
         if (due > _cutDone)
         {
             _cutLast = Zone.Edits.DigCells(_cut.Cells.GetRange(_cutDone, due - _cutDone));
@@ -181,6 +200,9 @@ public sealed partial class Vessel : ILiftHull
         Body.Asleep = false;
         (_cut, _cutLast, _cutDone) = (null, null, 0);
     }
+
+    /// <summary>What is planned or asked for of a cut goes: it stands somewhere else, or in another mode.</summary>
+    void ForgetCut() => (_cut, _cutAsk, _cutJob, _cutLast, _cutDone) = (null, null, null, null, 0);
 
     /// <summary>
     /// Hover is a soft force (owner, 7 Dec: "It's trapped"): plates lift a hull only their ride height over what is under it.
@@ -196,19 +218,57 @@ public sealed partial class Vessel : ILiftHull
     }
 
     /// <summary>
-    /// The cut along the straight climb from where it stands, under a set of rules (nothing is cut). The rules' clearance is
-    /// to each block's sides and over it, never under it: each box handed to CutFree (which grows it the same all round) is
-    /// raised by half the clearance and shortened by as much, so grown, its underside stays the block's own.
+    /// How long after its engines first lift it the cut is taken, ticks, and the blocks that take a tick more: by its size alone, so the same on every machine, and about three
+    /// times what a worker needs for it (measured on a busy machine: 0.37 s for 119,000 blocks).
     /// </summary>
-    CutPlan PlanCut(CapitalRules.LiftoffData rules)
+    const int CutLead = 5, CutBlocks = 2000;
+
+    /// <summary>
+    /// The cut along the straight climb from where a hull stands, under a set of rules (nothing is cut), asked on one tick: its blocks, where they are and the ground they
+    /// could climb through are held as they are then, so a worker can plan it (<see cref="Plan"/>) whatever changes meanwhile (<see cref="Still"/>).
+    /// </summary>
+    sealed class CutAsk
     {
-        float cell = Structure.Grid.CellSize;
-        var boxes = new List<BlockBox>(Structure.Count);
-        float lift = rules.Margin * 0.5f;
-        N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
-        foreach (var (p, _) in Structure.Cells()) boxes.Add(new BlockBox(Body.WorldPoint(StructureBridge.CellCenter(Structure, p)) + up, Body.WorldRotation, half));
-        // The ground it stands in, through the world's Ground service (none there: nothing to cut).
-        return CutFree.Plan(boxes, rules, c => Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool));
+        readonly CapitalRules.LiftoffData _rules;
+        readonly CellMap _blocks;
+        readonly int _version;
+        readonly N.Vector3 _origin;
+        readonly N.Quaternion _turn;
+        readonly GalHack.Terrain.Ground.AsNow _ground;
+
+        public CutAsk(Vessel v, CapitalRules.LiftoffData rules)
+        {
+            (_rules, _blocks, _version, _origin, _turn) = (rules, new CellMap(v.Structure), v.Structure.Version, v.Body.WorldPoint(N.Vector3.Zero), v.Body.WorldRotation);
+            if (_blocks.Count == 0) return;
+            // The box it could climb through: its own, grown by the clearance, up as far as a climb is looked for.
+            float cell = _blocks.CellSize, room = MathF.Max(0f, rules.Margin) + 1f;
+            N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
+            for (int k = 0; k < 8; k++)
+            {
+                N.Vector3 corner = At(new N.Vector3((k & 1) == 0 ? _blocks.Min.X - 0.5f : _blocks.Max.X + 0.5f, (k & 2) == 0 ? _blocks.Min.Y - 0.5f : _blocks.Max.Y + 0.5f, (k & 4) == 0 ? _blocks.Min.Z - 0.5f : _blocks.Max.Z + 0.5f) * cell);
+                (lo, hi) = (N.Vector3.Min(lo, corner), N.Vector3.Max(hi, corner));
+            }
+            // The ground it stands in, through the world's Ground service (none there: nothing to cut).
+            _ground = v.Zone.Grounds.Of(((lo + hi) * 0.5f).ToGodot())?.Now(lo - new N.Vector3(room), hi + new N.Vector3(room, room + rules.MaxClimb + rules.ClearBand + 2f, room));
+        }
+
+        N.Vector3 At(N.Vector3 local) => _origin + N.Vector3.Transform(local, _turn);
+
+        /// <summary>Whether the hull and the ground are as they were asked about: built on, moved or dug at, it must be asked anew.</summary>
+        public bool Still(Vessel v) => v.Structure.Version == _version && v.Body.WorldPoint(N.Vector3.Zero) == _origin && v.Body.WorldRotation == _turn && _ground?.Still != false;
+
+        /// <summary>
+        /// The cut. The rules' clearance is to each block's sides and over it, never under it: each box handed to CutFree (which grows it the same all round) is
+        /// raised by half the clearance and shortened by as much, so grown, its underside stays the block's own. Any thread.
+        /// </summary>
+        public CutPlan Plan()
+        {
+            float cell = _blocks.CellSize, lift = _rules.Margin * 0.5f;
+            var boxes = new List<BlockBox>(_blocks.Count);
+            N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, _turn) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
+            foreach (var (p, _) in _blocks.Cells()) boxes.Add(new BlockBox(At(p.ToVector3() * cell) + up, _turn, half));
+            return CutFree.Plan(boxes, _rules, c => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir);
+        }
     }
 
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>

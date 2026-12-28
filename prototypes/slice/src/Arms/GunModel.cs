@@ -10,9 +10,10 @@ using Slice.Player;
 namespace Slice.Arms;
 
 /// <summary>
-/// A gun's model in the engine: each part of its generated look (shared/Arms GunLook) as a box,
+/// A gun's model in the engine: its drawing (<see cref="GunDrawings"/>) as one mesh, near for the hand it is held in and
+/// lighter for everyone else's; a row without a drawing has each part of its generated look (shared/Arms GunLook) as a box,
 /// cylinder, sphere, torus or capsule with the held-item finish (HeldFinish: mottled wear, grime
-/// in the creases, worn edges) or a glowing emitter lens. No assets. The same node is held in
+/// in the creases, worn edges) or a glowing emitter lens. No assets. Its muzzle is the look's either way. The same node is held in
 /// first person and rendered once for the inventory icon: every weapon item is registered with
 /// <see cref="ItemModels"/> as <see cref="Held"/>, so the hands and the icons build the same thing.
 /// </summary>
@@ -21,6 +22,8 @@ public static class GunModel
     /// <summary>Where a gun sits in the glove: its grip's top in the hand, a little smaller than modelled so the view stays open.</summary>
     static readonly Vector3 GripAt = new(0.19f, -0.175f, -0.36f);
     const float GunScale = 0.62f;
+    /// <summary>The same as a place in the hands' rig: a gun, and the hands on it (<see cref="GunHands"/>).</summary>
+    public static readonly Transform3D InGlove = new(new Basis(Vector3.Up, Mathf.DegToRad(2.5f)).Scaled(Vector3.One * GunScale), GripAt);
 
     static Armoury _rows;
     /// <summary>The weapon rows (shared/Arms/data/weapons.json), read once.</summary>
@@ -34,7 +37,7 @@ public static class GunModel
         WeaponDef def = Rows.OfItem(item?.Id);
         if (def == null) return null;
         Built b = Build(def.Base ?? def);
-        var root = new Node3D { Name = "Gun", Position = GripAt, Scale = Vector3.One * GunScale, RotationDegrees = new Vector3(0f, 2.5f, 0f) };
+        var root = new Node3D { Name = "Gun", Transform = InGlove };
         root.AddChild(b.Root);
         _byRoot.AddOrUpdate(root, b);
         return new ItemModel { Root = root, Tip = b.Muzzle };
@@ -79,7 +82,7 @@ public static class GunModel
     static HungLook Hung(WeaponDef def)
     {
         if (_hung.TryGetValue(def, out HungLook look)) return look;
-        Built one = Build(def);
+        Built one = Build(def, near: false);
         Slice.Player.HeldFinish.Merge(one.Root);
         var parts = new List<(string, Mesh, Material, Transform3D, GeometryInstance3D.ShadowCastingSetting)>();
         foreach (Node n in one.Root.GetChildren())
@@ -117,7 +120,7 @@ public static class GunModel
     /// </summary>
     public static void Kick(Built b, WeaponDef d)
     {
-        if (b == null || !GodotObject.IsInstanceValid(b.Root)) return;
+        if (b == null || !GodotObject.IsInstanceValid(b.Root) || Clip.IsBow(d)) return; // (a bow stays in its hand: only its string flies)
         b.Kick = 1f;
         b.KickBack = 0.05f + 0.02f * d.Shake;
         b.KickDegrees = 2f + 1.5f * d.Shake;
@@ -163,11 +166,34 @@ public static class GunModel
 
     static readonly StringName Glow = "glow";
 
-    /// <summary>A weapon's model, its worn parts cut where one lies on another (<see cref="Slice.Game.Assembled.Cut"/>): no two faces fight.</summary>
-    public static Built Build(WeaponDef def)
+    /// <summary>
+    /// A weapon's model: a drawn gun's as the hand before the eye holds it (<paramref name="near"/>) or as others carry it; any other's
+    /// worn parts cut where one lies on another (<see cref="Slice.Game.Assembled.Cut"/>): no two faces fight.
+    /// </summary>
+    public static Built Build(WeaponDef def, bool near = true)
     {
+        if ((def.Base ?? def).Id is var id && GunDrawings.Has(id)) return Drawn(def, GunDrawings.Draw(id, near));
         Built b = def.Delivery == Delivery.Strike ? Hand(def) : Gun(def);
         Slice.Game.Assembled.Cut(b.Root, HeldFinish.Worn);
+        return b;
+    }
+
+    /// <summary>A drawn gun: all of it one mesh, and one more for each stage of its charge in the hand it is held in (they light one by one: <see cref="LightRings"/>).</summary>
+    static Built Drawn(WeaponDef def, GunMesher drawn)
+    {
+        var b = new Built { Root = new Node3D { Name = def.Id }, Spec = GunLook.Build(def), Id = def.Id };
+        void Add(string name, Mesh mesh, Material material) =>
+            b.Root.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var (body, stages) = drawn.Done();
+        Add("Parts", body, drawn.Near ? GunFinish.Held : GunFinish.Hung);
+        for (int i = 0; i < stages.Length; i++)
+        {
+            ShaderMaterial lit = GunFinish.Stage();
+            b.Rings.Add(lit);
+            Add($"Stage{i}", stages[i], lit);
+        }
+        b.Muzzle = new Node3D { Name = "Muzzle", Position = new Vector3(b.Spec.Muzzle.X, b.Spec.Muzzle.Y, b.Spec.Muzzle.Z) };
+        b.Root.AddChild(b.Muzzle);
         return b;
     }
 

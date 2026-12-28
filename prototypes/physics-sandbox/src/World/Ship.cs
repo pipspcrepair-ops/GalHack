@@ -103,7 +103,7 @@ public sealed class Ship
         MassProperties mass = StructureBridge.Mass(s);
         Body body = world.Physics.Register(new BodySpec
         {
-            Kind = BodyKind.Base,
+            Kind = BodyKind.Vessel,
             Motion = GalHack.Physics.Motion.Fixed,
             Label = s.Name,
             Mass = mass.Mass,
@@ -117,8 +117,8 @@ public sealed class Ship
         var ship = new Ship(world, s, body);
         var pad = new StaticBody3D { Name = s.Name.Replace(" ", "") };
         world.AddChild(pad);
-        ship.Binding = world.Host.Bind(body, new FixedBinding(pad));
         ship.HullShapes = new StructureShapes(pad);
+        ship.Binding = world.Host.Bind(body, new FixedBinding(pad, ship.HullShapes));
         ship.Furnish(pad);
         ship.Binding.Teleport();
         ship.Register();
@@ -130,10 +130,10 @@ public sealed class Ship
     {
         var ship = new Ship(world, s, body);
         var rigid = new RigidBody3D { Name = s.Name.Replace(" ", ""), CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        world.AddChild(rigid);
+        world.Host.SpaceOf(body).AddChild(rigid);
         ship.HullShapes = new StructureShapes(rigid);
+        ship.Binding = world.Host.Bind(body, new FreeBinding(rigid, body, ship.HullShapes));
         ship.Furnish(rigid);
-        ship.Binding = world.Host.Bind(body, new FreeBinding(rigid, body));
         ship.Binding.Teleport();
         ship.Register();
         return ship;
@@ -163,7 +163,9 @@ public sealed class Ship
             if (Room().Any()) owner.AddChild(CabinLight());
         }
         Cabin = CabinWorld.Create("CabinWorld");
-        owner.AddChild(Cabin);
+        Cabin.InWorld = () => GodotMath.WorldTransformOf(Body);
+        Cabin.Told(() => OwnWorld.Of(World.Host.SpaceOf(Body)), () => Binding.Collider);
+        World.AddChild(Cabin);
         Cabin.Shapes.Apply(colliders);
         if (Body.Core != null) Cabin.SetGravity(Body.Core);
         Structure.DirtyChunks.Clear();
@@ -232,11 +234,7 @@ public sealed class Ship
             Body.CenterOfMass = mass.CenterOfMass;
             Body.Inertia = mass.Inertia;
             Body.Shape = StructureBridge.ShapeOf(Structure);
-            if (Binding is FreeBinding free)
-            {
-                free.Rigid.Mass = mass.Mass;
-                free.Rigid.CenterOfMass = mass.CenterOfMass.ToGodot();
-            }
+            HullShapes.Weigh(mass.Mass, mass.CenterOfMass.ToGodot());
         }
         World.Physics.NotifyChanged(RegionOf(dirty));
     }
@@ -250,7 +248,7 @@ public sealed class Ship
             for (int i = 0; i < 8; i++)
             {
                 var corner = new N.Vector3(c.X + (i & 1), c.Y + ((i >> 1) & 1), c.Z + ((i >> 2) & 1)) * size - new N.Vector3(cell * 0.5f);
-                N.Vector3 w = Body.InParentPoint(corner);
+                N.Vector3 w = Body.WorldPoint(corner);
                 min = N.Vector3.Min(min, w);
                 max = N.Vector3.Max(max, w);
             }
@@ -273,8 +271,8 @@ public sealed class Ship
             if (push > 0f)
             {
                 // The blast throws the section away from where it was cut, and up, so it tumbles.
-                N.Vector3 at = Body.InParentPoint(cellCentre * Structure.Grid.CellSize);
-                N.Vector3 away = MathX.SafeNormalize(wreck.Body.InParentCenterOfMass - at, N.Vector3.UnitY);
+                N.Vector3 at = Body.WorldPoint(cellCentre * Structure.Grid.CellSize);
+                N.Vector3 away = MathX.SafeNormalize(wreck.Body.WorldCenterOfMass - at, N.Vector3.UnitY);
                 N.Vector3 throwDir = N.Vector3.Normalize(away + N.Vector3.UnitY * 0.8f);
                 World.Physics.AddImpulseAt(wreck.Body, throwDir * push * wreck.Body.Mass, at, ForceKind.Contact);
             }
@@ -303,8 +301,8 @@ public sealed class Ship
                 foreach (var (p, _) in report.Destroyed) cut += StructureBridge.CellCenter(Structure, p);
                 // The blast throws the section away from the cut and up, from the cut itself, so
                 // it flips over as it goes.
-                N.Vector3 at = Body.InParentPoint(cut / System.Math.Max(1, report.Destroyed.Count));
-                N.Vector3 away = MathX.SafeNormalize(wreck.Body.InParentCenterOfMass - at, N.Vector3.UnitY);
+                N.Vector3 at = Body.WorldPoint(cut / System.Math.Max(1, report.Destroyed.Count));
+                N.Vector3 away = MathX.SafeNormalize(wreck.Body.WorldCenterOfMass - at, N.Vector3.UnitY);
                 N.Vector3 throwDir = N.Vector3.Normalize(away + N.Vector3.UnitY * 0.8f);
                 World.Physics.AddImpulseAt(wreck.Body, throwDir * push * wreck.Body.Mass, at, ForceKind.Contact);
             }
@@ -349,14 +347,13 @@ public sealed class Ship
     {
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
-        World.AddChild(rigid);
+        World.Host.SpaceOf(Body).AddChild(rigid);
         rigid.GlobalTransform = hull.Hull.GlobalTransform;
         HullShapes.MoveTo(rigid);
-        // Everything else rides along unchanged: the mesh, the legs, the lights, the cabin world
-        // (with anyone in it).
+        // Everything else rides along unchanged: the mesh, the legs, the lights. The cabin world (with anyone in it) stays as it is.
         foreach (Node child in hull.Hull.GetChildren())
             if (child is not CollisionShape3D) child.Reparent(rigid, false);
-        var free = World.Host.Rebind(Body, new FreeBinding(rigid, Body));
+        var free = World.Host.Rebind(Body, new FreeBinding(rigid, Body, HullShapes));
         Binding = free;
         free.Teleport();
         hull.Hull.GetParent().RemoveChild(hull.Hull); // out of the physics space now, not at the end of the frame
@@ -388,7 +385,7 @@ public sealed class Ship
     }
 
     /// <summary>The structure-frame point of a world point.</summary>
-    public N.Vector3 ToLocal(N.Vector3 world) => Body.InParentToLocal(world);
+    public N.Vector3 ToLocal(N.Vector3 world) => Body.FromWorld(world);
 
     public HandlingStats Stats => Flight?.Stats;
 
@@ -401,7 +398,7 @@ public sealed class Ship
         {
             float bm = Units.Kilograms(s.StatsOf(b).Mass);
             m += bm;
-            p += bm * body.InParentPointVelocity(body.InParentPoint(StructureBridge.BlockCenter(s, cell, b)));
+            p += bm * body.WorldPointVelocity(body.WorldPoint(StructureBridge.BlockCenter(s, cell, b)));
         }
         mass = (float)m;
         return p;

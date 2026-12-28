@@ -728,8 +728,9 @@ internal sealed partial class Depths
                         if (!floor.Contains((c.U + dx, c.V + dz))) deep = false;
                 int across = rowsAlongI ? c.V - 2 * s.K0 : c.U - 2 * s.I0, along = rowsAlongI ? c.U - 2 * s.I0 : c.V - 2 * s.K0;
                 if (!deep || across % 3 == 0 || along % 4 == 0) continue;
+                bool first = across % 3 == 1 != (island == "bed"); // (pods look out on the aisles, beds stand heads together)
                 if (!Take(c)) continue;
-                P.Put(c.U, y, c.V, Prop(island, rowsAlongI ? (across % 3 == 1 ? Dir.North : Dir.South) : (across % 3 == 1 ? Dir.West : Dir.East)));
+                P.Put(c.U, y, c.V, Prop(island, rowsAlongI ? (first ? Dir.North : Dir.South) : (first ? Dir.West : Dir.East)));
             }
         }
         var free = floor.Where(c => !blocked.Contains(c) && !keep.Contains(c)).OrderBy(c => Hash.Of((uint)s.Id, c.U, 9, c.V)).ToList();

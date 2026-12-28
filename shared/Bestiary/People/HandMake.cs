@@ -34,6 +34,9 @@ public static class HandMake
     // The palm, then where the fingers start: all in metres at size 1.
     const float Wide = 0.085f, Long = 0.095f, Thick = 0.028f;
 
+    /// <summary>Across the palm at size 1, m.</summary>
+    public const float Breadth = Wide;
+
     /// <summary>Where the fingers start, from the wrist along the hand, at size 1: the knuckles, where a curled hand's fingers fold down (their inner face).</summary>
     public const float Knuckles = Long;
 

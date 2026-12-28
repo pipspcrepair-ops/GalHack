@@ -255,6 +255,8 @@ public sealed class BlockType
     public bool StandsToWall => (BackFaces | BackAnyFaces) != 0;
     /// <summary>The data says which sides stand to a wall, if any (a data check: every piece of furniture must, with no default).</summary>
     public bool BacksStated;
+    /// <summary>The sides it is used from, one of them clear is enough (the data's "use": a machine's bay, a locker's door): <see cref="Backs.Put"/>.</summary>
+    public int UseFaces;
     /// <summary>Its outside faces must see the sky: nothing of its structure out past them (the data's "sky": a weather forecast block's mast top).</summary>
     public bool Sky;
     /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
@@ -407,6 +409,12 @@ public sealed class BlockType
     public bool IsSpotlight => Function == "spotlight";
     /// <summary>Where a spotlight's beam leaves it (its lens's middle, box units) and the way it goes, as its look draws them.</summary>
     public Looks.LampBeam Beam;
+    /// <summary>
+    /// The middle of the lens a fixed laser's beam leaves (box units), as its look draws it (<see cref="Looks.Sheet.Lens"/>); null for a look that names none.
+    /// </summary>
+    public Vector3? Lens;
+    /// <summary>Where the beam of a look that names its lens crosses the look's front face: from there it works, as far as its reach.</summary>
+    public Vector3? BeamFace => Lens is Vector3 lens && (Front ?? Dir.NegZ).Normal() is var front ? lens + front * (0.5f - Vector3.Dot(lens, front)) : null;
     /// <summary>A lamp: a light or a spotlight.</summary>
     public bool IsLamp => IsLight || IsSpotlight;
     public bool IsTurret => Function == "turret";
@@ -874,6 +882,7 @@ public sealed partial class Catalogue
                 foreach (JsonElement p in parts.EnumerateArray())
                     t.Parts.Add(LoadPart(p));
             if (c.TryGetProperty("living", out JsonElement living)) t.Living = Living.Load(t, living);
+            t.UseFaces = t.Living != null ? t.Living.Use.Aggregate(0, (f, d) => f | 1 << (int)d) : Faces(c, "use", 0);
             Add(t);
         }
     }
@@ -970,7 +979,7 @@ public sealed partial class Catalogue
         Dir front = f.ValueKind == JsonValueKind.String && !none
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
-        (s.Parts, s.Detail, s.Sides, s.Beam) = Looks.Make(look, s, front, form);
+        (s.Parts, s.Detail, s.Sides, s.Beam, s.Lens) = Looks.Make(look, s, front, form);
         s.Look = look;
         s.Front = none ? null : front;
         s.Redrawn();

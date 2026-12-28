@@ -16,7 +16,7 @@ namespace Slice.Orbit;
 /// thing that goes leaves the old world by its handle, the innermost first, and joins the new one by its <c>Attach</c>, the outermost
 /// first, so no list of steps is kept here. The bodies keep their identity
 /// (shared physics' <see cref="PhysicsWorld.Release"/> and <see cref="PhysicsWorld.Adopt"/>: riders stay aboard, nothing lets
-/// go) and their nodes move under the new zone (a vessel's cabin, and all in it, inside its hull; what each draws is hung there as its
+/// go) and their nodes move under the new zone (a vessel's, and its cabin with all in it; what each draws is hung there as its
 /// body is bound), so nothing is ever in
 /// both zones' worlds or in neither: there is no tick between leaving one and arriving in the other. The ledger's
 /// <see cref="ZoneLedger.Move"/> runs the two halves (<see cref="Leave"/>, then <see cref="Join"/>) after auditing the move, and
@@ -81,6 +81,8 @@ public static class Handover
             to.Host.Bind(v.Body, v.Binding);
             v.Attach(to);
             Arrive(v.Body, v.Node, v.Binding);
+            v.Cabin.Reparent(to, false); // (with all that is in it, and before what is in it is told anything)
+            v.Cabin.Find();
         }
         foreach (Survivor s in l.Sleepers)
         {
@@ -90,7 +92,7 @@ public static class Handover
             s.Node.ResetPhysicsInterpolation();
         }
 
-        // What is carried goes under the new world with all that is in its cabin: their nodes hang in it.
+        // What is carried goes under the new world; what is in a cabin hangs in it, and goes with it.
         void Arrive(Body body, Node node, BodyBinding binding)
         {
             if (body != carried) return;

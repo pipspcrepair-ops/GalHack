@@ -34,9 +34,15 @@ public sealed partial class Staging
         void Set(Structure s, string type, Int3 at, Dir front, string style)
         {
             BlockType t = cat.Type(type);
+            int look = Math.Max(0, Array.FindIndex(t.Styles, l => l.StyleId == style));
+            // By the one placing rule, in a picture as in a ship: a back that faces out is turned to its wall, and a piece no wall takes isn't shown.
+            if (t.StandsToWall && at.Y == 1 && t.UseFaces != 0)
+            {
+                if (Backs.Put(s, t, at, front, look) == null) throw new InvalidOperationException($"SET-UP MISS: no wall for the back of {type} at {at}");
+                return;
+            }
             int rot = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.NegZ) == front && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY);
-            Block b = Building.Make(s, t, rot: rot, style: Math.Max(0, Array.FindIndex(t.Styles, l => l.StyleId == style)));
-            s.Set(at - Footprint.Box(t, rot).min, b);
+            s.Set(at - Footprint.Box(t, rot).min, Building.Make(s, t, rot: rot, style: look));
         }
         // A room x 0..w-1, z 0..4, y 1..3: bone over a brown band, a wood-dark floor; its near side open to the camera, which stands in the room's own depth.
         Structure Room(int w, IEnumerable<(string Type, int X, int Z, Dir Front, string Style)> things)

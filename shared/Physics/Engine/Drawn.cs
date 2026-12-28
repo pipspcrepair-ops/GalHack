@@ -4,9 +4,15 @@ namespace GalHack.Physics.Engine;
 
 /// <summary>
 /// Everything a thing draws, under one node: its look, its effects, its lights and marks. It stands apart from what collides. A body's own
-/// node holds its shapes, in the physics space of whatever holds it, and draws nothing; this hangs in the drawn world, under its holder's
-/// own Drawn, or under the world's one root (<see cref="PhysicsHost.DrawnRoot"/>) when nothing holds it. Its transform is its place in its
-/// holder's frame, so what lies still aboard is never written, and a holder takes all it holds along by one write of its own.
+/// node holds its shapes, in the physics space of whatever holds it, and draws nothing; this hangs in the drawn world.
+///
+/// <para>A small thing's (a sleeper's, a crate's, a bag's, a device's) hangs under its holder's own Drawn, or under the world's one root
+/// (<see cref="PhysicsHost.DrawnRoot"/>) when nothing holds it. Its transform is its place in its holder's frame, so what lies still aboard is
+/// never written, and a holder takes all of that along by one write of its own.</para>
+///
+/// <para>A structure's hangs under the root whatever holds it, and its transform is its place in the world, so nothing leaves the tree as it
+/// changes hands. It is written on the same ticks as its holder's, and stands with it exactly on every tick; between two of a turning
+/// holder's the one goes straight and the other round, which parts them by a hair: 0.09 mm a metre out from the holder's origin at 90 degrees a second.</para>
 ///
 /// <para>One owner writes it: a <see cref="Body"/>'s is its world's <see cref="PhysicsHost"/>, as each tick ends and as the body is put
 /// somewhere. The engine blends each level between its last two ticks and composes them down the tree, so a thing is drawn where it is at any
@@ -16,7 +22,7 @@ namespace GalHack.Physics.Engine;
 /// </summary>
 public partial class Drawn : Node3D
 {
-    /// <summary>The body it hangs by now, null for the world itself.</summary>
+    /// <summary>The body whose Drawn it hangs by now, null for the world's root.</summary>
     internal Body Holder;
 
     // Its place at the last tick it was written (_tick), and the one before that.
