@@ -980,3 +980,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (28 Dec), after agreeing the hand guns' new looks: "We'll probably need to update the NPC and flora models at some point to match the level of detail on weapons and such"
 - To Planning (28 Dec), told how many triangles a plant may have against the new guns: "Thing with plants is there can be a lot of them drawn on screen at a time, not so with guns."
 - To Planning (28 Dec), on the frigate's bridge, shown in pictures and in Planning's words: the ship's diagram alone, between the door and the window (A), or with the flight screen too (B): "A is fine"
+- To Planning (28 Dec), shown today's salvage and large mining lasers beside three new shapes, A blades, B rails and C jaws, and asked which for both sizes: "A default, others as alts"
