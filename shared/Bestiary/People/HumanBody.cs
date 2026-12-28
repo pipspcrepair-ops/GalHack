@@ -982,10 +982,13 @@ public static class HumanBody
     /// <summary>How long a bow's arrow is, m: this body's own draw, side-on from the cheek past the shoulder to the fist of the straight bow arm, and a hand's length more.</summary>
     static float ArrowLong(Figure f) => f.ShoulderW * 0.94f + (f.UpperArmOf(0) + f.ForearmOf(0)) * 0.945f + HandMake.Fist.Y * HandMake.Size(f, 0) + 0.16f * ArmScale(f);
 
+    /// <summary>The arrow's piece, one of those on a bow's string.</summary>
+    public const string ArrowPiece = "string-arrow";
+
     /// <summary>A plain arrow: a shaft, an iron head and three vanes, a few dozen triangles.</summary>
     static Piece Arrow(Figure f, float u)
     {
-        var p = new Piece("string-arrow") { Shadow = false };
+        var p = new Piece(ArrowPiece) { Shadow = false };
         float end = ArrowLong(f), head = 0.05f * u;
         p.Taper(Vector3.Zero, new Vector3(0f, end - head, 0f), 0.0045f * u, 0.0045f * u, new Color(0.62f, 0.52f, 0.36f), 0f, 0f, Mat.Skin, 5);
         p.Add(Shape.Cone, new Vector3(0.022f * u, head, 0f), new Vector3(0f, end - head * 0.5f, 0f), f.Metal, 0f, 0f, null, 4);

@@ -263,7 +263,7 @@ public partial class GunLooksTest : Node
             HumanRig rig = Someone(generator, dice, "bow");
             if (rig == null) continue;
             people++;
-            int arrow = Piece(rig, "string-arrow");
+            int arrow = Piece(rig, HumanBody.ArrowPiece);
             // (Its own drawn length, from its mesh: a piece folded away is a thousandth of it.)
             Vector3 tip = Vector3.Up * MeshBuilder.For(rig.Layout.Pieces[arrow]).GetAabb().End.Y;
             for (int step = 0; step < 3; step++)

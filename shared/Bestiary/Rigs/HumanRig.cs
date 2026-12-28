@@ -102,7 +102,7 @@ public sealed partial class HumanRig : Rig
         _prop = pieces.FindIndex(p => p.Name == "prop");
         _string0 = pieces.FindIndex(p => p.Name == "string0");
         _string1 = pieces.FindIndex(p => p.Name == "string1");
-        _arrow = pieces.FindIndex(p => p.Name.StartsWith("string-arrow"));
+        _arrow = pieces.FindIndex(p => p.Name == HumanBody.ArrowPiece);
         _gun = GunHolds.Of(Weapons.ItemOf(_f.Prop));
         for (int i = 0; i < 2; i++)
         {
