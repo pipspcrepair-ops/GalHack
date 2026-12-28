@@ -378,6 +378,10 @@ public partial class LiningTest : Node
                     s.Set(p, Building.Make(s, _cat.Type("iron-plated"), shape: end is null ? half : high, rot: end is Dir e ? Turn(high, e) : level));
                     if (!s.SetLining(p, room, new Lining(kind, across, 2)) || !s.SetLining(p, Dir.NegY, new Lining(LiningKind.Smooth, rand.Next(2), rand.Next(4)))) throw new InvalidOperationException($"SET-UP MISS: block {i} of the overhang takes no covering");
                 }
+                // Beside one end a lamp hangs from the ceiling, as it does in a cabin, and beside the other a thinner slope runs on, as at a corridor's frame: neither hides the side.
+                int lamp = rand.Next(2) == 0 ? 0 : long_ - 1, slope = long_ - 1 - lamp;
+                s.Set(at + run.Vec() * lamp + room.Vec(), Building.Make(s, _cat.Type("light"), rot: Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.NegY) == Dir.PosY)));
+                s.Set(at + run.Vec() * slope + room.Vec(), Building.Make(s, _cat.Type("iron-plated"), shape: low, rot: Turn(low, slope == 0 ? run : back)));
                 List<Vector3> strips = Strips(s);
                 for (int i = 0; i + 1 < long_; i++)
                 {
@@ -428,7 +432,7 @@ public partial class LiningTest : Node
         }
         if (joints < 60 || wide < 40 || ends < 8) throw new InvalidOperationException($"SET-UP MISS: {joints} joints along walls, {wide} in ceilings, {ends} at an overhang's ends");
         Check(off == null, $"a slope at a wall's head, and an overhang one block wide, have their joints where the wall's are ({joints} joints; {off ?? "-"})");
-        Check(bent == null, $"over a window, an overhang's underside has its side's joints from end to end, where it bends down too ({ends} at the bends; {bent ?? "-"})");
+        Check(bent == null, $"over a window, an overhang's underside has its side's joints from end to end, where it bends down too, a lamp or a thinner slope beside it ({ends} at the bends; {bent ?? "-"})");
         Check(across_ == null, $"and a slope two blocks deep has none across its lean ({across_ ?? "-"})");
         Check(broad == null, $"and a lowered ceiling of half blocks has a ceiling's, 2 m by 4 ({wide} joints; {broad ?? "-"})");
     }

@@ -147,8 +147,9 @@ public static partial class ChunkMesher
         return here.Kind != there.Kind || SheetOf(here, p, across).Item1 != SheetOf(there, q, across).Item1;
     }
 
-    /// <summary>A covered side with nothing beside it: there the sheets on it are seen to end at the underside.</summary>
-    static bool Edge(Structure s, Int3 p, Dir side) => s.LiningAt(p, side).Kind != LiningKind.None && !s.TryGet(p + side.Vec(), out _);
+    /// <summary>A covered side that nothing beside it hides whole (a lamp doesn't, nor a thinner slope): there the sheets on it are seen to end at the underside.</summary>
+    static bool Edge(Structure s, Int3 p, Dir side) => s.LiningAt(p, side).Kind != LiningKind.None
+        && !(s.TryGet(p + side.Vec(), out Block n) && (s.Catalogue.OccludeMask(n) & 1 << ((int)side ^ 1)) != 0);
 
     /// <summary>The covering of the wall an underside runs up from: a slope's at its foot, the way it leans; a flat strip's own side, or the wall under it on either hand.</summary>
     static Lining WallOf(Structure s, Int3 p, Dir across, int lean)
