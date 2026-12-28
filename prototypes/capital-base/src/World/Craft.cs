@@ -46,7 +46,7 @@ public sealed class Craft : ILiftHull
 {
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
-    void ILiftHull.LetGoOfGround() { if (Pin is { Docked: false }) Release(); }
+    void ILiftHull.Unpin() { if (Pin is { Docked: false }) Release(); }
 
     public readonly CapitalWorld World;
 
@@ -200,7 +200,7 @@ public sealed class Craft : ILiftHull
     {
         float size = Structure.Grid.CellSize;
         N.Vector3 local = StructureBridge.CellCenter(Structure, cell);
-        return new BlockBox(Body.InParentPoint(local), Body.InParentRotation, new N.Vector3(size * 0.5f));
+        return new BlockBox(Body.InParentPoint(local), Body.InParentRotation, new N.Vector3(size * 0.5f), Structure.Has(new GalHack.Structures.Int3(cell.X, cell.Y - 1, cell.Z)));
     }
 
     /// <summary>Every block's box (components and slopes count as whole cells).</summary>
