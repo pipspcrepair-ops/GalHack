@@ -985,7 +985,7 @@ public static class HumanBody
     /// <summary>A plain arrow: a shaft, an iron head and three vanes, a few dozen triangles.</summary>
     static Piece Arrow(Figure f, float u)
     {
-        var p = new Piece("arrow") { Shadow = false };
+        var p = new Piece("string-arrow") { Shadow = false };
         float end = ArrowLong(f), head = 0.05f * u;
         p.Taper(Vector3.Zero, new Vector3(0f, end - head, 0f), 0.0045f * u, 0.0045f * u, new Color(0.62f, 0.52f, 0.36f), 0f, 0f, Mat.Skin, 5);
         p.Add(Shape.Cone, new Vector3(0.022f * u, head, 0f), new Vector3(0f, end - head * 0.5f, 0f), f.Metal, 0f, 0f, null, 4);
