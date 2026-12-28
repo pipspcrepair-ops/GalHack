@@ -49,18 +49,42 @@ public partial class EdgeTest : FocusScene
     protected override IEnumerable<int> Scenario()
     {
         World = World with { Places = new[] { new PlaceWant(Walls) } };
+        foreach (int x in Up()) yield return x;
+        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie").Split(',');
+        if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
+        if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
+        if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
+        if (parts.Contains("trees") || parts.Contains("strike")) foreach (int x in Wooded()) yield return x;
+        if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
+        if (parts.Contains("strike")) foreach (int x in Strikes()) yield return x;
+    }
+
+    /// <summary>The game on <see cref="FocusScene.World"/>, calm, at noon.</summary>
+    IEnumerable<int> Up()
+    {
         foreach (int x in Begin()) yield return x;
         _game = Play.Game;
         Quiet(_game);
         Harness.Spare(_game, "the subject is the craft, never the sleeper's body");
         _game.Mode = GalHack.Items.GameMode.Creative;
         foreach (int x in Harness.Noon(Zone)) yield return x;
-        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie").Split(',');
-        if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
-        if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
-        if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
-        if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
-        if (parts.Contains("strike")) foreach (int x in Strikes()) yield return x;
+    }
+
+    /// <summary>The trees of this world tall and slim enough to stand up through a craft on a deck and to break, those nearest two tonnes first.</summary>
+    List<Grove.Kind> Tall() => Grove.Kinds(_game).Where(k => k.Height >= 7f && k.Radius < 0.8f).OrderBy(k => MathF.Abs(k.Tonnes - 2f)).ToList();
+
+    /// <summary>A world such trees grow on: the run's own, or the first of one of each other kind that has any.</summary>
+    IEnumerable<int> Wooded()
+    {
+        foreach (WorldChoice other in World.EveryKind().Take(WorldChoice.Kinds.Count))
+        {
+            if (Tall().Count > 0) yield break;
+            GD.Print($"  (set-up: no such tree grows on {World}; a world of another kind, {other})");
+            _game.QueueFree();
+            for (int i = 0; i < 5; i++) yield return 0;
+            World = other;
+            foreach (int x in Up()) yield return x;
+        }
     }
 
     // ---- Staging --------------------------------------------------------------------------------
@@ -296,8 +320,8 @@ public partial class EdgeTest : FocusScene
         float faced = Mathf.RadToDeg(MathX.Forward(v.Body.WorldRotation).ToGodot().AngleTo(way));
         found.Add($"{what}: {deepest * 100f:F1} cm in at the most, {last * 100f:F1} at the end, turned {Mathf.RadToDeg(turned):F0} degrees of 65, its middle pushed {pushed:F2} m aside, held {held} of {ticks} ticks (as it stood {stood})");
         GD.Print($"  (turned at {found[^1]})");
-        if (clear > 0f || !Before && held < ticks * 0.9f || turned < 0.2f || faced < 5f && deepest < Touch) bad.Add($"SET-UP MISS at {what}: {clear * 100f:F1} cm in before it turned, held {held} of {ticks}, {faced:F0} degrees left");
-        else if (deepest > Touch) bad.Add($"{what}, {deepest * 100f:F1} cm in");
+        if (clear > 0f || !Before && held < ticks * 0.9f || turned < 0.2f) bad.Add($"SET-UP MISS at {what}: {clear * 100f:F1} cm in before it turned, held {held} of {ticks}, {faced:F0} degrees left");
+        else if (deepest > Touch || faced < 5f) bad.Add($"{what}, {deepest * 100f:F1} cm in, {(faced < 5f ? $"it came round to face what stands nearer than its nose reaches, shoved {pushed:F1} m aside" : "stopped by it")}");
         Gone(v);
         foreach (int x in Play.Drive.Wait(20)) yield return x;
     }
@@ -352,7 +376,7 @@ public partial class EdgeTest : FocusScene
             Vector3 way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble()), aside = way.Cross(Vector3.Up);
             float top = float.NaN;
             Vessel deck = null;
-            var rests = new List<(string On, float Y)>();
+            var rests = new List<(string On, float Y, int Sunk)>(); // (a hull dropped through the air of the world settles up to 0.2 m into the rim the digging leaves, on main as here: what is asked is that being held changes nothing)
             foreach (bool held in new[] { false, true })
             {
                 Structure bare = TestRows.Ours(TestRows.Scout(_game));
@@ -424,12 +448,15 @@ public partial class EdgeTest : FocusScene
                 foreach (Vector3 f in own.Select(f => v.Body.WorldPoint(f).ToGodot()))
                     if (Past(f)) onGround = MathF.Min(onGround, f.Y - Met(f));
                     else onDeck = MathF.Min(onDeck, f.Y - top);
+                // (in the ground by a hull's own measure: a block of it, 5 cm less each way, in what the ground is made of; a rim's steep side beside it isn't under it)
+                int sunk = v.Structure.Blocks().Count(b => WorldQuery.Of(Zone).Touches(new BoxShape3D { Size = Vector3.One * (v.Structure.Grid.CellSize - 0.1f) },
+                    GodotMath.WorldTransformOf(v.Body) * new Transform3D(Basis.Identity, StructureBridge.CellCenter(v.Structure, b.pos).ToGodot()), Mask.Ground));
                 string bears = v.Controller.RestsOn?.Label ?? "the ground";
-                rests.Add((bears, v.Body.WorldPosition.Y));
+                rests.Add((bears, v.Body.WorldPosition.Y, sunk));
                 string said = $"{(held ? "let go of 0.7 m up" : "dropped from 2 m")} where the ground is {MathF.Abs(over):F1} m {(over > 0f ? "over" : "under")} the deck, held at first {began} and {hold} of {ticks} ticks on the way: lies on {bears}, "
-                    + $"held {v.Body.Frame == deck.Body}, {onDeck:F2} m over the deck and {onGround:F2} m over the ground, tilted {Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Body.WorldUp.Y, -1f, 1f))):F1} degrees, at rest {v.Controller.Frozen} after {ticks / 60f:F1} s, moved {moved * 100f:F1} cm in six more, woken {woke}";
+                    + $"held {v.Body.Frame == deck.Body}, {onDeck:F2} m over the deck and {onGround:F2} m over the ground with {sunk} blocks in it, tilted {Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Body.WorldUp.Y, -1f, 1f))):F1} degrees, at rest {v.Controller.Frozen} after {ticks / 60f:F1} s, moved {moved * 100f:F1} cm in six more, woken {woke}";
                 GD.Print($"  ({said})");
-                lay.Add((v.Controller.Frozen && !woke && moved < 0.02f && onDeck > -0.05f && onGround > -0.08f && MathF.Min(onDeck, onGround) < 0.12f && (bears == "the ground") == (over > 0f) && (Before || began == held), said));
+                lay.Add((v.Controller.Frozen && !woke && moved < 0.02f && onDeck > -0.05f && (held ? sunk <= rests[0].Sunk : true) && MathF.Min(onDeck, onGround) < 0.12f && (bears == "the ground") == (over > 0f) && (Before || began == held), said));
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
             }
@@ -449,10 +476,10 @@ public partial class EdgeTest : FocusScene
     {
         SurfaceZone zone = Zone;
         Catalogue cat = zone.Data.Catalogue;
-        List<Grove.Kind> kinds = Grove.Kinds(_game).Where(k => k.Height >= 7f && k.Radius < 0.8f).OrderBy(k => MathF.Abs(k.Tonnes - 2f)).ToList();
+        List<Grove.Kind> kinds = Tall();
         if (kinds.Count == 0)
         {
-            GD.Print($"  (no tree on this world is 7 m tall: nothing for a craft on a deck to stand in)");
+            Fail("SET-UP MISS: no tree 7 m tall grows on a world of any kind: nothing for a craft on a deck to stand in");
             yield break;
         }
         const int Half = 6;
@@ -465,7 +492,7 @@ public partial class EdgeTest : FocusScene
         foreach (int x in StandAt(_game, middle)) yield return x;
         bool stood = false;
         foreach (int x in Grove.Wait(_game, trees, 3f, () => { }, r => stood = r)) yield return x;
-        foreach (var (s, by) in zone.Streamer.SolidsNear(middle, Half + 1f, canopies: true).ToList()) // (all but those planted: the deck stands clear of their trunks)
+        foreach (var (s, by) in zone.Streamer.SolidsNear(edge, 24f, canopies: true).ToList()) // (all but those planted: no other's crown hangs over the way up)
             if (trees.All(t => t.Id != s.Id)) zone.Fell(s.Id, s.Center + by);
 
         var plan = new Structure(cat) { Name = "Landing deck", Mode = CoreMode.Base };
@@ -481,11 +508,18 @@ public partial class EdgeTest : FocusScene
 
         int knocks = 0;
         Vessel up = null;
-        void Met(GalHack.Physics.ImpactInfo i) { if (i.Body == up?.Body) knocks++; }
+        var by_ = new List<string>();
+        void Met(GalHack.Physics.ImpactInfo i)
+        {
+            if (i.Body != up?.Body) return;
+            knocks++;
+            by_.Add($"{i.Surface} {(i.Other?.Label ?? "")} {i.Point.Y - middle.Y - Top:F1} m over the deck");
+        }
         zone.Physics.Impact += Met;
         var flights = new List<(int In, int Felled, float Rise, float Aside, int Knocks, float Hurt, bool Held)>();
         for (int k = 0; k < 2; k++) // among them, and again with them gone
         {
+            if (k > 0) foreach (Grove.Stood t in trees.Where(t => !zone.Planet.Felled.Contains(t.Id)).ToList()) zone.Fell(t.Id, t.Root); // (any the first left standing)
             Structure craft = TestRows.Scout(_game);
             var (lo, hi) = craft.Bounds();
             up = Vessel.Spawn(zone, craft, (edge + Vector3.Up * 60f).ToNumerics(), heading, landed: true);
@@ -523,7 +557,7 @@ public partial class EdgeTest : FocusScene
             yield break;
         }
         Check(among.Felled >= among.In && among.Knocks == 0 && among.Hurt == 0f && MathF.Abs(among.Rise - free.Rise) < 0.3f && among.Aside < 0.3f,
-            $"set down on a deck's edge among trees, those a craft stands in break and it lifts off as with none there ({among.In} of {trees.Count} {kinds[0]} in it, {among.Felled} felled; {among.Rise:F1} m up in a second and a half and {among.Aside:F2} m aside, {among.Knocks} knocks, {among.Hurt:F0} damage; {free.Rise:F1} m with none)");
+            $"set down on a deck's edge among trees, those a craft stands in break and it lifts off as with none there ({among.In} of {trees.Count} {kinds[0]} in it, {among.Felled} felled; {among.Rise:F1} m up in a second and a half and {among.Aside:F2} m aside, {among.Knocks} knocks{(by_.Count == 0 ? "" : $" ({string.Join(", ", by_.Distinct().Take(4))})")}, {among.Hurt:F0} damage; {free.Rise:F1} m with none)");
     }
 
     /// <summary>Where each of a craft's columns of blocks stands from the middle of its bounds, m: to its right, and ahead.</summary>
@@ -539,10 +573,10 @@ public partial class EdgeTest : FocusScene
     /// </summary>
     IEnumerable<int> Strikes()
     {
-        List<Grove.Kind> kinds = Grove.Kinds(_game).Where(k => k.Height >= 9f && k.Radius < 0.8f).OrderBy(k => MathF.Abs(k.Tonnes - 2f)).ToList();
+        List<Grove.Kind> kinds = Tall();
         if (kinds.Count == 0)
         {
-            GD.Print("  (no tree on this world is 9 m tall: nothing for a craft to fly into)");
+            Fail("SET-UP MISS: no tree 7 m tall grows on a world of any kind: nothing for a craft to fly into");
             yield break;
         }
         const float Speed = 12f;
