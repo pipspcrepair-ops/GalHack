@@ -255,6 +255,8 @@ public sealed class BlockType
     public bool StandsToWall => (BackFaces | BackAnyFaces) != 0;
     /// <summary>The data says which sides stand to a wall, if any (a data check: every piece of furniture must, with no default).</summary>
     public bool BacksStated;
+    /// <summary>The sides it is used from, one of them clear is enough (the data's "use": a machine's bay, a locker's door): <see cref="Backs.Put"/>.</summary>
+    public int UseFaces;
     /// <summary>Its outside faces must see the sky: nothing of its structure out past them (the data's "sky": a weather forecast block's mast top).</summary>
     public bool Sky;
     /// <summary>The one face a part mounts by, when it attaches by one face only (a hover plate's top, a gun's mount), else none.</summary>
@@ -874,6 +876,7 @@ public sealed partial class Catalogue
                 foreach (JsonElement p in parts.EnumerateArray())
                     t.Parts.Add(LoadPart(p));
             if (c.TryGetProperty("living", out JsonElement living)) t.Living = Living.Load(t, living);
+            t.UseFaces = t.Living != null ? t.Living.Use.Aggregate(0, (f, d) => f | 1 << (int)d) : Faces(c, "use", 0);
             Add(t);
         }
     }

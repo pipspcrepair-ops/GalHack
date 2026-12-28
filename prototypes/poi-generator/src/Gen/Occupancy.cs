@@ -155,12 +155,17 @@ public static class OccupancyLayer
         public Rng R = null!;
         public int Placed;
 
+        /// <summary>Whether <see cref="Put"/> sets anything there.</summary>
+        public bool Takes(Int3 c, BlockType t) => (Inst.Blocks.Get(c).IsAir || Inst.Blocks.Get(c).Type == BlockType.Plate) && !Inst.Protected[c]
+            // Nothing heavy is set where somebody stands or a mark is.
+            && !(BlockInfo.Collides(t) && (Inst.Enemies.Any(e => e.Cell == c) || Inst.Markers.Any(m => m.Cell == c)))
+            // Nor on the way through a door.
+            && !(BlockInfo.Collides(t) && Inst.Layout.Doorways.Any(d => d.Cells.Any(x => Math.Abs(x.X - c.X) + Math.Abs(x.Z - c.Z) <= 2 && Math.Abs(x.Y - c.Y) <= 1)));
+
         public void Put(Int3 c, BlockType t, Material m, Rgb color, Role role = Role.Story, Dir facing = Dir.North)
         {
             var g = Inst.Blocks;
-            if (!g.Get(c).IsAir && g.Get(c).Type != BlockType.Plate || Inst.Protected[c]) return;
-            // Nothing heavy stands on the way through a door.
-            if (BlockInfo.Collides(t) && Inst.Layout.Doorways.Any(d => d.Cells.Any(x => Math.Abs(x.X - c.X) + Math.Abs(x.Z - c.Z) <= 2 && Math.Abs(x.Y - c.Y) <= 1))) return;
+            if (!Takes(c, t)) return;
             g.Set(c, new Block(t, m, color, role, facing));
             Placed++;
         }
@@ -238,6 +243,32 @@ public static class OccupancyLayer
         }
     }
 
+    /// <summary>What a sleeper in a ward's bed is drawn in, and nobody else.</summary>
+    public static readonly Rgb SleepersBody = new(0x6a, 0x5e, 0x54);
+
+    /// <summary>
+    /// A ward's beds with whoever sleeps in them, sixteen at most: rows two and two across the floor, heads together, and an aisle two steps wide
+    /// between the pairs. A bed and its sleeper are both on the one floor, or neither is there.
+    /// </summary>
+    static void Ward(Ctx x, HashSet<Int3> floor, Dir facing, Rgb sheet)
+    {
+        if (floor.Count == 0) return;
+        int Along(Int3 c) => facing is Dir.East or Dir.West ? c.X : c.Z;
+        int Across(Int3 c) => facing is Dir.East or Dir.West ? c.Z : c.X;
+        int from = floor.Min(Along), side = floor.Min(Across), set = 0;
+        Dir up = facing is Dir.East or Dir.West ? Dir.East : Dir.South;
+        foreach (Int3 c in floor.OrderBy(c => c.Y).ThenBy(c => (Along(c) - from) / 6).ThenBy(Across).ThenBy(Along))
+        {
+            int row = (Along(c) - from) % 6;
+            if (row is not (0 or 3) || (Across(c) - side) % 2 != 0) continue;
+            Dir head = row == 0 ? up : up.Opposite();
+            if (!floor.Contains(c + head.Vec()) || !x.Takes(c, BlockType.Bed) || !x.Takes(c + head.Vec(), BlockType.Remains)) continue;
+            x.Put(c, BlockType.Bed, Material.Cloth, sheet, Role.Story, head);
+            x.Put(c + head.Vec(), BlockType.Remains, Material.Cloth, SleepersBody, Role.Story, head);
+            if (++set == 16) return;
+        }
+    }
+
     /// <summary>
     /// Sleepers, still asleep: in pods where the world had them (cold light over glass in rows), in
     /// beds in a ward where it didn't, and now and then on their feet, a crowd standing in rows all
@@ -245,23 +276,21 @@ public static class OccupancyLayer
     /// </summary>
     static void Sleepers(Ctx x, List<PlacedModule> rooms, bool full)
     {
-        Rgb frame = new(0x62, 0x60, 0x5c), body = new(0x6a, 0x5e, 0x54), glass = new(0x9a, 0xb8, 0xc8), cold = new(0x9a, 0xd0, 0xff), sheet = new(0xc4, 0xc0, 0xb4);
+        Rgb frame = new(0x62, 0x60, 0x5c), body = SleepersBody, glass = new(0x9a, 0xb8, 0xc8), cold = new(0x9a, 0xd0, 0xff), sheet = new(0xc4, 0xc0, 0xb4);
         IReadOnlyList<string> tags = x.Inst.Occupancy?.Tags ?? Array.Empty<string>();
         // How they sleep: the world's own leaning first, then what its people could build.
         int how = tags.Contains("pod_rows") ? 0 : tags.Contains("sleep_wards") ? 1 : x.R.Chance(0.3f) ? 2 : x.Inst.Tech is TechLevel.Low ? 1 : 0;
         Dir facing = Dirs.Horizontal[x.R.Below(4)];
         foreach (PlacedModule m in Settled(x, rooms, full ? 3 : 1))
         {
-            var rows = Floor(x, m).Where(c => c.X % 3 == 0 && c.Z % 2 == 0).Take(16).ToList();
+            var floor = Floor(x, m).ToHashSet();
+            if (how == 1) { Ward(x, floor, facing, sheet); continue; }
+            var rows = floor.Where(c => c.X % 3 == 0 && c.Z % 2 == 0).Take(16).ToList();
             foreach (Int3 c in rows)
                 switch (how)
                 {
                     case 0:
                         x.Put(c, BlockType.Tank, Material.Glass, glass, Role.Story, facing);
-                        break;
-                    case 1:
-                        x.Put(c, BlockType.Bed, Material.Cloth, sheet, Role.Story, facing);
-                        x.Put(c + facing.Vec(), BlockType.Remains, Material.Cloth, body, Role.Story, facing);
                         break;
                     default:
                         x.Put(c, BlockType.Statue, Material.Cloth, body.Scale(x.R.Range(0.85f, 1.15f)), Role.Story, facing);
