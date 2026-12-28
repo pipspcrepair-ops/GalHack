@@ -60,7 +60,7 @@ public partial class AsleepTest : Node
             var place = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(rng.Next(-9, 9), 0f, rng.Next(-9, 9)));
             for (int i = 0; i < people.Count; i++)
             {
-                (Vector3 feet, float to) = Town.Lies(bed, place.Origin, yaw, people[i].Figure.Height);
+                (Vector3 feet, float to) = Town.Lies(bed, place.Origin, yaw, people[i].Figure.Top);
                 var rig = new HumanRig(people[i]);
                 rig.Drive(new Gesture { Feet = feet, Yaw = to, Down = 1f, Clock = 1f });
                 var body = new PersonView();
@@ -77,7 +77,8 @@ public partial class AsleepTest : Node
                             (back, head) = (MathF.Max(back, q.Z - bed.Depth / 2f), MathF.Max(head, (bed.HeadAcross ? q.X : q.Z) - MathF.Max(bed.Width, bed.Depth) / 2f));
                             (foot, side) = (MathF.Max(foot, -(bed.HeadAcross ? q.X : q.Z) - MathF.Max(bed.Width, bed.Depth) / 2f), MathF.Max(side, MathF.Abs(bed.HeadAcross ? q.Z : q.X) - MathF.Min(bed.Width, bed.Depth) / 2f));
                         }
-                float p = MathF.Max(back, head), o = MathF.Max(foot, side);
+                // (Someone longer than the bed, with what they wear, has that much of their feet past its end.)
+                float p = MathF.Max(back, head), o = MathF.Max(foot - MathF.Max(0f, people[i].Figure.Top + 0.2f - MathF.Max(bed.Width, bed.Depth)), side);
                 (worstPast, worstOver) = (MathF.Max(worstPast, p), MathF.Max(worstOver, o));
                 if (p > 0.01f) past ??= $"{bed.Id}: someone {people[i].Figure.Height:F2} m tall goes {p:F2} m into the wall";
                 if (o > 0.02f) over ??= $"{bed.Id}: someone {people[i].Figure.Height:F2} m tall hangs {o:F2} m over it";
@@ -100,7 +101,7 @@ public partial class AsleepTest : Node
         if (sheet != null) GD.Print($"asleep.png: {sheet.SavePng(System.IO.Path.Combine(_dir, "asleep.png"))}");
         Check(beds.Count > 5 && past == null, $"asleep in every kind of bed, nobody goes through the wall at its back or its pillow ({beds.Count} kinds, {People} people; {past ?? "-"})");
         Check(high == null, $"each lies on its mattress, drawn where its data has it ({high ?? "-"})");
-        Check(over == null, $"and nobody hangs over its sides or its foot ({over ?? "-"})");
+        Check(over == null, $"and nobody hangs over its sides, or past its foot by more than they are too long for it ({over ?? "-"})");
     }
 
     /// <summary>The highest face of a bed as it is drawn over a point of it, under <paramref name="below"/>.</summary>

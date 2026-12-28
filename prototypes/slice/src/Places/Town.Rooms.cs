@@ -102,7 +102,7 @@ public sealed partial class Town
     }
 
     /// <summary>
-    /// How someone <paramref name="tall"/> lies on a bed set down at <paramref name="mid"/>, turned by <paramref name="yaw"/>: where their feet
+    /// How someone, <paramref name="tall"/> to the top of their head, lies on a bed set down at <paramref name="mid"/>, turned by <paramref name="yaw"/>: where their feet
     /// are and the way they face, laid down backwards from there. They lie along it on its mattress, their head where its data has its pillow,
     /// and short of the bed's end there, whatever they wear on it: the tallest have their feet to the other end, or a little past it.
     /// </summary>
@@ -346,7 +346,7 @@ public sealed partial class Town
         else { Idle(p, dt); p.Sitting |= p.Seat == home; }
     }
 
-    (Vector3 Feet, float Yaw) LiesOn(Person p, int spot) => _lie[spot].Value is var (bed, mid, yaw) ? Lies(bed, mid, yaw, p.Looks?.Figure.Height ?? 1.75f) : default;
+    (Vector3 Feet, float Yaw) LiesOn(Person p, int spot) => _lie[spot].Value is var (bed, mid, yaw) ? Lies(bed, mid, yaw, p.Looks?.Figure.Top ?? 1.75f) : default;
 
     /// <summary>Down onto the mattress (asleep) and back up off it, at a walk: off the bed only once at their spot by it.</summary>
     void InBed(Person p, float dt)
