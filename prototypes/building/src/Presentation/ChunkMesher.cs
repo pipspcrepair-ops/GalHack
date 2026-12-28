@@ -250,17 +250,28 @@ public sealed class MeshBuffers
         ReadOnlySpan<float> move1 = CollectionsMarshal.AsSpan(Move1), move2 = CollectionsMarshal.AsSpan(Move2);
         count = Math.Min(count, VertexCount - from);
         vertices.Slice(from, count).CopyTo(where);
+        // (A face's corners share their way and mostly their colour: worked out where one changes.)
+        Vector3 way = default;
+        Color colour = default;
+        ushort x = 0, y = 0;
+        float shade = 0f;
+        Span<byte> rgba = MemoryMarshal.AsBytes(new Span<float>(ref shade));
         for (int i = 0; i < count; i++)
         {
             int v = from + i;
-            Vector2 n = normals[v].OctahedronEncode();
-            facing[i * 2] = (ushort)Math.Clamp(n.X * 65535f, 0f, 65535f);
-            facing[i * 2 + 1] = (ushort)Math.Clamp(n.Y * 65535f, 0f, 65535f);
+            if (i == 0 || normals[v] != way)
+            {
+                Vector2 n = (way = normals[v]).OctahedronEncode();
+                (x, y) = ((ushort)Math.Clamp(n.X * 65535f, 0f, 65535f), (ushort)Math.Clamp(n.Y * 65535f, 0f, 65535f));
+            }
+            (facing[i * 2], facing[i * 2 + 1]) = (x, y);
+            if (i == 0 || colours[v] != colour)
+            {
+                colour = colours[v];
+                for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(colour[k] * 255.0, 0.0, 255.0); // (in doubles, as the engine does it: some shades fall the other side otherwise)
+            }
             Span<float> o = other.Slice(i * step, step);
-            Color c = colours[v];
-            Span<byte> rgba = MemoryMarshal.AsBytes(o[..1]);
-            for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(c[k] * 255.0, 0.0, 255.0); // (in doubles, as the engine does it: some shades fall the other side otherwise)
-            (o[1], o[2], o[3], o[4]) = (uvs[v].X, uvs[v].Y, uv2s[v].X, uv2s[v].Y);
+            (o[0], o[1], o[2], o[3], o[4]) = (shade, uvs[v].X, uvs[v].Y, uv2s[v].X, uv2s[v].Y);
             if (!moves) continue;
             move1.Slice(v * 4, 4).CopyTo(o[5..]);
             move2.Slice(v * 4, 4).CopyTo(o[9..]);
@@ -1334,8 +1345,20 @@ public static partial class ChunkMesher
     /// </summary>
     /// <param name="opaque">What its solid faces are drawn with, if not <see cref="BlockMaterials.Opaque"/>: a structure's own.</param>
     /// <param name="displays">Its displays with it, showing what they were drawn with. No for a mesh drawn all over in one material.</param>
-    /// <param name="each">Runs a number of jobs side by side, to lay its bytes out. Null: one after another. The mesh may be made on any thread; where it is shown is the main one's to say.</param>
-    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null, bool displays = true, Action<int, Action<int>> each = null)
+    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null, bool displays = true) => ToMesh(data, Surfaces(data, opaque), displays);
+
+    /// <summary>The same of surfaces laid out already (<see cref="Surfaces"/>): the main thread's to make, as every mesh is.</summary>
+    public static ArrayMesh ToMesh(ChunkMeshData data, Godot.Collections.Array surfaces, bool displays = true)
+    {
+        if (surfaces.Count == 0 && !(displays && data.Displays.Count > 0)) return null;
+        ArrayMesh mesh = Mesh(surfaces);
+        if (displays) foreach (DisplayPane pane in data.Displays) DisplayArt.AddTo(mesh, pane);
+        return mesh;
+    }
+
+    /// <summary>What a chunk's mesh is made of, its bytes laid out as the engine keeps them: any thread's work.</summary>
+    /// <param name="each">Runs a number of jobs side by side. Null: one after another.</param>
+    public static Godot.Collections.Array Surfaces(ChunkMeshData data, Material opaque = null, Action<int, Action<int>> each = null)
     {
         var surfaces = new Godot.Collections.Array();
         void Add(MeshBuffers b, Material material) { if (b?.VertexCount > 0) surfaces.Add(b.Surface(material, each)); }
@@ -1347,10 +1370,7 @@ public static partial class ChunkMesher
             Add(b, BlockMaterials.Opaque);
             Add(b.Panes, BlockMaterials.Glass);
         }
-        if (surfaces.Count == 0 && !(displays && data.Displays.Count > 0)) return null;
-        ArrayMesh mesh = Mesh(surfaces);
-        if (displays) foreach (DisplayPane pane in data.Displays) DisplayArt.AddTo(mesh, pane);
-        return mesh;
+        return surfaces;
     }
 
     /// <summary>A mesh of whole surfaces (<see cref="MeshBuffers.Surface(Material, Action{int, Action{int}})"/>).</summary>

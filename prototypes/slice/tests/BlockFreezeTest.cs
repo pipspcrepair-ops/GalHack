@@ -391,12 +391,15 @@ public partial class BlockFreezeTest : FocusScene
         {
             if (ready != null) foreach (int x in ready()) yield return x;
             if (edit() is not Action go) { Fail($"set-up: nowhere to {what}"); yield break; }
+            foreach (int x in Still(1)) yield return x; // (finding a place goes through every block, and is no part of the click)
             _meter.Open();
             go();
             for (int i = 1; i < clicks; i++)
             {
-                foreach (int x in Still(Click)) yield return x;
-                then(i)?.Invoke();
+                foreach (int x in Still(Click - 1)) yield return x;
+                Action next = then(i);
+                foreach (int x in Still(1)) yield return x;
+                next?.Invoke();
             }
             foreach (int x in Still(Settled)) yield return x;
             double ms = _meter.Close();
@@ -533,7 +536,7 @@ public partial class BlockFreezeTest : FocusScene
         return s;
     }
 
-    /// <summary>One chunk full of small rooms, doorways and windows between them, every face in the heavy wall panels: as much drawn as in the wide frigate's fullest.</summary>
+    /// <summary>One chunk full of small rooms, doorways and windows between them, one room after another in the heavy wall panels until as much is drawn as in the wide frigate's fullest chunk.</summary>
     Structure Panelled()
     {
         var s = new Structure(Cat) { Name = "Panelled", Mode = CoreMode.Base };
@@ -550,9 +553,19 @@ public partial class BlockFreezeTest : FocusScene
                     s.Set(new Int3(x, y, z), upright && y % Room == 3 && (x + z) % 3 == 0 ? pane : wall);
                 }
         s.SetCore(new Int3(1, 1, 1), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
-        foreach (Int3 at in s.Blocks().Select(b => b.pos).ToList())
-            foreach (Dir d in Dirs.All)
-                if (s.Get(at).Type == wall.Type && !s.Has(at + d.Vec())) s.SetLining(at, d, new Lining(LiningKind.Heavy));
+        const int Full = 60000;
+        for (int room = 0; room < 27 && GalHack.Structures.Presentation.ChunkMesher.Blocks(s, default, colliders: false).Opaque.VertexCount < Full; room++)
+        {
+            var from = new Int3(room % 3 * Room, room / 9 * Room, room / 3 % 3 * Room);
+            for (int x = 1; x < Room; x++)
+                for (int y = 1; y < Room; y++)
+                    for (int z = 1; z < Room; z++)
+                        foreach (Dir d in Dirs.All)
+                        {
+                            Int3 at = from + new Int3(x, y, z), wallAt = at + d.Vec();
+                            if (!s.Has(at) && s.Has(wallAt) && s.Get(wallAt).Type == wall.Type) s.SetLining(wallAt, d.Opposite(), new Lining(LiningKind.Heavy));
+                        }
+        }
         s.DirtyChunks.Clear();
         return s;
     }
