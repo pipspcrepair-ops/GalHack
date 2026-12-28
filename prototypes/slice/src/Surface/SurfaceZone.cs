@@ -938,20 +938,44 @@ public partial class SurfaceZone : Node3D
     public double ShapesWorstChunksMs { get; private set; }
 
     /// <summary>
-    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the first of its <see cref="Vessels"/> with any to build, so at
+    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the one of its <see cref="Vessels"/> with any to build that is nearest a sleeper
+    /// (by where both are this tick, so on every machine; the first of them where nobody is): what somebody could touch never waits behind a crash site further off. At
     /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>); and the next deco
     /// piece one came with is stood up.
     /// </summary>
     public void BuildShapes()
     {
-        Vessels.Find(v => v.PendingDecos > 0)?.StandNextDeco();
-        Vessel next = Vessels.Find(v => v.PendingShapes > 0);
+        Nearest(static v => v.PendingDecos)?.StandNextDeco();
+        Vessel next = Nearest(static v => v.PendingShapes);
         if (next == null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         next.BuildPendingShapes(ShapesPerTick); // (all of it in, it tells what stands on it: TurnedSolid)
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
         if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
+    }
+
+    /// <summary>Of its <see cref="Vessels"/> with any to come, the one nearest a sleeper.</summary>
+    Vessel Nearest(Func<Vessel, int> toCome)
+    {
+        Vessel next = null;
+        float near = float.PositiveInfinity;
+        foreach (Vessel v in Vessels)
+        {
+            if (toCome(v) == 0) continue;
+            float off = OffSleepers(v);
+            if (next == null || off < near) (next, near) = (v, off);
+        }
+        return next;
+    }
+
+    /// <summary>How far a structure's outside is from the nearest sleeper in this world, m (under 0 where they stand within its reach), or no end where there is none.</summary>
+    float OffSleepers(Vessel v)
+    {
+        float off = float.PositiveInfinity;
+        for (int i = 0; i < Game.Sleepers.Count; i++) // (by index: no enumerator boxed a tick)
+            if (Game.Sleepers[i].Body is { } s && s.Zone == this) off = MathF.Min(off, System.Numerics.Vector3.Distance(s.Body.WorldPosition, v.Body.WorldPosition) - v.Body.Shape.Radius);
+        return off;
     }
 
     /// <summary>
@@ -1105,7 +1129,6 @@ public partial class SurfaceZone : Node3D
                 float middle = craft == null ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
                 if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
                 float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(step, ref ahead), middle); // its lowest corner on the ground as it stands, none below it
-                long s0 = System.Diagnostics.Stopwatch.GetTimestamp(); if (Vessel.Walked != "" && v.Structure.BlockCount > 5000 && dy + step > 0f) GD.Print($"    trace {Engine.GetPhysicsFrames()}: {Vessel.Walked}"); // SCRATCH
                 if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
@@ -1113,7 +1136,6 @@ public partial class SurfaceZone : Node3D
                     if (free != null) (b.InParentVelocity, b.InParentAngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
                     GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z, under.Y) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
-                    if (v.Structure.BlockCount > 5000) GD.Print($"    trace {Engine.GetPhysicsFrames()}: struck {System.Diagnostics.Stopwatch.GetElapsedTime(s0).TotalMilliseconds:F2} ms"); // SCRATCH
                     continue;
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
@@ -1128,7 +1150,6 @@ public partial class SurfaceZone : Node3D
                 // Fixed to the engine too: only put to sleep, it would be woken by whatever comes to rest on it, and that by it, for good.
                 free.Rigid.FreezeMode = RigidBody3D.FreezeModeEnum.Static;
                 free.Rigid.Freeze = true;
-                if (v.Structure.BlockCount > 5000) GD.Print($"    trace {Engine.GetPhysicsFrames()}: held {System.Diagnostics.Stopwatch.GetElapsedTime(s0).TotalMilliseconds:F2} ms"); // SCRATCH
             }
             else if (b.Asleep) continue;
             // As it lies: a knock harms it, and moves it no more than it would a thing that is fixed.

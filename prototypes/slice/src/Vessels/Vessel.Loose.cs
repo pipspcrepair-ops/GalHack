@@ -56,7 +56,6 @@ public sealed partial class Vessel
     /// </param>
     public float DepthBelow(float within, ref int ahead)
     {
-        long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); Walked = ""; // SCRATCH
         N.Vector3[] corners = Corners;
         if (corners.Length == 0 || Zone.Grounds.Of(Body.WorldPosition.ToGodot()) is not { } ground) return float.MinValue;
         if (_at.Length < corners.Length) (_at, _in) = (new N.Vector3[corners.Length], new int[corners.Length]);
@@ -84,7 +83,6 @@ public sealed partial class Vessel
                 if (lowest[unread] < float.PositiveInfinity && !high.Read(unread)) (_, ahead) = (high.Most(unread), ahead - 1);
             return float.MinValue;
         }
-        double t1 = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds; // SCRATCH
         // From here on, how low a corner over each has to be for the land to reach it.
         bool any = false;
         for (int i = 0; i < lowest.Length; i++)
@@ -97,20 +95,16 @@ public sealed partial class Vessel
         if (any)
             for (int i = 0; i < corners.Length; i++)
                 if (_at[i].Y <= lowest[_in[i]] && high.At(_at[i].X, _at[i].Z) - _at[i].Y is var may && may >= -within) _may.Add((may, i));
-        double t2 = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds; int asked = 0; // SCRATCH
         _may.Sort(static (a, b) => b.Depth.CompareTo(a.Depth));
         float deepest = float.MinValue;
         foreach (var (may, i) in _may)
         {
             if (may <= deepest) break;
-            asked++; // SCRATCH
             deepest = MathF.Max(deepest, ground.Top(_at[i].X, _at[i].Z, _at[i].Y) - _at[i].Y);
         }
-        Walked = $"{corners.Length} corners, {high.Squares} squares, to the squares {t1:F2}, to the corners {t2:F2}, all {System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F2} ms, {_may.Count} may, {asked} asked"; // SCRATCH
         return deepest;
     }
 
-    public static string Walked = ""; // SCRATCH
     /// <summary>The land it falls over or lies on, as far as it has been read: nobody else keeps it far from everybody, and a big hull's takes a tenth of a second to read again.</summary>
     Ground.Bound _under;
 

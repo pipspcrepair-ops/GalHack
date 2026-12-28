@@ -91,7 +91,7 @@ public sealed class StructureWork
     static readonly Color MineBeam = new(0.79f, 0.64f, 1f), RepairBeam = new(0.35f, 1f, 0.5f);
 
     /// <summary>
-    /// Where a part works from, world, and which way: the middle of its working face (-z); a harvester a grid over its front, a ray a
+    /// Where a part works from, world, and which way: the middle of its working face (-z), or where the line of the lens its look names crosses that face; a harvester a grid over its front, a ray a
     /// cell across and at most every half metre from its blades down to a quarter metre over the ground, so nothing walking under it is missed.
     /// </summary>
     IEnumerable<(Vector3 From, Vector3 Dir)> Faces(Int3 at, Block b, BlockType t, SliceRules.WorkingPart part)
@@ -102,7 +102,9 @@ public sealed class StructureWork
             yield break;
         }
         float cell = S.Grid.CellSize;
-        Vector3 back = _v.ToWorld(S.PointOf(at, b, N.Vector3.Zero) * cell), mid = _v.ToWorld(S.PointOf(at, b, new N.Vector3(0f, 0f, -0.5f)) * cell);
+        BlockType look = S.LookOf(b);
+        N.Vector3 face = look.BeamFace ?? new N.Vector3(0f, 0f, -0.5f);
+        Vector3 back = _v.ToWorld(S.PointOf(at, b, look.Lens ?? N.Vector3.Zero) * cell), mid = _v.ToWorld(S.PointOf(at, b, face) * cell);
         Vector3 dir = (mid - back).Normalized();
         bool mow = part.Work == "mow";
         int across = mow ? Math.Max(1, t.Size.X) : 1;
@@ -112,7 +114,7 @@ public sealed class StructureWork
         for (int i = 0; i < across; i++)
         {
             float x = across == 1 ? 0f : -0.5f + (i + 0.5f) / across;
-            Vector3 from = _v.ToWorld(S.PointOf(at, b, new N.Vector3(x, 0f, -0.5f)) * cell);
+            Vector3 from = _v.ToWorld(S.PointOf(at, b, face + N.Vector3.UnitX * x) * cell);
             for (int k = 0; k <= down; k++) yield return (from + Vector3.Down * (k * gap), dir);
         }
     }
@@ -138,9 +140,12 @@ public sealed class StructureWork
         return (from, (_v.ToWorld((end + dir) * cell) - from).Normalized());
     }
 
-    /// <summary>The middle of a part's working face now, or an aimed part's muzzle, world (a beam starts there every rendered frame).</summary>
+    /// <summary>
+    /// Where a part's beam starts now, world, every rendered frame: the lens its look names (<see cref="BlockType.Lens"/>), so it leaves the lens between the prongs
+    /// in every style and at every size; an aimed part's muzzle; else the middle of its working face.
+    /// </summary>
     Vector3 Face(Int3 at, BlockType t) =>
-        !S.TryGet(at, out Block b) ? Vector3.Zero : Muzzle(at, b)?.From ?? _v.ToWorld(S.PointOf(at, b, new N.Vector3(0f, 0f, -0.5f)) * S.Grid.CellSize);
+        !S.TryGet(at, out Block b) ? Vector3.Zero : Muzzle(at, b)?.From ?? _v.ToWorld(S.PointOf(at, b, S.LookOf(b).Lens ?? new N.Vector3(0f, 0f, -0.5f)) * S.Grid.CellSize);
 
     /// <summary>One pulse of one ray of a part: <paramref name="seconds"/> of its work, at the share it gets, into what it met first.</summary>
     void Work(Slice.Player.Sleeper by, SliceRules.WorkingPart part, bool repair, Vector3 from, Vector3 dir, ShotHit hit, float seconds)
