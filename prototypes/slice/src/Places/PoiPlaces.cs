@@ -515,6 +515,8 @@ public partial class PoiPlaces : Node3D
             foreach (int x in p.SetGroupShapes(group)) yield return x;
             yield return 0;
         }
+        var (corner, across) = (p.Inst.Blocks.Min, p.Inst.Blocks.Size);
+        Zone.TurnedSolid(new Rect2(p.Origin.X + corner.X, p.Origin.Z + corner.Z, across.X, across.Z)); // (its floors and yards: what landed on them before it stood)
         j.Stage = "fixtures";
         foreach (int x in p.BuildFixtures(worked.Water)) yield return x;
         j.Stage = "caches";

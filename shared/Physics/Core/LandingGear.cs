@@ -53,6 +53,9 @@ public sealed class LandingGear
 
     public bool Deployed => Extension >= 0.999f;
 
+    /// <summary>It is still on its way out, or in.</summary>
+    public bool Moving => Extension != (Down ? 1f : 0f);
+
     /// <summary>A foot is on a surface: the craft is attached there.</summary>
     public bool Contact { get; private set; }
 
@@ -63,21 +66,25 @@ public sealed class LandingGear
     public float FootAltitude { get; private set; } = float.PositiveInfinity;
 
     /// <summary>
-    /// How much lower the craft must come for every foot that can to stand on its own ground, m: a leg already standing folds as it does,
-    /// so no lower than the first pad's own face on its ground, and a foot over ground lower than that hangs.
+    /// How much higher than it is now the craft stands on its legs, m: with every foot that can on its own ground, and the least folded of
+    /// those legs all the way out. Under 0, so much lower must it come for that (<see cref="Short"/>): a leg already standing folds as it
+    /// does, so no lower than the first pad's own face on its ground, and a foot over ground lower than that hangs.
     /// </summary>
-    public float Short
+    public float Higher
     {
         get
         {
-            float room = float.PositiveInfinity, most = 0f;
+            float room = float.PositiveInfinity, least = float.PositiveInfinity;
             for (int i = 0; i < _legs.Length; i++)
                 if (FootFound[i]) room = MathF.Min(room, _drop[i]);
             for (int i = 0; i < _legs.Length; i++)
-                if (FootFound[i] && _drop[i] - _legs[i].Length is var gap && gap <= room) most = MathF.Max(most, gap);
-            return most;
+                if (FootFound[i] && _legs[i].Length - _drop[i] is var fold && fold >= -room) least = MathF.Min(least, fold);
+            return float.IsPositiveInfinity(least) ? 0f : least;
         }
     }
+
+    /// <summary>How much lower the craft must come for every foot that can to stand on its own ground, m (<see cref="Higher"/>).</summary>
+    public float Short => MathF.Max(-Higher, 0f);
 
     /// <summary>The surface under each foot at the last probe (valid where <see cref="FootFound"/>).</summary>
     public Vector3[] FootGround { get; }
@@ -149,7 +156,9 @@ public sealed class LandingGear
         Probe(world, body);
     }
 
-    public void Probe(PhysicsWorld world, Body body)
+    /// <summary>Looks at what is under each foot now.</summary>
+    /// <param name="keep">It stands where it stood when it last looked: a foot that finds nothing keeps what it found then (its ground isn't solid just now).</param>
+    public void Probe(PhysicsWorld world, Body body, bool keep = false)
     {
         PhysicsRules.GearData t = world.Rules.Gear;
         float lowest = float.PositiveInfinity;
@@ -161,12 +170,20 @@ public sealed class LandingGear
             GearLeg leg = _legs[i];
             Vector3 hip = body.InParentPoint(leg.Hip);
             float reach = leg.Length + t.DeployAltitude + t.Hysteresis + 5f;
-            FootFound[i] = world.Footing(body, hip + up * 0.5f, hip - up * reach, out RayHit ground, out FootTree[i]);
-            FootBody[i] = FootFound[i] ? ground.Body : null;
+            bool found = world.Footing(body, hip + up * 0.5f, hip - up * reach, out RayHit ground, out long tree);
+            if (found || !keep)
+            {
+                FootFound[i] = found;
+                FootBody[i] = found ? ground.Body : null;
+                FootTree[i] = tree;
+            }
+            if (found)
+            {
+                FootGround[i] = ground.Point;
+                _drop[i] = Vector3.Dot(hip - ground.Point, up);
+            }
             if (!FootFound[i]) continue;
-            FootGround[i] = ground.Point;
-            _drop[i] = Vector3.Dot(hip - ground.Point, up);
-            if (_drop[i] - leg.Length < lowest) (lowest, _under) = (_drop[i] - leg.Length, ground.Body);
+            if (_drop[i] - leg.Length < lowest) (lowest, _under) = (_drop[i] - leg.Length, FootBody[i]);
             contact |= Touching(i);
         }
         FootAltitude = lowest;

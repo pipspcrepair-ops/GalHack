@@ -10,8 +10,8 @@ public readonly record struct FlightZone(float PlanetGravity, bool InAtmosphere,
     public float Gravity => InAtmosphere ? PlanetGravity : 0f;
 }
 
-/// <summary>The few flight numbers the physics rules need from the handling model.</summary>
-public readonly record struct VesselStats(bool IsHover, bool CanLiftOff, float RideHeight, string LiftWarning);
+/// <summary>The few flight numbers the physics rules need from the handling model; and whether it has any power at all.</summary>
+public readonly record struct VesselStats(bool IsHover, bool CanLiftOff, float RideHeight, string LiftWarning, bool Powered);
 
 /// <summary>A vessel's motion going into and coming out of one tick of the flight model.</summary>
 public struct FlightMotion
@@ -134,14 +134,18 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>The axes it flies in this tick.</summary>
     LevelAxes _level = new(Vector3.UnitY);
 
-    // Settling, it still comes down onto the feet that hang (LandingGear.Short), until something is in its way: where it touched down, and this tick's
-    // height and how far it is let down.
-    bool _lowering;
+    // Settling, it still comes down onto the feet that hang (LandingGear.Short), then, settled lower than its legs hold it, up on them (LandingGear.Higher),
+    // each until something is in its way: where it began to, this tick's height and how far it is to go of it (up over 0), how fast it goes up now, and
+    // whether it has got up already since it came down. In the axes it flies in.
+    bool _lowering, _rising, _rose;
     Vector3 _downAt;
-    float _lowerFrom, _lowerBy;
+    float _shiftFrom, _shiftBy, _riseSpeed;
 
     /// <summary>A settling craft comes down onto its last feet at most this fast, m/s, slowing as they near the ground; within <see cref="Flush"/>, m, they stand on it.</summary>
     public const float LowerSpeed = 0.8f, Flush = 0.02f;
+
+    /// <summary>One that came to rest squatting on half-folded legs gets up on them at most this fast, m/s, gathering speed by so much, m/s²: what stands on it hardly feels it.</summary>
+    public const float RiseSpeed = 0.35f, RiseEase = 0.5f;
 
     // Woken off its landing by the world changing under it (<see cref="Wake"/>): until a pilot asks for thrust or it lands
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
@@ -159,8 +163,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>The structure its hull rests on, or null for a floor or nothing.</summary>
     public Body RestsOn => _rest?.On;
 
-    // Placed down landed but not yet looked under: the first tick finds what it stands on.
-    bool _lookForHost;
+    // Placed down landed but not yet looked under: the first tick finds what it stands on. Told that what is under it has turned solid since (LookAgain), it looks once more.
+    bool _lookForHost, _again;
 
     /// <summary>
     /// It stands on another structure, attached to it by its gear, resting on it on its hull or docked to it, with nobody pushing the controls: it rides that one, out of the wind
@@ -192,9 +196,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
-        _lowering = false;
+        _lowering = _rising = false;
         _idle = 0f;
-        _lookForHost = Clamped = false;
+        _lookForHost = _again = Clamped = false;
         _footingGone = _stood = false;
         _rest = null;
         Parked = false;
@@ -216,10 +220,17 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     /// <summary>Into a world out of another, or put back: what held it stayed there. Landed, it looks what is under it here.</summary>
-    internal void Arrived() => (Clamped, _lookForHost) = (false, Frozen);
+    internal void Arrived() => (Clamped, _lookForHost, _again) = (false, Frozen, false);
 
-    /// <summary>Landed on nothing it could tell, it looks once more what is under it.</summary>
-    internal void LookAgain() => _lookForHost |= Frozen && !Clamped;
+    /// <summary>
+    /// What is under it, or some of it, has turned solid since it came to rest (its ground streamed in, what it stands on was built): on its
+    /// next tick it looks once more at what is under each foot, and its legs reach for that. It isn't woken, and doesn't move.
+    /// </summary>
+    public void LookAgain()
+    {
+        if (!Frozen || _lookForHost) return;
+        _lookForHost = _again = true;
+    }
 
     /// <summary>
     /// Docks the vessel to a host (any other structure) where it is now: it stops simulating,
@@ -234,7 +245,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.InParentAngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
         _settleLeft = 0f;
-        _lowering = false;
+        _lowering = _rising = false;
         _idle = 0f;
         Frozen = true;
         Parked = true;
@@ -255,7 +266,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
-        _lowering = false;
+        _lowering = _rising = false;
         _idle = 0f;
         _rest = null;
     }
@@ -283,7 +294,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     internal void Crossed(Vector3 spin)
     {
         LocalSpin += spin;
-        _lowering = false;
+        _lowering = _rising = false;
     }
 
     public void Say(string message)
@@ -306,13 +317,16 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             if (Settling) Settle(world, body, dt);
             if (_lookForHost)
             {
-                _lookForHost = false;
-                Gear?.Probe(world, body);
-                Sound(world, body);
-                Feel(world, body, down: true);
-                world.Landing(body);
+                Gear?.Probe(world, body, keep: _again);
+                if (!_again || !Clamped) // (on a structure already, it stays there)
+                {
+                    Sound(world, body);
+                    Feel(world, body, down: true);
+                    world.Landing(body);
+                }
+                _lookForHost = _again = false;
             }
-            body.Asleep = !_lowering;
+            body.Asleep = !_lowering && !_rising;
             return; // landed: no physics at all
         }
         body.Asleep = false;
@@ -425,11 +439,15 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     public void AfterMove(PhysicsWorld world, Body body, float dt)
     {
         if (body.Asleep || body.Motion != Motion.Kinematic) return;
-        // Coming down onto its last feet, it came less than half as far as it was let, or was turned aside (a steep slope under its hull is no
-        // floor, and holds it as well as one): there it stands.
+        // Coming down onto its last feet, or getting up on them, it went less than half as far as it was let, or was turned aside (a steep slope
+        // under its hull is no floor, and holds it as well as one; a rock over it holds it down): there it stands.
         if (Settling)
-            _lowering &= _level.In(body.InParentPosition) is var at && _lowerFrom - at.Y > 0.5f * _lowerBy
-                && MathF.Max(MathF.Abs(at.X - _downAt.X), MathF.Abs(at.Z - _downAt.Z)) < 0.02f;
+        {
+            Vector3 at = _level.In(body.InParentPosition);
+            bool went = (at.Y - _shiftFrom) * MathF.Sign(_shiftBy) > 0.5f * MathF.Abs(_shiftBy) && MathF.Max(MathF.Abs(at.X - _downAt.X), MathF.Abs(at.Z - _downAt.Z)) < 0.02f;
+            _lowering &= went;
+            _rising &= went;
+        }
         else CheckLanding(world, body, dt);
         Feel(world, body);
     }
@@ -616,6 +634,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         {
             _settleLeft = t.SettleTime;
             _lowering = Gear is { Attached: true, StandingOn: null }; // (a deck is level, and may be moving)
+            _rose = false;
             _downAt = _level.In(body.InParentPosition);
             Flight.Halt();
         }
@@ -628,6 +647,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// stuck there). Each telescoping leg reaches its own ground, so it needs no tilt to stand on
     /// uneven ground. Turned unswept, it is pushed clear of the ground as it lies (the binding's
     /// clear-out). A craft the weather threw lies as it landed instead (<see cref="Tossed"/>).
+    ///
+    /// <para>One that came down hard squats on its hull, its legs folded under it, or not all the way out yet: they come out, and once it has
+    /// settled they lift it as far as they reach, slowly (<see cref="GetsUp"/>).</para>
     /// </summary>
     void Settle(PhysicsWorld world, Body body, float dt)
     {
@@ -636,22 +658,62 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         LocalSpin = Vector3.Zero;
         Quaternion stands = _level.In(body.InParentRotation);
         body.InParentRotation = _level.Out(Quaternion.Normalize(Quaternion.Slerp(stands, MathX.Level(stands), 1f - MathF.Exp(-10f * dt))));
+        if (Gear is { Moving: true })
+        {
+            Gear.Step(world, body, dt); // (it came down before its legs were all the way out)
+            if (!Gear.Moving) _lowering = Gear is { Attached: true, StandingOn: null };
+        }
         if (_lowering)
         {
             Gear.Probe(world, body);
             float left = Gear.Short;
             _lowering = left > Flush;
-            // Its lift lets it down at this speed: what the world adds on top (gravity, buoyancy) is held.
-            var down = new Vector3(0f, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), 0f);
-            (_lowerFrom, _lowerBy) = (_level.In(body.InParentPosition).Y, -down.Y * dt);
-            if (_lowering) world.AddForce(body, body.Mass * (_level.Out(down) / dt - world.GravityAt(body)) - world.BuoyancyOn(body), ForceKind.Thrust);
+            if (_lowering) Shift(world, body, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), dt);
         }
-        _settleLeft = MathF.Max(_settleLeft - dt, _lowering ? dt : 0f); // (still settling while it comes down)
+        else if (_rising) GetUp(world, body, dt);
+        _settleLeft = MathF.Max(_settleLeft - dt, _lowering || _rising || Gear is { Moving: true } ? dt : 0f); // (still settling while it comes down or gets up)
         if (_settleLeft > 0f) return;
+        if (GetsUp(world, body))
+        {
+            (_rose, _riseSpeed) = (true, 0f);
+            _downAt = _level.In(body.InParentPosition);
+            _settleLeft = dt;
+            GetUp(world, body, dt);
+            return;
+        }
         _footingGone = false;
         Frozen = true;
         Parked = true;
         world.RaiseLanded(body);
+    }
+
+    /// <summary>Moves it straight up or down at this speed for a tick, m/s: what the world adds on top (gravity, buoyancy) is held.</summary>
+    void Shift(PhysicsWorld world, Body body, float speed, float dt)
+    {
+        (_shiftFrom, _shiftBy) = (_level.In(body.InParentPosition).Y, speed * dt);
+        world.AddForce(body, body.Mass * (_level.Up * (speed / dt) - world.GravityAt(body)) - world.BuoyancyOn(body), ForceKind.Thrust);
+    }
+
+    /// <summary>A tick of getting up on its legs, till the least folded of them is out: gathering speed, and easing off as they near it.</summary>
+    void GetUp(PhysicsWorld world, Body body, float dt)
+    {
+        Gear.Probe(world, body);
+        float left = Gear.Higher;
+        _rising = left > Flush && Stats.Powered;
+        _riseSpeed = MathF.Max(MathF.Min(MathF.Min(_riseSpeed + RiseEase * dt, RiseSpeed), 2f * left), 0.05f);
+        if (_rising) Shift(world, body, MathF.Min(_riseSpeed, left / dt), dt);
+    }
+
+    /// <summary>
+    /// Settled, it squats: its legs, every foot of them that can on its own ground, reach further than they stand. Its gear lifts it then, once
+    /// each time it comes down: with power, and nothing holding it down. What is in its way stops it (<see cref="AfterMove"/>). Not one on a deck
+    /// that may be moving: it goes as the deck does.
+    /// </summary>
+    bool GetsUp(PhysicsWorld world, Body body)
+    {
+        if (Gear == null) return false;
+        Gear.Probe(world, body); // where it settled, whether or not it gets up: its legs are out as far as its ground
+        return !_rose && !Held && Stats.Powered && Gear.Attached && Gear.StandingOn is null or { Motion: Motion.Fixed } && Gear.Higher > Flush;
     }
 
     /// <summary>

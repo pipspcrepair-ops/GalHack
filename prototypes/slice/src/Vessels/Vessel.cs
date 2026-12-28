@@ -567,7 +567,8 @@ public sealed partial class Vessel
         {
             HullShapes.Return();
             Cabin.Shapes.Return();
-            Zone.Physics.Solid(Body);
+            float reach = 2f * Body.Shape.Radius; // (its origin may be at one end of it)
+            Zone.TurnedSolid(new Rect2(Body.WorldPosition.X - reach, Body.WorldPosition.Z - reach, 2f * reach, 2f * reach));
         }
     }
 

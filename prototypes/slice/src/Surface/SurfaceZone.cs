@@ -387,6 +387,7 @@ public partial class SurfaceZone : Node3D
         Streamer = new TerrainStreamer { Name = "Terrain", Interests = () => Game.Worlds.GroundOn(this), FocusOf = Focus };
         Streamer.SunToward = () => Sky?.Sun is { } sun && sun.IsInsideTree() ? sun.GlobalBasis.Z.Normalized() : Vector3.Up;
         AddChild(Streamer);
+        Streamer.Arrivals.Solid += TurnedSolid;
         Sea = new MeshInstance3D
         {
             // Subdivided so its far side can sink over the horizon with the land (round_sink in the water shader).
@@ -945,7 +946,7 @@ public partial class SurfaceZone : Node3D
         Vessel next = Vessels.Find(v => v.PendingShapes > 0);
         if (next == null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        next.BuildPendingShapes(ShapesPerTick);
+        next.BuildPendingShapes(ShapesPerTick); // (all of it in, it tells what stands on it: TurnedSolid)
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
         if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
@@ -1036,6 +1037,22 @@ public partial class SurfaceZone : Node3D
             _prepared = value;
             foreach (Node drawing in new Node[] { Streamer, Infra, Pois })
                 if (drawing != null) drawing.ProcessMode = value ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
+        }
+    }
+
+    /// <summary>
+    /// What is under a square of its map (x and z, m, whichever copy of it) has just turned solid: its ground streamed in, a place stood up, a
+    /// structure's collision built. A craft that came to rest there before that found nothing under its feet, its legs all the way out: it looks
+    /// once more (<see cref="GalHack.Physics.VesselController.LookAgain"/>). Told by what makes it solid; a craft at rest never asks.
+    /// </summary>
+    internal void TurnedSolid(Rect2 where)
+    {
+        Vector3 middle = new(where.GetCenter().X, 0f, where.GetCenter().Y);
+        foreach (Vessel v in Vessels)
+        {
+            if (v.Controller is not { Frozen: true } craft) continue;
+            Vector3 at = NearestCopy(v.Body.WorldPosition.ToGodot(), middle);
+            if (where.Grow(2f * v.Body.Shape.Radius).HasPoint(new Vector2(at.X, at.Z))) craft.LookAgain();
         }
     }
 

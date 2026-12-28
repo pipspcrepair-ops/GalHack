@@ -633,18 +633,6 @@ public sealed class PhysicsWorld
         RegionChanged?.Invoke(near);
     }
 
-    /// <summary>
-    /// A structure's shapes are in only now, though it was there before (one put back builds them over some ticks): what was put down landed on it meanwhile,
-    /// and found nothing under it, looks again whose it is.
-    /// </summary>
-    public void Solid(Body structure)
-    {
-        float reach = structure.Shape.Height + structure.Shape.Radius;
-        foreach (Body b in _bodies)
-            if (b != structure && b.Frame != structure && b.Controller is VesselController v && Vector3.Distance(b.WorldPosition, structure.WorldPosition) < reach + b.Shape.Height + b.Shape.Radius)
-                v.LookAgain();
-    }
-
     /// <summary>A whole zone was (re)loaded: check every body at once.</summary>
     public void NotifyZoneLoaded()
     {
