@@ -71,6 +71,8 @@ public partial class SkyLight : Node
         public bool Dirty = true, Door;
         /// <summary>The structures standing in the field last asked for, and where each stood as that was asked: its light was worked out for there (<see cref="Moved"/>).</summary>
         public readonly List<(Vessel Of, Transform3D At)> Stood = new();
+        /// <summary>The next is asked for only as a craft is on the move there, and so was the last: what else changes doesn't wait behind that one.</summary>
+        public bool Going, Aside;
         /// <summary>The ticks the last was asked for on, and the last taken by the picture.</summary>
         public long Started = long.MinValue / 2, DrawnOn = long.MinValue / 2;
     }
@@ -191,14 +193,18 @@ public partial class SkyLight : Node
         if (_floods.Count == 0) return;
         if (tick % Poll == 0)
             foreach (Flood f in _floods)
-                if (f.Corner is var (kx, ky, kz) && (ChangeKey(kx, ky, kz) != f.Key || Moved(f))) f.Dirty = true;
+            {
+                if (f.Corner is not var (kx, ky, kz)) continue;
+                if (ChangeKey(kx, ky, kz) != f.Key) f.Dirty = true;
+                else if (!f.Dirty && Moved(f, out bool going) && !(going && f.Asked.Count > 0)) (f.Dirty, f.Going) = (true, going); // (one that turns on the spot would ask at every look: not before the last is seen by)
+            }
         foreach (Flood f in _floods)
         {
             Collect(f);
             Take(f, tick);
             (int x, int y, int z) = Corner(f.Who.Body.WorldEye() + Ahead(f.Who.Body));
             bool moved = f.Corner is not var (wx, wy, wz) || Math.Abs(x - wx) >= MoveCells || Math.Abs(y - wy) >= MoveCells || Math.Abs(z - wz) >= MoveCells;
-            int apart = !f.Dirty ? MovingSpacing : f.Asked.Count > 0 ? SeenLead / 2 : Spacing;
+            int apart = !f.Dirty ? MovingSpacing : f.Aside ? 0 : f.Asked.Count > 0 ? SeenLead / 2 : Spacing;
             if (f.Free.Count > 0 && (f.Dirty || moved) && tick - f.Started >= apart) Start(f, x, y, z, tick);
         }
     }
@@ -320,14 +326,15 @@ public partial class SkyLight : Node
     /// (<see cref="Stands"/>), or tip it about its middle. By how far any end of it has gone: at rest, more than a place is ever out by; on its way, half a cell, so that a slow one
     /// asks now and then and not at every look.
     /// </summary>
-    static bool Moved(Flood f)
+    static bool Moved(Flood f, out bool going)
     {
+        going = false;
         foreach (var (v, was) in f.Stood)
         {
             if (!GodotObject.IsInstanceValid(v.Node) || !Stands(v) || v.Structure.Count == 0) continue; // (gone, or flying: ChangeKey tells)
             Transform3D at = v.Node.GlobalTransform;
             if (at == was) continue;
-            bool going = v.Body.WorldVelocity.LengthSquared() > 1e-4f || v.Body.WorldAngularVelocity.LengthSquared() > 1e-6f;
+            going = v.Body.WorldVelocity.LengthSquared() > 1e-4f || v.Body.WorldAngularVelocity.LengthSquared() > 1e-6f;
             float most = going ? 0.5f : StructureSky.Lean, cell = v.Structure.Grid.CellSize;
             (GalHack.Structures.Int3 lo, GalHack.Structures.Int3 hi) = v.Structure.Bounds();
             for (int i = 0; i < 8; i++)
@@ -383,7 +390,7 @@ public partial class SkyLight : Node
 
     void Start(Flood f, int x, int y, int z, long tick)
     {
-        f.Dirty = false;
+        (f.Dirty, f.Aside, f.Going) = (false, f.Going && !f.Door, false);
         f.Started = tick;
         (f.Corner, f.Key) = ((x, y, z), ChangeKey(x, y, z)); // (as this flood reads it: what moved to have it begun is no change after it)
         ChunkStore store = Zone.Planet.Terrain.Store;
