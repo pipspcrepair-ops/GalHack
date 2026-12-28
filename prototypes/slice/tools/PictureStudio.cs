@@ -28,7 +28,7 @@ public sealed record PictureFault(string Name, string Why, Picture Draw);
 /// How every picture in the item lists is drawn (tools\item-pictures.ps1 draws them, the game only loads them, <see cref="ItemIcons"/>):
 /// each object's own model (a block's real mesh from building's mesher, a deco piece's from the decorations library, and whatever
 /// <see cref="ItemModels"/> has a model for: the tools and the scanner as they are held, the hover bike, the placed devices) in a tiny
-/// viewport of its own; ore, bars and the other materials, which have no model in play, are drawn as what they are (<see cref="MaterialLooks"/>); parts, food and ammo still get a simple stand-in by kind. A held,
+/// viewport of its own; materials, parts, food, medicine and ammunition, which have no model in play, are drawn as what they are (<see cref="MaterialLooks"/>). A held,
 /// driven or placed model is shown at one fixed angle: its front toward the right, a little toward you, from above, filling the picture.
 /// </summary>
 public sealed class PictureStudio
@@ -138,7 +138,7 @@ public sealed class PictureStudio
     }
 
     /// <summary>An item's picture set up to draw: its model in a tiny viewport of its own, in no tree yet.</summary>
-    public SubViewport Render(ItemDef item) => IsMaterial(item) ? RenderMaterial(MaterialLooks.Of(item.Id)) : Render(ModelOf(item, out ModelSource? source), source,
+    public SubViewport Render(ItemDef item) => IsSmall(item) ? RenderSmall(item.Category is ItemCategory.Raw or ItemCategory.Refined ? MaterialLooks.Of(item.Id) : MaterialLooks.OfPart(item.Id)) : Render(ModelOf(item, out ModelSource? source), source,
         SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
@@ -155,14 +155,15 @@ public sealed class PictureStudio
         },
     };
 
-    /// <summary>Raw or refined: a thing with no model in play, drawn as what it is (<see cref="MaterialLooks"/>).</summary>
-    public static bool IsMaterial(ItemDef item) => item.Category is ItemCategory.Raw or ItemCategory.Refined;
+    /// <summary>A small thing with no model in play, drawn as what it is (<see cref="MaterialLooks"/>): a material, a part, a thing used up or ammunition. The meat meal keeps its plainer drawing (<see cref="Find"/>).</summary>
+    bool IsSmall(ItemDef item) => item.Id != "meat-meal" && SourceOf(item) == Source.StandIn
+        && item.Category is ItemCategory.Raw or ItemCategory.Refined or ItemCategory.Part or ItemCategory.Component or ItemCategory.Consumable or ItemCategory.Ammo;
 
-    /// <summary>How many times its size a material's picture is drawn at, to be shrunk: its veins and worn edges are finer than a picture's dot.</summary>
+    /// <summary>How many times its size a small thing's picture is drawn at, to be shrunk: its veins and worn edges are finer than a picture's dot.</summary>
     const int Finer = 4;
 
-    /// <summary>A material's picture: a small thing in the hand, so a strong light with its shadows and a weak wash; framed by its own corners.</summary>
-    static SubViewport RenderMaterial(Node3D look)
+    /// <summary>A small thing's picture: it would lie in the hand, so a strong light with its shadows and a weak wash; framed by its own corners.</summary>
+    static SubViewport RenderSmall(Node3D look)
     {
         var view = new SubViewport
         {
@@ -329,10 +330,10 @@ public sealed class PictureStudio
         return holder;
     }
 
-    /// <summary>The camera's angle, and how much of a material's picture its look reaches across, whichever way it is longer.</summary>
+    /// <summary>The camera's angle, and how much of a small thing's picture its look reaches across, whichever way it is longer.</summary>
     const float Lens = 28f, Across = 7f / 8f;
 
-    /// <summary>A material's look scaled and moved until its own corners, as the camera sees them, stand in the middle of the picture and reach <see cref="Across"/> it: nearer parts are seen larger, so no shape runs over the edge.</summary>
+    /// <summary>A small thing's look scaled and moved until its own corners, as the camera sees them, stand in the middle of the picture and reach <see cref="Across"/> it: nearer parts are seen larger, so no shape runs over the edge.</summary>
     static Node3D Framed(Node3D look)
     {
         Basis eye = Basis.LookingAt(-CameraAt, Vector3.Up);
@@ -397,7 +398,7 @@ public sealed class PictureStudio
             origin = own.Source;
             return Unlit(own.Root);
         }
-        return Simple(item);
+        return Find(item);
     }
 
     /// <summary>A model without its lamps: the picture has its own light, and they would only wash it out.</summary>
@@ -472,59 +473,10 @@ public sealed class PictureStudio
         return n;
     }
 
-    /// <summary>A part or other thing without a block or a model of its own: shape by kind, colour by item; a unique find as itself (<see cref="Find"/>).</summary>
-    static Node3D Simple(ItemDef item)
-    {
-        Color tone = Tone(item);
-        Color dark = tone.Darkened(0.35f), light = tone.Lightened(0.3f);
-        var root = new Node3D();
-        switch (item.Category)
-        {
-            case ItemCategory.Part:
-            case ItemCategory.Component:
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 0.22f, RadialSegments = 12 }, tone, Vector3.Zero, 0.4f, rotate: new Vector3(90, 0, 0)));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.18f, Height = 0.4f, RadialSegments = 8 }, dark, Vector3.Zero, 0.3f, rotate: new Vector3(90, 0, 0)));
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(0.22f, 0.22f, 0.22f) }, light, new Vector3(0.5f, 0.1f, 0), 0.4f));
-                break;
-            case ItemCategory.Consumable when item.Id == "meat-meal":
-                // An open tray, not the other foods' tin: a browned steak on its bone with a pale rim of fat, and its green side.
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.08f, 0.95f) }, new Color("7d8791"), new Vector3(0, -0.12f, 0), 0.35f));
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.2f, 0.06f) }, new Color("aab3bb"), new Vector3(0, -0.05f, side * 0.475f), 0.35f));
-                    root.AddChild(Part(new BoxMesh { Size = new Vector3(0.06f, 0.2f, 0.95f) }, new Color("aab3bb"), new Vector3(side * 0.65f, -0.05f, 0), 0.35f));
-                }
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.42f, Height = 0.14f, RadialSegments = 20 }, new Color("e8c9a0"), new Vector3(-0.18f, 0f, 0), 0.6f));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.36f, Height = 0.18f, RadialSegments = 20 }, new Color("8c2f1b"), new Vector3(-0.18f, 0.01f, 0), 0.55f));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 0.2f, RadialSegments = 12 }, new Color("f4ead6"), new Vector3(-0.26f, 0.02f, 0.06f), 0.6f));
-                foreach (var (z, size) in new[] { (-0.24f, 0.15f), (0.02f, 0.17f), (0.27f, 0.14f) })
-                    root.AddChild(Part(new SphereMesh { Radius = size, Height = size * 1.7f, RadialSegments = 10, Rings = 5 }, new Color("5fae3a"), new Vector3(0.43f, 0.02f, z), 0.9f));
-                break;
-            case ItemCategory.Consumable:
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.4f, Height = 0.8f, RadialSegments = 12 }, tone, Vector3.Zero, 0.5f));
-                root.AddChild(Part(new CylinderMesh { TopRadius = 0.42f, BottomRadius = 0.42f, Height = 0.16f, RadialSegments = 12 }, light, new Vector3(0, 0.45f, 0), 0.4f));
-                break;
-            case ItemCategory.Ammo:
-                for (int i = 0; i < 3; i++)
-                {
-                    root.AddChild(Part(new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 0.7f, RadialSegments = 8 }, light, new Vector3(-0.3f + i * 0.3f, 0, 0), 0.3f));
-                    root.AddChild(Part(new CylinderMesh { TopRadius = 0.001f, BottomRadius = 0.12f, Height = 0.22f, RadialSegments = 8 }, tone, new Vector3(-0.3f + i * 0.3f, 0.46f, 0), 0.3f));
-                }
-                break;
-            case ItemCategory.Tool:
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(0.18f, 1f, 0.18f) }, dark, Vector3.Zero, 0.6f, rotate: new Vector3(0, 0, 35)));
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(0.7f, 0.3f, 0.3f) }, tone, new Vector3(0.28f, 0.34f, 0), 0.4f));
-                break;
-            default:
-                return Find(item);
-        }
-        return root;
-    }
-
     // The Precursors' own colours (the deco's precursor set): bronze that never rusted, jade lines that still glow.
     static readonly Color Bronze = Color.Color8(142, 98, 40), BronzeWorn = Color.Color8(206, 146, 62), BronzeLit = Color.Color8(255, 236, 186), Jade = Color.Color8(86, 226, 170);
 
-    /// <summary>A unique find, each drawn as what it is: there are few, and nothing stands in for one that has no picture yet.</summary>
+    /// <summary>A unique find, or the meat meal, each drawn as what it is: there are few, and nothing stands in for an item that has no picture yet.</summary>
     static Node3D Find(ItemDef item)
     {
         var root = new Node3D();
@@ -549,6 +501,20 @@ public sealed class PictureStudio
                     Node3D shard = Part(Splinter(0.24f * size, 0.62f * size, 0.42f * size), Jade.Darkened(0.28f * i), new Vector3(0.24f * i - 0.22f, -0.05f * i, 0.16f * i), 0.12f, emissive: i == 0, rotate: new Vector3(0f, 20f, -16f));
                     root.AddChild(shard);
                 }
+                break;
+            case "meat-meal":
+                // An open tray: a browned steak on its bone with a pale rim of fat, and its green side.
+                root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.08f, 0.95f) }, new Color("7d8791"), new Vector3(0, -0.12f, 0), 0.35f));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.2f, 0.06f) }, new Color("aab3bb"), new Vector3(0, -0.05f, side * 0.475f), 0.35f));
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(0.06f, 0.2f, 0.95f) }, new Color("aab3bb"), new Vector3(side * 0.65f, -0.05f, 0), 0.35f));
+                }
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.42f, Height = 0.14f, RadialSegments = 20 }, new Color("e8c9a0"), new Vector3(-0.18f, 0f, 0), 0.6f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.36f, Height = 0.18f, RadialSegments = 20 }, new Color("8c2f1b"), new Vector3(-0.18f, 0.01f, 0), 0.55f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 0.2f, RadialSegments = 12 }, new Color("f4ead6"), new Vector3(-0.26f, 0.02f, 0.06f), 0.6f));
+                foreach (var (z, size) in new[] { (-0.24f, 0.15f), (0.02f, 0.17f), (0.27f, 0.14f) })
+                    root.AddChild(Part(new SphereMesh { Radius = size, Height = size * 1.7f, RadialSegments = 10, Rings = 5 }, new Color("5fae3a"), new Vector3(0.43f, 0.02f, z), 0.9f));
                 break;
             default:
                 throw new KeyNotFoundException($"{item.Id} is a {item.Category} with no picture of its own drawn (PictureStudio.Find)");
@@ -595,12 +561,5 @@ public sealed class PictureStudio
         Vector3[] belt = Enumerable.Range(0, 5).Select(i => new Vector3(MathF.Cos(MathF.Tau * i / 5f) * wide, (i % 2 == 0 ? 0.05f : -0.06f) * above, MathF.Sin(MathF.Tau * i / 5f) * wide)).ToArray();
         Vector3 tip = new(wide * 0.2f, above, 0f), foot = new(-wide * 0.2f, -below, 0f);
         return Faces(Enumerable.Range(0, 5).SelectMany(i => new[] { new[] { belt[i], belt[(i + 1) % 5], tip }, new[] { belt[i], belt[(i + 1) % 5], foot } }), Vector3.Zero);
-    }
-
-    /// <summary>A stable colour for an item: a hue from its id, brightened by rarity.</summary>
-    static Color Tone(ItemDef item)
-    {
-        float hue = Hash.Of(item.Id) % 360 / 360f;
-        return Color.FromHsv(hue, 0.45f + 0.1f * (int)item.Rarity, 0.62f + 0.07f * (int)item.Rarity);
     }
 }

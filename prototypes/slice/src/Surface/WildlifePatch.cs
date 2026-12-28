@@ -389,7 +389,7 @@ public partial class WildlifePatch : Node3D, ILookTargets
                 if (!_keeping.TryGetValue(s, out Keeping k)) _keeping[s] = k = new Keeping { Sleeper = s };
                 k.Seen = true;
                 k.At = Slice.Worlds.WorldManager.PointAt(s.Body);
-                k.Walking = s.Body.Body.Frame == null;
+                k.Walking = s.Body.Afoot;
                 _points.Add(k);
             }
         foreach (var (s, k) in _keeping)

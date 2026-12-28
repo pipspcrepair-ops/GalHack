@@ -140,7 +140,7 @@ public partial class OrbitTest : Node
     /// among its fields and pods (a pick of its weighted sites, none promised). So a run takes the first of its world and the worlds of its kind rolled from it
     /// that has one (64 rolls); none fails below.
     /// </summary>
-    static WorldChoice WorldWithAShip()
+    internal static WorldChoice WorldWithAShip()
     {
         static bool HasAShip(WorldChoice w) => w.Place() is var start && Derelicts.Over(SurfaceZone.PoiCatalog.Library, OrbitRules.Shared, start.System, start.Body)
             .Any(p => p.Overhead && Boardable(p.Site));
@@ -406,21 +406,51 @@ public partial class OrbitTest : Node
         _doorMiddle = StructureBridge.BlockCenter(_wreck.Structure, _door, _wreck.Structure.Get(_door));
         GD.Print($"  flying to {_wreck.Name} ({Slice.Game.Seeds.Record(_wreck.Id)}, {_wreck.Structure.Count} blocks, {from.DistanceTo(_wreck.Body.InParentPosition.ToGodot()):F0} m off; its door faces {Mathf.RadToDeg(Outward.AngleTo(from - Door)):F0} degrees from the Skiff's side)");
         double oxygen = _game.Suit.Vitals.Oxygen;
-        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
+        foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), InFront()))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
-        // Round the hull to its door's side: a door facing away from the way in is behind the hull, and the straight line
-        // ran into it (a station's at 150 degrees: the Skiff pushed the hull off and never stopped).
-        Vector3 hull = _wreck.Body.InParentPosition.ToGodot();
-        var (lo, hi) = _wreck.Structure.Bounds();
-        float reach = new[] { lo, hi }.Max(c => _wreck.ToWorld(StructureBridge.CellCenter(_wreck.Structure, c)).DistanceTo(hull)) + 6f;
-        foreach (Vector3 way in RoundAbout(hull, reach, reach + 20f, v.Body.InParentPosition.ToGodot(), Door + Outward * 11f))
-            foreach (int x in _pilot.FlyTo(v, () => way, 10f, 60f, through: true)) yield return x;
-        foreach (int x in _pilot.FlyTo(v, () => Door + Outward * 11f, 4f, 150f)) yield return x;
-        float off = v.Body.InParentPosition.ToGodot().DistanceTo(Door + Outward * 11f);
+        // Round the hull to its door's side, stopping in front of it, then straight in: any other line to the door goes through the hull.
+        foreach (Vector3 way in RoundTheHull(v.Body.InParentPosition.ToGodot(), InFront()))
+            foreach (int x in _pilot.FlyTo(v, () => way, 10f, 120f)) yield return x;
+        foreach (int x in _pilot.FlyTo(v, InFront, 6f, 150f)) yield return x;
+        float room = RoomAtTheDoor();
+        Vector3 Beside() => Door + Outward * room;
+        foreach (int x in _pilot.FlyTo(v, Beside, 4f, 150f)) yield return x;
+        float off = v.Body.InParentPosition.ToGodot().DistanceTo(Beside());
         Check(off < 8f && v.Body.InParentVelocity.Length() < 1.5f, $"the Skiff flew there and stopped {Door.DistanceTo(v.Body.InParentPosition.ToGodot()):F0} m off its door, {v.Body.InParentVelocity.Length():F1} m/s");
         Check(v.Stats.TopSpeed > 100f, $"out here it flies by the space rules: top speed {v.Stats.TopSpeed:F0} m/s");
         Check(_game.Spaceflight.Band >= 1f && !_game.Surface.Visible && _game.Spaceflight.AirGone >= 1f, "the surface has gone from the view out here, whichever way it flew: the globe and space are all there is");
         Check(_game.Suit.Vitals.Oxygen < oxygen, $"an open hull is vacuum: the suit's oxygen runs down ({oxygen:F0} to {_game.Suit.Vitals.Oxygen:F0})");
+    }
+
+    /// <summary>From the derelict's middle: nearer than this the Skiff can touch it.</summary>
+    float ClearOfTheHull => _wreck.Field.Reach + _skiff.Field.Reach;
+
+    /// <summary>Straight out from the derelict's door, clear of all of the hull.</summary>
+    Vector3 InFront() => Door + Outward * (ClearOfTheHull + 20f);
+
+    /// <summary>How far out from the door the Skiff has room, its nose to it: past whatever of the hull stands out about the door, which can lie in a recess.</summary>
+    float RoomAtTheDoor()
+    {
+        float reach = _skiff.Field.Reach, edge = 0f;
+        foreach (var (cell, _) in _wreck.Structure.Cells())
+        {
+            N.Vector3 from = StructureBridge.CellCenter(_wreck.Structure, cell) - _doorMiddle;
+            if (new N.Vector2(from.Y, from.Z).Length() < reach + 4f) edge = MathF.Max(edge, from.X * Math.Sign(_door.X));
+        }
+        return edge + reach + 5f; // (it stops within 4 m of the point)
+    }
+
+    /// <summary>Points to fly by to go from one place to another clear of the derelict; none if the straight line is.</summary>
+    List<Vector3> RoundTheHull(Vector3 from, Vector3 to)
+    {
+        Vector3 hull = _wreck.Body.InParentPosition.ToGodot();
+        float clear = ClearOfTheHull, off = clear + 20f;
+        if (RoundAbout(hull, clear, off, from, to).Count == 0) return new();
+        Vector3 a = hull + (from - hull).Normalized() * off, b = hull + (to - hull).Normalized() * off;
+        var ways = RoundAbout(hull, clear, off, a, b);
+        ways.Insert(0, a);
+        ways.Add(b);
+        return ways;
     }
 
     /// <summary>Points to fly by when a straight line would go through a body's globe (the far side of it): an arc over the limb at the height of the higher end. None if the line is clear.</summary>
@@ -476,11 +506,12 @@ public partial class OrbitTest : Node
         foreach (int x in _drive.Wait(20)) yield return x;
         Check(_game.Survivor.Seated == null && _game.Survivor.Body.Frame == v.Body && !_game.Survivor.Binding.Floating,
             "up from the seat, on the Skiff's deck: held by its own core's gravity");
+        // A hop comes down on the deck again: up off it on the jetpack, till its pull lets go over the top of it.
         _game.Controls.Hold(Key.Space);
-        foreach (int x in _drive.Wait(8)) yield return x;
+        for (int t = 0; t < 240 && _game.Survivor.Body.Frame != null; t++) yield return 0;
         _game.Controls.ReleaseAll();
         foreach (int x in _drive.Wait(40)) yield return x;
-        Check(_game.Survivor.Body.Frame == null && _game.Survivor.Binding.Floating, "off the deck and floating: mag boots off, nothing holds you");
+        Check(_game.Survivor.Body.Frame == null && _game.Survivor.Binding.Floating, $"up off the deck on the jetpack and floating: nothing holds you ({v.Body.FromWorld(_game.Survivor.Body.WorldPosition):F1} m from its middle, held by {_game.Survivor.Body.Frame?.Label ?? "nothing"})");
         // Round to the front of it first, then straight in: a hull's door can stand in a recess, its plates out past it on the way over from the Skiff.
         Vector3 Front() => Door + Outward * 2.4f + Lift;
         foreach (int x in _pilot.FloatRound(() => Door + Outward * 6f + Lift, 1f, 40f)) yield return x;
@@ -520,20 +551,20 @@ public partial class OrbitTest : Node
         GD.Print($"  to the cargo box at {box}: {route.Count} cells from inside the door");
         foreach (int x in Along(ship, route)) yield return x;
 
-        // A block of the bulkhead, cut free with the Sleeper tool (its "steel" is iron plating on the 1 m grid), first: on the way to the box.
+        // A block of the bulkhead, cut free with the Sleeper tool (the hull's own plating: a warship's is hardened, most others' iron), first: on the way to the box.
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
         _game.Tool.Mode = Slice.Player.ToolMode.Gather;
         foreach (int x in _pilot.Stop()) yield return x;
         Vector3 eye = _game.Survivor.WorldEye();
         // The nearest the tool can be put on from here: the nearest of all may stand behind another, and the beam would work that one.
         bool Meets(Int3 p) => _game.Survivor.Zone.Look(eye, (CellAt(p.X, p.Y, p.Z) - eye).Normalized(), 7f, GalHack.Physics.Engine.Mask.Work, out LookHit on, _game.Survivor.Aboard) && on.Vessel == _wreck && on.Cell == p;
-        var plates = ship.Blocks().Where(b => ship.TypeOf(b.block).Id == "iron-plated").Select(b => b.pos).OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).Take(400).Where(Meets).Take(1).ToList();
+        var plates = ship.Blocks().Where(b => ship.TypeOf(b.block) is { IsPlated: true, Id: not "glass-plated" }).Select(b => b.pos).OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).Take(400).Where(Meets).Take(1).ToList();
         if (plates.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no plated block of {_wreck.Name} within reach is in sight from {eye}");
         Int3 wall = plates[0];
         GD.Print($"  (the tool put on the plating at {wall}, {CellAt(wall.X, wall.Y, wall.Z).DistanceTo(eye):F1} m off, {ship.Get(wall).Hp:F0} health)");
         Bill bag = _game.Pack.Storage.Contents;
-        // Held for as long as the tool's pace takes with the health the block has left, and 3 s over.
-        float takes = ship.Get(wall).Hp / _game.Zone.Data.Rules.Tool.Lightning.BlockPerSecond + 3f;
+        // Held for half as long again as the tool's pace takes with the health the block has left (adrift the beam is off it part of the time), and 3 s over.
+        float takes = ship.Get(wall).Hp / _game.Zone.Data.Rules.Tool.Lightning.BlockPerSecond * 1.5f + 3f;
         // In bouts of 3 s, back to where they were between them: adrift at a hand's breadth a second they are metres off it before it gives.
         Vector3 off = eye - CellAt(wall.X, wall.Y, wall.Z);
         float drifted = 0f;
@@ -679,6 +710,12 @@ public partial class OrbitTest : Node
         const double heading = 45;
         float over = surface.Physics.Zone.Ceiling + orbit.Rules.Crossing.Band + 500f;
         Vector3 Above() => orbit.ToWorld(orbit.Map.Direction(tx, tz) * orbit.RadiusFor(over)).ToGodot();
+        if (_wreck != null) // (out the way it came in, and round the hull)
+        {
+            foreach (int x in _pilot.FlyTo(v, InFront, 10f, 60f)) yield return x;
+            foreach (Vector3 way in RoundTheHull(v.Body.InParentPosition.ToGodot(), Above()))
+                foreach (int x in _pilot.FlyTo(v, () => way, 10f, 120f)) yield return x;
+        }
         foreach (Vector3 way in RoundTheGlobe(orbit.Home, v.Body.InParentPosition.ToGodot(), Above()))
             foreach (int x in _pilot.FlyTo(v, () => way, 200f, 120f)) yield return x;
         foreach (int x in _pilot.FlyTo(v, Above, 6f, 150f)) yield return x;
