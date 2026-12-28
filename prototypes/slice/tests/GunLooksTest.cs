@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using GalHack.Arms;
+using GalHack.Testing;
+using Godot;
+using Slice.Arms;
+using Slice.Game;
+using Slice.Player;
+using Wildlife;
+using static GalHack.Testing.Checks;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The drawn hand guns (<see cref="GunDrawings"/>), each near and as others carry it: its muzzle, its barrel's line and its grip where
+/// every shot and every hand has them (the places the guns had before they were drawn), a bore in what fires something solid and a lens
+/// in a laser, few enough triangles for a crowd, an outline of its own, and hands on it: the sleeper's two, and those of fresh people of
+/// many sizes and dress who carry it. No world is loaded: the people are rolled for the run's kind of world, its warmth and strangeness.
+/// </summary>
+public partial class GunLooksTest : Node
+{
+    /// <summary>Each gun's muzzle in its own frame, m (the grip's top the origin, the barrel along -Z), as they were on 28 Dec before the drawings; a shot starts there, and the barrel's own line is its sight line.</summary>
+    static readonly Dictionary<string, Vector3> Muzzles = new()
+    {
+        ["tack-pistol"] = new(0f, 0.0582f, -0.2080f), ["line-rifle"] = new(0f, 0.0636f, -0.4510f), ["pump-scattergun"] = new(0f, 0.0718f, -0.4538f), ["break-launcher"] = new(0f, 0.0800f, -0.3490f),
+        ["shoulder-tube"] = new(0f, 0.0900f, -0.7038f), ["prox-mine"] = new(0f, 0.0300f, -0.1300f), ["stage-rifle"] = new(0f, 0.0580f, -0.6110f), ["fork-gun"] = new(0f, 0.0609f, -0.3688f),
+        ["hornet-hive"] = new(0f, 0.0890f, -0.1200f), ["wormspitter"] = new(0f, 0.0810f, -0.2040f), ["bend-rounds"] = new(0f, 0.0559f, -0.3662f), ["pressure-thrower"] = new(0f, 0.0673f, -0.4614f),
+        ["ball-musket"] = new(0f, 0.0695f, -0.5490f), ["crank-crossbow"] = new(0f, 0.0582f, -0.3938f), ["hunting-bow"] = new(0f, 0.0536f, -0.1794f), ["beam-rifle"] = new(0f, 0.0580f, -0.4710f),
+        ["beam-pistol"] = new(0f, 0.0538f, -0.2042f),
+    };
+
+    /// <summary>Those with nothing round their line at the muzzle: an arrow or a bolt on its string, a mine, a fork's open prongs.</summary>
+    static readonly string[] Open = { "hunting-bow", "crank-crossbow", "prox-mine", "fork-gun" };
+
+    /// <summary>Those a shot leaves by a bore, and the lasers, which have none.</summary>
+    static readonly string[] Bored = { "tack-pistol", "line-rifle", "pump-scattergun", "break-launcher", "stage-rifle", "bend-rounds", "pressure-thrower", "ball-musket" }, Lasers = { "beam-rifle", "beam-pistol" };
+
+    /// <summary>The most triangles a gun may have: in the hand before the eye, and in anyone else's.</summary>
+    const int MostNear = 7000, MostHung = 2400;
+
+    public override void _Ready()
+    {
+        Backstop.Limit(5);
+        Weapons.GameDraws = _ => true;
+        try { Drawn(); Hands(); Others(); }
+        catch (Exception e) { Fail($"the run threw: {e}"); }
+        GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
+        Backstop.Quit(this, Failures == 0 ? 0 : 1);
+    }
+
+    static string Say(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
+    static IEnumerable<WeaponDef> Guns => GunModel.Rows.All.Where(d => GunDrawings.Has(d.Id));
+
+    /// <summary>A model's faces in its own frame, three corners each.</summary>
+    static Vector3[] Faces(Node3D root)
+    {
+        var all = root.GetChildren().OfType<MeshInstance3D>().SelectMany(m => m.Mesh.GetFaces().Select(v => m.Transform * v)).ToArray();
+        root.Free();
+        return all;
+    }
+
+    /// <summary>How far along a ray it first meets a face, from either side of it; infinite when it meets none.</summary>
+    static float Meets(Vector3[] faces, Vector3 from, Vector3 way)
+    {
+        float near = float.PositiveInfinity;
+        for (int i = 0; i < faces.Length; i += 3)
+            if (Geometry3D.RayIntersectsTriangle(from, way, faces[i], faces[i + 1], faces[i + 2]) is { VariantType: Variant.Type.Vector3 } at)
+                near = MathF.Min(near, (at.AsVector3() - from).Dot(way));
+        return near;
+    }
+
+    /// <summary>How far a point is from the nearest face.</summary>
+    static float Off(Vector3[] faces, Vector3 p)
+    {
+        float near = float.PositiveInfinity;
+        for (int i = 0; i < faces.Length; i += 3) near = MathF.Min(near, p.DistanceTo(OnFace(p, faces[i], faces[i + 1], faces[i + 2])));
+        return near;
+    }
+
+    static Vector3 OnFace(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 n = (b - a).Cross(c - a);
+        if (n.LengthSquared() > 1e-18f)
+        {
+            n = n.Normalized();
+            Vector3 q = p - n * (p - a).Dot(n);
+            if ((b - a).Cross(q - a).Dot(n) >= 0f && (c - b).Cross(q - b).Dot(n) >= 0f && (a - c).Cross(q - c).Dot(n) >= 0f) return q;
+        }
+        return new[] { (a, b), (b, c), (c, a) }.Select(e => Geometry3D.GetClosestPointToSegment(p, e.Item1, e.Item2)).MinBy(q => q.DistanceSquaredTo(p));
+    }
+
+    void Drawn()
+    {
+        Check(Guns.Count() == Muzzles.Count && Guns.All(d => Muzzles.ContainsKey(d.Id)), $"every hand gun is drawn and held to the places it had ({Guns.Count()} drawn)");
+        var outlines = new Dictionary<string, bool[]>();
+        foreach (WeaponDef def in Guns)
+        {
+            Vector3 was = Muzzles[def.Id];
+            foreach (bool near in new[] { true, false })
+            {
+                GunModel.Built b = GunModel.Build(def, near);
+                Vector3 muzzle = b.Muzzle.Position;
+                Vector3[] faces = Faces(b.Root);
+                string which = $"the {def.Id} {(near ? "in the hand" : "as others carry it")}";
+                Check(muzzle.DistanceTo(was) < 0.0005f, Say($"{which} has its muzzle where it was ({muzzle.DistanceTo(was) * 1000f:F2} mm off)"));
+                int triangles = faces.Length / 3;
+                Check(triangles <= (near ? MostNear : MostHung), $"{which} is light enough to draw ({triangles} triangles)");
+                // The barrel's own line: what is drawn at the muzzle stands evenly round it, and ends there.
+                var end = faces.Where(v => v.Z < was.Z + 0.03f && MathF.Abs(v.X) < 0.06f && MathF.Abs(v.Y - was.Y) < 0.06f).ToArray();
+                Vector2 middle = end.Length == 0 ? Vector2.Inf : new Vector2(end.Min(v => v.X) + end.Max(v => v.X), end.Min(v => v.Y) + end.Max(v => v.Y)) / 2f - new Vector2(was.X, was.Y);
+                float past = was.Z - (end.Length == 0 ? 0f : end.Min(v => v.Z));
+                Check(Open.Contains(def.Id) || middle.Length() < 0.012f && MathF.Abs(past) < 0.02f, Say($"{which} has its barrel on its sight line and ending at its muzzle ({middle.Length() * 1000f:F1} mm off the line, {past * 1000f:F1} mm past it)"));
+                float deep = Meets(faces, new Vector3(was.X, was.Y, was.Z - 0.1f), Vector3.Back) - 0.1f;
+                Check(!Bored.Contains(def.Id) || deep > 0.015f, Say($"{which} has a hole down its barrel ({deep * 1000f:F0} mm)"));
+                Check(!Lasers.Contains(def.Id) || deep < 0.01f, Say($"{which} has a lens and no hole ({deep * 1000f:F0} mm)"));
+                // The grip: something to close a hand on from either side, a hand's half breadth under its top (a mine is held flat on the palm).
+                Vector3 grip = def.Id == "hunting-bow" ? new(0f, -0.01f, -0.012f) : def.Id == "prox-mine" ? Vector3.Zero : new(0f, -0.05f, 0.016f);
+                float left = 0.2f - Meets(faces, grip + Vector3.Left * 0.2f, Vector3.Right), right = 0.2f - Meets(faces, grip + Vector3.Right * 0.2f, Vector3.Left);
+                Check(left > 0.008f && right > 0.008f && MathF.Max(left, right) < (def.Id == "prox-mine" ? 0.075f : 0.03f), Say($"{which} has its grip in the hand ({left * 1000f:F0} and {right * 1000f:F0} mm to its sides)"));
+                if (near) outlines[def.Id] = Outline(faces);
+            }
+        }
+        string alike = "";
+        float most = 0f;
+        foreach (string a in outlines.Keys)
+            foreach (string b in outlines.Keys.Where(k => string.CompareOrdinal(k, a) > 0))
+            {
+                int both = 0, either = 0;
+                for (int i = 0; i < outlines[a].Length; i++) { if (outlines[a][i] && outlines[b][i]) both++; if (outlines[a][i] || outlines[b][i]) either++; }
+                if (both / (float)either > most) (most, alike) = (both / (float)either, $"{a} and {b}");
+            }
+        Check(most is > 0.2f and < 0.85f, Say($"each gun has an outline of its own from the side, whatever its size (the two most alike share {most:P0} of theirs: {alike})"));
+    }
+
+    /// <summary>A gun's outline from its side, filling the same square whatever its size.</summary>
+    static bool[] Outline(Vector3[] faces)
+    {
+        const int N = 96;
+        var seen = new bool[N * N];
+        float z0 = faces.Min(v => v.Z), z1 = faces.Max(v => v.Z), y0 = faces.Min(v => v.Y), k = (N - 1) / MathF.Max(z1 - z0, faces.Max(v => v.Y) - y0);
+        for (int i = 0; i < faces.Length; i += 3)
+        {
+            Vector2 a = P(faces[i]), b = P(faces[i + 1]), c = P(faces[i + 2]);
+            for (int y = (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y)); y <= Math.Min(N - 1, (int)MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) + 1); y++)
+                for (int x = (int)MathF.Min(a.X, MathF.Min(b.X, c.X)); x <= Math.Min(N - 1, (int)MathF.Max(a.X, MathF.Max(b.X, c.X)) + 1); x++)
+                    if (Geometry2D.PointIsInsideTriangle(new Vector2(x, y), a, b, c)) seen[y * N + x] = true;
+        }
+        return seen;
+        Vector2 P(Vector3 v) => new((v.Z - z0) * k, (v.Y - y0) * k);
+    }
+
+    /// <summary>The sleeper's own hands: on each gun at every place it is held, close against it and not buried in it.</summary>
+    void Hands()
+    {
+        foreach (WeaponDef def in Guns)
+        {
+            Vector3[] gun = Faces(GunModel.Build(def).Root);
+            MeshInstance3D hands = GunHands.Build(def.Id);
+            Vector3[] skin = hands.Mesh.GetFaces();
+            hands.Free();
+            string apart = "";
+            var holds = GunHands.HeldAt(def.Id);
+            foreach (var (what, at) in holds)
+            {
+                // A place held has the gun in it (or a string a finger's breadth off), and hand on both sides of it and before or under it.
+                float thing = Off(gun, at);
+                int sides = new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back, Vector3.Down }.Count(w => Meets(skin, at, w) < 0.075f);
+                if (thing > 0.03f || sides < 3) apart += Say($" the {what} ({thing * 1000f:F0} mm from the gun, hand on {sides} sides of it)");
+            }
+            Check(holds.Count > 0 && apart == "", $"the sleeper's hands are on the {def.Id} at every place it is held ({string.Join(", ", holds.Select(h => h.What))}){(apart == "" ? "" : ": not at" + apart)}");
+        }
+    }
+
+    /// <summary>The people who carry one: many sizes and dress, standing, walking and aiming, each fist closed on the gun itself.</summary>
+    void Others()
+    {
+        WorldChoice world = WorldChoice.Tested;
+        var dice = Rolls.From(world.Seed);
+        var generator = new PeopleGenerator(DataFiles.LoadWildlife().People, new WorldConditions { Seed = world.Seed, Alienness = (float)dice.NextDouble(), TempC = -25f + 65f * (float)dice.NextDouble() });
+        var hung = new Dictionary<string, Vector3[]>();
+        foreach (string prop in new[] { "rifle", "shotgun", "pistol", "musket", "crossbow", "bow", "laser_rifle", "energy_pistol" })
+        {
+            WeaponDef def = GunModel.Rows.OfItem(Weapons.ItemOf(prop));
+            Vector3[] gun = hung[prop] = Faces(GunModel.Build(def, false).Root);
+            float worst = 0f;
+            string at = "";
+            int judged = 0;
+            for (int n = 0; n < 60 && judged < 36; n++)
+            {
+                Species s = generator.Person((ulong)dice.NextInt64(), PersonRole.Guard, founders: generator.FoundersOf((ulong)dice.NextInt64()));
+                if (s.Mechanical || s.Figure.Husk) continue;
+                s.Figure.Prop = prop;
+                var rig = new HumanRig(s);
+                int piece = rig.Layout.Pieces.FindIndex(p => p.Name == "prop");
+                foreach (float aim in new[] { 0f, 1f })
+                    foreach (float speed in new[] { 0f, 1.3f })
+                    {
+                        rig.Drive(new Gesture { Feet = Vector3.Zero, Aim = aim, Speed = speed, Walked = speed * 0.7f, Clock = n * 0.37f });
+                        Transform3D into = (rig.Pose[piece] * Clip.InProp(def, s.Figure)).AffineInverse();
+                        for (int side = 0; side < 2; side++)
+                        {
+                            if ((side == 1 ? rig.GripRightOn : rig.GripLeftOn) < 0.999f || prop == "bow" && side == 1) continue; // (a hand not on it; the string's hand has the string: the rig draws it from there)
+                            judged++;
+                            float off = Off(gun, into * rig.FistOf(side));
+                            if (off > worst) (worst, at) = (off, $"{(side == 1 ? "right" : "left")} hand, {(aim > 0f ? "aiming" : "carried")}, {(speed > 0f ? "walking" : "standing")}, {s.Figure.Height:F2} m");
+                        }
+                    }
+            }
+            Check(judged >= 12 && worst < 0.03f, Say($"people's hands close on the {def.Id} itself ({judged} hands on it, the furthest fist's middle {worst * 1000f:F0} mm from it: {at})"));
+        }
+    }
+}

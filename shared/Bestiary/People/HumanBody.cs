@@ -936,8 +936,8 @@ public static class HumanBody
                 p.Add(Shape.Cylinder, new Vector3(0.05f, 0.09f, 0.05f) * u, Vector3.Zero, f.Leather);
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    p.Taper(new Vector3(0f, 0.09f * k, 0f) * u, new Vector3(0f, 0.36f * k, -0.035f) * u, 0.016f * u, 0.012f * u, wood);
-                    p.Taper(new Vector3(0f, 0.36f * k, -0.035f) * u, BowTip(f, k), 0.012f * u, 0.007f * u, wood);
+                    p.Taper(new Vector3(0f, 0.09f * k, 0f) * u, new Vector3(0f, 0.36f * k, -0.047f) * u, 0.016f * u, 0.012f * u, wood);
+                    p.Taper(new Vector3(0f, 0.36f * k, -0.047f) * u, BowTip(f, k), 0.012f * u, 0.007f * u, wood);
                 }
                 break;
             case "machete":
@@ -979,8 +979,8 @@ public static class HumanBody
 
     static readonly Color EnergyGlow = new(0.35f, 0.85f, 1f);
 
-    /// <summary>A bow's limb tip (k = 1 the upper, -1 the lower), in prop space: the string runs between them.</summary>
-    public static Vector3 BowTip(Figure f, int k) => new Vector3(0f, 0.6f * k, -0.11f) * ArmScale(f);
+    /// <summary>A bow's limb tip (k = 1 the upper, -1 the lower), in prop space: the string runs between them. Where the game's own bow model has them (the slice's GunDrawings).</summary>
+    public static Vector3 BowTip(Figure f, int k) => new Vector3(0f, 0.54f * k, -0.046f) * ArmScale(f);
 
     /// <summary>A long gun: stock, grip, action, fore-end and barrel, each kind its own.</summary>
     static void LongGun(Piece p, Figure f, float u, Color steel, Color wood)

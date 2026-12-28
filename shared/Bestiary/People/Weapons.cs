@@ -55,12 +55,12 @@ public static class Weapons
     /// <summary>
     /// Carried weapons whose model the game draws itself (the player's own generated gun or hand
     /// weapon, set in the hand): the body leaves them out of its mesh. Null: the body draws them all
-    /// (the bestiary viewer). The bow stays the body's: its string is drawn by the rig.
+    /// (the bestiary viewer). A bow's string is the body's either way: the rig draws it.
     /// </summary>
     public static Func<string, bool> GameDraws;
 
     /// <summary>Whether the body leaves this carried thing to the game to draw.</summary>
-    public static bool DrawnByGame(string prop) => prop != "bow" && Armed(prop) && GameDraws?.Invoke(prop) == true;
+    public static bool DrawnByGame(string prop) => Armed(prop) && GameDraws?.Invoke(prop) == true;
 
     static readonly (string prop, float weight)[] Low = { ("spear", 0.3f), ("bow", 0.24f), ("crossbow", 0.14f), ("machete", 0.12f), ("club", 0.12f), ("musket", 0.08f) };
     static readonly (string prop, float weight)[] Mid = { ("rifle", 0.55f), ("shotgun", 0.25f), ("pistol", 0.2f) };
