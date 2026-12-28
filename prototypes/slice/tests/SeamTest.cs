@@ -5,6 +5,7 @@ using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using Slice.Orbit;
 using Slice.Vessels;
@@ -62,12 +63,8 @@ public partial class SeamTest : BayTest
     {
         if (copy == null) return "no body waits";
         if (!copy.Whole) return "it isn't whole";
-        List<CollisionShape3D> own = Shapes(v).All.ToList(), its = Shapes(v).AllOf(copy).ToList();
-        if (own.Count == 0 || own.Count != its.Count) return $"{its.Count} shapes of {own.Count}";
-        int nodes = copy.Node.GetChildren().OfType<CollisionShape3D>().Count();
-        if (nodes != own.Count) return $"{nodes} shapes on it of {own.Count}";
-        int off = Enumerable.Range(0, own.Count).Count(i => own[i].Shape != its[i].Shape || own[i].Transform != its[i].Transform || own[i].Disabled != its[i].Disabled);
-        return off == 0 ? "" : $"{off} of {own.Count} shapes other than its own";
+        if (Shapes(v).ShapeCount == 0) return "its structure has no shapes";
+        return HullSolids.Amiss(Shapes(v), Shapes(v).Owner) is { Length: > 0 } own ? $"its structure's own body: {own}" : HullSolids.Amiss(Shapes(v), copy.Node);
     }
 
     static string Or(string amiss) => amiss == "" ? "the same as its own" : amiss.ToUpperInvariant();
@@ -112,11 +109,11 @@ public partial class SeamTest : BayTest
         foreach (int x in For(1f)) yield return x;
         int before = Shapes(v).Copies.Count;
         bool sat = me.Sit(v);
-        int took = 0, chunks = plan.Chunks.Count();
+        int took = 0;
         for (; took < 60 && CopyIn(v, null) is not { Whole: true }; took++) yield return 0;
         HullCopy copy = CopyIn(v, null);
-        Check(sat && before == 0 && copy is { Whole: true } && took <= chunks + 8 && Amiss(v, copy) == "",
-            $"a craft landed in a bay has no other body, and from when somebody sits at its controls one waits outside for it (before {before}; whole {took} ticks after, a chunk a tick of {chunks}; it is {Or(Amiss(v, copy))})");
+        Check(sat && before == 0 && copy is { Whole: true } && took <= Shapes(v).ShapeCount / StructureShapes.PerTick + 9 && Amiss(v, copy) == "",
+            $"a craft landed in a bay has no other body, and from when somebody sits at its controls one waits outside for it (before {before}; whole {took} ticks after, {Shapes(v).ShapeCount} shapes at {StructureShapes.PerTick} a tick; it is {Or(Amiss(v, copy))})");
         if (copy == null) yield break;
 
         void Same(string what, bool done) => Check(done && Amiss(v, copy) == "", $"{what} is on the body that waits as well ({(done ? Or(Amiss(v, copy)) : "IT WASN'T DONE")})");

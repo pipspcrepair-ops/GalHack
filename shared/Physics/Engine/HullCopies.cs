@@ -6,7 +6,7 @@ namespace GalHack.Physics.Engine;
 
 /// <summary>
 /// The structures' bodies in other spaces than the one each is in (ARCHITECTURE.md 2, "Cabins nest to any depth"). A structure's child lives in its cabin's space and never in the one
-/// outside, so what is in the one can meet what is in the other only by a body of its own there: a second node with the same shapes (<see cref="HullCopy"/>), put where the real
+/// outside, so what is in the one can meet what is in the other only by a body of its own there: a second one with the same shapes (<see cref="HullCopy"/>), put where the real
 /// one is, that answers for it (<see cref="PhysicsHost.BodyOf"/>).
 /// <list type="bullet">
 /// <item><b>In the cabin of a structure beside it</b>: it meets what that one holds, and they meet it. Every touch between two structures across that line is had there, and nowhere else.</item>
@@ -15,7 +15,7 @@ namespace GalHack.Physics.Engine;
 /// A hull is swept by it as well as by its own (<see cref="HullBinding"/>); one the engine moves is pushed by what its copy meets (<see cref="FreeBinding"/>).
 ///
 /// <para><b>And it is what goes in.</b> Crossing into a space where one waits, a structure only takes it up: no shape changes space on that tick. So a craft has one as soon as
-/// it will reach another structure within <see cref="Ahead"/>, or leave the one that holds it, and one held by a structure as soon as somebody sits at its controls or something lies loose by it. It is made a chunk a tick;
+/// it will reach another structure within <see cref="Ahead"/>, or leave the one that holds it, and one held by a structure as soon as somebody sits at its controls or something lies loose by it. It is made so many shapes a tick (<see cref="StructureShapes.PerTick"/>);
 /// thrown in sooner than that, it has the rest made as it crosses, and so has one that something loose would be at sooner. Not needed for <see cref="Kept"/>, it goes.</para>
 /// </summary>
 public sealed class HullCopies
@@ -61,7 +61,7 @@ public sealed class HullCopies
     public int Count { get; private set; }
     public int Made { get; private set; }
 
-    /// <summary>As the tick ends, everything where it is: who needs one, a chunk more of each that isn't whole, and every one put where its structure is.</summary>
+    /// <summary>As the tick ends, everything where it is: who needs one, some more of each that isn't whole, and every one put where its structure is.</summary>
     internal void Tick(float dt)
     {
         Count = Made = 0;
@@ -82,7 +82,7 @@ public sealed class HullCopies
                     continue;
                 }
                 Count++;
-                shapes.Make(c, 1);
+                shapes.Make(c, StructureShapes.PerTick);
                 Tell(b, c);
                 if (c.As != Waits.Away && c.Whole) b.PutThere(c, Between(b.Body, c), c.As == Waits.Inside ? c.In : b.Body.Frame, dt);
             }
@@ -212,7 +212,7 @@ public sealed class HullCopies
         }
         copy.Idle = 0f;
         copy.Meets = meets;
-        if (now || soon * Godot.Engine.PhysicsTicksPerSecond < copy.Left.Count + Every) shapes.Make(copy);
+        if (now || soon * Godot.Engine.PhysicsTicksPerSecond < shapes.Left(copy) + Every) shapes.Make(copy);
     }
 
     // ---- What there is ------------------------------------------------------------------------------

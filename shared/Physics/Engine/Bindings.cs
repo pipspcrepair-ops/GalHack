@@ -377,10 +377,15 @@ public sealed class HullBinding : BodyBinding
         _near.Size = bounds.Size + Vector3.One * 0.02f;
         if (!world.Touches(_near, stands * new Transform3D(Basis.Identity, bounds.GetCenter()), Mask.Trees, self)) return;
         Vector3 middle = stands * bounds.GetCenter();
-        foreach (CollisionShape3D cs in _shapes.All)
+        _by.Clear();
+        _shapes.Near(part =>
         {
-            if (cs.Disabled) continue;
-            foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, stands * cs.Transform, Mask.Trees, 32, self))
+            _near.Size = part.Size + Vector3.One * 0.02f;
+            return world.Touches(_near, stands * new Transform3D(Basis.Identity, part.GetCenter()), Mask.Trees, self);
+        }, _by);
+        foreach (HullShape s in _by)
+        {
+            foreach (Godot.Collections.Dictionary hit in world.Overlaps(s.Shape, stands * s.Transform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
@@ -459,6 +464,19 @@ public sealed class HullBinding : BodyBinding
     }
 
     readonly List<Space> _spaces = new();
+    readonly List<HullShape> _by = new();
+
+    /// <summary>The shapes of it that anything solid is by, at a pose, in one space: the parts of the hull with nothing by them are asked about whole (<see cref="StructureShapes.Near"/>).</summary>
+    List<HullShape> By(Space space, Transform3D pose)
+    {
+        _by.Clear();
+        _shapes.Near(part =>
+        {
+            _near.Size = part.Size + Vector3.One * 0.02f;
+            return space.Overlaps(_near, pose * new Transform3D(Basis.Identity, part.GetCenter()), 1).Count > 0;
+        }, _by);
+        return _by;
+    }
 
     /// <summary>
     /// How deep the hull lies, at a pose, in each solid thing it is more than touching (<see cref="TurnSlop"/>), m: its deepest shape in
@@ -468,14 +486,13 @@ public sealed class HullBinding : BodyBinding
     {
         var deep = new Dictionary<object, float>();
         foreach (Space space in _spaces)
-        foreach (CollisionShape3D cs in _shapes.All)
+        foreach (HullShape s in By(space, pose))
         {
-            if (cs.Disabled) continue;
-            Transform3D at = pose * cs.Transform;
+            Transform3D at = pose * s.Transform;
             float most = Deepest(null);
             if (most <= TurnSlop) continue;
             // Asked of each thing it is in on its own, with the others left out: the contacts don't say whose they are.
-            var things = space.Overlaps(cs.Shape, at, 32).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
+            var things = space.Overlaps(s.Shape, at, 32).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
             foreach (object of in things.Select(t => t.Of).Distinct().ToList())
             {
                 var others = things.Where(t => !t.Of.Equals(of)).Select(t => t.Rid).ToList();
@@ -486,7 +503,7 @@ public sealed class HullBinding : BodyBinding
             float Deepest(List<Rid> without)
             {
                 float far = 0f;
-                Godot.Collections.Array<Vector3> points = space.Collide(cs.Shape, at, 8, without);
+                Godot.Collections.Array<Vector3> points = space.Collide(s.Shape, at, 8, without);
                 for (int i = 0; i + 1 < points.Count; i += 2) far = Mathf.Max(far, points[i].DistanceTo(points[i + 1]));
                 return far;
             }

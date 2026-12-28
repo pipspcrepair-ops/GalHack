@@ -330,11 +330,10 @@ public partial class VehicleGroundTest
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         var q = new PhysicsShapeQueryParameters3D { CollisionMask = Layers.Flora | Layers.Canopy, Margin = 0.05f };
         var trees = new HashSet<long>();
-        foreach (Node n in v.Binding.Collider.GetChildren())
+        foreach (var (shape, at) in HullSolids.Standing(v.HullShapes))
         {
-            if (n is not CollisionShape3D cs || cs.Shape == null || cs.Disabled) continue;
-            q.Shape = cs.Shape;
-            q.Transform = cs.GlobalTransform;
+            q.Shape = shape;
+            q.Transform = at;
             var rest = space.GetRestInfo(q);
             if (rest.Count > 0 && rest["normal"].AsVector3().Y > 0.3f && _game.Zone.TreeAt(((Rid)rest["rid"], (int)rest["shape"]), out FloraTree tree) && tree.Mass > 0f) trees.Add(tree.Id);
         }
@@ -347,11 +346,10 @@ public partial class VehicleGroundTest
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         var q = new PhysicsShapeQueryParameters3D { CollisionMask = Layers.VesselMask, Margin = margin, Exclude = new Godot.Collections.Array<Rid> { v.Binding.Collider.GetRid() } };
         var touching = new HashSet<string>();
-        foreach (Node n in v.Binding.Collider.GetChildren())
+        foreach (var (shape, at) in HullSolids.Standing(v.HullShapes))
         {
-            if (n is not CollisionShape3D cs || cs.Shape == null || cs.Disabled) continue;
-            q.Shape = cs.Shape;
-            q.Transform = cs.GlobalTransform;
+            q.Shape = shape;
+            q.Transform = at;
             foreach (Godot.Collections.Dictionary hit in space.IntersectShape(q, 16))
             {
                 if (hit["collider"].AsGodotObject() is Node node) touching.Add(node.GetPath().ToString());

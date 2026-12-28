@@ -83,9 +83,9 @@ public partial class LooseTest : Node
         if (v.Structure.Count == 0) return 0f; // broken up and gone: counted by the checks below
         var space = Zone.GetWorld3D().DirectSpaceState;
         float deepest = 0f;
-        foreach (CollisionShape3D cs in ((FreeBinding)v.Binding).Rigid.GetChildren().OfType<CollisionShape3D>())
+        foreach (var (shape, at) in HullSolids.Standing(v.HullShapes))
         {
-            var q = new PhysicsShapeQueryParameters3D { Shape = cs.Shape, Transform = cs.GlobalTransform, CollisionMask = GalHack.Physics.Layers.World, Margin = 0f };
+            var q = new PhysicsShapeQueryParameters3D { Shape = shape, Transform = at, CollisionMask = GalHack.Physics.Layers.World, Margin = 0f };
             Godot.Collections.Array<Vector3> pairs = space.CollideShape(q, 32); // on-shape and on-world contact points, in pairs
             for (int k = 0; k + 1 < pairs.Count; k += 2) deepest = MathF.Max(deepest, pairs[k].DistanceTo(pairs[k + 1]));
         }

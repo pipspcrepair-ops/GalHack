@@ -74,9 +74,15 @@ public partial class LiftOffTest : Node
             foreach (int x in BigCut()) yield return x;
             yield break;
         }
+        if (OS.GetCmdlineUserArgs().Contains("--flown")) // the big wreck claimed and flown, alone (with --huge, the biggest there is after it)
+        {
+            foreach (int x in BigFlown()) yield return x;
+            yield break;
+        }
         foreach (int x in Leaning()) yield return x;
         foreach (int x in Tilted()) yield return x;
         foreach (int x in BigCut()) yield return x;
+        foreach (int x in BigFlown()) yield return x;
         foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 40f), lean: 6f)) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--leaning")) yield break; // those alone
         foreach (int x in Turned()) yield return x;
@@ -816,6 +822,76 @@ public partial class LiftOffTest : Node
         }
     }
 
+    /// <summary>
+    /// A crashed liner's biggest piece, 3 m down in the ground, its shapes all in the world and somebody beside it: claimed, switched to fly and taken away. It is a fixed body and becomes
+    /// a craft's, so all its thousands of shapes go to another body at once: handed over as one list, no tick is stopped for it (T2.7: moved one by one they took 3 s).
+    /// </summary>
+    IEnumerable<int> BigFlown()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        Vector3 from = _game.Survivor.WorldFeet, pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 12f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 9f) + Vector3.Up * 0.2f).ToNumerics());
+        for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        var clock = new TickClock { Name = "Whole ticks", Share = () => StructureShapes.SpentMs };
+        AddChild(clock);
+        foreach (bool huge in OS.GetCmdlineUserArgs().Contains("--huge") ? new[] { false, true } : new[] { false })
+        {
+            Structure big = Hulk(huge);
+            for (int k = 0; k < 4 && !huge && big.Count < 40000; k++) // (a small liner's biggest piece is 37,000 to 47,000 blocks)
+                if (Hulk() is var other && other.Count > big.Count) big = other;
+            float top = big.Cells().Max(c => { Vector3 at = StructureBridge.CellCenter(big, c.Item1).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
+            Vessel hulk = Vessel.SpawnGroundWreck(_game.Zone, big, new N.Vector3(pad.X, top - 3f, pad.Z), N.Quaternion.Identity);
+            for (int i = 0; i < 60 * 120 && hulk.PendingShapes > 0; i++) yield return 0;
+            foreach (int x in _drive.Wait(120)) yield return x;
+            int shapes = hulk.HullShapes.ShapeCount;
+            if (hulk.PendingShapes > 0 || shapes < 1000) { Fail($"set-up: the wreck's shapes never came in ({shapes}, {hulk.PendingShapes} chunks to come)"); break; }
+            Block core = Building.Make(big, cat.Type("core"));
+            Int3 free = big.Cells().SelectMany(c => new[] { new Int3(c.Item1.X, c.Item1.Y + 1, c.Item1.Z), new Int3(c.Item1.X + 1, c.Item1.Y, c.Item1.Z) }).First(c => Building.Check(big, c, core) == PlaceError.None);
+            clock.From();
+            foreach (int x in _drive.Wait(60)) yield return x;
+            string beside = $"beside it, nothing done, the longest tick {clock.Worst:F1} ms";
+
+            yield return 0;
+            clock.From();
+            string why = hulk.ClaimWith(free);
+            foreach (int x in _drive.Wait(60)) yield return x;
+            GD.Print($"  (claimed: the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}. What is left in it without the shapes is mostly its rooms, found the first time: T4.10's row)");
+            string took = $"{big.Count} blocks, {shapes} shapes; {beside}";
+            if (huge) GD.Print($"  (the biggest there is, {took}; claimed, its shapes took {clock.WorstShare:F1} ms of a tick at most)");
+            else Check(why == null && clock.WorstShare < 15, $"a big wreck in the ground, its shapes all in and somebody beside it, is claimed: its shapes take no more than 15 ms of any tick ({clock.WorstShare:F1} at most{(why == null ? "" : ", " + why)}; {took})");
+
+            // Where a line down on it meets it, before and after.
+            var (lo, hi) = big.Bounds();
+            List<float> Tops() => Enumerable.Range(0, 81).Select(i =>
+            {
+                Vector3 at = hulk.ToWorld(new N.Vector3(Mathf.Lerp(lo.X, hi.X, (i % 9 + 0.5f) / 9f), hi.Y + 3f, Mathf.Lerp(lo.Z, hi.Z, (i / 9 + 0.5f) / 9f)) * big.Grid.CellSize);
+                return WorldQuery.Of(_game.Zone).Ray(at, at + Vector3.Down * (hi.Y - lo.Y + 6f) * big.Grid.CellSize, Mask.Hulls, out QueryHit hit) && _game.Zone.Host.BodyOf(hit.Collider) == hulk.Body ? hit.Point.Y : float.NaN;
+            }).ToList();
+            List<float> was = Tops();
+            yield return 0;
+            clock.From();
+            hulk.SwitchMode(CoreMode.Flight);
+            foreach (int x in _drive.Wait(60)) yield return x;
+            List<float> now = Tops();
+            int met = was.Count(y => !float.IsNaN(y)), off = Enumerable.Range(0, was.Count).Count(i => float.IsNaN(was[i]) != float.IsNaN(now[i]) || MathF.Abs(was[i] - now[i]) > 0.01f);
+            string flown = $"the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}; its shapes {clock.WorstShare:F1}";
+            if (huge) GD.Print($"  (the biggest there is, switched to fly: {flown})");
+            else Check(hulk.Held && hulk.Binding is HullBinding && clock.Worst < 33.4, $"claimed, it is switched to fly, and no tick is stopped for it ({flown}; {took})");
+            Check(met > 20 && off == 0 && HullSolids.Amiss(hulk.HullShapes, hulk.Binding.Collider) == "",
+                $"and the craft it has become is met where the wreck was ({met} of 81 lines down on it meet it, {off} other than before; the engine has {(HullSolids.Amiss(hulk.HullShapes, hulk.Binding.Collider) is { Length: > 0 } amiss ? amiss.ToUpperInvariant() : "every shape of it")})");
+
+            yield return 0;
+            clock.From();
+            _game.Zone.Remove(hulk);
+            foreach (int x in _drive.Wait(60)) yield return x;
+            string went = $"the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}";
+            if (huge) GD.Print($"  (the biggest there is, taken away: {went})");
+            else Check(clock.Worst < 33.4, $"and taken out of the world, it stops no tick either ({went}; {took})");
+        }
+        clock.QueueFree();
+        _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
     /// <summary>The biggest piece of a crashed liner, as the game's own crash sites are made.</summary>
     Structure Hulk(bool huge = false)
     {
@@ -965,10 +1041,9 @@ public partial class LiftOffTest : Node
         what = "nothing";
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         float most = 0f;
-        foreach (Node n in v.Binding.Collider.GetChildren())
-            if (n is CollisionShape3D cs && cs.Shape != null && !cs.Disabled)
+        foreach (var (shape, at) in HullSolids.Standing(v.HullShapes))
             {
-                var q = new PhysicsShapeQueryParameters3D { Shape = cs.Shape, Transform = cs.GlobalTransform, CollisionMask = Layers.World | Layers.Hull, Margin = 0f };
+                var q = new PhysicsShapeQueryParameters3D { Shape = shape, Transform = at, CollisionMask = Layers.World | Layers.Hull, Margin = 0f };
                 q.Exclude = new Godot.Collections.Array<Rid> { v.Binding.Collider.GetRid() };
                 var points = space.CollideShape(q, 16);
                 float deep = 0f;
