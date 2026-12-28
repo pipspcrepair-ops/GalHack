@@ -63,7 +63,7 @@ public partial class PhysicsTest
         Player P => _t._w.Player;
         public Body Body => Who?.Body ?? P.Body;
         public WalkController Legs => Who?.Legs ?? P.Legs;
-        public N.Vector3 Local => Aboard ? Body.InParentPosition : On.Body.InParentToLocal(Body.InParentPosition);
+        public N.Vector3 Local => On.Body.FromWorld(Body.WorldPosition);
 
         public float Yaw
         {

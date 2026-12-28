@@ -114,7 +114,7 @@ public partial class CreatureBodies : Node3D
     void Fit(WildSim sim, Vector3 origin, Slice.Player.Survivor body, bool deep)
     {
         Vector3 feet = body.WorldFeet;
-        bool onFoot = body.Body.Frame == null && body.Seated == null;
+        bool onFoot = body.Afoot;
         foreach (Creature c in sim.Creatures)
         {
             if (c.Removed || c.Dead || c.Rig == null || c.Species.Rig == RigKind.Swarm || c.InWalls) continue;

@@ -15,7 +15,8 @@ namespace Slice.Surface;
 /// Only ground with collision built round it is asked whether a body is in it: nothing can be stuck where nothing collides
 /// (the guard runs every tick, and asking far off would make ground from the seed every tick). The planet has no edge, so
 /// the only way out of the world is down through the floor, which counts as stuck for anything below the top of the atmosphere.
-/// Riders out on a hull are checked too (their cabin world holds no terrain); riders inside are their hull's to keep safe.
+/// Riders are checked too, out on a hull or in anything as good as still, whose cabin has the ground in it (<see cref="PhysicsWorld.Outdoors"/>); under a roof in flight they are
+/// their hull's to keep safe.
 /// </summary>
 public sealed class Stuck : IStuckField
 {
@@ -38,7 +39,7 @@ public sealed class Stuck : IStuckField
     public string Name => "ground";
     public Body Owner => null;
 
-    public bool Applies(Body body) => body.Frame == null || body.OnOuterHull;
+    public bool Applies(Body body) => PhysicsWorld.Outdoors(body);
 
     static BodyShape Of(StuckShape s) => new(s.Height, s.Radius);
 

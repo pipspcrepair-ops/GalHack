@@ -70,6 +70,7 @@ public partial class BuildTest : Node
         Run("Window frames on a floor", TestFramesOnAFloor);
         Run("Stencils", TestStencils);
         Run("Device detail", TestDeviceDetail);
+        InsideTests();
         MultiCellTests();
         DeviceTests();
 
