@@ -117,6 +117,16 @@ public partial class PhysicsTest
         Check(leaf.Felled && MathF.Abs(leaf.Lost - b.Lost) < 0.01f && MathF.Abs(leaf.Damage - b.Damage) < 1e-6f && aside.Damage < b.Damage,
             $"a crown's slant turns no blow aside: the same tree met by its leaves takes {leaf.Lost:F2} m/s ({b.Lost:F2} by its trunk), hurt {leaf.Damage:F3} ({b.Damage:F3}); one whose stem stands off to a side, hurt {aside.Damage:F3}");
 
+        // One it slides along, its stem right ahead: worn by the speed it was touched at, a third of the craft's, as the hull is hurt by it, and not by its way at the stem.
+        FloraTree stout = new(5, 1.2f, 28_000f, Stem: Ahead * 3.5f);
+        Grove slid = Of(stout), square = Of(stout);
+        Struck glance = Hit(31f, 24f, slid, new[] { "trunk 5" }, normal: new N.Vector3(MathF.Sqrt(8f) / 3f, 0f, 1f / 3f)), touch = Hit(31f, 8f, square, new[] { "trunk 5" });
+        slid.TreeAt("trunk 5", out FloraTree after);
+        square.TreeAt("trunk 5", out FloraTree same);
+        Struck next5 = Hit(31f, 19.6f, slid, new[] { "trunk 5" });
+        Check(!glance.Felled && !touch.Felled && after.Left < 1f && MathF.Abs(after.Left - same.Left) < 1e-4f && !next5.Felled,
+            $"a tree a craft slides along is worn as by the same touch met square, and stands up to the next blow: {after.Left:F3} of its strength left by a glance at 24 m/s that touches it at 8, {same.Left:F3} by 8 m/s straight at it; at 19.6 m/s next it {(next5.Felled ? "falls" : "stands")}");
+
         // Two it breaks, met at an angle to each other: the sweep slid it along both, and neither gives it any speed.
         var cross = new PhysicsWorld(Played) { Flora = Of(ordinary, ordinary with { Id = 9 }) };
         Body wide = cross.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Kinematic, Mass = 230_000f, Velocity = Ahead * 14f, Label = "craft" });
