@@ -985,3 +985,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (28 Dec), straight after: "Like, seasons about layouts should be moulding the procegen"
 - To Planning (28 Dec), shown the 17 hand guns as built: "Is the sleeper tool getting an update, too?"; then, offered one new design for all four tools of its body, told apart by their colours (Planning's pick), a shape for each, or none, the designer drawing a few options for them to pick from before anything is built: "Yes, agreed."
 - To Planning (29 Dec), on the page of three designs for the Sleeper tool's family (A the ring, B the reel, C the jaws): "For the gun, use A as the paint gun, B as the Sleeper tool, C as the playing tool"; then: "We'll use different models for the drill and plasma drill"
+- To Planning (29 Dec), on the wide frigate's finished pictures: "The frigate is good, just need to make sure we use sci fi furniture in the ready room. How do the bedrooms look?"
