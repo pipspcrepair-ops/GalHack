@@ -348,20 +348,25 @@ public partial class StructureMesh : Node3D
         _editedOnes.Clear();
     }
 
-    /// <summary>Draws chunks again now: their triangles on as many cores as there are (<see cref="Crew"/>), what is drawn set here.</summary>
+    /// <summary>
+    /// Draws chunks again now: their triangles and their meshes made on as many cores as there are (<see cref="Crew"/>), one chunk's shared out
+    /// among them as several chunks are (the wide frigate's fullest took one hand 12 ms, and 6 more to hand over), and what is drawn set here.
+    /// </summary>
     static void Remesh(IReadOnlyList<(StructureMesh Of, Int3 Chunk)> chunks)
     {
         while (_scratch.Count < chunks.Count) _scratch.Add(new ChunkMeshData());
         DeviceDraws[] devices = chunks.Select(c => c.Of.Drawn(c.Chunk).Devices).ToArray();
+        var meshes = new ArrayMesh[chunks.Count];
         Crew.Run(chunks.Count, i =>
         {
-            ChunkMesher.Blocks(chunks[i].Of.Structure, chunks[i].Chunk, _scratch[i], colliders: false);
+            ChunkMesher.Blocks(chunks[i].Of.Structure, chunks[i].Chunk, _scratch[i], colliders: false, Crew.Run);
+            meshes[i] = ChunkMesher.ToMesh(_scratch[i], chunks[i].Of._opaque, each: Crew.Run);
             devices[i]?.Work(_scratch[i].Devices, Crew.Run);
         });
         for (int i = 0; i < chunks.Count; i++)
         {
             chunks[i].Of._waiting.Remove(chunks[i].Chunk);
-            chunks[i].Of.Draw(chunks[i].Chunk, _scratch[i]);
+            chunks[i].Of.Draw(chunks[i].Chunk, _scratch[i], meshes[i]);
         }
         if (_scratch.Count > Kept) _scratch.RemoveRange(Kept, _scratch.Count - Kept); // (a whole structure's at once, set down: not kept)
     }
@@ -369,7 +374,7 @@ public partial class StructureMesh : Node3D
     /// <summary>The most scratch kept: a few edits' worth.</summary>
     const int Kept = 16;
 
-    void Draw(Int3 chunk, ChunkMeshData built)
+    void Draw(Int3 chunk, ChunkMeshData built, ArrayMesh mesh)
     {
         Rebuilt++;
         if (!Structure.Chunks.ContainsKey(chunk))
@@ -380,7 +385,7 @@ public partial class StructureMesh : Node3D
             return;
         }
         var drawn = Drawn(chunk);
-        drawn.Blocks.Mesh = ChunkMesher.ToMesh(built, _opaque);
+        drawn.Blocks.Mesh = mesh;
         drawn.Devices.Show();
         if (drawn.Devices.Warm.Count > 0) _warming.Add(chunk); // (drawn again once its lamps are warm, without the warm-up)
         ListOwn();

@@ -197,29 +197,130 @@ public sealed class MeshBuffers
         return CollectionsMarshal.AsSpan(list).Slice(start, count);
     }
 
-    public Godot.Collections.Array ToArrays()
+    /// <summary>Another's faces after these, each list on as many hands as <paramref name="each"/> has: the same as if they had been added here in turn.</summary>
+    /// <param name="parts">Whose, in order.</param>
+    public void Join(IReadOnlyList<MeshBuffers> parts, Action<int, Action<int>> each)
     {
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        // Straight from the lists' storage into Godot's packed arrays: one copy, not two.
-        arrays[(int)Mesh.ArrayType.Vertex] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Vertices));
-        arrays[(int)Mesh.ArrayType.Normal] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Normals));
-        arrays[(int)Mesh.ArrayType.Color] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Colors));
-        arrays[(int)Mesh.ArrayType.TexUV] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UVs));
-        arrays[(int)Mesh.ArrayType.TexUV2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(UV2s));
-        arrays[(int)Mesh.ArrayType.Index] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Indices));
-        if (Moves)
+        var from = new (int Corner, int Index)[parts.Count + 1];
+        from[0] = (VertexCount, Indices.Count);
+        for (int i = 0; i < parts.Count; i++) from[i + 1] = (from[i].Corner + parts[i].VertexCount, from[i].Index + parts[i].Indices.Count);
+        var (corners, indices) = from[^1];
+        bool moves = Move1.Count > 0 || parts.Any(p => p.Move1.Count > 0);
+        Grow(Vertices, corners - VertexCount);
+        Grow(Normals, corners - Normals.Count);
+        Grow(Colors, corners - Colors.Count);
+        Grow(UVs, corners - UVs.Count);
+        Grow(UV2s, corners - UV2s.Count);
+        Grow(Indices, indices - Indices.Count);
+        if (moves) Still(corners);
+        each(parts.Count, i =>
         {
-            arrays[(int)Mesh.ArrayType.Custom1] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move1));
-            arrays[(int)Mesh.ArrayType.Custom2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(Move2));
+            MeshBuffers p = parts[i];
+            var (corner, index) = from[i];
+            Put(p.Vertices, Vertices, corner);
+            Put(p.Normals, Normals, corner);
+            Put(p.Colors, Colors, corner);
+            Put(p.UVs, UVs, corner);
+            Put(p.UV2s, UV2s, corner);
+            Put(p.Move1, Move1, corner * 4);
+            Put(p.Move2, Move2, corner * 4);
+            ReadOnlySpan<int> its = CollectionsMarshal.AsSpan(p.Indices);
+            Span<int> on = CollectionsMarshal.AsSpan(Indices).Slice(index, its.Length);
+            for (int k = 0; k < its.Length; k++) on[k] = its[k] + corner;
+        });
+
+        static void Put<T>(List<T> of, List<T> into, int at) { if (of.Count > 0) CollectionsMarshal.AsSpan(of).CopyTo(CollectionsMarshal.AsSpan(into)[at..]); }
+    }
+
+    /// <summary>Bytes a corner in a surface: where it is; its normal; its colour and two UVs; those and its motion.</summary>
+    internal const int Where = 12, Facing = 4, Plain = 20, Moved = 52;
+
+    /// <summary>Corners as the engine lays a surface's bytes out (RenderingServer's ArrayFormat: where they are, then their normals; and apart from them colour, UVs and the custom channels together).</summary>
+    /// <param name="others">Its room says how each stands in it: <see cref="Plain"/> bytes a corner, or <see cref="Moved"/> where <paramref name="moving"/>.</param>
+    internal void Lay(int from, int count, Span<byte> wheres, Span<byte> facings, Span<byte> others, bool moving)
+    {
+        Span<Vector3> where = MemoryMarshal.Cast<byte, Vector3>(wheres);
+        Span<ushort> facing = MemoryMarshal.Cast<byte, ushort>(facings);
+        Span<float> other = MemoryMarshal.Cast<byte, float>(others);
+        int step = (moving ? Moved : Plain) / 4;
+        bool moves = Move1.Count > 0;
+        ReadOnlySpan<Vector3> vertices = CollectionsMarshal.AsSpan(Vertices), normals = CollectionsMarshal.AsSpan(Normals);
+        ReadOnlySpan<Color> colours = CollectionsMarshal.AsSpan(Colors);
+        ReadOnlySpan<Vector2> uvs = CollectionsMarshal.AsSpan(UVs), uv2s = CollectionsMarshal.AsSpan(UV2s);
+        ReadOnlySpan<float> move1 = CollectionsMarshal.AsSpan(Move1), move2 = CollectionsMarshal.AsSpan(Move2);
+        count = Math.Min(count, VertexCount - from);
+        vertices.Slice(from, count).CopyTo(where);
+        for (int i = 0; i < count; i++)
+        {
+            int v = from + i;
+            Vector2 n = normals[v].OctahedronEncode();
+            facing[i * 2] = (ushort)Math.Clamp(n.X * 65535f, 0f, 65535f);
+            facing[i * 2 + 1] = (ushort)Math.Clamp(n.Y * 65535f, 0f, 65535f);
+            Span<float> o = other.Slice(i * step, step);
+            Color c = colours[v];
+            Span<byte> rgba = MemoryMarshal.AsBytes(o[..1]);
+            for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(c[k] * 255.0, 0.0, 255.0); // (in doubles, as the engine does it: some shades fall the other side otherwise)
+            (o[1], o[2], o[3], o[4]) = (uvs[v].X, uvs[v].Y, uv2s[v].X, uv2s[v].Y);
+            if (!moves) continue;
+            move1.Slice(v * 4, 4).CopyTo(o[5..]);
+            move2.Slice(v * 4, 4).CopyTo(o[9..]);
         }
-        return arrays;
+    }
+
+    /// <summary>A surface of these bytes, for an <see cref="ArrayMesh"/>'s <c>_surfaces</c> (a whole surface as bytes, as a saved mesh is read in): any thread's to make.</summary>
+    internal static Godot.Collections.Dictionary Surface(Span<byte> corners, Span<byte> others, int count, Span<byte> triangles, int indices, Aabb box, bool moving, Material material) => new()
+    {
+        ["primitive"] = (int)Mesh.PrimitiveType.Triangles, ["format"] = (long)FormatOf(moving), ["vertex_data"] = Variant.CreateFrom(corners), ["attribute_data"] = Variant.CreateFrom(others), ["vertex_count"] = count,
+        ["index_data"] = Variant.CreateFrom(triangles), ["index_count"] = indices, ["aabb"] = box, ["material"] = material,
+    };
+
+    /// <summary>Bytes a triangle's corner in a surface of so many: two where they are few enough, as the engine has it.</summary>
+    internal static int Step(int corners) => corners <= 65536 ? 2 : 4;
+
+    /// <summary>Corners, and numbers of triangles, a hand lays out at a time.</summary>
+    const int Lot = 4096;
+
+    /// <summary>A thread's own room to lay a surface out in, kept: a big chunk's is megabytes.</summary>
+    [ThreadStatic] static byte[] _corners, _others, _triangles;
+
+    static byte[] Room(ref byte[] kept, int bytes) => kept == null || kept.Length < bytes ? kept = new byte[Math.Max(bytes, 1 << 16)] : kept;
+
+    /// <summary>These faces as a surface, laid out on as many hands as <paramref name="each"/> has (null: this one).</summary>
+    public Godot.Collections.Dictionary Surface(Material material, Action<int, Action<int>> each = null)
+    {
+        int count = VertexCount, indices = Indices.Count, step = Step(count), lots = (count + Lot - 1) / Lot, stride = Moves ? Moved : Plain;
+        bool moving = Moves;
+        byte[] corners = Room(ref _corners, count * (Where + Facing)), others = Room(ref _others, count * stride), triangles = Room(ref _triangles, indices * step);
+        var boxes = new (Vector3 Min, Vector3 Max)[lots];
+        void Fill(int i)
+        {
+            if (i < lots)
+            {
+                int from = i * Lot, n = Math.Min(Lot, count - from);
+                Lay(from, n, corners.AsSpan(from * Where, n * Where), corners.AsSpan(count * Where + from * Facing, n * Facing), others.AsSpan(from * stride, n * stride), moving);
+                Vector3 min = Vector3.Inf, max = -Vector3.Inf;
+                foreach (Vector3 v in CollectionsMarshal.AsSpan(Vertices).Slice(from, n)) (min, max) = (min.Min(v), max.Max(v));
+                boxes[i] = (min, max);
+                return;
+            }
+            int at = (i - lots) * Lot;
+            ReadOnlySpan<int> its = CollectionsMarshal.AsSpan(Indices)[at..Math.Min(at + Lot, indices)];
+            if (step == 4) { MemoryMarshal.AsBytes(its).CopyTo(triangles.AsSpan(at * 4)); return; }
+            Span<ushort> on = MemoryMarshal.Cast<byte, ushort>(triangles.AsSpan(at * 2));
+            for (int k = 0; k < its.Length; k++) on[k] = (ushort)its[k];
+        }
+        int all = lots + (indices + Lot - 1) / Lot;
+        if (each != null) each(all, Fill);
+        else for (int i = 0; i < all; i++) Fill(i);
+        var (least, most) = boxes[0];
+        foreach (var (min, max) in boxes) (least, most) = (least.Min(min), most.Max(max));
+        return Surface(corners.AsSpan(0, count * (Where + Facing)), others.AsSpan(0, count * stride), count, triangles.AsSpan(0, indices * step), indices, new Aabb(least, most - least), moving, material);
     }
 
     bool Moves => Move1.Count == VertexCount * 4 && VertexCount > 0;
 
-    /// <summary>The surface format flags these arrays need.</summary>
-    public Mesh.ArrayFormat Format => Moves ? MoveFormat : 0;
+    static Mesh.ArrayFormat FormatOf(bool moving) => Mesh.ArrayFormat.FormatVertex | Mesh.ArrayFormat.FormatNormal | Mesh.ArrayFormat.FormatColor | Mesh.ArrayFormat.FormatTexUV | Mesh.ArrayFormat.FormatTexUV2 | Mesh.ArrayFormat.FormatIndex
+        | (moving ? Mesh.ArrayFormat.FormatCustom1 | Mesh.ArrayFormat.FormatCustom2 | MoveFormat : 0) | (Mesh.ArrayFormat)(long)RenderingServer.ArrayFormat.FlagFormatCurrentVersion;
 
     /// <summary>How the motions are kept (<see cref="Move1"/> and <see cref="Move2"/>: four floats each).</summary>
     public const Mesh.ArrayFormat MoveFormat = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift
@@ -262,6 +363,19 @@ public sealed class ChunkMeshData
         Glass.AddStanding(made.Glass, at, cellSize);
         foreach (DisplayPane pane in made.Displays) Displays.Add(pane.Moved(MeshBuffers.ToGodot(at.ToVector3()) * cellSize));
         if (made.Own != null) (Own[at] = new MeshBuffers()).AddStanding(made.Own, at, cellSize);
+    }
+
+    /// <summary>What the shares of a chunk's drawing each made, after what is here, in order.</summary>
+    public void Join(IReadOnlyList<ChunkMeshData> parts, Action<int, Action<int>> each)
+    {
+        Opaque.Join(parts.Select(p => p.Opaque).ToArray(), each);
+        Glass.Join(parts.Select(p => p.Glass).ToArray(), each);
+        foreach (ChunkMeshData p in parts)
+        {
+            Devices.AddRange(p.Devices);
+            Smoking.AddRange(p.Smoking);
+            Ajar.UnionWith(p.Ajar);
+        }
     }
 
     public void Clear()
@@ -310,7 +424,8 @@ public static partial class ChunkMesher
     [ThreadStatic] static byte[] _occlude, _full, _damage, _fill, _rim;
     [ThreadStatic] static ushort[] _glass;
     [ThreadStatic] static bool[] _cube, _solid;
-    [ThreadStatic] static long[] _mask;
+    [ThreadStatic] static long[] _maskOf;
+    static long[] _mask => _maskOf ??= new long[S * S];
     [ThreadStatic] static Vector3[] _polyOf, _normalsOf;
     static Vector3[] _poly => _polyOf ??= new Vector3[64];
     static Vector3[] _normals => _normalsOf ??= new Vector3[64];
@@ -326,6 +441,22 @@ public static partial class ChunkMesher
 
     static int Pad(int x, int y, int z) => (x + 1) + P * ((y + 1) + P * (z + 1));
 
+    /// <summary>A chunk's cells and the one round it laid out flat (<see cref="Border"/>), with each block's face masks: every share of its drawing reads them, and none writes them.</summary>
+    sealed class Laid
+    {
+        public readonly Block[] Pad = new Block[P * P * P];
+        public readonly byte[] Occlude = new byte[P * P * P], Full = new byte[P * P * P], Damage = new byte[P * P * P], Fill = new byte[P * P * P], Rim = new byte[P * P * P];
+        public readonly ushort[] Glass = new ushort[P * P * P];
+        public readonly bool[] Cube = new bool[P * P * P];
+    }
+
+    /// <summary>This thread's own to lay chunks out in, and what the shares of its chunks fill: it waits for them all before its next.</summary>
+    [ThreadStatic] static Laid _own;
+    [ThreadStatic] static ChunkMeshData[] _shares;
+
+    /// <summary>This thread draws from these cells now, whichever thread laid them out.</summary>
+    static void Read(Laid l) => (_pad, _occlude, _full, _damage, _fill, _rim, _glass, _cube) = (l.Pad, l.Occlude, l.Full, l.Damage, l.Fill, l.Rim, l.Glass, l.Cube);
+
     /// <summary>The whole chunk as it is drawn, its devices' faces put in where they stand: for a picture of it, or a check of what it shows.</summary>
     public static ChunkMeshData Build(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true)
     {
@@ -338,41 +469,51 @@ public static partial class ChunkMesher
     /// The chunk's blocks as faces, and its devices by the look each wears (<see cref="ChunkMeshData.Devices"/>), for <see cref="DeviceDraws"/>
     /// to draw: an edit costs the blocks' faces, however many devices stand among them.
     /// </summary>
-    public static ChunkMeshData Blocks(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true)
+    /// <param name="each">Runs a number of jobs side by side: the chunk is drawn in shares, joined in the order one hand draws them in, so what comes out is the same. Null: one after another.</param>
+    public static ChunkMeshData Blocks(Structure s, Int3 chunk, ChunkMeshData data = null, bool colliders = true, Action<int, Action<int>> each = null)
     {
         data ??= new ChunkMeshData();
         data.Clear();
         if (!s.Chunks.TryGetValue(chunk, out Chunk own)) return data;
         Int3 origin = Structure.ChunkOrigin(chunk);
         float size = s.Grid.CellSize;
-        Border(s, origin, own);
-        _corners = default; // (damage uncovers a wall and leaves the structure's version as it was)
-        GreedyCubes(s, origin, size, data);
-        Parts(s, origin, size, data);
-        Windows(s, origin, size, data);
-        Plugs(s, origin, size, data);
+        Laid laid = Border(s, origin, own);
+        if (each == null)
+            for (int i = 0; i < Shares; i++) Share(i, data);
+        else
+        {
+            ChunkMeshData[] shares = _shares ??= Enumerable.Range(0, Shares).Select(_ => new ChunkMeshData()).ToArray();
+            each(Shares, n =>
+            {
+                int i = Shares - 1 - n; // (the last first: windows are one share, however many)
+                shares[i].Clear();
+                Share(i, shares[i]);
+            });
+            data.Join(shares, each);
+        }
         if (colliders) Colliders(s, origin, size, data);
         return data;
+
+        void Share(int i, ChunkMeshData into)
+        {
+            Read(laid);
+            _corners = default; // (damage uncovers a wall and leaves the structure's version as it was)
+            if (i < 6 * Slabs) GreedyCubes(s, origin, size, into, (Dir)(i / Slabs), i % Slabs * (S / Slabs), S / Slabs);
+            else if (i == 6 * Slabs) Parts(s, origin, size, into);
+            else if (i == 6 * Slabs + 1) Windows(s, origin, size, into);
+            else Plugs(s, origin, size, into);
+        }
     }
+
+    /// <summary>How many shares each side's cube faces are drawn in, and how many a chunk is in all: with them its shaped blocks and devices, its windows and its plugs.</summary>
+    const int Slabs = 2, Shares = 6 * Slabs + 3;
 
     /// <summary>Copies a chunk and the one cell round it into this thread's flat arrays, with each block's face masks.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void Border(Structure s, Int3 origin, Chunk own)
+    static Laid Border(Structure s, Int3 origin, Chunk own)
     {
-        if (_pad == null)
-        {
-            _pad = new Block[P * P * P];
-            _occlude = new byte[P * P * P];
-            _full = new byte[P * P * P];
-            _damage = new byte[P * P * P];
-            _fill = new byte[P * P * P];
-            _rim = new byte[P * P * P];
-            _glass = new ushort[P * P * P];
-            _cube = new bool[P * P * P];
-            _solid = new bool[S * S * S];
-            _mask = new long[S * S];
-        }
-
+        Laid laid = _own ??= new Laid();
+        Read(laid);
         Catalogue cat = s.Catalogue;
         for (int z = -1; z <= S; z++)
             for (int y = -1; y <= S; y++)
@@ -400,6 +541,7 @@ public static partial class ChunkMesher
                     _cube[i] = t.IsArmor && cat.Shapes[b.Shape].IsCube;
                     _damage[i] = inside ? (byte)Damage.Bucket(b.Hp, cat.MaxHp(b)) : (byte)0;
                 }
+        return laid;
     }
 
     /// <summary>One block on its own, with nothing culled: the ghost preview.</summary>
@@ -427,93 +569,92 @@ public static partial class ChunkMesher
 
     // ---- Cubes ---------------------------------------------------------------------------
 
+    /// <summary>The cubes' faces towards one side, in so many of the chunk's slices across it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void GreedyCubes(Structure s, Int3 origin, float size, ChunkMeshData data)
+    static void GreedyCubes(Structure s, Int3 origin, float size, ChunkMeshData data, Dir d, int first, int slices)
     {
         Span<Vector3> quad = stackalloc Vector3[4];
+        long[] _mask = ChunkMesher._mask;
         int base0 = Pad(0, 0, 0);
-        foreach (Dir d in Dirs.All)
+        int a = d.Axis(), u = (a + 1) % 3, v = (a + 2) % 3;
+        int sa = Stride[a], su = Stride[u], sv = Stride[v];
+        int toNeighbour = d.Sign() * sa;
+        Vector3 normal = MeshBuffers.ToGodot(d.Normal());
+        for (int k = first; k < first + slices; k++)
         {
-            int a = d.Axis(), u = (a + 1) % 3, v = (a + 2) % 3;
-            int sa = Stride[a], su = Stride[u], sv = Stride[v];
-            int toNeighbour = d.Sign() * sa;
-            Vector3 normal = MeshBuffers.ToGodot(d.Normal());
-            for (int k = 0; k < S; k++)
+            bool anyFace = false, lined = false;
+            for (int j = 0; j < S; j++)
             {
-                bool anyFace = false, lined = false;
-                for (int j = 0; j < S; j++)
+                int row = base0 + k * sa + j * sv;
+                for (int i = 0; i < S; i++)
                 {
-                    int row = base0 + k * sa + j * sv;
-                    for (int i = 0; i < S; i++)
+                    int c = row + i * su;
+                    long key = 0;
+                    if (_cube[c] && _glass[c] == 0 && !Covered(c, d, c + toNeighbour)) // (glass is drawn as whole windows: Windows)
                     {
-                        int c = row + i * su;
-                        long key = 0;
-                        if (_cube[c] && _glass[c] == 0 && !Covered(c, d, c + toNeighbour)) // (glass is drawn as whole windows: Windows)
+                        ref Block b = ref _pad[c];
+                        if (_damage[c] >= 2)
                         {
-                            ref Block b = ref _pad[c];
-                            if (_damage[c] >= 2)
-                            {
-                                DamagedFace(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
-                                _mask[i + j * S] = 0;
-                                continue;
-                            }
-                            key = 1 + b.Type + ((long)b.Paint[d] << 16) + ((long)_damage[c] << 32);
-                            if (s.AnyLined)
-                            {
-                                Int3 at = origin + Int3.Zero.With(a, k).With(u, i).With(v, j);
-                                if (s.LiningAt(at, d) is { Kind: not LiningKind.None } l)
-                                {
-                                    if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
-                                    Line(s, at, d, u, v, i + j * S, key, l);
-                                    key = JointKey; // (behind the sheets, dark: it shows in their joints)
-                                }
-                            }
-                            anyFace = true;
+                            DamagedFace(s, data, origin, c, d, a, u, v, i, j, k, size, normal);
+                            _mask[i + j * S] = 0;
+                            continue;
                         }
-                        else if (s.AnyLined && !_cube[c] && !_pad[c].IsEmpty && _damage[c] < 2 && !Shaped(s, _pad[c]) && !Covered(c, d, c + toNeighbour)
-                            && origin + Int3.Zero.With(a, k).With(u, i).With(v, j) is var on && s.LiningAt(on, d) is { Kind: not LiningKind.None } over)
+                        key = 1 + b.Type + ((long)b.Paint[d] << 16) + ((long)_damage[c] << 32);
+                        if (s.AnyLined)
                         {
-                            // A device's closed side (a lamp set into a ceiling): its own side stays drawn behind the sheets. (A post's covering is drawn with the post: Covering.)
-                            if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
-                            Line(s, on, d, u, v, i + j * S, 1 + _pad[c].Type + ((long)_pad[c].Paint[d] << 16) + ((long)_damage[c] << 32), over);
+                            Int3 at = origin + Int3.Zero.With(a, k).With(u, i).With(v, j);
+                            if (s.LiningAt(at, d) is { Kind: not LiningKind.None } l)
+                            {
+                                if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
+                                Line(s, at, d, u, v, i + j * S, key, l);
+                                key = JointKey; // (behind the sheets, dark: it shows in their joints)
+                            }
                         }
-                        _mask[i + j * S] = key;
+                        anyFace = true;
                     }
+                    else if (s.AnyLined && !_cube[c] && !_pad[c].IsEmpty && _damage[c] < 2 && !Shaped(s, _pad[c]) && !Covered(c, d, c + toNeighbour)
+                        && origin + Int3.Zero.With(a, k).With(u, i).With(v, j) is var on && s.LiningAt(on, d) is { Kind: not LiningKind.None } over)
+                    {
+                        // A device's closed side (a lamp set into a ceiling): its own side stays drawn behind the sheets. (A post's covering is drawn with the post: Covering.)
+                        if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
+                        Line(s, on, d, u, v, i + j * S, 1 + _pad[c].Type + ((long)_pad[c].Paint[d] << 16) + ((long)_damage[c] << 32), over);
+                    }
+                    _mask[i + j * S] = key;
                 }
-                if (lined) Sheets(s, data, origin, d, a, u, v, k, size);
-                if (!anyFace) continue;
-
-                for (int j = 0; j < S; j++)
-                    for (int i = 0; i < S;)
-                    {
-                        long key = _mask[i + j * S];
-                        if (key == 0) { i++; continue; }
-                        int w = 1;
-                        while (i + w < S && _mask[i + w + j * S] == key) w++;
-                        int h = 1;
-                        while (j + h < S)
-                        {
-                            bool same = true;
-                            for (int x = 0; x < w && same; x++) same = _mask[i + x + (j + h) * S] == key;
-                            if (!same) break;
-                            h++;
-                        }
-                        for (int y = 0; y < h; y++)
-                            for (int x = 0; x < w; x++) _mask[i + x + (j + y) * S] = 0;
-
-                        int c = base0 + k * sa + i * su + j * sv;
-                        float plane = origin[a] + k + d.Sign() * 0.5f;
-                        float u0 = origin[u] + i - 0.5f, u1 = u0 + w, v0 = origin[v] + j - 0.5f, v1 = v0 + h;
-                        quad[0] = Corner(a, u, v, plane, u0, v0) * size;
-                        quad[1] = Corner(a, u, v, plane, u1, v0) * size;
-                        quad[2] = Corner(a, u, v, plane, u1, v1) * size;
-                        quad[3] = Corner(a, u, v, plane, u0, v1) * size;
-                        data.Opaque.AddPolygon(quad, normal, d, size, key == JointKey
-                            ? new FaceLook(Rgb(JointColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, 0, false, 0, 0, true, default, false))
-                            : Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
-                        i += w;
-                    }
             }
+            if (lined) Sheets(s, data, origin, d, a, u, v, k, size);
+            if (!anyFace) continue;
+
+            for (int j = 0; j < S; j++)
+                for (int i = 0; i < S;)
+                {
+                    long key = _mask[i + j * S];
+                    if (key == 0) { i++; continue; }
+                    int w = 1;
+                    while (i + w < S && _mask[i + w + j * S] == key) w++;
+                    int h = 1;
+                    while (j + h < S)
+                    {
+                        bool same = true;
+                        for (int x = 0; x < w && same; x++) same = _mask[i + x + (j + h) * S] == key;
+                        if (!same) break;
+                        h++;
+                    }
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++) _mask[i + x + (j + y) * S] = 0;
+
+                    int c = base0 + k * sa + i * su + j * sv;
+                    float plane = origin[a] + k + d.Sign() * 0.5f;
+                    float u0 = origin[u] + i - 0.5f, u1 = u0 + w, v0 = origin[v] + j - 0.5f, v1 = v0 + h;
+                    quad[0] = Corner(a, u, v, plane, u0, v0) * size;
+                    quad[1] = Corner(a, u, v, plane, u1, v0) * size;
+                    quad[2] = Corner(a, u, v, plane, u1, v1) * size;
+                    quad[3] = Corner(a, u, v, plane, u0, v1) * size;
+                    data.Opaque.AddPolygon(quad, normal, d, size, key == JointKey
+                        ? new FaceLook(Rgb(JointColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, 0, false, 0, 0, true, default, false))
+                        : Look(s, _pad[c], d, PartStyle.Body, _damage[c]));
+                    i += w;
+                }
         }
     }
 
@@ -1108,6 +1249,7 @@ public static partial class ChunkMesher
     static void Colliders(Structure s, Int3 origin, float size, ChunkMeshData data)
     {
         Catalogue cat = s.Catalogue;
+        _solid ??= new bool[S * S * S];
         Array.Clear(_solid);
         for (int z = 0; z < S; z++)
             for (int y = 0; y < S; y++)
@@ -1192,26 +1334,30 @@ public static partial class ChunkMesher
     /// </summary>
     /// <param name="opaque">What its solid faces are drawn with, if not <see cref="BlockMaterials.Opaque"/>: a structure's own.</param>
     /// <param name="displays">Its displays with it, showing what they were drawn with. No for a mesh drawn all over in one material.</param>
-    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null, bool displays = true)
+    /// <param name="each">Runs a number of jobs side by side, to lay its bytes out. Null: one after another. The mesh may be made on any thread; where it is shown is the main one's to say.</param>
+    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null, bool displays = true, Action<int, Action<int>> each = null)
+    {
+        var surfaces = new Godot.Collections.Array();
+        void Add(MeshBuffers b, Material material) { if (b?.VertexCount > 0) surfaces.Add(b.Surface(material, each)); }
+        Add(data.Opaque, opaque ?? BlockMaterials.Opaque);
+        Add(data.Glass, BlockMaterials.Glass);
+        foreach (var (anchor, b) in data.Own)
+        {
+            if (b.Leaf && data.Ajar.Contains(anchor)) continue;
+            Add(b, BlockMaterials.Opaque);
+            Add(b.Panes, BlockMaterials.Glass);
+        }
+        if (surfaces.Count == 0 && !(displays && data.Displays.Count > 0)) return null;
+        ArrayMesh mesh = Mesh(surfaces);
+        if (displays) foreach (DisplayPane pane in data.Displays) DisplayArt.AddTo(mesh, pane);
+        return mesh;
+    }
+
+    /// <summary>A mesh of whole surfaces (<see cref="MeshBuffers.Surface(Material, Action{int, Action{int}})"/>).</summary>
+    public static ArrayMesh Mesh(Godot.Collections.Array surfaces)
     {
         var mesh = new ArrayMesh();
-        Add(mesh, data.Opaque, opaque ?? BlockMaterials.Opaque);
-        Add(mesh, data.Glass, BlockMaterials.Glass);
-        foreach (var (anchor, b) in data.Own) if (!(b.Leaf && data.Ajar.Contains(anchor))) AddOwn(mesh, b);
-        if (displays) foreach (DisplayPane pane in data.Displays) DisplayArt.AddTo(mesh, pane);
-        return mesh.GetSurfaceCount() > 0 ? mesh : null;
-    }
-
-    static void AddOwn(ArrayMesh mesh, MeshBuffers own)
-    {
-        Add(mesh, own, BlockMaterials.Opaque);
-        if (own.Panes != null) Add(mesh, own.Panes, BlockMaterials.Glass);
-    }
-
-    internal static void Add(ArrayMesh mesh, MeshBuffers b, Material material)
-    {
-        if (b.VertexCount == 0) return;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        if (surfaces.Count > 0) mesh.Set("_surfaces", surfaces);
+        return mesh;
     }
 }
