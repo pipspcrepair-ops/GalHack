@@ -28,12 +28,12 @@ public enum LiftOffPhase
 /// the ship back. The climb is flown by the handling model like any other flight: the stick is
 /// held at "up" in the world's frame, so a tilted hull rises vertically too.
 /// </summary>
-/// <summary>A hull lifting off: its body and flight model, its top speed, and letting go of whatever pinned it to the ground.</summary>
+/// <summary>A hull lifting off: its body and flight model, and letting go of whatever held it where it stood.</summary>
 public interface ILiftHull
 {
     Body Body { get; }
     HandlingFlight Flight { get; }
-    void LetGoOfGround();
+    void Unpin();
 }
 
 /// <summary>The world it lifts off from: how much ground is still being rebuilt, the climb speed, the wind, the hull's top speed.</summary>
@@ -86,7 +86,7 @@ public sealed class LiftOff
             case LiftOffPhase.Cutting:
                 CuttingTicks++;
                 if (world.Pending > 0) return;
-                Hull.LetGoOfGround();
+                Hull.Unpin();
                 world.Settle(Hull);
                 _start = body.InParentPosition;
                 Phase = LiftOffPhase.Climbing;

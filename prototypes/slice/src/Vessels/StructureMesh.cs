@@ -30,9 +30,11 @@ public partial class StructureMesh : Node3D
     /// <summary>Does the turret anchored here hold its fire for a block of ours (<see cref="Turrets.Holding"/>)? Null: none does.</summary>
     public System.Func<Int3, bool> Holds;
 
-    /// <summary>Whether it stands in the world's own light (<see cref="Slice.Surface.SkyLight.Stands"/>), asked with the power: that light then says how dark it is inside, not its own. Null: never.</summary>
-    public System.Func<bool> SkySource;
-    bool _inSky;
+    /// <summary>
+    /// The light in it as worked out from the world's while it stands there (<see cref="Slice.Surface.SkyLight.Within"/>), asked every frame; null, or null asked:
+    /// it goes by its own, worked out then.
+    /// </summary>
+    public System.Func<Slice.Surface.StructureSky> SkySource;
 
     /// <summary>Whether its devices show power now (the shader's per-chunk <c>powered</c>).</summary>
     public bool Powered { get; private set; } = true;
@@ -69,13 +71,21 @@ public partial class StructureMesh : Node3D
     static readonly List<ChunkMeshData> _scratch = new();
     /// <summary>The pieces its devices' own state moves (a spin up and down, a turret's aim, a door's leaf), every chunk's, by anchor.</summary>
     List<KeyValuePair<Int3, DeviceDraws.Moving>> _own = new();
+    /// <summary>Its own light, and which of its cells its lamps are seen from.</summary>
     Slice.Surface.StructureSky _sky = new();
-    int _litVersion = -1, _litHeadings;
+    /// <summary>The light its blocks are drawn in: its own, or the world's in it (<see cref="SkySource"/>).</summary>
+    Slice.Surface.StructureSky _lit = new();
+    /// <summary>The structure's <see cref="Structure.LightWays"/> its lamps' cells were last worked out for, and its own daylight (not worked out while it has the world's).</summary>
+    int _lampWays = -1, _dayWays = -1;
+    /// <summary>Its <see cref="Structure.DoorWays"/> then.</summary>
+    int _doorWays = -1;
     double _sinceLit, _sinceTold;
     StructureDiagram _diagram;
     /// <summary>How far its light has turned to what it is from what it was before it last changed (<c>dark_turn</c>).</summary>
     float _turned = 1f;
-    /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_litVersion"/>.</summary>
+    /// <summary>The same for which cells its lamps are seen from (<c>lamp_turn</c>).</summary>
+    float _lampsTurned = 1f;
+    /// <summary>Its light being flooded on a worker, from the structure as it stood at <see cref="_lampWays"/>.</summary>
     Task<Slice.Surface.StructureSky> _flood;
     /// <summary>The last flood threw.</summary>
     bool _unlit;
@@ -99,7 +109,9 @@ public partial class StructureMesh : Node3D
         _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
         (_flood, _unlit) = (null, false);
         (_looking, _lookedBy, _inSight) = (null, null, null);
-        (_litVersion, _litHeadings) = (structure.Version, structure.Headings);
+        _lampWays = _dayWays = structure.LightWays;
+        _doorWays = structure.DoorWays;
+        (_turned, _lampsTurned) = (1f, 1f);
         _edited.Clear();
         _editedOnes.Remove(this);
         foreach (Lamp l in _lamps.Concat(_spots)) l.Node?.QueueFree(); // (the last structure's, if this drew another)
@@ -110,8 +122,9 @@ public partial class StructureMesh : Node3D
         // The daylight in it is there from its first frame; which cells each lamp is seen from follows from the worker, and its lamps wait for that.
         var cells = new CellMap(structure);
         _sky = new Slice.Surface.StructureSky().Flood(cells);
-        _sky.Light(_opaque);
-        if (_lamps.Count + _out.Count > 0) Flood(cells);
+        _lit = _sky;
+        _lit.Light(_opaque);
+        if (_lamps.Count + _out.Count > 0) Flood(cells, day: false);
         if (!deferred) Remesh(structure.Chunks.Keys.Select(c => (this, c)).ToList());
         else _waiting.UnionWith(structure.Chunks.Keys);
         UpdateLights();
@@ -134,16 +147,19 @@ public partial class StructureMesh : Node3D
         Slide();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
-        if (_turned < 1f) _opaque.SetShaderParameter("dark_turn", _turned = MathF.Min(1f, _turned + (float)delta / Slice.Surface.SkyLight.Turn));
+        if (_turned < 1f) _opaque.SetShaderParameter("dark_turn", _turned = Turned(_turned, delta));
+        if (_lampsTurned < 1f) _opaque.SetShaderParameter("lamp_turn", _lampsTurned = Turned(_lampsTurned, delta));
         if (_flood is { IsCompleted: true } done)
         {
             _flood = null; // (first: one that threw must not stand in the way of the next)
             if (_unlit = done.IsFaulted) Fault?.Invoke("the daylight in its rooms", done.Exception); // (lit as it was till it next changes)
-            else if (Lit(done.Result)) _opaque.SetShaderParameter("dark_turn", _turned = 0f);
-            if (_unlit) Number();
+            else if ((_sky = done.Result).Shine(_opaque)) _opaque.SetShaderParameter("lamp_turn", _lampsTurned = 0f);
+            Number();
             UpdateLights(); // (a lamp just set down has waited for this)
         }
-        if (Structure != null && Structure.Headings != _litHeadings) Relight(); // a door moves: its light with it
+        _worlds = SkySource?.Invoke();
+        if (Structure != null && (Structure.DoorWays != _doorWays || _worlds == null && _dayWays != _lampWays)) Relight(); // a door moves, or it has set off: its light with it
+        TurnTo(_worlds ?? (_dayWays == _lampWays && _flood == null ? _sky : _lit), delta); // (one that set off keeps the world's till its own is there)
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {
@@ -163,7 +179,6 @@ public partial class StructureMesh : Node3D
             }
             if (_diagram != null && !Displays.Any(d => d.Display.Pane.Shows.Views.Count > 0)) LetGo();
             TellDisplays();
-            if (SkySource != null && SkySource() != _inSky) ShowAll("in_sky", _inSky = !_inSky);
         }
         _diagram?.Step();
         if (_waiting.Count > 0) DrainShared();
@@ -202,7 +217,7 @@ public partial class StructureMesh : Node3D
                     if (d.Pane.Shows.Views.Count > 0)
                     {
                         drawn = true;
-                        d.Node.MaterialOverride = (_diagram ??= new StructureDiagram(Structure, Fault)).Material;
+                        d.Node.MaterialOverride = (_diagram ??= new StructureDiagram(Structure, Fault)).Material(d.Pane.Shows);
                     }
                     float[] now = Figures.Blank();
                     DisplaySource(anchor, d.Pane.Middle, d.Pane.Shows, now);
@@ -214,11 +229,20 @@ public partial class StructureMesh : Node3D
         DisplayWork = (read, told, ms + Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
-    bool Lit(Slice.Surface.StructureSky sky)
+    /// <summary>The world's light in it, as of this frame.</summary>
+    Slice.Surface.StructureSky _worlds;
+
+    static float Turned(float turned, double delta) => MathF.Min(1f, turned + (float)delta / Slice.Surface.SkyLight.Turn);
+
+    /// <summary>Draws its blocks in another light, turned to from the one they are in, once that has turned from the last. It sets out this frame, as the world's field does (SkyLight), so the two turn in step.</summary>
+    void TurnTo(Slice.Surface.StructureSky light, double delta)
     {
-        bool changed = (_sky = sky).Light(_opaque);
-        Number();
-        return changed;
+        if (light == _lit || _turned < 1f) return;
+        bool same = light.SameDay(_lit);
+        if (!same && !light.Light(_opaque, _lit)) return;
+        _lit = light;
+        if (same) return;
+        _opaque.SetShaderParameter("dark_turn", _turned = Turned(0f, delta));
     }
 
     static ulong _drawFrame;
@@ -264,29 +288,35 @@ public partial class StructureMesh : Node3D
     void ShowNew(GeometryInstance3D m)
     {
         if (!Powered) m.SetInstanceShaderParameter("powered", 0f);
-        if (_inSky) m.SetInstanceShaderParameter("in_sky", 1f);
         if (Readouts != Readouts.Full) BlockMaterials.SetReadouts(m, Readouts);
     }
 
-    /// <summary>Is the light it is drawn in worked out for the structure as it stands, with no flood of it still to come back, nor the last one failed?</summary>
-    public bool Relit => _flood == null && !_unlit && (Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings);
+    /// <summary>Is its own light worked out for the structure as it stands, with no flood of it still to come back, nor the last one failed?</summary>
+    public bool Relit => _flood == null && !_unlit && (Structure == null || Structure.LightWays == _lampWays && (_worlds != null || _dayWays == _lampWays));
 
-    /// <summary>If the structure or a door of it changed, floods its light again on a worker, once the last has turned: its blocks' material has it once it is done (<see cref="_Process"/>).</summary>
+    /// <summary>
+    /// If a block or a door of the structure changed what light gets through, floods its light again on a worker, once the last has turned: its blocks' material has it
+    /// once it is done (<see cref="_Process"/>). While it has the world's, only its lamps are looked at again.
+    /// </summary>
     void Relight()
     {
         _sinceLit = 0;
-        if (_flood != null || _turned < 1f || Structure == null || Structure.Version == _litVersion && Structure.Headings == _litHeadings) return;
-        (_litVersion, _litHeadings) = (Structure.Version, Structure.Headings);
+        if (_flood != null || _lampsTurned < 1f || Structure == null) return;
+        bool day = _worlds == null;
+        if (day && _turned < 1f) return;
+        if (Structure.LightWays == _lampWays && (!day || _dayWays == _lampWays)) return;
+        (_lampWays, _doorWays) = (Structure.LightWays, Structure.DoorWays);
+        if (day) _dayWays = _lampWays;
         if (_lampsVersion != Structure.Version) ListLamps();
-        Flood(new CellMap(Structure));
+        Flood(new CellMap(Structure), day);
     }
 
     /// <summary>Its light, its lamps' with it, on a worker.</summary>
-    void Flood(CellMap cells)
+    void Flood(CellMap cells, bool day)
     {
         Slice.Surface.StructureSky lit = _sky;
         List<Slice.Surface.LampAt> lamps = LampsAt();
-        _flood = Task.Run(() => lit.Flood(cells, lamps));
+        _flood = Task.Run(() => lit.Flood(cells, lamps, day));
     }
 
     /// <summary>The chunks edited since a frame was last drawn, and the structures they are of: drawn together before the next is (<see cref="DrawEdited"/>).</summary>

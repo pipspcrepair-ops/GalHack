@@ -107,6 +107,7 @@ public partial class LiningTest : Node
         Posts(rand);
         FarOut(rand);
         Bare(rand);
+        Heads(rand);
         Carpets(rand);
     }
 
@@ -294,7 +295,16 @@ public partial class LiningTest : Node
                         Int3 p = at + along.Vec() * i;
                         float half = l.Kind == LiningKind.Heavy && d != Dir.PosY ? 0.03f : d == Dir.PosY ? 0.01f : 0.015f;
                         bool reaches = shape.TurnedTo(rot).Any(f => f.Slot == d && f.Points.Any(v => N.Vector3.Dot(v, along.Normal()) * end > 0.5f - half + 1e-3f));
-                        bool wanted = reaches && ChunkMesher.SheetOf(l, p, d) != ChunkMesher.SheetOf(l, p + along.Vec() * end, d);
+                        // Overhead a run one block wide wears a wall's sheets (1 m, heavy 2): its own side's where it is flat and that is covered, else its own kind's. One that leans along the run has none across its lean, but where its side's sheets are seen to end at it.
+                        int run = On(at + along.Vec() * i, along);
+                        var leans = faces.Where(f => f.Slot == d).ToList();
+                        bool leansAcross = leans.Any(f => MathF.Abs(along.Axis() == 0 ? f.Normal.Z : f.Normal.X) > 0.02f), leansAlong = leans.Any(f => MathF.Abs(N.Vector3.Dot(f.Normal, along.Normal())) > 0.02f);
+                        Lining side = l;
+                        bool seen = false;
+                        if (!leansAcross)
+                            foreach (Dir hand in along.Axis() == 0 ? new[] { Dir.PosZ, Dir.NegZ } : new[] { Dir.PosX, Dir.NegX }) if (faces.Any(f => f.Slot == hand)) (side, seen) = (linings[(int)hand], true);
+                        bool walls = (leansAcross || !leansAlong || seen) && (side.Kind != LiningKind.Heavy || Math.Floor((run + side.Across) / 2.0) != Math.Floor((run + end + side.Across) / 2.0));
+                        bool wanted = reaches && (d == Dir.NegY ? walls : ChunkMesher.SheetOf(l, p, d) != ChunkMesher.SheetOf(l, p + along.Vec() * end, d));
                         bool there = strips.Any(t => (t.Mid - Mid(p)).Dot(Mid(along.Vec())) * end is > 0.46f and < 0.5f && SlotOf(t.Mid - Mid(p), t.Out) == d);
                         sides++;
                         if (wanted) parted++;
@@ -307,6 +317,127 @@ public partial class LiningTest : Node
         Check(shape_ == null, $"a covered post, slope or beam keeps its own shape ({shape_ ?? "-"})");
         Check(joint == null, $"and is parted where a wall's sheets are on the same side, and nowhere else ({parted} joints on {sides} sides; {joint ?? "-"})");
     }
+
+    /// <summary>A wall with a slope or a one-block overhang at its head, and a ceiling of half blocks: whose joints each of them has.</summary>
+    void Heads(Random rand)
+    {
+        string off = null, broad = null;
+        int joints = 0, wide = 0;
+        Color dark = ChunkMesher.Rgb(0x16181b);
+        List<Vector3> Strips(Structure s) => Faces(s).Where(t => t.Look.Item1.IsEqualApprox(dark) && t.Out.Y < -0.1f).Select(t => (t.A + t.B + t.C) / 3f).ToList();
+        foreach (Dir room in new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ })
+            foreach (string id in new[] { "slope", "slope-2-low", "half" })
+                foreach (LiningKind kind in new[] { LiningKind.Smooth, LiningKind.Heavy })
+                {
+                    Dir run = room.Axis() == 0 ? Dir.PosZ : Dir.PosX;
+                    var at = new Int3(rand.Next(-30, 30), rand.Next(-30, 30), rand.Next(-30, 30));
+                    int long_ = rand.Next(5, 10), across = rand.Next(2);
+                    var own = (LiningKind)rand.Next(1, 4);
+                    ShapeDef shape = _cat.Shapes.First(h => h.Id == id);
+                    // The turn whose underside faces down and, where it leans, looks into the room; its foot is on the wall's side.
+                    int rot = Enumerable.Range(0, Orientations.Count).First(r => shape.TurnedTo(r).Where(f => f.Slot == Dir.NegY).ToList() is { Count: > 0 } under
+                        && (id == "half" ? under.All(f => f.Normal.Y < -0.99f && f.Points.All(v => MathF.Abs(v.Y) < 0.01f)) : under.Any(f => N.Vector3.Dot(f.Normal, room.Normal()) > 0.2f)));
+                    var s = new Structure(_cat);
+                    for (int i = 0; i < long_; i++)
+                    {
+                        Int3 wall = at + run.Vec() * i, head = wall + room.Vec() + Dir.PosY.Vec();
+                        s.Set(wall, Building.Make(s, _cat.Type("iron-plated")));
+                        s.Set(wall + Dir.PosY.Vec(), Building.Make(s, _cat.Type("iron-plated")));
+                        s.Set(head, Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rot));
+                        s.SetLining(wall, room, new Lining(kind, across, rand.Next(4)));
+                        s.SetLining(head, Dir.NegY, new Lining(own, rand.Next(2), rand.Next(4))); // (of any kind: the wall says where)
+                    }
+                    List<Vector3> strips = Strips(s);
+                    for (int i = 0; i + 1 < long_; i++)
+                    {
+                        Int3 p = at + run.Vec() * i;
+                        bool wall = ChunkMesher.SheetOf(s.LiningAt(p, room), p, room).Item1 != ChunkMesher.SheetOf(s.LiningAt(p + run.Vec(), room), p + run.Vec(), room).Item1;
+                        float edge = On(p, run) + 0.5f;
+                        bool there = strips.Any(v => MathF.Abs(v.Dot(Mid(run.Vec())) - edge) < 0.04f);
+                        if (wall) joints++;
+                        if (wall != there) off ??= $"{id} in {own} sheets on a {kind} wall facing {room} at {at}, block {i}: {(wall ? "none where the wall has one" : "one where the wall has none")}";
+                    }
+                }
+        // Over a window the wall comes down one block deep, its underside bent down at both ends; and a slope two blocks deep has no joint across its lean.
+        string bent = null, across_ = null;
+        int ends = 0;
+        foreach (Dir room in new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ })
+            foreach (LiningKind kind in new[] { LiningKind.Smooth, LiningKind.Heavy })
+            {
+                Dir run = room.Axis() == 0 ? Dir.PosZ : Dir.PosX, back = (Dir)((int)run ^ 1);
+                var at = new Int3(rand.Next(-30, 30), rand.Next(-30, 30), rand.Next(-30, 30));
+                int long_ = rand.Next(4, 9), across = rand.Next(2);
+                ShapeDef half = _cat.Shapes.First(h => h.Id == "half"), high = _cat.Shapes.First(h => h.Id == "slope-2-high"), low = _cat.Shapes.First(h => h.Id == "slope-2-low");
+                int Turn(ShapeDef shape, Dir looks) => Enumerable.Range(0, Orientations.Count).First(r => shape.TurnedTo(r).Any(f => f.Slot == Dir.NegY && N.Vector3.Dot(f.Normal, looks.Normal()) > 0.2f) && shape.TurnedTo(r).Any(f => f.Slot == Dir.PosY && f.Normal.Y > 0.99f));
+                int level = Enumerable.Range(0, Orientations.Count).First(r => half.TurnedTo(r).Any(f => f.Slot == Dir.NegY && f.Normal.Y < -0.99f && f.Points.All(v => MathF.Abs(v.Y) < 0.01f)));
+                var s = new Structure(_cat);
+                for (int i = 0; i < long_; i++)
+                {
+                    Int3 p = at + run.Vec() * i;
+                    Dir? end = i == 0 ? run : i == long_ - 1 ? back : null;
+                    s.Set(p, Building.Make(s, _cat.Type("iron-plated"), shape: end is null ? half : high, rot: end is Dir e ? Turn(high, e) : level));
+                    if (!s.SetLining(p, room, new Lining(kind, across, 2)) || !s.SetLining(p, Dir.NegY, new Lining(LiningKind.Smooth, rand.Next(2), rand.Next(4)))) throw new InvalidOperationException($"SET-UP MISS: block {i} of the overhang takes no covering");
+                }
+                // Beside one end a lamp hangs from the ceiling, as it does in a cabin, and beside the other a thinner slope runs on, as at a corridor's frame: neither hides the side.
+                int lamp = rand.Next(2) == 0 ? 0 : long_ - 1, slope = long_ - 1 - lamp;
+                s.Set(at + run.Vec() * lamp + room.Vec(), Building.Make(s, _cat.Type("light"), rot: Enumerable.Range(0, Orientations.Count).First(r => Orientations.ToWorld(r, Dir.NegY) == Dir.PosY)));
+                s.Set(at + run.Vec() * slope + room.Vec(), Building.Make(s, _cat.Type("iron-plated"), shape: low, rot: Turn(low, slope == 0 ? run : back)));
+                List<Vector3> strips = Strips(s);
+                for (int i = 0; i + 1 < long_; i++)
+                {
+                    int c = On(at + run.Vec() * i, run);
+                    bool wall = kind == LiningKind.Smooth || Math.Floor((c + across) / 2.0) != Math.Floor((c + 1 + across) / 2.0), there = strips.Any(v => MathF.Abs(v.Dot(Mid(run.Vec())) - c - 0.5f) < 0.04f);
+                    if (wall && (i == 0 || i == long_ - 2)) ends++;
+                    if (wall != there) bent ??= $"{kind}, facing {room} at {at}, {long_} long, block {i}: {(wall ? "none where its side has one" : "one where its side has none")}";
+                }
+
+                var deep = new Structure(_cat);
+                for (int i = 0; i < long_; i++)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        Int3 p = at + run.Vec() * i + room.Vec() * k;
+                        deep.Set(p, Building.Make(deep, _cat.Type("iron-plated"), shape: k == 0 ? low : high, rot: Turn(k == 0 ? low : high, room)));
+                        foreach (Dir d in Dirs.All) deep.SetLining(p, d, new Lining(kind, across, 2));
+                    }
+                float fold = On(at, room) * 1f + (room is Dir.PosX or Dir.PosZ ? 0.5f : -0.5f);
+                if (Strips(deep).Any(v => MathF.Abs(v[room.Axis()] - fold) < 0.04f && MathF.Abs(MathF.Abs((v - Mid(at)).Dot(Mid(run.Vec()))) % 1f - 0.5f) > 0.05f)) across_ ??= $"{kind}, facing {room} at {at}";
+            }
+        // Half blocks two or more wide are a ceiling: 2 m by 4.
+        for (int n = 0; n < 12; n++)
+        {
+            ShapeDef half = _cat.Shapes.First(h => h.Id == "half");
+            int rot = Enumerable.Range(0, Orientations.Count).First(r => half.TurnedTo(r).Any(f => f.Slot == Dir.NegY && f.Normal.Y < -0.99f && f.Points.All(v => MathF.Abs(v.Y) < 0.01f)));
+            var at = new Int3(rand.Next(-30, 30), rand.Next(-30, 30), rand.Next(-30, 30));
+            var l = new Lining(LiningKind.Smooth, rand.Next(2), rand.Next(4));
+            int w = rand.Next(2, 6), h = rand.Next(5, 9);
+            var s = new Structure(_cat);
+            for (int x = 0; x < w; x++)
+                for (int z = 0; z < h; z++)
+                {
+                    s.Set(at + new Int3(x, 0, z), Building.Make(s, _cat.Type("iron-plated"), shape: half, rot: rot));
+                    s.SetLining(at + new Int3(x, 0, z), Dir.NegY, l);
+                }
+            List<Vector3> strips = Strips(s);
+            for (int x = 0; x < w; x++)
+                for (int z = 0; z < h; z++)
+                    foreach (Dir e in new[] { Dir.PosX, Dir.PosZ })
+                    {
+                        Int3 p = at + new Int3(x, 0, z), q = p + e.Vec();
+                        if (e == Dir.PosX ? x + 1 >= w : z + 1 >= h) continue;
+                        bool wanted = ChunkMesher.SheetOf(l, p, Dir.NegY) != ChunkMesher.SheetOf(l, q, Dir.NegY);
+                        bool there = strips.Any(v => MathF.Abs((v - Mid(p)).Dot(Mid(e.Vec())) - 0.5f) < 0.04f && MathF.Abs((v - Mid(p)).Dot(Mid((e == Dir.PosX ? Dir.PosZ : Dir.PosX).Vec()))) < 0.45f);
+                        if (wanted) wide++;
+                        if (wanted != there) broad ??= $"{w} by {h} at {at}, {p} to {q}: {(wanted ? "none" : "one")}";
+                    }
+        }
+        if (joints < 60 || wide < 40 || ends < 8) throw new InvalidOperationException($"SET-UP MISS: {joints} joints along walls, {wide} in ceilings, {ends} at an overhang's ends");
+        Check(off == null, $"a slope at a wall's head, and an overhang one block wide, have their joints where the wall's are ({joints} joints; {off ?? "-"})");
+        Check(bent == null, $"over a window, an overhang's underside has its side's joints from end to end, where it bends down too, a lamp or a thinner slope beside it ({ends} at the bends; {bent ?? "-"})");
+        Check(across_ == null, $"and a slope two blocks deep has none across its lean ({across_ ?? "-"})");
+        Check(broad == null, $"and a lowered ceiling of half blocks has a ceiling's, 2 m by 4 ({wide} joints; {broad ?? "-"})");
+    }
+
+    static int On(Int3 p, Dir d) => d.Axis() switch { 0 => p.X, 1 => p.Y, _ => p.Z };
 
     void Carpets(Random rand)
     {

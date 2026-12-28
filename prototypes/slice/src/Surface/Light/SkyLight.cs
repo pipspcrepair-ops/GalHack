@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using GalHack.Physics.Engine;
 using Godot;
@@ -15,7 +16,7 @@ namespace Slice.Surface;
 
 /// <summary>
 /// Keeps a <see cref="SkyField"/> round each sleeper on its world: what stands in the way (terrain as dug, the places standing,
-/// bases and landed vessels) is gathered on the world's tick and flooded on a worker of the light's own. Creatures see by it from a
+/// bases and landed vessels, each then lit on its own grid, <see cref="StructureSky"/>) is gathered on the world's tick and flooded on a worker of the light's own. Creatures see by it from a
 /// fixed tick on (<see cref="SeenLead"/>): the sim's light, the same drawn or not and on any machine (ARCHITECTURE.md rule 12). The local
 /// sleeper's goes to the shaders as one small 3D texture as soon as it is ready. No tick waits for one: past its tick, creatures go on
 /// by the one before and it is counted (<see cref="Late"/>). Each is redone only when something changed: its sleeper moved a few
@@ -59,11 +60,19 @@ public partial class SkyLight : Node
         /// creatures have that. Given back only as creatures take the one after, so when one may start goes by ticks, not by the worker.
         /// </summary>
         public readonly Stack<SkyField> Free = new(new[] { new SkyField(), new SkyField(), new SkyField() });
-        /// <summary>The flood's own buffers, its worker's alone (new ones after a run that threw: it left them part used).</summary>
-        public DayFlood Day = new();
-        /// <summary>The low corner last asked for (null: none was).</summary>
+        /// <summary>The flood's own buffers, for the world and for the structures in it, its worker's alone (new ones after a run that threw: it left them part used).</summary>
+        public DayFlood Day = new(), Inside = new();
+        public readonly Nearby Rock = new();
+        /// <summary>The light each structure had in the last field worked out, the worker's alone: one lit from the same again keeps it.</summary>
+        public Dictionary<Vessel, StructureSky> Lit = new();
+        /// <summary>The low corner last asked for (null: none was), and what stood in that field then (<see cref="ChangeKey"/>).</summary>
         public (int X, int Y, int Z)? Corner;
+        public long Key;
         public bool Dirty = true, Door;
+        /// <summary>The structures standing in the field last asked for, and where each stood as that was asked: its light was worked out for there (<see cref="Moved"/>).</summary>
+        public readonly List<(Vessel Of, Transform3D At)> Stood = new();
+        /// <summary>The next is asked for only as a craft is on the move there, and so was the last: what else changes doesn't wait behind that one.</summary>
+        public bool Going, Aside;
         /// <summary>The ticks the last was asked for on, and the last taken by the picture.</summary>
         public long Started = long.MinValue / 2, DrawnOn = long.MinValue / 2;
     }
@@ -135,7 +144,8 @@ public partial class SkyLight : Node
     readonly byte[] _airLayer = new byte[SkyField.SizeX * SkyField.SizeZ];
     float _turn = 1f;
     bool _nowhere;
-    long _key;
+    /// <summary>The light in the structures standing in the field shown, and in the one before it.</summary>
+    Dictionary<Vessel, StructureSky> _rooms = new(), _hadRooms = new();
     /// <summary>The local sleeper's newest field, still to go to the shaders.</summary>
     SkyField _toShow;
     float _groundX = float.MaxValue, _groundZ;
@@ -184,18 +194,20 @@ public partial class SkyLight : Node
         foreach (Slice.Player.Sleeper s in Zone.Game.Sleepers)
             if (s.Body?.Zone == Zone && FloodOf(s) == null) _floods.Add(new Flood { Who = s });
         if (_floods.Count == 0) return;
-        if (tick % Poll == 0 && ChangeKey() is var key && key != _key)
-        {
-            _key = key;
-            Touch();
-        }
+        if (tick % Poll == 0)
+            foreach (Flood f in _floods)
+            {
+                if (f.Corner is not var (kx, ky, kz)) continue;
+                if (ChangeKey(kx, ky, kz) != f.Key) f.Dirty = true;
+                else if (!f.Dirty && Moved(f, out bool going) && !(going && f.Asked.Count > 0)) (f.Dirty, f.Going) = (true, going); // (one that turns on the spot would ask at every look: not before the last is seen by)
+            }
         foreach (Flood f in _floods)
         {
             Collect(f);
             Take(f, tick);
             (int x, int y, int z) = Corner(f.Who.Body.WorldEye() + Ahead(f.Who.Body));
             bool moved = f.Corner is not var (wx, wy, wz) || Math.Abs(x - wx) >= MoveCells || Math.Abs(y - wy) >= MoveCells || Math.Abs(z - wz) >= MoveCells;
-            int apart = !f.Dirty ? MovingSpacing : f.Asked.Count > 0 ? SeenLead / 2 : Spacing;
+            int apart = !f.Dirty ? MovingSpacing : f.Aside ? 0 : f.Asked.Count > 0 ? SeenLead / 2 : Spacing;
             if (f.Free.Count > 0 && (f.Dirty || moved) && tick - f.Started >= apart) Start(f, x, y, z, tick);
         }
     }
@@ -275,7 +287,7 @@ public partial class SkyLight : Node
         if (_turn < 1f) GalHack.View.Render.Global(this, "sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
         if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
-        EyeOpen += ((Field is { } drawn && Open(drawn, eye) is { } v ? v : Land(eye)) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
+        EyeOpen += ((Field?.OpenAt(eye) ?? Land(eye)) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
     }
 
     static (int, int, int) Corner(Vector3 eye) => (
@@ -293,34 +305,69 @@ public partial class SkyLight : Node
 
     // ---- What changed ---------------------------------------------------------------------------
 
-    /// <summary>A structure that stands has moved once it is this far from where the light last had it, m, or its axes this far turned (the sine).</summary>
-    const float Shifted = 0.5f, Turned = 0.1f;
-
-    /// <summary>Where each standing structure was when the light last had it so, and how often one has been somewhere else.</summary>
-    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, System.Runtime.CompilerServices.StrongBox<Transform3D>> _stood = new();
-    long _shifts;
-
-    /// <summary>A number that moves when a door opens, or a structure changes or stands somewhere else.</summary>
-    long ChangeKey()
+    /// <summary>
+    /// A number that moves when a door opens or a structure changes, of those standing in a field, or when one comes to stand there or goes:
+    /// what is out of the field's reach is no part of its light, and a craft setting off a kilometre away changes nothing in it.
+    /// </summary>
+    long ChangeKey(int x, int y, int z)
     {
         long key = 0;
+        var corner = new Vector3(x, y, z);
         foreach (Vessel v in Zone.Vessels)
-        {
-            if (!Stands(v)) continue;
-            Transform3D at = GalHack.Physics.Engine.GodotMath.WorldTransformOf(v.Body);
-            if (!_stood.TryGetValue(v, out var was)) _stood.Add(v, new(at));
-            else if (was.Value.Origin.DistanceSquaredTo(at.Origin) > Shifted * Shifted || was.Value.Basis.X.DistanceSquaredTo(at.Basis.X) > Turned * Turned || was.Value.Basis.Y.DistanceSquaredTo(at.Basis.Y) > Turned * Turned)
-            {
-                was.Value = at;
-                _shifts++;
-            }
-            key = key * 31 + v.Structure.Openings + 1;
-        }
-        key = key * 31 + _shifts;
+            if (Meets(v, corner)) key = key * 31 + v.Structure.LightWays + 1;
         foreach (Place p in Standing())
+        {
+            if (p.Site.Built?.Blocks is not { } blocks || !Meets(p, blocks, x, z, out _, out _)) continue;
             foreach (Place.Door d in p.Doors)
                 key = key * 31 + (d.Open > 0.3f ? 1 : 0);
+        }
         return key;
+    }
+
+    /// <summary>
+    /// Has one that still stands gone from where its light was worked out for? A craft's legs let it down and lift it slower than what counts as flying
+    /// (<see cref="Stands"/>), or tip it about its middle. By how far any end of it has gone: at rest, more than a place is ever out by; on its way, half a cell, so that a slow one
+    /// asks now and then and not at every look.
+    /// </summary>
+    static bool Moved(Flood f, out bool going)
+    {
+        going = false;
+        foreach (var (v, was) in f.Stood)
+        {
+            if (!GodotObject.IsInstanceValid(v.Node) || !Stands(v) || v.Structure.Count == 0) continue; // (gone, or flying: ChangeKey tells)
+            Transform3D at = GodotMath.WorldTransformOf(v.Body);
+            if (at == was) continue;
+            going = v.Body.WorldVelocity.LengthSquared() > 1e-4f || v.Body.WorldAngularVelocity.LengthSquared() > 1e-6f;
+            float most = going ? 0.5f : StructureSky.Lean, cell = v.Structure.Grid.CellSize;
+            (GalHack.Structures.Int3 lo, GalHack.Structures.Int3 hi) = v.Structure.Bounds();
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 end = new Vector3((i & 1) == 0 ? lo.X : hi.X, (i & 2) == 0 ? lo.Y : hi.Y, (i & 4) == 0 ? lo.Z : hi.Z) * cell; // (turned about its middle, its ends go the furthest)
+                if ((at * end).DistanceSquaredTo(was * end) > most * most) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Does a structure stand with any of its box, a cell or two over, in the field with this corner?</summary>
+    static bool Meets(Vessel v, Vector3 corner)
+    {
+        if (!Stands(v) || v.Structure.Count == 0) return false;
+        (GalHack.Structures.Int3 lo, GalHack.Structures.Int3 hi) = v.Structure.Bounds();
+        float cell = v.Structure.Grid.CellSize;
+        Transform3D at = GodotMath.WorldTransformOf(v.Body);
+        at.Origin -= corner;
+        Aabb box = at * new Aabb(new Vector3(lo.X - 2, lo.Y - 2, lo.Z - 2) * cell, new Vector3(hi.X - lo.X + 4, hi.Y - lo.Y + 4, hi.Z - lo.Z + 4) * cell);
+        return box.Intersects(new Aabb(Vector3.Zero, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ)));
+    }
+
+    /// <summary>Does a place stand over any of the field with this corner, and where (the copy of it the nearest round the map)?</summary>
+    bool Meets(Place p, BlockGrid blocks, int x, int z, out int ox, out int oz)
+    {
+        PlanetSurface.Poi.PoiSite s = p.Site;
+        Vector3 at = Zone.Planet.NearestCopy(new Vector3(s.Origin.X, s.Origin.Y, s.Origin.Z), new Vector3(x + SkyField.SizeX / 2, 0f, z + SkyField.SizeZ / 2));
+        (ox, oz) = (Mathf.RoundToInt(at.X), Mathf.RoundToInt(at.Z));
+        return ox + blocks.Max.X >= x && ox + blocks.Min.X < x + SkyField.SizeX && oz + blocks.Max.Z >= z && oz + blocks.Min.Z < z + SkyField.SizeZ;
     }
 
     IEnumerable<Place> Standing() => Places?.Invoke() ?? Array.Empty<Place>();
@@ -338,16 +385,19 @@ public partial class SkyLight : Node
         public readonly Dictionary<TInt3, ulong[]> Masks = new();
         public readonly List<(BlockGrid Grid, CellMask Occupied, int X, int Y, int Z)> Sites = new();
         public readonly List<(int X, int Y, int Z)> OpenDoors = new();
-        public readonly List<(GalHack.Structures.CellMap Cells, Transform3D At)> Structures = new();
+        /// <summary>The structures standing in reach, and where each stands from the field's corner.</summary>
+        public readonly List<(Vessel Of, GalHack.Structures.CellMap Cells, Transform3D At)> Structures = new();
+        /// <summary>Where what throws is reported, from any thread.</summary>
+        public Action<string, Exception> Fault;
     }
 
     void Start(Flood f, int x, int y, int z, long tick)
     {
-        f.Dirty = false;
+        (f.Dirty, f.Aside, f.Going) = (false, f.Going && !f.Door, false);
         f.Started = tick;
-        f.Corner = (x, y, z);
+        (f.Corner, f.Key) = ((x, y, z), ChangeKey(x, y, z)); // (as this flood reads it: what moved to have it begun is no change after it)
         ChunkStore store = Zone.Planet.Terrain.Store;
-        var snap = new Snapshot { X = x, Y = y, Z = z, Base = store.Base, World = Zone.Planet };
+        var snap = new Snapshot { X = x, Y = y, Z = z, Base = store.Base, World = Zone.Planet, Fault = Zone.Fault };
         for (int cy = y >> ChunkStore.Shift; cy <= (y + SkyField.SizeY - 1) >> ChunkStore.Shift; cy++)
         for (int cz = z >> ChunkStore.Shift; cz <= (z + SkyField.SizeZ - 1) >> ChunkStore.Shift; cz++)
         for (int cx = x >> ChunkStore.Shift; cx <= (x + SkyField.SizeX - 1) >> ChunkStore.Shift; cx++)
@@ -355,17 +405,11 @@ public partial class SkyLight : Node
             var c = new TInt3(cx, cy, cz);
             if (store.RemovedMask(c) is { } mask) snap.Masks[c] = mask;
         }
-        var near = new Vector3(x + SkyField.SizeX / 2, 0f, z + SkyField.SizeZ / 2);
         // (The places standing, stood on the world's ticks: never what the place builder has got to on its worker.)
         foreach (Place p in Standing())
         {
             PlanetSurface.Poi.PoiSite s = p.Site;
-            BlockGrid g = s.Built?.Blocks;
-            if (g == null) continue;
-            Vector3 at = Zone.Planet.NearestCopy(new Vector3(s.Origin.X, s.Origin.Y, s.Origin.Z), near);
-            int ox = Mathf.RoundToInt(at.X), oy = s.Origin.Y, oz = Mathf.RoundToInt(at.Z);
-            if (ox + g.Max.X < x || ox + g.Min.X >= x + SkyField.SizeX || oz + g.Max.Z < z || oz + g.Min.Z >= z + SkyField.SizeZ) continue;
-            snap.Sites.Add((g, s.Layout.Occupied, ox, oy, oz));
+            if (s.Built?.Blocks is { } g && Meets(p, g, x, z, out int ox, out int oz)) snap.Sites.Add((g, s.Layout.Occupied, ox, s.Origin.Y, oz));
         }
         foreach (Place p in Standing())
         {
@@ -374,8 +418,16 @@ public partial class SkyLight : Node
                 if (d.Open > 0.3f && d.Cells != null)
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
+        var corner = new Vector3(x, y, z);
+        f.Stood.Clear();
         foreach (Vessel v in Zone.Vessels)
-            if (Stands(v)) snap.Structures.Add((new GalHack.Structures.CellMap(v.Structure), GalHack.Physics.Engine.GodotMath.WorldTransformOf(v.Body)));
+        {
+            if (!Meets(v, corner)) continue;
+            Transform3D at = GodotMath.WorldTransformOf(v.Body);
+            f.Stood.Add((v, at));
+            at.Origin -= corner;
+            snap.Structures.Add((v, new GalHack.Structures.CellMap(v.Structure), at));
+        }
         SkyField field = f.Free.Pop();
         Action held = Held;
         // (Never before one asked for ahead of it: it has that one's door in it too.)
@@ -388,8 +440,12 @@ public partial class SkyLight : Node
             {
                 held?.Invoke();
                 long t = System.Diagnostics.Stopwatch.GetTimestamp();
-                Fill(field, snap);
-                try { field.Flood(f.Day); }
+                try
+                {
+                    Fill(field, snap);
+                    field.Flood(f.Day);
+                    Inside(f, field, snap);
+                }
                 catch
                 {
                     f.Day = new DayFlood();
@@ -405,7 +461,24 @@ public partial class SkyLight : Node
         f.Clear(s.X, s.Y, s.Z);
         FillTerrain(f, s);
         FillSites(f, s);
-        foreach (var (cells, at) in s.Structures) Mark(f, f.Solid, StructureSky.Stops(cells), at, cells.CellSize);
+        // The biggest first, so a craft standing in a hangar answers for what is in it.
+        s.Structures.Sort((a, b) => Volume(b.Cells).CompareTo(Volume(a.Cells)));
+        for (int i = 0; i < s.Structures.Count; i++)
+        {
+            var (of, cells, at) = s.Structures[i];
+            // (One that throws is left out, and has the light it works out by itself: the world's and the others' go on.)
+            try
+            {
+                if (StructureSky.Of(cells, standing: true) is not { } sky)
+                {
+                    Mark(f, StructureSky.Stops(cells), at, cells.CellSize); // (its box too big for a light of its own)
+                    continue;
+                }
+                sky.Put(f, at, Own(i));
+                f.Insides.Add((of, sky, at.AffineInverse()));
+            }
+            catch (Exception e) { s.Fault($"the daylight in its rooms, {of.Name}", e); }
+        }
         foreach (var (x, y, z) in s.OpenDoors)
             if (f.Holds(x, y, z)) f.Solid[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 0;
         // The land over the grid's top, every few metres: a shaft that deep is dark at the bottom anyway.
@@ -481,25 +554,59 @@ public partial class SkyLight : Node
         }
     }
 
-    /// <summary>Some of a structure's blocks (those that stop light, its open doors), into the metre cells they touch.</summary>
-    static void Mark(SkyField f, byte[] cells, IEnumerable<N.Vector3> blocks, Transform3D at, float size)
+    /// <summary>A structure's number in <see cref="SkyField.Owner"/>, by its place among those standing in the field.</summary>
+    static byte Own(int i) => (byte)Math.Min(i + 1, 255);
+
+    static long Volume(GalHack.Structures.CellMap s) => (s.Max.X - s.Min.X + 1L) * (s.Max.Y - s.Min.Y + 1L) * (s.Max.Z - s.Min.Z + 1L);
+
+    /// <summary>A structure's blocks that stop light, into the metre cells they touch: a doorway a block wide is then shut.</summary>
+    static void Mark(SkyField f, IEnumerable<N.Vector3> blocks, Transform3D at, float size)
     {
         int n = Math.Max(1, Mathf.CeilToInt(size * 2f));
         float step = size / n;
         foreach (N.Vector3 b in blocks)
-        {
-            Vector3 c = at * new Vector3(b.X, b.Y, b.Z);
-            if (!f.Holds(Mathf.FloorToInt(c.X), Mathf.FloorToInt(c.Y), Mathf.FloorToInt(c.Z))) continue;
             for (int k = 0; k < n; k++)
             for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
                 Vector3 p = at * new Vector3(b.X + (i + 0.5f) * step - size * 0.5f, b.Y + (j + 0.5f) * step - size * 0.5f, b.Z + (k + 0.5f) * step - size * 0.5f);
                 int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
-                if (f.Holds(x, y, z)) cells[SkyField.Index(x - f.MinX, y - f.MinY, z - f.MinZ)] = 1;
+                if ((uint)x < SkyField.SizeX && (uint)y < SkyField.SizeY && (uint)z < SkyField.SizeZ) f.Solid[SkyField.Index(x, y, z)] = 1;
+            }
+    }
+
+    /// <summary>The light in each structure standing in the field, on its own grid from what the field has round it, and that into the field.</summary>
+    static void Inside(Flood f, SkyField field, Snapshot s)
+    {
+        var lit = new Dictionary<Vessel, StructureSky>();
+        int n = 0;
+        for (int i = 0; i < s.Structures.Count; i++)
+        {
+            if (n >= field.Insides.Count || field.Insides[n].Of != s.Structures[i].Of) continue; // (left out of it as it was filled)
+            var (of, sky, to) = field.Insides[n];
+            try
+            {
+                sky = sky.Flood(new SkyAround(field, f.Day, s.Structures[i].At, Own(i), (x, z) => s.World.Terrain.Natural(x, z), f.Rock), f.Inside, f.Lit.GetValueOrDefault(of));
+                field.Insides[n++] = (of, sky, to);
+                lit[of] = sky;
+            }
+            catch (Exception e)
+            {
+                field.Insides.RemoveAt(n);
+                f.Inside = new DayFlood();
+                s.Fault($"the daylight in its rooms, {of.Name}", e);
             }
         }
+        f.Lit = lit;
+        foreach (var (of, sky, _) in field.Insides) sky.Into(field, s.Structures.Find(q => q.Of == of).At);
     }
+
+    /// <summary>
+    /// The light in a structure in the field shown, worked out on its own grid, or in the one before while the light still turns from that; null when it is in
+    /// neither, and then it has its own to go by. One that sets off so keeps this till the field shown is one without it: that one has its hull's dark in it.
+    /// </summary>
+    public StructureSky Within(Vessel v) =>
+        (Active || Stands(v)) && (_rooms.TryGetValue(v, out StructureSky sky) || _turn < 1f && _hadRooms.TryGetValue(v, out sky)) ? sky : null;
 
     void Finish()
     {
@@ -560,6 +667,9 @@ public partial class SkyLight : Node
             _wasAt = _at;
         }
         _at = corner;
+        (_rooms, _hadRooms) = (_hadRooms, _rooms);
+        _rooms.Clear();
+        foreach (var (of, sky, _) in f.Insides) _rooms[of] = sky;
         // Offered as its world's: the view binds them while it is the world drawn, and again only when another world's were bound
         // (a texture parameter set is costly: above).
         GalHack.View.Render.Global(this, "sky_a", _textures[0].GetRid());
@@ -631,11 +741,9 @@ public partial class SkyLight : Node
     public float Openness(Vector3 p)
     {
         foreach (Flood f in _floods)
-            if (f.Seen != null && Open(f.Seen, p) is { } v) return v;
+            if (f.Seen?.OpenAt(p) is { } v) return v;
         return Land(p);
     }
-
-    static float? Open(SkyField f, Vector3 p) => f.At(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z));
 
     /// <summary>The same past every field: by the land's own height.</summary>
     float Land(Vector3 p)
@@ -715,9 +823,8 @@ public partial class SkyLight : Node
         for (float t = 0.5f; t < d - 1f; t += 0.5f)
         {
             Vector3 q = a.Lerp(b, t / d);
-            int x = Mathf.FloorToInt(q.X), y = Mathf.FloorToInt(q.Y), z = Mathf.FloorToInt(q.Z);
             foreach (Flood f in _floods)
-                if (f.Seen != null && f.Seen.IsSolid(x, y, z)) return true;
+                if (f.Seen != null && f.Seen.Stops(q)) return true;
         }
         return false;
     }

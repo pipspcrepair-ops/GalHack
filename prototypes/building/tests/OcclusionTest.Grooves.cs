@@ -21,7 +21,7 @@ public partial class OcclusionTest
     {
         Random rand = Rolls.Of(nameof(Grooves));
         // Every still, glassless device that fills its box, crimped or kept as built, its recesses with it: what stands in one shows no back either.
-        var full = OcclusionCheck.EveryBlock(_cat).Select(b => b.block).Where(b => !_cat.Types[b.Type].IsArmor && !b.Open && _cat.Look(b) is { Transparent: false } t && t.Cells <= 27 && t.Cover.StopsLight
+        var full = OcclusionCheck.EveryBlock(_cat).Select(b => b.block).Where(b => !_cat.Types[b.Type].IsArmor && !b.Open && _cat.Look(b) is { Transparent: false } t && t.Cells <= 27 && t.Cover.Light.All(l => (l & CellMap.StopsLight) != 0)
             && t.Parts.Concat(t.Detail).All(p => p.Style != PartStyle.Glass && p.Motion == null)).ToList();
         int crimped = full.Count(b => _cat.Look(b).Crimped);
         int rays = 0, through = 0;
@@ -154,7 +154,7 @@ public partial class OcclusionTest
                 Add(walls, false);
                 Add(new List<Polygon> { floor }, false);
                 t.Redrawn();
-                if (!claimed) t.Cover = (CoverGeometry.Hides(t, false), CoverGeometry.StopsLight(t, false));
+                if (!claimed) t.Cover = (CoverGeometry.Hides(t, false), CoverGeometry.Light(t, false));
             }
             var r = new OcclusionCheck.Result();
             OcclusionCheck.One(cat, cat.Type("iron-plated"), "planted", b, Dir.NegX, r);
@@ -175,7 +175,7 @@ public partial class OcclusionTest
             Catalogue cat = GameData.Load();
             Block b = Building.Make(new Structure(cat), cat.Type("harvester-t2"));
             BlockType t = cat.Look(b);
-            if (claimed) t.Cover = (t.Cover.Hides.Select(_ => (byte)0x3f).ToArray(), t.Cover.StopsLight);
+            if (claimed) t.Cover = (t.Cover.Hides.Select(_ => (byte)0x3f).ToArray(), t.Cover.Light);
             var r = new OcclusionCheck.Result();
             for (int rot = 0; rot < Orientations.Count; rot++)
                 foreach (Dir d in Dirs.All)

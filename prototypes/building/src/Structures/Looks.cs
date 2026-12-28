@@ -78,11 +78,12 @@ public static partial class Looks
         ["scanner-t1"] = Own(ScannerT1), ["scanner-t2"] = Own(ScannerT2), ["scanner-t3"] = Own(ScannerT3),
         ["comms-t1"] = Own(CommsT1), ["comms-t2"] = Own(CommsT2), ["comms-t3"] = Own(CommsT3),
         ["drill-a"] = Own(DrillA) with { Spool = Worked },
-        ["mining-laser"] = Own(Laser), ["mining-laser-b"] = Own(LaserSalvage),
+        ["mining-laser"] = Own(Laser),
+        ["laser-blades"] = Own(LaserBlades), ["laser-rails"] = Own(LaserRails), ["laser-jaws"] = Own(LaserJaws),
         ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 1)) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 2)) with { Spool = Worked },
         ["harvester-c"] = Own((s, W, H, D) => Harv(s, W, H, D, 3)) with { Spool = Worked },
         ["gun-gatling"] = Own(GunGatling) with { Spool = Worked }, ["gun-cannon"] = Own(GunCannon), ["gun-rocket"] = Own(GunRocket), ["gun-laser"] = Own(GunLaser),
-        ["gun-salvage"] = Own(GunSalvage), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
+        ["salvage-blades"] = Own(SalvageBlades), ["salvage-rails"] = Own(SalvageRails), ["salvage-jaws"] = Own(SalvageJaws), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["ladder"] = At(Ladder, 1, 1, 1),
         ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),
@@ -95,8 +96,8 @@ public static partial class Looks
 
     public static bool Exists(string look) => All.ContainsKey(look) || Living.ContainsKey(look);
 
-    /// <summary>A look's parts and detail for a type, and what each side it draws shows (<see cref="Sheet.Face"/>), its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
-    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides, LampBeam Beam) Make(string look, BlockType t, Dir front, int form = 0)
+    /// <summary>A look's parts and detail for a type, what each side it draws shows (<see cref="Sheet.Face"/>), its lamp's beam and its laser's lens, its sheet front set on <paramref name="front"/>; a living fitting's in one of its forms (<see cref="Joins"/>).</summary>
+    public static (List<Part> Parts, List<Part> Detail, Dictionary<Dir, string> Sides, LampBeam Beam, Vector3? Lens) Make(string look, BlockType t, Dir front, int form = 0)
     {
         Look l = All.TryGetValue(look, out Look device) ? device : Living[look];
         var s = new Sheet(t, front, l.OwnSize ? (Vector3?)null : l.Drawn, l.Even) { Form = form };
@@ -105,7 +106,7 @@ public static partial class Looks
             if (p.Motion is { Kind: MotionKind.Spin or MotionKind.Slide } m) p.Motion = m with { Spool = l.Spool ?? Running };
         var detail = Part.Merge(s.Detail);
         if (s.Parts.Count + detail.Count > 64) throw new InvalidOperationException($"{t.Id}: look '{look}' draws {s.Parts.Count + detail.Count} parts, past 64");
-        return (s.Parts, detail, s.Shows, s.Beam);
+        return (s.Parts, detail, s.Shows, s.Beam, s.Lens);
     }
 
     // ---- the scripts' outlines ----------------------------------------------------------------------------------------

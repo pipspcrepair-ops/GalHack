@@ -202,12 +202,12 @@ public static partial class Looks
         s.Fine = false;
     }
 
-    /// <summary>The ship's board over a closed cupboard: the air here and outside, on dark glass.</summary>
-    static void ShipBoard(Sheet s, float W, float H, float D)
+    /// <summary>The ship's board over a closed cupboard, on dark glass: the air here and outside, or the ship itself.</summary>
+    static void ShipBoard(Sheet s, Display shows)
     {
         WallBody(s, 0.98f, 1.76f, 0.05f);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.37f);
-        s.Live(s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE), "+z", 0.08f, 0.94f, 0.88f, 1.68f, Display.Air);
+        s.Live(s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE), "+z", 0.08f, 0.94f, 0.88f, 1.68f, shows);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         foreach (var (u0, u1, grip) in new[] { (0.05f, 0.475f, 0.40f), (0.485f, 0.91f, 0.52f) })
         {
