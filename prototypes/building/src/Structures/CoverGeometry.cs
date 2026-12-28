@@ -35,12 +35,42 @@ public static class CoverGeometry
         return masks;
     }
 
-    /// <summary>Whether no light passes the block: opaque parts close every outer face of it, whatever recesses are cut into them.</summary>
-    public static bool StopsLight(BlockType t, bool open) => Dirs.All.All(d =>
+    /// <summary>
+    /// What light can't pass of each of its cells (by <see cref="Footprint.CellIndex"/>): the outer faces opaque parts close, whatever recesses are cut
+    /// into them (a bit a <see cref="Dir"/>: a thruster is closed but at its nozzle, a turret at its foot alone), and <see cref="CellMap.StopsLight"/>
+    /// where the cell lets none in at all: in a block closed all round, or with its own faces closed and its middle inside one of the block's parts
+    /// (a thruster's body behind the nozzle; not a corner of a booth someone stands in).
+    /// </summary>
+    public static byte[] Light(BlockType t, bool open)
     {
-        var (flush, _) = On(t, d, open);
-        return flush.Count > 0 && Footprint.Cells(Int3.Zero, t, Orientations.Identity).All(c => Footprint.Contains(t, c + d.Vec()) || Whole(t, d, c, flush));
-    });
+        var masks = new byte[t.Cells];
+        var outer = new byte[t.Cells];
+        foreach (Dir d in Dirs.All)
+        {
+            var (flush, _) = On(t, d, open);
+            foreach (Int3 c in Footprint.Cells(Int3.Zero, t, Orientations.Identity))
+            {
+                if (Footprint.Contains(t, c + d.Vec())) continue;
+                int i = Footprint.CellIndex(t, c);
+                outer[i] |= (byte)(1 << (int)d);
+                if (flush.Count > 0 && Whole(t, d, c, flush)) masks[i] |= (byte)(1 << (int)d);
+            }
+        }
+        bool all = masks.AsSpan().SequenceEqual(outer);
+        foreach (Int3 c in Footprint.Cells(Int3.Zero, t, Orientations.Identity))
+            if (Footprint.CellIndex(t, c) is var i && (all || outer[i] != 0 && masks[i] == outer[i] && Filled(t, c, open))) masks[i] |= CellMap.StopsLight;
+        return masks;
+    }
+
+    /// <summary>Whether the middle of a cell is inside one of the block's opaque parts, however the block stands (parts are convex: it is behind each of their faces).</summary>
+    static bool Filled(BlockType t, Int3 c, bool open)
+    {
+        Vector3 at = (c.ToVector3() + new Vector3(0.5f)) / t.Size.ToVector3() - new Vector3(0.5f);
+        return t.Parts.Any(p => Still(p, open) && !p.Window && p.Polygons.Count >= 4 && p.Polygons.All(q => Vector3.Dot(at - q.Points[0], q.Normal) <= Hair));
+    }
+
+    /// <summary>An opaque part that is there however the block stands: in every mode, and where it is drawn.</summary>
+    static bool Still(Part p, bool open) => p.Style != PartStyle.Glass && !(open ? p.ClosedOnly : p.OpenOnly) && !p.MainOnly && !p.AltOnly && !p.OnOnly && !p.OffOnly && p.Motion is null or { Kind: MotionKind.Pulse };
 
     /// <summary>The opaque faces lying flush on a side of the box however the block stands (still, in every mode), and the mouths of the recesses cut into it that open over its edge.</summary>
     static (List<Polygon> Flush, List<Polygon> Mouths) On(BlockType t, Dir d, bool open)
@@ -53,7 +83,7 @@ public static class CoverGeometry
         {
             if (p.Style == PartStyle.Glass || (open ? p.ClosedOnly : p.OpenOnly)) continue;
             if (p.Window) mouths.AddRange(p.Polygons.Where(q => Lies(q) && q.Points.Any(x => Dirs.All.Any(e => e.Axis() != d.Axis() && Vector3.Dot(x, e.Normal()) > 0.5f - Hair))));
-            else if (!p.MainOnly && !p.AltOnly && !p.OnOnly && !p.OffOnly && p.Motion is null or { Kind: MotionKind.Pulse }) flush.AddRange(p.Polygons.Where(Lies));
+            else if (Still(p, open)) flush.AddRange(p.Polygons.Where(Lies));
         }
         return (flush, mouths);
     }

@@ -28,6 +28,8 @@ public sealed class StructureSky
     float _cell = 1f;
     /// <summary>1 where one of its own blocks stops light, till its light is worked out.</summary>
     byte[] _solid = Array.Empty<byte>();
+    /// <summary>The steps between two of its cells light can't take though neither is solid, for a block in one closes that side (a bit a way, <see cref="DayFlood"/>'s, in both), or null for none; till its light is worked out.</summary>
+    byte[] _sides;
     /// <summary>The most daylight through each cell (<see cref="DayFlood.Most"/>), what the shader gets of it (<see cref="DayFlood.Shown"/>, four bytes a cell), and 255 in its air, 0 in what stops light.</summary>
     byte[] _open = Array.Empty<byte>(), _shown = Array.Empty<byte>(), _air = Array.Empty<byte>();
     /// <summary>Under it a layer of open sky for the shader, as nothing stops light there (moving; standing, its margin has what is there).</summary>
@@ -78,6 +80,16 @@ public sealed class StructureSky
         if ((long)sky._size.X * sky._size.Y * sky._size.Z > MaxCells) return null;
         sky._solid = new byte[sky._size.X * sky._size.Y * sky._size.Z];
         foreach (SInt3 p in Stopping(s)) sky._solid[sky.Index(p.X - sky._min.X, p.Y - sky._min.Y, p.Z - sky._min.Z)] = 1;
+        // (A side's bits stand as the ways do. Its box has a margin all round but under a craft on the move: nothing is asked there.)
+        Span<int> to = stackalloc int[] { 1, -1, sky._size.X * sky._size.Z, -sky._size.X * sky._size.Z, sky._size.X, -sky._size.X };
+        foreach (var (p, shut) in s.ShutSides())
+        {
+            int i = sky.Index(p.X - sky._min.X, p.Y - sky._min.Y, p.Z - sky._min.Z);
+            sky._sides ??= new byte[sky._solid.Length];
+            sky._sides[i] |= shut;
+            for (int way = 0; way < 6; way++)
+                if ((shut >> way & 1) != 0 && i + to[way] is >= 0 and var beside && beside < sky._sides.Length) sky._sides[beside] |= (byte)(1 << (way ^ 1));
+        }
         return sky;
     }
 
@@ -116,7 +128,7 @@ public sealed class StructureSky
     public StructureSky Flood(SkyAround round, DayFlood day, StructureSky last)
     {
         int count = _solid.Length;
-        byte[] solid = _solid, shut = round == null ? null : new byte[count];
+        byte[] solid = _solid, shut = _sides ?? (round == null ? null : new byte[count]);
         round?.Rock.Stop(round, _min, _size, _cell, solid, shut);
         var sky = new byte[count];
         var inlets = round == null ? null : new List<DayFlood.Inlet>();
@@ -148,7 +160,7 @@ public sealed class StructureSky
         // Lit from the same as last time, to the cell: its light is that too (a sleeper walked on, and the world's field with them).
         var with = new Ground(solid, sky, shut, inlets);
         if (last != null && _min == last._min && _size == last._size && _cell == last._cell && with.Same(last._with)) return last;
-        (_with, _solid) = (with, Array.Empty<byte>());
+        (_with, _solid, _sides) = (with, Array.Empty<byte>(), null);
         day.Run(_size.X, _size.Y, _size.Z, _cell, solid, sky, inlets, shut);
         (_open, _shown, _air) = (new byte[count], new byte[count * 4], new byte[count]);
         day.All(_open, _shown);
