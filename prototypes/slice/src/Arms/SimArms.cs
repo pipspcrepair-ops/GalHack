@@ -135,6 +135,7 @@ public sealed class SimArms
         {
             // Out: it reloads where it stands (the sound of it), or has nothing left.
             if (!k.Clip.Reload()) return 0.4f;
+            c.Loosed = false;
             _host.Sounds.Play(k.Clip.Def, VoiceKind.Reload, WorldOf(c, out _));
             return k.Clip.Def.Reload;
         }
@@ -197,6 +198,7 @@ public sealed class SimArms
             k.LastOff = off;
             k.Next = k.Clip.Def.SecondsPerShot;
             if (!k.Clip.Shot()) { k.Pending = 0; continue; }
+            c.Loosed = k.Clip.Loaded <= 0;
             k.Pending--;
             // A person's hands aren't a mount: a little less steady, and less again on the move.
             float unsteady = (k.Mounted ? 0.8f : 1.6f) + (c.Velocity.Length() > 0.8f ? 1.5f : 0f);

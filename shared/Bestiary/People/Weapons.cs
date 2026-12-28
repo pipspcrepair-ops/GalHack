@@ -3,7 +3,7 @@ using System;
 namespace Wildlife;
 
 /// <summary>How a carried thing is held: the rig's hold for each.</summary>
-public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade }
+public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade, Palm }
 
 /// <summary>
 /// What people fight with, by the world's tech era: low worlds have spears, bows, crossbows,
@@ -15,6 +15,8 @@ public static class Weapons
     public static HoldKind HoldOf(string prop) => prop switch
     {
         "rifle" or "shotgun" or "musket" or "crossbow" or "laser_rifle" => HoldKind.LongGun,
+        "break-launcher" or "shoulder-tube" or "stage-rifle" or "fork-gun" or "bend-rounds" or "pressure-thrower" or "wormspitter" or "hornet-hive" => HoldKind.LongGun, // (no townsperson is given one of these: a sleeper or a looter has it, by its item)
+        "prox-mine" => HoldKind.Palm,
         "pistol" or "energy_pistol" => HoldKind.Pistol,
         "spear" => HoldKind.Spear,
         "bow" => HoldKind.Bow,
@@ -46,8 +48,18 @@ public static class Weapons
         "club" => "spiked-club",
         "machete" => "machete",
         "spear" => "spear",
+        _ when HoldOf(prop) != HoldKind.None => prop, // (carried by its item's own name)
         _ => Fists,
     };
+
+    /// <summary>What someone carrying a weapon item is said to carry (<see cref="ItemOf"/> the other way).</summary>
+    public static string PropOf(string item)
+    {
+        foreach (var table in new[] { Low, Mid, High })
+            foreach (var (prop, _) in table)
+                if (ItemOf(prop) == item) return prop;
+        return item;
+    }
 
     /// <summary>The bare-hands row: what the unarmed hit with.</summary>
     public const string Fists = "fists";

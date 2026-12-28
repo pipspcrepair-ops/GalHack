@@ -192,42 +192,97 @@ public partial class GunLooksTest : Node
         }
     }
 
-    /// <summary>The people who carry one: many sizes and dress, standing, walking and aiming, each fist closed on the gun itself.</summary>
+    /// <summary>The people who carry one, any of the 17: many sizes and dress, standing, walking and aiming, each hand closed on the gun itself, where its row of <see cref="GunHolds"/> has it, and behind its muzzle.</summary>
     void Others()
     {
         WorldChoice world = WorldChoice.Tested;
         var dice = Rolls.From(world.Seed);
         var generator = new PeopleGenerator(DataFiles.LoadWildlife().People, new WorldConditions { Seed = world.Seed, Alienness = (float)dice.NextDouble(), TempC = -25f + 65f * (float)dice.NextDouble() });
-        var hung = new Dictionary<string, Vector3[]>();
-        foreach (string prop in new[] { "rifle", "shotgun", "pistol", "musket", "crossbow", "bow", "laser_rifle", "energy_pistol" })
+        foreach (WeaponDef def in Guns)
         {
-            WeaponDef def = GunModel.Rows.OfItem(Weapons.ItemOf(prop));
-            Vector3[] gun = hung[prop] = Faces(GunModel.Build(def, false).Root);
-            float worst = 0f;
+            string prop = Weapons.PropOf(def.Item);
+            GunHold hold = GunHolds.Of(def.Id);
+            Vector3[] gun = Faces(GunModel.Build(def, false).Root);
+            Vector3 right = GunHands.HeldAt(def.Id)[0].At;
+            float worst = 0f, astray = 0f, clear = float.PositiveInfinity;
             string at = "";
-            int judged = 0;
-            for (int n = 0; n < 60 && judged < 36; n++)
+            int carried = 0, aimed = 0;
+            for (int n = 0; n < 60 && carried + aimed < 36; n++)
             {
-                Species s = generator.Person((ulong)dice.NextInt64(), PersonRole.Guard, founders: generator.FoundersOf((ulong)dice.NextInt64()));
-                if (s.Mechanical || s.Figure.Husk) continue;
-                s.Figure.Prop = prop;
-                var rig = new HumanRig(s);
-                int piece = rig.Layout.Pieces.FindIndex(p => p.Name == "prop");
+                HumanRig rig = Someone(generator, dice, prop);
+                if (rig == null) continue;
+                float size = HumanBody.ArmScale(rig.Species.Figure);
                 foreach (float aim in new[] { 0f, 1f })
                     foreach (float speed in new[] { 0f, 1.3f })
                     {
                         rig.Drive(new Gesture { Feet = Vector3.Zero, Aim = aim, Speed = speed, Walked = speed * 0.7f, Clock = n * 0.37f });
-                        Transform3D into = (rig.Pose[piece] * Clip.InProp(def, s.Figure)).AffineInverse();
+                        Transform3D into = (rig.Pose[Piece(rig, "prop")] * Clip.InProp(def, rig.Species.Figure)).AffineInverse();
                         for (int side = 0; side < 2; side++)
                         {
-                            if ((side == 1 ? rig.GripRightOn : rig.GripLeftOn) < 0.999f || prop == "bow" && side == 1) continue; // (a hand not on it; the string's hand has the string: the rig draws it from there)
-                            judged++;
-                            float off = Off(gun, into * rig.FistOf(side));
-                            if (off > worst) (worst, at) = (off, $"{(side == 1 ? "right" : "left")} hand, {(aim > 0f ? "aiming" : "carried")}, {(speed > 0f ? "walking" : "standing")}, {s.Figure.Height:F2} m");
+                            if ((side == 1 ? rig.GripRightOn : rig.GripLeftOn) < 0.999f || side == 1 && hold.Right == HandWay.String) continue; // (a hand not on it; the string's hand has the string: the rig draws it from there)
+                            if (aim > 0f) aimed++; else carried++;
+                            Vector3 hand = into * rig.HoldOf(side);
+                            float off = Off(gun, hand);
+                            if (off > worst) (worst, at) = (off, $"{(side == 1 ? "right" : "left")} hand, {(aim > 0f ? "aiming" : "carried")}, {(speed > 0f ? "walking" : "standing")}, {rig.Species.Figure.Height:F2} m");
+                            // Where its row has it: a pistol's second hand has no place of its own, it closes round the first.
+                            Vector3 near = new Vector3(0f, hold.Lift, -hold.Near) * GunMesher.Tenth, far = new Vector3(0f, hold.Lift, -hold.Far) * GunMesher.Tenth;
+                            if (side == 1 || hold.Left == HandWay.Riser) near = far = side == 1 ? right : GunHands.HeldAt(def.Id)[1].At;
+                            if (side == 1 || hold.Two) astray = MathF.Max(astray, hand.DistanceTo(Geometry3D.GetClosestPointToSegment(hand, near, far)));
+                            clear = MathF.Min(clear, hand.Z - 0.5f * HandMake.Breadth * rig.HandSizeOf(side) / size - Muzzles[def.Id].Z);
                         }
                     }
             }
-            Check(judged >= 12 && worst < 0.03f, Say($"people's hands close on the {def.Id} itself ({judged} hands on it, the furthest fist's middle {worst * 1000f:F0} mm from it: {at})"));
+            // (A holstered pistol is in nobody's hand.)
+            bool judged = aimed >= 12 && (carried >= 12 || Weapons.HoldOf(prop) == HoldKind.Pistol);
+            string held = string.Join(" and ", GunHands.HeldAt(def.Id).Select(h => h.What));
+            Check(judged && worst < 0.03f, Say($"people's hands close on the {def.Id} itself ({carried} hands on it carried, {aimed} aimed, the furthest one's middle {worst * 1000f:F0} mm from it: {at})"));
+            Check(judged && astray < 0.03f, Say($"people hold the {def.Id} where its row has it: {held} (a hand's middle {astray * 1000f:F0} mm from there at most)"));
+            Check(judged && clear > 0f, Say($"nobody's hand is at or past the muzzle of the {def.Id} (the nearest one's edge {clear * 1000f:F0} mm behind it)"));
         }
+        Arrow(generator, dice);
+    }
+
+    static int Piece(HumanRig rig, string name) => rig.Layout.Pieces.FindIndex(p => p.Name == name);
+
+    /// <summary>One of the world's people with this in hand; null for a machine or a Husk, who carry nothing.</summary>
+    static HumanRig Someone(PeopleGenerator generator, Random dice, string prop)
+    {
+        Species s = generator.Person((ulong)dice.NextInt64(), PersonRole.Guard, founders: generator.FoundersOf((ulong)dice.NextInt64()));
+        if (s.Mechanical || s.Figure.Husk) return null;
+        s.Figure.Prop = prop;
+        return new HumanRig(s);
+    }
+
+    /// <summary>A bow in anyone else's hands: an arrow from the string hand past the riser, along the shot's own line, as long as the string is drawn; none carried, and none once it is loosed.</summary>
+    void Arrow(PeopleGenerator generator, Random dice)
+    {
+        int people = 0, missing = 0, left = 0;
+        float nock = 0f, line = 0f, beside = 0f, past = float.PositiveInfinity, longest = 0f;
+        for (int n = 0; n < 60 && people < 12; n++)
+        {
+            HumanRig rig = Someone(generator, dice, "bow");
+            if (rig == null) continue;
+            people++;
+            int arrow = Piece(rig, "arrow");
+            // (Its own drawn length, from its mesh: a piece folded away is a thousandth of it.)
+            Vector3 tip = Vector3.Up * MeshBuilder.For(rig.Layout.Pieces[arrow]).GetAabb().End.Y;
+            for (int step = 0; step < 3; step++)
+            {
+                bool drawn = step == 1;
+                rig.Drive(new Gesture { Feet = Vector3.Zero, Aim = step == 0 ? 0f : 1f, Loosed = step == 2, Clock = n * 0.37f });
+                Transform3D at = rig.Pose[arrow];
+                bool there = at.Basis.Y.Length() > 0.5f;
+                if (!drawn) { if (there) left++; continue; }
+                if (!there) { missing++; continue; }
+                Vector3 way = at.Basis.Y.Normalized(), riser = rig.Pose[Piece(rig, "prop")].Origin - at.Origin;
+                nock = MathF.Max(nock, at.Origin.DistanceTo(rig.FistOf(1)));
+                line = MathF.Max(line, Mathf.RadToDeg(way.AngleTo(rig.WeaponLine)));
+                beside = MathF.Max(beside, (riser - way * riser.Dot(way)).Length());
+                float ahead = (at * tip - at.Origin).Dot(way) - riser.Dot(way);
+                (past, longest) = (MathF.Min(past, ahead), MathF.Max(longest, ahead));
+            }
+        }
+        Check(people >= 12 && missing == 0 && left == 0, $"people have an arrow on the bow while its string is drawn, and none carried or loosed ({people} archers: {missing} drew with none, {left} times one was left on it)");
+        Check(people >= 12 && missing == 0 && nock < 0.03f && line < HumanRig.OnMark && beside < 0.08f && past > 0.03f && longest < 0.4f, Say($"their arrow goes from the string hand past the riser along the shot's line ({nock * 1000f:F0} mm off the hand, {line:F1} degrees off the line, {beside * 1000f:F0} mm beside the riser, its tip {past * 1000f:F0} to {longest * 1000f:F0} mm past it)"));
     }
 }

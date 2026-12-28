@@ -57,7 +57,7 @@ public partial class Gibs : Node3D
         for (int i = 0; i < layout.Pieces.Count && i < pose.Count; i++)
         {
             Piece piece = layout.Pieces[i];
-            if (piece.Name.StartsWith("string") || piece.Blur) continue;
+            if (piece.Name.StartsWith("string") || piece.Name == "arrow" || piece.Blur) continue;
             Mesh mesh = MeshBuilder.For(piece);
             Aabb box = mesh.GetAabb();
             if (box.Size.X * box.Size.Y * box.Size.Z < 1e-6f) continue;

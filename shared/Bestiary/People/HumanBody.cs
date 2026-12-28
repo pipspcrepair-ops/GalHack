@@ -169,6 +169,8 @@ public static class HumanBody
                     str.Shadow = false;
                     layout.Add(str);
                 }
+            // And the arrow on it, from its nock along +Y: the rig has it on the string only while that is drawn.
+            if (f.Prop == "bow") layout.Add(Arrow(f, u));
         }
         Ride(layout, f);
         FolkBody.Tail(layout, f);
@@ -975,6 +977,24 @@ public static class HumanBody
                 p.Add(Shape.Cylinder, new Vector3(0.03f, 0.08f, 0.026f) * u, new Vector3(0f, 0.17f * u, 0f), new Color(0.2f, 0.32f, 0.16f), 0f, 0f, null, 6, Mat.Eye);
                 break;
         }
+    }
+
+    /// <summary>How long a bow's arrow is, m: this body's own draw, side-on from the cheek past the shoulder to the fist of the straight bow arm, and a hand's length more.</summary>
+    static float ArrowLong(Figure f) => f.ShoulderW * 0.94f + (f.UpperArmOf(0) + f.ForearmOf(0)) * 0.945f + HandMake.Fist.Y * HandMake.Size(f, 0) + 0.16f * ArmScale(f);
+
+    /// <summary>A plain arrow: a shaft, an iron head and three vanes, a few dozen triangles.</summary>
+    static Piece Arrow(Figure f, float u)
+    {
+        var p = new Piece("arrow") { Shadow = false };
+        float end = ArrowLong(f), head = 0.05f * u;
+        p.Taper(Vector3.Zero, new Vector3(0f, end - head, 0f), 0.0045f * u, 0.0045f * u, new Color(0.62f, 0.52f, 0.36f), 0f, 0f, Mat.Skin, 5);
+        p.Add(Shape.Cone, new Vector3(0.022f * u, head, 0f), new Vector3(0f, end - head * 0.5f, 0f), f.Metal, 0f, 0f, null, 4);
+        for (int k = 0; k < 3; k++)
+        {
+            var round = new Basis(Vector3.Up, k * MathF.Tau / 3f);
+            p.Add(Shape.Box, new Vector3(0.018f, 0.075f, 0.002f) * u, round * (new Vector3(0.012f, 0.07f, 0f) * u), k == 0 ? new Color(0.62f, 0.2f, 0.15f) : new Color(0.82f, 0.79f, 0.71f), 0f, 0f, round);
+        }
+        return p;
     }
 
     static readonly Color EnergyGlow = new(0.35f, 0.85f, 1f);

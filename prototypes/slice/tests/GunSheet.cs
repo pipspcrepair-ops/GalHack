@@ -30,7 +30,6 @@ public partial class GunSheet : Node
         Run();
     }
 
-    static readonly string[] Props = { "rifle", "shotgun", "pistol", "musket", "crossbow", "bow", "laser_rifle", "energy_pistol" };
 
     async void Run()
     {
@@ -125,9 +124,8 @@ public partial class GunSheet : Node
 
     static void InOthers(Node3D world, PeopleGenerator people, WeaponDef def, bool aim)
     {
-        string prop = Props.FirstOrDefault(p => Weapons.ItemOf(p) == def.Id) ?? (def.Id is "prox-mine" ? "pistol" : "rifle");
         Species s = people.Person(5, PersonRole.Guard);
-        s.Figure.Prop = prop;
+        s.Figure.Prop = Weapons.PropOf(def.Item);
         var rig = new HumanRig(s);
         rig.Drive(new Gesture { Feet = Vector3.Zero, Yaw = 0f, Aim = aim ? 1f : 0f, Clock = 0.2f });
         var view = new PersonView();

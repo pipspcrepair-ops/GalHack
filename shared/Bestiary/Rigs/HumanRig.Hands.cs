@@ -75,7 +75,7 @@ public static class HandTable
         // (A rifle's left hand cradles the fore-end from under.)
         ["rifle-low"] = Pair(Fist(-0.3f, 1, 0), Fist(-1, 0, 0)), ["rifle-aim"] = Pair(Fist(-0.3f, 1, 0), Fist(-1, 0, 0)),
         ["pistol-holster"] = Both(Fist(-1, 0, 0)), ["pistol-low"] = Both(Fist(-1, 0, 0)),
-        ["pistol-raised"] = Both(Fist(-1, 0, 0)), ["spear-upright"] = Both(Fist(-1, 0, 0)), ["spear-level"] = Both(Fist(-1, 0, 0)), ["bow-hang"] = Both(Fist(-1, 0, 0)),
+        ["palm"] = Both(Open(0, 1, 0)), ["foregrip"] = Both(Fist(-1, 0, 0)), ["pistol-raised"] = Both(Fist(-1, 0, 0)), ["spear-upright"] = Both(Fist(-1, 0, 0)), ["spear-level"] = Both(Fist(-1, 0, 0)), ["bow-hang"] = Both(Fist(-1, 0, 0)),
         ["bow-drawn"] = Pair(Fist(-1, 0, 0), Fist(0, 0, -1)), ["blade-hang"] = Both(Fist(-1, 0, 0)), ["blade-raised"] = Both(Fist(-1, 0, 0)),
     };
 
@@ -112,6 +112,9 @@ public sealed partial class HumanRig
 
     /// <summary>The middle of a hand's fist in the world (what a hand grips runs through it).</summary>
     public Vector3 FistOf(int i) => _handAt[i] * (HandMake.Fist * _handSize[i]);
+
+    /// <summary>Where the hand has what it holds: the middle of its fist, or on an open palm the face of it.</summary>
+    public Vector3 HoldOf(int i) => _handShape[i] == HandShape.Open ? _handAt[i] * (new Vector3(HandMake.Fist.X, HandMake.Fist.Y, HandMake.Half) * _handSize[i]) : FistOf(i);
 
     /// <summary>The hand's eight corners and its middle in the world (a left hand mirrored), into the caller's array.</summary>
     public void HandCorners(int i, Vector3[] into)
@@ -273,7 +276,7 @@ public sealed partial class HumanRig
                 {
                     // (Turned round the grip as the hand is, not whichever way suits: that swaps in a frame.)
                     Basis frame = HandGrip(i, (i == 1 ? h.RAxis : h.LAxis).Normalized(), (grip - shoulder).Normalized() * flip, F.Ahead, -F.Out, F.Mix((i == 1 ? h.RHand : h.LHand).Palm), _gripTurn[i]);
-                    push = Worse(push, HandClear(new Transform3D(frame, grip - frame * (HandMake.Fist * _handSize[i])), HandShape.Fist, i, 0.03f) * on);
+                    push = Worse(push, HandClear(new Transform3D(frame, grip - frame * (HandMake.Fist * _handSize[i])), kind == HoldKind.Palm ? HandShape.Open : HandShape.Fist, i, 0.03f) * on);
                 }
                 if (kind == HoldKind.Bow && i == 1) pulled = push; // (the string hand is not on the bow: it alone goes)
                 else shift = Worse(shift, push);

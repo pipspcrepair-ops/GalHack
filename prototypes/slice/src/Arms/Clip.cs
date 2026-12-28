@@ -91,14 +91,11 @@ public sealed class Clip
     /// <summary>Is it a bow: held upright by its riser, its string the body's own (<see cref="HumanBody.BowTip"/>)?</summary>
     public static bool IsBow(WeaponDef def) => def.Item == Weapons.ItemOf("bow");
 
-    /// <summary>How far a long gun's model sits below the rig's line, m on a body of the usual size: the rig closes the right hand a hand's breadth under that line and the left just over it, and this puts the model's grip and fore-end inside them.</summary>
-    const float LongGunLow = 0.045f;
-
     /// <summary>Where a weapon's model goes in the prop frame of someone this size: along it, or a bow upright with its string toward them (the rig's: limbs along Y, string side -Z).</summary>
     public static Transform3D InProp(WeaponDef def, Figure f)
     {
         float size = HumanBody.ArmScale(f);
         return new((IsBow(def) ? new Basis(Vector3.Up, MathF.PI) : GunInProp).Scaled(Vector3.One * size),
-            Weapons.HoldOf(f.Prop) == HoldKind.LongGun ? Vector3.Forward * LongGunLow * size : Vector3.Zero);
+            Weapons.HoldOf(f.Prop) == HoldKind.LongGun ? Vector3.Forward * GunHolds.Low * size : Vector3.Zero);
     }
 }
