@@ -1534,8 +1534,9 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>
-    /// Pictures at a standing sleeper's eyes at night, every lamp aboard on, from a list (--places=FILE): a line each, the picture's name, where one stands
-    /// and what one looks at in the ship file's cells, and the lens in degrees.
+    /// Pictures at a standing sleeper's eyes, every lamp aboard on, from a list (--places=FILE): a line each, the picture's name, where one stands and what
+    /// one looks at in the ship file's cells, and the lens in degrees. A line "@ day" or "@ night" sets the hour for those after it (night to begin with),
+    /// "@ craft" parks the three craft in the bay, "@ empty" takes them out, and "@ sides" is the ship's outside. Where one couldn't stand there it says so.
     /// </summary>
     IEnumerable<int> Places(string list, string into)
     {
@@ -1543,21 +1544,61 @@ public partial class FrigateTest : FocusScene
         if (Arg("hover") == null) _game.ClockScale = 0; // (its power, its bank and its shields run on the clock: in use, it goes on)
         _game.Visor.Visible = false;
         float lens = _game.Settings.Fov;
+        GetWindow().Size = new Vector2I(1920, 1080);
         foreach (int x in Sun(false)) yield return x;
         if (Arg("hover") != null) foreach (int x in Hover()) yield return x;
+        List<Vessel> parked = [];
         foreach (string line in File.ReadLines(list).Where(l => l.Length > 0 && l[0] != '#'))
         {
             string[] t = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (t[0] == "@")
+            {
+                if (t[1] is "day" or "night") foreach (int x in Sun(t[1] == "day")) yield return x;
+                else if (t[1] == "craft") { parked = ParkCraft(); foreach (int x in _drive.Wait(120)) yield return x; }
+                else if (t[1] == "empty") { foreach (Vessel c in parked) _game.Zone.Remove(c); parked = []; }
+                else if (t[1] == "sides") foreach (int x in Sides(into)) yield return x;
+                else throw new InvalidOperationException($"SET-UP MISS: no such line in {list}: {line}");
+                continue;
+            }
             float[] n = t.Skip(1).Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             _game.Settings.Fov = n[6];
             _game.Camera.Fov = n[6];
             _game.Survivor.PlaceAboard(_v, new N.Vector3(n[0], n[1] - 0.45f, n[2]));
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in _drive.LookAt(At(n[3], n[4], n[5]), 60)) yield return x;
+            Vector3 off = MathX.Unrotate(_v.Body.InParentRotation, (_game.Survivor.WorldFeet - At(n[0], n[1] - 0.45f, n[2])).ToNumerics()).ToGodot();
+            if (off.Length() > 0.3f || !_game.Survivor.Body.OnFloor) GD.Print($"NOT ON FREE FLOOR {t[0]}: it stands {off:F2} m from there{(_game.Survivor.Body.OnFloor ? "" : ", on no floor")}");
             Image shot = GetViewport().GetTexture().GetImage();
             GD.Print(shot.SavePng(Path.Combine(into, t[0] + ".png")) == Error.Ok ? $"SHOT {t[0]}, {shot.GetWidth()} x {shot.GetHeight()}, lens {_game.Camera.Fov:F0}" : $"could not save {t[0]}");
         }
         _game.Settings.Fov = lens;
+    }
+
+    /// <summary>The ship's four sides from the ground 80 m off, at a standing person's eyes: each at the hour the sun is most on it, at the hour it is most in its own shade, and at night.</summary>
+    IEnumerable<int> Sides(string into)
+    {
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
+        var (lo, hi) = _v.Structure.Bounds();
+        Vector3 mid = At((lo.X + hi.X) / 2f, 8f, (lo.Z + hi.Z) / 2f);
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(mid.X + 55f, mid.Z + 55f) + Vector3.Up * 0.3f).ToNumerics());
+        var hours = Enumerable.Range(0, 96).Select(k => k / 96.0).Where(k => _game.Zone.Sky.SunAt(k).Y > 0.3f).ToList();
+        foreach (var (name, way) in new[] { ("front", Vector3.Forward), ("starboard", Vector3.Right), ("back", Vector3.Back), ("port", Vector3.Left) })
+        {
+            Vector3 off = (_v.Body.InParentRotation.ToBasis() * way) with { Y = 0f }, eye = mid + off.Normalized() * 80f;
+            eye.Y = _game.Zone.Grounds.Top(eye.X, eye.Z) + Slice.Player.Survivor.EyeHeight;
+            float On(double k) => _game.Zone.Sky.SunAt(k).Dot(off.Normalized());
+            foreach (string light in new[] { "sun", "shade", "night" })
+            {
+                double hour = light == "sun" ? hours.MaxBy(On) : light == "shade" ? hours.MinBy(On) : Enumerable.Range(0, 96).Select(k => k / 96.0).MinBy(k => _game.Zone.Sky.SunAt(k).Y);
+                Harness.TimeOfDay(_game.Zone, hour);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+                foreach (int x in _drive.Wait(150)) yield return x;
+                GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, $"outside-{name}-{light}.png")) == Error.Ok
+                    ? $"SHOT outside-{name}-{light}: the sun {Mathf.RadToDeg(MathF.Asin(_game.Zone.Sky.ToSun.Y)):F0}° up, {On(hour):F2} of it straight onto that side" : $"could not save outside-{name}-{light}");
+            }
+        }
+        _game.FixedCamera = null;
     }
 
     /// <summary>
