@@ -90,8 +90,10 @@ public partial class DisplayTest : Node
         string part = OS.GetCmdlineUserArgs().Where(a => a.StartsWith("--part=")).Select(a => a["--part=".Length..]).FirstOrDefault();
         if (part is null or "room") foreach (int x in Room(play)) yield return x;
         if (part is null or "edits") foreach (int x in Edited(play)) yield return x;
+        if (part is null or "diagram") foreach (int x in Diagrams(play)) yield return x;
         if (part is null or "ship") foreach (int x in Ship()) yield return x;
         if (part is "cost") foreach (int x in Cost(play)) yield return x;
+        if (part is "diagram-cost") foreach (int x in DiagramCost(play)) yield return x;
     }
 
     // ---- what is held against what ---------------------------------------------------------------------
@@ -132,13 +134,13 @@ public partial class DisplayTest : Node
     {
         GD.Print("-- the kinds --");
         Catalogue cat = _game.Zone.Data.Catalogue;
-        string[] kinds = { "flight", "air", "power", "bay" };
+        string[] kinds = { "flight", "air", "power", "bay", "ship" };
         var offered = _game.Builder.DecoChoices().Select(c => c.Id).ToHashSet();
-        Check(kinds.All(k => offered.Contains("block:display-" + k)), $"each kind of display is a piece of its own in the gallery from the start: {string.Join(", ", kinds.Where(k => !offered.Contains("block:display-" + k)).DefaultIfEmpty("all four"))}");
+        Check(kinds.All(k => offered.Contains("block:display-" + k)), $"each kind of display is a piece of its own in the gallery from the start: {string.Join(", ", kinds.Where(k => !offered.Contains("block:display-" + k)).DefaultIfEmpty("all five"))}");
         var live = cat.Types.Skip(1).SelectMany(t => t.Styles ?? new[] { t }).SelectMany(t => (t.Forms ?? new[] { t }).Take(1)).SelectMany(t => t.Parts.Concat(t.Detail).Where(p => p.Finish?.Live != null).Select(p => (t, p.Finish.Live.Shows.Name)))
             .Select(x => $"{x.t.Id}/{x.t.StyleId} {x.Name}").Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
-        Check(live.SequenceEqual(new[] { "display-air/a air", "display-bay/a bay", "display-flight/a flight", "display-power/a power", "screen/b air", "shelf/c air" }),
-            $"the four pieces, the ship's board and its tall screen show their figures, and no other look does: {string.Join(", ", live)}");
+        Check(live.SequenceEqual(new[] { "display-air/a air", "display-bay/a bay", "display-flight/a flight", "display-power/a power", "display-ship/a ship", "screen/b air", "shelf/c air" }),
+            $"the five pieces, the ship's board and its tall screen show their figures, and no other look does: {string.Join(", ", live)}");
         var comfort = GameData.Shared.Breathing.Temperature.AmbientComfort;
         Check(Math.Abs(Warm(comfort.Low) - Display.WarmFrom) < 0.001 && Math.Abs(Warm(comfort.High) - Display.WarmTo) < 0.001,
             $"a thermometer's green band is what a sleeper stands bare, {comfort.Low} to {comfort.High} °C ({Display.WarmFrom} to {Display.WarmTo} of it)");
@@ -161,12 +163,14 @@ public partial class DisplayTest : Node
     /// <summary>The rooms this test hangs displays in, as it stands them (BacksTest looks at them without the game).</summary>
     internal static IEnumerable<Structure> RoomsOf(Catalogue cat)
     {
-        Structure room = FieldRig.PlanOf(cat), edited = FieldRig.PlanOf(cat);
+        Structure room = FieldRig.PlanOf(cat), edited = FieldRig.PlanOf(cat), roofed = FieldRig.PlanOf(cat);
         Furnish(room);
         room.Name = "room";
         HangPower(edited);
         edited.Name = "edited base";
-        return new[] { room, edited };
+        HangShips(roofed, Roof(roofed));
+        roofed.Name = "room on a roof";
+        return new[] { room, edited, roofed };
     }
 
     /// <summary>The field rig's room with every kind in it, one outside, the ship's board, and a panel on its roof: each one's anchor.</summary>
@@ -456,6 +460,45 @@ public partial class DisplayTest : Node
 
     // ---- what they cost -------------------------------------------------------------------------------------
 
+    /// <summary>Twelve hulls the game rolls at the largest size, whole, one at a time.</summary>
+    static IEnumerable<Structure> Hulls(Catalogue cat, Random rng)
+    {
+        var lib = WorldChoice.Library;
+        var site = lib.Sites.Values.First(x => x.Parts.Count > 0 && x.Parts[0].Arg("what") == "capital");
+        foreach (string role in new[] { "freighter", "warship", "liner", "miner", "carrier", "freighter", "warship", "liner", "miner", "carrier", "freighter", "carrier" })
+        {
+            ulong seed = (ulong)rng.NextInt64();
+            var plan = PoiGenerator.Gen.CapitalHull.Plan(lib.Kits[site.Style], PoiGenerator.Gen.WorldProfile.Parse("mid"), new PoiGenerator.Gen.CapitalHull.Spec(role, "huge", "long"), seed);
+            yield return plan.Pieces.Select(q => Slice.Places.HullVessel.Build(plan, q, cat, PoiGenerator.Gen.PoiState.Abandoned, seed, intact: true).Structure).MaxBy(q => q.Count);
+        }
+    }
+
+    /// <summary>Sets a small room on a structure's roof, over the plating that stands highest, a capacitor in it; that room's low corner.</summary>
+    static Int3 Roof(Structure s)
+    {
+        Catalogue cat = s.Catalogue;
+        Int3 top = s.Blocks().Where(b => s.TypeOf(b.block).Id.EndsWith("-plated")).MaxBy(b => b.pos.Y).pos, low = top + Int3.UnitY;
+        Block wall = Building.Make(s, cat.Type("iron-plated"));
+        for (int x = 0; x <= 7; x++)
+            for (int y = 0; y <= 5; y++)
+                for (int z = 0; z <= 5; z++)
+                    if (x is 0 or 7 || y is 0 or 5 || z is 0 or 5) s.Set(low + new Int3(x, y, z), wall);
+        var (at, bank) = LivingTest.At(s, cat.Type("capacitor-t1"), low + new Int3(5, 1, 1), LivingTest.Facing(Dir.PosZ));
+        s.Set(at, bank);
+        return low;
+    }
+
+    /// <summary>A structure with that room on its roof (<see cref="Roof"/>), set down over flat ground; and the room's low corner.</summary>
+    (Vessel V, Int3 Low) Roofed(Playthrough play, Structure s)
+    {
+        Int3 low = Roof(s);
+        Vector3 spot = play.FlatSpot(_game.Start, 60f, span: 12f) + Vector3.Up * (60f - s.Bounds().min.Y);
+        // (The hull has no core: set down as the game sets its wrecks down, and claimed by one.)
+        Vessel v = s.Core != null ? Vessel.SpawnBase(_game.Zone, s, spot.ToNumerics(), 0f) : Vessel.SpawnGroundWreck(_game.Zone, s, spot.ToNumerics(), N.Quaternion.Identity);
+        if (s.Core == null) Set(v.ClaimWith(low + new Int3(4, 1, 3)) is null, "the hull won't be claimed");
+        return (v, low);
+    }
+
     /// <summary>
     /// What ten displays up cost, and what the game's own search for a structure's rooms costs after a change to it (--part=cost --file=FILE.gbp): on that ship, and on the largest hull of
     /// twelve the game rolls at the largest size, whole. On each a small room is set on the roof and the displays hung in it. Told, and no check: no quiet window.
@@ -465,33 +508,16 @@ public partial class DisplayTest : Node
         GD.Print("-- what they cost --");
         Catalogue cat = _game.Zone.Data.Catalogue;
         string file = OS.GetCmdlineUserArgs().First(a => a.StartsWith("--file="))["--file=".Length..];
-        Structure ship = GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(file), cat, out _);
-        var lib = WorldChoice.Library;
-        var site = lib.Sites.Values.First(x => x.Parts.Count > 0 && x.Parts[0].Arg("what") == "capital");
-        Random rng = GalHack.Testing.Rolls.Of(nameof(Cost));
-        Structure largest = null;
-        foreach (string role in new[] { "freighter", "warship", "liner", "miner", "carrier", "freighter", "warship", "liner", "miner", "carrier", "freighter", "carrier" })
+        Structure ship = GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(file), cat, out _), largest = null;
+        foreach (Structure hull in Hulls(cat, GalHack.Testing.Rolls.Of(nameof(Cost))))
         {
-            ulong seed = (ulong)rng.NextInt64();
-            var plan = PoiGenerator.Gen.CapitalHull.Plan(lib.Kits[site.Style], PoiGenerator.Gen.WorldProfile.Parse("mid"), new PoiGenerator.Gen.CapitalHull.Spec(role, "huge", "long"), seed);
-            Slice.Places.HullVessel.Result hull = plan.Pieces.Select(q => Slice.Places.HullVessel.Build(plan, q, cat, PoiGenerator.Gen.PoiState.Abandoned, seed, intact: true)).MaxBy(q => q.Structure.Count);
-            if (largest == null || hull.Structure.Count > largest.Count) largest = hull.Structure;
+            if (largest == null || hull.Count > largest.Count) largest = hull;
             yield return 0;
         }
         foreach (Structure s in new[] { ship, largest })
         {
-            // The room on its roof, over the plating that stands highest.
-            Int3 top = s.Blocks().Where(b => s.TypeOf(b.block).Id.EndsWith("-plated")).MaxBy(b => b.pos.Y).pos, low = top + Int3.UnitY;
+            (Vessel v, Int3 low) = Roofed(play, s);
             Block wall = Building.Make(s, cat.Type("iron-plated"));
-            for (int x = 0; x <= 7; x++)
-                for (int y = 0; y <= 5; y++)
-                    for (int z = 0; z <= 5; z++)
-                        if (x is 0 or 7 || y is 0 or 5 || z is 0 or 5) s.Set(low + new Int3(x, y, z), wall);
-            s.Set(low + new Int3(5, 1, 3), Building.Make(s, cat.Type("capacitor-t1")));
-            Vector3 spot = play.FlatSpot(_game.Start, 60f, span: 12f) + Vector3.Up * (60f - s.Bounds().min.Y);
-            // (The hull has no core: set down as the game sets its wrecks down, and claimed by one.)
-            Vessel v = s.Core != null ? Vessel.SpawnBase(_game.Zone, s, spot.ToNumerics(), 0f) : Vessel.SpawnGroundWreck(_game.Zone, s, spot.ToNumerics(), N.Quaternion.Identity);
-            if (s.Core == null) Set(v.ClaimWith(low + new Int3(4, 1, 3)) is null, "the hull won't be claimed");
             void Hang(string kind, Int3 at, Dir front)
             {
                 var (cell, b) = LivingTest.At(s, cat.Type("display-" + kind), low + at, LivingTest.Facing(front));

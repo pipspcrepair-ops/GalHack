@@ -423,7 +423,7 @@ public partial class Game : Node3D
         SetUpHusks();
         Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
-        Zone.Weather.Enclosed = () => Local.Body.Aboard is { } ship && !Local.Body.OnOuterHull && !Slice.Surface.SkyLight.Stands(ship);
+        Zone.Weather.Enclosed = () => Local.Body.Body.Roofed && Local.Body.Aboard is { } ship && !Slice.Surface.SkyLight.Stands(ship);
 
         Console = new CockpitConsole { Name = "Console", Game = this };
         Zone.DrawnRoot.AddChild(Console);
@@ -458,6 +458,7 @@ public partial class Game : Node3D
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
         Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
         Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
+        Vessels.Vessel.WarmUp(Zone, Builder); // (and a craft measured for a spot and made whole, as the first one placed and the first visiting ship are)
     }
 
     /// <summary>A creature of a world winds up at the local sleeper: the visor shows where from, and the alerts name it (never a Husk's: it looks like anyone until it has you).</summary>
@@ -598,7 +599,7 @@ public partial class Game : Node3D
         }
         if (Local.Pack.Remove(HoverBike.ItemId, 1) < 1) return;
         Local.Pack.Grid.Reconcile();
-        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Yaw, Builder.BikeStyle);
+        world.Bikes.Place(world.Placement.Spot(look.Point, null, HoverBike.Shape), Local.Body.Heading, Builder.BikeStyle);
     }
 
     /// <summary>E at a standing hover bike: it goes back in the pack.</summary>

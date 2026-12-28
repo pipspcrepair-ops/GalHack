@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GalHack.Physics;
@@ -31,6 +32,19 @@ public enum Motion
     /// on it, park on it and hit it, but no force, contact or rescue ever moves it.
     /// </summary>
     Fixed,
+}
+
+/// <summary>What bears a body up, as its mover felt it in its last move (<see cref="Body.StandsOn"/>: whose it is).</summary>
+public enum Support
+{
+    /// <summary>Nothing: it falls, floats or flies.</summary>
+    None,
+
+    /// <summary>It stands on something.</summary>
+    On,
+
+    /// <summary>In the air, no higher than a hop over something of what holds it already.</summary>
+    Over,
 }
 
 /// <summary>Where a force came from. Every force goes through <see cref="PhysicsWorld.AddForce"/> with one of these.</summary>
@@ -168,6 +182,12 @@ public struct Holders
 /// </summary>
 public sealed class Body
 {
+    /// <summary>Put into the world by nothing, or straight into a structure's cabin world.</summary>
+    internal Body(Body frame = null) => Frame = frame;
+
+    /// <summary>The world it is registered in, which is told as it changes hands; null between two.</summary>
+    internal PhysicsWorld In;
+
     /// <summary>Registration order. Bodies always step in this order, so runs repeat exactly.</summary>
     public int Id { get; internal set; }
 
@@ -289,9 +309,22 @@ public sealed class Body
 
     /// <summary>
     /// The structure whose cabin world this body rides in (inside, or out on the hull), or null
-    /// for the zone's world. See <see cref="Riding"/>. That structure may ride in another's: <see cref="Holders"/>.
+    /// for the zone's world. That structure may ride in another's: <see cref="Holders"/>. Only <see cref="Riding.Move"/> changes it.
     /// </summary>
-    public Body Frame { get; internal set; }
+    public Body Frame { get; private set; }
+
+    /// <summary>
+    /// The one place a body's space changes (<see cref="Riding.Move"/>'s): what holds it now, and where it is and how it goes in there. A walker takes no spin from what it leaves or joins.
+    /// </summary>
+    internal void Into(Body holder, in Pose there, Vector3 up)
+    {
+        Frame = holder;
+        InParentPosition = there.Position;
+        InParentVelocity = there.Velocity;
+        InParentRotation = there.Rotation;
+        if (Kind is not (BodyKind.Player or BodyKind.Creature)) InParentAngularVelocity = there.AngularVelocity;
+        InParentUp = up;
+    }
 
     /// <summary>Every structure this body is in, the nearest first (none in the zone's world).</summary>
     public Holders Holders => new(Frame);
@@ -326,20 +359,27 @@ public sealed class Body
         }
     }
 
+    /// <summary>What bore it up in its mover's last move: what the one test of whose it is goes by first (<see cref="PhysicsWorld.Belongs"/>).</summary>
+    public Support Support { get; internal set; }
+
+    /// <summary>The structure that holds up what it stands on (<see cref="Support.On"/>): one it stands on itself, or whose cabin that stands in. Null: the world's own (its ground, a tree, a place).</summary>
+    public Body StandsOn { get; internal set; }
+
     /// <summary>
-    /// Riding a structure but outside its interior: on the outer hull. Weather reaches it, losing
-    /// contact lets it go, and mag boots (if on) hold it to the face under its feet.
+    /// The structures its middle is in, by their inside-sets (<see cref="IStuckField.Holds"/>), the innermost first, whoever holds it: on the bare ground of a
+    /// base's yard it is the world's, and the base is here. Their gravity reaches it, and their roofs keep the weather off it. Kept by the one test.
     /// </summary>
-    public bool OnOuterHull { get; set; }
+    public IReadOnlyList<Body> Inside => Sets;
+    internal readonly List<Body> Sets = new();
+
+    /// <summary>Something of a structure it is in is over it: no weather and no water reaches it.</summary>
+    public bool Roofed { get; internal set; }
 
     /// <summary>
     /// A walking body's up, in its frame: the way its feet push off. Gravity's up normally; the
     /// hull face under its feet when mag boots hold it.
     /// </summary>
     public Vector3 InParentUp = Vector3.UnitY;
-
-    // How long an outer-hull rider has been out of contact with the hull (see Riding.LetGo).
-    internal float LostContactFor;
 
     /// <summary>Ship gravity, for structures with a core. Null for everything else.</summary>
     public CoreGravity Core { get; set; }

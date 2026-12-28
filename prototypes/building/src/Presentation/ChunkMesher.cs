@@ -110,8 +110,9 @@ public sealed class MeshBuffers
             uv2s[i] = uv2;
         }
         // The winding from the whole outline (its area vector), not its first three points: those can lie on one line.
+        // From its own corner: far from the structure's origin the products round to more than a small face's whole area.
         Vector3 area = Vector3.Zero;
-        for (int i = 0; i < count; i++) area += points[i].Cross(points[(i + 1) % count]);
+        for (int i = 1; i < count - 1; i++) area += (points[i] - points[0]).Cross(points[i + 1] - points[0]);
         bool ccw = area.Dot(normal) > 0;
         if (Moving != null || Move1.Count > 0)
         {
@@ -469,10 +470,10 @@ public static partial class ChunkMesher
                             }
                             anyFace = true;
                         }
-                        else if (s.AnyLined && !_cube[c] && !_pad[c].IsEmpty && _damage[c] < 2 && !Covered(c, d, c + toNeighbour)
+                        else if (s.AnyLined && !_cube[c] && !_pad[c].IsEmpty && _damage[c] < 2 && !Shaped(s, _pad[c]) && !Covered(c, d, c + toNeighbour)
                             && origin + Int3.Zero.With(a, k).With(u, i).With(v, j) is var on && s.LiningAt(on, d) is { Kind: not LiningKind.None } over)
                         {
-                            // A device's closed side (a lamp set into a ceiling): its own side stays drawn behind the sheets.
+                            // A device's closed side (a lamp set into a ceiling): its own side stays drawn behind the sheets. (A post's covering is drawn with the post: Covering.)
                             if (!lined) { Array.Clear(_linedOf ??= new LinedCell[S * S]); lined = true; }
                             Line(s, on, d, u, v, i + j * S, 1 + _pad[c].Type + ((long)_pad[c].Paint[d] << 16) + ((long)_damage[c] << 32), over);
                         }
@@ -847,6 +848,7 @@ public static partial class ChunkMesher
                 if (_damage[c] > 0) looks[k] = looks[k] with { Base = WithSeed(looks[k].Base, FaceSeed(Int3.Round(ToN(centre)), poly.Slot)) };
                 made |= 1 << k;
             }
+            if (s.AnyLined && Covering(s, b, c, centre, size, poly, looks[k], target)) continue;
             ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
             for (int i = 0; i < points.Length; i++) _poly[i] = (centre + points[i]) * size;
             target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), poly.Slot, size, looks[k],

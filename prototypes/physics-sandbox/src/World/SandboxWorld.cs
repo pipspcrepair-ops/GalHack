@@ -92,7 +92,7 @@ public partial class SandboxWorld : Node3D
         Lake.Build(this, Visuals);
         Terrain.World = Physics;
         Physics.StuckFields.Add(new TerrainField(Store) { Ceiling = Physics.Zone.Ceiling });
-        Host = new PhysicsHost(Physics);
+        Host = new PhysicsHost(Physics) { SpaceOf = b => b.Frame == null ? this : ShipOf(b.Frame).Cabin };
         AddChild(Host);
 
         Weather = new WeatherBridge(new WeatherSim(weather, "arid", Seed, WeatherKind.Clouds));
@@ -220,7 +220,6 @@ public partial class SandboxWorld : Node3D
     public void Remove(Ship ship)
     {
         if (Player?.Seated == ship) Player.StandUp();
-        if (Player?.Body.Frame == ship.Body) Player.Leave();
         Physics.Unregister(ship.Body);
         Physics.StuckFields.Remove(ship.Field);
         Weather.Untrack(ship.Body);

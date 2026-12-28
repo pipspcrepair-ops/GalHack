@@ -106,8 +106,7 @@ public partial class NestTest : FocusScene
         _a.Body.PlaceOutside(by.ToNumerics());
 
         // Into the deck's cabin space, by hand; the second sleeper aboard it, the first still outside.
-        Riding.EnterCabin(_craft.Body, _deck.Body);
-        _craft.Node.Reparent(_deck.Cabin, false);
+        Riding.Move(_craft.Body, _deck.Body);
         _craft.Binding.Teleport();
         _b.Body.PlaceAboard(_craft, new N.Vector3(1.5f, floor + 0.05f, 0.5f));
         foreach (int x in Play.Drive.Wait(5)) yield return x;
@@ -190,8 +189,8 @@ public partial class NestTest : FocusScene
             aside = MathF.Max(aside, new Vector2(at.X + 4f * cell, at.Z).Length());
         }
         _game.Controls.Hold(Key.W, false);
-        Check(risen >= 1.5f && aside < 0.5f * cell && first.Body.Frame == _deck.Body,
-            $"a sleeper in a base's cabin climbs the ladder of a craft standing in the base, up its own line ({risen:F2} m up it, {Far(aside)} off its line at most, in {first.Body.Frame?.Label ?? "the world"})");
+        Check(risen >= 1.5f && aside < 0.5f * cell && first.Body.Frame == _craft.Body,
+            $"a sleeper in a base's cabin climbs the ladder of a craft standing in the base, up its own line, the craft's while they hang on it ({risen:F2} m up it, {Far(aside)} off its line at most, in {first.Body.Frame?.Label ?? "the world"})");
 
         // On foot in the craft as it flies (its speed set by hand and read at once: nothing steps).
         first.PlaceAboard(_craft, new N.Vector3(0f, floor + 0.05f, 0f));

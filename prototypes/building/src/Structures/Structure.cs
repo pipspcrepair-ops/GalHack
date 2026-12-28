@@ -507,6 +507,10 @@ public sealed partial class Structure
 
     public IReadOnlyDictionary<Int3, Chunk> Chunks => _chunks;
 
+    /// <summary>What is inside it: the one answer, for whoever asks (<see cref="InsideSet"/>).</summary>
+    public InsideSet Inside => _inside ??= new(this);
+    InsideSet _inside;
+
     public static Int3 ChunkOf(Int3 p) => new(p.X >> Chunk.Bits, p.Y >> Chunk.Bits, p.Z >> Chunk.Bits);
     public static Int3 ChunkOrigin(Int3 chunk) => chunk * Chunk.Size;
 
@@ -626,7 +630,11 @@ public sealed partial class Structure
             Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
-        if (now) _shattered.Remove(p); // (filled: a hole no more)
+        if (now) // (filled: a hole no more)
+        {
+            _shattered.Remove(p);
+            _inside?.Fill(p);
+        }
         if (was && Catalogue.Types[cell.Type].Transparent) _panes--;
         if (now && Catalogue.Types[block.Type].Transparent) _panes++;
         if (was && cell.IsFiller) _fillers--;
@@ -683,7 +691,7 @@ public sealed partial class Structure
         BlockType t = Catalogue.Types[b.Type];
         if (record.Light is LightSettings l && (!t.IsLight || l == LightSettings.Steady(t.GlowColor))) record = record with { Light = null };
         if (record.Shield is ShieldShape sh && (t.Function != "shield" || sh == ShieldShape.Sphere)) record = record with { Shield = null };
-        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind is not LiningKind.None and var kind && !(TakesLining(b, d) && Lining.Suits(kind, d))) record = record with { Lined = record.Lined.With(d, default) };
+        if (!record.Lined.None) foreach (Dir d in Dirs.All) if (record.Lined[d].Kind is not LiningKind.None and var kind && !TakesLining(b, d, kind)) record = record with { Lined = record.Lined.With(d, default) };
         BlockRecord was = RecordAt(anchor);
         _lined |= !record.Lined.None;
         if (record == default) _records.Remove(anchor);

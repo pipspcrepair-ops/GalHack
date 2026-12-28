@@ -7,10 +7,9 @@ using TInt3 = TerrainDigging.Terrain.Int3;
 namespace CapitalBase.Core;
 
 /// <summary>
-/// One block as a box in the world: its centre, the hull's orientation, half its size, and how far
-/// it is from the hull's origin (a lever arm: how far it swings if the hull turns).
+/// One block as a box in the world: its centre, the hull's orientation and half its size.
 /// </summary>
-public readonly record struct BlockBox(Vector3 Center, Quaternion Rotation, Vector3 Half, float Arm);
+public readonly record struct BlockBox(Vector3 Center, Quaternion Rotation, Vector3 Half);
 
 /// <summary>What lift-off has to cut, or why it can't.</summary>
 public sealed class CutPlan
@@ -38,11 +37,11 @@ public sealed class CutPlan
 ///
 /// <b>Lift-off.</b> A hull leaves the ground straight up. Every terrain cell that lies within
 /// <c>margin</c> of a block anywhere along that climb is cut, before the hull moves:
-/// the sweep of each block's box, grown by the margin (plus its lever arm times the hull's tilt,
-/// since the horizon assist may level the wings on the way up), from where it is to where it
+/// the sweep of each block's box, grown by the margin, from where it is to where it
 /// will be after the climb. The climb is long enough that every block's column is open sky for
 /// <c>clearBand</c> metres above it. So nothing is left to snag on, and since nothing is cut from
-/// under the hull's path, nothing is left to push it either. A plan is a pure function of the
+/// under the hull's path, nothing is left to push it either. A tilted hull climbs at the angle it
+/// stood at (nothing levels a flying hull but its pilot), so no block swings on the way up. A plan is a pure function of the
 /// blocks and the terrain, so it is the same on every machine.
 /// </summary>
 public static class CutFree
@@ -52,7 +51,7 @@ public static class CutFree
     /// <summary>The terrain's verdict on removing one cell (terrain-digging's rules).</summary>
     public delegate Verdict CellCheck(TInt3 cell);
 
-    public static CutPlan Plan(IReadOnlyList<BlockBox> blocks, float tilt, CapitalRules.LiftoffData rules, CellCheck check)
+    public static CutPlan Plan(IReadOnlyList<BlockBox> blocks, CapitalRules.LiftoffData rules, CellCheck check)
     {
         var plan = new CutPlan();
         if (blocks.Count == 0)
@@ -63,9 +62,9 @@ public static class CutFree
 
         // How far to climb: until every block's own column is open for a band above it.
         float climb = rules.MinClimb;
+        float margin = rules.Margin;
         foreach (BlockBox b in blocks)
         {
-            float margin = MarginOf(b, tilt, rules);
             (Vector3 lo, Vector3 hi) = Bounds(b, margin);
             float need = ClimbFor(lo, hi, rules, check, out float buried);
             plan.DeepestBurial = MathF.Max(plan.DeepestBurial, buried);
@@ -84,7 +83,6 @@ public static class CutFree
         var up = Vector3.UnitY;
         foreach (BlockBox b in blocks)
         {
-            float margin = MarginOf(b, tilt, rules);
             (Vector3 lo, Vector3 hi) = Bounds(b, margin);
             hi.Y += climb;
             TInt3 a = TInt3.Floor(lo), z = TInt3.Floor(hi);
@@ -126,9 +124,6 @@ public static class CutFree
             plan.Refusal = $"LIFT-OFF REFUSED · GROUND {plan.Cells.Count}/{rules.MaxCells} m³";
         return plan;
     }
-
-    /// <summary>A block's margin: the rule's, plus how far it could swing while the hull levels.</summary>
-    public static float MarginOf(BlockBox b, float tilt, CapitalRules.LiftoffData rules) => rules.Margin + b.Arm * MathF.Sin(MathF.Min(tilt, 0.5f));
 
     /// <summary>
     /// The climb a block needs: from its top, up until its column (its grown footprint) has

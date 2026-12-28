@@ -24,6 +24,7 @@ public static partial class Looks
     static readonly Dictionary<string, Look> Living = new()
     {
         ["bed-a"] = Own(Bed), ["double-bed-a"] = Own(DoubleBed), ["table-a"] = Own(Table), ["desk-a"] = Own(Desk),
+        ["counter-b"] = Own(ShipCounter), ["sink-b"] = Own((s, W, H, D) => Wall(s, 0.4f, () => GalleyUnit(s, W, 1, sink: true))),
         ["counter-a"] = Own(Counter), ["sink-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, sink: true))),
         ["hob-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, hob: true))),
         ["toilet-a"] = Own(Toilet), ["basin-a"] = Own(Basin), ["shower-a"] = Own(Shower), ["bath-a"] = Own(Bath),
@@ -41,6 +42,7 @@ public static partial class Looks
         ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
         ["display-flight-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Flight)), ["display-air-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Air)),
         ["display-power-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Power)), ["display-bay-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Bay)),
+        ["display-ship-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Ship)),
     };
 
     /// <summary>A run's form (<see cref="Joins"/>): a like neighbour at the sheet's -x, at its +x.</summary>
