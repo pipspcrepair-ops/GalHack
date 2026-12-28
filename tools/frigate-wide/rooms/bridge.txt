@@ -232,5 +232,5 @@ face 5..7 16 -27 all paint=5b6068
 # doors, this side
 face 6 13 -26 -z paint=747a82
 
-# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
-block 11 14 -26 display-flight
+# The ship's diagram goes on the wall between the door and the window, its three panels wide (block 3 14 -27 display-ship), once the piece is on main. Nothing hangs
+# behind the chart table: its own picture stands in front of that wall (the owner, 28 Dec: screens on the bridge, in the hangar and in the engineering rooms only).

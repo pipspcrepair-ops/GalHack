@@ -180,6 +180,9 @@ block -11 2 -9 container-t1 rot=+y+x
 # the control desk is a piece a player can't pick, the Console stands for it: two, their backs to the wall
 out -2 2 -9 deco control-desk
 block -2..-1 2 -9 console b
+# what whoever stands at them reads, side by side between them and their lamp, the width of both (the owner, 28 Dec: screens in the hangar, the bridge and engineering only, composed)
+block -2 3 -9 display-bay
+block -1 3 -9 display-air
 # a strip over them (the owner, 27 Dec: "Yes, those look great")
 block -2..-1 4 -9 light d light=e6edf4:steady:0.5:0:-1
 
@@ -373,5 +376,3 @@ face -6 1 -9 +y base=3a4150
 out 17 2 -9 chest
 block 17 2 -9 chest b
 
-# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
-block 18 3 -9 display-bay

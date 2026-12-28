@@ -130,14 +130,17 @@ face -2 9 5..9 -y paint=5b6068
 face -10 9 9 -y paint=5b6068
 face -6 9 9 -y paint=5b6068
 face -4..-3 4 1 -y paint=7e7a76 lined=-y:c02
-face -14..-7 2..6 1 +z paint=7e7a76 lined=+z:h00
+face -14..-9 2..6 1 +z paint=7e7a76 lined=+z:h00
+face -7 2..6 1 +z paint=7e7a76 lined=+z:h00
+face -8 2..7 1 +z paint=5b6068 lined=+z:s00          # a steel strip from the deck up: its lamp and its display hang on it, its joints alike either side
 face -5 2 1 +z paint=7e7a76 lined=+z:h00
 face -5..-3 4..9 1 +z paint=7e7a76 lined=+z:h00
 face -13..-11 7..9 1 +z paint=7e7a76 lined=+z:h00
-face -9..-7 7 1 +z paint=7e7a76 lined=+z:h00
+face -9 7 1 +z paint=7e7a76 lined=+z:h00
+face -7 7 1 +z paint=7e7a76 lined=+z:h00
 face -9 8..9 1 +z paint=7e7a76 lined=+z:h00
 face -7 8..9 1 +z paint=7e7a76 lined=+z:h00
-face -8 9 1 +z paint=7e7a76 lined=+z:h00
+face -8 9 1 +z paint=5b6068 lined=+z:s00
 face -5 3 1 +z paint=7e7a76 lined=+z:h00          # (its sign is a plate now, so the wall takes its paint here too)
 face -14 2..4 6 -z paint=7e7a76 lined=-z:h00
 face -13..-11 2..4 9 -z paint=7e7a76 lined=-z:h00
@@ -191,5 +194,5 @@ face -4 2 1 -z paint=yellow
 
 # lamps: cool white, two HIGH and one NORMAL
 
-# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
-block -7 3 2 display-power rot=+y+z
+# a live display in the middle of the wall between the reactor and the post, under its lamp (28 Dec)
+block -8 3 2 display-power rot=+y+z

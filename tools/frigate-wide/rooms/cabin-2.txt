@@ -16,7 +16,6 @@ out 26 9 -11 light
 out 26 9 -10 base-block
 
 block 24 7 -12 desk-1x1x1 c rot=+y+z
-block 25 7 -12 screen b rot=+y+z
 block 26 7 -12 base-block slope-2-high rot=+y+z
 block 24 7 -11 seat c
 block 26 7 -11 bed c

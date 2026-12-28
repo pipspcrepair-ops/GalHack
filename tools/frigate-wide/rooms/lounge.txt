@@ -130,8 +130,5 @@ block -27 9 -5 light b rot=+z-y light=ffe2b0:steady:0.5:0
 
 # set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
 block -24 7 -5 cabinet b
-block -24 8 -5 screen-1x1x1 b
 block -23 7 -5 cabinet b
-block -23 8 -5 screen-1x1x1 b
 block -22 7 -5 cabinet b
-block -22 8 -5 screen-1x1x1 b

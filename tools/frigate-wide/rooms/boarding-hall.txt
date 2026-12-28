@@ -99,5 +99,3 @@ block 15 5 -6 light rot=+z-y light=ffe2b0:steady:0.5:0:1
 out 15 5 -5 light
 block 15 5 -5 light rot=+z-y light=ffe2b0:steady:0.5:0:1
 
-# a live display, where the places page has it (the owner, 27 Dec: "Looks good")
-block 19 3 -6 display-air rot=+y-x

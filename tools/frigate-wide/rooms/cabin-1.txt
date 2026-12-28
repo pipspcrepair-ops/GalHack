@@ -15,7 +15,6 @@ out 26 9 -6..-5 base-block
 out 26 9 -4 light
 
 block 24 7 -7 desk-1x1x1 c rot=+y+z
-block 25 7 -7 shelf c rot=+y+z
 block 26 7 -7 base-block slope-2-high rot=+y+z
 block 24 7 -6 seat c
 block 26 7 -6 bed c
