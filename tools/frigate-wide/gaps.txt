@@ -117,7 +117,7 @@ holo-table a 0.41
 # the ship furniture's looks and the pieces beside them, measured the same way on 28 Dec (F:\Galhack test\frigate\rooms-2\gaps-set2)
 bed abc 0.00
 desk-1x1x1 abc 0.00
-shelf abcd 0.00
+shelf abcde 0.00
 locker ab 0.00
 chest ab 0.00
 table-3x1x1 abc 0.00

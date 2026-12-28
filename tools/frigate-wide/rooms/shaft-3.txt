@@ -8,8 +8,8 @@ face 5 13..15 -11..-10 +x paint=7e7a76 lined=+x:h10
 face 5 15 -12 +x paint=7e7a76 lined=+x:h10
 face 9 13..15 -11..-10 -x paint=7e7a76 lined=-x:h10
 face 6..8 13..14 -9 -z paint=7e7a76 lined=-z:h10
-face 6 16 -12..-11 -y paint=3a4150 lined=-y:c02
-face 7..8 16 -11 -y paint=3a4150 lined=-y:c02
+face 6 16 -12..-11 -y paint=3a4150 lined=-y:c01
+face 7..8 16 -11 -y paint=3a4150 lined=-y:c01
 # thin shapes
 face 6..8 15 -9 +x paint=3a4150
 face 6..8 15 -9 -x paint=3a4150

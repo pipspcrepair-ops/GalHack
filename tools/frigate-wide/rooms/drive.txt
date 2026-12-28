@@ -96,8 +96,8 @@ face 9..12 6..8 11 -z paint=7e7a76 lined=-z:h00
 face 4 7..8 11 -z paint=7e7a76 lined=-z:h00
 face 8 7..8 11 -z paint=7e7a76 lined=-z:h00
 face 13 3..4 8 -z paint=7e7a76
-face 0..12 10 2..9 -y paint=3a4150 lined=-y:s12
-face 7..8 4 1 -y paint=7e7a76 lined=-y:s12
+face 0..12 10 2..9 -y paint=3a4150 lined=-y:s02
+face 7..8 4 1 -y paint=7e7a76 lined=-y:s02
 face 13 5 7 -y paint=3a4150
 # thin shapes
 face 4 6 2 all paint=3a4150

@@ -45,10 +45,10 @@ face 2..4 5 -4 -z paint=7e7a76 lined=-z:h10
 face 6 5 -4 -z paint=7e7a76 lined=-z:h10
 face 2..6 2..4 -4 -z paint=7e7a76 lined=-z:h10
 face 0..1 4..5 -4 -z paint=7e7a76 lined=-z:h10
-face 6..8 5 -8 -y paint=5b6068 lined=-y:s03
-face 0..4 6 -6 -y paint=5b6068 lined=-y:s03
-face 6..9 6 -6 -y paint=5b6068 lined=-y:s03
-face 2..3 4 -8 -y paint=7e7a76 lined=-y:s03
+face 6..8 5 -8 -y paint=5b6068 lined=-y:s12
+face 0..4 6 -6 -y paint=5b6068 lined=-y:s12
+face 6..9 6 -6 -y paint=5b6068 lined=-y:s12
+face 2..3 4 -8 -y paint=7e7a76 lined=-y:s12
 # thin shapes
 face 0..9 5 -7 all paint=5b6068
 face 5 5 -6 all paint=5b6068

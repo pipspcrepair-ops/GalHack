@@ -32,8 +32,8 @@ face 21..26 4 -6 +z paint=7e7a76 lined=+z:h01
 face 22..27 2..3 -3 -z paint=7e7a76 lined=-z:h01
 face 21..26 4 -3 -z paint=7e7a76 lined=-z:h01
 face 21 4 -3 -y paint=7e7a76
-face 22 5 -5..-4 -y paint=3a4150 lined=-y:c11
-face 25 5 -5..-4 -y paint=3a4150 lined=-y:c11
+face 22 5 -5..-4 -y paint=3a4150 lined=-y:c12
+face 25 5 -5..-4 -y paint=3a4150 lined=-y:c12
 # thin shapes
 face 21 4 -5..-4 all paint=5b6068
 face 23..24 4 -5..-4 all paint=5b6068
