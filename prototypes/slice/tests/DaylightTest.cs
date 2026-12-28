@@ -218,6 +218,29 @@ public partial class DaylightTest : Node
     // ---- Dark where nothing comes in ----------------------------------------------------------------
 
     /// <summary>
+    /// Up to four places round here for a room with its roof two metres down: far enough from each other and from here, no higher or lower than the light's
+    /// field reaches from the sleeper with the room and its pit in it (a mesa's edge drops 40 m), and no ground over the room low enough to bare its roof.
+    /// </summary>
+    List<Vector3> Buriable(Vector3 ground)
+    {
+        SurfaceZone zone = _game.Zone;
+        var found = new List<Vector3>();
+        float eye = _game.Survivor.WorldEye().Y;
+        foreach (float hz in new[] { 0f, -32f, -16f, 16f, -48f })
+            foreach (float hx in new[] { -36f, 36f, -46f, 46f, 0f })
+            {
+                if (hx == 0f && hz is > -48f and < 16f) continue; // (by the sleeper, or where the others stood)
+                Vector3 at = zone.Grounds.NaturalAt(ground.X + hx, ground.Z + hz);
+                if (MathF.Abs(at.Y - eye) > 16f || found.Any(p => new Vector2(p.X - at.X, p.Z - at.Z).Length() < 30f)) continue;
+                float lowest = Enumerable.Range(0, 32).Min(i => zone.Grounds.Natural(at.X + MathF.Cos(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f), at.Z + MathF.Sin(i * MathF.Tau / 16f) * (i < 16 ? 6f : 12f)));
+                if (lowest < at.Y - 1.5f) continue;
+                found.Add(at);
+                if (found.Count == 4) return found;
+            }
+        return found;
+    }
+
+    /// <summary>
     /// Sunk in the ground, its roof at the surface: against rock all round, then its doorway onto a pit dug from the sky, the gap facing it against
     /// rock. Each in a hole of its own (a base gone leaves its hole), the second leaning.
     /// </summary>
@@ -226,10 +249,12 @@ public partial class DaylightTest : Node
         SurfaceZone zone = _game.Zone;
         var levels = new List<float[]>();
         var holes = new List<string>();
-        foreach (var (hx, hz) in new[] { (-36f, 0f), (36f, 0f), (-36f, -32f), (36f, -32f) })
+        List<Vector3> places = Buriable(ground);
+        if (places.Count < 4) { Fail($"set-up: ground for {places.Count} of 4 sunk rooms round {ground}, near enough level and in the light's reach"); yield break; }
+        foreach (Vector3 place in places)
         {
             int k = levels.Count;
-            Vector3 at = zone.Grounds.NaturalAt(ground.X + hx, ground.Z + hz) + Vector3.Down * 7f;
+            Vector3 at = place + Vector3.Down * 7f;
             float turned = (float)_rng.NextDouble() * MathF.Tau;
             holes.Add($"{Mathf.RadToDeg(turned):F1} at {at}");
             Vessel v = Stand(Room(zone.Data.Catalogue, door: true, gap: true), at, turned, k == 1 ? 0.15f : 0f);
@@ -281,17 +306,11 @@ public partial class DaylightTest : Node
     /// <summary>A wall three high on a slab on the ground, in the open: its foot and the corner of two are lit as they are drawn, from the slab's top up.</summary>
     IEnumerable<int> Foot(Vector3 corner)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         float worst = 1f;
         string where = "";
         foreach (var (off, turn, lean) in new[] { (0f, 0f, 0f), (0.5f, 0f, 0f), (0.25f, (float)_rng.NextDouble() * MathF.Tau, 0f), (0.25f, (float)_rng.NextDouble() * MathF.Tau, 0.15f) })
         {
-            var s = new Structure(cat) { Name = "Slab", Mode = CoreMode.Base };
-            Block plate = Building.Make(s, cat.Type("iron-plated"));
-            for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) for (int y = 0; y <= 3; y++) if ((y == 0 || x == 9 || z == 9) && x + y + z > 0) s.Set(new Int3(x, y, z), plate);
-            s.SetCore(Int3.Zero, Building.Make(s, cat.CoreType), Claim.Sleepers);
-            s.DirtyChunks.Clear();
-            Vessel v = Stand(s, corner + new Vector3(off, off, off), turn, lean);
+            Vessel v = Stand(Slab(), corner + new Vector3(off, off, off), turn, lean);
             foreach (int x in Settled(v)) yield return x;
             var sky = (StructureSky)Of(v.View, "_lit");
             float high = Facing(sky, new Vector3(4f, 2.5f, 8.5f), Vector3.Forward);
@@ -302,7 +321,76 @@ public partial class DaylightTest : Node
         Check(worst > 0.4f, $"a wall in the open is lit to its foot and in its corner, straight, off the metres, turned and leaning (at the least {worst:F2} of what it is higher up: {where})");
     }
 
-    /// <summary>How lit a face of its blocks is drawn, as their shader works it out (BlockMaterials' day_at).</summary>
+    /// <summary>
+    /// The foot of such a wall, 5 cm up, on bases turned off the world's metres and on leaning ones, each turn, lean and place the run's own: lit as the
+    /// same wall is a metre and a half up. By the world's own metres, a base's wall that goes across them has a black band there.
+    /// </summary>
+    IEnumerable<int> FootAnyWay(Vector3 corner)
+    {
+        const int Stands = 4;
+        foreach (bool leaning in new[] { false, true })
+        {
+            float worst = 1f, dimmest = 1f;
+            string where = "";
+            var ways = new List<string>();
+            for (int k = 0; k < Stands; k++)
+            {
+                // (At least 10 degrees off the metres, in each quarter of the round in turn.)
+                float turn = k * MathF.PI / 2f + Mathf.DegToRad(10f + 70f * (float)_rng.NextDouble()), lean = leaning ? Mathf.DegToRad(3f + 12f * (float)_rng.NextDouble()) : 0f;
+                Vector3 off = new((float)_rng.NextDouble(), (float)_rng.NextDouble(), (float)_rng.NextDouble());
+                ways.Add($"{Mathf.RadToDeg(turn):F0}{(leaning ? $" leaning {Mathf.RadToDeg(lean):F0}" : "")}");
+                Vessel v = Stand(Slab(), corner + off, turn, lean);
+                foreach (int x in Settled(v)) yield return x;
+                for (float along = 1f; along <= 7f; along += 0.5f)
+                    foreach (var (name, foot, n) in new[] { ("the wall ahead", new Vector3(along, 0.55f, 8.5f), Vector3.Forward), ("the wall beside", new Vector3(8.5f, 0.55f, along), Vector3.Left) })
+                    {
+                        float low = Drawn(v, foot, n), high = Drawn(v, foot + Vector3.Up * 1.45f, n);
+                        dimmest = Math.Min(dimmest, high);
+                        if (low / Math.Max(high, 0.01f) is var share && share < worst) (worst, where) = (share, $", at {foot} of {name}, {ways[^1]}");
+                    }
+                foreach (int x in Gone(v)) yield return x;
+            }
+            string how = $"(at the least {worst:F2} of what it is higher up, that at the least {dimmest:F2}{where}; {string.Join(", ", ways)} degrees)";
+            if (leaning) Check(worst > 0.9f && dimmest > 0.3f, $"a wall in the open on a leaning base is lit 5 cm up as it is higher up, {Stands} bases {how}");
+            else Check(worst > 0.9f && dimmest > 0.3f, $"a wall in the open on a base turned off the metres is lit 5 cm up as it is higher up, {Stands} bases {how}");
+        }
+    }
+
+    /// <summary>Ten metres of slab with a wall three high along two of its sides.</summary>
+    Structure Slab()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var s = new Structure(cat) { Name = "Slab", Mode = CoreMode.Base };
+        Block plate = Building.Make(s, cat.Type("iron-plated"));
+        for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) for (int y = 0; y <= 3; y++) if ((y == 0 || x == 9 || z == 9) && x + y + z > 0) s.Set(new Int3(x, y, z), plate);
+        s.SetCore(Int3.Zero, Building.Make(s, cat.CoreType), Claim.Sleepers);
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>How lit a face of a structure's blocks ends up on the screen (SkyLit's Own): by its own light alone where that was worked out from the world round it, else no lighter than the world's field has it.</summary>
+    float Drawn(Vessel v, Vector3 p, Vector3 n)
+    {
+        var sky = (StructureSky)Of(v.View, "_lit");
+        float own = Facing(sky, p, n);
+        if (sky.Standing) return own;
+        SkyField f = Light.Field;
+        Vector3 way = (v.Node.GlobalBasis * n).Normalized(), q = v.ToWorld(p.ToNumerics()) + way - new Vector3(f.MinX, f.MinY, f.MinZ) - Vector3.One * 0.5f, low = q.Floor(), t = q - low;
+        float sum = 0f, air = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            (int dx, int dy, int dz) = (i & 1, i >> 1 & 1, i >> 2);
+            int c = SkyField.Index((int)low.X + dx, (int)low.Y + dy, (int)low.Z + dz);
+            if (f.Solid[c] != 0) continue;
+            float w = (dx == 1 ? t.X : 1f - t.X) * (dy == 1 ? t.Y : 1f - t.Y) * (dz == 1 ? t.Z : 1f - t.Z);
+            air += w;
+            sum += w * (f.Shown[c * 4] + new Vector3(f.Shown[c * 4 + 1] - 127.5f, f.Shown[c * 4 + 2] - 127.5f, f.Shown[c * 4 + 3] - 127.5f).Dot(way)) / 255f;
+        }
+        float open = air > 0.02f ? Math.Clamp(sum / air, 0f, 1f) : 0f;
+        return Math.Min(own, open * open);
+    }
+
+    /// <summary>How lit a face of its blocks is drawn by its own light, as their shader works it out (BlockMaterials' day_at).</summary>
     static float Facing(StructureSky sky, Vector3 p, Vector3 n)
     {
         byte[] shown = (byte[])Of(sky, "_shown"), air = (byte[])Of(sky, "_air");
@@ -398,6 +486,56 @@ public partial class DaylightTest : Node
         foreach (int x in Go("standing again", 0f, 90)) yield return x;
         bool stood = Light.Within(v) is { } lit && Of(v.View, "_lit") == lit;
         Check(flew && stood && own > 0.05f && worst < 0.02f, $"a craft that lifts off goes by its own light ({flew}) and by the world's once it stands again ({stood}), and none of {spots.Length} spots in and on it is darker or lighter on the way than at both ends ({worst:F3} at the most{(where == "" ? "" : ": " + where)})");
+        foreach (int x in Gone(v)) yield return x;
+    }
+
+    /// <summary>
+    /// A landed craft gets up on its legs, comes down onto them, or tips on them about its middle, slower than what counts as flying (<see cref="SkyLight.Stands"/>):
+    /// its rooms are lit to who and what is in them as they were, wherever that leaves it.
+    /// </summary>
+    IEnumerable<int> Creep(Vector3 corner)
+    {
+        Vessel v = Stand(Room(_game.Zone.Data.Catalogue, door: true), corner + new Vector3(0.2f, 1.5f, 0.4f), (float)_rng.NextDouble() * MathF.Tau, craft: true);
+        foreach (int x in Settled(v)) yield return x;
+        float[] first = Spots.Select(p => At(v, p)).ToArray();
+        (Int3 lo, Int3 hi) = v.Structure.Bounds();
+        System.Numerics.Vector3 middle = new System.Numerics.Vector3(lo.X + hi.X, lo.Y + hi.Y, lo.Z + hi.Z) * 0.5f * v.Structure.Grid.CellSize, from = v.ToWorld(middle).ToNumerics();
+        Quaternion stood = v.Body.InParentRotation.ToGodot();
+        Vector3 about = new Vector3((float)_rng.NextDouble() - 0.5f, 0f, (float)_rng.NextDouble() - 0.5f).Normalized();
+        float worst = 0f;
+        string where = "";
+        // From so high and so far tipped to so high and so far tipped, m and rad, in so many ticks; then still for a second: a change is seen by sooner.
+        IEnumerable<int> Ease(string what, float up0, float up1, float tip0, float tip1, int ticks)
+        {
+            for (int t = 1; t <= ticks + 60; t++)
+            {
+                float k = Math.Min(1f, t / (float)ticks), rate = t <= ticks ? 60f / ticks : 0f;
+                Quaternion tipped = new Quaternion(about, Mathf.Lerp(tip0, tip1, k)) * stood;
+                Vector3 arm = tipped * middle.ToGodot(), spin = about * (tip1 - tip0) * rate;
+                v.Body.InParentRotation = tipped.ToNumerics(); // STAGING: as its legs would move it
+                v.Body.InParentPosition = from + (Vector3.Up * Mathf.Lerp(up0, up1, k) - arm).ToNumerics();
+                v.Body.InParentAngularVelocity = spin.ToNumerics();
+                v.Body.InParentVelocity = (Vector3.Up * (up1 - up0) * rate + spin.Cross(-arm)).ToNumerics();
+                v.Binding.Teleport();
+                yield return 0;
+            }
+            for (int i = 0; i < Spots.Length; i++)
+                if (MathF.Abs(At(v, Spots[i]) - first[i]) is var by && by > worst) (worst, where) = (by, $"{Spots[i]}, {what}: {At(v, Spots[i]):F2} for {first[i]:F2}");
+            foreach (Vector3 p in Metres(v))
+                if (MathF.Abs(Things(v, p) - Mean(v, p)) is var by && by > worst) (worst, where) = (by, $"a thing at {p}, {what}: {Things(v, p):F2} for {Mean(v, p):F2}");
+        }
+        int slow = (int)(0.9f / GalHack.Physics.VesselController.RiseSpeed * 60f);
+        foreach (int x in Ease("up", 0f, 0.9f, 0f, 0f, slow)) yield return x;
+        foreach (int x in Ease("down again", 0.9f, 0f, 0f, 0f, slow)) yield return x;
+        Check(worst < 0.02f && first[Near] > 0.1f, $"a landed craft that its legs lift 0.9 m and let down again, slower than flying, is lit in its rooms as before to who is there and to what is there ({worst:F3} out at the most: {where})");
+        (worst, where) = (0f, "");
+        float tip = Mathf.DegToRad(8f);
+        foreach (int x in Ease("tipped", 0f, 0f, 0f, tip, 180)) yield return x;
+        foreach (int x in Ease("level again", 0f, 0f, tip, 0f, 180)) yield return x;
+        int floods = Light.Floods;
+        foreach (int x in Ease("a degree", 0f, 0f, 0f, Mathf.DegToRad(1f), 60)) yield return x;
+        floods = Light.Floods - floods;
+        Check(worst < 0.02f && floods > 0, $"a landed craft that tips 8 degrees about its middle and back, slower than flying, is lit in its rooms as before to who is there and to what is there ({worst:F3} out at the most: {where}), and one that tips a single degree has its light worked out anew ({floods} times)");
         foreach (int x in Gone(v)) yield return x;
     }
 
@@ -519,13 +657,18 @@ public partial class DaylightTest : Node
         foreach (int x in _drive.UntilSettled(60)) yield return x;
         var corner = new Vector3(MathF.Round(ground.X), ground.Y + 1.5f, MathF.Round(ground.Z));
 
+        // (The spot is clear of trees for five metres, and a craft's room reaches further: stood in a crown it is shoved, or can't rise.)
+        foreach (int x in Playthrough.ClearPad(zone, corner, Room(zone.Data.Catalogue, door: true))) yield return x;
+        var (loading, missed) = (Light.WorstFloodMs, Light.Late);
         foreach (int x in Anywhere(corner)) yield return x;
         foreach (int x in Touching(corner)) yield return x;
         foreach (int x in Foot(corner)) yield return x;
+        foreach (int x in FootAnyWay(corner)) yield return x;
         foreach (int x in LiftOff(corner)) yield return x;
+        foreach (int x in Creep(corner)) yield return x;
         foreach (int x in Thrown(corner)) yield return x;
         foreach (int x in Kept(corner)) yield return x;
         foreach (int x in Sunk(ground)) yield return x;
-        GD.Print($"  worst: flood {Light.WorstFloodMs:F1} ms on its worker, upload {Light.WorstUploadMs:F2} ms, {Light.Late} late");
+        GD.Print($"  worst: flood {Light.WorstFloodMs:F1} ms on its worker, upload {Light.WorstUploadMs:F2} ms, {Light.Late} late (till the first room stood: {loading:F1} ms, {missed} late)");
     }
 }
