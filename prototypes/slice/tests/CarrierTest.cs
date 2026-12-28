@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// fresh random world, or in space (<c>--start=orbit</c>). A carrier as big as a frigate, its bay's mouth open or spanned by a force field:
 /// - three scouts stand in it, one full of ore, one with a sleeper at its controls: theirs throughout, landed, lifting off, flying and turning hard, the field up and down;
 /// - a fourth flies in, hangs ten seconds in the mouth, meets a wall and a parked one, is taken along as the carrier moves off, sets down, and flies out: in once, out once;
-/// - a loose piece drifts in, one slides off a craft that stands in there, and one of the three is cut in half where it stands;
+/// - a loose piece drifts in, a beam tips off a craft that stands in there, and one of the three is cut in half where it stands;
 /// - and one goes right through another craft's bay at speed, its own velocity untouched.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/CarrierTest.tscn (-Extra '--start=moon' or '--start=orbit'; -Window saves a picture from outside its mouth.)
@@ -137,6 +137,14 @@ public partial class CarrierTest : BayTest
     List<Body> Gone(Vessel v) => _crossed.Where(c => c.Body == v.Body).Select(c => c.Into).ToList();
     static string Said(List<Body> into) => into.Count == 0 ? "nowhere" : string.Join(", then ", into.Select(b => b?.Label ?? "the world"));
 
+    /// <summary>Where its centre of mass is over the fourth place, facing in: its length, not its mass, in the middle of that place, clear of the one behind.</summary>
+    N.Vector3 Slot(Vessel v)
+    {
+        var (min, max) = v.Structure.Bounds();
+        N.Vector3 off = (min.ToVector3() + max.ToVector3()) * 0.5f - v.Body.CenterOfMass;
+        return new N.Vector3(_lane * 0.5f + off.X, _high, -_row * 0.5f + off.Z);
+    }
+
     // ---- The carrier -----------------------------------------------------------------------------
 
     IEnumerable<int> Bay(bool space)
@@ -208,7 +216,7 @@ public partial class CarrierTest : BayTest
 
         foreach (int x in Out(fourth)) yield return x;
         foreach (int x in Drifts()) yield return x;
-        foreach (int x in SlidesOff()) yield return x;
+        foreach (int x in TipsOff()) yield return x;
         foreach (int x in Halved(craft[0])) yield return x;
 
         Play.Game.Survivor.StandUp();
@@ -224,7 +232,7 @@ public partial class CarrierTest : BayTest
         var (min, max) = v.Structure.Bounds();
         float along = max.Z - min.Z + 1, lane = _lane * 0.5f;
         _high = 0.5f + Feet(v) + 2.5f + v.Body.CenterOfMass.Y;
-        N.Vector3 outside = new(lane, _high, -_room.Long - along - 8f), mouth = new(lane, _high, -_room.Long - 0.5f), slot = new(lane, _high, -_row * 0.5f);
+        N.Vector3 outside = new(lane, _high, -_room.Long - along - 8f), mouth = new(lane, _high, -_room.Long - 0.5f), slot = Slot(v);
         v.Controller.Place(v.Body, _carrier.Body.WorldPoint(outside), MathX.Heading(_carrier.Body.WorldRotation) + MathF.PI);
         v.Binding.Teleport();
         foreach (int x in Watch(0.5f, () => Steer(v, outside, 2f))) yield return x;
@@ -287,7 +295,7 @@ public partial class CarrierTest : BayTest
         _crossed.Clear();
         Again();
         var (min, max) = v.Structure.Bounds();
-        N.Vector3 slot = new(_lane * 0.5f, _high, -_row * 0.5f), outside = slot with { Z = -_room.Long - (max.Z - min.Z + 1) - 14f };
+        N.Vector3 slot = Slot(v), outside = slot with { Z = -_room.Long - (max.Z - min.Z + 1) - 14f };
         foreach (int x in FlyTo(v, slot, 3f, 8f)) yield return x;
         foreach (int x in FlyTo(v, outside, 5f, 15f)) yield return x;
         List<Body> went = Gone(v);
@@ -326,30 +334,33 @@ public partial class CarrierTest : BayTest
         Again();
     }
 
-    /// <summary>A block just off the edge of a small craft's top, still that one's: it falls beside it, and lies on the bay's floor.</summary>
-    IEnumerable<int> SlidesOff()
+    /// <summary>A beam that tips over the edge of a small craft's top, still that one's: its far end comes down on the bay's floor, not through it.</summary>
+    IEnumerable<int> TipsOff()
     {
         var box = new Structure(Cat) { Name = "Box", Mode = CoreMode.Flight };
         for (int x = -1; x <= 1; x++) for (int y = 0; y < 3; y++) for (int z = -1; z <= 1; z++) if ((x, y, z) != (0, 1, 0)) box.Set(new Int3(x, y, z), Building.Make(box, Cat.Type("iron-plated")));
         box.SetCore(new Int3(0, 1, 0), Building.Make(box, Cat.CoreType), Claim.Sleepers);
-        var one = new Structure(Cat) { Name = "Block" };
-        one.Set(Int3.Zero, Building.Make(one, Cat.Type("iron-plated")));
+        var beam = new Structure(Cat) { Name = "Beam" };
+        for (int x = 0; x < 5; x++) beam.Set(new Int3(x, 0, 0), Building.Make(beam, Cat.Type("iron-plated")));
         box.DirtyChunks.Clear();
-        one.DirtyChunks.Clear();
+        beam.DirtyChunks.Clear();
         Vessel craft = Vessel.Spawn(Zone, box, (_site + Vector3.Up * 120f).ToNumerics(), 0f, landed: true);
         Riding.Move(craft.Body, _carrier.Body); // (put in in the carrier's own axes: it has leaned over)
         craft.Controller.PlaceLanded(craft.Body, new N.Vector3(_lane * 0.5f, 0.5f + Feet(craft) + 0.02f, -_row * 0.5f), 0f);
         craft.Binding.Teleport();
         foreach (int x in Watch(1f)) yield return x;
         bool stood = craft.Body.DockedTo == _carrier.Body;
-        Vessel piece = Vessel.PutBack(Zone, one, craft.Body.WorldPoint(new N.Vector3(2.2f, 2.5f, 0f)), craft.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
+        Vessel piece = Vessel.PutBack(Zone, beam, craft.Body.WorldPoint(new N.Vector3(-0.1f, 3.02f, 0f)), craft.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
         Riding.Move(piece.Body, craft.Body);
         ((RigidBody3D)piece.Node).LinearVelocity = Vector3.Zero;
         _crossed.Clear();
-        foreach (int x in Watch(3f)) yield return x;
-        N.Vector3 lies = Middle(piece);
-        Check(stood && piece.Body.Frame == _carrier.Body && lies.Y is > 0.5f and < 1.6f && piece.Body.InParentVelocity.Length() < 0.3f,
-            $"a piece that slides off a craft standing in the bay falls beside it onto the bay's floor, and is the carrier's ({(stood ? "" : "THE CRAFT ISN'T IN THE BAY; ")}{Said(Gone(piece))}; its middle {lies.Y:F2} m over the floor's)");
+        int rests = 0, took = 0;
+        foreach (int x in Watch(12f, () => (rests, took) = (piece.Body.InParentVelocity.Length() < 0.2f && took > 60 ? rests + 1 : 0, took + 1), () => rests > 30)) yield return x;
+        // The bay's floor is half a metre over its middle's cell.
+        float low = new[] { -0.5f, 4.5f }.SelectMany(x => new[] { -0.5f, 0.5f }.SelectMany(y => new[] { -0.5f, 0.5f }.Select(z => new N.Vector3(x, y, z)))).Min(c => _carrier.Body.FromWorld(piece.Body.WorldPoint(c)).Y) - 0.5f;
+        float still = piece.Body.InParentVelocity.Length();
+        Check(stood && piece.Body.IsIn(_carrier.Body) && low is > -0.1f and < 0.3f && still < 0.3f,
+            $"a beam that tips off a craft standing in the bay comes down on the bay's floor ({(stood ? "" : "THE CRAFT ISN'T IN THE BAY; ")}its lowest corner {low:F2} m over it, {still:F2} m/s after {took / 60f:F1} s; it is in {piece.Body.Frame?.Label ?? "the world"}, and went to {Said(Gone(piece))})");
         Zone.Remove(piece);
         Zone.Remove(craft);
         foreach (int x in Watch(0.5f)) yield return x;

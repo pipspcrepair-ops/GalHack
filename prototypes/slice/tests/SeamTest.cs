@@ -157,7 +157,7 @@ public partial class SeamTest : BayTest
         {
             float open = 0f, shut = 0f, into = 0f, off = 0f;
             foreach (int x in Walk(v, way, p => open = p)) yield return x;
-            foreach (int x in Throw(v, way, p => into = p)) yield return x;
+            foreach (int x in Throw(v, way, p => into = p, beside: true)) yield return x;
             bool isShut = false;
             foreach (int x in Walk(v, way, p => shut = p, before: () => Zone.Doors.Use(v, door), then: () => isShut = !BlockDoors.IsOpen(v, door))) yield return x;
             foreach (int x in Throw(v, way, p => off = p)) yield return x;
@@ -228,10 +228,12 @@ public partial class SeamTest : BayTest
         yield return 0;
     }
 
-    /// <summary>A crate thrown at a door from in front of it, in the world outside: how far in past the wall its middle came, m.</summary>
-    IEnumerable<int> Throw(Vessel v, float way, Action<float> got)
+    /// <summary>A crate thrown at a door from in front of it, in the world outside: how far in past the wall its middle came, m. A door opens for the sleeper <paramref name="beside"/> it, and shuts with nobody near.</summary>
+    IEnumerable<int> Throw(Vessel v, float way, Action<float> got, bool beside = false)
     {
-        float wall = 3.5f * v.Structure.Grid.CellSize, most = float.NegativeInfinity;
+        float cell = v.Structure.Grid.CellSize, wall = 3.5f * cell, most = float.NegativeInfinity;
+        if (beside) Play.Game.Survivor.PlaceOutside(v.Body.WorldPoint(new N.Vector3(1.8f, cell * 0.5f + 0.1f, -way * (wall + 0.9f))));
+        foreach (int x in For(1f)) yield return x;
         RigidBody3D node = Crate(v.Body.WorldPoint(new N.Vector3(0f, 2.2f, -way * (wall + 0.8f))), out Body crate);
         node.LinearVelocity = N.Vector3.Transform(new N.Vector3(0f, 0f, way * 6f), v.Body.WorldRotation).ToGodot();
         foreach (int x in For(0.5f))
