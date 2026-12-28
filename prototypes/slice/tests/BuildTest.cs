@@ -446,8 +446,12 @@ public partial class BuildTest : Node
                 for (float r = 2f; r <= 12f; r += 2f)
                     ridge = MathF.Max(ridge, MathF.Abs(Ground(new Vector3(_site.X + way.X * r, 0f, _site.Z + way.Z * r)).Y - _site.Y)); // the ground as dug
             }
-            if (ridge < 0.6f && !standing) break;
-            GD.Print($"  (the site at {_site} keeps {ridge:F1} m of ground{(standing ? " and something standing on it" : "")}: on to another)");
+            // The look from where the sleeper stands meets the ground at the site, not over a fall in it on ground past a block's reach.
+            Vector3 eye = _game.Survivor.WorldEye();
+            var look = _game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye, eye + (_site - eye) * 2f, GalHack.Physics.Layers.World));
+            float past = look.Count > 0 ? look["position"].AsVector3().DistanceTo(_site) : float.PositiveInfinity;
+            if (ridge < 0.6f && !standing && past < 1.5f) break;
+            GD.Print($"  (the site at {_site} keeps {ridge:F1} m of ground{(standing ? " and something standing on it" : "")}, a look at it meets the ground {past:F1} m from it: on to another)");
         }
         foreach (int x in StandAt(_site + new Vector3(6, 0, 0))) yield return x;
         string steel = Item("steel");
@@ -555,6 +559,7 @@ public partial class BuildTest : Node
         // No merging the other way: bag holds them, the structure toolbar still says none.
         _base.Storage.Remove(steel, 4);
         Pack.Add(steel, 3);
+        foreach (int x in StandByBase(0, 14)) yield return x; // (clear of where the next block would go: standing in it is said first)
         foreach (int x in _drive.LookAt(_base.ToWorld(OnBase(0, 0, 7f)), 6)) yield return x;
         Check(_game.Builder.Verdict.Contains("STORAGE"), $"with none in the base's storage the structure toolbar refuses, though the bag holds some: \"{_game.Builder.Verdict}\"");
         count = _base.Structure.Count;

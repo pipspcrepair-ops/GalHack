@@ -172,10 +172,9 @@ public partial class PlaceOnLegsTest
     {
         Vector3 box = new(stands.Reach + 3f, stands.Reach + 12f, stands.Reach + 3f);
         var faces = new GroundFaces(Zone, at.Origin - box, at.Origin + box);
-        float Over(Vector3 p) => faces.At(p.X, p.Z) is { Count: > 0 } tops ? p.Y - tops[^1] : float.PositiveInfinity;
-        float room = MathF.Min(stands.Underside.Min(p => Over(at * p)), stands.Legs.Min(l => Over(at * l.Hip.ToGodot())));
+        float room = MathF.Min(stands.Underside.Min(p => faces.Over(at * p)), stands.Legs.Min(l => faces.Over(at * l.Hip.ToGodot())));
         if (room < 0f) return room;
-        var reach = stands.Legs.Select(l => Over(at * (l.Hip.ToGodot() + Vector3.Down * l.Length))).Where(over => over < room - 0.03f).ToList(); // (its hull is kept 2 cm clear; a foot that would only just reach is neither here nor there)
+        var reach = stands.Legs.Select(l => faces.Over(at * (l.Hip.ToGodot() + Vector3.Down * l.Length))).Where(over => over < room - 0.03f).ToList(); // (its hull is kept 2 cm clear; a foot that would only just reach is neither here nor there)
         return reach.Count > 0 ? MathF.Max(reach.Max(), 0f) : room;
     }
 }
