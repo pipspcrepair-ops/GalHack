@@ -13,19 +13,33 @@ namespace Slice.Player;
 /// </summary>
 public static class GunHands
 {
-    /// <summary>
-    /// Where the second hand goes: under a fore-end (its underside at <c>Y</c>, half as wide as <c>Wide</c>, its fingers up the far side as
-    /// high as <c>High</c>) at <c>F</c> along the gun, or round an upright post there. In tenths of a metre, as the guns are drawn.
-    /// </summary>
-    readonly record struct Second(float F, float Y, float Wide, float High, bool Post = false);
+    /// <summary>How a hand holds: round the grip, a finger on its trigger; open under a mine; three fingers round a string; not at all; under a fore-end; round a foregrip; round a bow's riser.</summary>
+    enum Way { Grip, Palm, String, None, Under, Post, Riser }
 
-    static readonly Dictionary<string, Second> Seconds = new()
+    /// <summary>
+    /// How a gun is held, and where its second hand goes: under a fore-end (its underside at <c>Y</c>, half as wide as <c>Wide</c>, its
+    /// fingers up the far side as high as <c>High</c>) at <c>F</c> along the gun, or round what stands upright there. In tenths of a metre, as
+    /// the guns are drawn.
+    /// </summary>
+    readonly record struct Hold(Way Right, Way Left = Way.None, float F = 0f, float Y = 0f, float Wide = 0f, float High = 0f);
+
+    static Hold Of(string id) => id switch
     {
-        ["line-rifle"] = new(2.5f, 0.33f, 0.22f, 0.34f), ["pump-scattergun"] = new(2.55f, 0.235f, 0.225f, 0.3f), ["break-launcher"] = new(2.3f, 0.37f, 0.4f, 0.4f),
-        ["shoulder-tube"] = new(2.76f, 0.44f, 0.15f, 0f, true), ["stage-rifle"] = new(1.5f, 0.16f, 0.2f, 0.34f), ["fork-gun"] = new(2.05f, 0.32f, 0.33f, 0.34f),
-        ["bend-rounds"] = new(1.6f, 0.33f, 0.25f, 0.34f), ["pressure-thrower"] = new(1.6f, -0.4f, 0.6f, 0.34f), ["ball-musket"] = new(2.5f, 0.35f, 0.18f, 0.3f),
-        ["crank-crossbow"] = new(2.3f, 0.27f, 0.18f, 0.3f), ["beam-rifle"] = new(1.95f, 0.33f, 0.25f, 0.34f), ["wormspitter"] = new(1.0f, 0.1f, 0.3f, 0.3f),
-        ["hunting-bow"] = new(0.12f, 0.3f, 0.2f, 0f, true),
+        "line-rifle" => new(Way.Grip, Way.Under, 2.5f, 0.33f, 0.22f, 0.34f),
+        "pump-scattergun" => new(Way.Grip, Way.Under, 2.55f, 0.235f, 0.225f, 0.3f),
+        "break-launcher" => new(Way.Grip, Way.Under, 2.3f, 0.37f, 0.4f, 0.4f),
+        "shoulder-tube" => new(Way.Grip, Way.Post, 2.76f, 0.44f, 0.15f, 0f),
+        "stage-rifle" => new(Way.Grip, Way.Under, 1.5f, 0.16f, 0.2f, 0.34f),
+        "fork-gun" => new(Way.Grip, Way.Under, 2.05f, 0.32f, 0.33f, 0.34f),
+        "bend-rounds" => new(Way.Grip, Way.Under, 1.6f, 0.33f, 0.25f, 0.34f),
+        "pressure-thrower" => new(Way.Grip, Way.Under, 1.6f, -0.4f, 0.6f, 0.34f),
+        "ball-musket" => new(Way.Grip, Way.Under, 2.5f, 0.35f, 0.18f, 0.3f),
+        "crank-crossbow" => new(Way.Grip, Way.Under, 2.3f, 0.27f, 0.18f, 0.3f),
+        "beam-rifle" => new(Way.Grip, Way.Under, 1.95f, 0.33f, 0.25f, 0.34f),
+        "wormspitter" => new(Way.Grip, Way.Under, 1.0f, 0.1f, 0.3f, 0.3f),
+        "hunting-bow" => new(Way.String, Way.Riser, 0.12f, 0.3f, 0.2f, 0f),
+        "prox-mine" => new(Way.Palm),
+        _ => new(Way.Grip), // (a pistol, and the hive over the forearm)
     };
 
     /// <summary>Does this gun have hands of its own?</summary>
@@ -34,9 +48,18 @@ public static class GunHands
     /// <summary>Every place a hand holds this gun, in the gun's frame, m: on the thing itself, where the hand closes.</summary>
     public static IReadOnlyList<(string What, Vector3 At)> HeldAt(string id)
     {
-        if (id == "prox-mine") return new[] { ("underside", new Vector3(0f, -0.02f, 0f)) };
-        var held = new List<(string, Vector3)> { id == "hunting-bow" ? ("string", new Vector3(0f, 0.042f, 0.15f)) : ("grip", new Vector3(0f, -0.055f, 0.016f)) };
-        if (Seconds.TryGetValue(id, out Second s)) held.Add(s.Post ? (id == "hunting-bow" ? "riser" : "foregrip", new Vector3(0f, s.Y - 0.5f, -s.F) * GunMesher.Tenth) : ("fore-end", new Vector3(0f, s.Y + 0.05f, -s.F) * GunMesher.Tenth));
+        Hold h = Of(id);
+        var held = new List<(string, Vector3)>
+        {
+            h.Right switch
+            {
+                Way.Palm => ("underside", new Vector3(0f, -0.02f, 0f)),
+                Way.String => ("string", new Vector3(0f, 0.042f, 0.15f)),
+                _ => ("grip", new Vector3(0f, -0.055f, 0.016f)),
+            },
+        };
+        if (h.Left == Way.Under) held.Add(("fore-end", new Vector3(0f, h.Y + 0.05f, -h.F) * GunMesher.Tenth));
+        else if (h.Left != Way.None) held.Add((h.Left == Way.Riser ? "riser" : "foregrip", new Vector3(0f, h.Y - 0.5f, -h.F) * GunMesher.Tenth));
         return held;
     }
 
@@ -80,7 +103,7 @@ public static class GunHands
         }
 
         // A left hand under a fore-end: palm up, its fingers round the far side, its thumb along the near one.
-        void Under(Second h, Vector3 elbow)
+        void Under(Hold h, Vector3 elbow)
         {
             float w = h.Wide, y = h.Y;
             for (int i = 0; i < 4; i++)
@@ -94,7 +117,8 @@ public static class GunHands
         }
 
         Vector3 right = At(0.45f, -2.4f, -5.6f), left = At(-7.0f, -4.4f, -1.0f);
-        if (id == "prox-mine")
+        Hold hold = Of(id);
+        if (hold.Right == Way.Palm)
         {
             // Lying on the open palm, the fingers' ends up before it.
             for (int i = 0; i < 4; i++) g.Tube(glove, i == 3 ? 0.125f : 0.14f, (0.42f - i * 0.28f, -0.4f, 0.1f), (0.44f - i * 0.29f, -0.4f, 0.62f), (0.44f - i * 0.29f, -0.26f, 0.86f), (0.43f - i * 0.285f, 0.02f, 0.84f));
@@ -102,17 +126,17 @@ public static class GunHands
             g.Tube(glove, 0.15f, (-0.42f, -0.42f, -0.4f), (-0.74f, -0.3f, -0.1f), (-0.8f, -0.04f, 0.16f), (-0.76f, 0.06f, 0.36f));
             Arm(At(0.1f, -0.5f, -0.8f), right);
         }
-        else if (id == "hunting-bow")
+        else if (hold.Right == Way.String)
         {
             // The right hand's three fingers round the string at the arrow's nock.
             Fist(1f, _ => -1.44f, _ => -1.58f, 0.04f, 0.72f, false, At(1.9f, -0.9f, -6.5f));
         }
         else Fist(1f, y => 0.228f + 0.294f * y, y => -0.158f + 0.328f * y, 0.2f, 0.02f, true, right);
-        if (Seconds.TryGetValue(id, out Second other))
+        switch (hold.Left)
         {
-            if (!other.Post) Under(other, left);
-            else if (id == "hunting-bow") Fist(-1f, _ => 0.32f, _ => -0.08f, 0.2f, 0.33f, false, At(-5.2f, -2.6f, -3.6f));
-            else Fist(-1f, _ => other.F + 0.16f, _ => other.F - 0.15f, other.Wide, other.Y, false, left);
+            case Way.Under: Under(hold, left); break;
+            case Way.Riser: Fist(-1f, _ => 0.32f, _ => -0.08f, 0.2f, 0.33f, false, At(-5.2f, -2.6f, -3.6f)); break;
+            case Way.Post: Fist(-1f, _ => hold.F + 0.16f, _ => hold.F - 0.15f, hold.Wide, hold.Y, false, left); break;
         }
         return new MeshInstance3D { Name = "Hands", Mesh = g.Done().Body, MaterialOverride = GunFinish.Held, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }

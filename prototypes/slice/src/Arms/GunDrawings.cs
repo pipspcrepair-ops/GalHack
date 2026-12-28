@@ -13,14 +13,9 @@ namespace Slice.Arms;
 /// </summary>
 public static class GunDrawings
 {
-    static readonly HashSet<string> Drawn = new()
-    {
-        "tack-pistol", "line-rifle", "pump-scattergun", "break-launcher", "shoulder-tube", "prox-mine", "stage-rifle", "fork-gun", "bend-rounds",
-        "pressure-thrower", "ball-musket", "crank-crossbow", "hunting-bow", "beam-rifle", "beam-pistol", "hornet-hive", "wormspitter",
-    };
-
     /// <summary>Whether a row is one of the drawn guns; any other's look is generated.</summary>
-    public static bool Has(string id) => Drawn.Contains(id);
+    public static bool Has(string id) => id is "tack-pistol" or "line-rifle" or "pump-scattergun" or "break-launcher" or "shoulder-tube" or "prox-mine" or "stage-rifle" or "fork-gun" or "bend-rounds"
+        or "pressure-thrower" or "ball-musket" or "crank-crossbow" or "hunting-bow" or "beam-rifle" or "beam-pistol" or "hornet-hive" or "wormspitter";
 
     /// <summary>A gun's drawing by its row's id, near or as others carry it.</summary>
     public static GunMesher Draw(string id, bool near)
