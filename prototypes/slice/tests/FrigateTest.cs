@@ -197,7 +197,7 @@ public partial class FrigateTest : FocusScene
         _game.Fields.TimeScale = 1f;
         // Its tier's own rule: down for its delay, then growing back over its regrowth, holding air from the first of it. The limit is when it is whole again.
         var tier = _game.Zone.Data.Rules.ForceFields.TierOf(f.Tier);
-        int whole = (int)((tier.RegrowDelay + tier.RegrowSeconds) * Engine.PhysicsTicksPerSecond) + 1, up = -1, air = -1;
+        int whole = Regrowth(f), up = -1, air = -1;
         float early = 0f;
         for (int i = 0; i <= whole && air < 0; i++)
         {
@@ -243,6 +243,13 @@ public partial class FrigateTest : FocusScene
         Check(leak.All(r => r == "Open bay" || r.StartsWith("Grav shaft")) && leak.Count == 4, $"with the bay empty and a pane of the lift's shaft broken only the bay and the shaft lose their air{Said(leak)}");
     }
 
+    /// <summary>The longest a broken field may take to be whole again, ticks: its tier's delay, then its regrowth.</summary>
+    int Regrowth(ForceField f)
+    {
+        var tier = _game.Zone.Data.Rules.ForceFields.TierOf(f.Tier);
+        return (int)((tier.RegrowDelay + tier.RegrowSeconds) * Engine.PhysicsTicksPerSecond) + 1;
+    }
+
     /// <summary>The bay's field down and one pane broken: the rooms that have no air (<paramref name="leak"/>, none if there is no pane to break). Then the pane put back and the field up again.</summary>
     IEnumerable<int> Smashed(Int3 pane, string has, List<string> leak)
     {
@@ -259,8 +266,10 @@ public partial class FrigateTest : FocusScene
         leak.AddRange(Leaking());
         _v.Structure.Set(pane, was); // STAGING: the pane put back, and the field let grow
         _game.Fields.TimeScale = 1f;
-        for (int i = 0; i < 60 * 180 && !(f.Holding && Leaking().Count == 0); i++) yield return 0;
-        Check(Leaking().Count == 0, $"the pane put back and the field up again, every room holds its air{Said(Leaking())}");
+        int most = Regrowth(f), waited = 0; // (a room that leaks for another reason fails here by the field's own rule, not after minutes)
+        for (; waited <= most && !(f.Holding && Leaking().Count == 0); waited++) yield return 0;
+        List<string> leaking = Leaking();
+        Check(leaking.Count == 0, $"the pane put back and the field up again, every room holds its air{Said(leaking)}{(waited > most ? $" (looked at for {most / (float)Engine.PhysicsTicksPerSecond:F0} s, its tier's whole regrowth; holding {f.Holding})" : "")}");
     }
 
     // ---- Decos ---------------------------------------------------------------------------------------
