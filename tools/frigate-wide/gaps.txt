@@ -135,4 +135,5 @@ display-flight a 0.00
 display-air a 0.00
 display-power a 0.00
 display-bay a 0.00
+display-ship a 0.00
 mirror a 0.00
