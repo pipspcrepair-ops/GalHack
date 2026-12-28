@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
@@ -421,20 +422,22 @@ public partial class SkyshipTest : Node
         Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
         Check(ship.Bumps == 0, $"clear of structures and terrain: {ship.Bumps} knocks in flight");
 
+        foreach (int x in Behindhand(ship, sky)) yield return x;
         foreach (int x in MakeWay(ship, v)) yield return x;
         foreach (int x in WhoBurns(s)) yield return x;
 
         // Shot at, it runs.
         for (int t = 0; t < 60 * 120 && ship.Phase != SkyPhase.Cruising; t++) yield return 0;
         SkyPhase was = ship.Phase;
-        float before = MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length();
+        float Apart() => MathX.Flat(_game.Zone.Planet.NearestCopy(_game.Survivor.WorldFeet, v.Body.WorldPosition.ToGodot()).ToNumerics() - v.Body.WorldPosition).Length(); // (the short way, over the map's edge too)
+        float before = Apart();
         var (cell, _) = s.Blocks().First(b => s.TypeOf(b.block).IsArmor);
         N.Vector3 at = v.Body.InParentPoint(StructureBridge.CellCenter(s, cell));
         v.Hits.Shot(cell, at, N.Vector3.Normalize(_game.Survivor.WorldFeet.ToNumerics() - at), 40f, DamageType.Kinetic);
         for (int t = 0; t < 120 && ship.Phase != SkyPhase.Fleeing; t++) yield return 0;
         Check(ship.Phase == SkyPhase.Fleeing, $"shot at ({was}), it runs");
         for (int t = 0; t < 60 * 15; t++) yield return 0;
-        float after = MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length();
+        float after = Apart();
         Check(after > before + 150f, $"away from the sleeper: {before:F0} to {after:F0} m in 15 s");
 
         // Destroyed, it is a wreck with its cargo.
@@ -565,6 +568,77 @@ public partial class SkyshipTest : Node
         Check(v.Power.FuelUnits < was && v.Roles.Pilot == Vessel.Player, $"a player in its chair burns its fuel {Said()}");
         _game.Survivor.StandUp();
         z.Remove(v);
+    }
+
+    /// <summary>
+    /// Workers that don't come round to what a landing's search asks of them: its every answer is held back on its way (planted). No tick waits for one, how late each comes is counted, and the spot
+    /// found is the one found with nothing held back. Then the ship's own search, over a spot that is taken when it gets there: it holds there while its answers are held, and lands once they come.
+    /// </summary>
+    IEnumerable<int> Behindhand(Skyship ship, SkyTraffic sky)
+    {
+        const double Frozen = 2000; // ms between two ticks, at most: ten seconds, had one waited
+        const int Behind = 30, Longer = 300; // ticks each answer is late at the least: the search's alone, and the ship's own first
+        string[] four = { "the roads' plan", "a landing's ground", "a landing spot's trees", "a landing's places by their plans" };
+        PlanetSurface.Poi.PoiSite to = ship.At ?? ship.Bound;
+        if (to == null) { Fail("set-up: the ship is bound nowhere"); yield break; }
+        ship.Stay(3600f);
+        SkyTraffic.SpotSearch free = sky.FindSpot(to, ship.Vessel);
+        for (int t = 0; t < 60 * 60 * 3 && !sky.Advance(free); t++) yield return 0;
+        if (free.Spot is not { } spot) { Fail($"set-up: no spot to land on by {to.Name} ({(free.Done ? "none there" : "never done")})"); yield break; }
+
+        var go = new TaskCompletionSource();
+        sky.Held = () => Task.WhenAny(go.Task, Task.Delay(10000)); // (a game that waited for them still comes to its end)
+        TickJobs.Reset();
+        SkyTraffic.SpotSearch held = sky.FindSpot(to, ship.Vessel);
+        held.Turn = free.Turn;
+        (double worst, long last, int seen, int since) = (0, Stopwatch.GetTimestamp(), 0, 0);
+        void Ticked()
+        {
+            worst = Math.Max(worst, Stopwatch.GetElapsedTime(last).TotalMilliseconds);
+            last = Stopwatch.GetTimestamp();
+        }
+        for (int t = 0; t < 60 * 60 * 6 && !sky.Advance(held); t++)
+        {
+            // Each let go once it is this late, whatever is asked for after it held in its turn.
+            if (TickJobs.Lates > seen && ++since >= Behind)
+            {
+                (TaskCompletionSource was, seen, since) = (go, TickJobs.Lates, 0);
+                go = new();
+                was.SetResult();
+            }
+            yield return 0;
+            Ticked();
+        }
+        string waits = TickJobs.ByName, late = TickJobs.LateByName;
+        go.TrySetResult();
+        Check(worst <= Frozen && held.Spot == free.Spot && seen > 0 && !four.Any(waits.Contains), // (one asked for along with another is let go with it, and may come in time)
+            $"no tick waits for a landing's search, however late its answers come, and it finds the spot it would have: {(held.Spot == free.Spot ? "the same" : held.Done ? "another" : "none yet")} by {to.Name}, the longest between two ticks {worst:F0} ms; late: {late}; waited for: {waits}");
+
+        // The ship's own: the spot is taken when it gets there, by something put down on it.
+        go = new();
+        TickJobs.Reset();
+        Device taken = Device.Place(_game.Zone, _game.Zone.Data.Items.Machines.Get("survival"), "survival-constructor", spot.At.ToGodot(), 0f, GalHack.Claims.Claim.Sleepers); // STAGING
+        (int landings, int away, float most, int over) = (ship.Landings, ship.TurnedAway, 0f, 0);
+        ship.Bring(to, spot);
+        (worst, last) = (0, Stopwatch.GetTimestamp());
+        for (int t = 0; t < 60 * 60 * 8 && ship.Landings == landings && ship.Phase != SkyPhase.Wrecked; t++)
+        {
+            yield return 0;
+            Ticked();
+            if (go.Task.IsCompleted || TickJobs.Lates == 0) continue;
+            over++;
+            most = MathF.Max(most, MathX.Flat(ship.Vessel.Body.WorldPosition - _game.Zone.Planet.NearestCopy(spot.At.ToGodot(), ship.Vessel.Body.WorldPosition.ToGodot()).ToNumerics()).Length());
+            if (over < Longer) continue;
+            sky.Held = null;
+            go.SetResult();
+        }
+        sky.Held = null;
+        go.TrySetResult();
+        waits = TickJobs.ByName;
+        Check(worst <= Frozen && ship.TurnedAway > away && over >= Longer && most < 60f && ship.Landings == landings + 1 && !four.Any(waits.Contains),
+            $"its spot taken, the ship holds over it while its next search's answers are held back, and lands once they come: {over} ticks, {most:F0} m off it at the most, then {ship.Phase} by {ship.At?.Name ?? "nowhere"}; the longest between two ticks {worst:F0} ms; late: {TickJobs.LateByName}; waited for: {waits}");
+        _game.Zone.TakeDown(taken);
+        yield return 0;
     }
 
     /// <summary>
