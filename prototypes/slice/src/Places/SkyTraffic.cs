@@ -85,6 +85,9 @@ public partial class SkyTraffic : Node
     /// <summary>The longest a spot search took in one tick, ms (tests).</summary>
     public double SearchWorstMs { get; private set; }
 
+    /// <summary>The one step of a search that took the main thread the longest, ms, and what it was doing.</summary>
+    public (double Ms, string Doing) SearchWorstStep { get; private set; }
+
     /// <summary>
     /// The places searches have asked what stands in them, and those of them not all built yet, each once (a typed one by its first part), with how long the build took the
     /// worker, ms, and how many ticks past its own the answer came (tests).
@@ -303,10 +306,13 @@ public partial class SkyTraffic : Node
         public PoiSite Site;
         public bool Done;
         public LandingSpot? Spot;
+
+        /// <summary>What its last step was at, for <see cref="SearchWorstStep"/>.</summary>
+        internal string Doing = "waiting for the roads' plan";
         internal IEnumerator<bool> Steps;
         /// <summary>No spot's trees are read before this tick of the world.</summary>
         internal long From;
-        /// <summary>The roads' plan, on the tick the search starts: what stands beside the roads is known then, on every machine.</summary>
+        /// <summary>The roads' plan, on the tick the search starts, or as soon after as its worker is done: what stands beside the roads is known before it looks.</summary>
         internal TickJob<Dictionary<long, List<PlanetSurface.Infra.InfraLayer.Piece>>> Roads;
         internal List<N.Vector3> But;
         /// <summary>How far round its rings of spots are turned: the world's roll as it starts.</summary>
@@ -343,7 +349,7 @@ public partial class SkyTraffic : Node
     /// <param name="woods">Ticks from now before which no spot's trees are read.</param>
     SpotSearch Search(PoiSite site, Structure s, Vessel self, int roads, int woods, IEnumerable<N.Vector3> but = null)
     {
-        var q = new SpotSearch { Site = site, Craft = s, From = Zone.Tick + woods, Roads = new(Zone.Infra.Planning, Zone.Tick + roads, "the roads' plan"), But = but?.ToList() ?? new() };
+        var q = new SpotSearch { Site = site, Craft = s, From = Zone.Tick + woods, Roads = Asked(Zone.Infra.Planning, Zone.Tick + roads, "the roads' plan"), But = but?.ToList() ?? new() };
         q.Steps = Candidates(q, site, s, self).GetEnumerator();
         return q;
     }
@@ -378,16 +384,29 @@ public partial class SkyTraffic : Node
     /// <summary>Works a search on by this many steps (a tick's); true once it is done (found, or nowhere fits).</summary>
     public bool Advance(SpotSearch q, int steps = StepsPerTick)
     {
-        double start = Clock();
+        double start = Clock(), was = start;
         for (int i = 0; i < steps && !q.Done; i++)
+        {
             if (!q.Steps.MoveNext()) q.Done = true;
-        SearchWorstMs = Math.Max(SearchWorstMs, Clock() - start);
+            double now = Clock();
+            if (now - was > SearchWorstStep.Ms) SearchWorstStep = (now - was, q.Doing);
+            was = now;
+        }
+        SearchWorstMs = Math.Max(SearchWorstMs, was - start);
         return q.Done;
     }
 
+    /// <summary>What every answer a search asks its workers for is held back by on its way (tests: workers that don't come round to it).</summary>
+    internal Func<Task> Held;
+
+    /// <summary>An answer a search asks a worker for. No tick ever waits for one: the ship flies on, or stays where it is, till it is there (<see cref="TickJob{T}.There"/>).</summary>
+    TickJob<T> Asked<T>(Task<T> answer, long due, string what) =>
+        new(Held == null ? answer : Held().ContinueWith(_ => answer, TaskScheduler.Default).Unwrap(), due, what);
+
     IEnumerable<bool> Candidates(SpotSearch q, PoiSite site, Structure s, Vessel self)
     {
-        while (!q.Roads.Taken(Zone.Tick)) yield return false;
+        while (!q.Roads.There(Zone.Tick)) yield return false;
+        q.Doing = "its hull measured, its ground asked for";
         N.Vector3 c = MathX.Flat(CentreOf(site, self?.Body.WorldPosition ?? _start.ToNumerics()));
         float r = Radius(s), half = MathF.Max(site.Stamp.MaxX - site.Stamp.MinX, site.Stamp.MaxZ - site.Stamp.MinZ) * 0.5f, turn = q.Turn ??= (float)(_rng.Float() * Math.Tau);
         // The open spots round it and how it would stand on each, a few at a time and as far out as it has to look, on a worker: a hull's whole underside is a lot of
@@ -405,7 +424,8 @@ public partial class SkyTraffic : Node
         bool another = q.Yards.Count == 0; // (one place a search)
         for (var ground = Look(); ground != null;)
         {
-            while (!ground.Taken(Zone.Tick)) yield return false;
+            while (!ground.There(Zone.Tick)) yield return false;
+            q.Doing = "its ground told, spots' trees asked for";
             (List<LandingSpot> spots, bool more) = ground.Task.Result;
             ground = more ? Look() : null; // (the next few looked at while these ones' trees are waited for)
             foreach (LandingSpot spot in spots)
@@ -430,7 +450,7 @@ public partial class SkyTraffic : Node
         if (another) foreach (bool _ in InPlace(own: false)) yield return false;
         q.Spot ??= wooded;
 
-        void Ask(in LandingSpot spot) => asked.Enqueue((spot, new(Zone.Scatter.Later(spot.At, r + CrownReach), Math.Max(q.From, Zone.Tick + WoodsLead), "a landing spot's trees")));
+        void Ask(in LandingSpot spot) => asked.Enqueue((spot, Asked(Zone.Scatter.Later(spot.At, r + CrownReach), Math.Max(q.From, Zone.Tick + WoodsLead), "a landing spot's trees")));
 
         // The open ground of the place itself, or of the nearest other with room.
         IEnumerable<bool> InPlace(bool own)
@@ -462,7 +482,7 @@ public partial class SkyTraffic : Node
             }
         }
 
-        TickJob<(List<LandingSpot> Spots, bool More)> Look() => new(Task.Run(() =>
+        TickJob<(List<LandingSpot> Spots, bool More)> Look() => Asked(Task.Run(() =>
         {
             looks ??= Standable(stands, new LandingGround(planet, infra, hulls, c, furthest + r, s.Grid.CellSize * 0.5f), c, half + r + 10f, furthest, turn, r, q.Past ?? stands.Past).GetEnumerator();
             var told = new List<LandingSpot>();
@@ -475,13 +495,14 @@ public partial class SkyTraffic : Node
         // The first of those asked for, once its tick has come: the spot if nothing grows there, else it is passed over.
         bool First()
         {
+            q.Doing = "a spot's trees read";
             var (at, woods) = asked.Peek();
             if (at.Gap > 0f && wooded != null)
             {
                 q.Spot = wooded;
                 return true;
             }
-            if (!woods.Taken(Zone.Tick)) return false;
+            if (!woods.There(Zone.Tick)) return false;
             asked.Dequeue();
             if (at.InPlace && Zone.Places.Obstructs(at.At, r)) return false;
             Grown grown = GrownAt(at.At, r, woods.Task.Result, at.Deck);
@@ -505,8 +526,9 @@ public partial class SkyTraffic : Node
     /// </summary>
     IEnumerable<bool> InYard(SpotSearch q, Func<(Yard, List<LandingSpot>)> look)
     {
-        var plan = new TickJob<(Yard, List<LandingSpot>)>(Task.Run(look), Zone.Tick + GroundLead, "a landing's places by their plans");
-        while (!plan.Taken(Zone.Tick)) yield return false;
+        q.Doing = "a place's plan and build";
+        var plan = Asked(Task.Run(look), Zone.Tick + GroundLead, "a landing's places by their plans");
+        while (!plan.There(Zone.Tick)) yield return false;
         (q.Yard, q.Yards) = plan.Task.Result;
         if (q.Yards.Count == 0 || q.Yard.Builds.Count == 0) yield break;
         IReadOnlyList<PoiSite> parts = q.Yard.Builds;

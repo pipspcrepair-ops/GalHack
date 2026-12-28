@@ -164,8 +164,8 @@ public sealed class SleeperTarget : ITarget
     /// <summary>On foot and alive; aboard a vessel nothing can bite them, and nothing on the surface can reach them underground or under a place's roof.</summary>
     public bool Attackable => OnFoot && !_sheltered(Body.WorldFeet);
 
-    /// <summary>On foot and alive: fair game for whatever lives where they are.</summary>
-    public bool OnFoot => !Sleeper.Suit.Dead && Body.Body.Frame == null;
+    /// <summary>On foot and alive, on the ground, a base or a craft's open deck (<see cref="Survivor.Afoot"/>): fair game for whatever lives where they are.</summary>
+    public bool OnFoot => !Sleeper.Suit.Dead && Body.Afoot;
     public float ThreatScale => Body.Seated != null ? 2f : 1f;
 
     /// <summary>Wildlife keeps its own health scale (100); the suit's is the real one.</summary>

@@ -115,7 +115,7 @@ public partial class Game
         Survivor body = Survivor.Spawn(world, feet.ToNumerics());
         body.StandIn(pod.Holder);
         Vector3 outward = pod.Front - pod.Stand;
-        body.Yaw = MathF.Atan2(-outward.X, -outward.Z);
+        body.Yaw = body.YawTo(outward);
         return body;
     }
 

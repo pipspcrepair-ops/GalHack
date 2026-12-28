@@ -218,6 +218,13 @@ public sealed partial class BuildTool
         return found != null;
     }
 
+    /// <summary>The first few spots of a search looked at and the plants in a plan's way asked for, whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.</summary>
+    internal void WarmUp(Structure plan)
+    {
+        foreach (bool _ in Site(plan, (_, _) => { }, budgetMs: 0).Take(4)) { }
+        Zone.InTheWay(plan, new Transform3D(Basis.Identity, Zone.Start), HeadRoom);
+    }
+
     /// <summary>The search, yielding whenever it has spent the tick's budget; it ends by reporting the spot, or why there is none.</summary>
     IEnumerable<bool> Site(Structure plan, Action<Transform3D?, string> result, double budgetMs = SiteBudgetMs)
     {
@@ -236,7 +243,7 @@ public sealed partial class BuildTool
         Standing stands = isBase ? null : StandingOf(plan);
         List<WayOut> ways = isBase ? WayOut.Of(plan).ToList() : null;
 
-        float look = _survivor.Yaw + YawOfFrame();
+        float look = _survivor.Heading;
         float quarter = Mathf.Pi * 0.5f;
         var basis = new Basis(Vector3.Up, MathF.Round(look / quarter) * quarter);
         var lookBasis = new Basis(Vector3.Up, look);

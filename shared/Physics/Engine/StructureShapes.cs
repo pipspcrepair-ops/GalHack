@@ -208,12 +208,23 @@ public partial class CabinWorld : OwnWorld
         return world;
     }
 
-    /// <summary>The cabin's own gravity for engine bodies in it (loose cargo); characters get theirs from the core.</summary>
+    CoreGravity _core;
+
+    /// <summary>
+    /// The core whose gravity the engine's own bodies in here fall by (a body thrown apart; ours go by the rules' <see cref="PhysicsWorld.GravityAt"/>): told as it is switched or
+    /// its strength changes, and as the cabin comes into the tree.
+    /// </summary>
     public void SetGravity(CoreGravity core)
     {
-        if (World3D == null) return;
-        Rid space = World3D.Space;
-        PhysicsServer3D.AreaSetParam(space, PhysicsServer3D.AreaParameter.Gravity, core.On ? core.Strength : 0f);
-        PhysicsServer3D.AreaSetParam(space, PhysicsServer3D.AreaParameter.GravityVector, Vector3.Down);
+        _core = core;
+        if (core == null || !IsInsideTree()) return;
+        PhysicsServer3D.AreaSetParam(Space, PhysicsServer3D.AreaParameter.Gravity, core.On ? core.Strength : 0f);
+        PhysicsServer3D.AreaSetParam(Space, PhysicsServer3D.AreaParameter.GravityVector, Vector3.Down);
+    }
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        SetGravity(_core);
     }
 }
