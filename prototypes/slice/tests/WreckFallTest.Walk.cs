@@ -29,17 +29,30 @@ public partial class WreckFallTest
         yield return 0;
         var places = Zone.Planet.Source.Stamps.ToList();
         var (was, way) = (v.Body.InParentPosition, v.Body.InParentRotation);
-        foreach (string kind in new[] { "open land", "cliffs", "the edges of places", "fresh craters" })
+        foreach (string kind in new[] { "open land", "the steepest land", "the edges of places", "fresh craters" })
         {
             int done = 0, differ = 0, near = 0;
             string worst = "none";
             double quick = 0, whole = 0;
-            for (int i = 0; i < 400000 && done < poses; i++)
+            Vector3 Anywhere()
+            {
+                float a = rng.NextSingle() * MathF.Tau, d = Mathf.Lerp(150f, 2500f, rng.NextSingle());
+                return Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * d, start.Z + MathF.Sin(a) * d);
+            }
+            // Cliffs, where the world has any: the steepest of all those places.
+            var steep = new List<(float Falls, Vector3 At)>();
+            for (int i = 0; kind == "the steepest land" && i < 60000; i++)
             {
                 if (i % 200 == 199) yield return 0;
-                float a = rng.NextSingle() * MathF.Tau, d = Mathf.Lerp(150f, 2500f, rng.NextSingle());
-                Vector3 at = Zone.Grounds.NaturalAt(start.X + MathF.Cos(a) * d, start.Z + MathF.Sin(a) * d);
-                if (kind == "cliffs" && MathF.Abs(Zone.Grounds.Natural(at.X + 2f, at.Z) - Zone.Grounds.Natural(at.X - 2f, at.Z)) + MathF.Abs(Zone.Grounds.Natural(at.X, at.Z + 2f) - Zone.Grounds.Natural(at.X, at.Z - 2f)) < 6f) continue;
+                Vector3 p = Anywhere();
+                steep.Add((MathF.Abs(Zone.Grounds.Natural(p.X + 2f, p.Z) - Zone.Grounds.Natural(p.X - 2f, p.Z)) + MathF.Abs(Zone.Grounds.Natural(p.X, p.Z + 2f) - Zone.Grounds.Natural(p.X, p.Z - 2f)), p));
+            }
+            steep.Sort((a, b) => b.Falls.CompareTo(a.Falls));
+            if (steep.Count > 0) GD.Print($"  (the steepest land falls {steep[0].Falls:F1} m to {steep[poses - 1].Falls:F1} in 4 each way)");
+            for (int i = 0; done < poses; i++)
+            {
+                if (i % 200 == 199) yield return 0;
+                Vector3 at = steep.Count > 0 ? steep[done].At : Anywhere();
                 if (kind == "the edges of places")
                 {
                     if (places.Count == 0) break;

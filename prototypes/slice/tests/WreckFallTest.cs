@@ -81,6 +81,7 @@ public partial class WreckFallTest : Node
         if (Part("one")) foreach (int x in One()) yield return x;
         if (Part("big")) foreach (int x in Big()) yield return x;
         if (Part("held")) foreach (int x in Held()) yield return x;
+        if (Part("held") || Asked("part")?.Split('+').Contains("end") == true) foreach (int x in DugAtOneEnd()) yield return x;
         if (Part("walk")) foreach (int x in Walk()) yield return x;
         if (Asked("part")?.Split('+').Contains("roof") == true) foreach (int x in OnARoof()) yield return x;
     }

@@ -1151,9 +1151,9 @@ public partial class SurfaceZone : Node3D
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
                 else b.InParentPosition += System.Numerics.Vector3.UnitY * dy; // as it lies
-                v.Binding.Teleport();
                 if (craft != null)
                 {
+                    v.Binding.Teleport();
                     craft.Rest(Physics, b);
                     continue;
                 }

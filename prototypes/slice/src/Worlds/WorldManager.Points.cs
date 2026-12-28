@@ -124,7 +124,7 @@ public partial class WorldManager
 
     /// <summary>
     /// Where a world streams its collision, read on its own ticks: round its interest points (<see cref="PointsOn"/>), and under the
-    /// whole hull of a craft that stands partly in the ground they keep (<see cref="UnderHull"/>), so no craft comes down half on ground
+    /// whole hull of a craft or a wreck that stands partly in the ground they keep (<see cref="UnderHull"/>), so none comes down half on ground
     /// that is solid and half on ground that isn't. One list per world, filled again each time, nothing allocated.
     /// </summary>
     public IReadOnlyList<TerrainStreamer.Interest> GroundOn(SurfaceZone z)
@@ -141,22 +141,26 @@ public partial class WorldManager
     /// A craft's hull reaching past the ground the first <paramref name="points"/> keep, though partly in it: points of its own over the
     /// hull's outline as it is turned now, in length and width, none further from the next than leaves the ground between them whole, each
     /// streaming ahead at its own part's speed, turn and all. A parked one keeps its ground too, so whatever wakes it finds it in, and one a structure holds, as it may stand out over its edge. One no
-    /// longer than the points' reach, as every small craft flown is, adds none; nor does one inside another.
+    /// longer than the points' reach, as every small craft flown is, adds none; nor does one inside another. A wreck is held by the land's own heights till all the ground under it is in
+    /// (<see cref="SurfaceZone.Held"/>), so it never needs it at once. Its ground in, a hull keeps it a column further off, so somebody going to and fro at the edge of it doesn't have it built again and again.
     /// </summary>
     static void UnderHull(SurfaceZone z, Vessels.Vessel v, List<TerrainStreamer.Interest> ground, int points)
     {
         GalHack.Physics.Body b = v.Body;
-        if (v.Controller == null || v.Structure.Count == 0) return;
+        bool wreck = b.Motion == GalHack.Physics.Motion.Free;
+        if (v.Structure.Count == 0 || (wreck ? b.Frame != null : v.Controller == null)) return;
         var (lo, hi) = Construction.StructureArea.Outline(v);
-        bool partly = false;
+        const float Column = TerrainStreamer.Interest.Apart * 0.5f;
+        bool partly = false, near = false;
         for (int i = 0; i < points; i++)
         {
             var (min, max) = ground[i].Kept;
             if (lo.X >= min.X && lo.Y >= min.Y && hi.X <= max.X && hi.Y <= max.Y) return;
             partly |= lo.X < max.X && lo.Y < max.Y && hi.X > min.X && hi.Y > min.Y;
+            near |= lo.X < max.X + Column && lo.Y < max.Y + Column && hi.X > min.X - Column && hi.Y > min.Y - Column;
         }
-        if (!partly) return;
-        bool still = v.Controller.Frozen && GalHack.Physics.PhysicsWorld.AtRest(b) || z.Held.Contains(b);
+        if (!partly && !(near && z.Streamer.CollidesUnder(new Vector3(lo.X, 0f, lo.Y), new Vector3(hi.X, 0f, hi.Y)))) return;
+        bool still = wreck || v.Controller.Frozen && GalHack.Physics.PhysicsWorld.AtRest(b);
         Vector2 size = hi - lo;
         int nx = Mathf.Max(1, Mathf.CeilToInt(size.X / TerrainStreamer.Interest.Apart)), nz = Mathf.Max(1, Mathf.CeilToInt(size.Y / TerrainStreamer.Interest.Apart));
         for (int iz = 0; iz < nz; iz++)

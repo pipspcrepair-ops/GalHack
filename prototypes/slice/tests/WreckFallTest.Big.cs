@@ -25,10 +25,14 @@ namespace Slice.Tests;
 public partial class WreckFallTest
 {
     /// <summary>
-    /// The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms. (Not the tick it strikes in: what a crash breaks off a hull that big takes a
-    /// tenth of a second, on ground that collides too.)
+    /// The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms: twice what it was measured to (29 Dec, 3.9 to 5.4: a square of the land read,
+    /// its own collision built a chunk a tick, and at the end the engine's putting it down for good). Not the tick it strikes in: what a crash breaks off a hull that big takes a tenth of a second, on
+    /// ground that collides too.
     /// </summary>
-    const double MostTick = 5;
+    const double MostTick = 10;
+
+    /// <summary>And the middle one of its ticks, ms: a slow walk of the hull shows in every one of them, and in the worst no more than that (measured 0.3 to 0.5; 62 with every corner looked at each tick).</summary>
+    const double MostMiddle = 1;
 
     static string Asked(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}="))?[(name.Length + 3)..];
 
@@ -59,11 +63,11 @@ public partial class WreckFallTest
         Zone.Physics.Impact -= Crash;
         double crashed = ticks.Take(crash);
         string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}; the crash itself {crashed:F1}";
-        double worst = ticks.Worst;
+        double worst = ticks.Worst, middle = ticks.Middle;
         bool held = Zone.Held.Contains(v.Body);
         float clear = -v.DepthBelow();
         GD.Print($"  (the world's own tick, nothing falling: {quiet}; while it fell: {fell})");
-        Check(held && crash.Count > 0 && MathF.Abs(clear) < 0.1f && worst < MostTick, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
+        Check(held && crash.Count > 0 && MathF.Abs(clear) < 0.1f && worst < MostTick && middle < MostMiddle, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, and the middle one of them {MostMiddle:F0}, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
 
         // Small pieces come to rest on it as it lies held.
         var pieces = new List<Vessel>();
@@ -112,7 +116,7 @@ public partial class WreckFallTest
         foreach (int x in OnARoof()) yield return x;
     }
 
-    /// <summary>Somebody comes up to one end of a long wreck: the ground there turns solid, and under its other end it doesn't.</summary>
+    /// <summary>Somebody comes up to one end of a long wreck: the ground there turns solid before the ground under its other end does.</summary>
     IEnumerable<int> FromOneEnd(Vessel v)
     {
         Vector3[] corners = v.ShapeCorners().ToArray();
@@ -120,20 +124,69 @@ public partial class WreckFallTest
         static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
         Vector3 one = corners.MaxBy(c => Flat(c, mid)), other = corners.MaxBy(c => Flat(c, one));
         if (Flat(other, origin) < Flat(one, origin)) (one, other) = (other, one); // (the end it is kept by)
-        N.Vector3[] ends = { v.Body.FromWorld(one.ToNumerics()), v.Body.FromWorld(other.ToNumerics()) }, lay = { one.ToNumerics(), other.ToNumerics() };
-        float harm = v.Body.Damage, went = 0f;
+        float into = 0f;
         Vector3 off = ((one - mid) with { Y = 0f }).Normalized() * 4f;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(one.X + off.X, one.Z + off.Z) + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.UntilSettled(30)) yield return x;
-        for (int t = 0, solid = 0; t < 1800 && solid < 600; t++)
+        int free = -1, live = Zone.Streamer.LiveColumnCount, most = 0, looked = 0;
+        var work = new List<(int Tick, double Ms, double Whole)>(); // (each tick's: the ground's own work, and the most any whole physics tick took in the second before)
+        double sum = Zone.Streamer.SolidsTotalMs;
+        for (int t = 0, solid = 0; t < 1800 && solid < 900; t++)
         {
             yield return 0;
+            work.Add((looked++, Zone.Streamer.SolidsTotalMs - sum, Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000));
+            sum = Zone.Streamer.SolidsTotalMs;
+            most = Math.Max(most, Zone.Streamer.LiveColumnCount);
             if (Zone.Streamer.CollidesAt(one)) solid++;
-            for (int i = 0; i < 2; i++) went = MathF.Max(went, N.Vector3.Distance(v.Body.WorldPoint(ends[i]), lay[i]));
+            if (free < 0 && solid > 0 && !Zone.Held.Contains(v.Body)) free = solid;
+            if (t % 5 == 0) into = MathF.Max(into, Into(v));
         }
+        string Told(IEnumerable<(int Tick, double Ms, double Whole)> of) => string.Join(", ", of.OrderByDescending(w => w.Ms).Take(6).Select(w => $"{w.Ms:F1} on {w.Tick}"));
+        GD.Print($"  (columns of ground under {v.Structure.Count} blocks: {live} live as they came, {most} at the most; the ground's own work, ms: {Told(work)}; a whole physics tick {work.Max(w => w.Whole):F1} at the most)");
         foreach (int x in Pictured(v, one, "from-one-end", (one + other) * 0.5f, ((one - other) with { Y = 0f }).Normalized().Cross(Vector3.Up) * 105f + Vector3.Up * 30f)) yield return x;
-        if (!Zone.Streamer.CollidesAt(one) || Zone.Streamer.CollidesAt(other)) throw new InvalidOperationException($"SET-UP MISS: the ground is {(Zone.Streamer.CollidesAt(one) ? "" : "not ")}solid under the end somebody is at, {(Zone.Streamer.CollidesAt(other) ? "" : "not ")}under the other");
-        Check(went < 0.1f && v.Body.Damage - harm < 1f, $"a wreck {Flat(one, other):F0} m long lies as it lay when somebody has come up to one end of it, the ground under the other not solid yet (an end went {went:F2} m at the most, {v.Body.Damage - harm:F1} hull points more)");
+        if (!Zone.Streamer.CollidesAt(one)) throw new InvalidOperationException("SET-UP MISS: the ground isn't solid under the end somebody is at");
+        Check(free is >= 0 and < 300 && into < 0.3f, $"a wreck {Flat(one, other):F0} m long is let go soon after somebody comes up to one end of it, and never goes through the land with the other ({(free < 0 ? "held still" : $"let go after {free / 60f:F1} s")}; {into:F2} m into the land at the deepest)");
+    }
+
+    /// <summary>How deep the deepest corner of a loose thing is in the land, m.</summary>
+    float Into(Vessel v) => v.ShapeCorners().Max(c => Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f) - c.Y);
+
+    /// <summary>
+    /// A beam 100 m long on a foot at each end, longer than the ground somebody keeps solid round them, held with nobody near: they come up to one end of it and blow the ground from under that foot.
+    /// </summary>
+    IEnumerable<int> DugAtOneEnd()
+    {
+        Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.3f, span: 52f, dry: 52f);
+        foreach (int x in Off(pad, 160f)) yield return x;
+        Playthrough.Clearing(Zone, pad, 65f);
+        var s = new Structure(Zone.Data.Catalogue) { Name = "Long Beam" };
+        for (int x = 0; x < 100; x++) for (int z = -1; z <= 1; z++) for (int y = x is < 6 or > 93 ? 0 : 3; y < 5; y++) s.Set(new Int3(x, y, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
+        float cell = s.Grid.CellSize;
+        Vessel v = Loose(s, pad + new Vector3(-50f * cell, 6f, 0f), N.Quaternion.Identity);
+        for (int t = 0; t < 60 * 20 && !Zone.Held.Contains(v.Body); t++) yield return 0;
+        if (!Zone.Held.Contains(v.Body)) throw new InvalidOperationException("SET-UP MISS: the beam is never held");
+        Vector3 Foot() => v.Body.WorldPoint(new N.Vector3(2.5f, 0f, 0f) * cell).ToGodot();
+        float Under() => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < 5f * cell).Min(c => c.Y - Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f));
+        Vector3 at = Foot();
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X - 9f, at.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        float into = 0f;
+        for (int t = 0; t < 900 && !(t > 60 && v.Body.Asleep && !Zone.Held.Contains(v.Body)); t++) { yield return 0; into = MathF.Max(into, Into(v)); }
+        string came = $"{(Zone.Held.Contains(v.Body) ? "held still" : "let go")}, {(v.Body.Asleep ? "asleep" : "AWAKE")}, {into:F2} m into the land at the deepest";
+        at = Foot();
+        for (int k = -1; k <= 1; k++) Zone.Edits.Blast(new N.Vector3(at.X + 3f * k, Zone.Grounds.Top(at.X + 3f * k, at.Z), at.Z), 3.5f); // STAGING: what they dig, at once
+        float air = Under();
+        if (air < 1f) throw new InvalidOperationException($"SET-UP MISS: only {air:F2} m of air under the foot blown out");
+        int down = -1;
+        for (int t = 0; t < 600; t++)
+        {
+            yield return 0;
+            into = MathF.Max(into, Into(v));
+            if (down < 0 && Under() < 0.1f) down = t;
+        }
+        foreach (int x in Pictured(v, at, "dug-at-one-end", v.Body.WorldCenterOfMass.ToGodot(), new Vector3(0f, 22f, 75f))) yield return x;
+        Check(down is >= 0 and < 240 && into < 0.3f, $"the ground blown from under one end of a wreck 100 m long by somebody there, that end comes down onto what is left and the other never goes through the land ({came}; {air:F1} m of air under it; {(down < 0 ? $"NOT DOWN in 10 s, {Under():F2} m over it" : $"down after {down / 60f:F1} s")}, {into:F2} m into the land at the deepest, {(v.Body.Asleep ? "asleep" : "awake")})");
+        Zone.Remove(v);
+        yield return 0;
     }
 
     /// <summary>Two blocks by two.</summary>

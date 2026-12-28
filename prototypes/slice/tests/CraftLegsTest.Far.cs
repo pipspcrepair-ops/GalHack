@@ -101,17 +101,29 @@ public partial class CraftLegsTest
         v.Body.InParentPosition = (mid + Vector3.Up * (v.Body.Shape.FeetBelowOrigin - 0.01f)).ToNumerics();
         v.Binding.Teleport();
         var dug = new List<Vector3>();
-        foreach (Vector3 c in v.ShapeCorners().Where(c => c.Y < mid.Y + 2.5f).OrderByDescending(c => new Vector2(c.X - mid.X, c.Z - mid.Z).Length()))
+        // (Then once more under each that some of it still bears: what is dug beside one doesn't always take the last of it.)
+        for (int round = 0; round < 3; round++)
+        foreach (Vector3 c in v.ShapeCorners().Where(c => c.Y < mid.Y + 2.5f).OrderByDescending(c => new Vector2(c.X - mid.X, c.Z - mid.Z).Length()).ToList())
         {
             float off = new Vector2(c.X - mid.X, c.Z - mid.Z).Length();
-            if (off < 1f || dug.Any(d => new Vector2(c.X - d.X, c.Z - d.Z).Length() < 1f)) continue;
+            if (off < 1f || (round == 0 ? dug.Any(d => new Vector2(c.X - d.X, c.Z - d.Z).Length() < 1f) : c.Y - Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f) > 0.1f)) continue;
             dug.Add(c);
             var ground = new N3(c.X, Zone.Grounds.Top(c.X, c.Z), c.Z);
             if (off > 4.5f) Zone.Edits.Blast(ground, 3f);
             else Zone.Edits.Dig(Cell.Floor(ground - N3.UnitY * 0.3f), MathF.Min(2f, off - 0.5f));
         }
+        // A corner a metre or two from its middle may still stand on the knoll left there: it is moved off it, a hand's breadth at a time.
+        Vector3 Bears() => v.ShapeCorners().MaxBy(c => Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f) - c.Y);
+        float Off(Vector3 c) => new Vector2(c.X - mid.X, c.Z - mid.Z).Length();
+        for (int nudge = 0; nudge < 10 && v.DepthBelow() >= 0f && Off(Bears()) is > 0.1f and < 4f; nudge++)
+        {
+            mid += ((Bears() - mid) with { Y = 0f }).Normalized() * 0.15f;
+            mid.Y = Zone.Grounds.Top(mid.X, mid.Z);
+            v.Body.InParentPosition = (mid + Vector3.Up * (v.Body.Shape.FeetBelowOrigin - 0.01f)).ToNumerics();
+            v.Binding.Teleport();
+        }
         float under = v.DepthBelow(), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
-        if (under >= 0f || stands > 0f) throw new InvalidOperationException($"SET-UP MISS: it doesn't lie on its middle alone (its corners {-under:F2} m over the ground, its middle {stands:F2})");
+        if (under >= 0f || stands > 0f) throw new InvalidOperationException($"SET-UP MISS: it doesn't lie on its middle alone (its nearest corner {-under:F2} m over the ground, {Off(Bears()):F1} m from its middle, which is {stands:F2} m over it)");
         float from = v.Body.WorldPosition.Y;
         foreach (int x in Play.Drive.Wait(600)) yield return x;
         ticks.Clear();
