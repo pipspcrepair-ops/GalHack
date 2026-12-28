@@ -12,7 +12,7 @@ namespace Slice.Tests;
 /// A held weapon's parts merged into one mesh (HeldFinish.Merge, as townsfolk carry them) draw as the parts did: every weapon
 /// in the table drawn both ways, side on and from above, in the same light, and the pictures compared pixel by pixel. A drawn gun
 /// (GunDrawings) is one mesh already: there the one others carry is held against the one in the hand, from two paces off.
-/// Run windowed (it draws): godot --path prototypes/slice res://tests/HeldMergeTest.tscn [-- --out=dir]
+/// It draws, so a run with no window starts it again in one (<see cref="Windowed.Relaunch"/>): godot --path prototypes/slice res://tests/HeldMergeTest.tscn [-- --out=dir]
 /// </summary>
 public partial class HeldMergeTest : Node
 {
@@ -21,7 +21,12 @@ public partial class HeldMergeTest : Node
 
     public override void _Ready()
     {
-        GalHack.Testing.Backstop.Limit(5);
+        if (Windowed.Relaunch(this) is int code)
+        {
+            Backstop.Quit(this, code); // (the windowed run did the work)
+            return;
+        }
+        Backstop.Limit(5); // (inside the relaunch's 400 s)
         _view = new SubViewport { Size = new Vector2I(512, 256), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Disabled };
         AddChild(_view);
         var world = new Node3D();
