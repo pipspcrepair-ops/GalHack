@@ -60,6 +60,7 @@ public partial class BacksTest : Node
         ["RespawnTest.Lockers.cs"] = "a locker built in play on an open deck", ["RespawnTest.Settings.cs"] = "a pod and a locker built in play on an open deck",
         ["SeatedTest.cs"] = "a desk and its seat, no floor", ["Staging.Locker.cs"] = "two lockers built in play against a wall", ["Staging.Sides.cs"] = "pods pictured from every side on an open deck",
         ["Staging.Displays.cs"] = "a blueprint from outside the game, its displays' and screens' backs looked at there",
+        ["BoardingTest.cs"] = "a pod put in and taken away in play, in a cabin and on a ledge",
         ["GreySheetTest.Cryopod.cs"] = "a sheet of single pieces", ["GreySheetTest.Booth.cs"] = "a sheet of single pieces",
     };
 
