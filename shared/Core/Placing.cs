@@ -21,6 +21,10 @@ public interface IPlacingRoom
     bool Wall(int x, int y, int z, (int X, int Z) toward);
     /// <summary>Someone can stand there.</summary>
     bool Walk(int x, int y, int z);
+    /// <summary>Someone walks there as things are now, before anything makes way for the piece.</summary>
+    bool Walked(int x, int y, int z) => Walk(x, y, z);
+    /// <summary>Whether whoever walked past these cells still gets from each to every other one, by some way further round, once the piece fills its own (from, to; to not included).</summary>
+    bool WayRound(IReadOnlyList<(int X, int Y, int Z)> beside, (int X, int Y, int Z) from, (int X, int Y, int Z) to) => false;
 }
 
 /// <summary>
@@ -67,7 +71,7 @@ public static class Placing
             for (int z = 0; z < d; z++)
                 for (int x = 0; x < w; x++)
                     if (!room.Free(at.X + x, at.Y + y, at.Z + z)) return false;
-        return Stands(room, piece, at) && Used(room, piece, at) && LeavesTheWay(room, w, d, at);
+        return Stands(room, piece, at) && Used(room, piece, at) && LeavesTheWay(room, piece, at);
     }
 
     /// <summary>Whether its backs stand to walls, the whole of each, and one at least of those of which one is enough.</summary>
@@ -105,9 +109,10 @@ public static class Placing
         return true;
     }
 
-    /// <summary>Round the piece, the floor one can stand on is one stretch: whoever came by its spot goes round it.</summary>
-    static bool LeavesTheWay(IPlacingRoom room, int w, int d, PieceSpot at)
+    /// <summary>Round the piece, the floor one can stand on is one stretch, or the room has another way between its stretches: whoever came by its spot goes round it.</summary>
+    public static bool LeavesTheWay(IPlacingRoom room, PieceSides piece, PieceSpot at)
     {
+        var (w, d) = Size(piece, at.Turn);
         var ring = new List<(int X, int Z, bool Corner)>();
         for (int x = 0; x < w; x++) ring.Add((x, -1, false));
         ring.Add((w, -1, true));
@@ -117,7 +122,7 @@ public static class Placing
         ring.Add((-1, d, true));
         for (int z = d - 1; z >= 0; z--) ring.Add((-1, z, false));
         ring.Add((-1, -1, true));
-        var open = ring.ConvertAll(c => room.Walk(at.X + c.X, at.Y, at.Z + c.Z));
+        var open = ring.ConvertAll(c => room.Walked(at.X + c.X, at.Y, at.Z + c.Z));
         int start = open.IndexOf(false);
         if (start < 0) return true;
         int stretches = 0;
@@ -128,7 +133,10 @@ public static class Placing
             if (open[k]) beside |= !ring[k].Corner;
             else { if (beside) stretches++; beside = false; }
         }
-        return stretches <= 1;
+        if (stretches <= 1) return true;
+        var past = new List<(int X, int Y, int Z)>();
+        for (int i = 0; i < ring.Count; i++) if (open[i] && !ring[i].Corner) past.Add((at.X + ring[i].X, at.Y, at.Z + ring[i].Z));
+        return room.WayRound(past, (at.X, at.Y, at.Z), (at.X + w, at.Y + 1, at.Z + d));
     }
 
     static (int W, int D) Size(PieceSides p, int turn) => (turn & 1) == 0 ? (p.Width, p.Depth) : (p.Depth, p.Width);

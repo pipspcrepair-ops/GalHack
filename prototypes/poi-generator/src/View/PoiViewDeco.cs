@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using GalHack.Deco;
 using GalHack.Deco.Engine;
@@ -52,13 +54,19 @@ public partial class PoiView
         if (!Dressed || Decor == null) return;
         var holder = new Node3D { Name = "Deco" };
         AddChild(holder);
+        RoomConsoles consoles = RoomConsoles.Lift(Poi);
+        HashSet<Int3> reserved = RoomDecor.Reserved(Poi, RoomDecor.Openings(Poi).ToList());
         foreach (RoomDecor.Dressable room in RoomDecor.Rooms(Poi))
         {
             try
             {
                 DecoPlan plan = _decoPoi.Dress(room.Room, Poi.Kit?.Id);
                 RoomDecor.ClearProps(Poi, room);
-                var view = DecoPlanView.Create(_decoMeshes, plan, collide: false, lights: false);
+                HashSet<int> gone = consoles.Settle(room, plan, _decoPoi.Forge, reserved);
+                DecoPlanView view = DecoPlanView.Start(plan);
+                for (int i = 0; i < plan.Placements.Count; i++)
+                    if (!gone.Contains(i)) view.Add(_decoMeshes, plan.Placements[i], collide: false, lights: false);
+                view.AddWires(_decoMeshes);
                 view.Position = new Vector3(room.Corner.X, room.Corner.Y + room.Floor + GalHack.Deco.Engine.DecoPlanView.Lift, room.Corner.Z);
                 holder.AddChild(view);
             }
@@ -67,5 +75,6 @@ public partial class PoiView
                 GD.PushWarning($"could not dress {room.Module.Purpose}: {e.Message}");
             }
         }
+        consoles.Rest();
     }
 }

@@ -46,7 +46,7 @@ public static class PieceFacing
                     want = Pick(f, d => Wall(g, occupied, p - d.Vec())) ?? f;
                     break;
                 case BlockType.Bed:
-                    if (Wall(g, occupied, p - f.Vec()) && !Wall(g, occupied, p + f.Vec()) && g.Get(p + f.Vec()).Type != BlockType.Bed) want = f.Opposite();
+                    if (Wall(g, occupied, p - f.Vec()) && !Wall(g, occupied, p + f.Vec()) && g.Get(p + f.Vec()).Type != BlockType.Bed && !Seats.Slept(g, p)) want = f.Opposite();
                     break;
                 case BlockType.Ladder:
                     if (g.Get(p + Int3.Down).Type != BlockType.Ladder) ladders.Add(p); // the foot of a run

@@ -55,6 +55,8 @@ public sealed class PlaceMemory
     /// are cleared again then, or its pieces would stand in the props they replaced.
     /// </summary>
     public readonly HashSet<Int3> Cleared = new();
+    /// <summary>The blocks the dressing set, over what it cleared: its consoles, set round the furniture (<see cref="RoomConsoles"/>). Set again with it.</summary>
+    public readonly Dictionary<Int3, Block> Set = new();
 
     /// <summary>A block changed since it was generated: the planet's far drawing of it is stale, so this one stays.</summary>
     public bool Modified;

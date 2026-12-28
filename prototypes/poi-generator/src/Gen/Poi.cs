@@ -137,6 +137,18 @@ public sealed class PoiInstance
     public List<Int3> CriticalPath = new();
     public List<LootCache> Caches = new();
     public List<TerminalLog> Terminals = new();
+    /// <summary>The plan's own way from the door to the vault, but for its last two steps: nothing is set down on it (<see cref="Seats"/>).</summary>
+    public List<Int3> Way => _way ??= PlanWay();
+    List<Int3>? _way;
+
+    List<Int3> PlanWay()
+    {
+        if (Layout.VaultModule < 0) return new();
+        var plan = new NavGrid(Layout.Blocks, Layout.Occupied, Layout.Extras.Lifts, Layout.Extras.InSpace);
+        var vault = Layout.Modules[Layout.VaultModule];
+        Int3 goal = vault.Cells.Where(c => c.Y == vault.Min.Y && plan.Standable(c)).DefaultIfEmpty(Layout.EntranceCell).First();
+        return plan.FindPath(Layout.EntranceCell, goal) is { } path ? path.Take(System.Math.Max(0, path.Count - 2)).ToList() : new();
+    }
     public List<EnemySpawn> Enemies = new();
     public List<StoryProp> Story = new();
     public List<Int3> Growths = new();
@@ -260,14 +272,7 @@ public static class PoiFactory
     /// </summary>
     static void ClearPath(PoiInstance inst)
     {
-        var layout = inst.Layout;
-        if (layout.VaultModule < 0) return;
-        var plan = new NavGrid(layout.Blocks, layout.Occupied, layout.Extras.Lifts, layout.Extras.InSpace);
-        var vault = layout.Modules[layout.VaultModule];
-        Int3 goal = vault.Cells.Where(c => c.Y == vault.Min.Y && plan.Standable(c)).DefaultIfEmpty(layout.EntranceCell).First();
-        var path = plan.FindPath(layout.EntranceCell, goal);
-        if (path == null) return;
-        foreach (Int3 c in path.Take(System.Math.Max(0, path.Count - 2)))
+        foreach (Int3 c in inst.Way)
             foreach (Int3 q in new[] { c, c + Int3.Up })
             {
                 var b = inst.Blocks.Get(q);
@@ -485,8 +490,9 @@ public static class Fixtures
         var seats = new Seats(inst);
         foreach (var s in chosen)
         {
-            if (!g.Get(s.Cell).IsAir || Passage(g, s.Cell)) continue;
-            if (seats.ForConsole(s, FaceOpen(inst, s.Cell)) is not var (cell, facing)) continue; // (no wall in the room for its back: it isn't set)
+            // (its own spot may be taken by now, or be on the way in, or between two things: then another in the room)
+            bool own = Seats.Clear(g.Get(s.Cell)) && !Passage(g, s.Cell) && !inst.Way.Contains(s.Cell);
+            if (seats.ForConsole(s, FaceOpen(inst, s.Cell), own) is not var (cell, facing)) continue; // (no wall in the room for its back: it isn't set)
             g.Set(cell, new Block(BlockType.Terminal, Material.Alloy, accent, Role.Terminal, facing));
             inst.Terminals.Add(new TerminalLog { Cell = cell, Module = s.Module });
         }

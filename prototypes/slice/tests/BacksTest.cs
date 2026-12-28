@@ -388,12 +388,17 @@ public partial class BacksTest : Node
             {
                 PDir back = b.Type == PType.Bed ? b.Facing : b.Facing.Opposite();
                 PInt3 past = p + back.Vec();
+                // (whoever sleeps in a ward's bed is its head half; two rows of them lie heads together)
+                bool slept = b.Type == PType.Bed && PoiGenerator.Gen.Seats.Slept(inst.Blocks, p);
+                if (slept) past += back.Vec();
+                if (slept && inst.Blocks.Get(past) is { Type: PType.Remains } mate && mate.Facing == back.Opposite()) { looked++; continue; }
                 if (b.Type == PType.Bed && inst.Blocks.Get(past).Type == PType.Bed) continue; // (its foot half: the head's is judged)
                 looked++;
                 // The sides that would do, in the piece's own frame (its back or head +z), each with the cells past the whole of it.
                 bool bed = b.Type == PType.Bed;
                 var cells = new List<PInt3> { p };
                 if (bed && inst.Blocks.Get(p - back.Vec()).Type == PType.Bed) cells.Add(p - back.Vec());
+                if (slept) cells.Add(p + back.Vec());
                 bool Side(PoiInstance at, Dir d) => d == Dir.PosZ ? Holds(at, past) : cells.All(c => Holds(at, c + back.RotateCw(d == Dir.PosX ? 1 : 3).Vec()));
                 bool Stands(PoiInstance at) => (bed ? bedSides : back1).Any(d => Side(at, d));
                 if (bed && !Holds(inst, past) && Stands(inst)) along++;
@@ -429,9 +434,17 @@ public partial class BacksTest : Node
 
     static string Called(PoiInstance inst, PInt3 c) => inst.Blocks.Get(c) is var b && !b.IsAir && BlockInfo.IsTransparent(b.Material) ? $"glass {b.Type}" : $"{b.Type}";
 
-    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door, a post and any block of glass.</summary>
+    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door, a post and glass somebody can be behind. (Rooms cut in ice are walled in glass with the ground behind it.)</summary>
     static bool Holds(PoiInstance inst, PInt3 c) => PieceFacing.Wall(inst.Blocks, inst.Layout.Occupied, c, inst.Layout.Extras.InSpace)
-        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor or PType.Pillar or PType.Rib) && (b.IsAir || !BlockInfo.IsTransparent(b.Material));
+        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor or PType.Pillar or PType.Rib) && (b.IsAir || !BlockInfo.IsTransparent(b.Material) || Buried(inst, c));
+
+    /// <summary>Whether glass ends in something solid, going on from the open side of it: at most eight metres of it.</summary>
+    static bool Buried(PoiInstance inst, PInt3 glass)
+    {
+        bool Clear(PInt3 c) => BlockInfo.IsTransparent(inst.Blocks.Get(c).Material) && !inst.Blocks.Get(c).IsAir;
+        bool Solid(PInt3 c) => inst.Blocks.Get(c) is var b && (b.IsAir ? c.Y <= PoiGenerator.Gen.Assembler.GroundY && !inst.Layout.Occupied[c] && !inst.Layout.Extras.InSpace : BlockInfo.IsFullCube(b.Type));
+        return PoiGenerator.Gen.Dirs.Horizontal.Any(d => !Solid(glass - d.Vec()) && Enumerable.Range(1, 8).Select(k => glass + d.Vec() * k).SkipWhile(Clear).Take(1).Any(Solid));
+    }
 
     // ---- decorations ---------------------------------------------------------------------------------------------------
 
