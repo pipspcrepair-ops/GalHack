@@ -26,7 +26,7 @@ public sealed partial class Town
     /// <summary>Each spot's exact point (local feet), the way to face there (NaN: any), and a bed's lying point (feet, on the mattress).</summary>
     readonly List<Vector3> _point = new();
     readonly List<float> _face = new();
-    readonly List<Vector3?> _lie = new();
+    readonly List<(DecoPiece Bed, Vector3 Mid, float Yaw)?> _lie = new();
     /// <summary>A furniture spot's own piece's cells: the last step of the way to a seat goes into the seat.</summary>
     readonly List<HashSet<PInt3>> _own = new();
     int[] _beds = Array.Empty<int>();
@@ -37,7 +37,7 @@ public sealed partial class Town
     static readonly string[] Keep = { "stall", "work" }, Bench = { "work" }, Seat = { "sit" };
 
     /// <summary>Furniture and the spots it gives: what a piece is for, by its roles.</summary>
-    static string UseOf(IReadOnlyList<string> roles, bool shop)
+    public static string UseOf(IReadOnlyList<string> roles, bool shop)
     {
         bool Has(string r) => roles.Contains(r);
         if (Has("bed") || Has("bunk")) return roles.Contains("lounger") ? "sit" : "bed";
@@ -94,12 +94,24 @@ public sealed partial class Town
                 Spots.Add(new ActivitySpot(use, c, room.Module));
                 _point.Add(point);
                 _face.Add(use is "work" or "stall" ? yaw + MathF.PI : yaw);
-                float top = piece.Surface > 0f ? piece.Surface : Math.Clamp(piece.Height * 0.4f, 0.3f, 0.55f);
-                _lie.Add(use == "bed" ? mid + front * (piece.Depth * 0.5f - 0.2f) + Vector3.Up * top : null);
+                _lie.Add(use == "bed" ? (piece, mid, yaw) : null);
                 _own.Add(use == "sit" ? own : null);
             }
         }
         _beds = Spots.Select((s, i) => (s, i)).Where(t => t.s.Tag == "bed").Select(t => t.i).ToArray();
+    }
+
+    /// <summary>
+    /// How someone, <paramref name="tall"/> to the top of their head, lies on a bed set down at <paramref name="mid"/>, turned by <paramref name="yaw"/>: where their feet
+    /// are and the way they face, laid down backwards from there. They lie along it on its mattress, their head where its data has its pillow,
+    /// and short of the bed's end there, whatever they wear on it: the tallest have their feet to the other end, or a little past it.
+    /// </summary>
+    public static (Vector3 Feet, float Yaw) Lies(DecoPiece bed, Vector3 mid, float yaw, float tall)
+    {
+        const float Hair = 0.18f, Back = 0.05f; // (what is worn on a head reaches this far past it; a back lies this far under the feet's own line)
+        float to = bed.HeadAcross ? yaw + MathF.PI / 2f : yaw, half = (bed.HeadAcross ? bed.Width : bed.Depth) * 0.5f;
+        float out_ = half - MathF.Min(0.2f, 2f * half - tall - Hair);
+        return (mid + new Vector3(-MathF.Sin(to), 0f, -MathF.Cos(to)) * out_ + Vector3.Up * (bed.Lie + Back), to);
     }
 
     static PInt3 Cell(Vector3 local) => new((int)MathF.Floor(local.X), (int)MathF.Floor(local.Y + 0.05f), (int)MathF.Floor(local.Z));
@@ -330,16 +342,18 @@ public sealed partial class Town
     {
         int home = p.Refuge >= 0 ? p.Refuge : p.Home;
         if (!Move(p, dt) || p.Spot != home || p.Fleeing) return;
-        if (sleep && home == p.Home && home < _lie.Count && _lie[home] != null) { p.Asleep = true; p.Yaw = _face[p.Home]; p.Path = null; }
+        if (sleep && home == p.Home && home < _lie.Count && _lie[home] != null) { p.Asleep = true; p.Yaw = LiesOn(p, home).Yaw; p.Path = null; }
         else { Idle(p, dt); p.Sitting |= p.Seat == home; }
     }
+
+    (Vector3 Feet, float Yaw) LiesOn(Person p, int spot) => _lie[spot].Value is var (bed, mid, yaw) ? Lies(bed, mid, yaw, p.Looks?.Figure.Top ?? 1.75f) : default;
 
     /// <summary>Down onto the mattress (asleep) and back up off it, at a walk: off the bed only once at their spot by it.</summary>
     void InBed(Person p, float dt)
     {
         bool rising = !p.Asleep && p.Slept > 0f && p.Spot == p.Home && p.Path is { } way && p.Step < way.Count;
         p.Slept = rising ? MathF.Max(0.02f, p.Slept - 1.2f * dt) : Mathf.MoveToward(p.Slept, p.Asleep ? 1f : 0f, 1.2f * dt);
-        if (p.Asleep && p.Home < _lie.Count && _lie[p.Home] is Vector3 lie) p.Pos = p.Pos.MoveToward(lie, 1.5f * dt);
+        if (p.Asleep && p.Home < _lie.Count && _lie[p.Home] != null) p.Pos = p.Pos.MoveToward(LiesOn(p, p.Home).Feet, 1.5f * dt);
     }
 
     /// <summary>Morning (or the fright over, or woken): up out of bed where they lie, at their usual pace.</summary>
