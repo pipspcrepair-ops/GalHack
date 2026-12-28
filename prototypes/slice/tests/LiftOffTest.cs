@@ -66,6 +66,8 @@ public partial class LiftOffTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
+        foreach (int x in Leaning()) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--leaning")) yield break; // that alone
         foreach (int x in Turned()) yield return x;
         foreach (int x in Reshaped()) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--turns")) yield break; // the turns alone
@@ -467,6 +469,84 @@ public partial class LiftOffTest : Node
         foreach (int x in Shot("standup-2-stood")) yield return x;
         Check(step < 0.05f && _game.Survivor.Seated == null,
             $"a pilot who stands up does not move the ship, nor does the building it is in (its largest step in a tick {step:F2} m, {N.Vector3.Distance(v.Body.InParentPosition, inside):F2} m from where it was, {v.Body.InParentPosition.Y - inside.Y:+0.00;-0.00} m up)");
+    }
+
+    /// <summary>
+    /// A long wreck lying tilted, claimed and switched to fly: held in its ground only by ground that is in or over its blocks. Clear of the
+    /// ground its pilot has it at once, though it could swing into the ground as it levels; its low end in the ground, it is held.
+    /// </summary>
+    IEnumerable<int> Leaning()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 12f), from = _game.Survivor.WorldFeet;
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 9f) + Vector3.Up * 0.2f).ToNumerics());
+        for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        if (!_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true)) { Fail($"set-up: the ground at {pad} never came in solid"); yield break; }
+        const float lean = 25f;
+        N.Quaternion leant = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
+        foreach (var (what, over, held) in new[] { ("clear of the ground", 0.3f, false), ("its low end in the ground", -2f, true) })
+        {
+            var s = new Structure(cat) { Name = "Leaning Hull" };
+            for (int x = -12; x <= 12; x++)
+                for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+            s.DirtyChunks.Clear();
+            // Its lowest point this far over the ground under it.
+            float cell = s.Grid.CellSize, corner = cell * 0.5f * (MathF.Cos(Mathf.DegToRad(lean)) + MathF.Sin(Mathf.DegToRad(lean)));
+            float up = s.Cells().Max(c =>
+            {
+                Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(s, c.Item1), leant).ToGodot();
+                return new[] { -corner, 0f, corner }.Max(dx => _game.Zone.Grounds.Top(pad.X + at.X + dx, pad.Z + at.Z)) - (at.Y - corner);
+            });
+            Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, up + over, pad.Z), leant);
+            string why = v.ClaimWith(new Int3(0, 1, 0));
+            v.SwitchMode(CoreMode.Flight);
+            bool was = v.Held;
+            if (_shots != null)
+            {
+                Vector3 mid = v.Body.WorldPosition.ToGodot(), eye = mid + new Vector3(3f, 4f, 17f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt((mid - eye).Normalized(), Vector3.Up), eye);
+                foreach (int x in Shot(held ? "leaning-in-the-ground" : "leaning-clear")) yield return x;
+                _game.FixedCamera = null;
+            }
+            Check(why == null && was == held, held
+                ? $"a long wreck tilted, its low end in the ground, claimed and switched to fly is held there (held {was}{(why == null ? "" : ", " + why)}; {lean:F0}°, {-over:F1} m in)"
+                : $"a long wreck tilted, clear of the ground, claimed and switched to fly isn't held by ground it could only swing into (held {was}{(why == null ? "" : ", " + why)}; {lean:F0}°, {over:F1} m over it)");
+            _game.Zone.Remove(v);
+            yield return 0;
+        }
+        // A crashed ship's biggest piece, lying level and lying tilted: tens of thousands of blocks. However it lies its ground takes as long to ask, only what is in and over each block
+        // being asked about (tilted, each was once asked about all it could swing through: nine seconds and more, minutes for a warship's wreck). What is over that is the same for both, its new body's.
+        Structure big = Hulk();
+        var times = new List<double>();
+        bool taken = true;
+        foreach (float roll in new[] { 0f, 10f })
+        {
+            N.Quaternion laid = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(roll));
+            float top = big.Cells().Max(c => { Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(big, c.Item1), laid).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
+            Vessel hulk = Vessel.SpawnGroundWreck(_game.Zone, big, new N.Vector3(pad.X, top - 3f, pad.Z), laid);
+            Block core = Building.Make(big, cat.Type("core"));
+            Int3 free = big.Cells().SelectMany(c => new[] { new Int3(c.Item1.X, c.Item1.Y + 1, c.Item1.Z), new Int3(c.Item1.X + 1, c.Item1.Y, c.Item1.Z) }).First(c => Building.Check(big, c, core) == PlaceError.None);
+            taken &= hulk.ClaimWith(free) == null;
+            double start = PlanetSurface.FrameProbe.Cycles();
+            hulk.SwitchMode(CoreMode.Flight);
+            times.Add((PlanetSurface.FrameProbe.Cycles() - start) / PlanetSurface.FrameProbe.CyclesPerMs);
+            taken &= hulk.Held;
+            _game.Zone.Remove(hulk);
+            Building.Remove(big, free, null); // a wreck again, for the next
+            yield return 0;
+        }
+        Check(taken && times[1] - times[0] < 1500, $"a big wreck in the ground, claimed and switched to fly, takes no longer lying tilted than lying level ({big.Count} blocks, held {taken}: level {times[0]:F0} ms, tilted {times[1]:F0} ms of the main thread's own time, at most 1500 more)");
+        _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
+    /// <summary>The biggest piece of a crashed liner, as the game's own crash sites are made.</summary>
+    Structure Hulk()
+    {
+        ulong seed = (ulong)Rolls.Of(nameof(Hulk)).NextInt64();
+        var lib = WorldChoice.Library;
+        var part = lib.Sites.Values.First(q => q.Parts.Count > 0 && q.Parts[0].Arg("what") == "capital");
+        var plan = PoiGenerator.Gen.CapitalHull.Plan(lib.Kits[part.Style], PoiGenerator.Gen.WorldProfile.Parse(part.Parts[0].Arg("tech", "mid")), new PoiGenerator.Gen.CapitalHull.Spec("liner", "small", "long"), seed);
+        return Slice.Places.Hulks.Build(plan, _game.Zone.Data.Catalogue, PoiGenerator.Gen.PoiState.Abandoned, seed, _game.Zone.Decor).MaxBy(r => r.Structure.Count).Structure;
     }
 
     /// <summary>
