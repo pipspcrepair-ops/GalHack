@@ -388,7 +388,8 @@ public partial class CarrierTest : BayTest
         Again();
     }
 
-    /// <summary>One that stands in the bay cut through the middle: both halves are the carrier's, where they stood, or one lies on the other and is that one's.</summary>
+    /// <summary>One that stands in the bay cut through the middle: both halves are the carrier's from that tick and do no more than fall. One lies on the
+    /// floor or on the other (and is that one's), or tips over the sill where the bay is open (28 Dec: a tail of 6 t, 9 m high, went out of it so).</summary>
     IEnumerable<int> Halved(Vessel v)
     {
         _stands.RemoveAll(s => s.V == v);
@@ -397,7 +398,6 @@ public partial class CarrierTest : BayTest
         Int3 core = s.Core.Value;
         int cut = Enumerable.Range(min.Z + 2, Math.Max(1, max.Z - min.Z - 3)).Where(z => Math.Abs(z - core.Z) > 1).OrderBy(z => Math.Abs(2 * z - min.Z - max.Z)).First();
         float mass = v.Body.Mass, reach = MathF.Max(_room.Wide, _room.Long) + 1f;
-        N.Vector3 from = Middle(v);
         _crossed.Clear();
         _hits.Clear();
         var pieces = new List<Vessel>();
@@ -409,16 +409,31 @@ public partial class CarrierTest : BayTest
             if (r.Status == RemoveStatus.Removed) foreach (Structure w in r.Wrecks) pieces.Add(v.Sever(w));
         }
         v.ApplyEdits();
+        var stood = pieces.Append(v).ToDictionary(w => w, Middle);
+        var was = new Dictionary<Vessel, N.Vector3>(stood);
+        // How much faster a half goes in the bay than a fall from where it stood makes it: its middle by its places, whatever holds it.
+        float thrown = 0f;
+        void Falls()
+        {
+            foreach (var (w, at) in stood)
+            {
+                if (!Zone.Vessels.Contains(w)) continue;
+                N.Vector3 now = Middle(w);
+                thrown = MathF.Max(thrown, N.Vector3.Distance(now, was[w]) * Engine.PhysicsTicksPerSecond - MathF.Sqrt(2f * Gravity * MathF.Max(at.Y - now.Y, 0f)));
+                was[w] = now;
+            }
+        }
         yield return 0;
+        Falls();
         gone = mass - v.Body.Mass - pieces.Sum(w => w.Body.Mass);
         bool atOnce = pieces.All(w => w.Body.Frame == _carrier.Body) && v.Body.Frame == _carrier.Body;
-        foreach (int x in Watch(4f)) yield return x;
+        foreach (int x in Watch(4f, Falls)) yield return x;
         var all = pieces.Append(v).Where(w => Zone.Vessels.Contains(w)).ToList();
-        float far = all.Max(w => N.Vector3.Distance(Middle(w), from));
+        bool Tipped(Vessel w) => Middle(w).Z < -_room.Long - 0.5f; // (its middle past the sill of the mouth)
         bool OnTheOther(Body frame) => all.Any(w => w.Body == frame);
-        bool inside = all.All(w => (w.Body.Frame == _carrier.Body || OnTheOther(w.Body.Frame)) && Middle(w) is var m && MathF.Abs(m.X) < reach && MathF.Abs(m.Z) < reach && m.Y > 0f);
-        Check(pieces.Count > 0 && atOnce && inside && far < s.Bounds().max.Z - min.Z + 6f && _crossed.All(c => all.All(w => w.Body != c.Body) || OnTheOther(c.Into) || c.Into == _carrier.Body),
-            $"a craft cut in half where it stands in the bay: both halves are the carrier's from that tick and lie where it stood, on its floor or on one another ({pieces.Count} piece(s) off it, {pieces.Sum(w => w.Body.Mass) / 1000f:F1} of {mass / 1000f:F1} t, {gone / 1000f:F1} t cut out; {far:F1} m off at most; {(atOnce ? "at once" : "NOT AT ONCE")}, {string.Join(", ", _crossed.Where(c => all.Any(w => w.Body == c.Body)).Select(c => $"{c.Body.Label} went to {c.Into?.Label ?? "the world"}"))})");
+        bool inside = all.All(w => Tipped(w) || (w.Body.Frame == _carrier.Body || OnTheOther(w.Body.Frame)) && Middle(w) is var m && MathF.Abs(m.X) < reach && MathF.Abs(m.Z) < reach && m.Y > 0f);
+        Check(pieces.Count > 0 && atOnce && inside && thrown < 1f && _crossed.All(c => all.All(w => w.Body != c.Body || Tipped(w)) || OnTheOther(c.Into) || c.Into == _carrier.Body),
+            $"a craft cut in half where it stands in the bay: both halves are the carrier's from that tick and nothing throws them: they fall to its floor or on one another, or tip over its sill ({pieces.Count} piece(s) off it, {pieces.Sum(w => w.Body.Mass) / 1000f:F1} of {mass / 1000f:F1} t, {gone / 1000f:F1} t cut out; {thrown:F2} m/s more than a fall gives; {string.Join(", ", all.Select(w => $"{N.Vector3.Distance(Middle(w), stood[w]):F1} m on{(Tipped(w) ? ", out over the sill" : "")}"))}; {(atOnce ? "at once" : "NOT AT ONCE")}, {string.Join(", ", _crossed.Where(c => all.Any(w => w.Body == c.Body)).Select(c => $"{c.Body.Label} went to {c.Into?.Label ?? "the world"}"))})");
         Theirs("one of them cut in half", all.Where(w => w.Body.Frame == _carrier.Body).ToArray());
     }
 
