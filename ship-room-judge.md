@@ -25,6 +25,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - Does any wall look like bricks? Is there a column in the middle of a view?
 - Can someone in the shower or on the toilet be seen from either edge of the open door, or from the corridor?
 - Do two pictures of the same thing disagree? Do the words, the plan and the pictures give the same sizes, heights and places?
+- Does every screen on a wall belong to the work done in that room, and sit well there: centred on its panel or on what stands under it, clear of posts and seams? On the frigate only the bridge, the hangar and the engineering spaces have them. (Owner, 28 Dec: "in a lot of places shown, the screens not look good.")
 - What does a player do in this room, and with which working device? If nothing, does the page say what the room is for, such as a view? (The owner asked it of the comms room and the suit room, 24 Dec.) Would it be better as part of the room beside it? (Owner, 24 Dec: "I guess a lesson here is don't dedicate a room to tropes when they don't serve a purpose")
 - Was the page drawn from the ship as it stands now, or from an older file? Do windows and doorways show the rooms that are really there?
 - Does a lone pane stand in a corner, does a window stop short of its wall's ends for no reason, or does glass run across the end of a wall? (craft-design-rules.md section 4)
