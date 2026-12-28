@@ -24,7 +24,7 @@ public partial class CraftTiltTest
 
     /// <summary>
     /// What wakes a craft at rest with nobody near it (--part=afar): from 100 m off rockets take blocks of it, or a craft shot down falls beside it. It stands as it stood, whether or not somebody has
-    /// come up to it. And the ground gone from under all its feet, it comes down, and doesn't wait for somebody to come. The Frigate and the Shuttle turned to a slope, and the Shuttle level; their power on.
+    /// come up to it. And the ground gone from under all of it, it comes down, and doesn't wait for somebody to come. The Frigate and the Shuttle turned to a slope, and the Shuttle level; their power on.
     /// (That hole is staged: a gun's blast that reaches a hull leaves none, one further off doesn't reach a foot, what falls beside it digs under itself, and who digs there has the ground solid round them.)
     /// </summary>
     IEnumerable<int> FromAfar()
@@ -62,7 +62,7 @@ public partial class CraftTiltTest
         }
         Check(shots > 0 && shot.Count == 0, $"blocks shot off a craft at rest from {Afar:F0} m off, nobody near it, leave it standing as it stood, and so it stands once somebody has come up to it ({shots} shot at{All(shot)})");
         Check(falls > 0 && fell.Count == 0, $"a craft shot down beside it, nobody near, leaves it standing as it stood too ({falls} fell{All(fell)})");
-        Check(holes > 0 && hung.Count == 0, $"and the ground blown out from under its feet with nobody near, it comes down onto what is left and never hangs there ({holes} holes{All(hung)})");
+        Check(holes > 0 && hung.Count == 0, $"and the ground blown out from under all of it with nobody near, it comes down onto what is left and never hangs there ({holes} holes{All(hung)})");
     }
 
     enum Harm { Shot, Crash, Hole }
@@ -103,8 +103,15 @@ public partial class CraftTiltTest
         Vessel fell = null;
         if (by == Harm.Hole)
         {
-            foreach (Vector3 f in feet) Zone.Edits.Blast(f.ToNumerics(), 5f); // STAGING
-            harm = "holes of 5 m blown under its feet";
+            // STAGING: under all of its hull too, so nothing of it is left on the ground between them.
+            var under = new List<Vector3>(feet);
+            var stood = new Transform3D(v.Body.WorldRotation.ToBasis(), v.Body.WorldPosition.ToGodot());
+            foreach (Vector3 p in stands.Underside.Select(p => stood * p))
+                if (!under.Any(q => new Vector2(q.X - p.X, q.Z - p.Z).Length() < 3.5f)) under.Add(p with { Y = Zone.Grounds.Face(p.X, p.Z) });
+            foreach (Vector3 p in under) Zone.Edits.Blast(p.ToNumerics(), 5f);
+            var (short_, belly) = OnFaces(stands, stood);
+            if (MathF.Min(short_.Min(), belly) < 1f) { wrong($"SET-UP MISS: {who}: {under.Count} holes, and its hull is still {belly:F2} m over the ground, a foot {short_.Min():F2}"); yield break; }
+            harm = $"{under.Count} holes of 5 m blown under all of it, the nearest ground {MathF.Min(short_.Min(), belly):F1} m under it";
         }
         else if (by == Harm.Crash)
         {

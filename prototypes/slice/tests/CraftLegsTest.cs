@@ -24,9 +24,9 @@ namespace Slice.Tests;
 /// A landed craft's legs look at the ground again (T4.5). One that lands with nobody near finds no solid ground under its feet; walked up to, every leg is out as far as its own ground is
 /// (--part=walk): the world's own ship where it chose to land and on the most uneven ground it fits, and a sleeper's craft left there, put away and brought back. One that comes down hard
 /// stands back up on its legs once it has settled (--part=drop): five small forms fallen from 3 m and from 9 m, on flat ground and on uneven, one that struck before its legs were out; with
-/// somebody and a crate on its deck; not under a rock, nor without power (--part=held). Twenty parked cost nothing a tick (--part=parked).
+/// somebody and a crate on its deck; not under a rock, nor without power (--part=held). The ground dug from under one, it comes down onto what is left (--part=dug). Twenty parked cost nothing a tick (--part=parked).
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftLegsTest.tscn [-Extra '--seed=N','--type=K','--part=walk|drop|held|parked','--shots=folder'] [-Window]
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftLegsTest.tscn [-Extra '--seed=N','--type=K','--part=walk|drop|held|dug|parked','--shots=folder'] [-Window]
 /// </summary>
 public partial class CraftLegsTest : FocusScene
 {
@@ -57,6 +57,7 @@ public partial class CraftLegsTest : FocusScene
             if (first && Part("parked")) foreach (int x in Parked(TestRows.Ours(_game.StarterPlan))) yield return x;
             if (first && Part("drop")) foreach (int x in Dropped()) yield return x;
             if (first && Part("held")) foreach (int x in HeldOrNot()) yield return x;
+            if (first && Part("dug")) foreach (int x in DugAway()) yield return x;
             if (visited.Again) foreach (int x in Visited(visited)) yield return x;
             if (first && Part("walk")) foreach (int x in LeftThere(TestRows.Ours(_game.StarterPlan))) yield return x;
             first = false;
