@@ -1922,6 +1922,7 @@ public sealed partial class Town : IKeeper
             Look = p.HeadYaw,
             Down = MathF.Max(p.Down, p.Slept),
             Dead = p.Dead,
+            Loosed = p.Kit is { Loaded: <= 0 },
             Crouch = p.Crouched,
             Strike = p.Strike,
             Act = p.Engaged && p.Raised > 0.05f && p.Kit is { Strike: false } ? BodyAct.None : p.Act, // (a gesture never takes a hand off a gun being fired)

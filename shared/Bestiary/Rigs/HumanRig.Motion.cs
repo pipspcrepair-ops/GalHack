@@ -234,6 +234,7 @@ public sealed partial class HumanRig
         _hitCarry = MathF.Max(0f, _hitCarry - _dt / HitCarry);
         float w = 1f - _hitCarry * _hitCarry * (3f - 2f * _hitCarry);
         for (int i = 0; i < Pose.Length; i++) Pose[i] = PoseBlend.Mix(_root * _hitFrom[i], Pose[i], w);
+        Hang(Pose);
     }
 
     /// <summary>Seconds the last hit's flinch is held at its height (a stun): the body stays caught in it.</summary>

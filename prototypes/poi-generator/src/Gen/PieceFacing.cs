@@ -19,8 +19,11 @@ namespace PoiGenerator.Gen;
 /// </summary>
 public static class PieceFacing
 {
-    /// <summary>Turns every directional piece of a grid to its spot; returns how many it turned.</summary>
-    public static int Apply(BlockGrid g, CellMask occupied, bool space = false)
+    /// <summary>
+    /// Turns every directional piece of a grid to its spot; returns how many it turned. <paramref name="built"/>: the place before its years. A console
+    /// or a locker stays as it was put there though its wall has fallen since, or rubble lies before it.
+    /// </summary>
+    public static int Apply(BlockGrid g, CellMask occupied, bool space = false, BlockGrid? built = null)
     {
         int turned = 0;
         bool Wall(BlockGrid g, CellMask occupied, Int3 p) => PieceFacing.Wall(g, occupied, p, space);
@@ -33,6 +36,7 @@ public static class PieceFacing
             {
                 case BlockType.Terminal or BlockType.Locker:
                     if (Wall(g, occupied, p - f.Vec()) && !Wall(g, occupied, p + f.Vec())) break;
+                    if (built != null && Wall(built, occupied, p - f.Vec()) && !Wall(built, occupied, p + f.Vec())) break;
                     // Back to a wall, front open; failing that, at least not facing a wall.
                     want = Pick(f, d => Wall(g, occupied, p - d.Vec()) && !Wall(g, occupied, p + d.Vec()))
                         ?? (Wall(g, occupied, p + f.Vec()) ? Pick(f, d => !Wall(g, occupied, p + d.Vec())) ?? f : f);
@@ -42,7 +46,7 @@ public static class PieceFacing
                     want = Pick(f, d => Wall(g, occupied, p - d.Vec())) ?? f;
                     break;
                 case BlockType.Bed:
-                    if (Wall(g, occupied, p - f.Vec()) && !Wall(g, occupied, p + f.Vec()) && g.Get(p + f.Vec()).Type != BlockType.Bed) want = f.Opposite();
+                    if (Wall(g, occupied, p - f.Vec()) && !Wall(g, occupied, p + f.Vec()) && g.Get(p + f.Vec()).Type != BlockType.Bed && !Seats.Slept(g, p)) want = f.Opposite();
                     break;
                 case BlockType.Ladder:
                     if (g.Get(p + Int3.Down).Type != BlockType.Ladder) ladders.Add(p); // the foot of a run

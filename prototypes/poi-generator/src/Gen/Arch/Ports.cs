@@ -243,6 +243,8 @@ public static class Ports
             {
                 c.VaultModule = c.CoreModule = room;
                 c.AddSlot(SlotKind.Core, p.Cell(2 * m + 4, 2 * j, 2 * m), room);
+                // (glazed all round: the console stands to a low desk built in for it)
+                for (int z = 2 * m - 2; z <= 2 * m + 2; z++) p.Put(2 * m - 5, 2 * j, z, Solid(f.Steel, Role.Decor));
                 p.Terminal(2 * m - 4, 2 * j, 2 * m, room);
                 p.Cache(2 * m, 2 * j, 2 * m - 4, room);
                 // The mast over it, a beacon on its tip.

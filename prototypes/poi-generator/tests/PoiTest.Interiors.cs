@@ -158,6 +158,8 @@ public partial class PoiTest
     static List<RoomLook> LookRooms(PoiInstance inst, DecoPoi decor)
     {
         Layout layout = inst.Layout;
+        RoomConsoles consoles = RoomConsoles.Lift(inst);
+        HashSet<Int3> reserved = RoomDecor.Reserved(inst, RoomDecor.Openings(inst).ToList());
         var dressed = RoomDecor.Rooms(inst).ToDictionary(d => d.Module.Index);
         var of = RoomDecor.ModuleOf(layout);
         PlaceLook look = inst.Blocks.Look ?? PlaceLook.For(inst);
@@ -186,6 +188,7 @@ public partial class PoiTest
                 DecoPlan found = decor.Dress(d.Room, inst.Kit?.Id), used = decor.Dress(d.Room, inst.Kit?.Id, disorder: false);
                 focus = decor.Arrangements.FocusFor(m.Purpose, d.Room.Recipe);
                 RoomDecor.ClearProps(inst, d);
+                consoles.Settle(d, found, decor.Forge, reserved);
                 pieces = found.Placements.Count;
                 how = $"dressed as {d.Room.Recipe ?? d.Room.Set} ({d.Room.Width}x{d.Room.Depth}, {d.Room.Height} m, {d.Room.Doors.Count} doors, {d.Room.Blocked.Count} cells blocked)";
                 kinds.AddRange(used.Placements.Select(p => p.Piece));
@@ -246,6 +249,7 @@ public partial class PoiTest
                 Window = windowed, OffFlue = offFlue, Fires = fires, Unreached = cut, FocalWall = focalWall, OffWall = narrowOff, Crowded = crowdedRoom,
             });
         }
+        consoles.Rest();
         return looks;
     }
 

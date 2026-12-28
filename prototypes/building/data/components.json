@@ -111,40 +111,40 @@
       ]
     },
     {
-      "id": "generator-t1", "name": "Generator T1", "function": "generator", "hp": 790, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3.5, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "was": ["generator"], "power": 3, "size": [1, 1, 2]
+      "id": "generator-t1", "name": "Generator T1", "function": "generator", "hp": 790, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3.5, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "use": ["-z"], "was": ["generator"], "power": 3, "size": [1, 1, 2]
     },
     {
-      "id": "generator-t2", "name": "Generator T2", "function": "generator", "hp": 4740, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 19.1, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "size": [2, 2, 3], "power": 22.5
+      "id": "generator-t2", "name": "Generator T2", "function": "generator", "hp": 4740, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 19.1, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [2, 2, 3], "power": 22.5
     },
     {
-      "id": "generator-t3", "name": "Generator T3", "function": "generator", "hp": 14220, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 51.6, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "size": [3, 3, 4], "power": 84.4
+      "id": "generator-t3", "name": "Generator T3", "function": "generator", "hp": 14220, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 51.6, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [3, 3, 4], "power": 84.4
     },
     {
-      "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 103, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "size": [4, 4, 5], "power": 234
+      "id": "generator-t4", "name": "Generator T4", "function": "generator", "hp": 31600, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 103, "color": "0a9396", "glow": "8ef6e4", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [4, 4, 5], "power": 234
     },
     {
-      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "size": [2, 2, 1], "charge": 30, "chargeSeconds": 8
+      "id": "capacitor-t1", "name": "Capacitor T1", "function": "capacitor", "hp": 1580, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 3, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [2, 2, 1], "charge": 30, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 12.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "size": [3, 3, 2], "charge": 168.75, "chargeSeconds": 8
+      "id": "capacitor-t2", "name": "Capacitor T2", "function": "capacitor", "hp": 7110, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 12.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [3, 3, 2], "charge": 168.75, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 29.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "size": [3, 4, 4], "charge": 562.5, "chargeSeconds": 8
+      "id": "capacitor-t3", "name": "Capacitor T3", "function": "capacitor", "hp": 18960, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 29.2, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [3, 4, 4], "charge": 562.5, "chargeSeconds": 8
     },
     {
-      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 54.6, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "size": [4, 5, 5], "charge": 1464.84, "chargeSeconds": 8
+      "id": "capacitor-t4", "name": "Capacitor T4", "function": "capacitor", "hp": 39500, "armor": 15, "resist": {"kinetic": 0.15, "explosive": 0.1, "energy": 0.2}, "mass": 54.6, "color": "9aa3b1", "glow": "f0a020", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [4, 5, 5], "charge": 1464.84, "chargeSeconds": 8
     },
     {
-      "id": "container-t1", "name": "Container T1", "function": "container", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.88, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "was": ["container", "fueltank", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warptank", "warp-tank", "foldtank", "fold-tank"], "storage": 2000, "size": [1, 1, 2]
+      "id": "container-t1", "name": "Container T1", "function": "container", "hp": 632, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 0.88, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "use": ["-z"], "was": ["container", "fueltank", "fuel-tank-t1", "fuel-tank-t2", "fuel-tank-t3", "fuel-tank-t4", "warptank", "warp-tank", "foldtank", "fold-tank"], "storage": 2000, "size": [1, 1, 2]
     },
     {
-      "id": "container-t2", "name": "Container T2", "function": "container", "hp": 3792, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.752, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "storage": 15000, "size": [2, 2, 3]
+      "id": "container-t2", "name": "Container T2", "function": "container", "hp": 3792, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 4.752, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "use": ["-z"], "storage": 15000, "size": [2, 2, 3]
     },
     {
-      "id": "container-t3", "name": "Container T3", "function": "container", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 12.83, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "storage": 56250, "size": [3, 3, 4]
+      "id": "container-t3", "name": "Container T3", "function": "container", "hp": 11376, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 12.83, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "use": ["-z"], "storage": 56250, "size": [3, 3, 4]
     },
     {
-      "id": "container-t4", "name": "Container T4", "function": "container", "hp": 25280, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 25.66, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "size": [4, 4, 5], "storage": 156250
+      "id": "container-t4", "name": "Container T4", "function": "container", "hp": 25280, "armor": 10, "resist": {"kinetic": 0.1, "explosive": 0.1, "energy": 0.1}, "mass": 25.66, "color": "f4a100", "texture": "ribbed", "attach": "all", "backs": ["+z"], "use": ["-z"], "size": [4, 4, 5], "storage": 156250
     },
     {
       "id": "door-plain-1x2x1", "name": "Door 1×2", "function": "door", "hp": 76, "armor": 20, "resist": {"kinetic": 0.2, "explosive": 0.15, "energy": 0.15}, "mass": 0.04, "color": "f4a100", "accent": "2b2d42", "attach": "all", "airtightOpen": "none", "size": [1, 2, 1], "was": ["door", "door-1x2x1"], "group": "door", "power": -0.0005

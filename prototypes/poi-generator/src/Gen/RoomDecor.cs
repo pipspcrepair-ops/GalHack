@@ -264,12 +264,11 @@ public static class RoomDecor
         },
     };
 
-    /// <summary>Cells the dressing must leave clear: fixtures, ways up and down, doorways and a step inside them.</summary>
+    /// <summary>Cells the dressing must leave clear: fixtures, ways up and down, doorways and a step inside them. (The consoles are set after it: <see cref="RoomConsoles"/>.)</summary>
     public static HashSet<Int3> Reserved(PoiInstance inst, List<(Int3 A, Int3 B)> openings)
     {
         var r = new HashSet<Int3>();
         foreach (LootCache c in inst.Caches) r.Add(c.Cell);
-        foreach (TerminalLog t in inst.Terminals) r.Add(t.Cell);
         if (inst.HasCore) r.Add(inst.CoreCell);
         foreach (var (p, b) in inst.Blocks.Blocks())
         {
