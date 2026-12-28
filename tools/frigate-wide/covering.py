@@ -3,10 +3,9 @@
   room "Medbay" wall=s@-18,8,-3 over=s@-18,-3 floor=c@-17,-4     smooth walls (h: heavy), a level joint at y 8 and every 3 m from it; an upright one at x -18 and at z -3, and every 2 m for heavy
                                          overhead and underfoot: a sheet 2 m in x by 4 m in z (c: 4 by 2), a joint at that x and that z. A word left out: that side stays bare
   at "Open bay" -14..-11 2..11 -8 wall=h@-13,3,1                 the same for these blocks of that room alone
-  wall 3..4 13..14 -36                   base blocks that are a room's wall, floor or ceiling and not its frame: covered like the plating beside them
 
 What is covered: each side of a whole plated block with open air before it, looked for from the rooms outward: past what stands or hangs there, up to a slope, a window or a door, whose own reveals
-are the first of the two rooms' in the file; the doorway of a room with no covering stays bare with it. Bare: glass, frames, slopes and every other shape (the game's own rule: Lining.cs, TakesLining), and a crawlway's floor and ceiling.
+are the first of the two rooms' in the file; the doorway of a room with no covering stays bare with it. The posts, beams, slopes and halves a room sees wear the same sheets (export.py, shaped). Bare: glass, pipes, trusses, round shapes, a foot's slope, and a crawlway's floor and ceiling (the game's own rule: Lining.cs, TakesLining).
 """
 import os, shlex
 from collections import deque
@@ -35,7 +34,7 @@ class Sheets:
 
 class Cover:
     def __init__(self, path=FILE):
-        self.rooms, self.at, self.wall = {}, [], set()
+        self.rooms, self.at = {}, []
         for n, line in enumerate(open(path, encoding='utf-8'), 1):
             t = shlex.split(line, comments=True)
             if not t: continue
@@ -44,7 +43,6 @@ class Cover:
                 if set(words) - {'wall', 'over', 'floor'}: raise ValueError('a word this file does not take')
                 if t[0] == 'room' and t[1] not in self.rooms: self.rooms[t[1]] = words
                 elif t[0] == 'at': self.at.append((t[1], {(x, y, z) for x in span(t[2]) for y in span(t[3]) for z in span(t[4])}, words))
-                elif t[0] == 'wall': self.wall |= {(x, y, z) for x in span(t[1]) for y in span(t[2]) for z in span(t[3])}
                 else: raise ValueError('no such line')
             except (ValueError, IndexError) as e: raise SystemExit(f'{path}:{n}: {line.strip()}: {e}')
 

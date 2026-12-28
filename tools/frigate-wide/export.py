@@ -15,7 +15,7 @@ Cells: the model has x port- starboard+, y up, z from the stern to the bow; the 
 import argparse, contextlib, io, itertools, json, os, re, sys
 from collections import Counter
 import numpy as np
-import covering, dress, rooms
+import covering, dress, rooms, solids
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -692,7 +692,6 @@ class Ship:
         def cover(p, face, word):
             b = self.blocks.get(p)
             if not b or not word: return
-            if b['type'] == PLATING[1] and p not in C.wall: return
             if not (whole(p) and b['type'] != PLATING[5] or p in set_in and face != '-y'): return
             b.setdefault('lined', {})[face] = word; n_[('floor' if face == '+y' else 'overhead' if face == '-y' else 'heavy' if ':h' in word else 'smooth')] += 1
         for n, v in void.items():
@@ -707,10 +706,25 @@ class Ship:
             for face, w in VEC.items():
                 p = tuple(int(v) for v in np.subtract(c, w))
                 if face != '+y' or p[1] <= low[n]: cover(p, face, C.of(n, p, face))                    # (a floor is what one walks on, a raised deck too; the top of a chest-high wall isn't)
-        idle = [c for c in C.wall if not (whole(c) and self.blocks[c]['type'] == PLATING[1])]
-        if idle: raise SystemExit(f'covering.txt: no whole base block at {sorted(idle)[:8]}')
+        self.shaped(C, thin, n_)
         CHOICES.append(('sides covered: ' + ', '.join(f'{v} {k}' for k, v in n_.items()), 'covering', sum(n_.values())))
         CHOICES.append(('rooms with no covering, on purpose', 'bare', [n for n in names if n not in C.rooms]))
+
+    def shaped(self, C, thin, n_):
+        """The posts, beams, slopes and halves a room sees wear its sheets too, on every side of theirs that looks into it, their joints in line with the wall's. A foot's slope and the tops of things stay bare, as a floor's
+        slopes do (its page, paper.md 33), and so do pipes, trusses, round things and stairs."""
+        S = solids.Solids(load('prototypes/building/data/shapes.json')); bare = tuple(f for f in thin if f not in ('beam', 'quarter-post')) + ('cylinder', 'stairs', 'rail', 'cove', 'pipe'); mats = dict(TURNS)
+        for p, b in sorted(self.blocks.items()):
+            if b['type'] not in PLATING.values() or b['type'] == PLATING[5] or not b['form'] or b['form'].startswith(bare): continue
+            for face, faces in S.wears(b['form'], mats[b['turn']]).items():
+                room = None
+                for n, edge in faces:
+                    if n[1] > 1e-3: break                                    # (looks up: a foot, or a top)
+                    ways = [tuple(int(v) for v in np.add(p, np.eye(3, dtype=int)[k] * (1 if n[k] > 0 else -1))) for k in range(3) if abs(n[k]) > 1e-3]
+                    room = room or next((self.sees[c] for c in ways if c in self.sees), None) or (self.sees.get(p) if b['form'] in thin and not edge else None)
+                else:
+                    word = room in C.rooms and C.of(room, p, face)
+                    if word: b.setdefault('lined', {})[face] = word; n_['on posts, beams and slopes'] += 1
 
     def to_field(self):
         """The metre of the bay's wall in the force field's plane takes what the wall beside it has in the end, its room's file read (mouth() did it for the drawn paint)."""
@@ -742,7 +756,7 @@ class Ship:
                     c = named[q['paint']] if q['paint'] in named else tuple(int(q['paint'][i:i + 2], 16) for i in (0, 2, 4)); b['paint'][f] = (tuple(c), tuple(self.m.LV.BLACK), NONE)
                 if self.lined:
                     if q['lined']: b.setdefault('lined', {})[f] = q['lined']
-                    elif b.get('lined'): b['lined'].pop(f, None)
+                    elif b.get('lined') and not b['form'] and b['type'] != PLATING[1]: b['lined'].pop(f, None)       # (a frame painted by its room keeps its sheets)
         if bad: raise SystemExit('a room\'s sides can\'t be as its file says:\n  ' + '\n  '.join(bad))
         if done: CHOICES.append(('sides painted or covered as their room\'s file says', 'side', len(done)))
 

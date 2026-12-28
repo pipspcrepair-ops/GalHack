@@ -88,6 +88,19 @@ class Solids:
                 if len(q) >= 3 and np.linalg.matrix_rank(q[1:] - q[0], tol=1e-4) >= 2: out.add(n)
         return out
 
+    def wears(self, shape, R):
+        """The sides a turned shape's faces take their paint and their covering by (Shapes.cs, HasSide), each with the ways those faces look: {side: [(normal, on that side of its cell)]}. A face lying on a side of
+        the cell is that side's; any other is the side it looks to most, up or down first, then along z (Dirs.Closest)."""
+        out = {}
+        for i, (P, E) in enumerate(self.of(shape)):
+            for *n, d in E:
+                q = P[np.abs(P @ np.array(n) + d) < 1e-4].mean(0)
+                if any((e[:, :3] @ (q + np.array(n) * .01) + e[:, 3] < 1e-6).all() for j, (_, e) in enumerate(self.of(shape)) if j != i): continue        # (inside another of its parts)
+                m = R @ np.array(n); edge = abs(d + .5) < 1e-4 and max(abs(m)) > 1 - 1e-4; x, y, z = abs(m)
+                k = 1 if y >= x - 1e-3 and y >= z - 1e-3 else 2 if z >= x - 1e-3 else 0
+                out.setdefault(('-' if m[k] < 0 else '+') + 'xyz'[k], []).append((m, edge))
+        return out
+
     def volume(self, shape, n=1 << 17):
         """How much of its cell it fills, which is how the game weighs it: by n points spread evenly (its pieces may lie in each other)."""
         if (shape, n) not in self.kept: i = np.arange(n)[:, None] + .5; self.kept[shape, n] = round(float(self.holds(shape, i * np.array([.8191725134, .6710436067, .5497004779]) % 1 - .5).mean()), 4)

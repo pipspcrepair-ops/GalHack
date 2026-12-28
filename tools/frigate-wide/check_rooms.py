@@ -81,7 +81,8 @@ class Rooms:
                 has = paints.get(b['paint'][X.FACES.index(side)], {})
                 if paint and (has.get('base') != (paints[paint]['base'] if paint in paints else paint) or 'stencil' in has or 'pattern' in has): bad.append((n, c, side, paint, has))
                 if base and (has.get('base') != base or 'stencil' not in has): bad.append((n, c, side, 'base', base, has))
-                if any_ and b['lined'].get(side) != (lined[3:] if lined else None): bad.append((n, c, side, lined, b['lined'].get(side)))
+                frame = b['type'] in X.PLATING.values() and (b['form'] or b['type'] == X.PLATING[1])                 # (a frame its room only paints wears the room's sheets under that paint: export.py, shaped)
+                if any_ and b['lined'].get(side) != (lined[3:] if lined else None) and (lined or not frame): bad.append((n, c, side, lined, b['lined'].get(side)))
         if own: self.row('every side a room\'s file paints or covers is as it says', not bad, f"{', '.join(f'{k} {v}' for k, v in Counter(own.values()).items())} {bad[:4]}")
         return own
 

@@ -128,12 +128,14 @@ CARPET = {'Mess', 'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 
 ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
 
 
-def sheets(m, blocks, back):
+def sheets(m, blocks, back, S):
     """The covering: only where the game takes it, and in every room on every plate one sees, of the room's own kind."""
     at = {b['at']: b for b in blocks}; plate = {v for k, v in X.PLATING.items() if k in (2, 3, 4)}; whole = lambda b: b is not None and b['type'] in X.PLATING.values() and not b['form']
     lined = [(b, f, w) for b in blocks for f, w in b['lined'].items()]
     if not lined: return
-    odd = [(b['at'], f) for b, f, w in lined if not (whole(b) and b['type'] != X.PLATING[5] or b['type'] == 'light' and b['form'] == 'c' and f != '-y') or w[0] not in ('sck' if f == '+y' else 'sc' if f == '-y' else 'sh')]
+    turn = dict(X.TURNS); any_ = {v for k, v in X.PLATING.items() if k != 5}
+    takes = lambda b, f, w: whole(b) and b['type'] in any_ or b['type'] == 'light' and b['form'] == 'c' and f != '-y' or b['type'] in any_ and b['form'] and w[0] != 'k' and f in S.wears(b['form'], turn[b['rot']])      # (Lining.cs, TakesLining: a shape by the sides its faces take their paint by)
+    odd = [(b['at'], f) for b, f, w in lined if not takes(b, f, w) or w[0] not in ('sck' if f == '+y' else 'sc' if f == '-y' else 'sh')]
     row('every covering on a side that takes one', not odd, f'{len(lined)} sides {odd[:4]}')
     hatch = {back(m.crawl.T(c)) for n in m.crawl.WAYS for c in m.crawl.WAYS[n]['door']} if m.crawl else set(); bare, other, still, n_, soft = [], [], [], Counter(), []
     mine = set()
@@ -157,6 +159,8 @@ def sheets(m, blocks, back):
                 else: n_[k] += 1; other += [(r['name'], q, f, w)] if w[0] not in want else []
     row('every plate seen in a room covered, the ready room and the bay\'s floor aside', not bare, f"{', '.join(f'{v} {k}' for k, v in n_.items())}; bare {len(bare)} {bare[:5]}")
     row('smooth sheets where people live, on the corridors and the bridge, heavy ones on the working rooms\' walls', not other, str(other[:5]))
+    asbuilt = {back(c) for r in m.s.rooms if r['name'] in ASBUILT for c in X.cells(r['b'])}
+    still += [('its frame', b['at'], f) for b, f, w in lined if b['form'] and b['at'] in asbuilt]
     row('nothing covered in the ready room or on the bay\'s floor', not still, str(still[:5]))
     row('carpet on every floor of the mess, the lounge, the four cabins and their passage, and on no other', not soft, f"{n_['carpet']} blocks {soft[:5]}")
 
@@ -536,7 +540,7 @@ def main():
                     else: plain.add(want)
     wrong = [c for c, b in hull.items() if c in ramp and b['form'] and {coat(c, '+y')} != marks.get((c[0], c[2]), plain)]
     row('the ramp\'s hazard strips, white bars and grey as drawn', not wrong and len(marks) > 0, f'{len(marks)} marked blocks {wrong[:4]}')
-    sheets(m, blocks, back); unclad(m, blocks, back, RM.S, fields) if any(b['lined'] for b in blocks) else None
+    sheets(m, blocks, back, RM.S); unclad(m, blocks, back, RM.S, fields) if any(b['lined'] for b in blocks) else None
     row('no glass painted', all(set(b['paint']) == {'-'} for b in hull.values() if b['type'] == X.PLATING[5]))
 
     # sides one can see with no paint on them, and what they look into: said, not failed (the drawings leave some bare)
