@@ -24,7 +24,9 @@ namespace Slice.Tests;
 /// height, dropped once in each place, strikes the ground at the same speed, takes the same damage by the one impact rule, and lies on the ground.
 /// So does one that comes down tipped, a corner first (--tip=degrees names how far; else the dice, 5 to 45).
 /// And a crate knocked loose, a wreck of one block, falls as far as from a shelf or a hand and is none the worse, however it bounces and rolls.
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/WreckFallTest.tscn
+/// A derelict's biggest piece falls far off without holding up the world's tick, and small pieces that come to rest on it sleep; one let go over a cliff's edge strikes as
+/// its lowest corner meets the land, and one over a place's roof meets the roof (--part=big, or roof alone; --part=one is all of the above).
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/WreckFallTest.tscn [-Extra '--part=big','--shots=folder']
 /// </summary>
 public partial class WreckFallTest : Node
 {
@@ -41,7 +43,7 @@ public partial class WreckFallTest : Node
 
     public override void _Ready()
     {
-        Backstop.Limit(10);
+        Backstop.Limit(20);
         ProcessPhysicsPriority = 100;
         _run = Scenario().GetEnumerator();
     }
@@ -74,6 +76,14 @@ public partial class WreckFallTest : Node
         Zone.Weather.Bridge.Calm = true;
         Zone.Wildlife.Frozen = true;
         Harness.Spare(_game, "the subject is the wreck, not the body");
+        if (Asked("part") is null or "one") foreach (int x in One()) yield return x;
+        if (Asked("part") is null or "big") foreach (int x in Big()) yield return x;
+        if (Asked("part") is "roof") foreach (int x in OnARoof()) yield return x;
+    }
+
+    /// <summary>A Skiff's wreck far off and beside its sleeper, level and tipped, one on another, and wrecks of one block.</summary>
+    IEnumerable<int> One()
+    {
         Vector3 far = _play.FlatSpot(_game.Start, 150f, 1.1f, span: 14f, dry: 30f);
         Fall away = null, beside = null;
         foreach (int x in Drop(far, 600f, f => away = f)) yield return x;
