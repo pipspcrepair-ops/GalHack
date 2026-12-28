@@ -268,7 +268,10 @@ public static class StructureBridge
         float cell = s.Grid.CellSize;
         float bottom = (min.Y - 0.5f) * cell, top = (max.Y + 0.5f) * cell;
         float radius = MathF.Max(max.X - min.X + 1, max.Z - min.Z + 1) * cell * 0.5f;
-        return new StuckShape(top - bottom, radius, -bottom);
+        return new StuckShape(top - bottom, radius, -bottom)
+        {
+            Round = new(new N.Vector3(min.X - 0.5f, min.Y - 0.5f, min.Z - 0.5f) * cell, new N.Vector3(max.X + 0.5f, max.Y + 0.5f, max.Z + 0.5f) * cell),
+        };
     }
 
     /// <summary>A rough drag area: frontal area times a bluff-body drag coefficient.</summary>

@@ -24,7 +24,8 @@ public partial class CraftTiltTest
 
     /// <summary>
     /// What wakes a craft at rest with nobody near it (--part=afar): from 100 m off rockets take blocks of it, or a craft shot down falls beside it. It stands as it stood, whether or not somebody has
-    /// come up to it. And the ground gone from under all of it, it comes down, and doesn't wait for somebody to come. The Frigate and the Shuttle turned to a slope, and the Shuttle level; their power on.
+    /// come up to it. And the ground gone from under all of it, it comes down, and doesn't wait for somebody to come. The Frigate and the Shuttle turned to a slope, the Shuttle's power on and off, and the
+    /// Shuttle level.
     /// (That hole is staged: a gun's blast that reaches a hull leaves none, one further off doesn't reach a foot, what falls beside it digs under itself, and who digs there has the ground solid round them.)
     /// </summary>
     IEnumerable<int> FromAfar()
@@ -33,7 +34,7 @@ public partial class CraftTiltTest
         var fell = new List<string>();
         var hung = new List<string>();
         int shots = 0, falls = 0, holes = 0;
-        foreach (var (name, level) in new[] { ("Frigate", false), ("Shuttle", false), ("Shuttle", true) })
+        foreach (var (name, level, power) in new[] { ("Frigate", false, true), ("Shuttle", false, true), ("Shuttle", false, false), ("Shuttle", true, true) })
         {
             if (Arg("craft") is { } only && only != name) continue;
             Structure plan = TestRows.Ours(Starter(name));
@@ -48,6 +49,8 @@ public partial class CraftTiltTest
                 _game.Survivor.PlaceOutside(beside.ToNumerics());
                 foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
                 Vessel v = Stand(Another(plan), turned, spot);
+                v.PowerOn = power;
+                v.ApplyEdits();
                 foreach (int x in Play.Drive.Wait(90)) yield return x;
                 void Wrong(string what)
                 {
@@ -67,12 +70,12 @@ public partial class CraftTiltTest
 
     enum Harm { Shot, Crash, Hole }
 
-    /// <summary>It is harmed from afar with its power on, watched for seven seconds, and walked up to: how it stands then.</summary>
+    /// <summary>It is harmed from afar, watched for seven seconds, and walked up to: how it stands then.</summary>
     IEnumerable<int> Harmed(Vessel v, Standing stands, Harm by, Vector3 beside, Action<string> wrong, Action done)
     {
-        string who = $"{v.Name}, turned {Leans(v):F1} degrees";
+        string who = $"{v.Name}{(v.PowerOn ? "" : " without power")}, turned {Leans(v):F1} degrees";
         Vector3 middle = v.Body.WorldCenterOfMass.ToGodot();
-        if (v.Controller is not { Frozen: true } || !v.PowerOn) { wrong($"SET-UP MISS: {who}: not at rest with its power on"); yield break; }
+        if (v.Controller is not { Frozen: true }) { wrong($"SET-UP MISS: {who}: not at rest"); yield break; }
         Vector3? off = null;
         for (int way = 0; way < 72 && off == null; way++)
         {

@@ -78,6 +78,7 @@ public partial class WreckFallTest : Node
         Harness.Spare(_game, "the subject is the wreck, not the body");
         if (Asked("part") is null or "one") foreach (int x in One()) yield return x;
         if (Asked("part") is null or "big") foreach (int x in Big()) yield return x;
+        if (Asked("part") is null or "held") foreach (int x in Held()) yield return x;
         if (Asked("part") is "roof") foreach (int x in OnARoof()) yield return x;
     }
 
@@ -182,7 +183,7 @@ public partial class WreckFallTest : Node
         {
             (v.Body.InParentVelocity, v.Body.InParentAngularVelocity) = (N.Vector3.Zero, N.Vector3.Zero);
             v.Body.InParentRotation = N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau, rng.NextSingle() * MathF.Tau);
-            v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y + v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)) + high };
+            v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y + v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)) + high };
             v.Binding.Teleport();
         }
         float[] whole = crates.Select(v => v.Structure.Blocks().Sum(b => b.block.Hp)).ToArray();
@@ -264,7 +265,7 @@ public partial class WreckFallTest : Node
         Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), Zone.Data.Catalogue, out _));
         Vessel v = Vessel.Spawn(Zone, plan, up.ToNumerics(), 0f, false);
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
-        float Clear() => -v.DepthBelow((x, z) => Zone.Grounds.Top(x, z));
+        float Clear() => -v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z));
         Zone.Physics.Hurt(v.Body, v.Body.Integrity * 2f + 1e5f);
         for (int t = 0; t < 60 && !v.IsWreck; t++) yield return 0;
         if (!v.IsWreck) throw new InvalidOperationException("SET-UP MISS: the ship took the damage and is no wreck");

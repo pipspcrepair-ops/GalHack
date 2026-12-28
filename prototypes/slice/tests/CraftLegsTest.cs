@@ -81,6 +81,9 @@ public partial class CraftLegsTest : FocusScene
         public override string ToString() => $"{Out:F2} of {Length:F2} out{(Ground is { } g ? $", its ground {g:F2} down" : ", nothing solid under it")}, its sole {Sole * 100f:F0} cm over the ground";
     }
 
+    /// <summary>What a craft's foot would stand on along a line, all of it in the world: a base whose floor it stands on holds it, and its rays are asked in that one's space.</summary>
+    N3? Footing(Vessel v, N3 from, N3 to) => Zone.Physics.Footing(v.Body, v.Body.IntoParent(from), v.Body.IntoParent(to), out RayHit hit, out _) ? v.Body.OutOfParent(hit.Point) : null;
+
     List<Foot> Feet(Vessel v)
     {
         var feet = new List<Foot>();
@@ -89,11 +92,11 @@ public partial class CraftLegsTest : FocusScene
         {
             GearLeg leg = gear.Leg(i);
             N3 hip = v.Body.WorldPoint(leg.Hip), sole = v.Body.WorldPoint(leg.Hip - N3.UnitY * MathF.Max(0.05f, gear.Reach(i))) - N3.UnitY * Sole;
-            float? ground = Zone.Physics.Footing(v.Body, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f, out RayHit hit, out _) ? hip.Y - hit.Point.Y : null;
+            N3? on = Footing(v, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f);
             // (On steep broken ground its face lies up to 15 cm under the height the plan gives for the point: Grounds.Top.)
             Vector3 near = new(1f, 6f, 1f);
-            float face = ground != null ? hit.Point.Y : new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
-            feet.Add(new(gear.Reach(i), leg.Length, ground, sole.Y - face));
+            float face = on?.Y ?? new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
+            feet.Add(new(gear.Reach(i), leg.Length, hip.Y - on?.Y, sole.Y - face));
         }
         return feet;
     }
@@ -111,7 +114,7 @@ public partial class CraftLegsTest : FocusScene
         return s.Blocks().Where(b => s.TypeOf(b.block).Function != "gear").SelectMany(b => s.CellsOf(b.pos, b.block)).Select(c =>
         {
             N3 p = v.Body.WorldPoint(StructureBridge.CellCenter(s, c) - N3.UnitY * half);
-            return Zone.Physics.Footing(v.Body, p + N3.UnitY * 0.5f, p - N3.UnitY * 60f, out RayHit hit, out _) ? p.Y - hit.Point.Y : float.PositiveInfinity;
+            return Footing(v, p + N3.UnitY * 0.5f, p - N3.UnitY * 60f) is { } on ? p.Y - on.Y : float.PositiveInfinity;
         }).DefaultIfEmpty(float.NaN).Min();
     }
 

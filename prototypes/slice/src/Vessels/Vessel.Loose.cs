@@ -36,13 +36,13 @@ public sealed partial class Vessel
     void MeetWind() => Body.DragBox = Corners.Length == 0 ? N.Vector3.Zero : Corners.Aggregate(N.Vector3.Max) - Corners.Aggregate(N.Vector3.Min);
 
     /// <summary>
-    /// How far the deepest corner of the shape is below the ground under it, m (negative: it is all above). Lets a loose body
+    /// How far the deepest corner of the shape is below the ground at or under it, m (negative: it is all above). Lets a loose body
     /// be set down on ground that has no collision to land on.
     /// </summary>
-    public float DepthBelow(Func<float, float, float> groundY)
+    public float DepthBelow(Func<Vector3, float> ground)
     {
         float deepest = float.MinValue;
-        foreach (Vector3 w in ShapeCorners()) deepest = MathF.Max(deepest, groundY(w.X, w.Z) - w.Y);
+        foreach (Vector3 w in ShapeCorners()) deepest = MathF.Max(deepest, ground(w) - w.Y);
         return deepest;
     }
 }

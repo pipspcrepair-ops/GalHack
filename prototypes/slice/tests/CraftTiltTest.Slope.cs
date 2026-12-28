@@ -113,7 +113,7 @@ public partial class CraftTiltTest
         foreach (int x in Play.Drive.Wait(60)) yield return x;
         foreach (int x in Holds(v, "at rest", () => { }, stirs)) yield return x;
         foreach (int x in Holds(v, "woken", () => v.Controller.Wake(v.Body), stirs)) yield return x;
-        foreach (int x in Holds(v, "its ground dug at beside it", () => v.Controller.Wake(v.Body, footingGone: true), stirs)) yield return x;
+        foreach (int x in Holds(v, "its ground dug at beside it", () => Zone.Physics.NotifyChanged(GalHack.Physics.Region.Around(v.Controller.Gear.FootGround[0], 1f)), stirs)) yield return x;
         foreach (int x in Walked(v, plan, lean, stirs, aboard)) yield return x;
         v.PowerOn = false;
         v.ApplyEdits();

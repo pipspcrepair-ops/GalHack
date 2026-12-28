@@ -147,7 +147,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>One that came to rest squatting on half-folded legs gets up on them at most this fast, m/s, gathering speed by so much, m/s²: what stands on it hardly feels it.</summary>
     public const float RiseSpeed = 0.35f, RiseEase = 0.5f;
 
-    // Woken off its landing by the world changing under it (<see cref="Wake"/>): until a pilot asks for thrust or it lands
+    // What it stood on is gone (LoseFooting): until a pilot asks for thrust or it lands
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
@@ -167,6 +167,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
 
     // Placed down landed but not yet looked under: the first tick finds what it stands on. Told that what is under it has turned solid since (LookAgain), it looks once more.
     bool _lookForHost, _again;
+
+    // Told that something by it changed (Changed): on its next tick it looks whether its feet still stand.
+    bool _changed;
 
     /// <summary>
     /// It stands on another structure, attached to it by its gear, resting on it on its hull or docked to it, with nobody pushing the controls: it rides that one, out of the wind
@@ -200,7 +203,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         _settleLeft = 0f;
         _lowering = _rising = false;
         _idle = 0f;
-        _lookForHost = _again = Clamped = false;
+        _lookForHost = _again = _changed = Clamped = false;
         _footingGone = false;
         (_stood, _turned) = (false, null);
         _rest = null;
@@ -223,7 +226,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     /// <summary>Into a world out of another, or put back: what held it stayed there. Landed, it looks what is under it here.</summary>
-    internal void Arrived() => (Clamped, _lookForHost, _again) = (false, Frozen, false);
+    internal void Arrived() => (Clamped, _lookForHost, _again, _changed) = (false, Frozen, false, false);
 
     /// <summary>
     /// What is under it, or some of it, has turned solid since it came to rest (its ground streamed in, what it stands on was built): on its
@@ -258,14 +261,48 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     /// <summary>
-    /// Knocked loose by something (a ram, the ground dug out from under it): simulate again, without a lift-off.
-    /// <paramref name="footingGone"/>: what it stood on may be gone (dug out, a tree broken): it comes down again.
+    /// Something by it changed: its ground dug or blown out, a tree gone, a structure cut or built. On its feet, it looks at what is under each on its next tick, asleep till then, and is woken only
+    /// if one of them stands no more; it comes down then onto what is left, power or no, somebody by or nobody. Lying on its hull it has no feet to ask: what changes round its middle wakes it.
     /// </summary>
-    public void Wake(Body body, bool footingGone = false)
+    internal void Changed(Body body, Region region)
+    {
+        if (Held || Frozen && _lookForHost && !_again) return; // (it looks on its next tick anyway)
+        if (Gear is { Attached: true }) _changed = true;
+        else if ((Frozen || Settling) && region.Grow(ByItsMiddle) is var near && (near.Contains(body.WorldPosition) || near.Contains(body.WorldCenterOfMass)))
+        {
+            bool lay = _rest != null;
+            Wake(body);
+            _footingGone |= lay;
+        }
+    }
+
+    /// <summary>How near the middle of a craft lying on its hull a change wakes it, m.</summary>
+    const float ByItsMiddle = 2f;
+
+    /// <summary>The legs it stood on are gone (a pad shot off): with none left that stands, it comes down onto its hull.</summary>
+    public void LegsLost(PhysicsWorld world, Body body)
+    {
+        Gear?.Probe(world, body, LandUnder(world), afresh: true);
+        if (Gear is not { Attached: true }) LoseFooting(world, body);
+    }
+
+    /// <summary>What it stood on is gone: awake, its lift idle, it comes down, wherever anything pulls it down.</summary>
+    void LoseFooting(PhysicsWorld world, Body body)
     {
         if (Held) return;
-        // Only what stood on something can lose it: one put down landed where nothing touches it yet is as it was.
-        _footingGone |= footingGone && (Frozen || Settling) && (Gear is { Contact: true } || _rest != null);
+        Wake(body);
+        _footingGone = world.GravityAt(body) != Vector3.Zero;
+    }
+
+    /// <summary>What its feet feel where the land isn't solid, nobody flying it. (A pilot at the controls has solid ground about them, or is one of the world's own on their way.)</summary>
+    ILand LandUnder(PhysicsWorld world) => Flight.Seated && Flight.AnyThrust ? null : world.Land;
+
+    /// <summary>
+    /// Knocked loose by something (a ram, a gale): simulate again, without a lift-off.
+    /// </summary>
+    public void Wake(Body body)
+    {
+        if (Held) return;
         if ((Frozen || Settling) && Gear is { Attached: true })
         {
             _stood = true;
@@ -319,13 +356,18 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Zone = Where(world, body, dt);
         Stats = Flight.Stats(body, Zone);
         ConsoleMessageAge += dt;
+        if (_changed)
+        {
+            _changed = false;
+            if (Gear is { Attached: true } && !Gear.StillStands(world, body, LandUnder(world))) LoseFooting(world, body);
+        }
 
         if ((Frozen || Settling) && !TryWake(world, body))
         {
             if (Settling) Settle(world, body, dt);
             if (_lookForHost)
             {
-                Gear?.Probe(world, body, keep: _again);
+                Gear?.Probe(world, body, LandUnder(world), keep: _again, afresh: !_again);
                 if (!_again || !Clamped) // (on a structure already, it stays there)
                 {
                     Sound(world, body);
@@ -366,7 +408,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         else if (Stats.IsHover) v.Y -= Zone.Gravity * dt; // Hover Mode with no plates fitted: nothing holds it up
         body.InParentRotation = _level.Out(rotation);
         body.InParentAngularVelocity = _level.Out(AngularVelocity(before, rotation, dt));
-        Gear?.Step(world, body, dt);
+        Gear?.Step(world, body, dt, LandUnder(world));
 
         // The flight rules said what velocity they want; the engines make the force for it. The
         // world adds gravity, water and weather on top, so the thrust here cancels the weight it
@@ -382,20 +424,27 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (dropping) v.Y = v0.Y;
         Vector3 gravity = world.GravityAt(body);
         // Knocked where it stands, its legs answer: they carry it and grip what they stand on, its engines are not asked.
-        if (Flight.Seated && Flight.AnyThrust || dropping || Zone.Gravity <= 0f || Gear is not { } gear || gear.Sees && !gear.Attached) (_stood, _turned) = (false, null);
-        bool onLegs = _stood && Gear.Attached;
+        if (Flight.Seated && Flight.AnyThrust || dropping || Zone.Gravity <= 0f || Gear is not { Attached: true }) (_stood, _turned) = (false, null);
+        bool onLegs = _stood;
         if (onLegs) v = OnItsLegs(world, body, v0, v, dt);
         bool holding = onLegs || !dropping && !motion.Coasting && (Stats.CanLiftOff || Zone.Gravity <= 0f);
         Vector3 buoyed = holding ? world.BuoyancyOn(body) : Vector3.Zero;
         world.AddForce(body, body.Mass * (_level.Out((v - v0) / dt) - (dropping ? Vector3.Zero : gravity)) - buoyed, ForceKind.Thrust);
     }
 
-    /// <summary>How far it is straight down to ground, a deck or water, and whose that is.</summary>
+    /// <summary>
+    /// How far it is straight down to ground, a deck or water, and whose that is. Where the land isn't solid its own data is asked, for a craft with nothing holding it up (landed, thrown or coming
+    /// down): one that flies there keeps to its way without.
+    /// </summary>
     void Sound(PhysicsWorld world, Body body)
     {
-        bool met = world.Query.Ray(body.InParentPosition, body.InParentPosition - _level.Up * 5000f, Layers.ProbeMask, body, out RayHit ground);
-        GroundDistance = met ? Vector3.Dot(body.InParentPosition - ground.Point, _level.Up) : float.PositiveInfinity;
+        Vector3 at = body.InParentPosition, down = at - _level.Up * 5000f;
+        bool met = world.Query.Ray(at, down, Layers.ProbeMask, body, out RayHit ground);
+        GroundDistance = met ? Vector3.Dot(at - ground.Point, _level.Up) : float.PositiveInfinity;
         _below = ground.Body;
+        if (!(Frozen || _footingGone || body.Tossed > 0f) || LandUnder(world) is not { } land || land.Solid(body.WorldPosition) || !land.Meets(body.WorldPosition, body.OutOfParent(down), out Vector3 lies)) return;
+        float under = Vector3.Dot(at - body.IntoParent(lies), _level.Up);
+        if (under < GroundDistance) (GroundDistance, _below) = (under, null);
     }
 
     /// <summary>
@@ -680,12 +729,12 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.InParentRotation = Quaternion.Normalize(Quaternion.Slerp(body.InParentRotation, RestsAt(body), 1f - MathF.Exp(-10f * dt)));
         if (Gear is { Moving: true })
         {
-            Gear.Step(world, body, dt); // (it came down before its legs were all the way out)
+            Gear.Step(world, body, dt, LandUnder(world)); // (it came down before its legs were all the way out)
             if (!Gear.Moving) _lowering = Gear is { Attached: true, StandingOn: null };
         }
         if (_lowering)
         {
-            Gear.Probe(world, body);
+            Gear.Probe(world, body, LandUnder(world));
             float left = Gear.Short;
             _lowering = left > Flush;
             if (_lowering) Shift(world, body, -MathF.Min(MathF.Min(LowerSpeed, MathF.Max(4f * left, 0.05f)), left / dt), dt);
@@ -718,7 +767,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>A tick of getting up on its legs, till the least folded of them is out: gathering speed, and easing off as they near it.</summary>
     void GetUp(PhysicsWorld world, Body body, float dt)
     {
-        Gear.Probe(world, body);
+        Gear.Probe(world, body, LandUnder(world));
         float left = Gear.Higher;
         _rising = left > Flush && Stats.Powered;
         _riseSpeed = MathF.Max(MathF.Min(MathF.Min(_riseSpeed + RiseEase * dt, RiseSpeed), 2f * left), 0.05f);
@@ -733,7 +782,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     bool GetsUp(PhysicsWorld world, Body body)
     {
         if (Gear == null) return false;
-        Gear.Probe(world, body); // where it settled, whether or not it gets up: its legs are out as far as its ground
+        Gear.Probe(world, body, LandUnder(world)); // where it settled, whether or not it gets up: its legs are out as far as its ground
         return !_rose && !Held && Stats.Powered && Gear.Attached && Gear.StandingOn is null or { Motion: Motion.Fixed } && Gear.Higher > Flush;
     }
 

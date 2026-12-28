@@ -57,6 +57,15 @@ public enum ForceKind { Gravity, Thrust, Weather, Walk, Contact, Other, Water }
 public readonly record struct StuckShape(float Height, float Radius, float FeetBelowOrigin = 0f)
 {
     public static StuckShape Box(float size) => new(size, size * 0.5f, size * 0.5f);
+
+    readonly Region? _round;
+
+    /// <summary>The box round all of the body, in its own frame (a structure's own; anything else's from its height and radius).</summary>
+    public Region Round
+    {
+        get => _round ?? new(new Vector3(-Radius, -FeetBelowOrigin, -Radius), new Vector3(Radius, Height - FeetBelowOrigin, Radius));
+        init => _round = value;
+    }
 }
 
 /// <summary>Everything needed to register a body. Mass and drag area are the two numbers every body has.</summary>
@@ -494,6 +503,28 @@ public sealed class Body
 
     /// <summary>A point in the body's own frame, in the world.</summary>
     public Vector3 WorldPoint(Vector3 local) => Frame == null ? InParentPoint(local) : World.Point(local);
+
+    /// <summary>Whether a box in the world touches the box round this body (<see cref="StuckShape.Round"/>), however it is turned.</summary>
+    public bool Touches(Region region)
+    {
+        Region own = Shape.Round;
+        Quaternion turned = WorldRotation;
+        return Meet(region, WorldPoint((own.Min + own.Max) * 0.5f), Reach(own, turned)) && Meet(own, FromWorld((region.Min + region.Max) * 0.5f), Reach(region, Quaternion.Conjugate(turned)));
+
+        // How far a turned box reaches from its middle along each axis, and whether a box so big round a middle meets one.
+        static Vector3 Reach(Region box, Quaternion by)
+        {
+            Vector3 half = (box.Max - box.Min) * 0.5f;
+            return Vector3.Abs(Vector3.Transform(Vector3.UnitX, by)) * half.X + Vector3.Abs(Vector3.Transform(Vector3.UnitY, by)) * half.Y + Vector3.Abs(Vector3.Transform(Vector3.UnitZ, by)) * half.Z;
+        }
+        static bool Meet(Region box, Vector3 middle, Vector3 reach) =>
+            middle.X + reach.X >= box.Min.X && middle.X - reach.X <= box.Max.X && middle.Y + reach.Y >= box.Min.Y && middle.Y - reach.Y <= box.Max.Y
+            && middle.Z + reach.Z >= box.Min.Z && middle.Z - reach.Z <= box.Max.Z;
+    }
+
+    /// <summary>A point of the space it is in (its position's), in the world, and back.</summary>
+    public Vector3 OutOfParent(Vector3 point) => Frame == null ? point : Frame.WorldPoint(point);
+    public Vector3 IntoParent(Vector3 point) => Frame == null ? point : Frame.FromWorld(point);
 
     /// <summary>A point in the world, in the body's own frame.</summary>
     public Vector3 FromWorld(Vector3 point) => Frame == null ? InParentToLocal(point) : World.Local(point);

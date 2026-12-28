@@ -57,6 +57,14 @@ public partial class CraftLegsTest
         if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground is solid at {at} with the sleeper {off:F0} m off");
     }
 
+    /// <summary>The sleeper goes to stand there, till the ground is solid at a point near them.</summary>
+    IEnumerable<int> Beside(Vector3 from, Vector3 at)
+    {
+        foreach (int x in StandAt(_game, from)) yield return x;
+        for (int t = 0; t < 60 * 30 && !Zone.Streamer.CollidesAt(at); t++) yield return 0;
+        if (!Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground isn't solid at {at} with the sleeper {(from - at).Length():F0} m off");
+    }
+
     /// <summary>How far a craft is off what is solid or drawn under it: the least of its feet and its hull, by the land's own faces and what stands on them, m.</summary>
     float Over(Vessel v)
     {
@@ -64,7 +72,7 @@ public partial class CraftLegsTest
         float Gap(N3 p, float up)
         {
             float land = p.Y - Zone.Grounds.Top(p.X, p.Z, p.Y + up);
-            return Zone.Physics.Footing(v.Body, p + N3.UnitY * up, p - N3.UnitY * 60f, out RayHit hit, out _) ? MathF.Min(land, p.Y - hit.Point.Y) : land;
+            return Footing(v, p + N3.UnitY * up, p - N3.UnitY * 60f) is { } on ? MathF.Min(land, p.Y - on.Y) : land;
         }
         if (v.Controller?.Gear is { } gear)
             for (int i = 0; i < gear.Count; i++) least = MathF.Min(least, Gap(v.Body.WorldPoint(gear.Leg(i).Hip - N3.UnitY * gear.Reach(i)), 0.5f));
@@ -102,13 +110,13 @@ public partial class CraftLegsTest
             if (off > 4.5f) Zone.Edits.Blast(ground, 3f);
             else Zone.Edits.Dig(Cell.Floor(ground - N3.UnitY * 0.3f), MathF.Min(2f, off - 0.5f));
         }
-        float under = v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
+        float under = v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
         if (under >= 0f || stands > 0f) throw new InvalidOperationException($"SET-UP MISS: it doesn't lie on its middle alone (its corners {-under:F2} m over the ground, its middle {stands:F2})");
         float from = v.Body.WorldPosition.Y;
         foreach (int x in Play.Drive.Wait(600)) yield return x;
         ticks.Clear();
         foreach (int x in Play.Drive.Wait(240)) yield return x;
-        string how = $"{Lies(v, from)}, its nearest corner {-v.DepthBelow((x, z) => Zone.Grounds.Top(x, z)):F2} m over the ground; the world's own tick with it parked: {parked}; ten seconds after: {ticks.Told(RestTick)}";
+        string how = $"{Lies(v, from)}, its nearest corner {-v.DepthBelow(p => Zone.Grounds.Top(p.X, p.Z)):F2} m over the ground; the world's own tick with it parked: {parked}; ten seconds after: {ticks.Told(RestTick)}";
         GD.Print($"  (on its middle: {how})");
         Check(v.Controller is { Frozen: true } && ticks.Middle < RestTick, $"a big craft left lying on its middle, the ground blown from under the rest of it with nobody near, is at rest and takes the world no more than {RestTick:F0} ms a tick ({how})");
         Zone.Remove(v);
@@ -196,7 +204,7 @@ public partial class CraftLegsTest
             float reach = RoughGroundSweep.Reach(plan);
             Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach);
             off += 60f;
-            foreach (int x in StandAt(_game, flat + Vector3.Right * (reach + 8f))) yield return x;
+            foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
             Playthrough.Clearing(Zone, flat, reach + 8f);
             // STAGING: a floor of plates under its half to one side, its top a hand's breadth over the highest ground there.
             var s = new Structure(Zone.Data.Catalogue) { Name = "Yard" };
@@ -267,14 +275,14 @@ public partial class CraftLegsTest
         float off = 380f;
         foreach (bool power in new[] { true, false })
         {
-            var fell = new List<(float Struck, float Harm, int Lost, float Down, bool Rests)>();
+            var fell = new List<(float Struck, float Free, float Harm, float Worth, int Lost, bool Rests)>();
             foreach (bool near in new[] { true, false })
             {
                 Structure plan = Stock("Shuttle");
                 float reach = RoughGroundSweep.Reach(plan);
                 Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach + 6f);
                 off += 60f;
-                foreach (int x in StandAt(_game, flat + Vector3.Right * (reach + 14f))) yield return x;
+                foreach (int x in Beside(flat + Vector3.Right * (reach + 14f), flat)) yield return x;
                 Playthrough.Clearing(Zone, flat, reach + 14f);
                 Vessel v = Vessel.Spawn(Zone, plan, new N3(flat.X, Stood(plan, flat, 0f), flat.Z), 0f, landed: true);
                 Fuel(v);
@@ -282,33 +290,33 @@ public partial class CraftLegsTest
                 foreach (int x in Play.Drive.Wait(90)) yield return x;
                 if (v.Controller is not { Frozen: true }) { wrong.Add("SET-UP MISS: the Shuttle isn't at rest"); continue; }
                 if (!near) foreach (int x in Away(v.Body.WorldPosition.ToGodot())) yield return x;
-                float from = v.Body.WorldPosition.Y, struck = 0f, harm = v.Body.Damage;
+                float from = v.Body.WorldPosition.Y, struck = 0f, fall = 0f, harm = v.Body.Damage, mass = v.Body.Mass;
                 int blocks = v.Structure.BlockCount;
-                void Struck(ImpactInfo i) { if (i.Body == v.Body) struck = MathF.Max(struck, i.Speed); }
+                void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Speed > struck) (struck, fall) = (i.Speed, from - v.Body.WorldPosition.Y); }
                 Zone.Physics.Impact += Struck;
-                // STAGING: two bursts deep, all at once.
-                foreach (int x in Holed(v, 5f)) yield return x;
-                Vector3 mid = v.Body.WorldPosition.ToGodot();
-                for (float x = -reach; x <= reach; x += 3f)
-                    for (float z = -reach; z <= reach; z += 3f) Zone.Edits.Blast(new N3(mid.X + x, Zone.Grounds.Top(mid.X + x, mid.Z + z, from), mid.Z + z), 5f);
-                float deep = Over(v);
+                // STAGING: a pit some eight metres deep under all of it, all at once, its floor as level as bursts make one.
+                N3 mid = v.Body.WorldPosition with { Y = v.Body.WorldPosition.Y - v.Body.Shape.FeetBelowOrigin };
+                foreach (float down in new[] { 1f, 5f })
+                    for (float x = -reach; x <= reach; x += 2f)
+                        for (float z = -reach; z <= reach; z += 2f) Zone.Edits.Blast(mid + new N3(x, -down, z), 4f);
                 for (int t = 0, still = 0; t < 900 && still < 180; t++)
                 {
                     yield return 0;
                     still = v.Controller is { Frozen: true } ? still + 1 : 0;
                 }
                 Zone.Physics.Impact -= Struck;
-                var end = (struck, v.Body.Damage - harm, blocks - v.Structure.BlockCount, from - v.Body.WorldPosition.Y, v.Controller is { Frozen: true } && Over(v) < Clear);
-                fell.Add(end);
-                GD.Print($"  (the Shuttle, its power {(power ? "on" : "off")}, {(near ? "the sleeper beside the hole" : "nobody near")}, {deep:F1} m of air blown under it: struck at {end.struck:F1} m/s, {end.Item2:F0} hull points and {end.Item3} blocks lost, {Lies(v, from)}, {Over(v):F2} m over what is left)");
+                float free = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * fall), worth = Impacts.Damage(mass, struck, Zone.Physics.Rules.Contacts, v.Body.Kind);
+                fell.Add((struck, free, v.Body.Damage - harm, worth, blocks - v.Structure.BlockCount, v.Controller is { Frozen: true } && Over(v) < Clear));
+                GD.Print($"  (the Shuttle, its power {(power ? "on" : "off")}, {(near ? "the sleeper beside the hole" : "nobody near")}: struck at {struck:F1} m/s after {fall:F1} m ({free:F1} for a stone), {v.Body.Damage - harm:F2} hull points ({worth:F2} by the one rule) and {blocks - v.Structure.BlockCount} blocks lost, {Lies(v, from)}, {Over(v):F2} m over what is left)");
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(10)) yield return x;
             }
             if (fell.Count < 2) continue;
             cases++;
             var (a, b) = (fell[0], fell[1]);
-            if (!a.Rests || !b.Rests || a.Struck < 3f || MathF.Abs(a.Struck - b.Struck) > 0.1f * a.Struck || MathF.Abs(a.Harm - b.Harm) > 0.25f * MathF.Max(a.Harm, b.Harm))
-                wrong.Add($"its power {(power ? "on" : "off")}, struck at {a.Struck:F1} m/s for {a.Harm:F0} hull points and {a.Lost} blocks with somebody there and {b.Struck:F1}, {b.Harm:F0} and {b.Lost} with nobody{(a.Rests && b.Rests ? "" : $", and is at rest on the ground {(a.Rests ? "only with somebody there" : b.Rests ? "only with nobody there" : "with neither")}")}");
+            // (No two pits are as deep to the metre: each is measured by its own.)
+            if (!a.Rests || !b.Rests || a.Struck < 8f || b.Struck < 8f || MathF.Abs(a.Struck / a.Free - b.Struck / b.Free) > 0.05f || MathF.Abs(a.Harm / a.Worth - b.Harm / b.Worth) > 0.15f)
+                wrong.Add($"its power {(power ? "on" : "off")}, struck at {a.Struck:F1} m/s for {a.Harm:F2} hull points and {a.Lost} blocks with somebody there and {b.Struck:F1}, {b.Harm:F2} and {b.Lost} with nobody{(a.Rests && b.Rests ? "" : $", and is at rest on the ground {(a.Rests ? "only with somebody there" : b.Rests ? "only with nobody there" : "with neither")}")}");
         }
         Check(cases > 0 && wrong.Count == 0, $"the ground blown out from under a craft, it falls onto what is left and is harmed as much with nobody near as with somebody there ({cases} so{string.Concat(wrong.Select(w => "; not: " + w))})");
     }
@@ -324,7 +332,7 @@ public partial class CraftLegsTest
             float reach = RoughGroundSweep.Reach(plan);
             Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach);
             off += 60f;
-            foreach (int x in StandAt(_game, flat + Vector3.Right * (reach + 8f))) yield return x;
+            foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
             Playthrough.Clearing(Zone, flat, reach + 8f);
             Vessel v = Vessel.Spawn(Zone, plan, new N3(flat.X, Stood(plan, flat, 0f), flat.Z), 0f, landed: true);
             Fuel(v);
@@ -360,7 +368,7 @@ public partial class CraftLegsTest
     {
         var wrong = new List<string>();
         int cases = 0;
-        PoiSite site = null;
+        string name = null;
         Vector3 roof = default;
         float y = 0f;
         // Where the rule it stands by has every foot of it down on a roof, asked of what is solid there.
@@ -374,7 +382,7 @@ public partial class CraftLegsTest
             y = high;
             return Solid(over.X, over.Z);
         }
-        IEnumerable<int> Roof() => LevelRoof.Find(_game, Fits, p => Away(p, 120f), (s, top) => (site, roof) = (s, top));
+        IEnumerable<int> Roof() => LevelRoof.Find(_game, Fits, p => Away(p, 120f), (_, top, called) => (name, roof) = (called, top));
         foreach (int x in Roof()) yield return x;
         foreach (bool power in new[] { false, true })
         {
@@ -384,7 +392,7 @@ public partial class CraftLegsTest
             v.PowerOn = power;
             foreach (int x in Play.Drive.Wait(120)) yield return x;
             float from = v.Body.WorldPosition.Y;
-            if (v.Controller is not { Frozen: true } || Over(v) > Clear) { wrong.Add($"SET-UP MISS: the Skiff doesn't stand on the roof of {site.Name} ({Lies(v, from)}, {Over(v):F2} m over it)"); Zone.Remove(v); continue; }
+            if (v.Controller is not { Frozen: true } || Over(v) > Clear) { wrong.Add($"SET-UP MISS: the Skiff doesn't stand on {name} ({Lies(v, from)}, {Over(v):F2} m over it)"); Zone.Remove(v); continue; }
             // The foot furthest out: the place's own blocks under it hurt, nothing of the craft, till they are gone.
             N3 foot = stands.Legs.Count > 0 ? v.Body.WorldPoint(stands.Legs.MaxBy(l => new Vector2(l.Hip.X, l.Hip.Z).Length()).Hip) : v.ShapeCorners().MinBy(c => c.Y).ToNumerics();
             foot.Y = roof.Y;
@@ -402,7 +410,7 @@ public partial class CraftLegsTest
                 low = MathF.Max(low, from - v.Body.WorldPosition.Y);
             }
             foreach (int x in Snap(v, $"far-roof-{(power ? "on" : "off")}", near: false, wide: true, face: roof)) yield return x;
-            string how = $"the Skiff on the roof of {site.Name}, {roof.Y - Zone.Grounds.Face(roof.X, roof.Z):F1} m up, its power {(power ? "on" : "off")}, {shots} blasts under a foot: {Lies(v, from)} ({low:F2} at the most), {Over(v):F2} m over what is under it";
+            string how = $"the Skiff on {name}, {roof.Y - Zone.Grounds.Face(roof.X, roof.Z):F1} m up, its power {(power ? "on" : "off")}, {shots} blasts under a foot: {Lies(v, from)} ({low:F2} at the most), {Over(v):F2} m over what is under it";
             GD.Print($"  ({how})");
             cases++;
             if (!Gone()) wrong.Add($"SET-UP MISS: the roof is still there: {how}");

@@ -114,8 +114,24 @@ public sealed class LandingGear
     /// <summary>Whether foot <paramref name="i"/> is on the surface under it.</summary>
     public bool Touching(int i) => Extension > 0.5f && FootFound[i] && _drop[i] <= _legs[i].Length * Extension + Touch;
 
-    /// <summary>A foot has something under it, near or far: nothing solid there, and what it stands on isn't known.</summary>
-    public bool Sees => Array.IndexOf(FootFound, true) >= 0;
+    /// <summary>What a foot of the craft stands on is in this box, in the world.</summary>
+    public bool StandsIn(Region region, Body body)
+    {
+        for (int i = 0; i < _legs.Length; i++)
+            if (Touching(i) && region.Contains(body.OutOfParent(FootGround[i]))) return true;
+        return false;
+    }
+
+    /// <summary>Whether every foot that stood stands yet, now that what is under them may have changed: each looks again, whatever it stood on before.</summary>
+    public bool StillStands(PhysicsWorld world, Body body, ILand land)
+    {
+        Span<bool> stood = stackalloc bool[_legs.Length];
+        for (int i = 0; i < stood.Length; i++) stood[i] = Touching(i);
+        Probe(world, body, land, afresh: true);
+        for (int i = 0; i < stood.Length; i++)
+            if (stood[i] && !Touching(i)) return false;
+        return true;
+    }
 
     /// <summary>It stands on its feet, more than one of them on the surface under it: not lying on its hull with a foot against something.</summary>
     public bool OnFeet
@@ -157,10 +173,11 @@ public sealed class LandingGear
         Contact = false;
     }
 
-    public void Step(PhysicsWorld world, Body body, float dt)
+    /// <param name="land">What its feet feel where the land isn't solid (<see cref="PhysicsWorld.Land"/>), or null: nothing there.</param>
+    public void Step(PhysicsWorld world, Body body, float dt, ILand land = null)
     {
         PhysicsRules.GearData t = world.Rules.Gear;
-        Probe(world, body);
+        Probe(world, body, land);
         // Out below the deploy height and speed, in again past them plus the hysteresis, so it doesn't flicker.
         // By what is under it, a deck that may be moving.
         float speed = (body.InParentVelocity - PhysicsWorld.Going(_under, body, body.InParentPosition)).Length();
@@ -168,12 +185,17 @@ public sealed class LandingGear
             ? !(FootAltitude > t.DeployAltitude + t.Hysteresis || speed > t.DeploySpeed + t.Hysteresis)
             : FootAltitude < t.DeployAltitude && speed < t.DeploySpeed;
         Extension = MathX.MoveToward(Extension, Down ? 1f : 0f, dt / MathF.Max(t.ExtendTime, 1e-3f));
-        Probe(world, body);
+        Probe(world, body, land);
     }
 
-    /// <summary>Looks at what is under each foot now, along the craft's own down, as its legs reach.</summary>
-    /// <param name="keep">It stands where it stood when it last looked: a foot that finds nothing keeps what it found then (its ground isn't solid just now).</param>
-    public void Probe(PhysicsWorld world, Body body, bool keep = false)
+    /// <summary>
+    /// Looks at what is under each foot now, along the craft's own down, as its legs reach. Where the land isn't solid just now, a foot that stood and is still over what it stood on stands on it
+    /// yet: a place's floor or a boulder isn't solid there either, and the land's own data has neither.
+    /// </summary>
+    /// <param name="land">What its feet feel where the land isn't solid (<see cref="PhysicsWorld.Land"/>), or null: nothing there.</param>
+    /// <param name="keep">It stands where it stood when it last looked, and nothing under it has changed since: so it does wherever the land is solid too (what it stands on may still be coming).</param>
+    /// <param name="afresh">What is under it may have changed: what it stood on before counts for nothing.</param>
+    public void Probe(PhysicsWorld world, Body body, ILand land = null, bool keep = false, bool afresh = false)
     {
         PhysicsRules.GearData t = world.Rules.Gear;
         float lowest = float.PositiveInfinity;
@@ -185,23 +207,31 @@ public sealed class LandingGear
             GearLeg leg = _legs[i];
             Vector3 hip = body.InParentPoint(leg.Hip);
             float reach = leg.Length + t.DeployAltitude + t.Hysteresis + 5f;
-            bool found = world.Footing(body, hip + up * 0.5f, hip - up * reach, out RayHit ground, out long tree);
-            if (found || !keep)
-            {
-                FootFound[i] = found;
-                FootBody[i] = found ? ground.Body : null;
-                FootTree[i] = tree;
-            }
-            if (found)
-            {
-                FootGround[i] = ground.Point;
-                _drop[i] = Vector3.Dot(hip - ground.Point, up);
-            }
-            if (!FootFound[i]) continue;
+            Vector3 from = hip + up * 0.5f, to = hip - up * reach;
+            bool found = world.Footing(body, from, to, out RayHit hit, out long tree);
+            Vector3 ground = hit.Point;
+            Body on = hit.Body;
+            bool unsolid = land != null && !land.Solid(body.OutOfParent(hip));
+            if (unsolid && land.Meets(body.OutOfParent(from), body.OutOfParent(to), out Vector3 met) && body.IntoParent(met) is var lies && (!found || Vector3.Dot(lies - ground, up) > 0f))
+                (found, ground, on, tree) = (true, lies, null, 0);
+            if (!afresh && (keep || unsolid) && Touching(i) && StillOver(i, hip, up) is { } was && (!found || was < Vector3.Dot(hip - ground, up)))
+                (found, ground, on, tree) = (true, FootGround[i], FootBody[i], FootTree[i]);
+            (FootFound[i], FootBody[i], FootTree[i]) = (found, found ? on : null, found ? tree : 0);
+            if (!found) continue;
+            FootGround[i] = ground;
+            _drop[i] = Vector3.Dot(hip - ground, up);
             if (_drop[i] - leg.Length < lowest) (lowest, _under) = (_drop[i] - leg.Length, FootBody[i]);
             contact |= Touching(i);
         }
         FootAltitude = lowest;
         Contact = contact;
+    }
+
+    /// <summary>How far under its leg what a foot stood on lies, m, if the leg is still over that; null: it has moved off it.</summary>
+    float? StillOver(int i, Vector3 hip, Vector3 up)
+    {
+        Vector3 off = hip - FootGround[i];
+        float drop = Vector3.Dot(off, up);
+        return (off - up * drop).Length() < Touch ? drop : null;
     }
 }

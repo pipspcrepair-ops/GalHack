@@ -709,7 +709,7 @@ public sealed partial class Vessel
         var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
         N.Quaternion turned = c.Turned(Body) ?? MathX.Level(Body.WorldRotation); // (as its feet stood, or level, whichever way it leaned)
         if (MathX.Up(turned).Y < MathF.Cos(stands.MostTurn) - 1e-3f) turned = MathX.Level(turned); // (further than any craft is stood: the weather threw it there)
-        float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(turned.ToGodot()), at.X, at.Z);
+        float y = stands.Height(Underfoot.Under(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(turned.ToGodot()), at.X, at.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - at.Y) < 0.01f) return;
         Riding.Move(Body, null); // (the ground is the world's: whose it is there, it finds itself)
         c.PlaceLanded(Body, at with { Y = y }, MathX.Heading(turned));
@@ -734,9 +734,7 @@ public sealed partial class Vessel
             N.Quaternion rotation = Body.InParentRotation;
             Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
             Body.InParentRotation = rotation;
-            // It stood on gear that's gone now (a pad shot off): no longer attached, it drops onto its hull.
-            Controller.Gear?.Probe(Zone.Physics, Body);
-            if (old?.Gear?.Attached == true && Controller.Gear?.Attached != true) Controller.Wake(Body);
+            if (old?.Gear?.Attached == true) Controller.LegsLost(Zone.Physics, Body);
         }
         else Controller.CarryOn(old); // in flight, or knocked awake where it stood, it carries on as it was: speed, attitude and spin
     }

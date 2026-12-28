@@ -403,7 +403,7 @@ public partial class SurfaceZone : Node3D
         Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
         MakeHost();
-        Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); };
+        Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); _stirred.Remove(body); };
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
@@ -511,6 +511,8 @@ public partial class SurfaceZone : Node3D
         Water = new PlanetWater(Planet);
         Physics.Water = Water;
         Physics.Flora = this;
+        Physics.Land = new UnsolidLand(this);
+        Physics.Stirred += b => { if (Held.Contains(b)) _stirred.Add(b); };
         _ = Trees; // made with the world, not in the frame the first tree falls (several ms)
         yield return "ground";
         Pois.Build(Planet);
@@ -1056,16 +1058,22 @@ public partial class SurfaceZone : Node3D
         }
     }
 
-    /// <summary>Loose bodies, and craft left alone, lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
+    /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
     public readonly HashSet<GalHack.Physics.Body> Held = new();
+
+    /// <summary>Those of them something has changed by: whether they lie on the ground yet is asked again, once.</summary>
+    readonly HashSet<GalHack.Physics.Body> _stirred = new();
+
+    /// <summary>One held whose lowest corner is this far over the ground, m, lies on it no more: over what its height is read to.</summary>
+    const float Lies = 0.05f;
 
     /// <summary>
     /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
-    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it. So is a craft nobody flies (its
-    /// hover plates find no ground there, or it is out of power): it lies landed, as one parked there, and stays so. One held up
-    /// by its thrusters (or its plates, over water), or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
-    /// One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
+    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it, or when what it lies on is dug away.
+    /// A craft nobody flies whose hull comes down there (its hover plates find no ground, or it is out of power, or its footing is gone) lies landed, as one parked there: its feet feel the land's own
+    /// data (<see cref="UnsolidLand"/>), so nothing holds it. One on its legs, or held up by its thrusters (or its plates, over water), is left to them, and one with a living sleeper aboard flies on
+    /// as its mode says. One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
     /// </summary>
     void HoldLoose()
     {
@@ -1086,31 +1094,33 @@ public partial class SurfaceZone : Node3D
                 if (Held.Remove(b)) free?.Wake();
                 continue;
             }
-            if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
+            if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
+            if (_stirred.Remove(b) && v.DepthBelow(p => Grounds.Top(p.X, p.Z, p.Y)) < -Lies && Held.Remove(b)) free.Wake(); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
-                if (craft == null ? b.Asleep : at.Y - Grounds.Top(at.X, at.Z) > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // it lies still as it is, or its thrusters hold it up
-                float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
+                float middle = craft == null ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
+                if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
+                float dy = MathF.Max(v.DepthBelow(p => Grounds.Top(p.X, p.Z, p.Y)), middle); // its lowest corner on the ground as it stands, none below it
                 if (dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
                     // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
                     if (free != null) (b.InParentVelocity, b.InParentAngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
-                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
+                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z, under.Y) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
                     continue;
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
                 else b.InParentPosition += System.Numerics.Vector3.UnitY * dy; // as it lies
-                Held.Add(b);
                 v.Binding.Teleport();
-            }
-            if (craft != null)
-            {
-                craft.Rest(Physics, b);
-                continue;
+                if (craft != null)
+                {
+                    craft.Rest(Physics, b);
+                    continue;
+                }
+                Held.Add(b);
             }
             free.Rigid.LinearVelocity = Vector3.Zero;
             free.Rigid.AngularVelocity = Vector3.Zero;

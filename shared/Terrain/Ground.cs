@@ -177,6 +177,23 @@ public sealed class Ground
         return SurfaceColumn.Highest(Store, cx, cz, Natural(cx, cz) + OverNatural, MinChunkY * S, (int)MostClimb) ?? float.NegativeInfinity;
     }
 
+    /// <summary>The same at or under a height, for what is there already, under a rock or in a hollow: down from it, or from inside the ground, the face over it.</summary>
+    public float Face(double x, double z, float from)
+    {
+        float cx = Wrap(x, Width), cz = Wrap(z, Height);
+        return SurfaceColumn.Highest(Store, cx, cz, MathF.Min(from, Most(cx, cz)), MinChunkY * S, Solid(new Vector3(cx, from, cz)) ? (int)MostClimb : 0) ?? float.NegativeInfinity;
+    }
+
+    /// <summary>
+    /// A height no ground stands over round a column, whatever is dug: the most of the undug surface in its square of the map (<see cref="PlanetTerrainSource.ColumnAt"/>, read once), and what a face can
+    /// stand over that. It rests on digging being all that is ever done to the ground: every edit only takes cells away (<see cref="Remove"/>).
+    /// </summary>
+    public float Most(double x, double z)
+    {
+        int cx = (int)Math.Floor((Wrap(x, Width) - 0.5) / S), cz = (int)Math.Floor((Wrap(z, Height) - 0.5) / S);
+        return Source.ColumnAt(cx, cz).Max + OverNatural;
+    }
+
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
     public bool DugNear(Vector3 p)
     {
