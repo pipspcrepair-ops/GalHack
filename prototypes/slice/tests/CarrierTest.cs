@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// fresh random world, or in space (<c>--start=orbit</c>). A carrier as big as a frigate, its bay's mouth open or spanned by a force field:
 /// - three scouts stand in it, one full of ore, one with a sleeper at its controls: theirs throughout, landed, lifting off, flying and turning hard, the field up and down;
 /// - a fourth flies in, hangs ten seconds in the mouth, meets a wall and a parked one, is taken along as the carrier moves off, sets down, and flies out: in once, out once;
-/// - a loose piece drifts in, and one of the three is cut in half where it stands;
+/// - a loose piece drifts in, one slides off a craft that stands in there, and one of the three is cut in half where it stands;
 /// - and one goes right through another craft's bay at speed, its own velocity untouched.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/CarrierTest.tscn (-Extra '--start=moon' or '--start=orbit'; -Window saves a picture from outside its mouth.)
@@ -208,6 +208,7 @@ public partial class CarrierTest : BayTest
 
         foreach (int x in Out(fourth)) yield return x;
         foreach (int x in Drifts()) yield return x;
+        foreach (int x in SlidesOff()) yield return x;
         foreach (int x in Halved(craft[0])) yield return x;
 
         Play.Game.Survivor.StandUp();
@@ -321,6 +322,34 @@ public partial class CarrierTest : BayTest
             $"a loose piece that drifts in is the carrier's and comes to lie on the bay's floor, handed over once ({Said(went)}; at {lies}, {still:F2} m/s, {_hits.Count(i => i.Body == piece.Body || i.Other == piece.Body)} knocks told)");
         Theirs("a loose piece among them", piece);
         Zone.Remove(piece);
+        foreach (int x in Watch(0.5f)) yield return x;
+        Again();
+    }
+
+    /// <summary>A block just off the edge of a small craft's top, still that one's: it falls beside it, and lies on the bay's floor.</summary>
+    IEnumerable<int> SlidesOff()
+    {
+        var box = new Structure(Cat) { Name = "Box", Mode = CoreMode.Flight };
+        for (int x = -1; x <= 1; x++) for (int y = 0; y < 3; y++) for (int z = -1; z <= 1; z++) if ((x, y, z) != (0, 1, 0)) box.Set(new Int3(x, y, z), Building.Make(box, Cat.Type("iron-plated")));
+        box.SetCore(new Int3(0, 1, 0), Building.Make(box, Cat.CoreType), Claim.Sleepers);
+        var one = new Structure(Cat) { Name = "Block" };
+        one.Set(Int3.Zero, Building.Make(one, Cat.Type("iron-plated")));
+        box.DirtyChunks.Clear();
+        one.DirtyChunks.Clear();
+        Vessel craft = Vessel.Spawn(Zone, box, (_site + Vector3.Up * 120f).ToNumerics(), 0f, landed: true);
+        PutIn(craft, _carrier, _lane * 0.5f, -_row * 0.5f);
+        foreach (int x in Watch(1f)) yield return x;
+        bool stood = craft.Body.DockedTo == _carrier.Body;
+        Vessel piece = Vessel.PutBack(Zone, one, craft.Body.WorldPoint(new N.Vector3(2.2f, 2.5f, 0f)), craft.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
+        Riding.Move(piece.Body, craft.Body);
+        ((RigidBody3D)piece.Node).LinearVelocity = Vector3.Zero;
+        _crossed.Clear();
+        foreach (int x in Watch(3f)) yield return x;
+        N.Vector3 lies = Middle(piece);
+        Check(stood && piece.Body.Frame == _carrier.Body && lies.Y is > 0.5f and < 1.6f && piece.Body.InParentVelocity.Length() < 0.3f,
+            $"a piece that slides off a craft standing in the bay falls beside it onto the bay's floor, and is the carrier's ({(stood ? "" : "THE CRAFT ISN'T IN THE BAY; ")}{Said(Gone(piece))}; its middle {lies.Y:F2} m over the floor's)");
+        Zone.Remove(piece);
+        Zone.Remove(craft);
         foreach (int x in Watch(0.5f)) yield return x;
         Again();
     }

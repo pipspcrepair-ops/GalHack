@@ -172,7 +172,7 @@ public sealed class HullBinding : BodyBinding
     internal override void Wait(HullCopy copy)
     {
         copy.Node.CollisionLayer = copy.As switch { Waits.Inside => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
-        copy.Node.CollisionMask = copy.As switch { Waits.Inside => Layers.Hull, Waits.Outside => Layers.OutsideMask, _ => 0u };
+        copy.Node.CollisionMask = copy.Asks;
         PhysicsServer3D.BodySetMode(copy.Node.GetRid(), PhysicsServer3D.BodyMode.Static); // (till it has its place)
     }
 
@@ -302,7 +302,7 @@ public sealed class HullBinding : BodyBinding
 
     /// <summary>
     /// The way it came on its own sweep, swept again by each node of it that waits where something could stop it (<see cref="HullCopies"/>): what another structure holds, in that one's
-    /// cabin, or, out from the cabin it is in, what is fixed there. Stopped, it is put where that let it come, and gives what stopped it, in its own space. In a cabin it is
+    /// cabin, or, out from the cabin it is in, what is fixed there (the ground; in another cabin, its walls). Stopped, it is put where that let it come, and gives what stopped it, in its own space. In a cabin it is
     /// swept from where it was past it as the last tick ended, so one whose structure comes at it is met as well as one it flies at.
     /// </summary>
     bool Elsewhere(PhysicsHost host, Vector3 from, bool first, out Contact met)
@@ -312,7 +312,7 @@ public sealed class HullBinding : BodyBinding
         foreach (HullCopy c in _shapes.Copies)
         {
             if (!c.Meets || !c.Whole || c.As == Waits.Away) continue;
-            if (c.As == Waits.Outside && !PhysicsWorld.AtRest(Body)) continue; // (a deck flown low doesn't have the hills raked through what stands on it)
+            if (c.As == Waits.Outside && Body.Frame.InParentVelocity.LengthSquared() >= PhysicsWorld.Still * PhysicsWorld.Still) continue; // (a deck flown low doesn't have the hills raked through what stands on it)
             Transform3D to = HullCopies.Between(Body, c), back = to.AffineInverse();
             Vector3 start = first && c.As == Waits.Inside && c.Was is { } was ? was.Origin : to * from, end = to * Hull.GlobalPosition;
             _sweep.From = new Transform3D(to.Basis * Hull.GlobalBasis, start);
@@ -325,7 +325,7 @@ public sealed class HullBinding : BodyBinding
             GodotObject collider = _swept.GetCollider();
             if (collider == null && _swept.GetColliderId() != 0) continue; // (freed this very tick)
             Hull.GlobalPosition = back * (start + _swept.GetTravel());
-            Body other = host.BodyOf(collider);
+            Body other = host.Touched(collider);
             Surface surface = other != null ? Surface.Body : collider != null ? GodotQuery.SurfaceOf(collider) : GodotQuery.SurfaceOf(_swept.GetColliderRid());
             met = new Contact((back * _swept.GetCollisionPoint()).ToNumerics(), (back.Basis * _swept.GetCollisionNormal()).Normalized().ToNumerics(), other, surface,
                 collider == null ? GodotQuery.PartOf(surface, _swept.GetColliderRid(), _swept.GetColliderShape()) : null);
@@ -581,7 +581,7 @@ public sealed class FreeBinding : BodyBinding
     {
         var rigid = (RigidBody3D)copy.Node;
         rigid.CollisionLayer = copy.As switch { Waits.Inside => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
-        rigid.CollisionMask = copy.As switch { Waits.Inside => Layers.Hull, Waits.Outside => Layers.OutsideMask, _ => 0u };
+        rigid.CollisionMask = copy.Asks;
         copy.Sent = null;
     }
 

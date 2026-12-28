@@ -10,7 +10,7 @@ namespace GalHack.Physics.Engine;
 /// one is, that answers for it (<see cref="PhysicsHost.BodyOf"/>).
 /// <list type="bullet">
 /// <item><b>In the cabin of a structure beside it</b>: it meets what that one holds, and they meet it. Every touch between two structures across that line is had there, and nowhere else.</item>
-/// <item><b>In the space outside its holder's</b>: it meets what nothing moves there (the ground, trees, places, a base). Only what lies loose there meets it, and rests against it.</item>
+/// <item><b>In the space outside its holder's</b>: it meets what nothing moves there (the ground, trees, places, a base; in the cabin of what holds its holder, that one's walls). Only what lies loose there meets it, and rests against it.</item>
 /// </list>
 /// A hull is swept by it as well as by its own (<see cref="HullBinding"/>); one the engine moves is pushed by what its copy meets (<see cref="FreeBinding"/>).
 ///

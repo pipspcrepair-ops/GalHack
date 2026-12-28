@@ -378,6 +378,9 @@ public sealed class HullCopy
     /// <summary>Something it could touch in that space is near it: it is swept there as well.</summary>
     internal bool Meets;
 
+    /// <summary>What it collides with where it waits: in a cabin beside it, what that holds; out from what holds it, what nothing moves there, a cabin's own walls among it.</summary>
+    internal uint Asks => As switch { Waits.Inside => Layers.Hull, Waits.Outside => Layers.OutsideMask | (In != null ? Layers.Interior : 0u), _ => 0u };
+
     /// <summary>What it is to its structure now (see <see cref="HullCopies"/>), and where it was as the last tick ended, in its own space.</summary>
     internal Waits As;
     internal bool Told;
