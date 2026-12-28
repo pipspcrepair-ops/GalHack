@@ -742,7 +742,7 @@ public sealed class PhysicsWorld
     /// left of the craft's way, or the weight resting on it, breaks (<see cref="Breaks"/>) is felled for good at once: it takes
     /// its share of that way, and the hull takes the damage two masses meeting do it, as from a craft it rams
     /// (<see cref="Impacts"/>: the one formula, the one safe speed). One that stands is met like the ground, and keeps what the
-    /// hit wore off it. And a craft is held up only where it can land: trees bearing it up (together: it can be wedged in a fork)
+    /// hit wore off it, by the speed it was touched at. And a craft is held up only where it can land: trees bearing it up (together: it can be wedged in a fork)
     /// that none of its feet stands on give way too once it has come to rest on them, as its gear can't stand there, and so do
     /// any under a hover craft without gear (its plates see only the ground, and it never sets down on its hull). One with
     /// neither rests on its hull, and lands there. Only vessels break trees; creatures and sleepers are held by them, and rock
@@ -775,7 +775,9 @@ public sealed class PhysicsWorld
                 if (into > Rules.Contacts.EventSpeed) Impact?.Invoke(new ImpactInfo(body, null, c.Point, c.Normal, into, damage, c.Surface, 0f));
                 continue;
             }
-            if (!known && into > Rules.Contacts.EventSpeed) Flora.Wear(tree.Id, Rules.Flora.Spent(mass, tree, into), c.Point, Away(i));
+            // It stands, and is met like the ground: worn by the speed it was touched at, the one the hull's harm goes by. (Not by the craft's way at its stem: a hull sliding along a trunk barely touches it.)
+            float touched = -Vector3.Dot(met, c.Normal);
+            if (!known && touched > Rules.Contacts.EventSpeed) Flora.Wear(tree.Id, Rules.Flora.Spent(mass, tree, touched), c.Point, Away(i));
             _trees.Add((i, tree));
             held += c.Normal;
         }

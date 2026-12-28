@@ -67,6 +67,25 @@ sealed class GroundFaces
         return heights;
     }
 
+    /// <summary>How far a point is over the ground's face under it, m (infinite with none), a roof over it or not; how deep in the ground it is, less than nothing, where the nearest face over it is ground and not a roof.</summary>
+    public float Over(Vector3 p)
+    {
+        float under = float.NegativeInfinity, over = float.PositiveInfinity;
+        bool ground = false; // the nearest face over it looks up: it is in the ground
+        if (_by.TryGetValue((Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z)), out var faces))
+            foreach (var (A, B, C) in faces)
+            {
+                float d = (B.Z - C.Z) * (A.X - C.X) + (C.X - B.X) * (A.Z - C.Z); // (over nothing: it looks up, as its corners go clockwise seen from the open)
+                if (MathF.Abs(d) < 1e-9f) continue;
+                float a = ((B.Z - C.Z) * (p.X - C.X) + (C.X - B.X) * (p.Z - C.Z)) / d, b = ((C.Z - A.Z) * (p.X - C.X) + (A.X - C.X) * (p.Z - C.Z)) / d;
+                if (a < 0f || b < 0f || a + b > 1f) continue;
+                float h = a * A.Y + b * B.Y + (1f - a - b) * C.Y;
+                if (h <= p.Y) under = MathF.Max(under, h);
+                else if (h < over) (over, ground) = (h, d > 0f);
+            }
+        return ground ? p.Y - over : p.Y - under;
+    }
+
     /// <summary>How deep the ground reaches into a craft that stands somewhere, m: the peak of it that is furthest over the underside of the column it is in, wherever in that it lies; how far under all of them, under 0.</summary>
     public float Into(GalHack.Structures.Structure s, Transform3D at)
     {

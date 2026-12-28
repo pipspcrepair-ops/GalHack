@@ -32,11 +32,18 @@ public sealed partial class Staging
         foreach (var (id, n) in items) _game.Pack.Add(id, n);
     }
 
-    /// <summary>The Tab menu on one tab (--tab=you|tech|stats|core|map), by the pod with a survival constructor set down and working.</summary>
+    /// <summary>The Tab menu on one tab (--tab=you|tech|stats|core|map; --hand=ID+ID: the bag alone), by the pod with a survival constructor set down and working.</summary>
     IEnumerable<int> Menu()
     {
         Harness.TimeOfDay(_game.Zone, Num("time", 0.33));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
+        if (_args.TryGetValue("hand", out string held)) // --hand=ID+ID: the bag open on these alone
+        {
+            Hand(held.Split('+').Select(i => (i, 3)).ToArray());
+            foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
+            foreach (int x in _drive.Wait(60)) yield return x;
+            yield break;
+        }
         Hand(("iron-ore", 160), ("copper-ore", 80), ("carbon-ore", 70), ("silicon-ore", 30), ("biomass", 44), ("stone", 22), ("ice", 12), ("meat", 6), ("hide", 2));
         _game.Progress.Earn(420, "staging", false);
         foreach (int x in Play.OpenMenu(MenuTab.You)) yield return x;
