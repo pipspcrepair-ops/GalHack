@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using CapitalBase.Core;
 using CapitalBase.World;
 using GalHack.Claims;
@@ -58,7 +59,7 @@ public sealed partial class Vessel : ILiftHull
     /// over any part of a block counts, though the cell's middle lies past its edge). A structure so set is held where it
     /// stands in Flight or Hover until lift-off cuts it free. Where a world has no ground nothing holds it.
     /// </summary>
-    bool KeyedIn() => Zone.HasGround && new CutAsk(this, Bare).Plan() is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+    bool KeyedIn() => Zone.HasGround && new CutAsk(this, Bare).Held();
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
@@ -274,8 +275,17 @@ public sealed partial class Vessel : ILiftHull
             var cells = new HashSet<Int3>(_blocks.Count);
             foreach (var (p, _) in _blocks.Cells()) cells.Add(p);
             foreach (Int3 p in cells) boxes.Add(new BlockBox(At(p.ToVector3() * cell), _turn, new N.Vector3(cell * 0.5f), cells.Contains(new Int3(p.X, p.Y - 1, p.Z))));
-            return CutFree.Plan(boxes, _rules, c => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir);
+            return CutFree.Plan(boxes, _rules, Ground);
         }
+
+        /// <summary>Whether any ground holds it, told at the first cell found: what its whole cut would say.</summary>
+        public bool Held()
+        {
+            float cell = _blocks.CellSize;
+            return CutFree.Meets(_blocks.Cells().Select(b => new BlockBox(At(b.Item1.ToVector3() * cell), _turn, new N.Vector3(cell * 0.5f))), _rules, Ground);
+        }
+
+        TerrainDigging.Terrain.Verdict Ground(TInt3 c) => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir;
     }
 
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>
