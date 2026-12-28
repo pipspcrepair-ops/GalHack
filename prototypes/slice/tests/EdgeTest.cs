@@ -371,7 +371,7 @@ public partial class EdgeTest : FocusScene
         var lay = new List<(bool Good, string Said)>();
         foreach (float over in new[] { 0.3f, -0.3f }) // the ground outside over the deck, m
         {
-            Vector3 at = Play.FlatSpot(_game.Start, over > 0f ? 140f : 330f, Rolled.Next(6), spread: 0.1f, span: 16f); // (0.4 m across it at the most: the deck and the ground beside it are 0.3 apart)
+            Vector3 at = Play.FlatSpot(_game.Start, over > 0f ? 140f : 330f, Rolled.Next(6), span: 16f);
             foreach (int x in StandAt(_game, at + Vector3.Right * 14f)) yield return x;
             Playthrough.Clearing(Zone, at, 22f);
             Vector3 way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble()), aside = way.Cross(Vector3.Up);
@@ -403,7 +403,7 @@ public partial class EdgeTest : FocusScene
                 if (deck == null)
                 {
                     float lowest = feet.Min(f => f.Y); // (its legless foot: only what comes that low meets the ground)
-                    float High() => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P)).Max(f => Met(f.P) - (f.F.Y - lowest));
+                    float High(bool past = true) => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P) == past).Max(f => Met(f.P) - (f.F.Y - lowest));
                     // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises)
                     var hole = new List<TInt3>();
                     for (int x = -half - 3; x <= half + 3; x++)
@@ -415,7 +415,7 @@ public partial class EdgeTest : FocusScene
                     top = High() - over;
                     deck = Deck(at, top, half, 6, HeadingOf(way));
                     foreach (int x in Play.Drive.Wait(90)) yield return x;
-                    float now = High() - top, inside = feet.Select(f => over_ + f).Where(p => !Past(p)).Max(Met) - top;
+                    float now = High() - top, inside = High(past: false) - top; // (as high as each part of it hangs: what would meet it there before the deck does)
                     GD.Print($"  (staging: the ground outside stands {now:F2} m over the deck where the craft is let down, and {inside:F2} m over it where the deck is; the deck's middle meets a ray {(WorldQuery.Of(Zone).Ray(at with { Y = top + 4f }, at with { Y = top - 4f }, Mask.Solid, out QueryHit d) ? $"{d.Point.Y - top:F2} m over its top, {(d.Collider as Node)?.Name}" : "nowhere")})");
                     if (now * over < 0.02f || inside > MathF.Max(0f, now) + 0.05f) lay.Add((false, $"SET-UP MISS: the ground {now:F2} m over the deck outside it, {inside:F2} m inside"));
                 }
