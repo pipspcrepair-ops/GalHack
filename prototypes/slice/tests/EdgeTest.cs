@@ -371,7 +371,7 @@ public partial class EdgeTest : FocusScene
         var lay = new List<(bool Good, string Said)>();
         foreach (float over in new[] { 0.3f, -0.3f }) // the ground outside over the deck, m
         {
-            Vector3 at = Play.FlatSpot(_game.Start, over > 0f ? 140f : 330f, Rolled.Next(6), span: 16f);
+            Vector3 at = Play.FlatSpot(_game.Start, over > 0f ? 140f : 330f, Rolled.Next(6), spread: 0.1f, span: 16f); // (0.4 m across it at the most: the deck and the ground beside it are 0.3 apart)
             foreach (int x in StandAt(_game, at + Vector3.Right * 14f)) yield return x;
             Playthrough.Clearing(Zone, at, 22f);
             Vector3 way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble()), aside = way.Cross(Vector3.Up);
@@ -488,7 +488,7 @@ public partial class EdgeTest : FocusScene
         (Vector3 from, Vector3 way) = Grove.Strip(_game, 30f, 10f);
         Vector3 across = way.Cross(Vector3.Up), middle = from + way * (Half + 2f), edge = middle + way * (Half + 0.5f);
         // Three stems, each up through a block of what is out over the edge: the craft's furthest to each side, and one in its middle.
-        List<Vector2> columns = Columns(TestRows.Scout(_game)).Where(c => c.Y > 1.3f && c.Y < 3f).ToList();
+        List<Vector2> ahead = Columns(TestRows.Scout(_game)).Where(c => c.Y > 1.3f).ToList(), columns = ahead.Where(c => c.Y < MathF.Max(3f, ahead.Min(a => a.Y) + 1f)).ToList(); // (one whose low blocks begin further ahead: by those)
         List<Grove.Stood> trees = Grove.Plant(_game, new[] { columns.MinBy(c => c.X), columns.MinBy(c => MathF.Abs(c.X)), columns.MaxBy(c => c.X) }.Select(c => (edge + way * c.Y + across * c.X, kinds[0])));
         foreach (int x in StandAt(_game, middle)) yield return x;
         bool stood = false;
