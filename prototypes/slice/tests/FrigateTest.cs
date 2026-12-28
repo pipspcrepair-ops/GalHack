@@ -1408,6 +1408,7 @@ public partial class FrigateTest : FocusScene
     IEnumerable<int> Pictures()
     {
         Directory.CreateDirectory(_shots);
+        var lost = new List<string>(); // (the pictures that didn't reach the disk)
         foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
@@ -1426,7 +1427,7 @@ public partial class FrigateTest : FocusScene
             if (up == Vector3.Up) eye.Y = MathF.Max(eye.Y, _game.Zone.Grounds.Top(eye.X, eye.Z) + 1.7f);
             _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, up), eye);
             foreach (int x in _drive.Wait(40)) yield return x;
-            Save(name);
+            if (!Save(name)) lost.Add(name);
         }
         _game.FixedCamera = null;
         // Inside: a sleeper stands in the corner of each room that sees the most of it, and looks across it.
@@ -1438,9 +1439,10 @@ public partial class FrigateTest : FocusScene
             _game.Survivor.PlaceAboard(_v, new N.Vector3(stand.X, d.Box[2] - 0.45f, stand.Z));
             foreach (int x in _drive.Wait(20)) yield return x;
             foreach (int x in _drive.LookAt(At(look.X, look.Y, look.Z), 60)) yield return x;
-            Save($"{k++}-deck{d.Deck}-{d.Name.ToLowerInvariant().Replace(' ', '-')}");
+            string name = $"{k++}-deck{d.Deck}-{d.Name.ToLowerInvariant().Replace(' ', '-')}";
+            if (!Save(name)) lost.Add(name);
         }
-        Check(k == 10 + _drawn.Rooms.Count, $"pictures of {k - 10} rooms and 9 sides in {_shots}");
+        Check(lost.Count == 0 && k == 10 + _drawn.Rooms.Count, $"pictures of {k - 10} rooms and 9 sides in {_shots}{(lost.Count > 0 ? $"; not saved: {string.Join(", ", lost)}" : "")}");
     }
 
     /// <summary>
@@ -1684,9 +1686,11 @@ public partial class FrigateTest : FocusScene
         return best;
     }
 
-    void Save(string name)
+    bool Save(string name)
     {
         string file = Path.Combine(_shots, name + ".png");
-        GD.Print(GetViewport().GetTexture().GetImage().SavePng(file) == Error.Ok ? $"SHOT {file}" : $"could not save {file}");
+        bool saved = GetViewport().GetTexture().GetImage().SavePng(file) == Error.Ok;
+        GD.Print(saved ? $"SHOT {file}" : $"could not save {file}");
+        return saved;
     }
 }
