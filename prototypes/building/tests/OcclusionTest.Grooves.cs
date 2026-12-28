@@ -154,7 +154,7 @@ public partial class OcclusionTest
                 Add(walls, false);
                 Add(new List<Polygon> { floor }, false);
                 t.Redrawn();
-                if (!claimed) t.Cover = (CoverGeometry.Hides(t, false), CoverGeometry.StopsLight(t, false));
+                if (!claimed) t.Cover = (CoverGeometry.Hides(t, false), CoverGeometry.Light(t, false));
             }
             var r = new OcclusionCheck.Result();
             OcclusionCheck.One(cat, cat.Type("iron-plated"), "planted", b, Dir.NegX, r);
@@ -175,7 +175,7 @@ public partial class OcclusionTest
             Catalogue cat = GameData.Load();
             Block b = Building.Make(new Structure(cat), cat.Type("harvester-t2"));
             BlockType t = cat.Look(b);
-            if (claimed) t.Cover = (t.Cover.Hides.Select(_ => (byte)0x3f).ToArray(), t.Cover.StopsLight);
+            if (claimed) t.Cover = (t.Cover.Hides.Select(_ => (byte)0x3f).ToArray(), t.Cover.Light);
             var r = new OcclusionCheck.Result();
             for (int rot = 0; rot < Orientations.Count; rot++)
                 foreach (Dir d in Dirs.All)

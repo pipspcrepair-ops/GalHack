@@ -290,8 +290,8 @@ public sealed class BlockType
     // A door's faces seal and hide what is behind them only while it is closed.
     public int AirtightFacesOpen;
 
-    /// <summary>What each of its cells hides behind it, shut and open, and whether light passes it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
-    internal (byte[] Hides, bool StopsLight) Cover, CoverOpen;
+    /// <summary>What each of its cells hides behind it, shut and open, and what light can't pass of it (<see cref="CoverGeometry"/>): a component's, worked out from its drawn shape.</summary>
+    internal (byte[] Hides, byte[] Light) Cover, CoverOpen;
 
     /// <summary>Its cells nothing of it stands in, by <see cref="Footprint.CellIndex"/>, kept clear (before a cryopod); null for a block of one cell.</summary>
     internal bool[] Clear;
@@ -686,8 +686,14 @@ public sealed partial class Catalogue
 
     byte Outer(in Block b, byte mask) => _types[b.Type].Multi ? (byte)(mask & Footprint.OuterMask(_types[b.Type], b)) : mask;
 
-    /// <summary>True if no light passes the block: it is closed and opaque all round, a recess in a side being a dead end (a block spanning several cells: every outer face).</summary>
-    public bool OpaqueAllRound(in Block b) => _types[b.Type].IsArmor ? _occlude[FaceIndex(b)] == 0x3f : (b.Open ? Look(b).CoverOpen : Look(b).Cover).StopsLight;
+    /// <summary>World faces of the cell light can't pass, for opaque parts close the whole of them (a slope's back, a thruster's sides), and <see cref="CellMap.StopsLight"/> if it lets none in at all.</summary>
+    public byte LightMask(in Block b)
+    {
+        BlockType t = _types[b.Type];
+        if (t.IsArmor) return _occlude[FaceIndex(b)] is var shut and not 0x3f ? shut : (byte)(0x3f | CellMap.StopsLight);
+        byte own = (b.Open ? Look(b).CoverOpen : Look(b).Cover).Light[t.Multi ? Footprint.CellIndex(t, Footprint.LocalCell(b)) : 0];
+        return (byte)(ToWorld(b.Rot, own) | own & CellMap.StopsLight);
+    }
 
     /// <summary>
     /// World faces air cannot pass. Inside a block that spans several cells, air passes between
@@ -721,9 +727,9 @@ public sealed partial class Catalogue
             if (!t.IsArmor)
                 foreach (BlockType look in (t.Styles ?? new[] { t }).SelectMany(s => s.Forms ?? new[] { s }))
                 {
-                    look.Cover = (CoverGeometry.Hides(look, false), CoverGeometry.StopsLight(look, false));
+                    look.Cover = (CoverGeometry.Hides(look, false), CoverGeometry.Light(look, false));
                     look.Clear = t.Multi ? look.ClearCells() : null;
-                    look.CoverOpen = look.Opens ? (CoverGeometry.Hides(look, true), CoverGeometry.StopsLight(look, true)) : look.Cover;
+                    look.CoverOpen = look.Opens ? (CoverGeometry.Hides(look, true), CoverGeometry.Light(look, true)) : look.Cover;
                 }
             if (t.Styles != null) t.Clear = (t.Styles[0].Forms ?? new[] { t.Styles[0] })[0].Clear; // the type's own: its first look's
             for (int shape = 0; shape < (t.IsArmor ? _shapes.Count : t.StyleCount * t.FormCount); shape++)
