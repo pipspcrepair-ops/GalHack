@@ -145,7 +145,7 @@ public partial class PlaceOnLegsTest : FocusScene
         float Over(N3 local) { Vector3 p = v.Body.InParentPoint(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
         Vector3 lowest = default;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
-        var gaps = legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
+        var gaps = legs.Select(l => MathF.Max(0f, Over(l.Hip - N3.UnitY * l.Length))).ToList(); // (along its own down, as its legs reach)
         float cell = v.Structure.Grid.CellSize, belly = float.PositiveInfinity;
         foreach (var column in v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)))
         {

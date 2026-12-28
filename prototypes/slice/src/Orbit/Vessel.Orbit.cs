@@ -175,9 +175,7 @@ public sealed partial class Vessel
         }
         else if (s.Core != null)
         {
-            v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true);
-            v.Body.InParentRotation = rotation;
-            v.Binding.Teleport();
+            v = Spawn(zone, s, at, 0f, kept.Landed, drawLater, kept.Id, stood: true, turned: rotation);
         }
         else if (kept.FromPlan) v = SpawnDerelict(zone, s, at, rotation, drawLater: drawLater, id: kept.Id);
         else v = SpawnLoose(zone, s, at, rotation, kept.Id);

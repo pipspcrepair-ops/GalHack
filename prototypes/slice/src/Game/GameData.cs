@@ -411,6 +411,9 @@ public sealed class SliceRules
         public float Least { get; set; } = 0.75f;
         public float Most { get; set; } = 2f;
 
+        /// <summary>The most a craft PLACE sets down is turned off level to a slope its legs can't take up, degrees.</summary>
+        public float Turn { get; set; } = 15f;
+
         public float Of(float half) => Math.Clamp(Share * half, Least, Most);
     }
 

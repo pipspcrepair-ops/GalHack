@@ -412,7 +412,8 @@ public sealed partial class Vessel
     /// <summary>A structure as a vessel: one kinematic hull swept through the world, landed (asleep) or flying.</summary>
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false)
+    /// <param name="turned">The whole of how it is turned, where that is more than its heading (set down on a slope, or put back as it was).</param>
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null)
     {
         if (!stood) Building.Legal(s); // (one put back stands as it stood)
         MassProperties mass = MassOf(s);
@@ -441,6 +442,7 @@ public sealed partial class Vessel
         vessel.Furnish(hull, drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
+        body.InParentRotation = turned ?? body.InParentRotation;
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -719,12 +721,14 @@ public sealed partial class Vessel
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
-        float heading = MathX.Heading(Body.InParentRotation); // (it is set down level, whichever way it leaned)
         var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
+        N.Quaternion turned = c.RestsAt(Body); // (level, whichever way it leaned, or as its feet stood)
+        if (MathX.Up(turned).Y < MathF.Cos(stands.MostTurn) - 1e-3f) turned = MathX.Level(turned); // (further than any craft is stood: the weather threw it there)
         N.Vector3 at = Body.InParentPosition;
-        float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
+        float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(turned.ToGodot()), at.X, at.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.InParentPosition.Y) < 0.01f) return;
-        c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), heading);
+        c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), MathX.Heading(turned));
+        Body.InParentRotation = turned;
         Binding.Teleport();
     }
 
@@ -749,7 +753,7 @@ public sealed partial class Vessel
             Controller.Gear?.Probe(Zone.Physics, Body);
             if (old?.Gear?.Attached == true && Controller.Gear?.Attached != true) Controller.Wake(Body);
         }
-        else Controller.LocalSpin = old.LocalSpin; // in flight it carries on as it was: speed, attitude and spin
+        else Controller.CarryOn(old); // in flight, or knocked awake where it stood, it carries on as it was: speed, attitude and spin
     }
 
     /// <summary>The body rules for its legs and hover plates as built now; the plates push along the command chair's down.</summary>

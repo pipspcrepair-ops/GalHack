@@ -148,8 +148,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
-    // Knocked awake while it stood on its gear: until a pilot asks for thrust or no foot of it touches, its legs hold it (<see cref="OnItsLegs"/>).
-    bool _stood;
+    // Knocked awake while it stood on its gear, and turned how: until a pilot asks for thrust or no foot of it touches, its legs hold it (<see cref="OnItsLegs"/>), and it comes to rest so again.
+    Quaternion? _stood;
 
     // Where its hull last rested, on a floor or on another structure's (then in that one's own frame, as a deck may be moving):
     // still there, it still rests on it, though the assist holding a craft let go there presses it on nothing any more (no
@@ -187,7 +187,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         _lowering = _rising = false;
         _idle = 0f;
         _lookForHost = _again = false;
-        _footingGone = _stood = false;
+        _footingGone = false;
+        _stood = null;
         _rest = null;
         Parked = false;
         Hover?.Reset();
@@ -230,6 +231,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         _settleLeft = 0f;
         _lowering = _rising = false;
         _idle = 0f;
+        _stood = null;
         Frozen = true;
         Parked = true;
         body.Asleep = true;
@@ -246,7 +248,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (Held) return;
         // Only what stood on something can lose it: one put down landed where nothing touches it yet is as it was.
         _footingGone |= footingGone && (Frozen || Settling) && (Gear is { Contact: true } || _rest != null);
-        _stood |= (Frozen || Settling) && Gear is { Attached: true };
+        if ((Frozen || Settling) && Gear is { Attached: true }) _stood = Frozen && Gear is { OnFeet: true, StandingOn: null } ? body.InParentRotation : _stood ?? MathX.Level(body.InParentRotation);
         Frozen = false;
         body.Asleep = false;
         _settleLeft = 0f;
@@ -343,9 +345,10 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (dropping) v.Y = v0.Y;
         Vector3 gravity = world.GravityAt(body);
         // Knocked where it stands, its legs answer: they carry it and grip what they stand on, its engines are not asked.
-        if (_stood && (Flight.Seated && Flight.AnyThrust || dropping || Zone.Gravity <= 0f || Gear is not { Attached: true })) _stood = false;
-        if (_stood) v = OnItsLegs(world, body, v0, v, dt);
-        bool holding = _stood || !dropping && !motion.Coasting && (Stats.CanLiftOff || Zone.Gravity <= 0f);
+        if (Flight.Seated && Flight.AnyThrust || dropping || Zone.Gravity <= 0f || Gear is not { } gear || gear.Sees && !gear.Attached) _stood = null;
+        bool onLegs = _stood != null && Gear.Attached;
+        if (onLegs) v = OnItsLegs(world, body, v0, v, dt);
+        bool holding = onLegs || !dropping && !motion.Coasting && (Stats.CanLiftOff || Zone.Gravity <= 0f);
         Vector3 buoyed = holding ? world.BuoyancyOn(body) : Vector3.Zero;
         world.AddForce(body, body.Mass * ((v - v0) / dt - (dropping ? Vector3.Zero : gravity)) - buoyed, ForceKind.Thrust);
     }
@@ -401,7 +404,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     bool Tossed(PhysicsWorld world, Body body, float dt)
     {
         _tossedFor += dt;
-        _stood = false;
+        _stood = null;
         if (Flight.Seated && Flight.AnyThrust && body.Tossed <= TossSeconds - RecoverAfter && GroundDistance > 3f)
         {
             body.Tossed = 0f;
@@ -575,7 +578,16 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     }
 
     /// <summary>
-    /// Comes to rest where it is, then stops simulating. It rights itself level as it settles, on its
+    /// How it is turned where it comes to rest: level, its legs taking up the ground under it. Or, knocked awake where it stood on its feet on the ground, as it stood there, set down turned to
+    /// a slope its legs can't take up level.
+    /// </summary>
+    public Quaternion RestsAt(Body body) => _stood ?? MathX.Level(body.InParentRotation);
+
+    /// <summary>It takes over from another set of legs in mid-move, or awake where it stood.</summary>
+    public void CarryOn(VesselController from) => (LocalSpin, _stood) = (from.LocalSpin, from._stood);
+
+    /// <summary>
+    /// Comes to rest where it is, then stops simulating. It rights itself (<see cref="RestsAt"/>) as it settles, on its
     /// gear or its hull, and comes down till every foot that can stands on its own ground (<see cref="LandingGear.Short"/>): a craft that came down nose first stands on its feet again, so its lift
     /// thrust points up when its pilot next takes off, not into the ground ahead (it never gets
     /// stuck there). Each telescoping leg reaches its own ground, so it needs no tilt to stand on
@@ -590,7 +602,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         body.InParentVelocity = Vector3.Zero;
         body.InParentAngularVelocity = Vector3.Zero;
         LocalSpin = Vector3.Zero;
-        body.InParentRotation = Quaternion.Normalize(Quaternion.Slerp(body.InParentRotation, MathX.Level(body.InParentRotation), 1f - MathF.Exp(-10f * dt)));
+        body.InParentRotation = Quaternion.Normalize(Quaternion.Slerp(body.InParentRotation, RestsAt(body), 1f - MathF.Exp(-10f * dt)));
         if (Gear is { Moving: true })
         {
             Gear.Step(world, body, dt); // (it came down before its legs were all the way out)
@@ -615,6 +627,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
             return;
         }
         _footingGone = false;
+        _stood = null;
         Frozen = true;
         Parked = true;
         world.RaiseLanded(body);

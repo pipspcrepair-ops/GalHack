@@ -452,18 +452,21 @@ public partial class CraftLegsTest : FocusScene
     }
 
     /// <summary>STAGING: a crate of 100 kg let down at a point of the world.</summary>
-    Body Crate(N3 at, float side)
+    Body Crate(N3 at, float side) => Crate(Zone, at, side, System.Numerics.Quaternion.Identity, out _);
+
+    internal static Body Crate(SurfaceZone zone, N3 at, float side, System.Numerics.Quaternion turned, out Node3D node)
     {
-        Body b = Zone.Physics.Register(new BodySpec
+        Body b = zone.Physics.Register(new BodySpec
         {
             Kind = BodyKind.Crate, Motion = GalHack.Physics.Motion.Free, Label = "crate", Mass = 100f, DragArea = side * side, Density = 450f,
-            Shape = StuckShape.Box(side), Position = at, Rotation = System.Numerics.Quaternion.Identity,
+            Shape = StuckShape.Box(side), Position = at, Rotation = turned,
         });
         var n = new RigidBody3D { Name = $"Crate{b.Id}", CollisionLayer = Layers.Props, CollisionMask = Layers.PropMask };
         n.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One * side } });
         n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * side }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("e85d04") } });
-        Zone.AddChild(n);
-        Zone.Host.Bind(b, new FreeBinding(n, b)).Teleport();
+        zone.AddChild(n);
+        zone.Host.Bind(b, new FreeBinding(n, b)).Teleport();
+        node = n;
         return b;
     }
 

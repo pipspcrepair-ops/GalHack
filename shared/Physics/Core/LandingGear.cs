@@ -111,6 +111,21 @@ public sealed class LandingGear
     /// <summary>Whether foot <paramref name="i"/> is on the surface under it.</summary>
     public bool Touching(int i) => Extension > 0.5f && FootFound[i] && _drop[i] <= _legs[i].Length * Extension + Touch;
 
+    /// <summary>A foot has something under it, near or far: nothing solid there, and what it stands on isn't known.</summary>
+    public bool Sees => Array.IndexOf(FootFound, true) >= 0;
+
+    /// <summary>It stands on its feet, more than one of them on the surface under it: not lying on its hull with a foot against something.</summary>
+    public bool OnFeet
+    {
+        get
+        {
+            int on = 0;
+            for (int i = 0; i < _legs.Length; i++)
+                if (Touching(i)) on++;
+            return on >= Math.Min(2, _legs.Length);
+        }
+    }
+
     /// <summary>The registered body an attached foot stands on (a deck rather than the ground), else null.</summary>
     public Body StandingOn
     {
@@ -143,19 +158,20 @@ public sealed class LandingGear
         Probe(world, body);
     }
 
-    /// <summary>Looks at what is under each foot now.</summary>
+    /// <summary>Looks at what is under each foot now, along the craft's own down, as its legs reach.</summary>
     /// <param name="keep">It stands where it stood when it last looked: a foot that finds nothing keeps what it found then (its ground isn't solid just now).</param>
     public void Probe(PhysicsWorld world, Body body, bool keep = false)
     {
         PhysicsRules.GearData t = world.Rules.Gear;
         float lowest = float.PositiveInfinity;
         bool contact = false;
+        Vector3 up = MathX.Up(body.InParentRotation);
         for (int i = 0; i < _legs.Length; i++)
         {
             GearLeg leg = _legs[i];
             Vector3 hip = body.InParentPoint(leg.Hip);
             float reach = leg.Length + t.DeployAltitude + t.Hysteresis + 5f;
-            bool found = world.Footing(body, hip + Vector3.UnitY * 0.5f, hip - Vector3.UnitY * reach, out RayHit ground, out long tree);
+            bool found = world.Footing(body, hip + up * 0.5f, hip - up * reach, out RayHit ground, out long tree);
             if (found || !keep)
             {
                 FootFound[i] = found;
@@ -165,7 +181,7 @@ public sealed class LandingGear
             if (found)
             {
                 FootGround[i] = ground.Point;
-                _drop[i] = hip.Y - ground.Point.Y;
+                _drop[i] = Vector3.Dot(hip - ground.Point, up);
             }
             if (!FootFound[i]) continue;
             lowest = MathF.Min(lowest, _drop[i] - leg.Length);
