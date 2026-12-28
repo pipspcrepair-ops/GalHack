@@ -68,14 +68,14 @@ public partial class FrigateTest : FocusScene
         string why = null;
         foreach (int x in new Playthrough(_game).PlaceWhole(TestRows.Ours(plan), (v, refused) => (_v, why) = (v, refused), Arg("rooms") != null || _shots != null ? 0.1f : 0.5f)) yield return x; // (pictures ask for flatter ground)
         if (!Check(_v != null, $"set down whole by Creative's PLACE{(_v == null ? $": {why}" : "")}")) yield break;
-        float placed = _v.Body.InParentPosition.Y;
+        float placed = _v.Body.WorldPosition.Y;
         _v.Controller?.Wake(_v.Body);
         foreach (int x in _drive.Wait(300)) yield return x;
-        float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.InParentRotation).Y, -1f, 1f)));
+        float tilt = Mathf.RadToDeg(MathF.Acos(Math.Clamp(MathX.Up(_v.Body.WorldRotation).Y, -1f, 1f)));
         var (gaps, belly) = Feet("as PLACE set it down");
         foreach (int x in FootView(gaps)) yield return x;
         Check(_v.Structure.BlockCount == plan.BlockCount && tilt < 3f && (gaps.Max() <= LandingGear.Touch || belly <= LandingGear.Touch),
-            $"PLACE leaves it whole and standing, every foot within {LandingGear.Touch} m of the ground, or its hull, which lets it down no further (LandingTest's rule: the widest gap {gaps.Max():F2} m, its hull {belly:F2} m over the ground; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.InParentPosition.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
+            $"PLACE leaves it whole and standing, every foot within {LandingGear.Touch} m of the ground, or its hull, which lets it down no further (LandingTest's rule: the widest gap {gaps.Max():F2} m, its hull {belly:F2} m over the ground; {_v.Structure.BlockCount} of {plan.BlockCount} blocks, {placed - _v.Body.WorldPosition.Y:F2} m lower, leaning {tilt:F1}°, its legs {(_v.Controller?.Gear?.Attached == true ? "attached" : "not attached")})");
 
         _v.Storage.Add(_v.Power.Rules.Fuels[^1].Id, 200); // STAGING: fuel and a full bank
         _v.Power.ChargeMJ = _v.Power.CapacityMJ;
@@ -84,7 +84,7 @@ public partial class FrigateTest : FocusScene
         {
             foreach (int x in Sun(true)) yield return x;
             _game.ClockScale = 0;
-            Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the walk and the pictures
+            Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the walk and the pictures
             _game.Mode = GameMode.Survival;
             foreach (int x in Board("placed")) yield return x;
             foreach (int x in Flight("empty")) yield return x;
@@ -259,7 +259,7 @@ public partial class FrigateTest : FocusScene
         _game.Fields.TimeScale = 0f; // STAGING: no regrowth while it is looked at
         ForceFields.Hit(_v, f, 1e9f);
         foreach (int x in _drive.Wait(30)) yield return x;
-        _v.Hits.Shot(pane, At(pane.X, pane.Y, pane.Z - 0.5f).ToNumerics(), N.Vector3.Transform(-N.Vector3.UnitZ, _v.Body.InParentRotation), 1e6f, DamageType.Kinetic, wear: true); // STAGING: one shot that breaks it
+        _v.Hits.Shot(pane, At(pane.X, pane.Y, pane.Z - 0.5f).ToNumerics(), N.Vector3.Transform(-N.Vector3.UnitZ, _v.Body.WorldRotation), 1e6f, DamageType.Kinetic, wear: true); // STAGING: one shot that breaks it
         for (int i = 0; i < 120 && _v.Structure.Has(pane); i++) yield return 0;
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(!_v.Structure.Has(pane) && !f.Holding, $"one shot breaks the pane at {pane}, the bay's field down");
@@ -279,9 +279,9 @@ public partial class FrigateTest : FocusScene
     {
         _game.ClockScale = 1;
         _game.Mode = GameMode.Survival;
-        Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
-        N.Vector3 placed = _v.Body.InParentPosition; // (where PLACE left it: the laser and the crew fly it off again)
-        float heading = MathX.Heading(_v.Body.InParentRotation);
+        Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
+        N.Vector3 placed = _v.Body.WorldPosition; // (where PLACE left it: the laser and the crew fly it off again)
+        float heading = MathX.Heading(_v.Body.WorldRotation);
         string only = Arg("only"); // one of them alone, quickly: a craft's name, laser, or stick
         if (only == "stick")
         {
@@ -301,11 +301,11 @@ public partial class FrigateTest : FocusScene
         var (lo, _) = s.Bounds();
         int[] box = _drawn.Craft.FirstOrDefault(o => o.Name == name)?.Box; // (the Shuttle takes the middle, where the fighter's outline is)
         Vector3 at = box != null ? At(box[0] - lo.X, box[2] - 0.5f, box[4] - lo.Z) : At(0f, 1.5f, -32f - lo.Z);
-        Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 1.5f, MathX.Heading(_v.Body.InParentRotation), landed: true); // STAGING: parked, fuelled, its pilot in the chair
+        Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 1.5f, MathX.Heading(_v.Body.WorldRotation), landed: true); // STAGING: parked, fuelled, its pilot in the chair
         float feet = c.Body.Shape.FeetBelowOrigin;
         if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-        c.Controller.PlaceLanded(c.Body, at.ToNumerics() + MathX.Up(_v.Body.InParentRotation) * (feet + 0.02f), MathX.Heading(_v.Body.InParentRotation));
-        c.Body.InParentRotation = _v.Body.InParentRotation; // (in orbit she lies any way up)
+        c.Controller.PlaceLanded(c.Body, at.ToNumerics() + MathX.Up(_v.Body.WorldRotation) * (feet + 0.02f), MathX.Heading(_v.Body.WorldRotation));
+        c.Body.InParentRotation = _v.Body.WorldRotation; // (in orbit she lies any way up)
         c.Storage.Add(c.Power.Rules.Fuels[^1].Id, 40);
         c.Power.ChargeMJ = c.Power.CapacityMJ;
         foreach (int x in _drive.Wait(60)) yield return x;
@@ -321,7 +321,7 @@ public partial class FrigateTest : FocusScene
         float aft = float.NegativeInfinity;
         foreach (var (cell, _) in c.Structure.Cells())
         {
-            N.Vector3 p = MathX.Unrotate(_v.Body.InParentRotation, c.ToWorld(StructureBridge.CellCenter(c.Structure, cell)).ToNumerics() - At(0f, 0f, 0f).ToNumerics());
+            N.Vector3 p = MathX.Unrotate(_v.Body.WorldRotation, c.ToWorld(StructureBridge.CellCenter(c.Structure, cell)).ToNumerics() - At(0f, 0f, 0f).ToNumerics());
             int x = (int)MathF.Round(p.X);
             tops[x] = MathF.Max(tops.GetValueOrDefault(x, float.NegativeInfinity), p.Y + 0.5f);
             aft = MathF.Max(aft, p.Z + 0.5f);
@@ -362,8 +362,8 @@ public partial class FrigateTest : FocusScene
             foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), beside, s => second = s)) yield return x;
             second.Body.PlaceAboard(_v, new N.Vector3(6f, 1.55f, -11f));
             foreach (int x in _drive.Wait(60)) yield return x;
-            Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Powered && _v.Body.InParentPosition.Y - placed.Y > 490f && _v.Body.InParentVelocity.Length() < 0.1f,
-                $"staged: the ship hovers with nobody at its controls and a second sleeper aboard ({_v.Body.InParentPosition.Y - placed.Y:F1} m up, {_v.Body.InParentVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
+            Check(second.Body.Aboard == _v && _v.Body.DockedTo == null && !_v.Controller.Frozen && _v.Powered && _v.Body.WorldPosition.Y - placed.Y > 490f && _v.Body.WorldVelocity.Length() < 0.1f,
+                $"staged: the ship hovers with nobody at its controls and a second sleeper aboard ({_v.Body.WorldPosition.Y - placed.Y:F1} m up, {_v.Body.WorldVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
             foreach (int x in Knock("the ship hovering", false, second)) yield return x;
         }
         if (!cases.Contains("orbit")) yield break;
@@ -377,12 +377,12 @@ public partial class FrigateTest : FocusScene
         else _drive.Harness.MoveSleeper(second, _game.Zone, off);
         second.Body.PlaceAboard(_v, new N.Vector3(6f, 1.55f, -11f));
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Powered && _game.InOrbit && _v.Body.InParentVelocity.Length() < 0.1f,
-            $"staged: the ship is still in orbit, as she came, her up {MathF.Acos(Math.Clamp(MathX.Up(_v.Body.InParentRotation).Y, -1f, 1f)) * 57.3f:F0}° from the zone's, with nobody at its controls and a second sleeper aboard ({_v.Body.InParentVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
+        Check(second.Body.Aboard == _v && _v.Body.DockedTo == null && !_v.Controller.Frozen && _v.Powered && _game.InOrbit && _v.Body.WorldVelocity.Length() < 0.1f,
+            $"staged: the ship is still in orbit, as she came, her up {MathF.Acos(Math.Clamp(MathX.Up(_v.Body.WorldRotation).Y, -1f, 1f)) * 57.3f:F0}° from the zone's, with nobody at its controls and a second sleeper aboard ({_v.Body.WorldVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
         foreach (int x in Knock("the ship in orbit, as she came", false, second)) yield return x;
-        _v.Controller.Place(_v.Body, _v.Body.InParentPosition, 0f); // STAGING: still again, and turned so her up is the zone's: a pilot may point her any way
+        _v.Controller.Place(_v.Body, _v.Body.WorldPosition, 0f); // STAGING: still again, and turned so her up is the zone's: a pilot may point her any way
         foreach (int x in _drive.Wait(60)) yield return x;
-        Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Body.InParentVelocity.Length() < 0.1f && MathX.Up(_v.Body.InParentRotation).Y > 0.99f, "staged: the ship is still in orbit, turned so her up is the zone's");
+        Check(second.Body.Aboard == _v && _v.Body.DockedTo == null && !_v.Controller.Frozen && _v.Body.WorldVelocity.Length() < 0.1f && MathX.Up(_v.Body.WorldRotation).Y > 0.99f, "staged: the ship is still in orbit, turned so her up is the zone's");
         foreach (int x in Knock("the ship in orbit, her up the zone's", false, second)) yield return x;
     }
 
@@ -397,10 +397,10 @@ public partial class FrigateTest : FocusScene
         for (int i = 0; i < 60 * 20 && second == null && !Ground(); i++) yield return 0; // (the ground under its far legs is there to stand on once somebody is near)
         if (second == null) GD.Print($"  (measured: {how}, ground found under {gear.FootFound.Count(f => f)} of its {gear.Count} feet, the nearest {gear.FootAltitude:F2} m over it, its gear holding {gear.Attached})");
         if (legs) Check(gear.Attached && _v.Controller.Frozen, $"staged: the ship stands on its legs, at rest as the game settled it (holding {gear.Attached}, at rest {_v.Controller.Frozen})");
-        N.Vector3 from = c.Body.InParentPosition, ship = _v.Body.InParentPosition;
+        N.Vector3 from = c.Body.WorldPosition, ship = _v.Body.WorldPosition;
         string Who(GalHack.Physics.Body b) => b == null ? "nothing" : b == c.Body ? "the Shuttle" : b == _v.Body ? "the frigate" : b.Kind.ToString();
-        string Legs(Vessel v) => v.Controller.Gear is not LandingGear g ? "no gear" : $"gear holding {g.Attached} (out {g.Extension:F1}): " + string.Join(", ", Enumerable.Range(0, g.Count).Select(i => $"leg {i} {(g.Touching(i) ? "on" : "off")} {(g.FootFound[i] ? g.FootBody[i] == null ? "the ground" : Who(g.FootBody[i]) : "nothing")}{(g.FootFound[i] ? $" {v.Body.InParentPoint(g.Leg(i).Hip).Y - g.FootGround[i].Y - g.Leg(i).Length:F2} m under its foot" : "")}"));
-        string How(Vessel v, N.Vector3 was) => $"moved {v.Body.InParentPosition - was:F2}, at {v.Body.InParentVelocity:F1} m/s, turning {v.Body.InParentAngularVelocity.Length() * 57.3f:F1}°/s, leaning {MathF.Acos(Math.Clamp(MathX.Up(v.Body.InParentRotation).Y, -1f, 1f)) * 57.3f:F1}°, landed {v.Controller.Parked}, frozen {v.Controller.Frozen}, settling {v.Controller.Settling}, held {v.Controller.Held}, asleep {v.Body.Asleep}, on a floor {v.Body.OnFloor}, underfoot {Who(v.Body.Underfoot)}, hull rests on {Who(v.Controller.RestsOn)}, parked on {Who(v.Body.ParkedOn)}, carries {v.Body.Carried / 1000f:F0} t over its own {v.Body.Mass / 1000f:F0} t, can lift off {v.Controller.Stats.CanLiftOff}";
+        string Legs(Vessel v) => v.Controller.Gear is not LandingGear g ? "no gear" : $"gear holding {g.Attached} (out {g.Extension:F1}): " + string.Join(", ", Enumerable.Range(0, g.Count).Select(i => $"leg {i} {(g.Touching(i) ? "on" : "off")} {(g.FootFound[i] ? g.FootBody[i] == null ? "the ground" : Who(g.FootBody[i]) : "nothing")}{(g.FootFound[i] ? $" {v.Body.WorldPoint(g.Leg(i).Hip).Y - g.FootGround[i].Y - g.Leg(i).Length:F2} m under its foot" : "")}"));
+        string How(Vessel v, N.Vector3 was) => $"moved {v.Body.WorldPosition - was:F2}, at {v.Body.WorldVelocity:F1} m/s, turning {v.Body.WorldAngularVelocity.Length() * 57.3f:F1}°/s, leaning {MathF.Acos(Math.Clamp(MathX.Up(v.Body.WorldRotation).Y, -1f, 1f)) * 57.3f:F1}°, landed {v.Controller.Parked}, frozen {v.Controller.Frozen}, settling {v.Controller.Settling}, held {v.Controller.Held}, asleep {v.Body.Asleep}, on a floor {v.Body.OnFloor}, underfoot {Who(v.Body.Underfoot)}, hull rests on {Who(v.Controller.RestsOn)}, parked on {Who(v.Body.DockedTo)}, carries {v.Body.Carried / 1000f:F0} t over its own {v.Body.Mass / 1000f:F0} t, can lift off {v.Controller.Stats.CanLiftOff}";
         N.Vector3 gone = N.Vector3.Zero; // (afloat, by her own speed: an orbit's zone carries all in it along with its body)
         int whole = _v.Structure.BlockCount, since = 0;
         long ran = _v.Controller.SimulatedTicks;
@@ -420,7 +420,7 @@ public partial class FrigateTest : FocusScene
             closing = hit.Speed;
             most = 2f * c.Body.Mass / _v.Body.Mass * (hit.Speed + c.Stats.Accel(ShipHandling.Handling.Direction.Up) / 60f);
         }
-        N.Vector3 Aboard() => MathX.Unrotate(_v.Body.InParentRotation, c.Body.InParentPosition - _v.Body.InParentPosition);
+        N.Vector3 Aboard() => MathX.Unrotate(_v.Body.WorldRotation, c.Body.WorldPosition - _v.Body.WorldPosition);
         _game.Zone.Physics.Impact += Hit;
         float tail = c.Structure.Bounds().Item2.Z + 0.5f;
         foreach (var (what, key, ticks) in new (string, Key?, int)[] { ("standing", null, 30), ("SPACE", Key.Space, 180), ("nothing", null, 180), ("W", Key.W, second == null ? 300 : 900), ("CTRL, down", Key.Ctrl, 300), ("nothing again", null, 120), ("SPACE again", Key.Space, 120) })
@@ -439,14 +439,14 @@ public partial class FrigateTest : FocusScene
                 if (t % (what == "SPACE" ? 10 : 30) == 0) (ran, since) = (_v.Controller.SimulatedTicks, 0);
                 yield return 0;
                 since++;
-                if (_v.Body.ParkedOn == c.Body) parked ??= $"{what} {t / 60f:F1} s";
-                gone += _v.Body.InParentVelocity / 60f;
-                moved = MathF.Max(moved, (second == null ? _v.Body.InParentPosition - ship : gone).Length());
-                last = _v.Body.InParentVelocity;
+                if (_v.Body.DockedTo == c.Body) parked ??= $"{what} {t / 60f:F1} s";
+                gone += _v.Body.WorldVelocity / 60f;
+                moved = MathF.Max(moved, (second == null ? _v.Body.WorldPosition - ship : gone).Length());
+                last = _v.Body.WorldVelocity;
                 float gain = (last - before).Length();
                 if (knocked && gain - most > worst) (worst, gained, may) = (gain - most, gain, most);
                 load = MathF.Max(load, c.Body.Carried);
-                spin = MathF.Max(spin, _v.Body.InParentAngularVelocity.Length() * 57.3f);
+                spin = MathF.Max(spin, _v.Body.WorldAngularVelocity.Length() * 57.3f);
                 free |= what == "W" && (Aboard() - was).Length() > 3f;
                 if (what == "W" && out_ == null && Aboard().Z + tail < -34.5f) out_ = $"{t / 60f:F1} s"; // (its tail past the field)
             }
@@ -457,12 +457,12 @@ public partial class FrigateTest : FocusScene
             for (int t = 0; t < 60 * 10; t++) // (her engines bring her to rest, and she stays: the last five seconds)
             {
                 yield return 0;
-                gone += _v.Body.InParentVelocity / 60f;
-                if (t >= 60 * 5) drift = MathF.Max(drift, _v.Body.InParentVelocity.Length());
+                gone += _v.Body.WorldVelocity / 60f;
+                if (t >= 60 * 5) drift = MathF.Max(drift, _v.Body.WorldVelocity.Length());
             }
         _game.Zone.Physics.Impact -= Hit;
-        if (second != null) GD.Print($"  (measured: {how}: W took the Shuttle {(out_ == null ? "NOT out through the field" : $"out through the field in {out_}")}; the ship moved {moved:F2} m at most, turned at {spin:F2}°/s at most, and is now at {_v.Body.InParentVelocity.Length():F2} m/s, {gone.Length():F2} m from where it was, frozen {_v.Controller.Frozen}, {_v.Structure.BlockCount} of {whole} blocks, hull {_v.Body.Integrity:F0} of {hull:F0}; the Shuttle at {Aboard():F1} in it; the second sleeper aboard {second.Body.Aboard == _v})");
-        string whom = $"at the end the ship is parked on {Who(_v.Body.ParkedOn)}, the Shuttle on {Who(c.Body.ParkedOn)}";
+        if (second != null) GD.Print($"  (measured: {how}: W took the Shuttle {(out_ == null ? "NOT out through the field" : $"out through the field in {out_}")}; the ship moved {moved:F2} m at most, turned at {spin:F2}°/s at most, and is now at {_v.Body.WorldVelocity.Length():F2} m/s, {gone.Length():F2} m from where it was, frozen {_v.Controller.Frozen}, {_v.Structure.BlockCount} of {whole} blocks, hull {_v.Body.Integrity:F0} of {hull:F0}; the Shuttle at {Aboard():F1} in it; the second sleeper aboard {second.Body.Aboard == _v})");
+        string whom = $"at the end the ship is parked on {Who(_v.Body.DockedTo)}, the Shuttle on {Who(c.Body.DockedTo)}";
         Check(knocked && free && parked == null && load == 0f,
             $"{how}: a craft that touches the bay's ceiling comes free again when its pilot flies on, and the ship is never parked on it (touched {knocked}, W {(free ? "flew it on" : "did nothing")}, the ship {(parked == null ? "never parked on it" : $"parked on it from {parked}")}, {load / 1000f:F0} t counted on it at most, it says {c.Controller.ConsoleMessage ?? "nothing"}; {whom})");
         if (second == null)
@@ -492,7 +492,7 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(60)) yield return x;
         _v.Controller.Wake(_v.Body);
         for (int i = 0; i < 60 * 20 && !_v.Controller.Frozen; i++) yield return 0;
-        GD.Print($"  (measured: woken where PLACE left it, the ship came to rest {placed.Y - _v.Body.InParentPosition.Y:F2} m lower, at rest {_v.Controller.Frozen})");
+        GD.Print($"  (measured: woken where PLACE left it, the ship came to rest {placed.Y - _v.Body.WorldPosition.Y:F2} m lower, at rest {_v.Controller.Frozen})");
     }
 
     /// <summary>
@@ -521,7 +521,7 @@ public partial class FrigateTest : FocusScene
             Check(there && open && through && back, $"a sleeper walks along the bay's {(side < 0 ? "port" : "starboard")} wall to the {what}'s door, it opens whole, and they go through it and back (there {there}, {leaves.Count} door blocks, open {open}, through {through}, back {back})");
         }
 
-        N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.InParentRotation, c.Body.InParentPosition - At(0f, 0f, 0f).ToNumerics());
+        N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.WorldRotation, c.Body.WorldPosition - At(0f, 0f, 0f).ToNumerics());
         // The ship at rest on its legs as the game settles it, as a player lands it, and then as PLACE leaves it.
         LandingGear gear = _v.Controller.Gear;
         for (int i = 0; i < 60 * 20; i++)
@@ -563,7 +563,7 @@ public partial class FrigateTest : FocusScene
             foreach (var (cell, _) in c.Structure.Cells()) ends[(cell.Y, cell.Z)] = ends.TryGetValue((cell.Y, cell.Z), out var q) ? (Math.Min(q.Low, cell.X), Math.Max(q.High, cell.X)) : (cell.X, cell.X);
             string Named(N.Vector3 point) // the ship's block at a point on it
             {
-                N.Vector3 at = MathX.Unrotate(_v.Body.InParentRotation, point - At(0f, 0f, 0f).ToNumerics());
+                N.Vector3 at = MathX.Unrotate(_v.Body.WorldRotation, point - At(0f, 0f, 0f).ToNumerics());
                 Int3 cell = new((int)MathF.Round(at.X), (int)MathF.Round(at.Y), (int)MathF.Round(at.Z));
                 return $"{(_v.Structure.TryGetBlock(cell, out _, out Block b) ? _v.Structure.TypeOf(b).Id : "something")} {cell}";
             }
@@ -603,7 +603,7 @@ public partial class FrigateTest : FocusScene
             }
             var legs = Gap();
             if (!full) GD.Print($"  (measured: the {name} on its legs on its stand: {legs.Over:F2} m clear over it, to {legs.Where}; {legs.Under:F2} m under its {(flies ? "feet" : "hull")})");
-            N.Vector3 berth = _v.Body.InParentPosition;
+            N.Vector3 berth = _v.Body.WorldPosition;
             var held = new List<string>();
             IEnumerable<int> Lift(string where) // SPACE held a full second, as far as it takes it
             {
@@ -614,7 +614,7 @@ public partial class FrigateTest : FocusScene
                     top = MathF.Max(top, In(c).Y - y0);
                     yield return 0;
                 }
-                held.Add($"{where}: {top:F2} m up at most, {c.Body.Carried / 1000f:F0} t counted on it after, can lift off {c.Controller.Stats.CanLiftOff}, the ship moved {(_v.Body.InParentPosition - berth).Length():F2} m");
+                held.Add($"{where}: {top:F2} m up at most, {c.Body.Carried / 1000f:F0} t counted on it after, can lift off {c.Controller.Stats.CanLiftOff}, the ship moved {(_v.Body.WorldPosition - berth).Length():F2} m");
             }
             if (full) foreach (int x in Lift("on its stand")) yield return x;
             else if (flies)
@@ -623,7 +623,7 @@ public partial class FrigateTest : FocusScene
                 var way = new List<string>();
                 for (; t < 60 * 10 && In(c).Y < stood.Y + Low; t++) // just clear of the floor, as in any hangar (the Shuttle has a rib a metre over it)
                 {
-                    if (t % (t < 60 ? 10 : 60) == 0) way.Add($"{t / 60f:F1} s {In(c).Y - stood.Y:F2} m up, {c.Body.InParentVelocity.Y:F1} m/s, parked {c.Controller.Frozen}, gear out {c.Controller.Gear?.Extension:F1}, holding {c.Controller.Gear?.Attached}, foot {c.Controller.Gear?.FootAltitude:F2} m over what is under it, lift {c.Stats.Accel(ShipHandling.Handling.Direction.Up):F1}");
+                    if (t % (t < 60 ? 10 : 60) == 0) way.Add($"{t / 60f:F1} s {In(c).Y - stood.Y:F2} m up, {c.Body.WorldVelocity.Y:F1} m/s, parked {c.Controller.Frozen}, gear out {c.Controller.Gear?.Extension:F1}, holding {c.Controller.Gear?.Attached}, foot {c.Controller.Gear?.FootAltitude:F2} m over what is under it, lift {c.Stats.Accel(ShipHandling.Handling.Direction.Up):F1}");
                     yield return 0;
                 }
                 GD.Print($"  (measured: the {name} lifting, SPACE held: {string.Join("; ", way)})");
@@ -634,14 +634,14 @@ public partial class FrigateTest : FocusScene
             var met = new List<string>();
             void Met(ImpactInfo hit)
             {
-                if ((hit.Body == c.Body || hit.Other == c.Body) && met.Count < 8) met.Add($"{(hit.Other == null ? hit.Surface.ToString() : hit.Body == _v.Body || hit.Other == _v.Body ? "the ship" : "another body")} at {MathX.Unrotate(_v.Body.InParentRotation, hit.Point - At(0f, 0f, 0f).ToNumerics()):F1} at {hit.Speed:F1} m/s");
+                if ((hit.Body == c.Body || hit.Other == c.Body) && met.Count < 8) met.Add($"{(hit.Other == null ? hit.Surface.ToString() : hit.Body == _v.Body || hit.Other == _v.Body ? "the ship" : "another body")} at {MathX.Unrotate(_v.Body.WorldRotation, hit.Point - At(0f, 0f, 0f).ToNumerics()):F1} at {hit.Speed:F1} m/s");
             }
             string Near() // the ship's blocks against or in the craft's own
             {
                 var against = new HashSet<string>();
                 foreach (var (cell, _) in c.Structure.Cells())
                 {
-                    N.Vector3 p = MathX.Unrotate(_v.Body.InParentRotation, c.ToWorld(StructureBridge.CellCenter(c.Structure, cell)).ToNumerics() - At(0f, 0f, 0f).ToNumerics());
+                    N.Vector3 p = MathX.Unrotate(_v.Body.WorldRotation, c.ToWorld(StructureBridge.CellCenter(c.Structure, cell)).ToNumerics() - At(0f, 0f, 0f).ToNumerics());
                     Int3 at0 = new((int)MathF.Round(p.X), (int)MathF.Round(p.Y), (int)MathF.Round(p.Z));
                     for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
                     {
@@ -678,8 +678,8 @@ public partial class FrigateTest : FocusScene
                     return;
                 }
                 float off = stood.Y + Low - In(c).Y;
-                _game.Controls.Hold(Key.Space, off > 0.12f && c.Body.InParentVelocity.Y < 0.3f);
-                _game.Controls.Hold(Key.Ctrl, off < -0.12f && c.Body.InParentVelocity.Y > -0.3f);
+                _game.Controls.Hold(Key.Space, off > 0.12f && c.Body.WorldVelocity.Y < 0.3f);
+                _game.Controls.Hold(Key.Ctrl, off < -0.12f && c.Body.WorldVelocity.Y > -0.3f);
             }
             if (full) GD.Print($"  (measured: over the {name} and its way out: {Room(c)})");
             var lifted = Gap();
@@ -719,7 +719,7 @@ public partial class FrigateTest : FocusScene
             if (flies)
             {
                 foreach (int x in _drive.Wait(90)) yield return x;
-                for (t = 0; t < 60 * 20 && c.Controller is { Frozen: false }; t++) { _game.Controls.Hold(Key.Ctrl, c.Body.InParentVelocity.Y > -0.6f && In(c).Y > stood.Y + 0.15f); yield return 0; }
+                for (t = 0; t < 60 * 20 && c.Controller is { Frozen: false }; t++) { _game.Controls.Hold(Key.Ctrl, c.Body.WorldVelocity.Y > -0.6f && In(c).Y > stood.Y + 0.15f); yield return 0; }
                 _game.Controls.ReleaseAll();
             }
             foreach (int x in _drive.Wait(120)) yield return x;
@@ -727,7 +727,7 @@ public partial class FrigateTest : FocusScene
             _game.Zone.Physics.Impact -= Met;
             GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it, never less than {lane:F2} m in all, and beside it {flank.Port:F2} m to port ({flank.AtPort}) and {flank.Starboard:F2} m to starboard ({flank.AtStarboard}); back {end.Y - level:F2} m over the height it left at; met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
             float off = new N.Vector2(end.X - stood.X, end.Z - stood.Z).Length();
-            float moved = (_v.Body.InParentPosition - berth).Length(); // (what a knock does to the ship is the ceiling check's, Stick)
+            float moved = (_v.Body.WorldPosition - berth).Length(); // (what a knock does to the ship is the ceiling check's, Stick)
             bool down = MathF.Abs(end.Y - level) < 0.3f;
             if (press != 0)
             {
@@ -775,7 +775,7 @@ public partial class FrigateTest : FocusScene
         Int3 laser = s.Devices().First(d => s.TypeOf(d.block).Function == "mining-laser").pos;
         float reach = _game.Zone.Data.Rules.Working[s.TypeOf(s.Get(laser)).Id].Reach;
         Vector3 Lens() => At(-25f, 8f, -42.5f);
-        Vector3 Nose() => (_v.Body.InParentRotation.ToBasis() * Vector3.Forward).Normalized();
+        Vector3 Nose() => (_v.Body.WorldRotation.ToBasis() * Vector3.Forward).Normalized();
         float Away() // along the beam to the ground
         {
             for (float d = 0f; d < 120f; d += 0.5f) { Vector3 p = Lens() + Nose() * d; if (_game.Zone.Grounds.Natural(p.X, p.Z) > p.Y) return d; }
@@ -783,14 +783,14 @@ public partial class FrigateTest : FocusScene
         }
         if (!Check(_game.Survivor.Sit(_v, Pilots), "a sleeper sits in the pilot's chair for the mining laser")) yield break;
         foreach (int x in _drive.Wait(60)) yield return x;
-        Vector3 home = _v.Body.InParentPosition.ToGodot();
+        Vector3 home = _v.Body.WorldPosition.ToGodot();
         float ground = Height();
         var pilot = new Pilot(_game, _drive);
         pilot.Seated();
         Controls c = _game.Controls;
-        for (int t = 0; t < 60 * 40 && Height() < ground + 30f; t++) { c.Hold(Key.Space, _v.Body.InParentVelocity.Y < 4f); yield return 0; }
+        for (int t = 0; t < 60 * 40 && Height() < ground + 30f; t++) { c.Hold(Key.Space, _v.Body.WorldVelocity.Y < 4f); yield return 0; }
         c.ReleaseAll();
-        for (int t = 0; t < 900 && _v.Body.InParentVelocity.Length() > 0.5f; t++) yield return 0;
+        for (int t = 0; t < 900 && _v.Body.WorldVelocity.Length() > 0.5f; t++) yield return 0;
         float most = MathF.Asin(MathF.Min(1f, _v.Stats.Accel(ShipHandling.Handling.Direction.Back) / _v.Stats.PlanetGravity)); // (the steepest its braking thrusters hold it at)
         float down = MathF.Min(0.9f * most, Mathf.DegToRad(45f)), aimed = reach - 5f;
         // Where the beam is to meet the ground, worked out before it turns: the flattest dry ground of 24 ways round it, at the length the beam is to have.
@@ -798,7 +798,7 @@ public partial class FrigateTest : FocusScene
         Vector3 Mark(float yaw)
         {
             Basis turned = Basis.LookingAt(Ahead(yaw) * MathF.Cos(down) + Vector3.Down * MathF.Sin(down), Vector3.Up);
-            Vector3 lens = _v.Body.InParentPosition.ToGodot() + turned * (_v.Body.InParentRotation.ToBasis().Inverse() * (Lens() - _v.Body.InParentPosition.ToGodot())), at = lens + Ahead(yaw) * aimed * MathF.Cos(down);
+            Vector3 lens = _v.Body.WorldPosition.ToGodot() + turned * (_v.Body.WorldRotation.ToBasis().Inverse() * (Lens() - _v.Body.WorldPosition.ToGodot())), at = lens + Ahead(yaw) * aimed * MathF.Cos(down);
             return at with { Y = _game.Zone.Grounds.Natural(at.X, at.Z) };
         }
         float Rough(Vector3 at) => at.Y <= 1f ? 1000f : Enumerable.Range(0, 24).Max(i => MathF.Abs(_game.Zone.Grounds.Natural(at.X + MathF.Cos(i) * (4f + i), at.Z + MathF.Sin(i) * (4f + i)) - at.Y));
@@ -807,7 +807,7 @@ public partial class FrigateTest : FocusScene
         Playthrough.Clearing(_game.Zone, mark, 45f); // STAGING: nothing grows between the beam and the ground
         GD.Print($"  (set-up: the beam is to meet the ground at {mark:F0}, {aimed:F0} m along it, the lens {aimed * MathF.Sin(down):F1} m over it, the nose {Mathf.RadToDeg(down):F0}° down (its braking thrusters hold up to {Mathf.RadToDeg(most):F0}°); within 28 m of there the ground is {Rough(mark):F1} m off level at most)");
         var trace = new List<string>();
-        void Told(string when) => trace.Add($"{when}: {Height() - ground:F0} m up, nose {Mathf.RadToDeg(MathF.Asin(-Nose().Y)):F0}° down, lens {Lens().Y - _game.Zone.Grounds.Natural(Lens().X, Lens().Z):F1} m over its ground, ground {Away():F1} m along the beam, {_v.Body.InParentVelocity.Length():F1} m/s");
+        void Told(string when) => trace.Add($"{when}: {Height() - ground:F0} m up, nose {Mathf.RadToDeg(MathF.Asin(-Nose().Y)):F0}° down, lens {Lens().Y - _game.Zone.Grounds.Natural(Lens().X, Lens().Z):F1} m over its ground, ground {Away():F1} m along the beam, {_v.Body.WorldVelocity.Length():F1} m/s");
         Told("level");
         foreach (int x in pilot.TurnTo(_v, flat, Vector3.Up)) yield return x;
         foreach (int x in pilot.TurnTo(_v, nose, up)) yield return x;
@@ -816,8 +816,8 @@ public partial class FrigateTest : FocusScene
         {
             pilot.Aim(_v, nose, up);
             float sink = -Math.Clamp((Away() - aimed) * 0.2f, 0.8f, 5f);
-            c.Hold(Key.Ctrl, _v.Body.InParentVelocity.Y > sink + 0.3f);
-            c.Hold(Key.Space, _v.Body.InParentVelocity.Y < sink - 0.5f);
+            c.Hold(Key.Ctrl, _v.Body.WorldVelocity.Y > sink + 0.3f);
+            c.Hold(Key.Space, _v.Body.WorldVelocity.Y < sink - 0.5f);
             if (t % 240 == 0) Told($"{t / 60} s down");
             yield return 0;
         }
@@ -848,7 +848,7 @@ public partial class FrigateTest : FocusScene
         foreach (int x in pilot.TurnTo(_v, flat, Vector3.Up)) yield return x;
         foreach (int x in pilot.Land(_v, home)) yield return x;
         foreach (int x in _drive.Wait(120)) yield return x;
-        GD.Print($"  (measured: landed again {(_v.Body.InParentPosition.ToGodot() - home).Length():F1} m from where it stood)");
+        GD.Print($"  (measured: landed again {(_v.Body.WorldPosition.ToGodot() - home).Length():F1} m from where it stood)");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(30)) yield return x;
     }
@@ -895,7 +895,7 @@ public partial class FrigateTest : FocusScene
                 Int3 gun = guns[0];
                 Aiming aim = Aiming.Of(s.LookOf(s.Get(gun))).Value;
                 Vector3 From() => _v.ToWorld(s.PointOf(gun, s.Get(gun), aim.Pitch.Pivot) * s.Grid.CellSize);
-                (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.InParentRotation, to.ToNumerics())); return (y, q); }
+                (float Yaw, float Pitch) Want(Vector3 to) { var (y, q) = Arcs.Angles(s, s.Get(gun), aim, MathX.Unrotate(_v.Body.WorldRotation, to.ToNumerics())); return (y, q); }
                 float Off(Vector3 to) { var (y, q) = Want(to); var (ay, aq) = s.AimOf(gun) ?? (0f, 0f); return MathF.Max(MathF.Abs(MathF.IEEERemainder(y - ay, MathF.Tau)), MathF.Abs(q - aq)); }
                 WeaponDef gunned = _game.Zone.Data.Mounts.OfItem(type.Id);
                 float strays = Mathf.DegToRad(gunned.Spread + (gunned.Pellets is { Count: > 1 } shot ? shot.Spread : 0f) + 2f); // (and the turn its own shot gives the ship)
@@ -904,7 +904,7 @@ public partial class FrigateTest : FocusScene
                 foreach (Int3 g in guns)
                 {
                     gun = g;
-                    way = Enumerable.Range(0, 72).Select(i => (_v.Body.InParentRotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
+                    way = Enumerable.Range(0, 72).Select(i => (_v.Body.WorldRotation.ToBasis() * new Vector3(MathF.Cos(i * MathF.Tau / 36f), i < 36 ? 0.35f : -0.35f, MathF.Sin(i * MathF.Tau / 36f))).Normalized())
                         .FirstOrDefault(w => Want(w) is var (y, q) && q > aim.Least && q < aim.Most && Off(w) is > 0.6f and < 1.5f && Arcs.Clear(s, gun, y, q) && Free(y, q));
                     if (way != default) break;
                 }
@@ -941,7 +941,7 @@ public partial class FrigateTest : FocusScene
                 }
                 (_game.Controls.Primary, _game.Controls.PrimaryPressed) = (false, false);
                 GD.Print($"  (measured: {type.Id}, a shot costs {_game.Zone.Data.Mounts.OfItem(type.Id).Energy:F1} MJ, {_game.Zone.Data.Mounts.OfItem(type.Id).SecondsPerShot:F1} s apart; {_game.Zone.Tick / 60f:F0} s on the clock; at each pull, {string.Join("; ", pulls)}; after, {string.Join(" / ", guns.Select(State))})");
-                Check(_game.Arms.MountedFired > was, $"and the {type.Id} fires on their trigger ({_game.Arms.MountedFired - was} shots, {waited / 60f:F1} s after it is pulled; {(ammo == "" ? "on the ship's power" : $"{_v.Storage.Count(ammo)} {ammo} left")}; the ship's charge {charge:F0} to {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ{(_v.Turrets.Holding(gun) ? $"; it holds its fire, as a shot straying could meet our own structure or guns: {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item1):F1}° round, {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item2):F1}° up, turning {_v.Body.InParentAngularVelocity.Length():F4} rad/s" : "")})");
+                Check(_game.Arms.MountedFired > was, $"and the {type.Id} fires on their trigger ({_game.Arms.MountedFired - was} shots, {waited / 60f:F1} s after it is pulled; {(ammo == "" ? "on the ship's power" : $"{_v.Storage.Count(ammo)} {ammo} left")}; the ship's charge {charge:F0} to {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ{(_v.Turrets.Holding(gun) ? $"; it holds its fire, as a shot straying could meet our own structure or guns: {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item1):F1}° round, {Mathf.RadToDeg((s.AimOf(gun) ?? (0f, 0f)).Item2):F1}° up, turning {_v.Body.WorldAngularVelocity.Length():F4} rad/s" : "")})");
                 _game.FixedCamera = null;
                 foreach (int x in _drive.Wait(20)) yield return x;
             }
@@ -1002,9 +1002,9 @@ public partial class FrigateTest : FocusScene
         Directory.CreateDirectory(_shots);
         foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
-        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
         _game.Visor.Visible = false;
-        Vector3 Way(float x, float y, float z) => (_v.Body.InParentRotation.ToBasis() * new Vector3(x, y, z)).Normalized();
+        Vector3 Way(float x, float y, float z) => (_v.Body.WorldRotation.ToBasis() * new Vector3(x, y, z)).Normalized();
         Vector3 aside = At(75f, 0f, 60f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(aside.X, aside.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(180)) yield return x;
@@ -1030,7 +1030,7 @@ public partial class FrigateTest : FocusScene
         foreach (var (at, b) in _v.Structure.Devices().Where(d => _v.Structure.TypeOf(d.block).Id.StartsWith("mining-laser")).ToList())
             foreach (var (name, off) in new[] { ("laser-close", new Vector3(-4f, 1.5f, -8f)), ("laser-close-other-side", new Vector3(5f, 2.5f, -7f)) })
             {
-                Vector3 mid = _v.ToWorld(StructureBridge.BlockCenter(_v.Structure, at, b)), eye = mid + _v.Body.InParentRotation.ToBasis() * off;
+                Vector3 mid = _v.ToWorld(StructureBridge.BlockCenter(_v.Structure, at, b)), eye = mid + _v.Body.WorldRotation.ToBasis() * off;
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
                 foreach (int x in _drive.Wait(60)) yield return x;
                 Save(name);
@@ -1090,7 +1090,7 @@ public partial class FrigateTest : FocusScene
         var cat = _v.Structure.Catalogue;
         string first = BlueprintLibrary.Text(_v.Structure, "Frigate, open bay");
         Structure plan = Blueprint.Load(first, cat, out List<string> errors);
-        Vector3 off = _v.Body.InParentPosition.ToGodot() + new Vector3(60f, 0f, 60f);
+        Vector3 off = _v.Body.WorldPosition.ToGodot() + new Vector3(60f, 0f, 60f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(off.X, off.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         string second = plan == null ? "" : Blueprint.Save(plan);
@@ -1147,14 +1147,14 @@ public partial class FrigateTest : FocusScene
         float over(Vector3 p) => p.Y - _game.Zone.Grounds.Top(p.X, p.Z);
         LandingGear gear = _v.Controller.Gear;
         // A leg reaches down to the ground under it, no further than its length: what is left under its foot is its gap.
-        var legs = Enumerable.Range(0, gear.Count).Select(i => (Face: over(_v.Body.InParentPoint(gear.Leg(i).Hip).ToGodot()), gear.Leg(i).Length)).ToList();
+        var legs = Enumerable.Range(0, gear.Count).Select(i => (Face: over(_v.Body.WorldPoint(gear.Leg(i).Hip).ToGodot()), gear.Leg(i).Length)).ToList();
         var gaps = legs.Select(l => MathF.Max(0f, l.Face - l.Length)).ToList();
         var foot = Enumerable.Range(-20, 40).Select(x => over(At(x, -1.5f, -31))).ToList();
         GD.Print($"  (measured {when}: the ramp's foot {foot.Min():F2} to {foot.Max():F2} m over the ground under it, drawn 0.4; its legs' faces {string.Join(", ", legs.Select(l => l.Face.ToString("F2")))} m up, so {string.Join(", ", gaps.Select(l => l.ToString("F2")))} m under its feet, {(gear.Attached ? "attached" : "not attached")})");
         for (int i = 0; i < gear.Count; i++)
         {
             GearLeg leg = gear.Leg(i);
-            Vector3 hip = _v.Body.InParentPoint(leg.Hip).ToGodot();
+            Vector3 hip = _v.Body.WorldPoint(leg.Hip).ToGodot();
             float ground = _game.Zone.Grounds.Top(hip.X, hip.Z);
             GD.Print($"    (leg {i} at {leg.Hip.X:F1}, {leg.Hip.Y:F1}, {leg.Hip.Z:F1}: its face {legs[i].Face:F2} m over the ground, its reach {leg.Length:F2} m full out, so out {Math.Clamp(legs[i].Face, 0f, leg.Length):F2} of it ({Math.Clamp(legs[i].Face / leg.Length, 0f, 1f):P0}); gap {gaps[i]:F2}; the ground there {ground:F2} m up)");
         }
@@ -1175,7 +1175,7 @@ public partial class FrigateTest : FocusScene
         if (Arg("legs") is not string dir) yield break;
         _game.Visor.Visible = false;
         PlaceOnLegsTest.Stood on = PlaceOnLegsTest.Look(_game.Zone, _v);
-        Vector3 middle = _v.Body.InParentPosition.ToGodot(), hip = _v.Body.InParentPoint(_v.Controller.Gear.Leg(gaps.IndexOf(gaps.Max())).Hip).ToGodot();
+        Vector3 middle = _v.Body.WorldPosition.ToGodot(), hip = _v.Body.WorldPoint(_v.Controller.Gear.Leg(gaps.IndexOf(gaps.Max())).Hip).ToGodot();
         foreach (var (name, at) in new[] { ("foot", hip), ("hull", on.Lowest) })
             foreach (float turn in new[] { -0.5f, 0.5f })
             {
@@ -1219,7 +1219,7 @@ public partial class FrigateTest : FocusScene
 
     // ---- Flight --------------------------------------------------------------------------------------
 
-    float Height() => _v.Body.InParentPosition.Y - _game.Zone.Grounds.Natural(_v.Body.InParentPosition.X, _v.Body.InParentPosition.Z);
+    float Height() => _v.Body.WorldPosition.Y - _game.Zone.Grounds.Natural(_v.Body.WorldPosition.X, _v.Body.WorldPosition.Z);
 
     /// <summary>Under the game's own keys: up 60 m (over the trees), hands off, a second of W and a stop, back over its spot and down.</summary>
     IEnumerable<int> Flight(string how)
@@ -1230,32 +1230,32 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(60)) yield return x;
         int blocks = _v.Structure.BlockCount;
         float hull = _v.Body.Integrity, ground = Height(), was = 0f, best = 0f;
-        Vector3 start = _v.Body.InParentPosition.ToGodot();
+        Vector3 start = _v.Body.WorldPosition.ToGodot();
         double charge = _v.Power.ChargeMJ;
         c.Hold(Key.Space);
         int t = 0;
         for (; t < 1800 && Height() < ground + 60f; t++)
         {
-            if (t % 15 == 0) (best, was) = (MathF.Max(best, (_v.Body.InParentVelocity.Y - was) * 4f), _v.Body.InParentVelocity.Y);
+            if (t % 15 == 0) (best, was) = (MathF.Max(best, (_v.Body.WorldVelocity.Y - was) * 4f), _v.Body.WorldVelocity.Y);
             yield return 0;
         }
         c.Hold(Key.Space, false);
         Check(Height() >= ground + 60f, $"{how}: it lifts off and climbs 60 m in {t / 60f:F1} s (at most {best:F1} m/s², so {(best + _v.Stats.PlanetGravity) / G:F2} g of lift used; {_v.Controller?.ConsoleMessage})");
-        for (t = 0; t < 900 && MathF.Abs(_v.Body.InParentVelocity.Y) > 0.3f; t++) yield return 0;
+        for (t = 0; t < 900 && MathF.Abs(_v.Body.WorldVelocity.Y) > 0.3f; t++) yield return 0;
         float held = Height();
         foreach (int x in _drive.Wait(300)) yield return x;
         Check(MathF.Abs(Height() - held) < 1f && _v.GravityHolds, $"{how}: hands off it hovers ({Height() - held:+0.00;-0.00} m in 5 s), its gravity on; bank {_v.Power.ChargeMJ:F0} of {_v.Power.CapacityMJ:F0} MJ, from {charge:F0}, supply {_v.Power.Supply:P0}");
         c.Hold(Key.W);
         foreach (int x in _drive.Wait(60)) yield return x;
         c.Hold(Key.W, false);
-        float fast = _v.Body.InParentVelocity.Length();
-        for (t = 0; t < 1800 && _v.Body.InParentVelocity.Length() > 1f; t++) yield return 0;
+        float fast = _v.Body.WorldVelocity.Length();
+        for (t = 0; t < 1800 && _v.Body.WorldVelocity.Length() > 1f; t++) yield return 0;
         Check(fast > 5f && t < 1800 && _v.Structure.BlockCount == blocks, $"{how}: it flies forward to {fast:F0} m/s in a second and stops {t / 60f:F1} s after letting go, whole");
         var pilot = new Pilot(_game, _drive);
         for (t = 0; t < 60 * 90; t++)
         {
-            Vector3 p = _v.Body.InParentPosition.ToGodot();
-            if (new Vector2(p.X - start.X, p.Z - start.Z).Length() < 1.5f && _v.Body.InParentVelocity.Length() < 0.5f) break;
+            Vector3 p = _v.Body.WorldPosition.ToGodot();
+            if (new Vector2(p.X - start.X, p.Z - start.Z).Length() < 1.5f && _v.Body.WorldVelocity.Length() < 0.5f) break;
             pilot.Creep(_v, start, true);
             yield return 0;
         }
@@ -1267,13 +1267,13 @@ public partial class FrigateTest : FocusScene
             heights.Enqueue(agl);
             float wanted = agl > 25f ? -6f : agl > 6f ? -2.5f : -1f, vy = heights.Count > 30 ? (agl - heights.Dequeue()) * 2f : wanted;
             bool down = heights.Count >= 30 && MathF.Abs(vy) < 0.2f;
-            c.Hold(Key.Ctrl, !down && _v.Body.InParentVelocity.Y > wanted + 0.5f);
-            c.Hold(Key.Space, !down && _v.Body.InParentVelocity.Y < 2f * wanted - 1f);
+            c.Hold(Key.Ctrl, !down && _v.Body.WorldVelocity.Y > wanted + 0.5f);
+            c.Hold(Key.Space, !down && _v.Body.WorldVelocity.Y < 2f * wanted - 1f);
             yield return 0;
         }
         c.ReleaseAll();
-        Check(_v.Controller.Frozen && _v.Controller.Gear.Attached && MathX.Up(_v.Body.InParentRotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
-            $"{how}: it lands on its legs and settles upright, whole (up {MathX.Up(_v.Body.InParentRotation).Y:F3}, {Height() - ground:+0.00;-0.00} m against where it stood, {_v.Structure.BlockCount} of {blocks} blocks, hull {_v.Body.Integrity:F0} of {hull:F0})");
+        Check(_v.Controller.Frozen && _v.Controller.Gear.Attached && MathX.Up(_v.Body.WorldRotation).Y > 0.97f && _v.Structure.BlockCount == blocks && _v.Body.Integrity >= hull - 0.01f,
+            $"{how}: it lands on its legs and settles upright, whole (up {MathX.Up(_v.Body.WorldRotation).Y:F3}, {Height() - ground:+0.00;-0.00} m against where it stood, {_v.Structure.BlockCount} of {blocks} blocks, hull {_v.Body.Integrity:F0} of {hull:F0})");
         Feet($"{how}, landed");
         _game.Survivor.StandUp();
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -1287,7 +1287,7 @@ public partial class FrigateTest : FocusScene
     /// </summary>
     IEnumerable<int> Board(string how)
     {
-        N.Vector3 Mine(Vector3 p) => N.Vector3.Transform(p.ToNumerics() - _v.Body.InParentPosition, N.Quaternion.Inverse(_v.Body.InParentRotation)) - N.Vector3.Transform(At(0, 0, 0).ToNumerics() - _v.Body.InParentPosition, N.Quaternion.Inverse(_v.Body.InParentRotation));
+        N.Vector3 Mine(Vector3 p) => N.Vector3.Transform(p.ToNumerics() - _v.Body.WorldPosition, N.Quaternion.Inverse(_v.Body.WorldRotation)) - N.Vector3.Transform(At(0, 0, 0).ToNumerics() - _v.Body.WorldPosition, N.Quaternion.Inverse(_v.Body.WorldRotation));
         float gap(float x) => Enumerable.Range(0, 4).Max(k => At(x, -1.5f, -31.7f - 0.3f * k).Y - _game.Zone.Grounds.Top(At(x, 0, -31.7f - 0.3f * k).X, At(x, 0, -31.7f - 0.3f * k).Z));
         var lanes = Enumerable.Range(-17, 34).Select(x => (float)x).OrderBy(gap).ToList();
         foreach (var (lane, where) in new[] { (lanes[0], "lowest"), (lanes[^1], "highest") })
@@ -1372,10 +1372,10 @@ public partial class FrigateTest : FocusScene
             var (lo, hi) = s.Bounds();
             bool fits = hi.X - lo.X == o.Box[1] - o.Box[0] && hi.Z - lo.Z == o.Box[5] - o.Box[4];
             Vector3 at = At(o.Box[0] - lo.X, o.Box[2] - 0.5f, o.Box[4] - lo.Z);
-            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 4f, MathX.Heading(_v.Body.InParentRotation), landed: true);
+            Vessel c = Vessel.Spawn(_game.Zone, s, at.ToNumerics() + N.Vector3.UnitY * 4f, MathX.Heading(_v.Body.WorldRotation), landed: true);
             float feet = c.Body.Shape.FeetBelowOrigin;
             if (c.Spec != null) foreach (var g in c.Spec.LandingGear) feet = MathF.Max(feet, -g.Position.Y + g.Length);
-            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.InParentRotation));
+            c.Controller.PlaceLanded(c.Body, at.ToNumerics() + N.Vector3.UnitY * (feet + 0.02f), MathX.Heading(_v.Body.WorldRotation));
             parked.Add(c);
             GD.Print($"  (set-up: the {c.Name} put on the bay's floor in the {o.Name}'s outline, {(fits ? "its size as drawn" : "NOT its drawn size")})");
         }
@@ -1402,7 +1402,7 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(120)) yield return x;
         foreach (int x in Shot("51-three-craft-front", At(0f, 6f, -58f), At(0f, 5f, -20f))) yield return x;
         foreach (int x in Shot("52-three-craft-close", At(-12f, 5f, -40f), At(3f, 4f, -14f))) yield return x;
-        GD.Print($"  (measured: after two seconds the craft are {string.Join(", ", parked.Select(c => $"{c.Name} {c.Body.InParentPosition.Y - At(0, 1.5f, 0).Y:F2} m over the floor"))})");
+        GD.Print($"  (measured: after two seconds the craft are {string.Join(", ", parked.Select(c => $"{c.Name} {c.Body.WorldPosition.Y - At(0, 1.5f, 0).Y:F2} m over the floor"))})");
         foreach (Vessel c in parked) _game.Zone.Remove(c);
         foreach (int x in _drive.Wait(20)) yield return x;
 
@@ -1425,14 +1425,14 @@ public partial class FrigateTest : FocusScene
         for (int i = 0; i < 60 * 8 && _game.InOrbit; i++) yield return 0;
         _game.Controls.ReleaseAll();
         if (!Check(_game.InOrbit && _v.Structure.BlockCount > 0, $"it climbs from the ground into orbit, empty, in {t / 60f:F0} s ({_v.Controller?.ConsoleMessage})")) yield break;
-        for (int i = 0; i < 60 * 30 && _v.Body.InParentVelocity.Length() > 1f; i++) yield return 0;
+        for (int i = 0; i < 60 * 30 && _v.Body.WorldVelocity.Length() > 1f; i++) yield return 0;
         // Moving with it, as it may still drift: each eye is taken from where it is as the picture is.
         foreach (var (name, x, y, z) in new[] { ("56-space-front-starboard", 52f, 22f, -62f), ("57-space-back-port", -54f, 20f, 60f), ("58-space-below", 30f, -48f, -40f) })
         {
             for (int i = 0; i < 40; i++)
             {
                 Vector3 eye = At(x, y, z);
-                _game.FixedCamera = new Transform3D(Basis.LookingAt(At(0f, 5f, -4f) - eye, _v.Body.InParentRotation.ToBasis() * Vector3.Up), eye);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(At(0f, 5f, -4f) - eye, _v.Body.WorldRotation.ToBasis() * Vector3.Up), eye);
                 yield return 0;
             }
             Save(name);
@@ -1448,11 +1448,11 @@ public partial class FrigateTest : FocusScene
         var lost = new List<string>(); // (the pictures that didn't reach the disk)
         foreach (int x in Sun(true)) yield return x;
         _game.ClockScale = 0;
-        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
         _game.Visor.Visible = false;
         var (lo, hi) = _v.Structure.Bounds();
         Vector3 mid = At((lo.X + hi.X) / 2f, 8f, (lo.Z + hi.Z) / 2f);
-        Vector3 Way(float x, float y, float z) => (_v.Body.InParentRotation.ToBasis() * new Vector3(x, y, z)).Normalized();
+        Vector3 Way(float x, float y, float z) => (_v.Body.WorldRotation.ToBasis() * new Vector3(x, y, z)).Normalized();
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(mid.X + 55f, mid.Z + 55f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.Wait(180)) yield return x;
         // The bow is -z: named for where the camera is.
@@ -1607,7 +1607,7 @@ public partial class FrigateTest : FocusScene
             _game.Survivor.PlaceAboard(_v, new N.Vector3(n[0], n[1] - 0.45f, n[2]));
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in _drive.LookAt(At(n[3], n[4], n[5]), 60)) yield return x;
-            Vector3 off = MathX.Unrotate(_v.Body.InParentRotation, (_game.Survivor.WorldFeet - At(n[0], n[1] - 0.45f, n[2])).ToNumerics()).ToGodot();
+            Vector3 off = MathX.Unrotate(_v.Body.WorldRotation, (_game.Survivor.WorldFeet - At(n[0], n[1] - 0.45f, n[2])).ToNumerics()).ToGodot();
             if (off.Length() > 0.3f || !_game.Survivor.Body.OnFloor) GD.Print($"NOT ON FREE FLOOR {t[0]}: it stands {off:F2} m from there{(_game.Survivor.Body.OnFloor ? "" : ", on no floor")}");
             Image shot = GetViewport().GetTexture().GetImage();
             GD.Print(shot.SavePng(Path.Combine(into, t[0] + ".png")) == Error.Ok ? $"SHOT {t[0]}, {shot.GetWidth()} x {shot.GetHeight()}, lens {_game.Camera.Fov:F0}" : $"could not save {t[0]}");
@@ -1619,10 +1619,10 @@ public partial class FrigateTest : FocusScene
     IEnumerable<int> From(string[] t, string into)
     {
         float[] n = t.Skip(4).Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f);
+        Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 130f);
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         Vector3 way = t[3] switch { "front" => Vector3.Forward, "starboard" => Vector3.Right, "back" => Vector3.Back, "port" => Vector3.Left, _ => throw new InvalidOperationException($"SET-UP MISS: no side {t[3]}") };
-        Vector3 off = ((_v.Body.InParentRotation.ToBasis() * way) with { Y = 0f }).Normalized(), eye = At(n[0], n[1], n[2]);
+        Vector3 off = ((_v.Body.WorldRotation.ToBasis() * way) with { Y = 0f }).Normalized(), eye = At(n[0], n[1], n[2]);
         Harness.TimeOfDay(_game.Zone, Enumerable.Range(0, 96).Select(k => k / 96.0).Where(k => _game.Zone.Sky.SunAt(k).Y > 0.3f).MaxBy(k => _game.Zone.Sky.SunAt(k).Dot(off)));
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(At(0f, 0f, 60f).X, At(0f, 0f, 60f).Z) + Vector3.Up * 0.3f).ToNumerics());
         _game.Settings.Fov = _game.Camera.Fov = n[6];
@@ -1636,7 +1636,7 @@ public partial class FrigateTest : FocusScene
     /// <summary>The ship's four sides from the ground 80 m off, at a standing person's eyes: each at the hour the sun is most on it, at the hour it is most in its own shade, and at night; then the whole of it from the sunnier front corner, a little over its roof. The lens is set so the ship fills three quarters of the picture's width.</summary>
     IEnumerable<int> Sides(string into)
     {
-        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
+        GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
         _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
         var (lo, hi) = _v.Structure.Bounds();
         Vector3 mid = At((lo.X + hi.X) / 2f, 8f, (lo.Z + hi.Z) / 2f);
@@ -1666,7 +1666,7 @@ public partial class FrigateTest : FocusScene
         }
         foreach (var (name, way) in new[] { ("front", Vector3.Forward), ("starboard", Vector3.Right), ("back", Vector3.Back), ("port", Vector3.Left) })
         {
-            Vector3 off = (_v.Body.InParentRotation.ToBasis() * way) with { Y = 0f }, eye = mid + off.Normalized() * 80f;
+            Vector3 off = (_v.Body.WorldRotation.ToBasis() * way) with { Y = 0f }, eye = mid + off.Normalized() * 80f;
             eye.Y = _game.Zone.Grounds.Top(eye.X, eye.Z) + Slice.Player.Survivor.EyeHeight;
             float On(double k) => _game.Zone.Sky.SunAt(k).Dot(off.Normalized());
             foreach (string light in new[] { "sun", "shade", "night" })
@@ -1679,7 +1679,7 @@ public partial class FrigateTest : FocusScene
                     ? $"SHOT outside-{name}-{light}: the sun {Mathf.RadToDeg(MathF.Asin(_game.Zone.Sky.ToSun.Y)):F0}° up, {On(hour):F2} of it straight onto that side" : $"could not save outside-{name}-{light}");
             }
         }
-        Basis ship = _v.Body.InParentRotation.ToBasis();
+        Basis ship = _v.Body.WorldRotation.ToBasis();
         var (corner, best) = new[] { new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, -1f) }.SelectMany(w => hours, (w, k) => ((ship * w).Normalized(), k)).MaxBy(c => _game.Zone.Sky.SunAt(c.k).Dot(c.Item1));
         Vector3 over = mid + corner * 80f;
         over.Y = At(0f, hi.Y + 8f, 0f).Y;
@@ -1733,14 +1733,14 @@ public partial class FrigateTest : FocusScene
     }
 
     /// <summary>
-    /// Clear weather and the sky at a little before its brightest hour, or at its darkest, by the sky's own sum for each hour: the drawn sun only moves when a
+    /// Clear weather and the sky at a little before its brightest hour, or at its darkest, by the harness's one sum for it: the drawn sun only moves when a
     /// frame is drawn, so in a windowed run, several ticks a frame, it can't be read a tick after the clock is set.
     /// </summary>
     IEnumerable<int> Sun(bool up)
     {
         var w = _game.Zone;
         w.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
-        double hour = Enumerable.Range(0, 96).Select(k => k / 96.0).MaxBy(k => (up ? 1f : -1f) * w.Sky.SunAt(k).Y);
+        double hour = Harness.SunHour(w, up);
         Harness.TimeOfDay(w, up ? hour - 0.04 : hour);
         foreach (int x in _drive.Wait(120)) yield return x;
         GD.Print($"  (measured: {(up ? "day" : "night")}: {w.TimeOfDay * 24:F1} of 24 hours, the sun {Mathf.RadToDeg(MathF.Asin(w.Sky.ToSun.Y)):F0}° over the horizon, daylight {w.Sky.Daylight:F2})");

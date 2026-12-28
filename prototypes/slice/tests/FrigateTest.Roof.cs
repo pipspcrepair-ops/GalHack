@@ -28,16 +28,16 @@ public partial class FrigateTest
         for (int i = 0; i < 60 * 8 && _game.InOrbit; i++) yield return 0;
         _game.Controls.ReleaseAll();
         if (!Check(_game.InOrbit, $"it climbs into orbit ({_v.Controller.ConsoleMessage})")) yield break;
-        for (int i = 0; i < 60 * 60 && _v.Body.InParentVelocity.Length() > 0.05f; i++) yield return 0;
+        for (int i = 0; i < 60 * 60 && _v.Body.WorldVelocity.Length() > 0.05f; i++) yield return 0;
         _game.Survivor.StandUp();
     }
 
     /// <summary>The same walk with the ship stopped in space, where only the boots hold them to the roof (--case=space).</summary>
     IEnumerable<int> RoofInSpace()
     {
-        foreach (int x in ToSpace(_v.Body.InParentPosition + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
+        foreach (int x in ToSpace(_v.Body.WorldPosition + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
         if (!_game.InOrbit) yield break;
-        _v.Controller.Place(_v.Body, _v.Body.InParentPosition, 0f); // STAGING: her up the zone's, as the walk's steps are written
+        _v.Controller.Place(_v.Body, _v.Body.WorldPosition, 0f); // STAGING: her up the zone's, as the walk's steps are written
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in Roof(" in space")) yield return x;
     }

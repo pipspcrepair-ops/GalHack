@@ -153,9 +153,9 @@ public partial class FrigateTest
 
     IEnumerable<int> AirlockWays()
     {
-        foreach (int x in ToSpace(_v.Body.InParentPosition + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
+        foreach (int x in ToSpace(_v.Body.WorldPosition + System.Numerics.Vector3.UnitY * 500f, 0f)) yield return x;
         if (!_game.InOrbit) yield break;
-        _v.Controller.Place(_v.Body, _v.Body.InParentPosition, 0f); // STAGING: her up the zone's, as the walk's steps are written
+        _v.Controller.Place(_v.Body, _v.Body.WorldPosition, 0f); // STAGING: her up the zone's, as the walk's steps are written
         foreach (int x in _drive.Wait(60)) yield return x;
         Structure s = _v.Structure;
         Int3 hall = new(17, 2, -5), first = new(21, 2, -5), middle = new(24, 2, -5), last = new(26, 2, -5), outAt = new(27, 2, -5), multi = new(23, 2, -9);

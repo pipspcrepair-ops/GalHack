@@ -42,7 +42,7 @@ public partial class FrigateTest
     static N.Vector3 Feet(Int3 c) => new(c.X, c.Y - 0.45f, c.Z);
     Vector3 Eye(Int3 c, float up) => At(c.X, c.Y - 0.5f + up, c.Z);
     bool Stands(Int3 c, float within = 0.6f) => Eye(c, 0f) is var f && new Vector2(f.X - _game.Survivor.WorldFeet.X, f.Z - _game.Survivor.WorldFeet.Z).Length() < within && MathF.Abs(f.Y - _game.Survivor.WorldFeet.Y) < 0.5f;
-    string Spot() => $"{MathX.Unrotate(_v.Body.InParentRotation, (_game.Survivor.WorldFeet - At(0f, 0f, 0f)).ToNumerics()):F2}, climb {_game.Survivor.Legs.Climb}";
+    string Spot() => $"{MathX.Unrotate(_v.Body.WorldRotation, (_game.Survivor.WorldFeet - At(0f, 0f, 0f)).ToNumerics()):F2}, climb {_game.Survivor.Legs.Climb}";
 
     /// <summary>The biggest crawlways from a standing sleeper's eyes, along the foot and along the top, and their hatches from the rooms they open from (--shots=DIR).</summary>
     IEnumerable<int> CrawlViews()
