@@ -410,6 +410,8 @@ public static class Dressing
         foreach (var cap in layout.Capped)
         {
             if (!rng.Chance(0.5f)) continue;
+            // (a console or a locker that stands to it keeps its wall: nobody welds a door they set a console before)
+            if (cap.Cells.Any(c => Dirs.Horizontal.Any(d => g.Get(c + d.Vec()) is { Type: BlockType.Terminal or BlockType.Locker } b && b.Facing == d))) continue;
             var color = (kit.BySymbol('k') ?? kit.Palette[0]).Colors[0].Scale(0.6f);
             foreach (Int3 c in cap.Cells)
                 g.Set(c, new Block(BlockType.SealedDoor, Material.Steel, color, Role.Story, cap.Facing.Opposite(), (byte)(quiet ? 1 : 0)));
