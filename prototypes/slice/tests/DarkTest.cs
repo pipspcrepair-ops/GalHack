@@ -116,13 +116,18 @@ public partial class DarkTest : Node
         Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
     }
 
+    /// <summary>No field is left on its way: one asked for before a change comes as soon as its worker is done, late on a busy machine, and is taken for the change's own.</summary>
+    IEnumerable<int> Rested(string before)
+    {
+        for (int i = 0; i < 600 && !Light.Rests; i++) yield return 0;
+        if (!Light.Rests) Fail($"set-up: the sky's light never rests before {before}");
+    }
+
     /// <summary>A door's field is held back from the picture for its leaves, however soon it is ready: the light doesn't run ahead of them.</summary>
     IEnumerable<int> DoorHeld()
     {
         foreach (int x in Refreshed()) yield return x;
-        // One asked for before the door is drawn as soon as its worker is done, late on a busy machine: none may be on its way.
-        for (int i = 0; i < 600 && !Light.Rests; i++) yield return 0;
-        if (!Light.Rests) { Fail("set-up: the sky's light never rests before the door moves"); yield break; }
+        foreach (int x in Rested("the door moves")) yield return x;
         SkyField was = Light.Field;
         Light.DoorMoves();
         int ticks = 0;
@@ -332,9 +337,12 @@ public partial class DarkTest : Node
         foreach (int x in StandAt(ground + Vector3.Up * 0.5f)) yield return x;
         bool wasSolid = Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z));
         Check(wasSolid || Light.Openness(bottom) < NearZero, "ten metres down starts as dark rock");
+        foreach (int x in Rested("the shaft is dug")) yield return x;
+        int late = Light.Late;
         for (int d = 0; d <= 12; d += 2)
             zone.Edits.Dig(new TInt3(Mathf.FloorToInt(ground.X), Mathf.FloorToInt(ground.Y) - d, Mathf.FloorToInt(ground.Z)), 2f);
         for (int i = 0; i < 40; i++) yield return 0;
+        for (int i = 0; i < 240 && Light.Late > late && !Light.Rests; i++) yield return 0; // (one its worker was late with is counted, and comes when it is done)
         Check(!Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z)), "a shaft dug down opens the field within 40 ticks");
         Check(Light.Openness(bottom) > 0.3f, $"and daylight falls down it ({Light.Openness(bottom):F2})");
 

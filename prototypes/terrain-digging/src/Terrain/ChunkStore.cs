@@ -229,6 +229,19 @@ public sealed class ChunkStore
     }
 
     /// <summary>
+    /// Whether a removed cell is drawn as the ground it was: covered, with no dug cell open beside it (<see cref="ChunkNeighborhood"/> has the same rule for a whole chunk).
+    /// </summary>
+    internal bool DrawnAsIs(Int3 cell)
+    {
+        if (!IsCovered(cell)) return false;
+        foreach (Int3 by in Beside)
+            if (IsRemoved(cell + by) && !IsCovered(cell + by)) return false;
+        return true;
+    }
+
+    static readonly Int3[] Beside = { new(1, 0, 0), new(-1, 0, 0), new(0, 1, 0), new(0, -1, 0), new(0, 0, 1), new(0, 0, -1) };
+
+    /// <summary>
     /// Registers a structure's volume, or moves it if the key is already known. Nothing is
     /// removed (see <see cref="ClearForStructure(VolumeKey, StructureVolume)"/> for building);
     /// this is for re-registering a standing structure after a load, or a copy across a seam.

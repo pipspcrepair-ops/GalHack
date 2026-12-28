@@ -341,11 +341,37 @@ public sealed class SurfaceNetsMesher
         int v00 = Vertex(c00), v10 = Vertex(c10), v11 = Vertex(c11), v01 = Vertex(c01);
         if (solidBelow) (v10, v01) = (v01, v10);
 
-        // Split along the shorter diagonal: fewer slivers, smoother shading.
-        if (Vector3.DistanceSquared(_positions[v00], _positions[v11]) <= Vector3.DistanceSquared(_positions[v10], _positions[v01]))
+        if (SplitsAcross(_positions[v00], _positions[v10], _positions[v11], _positions[v01]))
             Emit(v00, v10, v11, v00, v11, v01);
         else
             Emit(v00, v10, v01, v10, v11, v01);
+    }
+
+    /// <summary>Whether a quad is split from its first corner to its third, or from its second to its fourth: along the shorter diagonal, for fewer slivers and smoother shading.</summary>
+    internal static bool SplitsAcross(Vector3 v00, Vector3 v10, Vector3 v11, Vector3 v01) => Vector3.DistanceSquared(v00, v11) <= Vector3.DistanceSquared(v10, v01);
+
+    /// <summary>Where a dual cube's vertex lies in it, from its eight corners' density: the average of its edge crossings, where density hits zero along each sign-changing edge.</summary>
+    internal static Vector3 Crossing(ReadOnlySpan<float> d)
+    {
+        int mask = 0;
+        for (int c = 0; c < 8; c++)
+            if (d[c] > 0f) mask |= 1 << c;
+        float sx = 0f, sy = 0f, sz = 0f;
+        int crossings = 0;
+        for (int e = 0; e < 12; e++)
+        {
+            int a = EdgeA[e], b = EdgeB[e];
+            if ((((mask >> a) ^ (mask >> b)) & 1) == 0) continue;
+            float t = d[a] / (d[a] - d[b]);
+            float ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1;
+            float bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+            sx += ax + (bx - ax) * t;
+            sy += ay + (by - ay) * t;
+            sz += az + (bz - az) * t;
+            crossings++;
+        }
+        float inv = 1f / crossings;
+        return new Vector3(sx * inv, sy * inv, sz * inv);
     }
 
     void Emit(int a, int b, int c, int d, int e, int f)
@@ -369,30 +395,9 @@ public sealed class SurfaceNetsMesher
         int cx = cube % Cubes, cz = cube / Cubes % Cubes, cy = cube / (Cubes * Cubes);
         int baseIndex = cx + N * (cz + N * cy);
         float[] d = _corner;
-        int mask = 0;
-        for (int c = 0; c < 8; c++)
-        {
-            d[c] = _density[baseIndex + CornerOffset[c]];
-            if (d[c] > 0f) mask |= 1 << c;
-        }
-
-        // Average the edge crossings: where density hits zero along each sign-changing edge.
-        float sx = 0f, sy = 0f, sz = 0f;
-        int crossings = 0;
-        for (int e = 0; e < 12; e++)
-        {
-            int a = EdgeA[e], b = EdgeB[e];
-            if ((((mask >> a) ^ (mask >> b)) & 1) == 0) continue;
-            float t = d[a] / (d[a] - d[b]);
-            float ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1;
-            float bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
-            sx += ax + (bx - ax) * t;
-            sy += ay + (by - ay) * t;
-            sz += az + (bz - az) * t;
-            crossings++;
-        }
-        float inv = 1f / crossings;
-        float u = sx * inv, v = sy * inv, w = sz * inv;
+        for (int c = 0; c < 8; c++) d[c] = _density[baseIndex + CornerOffset[c]];
+        Vector3 at = Crossing(d);
+        float u = at.X, v = at.Y, w = at.Z;
 
         // Absolute world coordinates: (integer cube corner + 0.5) + offset is computed the same
         // way by both chunks that share this cube, so the floats come out identical.
