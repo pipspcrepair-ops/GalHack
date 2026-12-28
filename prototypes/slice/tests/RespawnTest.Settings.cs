@@ -80,10 +80,10 @@ public partial class RespawnTest
         if (plan != null) foreach (int x in _play.PlaceWhole(plan, (placed, refused) => (copy, whyCopy) = (placed, refused))) yield return x;
         foreach (int x in Ticks(5)) yield return x;
         string copied = copy == null ? $"not placed: {whyCopy}" : Unlike(copy.Structure, lights);
-        bool names = text.Split('\n').Any(l => l.StartsWith("block ") && (l.Contains(" id=") || l.Contains(" owner=") || l.Contains(" held=")));
+        bool names = text.Split('\n').Any(l => l.StartsWith("block ") && (l.Contains(" id=") || l.Contains(" owner="))), told = plan != null && plan.RecordAt(lockerCell).Held is { } said && new Bill(said).Equals(things);
         ulong copyPod = copy?.Structure.RecordAt(podCell).Id ?? 0;
-        Check(why == null && podId != 0 && copy != null && copied == null && !names && copyPod != podId && copy.OwnerOf(lockerCell) == A.Id && copy.Hold(lockerCell)?.Storage.IsEmpty == true,
-            $"a blueprint of it placed again: every light's settings come with it, field by field, and none of its blocks' identity (new pod ID, the locker the placer's and empty) ({why ?? "built"}; lights: {copied ?? "all the same"}; the blueprint {(names ? "names an ID, owner or contents" : "names no ID, owner or contents")}; pod {podId:x} -> {copyPod:x}; locker {(copy == null ? "none" : $"owner {Owner(copy.OwnerOf(lockerCell))}, holding {Items(copy.Hold(lockerCell)?.Storage.Contents)}")})");
+        Check(why == null && podId != 0 && copy != null && copied == null && !names && told && copyPod != podId && copy.OwnerOf(lockerCell) == A.Id && copy.Hold(lockerCell)?.Storage.IsEmpty == true,
+            $"a blueprint of it placed again: every light's settings come with it, field by field, and none of its blocks' identity (new pod ID, the locker the placer's and empty) ({why ?? "built"}; lights: {copied ?? "all the same"}; the blueprint {(names ? "NAMES AN ID OR OWNER" : "names no ID or owner")} and {(told ? "says what the locker held" : "DOESN'T SAY WHAT THE LOCKER HELD")}; pod {podId:x} -> {copyPod:x}; locker {(copy == null ? "none" : $"owner {Owner(copy.OwnerOf(lockerCell))}, holding {Items(copy.Hold(lockerCell)?.Storage.Contents)}")})");
         if (copy != null) world.Remove(copy);
 
         // Kept by its record and put back (the ledger's path): every light keeps its settings.

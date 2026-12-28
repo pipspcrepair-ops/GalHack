@@ -281,12 +281,12 @@ public sealed class BlueprintsSection : IMenuSection
         y += 10;
         Bill cost = BlueprintLibrary.Cost(_game.Zone.Data.Items, e.Plan);
         List<CargoRow> cargo = Stocked(e) ? CargoRows(e, cost) : new();
-        const float Head = 34f, RowStep = 23f;
+        const float Head = 34f, RowStep = 23f, Between = 14f;
         float bottom = r.End.Y - 134;
         int rowsFit = (int)((bottom - y - Head) / RowStep), cargoFit = 0;
         if (cargo.Count > 0)
         {
-            int both = (int)((bottom - y - 2 * Head) / RowStep);
+            int both = (int)((bottom - y - 2 * Head - Between) / RowStep);
             cargoFit = Math.Min(cargo.Count, Math.Max(both / 2, both - e.Families.Count));
             rowsFit = both - cargoFit;
         }
@@ -326,6 +326,7 @@ public sealed class BlueprintsSection : IMenuSection
 
         if (cargo.Count > 0)
         {
+            y += Between;
             Caption("CARGO", $"{Cargo.All(e.Cargo).Total:N0} ITEMS");
             for (int i = 0; i < cargoFit; i++)
             {
