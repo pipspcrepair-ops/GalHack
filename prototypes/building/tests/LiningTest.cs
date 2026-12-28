@@ -105,6 +105,7 @@ public partial class LiningTest : Node
         Check(stale == 0, $"after {changes} changes to covered walls, the chunks redrawn are all that changed ({stale} left as they were; {left ?? "-"})");
         Pillars(rand);
         Posts(rand);
+        FarOut(rand);
         Bare(rand);
         Carpets(rand);
     }
@@ -198,6 +199,49 @@ public partial class LiningTest : Node
             }
             return null;
         }
+    }
+
+    /// <summary>
+    /// Every face of every shape shows its outside, the smallest ones too (a joint's strip, the tip of a curve), as far from the structure's origin as
+    /// a big ship or a base reaches.
+    /// </summary>
+    void FarOut(Random rand)
+    {
+        ShapeDef[] shapes = _cat.Shapes.Where(h => !h.IsCube).ToArray();
+        int faces = 0, small = 0, back = 0;
+        string which = null;
+        foreach (ShapeDef shape in shapes.Concat(shapes).Concat(shapes))
+        {
+            var s = new Structure(_cat);
+            int Out() => rand.Next(40, 90) * (rand.Next(2) == 0 ? 1 : -1);
+            Int3 at = new(Out(), Out(), Out());
+            int rot = rand.Next(Orientations.Count);
+            var along = (Dir)(2 * rand.Next(3));
+            for (int i = 0; i < 4; i++)
+            {
+                Int3 p = at + along.Vec() * i;
+                s.Set(p, Building.Make(s, _cat.Type("iron-plated"), shape: shape, rot: rot));
+                foreach (Dir d in Dirs.All) s.SetLining(p, d, new Lining((LiningKind)rand.Next(1, 4), rand.Next(2), rand.Next(4)));
+            }
+            foreach (Int3 chunk in s.Chunks.Keys)
+            {
+                MeshBuffers m = ChunkMesher.Build(s, chunk, colliders: false).Opaque;
+                for (int i = 0; i < m.Indices.Count; i += 3)
+                {
+                    var (ia, ib, ic) = (m.Indices[i], m.Indices[i + 1], m.Indices[i + 2]);
+                    Vector3 a = m.Vertices[ia], b = m.Vertices[ib], c = m.Vertices[ic], n = (c - a).Cross(b - a); // (the engine shows a face from where its corners run clockwise)
+                    float thin = n.Length() / MathF.Max((b - a).Length(), MathF.Max((c - a).Length(), (c - b).Length()));
+                    if (!(thin > 2e-4f)) continue; // (no wider than a fifth of a millimetre: its corners' own rounding, and nothing to see)
+                    faces++;
+                    if (n.Length() < 2e-3f) small++; // (ten square centimetres)
+                    if (n.Dot(m.Normals[ia] + m.Normals[ib] + m.Normals[ic]) > 0) continue;
+                    back++;
+                    which ??= $"{shape.Id} turned {rot} at {at}, {n.Length() * 5e5f:F1} mm²";
+                }
+            }
+        }
+        if (small < shapes.Length) throw new InvalidOperationException($"SET-UP MISS: {small} small faces in {shapes.Length} shapes");
+        Check(back == 0, $"every face shows its outside, however small and however far from the structure's origin ({back} of {faces} backwards, {small} of them under ten square centimetres; {which ?? "-"})");
     }
 
     /// <summary>
