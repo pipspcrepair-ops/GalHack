@@ -274,6 +274,7 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
                 Variant.Type.PackedVector3Array => System.Runtime.InteropServices.MemoryMarshal.Cast<Vector3, float>(a.AsVector3Array()),
                 Variant.Type.PackedVector2Array => System.Runtime.InteropServices.MemoryMarshal.Cast<Vector2, float>(a.AsVector2Array()),
                 Variant.Type.PackedFloat32Array => a.AsFloat32Array(),
+                Variant.Type.PackedByteArray => System.Array.ConvertAll(a.AsByteArray(), b => b / 255f), // (what each corner is made of, a drawn gun's: in steps of a colour's)
                 _ => throw new NotSupportedException($"a mesh holds a {a.VariantType}, which its fingerprint can't read"),
             };
             into.Add((long)all.Length);
