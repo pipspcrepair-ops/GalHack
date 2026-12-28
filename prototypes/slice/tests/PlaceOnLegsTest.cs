@@ -51,6 +51,8 @@ public partial class PlaceOnLegsTest : FocusScene
         if (Arg("part") is null or "far") foreach (int x in CameDownFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")))) yield return x;
         if (Arg("part") is null or "steep") foreach (int x in OnSteepGround(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Outpost")))) yield return x;
         if (Arg("part") is null or "gap") foreach (int x in HungTooFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Frigate")))) yield return x;
+        if (Arg("part") is null or "faces") foreach (int x in OnTheFaces(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Dart Fighter")), TestRows.Ours(Starter("Hauler")))) yield return x;
+        if (Arg("part") is "cost") foreach (int x in Costs(TestRows.Ours(Starter("Frigate")))) yield return x;
         if (Arg("part") is null or "open") foreach (int x in OnOpenGround(TestRows.Ours(_game.StarterPlan))) yield return x;
         Structure given = null;
         if (Arg("plan") is { } file)
@@ -60,7 +62,7 @@ public partial class PlaceOnLegsTest : FocusScene
             given = TestRows.Ours(given);
         }
         if (Arg("part") is null or "feet") foreach (int x in EveryFoot(given ?? TestRows.Ours(Starter("Frigate")), int.Parse(Arg("presses") ?? "2"))) yield return x;
-        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "open" or "feet") yield break;
+        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "faces" or "cost" or "open" or "feet") yield break;
         var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
         if (given != null) plans.Add(given);
         var hangs = new List<string>();

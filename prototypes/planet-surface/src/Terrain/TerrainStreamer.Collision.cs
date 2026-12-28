@@ -90,6 +90,7 @@ public partial class TerrainStreamer
         public readonly HashSet<int> Redo = new();
         public override bool Apply() { Streamer.Arrive(this); return true; }
         public override void Failed() => Streamer.Lost(this);
+        public override Rect2? Ground => SquareOf(Cx, Cz);
         public override string ToString() => $"column {BuiltX},{BuiltZ}";
     }
 
@@ -151,6 +152,9 @@ public partial class TerrainStreamer
         list.Sort(static (a, b) => (a.Item1 * a.Item1 + a.Item2 * a.Item2, a.Item2, a.Item1).CompareTo((b.Item1 * b.Item1 + b.Item2 * b.Item2, b.Item2, b.Item1)));
         return _rings[radius] = list.ToArray();
     }
+
+    /// <summary>A column's square of the map (x and z, m).</summary>
+    static Rect2 SquareOf(int cx, int cz) => new(cx * S, cz * S, S, S);
 
     static (int, int) ColumnOf(Vector3 p) => ((int)MathF.Floor(p.X / S), (int)MathF.Floor(p.Z / S));
 
@@ -408,6 +412,7 @@ public partial class TerrainStreamer
         PlaceColumn(c);
         c.Ground.ForceUpdateTransform(); // it collides there at once, not from the scene's next flush: what moves on this tick has it underfoot
         PlaceSolids(c);
+        Arrivals.Moved(SquareOf(c.Cx, c.Cz));
     }
 
     void ClearColumns()

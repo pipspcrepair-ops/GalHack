@@ -68,7 +68,7 @@ public static partial class Looks
         Painted(s, () => s.Box(0, 0.30f, 0, 1, 0.56f, 0.88f, MOULD));
         Front(s, (0, 0.30f, 0, 1, 0.56f, 0.88f), 0.012f, 0.02f, 0.988f, 0.175f, (0.33f, 0.19f, 0.67f, 0.232f)); // the drawer under its top, its grip above it
         Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.92f, MOULD));
-        s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY));
+        Painted(s, () => s.Recess(new Sheet.Hollow("+y", R(0.10f, 0.10f, 0.90f, 0.60f), 0.012f, KICK, INLAY)));
         s.Plane(0, 0.56f, 0, 1, 0.60f, 0.92f);
         s.Rect("+z", 0, 0.012f, 1, 0.022f, GROOVE);
         s.Fine = true;
@@ -82,7 +82,7 @@ public static partial class Looks
         float z1 = D - 0.05f, z0 = z1 - 0.6f;
         Painted(s, () => Mould(s, 0.05f, 0.36f, z0, W - 0.05f, 0.42f, z1, 0.014f, MOULD, low: true));
         s.Plane(0.05f, 0.36f, z0, W - 0.05f, 0.42f, z1);
-        s.Rect("+y", 0.04f, 0.04f, W - 0.14f, 0.56f, INLAY);
+        Painted(s, () => s.Rect("+y", 0.04f, 0.04f, W - 0.14f, 0.56f, INLAY));
         foreach (float u in Enumerable.Range(1, Math.Max(0, (int)MathF.Round(W) - 1))) s.Rect("+y", u - 0.054f, 0.04f, u - 0.046f, 0.56f, KICK);
         s.Box(0.16f, 0.33f, z0 + 0.08f, W - 0.16f, 0.36f, z1 - 0.08f, KICK);
         Stand(s, keel, 0.20f, W - 0.20f, z0 + 0.11f, z1 - 0.11f, 0.33f, 0.07f, free: true, ends: 0.16f);
@@ -106,7 +106,7 @@ public static partial class Looks
         Stand(s, keel, 0, 1, 0, 0.44f, 0.14f, 0.08f, true, true);
         Painted(s, () => s.Box(0, 0.14f, 0, 1, 0.56f, 0.44f, MOULD));
         foreach (var (u0, u1) in new[] { (0.012f, 0.494f), (0.506f, 0.988f) }) Front(s, (0, 0.14f, 0, 1, 0.56f, 0.44f), u0, 0.03f, u1, 0.33f, (u0 + 0.15f, 0.345f, u1 - 0.15f, 0.385f));
-        s.Box(0, 0.56f, 0, 1, 0.60f, 0.455f, INLAY);
+        Painted(s, () => s.Box(0, 0.56f, 0, 1, 0.60f, 0.455f, INLAY));
     }
 
     /// <summary>A locker: one tall door on a closed body 0.53 deep, vents at its head, a long grip at hand height and a thin light over it. No marks (owner, 25 Dec).</summary>
@@ -139,14 +139,59 @@ public static partial class Looks
 
     // ==================================================================== SCREENS
     /// <summary>
-    /// A wall screen set in a moulded frame, a run of them one long screen: dark glass, as it has nothing of its structure's to show yet.
+    /// A wall screen set in a moulded frame, a run of them one long screen: it shows <paramref name="shows"/>, or is dark glass, as it has nothing of its
+    /// structure's to show yet.
     /// </summary>
-    static void ShipScreen(Sheet s, float H)
+    static void ShipScreen(Sheet s, float W, float H, Display shows = null)
     {
         var (minus, plus) = Run(s);
-        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? 1 : 0.95f;
-        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? 1 : 0.99f, y1 + 0.04f, 0.055f, MOULD));
-        s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        float y0 = H < 2 ? 0.10f : 0.96f, y1 = H < 2 ? 0.90f : 1.84f, x0 = minus ? 0 : 0.05f, x1 = plus ? W : W - 0.05f;
+        Painted(s, () => s.Box(minus ? 0 : 0.01f, y0 - 0.04f, 0, plus ? W : W - 0.01f, y1 + 0.04f, 0.055f, MOULD));
+        Part glass = s.Box(x0, y0, 0.055f, x1, y1, 0.067f, PANE);
+        if (shows != null) s.Live(glass, "+z", 0, 0, x1 - x0, y1 - y0, shows);
+    }
+
+    // ==================================================================== WORKING
+    /// <summary>
+    /// A console to stand at: a closed body, a sloped top with one dark glass across a run of them, a row of large keys and levers along its near edge and a
+    /// rail to hold in front. A plate closes it where the run ends, so two side by side are one desk.
+    /// </summary>
+    static void ShipConsole(Sheet s, bool keel)
+    {
+        var (minus, plus) = Run(s);
+        const float Low = 0.82f, High = 0.975f, Near = 0.70f, Far = 0.20f, Plate = 0.045f, Side = 0.03f, Top = 0.024f; // the top over 2 cm through its slope, so its glass and the body under it are never a slit
+        float x0 = minus ? 0 : Side, x1 = plus ? 1 : 1 - Side, a = minus ? 0 : Side + Plate, b = plus ? 1 : 1 - Side - Plate;
+        Stand(s, keel, x0, x1, 0, 0.56f, 0.22f, 0.13f, minus, plus);
+        Painted(s, () => s.Box(x0, 0.22f, 0, x1, 0.68f, 0.56f, MOULD));
+        // (It holds nothing, so its front is a machine's: a wide vent to each metre, no door and no grip.)
+        float v0 = 0.10f - (minus ? 0 : Side), v1 = 0.90f - (minus ? 0 : Side);
+        s.Recess(new Sheet.Hollow("+z", R(v0, 0.09f, v1, 0.37f), 0.04f, HW, DP)).Louvre(true, v0, 0.11f, v1, 0.35f, 5, DARK);
+        Painted(s, () => s.Prism(new[] { (0.68f, 0f), (0.68f, 0.56f), (Low - 0.055f, Near), (Low - Top, Near), (High - Top, Far), (High - Top, 0f) }, x0, x1, MOULD)); // the body under the top, leaning out over one's feet
+        s.Prism(new[] { (Low - Top, Near), (Low, Near), (High, Far), (High - Top, Far) }, a, b, KICK); // the working top
+        s.Box(a, High - Top, 0, b, High, Far, HW);                                                      // the shelf behind it
+        // Up the slope: t 0 at the near edge, 1 at the shelf; up: out of its face.
+        Vector2 n = Vector2.Normalize(new Vector2(Near - Far, High - Low));
+        (float Y, float Z) P(float t, float up) => (Low + (High - Low) * t + n.X * up, Near - (Near - Far) * t + n.Y * up);
+        void On(float u0, float u1, float t0, float t1, float high, uint col, float from = 0) => s.Prism(new[] { P(t0, from), P(t1, from), P(t1, high), P(t0, high) }, u0, u1, col);
+        On(a + (minus ? 0 : 0.03f), b - (plus ? 0 : 0.03f), 0.40f, 0.94f, 0.012f, PANE);
+        // The controls: keys, a bank of switches and two levers at a run's first metre; at the next ones the levers come first, so a run doesn't say the same thing twice.
+        void Set(float u0, float u1, float t0, float t1, float high, uint col) { if (minus) On(1 - u1, 1 - u0, t0, t1, high, col); else On(u0, u1, t0, t1, high, col); }
+        Trim(s, () =>
+        {
+            for (int i = 0; i < (minus ? 2 : 3); i++) Set(0.14f + i * 0.09f, 0.205f + i * 0.09f, 0.10f, 0.29f, 0.016f, i == 0 && !minus ? 0xc9853au : 0xb9b8b0u);
+            Set(0.46f, 0.60f, 0.10f, 0.29f, 0.008f, STEELY);
+            for (int i = 0; i < 3; i++) Set(0.475f + i * 0.04f, 0.505f + i * 0.04f, 0.14f, 0.25f, 0.018f, 0xb9b8b0);
+            foreach (var (x, t) in new[] { (0.69f, 0.13f), (0.80f, 0.20f) })
+            {
+                Set(x, x + 0.05f, 0.08f, 0.31f, 0.006f, STEELY);
+                Set(x + 0.005f, x + 0.045f, t, t + 0.06f, 0.045f, KICK);
+            }
+        });
+        if (!minus) Cheek(x0); if (!plus) Cheek(x1 - Plate);
+        void Cheek(float x) => Painted(s, () => s.Prism(new[] { (Low - Top, Near), (Low + 0.02f, Near), (High + 0.02f, Far), (High + 0.02f, 0f), (High - Top, 0f), (High - Top, Far) }, x, x + Plate, MOULD));
+        // The rail stands clear of the near edge, on two arms.
+        foreach (float x in new[] { 0.16f, 0.80f }) s.Box(x, Low - 0.055f, Near, x + 0.04f, Low - Top - 0.002f, Near + 0.09f, KICK);
+        s.Box(minus ? 0 : 0.08f, Low - 0.06f, Near + 0.09f, plus ? 1 : 0.92f, Low - 0.017f, Near + 0.13f, HW);
     }
 
     // ==================================================================== WASHING
@@ -238,5 +283,82 @@ public static partial class Looks
             foreach (float x in new[] { 0.90f, 1.06f }) s.Box(x, 1.035f, 0.16f, x + 0.04f, 1.075f, 0.175f, KICK);
             Pipe(s, 1, ShowerRoseX, ShowerRoseZ, ShowerRoseWide, ShowerRoseY, ShowerRoseY + 0.005f, RUBBER, 12);
         });
+    }
+
+    // ==================================================================== THE GALLEY
+    /// <summary>A ship's counter: a wall unit, an island of two back to back, or the corner unit, each the first style's in its sizes.</summary>
+    static void ShipCounter(Sheet s, float W, float H, float D)
+    {
+        if (D > 1)
+        {
+            foreach (var (turn, x) in new[] { (1, 0.4f), (3, 1.0f) }) { s.Frame(turn, D, 0.6f, x, 0); GalleyUnit(s, D, 0.6f); }
+            s.Frame();
+            return;
+        }
+        if (s.Form >= 4) { s.Frame(mirror: s.Form == 5); ShipCounterCorner(s); s.Frame(); return; }
+        Wall(s, 0.4f, () => GalleyUnit(s, W, 1));
+    }
+
+    /// <summary>
+    /// A galley unit made with the ship: one body on a foot drawn in for one's toes, a dark line under its top, and a metre at a time three wide
+    /// drawers or two doors, with the dark slots of the set's cabinets to pull by. A sink's bowl is let into the top.
+    /// Counters and sinks in a line run on as one. No range: a high-tech galley cooks with a replicator (owner, 13 Dec).
+    /// </summary>
+    static void GalleyUnit(Sheet s, float W, float D, bool sink = false)
+    {
+        const float y0 = 0.14f, y1 = 0.83f;
+        float z0 = D - 0.6f, zf = D - 0.03f, bowl = sink ? 0.70f : y1;
+        var (minus, plus) = Run(s);
+        Stand(s, true, 0, W, z0, zf, y0, 0.08f, minus, plus);
+        Painted(s, () => s.Box(0, y0, z0, W, bowl, zf, MOULD));
+        var body = (0f, y0, z0, W, bowl, zf);
+        for (int i = 0; i < (int)W; i++)
+            if (sink || i % 2 == 1)
+                foreach (var (u0, u1) in new[] { (i + 0.012f, i + 0.494f), (i + 0.506f, i + 0.988f) }) Front(s, body, u0, 0.02f, u1, bowl - y0 - 0.075f, (u0 + 0.13f, bowl - y0 - 0.06f, u1 - 0.13f, bowl - y0 - 0.02f));
+            else
+                foreach (float v in new[] { 0.02f, 0.25f, 0.48f }) Front(s, body, i + 0.012f, v, i + 0.988f, v + 0.155f, (i + 0.33f, v + 0.165f, i + 0.67f, v + 0.2f));
+        if (!sink)
+        {
+            s.Box(0, y1, z0, W, 0.86f, zf - 0.02f, KICK);
+            Painted(s, () => s.Box(0, 0.86f, z0, W, 0.90f, D, SLATE));
+        }
+        else
+        {
+            const float a = 0.16f, b = 0.84f, t = 0.025f;
+            float back = D - 0.5f, front = D - 0.1f;
+            foreach (var (l, h, end, col) in new[] { (bowl, y1, zf, MOULD), (y1, 0.86f, zf - 0.02f, KICK), (0.86f, 0.90f, D, SLATE) })
+            {
+                s.Coat = col != KICK;
+                s.Box(0, l, z0, W, h, back, col); s.Box(0, l, back, a, h, front, col); s.Box(b, l, back, W, h, front, col); s.Box(0, l, front, W, h, end, col);
+                s.Coat = false;
+            }
+            s.Box(a, bowl, back, b, bowl + t, front, CHROME);
+            s.Box(a, bowl + t, back, b, 0.9f, back + t, CHROME); s.Box(a, bowl + t, front - t, b, 0.9f, front, CHROME);
+            s.Box(a, bowl + t, back + t, a + t, 0.9f, front - t, CHROME); s.Box(b - t, bowl + t, back + t, b, 0.9f, front - t, CHROME);
+            Trim(s, () => Pipe(s, 1, 0.5f, D - 0.3f, 0.035f, bowl + t, bowl + t + 0.006f, DARK, 12));
+            Tap(s, 0.5f, 0.9f, D - 0.55f, 0.17f);
+        }
+    }
+
+    /// <summary>The corner of a ship's counter, as <see cref="CounterCorner"/>: the foot, the body and the top turn along the back and the +x walls, a door on each of its two fronts.</summary>
+    static void ShipCounterCorner(Sheet s)
+    {
+        const float d = 0.57f, x0 = 0.43f, k = 0.08f, foot = 0.045f, y0 = 0.14f, y1 = 0.83f;
+        s.Box(0, 0, 0, 1, foot, d - k - 0.03f, KICK); s.Box(x0 + k + 0.03f, 0, d - k - 0.03f, 1, foot, 1, KICK);
+        static Vector3[] Ring(float l, float n, float r, float f, float y) => new[] { new Vector3(l, y, n), new Vector3(r, y, n), new Vector3(r, y, f), new Vector3(l, y, f) };
+        Painted(s, () =>
+        {
+            s.Hull(MOULD, Ring(0, 0, 1, d - k, foot).Concat(Ring(0, 0, 1, d, y0)).ToArray());
+            s.Hull(MOULD, Ring(x0 + k, d - k, 1, 1, foot).Concat(Ring(x0, d, 1, 1, y0)).ToArray()); // (its end lies on the other's slant)
+            s.Box(0, y0, 0, 1, y1, d, MOULD); s.Box(x0, y0, d, 1, y1, 1, MOULD);
+        });
+        const float top = y1 - y0 - 0.075f;
+        Front(s, (0, y0, 0, 1, y1, d), 0.012f, 0.02f, x0 - 0.03f, top, (0.1f, top + 0.015f, x0 - 0.12f, top + 0.055f));
+        s.Plane(x0, y0, d, 1, y1, 1);
+        LetIn(s, "-x", 0.03f, 0.02f, 0.418f, top, MOULD, GROOVE, 0.006f);
+        s.Plane(x0, y0, d, 1, y1, 1);
+        s.Recess(new Sheet.Hollow("-x", R(0.12f, top + 0.015f, 0.33f, top + 0.055f), 0.022f, KICK, KICK));
+        s.Box(0, y1, 0, 1, 0.86f, d - 0.02f, KICK); s.Box(x0 + 0.02f, y1, d - 0.02f, 1, 0.86f, 1, KICK);
+        Painted(s, () => { s.Box(0, 0.86f, 0, 1, 0.90f, 0.6f, SLATE); s.Box(0.4f, 0.86f, 0.6f, 1, 0.90f, 1, SLATE); });
     }
 }

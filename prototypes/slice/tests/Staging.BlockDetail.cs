@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// armour material at 2 m and 20 m (wall-ID-2m, wall-ID-20m), the Outpost and Frigate set down
 /// through the BLUEPRINTS tab and seen from outside and from inside (bp-NAME-outside, bp-NAME-inside),
 /// a PERF line of frame time and triangles at the Frigate, the first devices powered, unpowered and
-/// damaged (status-*), and an icon sheet of every block item (icons). --part=devices|walls|blueprints|icons runs one part, --devices=TEXT[+TEXT] only the devices whose id holds one (the default is all of them), --styles=1 each in every style.
+/// damaged (status-*), and an icon sheet of every block item (icons). --part=devices|walls|blueprints|icons runs one part, --devices=TEXT[+TEXT] only the devices whose id holds one (the default is all of them), --styles=1 each in every style, --close=1 each from close by as well, off its four corners (close-ID-1 to -4).
 /// The showroom is set down whole (STAGING): one base.
 /// </summary>
 public sealed partial class Staging
@@ -104,6 +104,15 @@ public sealed partial class Staging
                 _game.FixedCamera = new Transform3D(Basis.LookingAt((look - eye).Normalized(), Vector3.Up), eye);
                 foreach (int x in _drive.Wait(4)) yield return x;
                 foreach (int x in Shot($"{dir}/{tag}device-{t.Id}{(style > 0 ? "-" + t.Styles[style].StyleId : "")}.png")) yield return x;
+                // --close=1: and from close by, off each of its four corners in turn.
+                for (int q = 0; q < 4 && _args.ContainsKey("close"); q++)
+                {
+                    var off = new N.Vector3(q is 0 or 3 ? -0.85f : 0.85f, 0.4f, q < 2 ? -0.85f : 0.85f) * cell * far;
+                    Vector3 near = v.ToWorld(centre + off), middle = v.ToWorld(centre);
+                    _game.FixedCamera = new Transform3D(Basis.LookingAt((middle - near).Normalized(), Vector3.Up), near);
+                    foreach (int x in _drive.Wait(4)) yield return x;
+                    foreach (int x in Shot($"{dir}/{tag}close-{t.Id}{(style > 0 ? "-" + t.Styles[style].StyleId : "")}-{q + 1}.png")) yield return x;
+                }
             }
             // The whole showroom at a glance.
             var mid = new N.Vector3(perRow * gap * 0.5f, 1f, rows * gap * 0.5f) * cell;

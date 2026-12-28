@@ -28,9 +28,9 @@ public sealed class FieldRig
     /// <summary>The same, structure frame, metres.</summary>
     public N.Vector3 Local(float x, float y, float z) => new N.Vector3(x, y, z) * Cell;
 
-    public static FieldRig Build(Game.Game game, Vector3 ground, bool ship = false)
+    /// <summary>The room's blocks, as <see cref="Build"/> stands them (BacksTest looks at them without the game).</summary>
+    internal static Structure PlanOf(Catalogue cat, bool ship = false)
     {
-        Catalogue cat = game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = ship ? "Field ship" : "Field room", Mode = ship ? CoreMode.Flight : CoreMode.Base };
         Block wall = Building.Make(s, cat.Type("iron-plated"));
         for (int x = 0; x <= 7; x++)
@@ -50,7 +50,13 @@ public sealed class FieldRig
         s.Set(new Int3(2, 1, 3), Building.Make(s, cat.Type("generator-t1")));
         s.Set(new Int3(1, 3, 4), Building.Make(s, cat.Type("capacitor-t1"))); // the bank the field draws from: every device draws from capacitors (T4.11)
         s.Set(new Int3(5, 1, 3), Building.Make(s, cat.Type("container-t1"))); // core storage, for the generator's fuel
-        s.Set(new Int3(6, 1, 3), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
+        s.Set(new Int3(6, 1, 4), Building.Make(s, cat.Type("life-support-t1"))); // a sealed room's air and comfort come from Life Support, not the core (owner, 23 Nov)
+        return s;
+    }
+
+    public static FieldRig Build(Game.Game game, Vector3 ground, bool ship = false)
+    {
+        Structure s = PlanOf(game.Zone.Data.Catalogue, ship);
         s.DirtyChunks.Clear();
         Vessel v = ship ? Vessel.Spawn(game.Zone, s, (ground + Vector3.Up * 0.6f * s.Grid.CellSize).ToNumerics(), 0f, landed: true) : Vessel.SpawnBase(game.Zone, s, (ground + Vector3.Down * 0.2f * s.Grid.CellSize).ToNumerics(), 0f);
         // Its blocks' ground, and the room's own and the step before its opening: a hillside came up through the floor (canyon 7436752002688525889). The step keeps the ground under it, or it is a trench nobody climbs out of.

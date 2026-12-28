@@ -59,6 +59,7 @@ public partial class BacksTest : Node
     {
         ["RespawnTest.Lockers.cs"] = "a locker built in play on an open deck", ["RespawnTest.Settings.cs"] = "a pod and a locker built in play on an open deck",
         ["SeatedTest.cs"] = "a desk and its seat, no floor", ["Staging.Locker.cs"] = "two lockers built in play against a wall", ["Staging.Sides.cs"] = "pods pictured from every side on an open deck",
+        ["Staging.Displays.cs"] = "a blueprint from outside the game, its displays' and screens' backs looked at there",
         ["GreySheetTest.Cryopod.cs"] = "a sheet of single pieces", ["GreySheetTest.Booth.cs"] = "a sheet of single pieces",
     };
 
@@ -308,6 +309,7 @@ public partial class BacksTest : Node
         yield return ("ColdStoreTest base", ColdStoreTest.PlanOf(_cat, false, out _, out _, out _));
         yield return ("ColdStoreTest tender", ColdStoreTest.SmallOf(_cat));
         yield return ("HoldingTest deck", HoldingTest.RoomOf(_cat));
+        foreach (Structure s in DisplayTest.RoomsOf(_cat)) yield return ($"DisplayTest {s.Name}", s);
         yield return ("BoothTest base", BoothTest.BaseOf(_cat));
         yield return ("RespawnTest pod's cabin", RespawnTest.PodRoom(_cat, "Tilted pod", false, false, new(0, 1, 3), new(3, 1, 1)));
         yield return ("BlastTest hut", BlastTest.HutOf(_cat, "Under a roof", true, false));
@@ -319,7 +321,7 @@ public partial class BacksTest : Node
     {
         string ids = string.Join("|", _cat.Types.Skip(1).Where(t => t.StandsToWall && (t.Living != null || t.IsCryopod || t.IsHealingBooth)).Select(t => Regex.Escape(t.Id)));
         var sets = new Regex($"\\b(?:Type|P|Put|Make)\\((?:s, )?\"(?:{ids})\"");
-        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "ColdStoreTest", "HoldingTest", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
+        string[] stood = { "BacksTest", "LivingTest", "GreySheetTest", "ShowerTest", "FridgeTest", "ReplicatorTest", "ContainersTest", "ColdStoreTest", "HoldingTest", "DisplayTest", "DisplayTest.Edits", "BoothTest", "RespawnTest", "BlastTest", "VesselToolsTest" };
         var unknown = Directory.GetFiles(ProjectSettings.GlobalizePath("res://tests"), "*.cs").Where(f => sets.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName)
             .Where(f => !NoRoom.ContainsKey(f) && !stood.Contains(Path.GetFileNameWithoutExtension(f))).ToList();
         Check(unknown.Count == 0, $"every test that stages a piece with a back is looked at here, or named with why not: {string.Join(", ", unknown)}");

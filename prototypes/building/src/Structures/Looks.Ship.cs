@@ -42,7 +42,7 @@ public static partial class Looks
     {
         Painted(s, () => Mould(s, x0, 0.70f, z0, x1, 0.75f, z1, 0.014f, MOULD, low: true));
         s.Plane(x0, 0.70f, z0, x1, 0.75f, z1);
-        s.Rect("+y", 0.045f, 0.045f, x1 - x0 - 0.045f, z1 - z0 - 0.045f, INLAY);
+        Painted(s, () => s.Rect("+y", 0.045f, 0.045f, x1 - x0 - 0.045f, z1 - z0 - 0.045f, INLAY)); // (a coat on its top covers it, as on its body)
         foreach (float u in Enumerable.Range(1, (int)MathF.Round(x1 - x0) - 1)) s.Rect("+y", u - 0.004f, 0.045f, u + 0.004f, z1 - z0 - 0.045f, KICK);
     }
 
@@ -202,12 +202,12 @@ public static partial class Looks
         s.Fine = false;
     }
 
-    /// <summary>The ship's board over a closed cupboard: dark glass, as it has nothing of its structure's to show yet.</summary>
+    /// <summary>The ship's board over a closed cupboard: the air here and outside, on dark glass.</summary>
     static void ShipBoard(Sheet s, float W, float H, float D)
     {
         WallBody(s, 0.98f, 1.76f, 0.05f);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.37f);
-        s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE);
+        s.Live(s.Rect("+z", 0.08f, 0.94f, 0.88f, 1.68f, PANE), "+z", 0.08f, 0.94f, 0.88f, 1.68f, Display.Air);
         s.Plane(0.02f, 0.06f, 0, 0.98f, 1.9f, 0.42f);
         foreach (var (u0, u1, grip) in new[] { (0.05f, 0.475f, 0.40f), (0.485f, 0.91f, 0.52f) })
         {
