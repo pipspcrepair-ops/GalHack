@@ -461,7 +461,7 @@ public partial class ClimbTest : Node
         // block and Ctrl (down) until it stops: zero g keeps what it was given, so it coasts on up into the top block.
         float fuel = legs.JetpackFuel, y0 = game.Survivor.WorldFeet.Y, top = W(0f, 0.5f + 2f * (LiftStack - 1), 0f).Y;
         float Off() => new Vector2(shaft.X - game.Survivor.WorldFeet.X, shaft.Z - game.Survivor.WorldFeet.Z).Length();
-        float Middle() => game.Survivor.Body.InParentCenterOfMass.Y;
+        float Middle() => game.Survivor.Body.WorldCenterOfMass.Y;
         void Level() => drive.Face(new Vector3(shaft.X, game.Survivor.WorldEye().Y, shaft.Z) + (Off() < 0.05f ? into : Vector3.Zero));
         for (t = 0; t < 600 && Middle() < top - 1f; t++)
         {

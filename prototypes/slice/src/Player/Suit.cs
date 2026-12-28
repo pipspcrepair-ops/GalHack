@@ -150,9 +150,9 @@ public sealed class Suit
     /// </summary>
     void FindRoom(Survivor survivor)
     {
-        if (survivor.Within(out Room room) is Vessel v)
+        if (survivor.Within(out Room room) is Vessel v && room != null)
         {
-            InSealedRoom = room is { Sealed: true };
+            InSealedRoom = room.Sealed;
             Air = v.AirOf(room);
             Room = Air == null ? RoomKind.None : v.AirLevel > 0 ? RoomKind.Sealed : RoomKind.Unpowered;
             return;

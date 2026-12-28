@@ -26,8 +26,8 @@ public sealed class WholePlacement
     public string Why;
     public bool Done;
 
-    /// <summary>What it cost: finding the spot, building the body, clearing the plants and ground (ms), and the most any one tick spent on it.</summary>
-    public double SiteMs, SpawnMs, GroundMs, WorstTickMs;
+    /// <summary>What it cost: finding the spot, building the body, clearing the plants and ground (ms), and the most any one tick spent on it, and on finding the spot.</summary>
+    public double SiteMs, SpawnMs, GroundMs, WorstTickMs, SiteTickMs;
 
     /// <summary>Plants felled from under it.</summary>
     public int Felled;
@@ -98,13 +98,18 @@ public sealed partial class BuildTool
         Transform3D? frame = null;
         string why = null;
         var clock = Stopwatch.StartNew();
+        void Spent()
+        {
+            double ms = clock.Elapsed.TotalMilliseconds;
+            (job.SiteMs, job.SiteTickMs) = (job.SiteMs + ms, Math.Max(job.SiteTickMs, ms));
+        }
         foreach (bool _ in Site(plan, (f, w) => { frame = f; why = w; }))
         {
-            job.SiteMs += clock.Elapsed.TotalMilliseconds;
+            Spent();
             yield return true;
             clock.Restart();
         }
-        job.SiteMs += clock.Elapsed.TotalMilliseconds;
+        Spent();
         if (frame is not Transform3D at)
         {
             job.Why = why;
@@ -231,7 +236,7 @@ public sealed partial class BuildTool
         Standing stands = isBase ? null : StandingOf(plan);
         List<WayOut> ways = isBase ? WayOut.Of(plan).ToList() : null;
 
-        float look = _survivor.Yaw + YawOfFrame();
+        float look = _survivor.Heading;
         float quarter = Mathf.Pi * 0.5f;
         var basis = new Basis(Vector3.Up, MathF.Round(look / quarter) * quarter);
         var lookBasis = new Basis(Vector3.Up, look);
@@ -248,7 +253,7 @@ public sealed partial class BuildTool
         // seldom much wider than a craft: by a quarter turn, or where none of those stands there, turned the way the bridge runs. What lies under the bridge comes last.
         bool onBridge = !isBase && Underfoot.OnBridge(Zone, from);
         Transform3D? beneath = null;
-        Underfoot ground = Ground();
+        Underfoot ground = Underfoot.Ground(Zone);
         // The best so far where nothing fits, and how far it is from fitting: the most left under a foot, or under a base past what counts as level.
         Transform3D? best = null;
         float? least = null;
@@ -328,13 +333,6 @@ public sealed partial class BuildTool
             }
         best ??= beneath;
         result(best, best != null ? null : blocked + water + steep == 0 ? "NO GROUND AHEAD" : blocked >= Math.Max(water, steep) ? "SOMETHING IN THE WAY" : water > steep ? "WATER AHEAD" : "NO LEVEL GROUND AHEAD");
-    }
-
-    /// <summary>The ground as it is, whatever crosses over it.</summary>
-    Underfoot Ground()
-    {
-        Func<float, float, float> top = (x, z) => Zone.Grounds.Top(x, z);
-        return new(top, top, top, Zone.Grounds.Solid, false);
     }
 
     /// <summary>How far the structure's lowest point (its hull, or its legs' feet when it lands on them) is below its origin, m.</summary>

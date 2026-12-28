@@ -30,8 +30,7 @@ public readonly record struct Underfoot(Func<float, float, float> Foot, Func<flo
     /// <param name="pad">Half a foot's width, m: all of it stands on a deck, or none.</param>
     public static Underfoot Here(SurfaceZone zone, Vector3 from, float x, float z, float reach, float pad)
     {
-        Grounds grounds = zone.Grounds;
-        Func<float, float, float> top = (x, z) => grounds.Top(x, z);
+        Underfoot ground = Ground(zone);
         List<InfraLayer.Deck> decks = DecksHere(zone, from, x, z, reach, out List<InfraLayer.Deck> over);
         Func<float, float, float> roof = null;
         if (over is { Count: > 0 })
@@ -42,8 +41,18 @@ public readonly record struct Underfoot(Func<float, float, float> Foot, Func<flo
                     if (d.Over(x, z, zone.Planet.Width, zone.Planet.Height, out float y, out _)) low = MathF.Min(low, y - d.Thick);
                 return low;
             };
-        return (decks is { Count: > 0 } ? OnDecks(decks, zone.Planet.Width, zone.Planet.Height, top, top, pad) : new(top, top, top, grounds.Solid, false)) with { Roof = roof };
+        return (decks is { Count: > 0 } ? OnDecks(decks, zone.Planet.Width, zone.Planet.Height, ground.Foot, ground.Top, pad) : ground) with { Roof = roof };
     }
+
+    /// <summary>The ground as it is now, whatever crosses over it: its faces, which are what a foot stands on and a hull meets.</summary>
+    public static Underfoot Ground(SurfaceZone zone)
+    {
+        Grounds grounds = zone.Grounds;
+        return new(grounds.Face, grounds.Face, grounds.Face, (p, inside) => grounds.Solid(p + Vector3.Down * OffFace, inside), false);
+    }
+
+    /// <summary>A point this far over the ground by its density, m, may be in the ground as it is drawn: its face is asked.</summary>
+    const float OffFace = 0.5f;
 
     /// <summary>Whether somebody at a point stands on a bridge.</summary>
     public static bool OnBridge(SurfaceZone zone, Vector3 feet) =>

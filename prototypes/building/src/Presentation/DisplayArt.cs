@@ -36,7 +36,7 @@ public readonly record struct DisplayPane(Display Shows, Vector3 Middle, Vector3
 public static class DisplayArt
 {
     /// <summary>Points of the picture a unit of the drawing.</summary>
-    const float Fine = 0.75f;
+    const float Fine = Diagram.Fine;
 
     /// <summary>How far off a display is seen at all, m: one of a metre is a dozen points of a screen there.</summary>
     public const float Seen = 40f;
@@ -49,10 +49,25 @@ public static class DisplayArt
 
         public Art(Display d)
         {
-            Material.SetShaderParameter("drawn", Enumerable.Range(0, Shows.Length).Select(i => Four(d.Drawn, i)).ToArray());
             Picture = Task.Run(() => Drawn(d));
-            Picture.ContinueWith(t => Callable.From(() => Material.SetShaderParameter("art", t.Result)).CallDeferred(), TaskContinuationOptions.OnlyOnRanToCompletion);
+            Dress(Material, d);
         }
+
+        /// <summary>Gives a material the kind's drawn readings, and its picture once that is made.</summary>
+        public void Dress(ShaderMaterial material, Display d)
+        {
+            material.SetShaderParameter("drawn", Enumerable.Range(0, Shows.Length).Select(i => Four(d.Drawn, i)).ToArray());
+            if (Picture.IsCompletedSuccessfully) material.SetShaderParameter("art", Picture.Result);
+            else Picture.ContinueWith(t => Callable.From(() => { if (GodotObject.IsInstanceValid(material)) material.SetShaderParameter("art", t.Result); }).CallDeferred(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+    }
+
+    /// <summary>A material of a structure's own for a kind that shows pictures of it (<see cref="Display.Views"/>, the shader's <c>views</c>).</summary>
+    internal static ShaderMaterial Own(Display d)
+    {
+        var own = new ShaderMaterial { Shader = TheShader.Value };
+        Arts[d].Value.Dress(own, d);
+        return own;
     }
 
     static readonly IReadOnlyDictionary<Display, Lazy<Art>> Arts = Display.All.ToDictionary(d => d, d => new Lazy<Art>(() => new Art(d)));
@@ -180,6 +195,17 @@ public static class DisplayArt
         Close(4);
         foreach (NVec p in new NVec[] { new(0, 0), new(d.Width, 0), new(d.Width, d.Height), new(0, d.Height) }) Corner(On(p), p, -1, null);
         Close(4);
+        foreach (ArtView view in d.Views)
+        {
+            foreach (NVec c in new NVec[] { new(0, 0), new(1, 0), new(1, 1), new(0, 1) })
+            {
+                Corner(On(view.At + view.Size * c), default, -1, null);
+                NVec from = view.From + view.Of * c;
+                uvs[^1] = new Vector2(from.X, from.Y);
+                when[^1] = 1;
+            }
+            Close(4);
+        }
         foreach (LivePart part in d.Parts)
         {
             for (int i = 0; i < part.At.Length; i++) Corner(On(part.At[i]), part.From[i], part.Share[i], part);
@@ -206,6 +232,7 @@ public static class DisplayArt
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, fog_disabled, shadows_disabled;
 uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+uniform sampler2D views : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // the structure's own pictures (CUSTOM2.w)
 uniform vec4 drawn[{Shows.Length}];
 // In a picture a display's pane is one mesh with its piece, and what is set on it goes by number: the power is the blocks' own, first, and the rest are past the last of theirs.
 {string.Concat(Shows.Select((s, i) => $"instance uniform vec4 {s} : instance_index({12 + i}) = vec4(-1.0);\n"))}
@@ -213,11 +240,13 @@ instance uniform float live : instance_index(11) = 0.0; // it is a structure's: 
 instance uniform float powered : instance_index(0) = 1.0;
 varying float share;
 varying flat float level;
+varying flat float own;
 varying flat float lit;
 
 void vertex() {{
     vec4 of[{Shows.Length}] = {{ {string.Join(", ", Shows.Select((s, i) => $"live > 0.5 ? {s} : drawn[{i}]"))} }};
     share = CUSTOM0.x;
+    own = CUSTOM2.w;
     level = 2.0;
     bool there = true;
     if (CUSTOM0.y > -0.5) {{ int f = int(CUSTOM0.y + 0.5); level = of[f / 4][f % 4]; }}
@@ -238,7 +267,7 @@ void vertex() {{
 void fragment() {{
     float edge = fwidth(share);
     float past = clamp((level - share) / max(edge, 1e-5), 0.0, 1.0);
-    vec4 t = texture(art, UV) * (past * lit);
+    vec4 t = (own > 0.5 ? texture(views, UV) : texture(art, UV)) * (past * lit);
     ALBEDO = t.rgb;
     ALPHA = t.a;
 }}";

@@ -156,7 +156,7 @@ public partial class DrawnNestTest : FocusScene
         var h = new Held { Name = name, On = on, Way = way };
         h.Body = _host.World.Register(new BodySpec { Kind = BodyKind.Base, Motion = Motion.Fixed, Label = name, Mass = 1000f });
         (h.Body.InParentPosition, h.Body.InParentRotation) = h.True(0f);
-        if (on != null) Riding.EnterCabin(h.Body, on.Body);
+        Riding.Move(h.Body, on?.Body);
         _host.Bind(h.Body, new FixedBinding(node));
         _host.Draws(h.Body, h.Drawn = new Drawn { Name = node.Name });
         h.Drawn.AddChild(h.Look = new MeshInstance3D { Name = "Look", Mesh = new BoxMesh(), Position = Vector3.One * Reach * 0.5f });
@@ -168,8 +168,7 @@ public partial class DrawnNestTest : FocusScene
     int To(Held h, Held holder)
     {
         if (h.Body.Frame == holder?.Body) return 0;
-        Riding.LeaveCabin(h.Body);
-        if (holder != null) Riding.EnterCabin(h.Body, holder.Body);
+        Riding.Move(h.Body, holder?.Body);
         _doing += $" {h.Name} to {holder?.Name ?? "the world"}";
         return 1;
     }

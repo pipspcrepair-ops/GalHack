@@ -695,7 +695,7 @@ public partial class Caves : Node3D
         {
             Slice.Player.Survivor b = s.Body;
             Vector3 feet = b.WorldFeet;
-            if (b.Seated != null || b.Body.Frame != null || s.Suit.Dead || Indoors(feet)) continue;
+            if (!b.Afoot || s.Suit.Dead || Indoors(feet)) continue;
             if (_searchedFrom.TryGetValue(s, out Vector3 from) && from.DistanceTo(feet) < SearchEvery) continue;
             // Repeat spawns capped: while enough caves stand round them, no more are filled.
             int near = 0;
