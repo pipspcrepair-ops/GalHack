@@ -406,7 +406,10 @@ public partial class FrigateTest : FocusScene
         long ran = _v.Controller.SimulatedTicks;
         float hull = _v.Body.Integrity;
         bool knocked = false, free = false;
-        string parked = null, out_ = null;
+        string parked = null, out_ = null, touched = "never touched";
+        string stands = null; // how the ship stood as the last tick ended: a touch has woken it by the time it is told of
+        void Stands() => stands = $"{(_v.Controller.Frozen ? "landed, at rest" : _v.Controller.Parked ? "landed, awake" : "in the air")}, its gear holding {gear.Attached}, the nearest foot {gear.FootAltitude:F2} m over the ground";
+        Stands();
         float moved = 0f, load = 0f, spin = 0f;
         // Afloat, what a knock may give her: the Shuttle's mass times its closing speed over her own, twice that if it bounces clean off, and as much again
         // for one tick of its own lift, as the closing speed is a tick old. Her speed is taken from just before each knock to her most before the next.
@@ -415,6 +418,7 @@ public partial class FrigateTest : FocusScene
         void Hit(ImpactInfo hit)
         {
             if (!(hit.Body == c.Body && hit.Other == _v.Body || hit.Body == _v.Body && hit.Other == c.Body)) return;
+            if (!knocked) touched = $"at the first touch it was {stands}";
             knocked = true;
             before = last;
             closing = hit.Speed;
@@ -443,6 +447,7 @@ public partial class FrigateTest : FocusScene
                 gone += _v.Body.WorldVelocity / 60f;
                 moved = MathF.Max(moved, (second == null ? _v.Body.WorldPosition - ship : gone).Length());
                 last = _v.Body.WorldVelocity;
+                if (!knocked) Stands();
                 float gain = (last - before).Length();
                 if (knocked && gain - most > worst) (worst, gained, may) = (gain - most, gain, most);
                 load = MathF.Max(load, c.Body.Carried);
@@ -466,7 +471,7 @@ public partial class FrigateTest : FocusScene
         Check(knocked && free && parked == null && load == 0f,
             $"{how}: a craft that touches the bay's ceiling comes free again when its pilot flies on, and the ship is never parked on it (touched {knocked}, W {(free ? "flew it on" : "did nothing")}, the ship {(parked == null ? "never parked on it" : $"parked on it from {parked}")}, {load / 1000f:F0} t counted on it at most, it says {c.Controller.ConsoleMessage ?? "nothing"}; {whom})");
         if (second == null)
-            Check(knocked && moved < 0.01f, $"{how}: the ship isn't moved by a craft that touches its bay's ceiling (moved {moved:F3} m at most, the limit 0.01 m: the push is under half of what a landed ship's weight gives in a tick; {whom})");
+            Check(knocked && moved < 0.01f, $"{how}: the ship isn't moved by a craft that touches its bay's ceiling (moved {moved:F3} m at most, the limit 0.01 m: the push is under half of what a landed ship's weight gives in a tick; {touched}; {whom})");
         else
             Check(knocked && worst <= 0f && drift < 0.02f, $"{how}: a craft that touches its bay's ceiling gives the ship no more speed than its knock can, and she comes to rest and stays (the most against its limit: {gained:F3} m/s of {may:F3}, the limit twice the Shuttle's {c.Body.Mass / 1000f:F0} t over her {_v.Body.Mass / 1000f:F0} t times its closing speed and a tick of its lift; the last knock closed at {closing:F1} m/s; in the last five seconds {drift:F3} m/s at most, our own figure for at rest 0.02; {whom})");
         _game.Survivor.StandUp();
@@ -567,6 +572,14 @@ public partial class FrigateTest : FocusScene
                 Int3 cell = new((int)MathF.Round(at.X), (int)MathF.Round(at.Y), (int)MathF.Round(at.Z));
                 return $"{(_v.Structure.TryGetBlock(cell, out _, out Block b) ? _v.Structure.TypeOf(b).Id : "something")} {cell}";
             }
+            bool Reaches(N.Vector3 from, N.Vector3 to, out RayHit hit) // what a ray in the world meets first from the craft, which asks, as every query does, in the space it is in: the bay's while it stands there
+            {
+                GalHack.Physics.Body holder = c.Body.Frame;
+                N.Vector3 There(N.Vector3 p) => holder == null ? p : holder.FromWorld(p);
+                bool met = _game.Zone.Physics.Query.Ray(There(from), There(to), Layers.ProbeMask, c.Body, out hit);
+                if (met && holder != null) hit = hit with { Point = holder.WorldPoint(hit.Point) };
+                return met;
+            }
             (float Port, string AtPort, float Starboard, string AtStarboard) Sides() // the gaps beside it, from the outermost block of each of its rows
             {
                 (float Port, string AtPort, float Starboard, string AtStarboard) got = (float.PositiveInfinity, "nothing", float.PositiveInfinity, "nothing");
@@ -575,7 +588,7 @@ public partial class FrigateTest : FocusScene
                     {
                         N.Vector3 World(float x) => c.ToWorld(new N.Vector3(x, yz.Y, yz.Z) * c.Structure.Grid.CellSize).ToNumerics();
                         N.Vector3 from = World(side < 0 ? q.Low - 0.5f : q.High + 0.5f), way = N.Vector3.Normalize(World(side) - World(0f));
-                        if (!_game.Zone.Physics.Query.Ray(from - way * 0.02f, from + way * 40f, Layers.ProbeMask, c.Body, out RayHit hit) || hit.Body != _v.Body) continue;
+                        if (!Reaches(from - way * 0.02f, from + way * 40f, out RayHit hit) || hit.Body != _v.Body) continue;
                         float gap0 = N.Vector3.Dot(hit.Point - from, way);
                         if (side < 0 && gap0 < got.Port) (got.Port, got.AtPort) = (gap0, Named(hit.Point + way * 0.05f));
                         if (side > 0 && gap0 < got.Starboard) (got.Starboard, got.AtStarboard) = (gap0, Named(hit.Point + way * 0.05f));
@@ -591,12 +604,12 @@ public partial class FrigateTest : FocusScene
                     {
                         N.Vector3 World(float y) => c.ToWorld(new N.Vector3(xz.X + ox, y, xz.Z + oz) * c.Structure.Grid.CellSize).ToNumerics();
                         N.Vector3 top = World(q.High + 0.5f), foot = World(q.Low - 0.5f);
-                        if (_game.Zone.Physics.Query.Ray(top - N.Vector3.UnitY * 0.02f, top + N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit up) && up.Body == _v.Body && up.Point.Y - top.Y < over)
+                        if (Reaches(top - N.Vector3.UnitY * 0.02f, top + N.Vector3.UnitY * 12f, out RayHit up) && up.Body == _v.Body && up.Point.Y - top.Y < over)
                         {
                             over = up.Point.Y - top.Y;
                             where = Named(up.Point + N.Vector3.UnitY * 0.05f);
                         }
-                        if (_game.Zone.Physics.Query.Ray(foot + N.Vector3.UnitY * 0.02f, foot - N.Vector3.UnitY * 12f, Layers.ProbeMask, c.Body, out RayHit down) && down.Body == _v.Body) under = MathF.Min(under, foot.Y - down.Point.Y);
+                        if (Reaches(foot + N.Vector3.UnitY * 0.02f, foot - N.Vector3.UnitY * 12f, out RayHit down) && down.Body == _v.Body) under = MathF.Min(under, foot.Y - down.Point.Y);
                     }
                 if (c.Controller.Gear is { Extension: > 0.5f } g && g.FootBody.Any(b => b == _v.Body)) under = MathF.Min(under, g.FootAltitude); // (its legs are out: its feet are its lowest)
                 return (over, under, where);
@@ -716,6 +729,7 @@ public partial class FrigateTest : FocusScene
                 yield return 0;
             }
             _game.Controls.ReleaseAll();
+            string home = $"let go after {t / 60f:F1} s, {stood.Z - In(c).Z:F1} m short, at {c.Body.WorldVelocity.Length():F2} m/s";
             if (flies)
             {
                 foreach (int x in _drive.Wait(90)) yield return x;
@@ -724,6 +738,7 @@ public partial class FrigateTest : FocusScene
             }
             foreach (int x in _drive.Wait(120)) yield return x;
             N.Vector3 end = In(c);
+            GD.Print($"  (measured: the {name}'s way back: {home}; it came to rest {stood.Z - end.Z:F1} m short, the ship's up {MathF.Acos(Math.Clamp(MathX.Up(_v.Body.WorldRotation).Y, -1f, 1f)) * 57.3f:F1}° off)");
             _game.Zone.Physics.Impact -= Met;
             GD.Print($"  (measured: the {name}'s room in the bay: {(flies ? "lifted" : "on its cushion")} {lifted.Over:F2} m over it ({lifted.Where}) and {lifted.Under:F2} m under it; the least on its way out and back in {least.Over:F2} m over it ({least.Where}, its middle at {least.Z:F0}) and {least.Under:F2} m under it, never less than {lane:F2} m in all, and beside it {flank.Port:F2} m to port ({flank.AtPort}) and {flank.Starboard:F2} m to starboard ({flank.AtStarboard}); back {end.Y - level:F2} m over the height it left at; met {(met.Count == 0 ? "nothing" : string.Join("; ", met))})");
             float off = new N.Vector2(end.X - stood.X, end.Z - stood.Z).Length();
@@ -733,7 +748,7 @@ public partial class FrigateTest : FocusScene
             {
                 float touched = press > 0 ? least.Over : least.Under;
                 bool blocksWhole = c.Structure.BlockCount == blocks && _v.Structure.BlockCount == ship;
-                string flown = $"{(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood, within {touched:F2} m of it, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}";
+                string flown = $"{(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood ({end.X - stood.X:F1} across the bay, {end.Z - stood.Z:F1} toward the stern), within {touched:F2} m of it, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}";
                 if (press > 0)
                     Check(went && off < 2f && down && touched < 0.1f && moved < 0.05f && blocksWhole,
                         $"{how}: the {name}, pressed against the bay's ceiling by its pilot, slides along it out of the bay and back onto its own stand: it never sticks, no block is lost and the ship isn't shoved ({flown}, down {down}, moved {moved:F2} m)");
