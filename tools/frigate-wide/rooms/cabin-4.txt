@@ -15,6 +15,7 @@ out 26 9 -22..-21 base-block
 out 26 9 -20 light
 
 block 24 7 -23 desk-1x1x1 c rot=+y+z
+block 25 7 -23 shelf b rot=+y+z                       # stowage beside the desk (the owner, 29 Dec)
 block 26 7 -23 base-block slope-2-high rot=+y+z
 block 24 7 -22 seat c
 block 26 7 -22 bed c

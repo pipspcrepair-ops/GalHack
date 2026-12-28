@@ -5129,6 +5129,7 @@ block -21 7 -23 iron-plated paint=7e7a76,-,-,-,-,- lined=+x:h10
 block 20 7 -23 iron-plated paint=64493a,7e7a76,-,-,-,- lined=+x:s02,-x:h10
 block 23 7 -23 iron-plated paint=64493a,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 24 7 -23 desk-1x1x1 c rot=+y+z
+block 25 7 -23 shelf b rot=+y+z
 block 26 7 -23 base-block slope-2-high rot=+y+z paint=64493a lined=-x:s02,+z:s02
 block 27 7 -23 hardened-plated paint=yellow,64493a,-,-,-,- lined=-x:s02,+y:s00
 block -31 7 -22 spotlight b rot=+y-x
@@ -5197,6 +5198,7 @@ block 19 7 -17 base-block quarter-post rot=+y+z paint=5b6068 lined=-x:h10,-y:s03
 block 20 7 -17 iron-plated paint=64493a,7e7a76,-,-,-,- lined=+x:s02,-x:h10
 block 23 7 -17 iron-plated paint=64493a,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 24 7 -17 desk-1x1x1 c rot=+y+z
+block 25 7 -17 shelf b rot=+y+z
 block 26 7 -17 base-block slope-2-high rot=+y+z paint=64493a lined=-x:s02,+z:s02
 block 27 7 -17 hardened-plated paint=yellow,64493a,-,-,-,- lined=-x:s02,+y:s00
 block -29 7 -16 hardened-plated slope rot=-x+z paint=-,-,black,slate,black,-
@@ -5253,6 +5255,7 @@ block 9 7 -12 iron-plated paint=7e7a76,7e7a76,-,-,-,7e7a76 lined=+x:h10,-x:h10,-
 block 20 7 -12 iron-plated paint=64493a,7e7a76,-,-,-,- lined=+x:s02,-x:h10
 block 23 7 -12 iron-plated paint=64493a,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 24 7 -12 desk-1x1x1 c rot=+y+z
+block 25 7 -12 shelf b rot=+y+z
 block 26 7 -12 base-block slope-2-high rot=+y+z paint=64493a lined=-x:s02,+z:s02
 block 27 7 -12 hardened-plated paint=yellow,64493a,-,-,-,- lined=-x:s02,+y:s00
 block -28 7 -11 glass-plated
@@ -5339,6 +5342,7 @@ block 19 7 -7 base-block slope-2-low rot=+y+z paint=64493a lined=+x:s02,-x:s02
 block 20 7 -7 door-plain-3x3x1 rot=+y+x paint=747a82,747a82,-,-,-,-
 block 23 7 -7 hardened-plated paint=64493a,64493a,-,-,-,- lined=+x:s02,-x:s02
 block 24 7 -7 desk-1x1x1 c rot=+y+z
+block 25 7 -7 shelf b rot=+y+z
 block 26 7 -7 base-block slope-2-high rot=+y+z paint=64493a lined=-x:s02,+z:s02
 block 27 7 -7 hardened-plated paint=yellow,64493a,-,-,-,- lined=-x:s02,+y:s00
 block -28 7 -6 glass-plated
@@ -9434,7 +9438,7 @@ block 2 13 -24 hardened-plated paint=-,red,-,-,-,-
 block 3..4 13 -24 base-block
 block 5 13 -24 iron-plated paint=64493a,-,-,-,-,- lined=+x:s02
 block 9 13 -24 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
-block 10..11 13 -24 bench rot=+y+z
+block 10..11 13 -24 bench b rot=+y+z
 block 17 13 -24 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -23 base-block paint=-,black,-,-,-,-
 block -13..-7 13 -23 base-block
@@ -9443,8 +9447,8 @@ block 2 13 -23 hardened-plated paint=-,red,-,-,7e7a76,- lined=+z:h12
 block 3..4 13 -23 iron-plated paint=-,-,-,-,7e7a76,- lined=+z:h12
 block 5 13 -23 iron-plated paint=64493a,-,-,-,64493a,- lined=+x:s02,+z:s02
 block 9 13 -23 iron-plated paint=teal,64493a,-,-,64493a,- lined=-x:s02
-block 12 13 -23 seat rot=+y+z
-block 14 13 -23 seat rot=+y+z
+block 12 13 -23 seat c rot=+y+z
+block 14 13 -23 seat c rot=+y+z
 block 17 13 -23 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -22 base-block paint=-,black,-,-,-,-
 block -13..-7 13 -22 base-block
@@ -9452,7 +9456,7 @@ block -6 13 -22 base-block paint=black,-,-,-,-,-
 block 2 13 -22 door-plain-3x3x1 d rot=+y+x paint=5b6068,-,-,-,-,-
 block 5 13 -22 door-plain-3x3x1 d rot=+y+x paint=5b6068,747a82,-,-,-,-
 block 9 13 -22 door-plain-2x2x1 rot=+y+x paint=-,747a82,-,-,-,-
-block 12 13 -22 table-3x1x3
+block 12 13 -22 table-3x1x3 c
 block 17 13 -22 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -21 base-block paint=-,black,-,-,-,-
 block -13..-7 13 -21 base-block
@@ -9472,9 +9476,9 @@ block 5 13 -19 iron-plated paint=64493a,-,-,-,-,64493a lined=+x:s02,-z:s02
 block 6 13 -19 base-block slope-2-low rot=+y+x paint=64493a lined=+z:s02,-z:s02
 block 8 13 -19 base-block slope-2-low rot=+y-x paint=64493a lined=+z:s02,-z:s02
 block 9 13 -19 iron-plated paint=teal,64493a,-,-,-,- lined=-x:s02
-block 10 13 -19 counter-2x1x1 rot=+y+x
-block 12 13 -19 seat
-block 14 13 -19 seat
+block 10 13 -19 counter-2x1x1 b rot=+y+x
+block 12 13 -19 seat c
+block 14 13 -19 seat c
 block 17 13 -19 hardened-plated paint=red,teal,-,-,-,-
 block -14 13 -18 base-block paint=-,black,-,-,-,-
 block -13..-9 13 -18 hardened-plated

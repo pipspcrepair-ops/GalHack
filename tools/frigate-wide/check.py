@@ -125,7 +125,7 @@ def dressing(m, a, trim, turn, cat, full, RM):
 # What each room wears (decisions.md: 23 Dec, the walls and overhead; 24 Dec, the floors). Written out again here, so that covering.txt is held against it.
 SMOOTH = {'Medbay', 'Observation lounge', 'Bridge', 'Bay gallery', 'Mess', 'Galley', 'Washroom', 'Cabin passage', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Corridor', 'Boarding hall'}
 CARPET = {'Mess', 'Observation lounge', 'Cabin 1', 'Cabin 2', 'Cabin 3', 'Cabin 4', 'Cabin passage'}      # (on their floors, from wall to wall)
-ASBUILT = {'Ready room'}                                                    # the owner: it stays exactly as it is
+ASBUILT = {'Ready room'}                                                    # the owner: its walls, floor and ceiling stay exactly as they are (its furniture alone is in rooms/ready-room.txt)
 
 
 def sheets(m, blocks, back, S):

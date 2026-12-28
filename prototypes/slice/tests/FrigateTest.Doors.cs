@@ -21,7 +21,7 @@ namespace Slice.Tests;
 /// door behind is shut, with a stop just inside the first door), and then with the outer door shot away; the air of the hall, the airlock and the
 /// multipurpose room before and after each. Without power there is no weight aboard: they float, on the suit's jets. --case=flat: W held all the way, on
 /// the slow jets and on the fast.
-/// --part=walk: through the joined air plant and main hold, in by each of its three doors, to both life support units and both containers, E at each, and in at the hatch.
+/// --part=walk: through the joined air plant and main hold, in by each of its three doors, to both life support units and both containers, E at each, and in at the hatch. --case=rooms: round the ready room's table and through the four cabins.
 /// </summary>
 public partial class FrigateTest
 {
@@ -71,6 +71,51 @@ public partial class FrigateTest
         }
         _v.PowerOn = true;
         GD.Print($"  DOORS {walked} of {doors.Count} walked both ways{(not.Count > 0 ? $"; not: {string.Join("; ", not)}" : "")}");
+    }
+
+    /// <summary>
+    /// The ready room, from the corridor round its table to every chair, the bench and the counter; then each cabin, from the passage to its shelf, desk, bed and
+    /// locker. At each it says what E would do there, and presses it at what keeps things.
+    /// </summary>
+    IEnumerable<int> RoomWalk()
+    {
+        _game.Mode = GameMode.Survival;
+        for (int i = 0; i < 600 && Leaking().Count > 0; i++) yield return 0;
+        var way = new List<(string To, Int3 At, Int3? Look, bool Press)>
+        {
+            ("in from the corridor", new(10, 13, -21), null, false), ("beside the bench", new(11, 13, -23), new(11, 13, -24), false), ("behind the first chair", new(12, 13, -24), new(12, 13, -23), false),
+            ("between the first two", new(13, 13, -23), new(14, 13, -23), false), ("behind the second", new(14, 13, -24), new(14, 13, -23), false), ("the window's end", new(15, 13, -23), null, false),
+            ("along the window", new(15, 13, -19), new(14, 13, -19), false), ("behind the third", new(14, 13, -18), new(14, 13, -19), false), ("between the last two", new(13, 13, -19), new(12, 13, -19), false),
+            ("behind the fourth", new(12, 13, -18), new(12, 13, -19), false), ("before the counter", new(11, 13, -18), new(10, 13, -18), true), ("and its other half", new(11, 13, -19), new(10, 13, -19), true), ("past the table", new(10, 13, -21), null, false),
+        };
+        foreach (int x in Walk(new Int3(7, 13, -21), way, "the ready room")) yield return x;
+        foreach (var (n, z) in new[] { (1, -7), (2, -12), (3, -17), (4, -23) })
+        {
+            way = [("in from the passage", new(24, 7, z + 2), new(24, 7, z + 3), true), ("beside the bed", new(25, 7, z + 2), new(26, 7, z + 2), false), ("before the shelf", new(25, 7, z + 1), new(25, 7, z), true),
+                ("beside the desk's chair", new(25, 7, z + 1), new(24, 7, z + 1), false), ("back", new(25, 7, z + 2), new(25, 7, z + 3), true), ("out", new(24, 7, z + 2), null, false), ("the passage", new(22, 7, z + 2), null, false)];
+            foreach (int x in Walk(new Int3(22, 7, z + 2), way, $"cabin {n}")) yield return x;
+        }
+    }
+
+    IEnumerable<int> Walk(Int3 from, List<(string To, Int3 At, Int3? Look, bool Press)> way, string where)
+    {
+        var stops = new List<string>();
+        _game.Survivor.PlaceAboard(_v, Feet(from));
+        foreach (int x in _drive.Wait(60)) yield return x;
+        foreach (var (to, at, look, press) in way)
+        {
+            foreach (int x in Step(at, to, stops)) yield return x;
+            if (stops.Count > 0) break;
+            if (look is not { } u) { GD.Print($"  WALK {where}, {to}: at {at}"); continue; }
+            foreach (int x in _drive.LookAt(At(u.X, u.Y + 0.3f, u.Z), 20)) yield return x;
+            string thing = _v.Structure.TryGetBlock(u, out _, out Block b) ? _v.Structure.TypeOf(b).Id : "nothing", prompt = _game.UsePrompt();
+            if (press) foreach (int x in _drive.Tap(Key.E)) yield return x;
+            foreach (int x in _drive.Wait(10)) yield return x;
+            GD.Print($"  WALK {where}, {to}: at {at}, looking at {thing} {u}: \"{prompt}\"{(press ? $"; opened {_game.Opened?.Title ?? "nothing"}" : "")}");
+            if (_game.Opened != null) foreach (int x in _drive.Tap(Key.Escape)) yield return x;
+            foreach (int x in _drive.Wait(10)) yield return x;
+        }
+        GD.Print($"  WALK {where}: {(stops.Count == 0 ? "whole" : $"STOPPED {string.Join("; ", stops)}")}");
     }
 
     /// <summary>The joined air plant and main hold: a straight walk from spot to spot, and E at what one stands before.</summary>

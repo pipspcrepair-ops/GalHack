@@ -117,7 +117,7 @@ public partial class FrigateTest : FocusScene
         }
         if (Arg("part") == "walk")
         {
-            foreach (int x in HoldWalk()) yield return x;
+            foreach (int x in Arg("case") == "rooms" ? RoomWalk() : HoldWalk()) yield return x;
             yield break;
         }
         if (Arg("part") == "use")
@@ -1575,7 +1575,8 @@ public partial class FrigateTest : FocusScene
     /// <summary>
     /// Pictures at a standing sleeper's eyes, every lamp aboard on, from a list (--places=FILE): a line each, the picture's name, where one stands and what
     /// one looks at in the ship file's cells, and the lens in degrees. A line "@ day" or "@ night" sets the hour for those after it (night to begin with),
-    /// "@ craft" parks the three craft in the bay, "@ empty" takes them out, and "@ sides" is the ship's outside. Where one couldn't stand there it says so.
+    /// "@ craft" parks the three craft in the bay, "@ empty" takes them out, "@ sides" is the ship's outside, and "@ from" with
+    /// a name, a side, where the camera is and what it looks at, and the lens is one picture of the outside at the hour the sun is most on that side. Where one couldn't stand there it says so.
     /// </summary>
     IEnumerable<int> Places(string list, string into)
     {
@@ -1596,6 +1597,7 @@ public partial class FrigateTest : FocusScene
                 else if (t[1] == "craft") { parked = ParkCraft(); foreach (int x in _drive.Wait(120)) yield return x; }
                 else if (t[1] == "empty") { foreach (Vessel c in parked) _game.Zone.Remove(c); parked = []; }
                 else if (t[1] == "sides") foreach (int x in Sides(into)) yield return x;
+                else if (t[1] == "from") foreach (int x in From(t, into)) yield return x;
                 else throw new InvalidOperationException($"SET-UP MISS: no such line in {list}: {line}");
                 continue;
             }
@@ -1611,6 +1613,24 @@ public partial class FrigateTest : FocusScene
             GD.Print(shot.SavePng(Path.Combine(into, t[0] + ".png")) == Error.Ok ? $"SHOT {t[0]}, {shot.GetWidth()} x {shot.GetHeight()}, lens {_game.Camera.Fov:F0}" : $"could not save {t[0]}");
         }
         _game.Settings.Fov = lens;
+    }
+
+    /// <summary>One picture of the outside, from a list's line: "@ from name side x y z x y z lens", in the ship file's cells, the sun where Sides has it for that side.</summary>
+    IEnumerable<int> From(string[] t, string into)
+    {
+        float[] n = t.Skip(4).Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f);
+        _game.Zone.Weather.Sim.Snap(Weather.Model.WeatherKind.Clear);
+        Vector3 way = t[3] switch { "front" => Vector3.Forward, "starboard" => Vector3.Right, "back" => Vector3.Back, "port" => Vector3.Left, _ => throw new InvalidOperationException($"SET-UP MISS: no side {t[3]}") };
+        Vector3 off = ((_v.Body.InParentRotation.ToBasis() * way) with { Y = 0f }).Normalized(), eye = At(n[0], n[1], n[2]);
+        Harness.TimeOfDay(_game.Zone, Enumerable.Range(0, 96).Select(k => k / 96.0).Where(k => _game.Zone.Sky.SunAt(k).Y > 0.3f).MaxBy(k => _game.Zone.Sky.SunAt(k).Dot(off)));
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(At(0f, 0f, 60f).X, At(0f, 0f, 60f).Z) + Vector3.Up * 0.3f).ToNumerics());
+        _game.Settings.Fov = _game.Camera.Fov = n[6];
+        _game.FixedCamera = new Transform3D(Basis.LookingAt(At(n[3], n[4], n[5]) - eye, Vector3.Up), eye);
+        foreach (int x in _drive.Wait(150)) yield return x;
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, t[2] + ".png")) == Error.Ok
+            ? $"SHOT {t[2]}: the sun {Mathf.RadToDeg(MathF.Asin(_game.Zone.Sky.ToSun.Y)):F0}° up, {_game.Zone.Sky.ToSun.Dot(off):F2} of it straight onto the {t[3]}" : $"could not save {t[2]}");
+        _game.FixedCamera = null;
     }
 
     /// <summary>The ship's four sides from the ground 80 m off, at a standing person's eyes: each at the hour the sun is most on it, at the hour it is most in its own shade, and at night; then the whole of it from the sunnier front corner, a little over its roof. The lens is set so the ship fills three quarters of the picture's width.</summary>
