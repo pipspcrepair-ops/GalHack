@@ -205,7 +205,7 @@ public partial class GunLooksTest : Node
             Vector3[] gun = Faces(GunModel.Build(def, false).Root);
             Vector3 right = GunHands.HeldAt(def.Id)[0].At;
             float worst = 0f, astray = 0f, clear = float.PositiveInfinity;
-            string at = "";
+            string at = "", who = "";
             int carried = 0, aimed = 0;
             for (int n = 0; n < 60 && carried + aimed < 36; n++)
             {
@@ -227,7 +227,8 @@ public partial class GunLooksTest : Node
                             // Where its row has it: a pistol's second hand has no place of its own, it closes round the first.
                             Vector3 near = new Vector3(0f, hold.Lift, -hold.Near) * GunMesher.Tenth, far = new Vector3(0f, hold.Lift, -hold.Far) * GunMesher.Tenth;
                             if (side == 1 || hold.Left == HandWay.Riser) near = far = side == 1 ? right : GunHands.HeldAt(def.Id)[1].At;
-                            if (side == 1 || hold.Two) astray = MathF.Max(astray, hand.DistanceTo(Geometry3D.GetClosestPointToSegment(hand, near, far)));
+                            float from = side == 1 || hold.Two ? hand.DistanceTo(Geometry3D.GetClosestPointToSegment(hand, near, far)) : 0f;
+                            if (from > astray) (astray, who) = (from, $"{(side == 1 ? "right" : "left")} hand, {(aim > 0f ? "aiming" : "carried")}, {(speed > 0f ? "walking" : "standing")}, {rig.Species.Figure.Height:F2} m");
                             clear = MathF.Min(clear, hand.Z - 0.5f * HandMake.Breadth * rig.HandSizeOf(side) / size - Muzzles[def.Id].Z);
                         }
                     }
@@ -236,7 +237,7 @@ public partial class GunLooksTest : Node
             bool judged = aimed >= 12 && (carried >= 12 || Weapons.HoldOf(prop) == HoldKind.Pistol);
             string held = string.Join(" and ", GunHands.HeldAt(def.Id).Select(h => h.What));
             Check(judged && worst < 0.03f, Say($"people's hands close on the {def.Id} itself ({carried} hands on it carried, {aimed} aimed, the furthest one's middle {worst * 1000f:F0} mm from it: {at})"));
-            Check(judged && astray < 0.03f, Say($"people hold the {def.Id} where its row has it: {held} (a hand's middle {astray * 1000f:F0} mm from there at most)"));
+            Check(judged && astray < 0.03f, Say($"people hold the {def.Id} where its row has it: {held} (a hand's middle {astray * 1000f:F0} mm from there at most: {who})"));
             Check(judged && clear > 0f, Say($"nobody's hand is at or past the muzzle of the {def.Id} (the nearest one's edge {clear * 1000f:F0} mm behind it)"));
         }
         Arrow(generator, dice);
@@ -256,7 +257,7 @@ public partial class GunLooksTest : Node
     /// <summary>A bow in anyone else's hands: an arrow from the string hand past the riser, along the shot's own line, as long as the string is drawn; none carried, and none once it is loosed.</summary>
     void Arrow(PeopleGenerator generator, Random dice)
     {
-        int people = 0, missing = 0, left = 0;
+        int people = 0, missing = 0, left = 0, late = 0, easing = 0;
         float nock = 0f, line = 0f, beside = 0f, past = float.PositiveInfinity, longest = 0f;
         for (int n = 0; n < 60 && people < 12; n++)
         {
@@ -266,10 +267,23 @@ public partial class GunLooksTest : Node
             int arrow = Piece(rig, HumanBody.ArrowPiece);
             // (Its own drawn length, from its mesh: a piece folded away is a thousandth of it.)
             Vector3 tip = Vector3.Up * MeshBuilder.For(rig.Layout.Pieces[arrow]).GetAabb().End.Y;
+            var blend = new PoseBlend(); // (as a view draws it)
             for (int step = 0; step < 3; step++)
             {
                 bool drawn = step == 1;
                 rig.Drive(new Gesture { Feet = Vector3.Zero, Aim = step == 0 ? 0f : 1f, Loosed = step == 2, Clock = n * 0.37f });
+                // Drawn as a view draws it: half a second at each step, and at the loose another act begins, so the body still eases. What is
+                // drawn that tick has no arrow, whatever else of it is on its way.
+                double now = 1.0 + step * 0.5;
+                Transform3D[] shown = blend.Frame(rig.Pose, Transform3D.Identity, step == 2 ? 1 : 0, 0f, 0.5f, now, rig: rig);
+                if (step == 1) shown = blend.Apply(rig.Pose, Transform3D.Identity, now + 0.4);
+                bool on = shown[arrow].Basis.Y.Length() > 0.5f;
+                if (step == 1 && !on) missing++;
+                if (step == 2)
+                {
+                    if (blend.Active(now)) easing++;
+                    if (on) late++;
+                }
                 Transform3D at = rig.Pose[arrow];
                 bool there = at.Basis.Y.Length() > 0.5f;
                 if (!drawn) { if (there) left++; continue; }
@@ -283,6 +297,7 @@ public partial class GunLooksTest : Node
             }
         }
         Check(people >= 12 && missing == 0 && left == 0, $"people have an arrow on the bow while its string is drawn, and none carried or loosed ({people} archers: {missing} drew with none, {left} times one was left on it)");
+        Check(easing >= 12 && late == 0, $"a loosed arrow is off the bow as the body is drawn that same tick, whatever of it still eases ({easing} archers loosed as another act began: {late} still drew one)");
         Check(people >= 12 && missing == 0 && nock < 0.03f && line < HumanRig.OnMark && beside < 0.08f && past > 0.03f && longest < 0.4f, Say($"their arrow goes from the string hand past the riser along the shot's line ({nock * 1000f:F0} mm off the hand, {line:F1} degrees off the line, {beside * 1000f:F0} mm beside the riser, its tip {past * 1000f:F0} to {longest * 1000f:F0} mm past it)"));
     }
 }

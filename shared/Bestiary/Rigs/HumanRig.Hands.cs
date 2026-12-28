@@ -264,7 +264,7 @@ public sealed partial class HumanRig
     {
         for (int pass = 0; pass < 3; pass++)
         {
-            Vector3 shift = Vector3.Zero, pulled = Vector3.Zero;
+            Vector3 shift = Vector3.Zero;
             for (int i = 0; i < 2; i++)
             {
                 float on = i == 1 ? h.RW : h.LW;
@@ -278,13 +278,20 @@ public sealed partial class HumanRig
                     Basis frame = HandGrip(i, (i == 1 ? h.RAxis : h.LAxis).Normalized(), (grip - shoulder).Normalized() * flip, F.Ahead, -F.Out, F.Mix((i == 1 ? h.RHand : h.LHand).Palm), _gripTurn[i]);
                     push = Worse(push, HandClear(new Transform3D(frame, grip - frame * (HandMake.Fist * _handSize[i])), kind == HoldKind.Palm ? HandShape.Open : HandShape.Fist, i, 0.03f) * on);
                 }
-                if (kind == HoldKind.Bow && i == 1) pulled = push; // (the string hand is not on the bow: it alone goes)
-                else shift = Worse(shift, push);
+                shift = Worse(shift, push); // (a bow goes with its string hand too, off a broad cheek: the arrow between them stays on the shot's line)
             }
-            if (shift.LengthSquared() < 1e-6f && pulled.LengthSquared() < 1e-6f) return;
-            h.R += shift + pulled;
+            if (shift.LengthSquared() < 1e-6f) return;
+            h.R += shift;
             h.L += shift;
             h.Prop.Origin += shift;
+            if (kind != HoldKind.Bow) continue;
+            // Gone further off than the bow arm is long, the bow comes back along the arrow, toward the string hand: still on the shot's line.
+            Vector3 from = Pose[_body].Origin + torso.Y * _f.Torso * 0.9f - torso.X * _f.ShoulderW * 0.94f, off = h.L - from, back = (h.R - h.L).Normalized();
+            float reach = (_f.UpperArmOf(0) + _f.ForearmOf(0)) * 0.97f + HandMake.Fist.Y * _handSize[0], over = off.LengthSquared() - reach * reach, along = off.Dot(back);
+            if (over <= 0f || along >= 0f) continue;
+            float slid = -along - MathF.Sqrt(MathF.Max(0f, along * along - over));
+            h.L += back * slid;
+            h.Prop.Origin += back * slid;
         }
     }
 

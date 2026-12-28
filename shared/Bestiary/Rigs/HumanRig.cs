@@ -804,17 +804,8 @@ public sealed partial class HumanRig : Rig
             _shoulder[i] = shoulder;
         }
         if (_prop >= 0) Pose[_prop] = PropPose(g, kind, hold, torso, fwd, right, sip, sipAxis, kind == HoldKind.None ? rightOff : rightOff * hold.RW); // (a holstered weapon stays put)
-        if (_string0 >= 0 && _string1 >= 0)
-        {
-            // The string from each limb tip to the nock: straight at rest, drawn to the right hand.
-            Transform3D bow = Pose[_prop];
-            Vector3 rest = bow * new Vector3(0f, 0f, HumanBody.BowTip(f, 1).Z), nock = rest.Lerp(FistOf(1), g.Loosed ? 0f : hold.RW);
-            Pose[_string0] = Geo.Segment(bow * HumanBody.BowTip(f, 1), nock, right, 1f);
-            Pose[_string1] = Geo.Segment(bow * HumanBody.BowTip(f, -1), nock, right, 1f);
-            // The arrow, once the string is back a hand's breadth: from the nock over the bow hand, which is the shot's own line once up. Loosed, it is gone.
-            Drawn = nock.DistanceTo(rest) > 0.1f * HumanBody.ArmScale(f);
-            if (_arrow >= 0) Pose[_arrow] = Drawn ? new Transform3D(Geo.AlongY((bow * (Vector3.Up * ArrowRest * HumanBody.ArmScale(f)) - nock).Normalized(), right), nock) : Collapsed(nock);
-        }
+        (_pull, _side) = (g.Loosed ? 0f : hold.RW, right);
+        Hang(Pose);
 
         KeepJoints(hip, neck, torso, headBasis);
         if (g.Down > 0f)
@@ -824,6 +815,29 @@ public sealed partial class HumanRig : Rig
             Transform3D lay = fall * new Transform3D(Basis.Identity, -g.Feet);
             for (int i = 0; i < Pose.Length; i++) Pose[i] = lay * Pose[i];
         }
+    }
+
+    /// <summary>How far the string is drawn to the hand, 0 (at rest, or let go) to 1; and the body's own side.</summary>
+    float _pull;
+    Vector3 _side = Vector3.Right;
+
+    public override bool Hangs(int piece) => piece >= 0 && (piece == _string0 || piece == _string1 || piece == _arrow);
+
+    /// <summary>
+    /// A bow's string from each limb tip to the nock: straight at rest, drawn to the right hand; and the arrow on it once it is back a
+    /// hand's breadth, from the nock over the bow hand, which is the shot's own line once up. Loosed, it is gone.
+    /// </summary>
+    public override void Hang(Transform3D[] pose)
+    {
+        if (_string0 < 0 || _string1 < 0) return;
+        Transform3D bow = pose[_prop];
+        int hand = _handP[HandMake.Shapes + (int)_handShape[1]];
+        Vector3 fist = hand >= 0 ? pose[hand] * (HandMake.Fist * _handSize[1]) : FistOf(1);
+        Vector3 rest = bow * new Vector3(0f, 0f, HumanBody.BowTip(_f, 1).Z), nock = rest.Lerp(fist, _pull);
+        pose[_string0] = Geo.Segment(bow * HumanBody.BowTip(_f, 1), nock, _side, 1f);
+        pose[_string1] = Geo.Segment(bow * HumanBody.BowTip(_f, -1), nock, _side, 1f);
+        Drawn = nock.DistanceTo(rest) > 0.1f * HumanBody.ArmScale(_f);
+        if (_arrow >= 0) pose[_arrow] = Drawn ? new Transform3D(Geo.AlongY((bow * (Vector3.Up * ArrowRest * HumanBody.ArmScale(_f)) - nock).Normalized(), _side), nock) : Collapsed(nock);
     }
 
     readonly Vector3[] _elbow = new Vector3[2], _shoulder = new Vector3[2];
@@ -900,7 +914,7 @@ public sealed partial class HumanRig : Rig
                 grip = lowButt.Lerp(aimButt, aim) + dir * 0.3f * u;
                 // A short reach (thick clothes, short arms): the gun comes across and up toward the
                 // left shoulder, never back into the body, until the fore-end is in hand.
-                float near = MathF.Min(0.2f, _gun.Near * 0.1f) * u;
+                float near = _gun.Near * 0.1f * u; // (where its row has that hand at the nearest)
                 if (_gun.Two) grip = Across(grip, dir, near, shoulderL, armL * 0.97f + Reach * u, ahead);
                 // Still short: the stock presses back into a thick coat (it gives), never into the chest under it.
                 float give = MathF.Max(0f, (grip - dir * 0.3f * u - hip).Dot(ahead) - f.ChestD * (1f + 0.4f * (f.Padding - 1f)) * 1.03f);

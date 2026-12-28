@@ -342,7 +342,7 @@ public partial class CreatureView : Node3D
         float span = c.RigInterval >= 4 && now - _synced < 0.4 ? (float)(now - _synced) : 0f;
         _synced = now;
         _root = new Transform3D(new Basis(Vector3.Up, c.Yaw), c.Position);
-        Transform3D[] pose = _blend.Frame(live, _root, PoseKey(c), span, MathF.Max(0.3f, c.Species.Body.Size), now);
+        Transform3D[] pose = _blend.Frame(live, _root, PoseKey(c), span, MathF.Max(0.3f, c.Species.Body.Size), now, rig: c.Rig);
         if (_skeleton != null)
         {
             // A body posed every frame has the easing in its bones (no move of the whole skeleton node, which costs far more);

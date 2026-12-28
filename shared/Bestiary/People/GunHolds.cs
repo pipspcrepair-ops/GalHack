@@ -39,7 +39,7 @@ public static class GunHolds
         "ball-musket" => new(HandWay.Grip, HandWay.Under, 2.5f, 0.35f, 0.18f, 0.3f),
         "crank-crossbow" => new(HandWay.Grip, HandWay.Under, 2.3f, 0.27f, 0.18f, 0.3f),
         "beam-rifle" => new(HandWay.Grip, HandWay.Under, 1.95f, 0.33f, 0.25f, 0.34f),
-        "wormspitter" => new(HandWay.Grip, HandWay.Under, 1.0f, 0.1f, 0.3f, 0.3f, 0.9f, 1.1f, 0.5f, "ribbed barrel"),
+        "wormspitter" => new(HandWay.Grip, HandWay.Under, 1.0f, 0.1f, 0.3f, 0.3f, 0.9f, 1f, 0.5f, "ribbed barrel"),
         "hunting-bow" => new(HandWay.String, HandWay.Riser, 0.12f, 0.3f, 0.2f, 0f, At: "riser"),
         "prox-mine" => new(HandWay.Palm, Y: -0.2f),
         _ => new(HandWay.Grip), // (a pistol, whose other hand closes round the first; and the hive, over the forearm of the one that holds it)

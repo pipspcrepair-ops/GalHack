@@ -128,6 +128,7 @@ public sealed class PoseBlend
 
     Transform3D[] _from, _out, _last, _prev;
     Transform3D _lastRoot, _prevRoot;
+    Rig _rig;
     int _key;
     double _end, _mixed;
     float _dur;
@@ -150,10 +151,11 @@ public sealed class PoseBlend
     /// The pose to draw for the rig's, made at this root. A change of <paramref name="key"/> blends over <see cref="Switch"/>;
     /// <paramref name="span"/> above 0 (the seconds since the rig was last updated) carries it over that, straight. A piece that has leapt over
     /// four fifths of the body's <paramref name="size"/> since the rig's last pose (a rig's own jump from one stride or stance to another) blends too, as does a pose
-    /// long after the last (<paramref name="stale"/>).
+    /// long after the last (<paramref name="stale"/>). What only hangs between other pieces of the <paramref name="rig"/>'s goes where they are drawn, and never leaps.
     /// </summary>
-    public Transform3D[] Frame(Transform3D[] live, Transform3D root, int key, float span, float size, double now, bool stale = false)
+    public Transform3D[] Frame(Transform3D[] live, Transform3D root, int key, float span, float size, double now, bool stale = false, Rig rig = null)
     {
+        _rig = rig;
         int n = live.Length;
         if (_last == null || _last.Length != n)
         {
@@ -205,7 +207,7 @@ public sealed class PoseBlend
         Vector3 travel = root.Origin - _prevRoot.Origin;
         float limit = far * far;
         for (int i = 0; i < live.Length; i++)
-            if ((live[i].Origin - _prev[i].Origin - travel).LengthSquared() > limit) return true;
+            if ((live[i].Origin - _prev[i].Origin - travel).LengthSquared() > limit && (_rig == null || !_rig.Hangs(i))) return true;
         return false;
     }
 
@@ -222,6 +224,7 @@ public sealed class PoseBlend
                 float w = 1f - (float)((_end - now) / _dur);
                 if (!_span) w = w * w * (3f - 2f * w);
                 for (int i = 0; i < live.Length; i++) _out[i] = Mix(root * _from[i], live[i], w);
+                if (_rig != null) _rig.Hang(_out);
             }
             drawn = _out;
         }
