@@ -339,13 +339,14 @@ public partial class DaylightTest : Node
         {
             SkyLight light = _of.Light;
             if (Of(_v.View, "_lit") is StructureSky lit && lit != _is) (_was, _is) = (_is, lit);
-            var at = (Vector3)Of(light, "_at");
-            if (light.Field is { } f && (f != _field || at != _nowAt) && at == new Vector3(f.MinX, f.MinY, f.MinZ))
+            var at = (Vector3)Of(light, "_at"); // (a field chosen this tick is not drawn by till it is shown, the next frame)
+            if (Of(light, "_toShow") == null && light.Field is { } f && (f != _field || at != _nowAt) && at == new Vector3(f.MinX, f.MinY, f.MinZ))
             {
                 (_before, _beforeSolid, _beforeAt) = _now == null ? ((byte[])f.Open.Clone(), (byte[])f.Solid.Clone(), at) : (_now, _nowSolid, _nowAt);
                 (_field, _now, _nowSolid, _nowAt) = (f, (byte[])f.Open.Clone(), (byte[])f.Solid.Clone(), at);
             }
             float turn = (float)Of(light, "_turn"), turned = (float)Of(_v.View, "_turned");
+            if (turned < 1f && _was.Standing != _is.Standing) turn = _was.Standing ? 1f : 0f; // (its own light goes by the field without it)
             static float Field(byte[] open, byte[] solid, Vector3 corner, Vector3 p) => Blend(open, 1, solid, corner, p) is var o ? o * o : 0f;
             return spots.Select(p =>
             {
@@ -358,8 +359,8 @@ public partial class DaylightTest : Node
     }
 
     /// <summary>
-    /// A craft with a doorway lifts off, hangs over its place and sets down again: no spot in or on it is drawn much darker or lighter than both what it was
-    /// and what it comes to. (By its doorway, up to 0.13 darker for less than Turn as it sets down: the field that has it in it is coarser there.)
+    /// A craft with a doorway lifts off, hangs over its place and sets down again: no spot in or on it is ever drawn darker or lighter than both what it was
+    /// and what it comes to.
     /// </summary>
     IEnumerable<int> LiftOff(Vector3 corner)
     {
@@ -396,7 +397,7 @@ public partial class DaylightTest : Node
         foreach (int x in Go("setting down", -1.5f, 119)) yield return x;
         foreach (int x in Go("standing again", 0f, 90)) yield return x;
         bool stood = Light.Within(v) is { } lit && Of(v.View, "_lit") == lit;
-        Check(flew && stood && own > 0.05f && worst < 0.15f, $"a craft that lifts off goes by its own light ({flew}) and by the world's once it stands again ({stood}), and none of {spots.Length} spots in and on it is darker or lighter on the way by more than 0.15 than at both ends ({worst:F3} at the most{(where == "" ? "" : ": " + where)})");
+        Check(flew && stood && own > 0.05f && worst < 0.02f, $"a craft that lifts off goes by its own light ({flew}) and by the world's once it stands again ({stood}), and none of {spots.Length} spots in and on it is darker or lighter on the way than at both ends ({worst:F3} at the most{(where == "" ? "" : ": " + where)})");
         foreach (int x in Gone(v)) yield return x;
     }
 
