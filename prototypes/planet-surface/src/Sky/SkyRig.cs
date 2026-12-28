@@ -699,14 +699,11 @@ public partial class SkyRig : Node3D
         // Ash worlds are lit as much by their lava as their sun: never quite black.
         float floor = s.Air.Kind == Planets.Gen.AirKind.Ash ? 0.45f : 0.25f;
         Environment.AmbientLightEnergy = (floor + (1f - floor) * day) * air.AmbientScale;
-        // The shade's own colour goes with the daylight, as the sky's light does: night keeps its dark.
-        Environment.AmbientLightColor = C(s.Shade * (0.06f + 0.94f * day));
+        (Environment.AmbientLightColor, Environment.AmbientLightSkyContribution) = ShadeOf(s, day);
         Environment.AdjustmentSaturation = today ? air.Saturation : 1f;
-        // Half the shade's light is the sky's own colour at full strength (Shade), so shadows are coloured, never grey; today's look
-        // keeps all its shade light the sky's. No air, no sky light: a vacuum sky's radiance is black space, its stars and the bodies
-        // in it (the planet overhead lighting the shade); what else reaches a shadow is the sunlit ground's bounce, as strong as its
-        // grey rock throws back, in the shade's own colour opposite the star (owner: "deep grey moons, but saturated").
-        Environment.AmbientLightSkyContribution = vacuum ? VacuumSkyShare : today ? 1f : 0.5f;
+        // No air, no sky light: a vacuum sky's radiance is black space, its stars and the bodies in it (the planet overhead
+        // lighting the shade); what else reaches a shadow is the sunlit ground's bounce, as strong as its grey rock throws back,
+        // in the shade's own colour opposite the star (owner: "deep grey moons, but saturated").
         if (vacuum && _world != null)
         {
             Color ground = _world.Look.Dust.SrgbToLinear(), shade = C(s.Shade).SrgbToLinear();
@@ -725,6 +722,25 @@ public partial class SkyRig : Node3D
     public static object StarOf(SkySystem s) => (s.Star, s.StarColor);
 
     static readonly StringName ShadeFill = "shade_fill";
+
+    /// <summary>
+    /// What lights shade under a sky at so much daylight (<see cref="Daylight"/>): the light's own colour (<see cref="SkySystem.Shade"/>), which
+    /// goes with the daylight as the sky's light does, so night keeps its dark; and the share of it that is the sky's radiance instead
+    /// (<see cref="SkySystem.SkyShare"/>). Under a strongly coloured sky of any hue both are softer by day, so paint keeps nearer its own
+    /// colour there (owner, 28 Dec: "Go with B"): the own colour goes toward its grey and the sky's share comes down, by <see cref="SkySystem.ShadeSoftness"/>.
+    /// </summary>
+    public static (Color Own, float Sky) ShadeOf(SkySystem s, float day)
+    {
+        Color own = C(s.Shade * (0.06f + 0.94f * day));
+        float sky = s.Air.Present ? s.SkyShare : VacuumSkyShare, soft = s.ShadeSoftness * day;
+        if (soft <= 0f) return (own, sky);
+        Color lit = own.SrgbToLinear();
+        float grey = 0.2126f * lit.R + 0.7152f * lit.G + 0.0722f * lit.B;
+        return (lit.Lerp(new Color(grey, grey, grey), SoftGrey * soft).LinearToSrgb(), sky * (1f - SoftSky * soft));
+    }
+
+    /// <summary>At the softest, how far the shade's own colour goes to its grey, and how much of the sky's share goes: look B's figures.</summary>
+    const float SoftGrey = 0.85f, SoftSky = 0.56f;
 
     /// <summary>The share of a vacuum world's shade light its sky's radiance gives (the planet overhead), the rest the ground's bounce.</summary>
     const float VacuumSkyShare = 0.5f;
