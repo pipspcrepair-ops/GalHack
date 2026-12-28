@@ -619,6 +619,7 @@ public partial class LiftOffTest : Node
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
         for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
         var (s, seat, fitted) = LongHull();
+        foreach (int x in Playthrough.ClearPad(_game.Zone, pad, s)) yield return x; // (its ends reach under the trees round the spot, and it came up into a crown)
         N.Quaternion leant = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
         float up = s.Cells().Max(c => { Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(s, c.Item1), leant).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
         Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, up - 2f, pad.Z), leant);
@@ -721,6 +722,7 @@ public partial class LiftOffTest : Node
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
         for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
         var (s, seat, fitted) = LongHull();
+        foreach (int x in Playthrough.ClearPad(_game.Zone, pad, s)) yield return x; // (its ends reach under the trees round the spot, and it came up into a crown)
         float high = s.Cells().Max(c => { Vector3 at = StructureBridge.CellCenter(s, c.Item1).ToGodot(); return Enumerable.Range(0, 9).Max(k => _game.Zone.Grounds.Top(pad.X + at.X + (k % 3 - 1) * 0.5f, pad.Z + at.Z + (k / 3 - 1) * 0.5f)); });
         Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, high + 0.5f + 0.01f, pad.Z), N.Quaternion.Identity);
         string why = v.ClaimWith(seat);
