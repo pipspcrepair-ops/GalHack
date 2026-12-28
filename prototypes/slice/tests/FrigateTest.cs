@@ -280,16 +280,18 @@ public partial class FrigateTest : FocusScene
         _game.ClockScale = 1;
         _game.Mode = GameMode.Survival;
         Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
+        N.Vector3 placed = _v.Body.InParentPosition; // (where PLACE left it: the laser and the crew fly it off again)
+        float heading = MathX.Heading(_v.Body.InParentRotation);
         string only = Arg("only"); // one of them alone, quickly: a craft's name, laser, or stick
         if (only == "stick")
         {
-            foreach (int x in Stick()) yield return x;
+            foreach (int x in Stick(placed, heading)) yield return x;
             yield break;
         }
-        if (only != "laser") foreach (int x in Bay(only)) yield return x;
+        if (only != "laser") foreach (int x in Bay(only, placed, heading)) yield return x;
         if (only is null or "laser") foreach (int x in Laser()) yield return x;
         if (only == null) foreach (int x in Crew()) yield return x;
-        if (only == null) foreach (int x in Stick()) yield return x; // last: until T4.5 it drags the ship into the ground
+        if (only == null) foreach (int x in Stick(placed, heading)) yield return x; // last: until T4.5 it drags the ship into the ground
     }
 
     /// <summary>A craft on its stand in the bay, fuelled, a sleeper in its pilot's chair.</summary>
@@ -334,13 +336,15 @@ public partial class FrigateTest : FocusScene
     /// controls and a second sleeper aboard; --case=placed, legs, hover or orbit runs one, or several with commas). Each half second it prints what holds the two: the gear leg by leg, the controllers, who is parked on whom, the lift left, and what each hull is on.
     /// Waits for T4.5: the ceiling coming down on the Shuttle counts as the ship standing on it, so the whole ship is parked on the Shuttle.
     /// </summary>
-    IEnumerable<int> Stick()
+    IEnumerable<int> Stick(N.Vector3 placed, float heading)
     {
         string[] cases = Arg("case")?.Split(',') ?? new[] { "placed", "legs", "hover", "orbit" };
-        N.Vector3 placed = _v.Body.InParentPosition;
-        float heading = MathX.Heading(_v.Body.InParentRotation);
-        if (cases.Contains("placed") || cases.Contains("legs"))
+        if (cases.Contains("placed"))
+        {
+            _v.Controller.PlaceLanded(_v.Body, placed, heading); // STAGING: put back where PLACE left it, as whatever came before may have left it in the air
+            foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Knock("the ship as PLACE left it", false)) yield return x;
+        }
         if (cases.Contains("legs"))
         {
             foreach (int x in Settled(placed, heading)) yield return x;
@@ -495,7 +499,7 @@ public partial class FrigateTest : FocusScene
     /// The bay with its side walls dressed (PLANNING, 23 Dec): the doors beside the posts open and a sleeper walks past what stands along the walls and through
     /// each; then the Skiff, the Rover and the Shuttle go out of the bay and back in under their own controls, nothing of them or the ship broken.
     /// </summary>
-    IEnumerable<int> Bay(string only)
+    IEnumerable<int> Bay(string only, N.Vector3 placed, float heading)
     {
         foreach (var (what, z, z1, side, from) in new[] { ("port hold", 25, 27, -1, 23.6f), ("vehicle workshop", 30, 35, -1, 23.6f), ("armoury", 31, 33, 1, 23f), ("suit room", 22, 24, 1, 30.5f) })
         {
@@ -520,8 +524,6 @@ public partial class FrigateTest : FocusScene
         N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.InParentRotation, c.Body.InParentPosition - At(0f, 0f, 0f).ToNumerics());
         // The ship at rest on its legs as the game settles it, as a player lands it, and then as PLACE leaves it.
         LandingGear gear = _v.Controller.Gear;
-        N.Vector3 placed = _v.Body.InParentPosition;
-        float heading = MathX.Heading(_v.Body.InParentRotation);
         for (int i = 0; i < 60 * 20; i++)
         {
             gear.Probe(_game.Zone.Physics, _v.Body);
@@ -1611,7 +1613,7 @@ public partial class FrigateTest : FocusScene
         _game.Settings.Fov = lens;
     }
 
-    /// <summary>The ship's four sides from the ground 80 m off, at a standing person's eyes: each at the hour the sun is most on it, at the hour it is most in its own shade, and at night.</summary>
+    /// <summary>The ship's four sides from the ground 80 m off, at a standing person's eyes: each at the hour the sun is most on it, at the hour it is most in its own shade, and at night; then the whole of it from the sunnier front corner, a little over its roof. The lens is set so the ship fills three quarters of the picture's width.</summary>
     IEnumerable<int> Sides(string into)
     {
         GD.Print($"  (set-up: {Playthrough.Clearing(_game.Zone, _v.Body.InParentPosition.ToGodot(), 130f)} trees and boulders felled round it for the pictures)");
@@ -1620,6 +1622,28 @@ public partial class FrigateTest : FocusScene
         Vector3 mid = At((lo.X + hi.X) / 2f, 8f, (lo.Z + hi.Z) / 2f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(mid.X + 55f, mid.Z + 55f) + Vector3.Up * 0.3f).ToNumerics());
         var hours = Enumerable.Range(0, 96).Select(k => k / 96.0).Where(k => _game.Zone.Sky.SunAt(k).Y > 0.3f).ToList();
+        var cells = _v.Structure.Cells().Select(c => At(c.pos.X, c.pos.Y, c.pos.Z)).ToArray();
+        void Frame(Vector3 eye) // the camera there, turned to the middle of what it sees of the ship, its lens as wide as that needs
+        {
+            Basis look = Basis.LookingAt(mid - eye, Vector3.Up);
+            float across = 0f, up = 0f;
+            for (int turn = 0; turn < 3; turn++)
+            {
+                Basis back = look.Inverse();
+                float left = float.PositiveInfinity, right = float.NegativeInfinity, low = float.PositiveInfinity, high = float.NegativeInfinity;
+                foreach (Vector3 cell in cells)
+                {
+                    Vector3 p = back * (cell - eye);
+                    (left, right) = (MathF.Min(left, p.X / -p.Z), MathF.Max(right, p.X / -p.Z));
+                    (low, high) = (MathF.Min(low, p.Y / -p.Z), MathF.Max(high, p.Y / -p.Z));
+                }
+                (across, up) = ((right - left) / 2f, (high - low) / 2f);
+                if (turn < 2) look = Basis.LookingAt(look * new Vector3((left + right) / 2f, (low + high) / 2f, -1f), Vector3.Up);
+            }
+            Vector2I size = GetWindow().Size;
+            _game.Settings.Fov = _game.Camera.Fov = Mathf.RadToDeg(2f * MathF.Atan(MathF.Max(across / 0.75f * size.Y / size.X, up / 0.85f)));
+            _game.FixedCamera = new Transform3D(look, eye);
+        }
         foreach (var (name, way) in new[] { ("front", Vector3.Forward), ("starboard", Vector3.Right), ("back", Vector3.Back), ("port", Vector3.Left) })
         {
             Vector3 off = (_v.Body.InParentRotation.ToBasis() * way) with { Y = 0f }, eye = mid + off.Normalized() * 80f;
@@ -1629,12 +1653,21 @@ public partial class FrigateTest : FocusScene
             {
                 double hour = light == "sun" ? hours.MaxBy(On) : light == "shade" ? hours.MinBy(On) : Enumerable.Range(0, 96).Select(k => k / 96.0).MinBy(k => _game.Zone.Sky.SunAt(k).Y);
                 Harness.TimeOfDay(_game.Zone, hour);
-                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+                Frame(eye);
                 foreach (int x in _drive.Wait(150)) yield return x;
                 GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, $"outside-{name}-{light}.png")) == Error.Ok
                     ? $"SHOT outside-{name}-{light}: the sun {Mathf.RadToDeg(MathF.Asin(_game.Zone.Sky.ToSun.Y)):F0}° up, {On(hour):F2} of it straight onto that side" : $"could not save outside-{name}-{light}");
             }
         }
+        Basis ship = _v.Body.InParentRotation.ToBasis();
+        var (corner, best) = new[] { new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, -1f) }.SelectMany(w => hours, (w, k) => ((ship * w).Normalized(), k)).MaxBy(c => _game.Zone.Sky.SunAt(c.k).Dot(c.Item1));
+        Vector3 over = mid + corner * 80f;
+        over.Y = At(0f, hi.Y + 8f, 0f).Y;
+        Harness.TimeOfDay(_game.Zone, best);
+        Frame(over);
+        foreach (int x in _drive.Wait(150)) yield return x;
+        GD.Print(GetViewport().GetTexture().GetImage().SavePng(Path.Combine(into, "outside-corner-sun.png")) == Error.Ok
+            ? $"SHOT outside-corner-sun: the sun {Mathf.RadToDeg(MathF.Asin(_game.Zone.Sky.ToSun.Y)):F0}° up, {_game.Zone.Sky.SunAt(best).Dot(corner):F2} of it straight onto that corner, lens {_game.Camera.Fov:F0}" : "could not save outside-corner-sun");
         _game.FixedCamera = null;
     }
 
