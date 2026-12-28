@@ -32,7 +32,7 @@ public partial class PicturesTest : Node
     static void Run()
     {
         var studio = new PictureStudio();
-        Materials(studio); // (first: without one, nothing after it can be drawn)
+        OwnLooks(studio); // (first: without one, nothing after it can be drawn)
         Picture[] wanted = studio.Wanted().ToArray();
         GalHack.Testing.Rolls.From(WorldChoice.Tested.Seed).Shuffle(wanted);
         List<PictureFault> faults = studio.Faults(wanted, out _);
@@ -43,15 +43,15 @@ public partial class PicturesTest : Node
         Signs(wanted);
     }
 
-    /// <summary>Every raw and refined material is drawn as itself, by a look of its own.</summary>
-    static void Materials(PictureStudio studio)
+    /// <summary>Every item with no model in play (materials, parts, food, medicine, ammunition, unique finds) is drawn as itself, by a look of its own.</summary>
+    static void OwnLooks(PictureStudio studio)
     {
-        ItemDef[] all = GameData.Shared.Items.Items.Where(PictureStudio.IsMaterial).ToArray();
+        ItemDef[] all = GameData.Shared.Items.Items.Where(i => !i.IsDecoPiece && studio.SourceOf(i) == PictureStudio.Source.StandIn).ToArray(); // (a deco piece is shown by its own model)
         var none = new List<string>();
         foreach (ItemDef item in all)
             try { studio.Render(item).Free(); }
-            catch (KeyNotFoundException) { none.Add(item.Id); }
-        Check(all.Length > 0 && none.Count == 0, $"every raw and refined material has a look of its own to be drawn from ({all.Length} materials){(none.Count == 0 ? "" : $": {string.Join(", ", none)} without")}");
+            catch (KeyNotFoundException) { none.Add($"{item.Id} ({item.Category})"); }
+        Check(all.Length > 0 && none.Count == 0, $"every item with no model in play has a look of its own to be drawn from ({string.Join(", ", all.GroupBy(i => i.Category).Select(g => $"{g.Count()} {g.Key}"))}){(none.Count == 0 ? "" : $": {string.Join(", ", none)} without")}");
     }
 
     static void Signs(Picture[] wanted)

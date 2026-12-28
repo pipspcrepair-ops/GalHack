@@ -266,29 +266,14 @@ public partial class PhysicsTest : Node
         rider.InParentRotation = MathX.AxisAngle(N.Vector3.Normalize(new N.Vector3(-2, 1, 1)), 0.4f);
         N.Vector3 p0 = rider.WorldPosition, v0 = rider.WorldVelocity;
         N.Quaternion q0 = rider.WorldRotation;
-        Riding.EnterCabin(rider, ship);
+        Riding.Move(rider, ship);
         N.Vector3 p1 = rider.WorldPosition, v1 = rider.WorldVelocity;
         N.Quaternion q1 = rider.WorldRotation;
-        Riding.LeaveCabin(rider);
+        Riding.Move(rider, null);
         Check(N.Vector3.Distance(p0, p1) < 1e-4f && N.Vector3.Distance(v0, v1) < 1e-4f && N.Vector3.Distance(v0, rider.InParentVelocity) < 1e-4f
               && MathF.Abs(N.Quaternion.Dot(q0, q1)) > 0.99999f && MathF.Abs(N.Quaternion.Dot(q0, rider.InParentRotation)) > 0.99999f,
             "joining a ship's cabin world and letting go both keep world position, velocity (spin included) and orientation");
 
-        // Letting go: a jump at once; out of contact only after the grace time; never inside.
-        var riding = new PhysicsRules.RidingData();
-        Riding.EnterCabin(rider, ship);
-        rider.OnOuterHull = true;
-        bool held = true;
-        for (float t = 0f; t < riding.LetGoAfter - 0.05f; t += 1f / 60f) held &= !Riding.LetGo(riding, rider, false, false, 0.3f, 1f / 60f);
-        bool touchedAgain = !Riding.LetGo(riding, rider, false, true, 0.1f, 1f / 60f) && Riding.OutOfContactFor(rider) == 0f;
-        bool lost = false;
-        for (float t = 0f; t < riding.LetGoAfter + 0.05f; t += 1f / 60f) lost |= Riding.LetGo(riding, rider, false, false, riding.LetGoNear + 0.1f, 1f / 60f);
-        bool far = Riding.LetGo(riding, rider, false, true, riding.LetGoDistance + 0.1f, 1f / 60f);
-        bool jump = Riding.LetGo(riding, rider, true, true, 0f, 1f / 60f);
-        rider.OnOuterHull = false;
-        bool inside = !Riding.LetGo(riding, rider, true, false, 9f, 10f);
-        Check(held && touchedAgain && lost && far && jump && inside,
-            $"letting go of a hull: a jump at once, {riding.LetGoAfter:0.0#} s out of contact more than {riding.LetGoNear:0.0#} m off it, or {riding.LetGoDistance:0.0#} m off it, never from inside");
 
         // Turning a walk frame onto a new up keeps the heading as near as it can.
         var walker = new Body { InParentRotation = MathX.Yaw(0.6f) };
@@ -321,8 +306,9 @@ public partial class PhysicsTest : Node
                 $"thrust per direction is building's (fwd {h.Accel(Direction.Forward):F1} m/s², up {h.Accel(Direction.Up):F1}, turn {h.TurnRate:F0}°/s, lift {h.LiftMargin:+0;-0} kN)");
         }
         Ship c = _w.Corsair;
-        Check(c.HullShapes.ShapeCount > 0 && c.HullShapes.ShapeCount < c.Structure.Count / 3 && c.Interior.Count > 100, // the Shuttle's cabin, 4 x 3 x 11 m less its chairs and lockers
-            $"the Corsair is one body of {c.HullShapes.ShapeCount} collider shapes for {c.Structure.Count} blocks, with {c.Interior.Count} interior cells to walk in");
+        int inside = c.Room().Count();
+        Check(c.HullShapes.ShapeCount > 0 && c.HullShapes.ShapeCount < c.Structure.Count / 3 && inside > 100, // the Shuttle's cabin, 4 x 3 x 11 m less its chairs and lockers
+            $"the Corsair is one body of {c.HullShapes.ShapeCount} collider shapes for {c.Structure.Count} blocks, with {inside} empty cells inside it to walk in");
 
         // One block edited: only its chunk's colliders are rebuilt (hull and cabin), never the whole body.
         Ship scratch = _w.SpawnVessel(SandboxWorld.Shuttle, new N.Vector3(90f, 150f, 90f), 0f, landed: false);
@@ -804,24 +790,13 @@ public partial class PhysicsTest : Node
             $"weather reaches the rider on the hull relative to it: flying at {airspeed:F0} m/s through still air pushes them {stillAir:F1} N; " +
             $"a {wind.Length():F0} m/s dust-storm wind pushes them {push.Length():F0} N along it, and they keep their feet");
 
-        // A jump lets go at once, with the ship's velocity there plus the jump. Back over the map
-        // first (the rider goes wherever the ship goes), so the jump lands on ground.
-        ship.Vessel.Place(ship.Body, new N.Vector3(-70f, 75f, 40f), -MathF.PI / 2f);
-        ship.Binding.Teleport();
-        ship.Flight.Input = PilotInput.Hands(Vector3.Forward);
+        // A hop on the hull of a ship under way in the air: the same.
         for (int i = 0; i < 90; i++) yield return 0;
-        bool onBefore = p.OnHull == ship;
-        N.Vector3 up = Riding.DirectionToWorld(ship.Body, p.Body.InParentUp);
-        p.Legs.Jump = true;
-        yield return 0;
-        p.Legs.Jump = false;
-        bool letGo = p.Body.Frame == null && p.Node.GetParent() == _w;
-        N.Vector3 hullVelocity = ship.Body.InParentPointVelocity(p.Body.InParentPosition);
-        N.Vector3 relative = p.Body.WorldVelocity - hullVelocity;
-        float along = N.Vector3.Dot(relative, up), across = (relative - up * along).Length();
-        Check(onBefore && letGo && MathF.Abs(along - p.Legs.JumpSpeed) < 0.5f && across < 0.2f && hullVelocity.Length() > 20f,
-            $"a jump lets go of the ship at once, and the player keeps the ship's {hullVelocity.Length():F0} m/s plus the jump " +
-            $"({along:F2} m/s up off the hull, {across:F2} m/s astray)");
+        var hop = new HullHop();
+        foreach (int x in HopOn(ship, hop)) yield return x;
+        Check(hop.Stayed && hop.High > 0.8f && hop.Astray < 0.05f && p.OnHull == ship && p.Body.OnFloor && ship.Body.InParentVelocity.Length() > 20f,
+            $"a hop on the hull of a ship flying at {ship.Body.InParentVelocity.Length():F0} m/s never leaves it: {hop.High:F2} m up, " +
+            $"and down {hop.Astray * 100f:F1} cm from where they left it");
         for (int i = 0; i < 3; i++) yield return 0;
         _w.Remove(ship);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
@@ -848,7 +823,7 @@ public partial class PhysicsTest : Node
             N.Vector3 n = Riding.DirectionToWorld(ship.Body, N.Vector3.UnitY);
             if (afterTicks < 0 && p.OnHull == ship)
             {
-                // The tick it joined: along the hull nothing changes; only the fall into the roof stops.
+                // The tick it joined (over its deck, or on it): along the hull nothing changes; only the fall into the roof stops.
                 N.Vector3 dv = v - last, slip = last - ship.Body.InParentPointVelocity(pos);
                 fall = -N.Vector3.Dot(slip, n);
                 slipBefore = (slip - n * N.Vector3.Dot(slip, n)).Length();
@@ -860,7 +835,7 @@ public partial class PhysicsTest : Node
             {
                 afterTicks++;
                 N.Vector3 rel = v - ship.Body.InParentPointVelocity(pos);
-                if (afterTicks == 1) slipAfter = rel.Length();
+                if (afterTicks == 1) slipAfter = (rel - n * N.Vector3.Dot(rel, n)).Length();
                 settled = rel.Length();
             }
             last = v;
@@ -894,7 +869,7 @@ public partial class PhysicsTest : Node
             ticks++;
             rolled += MathF.Abs(ship.Vessel.LocalSpin.Z) * Dt;
             worst = MathF.Max(worst, N.Vector3.Distance(p.Body.InParentPosition, start));
-            aboard &= p.Aboard == ship && !p.Body.OnOuterHull;
+            aboard &= p.Aboard == ship && p.Body.Roofed;
             if (p.Body.OnFloor) floorTicks++;
         }
         Check(aboard && rolled >= MathF.Tau && worst < 0.05f && floorTicks >= ticks - 2,
@@ -936,6 +911,31 @@ public partial class PhysicsTest : Node
         for (int i = 0; i < 5; i++) yield return 0;
     }
 
+    /// <summary>What a hop on a hull saw: held by it all the way, how high it went off it, how far from where they left it they came down.</summary>
+    sealed class HullHop
+    {
+        public bool Stayed = true;
+        public float High, Astray;
+    }
+
+    IEnumerable<int> HopOn(Ship ship, HullHop log)
+    {
+        Player p = _w.Player;
+        log.Stayed = p.OnHull == ship && p.Body.OnFloor;
+        N.Vector3 from = p.Body.InParentPosition;
+        p.Legs.Jump = true;
+        yield return 0;
+        p.Legs.Jump = false;
+        for (int i = 0; i < 120 && (i < 5 || !p.Body.OnFloor); i++)
+        {
+            log.Stayed &= p.OnHull == ship;
+            log.High = MathF.Max(log.High, p.Body.InParentPosition.Y - from.Y);
+            yield return 0;
+        }
+        log.Stayed &= p.OnHull == ship;
+        log.Astray = N.Vector3.Distance(p.Body.InParentPosition, from);
+    }
+
     /// <summary>What a walk on a hull saw.</summary>
     sealed class HullWalk
     {
@@ -946,11 +946,12 @@ public partial class PhysicsTest : Node
 
     /// <summary>
     /// Walks the player forward on a ship until <paramref name="done"/> says so (or time runs out),
-    /// noting whether they ever left its cabin world and the longest they were out of contact.
+    /// noting whether they ever left its cabin world and the longest that nothing held them up.
     /// </summary>
     IEnumerable<int> WalkOn(Ship ship, HullWalk log, Func<Player, bool> done, int maxTicks, float speed = 1f, bool rolling = false, Player who = null)
     {
         Player p = who ?? _w.Player;
+        float off = 0f;
         int edges = p.Binding.EdgesCrossed, walls = p.Binding.WallsClimbed, steps = p.Binding.StepsTaken;
         for (int t = 0; t < maxTicks; t++)
         {
@@ -959,7 +960,8 @@ public partial class PhysicsTest : Node
             yield return 0;
             log.Ticks++;
             log.Stayed &= ship == null ? p.Body.Frame == null : p.Aboard == ship;
-            log.LongestOff = MathF.Max(log.LongestOff, Riding.OutOfContactFor(p.Body));
+            off = p.Body.Support == Support.None ? off + Dt : 0f;
+            log.LongestOff = MathF.Max(log.LongestOff, off);
             log.LowestUp = MathF.Min(log.LowestUp, p.Body.InParentUp.Y);
             if (!p.Body.OnFloor) log.OffFloor++;
             if (ship?.Vessel != null) log.Rolled += MathF.Abs(ship.Vessel.LocalSpin.Z) * Dt;
@@ -1001,7 +1003,6 @@ public partial class PhysicsTest : Node
         Player p = _w.Player;
         p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 20; i++) yield return 0;
-        float grace = _w.Rules.Riding.LetGoAfter;
         bool held = p.OnHull == ship && !p.Binding.MagBoots && p.Body.OnFloor && _w.Physics.Zone.At(ship.Body.InParentPosition) == N.Vector3.Zero
                     && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), ship.Body.Core.Local) < 1e-4f;
 
@@ -1025,7 +1026,7 @@ public partial class PhysicsTest : Node
             $"{worst * 100f:F2} cm from where they stood, held toward the ship's floor at {ship.Body.Core.Strength:0.#} m/s²");
 
         // Walked off the roof to starboard, nothing turns them onto the side: they go down the
-        // bevel, off the edge, fall ship-down and let go of the ship.
+        // bevel, off the edge, fall ship-down past it, and are the ship's no more.
         Still(ship);
         p.PlaceAboard(ship, RoofEdge);
         p.Yaw = -MathF.PI / 2f; // facing starboard
@@ -1040,7 +1041,7 @@ public partial class PhysicsTest : Node
         bool Off(Player q)
         {
             if (stuckAt == "" && q.Body.Frame != null && _w.Physics.Stuck.IsStuck(q.Body, out string what))
-                stuckAt = $"; first inside {what} at {q.Body.InParentPosition} on the ship, up {q.Body.InParentUp}, on floor {q.Body.OnFloor}, hull {q.Body.OnOuterHull}";
+                stuckAt = $"; first inside {what} at {q.Body.InParentPosition} on the ship, up {q.Body.InParentUp}, on floor {q.Body.OnFloor}, roofed {q.Body.Roofed}";
             return q.Body.Frame == null;
         }
         foreach (int x in WalkOn(ship, off, Off, 240)) yield return x;
@@ -1049,11 +1050,11 @@ public partial class PhysicsTest : Node
         N.Vector3 fall = MathX.Unrotate(ship.Body.InParentRotation, p.Body.InParentVelocity - ship.Body.InParentPointVelocity(p.Body.InParentPosition));
         Check(p.Body.Frame == null && off.Edges == 0 && off.Walls == 0 && off.LowestUp > 0.999f && fall.Y < -1f,
             $"walked off the roof's edge, nothing carries them onto the hull's side: they fall off it ship-down ({-fall.Y:F1} m/s) " +
-            $"and let go of the ship after {off.LongestOff:F2} s out of contact, never turned off ship-up ({before} before the walk; {off.Ticks} ticks walked, " +
+            $"and are out of its gravity {off.LongestOff:F2} s after its last deck, never turned off ship-up ({before} before the walk; {off.Ticks} ticks walked, " +
             $"{MathX.Unrotate(ship.Body.InParentRotation, p.Body.WorldPosition - ship.Body.InParentPosition)} off the ship after{rescued})");
         for (int i = 0; i < 5; i++) yield return 0;
 
-        // Knocked off the roof by a bump that throws them clear for less than the grace time: still aboard.
+        // Bumped off the roof, no higher than a hop: still aboard.
         Still(ship);
         p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 10; i++) yield return 0;
@@ -1063,14 +1064,14 @@ public partial class PhysicsTest : Node
         for (int i = 0; i < 60; i++)
         {
             yield return 0;
-            bumped = MathF.Max(bumped, Riding.OutOfContactFor(p.Body));
+            if (!p.Body.OnFloor) bumped += Dt;
             kept &= p.OnHull == ship;
         }
-        Check(kept && bumped > 0.15f && bumped < grace && p.Body.OnFloor,
-            $"a bump that throws a rider off the hull for {bumped:F2} s (under the {grace:0.0#} s grace) doesn't let go of the ship: its gravity brings them back down");
+        Check(kept && bumped > 0.15f && p.Body.OnFloor,
+            $"a bump that throws a rider off the hull for {bumped:F2} s, no higher than a hop, never takes them off the ship: its gravity brings them back down");
 
-        // Knocked off hard: they let go and drift off with their inertia.
-        _w.Physics.AddImpulse(p.Body, N.Vector3.UnitY * p.Body.Mass * 6f, ForceKind.Other);
+        // Knocked off hard, clear over its fins: the ship's gravity ends there and they drift off with their inertia.
+        _w.Physics.AddImpulse(p.Body, N.Vector3.UnitY * p.Body.Mass * 9f, ForceKind.Other);
         int until = 0;
         while (p.Body.Frame != null && until++ < 60) yield return 0;
         bool knockedOff = p.Body.Frame == null;
@@ -1086,34 +1087,19 @@ public partial class PhysicsTest : Node
         float d1 = N.Vector3.Distance(p.Body.InParentPosition, ship.Body.InParentPosition);
         N.Vector3 away = v0 - ship.Body.InParentVelocity;
         Check(knockedOff && drift < 1e-3f && d1 - d0 > 0.9f * away.Length() && away.Length() > 1f,
-            $"knocked off hard, a rider lets go after {until * Dt:F2} s and drifts away with their inertia in space ({away.Length():F1} m/s, " +
+            $"knocked off hard, a rider is out of the ship's gravity after {until * Dt:F2} s, clear over it, and drifts away with their inertia in space ({away.Length():F1} m/s, " +
             $"{d1 - d0:F1} m in 1 s, velocity unchanged to {drift:F4} m/s; {_rescues.Count - rescuesBefore} rescues{(_rescues.Count > rescuesBefore ? $", from {_rescues[^1].Inside}" : "")})");
 
-        // A jump from the roof of a ship under way lets go at once and drifts away, with the
-        // ship's velocity plus the jump, while the ship flies on.
+        // A hop on the roof of a ship under way: over its deck they are still its own, and come down where they left it.
         Still(ship);
         ship.Flight.Input = PilotInput.Hands(Vector3.Forward * 0.3f);
         p.PlaceAboard(ship, OnRoof);
         for (int i = 0; i < 40; i++) yield return 0;
-        bool onRoof = p.OnHull == ship && p.Body.OnFloor;
-        N.Vector3 up = Riding.DirectionToWorld(ship.Body, p.Body.InParentUp);
-        p.Legs.Jump = true;
-        yield return 0;
-        p.Legs.Jump = false;
-        bool jumped = p.Body.Frame == null;
-        N.Vector3 rel = p.Body.InParentVelocity - ship.Body.InParentPointVelocity(p.Body.InParentPosition);
-        N.Vector3 vj = p.Body.InParentVelocity, shipThen = ship.Body.InParentVelocity;
-        float j0 = N.Vector3.Distance(p.Body.InParentPosition, ship.Body.InParentPosition), coast = 0f;
-        for (int i = 0; i < 60; i++)
-        {
-            yield return 0;
-            coast = MathF.Max(coast, N.Vector3.Distance(p.Body.InParentVelocity, vj));
-        }
-        float j1 = N.Vector3.Distance(p.Body.InParentPosition, ship.Body.InParentPosition);
-        Check(onRoof && jumped && N.Vector3.Dot(rel, up) > 0.9f * p.Legs.JumpSpeed && (rel - up * N.Vector3.Dot(rel, up)).Length() < 0.2f
-              && coast < 1e-3f && j1 - j0 > 3f && shipThen.Length() > 5f,
-            $"a jump from the roof lets go at once: the player keeps the ship's {shipThen.Length():F0} m/s plus the jump, {N.Vector3.Dot(rel, up):F1} m/s " +
-            $"up off it, and drifts on with exactly that velocity ({j1 - j0:F1} m apart after 1 s)");
+        var hop = new HullHop();
+        foreach (int x in HopOn(ship, hop)) yield return x;
+        Check(hop.Stayed && hop.High > 0.8f && hop.Astray < 0.05f && p.OnHull == ship && p.Body.OnFloor && ship.Body.InParentVelocity.Length() > 5f,
+            $"a hop on the roof in space never leaves the ship: at {ship.Body.InParentVelocity.Length():F0} m/s they go {hop.High:F2} m up off it " +
+            $"and its gravity brings them down {hop.Astray * 100f:F1} cm from where they left it");
         _w.Remove(ship);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 5; i++) yield return 0;
@@ -1132,20 +1118,20 @@ public partial class PhysicsTest : Node
         var walk = new HullWalk();
         foreach (int x in WalkOn(ship, walk, q => q.Body.InParentPosition.Z < 4f, 120)) yield return x;
         for (int i = 0; i < 20; i++) yield return 0;
-        bool inside = p.Aboard == ship && !p.Body.OnOuterHull && p.Body.OnFloor
+        bool inside = p.Aboard == ship && p.Body.Roofed && p.Body.OnFloor
                       && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), ship.Body.Core.Local) < 1e-4f;
         Check(porch && inside && walk.Stayed && walk.LongestOff < 0.05f && p.Body.InParentUp.Y > 0.999f,
             "walking from the porch on the outer hull in through the door never leaves the ship's cabin world: the core's gravity outside and in");
 
         // Core off in orbit: they float inside, and floating out of the door nothing holds them to
-        // the hull (there is no gravity out there either): they let go of the ship and drift off.
+        // the hull (there is no gravity out there either): they drift off, and are out of the ship 1 m past its door.
         ship.Body.Core.On = false;
         ship.Cabin.SetGravity(ship.Body.Core);
         for (int i = 0; i < 10; i++) yield return 0;
         bool floating = p.Legs.Floating && _w.Physics.GravityAt(p.Body) == N.Vector3.Zero;
         bool stayed = true;
         int ticks = 0;
-        while (!p.Body.OnOuterHull && ticks++ < 180)
+        while (p.Body.Roofed && ticks++ < 180)
         {
             p.Legs.Move = new N.Vector2(0f, 0.5f); // backwards, out of the door
             yield return 0;
@@ -1157,7 +1143,7 @@ public partial class PhysicsTest : Node
         while (p.Body.Frame != null && drifting++ < 120) yield return 0;
         Check(floating && stayed && outside && p.Body.Frame == null && p.Legs.Floating,
             $"with core gravity off in orbit they float inside; floating out of the door nothing holds them to the hull: " +
-            $"they let go of the ship {drifting * Dt:F2} s later and drift off, weightless");
+            $"they are out of the ship {drifting * Dt:F2} s later and drift off, weightless");
         _w.Remove(ship);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
         for (int i = 0; i < 5; i++) yield return 0;
@@ -1171,7 +1157,7 @@ public partial class PhysicsTest : Node
     {
         Ship barge = InOrbit("barge.gbp", new N.Vector3(-20f, 0f, 30f));
         Player p = _w.Player;
-        float stepHeight = _w.Rules.Walking.StepHeight, grace = _w.Rules.Riding.LetGoAfter;
+        float stepHeight = _w.Rules.Walking.StepHeight;
 
         // Into the superstructure's side, two blocks (2 m) tall: a wall, never a floor.
         p.PlaceAboard(barge, new N.Vector3(-0.25f, 0.53f, 2.0f));
@@ -1188,7 +1174,7 @@ public partial class PhysicsTest : Node
             $"against it on the deck ({p.Body.InParentPosition.Z - 0.75f:F2} m off it): a hull's wall is never walked onto");
 
         // Off the deck's square edge: nothing carries them round onto its side or underside; they
-        // drop off it, ship-down, and let go of the barge.
+        // drop off it, ship-down, and out of its gravity.
         p.PlaceAboard(barge, new N.Vector3(-2.5f, 0.53f, -2.5f));
         p.Yaw = MathF.PI / 2f; // facing port
         for (int i = 0; i < 10; i++) yield return 0;
@@ -1196,7 +1182,7 @@ public partial class PhysicsTest : Node
         foreach (int x in WalkOn(barge, edge, q => q.Body.Frame == null, 240)) yield return x;
         N.Vector3 fall = MathX.Unrotate(barge.Body.InParentRotation, p.Body.InParentVelocity - barge.Body.InParentPointVelocity(p.Body.InParentPosition));
         Check(p.Body.Frame == null && edge.Edges == 0 && edge.LowestUp > 0.999f && fall.Y < -1f && p.Body.InParentPosition.X < -4.75f,
-            $"walked off the deck's square edge they drop past its side ship-down ({-fall.Y:F1} m/s) and let go of the barge: its underside can't be walked on");
+            $"walked off the deck's square edge they drop past its side ship-down ({-fall.Y:F1} m/s) and are the barge's no more: its underside can't be walked on");
         for (int i = 0; i < 5; i++) yield return 0;
 
         // A lip half a block tall is a step: up onto it without a stop and down off the far side
@@ -1211,7 +1197,7 @@ public partial class PhysicsTest : Node
         for (int i = 0; i < 10; i++) yield return 0;
         bool over = p.OnHull == barge && p.Body.OnFloor && p.Body.InParentUp.Y > 0.999f && p.Body.InParentPosition.X < 1.9f && MathF.Abs(p.Body.InParentPosition.Y - 0.5f) < 0.05f;
         float drop = (lip.OffFloor + settle) * Dt;
-        Check(lip.Stayed && over && lip.Steps >= 1 && lip.Walls == 0 && lip.LongestOff < grace && drop < 0.35f,
+        Check(lip.Stayed && over && lip.Steps >= 1 && lip.Walls == 0 && lip.LongestOff == 0f && drop < 0.35f,
             $"out on the hull a lip half a block ({barge.Structure.Grid.CellSize * 0.5f:0.0#} m) tall, under the {stepHeight:0.0#} m step height, is a step: " +
             $"the player walks up onto it without a stop and off the far side (a {drop:F2} s drop), never letting go of the hull");
 
@@ -1223,7 +1209,7 @@ public partial class PhysicsTest : Node
         foreach (int x in WalkOn(barge, stair, q => q.Body.InParentPosition.Z < 0.3f, 180)) yield return x;
         for (int i = 0; i < 10; i++) yield return 0;
         bool top = p.OnHull == barge && p.Body.OnFloor && p.Body.InParentUp.Y > 0.999f && MathF.Abs(p.Body.InParentPosition.Y - 2.0f) < 0.05f;
-        Check(stair.Stayed && top && stair.Steps >= 3 && stair.Walls == 0 && stair.LongestOff < grace,
+        Check(stair.Stayed && top && stair.Steps >= 3 && stair.Walls == 0 && stair.LongestOff == 0f,
             $"and a stair of three half-block steps is walked straight up ({stair.Steps} steps, 1.5 m up in {stair.Ticks * Dt:F2} s), never letting go of the hull");
         _w.Remove(barge);
         p.PlaceOutside(_w.Ground(1.5f, 8.5f) + N.Vector3.UnitY * 0.05f);
@@ -1242,14 +1228,14 @@ public partial class PhysicsTest : Node
         p.Yaw = MathF.PI; // facing aft, the lip ahead
         p.Pitch = 0f;
         for (int i = 0; i < 20; i++) yield return 0;
-        bool indoors = p.Aboard == barge && !p.Body.OnOuterHull;
+        bool indoors = p.Aboard == barge && p.Body.Roofed;
         var cabin = new HullWalk();
         // On until back down on the floor beyond the lip (a half block is stepped down off, as any step).
         foreach (int x in WalkOn(barge, cabin, r => r.Body.InParentPosition.Z > 7.6f && r.Body.OnFloor && r.Body.InParentPosition.Y < 0.55f, 180)) yield return x;
         int settle = 0;
         while (!p.Body.OnFloor && settle++ < 60) yield return 0;
         for (int i = 0; i < 5; i++) yield return 0;
-        bool inside = indoors && p.Aboard == barge && !p.Body.OnOuterHull && p.Body.OnFloor && MathF.Abs(p.Body.InParentPosition.Y - 0.5f) < 0.05f
+        bool inside = indoors && p.Aboard == barge && p.Body.Roofed && p.Body.OnFloor && MathF.Abs(p.Body.InParentPosition.Y - 0.5f) < 0.05f
                       && N.Vector3.Distance(_w.Physics.GravityAt(p.Body), barge.Body.Core.Local) < 1e-4f;
         float drop = (cabin.OffFloor + settle) * Dt;
         Check(cabin.Stayed && inside && cabin.Steps >= 1 && drop < 0.35f,

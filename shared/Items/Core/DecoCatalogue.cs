@@ -85,6 +85,10 @@ public sealed class DecoPiece
     public float MountY { get; init; }
     /// <summary>Tables, desks, benches and counters: the height of the top other pieces stand on (0 if none).</summary>
     public float Surface { get; init; }
+    /// <summary>A bed's: the height of its mattress' top, where someone lies on it (0: no bed).</summary>
+    public float Lie { get; init; }
+    /// <summary>A bed's: which way its pillow lies, 1 along its width (+X), 0 at its back (+Z).</summary>
+    public bool HeadAcross { get; init; }
     /// <summary>Flat enough to step over (a dropped tray, a rail): it never blocks a walkway.</summary>
     public bool WalkOver { get; init; }
     /// <summary>The states it can be found in (always including <see cref="DecoState.Intact"/>).</summary>
@@ -228,6 +232,14 @@ public sealed class DecoCatalogue
     static DecoTech ParseTech(string s, string where) =>
         System.Enum.TryParse(s, true, out DecoTech t) ? t : throw new InvalidDataException($"{where}: tech is low, mid or high, not '{s}'");
 
+    /// <summary>Which way a bed's pillow lies: whether along its width. Its longer side is what is lain along.</summary>
+    static bool Head(string s, int[] size, string where)
+    {
+        if (s is not ("+x" or "+z")) throw new InvalidDataException($"{where}: a head is +x or +z, not '{s}'");
+        if (s == "+x" && size[0] <= size[2]) throw new InvalidDataException($"{where}: its head is along its width, which isn't its longer side");
+        return s == "+x";
+    }
+
     static List<DecoState> ParseStates(JsonElement st, string where)
     {
         var list = new List<DecoState>();
@@ -324,6 +336,8 @@ public sealed class DecoCatalogue
                 Mount = mount,
                 MountY = (float)DataJson.Num(j, "mountY", mount == DecoMount.Wall ? 1.0 : 0),
                 Surface = (float)DataJson.Num(j, "surface", 0),
+                Lie = (float)DataJson.Num(j, "lie", 0),
+                HeadAcross = Head(DataJson.Str(j, "head", "+z"), size, where),
                 WalkOver = DataJson.Bool(j, "walk", false),
                 States = states,
                 Falls = falls,
@@ -342,6 +356,7 @@ public sealed class DecoCatalogue
                 Index = _pieces.Count,
             };
             if (!_palettes.ContainsKey(piece.Palette)) throw new InvalidDataException($"{where}: unknown palette '{piece.Palette}'");
+            if (piece.Lie <= 0f && (piece.Has("bed") || piece.Has("bunk"))) throw new InvalidDataException($"{where}: a bed says how high its mattress is (lie)");
             if (piece.Roles.Count == 0) throw new InvalidDataException($"{where}: it needs at least one role");
             foreach (string s in piece.Also)
                 if (!_setById.ContainsKey(s)) throw new InvalidDataException($"{where}: unknown set '{s}' in also");

@@ -24,7 +24,6 @@ public sealed class Ship
     public readonly SandboxWorld World;
     public readonly Structure Structure;
     public readonly Body Body;
-    public readonly InteriorMap Interior;
     public readonly StructureField Field;
 
     public StructureVessel Spec { get; }
@@ -49,7 +48,6 @@ public sealed class Ship
         World = world;
         Structure = structure;
         Body = body;
-        Interior = new InteriorMap(structure);
         Field = new StructureField(body, structure);
         if (body.Kind == BodyKind.Vessel)
         {
@@ -162,7 +160,7 @@ public sealed class Ship
                 owner.AddChild(Fx);
                 Fx.Setup(this);
             }
-            if (Interior.Cells().Any()) owner.AddChild(CabinLight());
+            if (Room().Any()) owner.AddChild(CabinLight());
         }
         Cabin = CabinWorld.Create("CabinWorld");
         owner.AddChild(Cabin);
@@ -171,20 +169,26 @@ public sealed class Ship
         Structure.DirtyChunks.Clear();
     }
 
+    /// <summary>The empty cells inside its hull.</summary>
+    public IEnumerable<Int3> Room()
+    {
+        var (min, max) = Structure.Inside.Box;
+        for (int x = min.X; x <= max.X; x++)
+            for (int y = min.Y; y <= max.Y; y++)
+                for (int z = min.Z; z <= max.Z; z++)
+                    if (new Int3(x, y, z) is var p && Structure.Inside.Has(p) && !Structure.Has(p)) yield return p;
+    }
+
     /// <summary>A warm light in the middle of the interior, so the cabin reads from inside.</summary>
     OmniLight3D CabinLight()
     {
         N.Vector3 middle = N.Vector3.Zero;
         int n = 0;
-        var (min, max) = Structure.Bounds();
-        for (int x = min.X; x <= max.X; x++)
-            for (int y = min.Y; y <= max.Y; y++)
-                for (int z = min.Z; z <= max.Z; z++)
-                    if (Interior.IsInterior(new Int3(x, y, z)))
-                    {
-                        middle += new N.Vector3(x, y, z);
-                        n++;
-                    }
+        foreach (Int3 p in Room())
+        {
+            middle += new N.Vector3(p.X, p.Y, p.Z);
+            n++;
+        }
         middle = middle / n * Structure.Grid.CellSize;
         return new OmniLight3D
         {
