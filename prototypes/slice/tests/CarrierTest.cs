@@ -48,6 +48,12 @@ public partial class CarrierTest : BayTest
     readonly List<(Body Body, Body From, Body Into)> _crossed = new();
     readonly List<ImpactInfo> _hits = new();
 
+    /// <summary>All that the craft flown in and out draws, by its nodes, those of them that have left the tree since, and the longest tick of the shared module in which it changed hands, ms (what it draws is written, and handed over, at that step's end).</summary>
+    readonly HashSet<ulong> _draws = new();
+    readonly HashSet<Node> _left = new();
+    double _crossing;
+    int _changes;
+
     protected override IEnumerable<int> Scenario()
     {
         foreach (int x in Begin()) yield return x;
@@ -67,12 +73,18 @@ public partial class CarrierTest : BayTest
         }
         void Went(Body b, Body from) => _crossed.Add((b, from, b.Frame));
         void Met(ImpactInfo i) => _hits.Add(i);
+        void Left(Node n)
+        {
+            if (_draws.Contains(n.GetInstanceId())) _left.Add(n);
+        }
+        GetTree().NodeRemoved += Left;
         Zone.Physics.Crossed += Went;
         Zone.Physics.Impact += Met;
         foreach (int x in Bay(space)) yield return x;
         foreach (int x in Through()) yield return x;
         Zone.Physics.Crossed -= Went;
         Zone.Physics.Impact -= Met;
+        GetTree().NodeRemoved -= Left;
     }
 
     // ---- Hands ---------------------------------------------------------------------------------
@@ -83,7 +95,9 @@ public partial class CarrierTest : BayTest
         for (int i = 0; i < Ticks(seconds) && until?.Invoke() != true; i++)
         {
             each?.Invoke();
+            int changes = _crossed.Count;
             yield return 0;
+            if (_draws.Count > 0 && _crossed.Skip(changes).Any(c => c.Body.Tag is BodyBinding { Drawn: { } d } && _draws.Contains(d.GetInstanceId()))) (_crossing, _changes) = (Math.Max(_crossing, Zone.Host.LastStepMs), _changes + 1);
             foreach (Vessel v in Zone.Vessels) if (v.Structure.Core != null) v.Power.ChargeMJ = v.Power.CapacityMJ;
             foreach (Stands s in _stands)
             {
@@ -238,6 +252,7 @@ public partial class CarrierTest : BayTest
         foreach (int x in Watch(0.5f, () => Steer(v, outside, 2f))) yield return x;
         _crossed.Clear();
         Again();
+        foreach (Node n in v.Drawn.FindChildren("*", "", true, false).Prepend(v.Drawn)) _draws.Add(n.GetInstanceId());
         foreach (int x in FlyTo(v, mouth, 4f, 15f)) yield return x;
         float off = 0f;
         foreach (int x in Watch(10f, () => { Steer(v, mouth, 4f); off = MathF.Max(off, N.Vector3.Distance(Middle(v), mouth)); })) yield return x;
@@ -281,6 +296,7 @@ public partial class CarrierTest : BayTest
         foreach (int x in Watch(1f)) yield return x;
         Check(v.Controller.Frozen && v.Body.DockedTo == _carrier.Body && Gone(v).Count == 1, $"let down in the bay of the flying carrier it lands there, still the carrier's (landed {v.Controller.Frozen}, on {v.Body.DockedTo?.Label ?? "nothing"}, the carrier at {_carrier.Body.WorldVelocity.Length():F0} m/s)");
         Theirs("a fourth flying in beside them, the carrier under way", v);
+        Harness.Gathered(Play.Game); // (four of them held)
         _stands.Add(new Stands { V = v });
         Again();
     }
@@ -302,6 +318,10 @@ public partial class CarrierTest : BayTest
         under = MathF.Min(under, _carrier.Body.WorldVelocity.Length());
         Check(went.Count == 1 && went[0] == null && v.Body.Frame == null && under > 3f, $"it lifts off and flies out of the mouth of the carrier under way ({under:F0} m/s): nobody's again, and changed hands once ({Said(went)})");
         Theirs("one flying out from among them");
+        int back = _left.Count(n => IsInstanceValid(n) && n.IsInsideTree());
+        Check(_draws.Count > 30 && _changes >= 2 && back == 0 && v.Drawn.IsInsideTree(),
+            $"as it goes in and out nothing it draws leaves the drawn world ({back} of its {_draws.Count} nodes were taken out and put back; {_changes} ticks in which it changed hands, the module's whole step {_crossing:F2} ms at most, its drawing in it)");
+        _draws.Clear();
         Cruise(false);
         _carrier.Flight.Input = PilotInput.Station;
         v.Flight.Input = PilotInput.Station;

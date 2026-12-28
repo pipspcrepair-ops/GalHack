@@ -24,7 +24,7 @@ public partial class PhysicsHost : Node
     /// <summary>Wall-clock cost of the last <see cref="Step"/> (the shared module's own work), ms.</summary>
     public double LastStepMs { get; private set; }
 
-    /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, by whatever holds each (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
+    /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, a structure's by it and what lies in one by that one's (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
     public Node3D DrawnRoot { get; init; }
 
     /// <summary>The node the space in a structure is in (its cabin), or the zone's own for none: where the nodes of what it holds go. Null where nothing is ever held.</summary>
@@ -173,46 +173,63 @@ public partial class PhysicsHost : Node
 
     // ---- What the bodies draw -------------------------------------------------------------
 
-    /// <summary>From now on this is what a bound body draws: hung in the drawn world by whatever holds the body, where it stands.</summary>
+    /// <summary>From now on this is what a bound body draws: hung in the drawn world, where the body stands.</summary>
     public void Draws(Body body, Drawn drawn)
     {
         BodyBinding of = BindingOf(body);
         of.Drawn = drawn;
         _drawn.Add(of);
-        if (drawn.GetParent() != HolderOf(body)) Put(of);
-        drawn.Holder = body.Frame;
-    }
-
-    /// <summary>Where what a body draws hangs: by its holder's, or by the world's root.</summary>
-    Node3D HolderOf(Body body) => body.Frame == null ? DrawnRoot
-        : BindingOf(body.Frame)?.Drawn ?? throw new System.InvalidOperationException($"{body.Label} is held by {body.Frame.Label}, which draws nothing here for it to hang by");
-
-    /// <summary>A body put somewhere by the rules: what it draws is there at once, by its holder now.</summary>
-    internal void Put(BodyBinding of)
-    {
-        if (of.Drawn == null) return;
-        of.Drawn.Hang(HolderOf(of.Body), GodotMath.TransformOf(of.Body));
-        of.Drawn.Holder = of.Body.Frame;
+        if (drawn.GetParent() != HolderOf(body)) Hang(of);
+        drawn.Holder = By(body);
     }
 
     /// <summary>
-    /// The one place what the bodies draw is written, as the tick ends: each where its body stands, by whatever holds that body now.
-    /// One that changed hands since the last tick is handed over from where it was drawn then, so all of those are read before any is written.
+    /// The body whose Drawn what a body draws hangs by, null for the world's root. A structure's hangs by the root whatever holds it: it is hundreds of nodes
+    /// (a wide Frigate's 548), and hung by its holder's each of them left the tree and came back as it changed hands, 6 ms on that one tick.
+    /// </summary>
+    static Body By(Body body) => PhysicsWorld.IsStructure(body) ? null : body.Frame;
+
+    /// <summary>Its place in the axes of what it hangs by.</summary>
+    static Transform3D PlaceOf(Body body) => PhysicsWorld.IsStructure(body) ? GodotMath.WorldTransformOf(body) : GodotMath.TransformOf(body);
+
+    /// <summary>The node it hangs by.</summary>
+    Node3D HolderOf(Body body) => By(body) == null ? DrawnRoot
+        : BindingOf(body.Frame)?.Drawn ?? throw new System.InvalidOperationException($"{body.Label} is held by {body.Frame.Label}, which draws nothing here for it to hang by");
+
+    /// <summary>A body put somewhere by the rules: what it draws is there at once, and what every structure in it draws.</summary>
+    internal void Put(BodyBinding of)
+    {
+        if (of.Drawn == null) return;
+        Hang(of);
+        if (!PhysicsWorld.IsStructure(of.Body)) return;
+        foreach (BodyBinding b in _drawn)
+            if (b != of && PhysicsWorld.IsStructure(b.Body) && b.Body.IsIn(of.Body)) Hang(b);
+    }
+
+    void Hang(BodyBinding of)
+    {
+        of.Drawn.Hang(HolderOf(of.Body), PlaceOf(of.Body));
+        of.Drawn.Holder = By(of.Body);
+    }
+
+    /// <summary>
+    /// The one place what the bodies draw is written, as the tick ends: each where its body stands, a structure in the world and what lies in one in its axes.
+    /// A small thing that changed hands since the last tick is handed over from where it was drawn then, so all of those are read before any is written.
     /// </summary>
     void Draw()
     {
         _handed.Clear();
         foreach (BodyBinding b in _drawn)
         {
-            if (b.Drawn.Holder == b.Body.Frame) continue;
+            if (b.Drawn.Holder == By(b.Body)) continue;
             Node3D to = HolderOf(b.Body);
             _handed.Add((b, to, to.GlobalTransform.AffineInverse() * b.Drawn.GlobalTransform));
         }
-        foreach (var (b, to, was) in _handed) b.Drawn.Cross(to, b.Body.Frame, was, GodotMath.TransformOf(b.Body));
+        foreach (var (b, to, was) in _handed) b.Drawn.Cross(to, By(b.Body), was, PlaceOf(b.Body));
         DrawnHanded = _handed.Count;
         DrawnWrites = 0;
         foreach (BodyBinding b in _drawn)
-            if (b.Drawn.Place(GodotMath.TransformOf(b.Body))) DrawnWrites++;
+            if (b.Drawn.Place(PlaceOf(b.Body))) DrawnWrites++;
     }
 
     // ---- One tick -------------------------------------------------------------------------
