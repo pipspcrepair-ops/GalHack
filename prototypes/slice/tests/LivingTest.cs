@@ -154,12 +154,13 @@ public partial class LivingTest : Node
         foreach (var (f, list) in sizes)
             Check(list.All(z => _cat.TryGetType($"{f}-{z}", out BlockType t) && t.Group == f), $"{f}: sizes {string.Join(", ", list)}, picked like a door's");
 
-        int looks = 0;
+        int looks = 0, tables = 0;
         var outside = new List<string>();
         var floating = new List<string>();
         var texts = new List<string>();
         var heavy = new List<string>();
         var raised = new List<string>();
+        var bare = new List<string>(); // ship tables, desks and cabinets whose top a coat of paint would leave as it was
         foreach (BlockType t in Living)
             foreach (BlockType style in t.Styles ?? new[] { t })
                 foreach (var (look, form) in (style.Forms ?? new[] { style }).Select((l, i) => (l, i)))
@@ -175,7 +176,18 @@ public partial class LivingTest : Node
                     // unless it is a run's middle unit, carried by the units either side (a desk's legs stand only where its top ends).
                     bool carried = t.Living.Join is JoinKind.Run or JoinKind.Corner && form == 3;
                     if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
+                    if (t.Function is "table" or "desk" or "cabinet" && style.StyleId is "b" or "c" or "d")
+                    {
+                        // (What is looked down on: every upward face at the piece's height, a cup or a joint's line apart.)
+                        var ups = look.Parts.Concat(look.Detail).SelectMany(p => (p.Shown ?? p.Polygons).Where(q => q.Normal.Y > 0.999f).Select(q => (p.Style, q.Points[0].Y, Wide: Flat(q.Points)))).ToList();
+                        float widest = ups.Max(q => q.Wide);
+                        ups.RemoveAll(q => q.Wide < 0.3f * widest);
+                        if (ups.Where(q => q.Y > ups.Max(o => o.Y) - 0.02f).Any(q => q.Style != PartStyle.Body)) bare.Add(name);
+                        tables++;
+                    }
                 }
+        static float Flat(IReadOnlyList<N.Vector3> p) => 0.5f * MathF.Abs(Enumerable.Range(0, p.Count).Sum(i => p[i].X * p[(i + 1) % p.Count].Z - p[(i + 1) % p.Count].X * p[i].Z));
+        Check(tables > 0 && bare.Count == 0, $"every ship table's, desk's and cabinet's top ({tables} looks) takes paint, as its body does: {string.Join(", ", bare.Take(8))}");
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");
         Check(raised.Count == 0, $"every piece set on the floor touches it (lockers' bodies, legs, plinths): {string.Join(", ", raised.Take(8))}");

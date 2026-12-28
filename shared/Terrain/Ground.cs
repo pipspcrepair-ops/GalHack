@@ -167,6 +167,16 @@ public sealed class Ground
         return float.NegativeInfinity;
     }
 
+    /// <summary>
+    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 15 cm
+    /// off them on steep broken ground). Negative infinity with no ground under it. x and z wrap.
+    /// </summary>
+    public float Face(double x, double z)
+    {
+        float cx = Wrap(x, Width), cz = Wrap(z, Height);
+        return SurfaceColumn.Highest(Store, cx, cz, Natural(cx, cz) + OverNatural, MinChunkY * S, (int)MostClimb) ?? float.NegativeInfinity;
+    }
+
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
     public bool DugNear(Vector3 p)
     {
