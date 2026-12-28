@@ -74,7 +74,7 @@ public partial class WorldManager
             Survivor s = sleeper.Body;
             Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
             Slice.Game.WorldKey sleeperZone = aboard != null ? CabinKeyOf(aboard) : WorldKeyOf(s.Zone);
-            yield return new Holder(Slice.Game.Seeds.Record(sleeper.Id), "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", sleeper.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
+            yield return new Holder(Slice.Game.Seeds.Record(sleeper.Id), "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", sleeper.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers, Build: Game.Builder is { } tool && tool.User == sleeper ? tool.Under : null);
         }
         foreach (SurfaceZone zone in AllZones())
         {
