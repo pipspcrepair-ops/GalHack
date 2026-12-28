@@ -270,7 +270,7 @@ public partial class BuildTest
         };
         // Each tier its own look (owner, 17 Dec: "keep the look between tiers distinct"); warp A and fold C stay, second styles of their tier 2.
         var tiers = new Dictionary<string, int> { ["fabricator-t1"] = 1, ["fabricator-t2"] = 1, ["fabricator-t3"] = 1, ["warp-drive-t1"] = 1, ["warp-drive-t2"] = 2, ["fold-drive-t1"] = 1, ["fold-drive-t2"] = 2,
-            ["drill-t1"] = 1, ["mining-laser-t2"] = 1, ["mining-laser-t3"] = 1 };
+            ["drill-t1"] = 1, ["mining-laser-t2"] = 1, ["mining-laser-t3"] = 3 };
         foreach (string line in new[] { "shield", "scanner", "comms", "solar", "gyro", "hover", "harvester" }) for (int i = 1; i <= 3; i++) tiers[$"{line}-t{i}"] = 1;
         foreach (string line in new[] { "generator", "capacitor", "container", "life-support" }) for (int i = 1; i <= (line == "life-support" ? 3 : 4); i++) tiers[$"{line}-t{i}"] = 1;
         var kinds = AllDevices.Where(t => styles.ContainsKey(t.Function) || tiers.ContainsKey(t.Id)).ToList();
@@ -326,7 +326,7 @@ public partial class BuildTest
         Check(seals.Count == 0, $"each style seals as the sheet labels it ({string.Join(", ", seals)})");
 
         var moves = new[] { "generator-a", "generator-c", "generator-d", "gyro-b", "gyro-d", "fabricator/a", "deconstructor/a", "deconstructor/b",
-            "warp-a", "warp-c", "fold-a", "fold-b", "scanner-t1", "scanner-t2", "scanner-t3", "drill-a", "mining-laser", "mining-laser-b",
+            "warp-a", "warp-c", "fold-a", "fold-b", "scanner-t1", "scanner-t2", "scanner-t3", "drill-a", "mining-laser", "laser-blades", "laser-rails", "laser-jaws",
             "harvester-a", "harvester-b", "harvester-c", "teleporter/a", "teleporter/b", "teleporter/c" };
         string Kind(BlockType t) => (t.Id.StartsWith("fabricator-t") ? "fabricator" : t.Function) + "/" + t.StyleId;
         bool Moving(Part p) => p.Motion != null || p.Finish?.Anim == LightAnim.Pulse;
@@ -532,8 +532,8 @@ public partial class BuildTest
     }
 
     /// <summary>
-    /// The ship weapons (owner, 12 Dec, option A): each weapon is its own form with one style, no tiers; it seals its mount face (its
-    /// underside) and nothing else; it has no display and no bay; a turret's head yaws and its barrels pitch, inside its box at every
+    /// The ship weapons (owner, 12 Dec, option A): each weapon is its own form with one style (the salvage laser three, 28 Dec), no tiers; it seals its mount face (its
+    /// underside) and nothing else (the salvage laser nothing: its foot ends with its receiver); it has no display and no bay; a turret's head yaws and its barrels pitch, inside its box at every
     /// bearing and pitch (the air round its head is its own), its barrels' reach at most half its footprint from the pivot; a fixed
     /// gun's front is its muzzle end; the gatling's barrels spin up and down with use. They sit on the weapons' pages.
     /// </summary>
@@ -549,12 +549,14 @@ public partial class BuildTest
             ["turret-pd"] = new(2, 3, 2), ["turret-minigun"] = new(3, 3, 3), ["turret-flak"] = new(3, 3, 3), ["turret-rocket"] = new(3, 3, 3), ["turret-salvage"] = new(3, 3, 3),
             ["turret-plasma"] = new(4, 4, 4), ["turret-artillery"] = new(5, 5, 5),
         };
-        var wrong = weapons.Where(t => !sizes.TryGetValue(t.Id, out Int3 z) || z != t.Size || t.StyleCount != 1 || t.Front != Dir.NegZ || System.Text.RegularExpressions.Regex.IsMatch(t.Id, @"-t\d$"))
+        static int Styles(BlockType t) => t.Id == "gun-salvage" ? 3 : 1;
+        static Coverage Mounted(BlockType t) => t.Id == "gun-salvage" ? Coverage.None : Coverage.Full;
+        var wrong = weapons.Where(t => !sizes.TryGetValue(t.Id, out Int3 z) || z != t.Size || t.StyleCount != Styles(t) || t.Front != Dir.NegZ || System.Text.RegularExpressions.Regex.IsMatch(t.Id, @"-t\d$"))
             .Select(t => $"{t.Id} {t.Size} {t.StyleCount} styles front {t.Front}").ToList();
-        Check(wrong.Count == 0, $"each at its own size, one style, no tier, its front its muzzle end or zero bearing ({string.Join(", ", wrong)})");
-        var seals = weapons.Where(t => Dirs.All.Any(d => (t.SealOn(d) != Coverage.None) != (d == Dir.NegY) || d == Dir.NegY && t.SealOn(d) != Coverage.Full) || SealFaults(t).Any())
-            .Select(t => $"{t.Id} {string.Join(" ", Dirs.All.Select(d => $"{Dirs.Names[(int)d]}:{t.SealOn(d)}"))}").ToList();
-        Check(seals.Count == 0, $"each seals its mount face (its underside), whole, and nothing else ({string.Join("; ", seals)})");
+        Check(wrong.Count == 0, $"each at its own size, one style (the salvage laser three), no tier, its front its muzzle end or zero bearing ({string.Join(", ", wrong)})");
+        var seals = Looks(weapons).Where(t => Dirs.All.Any(d => t.SealOn(d) != (d == Dir.NegY ? Mounted(t) : Coverage.None)) || SealFaults(t).Any())
+            .Select(t => $"{Named(t)} {string.Join(" ", Dirs.All.Select(d => $"{Dirs.Names[(int)d]}:{t.SealOn(d)}"))}").ToList();
+        Check(seals.Count == 0, $"each seals its mount face (its underside), whole, and nothing else, but the salvage laser, whose foot stops short of its box: it seals nothing ({string.Join("; ", seals)})");
         var shown = weapons.Where(t => t.Parts.Concat(t.Detail).Any(p => p.Bay || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None })).Select(t => t.Id).ToList();
         Check(shown.Count == 0, $"no display or bay on any weapon ({string.Join(", ", shown)})");
 

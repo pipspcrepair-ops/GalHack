@@ -14,7 +14,7 @@ public static partial class Looks
 
     // ==================================================================== WEAPONS (cyan)
     // Shaped per weapon (owner, 12 Dec; docs ship-weapons-spec.md and weapons-sheet-src/weapons_sheet.py, option A): each its own
-    // form, no tiers. Every weapon seals only its mount face (its underside), so its body stands in from its other faces.
+    // form, no tiers. Every weapon seals only its mount face (its underside; the salvage laser not even that: Looks.Lasers.cs), so its body stands in from its other faces.
 
     const float Rail = 0.1f, Inset = 0.08f;
 
@@ -85,25 +85,6 @@ public static partial class Looks
         foreach (float t in new[] { 2.35f, 2.55f, 2.75f }) s.Frustum(2, x, y, 0.3f, 0.3f, t, t + 0.08f, DK, caps: false);
         s.Frustum(2, x, y, 0.2f, 0.2f, 3f, 3.75f, DP);
         s.Frustum(2, x, y, 0.17f, 0.17f, 3.75f, D, DK, glowCap: CYN);
-    }
-
-    /// <summary>The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its working end.</summary>
-    static void GunSalvage(Sheet s, float W, float H, float D)
-    {
-        float y = Receiver(s, W, D, 2f, "salvage");
-        ModeLights(s, "+x", 0.3f, 0.6f);
-        SalvageEnd(s, 1, W / 2, y, 2f, D);
-    }
-
-    /// <summary>
-    /// The salvage laser's working end, k times the fixed gun's (1 m across), on the front of the box just drawn: twin prongs from
-    /// z0 to the front above and below the bore line (x, y), the emitter between them, and its beam to the prongs' tips.
-    /// </summary>
-    static void SalvageEnd(Sheet s, float k, float x, float y, float z0, float D)
-    {
-        foreach (float dy in new[] { -0.41f, 0.28f }) s.Box(x - 0.2f * k, y + dy * k, z0, x + 0.2f * k, y + (dy + 0.13f) * k, D, DP);
-        s.Frustum(2, x, y, 0.15f * k, 0.15f * k, z0, z0 + 0.45f * k, DK, glowCap: VIO);
-        Beam(s, x, y, z0 + 0.45f * k, D - 0.02f);
     }
 
     /// <summary>A laser's beam, from its emitter to the prongs' tips: fine and lit, pulsing.</summary>
@@ -348,10 +329,10 @@ public static partial class Looks
             }
             case "salvage":
             {
-                s.Face("-y", "slag grate");
-                var c = s.On("-y").Cut(0.12f, 0.2f, 0.88f, D - 0.2f, 0.078f);
-                for (int i = 0; i < 5; i++) c.Pad(0.19f + i * 0.14f, 0.2f, 0.25f + i * 0.14f, D - 0.2f, 0.035f);
-                for (int i = 0; i < 9; i++) { float v = 0.36f + i * (D - 0.78f) / 8; c.Pad(0.12f, v, 0.88f, v + 0.06f, 0.06f, MID); }
+                s.Face("-y", "slag grate"); // (in its foot, which ends with its receiver)
+                var c = s.On("-y").Cut(0.07f, 0.2f, 0.77f, D - 0.2f, 0.078f);
+                for (int i = 0; i < 5; i++) c.Pad(0.11f + i * 0.14f, 0.2f, 0.17f + i * 0.14f, D - 0.2f, 0.035f);
+                for (int i = 0; i < 5; i++) { float v = 0.36f + i * (D - 0.78f) / 4; c.Pad(0.07f, v, 0.77f, v + 0.06f, 0.06f, MID); }
                 break;
             }
         }
@@ -457,13 +438,13 @@ public static partial class Looks
             {
                 s.Face("+z", "prongs, emitter");
                 s.Face("+x", "mode lights, scrap screw");
-                s.On("+x").Cut(0.25f, 0.05f, depth - 0.42f, 0.53f, 0.24f).Finned(true, 0.29f, 0.24f, 0.07f, 0.215f, 0.25f, depth - 0.42f, 7, 0.1f, MID, foot: 0.08f);
+                s.On("+x").Cut(0.25f, 0.05f, depth - 0.42f, 0.53f, 0.24f).Finned(true, 0.29f, 0.24f, 0.07f, 0.215f, 0.25f, depth - 0.42f, 7, 0.1f, MID, foot: 0.08f, steps: 12);
                 s.Face("-x", "pump and its ribbed hose");
                 var l = s.On("-x").Cut(0.42f, 0.06f, depth - 0.25f, 0.68f, 0.24f);
-                l.Disc(0.8f, 0.36f, 0.26f, 0.1f, MID, 24).Disc(0.8f, 0.36f, 0.12f, 0.16f).Disc(0.8f, 0.36f, 0.05f, 0.21f, LT).Bolts(0.8f, 0.36f, 0.2f, 8, 0.03f, 0.135f).Finned(true, 0.2f, 0.16f, 0.09f, 0.125f, 1.0f, depth - 0.25f, 8, 0.05f, DK);
+                l.Disc(0.8f, 0.36f, 0.26f, 0.1f, MID, 24).Disc(0.8f, 0.36f, 0.12f, 0.16f).Disc(0.8f, 0.36f, 0.05f, 0.21f, LT).Bolts(0.8f, 0.36f, 0.2f, 8, 0.03f, 0.135f).Finned(true, 0.2f, 0.16f, 0.09f, 0.125f, 1.0f, depth - 0.25f, 7, 0.05f, DK, steps: 12);
                 s.Face("-z", "crusher's toothed rollers");
                 var b = s.On("-z").Cut(0.08f, 0.06f, 0.76f, 0.76f, 0.26f);
-                b.Finned(true, 0.25f, 0.2f, 0.085f, 0.18f, 0.08f, 0.76f, 3, 0.1f, MID, foot: 0.12f).Finned(true, 0.57f, 0.2f, 0.085f, 0.18f, 0.19f, 0.65f, 2, 0.1f, MID, foot: 0.12f);
+                b.Finned(true, 0.25f, 0.2f, 0.085f, 0.18f, 0.08f, 0.76f, 3, 0.1f, MID, foot: 0.12f, steps: 12).Finned(true, 0.57f, 0.2f, 0.085f, 0.18f, 0.19f, 0.65f, 2, 0.1f, MID, foot: 0.12f, steps: 12);
                 s.Face("+y", "its power cable, clipped");
                 var t = s.On("+y").Cut(0.36f, 0.25f, 0.66f, depth - 0.35f, 0.09f);
                 t.Rod(false, 0.51f, 0.075f, 0.055f, 0.25f, depth - 0.35f, DK);
