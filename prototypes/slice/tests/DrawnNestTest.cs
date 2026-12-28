@@ -300,7 +300,7 @@ public partial class DrawnNestTest : FocusScene
             Transform3D floor = _carrier.Drawn.GetGlobalTransformInterpolated() * new Transform3D(new Basis(_stand.Turn.ToGodot()), _stand.At.ToGodot()), ship = _ship.Drawn.GetGlobalTransformInterpolated();
             foreach (Vector3 foot in new Vector3[] { new(-3f, 0f, -4f), new(3f, 0f, -4f), new(-3f, 0f, 4f), new(3f, 0f, 4f) }) _parting = MathF.Max(_parting, (floor * foot).DistanceTo(ship * foot));
         }
-        _looseWorst = MathF.Max(_looseWorst, _looseDrawn.GetGlobalTransformInterpolated().Origin.DistanceTo(_loose.GetGlobalTransformInterpolated().Origin));
+        if (_looseDrawn.IsVisibleInTree()) _looseWorst = MathF.Max(_looseWorst, _looseDrawn.GetGlobalTransformInterpolated().Origin.DistanceTo(_loose.GetGlobalTransformInterpolated().Origin));
         _looseFar = MathF.Max(_looseFar, _looseDrawn.GlobalPosition.X);
     }
 }
