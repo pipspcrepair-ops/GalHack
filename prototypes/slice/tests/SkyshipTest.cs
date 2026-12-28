@@ -26,7 +26,7 @@ namespace Slice.Tests;
 /// Freeholder look, never a stock blueprint; losing a thruster costs it what it would cost a player. Then on a fresh
 /// random start world whose own roll gives it a ship (settled, with two stops or more; rolled again while it gives none, or not the role
 /// --role asks for): the ship comes in from the sky and lands by its home, generated, flying under its own thrust between at least three places and
-/// landing at one, above the ground and clear of structures, its lights on at night; shot at, it runs; destroyed, it
+/// landing at one, above the ground and clear of structures, its lights on at night; it comes down on nobody; shot at, it runs; destroyed, it
 /// leaves a wreck with its cargo; and what it costs stays within the frame budget.
 ///
 /// Run: test-q.ps1 -Project prototypes/slice -Scene res://tests/SkyshipTest.tscn [-Extra --role=scout,--minspec=1,--pure]
@@ -57,6 +57,7 @@ public partial class SkyshipTest : Node
     public override void _PhysicsProcess(double delta)
     {
         bool more;
+        LowerLand();
         try { more = _run.MoveNext(); }
         catch (Exception e)
         {
@@ -69,6 +70,22 @@ public partial class SkyshipTest : Node
         Wildlife.Shutdown.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
 
+    float _left = float.NegativeInfinity;
+    bool _clearOf, _landed;
+    int _lower;
+
+    /// <summary>Whether this world has its ship leave a place it stood in for land so low that it cruises under that place's height (once such a ship hung there): printed once.</summary>
+    void LowerLand()
+    {
+        if (_lower > 0 || _game?.Zone?.Traffic is not { Ship: { } ship } sky || ship.Phase == SkyPhase.Wrecked) return;
+        bool landed = ship.Phase == SkyPhase.Landed;
+        float y = ship.Vessel.Body.WorldPosition.Y;
+        if (landed && !_landed) (_left, _clearOf) = (ship.Down.InPlace ? sky.HighestAhead(ship.Spot, N.Vector3.UnitX, 0f) : float.NegativeInfinity, false);
+        else if (y >= _left) _clearOf = true;
+        else if (_clearOf && ship.Phase == SkyPhase.Cruising && ++_lower > 0)
+            GD.Print($"  (it left {ship.At?.Family.Name}, where it stood, for lower land: it cruises {_left - y:F1} m under that place's height)");
+        _landed = landed;
+    }
 
     IEnumerable<int> Scenario()
     {
@@ -225,7 +242,7 @@ public partial class SkyshipTest : Node
             foreach (int x in _drive.UntilPlaying()) yield return x;
             GD.Print($"-- world: {world} (the same again: --seed={world.Seed} --type={world.Kind}) --");
             sky = _game.Zone.Traffic;
-            for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
+            for (int i = 0; i < 7200 && !sky.Rolled; i++) yield return 0;
             if (sky.Missing != null || sky.Ship != null && (role == null || sky.Ship.Role == role)) break;
             lacked.Add($"{world}: {(sky.Ship != null ? $"a {sky.Ship.Role}" : $"none ({(_game.Zone.Planet.Reading.Settled ? "settled" : "unsettled")}, {sky.StopCount} stops)")}");
             if (lacked.Count >= Tries)
@@ -248,7 +265,25 @@ public partial class SkyshipTest : Node
         SkyPhase first = ship.Phase;
         float firstOff = Off(), firstUp = v.AboveGround, stride = 0f;
         PlanetSurface.Poi.PoiSite home = ship.Bound ?? ship.At;
-        int overlaps = 0, looked = 0, landedClear = 0, came = 0, wraps = _game.Zone.Wraps;
+        int overlaps = 0, looked = 0, landedClear = 0, stood = 0, came = 0, wraps = _game.Zone.Wraps;
+        var illStood = new List<string>();
+        var illFelled = new List<string>();
+        int felled = 0, among = 0;
+        var listed = _game.Zone.Planet.Felled.ToHashSet();
+        void Stood()
+        {
+            stood++;
+            if (Stands(ship) is { } ill) illStood.Add(ill);
+            int fell = ship.Felled - felled, still = _game.Zone.InTheWay(s, new Transform3D(v.Body.WorldRotation.ToBasis(), v.Body.WorldPosition.ToGodot()), 0f, Array.Empty<GearLeg>()).Count;
+            felled = ship.Felled;
+            // (What they add to the list of what is gone, an id each: 8 bytes, or a line of text as PlanetWorld.SaveFelled writes it.)
+            var ids = _game.Zone.Planet.Felled.Where(listed.Add).ToList();
+            if (ids.Count > 0) GD.Print($"  (gone since it last stood, whatever felled them: {ids.Count} ids, {ids.Count * sizeof(long)} bytes, {ids.Sum(i => i.ToString().Length + 1)} as lines of text)");
+            if (ship.Down.Wooded) among++;
+            GD.Print($"  (its spot{(ship.Down.InPlace ? $" in {ship.At?.Family.Name}," : "")} {(ship.Down.Gap > 0f ? "the best of rough ground" : ship.Down.Wooded ? "one that fits, with trees on it" : "a clear one that fits")}: {fell} trees felled coming down, {still} still at its hull)");
+            if ((ship.Down.Wooded || ship.Down.Gap > 0f) && ClearSpotBy(ship, sky) is { } passed) illFelled.Add($"by {ship.At?.Family.Name}, on {(ship.Down.Wooded ? "ground with trees" : "rough ground")}, {fell} felled, with a clear level spot {passed}");
+            if (!ship.Down.Wooded && fell > 0 || still > 0) illFelled.Add($"by {ship.At?.Family.Name}, {(ship.Down.Wooded ? "wooded" : "clear")}: {fell} felled, {still} still at its hull");
+        }
         string overlapWhat = "";
         N.Vector3 was_ = v.Body.InParentPosition;
         for (; came < 60 * 60 * 8 && ship.Phase is not (SkyPhase.Landed or SkyPhase.Wrecked); came++)
@@ -265,7 +300,8 @@ public partial class SkyshipTest : Node
         }
         Check(first == SkyPhase.Cruising && firstOff >= farthest * 0.98f && firstUp > 30f && stride < 2f && ship.Phase == SkyPhase.Landed && ship.At == home && ship.Landings == 1,
             $"it is seen flying in and lands by its home: {first} {firstOff:F0} m off (its stops lie within {farthest:F0}) and {firstUp:F0} m up as it turned up, {ship.Phase} by {ship.At?.Family.Name ?? "nowhere"} (bound for {home?.Family.Name}) {came / 60f:F0} s later, the most it moved in a tick {stride:F2} m");
-        if (ship.Phase == SkyPhase.Landed && sky.Clear(v.Body.InParentPosition, v)) landedClear++;
+        if (ship.Phase == SkyPhase.Landed && Open(ship, sky)) landedClear++;
+        if (ship.Phase == SkyPhase.Landed) Stood();
         for (int i = 0; i < 60 && v.Stats == null; i++) yield return 0;
         GD.Print($"  (its world's ticks so far: {Slice.Surface.TickJobs.ByName})");
         GD.Print($"-- a {ship.Role}, {s.BlockCount} blocks, {v.Stats?.Mass:F1} t, top {v.Stats?.TopSpeed:F0} m/s, home {ship.At?.Family.Name}, trees up to {sky.Growth:F0} m --");
@@ -276,6 +312,7 @@ public partial class SkyshipTest : Node
         Check(!s.Blocks().Any(b => s.TypeOf(b.block).Function is "turret" or "weapon"),
             "it carries no weapon: it never fires");
         Check(!v.Storage.IsEmpty, "its holds carry cargo and fuel");
+        double fuel = v.Power.FuelUnits;
 
         // Its lights by the time of day where it stands: the world's day there, which its lights follow, not the sky's at the eye.
         Slice.Surface.SurfaceZone z = _game.Zone;
@@ -301,11 +338,11 @@ public partial class SkyshipTest : Node
         double skyMs = 0, skyWorst = 0;
         var skyTimes = new List<double>();
         int skyTicks = 0, collected = 0;
-        double tookOff = double.NaN, landedWith = double.NaN, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
+        double fuelLeast = fuel, fuelMost = fuel, leastCharge = double.PositiveInfinity, leastHeld = 1, leastSupply = 1;
         SkyPhase lastPhase = ship.Phase;
-        if (ship.Phase != SkyPhase.Landed) tookOff = v.Power.FuelUnits; // already off the ground when the watch began
+        int least = 60 * 60 * (int.TryParse(_args.GetValueOrDefault("minutes"), out int asked_) ? asked_ : 0), watched = 0; // --minutes=N: watched for so long at least
         bool Done() => places.Count >= 3 && ship.Landings >= 2 && ship.Departures >= 2;
-        for (int t = 0; t < 60 * 60 * 18 && !Done() && ship.Phase != SkyPhase.Wrecked; t++)
+        for (int t = 0; t < Math.Max(60 * 60 * 18, least) && (!Done() || t < least) && ship.Phase != SkyPhase.Wrecked; t++)
         {
             yield return 0;
             if (probe.LastMs > 0) frames.Add(probe.LastMs);
@@ -318,7 +355,8 @@ public partial class SkyshipTest : Node
                     looked++;
                     if (n > 0) { overlaps += n; overlapWhat = $"{ship.Phase} by {ship.At?.Family.Name}"; }
                 }
-            if (landing && sky.Clear(v.Body.InParentPosition, v)) landedClear++;
+            if (landing && Open(ship, sky)) landedClear++;
+            if (landing) Stood();
             if (sky.LastTickCollected) collected++; // the game's garbage collected in its tick: not its own work
             else
             {
@@ -328,9 +366,9 @@ public partial class SkyshipTest : Node
                 skyTicks++;
             }
             if (ship.At != null) places.Add(ship.At);
-            // Its generator fuel, taking off and putting down, and its capacitor whenever it is aloft.
-            if (lastPhase == SkyPhase.Landed && ship.Phase != SkyPhase.Landed && double.IsNaN(tookOff)) tookOff = v.Power.FuelUnits;
-            if (lastPhase != SkyPhase.Landed && ship.Phase == SkyPhase.Landed && !double.IsNaN(tookOff) && double.IsNaN(landedWith)) landedWith = v.Power.FuelUnits;
+            // Its generators' fuel, and its capacitor whenever it is aloft.
+            watched++;
+            (fuelLeast, fuelMost) = (Math.Min(fuelLeast, v.Power.FuelUnits), Math.Max(fuelMost, v.Power.FuelUnits));
             lastPhase = ship.Phase;
             if (ship.Phase != SkyPhase.Landed)
             {
@@ -347,14 +385,17 @@ public partial class SkyshipTest : Node
             shifts = _game.Zone.Wraps;
             last = v.Body.InParentPosition;
             if (v.AboveGround < -1f) under++;
-            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.InParentPosition - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.InParentVelocity).Length():F0} m/s; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
+            if (t % 1800 == 0) GD.Print($"  {t / 60} s: {ship.Phase}, {MathX.Flat(v.Body.WorldPosition - _game.Survivor.WorldFeet.ToNumerics()).Length():F0} m off, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.WorldVelocity).Length():F0} m/s; {v.Power.ChargeMJ:F0} of {v.Power.CapacityMJ:F0} MJ (the least yet {leastCharge:F0}), {v.Power.FuelUnits:F0} fuel, waited {ship.Waited} ticks; {places.Count} places, {ship.Departures} departures, {ship.Landings} landings");
         }
         Check(Done(), $"it flew between {places.Count} places ({string.Join(", ", places.Select(p => p.Family.Name))}): {ship.Departures} departures, {ship.Landings} landings at {string.Join(", ", ship.Visited.Select(p => p.Family.Name))}");
         Check(flying > 0 && thrusting > flying * 0.95f, $"under its own thrust: thrusters working {thrusting} of {flying} ticks aloft");
         Check(jump <= top * 1.6f / 60f + 0.5f, $"no jumps: the most it moved flat in a tick was {jump:F2} m (top speed {top:F0} m/s)");
         Check(under == 0 && ship.LeastClearance > 20f, $"above the ground: least {ship.LeastClearance:F0} m in cruise, {under} ticks under it");
         Check(looked > 0 && overlaps == 0, $"nothing passes through its hull: {overlaps} trees, rocks or crowns in it over {looked} looks near the ground{(overlaps > 0 ? $" ({overlapWhat})" : "")}");
-        Check(landedClear == ship.Landings, $"every landing spot is clear of places, roads, roadside pieces and the scatter: {landedClear} of {ship.Landings}");
+        Check(landedClear == ship.Landings, $"every landing spot is clear of places, rocks and whatever stands by a road or on it: {landedClear} of {ship.Landings}");
+        Check(illFelled.Count == 0, $"no tree falls where it had a clear spot that fits, and none stands at its hull where it came down among them ({stood} landings, {among} among trees, {felled} felled{string.Concat(illFelled.Select(i => "; " + i))})");
+        Check(stood == ship.Landings && illStood.Count == 0, $"at every landing it stands as its search found it would, on its legs, its hull out of the ground ({stood} of {ship.Landings} landings{string.Concat(illStood.Select(i => "; " + i))})");
+        GD.Print($"  (its searches' worst tick {sky.SearchWorstMs:F2} ms)");
         for (int t = window.Count; t < Window; t++)
         {
             yield return 0;
@@ -362,10 +403,14 @@ public partial class SkyshipTest : Node
         }
         Report("the ship flying", window);
         GD.Print($"  (the ticks by now: {Slice.Surface.TickJobs.ByName})");
-        Check(landedWith < tookOff, $"its generators burn the fuel in its hold as it flies: {tookOff:F0} fuel units at take-off, {landedWith:F0} on landing");
+        Check(fuel > 0 && fuelLeast == fuel && fuelMost == fuel && leastCharge < v.Power.CapacityMJ,
+            $"its NPC flies it without using its fuel, its bank run down and filled as any craft's: {fuel:F0} fuel units as it first stood, {fuelLeast:F0} at the least over {watched / 3600f:F1} minutes, {ship.Departures} departures and {ship.Landings} landings");
         // (Pushing several ways at once can ask more than its bank gives: its pushes ease then, never its lift.)
         Check(leastCharge > 0.5 * v.Power.CapacityMJ && leastHeld >= 0.999, $"never on an empty capacitor, nor short of lift: least charge {leastCharge:F1} of {v.Power.CapacityMJ:F0} MJ aloft, its lift {leastHeld:P0} met at worst (its pushes {leastSupply:P0})");
         Check(ship.Bumps == 0, $"clear of structures and terrain: {ship.Bumps} knocks in flight");
+
+        foreach (int x in MakeWay(ship, v)) yield return x;
+        foreach (int x in WhoBurns(s)) yield return x;
 
         // Shot at, it runs.
         for (int t = 0; t < 60 * 120 && ship.Phase != SkyPhase.Cruising; t++) yield return 0;
@@ -399,6 +444,189 @@ public partial class SkyshipTest : Node
             $"the ship costs little (the main thread's own time in it): {skyMs / Math.Max(1, skyTicks):F3} ms a tick, 99.9th {sky99:F2} ms, {skyWorst:F2} ms at worst ({sky.WorstWhat}; {collected} ticks with a garbage collection in them left out)");
     }
 
+    /// <summary>
+    /// A spot its search looked at by the place it has landed at that is plainly level (to 0.3 m all round its reach) with nothing growing in it: one it should
+    /// have taken before any with trees or any rough one. Gone over by the test's own look at the ground and the scatter; null with none. (The search's
+    /// rings and its sixteen spots a ring, turned as the spot it took has them.)
+    /// </summary>
+    string ClearSpotBy(Skyship ship, SkyTraffic sky)
+    {
+        Vessel v = ship.Vessel;
+        var z = _game.Zone;
+        var stamp = ship.At.Stamp;
+        var (lo, hi) = v.Structure.Bounds();
+        N.Vector3 c = MathX.Flat(sky.CentreOf(ship.At, v.Body.WorldPosition)), took = MathX.Flat(ship.Down.At) - c;
+        LandingGround land = null;
+        float r = 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length() * v.Structure.Grid.CellSize + 1.5f, half = MathF.Max(stamp.MaxX - stamp.MinX, stamp.MaxZ - stamp.MinZ) * 0.5f;
+        for (float ring = half + r + 10f; ring < half + 260f; ring += 14f)
+            for (int k = 0; k < 16; k++)
+            {
+                float a = MathF.Atan2(took.Z, took.X) + k * MathF.Tau / 16f;
+                N.Vector3 p = c + new N.Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * ring;
+                float middle = z.Grounds.Natural(p.X, p.Z);
+                bool level = true;
+                for (int i = 0; i < 24 && level; i++)
+                    level = MathF.Abs(z.Grounds.Natural(p.X + MathF.Cos(i * MathF.Tau / 8f) * r * (i / 8 + 1) / 3f, p.Z + MathF.Sin(i * MathF.Tau / 8f) * r * (i / 8 + 1) / 3f) - middle) < 0.15f;
+                if (!level || (land ??= sky.GroundRound(c, half + 260f + r, v)).Taken(p, r) || land.FloorAt(p, r) is var floor && (floor.ByDeck || float.IsNegativeInfinity(floor.Foot(p.X, p.Z)))) continue;
+                bool grown = Slice.Surface.TickJobs.Now(z.Scatter.Later(p, r + 12f), "a look for a clear spot").Any(s =>
+                    !z.Planet.Felled.Contains(s.Id) && z.Planet.NearestCopy(s.Center, p.ToGodot()) is var at && new Vector2(at.X - p.X, at.Z - p.Z).Length() < r + 1.6f + Slice.Surface.ScatterSolids.Reach(s));
+                if (!grown) return $"{ring - half:F0} m off its edge at {Mathf.RadToDeg(a):F0} degrees";
+            }
+        return null;
+    }
+
+    /// <summary>Its reach round its middle on the ground, m, as its search has it.</summary>
+    static float Reach(Vessel v)
+    {
+        var (lo, hi) = v.Structure.Bounds();
+        return 0.5f * new Vector2(hi.X - lo.X + 1, hi.Z - lo.Z + 1).Length() * v.Structure.Grid.CellSize + 1.5f;
+    }
+
+    /// <summary>Whether what its search refuses is out of its reach where it has landed, and no rock is; in a place, nothing of it standing over the ground there, by its blocks.</summary>
+    static bool Open(Skyship ship, SkyTraffic sky)
+    {
+        Vessel v = ship.Vessel;
+        if (ship.Down.InPlace)
+        {
+            var planet = sky.Zone.Planet;
+            float r = Reach(v) - 1f;
+            foreach (PlanetSurface.Poi.PoiSite p in planet.Pois.Where(p => p.Generated && p.Laid && p.Stamp != null))
+            {
+                float dx = (float)Planets.Gen.Mathx.WrapDelta(v.Body.WorldPosition.X - p.Origin.X, planet.Width), dz = (float)Planets.Gen.Mathx.WrapDelta(v.Body.WorldPosition.Z - p.Origin.Z, planet.Height);
+                if (dx < p.Footprint.Min.X - p.Origin.X - 20f || dx > p.Footprint.Max.X - p.Origin.X + 20f || dz < p.Footprint.Min.Z - p.Origin.Z - 20f || dz > p.Footprint.Max.Z - p.Origin.Z + 20f) continue;
+                foreach (var (c, b) in p.Grid().Blocks())
+                    if (c.Y >= 0 && PoiGenerator.Gen.BlockInfo.Collides(b.Type) && new Vector2(c.X + 0.5f - dx, c.Z + 0.5f - dz).Length() < r)
+                    {
+                        GD.Print($"  (in {p.Name}, a {b.Type} {new Vector2(c.X + 0.5f - dx, c.Z + 0.5f - dz).Length():F1} m from its middle)");
+                        return false;
+                    }
+            }
+            return sky.Clear(ship.Down with { At = v.Body.WorldPosition }, v);
+        }
+        return !sky.GroundRound(v.Body.WorldPosition, Reach(v), v).Taken(v.Body.WorldPosition, Reach(v)) && sky.Clear(ship.Down with { At = v.Body.WorldPosition }, v);
+    }
+
+    /// <summary>
+    /// Whose fuel burns: one more of its make by the sleeper, its bank at half each time, so that its generators run. An NPC in its chair uses none; the chair
+    /// empty, the core claimed by a player with the NPC still in the chair, and a player in the chair each burn what the generators make.
+    /// </summary>
+    IEnumerable<int> WhoBurns(Structure make)
+    {
+        var z = _game.Zone;
+        // STAGING: set down frozen where it need not stand well, twenty packs in its hold; its core taken out of the one to claim.
+        Vessel SetDown(float off, bool cored)
+        {
+            Vector3 at = _game.Survivor.WorldFeet + new Vector3(off, 0f, 0f);
+            at.Y = z.Grounds.Natural(at.X, at.Z) + 6f;
+            Structure s = Blueprint.Load(Blueprint.Save(make), make.Catalogue, out _);
+            Int3 core = s.Core.Value;
+            if (cored) s.SetCore(core, s.Get(core), CraftStyle.Freeholder.Claim);
+            else s.Clear(core);
+            Vessel made = Vessel.Spawn(z, s, at.ToNumerics(), 0f, landed: true, stood: !cored); // (what the core held up stands as it stood)
+            made.Storage.Add("fuel-pack", 20);
+            made.Roles.Sat(SkyTraffic.PilotName, made.Chairs.First());
+            return made;
+        }
+        Vessel v = SetDown(60f, true);
+        double was = 0, charge = 0;
+        IEnumerable<int> Run()
+        {
+            v.Power.ChargeMJ = v.Power.CapacityMJ * 0.5;
+            (was, charge) = (v.Power.FuelUnits, v.Power.ChargeMJ);
+            for (int i = 0; i < 300; i++) yield return 0;
+        }
+        string Said() => $"({was:F2} to {v.Power.FuelUnits:F2} units in 5 s, its bank {charge:F1} to {v.Power.ChargeMJ:F1} MJ; pilot {v.Roles.Pilot ?? "none"}, claim {v.Structure.Claim})";
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits == was && v.Power.ChargeMJ > charge, $"with an NPC in its chair its generators fill its bank and burn nothing {Said()}");
+        v.Roles.Stood(SkyTraffic.PilotName);
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was, $"its NPC gone from the chair, it burns its fuel {Said()}");
+        z.Remove(v);
+        v = SetDown(120f, false);
+        for (int i = 0; i < 10; i++) yield return 0;
+        if (v.ClaimWith(make.Core.Value) is string why) { Fail($"SET-UP MISS: a player's core wouldn't go in ({why})"); yield break; }
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was && v.Roles.Pilot == SkyTraffic.PilotName, $"claimed by a player's core, it burns its fuel, its NPC still in the chair {Said()}");
+        v.Roles.Stood(SkyTraffic.PilotName);
+        if (!_game.Survivor.Sit(v)) { Fail("SET-UP MISS: the sleeper couldn't sit in the claimed one"); yield break; }
+        foreach (int x in Run()) yield return x;
+        Check(v.Power.FuelUnits < was && v.Roles.Pilot == Vessel.Player, $"a player in its chair burns its fuel {Said()}");
+        _game.Survivor.StandUp();
+        z.Remove(v);
+    }
+
+    /// <summary>
+    /// People under it (the owner, 24 Dec: they should get out of the way, and it comes down on nobody): a sleeper who never moves, whom it holds over for its fixed
+    /// ticks and then lands elsewhere; then one who steps under it as it comes down and off again, whom it holds over, and comes down when they are clear.
+    /// </summary>
+    IEnumerable<int> MakeWay(Skyship ship, Vessel v)
+    {
+        N.Vector3 Under() => ship.Spot with { Y = ship.Down.Deck ?? _game.Zone.Grounds.Natural(ship.Spot.X, ship.Spot.Z) };
+        float Off(N.Vector3 at) => MathX.Flat(_game.Zone.Planet.NearestCopy(at.ToGodot(), v.Body.WorldPosition.ToGodot()).ToNumerics() - v.Body.WorldPosition).Length();
+        float Belly() => v.Body.WorldPosition.Y + (v.Structure.Bounds().min.Y - 0.5f) * v.Structure.Grid.CellSize;
+
+        string Where() => $"{ship.Phase} for {ship.Bound?.Family.Name ?? "nowhere"}, {Off(ship.Spot):F0} m off its spot, {v.AboveGround:F0} m up, {MathX.Flat(v.Body.WorldVelocity).Length():F0} m/s, {ship.Departures} departures, {ship.Landings} landings, turned away {ship.TurnedAway} times";
+        for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Approaching && Off(ship.Spot) < 60f); t++)
+        {
+            yield return 0;
+            if (t > 0 && t % 3600 == 0) GD.Print($"  (waiting for it to come to a landing, {t / 60} s: {Where()})");
+        }
+        if (!Check(ship.Phase == SkyPhase.Approaching, $"it flies on and comes to another landing within 8 minutes, hanging nowhere on its way ({Where()})")) yield break;
+        for (int i = 0; i < 2; i++) { _game.Survivor.PlaceOutside(Under() + N.Vector3.UnitY * 0.05f); yield return 0; }
+        N.Vector3 stood = _game.Survivor.WorldFeet.ToNumerics();
+        (int away, int landings, int waited, float least) = (ship.TurnedAway, ship.Landings, ship.Waited, float.PositiveInfinity);
+        int took = 0;
+        for (; took < 60 * 60 * 8 && ship.Landings == landings; took++)
+        {
+            yield return 0;
+            stood = _game.Survivor.WorldFeet.ToNumerics();
+            if (Off(stood) < Reach(v)) least = MathF.Min(least, Belly() - stood.Y);
+        }
+        float off = Off(stood);
+        Check(ship.Landings == landings + 1 && ship.TurnedAway > away && ship.LongestWait == Skyship.WaitsFor && off > Reach(v) && least > 5f,
+            $"over somebody who never moves it holds its {Skyship.WaitsFor} ticks ({ship.Waited - waited} in all, {ship.LongestWait} at the longest), then lands on another spot: {ship.Landings - landings} landing {off:F0} m from them after {took / 60f:F0} s, turned away {ship.TurnedAway - away} times, its hull never under {least:F1} m over them");
+
+        // Off out of its way, and under the next as it comes down.
+        for (int t = 0; t < 60 * 60 * 8 && !(ship.Phase == SkyPhase.Descending && v.Body.WorldPosition.Y - ship.Spot.Y < 14f); t++) yield return 0;
+        if (ship.Phase != SkyPhase.Descending) { Fail($"SET-UP MISS: it never came down again in 8 minutes ({ship.Phase})"); yield break; }
+        N.Vector3 spot = ship.Spot;
+        (away, landings, waited, least) = (ship.TurnedAway, ship.Landings, ship.Waited, float.PositiveInfinity);
+        int wraps = _game.Zone.Wraps;
+        _game.Survivor.PlaceOutside(Under() + N.Vector3.UnitY * 0.05f);
+        int held = 0;
+        for (int t = 0; t < 60 * 30 && held < 240; t++)
+        {
+            yield return 0;
+            held = ship.Waited - waited;
+            least = MathF.Min(least, Belly() - _game.Survivor.WorldFeet.Y);
+        }
+        Vector3 aside = (ship.Spot + N.Vector3.UnitX * (Reach(v) + 12f)).ToGodot();
+        aside.Y = _game.Zone.Grounds.Natural(aside.X, aside.Z) + 0.05f;
+        _game.Survivor.PlaceOutside(aside.ToNumerics());
+        took = 0;
+        for (; took < 60 * 60 && ship.Landings == landings; took++) yield return 0;
+        Check(held >= 240 && least > 2f && ship.Landings == landings + 1 && ship.TurnedAway == away && (_game.Zone.Wraps != wraps || (ship.Spot - spot).Length() < 0.01f),
+            $"over somebody who steps under it as it comes down it holds ({held} ticks, its hull {least:F1} m over them at the lowest), and comes down there when they are clear: {ship.Landings - landings} landing {took / 60f:F0} s after, turned away {ship.TurnedAway - away} times, {ship.Phase} {v.Body.WorldPosition.Y - ship.Spot.Y:F2} m over its spot");
+    }
+
+    /// <summary>
+    /// How it stands where it has come down, on the undug ground (nobody digs here): what is wrong with that, or null. No foot further off its ground, its leg all the
+    /// way out, than its search found; its hull out of the ground; turned as the search had it.
+    /// </summary>
+    string Stands(Skyship ship)
+    {
+        Vessel v = ship.Vessel;
+        Func<float, float, float> top = _game.Zone.Traffic.GroundRound(v.Body.WorldPosition, Reach(v), v).FloorAt(v.Body.WorldPosition, Reach(v)).Top; // (a bridge's deck where it is on one)
+        float Over(N.Vector3 local) { N.Vector3 p = v.Body.WorldPoint(local); return p.Y - top(p.X, p.Z); }
+        var stands = new Standing(v.Structure, v.Spec.Legs, v.Zone.Data.Rules.Build.CraftGap);
+        float belly = stands.Underside.Min(p => Over(p.ToNumerics()));
+        var feet = stands.Legs.Select(l => MathF.Max(0f, Over(l.Hip) - l.Length)).ToList();
+        float left = feet.Count > 0 ? feet.Max() : MathF.Max(0f, belly), turned = MathF.Abs(MathX.WrapAngle(MathX.Heading(v.Body.WorldRotation) - ship.Down.Heading));
+        string line = $"by {ship.At?.Family.Name}: {(feet.Count == 0 ? "on its hull, no foot reaching" : $"its feet {string.Join(", ", feet.Select(f => f.ToString("F2")))} m off")} the ground (its search's most {ship.Down.Gap:F2}), its hull's lowest {belly:F2} m over it, {Mathf.RadToDeg(turned):F0} degrees off its heading";
+        GD.Print($"  (landed {line})");
+        return left <= ship.Down.Gap + LandingGear.Touch && belly > -0.1f && turned < 0.15f ? null : line;
+    }
+
     /// <summary>The frames measured with the ship flying (150 s).</summary>
     const int Window = 60 * 150;
 
@@ -423,6 +651,7 @@ public partial class SkyshipTest : Node
         int n = 0;
         foreach (var s in near)
         {
+            if (_game.Zone.Planet.Felled.Contains(s.Id)) continue;
             Vector3 c = _game.Zone.Planet.NearestCopy(s.Center, v.Body.InParentPosition.ToGodot());
             float r = s.IsTrunk ? s.Extents.X : MathF.Min(s.Extents.X, s.Extents.Z) * (s.IsCanopy ? 0.5f * s.Scale : 1f);
             Vector3 axis = s.Basis.Y.Normalized() * (s.IsTrunk ? s.Extents.Y : 0f);

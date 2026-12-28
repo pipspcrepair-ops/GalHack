@@ -28,7 +28,7 @@ public sealed record PictureFault(string Name, string Why, Picture Draw);
 /// How every picture in the item lists is drawn (tools\item-pictures.ps1 draws them, the game only loads them, <see cref="ItemIcons"/>):
 /// each object's own model (a block's real mesh from building's mesher, a deco piece's from the decorations library, and whatever
 /// <see cref="ItemModels"/> has a model for: the tools and the scanner as they are held, the hover bike, the placed devices) in a tiny
-/// viewport of its own; only ore, bars, parts, food and ammo, which have no model of their own, get a simple stand-in by kind. A held,
+/// viewport of its own; ore, bars and the other materials, which have no model in play, are drawn as what they are (<see cref="MaterialLooks"/>); parts, food and ammo still get a simple stand-in by kind. A held,
 /// driven or placed model is shown at one fixed angle: its front toward the right, a little toward you, from above, filling the picture.
 /// </summary>
 public sealed class PictureStudio
@@ -138,12 +138,51 @@ public sealed class PictureStudio
     }
 
     /// <summary>An item's picture set up to draw: its model in a tiny viewport of its own, in no tree yet.</summary>
-    public SubViewport Render(ItemDef item) => Render(ModelOf(item, out ModelSource? source), source,
+    public SubViewport Render(ItemDef item) => IsMaterial(item) ? RenderMaterial(MaterialLooks.Of(item.Id)) : Render(ModelOf(item, out ModelSource? source), source,
         SourceOf(item) != Source.Block ? null : _blocks.Type(item.BlockId).IsArmor ? BlockCameraAt : DeviceCameraAt);
 
     /// <summary>A model's picture set up to draw.</summary>
     public SubViewport Render(IconModel model) => Render(ModelOf(model), model.Kind == IconModelKind.Bike ? ModelSource.Vehicle : null,
         model.Kind switch { IconModelKind.Piece or IconModelKind.Bike => null, IconModelKind.Shape => BlockCameraAt, _ => DeviceCameraAt });
+
+    /// <summary>The same weak light from everywhere, on nothing behind.</summary>
+    static WorldEnvironment Wash(float energy) => new()
+    {
+        Environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.78f, 0.8f, 0.86f), AmbientLightEnergy = energy,
+        },
+    };
+
+    /// <summary>Raw or refined: a thing with no model in play, drawn as what it is (<see cref="MaterialLooks"/>).</summary>
+    public static bool IsMaterial(ItemDef item) => item.Category is ItemCategory.Raw or ItemCategory.Refined;
+
+    /// <summary>How many times its size a material's picture is drawn at, to be shrunk: its veins and worn edges are finer than a picture's dot.</summary>
+    const int Finer = 4;
+
+    /// <summary>A material's picture: a small thing in the hand, so a strong light with its shadows and a weak wash; framed by its own corners.</summary>
+    static SubViewport RenderMaterial(Node3D look)
+    {
+        var view = new SubViewport
+        {
+            Size = Vector2I.One * ItemIcons.Size * Finer, TransparentBg = true, OwnWorld3D = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X,
+        };
+        view.AddChild(Framed(look));
+        view.AddChild(Wash(0.62f));
+        var sun = new DirectionalLight3D
+        {
+            LightEnergy = 1.35f, ShadowEnabled = true, ShadowBias = 0.02f, ShadowNormalBias = 0.6f, ShadowOpacity = 0.75f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 6f,
+        };
+        view.AddChild(sun);
+        sun.LookAtFromPosition(new Vector3(-1.2f, 3f, -2.6f), Vector3.Zero);
+        var cam = new Camera3D { Fov = Lens, Current = true };
+        view.AddChild(cam);
+        cam.LookAtFromPosition(CameraAt, Vector3.Zero);
+        return view;
+    }
 
     /// <summary>A model's picture, a block's seen from <paramref name="from"/> (null: no block).</summary>
     static SubViewport Render(Node3D model, ModelSource? source, Vector3? from)
@@ -160,14 +199,7 @@ public sealed class PictureStudio
         // A block's faces read apart in three tones (top lightest, its +z side mid, its +x side dark: a key light from above
         // and to one side, a weak fill, no ambient wash) and its outline and creases are drawn in.
         if (block) model.AddChild(Lines(model, holder.Transform.AffineInverse() * eye));
-        view.AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.78f, 0.8f, 0.86f), AmbientLightEnergy = block ? 0f : 0.9f,
-            },
-        });
+        view.AddChild(Wash(block ? 0f : 0.9f));
         var sun = new DirectionalLight3D { LightEnergy = block ? 1.3f : 1.15f, ShadowEnabled = false };
         view.AddChild(sun);
         sun.LookAtFromPosition(block ? new Vector3(-0.3f, 1f, 0.55f) : new Vector3(-2, 3, -3), Vector3.Zero);
@@ -281,7 +313,7 @@ public sealed class PictureStudio
         Vector3 right = look.X, up = look.Y, back = look.Z;
         var spin = new Basis(Vector3.Up, yaw);
         Vector3 lo = new(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
-        foreach (Vector3 corner in Corners(model, Transform3D.Identity))
+        foreach (Vector3 corner in Corners(model, Transform3D.Identity, BoxOf))
         {
             Vector3 p = spin * corner;
             var seen = new Vector3(p.Dot(right), p.Dot(up), p.Dot(back));
@@ -297,18 +329,50 @@ public sealed class PictureStudio
         return holder;
     }
 
-    /// <summary>Every corner of every mesh's bounds in a model, in the model's own frame.</summary>
-    static IEnumerable<Vector3> Corners(Node node, Transform3D parent)
+    /// <summary>The camera's angle, and how much of a material's picture its look reaches across, whichever way it is longer.</summary>
+    const float Lens = 28f, Across = 7f / 8f;
+
+    /// <summary>A material's look scaled and moved until its own corners, as the camera sees them, stand in the middle of the picture and reach <see cref="Across"/> it: nearer parts are seen larger, so no shape runs over the edge.</summary>
+    static Node3D Framed(Node3D look)
+    {
+        Basis eye = Basis.LookingAt(-CameraAt, Vector3.Up);
+        float far = CameraAt.Length(), half = MathF.Tan(Mathf.DegToRad(Lens / 2f));
+        Vector3[] corners = Corners(look, Transform3D.Identity, mesh => mesh.GetFaces()).Select(c => eye.Transposed() * c).ToArray();
+        float scale = 1f;
+        Vector3 to = Vector3.Zero;
+        for (int i = 0; i < 8; i++) // (each pass nearer: moving or scaling it changes how near its parts are)
+        {
+            Vector2 lo = Vector2.Inf, hi = -Vector2.Inf;
+            foreach (Vector3 c in corners)
+            {
+                Vector3 p = c * scale + to;
+                Vector2 seen = new Vector2(p.X, p.Y) / (half * (far - p.Z)); // -1 to 1 over the picture
+                (lo, hi) = (lo.Min(seen), hi.Max(seen));
+            }
+            float more = 2f * Across / MathF.Max(hi.X - lo.X, hi.Y - lo.Y);
+            Vector2 mid = (lo + hi) / 2f * half * far;
+            to = (to - new Vector3(mid.X, mid.Y, 0f)) * more;
+            scale *= more;
+        }
+        var holder = new Node3D { Scale = Vector3.One * scale, Position = eye * to };
+        holder.AddChild(look);
+        return holder;
+    }
+
+    static IEnumerable<Vector3> BoxOf(Mesh mesh)
+    {
+        Aabb a = mesh.GetAabb();
+        for (int i = 0; i < 8; i++) yield return a.Position + a.Size * new Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+    }
+
+    /// <summary>Every corner of every mesh in a model, in the model's own frame: its bounds', or whatever <paramref name="of"/> gives for it.</summary>
+    static IEnumerable<Vector3> Corners(Node node, Transform3D parent, Func<Mesh, IEnumerable<Vector3>> of)
     {
         Transform3D t = node is Node3D d ? parent * d.Transform : parent;
         if (node is MeshInstance3D m && m.Mesh != null)
-        {
-            Aabb a = m.Mesh.GetAabb();
-            for (int i = 0; i < 8; i++)
-                yield return t * (a.Position + a.Size * new Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1));
-        }
+            foreach (Vector3 v in of(m.Mesh)) yield return t * v;
         foreach (Node c in node.GetChildren())
-            foreach (Vector3 v in Corners(c, t)) yield return v;
+            foreach (Vector3 v in Corners(c, t, of)) yield return v;
     }
 
     static IEnumerable<Node> Walk(Node n)
@@ -408,7 +472,7 @@ public sealed class PictureStudio
         return n;
     }
 
-    /// <summary>A material, part or other thing without a block or a model of its own: shape by kind, colour by item; a unique find as itself (<see cref="Find"/>).</summary>
+    /// <summary>A part or other thing without a block or a model of its own: shape by kind, colour by item; a unique find as itself (<see cref="Find"/>).</summary>
     static Node3D Simple(ItemDef item)
     {
         Color tone = Tone(item);
@@ -416,20 +480,25 @@ public sealed class PictureStudio
         var root = new Node3D();
         switch (item.Category)
         {
-            case ItemCategory.Raw:
-                root.AddChild(Part(new SphereMesh { Radius = 0.5f, Height = 0.8f, RadialSegments = 7, Rings = 4 }, tone, Vector3.Zero, 0.95f));
-                root.AddChild(Part(new SphereMesh { Radius = 0.3f, Height = 0.5f, RadialSegments = 6, Rings = 3 }, light, new Vector3(0.38f, -0.12f, 0.2f), 0.95f));
-                root.AddChild(Part(new SphereMesh { Radius = 0.22f, Height = 0.36f, RadialSegments = 6, Rings = 3 }, dark, new Vector3(-0.4f, -0.2f, -0.1f), 0.95f));
-                break;
-            case ItemCategory.Refined:
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(1f, 0.28f, 0.45f) }, tone, new Vector3(0, -0.16f, 0), 0.35f));
-                root.AddChild(Part(new BoxMesh { Size = new Vector3(1f, 0.28f, 0.45f) }, light, new Vector3(0.1f, 0.16f, 0.05f), 0.35f));
-                break;
             case ItemCategory.Part:
             case ItemCategory.Component:
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 0.22f, RadialSegments = 12 }, tone, Vector3.Zero, 0.4f, rotate: new Vector3(90, 0, 0)));
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.18f, Height = 0.4f, RadialSegments = 8 }, dark, Vector3.Zero, 0.3f, rotate: new Vector3(90, 0, 0)));
                 root.AddChild(Part(new BoxMesh { Size = new Vector3(0.22f, 0.22f, 0.22f) }, light, new Vector3(0.5f, 0.1f, 0), 0.4f));
+                break;
+            case ItemCategory.Consumable when item.Id == "meat-meal":
+                // An open tray, not the other foods' tin: a browned steak on its bone with a pale rim of fat, and its green side.
+                root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.08f, 0.95f) }, new Color("7d8791"), new Vector3(0, -0.12f, 0), 0.35f));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(1.3f, 0.2f, 0.06f) }, new Color("aab3bb"), new Vector3(0, -0.05f, side * 0.475f), 0.35f));
+                    root.AddChild(Part(new BoxMesh { Size = new Vector3(0.06f, 0.2f, 0.95f) }, new Color("aab3bb"), new Vector3(side * 0.65f, -0.05f, 0), 0.35f));
+                }
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.42f, Height = 0.14f, RadialSegments = 20 }, new Color("e8c9a0"), new Vector3(-0.18f, 0f, 0), 0.6f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.36f, Height = 0.18f, RadialSegments = 20 }, new Color("8c2f1b"), new Vector3(-0.18f, 0.01f, 0), 0.55f));
+                root.AddChild(Part(new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 0.2f, RadialSegments = 12 }, new Color("f4ead6"), new Vector3(-0.26f, 0.02f, 0.06f), 0.6f));
+                foreach (var (z, size) in new[] { (-0.24f, 0.15f), (0.02f, 0.17f), (0.27f, 0.14f) })
+                    root.AddChild(Part(new SphereMesh { Radius = size, Height = size * 1.7f, RadialSegments = 10, Rings = 5 }, new Color("5fae3a"), new Vector3(0.43f, 0.02f, z), 0.9f));
                 break;
             case ItemCategory.Consumable:
                 root.AddChild(Part(new CylinderMesh { TopRadius = 0.4f, BottomRadius = 0.4f, Height = 0.8f, RadialSegments = 12 }, tone, Vector3.Zero, 0.5f));

@@ -24,14 +24,24 @@ public static partial class Looks
     static readonly Dictionary<string, Look> Living = new()
     {
         ["bed-a"] = Own(Bed), ["double-bed-a"] = Own(DoubleBed), ["table-a"] = Own(Table), ["desk-a"] = Own(Desk),
+        ["counter-b"] = Own(ShipCounter), ["sink-b"] = Own((s, W, H, D) => Wall(s, 0.4f, () => GalleyUnit(s, W, 1, sink: true))),
         ["counter-a"] = Own(Counter), ["sink-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, sink: true))),
         ["hob-a"] = Own((s, W, H, D) => Wall(s, 0.4f, () => CounterUnit(s, W, 1, hob: true))),
         ["toilet-a"] = Own(Toilet), ["basin-a"] = Own(Basin), ["shower-a"] = Own(Shower), ["bath-a"] = Own(Bath),
         ["locker-a"] = Own(Locker), ["cabinet-a"] = Own(Cabinet), ["chest-a"] = Own(Chest), ["shelf-a"] = Own(Shelf),
-        ["seat-a"] = Own(Seat), ["bench-a"] = Own(Bench), ["console-a"] = Own(Console), ["screen-a"] = Own(Screen),
+        ["seat-a"] = Own(Seat), ["bench-a"] = Own(Bench), ["console-a"] = Own(Console), ["console-b"] = Own((s, W, H, D) => ShipConsole(s, true)), ["console-c"] = Own((s, W, H, D) => ShipConsole(s, false)), ["screen-a"] = Own(Screen), ["mirror-a"] = Own(Mirror),
         ["medical-bed-a"] = Own(MedBed), ["medical-stand-a"] = Own(MedStand), ["curtain-a"] = Own(Curtain),
         ["rug-a"] = Own(Rug), ["planter-a"] = Own(Planter), ["bin-a"] = Own(Bin), ["holo-table-a"] = Own(HoloPedestal),
+        ["table-b"] = Own(ShipTable), ["table-c"] = Own(KeelTable), ["desk-b"] = Own(ShipDesk), ["desk-c"] = Own(KeelDesk),
+        ["seat-b"] = Own(ShipSeat), ["seat-c"] = Own(KeelSeat), ["bed-b"] = Own(ShipBed), ["bed-c"] = Own(KeelBed),
+        ["shelf-b"] = Own(StowWall), ["shelf-c"] = Own(ShipBoard), ["shelf-d"] = Own(SuitBay),
+        ["bench-b"] = Own((s, W, H, D) => ShipBench(s, true)), ["bench-c"] = Own((s, W, H, D) => ShipSofa(s, true)), ["cabinet-b"] = Own((s, W, H, D) => ShipCabinet(s, true)),
+        ["cabinet-c"] = Own((s, W, H, D) => SofaTable(s, true)), ["table-d"] = Own((s, W, H, D) => LowTable(s, W, D, true)), ["locker-b"] = Own((s, W, H, D) => ShipLocker(s, true)),
+        ["chest-b"] = Own((s, W, H, D) => ShipChest(s, true)), ["screen-b"] = Own((s, W, H, D) => ShipScreen(s, W, H, H < 2 ? null : Display.Air)), ["toilet-b"] = Own((s, W, H, D) => ShipToilet(s, true)),
+        ["basin-b"] = Own((s, W, H, D) => ShipBasin(s, true)), ["shower-b"] = Own((s, W, H, D) => ShipShower(s)),
         ["replicator-a"] = Own(Replicator), ["refrigeration-a"] = Own(Refrigeration), ["fridge-a"] = Own(Fridge),
+        ["display-flight-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Flight)), ["display-air-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Air)),
+        ["display-power-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Power)), ["display-bay-a"] = Own((s, W, H, D) => ShipScreen(s, W, H, Display.Bay)),
     };
 
     /// <summary>A run's form (<see cref="Joins"/>): a like neighbour at the sheet's -x, at its +x.</summary>
@@ -72,10 +82,16 @@ public static partial class Looks
     /// </summary>
     static void BedLevel(Sheet s, float mt, float x0 = 0.05f, float x1 = 0.95f, uint cloth = CLOTH, uint band = BAND)
     {
-        const float z0 = 0.05f, z1 = 1.95f, fold = 0.57f, turned = 0.45f; // the mattress's ends; the blanket's and its turned-down sheet's tops
         foreach (float x in new[] { x0, x1 - 0.04f }) s.Box(x, mt - 0.14f, 0.025f, x + 0.04f, mt - 0.08f, 1.975f, FRAME);
         foreach (float z in new[] { 0.025f, 1.975f }) Pipe(s, 0, mt - 0.11f, z, 0.015f, x0 + 0.03f, x1 - 0.03f);
         Trim(s, () => { for (int i = 0; i < 9; i++) Against(s.Box(x0 + 0.04f, mt - 0.1f, 0.1f + i * 0.21f, x1 - 0.04f, mt - 0.08f, 0.2f + i * 0.21f, WOOD), s, "+y"); });
+        Bedding(s, mt, x0, x1, cloth, band);
+    }
+
+    /// <summary>What lies on a bed's frame, 8 cm of it: the mattress, its sheet, a blanket over the edges with its top turned down, and a pillow a head.</summary>
+    static void Bedding(Sheet s, float mt, float x0, float x1, uint cloth, uint band)
+    {
+        const float z0 = 0.05f, z1 = 1.95f, fold = 0.57f, turned = 0.45f; // the mattress's ends; the blanket's and its turned-down sheet's tops
         s.Box(x0 + 0.02f, mt - 0.08f, z0, x1 - 0.02f, mt, z1, TICK);
         float w = x1 - x0 - 0.04f;
         int heads = w > 1.2f ? 2 : 1;
@@ -167,23 +183,20 @@ public static partial class Looks
     }
 
     // ==================================================================== EATING
-    /// <summary>A table: a laminate top in an oak edge, on tapered steel legs and a flat bar under the top; a long one a pedestal in its middle. All solid parts: whoever sits at it is fitted to them.</summary>
+    /// <summary>A table: a laminate top in an oak edge, on four tapered steel legs, stouter on a long one, and a flat bar under the top. All solid parts: whoever sits at it is fitted to them.</summary>
     static void Table(Sheet s, float W, float H, float D)
     {
         s.Box(0, 0.71f, 0, W, 0.75f, D, WOOD);
         s.Rect("+y", 0.025f, 0.025f, W - 0.025f, D - 0.025f, CREAM);
+        float stout = W < 3 ? 0.016f : 0.026f; // (a long one's legs carry it alone)
         foreach (float x in new[] { 0.07f, W - 0.07f })
             foreach (float z in new[] { 0.07f, D - 0.07f })
             {
-                Pipe(s, 1, x, z, 0.02f, 0, 0.03f, RUBBER);
-                s.Frustum(1, x, z, 0.016f, 0.028f, 0.03f, 0.71f, FRAME, 8);
+                Pipe(s, 1, x, z, stout + 0.004f, 0, 0.03f, RUBBER);
+                s.Frustum(1, x, z, stout, stout + 0.012f, 0.03f, 0.71f, FRAME, 8);
             }
         foreach (float z in new[] { 0.06f, D - 0.08f }) s.Box(0.08f, 0.69f, z, W - 0.08f, 0.71f, z + 0.02f, FRAME);
         foreach (float x in new[] { 0.06f, W - 0.08f }) s.Box(x, 0.69f, 0.08f, x + 0.02f, 0.71f, D - 0.08f, FRAME);
-        if (W < 3) return;
-        s.Frustum(1, W / 2, D / 2, 0.3f, 0.27f, 0, 0.03f, FRAME, 20);
-        s.Frustum(1, W / 2, D / 2, 0.07f, 0.07f, 0.03f, 0.71f, FRAME, 12);
-        s.Frustum(1, W / 2, D / 2, 0.16f, 0.2f, 0.685f, 0.71f, FRAME, 16);
     }
 
     /// <summary>A counter: a wall unit (one deep, against the back) or an island (two 0.6 m runs back to back, used from both sides), or the corner unit.</summary>
@@ -397,7 +410,7 @@ public static partial class Looks
     static void Screen(Sheet s, float W, float H, float D)
     {
         var (minus, plus) = Run(s);
-        const float y0 = 0.92f, y1 = 1.88f;
+        float y0 = H < 2 ? 0.02f : 0.92f, y1 = y0 + 0.96f; // (the low one is the same screen, a metre further down)
         s.Box(minus ? 0 : 0.02f, y0, 0, plus ? 1 : 0.98f, y1, 0.035f, PANE);
         s.Plane(0.02f, y0, 0, 0.98f, y1, 0.035f); // the sheet's panel face: its pictures measured from it
         if (plus) s.Rect("+z", 0.956f, 0.02f, 0.98f, y1 - y0 - 0.02f, HB); // the joint with the next screen, its half on each

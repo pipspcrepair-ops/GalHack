@@ -73,24 +73,53 @@ public sealed class ScatterSolids
 
     /// <summary>
     /// The plants and rocks still standing with any part (a trunk, a limb, a crown) in a box, each once with where it is rooted (frame
-    /// coordinates): the box from <paramref name="lo"/> to <paramref name="hi"/> in a frame of its own. Waits for ground nobody has been near.
+    /// coordinates) and how high its highest part stands in the box's own frame: the box from <paramref name="lo"/> to <paramref name="hi"/>
+    /// in that frame, or with <paramref name="parts"/>, those boxes in it alone. Waits for ground nobody has been near.
     /// </summary>
-    public List<(long Plant, N.Vector3 Root)> In(Transform3D frame, Vector3 lo, Vector3 hi)
+    public List<(long Plant, N.Vector3 Root, float Top)> In(Transform3D frame, Vector3 lo, Vector3 hi, IReadOnlyList<(Vector3 Lo, Vector3 Hi)> parts = null) =>
+        Standing(InLater(frame, lo, hi, parts));
+
+    /// <summary>What was asked for by <see cref="InLater"/>, less what has been felled by now.</summary>
+    public List<(long Plant, N.Vector3 Root, float Top)> Standing(Task<List<(long Plant, N.Vector3 Root, float Top)>> asked) =>
+        TickJobs.Now(asked, "the trees in a box").Where(t => !_zone.Planet.Felled.Contains(t.Plant)).ToList();
+
+    /// <summary>The same worked out by a worker, to be read later with nothing to wait for (<see cref="Standing"/>): all that grew there, felled since or not.</summary>
+    public Task<List<(long Plant, N.Vector3 Root, float Top)>> InLater(Transform3D frame, Vector3 lo, Vector3 hi, IReadOnlyList<(Vector3 Lo, Vector3 Hi)> parts = null)
     {
         var planet = _zone.Planet;
-        Vector3 middle = frame * ((lo + hi) * 0.5f);
+        Vector3 middle = frame * ((lo + hi) * 0.5f), half = (hi - lo) * 0.5f;
         Transform3D into = frame.AffineInverse();
-        var met = new Dictionary<long, N.Vector3>();
-        var points = new List<Vector3>();
-        foreach (FloraSolid s in TickJobs.Now(Later(middle.ToNumerics(), (hi - lo).Length() * 0.5f + Longest), "the trees in a box"))
+        Basis b = frame.Basis;
+        // How far the box reaches over the ground from its middle, whichever way it is turned.
+        float x = MathF.Abs(b.X.X) * half.X + MathF.Abs(b.Y.X) * half.Y + MathF.Abs(b.Z.X) * half.Z, z = MathF.Abs(b.X.Z) * half.X + MathF.Abs(b.Y.Z) * half.Y + MathF.Abs(b.Z.Z) * half.Z;
+        return Later(middle.ToNumerics(), MathF.Max(x, z) + Longest).ContinueWith(near =>
         {
-            if (met.ContainsKey(s.Id) || planet.Felled.Contains(s.Id)) continue;
-            Corners(s, points);
-            var at = new Transform3D(s.ShapeTransform.Basis, planet.NearestCopy(s.Center, middle));
-            for (int i = 0; i < points.Count; i++) points[i] = into * (at * points[i]);
-            if (Meets(points, s.IsTrunk ? s.Extents.X : 0f, lo, hi)) met[s.Id] = planet.NearestCopy(new Vector3(s.RootX + 0.5f, s.Center.Y, s.RootZ + 0.5f), middle).ToNumerics();
-        }
-        return met.Select(m => (m.Key, m.Value)).ToList();
+            var met = new Dictionary<long, N.Vector3>();
+            var points = new List<Vector3>();
+            foreach (FloraSolid s in near.Result)
+            {
+                if (met.ContainsKey(s.Id)) continue;
+                float r = Outline(s);
+                if (Meets(points, r, lo, hi) && (parts == null || parts.Any(p => Meets(points, r, p.Lo, p.Hi)))) met[s.Id] = planet.NearestCopy(new Vector3(s.RootX + 0.5f, s.Center.Y, s.RootZ + 0.5f), middle).ToNumerics();
+            }
+            var tops = new Dictionary<long, float>();
+            foreach (FloraSolid s in near.Result)
+                if (met.ContainsKey(s.Id))
+                {
+                    float r = Outline(s);
+                    tops[s.Id] = MathF.Max(tops.GetValueOrDefault(s.Id, float.MinValue), points.Max(p => p.Y) + r);
+                }
+            return met.Select(m => (m.Key, m.Value, tops[m.Key])).ToList();
+
+            // A solid's outline in the box's frame, into points; the radius that goes round it.
+            float Outline(FloraSolid s)
+            {
+                Corners(s, points);
+                var at = new Transform3D(s.ShapeTransform.Basis, planet.NearestCopy(s.Center, middle));
+                for (int i = 0; i < points.Count; i++) points[i] = into * (at * points[i]);
+                return s.IsTrunk ? s.Extents.X : 0f;
+            }
+        });
     }
 
     /// <summary>The longest a limb or a trunk reaches from its middle, m (<see cref="Near"/> goes by a solid's thickness alone).</summary>

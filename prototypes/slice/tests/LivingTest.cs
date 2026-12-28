@@ -154,12 +154,13 @@ public partial class LivingTest : Node
         foreach (var (f, list) in sizes)
             Check(list.All(z => _cat.TryGetType($"{f}-{z}", out BlockType t) && t.Group == f), $"{f}: sizes {string.Join(", ", list)}, picked like a door's");
 
-        int looks = 0;
+        int looks = 0, tables = 0;
         var outside = new List<string>();
         var floating = new List<string>();
         var texts = new List<string>();
         var heavy = new List<string>();
         var raised = new List<string>();
+        var bare = new List<string>(); // ship tables, desks and cabinets whose top a coat of paint would leave as it was
         foreach (BlockType t in Living)
             foreach (BlockType style in t.Styles ?? new[] { t })
                 foreach (var (look, form) in (style.Forms ?? new[] { style }).Select((l, i) => (l, i)))
@@ -175,7 +176,18 @@ public partial class LivingTest : Node
                     // unless it is a run's middle unit, carried by the units either side (a desk's legs stand only where its top ends).
                     bool carried = t.Living.Join is JoinKind.Run or JoinKind.Corner && form == 3;
                     if (BlockType.Has(t.AttachFaces, Dir.NegY) && !carried && !look.Parts.Any(p => p.Min.Y < -0.5f + 0.002f)) raised.Add(name);
+                    if (t.Function is "table" or "desk" or "cabinet" && style.StyleId is "b" or "c" or "d")
+                    {
+                        // (What is looked down on: every upward face at the piece's height, a cup or a joint's line apart.)
+                        var ups = look.Parts.Concat(look.Detail).SelectMany(p => (p.Shown ?? p.Polygons).Where(q => q.Normal.Y > 0.999f).Select(q => (p.Style, q.Points[0].Y, Wide: Flat(q.Points)))).ToList();
+                        float widest = ups.Max(q => q.Wide);
+                        ups.RemoveAll(q => q.Wide < 0.3f * widest);
+                        if (ups.Where(q => q.Y > ups.Max(o => o.Y) - 0.02f).Any(q => q.Style != PartStyle.Body)) bare.Add(name);
+                        tables++;
+                    }
                 }
+        static float Flat(IReadOnlyList<N.Vector3> p) => 0.5f * MathF.Abs(Enumerable.Range(0, p.Count).Sum(i => p[i].X * p[(i + 1) % p.Count].Z - p[(i + 1) % p.Count].X * p[i].Z));
+        Check(tables > 0 && bare.Count == 0, $"every ship table's, desk's and cabinet's top ({tables} looks) takes paint, as its body does: {string.Join(", ", bare.Take(8))}");
         Check(outside.Count == 0, $"every look of every piece ({looks}) lies inside its box: {string.Join(", ", outside.Take(6))}");
         Check(floating.Count == 0, $"every part stands on what the piece attaches to, through the parts it touches (nothing floats): {string.Join(", ", floating.Take(8))}");
         Check(raised.Count == 0, $"every piece set on the floor touches it (lockers' bodies, legs, plinths): {string.Join(", ", raised.Take(8))}");
@@ -184,7 +196,7 @@ public partial class LivingTest : Node
         string[] devices = { "replicator", "refrigeration", "fridge" };
         Check(Living.All(t => t.Living.Roles.Length > 0 && t.Living.Use.Length > 0 && (t.Storage > 0) == (t.HoldsOwn || t.IsFridge) && (t.Cold > 0) == (t.Function is "refrigeration" or "fridge")
                 && (t.Power < 0) == devices.Contains(t.Function)),
-            "each names its room roles and use faces; no storage but the personal locker's own and the fridges' (their cold store's, not flavour), only the fridges cold; only the galley devices draw power");
+            "each names its room roles and use faces; what holds things holds its own, or is a fridge (its cold store's), only the fridges cold; only the galley devices draw power");
         Check(new[] { "replicator-galley", "replicator-advanced", "refrigeration" }.All(id => Dirs.All.Where(d => BlockType.Has(_cat.Type(id).AirtightFaces, d)).SequenceEqual(new[] { Dir.PosZ })) && _cat.Type("fridge").AirtightFaces == 0,
             "the replicators and refrigeration seal their back face only; the fridge seals nothing");
     }
@@ -390,7 +402,9 @@ public partial class LivingTest : Node
             $"the deco block's gallery offers each flavour living fitting ({choices.Count(c => c.Living != null)}), first; not the personal locker, placed from an item of its own");
         Check(!choices.Any(c => c.Piece?.Id is "single-bed" or "bunk-bed" or "wc"), "and not the deco pieces they stand for");
         tool.DecoPieceId = "block:table-1x1x1";
-        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == 6, "with a table picked, the deco block in hand is a table: its six sizes on the tile table");
+        var tables = _cat.VariantsOf(_cat.Type("table-1x1x1"));
+        Check(tool.TypeOf(DecoCatalogue.UniversalItem)?.Function == "table" && tool.Pages(_cat.Type("table-1x1x1")).Sum(p => p.Tiles.Count) == tables.Sum(t => t.StyleCount) && tables.Count == 6,
+            $"with a table picked, the deco block in hand is a table: its six sizes in each of their styles on the tile table ({tables.Count} sizes)");
         _game.Progress.AllOpen = false;
     }
 

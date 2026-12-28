@@ -15,6 +15,9 @@ public readonly record struct Oklab(float L, float A, float B)
     /// <summary>Hue angle, radians.</summary>
     public float Hue => MathF.Atan2(B, A);
 
+    /// <summary>How far apart two colours look.</summary>
+    public static float Gap(Oklab a, Oklab b) => MathF.Sqrt((a.L - b.L) * (a.L - b.L) + (a.A - b.A) * (a.A - b.A) + (a.B - b.B) * (a.B - b.B));
+
     public static Oklab Lch(float l, float c, float h) => new(l, c * MathF.Cos(h), c * MathF.Sin(h));
 
     /// <summary>From linear sRGB.</summary>

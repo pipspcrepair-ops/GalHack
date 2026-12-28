@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using GalHack.Structures;
 
@@ -90,6 +91,9 @@ public partial class GhostPreview : Node3D
             g.Node.Visible = true;
         }
     }
+
+    /// <summary>The box of each ghost shown, in the frame it comes to rest in.</summary>
+    public IEnumerable<(Transform3D Frame, Aabb Box)> Shown() => _ghosts.Where(g => g.Node.Visible && g.Node.Mesh != null).Select(g => (g.Target, g.Node.Mesh.GetAabb()));
 
     public void HideGhosts()
     {
@@ -221,7 +225,7 @@ public partial class GhostPreview : Node3D
     {
         if (_meshes.TryGetValue(key, out ArrayMesh mesh)) return mesh;
         block.Hp = s.MaxHp(block);
-        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block));
+        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block), displays: false);
         _meshes[key] = mesh;
         return mesh;
     }

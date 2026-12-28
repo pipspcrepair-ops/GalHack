@@ -526,7 +526,7 @@ public sealed partial class Vessel
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
         else HullShapes.Apply(Collides(hull));
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
-        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
+        View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, DisplaySource = Read, SkySource = () => SkyLight.Stands(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
         View.Setup(Structure, drawLater);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
@@ -565,6 +565,8 @@ public sealed partial class Vessel
         {
             HullShapes.Return();
             Cabin.Shapes.Return();
+            float reach = 2f * Body.Shape.Radius; // (its origin may be at one end of it)
+            Zone.TurnedSolid(new Rect2(Body.WorldPosition.X - reach, Body.WorldPosition.Z - reach, 2f * reach, 2f * reach));
         }
     }
 
@@ -702,14 +704,16 @@ public sealed partial class Vessel
     }
 
     /// <summary>
-    /// A landed vessel stands on the ground under it as it is now (<see cref="Standing"/>: on its legs, or its hull), so one being built stands
-    /// on the ground as it grows, instead of hanging where its finished legs will one day reach. With no ground under it (space) it holds where it is.
+    /// A landed vessel stands on what is under it as it is now (<see cref="Underfoot"/>: the ground, or the bridge it is on; <see cref="Standing"/>: on its legs, or its hull),
+    /// so one being built stands there as it grows, instead of hanging where its finished legs will one day reach. With nothing under it (space) it holds where it is.
     /// </summary>
     public void Settle()
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
         float heading = MathX.Heading(Body.InParentRotation); // (it is set down level, whichever way it leaned)
-        float y = new Standing(Structure, Spec?.Legs).Height(Zone.Grounds, new Basis(MathX.Yaw(heading).ToGodot()), Body.InParentPosition.X, Body.InParentPosition.Z);
+        var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
+        N.Vector3 at = Body.InParentPosition;
+        float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - Body.InParentPosition.Y) < 0.01f) return;
         c.PlaceLanded(Body, new N.Vector3(Body.InParentPosition.X, y, Body.InParentPosition.Z), heading);
         Binding.Teleport();

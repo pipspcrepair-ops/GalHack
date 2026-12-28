@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using Godot;
@@ -10,8 +11,9 @@ namespace Slice.Vessels;
 /// <summary>
 /// A structure's real lights: one to each lit lamp and spotlight, kept from when it is first lit till the block goes, is switched off or is
 /// set otherwise, so an edit remakes only what it changed. All are lit at once on anything up to <see cref="MaxLights"/> and
-/// <see cref="MaxSpots"/>; past that, those the viewer is nearest to the light of, each fading out before it is no longer among them
-/// (<see cref="Band"/>), so none goes on or off in plain view as the viewer walks.
+/// <see cref="MaxSpots"/>; past that, the lamps whose light the viewer may see first (<see cref="Slice.Surface.LampSight.SeenFrom"/>), so that shut
+/// rooms close by don't take the places of a corridor's far end, and of those the nearest, each fading out before it is no longer among
+/// them (<see cref="Band"/>), so none goes on or off in plain view as the viewer walks.
 /// </summary>
 public partial class StructureMesh
 {
@@ -23,6 +25,12 @@ public partial class StructureMesh
     public const int MaxLights = 128, MaxSpots = 32;
     /// <summary>How much nearer than the first lamp left out a lamp must be to be fully lit, m: it fades over this.</summary>
     public const float Band = 4f;
+    /// <summary>How long a lamp keeps its place once its light is out of sight, s: a door's leaves are still to meet when it no longer counts as open.</summary>
+    const float Keep = 2f;
+    /// <summary>What puts a lamp that was in sight a moment ago (<see cref="Keep"/>) behind every one that is, and as much again one that wasn't, m.</summary>
+    const float Behind = 1e5f;
+    /// <summary>How long a lamp past <see cref="MaxLights"/> takes to come up or go down as it gets a place or loses it, s.</summary>
+    const float Fade = 0.3f;
     /// <summary>How far in front of the viewer the ground their spotlights are ranked by is, m.</summary>
     const float Ahead = 20f;
     /// <summary>How far a lamp lights, m: to the corners of a room seven metres square from its middle.</summary>
@@ -46,6 +54,8 @@ public partial class StructureMesh
         public GeometryInstance3D Shaft;
         /// <summary>How near the viewer is to what it lights, m (<see cref="Near"/>), and how much of its light it is given for that, 0 to 1.</summary>
         public float Away, Share;
+        /// <summary>Till when its light counts as in sight, by this mesh's own clock (<see cref="_clock"/>).</summary>
+        public double Till;
         /// <summary>Its number in its structure's cells (<see cref="Slice.Surface.LampSight"/>): 0 none, its light then goes through walls; null while they are still to be worked out with it, and it waits.</summary>
         public int? Number;
         /// <summary>How much air there is at it for its beam to be seen in, 0 none to 1 (<see cref="AirSource"/>).</summary>
@@ -59,6 +69,14 @@ public partial class StructureMesh
     int _lampsVersion = -1;
     /// <summary>Its number among the structures whose lamps are told apart (<see cref="Slice.Surface.LampSight.NumberFor"/>).</summary>
     int _lampOwn;
+    /// <summary>The lamps whose light may be in sight, being worked out on a worker: from which cell, by which cells of theirs, and which those were the last time. Only past <see cref="MaxLights"/>.</summary>
+    Task<HashSet<Int3>> _looking;
+    Slice.Surface.LampSight _lookedBy;
+    System.Numerics.Vector3 _lookedFrom;
+    HashSet<Int3> _inSight;
+    /// <summary>Seconds this has been drawn, as of the last frame and as of when its lamps last had their shares.</summary>
+    double _clock, _shared;
+    bool _hadPower;
     /// <summary>Scratch: how near each is, to sort (<see cref="Pick"/>).</summary>
     float[] _away = Array.Empty<float>();
     /// <summary>How much air there is at a cell of it (or, in no room, at that place in its metres), 0 none to 1 a normal world's; null: full air.</summary>
@@ -173,9 +191,29 @@ public partial class StructureMesh
     {
         Camera3D camera = GalHack.View.Viewer.Of(this);
         Vector3 eye = camera != null ? ToLocal(camera.GlobalPosition) : Vector3.Zero; // no viewer: from its middle
+        if (_lamps.Count > MaxLights) LookRound(eye);
         Pick(_lamps, MaxLights, eye, eye);
+        (_shared, _hadPower) = (_clock, Powered);
         // A spotlight lights what is far off: by where the viewer looks too, so those ahead of them come before those behind.
         Pick(_spots, MaxSpots, eye, camera != null ? ToLocal(camera.GlobalPosition - camera.GlobalBasis.Z * Ahead) : eye);
+    }
+
+    /// <summary>Which lamps' light may be in sight from where the viewer is, asked again on a worker as they step to another cell or the light in it changes; till it is back, the last answer.</summary>
+    void LookRound(Vector3 eye)
+    {
+        if (_looking is { IsCompleted: true } done)
+        {
+            _looking = null;
+            if (done.IsFaulted) Fault?.Invoke("which of its lamps are in sight", done.Exception);
+            else _inSight = done.Result ?? _inSight; // (a camera in a wall: as it was)
+        }
+        if (_inSight != null) foreach (Lamp l in _lamps) if (_inSight.Contains(l.Cell)) l.Till = _clock + Keep;
+        Slice.Surface.LampSight sight = _sky.Lamps;
+        if (sight == null || _looking != null) return;
+        var at = new System.Numerics.Vector3(eye.X, eye.Y, eye.Z) / Structure.Grid.CellSize;
+        if (sight == _lookedBy && System.Numerics.Vector3.Distance(at, _lookedFrom) < 0.5f + 0.02f * sight.Off(at)) return; // (from far off a step shows nothing new)
+        (_lookedBy, _lookedFrom) = (sight, at);
+        _looking = Task.Run(() => sight.SeenFrom(at));
     }
 
     void Pick(List<Lamp> of, int most, Vector3 eye, Vector3 looked)
@@ -185,13 +223,24 @@ public partial class StructureMesh
         if (of.Count > most)
         {
             if (_away.Length < of.Count) _away = new float[of.Count];
-            for (int i = 0; i < of.Count; i++) _away[i] = of[i].Away = MathF.Min(Near(of[i], eye), Near(of[i], looked));
+            for (int i = 0; i < of.Count; i++) _away[i] = of[i].Away = MathF.Min(Near(of[i], eye), Near(of[i], looked)) + (of[i].Spot ? 0f : of[i].Till >= _clock + Keep ? 0f : of[i].Till > _clock ? Behind : 2f * Behind);
             Array.Sort(_away, 0, of.Count);
             edge = _away[most];
+        }
+        // One that comes into sight, or goes, does over a moment, not at once. With the power, all at once.
+        float step = edge == float.PositiveInfinity || Powered != _hadPower ? 1f : (float)(_clock - _shared) / Fade;
+        // One that comes up waits for a place while those that lost theirs go down: never more than can be lit at once. The nearest first.
+        int free = 0;
+        if (step < 1f)
+        {
+            free = most;
+            foreach (Lamp l in of) if (l.Share > 0f) free--;
+            of.Sort((a, b) => a.Away.CompareTo(b.Away));
         }
         foreach (Lamp l in of)
         {
             float share = !Powered || !l.Spot && l.Number == null ? 0f : edge == float.PositiveInfinity ? 1f : Math.Clamp((edge - l.Away) / Band, 0f, 1f); // (no power, no light)
+            if (!l.Spot && step < 1f) share = share > 0f && l.Share == 0f && free-- <= 0 ? 0f : Mathf.MoveToward(l.Share, share, step);
             if (share == 0f && l.Node == null) continue;
             if (l.Node == null)
             {

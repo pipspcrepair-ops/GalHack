@@ -56,7 +56,7 @@ public partial class PoiPlaces : Node3D
     /// Ticks from a place's blocks and collision mesh asked for on a worker to the tick they are taken (and it starts standing), by the
     /// cells its plan fills (<see cref="LeadOf"/>): a shed's, the most any has, and the cells a tick more is given for.
     /// </summary>
-    const int LeastLead = 60, MostLead = 300, CellsATick = 300;
+    internal const int LeastLead = 60, MostLead = 300, CellsATick = 300;
 
     /// <summary>Ticks between looks round for places to stand and to drop.</summary>
     const int ScanTicks = 30;
@@ -184,6 +184,30 @@ public partial class PoiPlaces : Node3D
     {
         ProcessPhysicsPriority = 60; // after the zone's wrap round the map (50)
         if (Zone == null || Points == null) throw new InvalidOperationException($"{Name} was made without its world or its points");
+    }
+
+    /// <summary>A place is being stood up, or one's blocks are on the worker for it: whatever nobody is waiting for gives way.</summary>
+    internal bool Working => _job != null || _ahead != null;
+
+    /// <summary>Whether play has changed a place's blocks since they were made. One that has stands on for the whole game (<see cref="Scan"/>).</summary>
+    public bool Changed(PoiSite site) => PlaceOf(site)?.Memory.Modified == true;
+
+    /// <summary>Whether a place changed by play has anything solid over the ground within reach of a spot, asked of its blocks as they stand.</summary>
+    public bool Obstructs(System.Numerics.Vector3 at, float r)
+    {
+        foreach (Place p in Standing)
+        {
+            if (!p.Memory.Modified) continue;
+            BlockGrid blocks = p.Memory.Inst.Blocks;
+            float cx = (float)Planets.Gen.Mathx.WrapDelta(at.X - p.Site.Origin.X, Zone.Planet.Width), cz = (float)Planets.Gen.Mathx.WrapDelta(at.Z - p.Site.Origin.Z, Zone.Planet.Height);
+            if (cx < blocks.Min.X - r || cx > blocks.Max.X + 1 + r || cz < blocks.Min.Z - r || cz > blocks.Max.Z + 1 + r) continue;
+            for (float x = -r; x <= r; x++)
+                for (float z = -r; z <= r; z++)
+                    if (x * x + z * z <= r * r)
+                        for (int y = Math.Max(0, blocks.Min.Y); y <= blocks.Max.Y; y++)
+                            if (BlockInfo.Collides(blocks.Get(new PoiGenerator.Gen.Int3((int)MathF.Floor(cx + x), y, (int)MathF.Floor(cz + z))).Type)) return true;
+        }
+        return false;
     }
 
     /// <summary>A place's blocks are kept while it stands or is being stood up; the far drawing lets the rest go (T1.8).</summary>
@@ -491,6 +515,8 @@ public partial class PoiPlaces : Node3D
             foreach (int x in p.SetGroupShapes(group)) yield return x;
             yield return 0;
         }
+        var (corner, across) = (p.Inst.Blocks.Min, p.Inst.Blocks.Size);
+        Zone.TurnedSolid(new Rect2(p.Origin.X + corner.X, p.Origin.Z + corner.Z, across.X, across.Z)); // (its floors and yards: what landed on them before it stood)
         j.Stage = "fixtures";
         foreach (int x in p.BuildFixtures(worked.Water)) yield return x;
         j.Stage = "caches";

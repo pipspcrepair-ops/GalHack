@@ -5,6 +5,7 @@ using System.Linq;
 using GalHack.Physics.Engine;
 using Godot;
 using PhysicsSandbox.Bridges;
+using Slice.Construction;
 using Slice.Game;
 using Slice.Player;
 using Slice.Vessels;
@@ -223,6 +224,11 @@ public partial class PlatingTest : Node
         var hold = back?.Hold(new S.Int3(2, 1, 0))?.Storage;
         Check(hold != null && hold.Count("iron-plate") == 2 && hold.Contents.Ids.Count() == 1, $"a locker kept with paint cartridges in it comes back with the rest ({(hold == null ? string.Join("; ", errors) : _game.Zone.Data.Items.Describe(hold.Contents))})");
 
+        // Every colour has a word: the table's by its own name, any other by the nearest there.
+        var nameless = BuildTool.Rack.Where(r => BuildTool.NameOf(r.Colour) != r.Name).Select(r => r.Name).ToList();
+        string ink = BuildTool.NameOf(0x101112), steel = BuildTool.NameOf(0x747a82), near = BuildTool.NameOf(0xf09a05);
+        Check(nameless.Count == 0 && ink == "Black" && steel == "Grey" && near == "Yellow", $"a colour off the table is named by the table's nearest: 101112 {ink}, 747a82 {steel}, f09a05 {near}{(nameless.Count > 0 ? "; not by their own: " + string.Join(", ", nameless) : "")}");
+
         foreach (Vessel on in new[] { home, ship })
         {
             S.Structure s = on.Structure;
@@ -236,6 +242,7 @@ public partial class PlatingTest : Node
             foreach (int x in _drive.Wait(60)) yield return x;
             Aabb size = deco.Node.MeshInstance.Mesh.GetAabb();
             bool drawn = false;
+            var labels = new List<(string Said, bool Clear)>();
             foreach (var (what, at, coat) in new (string, Func<Vector3>, Func<S.Paint?>)[]
             {
                 ("a block", () => Face(block), () => S.Building.PaintOf(s, block, S.Dir.PosZ)),
@@ -251,6 +258,11 @@ public partial class PlatingTest : Node
                 // Another coat in the gun, then this one taken back off the side with the pick key.
                 builder.PickPaint("base:c1121f");
                 foreach (int x in _drive.LookAt(at(), 3)) yield return x;
+                foreach (int x in _drive.Wait(3)) yield return x;
+                var win = new Vector2(1920, 1080);
+                Rect2 label = _game.Visor.PromptBox(win, 1f, builder.Verdict);
+                labels.Add((builder.Verdict, _game.Visor.NamedBox(win) is Rect2 painted && painted.HasPoint(win / 2f) && !painted.Intersects(label)
+                    && label.Position.Y >= 0f && label.End.Y <= Slice.Ui.HudLayout.Compute(win, 1f).Hints.Position.Y));
                 foreach (int x in _drive.Tap(Key.Q)) yield return x;
                 foreach (int x in _drive.Wait(1)) yield return x;
                 S.Paint picked = builder.Coat;
@@ -262,6 +274,8 @@ public partial class PlatingTest : Node
                     $"{what} on {kind}: the button held sprays the coat on the side aimed at, the tool-mode key takes it into the gun, the other button bares it (sprayed {sprayed}, taken {picked}, then {(coat() is S.Paint left ? $"{left}" : "bare")}; \"{builder.Verdict}\")");
             }
 
+            Check(labels.Count == 3 && labels.All(l => l.Clear && l.Said.Contains("Teal") && l.Said.Contains("in White")),
+                $"the paint gun's label on {kind} stands clear of the piece it names, over the key hints, and says its colours in words ({string.Join("; ", labels.Select(l => $"\"{l.Said}\"{(l.Clear ? "" : " NOT CLEAR")}"))})");
             Check(drawn && DecoPaint.Drawn(deco), $"a deco piece on {kind} is drawn in its coat while it has one, and as it is made once bared");
 
             // A direction board takes a coat to each place on its front: whoever stands before it meets them row by row from the top left, and paints nothing by its rim or its back.
@@ -300,6 +314,25 @@ public partial class PlatingTest : Node
             var lost = catalogue.Pieces.Where(p => p.Listed && (goods.BlockItem(p.Id) == null || _game.Progress.Node(p.Id) == null)).Select(p => p.Id).ToList();
             Check(sold.Count == 0 && lost.Count == 0, $"every piece the gallery offers on {kind} has a node in the tech tree and an item to make, and none kept off it has either ({unlisted.Count} kept off; offered all the same: {(sold.Count == 0 ? "none" : string.Join(", ", sold))}; missing: {(lost.Count == 0 ? "none" : string.Join(", ", lost.Take(5)))})");
             _game.Progress.AllOpen = open;
+
+            // What is about to be placed there, a block and a deco piece: its label keeps off its ghost just the same.
+            builder.DecoTheme = null;
+            builder.DecoPieceId = "sign-board";
+            var ghosts = new List<(string Said, bool Clear)>();
+            foreach (string held in new[] { play.BlockItem("base-block"), GalHack.Items.DecoCatalogue.UniversalItem })
+            {
+                if (!_game.Pack.Has(held)) _game.Pack.Add(held, 4);
+                foreach (int x in CoreScanStage.Hold(play, held, _ => { })) yield return x;
+                foreach (int x in _drive.LookAt(Face(block), 12)) yield return x;
+                foreach (int x in _drive.Wait(12)) yield return x;
+                var win = new Vector2(1920, 1080);
+                Rect2 label = _game.Visor.PromptBox(win, 1f, builder.Verdict);
+                ghosts.Add((builder.Verdict, _game.Visor.NamedBox(win) is Rect2 ghost && ghost.HasPoint(win / 2f) && !ghost.Intersects(label)
+                    && label.Position.Y >= 0f && label.End.Y <= Slice.Ui.HudLayout.Compute(win, 1f).Hints.Position.Y));
+            }
+            Check(ghosts.Count == 2 && ghosts.All(g => g.Clear && g.Said != ""),
+                $"the build tool's label on {kind} stands clear of the ghost of what is about to be placed, over the key hints ({string.Join("; ", ghosts.Select(g => $"\"{g.Said}\"{(g.Clear ? "" : " NOT CLEAR")}"))})");
+            foreach (int x in play.PaintGun()) yield return x;
 
             // A hundred sprays, each a change, with no paint anywhere: the bag is as it was.
             var items = _game.Zone.Data.Items.Items;

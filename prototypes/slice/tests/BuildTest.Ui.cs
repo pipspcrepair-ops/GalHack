@@ -128,6 +128,17 @@ public partial class BuildTest
         static (string Family, int Tier) TierOf(string id) => System.Text.RegularExpressions.Regex.Match(id, @"^(.+)-t(\d+)$") is { Success: true } m ? (m.Groups[1].Value, int.Parse(m.Groups[2].Value)) : (id, 0);
         var askew = lay.Cells.Where(c => c.Parent?.Lane == c.Lane && (c.Col != c.Parent.Col + 1
             || TierOf(c.Node.Id) is var (f, t) && t > 1 && TierOf(c.Parent.Node.Id) == (f, t - 1) && c.Row != c.Parent.Row)).Select(c => c.Node.Id).ToList();
+        // Its page has every name whole on its own tile, at the size the tiles are laid out for: none cut, none shrunk to fit.
+        tech.Tab = "structures";
+        Gui.Measure = true;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        var written = _game.Menu.Root.Gui.Texts;
+        var cut = lay.Cells.Where(c => !tech.Placed.TryGetValue(c.Node.Id, out Rect2 tile) || !written.Any(t => t.Text == c.Node.Name && !t.Overflow && t.Box.Size.Y >= TechSection.NameSize && tile.Encloses(t.Box)))
+            .Select(c => c.Node.Name).ToList();
+        // (And every family's name at the one size.)
+        cut.AddRange(lay.Lanes.Select(l => l.Name).Where(n => !written.Any(t => t.Text == n && !t.Overflow && t.Box.Size.Y >= TechSection.FamilySize)));
+        Gui.Measure = false;
+        Check(lay.Cells.Count > 0 && cut.Count == 0, $"every name on the Structures tab whole on its own tile ({lay.Cells.Count} names{(cut.Count > 0 ? "; not " + string.Join(", ", cut) : "")})");
         Check(askew.Count == 0, $"each family's tiers read left to right in its lane{(askew.Count > 0 ? ": not " + string.Join(", ", askew) : "")}");
         _game.Menu.Close();
     }
@@ -218,6 +229,7 @@ public partial class BuildTest
         Vector3 feet = _game.Survivor.WorldFeet;
         var problems = new List<string>();
         int warns = 0, silent = 0;
+        bool air = _game.Zone.HasAir; // (no air, no weather: there none of them may warn)
         foreach (WeatherKind kind in Enum.GetValues<WeatherKind>())
         {
             bool severe = _game.Zone.Data.Weather.State(kind).Severe;
@@ -246,7 +258,12 @@ public partial class BuildTest
             var list = new List<WarningEntry>();
             sim.GetWarnings(list, at);
             var own = list.Where(w => w.Kind == kind).ToList();
-            if (severe && !possible) silent++;
+            if (!air)
+            {
+                if (list.Count > 0) problems.Add($"{kind} warns where there is no air ('{list[0].Sign ?? "none"}')");
+                else silent++;
+            }
+            else if (severe && !possible) silent++;
             else if (severe)
             {
                 if (!Alerts.Specific(sign)) problems.Add($"{kind} is severe but its sign '{sign ?? "none"}' is not a sign of its own");
@@ -263,7 +280,7 @@ public partial class BuildTest
         sim.ClearTornadoes();
         sim.ClearHazards();
         sim.ClearCells();
-        Check(problems.Count == 0 && warns > 0, $"every weather kind warns by a sign of its own or not at all: {warns} warn, {silent} never do{(problems.Count == 0 ? "" : ": " + string.Join("; ", problems))}");
+        Check(problems.Count == 0 && warns > 0 == air, $"every weather kind warns by a sign of its own or not at all: {warns} warn, {silent} never do{(air ? "" : " (a world with no air: none may)")}{(problems.Count == 0 ? "" : ": " + string.Join("; ", problems))}");
         Check(WeatherSim.SignOf(WeatherKind.Clear) == null && WeatherSim.SignOf(WeatherKind.Clouds) == null && WeatherSim.SignOf(WeatherKind.Fog) == null,
             "clear skies, clouds and fog name no sign: they cannot raise an alert");
 

@@ -316,7 +316,7 @@ public static class Slots
 /// A recipe's inputs along a row: each its item's icon (the one the bag shows) with the count one run takes
 /// beside it, the name and the stock on hover. Every slot is one width, so the inputs line up in columns down
 /// a list. A count that can't be covered now is amber, red when nothing there makes it either; with more
-/// inputs than the room holds, the last slot shows how many more.
+/// inputs than the room holds, the last slot shows how many more. With <c>stock</c> the count is what is there over what is taken.
 /// </summary>
 public static class Ingredients
 {
@@ -329,27 +329,29 @@ public static class Ingredients
     /// <summary>An icon's side in a row of this height.</summary>
     public static float Side(float rowH) => rowH - 4;
 
-    /// <summary>One slot's width in rows of this height: room for the longest count any of these recipes takes.</summary>
-    public static float Slot(float rowH, IEnumerable<ItemDef> made)
+    /// <summary>One slot's width in rows of this height: room for the longest count any of these bills shows (<paramref name="stock"/>: with what is there).</summary>
+    public static float Slot(float rowH, IEnumerable<IReadOnlyList<(ItemDef Item, int Count)>> bills, Func<ItemDef, int> stock = null)
     {
         int digits = 1;
-        foreach (ItemDef i in made)
-            if (i.Ordered != null)
-                foreach (var (_, n) in i.Ordered.Inputs) digits = Math.Max(digits, n.ToString().Length);
+        foreach (var bill in bills)
+            if (bill != null)
+                foreach (var (item, n) in bill) digits = Math.Max(digits, Told(n, stock?.Invoke(item)).Length);
         return Side(rowH) + 3 + CountW(digits) + Gap;
     }
 
+    static string Told(int need, int? have) => have is int n ? $"{n}/{need}" : $"{need}";
+
     static float CountW(int digits) => Paint.TextWidth(UiTheme.Mono, CountSize, new string('8', digits)) + 1;
 
-    /// <summary>The room a row of the most inputs any of these recipes takes needs.</summary>
-    public static float Room(float slot, IEnumerable<ItemDef> made) =>
-        Math.Max(1, made.Select(i => i.Ordered?.Inputs.Count ?? 0).DefaultIfEmpty(0).Max()) * slot - Gap;
+    /// <summary>The room a row of the most inputs any of these bills has needs.</summary>
+    public static float Room(float slot, IEnumerable<IReadOnlyList<(ItemDef Item, int Count)>> bills) =>
+        Math.Max(1, bills.Select(b => b?.Count ?? 0).DefaultIfEmpty(0).Max()) * slot - Gap;
 
     /// <summary>
     /// The inputs in <paramref name="r"/>, from its left: <paramref name="have"/> is how many are there to use,
     /// <paramref name="made"/> (if given) whether what is short is made there too.
     /// </summary>
-    public static void Draw(Gui g, Game.Game game, Rect2 r, IReadOnlyList<(ItemDef Item, int Count)> inputs, float slot, Func<ItemDef, int> have, Func<ItemDef, bool> made = null, float alpha = 1f)
+    public static void Draw(Gui g, Game.Game game, Rect2 r, IReadOnlyList<(ItemDef Item, int Count)> inputs, float slot, Func<ItemDef, int> have, Func<ItemDef, bool> made = null, float alpha = 1f, bool stock = false)
     {
         if (inputs == null || inputs.Count == 0) return;
         float side = Side(r.Size.Y);
@@ -364,7 +366,7 @@ public static class Ingredients
             if (ItemIcons.Shared.Get(item) is Texture2D icon) g.Image(icon, box, new Color(1, 1, 1, alpha));
             else g.Fill(box, new Color(new Color(Rarities.Color(item.Rarity) << 8 | 0xff), 0.3f * alpha)); // not rendered yet, or a headless run
             Color tone = Tone(item, need);
-            g.TextIn($"{need}", new Rect2(box.End.X + 3, r.Position.Y, slot - side - 3 - Gap, r.Size.Y), new Color(tone, alpha), CountSize, HorizontalAlignment.Left, UiTheme.Mono);
+            g.TextIn(Told(need, stock ? have(item) : null), new Rect2(box.End.X + 3, r.Position.Y, slot - side - 3 - Gap, r.Size.Y), new Color(tone, alpha), CountSize, HorizontalAlignment.Left, UiTheme.Mono);
             g.SetTip(new Rect2(x, r.Position.Y, slot - Gap / 2, r.Size.Y), () =>
             {
                 List<(string Text, Color Colour)> tip = Tooltips.For(game, item, 0);

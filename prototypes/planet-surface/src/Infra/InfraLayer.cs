@@ -32,7 +32,7 @@ public partial class InfraLayer : Node3D
     public static float Radius => PlanetSurface.Terrain.DetailReach.InfraRadius;
 
     /// <summary>One thing to draw, in the tile its middle falls in.</summary>
-    public abstract class Piece
+    public abstract partial class Piece
     {
         /// <summary>A world point (canonical or continuous) the piece is drawn round: it decides the tile.</summary>
         public double X, Z;
@@ -45,7 +45,7 @@ public partial class InfraLayer : Node3D
     /// </summary>
     public abstract class BreakablePiece : Piece
     {
-        public override void Emit(TileBuilder b) => Into(b.Breakables ??= new TileBuilder(b.World, b.OriginX, b.OriginZ));
+        public override void Emit(TileBuilder b) => Into(b.Breakables ??= new TileBuilder(b.World, b.OriginX, b.OriginZ) { Whole = b.Whole });
 
         /// <summary>Draws it into a tile's breakables (nothing if it is gone).</summary>
         public abstract void Into(TileBuilder b);
@@ -101,29 +101,34 @@ public partial class InfraLayer : Node3D
 
     public bool Planned => _pieces != null;
 
+    /// <summary>The plan on its worker, for a simulation to take on a tick of its own.</summary>
+    public Task<Dictionary<long, List<Piece>>> Planning => _planning;
+
     /// <summary>Every planned piece by tile: the plan's worker is waited for if it isn't done (the world's ticks read it as soon as they run).</summary>
     Dictionary<long, List<Piece>> Pieces => _pieces ??= _planning.Result;
 
     /// <summary>
     /// Whether any planned piece (a pole, a wreck site, a ruin, an ore tell) is drawn round a point within a reach of
-    /// this one (canonical x, z), whether or not its tile stands: what a hull setting down keeps clear of. Before the
-    /// plan is ready, everywhere counts as taken.
+    /// this one (canonical x, z), whether or not its tile stands: what a hull setting down keeps clear of. The plan is
+    /// waited for if it isn't done, so the answer is the world's and never the machine's; with no world, everywhere counts as taken.
     /// </summary>
     public bool PieceNear(double x, double z, double reach)
     {
-        if (_pieces == null || _world == null) return true;
+        if (_world == null) return true;
+        Dictionary<long, List<Piece>> pieces = Pieces;
         int i0 = (int)Math.Floor((x - reach) / TileSize), i1 = (int)Math.Floor((x + reach) / TileSize);
         int j0 = (int)Math.Floor((z - reach) / TileSize), j1 = (int)Math.Floor((z + reach) / TileSize);
         for (int j = j0; j <= j1; j++)
         for (int i = i0; i <= i1; i++)
         {
             var (ii, jj) = _grid.Canonical(i, j);
-            if (!_pieces.TryGetValue(Key(ii, jj), out var list)) continue;
+            if (!pieces.TryGetValue(Key(ii, jj), out var list)) continue;
             foreach (Piece p in list)
                 if (Math.Abs(Mathx.WrapDelta(p.X - x, _world.Width)) < reach && Math.Abs(Mathx.WrapDelta(p.Z - z, _world.Height)) < reach) return true;
         }
         return false;
     }
+
     public int TileCount => _tiles.Count;
     public int PieceCount => _pieces?.Values.Sum(l => l.Count) ?? 0;
     public bool Built => _pieces != null && _tiles.Values.All(t => t.Done);
@@ -386,17 +391,34 @@ public partial class InfraLayer : Node3D
         public InfraStructure Structure;
         public int K;
 
+        Stand Across
+        {
+            get
+            {
+                InfraRoute r = Structure.Route;
+                return Stand.Between(r.X[K], r.Z[K], r.X[K + 1], r.Z[K + 1], r.HalfWidth + 0.3, 0.05);
+            }
+        }
+
+        /// <summary>Its deck, if it still stands: ground like any other to land on.</summary>
+        public Deck? Deck => Structure.Fallen.Contains(K) ? null : new(Across, Structure.Route.Y[K], Structure.Route.Y[K + 1], Thick);
+
+        float Thick => Structure.Build switch { "timber" => 0.45f, "steel" => 0.9f, _ => 1.1f };
+
+        /// <summary>Fallen, what lies of it on the ground below; standing, nothing but its deck (<see cref="Deck"/>) and what is under that.</summary>
+        protected override IEnumerable<Stand> StandsOn(PlanetWorld world) => Structure.Fallen.Contains(K) ? base.StandsOn(world) : Array.Empty<Stand>();
+
         public override void Emit(TileBuilder b)
         {
             InfraRoute r = Structure.Route;
             NV a = b.Local(r.X[K], r.Y[K], r.Z[K]), c = b.Local(r.X[K + 1], r.Y[K + 1], r.Z[K + 1]);
-            (DecoRgb deck, DecoRgb dark, float thick, DecoSurface surface) = Structure.Build switch
+            (DecoRgb deck, DecoRgb dark, DecoSurface surface) = Structure.Build switch
             {
-                "timber" => (Timber, TimberDark, 0.45f, DecoSurface.Matte),
-                "steel" => (Concrete, Steel, 0.9f, DecoSurface.Matte),
-                _ => (Composite, ConcreteDark, 1.1f, DecoSurface.Matte),
+                "timber" => (Timber, TimberDark, DecoSurface.Matte),
+                "steel" => (Concrete, Steel, DecoSurface.Matte),
+                _ => (Composite, ConcreteDark, DecoSurface.Matte),
             };
-            float half = r.HalfWidth + 0.3f;
+            float half = r.HalfWidth + 0.3f, thick = Thick;
             NV along = c - a;
             float len = along.Length();
             if (len < 1e-3f) return;
@@ -476,6 +498,9 @@ public partial class InfraLayer : Node3D
     {
         public InfraStructure Structure;
         public bool AtStart;
+
+        /// <summary>Nothing: its top lies level with the deck's end and the road's.</summary>
+        protected override IEnumerable<Stand> StandsOn(PlanetWorld world) => Array.Empty<Stand>();
 
         public override void Emit(TileBuilder b)
         {
@@ -780,6 +805,13 @@ public partial class InfraLayer : Node3D
         public PowerLines Lines;
         public PowerWire Wire;
 
+        /// <summary>As far as its far pole.</summary>
+        public override double Far(PlanetWorld world)
+        {
+            double dx = Mathx.WrapDelta(Lines.Poles[Wire.B].X - X, world.Width), dz = Mathx.WrapDelta(Lines.Poles[Wire.B].Z - Z, world.Height);
+            return Math.Sqrt(dx * dx + dz * dz) + 12;
+        }
+
         public override void Emit(TileBuilder b)
         {
             bool pylon = Lines.Poles[Wire.A].Pylon, sleek = !pylon && b.World.Profile.Before == TechLevel.High;
@@ -910,6 +942,19 @@ public sealed partial class TileBuilder
     /// <summary>The tile's ore tells, on their own: a broken one takes its rock and collider with it, and the rest of the tile stands.</summary>
     public TileBuilder Breakables;
     public bool HasContent => Mesh.Triangles > 0;
+
+    /// <summary>What has been taken away is put in all the same: a piece measured, not drawn (<see cref="InfraLayer.Piece.Stands"/>).</summary>
+    public bool Whole;
+
+    /// <summary>Whether something of this id has been taken away, and is left out.</summary>
+    public bool Gone(long id) => !Whole && World.Felled.Contains(id);
+
+    /// <summary>Every corner of what it draws and of what it makes solid (its own frame).</summary>
+    public IEnumerable<Vector3> Points() => Collision.Concat(PartFaces.Values.SelectMany(f => f))
+        .Concat(Mesh.Surfaces.SelectMany(s => s.Positions).Select(v => new Vector3(v.X, v.Y, v.Z)))
+        .Concat(BlockSolids.SelectMany(s => Enumerable.Range(0, s.Chunk.Collision.Count / 3).Select(i => s.At + new Vector3(s.Chunk.Collision[i * 3], s.Chunk.Collision[i * 3 + 1], s.Chunk.Collision[i * 3 + 2]))))
+        .Concat(Wrecks.SelectMany(w => w.Mesh.Surfaces.SelectMany(s => s.Positions).Select(v => w.At * new Vector3(v.X, v.Y, v.Z))))
+        .Concat(Breakables?.Points() ?? Enumerable.Empty<Vector3>());
 
     /// <summary>
     /// What the tile lays on what (markings on roads, plates on pads, a tell's rocks on each other) cut into it, its tells' too, and

@@ -325,7 +325,7 @@ public partial class LeftThereTest : FocusScene
     }
 
     /// <summary>STAGING: a base over a cellar four blocks deep, dug out as its builder would have.</summary>
-    Vessel Sunk(SurfaceZone zone, Vector3 spot)
+    internal static Vessel Sunk(SurfaceZone zone, Vector3 spot)
     {
         Catalogue cat = zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Cellar", Mode = CoreMode.Base };

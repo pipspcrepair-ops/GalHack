@@ -115,6 +115,10 @@ public sealed class PoiSite
     /// <summary>The place, or null until it has been built. Its blocks may be let go while it doesn't stand (<see cref="DropGrid"/>): <see cref="Instance"/> has them.</summary>
     public PoiInstance Built => _inst;
 
+    /// <summary>What of its ground has anything solid over it, or null until it has been built: made by its one first build, whoever wants it, and kept when its blocks go, so nothing makes them again to ask.</summary>
+    public StoodOver Over => _over;
+    volatile StoodOver _over;
+
     /// <summary>The fingerprint of the place's grid as first built (<see cref="BlockGrid.Print"/>): one made again must match it.</summary>
     public ulong GridPrint { get; private set; }
 
@@ -167,6 +171,7 @@ public sealed class PoiSite
             if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
             PoiInstance inst = Spawn();
             GridPrint = inst.Blocks.Print();
+            _over = new StoodOver(inst.Blocks, inst.Layout);
             _inst = inst;
         }
         Made?.Invoke(this);
