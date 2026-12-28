@@ -27,6 +27,8 @@ namespace PlanetSurface.Tests;
 ///   red water, blue grass and a green sky all turning up. A barren body's rock stays grey.
 /// - <b>Ore keeps its colour</b> (owner, 23 Nov): every ore's deposit the same on every world of every look, and standing
 ///   apart from the ground round it.
+/// - <b>Shade is softer under a strongly coloured sky</b> (owner, 28 Dec), by the strength of the colour and never its hue; an
+///   ordinary sky's shade as it was, to the last digit.
 /// Prints "world: seed N, type" for each world so a run can be replayed.
 /// </summary>
 public partial class PaletteTest : Node
@@ -52,6 +54,7 @@ public partial class PaletteTest : Node
                 Variety(a.ToString().ToLowerInvariant(), 14, () => (a, (int)(Fresh() % 2), false));
             Range(600);
             Ore(18);
+            Shade(600, 12);
         }
         catch (Exception e)
         {

@@ -85,6 +85,40 @@ public sealed record SkySystem
         return spec.Airless ? Vacuum(sky) : sky;
     }
 
+    /// <summary>The share of shade's light that is the sky's own radiance, the rest being <see cref="Shade"/> at full strength: half, so shadows are coloured, never grey; all of it in today's look.</summary>
+    public float SkyShare => Palette?.Today ?? false ? 1f : 0.5f;
+
+    /// <summary>
+    /// How strongly its shade is coloured, whatever the hue: the Oklab chroma of a grey plate in shade at midday under the plain rule
+    /// (<see cref="SkyShare"/>), its brightest channel at 1. The sky's radiance is taken as its zenith's and its horizon's together.
+    /// </summary>
+    public float ShadeStrength
+    {
+        get
+        {
+            float Lit(float own, float zenith, float horizon) => (1f - SkyShare) * Oklab.Linear(own) + SkyShare * 0.5f * (Oklab.Linear(zenith) + Oklab.Linear(horizon));
+            float r = Lit(Shade.R, Zenith.R, Horizon.R), g = Lit(Shade.G, Zenith.G, Horizon.G), b = Lit(Shade.B, Zenith.B, Horizon.B);
+            float most = MathF.Max(1e-5f, MathF.Max(r, MathF.Max(g, b)));
+            return Oklab.FromLinear(r / most, g / most, b / most).Chroma;
+        }
+    }
+
+    /// <summary>
+    /// Where shade starts to soften and where it is as soft as it gets (owner, 28 Dec: "Go with B"), as <see cref="ShadeStrength"/>:
+    /// no earthy sky and none of today's look reaches the first (0.202 the most of 30,000 rolled); the magenta worlds B was chosen on are past the second.
+    /// </summary>
+    public const float SoftFrom = 0.21f, SoftFull = 0.25f;
+
+    /// <summary>How much softer than the plain rule its shade is by day, 0 to 1: 0 on every ordinary world, and with no air.</summary>
+    public float ShadeSoftness => Air.Present ? SoftnessAt(ShadeStrength) : 0f;
+
+    /// <summary>How much softer shade of this strength is, 0 to 1: nothing at all up to <see cref="SoftFrom"/>, then smoothly to 1 at <see cref="SoftFull"/>.</summary>
+    public static float SoftnessAt(float strength)
+    {
+        float t = Math.Clamp((strength - SoftFrom) / (SoftFull - SoftFrom), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
     /// <summary>An air's own density at its thickness: its kind's (thin air the least, ash the most) times how thick it is; none with no air.</summary>
     public static float DensityOf(Air air) => air.Kind switch
     {
