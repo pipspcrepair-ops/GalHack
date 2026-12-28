@@ -57,11 +57,9 @@ public sealed partial class Vessel : ILiftHull
     /// <summary>
     /// Keyed into the ground (capital-base's rule): its blocks' straight climb meets ground, inside them or over them (ground
     /// over any part of a block counts, though the cell's middle lies past its edge). A structure so set is held where it
-    /// stands in Flight or Hover until lift-off cuts it free. How far a tilted one would swing as it levels isn't in it: ground it
-    /// could swing into doesn't hold it (it meets that as any craft does), and on a big hull that swing is tens of metres round every
-    /// block (a 52,000-block wreck claimed in orbit stopped the game for minutes). Where a world has no ground nothing holds it.
+    /// stands in Flight or Hover until lift-off cuts it free. Where a world has no ground nothing holds it.
     /// </summary>
-    bool KeyedIn() => Zone.HasGround && PlanCut(Bare, swing: false) is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+    bool KeyedIn() => Zone.HasGround && PlanCut(Bare) is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
@@ -202,23 +200,15 @@ public sealed partial class Vessel : ILiftHull
     /// to each block's sides and over it, never under it: each box handed to CutFree (which grows it the same all round) is
     /// raised by half the clearance and shortened by as much, so grown, its underside stays the block's own.
     /// </summary>
-    /// <param name="swing">The room its blocks swing through as it levels on the way up is cut too.</param>
-    CutPlan PlanCut(CapitalRules.LiftoffData rules, bool swing = true)
+    CutPlan PlanCut(CapitalRules.LiftoffData rules)
     {
         float cell = Structure.Grid.CellSize;
-        // Each block's lever arm is from the hull's middle, which is what it would turn about as it levels.
-        var centres = new List<N.Vector3>();
-        foreach (var (p, _) in Structure.Cells()) centres.Add(Body.WorldPoint(StructureBridge.CellCenter(Structure, p)));
-        N.Vector3 middle = N.Vector3.Zero;
-        foreach (N.Vector3 c in centres) middle += c;
-        middle /= Math.Max(1, centres.Count);
-        var boxes = new List<BlockBox>(centres.Count);
+        var boxes = new List<BlockBox>(Structure.Count);
         float lift = rules.Margin * 0.5f;
         N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
-        foreach (N.Vector3 at in centres) boxes.Add(new BlockBox(at + up, Body.WorldRotation, half, (at - middle).Length()));
-        float tilt = !swing ? 0f : MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation), N.Vector3.UnitY);
+        foreach (var (p, _) in Structure.Cells()) boxes.Add(new BlockBox(Body.WorldPoint(StructureBridge.CellCenter(Structure, p)) + up, Body.WorldRotation, half));
         // The ground it stands in, through the world's Ground service (none there: nothing to cut).
-        return CutFree.Plan(boxes, tilt, rules, c => Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool));
+        return CutFree.Plan(boxes, rules, c => Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool));
     }
 
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>

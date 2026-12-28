@@ -67,7 +67,9 @@ public partial class LiftOffTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
         foreach (int x in Leaning()) yield return x;
-        if (OS.GetCmdlineUserArgs().Contains("--leaning")) yield break; // that alone
+        foreach (int x in Tilted()) yield return x;
+        foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 40f), lean: 6f)) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--leaning")) yield break; // those alone
         foreach (int x in Turned()) yield return x;
         foreach (int x in Reshaped()) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--turns")) yield break; // the turns alone
@@ -221,18 +223,37 @@ public partial class LiftOffTest : Node
         Check(standing == 0, $"{what}: nothing of the world's dressing is left standing on the ground the cut took ({over} pieces stood over it, {standing} left)");
         bool hover = s(v).Mode == CoreMode.Hover;
         for (int i = 0; i < 60 * 60 && (lift.Phase == LiftOffPhase.Cutting || lift.Phase == LiftOffPhase.Climbing && !hover); i++) yield return 0;
+        // How deep anything of the ground is in it on its way up, at the most: from half a metre up, out of the bed it lay in (as it is cut free the ground takes its dug shape round its
+        // lowest blocks, and nudges it out in a tick or two, however it lay).
+        float caught = 0f, freed = 0f;
+        string caughtIn = "nothing";
+        IEnumerable<int> Rising(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                bool up = v.Body.InParentPosition.Y - was.Y > 0.5f;
+                if (!up || i % 5 == 0)
+                {
+                    float deep = Sunk(v, out string into);
+                    if (!up) freed = MathF.Max(freed, deep);
+                    else if (deep > caught) (caught, caughtIn) = (deep, into);
+                }
+                yield return 0;
+            }
+        }
         if (hover) // cut free, its pilot has it: up on its plates as they take it
         {
             _game.Controls.Hold(Key.Space);
-            foreach (int x in _drive.Wait(300)) yield return x;
+            foreach (int x in Rising(300)) yield return x;
             _game.Controls.Hold(Key.Space, false);
+            GD.Print($"  (as it was cut free the ground was {freed * 100f:F0} cm in it at the most)");
         }
         float gained = v.Body.InParentPosition.Y - was.Y, clear = float.MaxValue;
         foreach (var (p, _) in s(v).Cells())
             if (surface.TryGetValue(p, out float top)) clear = MathF.Min(clear, v.ToWorld(StructureBridge.CellCenter(s(v), p)).Y - s(v).Grid.CellSize * 0.5f - top);
         if (hover)
-            Check(_game.Survivor.Seated == v && gained > 0.5f,
-                $"{what}: cut free, its pilot has it and its plates lift it ({gained:F1} m up of a {lift.Plan.Climb:F1} m climb to clear its crater, ride height {v.Flight?.Stats?.RideHeight:F1} m; its lowest block {clear:F1} m over the top of the ground that was over it)");
+            Check(_game.Survivor.Seated == v && gained > 0.5f && caught < 0.05f,
+                $"{what}: cut free, its pilot has it and its plates lift it, catching on nothing on the way ({caught * 100f:F0} cm in {caughtIn}; {gained:F1} m up of a {lift.Plan.Climb:F1} m climb to clear its crater, ride height {v.Flight?.Stats?.RideHeight:F1} m; its lowest block {clear:F1} m over the top of the ground that was over it)");
         else
             Check(lift.Phase == LiftOffPhase.Done && lift.Stalls == 0 && gained >= lift.Plan.Climb - 0.1f && clear > 0f,
                 $"{what}: under its own thrust it climbs straight up out of its crater ({gained:F1} m gained of a {lift.Plan.Climb:F1} m climb, its lowest block {clear:F1} m over the top of the ground that was over it, {lift.Stalls} stalls, {lift.Sideways:F2} m sideways)");
@@ -357,20 +378,31 @@ public partial class LiftOffTest : Node
     /// <summary>
     /// A hover base built into the ground beside the start, its top <paramref name="under"/> m under the ground (its blocks in
     /// the ground, earth over it): switched to Hover with no power it stays keyed in. Powered, its plates (3 m of ride height)
-    /// lift it: buried within their reach it is cut free and comes out on them; buried past it, it is trapped: nothing is cut,
-    /// it stays at 0 m/s and the console says so.
+    /// lift it: buried within their reach it is cut free and comes out on them, catching on nothing; buried past it, it is trapped: nothing is cut,
+    /// it stays at 0 m/s and the console says so. Set in tilted by <paramref name="lean"/> degrees (a longer one), its plates turn it to the
+    /// ground under them as it comes up.
     /// </summary>
-    IEnumerable<int> Hovering(float under, Vector3 off)
+    IEnumerable<int> Hovering(float under, Vector3 off, float lean = 0f)
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
         var b = new Structure(cat) { Name = "Move Hover" };
-        for (int x = -2; x <= 2; x++)
-            for (int z = -2; z <= 2; z++) b.Set(new Int3(x, 0, z), Building.Make(b, cat.Type((x + z) % 2 == 0 ? "hover-t2" : "iron-plated")));
-        b.Set(new Int3(-2, 1, 2), Building.Make(b, cat.CoreType));
-        b.Set(new Int3(2, 1, 2), Building.Make(b, cat.Type("generator-t1")));
-        b.Set(new Int3(-2, 1, 1), Building.Make(b, cat.Type("container-t1")));
-        b.Set(new Int3(0, 1, -1), Building.Make(b, cat.Type("command-chair")));
-        b.Set(new Int3(2, 1, -2), Building.Make(b, cat.Type("thruster-t1")));
+        // Every block goes on by the placement check: a deck, a plate under each corner of it (a plate hangs under what it lifts), its devices on top, and capacitors for all it runs at once.
+        void Put(int x, int y, int z, string id)
+        {
+            if (Building.Place(b, new Int3(x, y, z), Building.Make(b, cat.Type(id)), Claim.Sleepers) is var no and not PlaceError.None)
+                throw new InvalidOperationException($"the buried hover base's {id} doesn't go on at ({x}, {y}, {z}): {no}");
+        }
+        int half = lean > 0f ? 3 : 2;
+        Building.Place(b, Int3.Zero, Building.Make(b, cat.CoreType), Claim.Sleepers);
+        foreach (var (x, z) in Enumerable.Range(-half, 2 * half + 1).SelectMany(x => Enumerable.Range(-2, 5).Select(z => (x, z))).Where(c => c != (0, 0)).OrderBy(c => Math.Abs(c.x) + Math.Abs(c.z))) Put(x, 0, z, "iron-plated");
+        foreach (int x in new[] { -half, half - 1 })
+            foreach (int z in new[] { -2, 1 }) Put(x, -1, z, "hover-t2");
+        Put(2, 1, 1, "generator-t1");
+        Put(-2, 1, 1, "container-t1");
+        Put(0, 1, -1, "command-chair");
+        Put(2, 1, -2, "thruster-t1");
+        b.Mode = CoreMode.Hover; // (its bank is for what it runs there)
+        CoreCraft.Bank(b, cat);
         b.DirtyChunks.Clear();
         Vector3 at = _game.Start + off;
         if (OpenGround(_game.Start + off) is not { } open) { Fail($"set-up: no open, even ground for a buried hover base round {_game.Start + off}"); yield break; }
@@ -379,13 +411,18 @@ public partial class LiftOffTest : Node
         float ground = under < 3f ? high : low;
         at.Y = ground - under - 1.5f; // its floor's middle; its top 1.5 m over that
         Vessel v = Vessel.SpawnBase(_game.Zone, b, at.ToNumerics(), 0f);
+        if (lean > 0f)
+        {
+            v.Body.InParentRotation = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
+            v.Binding.Teleport();
+        }
         v.ClearGround(); // its blocks set into the ground, as the build tool sets them
         v.Storage.Add("biofuel", 40);
         v.PowerOn = false;
         foreach (int x in _drive.Wait(10)) yield return x;
         Dictionary<Int3, float> surface = Surface(v);
         Frame(at, ground);
-        string what = under < 3f ? "a hover base buried within its plates' reach" : "a hover base buried past its plates' reach";
+        string what = lean > 0f ? "a hover base buried tilted within its plates' reach" : under < 3f ? "a hover base buried within its plates' reach" : "a hover base buried past its plates' reach";
         foreach (int x in NoLift(v, CoreMode.Hover, what)) yield return x;
         v.PowerOn = true;
         float margin = float.NaN;
@@ -396,8 +433,15 @@ public partial class LiftOffTest : Node
             Fail($"set-up: the buried hover base's plates don't lift it (lift margin {margin:+0;-0} kN, powered {v.Powered})");
             yield break;
         }
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
         if (under < 3f) foreach (int x in Lift(v, what, surface, margin)) yield return x;
-        else
+        if (lean > 0f)
+        {
+            foreach (int x in _drive.Wait(180)) yield return x;
+            foreach (int x in Shot("hover-tilted-out")) yield return x;
+            GD.Print($"  (it lay at {lean:F0}° and hovers at {Mathf.RadToDeg(MathX.Angle(MathX.Up(v.Body.WorldRotation), N.Vector3.UnitY)):F1}°, as the ground under its plates and its own hole lie)");
+        }
+        if (under >= 3f)
         {
             float most = 0f, fastest = 0f;
             int cut = 0;
@@ -417,15 +461,11 @@ public partial class LiftOffTest : Node
     {
         Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Move Skiff", Mode = CoreMode.Flight };
-        Block Make(string id, int rot = 0) => Building.Make(s, cat.Type(id), null, rot);
-        for (int x = -2; x <= 2; x++)
-            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Make("iron-plated"));
-        s.Set(new Int3(-2, 1, 2), Building.Make(s, cat.CoreType));
-        s.Set(new Int3(2, 1, 2), Make("generator-t1"));
-        s.Set(new Int3(-2, 1, 1), Make("container-t1"));
-        s.Set(new Int3(0, 1, -1), Make("command-chair"));
-        int rot = UpRot(cat, "thruster-t3");
-        foreach (Int3 c in new[] { new Int3(-2, 1, -2), new Int3(2, 1, -2), new Int3(2, 1, 0), new Int3(-2, 1, 0) }) s.Set(c, Make("thruster-t3", rot));
+        Building.Place(s, Int3.Zero, Building.Make(s, cat.CoreType), Claim.Sleepers);
+        List<Int3> floor = Enumerable.Range(-2, 5).SelectMany(x => Enumerable.Range(-2, 5).Select(z => new Int3(x, 0, z))).OrderBy(c => Math.Abs(c.X) + Math.Abs(c.Z)).ToList(), deck = floor.Select(c => c + Int3.UnitY).ToList();
+        bool fitted = floor.Skip(1).All(c => Put(s, "iron-plated", new[] { c })) & Put(s, "command-chair", deck) & Put(s, "generator-t1", deck) & Put(s, "container-t1", deck) & Put(s, "thruster-t1", deck);
+        CoreCraft.Bank(s, cat);
+        if (!fitted) { Fail("set-up: the ship's devices don't go on it"); yield break; }
         s.DirtyChunks.Clear();
         Vector3 pad = _game.Start + new Vector3(30f, 0f, 0f);
         pad.Y = _game.Zone.Grounds.Top(pad.X, pad.Z);
@@ -532,10 +572,72 @@ public partial class LiftOffTest : Node
             times.Add((PlanetSurface.FrameProbe.Cycles() - start) / PlanetSurface.FrameProbe.CyclesPerMs);
             taken &= hulk.Held;
             _game.Zone.Remove(hulk);
-            Building.Remove(big, free, null); // a wreck again, for the next
+            Building.SetCoreMode(big, CoreMode.Base);
+            big.Clear(free); // a wreck again, for the next
             yield return 0;
         }
         Check(taken && times[1] - times[0] < 1500, $"a big wreck in the ground, claimed and switched to fly, takes no longer lying tilted than lying level ({big.Count} blocks, held {taken}: level {times[0]:F0} ms, tilted {times[1]:F0} ms of the main thread's own time, at most 1500 more)");
+        _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
+    /// <summary>
+    /// A long ship lying tilted, its low end in the ground, lifted off by its pilot: the ground cut is what its straight climb meets, and it
+    /// climbs out of it at the angle it lay at, its pilot levelling it once it is up (nothing levels a flying hull by itself).
+    /// </summary>
+    IEnumerable<int> Tilted()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        const float lean = 25f;
+        float gravity = _game.Zone.Physics.Zone.Strength;
+        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 12f), from = _game.Survivor.WorldFeet;
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
+        for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        // A deck 25 m long, its devices along the middle of it, and jets every way: twice its weight up, its weight every other way (it climbs across its own floor).
+        var s = new Structure(cat) { Name = "Tilted Hull", Mode = CoreMode.Flight };
+        for (int x = -12; x <= 12; x++)
+            for (int z = -2; z <= 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, cat.Type("iron-plated")));
+        var seat = new Int3(0, 1, 0);
+        s.SetCore(seat, Building.Make(s, cat.CoreType), Claim.Sleepers);
+        List<Int3> deck = Enumerable.Range(1, 3).SelectMany(y => Enumerable.Range(-12, 25).OrderBy(Math.Abs).SelectMany(x => new[] { 0, -1, 1, -2, 2 }.Select(z => new Int3(x, y, z)))).ToList();
+        bool fitted = Put(s, "command-chair", deck) & Put(s, "container-t1", deck) & Put(s, "gyro-t1", deck) & Put(s, "generator-t1", deck) & Put(s, "generator-t1", deck);
+        int Pushing(Dir way) => Enumerable.Range(0, 24).First(r => Orientations.ToWorld(r, Dir.NegZ) == way);
+        for (int k = 0; k < 60; k++)
+        {
+            StructureStats st = StructureStats.Compute(s);
+            var short_ = Dirs.All.Where(d => st.Thrust[(int)d] < st.Mass * gravity * (d == Dir.PosY ? 2.0 : 1.0)).ToList();
+            if (short_.Count == 0) break;
+            fitted &= Put(s, "thruster-t2", deck, Pushing(short_[0]));
+        }
+        CoreCraft.Bank(s, cat);
+        Building.SetCoreMode(s, CoreMode.Base);
+        s.Clear(seat); // a wreck has none: it is claimed below
+        s.DirtyChunks.Clear();
+        N.Quaternion leant = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
+        float up = s.Cells().Max(c => { Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(s, c.Item1), leant).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
+        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, up - 2f, pad.Z), leant);
+        string why = v.ClaimWith(seat);
+        int fuel = v.Storage.Add("biofuel", 40);
+        Dictionary<Int3, float> surface = Surface(v);
+        v.SwitchMode(CoreMode.Flight);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        float margin = float.NaN;
+        foreach (int x in Margin(v, m => margin = m)) yield return x;
+        if (why != null || !fitted || fuel == 0 || !v.Held || !(margin > 0f)) { Fail($"set-up: the tilted hull isn't one that lies held in the ground and can lift ({why ?? "claimed"}, fitted {fitted}, {fuel} fuel, held {v.Held}, lift margin {margin:F0} kN)"); yield break; }
+        Vector3 mid = v.Body.WorldPosition.ToGodot(), eye = mid + new Vector3(4f, 9f, 24f);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt((mid - eye).Normalized(), Vector3.Up), eye);
+        foreach (int x in Shot("tilted-1-lying")) yield return x;
+        _game.Survivor.Sit(v);
+        float Leans() => Mathf.RadToDeg(MathX.Angle(MathX.Up(v.Body.WorldRotation), N.Vector3.UnitY));
+        float was = Leans();
+        foreach (int x in Lift(v, "a long ship lying tilted", surface, margin)) yield return x;
+        foreach (int x in Shot("tilted-4-out")) yield return x;
+        float now = Leans(), sunk = Sunk(v, out string what);
+        Check(v.Lifting is { Phase: LiftOffPhase.Done } lift && MathF.Abs(now - was) < 0.5f && lift.Sideways < 0.5f && sunk < 0.05f,
+            $"a long ship lying tilted comes out of the ground at the angle it lay at, straight up and touching nothing ({was:F1}° before, {now:F1}° after, {v.Lifting?.Sideways ?? -1f:F2} m aside, {sunk * 100f:F0} cm in {what}; {v.Lifting?.Plan.Cells.Count ?? 0} m³ cut)");
+        _game.Survivor.StandUp();
+        _game.FixedCamera = null;
+        _game.Zone.Remove(v);
+        yield return 0;
         _game.Survivor.PlaceOutside(from.ToNumerics());
     }
 

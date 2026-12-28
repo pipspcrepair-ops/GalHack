@@ -335,7 +335,7 @@ public partial class CapitalWorld : Node3D, ILiftGround
 
     public IEnumerable<Craft> DockedOn(Craft host) => Crafts.Where(d => d.Pin is { Docked: true } p && p.Host == host.Body);
 
-    public CutPlan PlanCut(Craft c) => CutFree.Plan(LiftingBoxes(c), c.Tilt, Rules.Liftoff, Ground.Check);
+    public CutPlan PlanCut(Craft c) => CutFree.Plan(LiftingBoxes(c), Rules.Liftoff, Ground.Check);
 
     /// <summary>
     /// The lift margin with everything it carries: upward thrust minus the weight of the hull, its
