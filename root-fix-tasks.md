@@ -2492,6 +2492,12 @@ Each world fuller and more its own.
   - Every river and lake bank shows its ground and plants.
   - Clips of a walk through grass and scrub show the denser cover, within T4.10's frame budget on the minimum-spec stand-in.
 
+**F72 People and plants as detailed as the weapons** (owner, 28 Dec: "We'll probably need to update the NPC and flora models at some point to match the level of detail on weapons and such"; L, Planning's estimate; Planning's placement: an idea for "at some point", nothing waits on it: the plants with F24's parts pass, just below, so each is redrawn once; the people after the hand guns' new looks are in and T4.10's frame budget holds in a town)
+- **Today** (read): a plant may have at most 400 triangles near and 160 far (research/new-flora.md 2, from FloraTest.cs), while the new guns' drawings had 2,500 to 23,500 before being brought down. What a person's figure has isn't counted yet.
+- **Builds** (Planning's reading): the detail is for what is seen close; far off, a plain version as now. People: faces, hands, clothes and gear, the sleeper with them, as they share one figure (T7.2). Animals aren't in the owner's words; whether they follow is asked when F12 redraws them.
+- **First,** when its turn comes: one person and three plants drawn at the new level beside the hand guns, for the owner, with the count of triangles and the cost of a full town street and a thick wood against today's.
+- **Proof:** a town crowd and a dense wood no worse than before beyond noise; no change seen as the plain version gives way to the detailed one; seated, armed and dressed people still clip nothing. — OPEN 28 Dec
+
 **F24 Flora variety push** [#59](https://github.com/pipspcrepair-ops/GalHack/issues/59) (owner, 1 Dec; after T4.1, through which plants strike and are cut, T4.8, which makes every drawn thing solid, and F11's biome table)
 - **Unnatural shapes and rubble** (owner, 21 Dec: "I propose two new terrain types: Pyramids and other unnatural shapes, and rubble.", then, asked landform or feature, "Hell, both."; decisions.md; M to L, Planning's estimate; Planning's placement: this task, after its landform split ("the shape of the land and the look of the world are separate choices") and beside the geysers and volcanoes, as two more landforms and their features; nothing before it):
   - **Geometric land:** as a region's landform, land shaped as pyramids, stepped terraces, cones, cubes or rings; as features, single giant pyramids or monoliths standing out of ordinary land like today's buttes. — OPEN 21 Dec
