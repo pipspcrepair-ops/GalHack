@@ -202,7 +202,7 @@ public partial class StructureMesh : Node3D
                     if (d.Pane.Shows.Views.Count > 0)
                     {
                         drawn = true;
-                        d.Node.MaterialOverride = (_diagram ??= new StructureDiagram(Structure, Fault)).Material;
+                        d.Node.MaterialOverride = (_diagram ??= new StructureDiagram(Structure, Fault)).Material(d.Pane.Shows);
                     }
                     float[] now = Figures.Blank();
                     DisplaySource(anchor, d.Pane.Middle, d.Pane.Shows, now);

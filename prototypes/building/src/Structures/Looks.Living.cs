@@ -34,7 +34,7 @@ public static partial class Looks
         ["rug-a"] = Own(Rug), ["planter-a"] = Own(Planter), ["bin-a"] = Own(Bin), ["holo-table-a"] = Own(HoloPedestal),
         ["table-b"] = Own(ShipTable), ["table-c"] = Own(KeelTable), ["desk-b"] = Own(ShipDesk), ["desk-c"] = Own(KeelDesk),
         ["seat-b"] = Own(ShipSeat), ["seat-c"] = Own(KeelSeat), ["bed-b"] = Own(ShipBed), ["bed-c"] = Own(KeelBed),
-        ["shelf-b"] = Own(StowWall), ["shelf-c"] = Own(ShipBoard), ["shelf-d"] = Own(SuitBay),
+        ["shelf-b"] = Own(StowWall), ["shelf-c"] = Own((s, W, H, D) => ShipBoard(s, Display.Air)), ["shelf-d"] = Own(SuitBay), ["shelf-e"] = Own((s, W, H, D) => ShipBoard(s, Display.Craft)),
         ["bench-b"] = Own((s, W, H, D) => ShipBench(s, true)), ["bench-c"] = Own((s, W, H, D) => ShipSofa(s, true)), ["cabinet-b"] = Own((s, W, H, D) => ShipCabinet(s, true)),
         ["cabinet-c"] = Own((s, W, H, D) => SofaTable(s, true)), ["table-d"] = Own((s, W, H, D) => LowTable(s, W, D, true)), ["locker-b"] = Own((s, W, H, D) => ShipLocker(s, true)),
         ["chest-b"] = Own((s, W, H, D) => ShipChest(s, true)), ["screen-b"] = Own((s, W, H, D) => ShipScreen(s, W, H, H < 2 ? null : Display.Air)), ["toilet-b"] = Own((s, W, H, D) => ShipToilet(s, true)),
