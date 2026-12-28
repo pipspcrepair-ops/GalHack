@@ -45,7 +45,7 @@ public partial class RestTest
         Vessel v = Vessel.Spawn(Zone, girder, new Vector3(at.X, top + cell * 0.5f + 0.1f, at.Z).ToNumerics(), 0f, landed: false);
         Zone.Physics.MakeWreck(v.Body);
         while (v.PendingShapes > 0) yield return 0;
-        var hull = new Thing { Name = "a girder across a hollow", Body = v.Body, Node = ((FreeBinding)v.Binding).Rigid };
+        var hull = new Thing { Name = "a girder across a hollow", Body = v.Body };
         All.Add(hull);
         var one = new List<Thing> { hull };
         int rest = -1;

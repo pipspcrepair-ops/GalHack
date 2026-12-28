@@ -429,7 +429,7 @@ public sealed class StructureField : IStuckField
     public Body Owner => Body;
 
     public bool Applies(Body body) =>
-        body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && body != Body
+        !PhysicsWorld.IsStructure(body)
         && (body.Frame == Body.Frame || body.IsIn(Body) || (Body.Frame == null || body.IsIn(Body.Frame)) && PhysicsWorld.Outdoors(body));
 
     public bool Holds(N.Vector3 point, float margin) => margin > 0f ? Structure.Inside.Near(Body.FromWorld(point), margin) : Structure.Inside.Has(Body.FromWorld(point));

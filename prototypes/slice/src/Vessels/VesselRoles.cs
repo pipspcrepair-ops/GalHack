@@ -141,7 +141,7 @@ public sealed partial class Vessel
 
     /// <summary>
     /// A living sleeper is in its cabin space (<see cref="GalHack.Physics.Body.Frame"/>): seated, on foot, in a pod of it or out on its
-    /// hull, or aboard a craft parked on it. A dead one never counts.
+    /// hull, or aboard a craft it holds. A dead one never counts.
     /// </summary>
     public bool SleeperAboard
     {
@@ -149,7 +149,7 @@ public sealed partial class Vessel
         {
             foreach (Slice.Player.Sleeper s in Zone.Sleepers)
                 if (!s.Suit.Dead)
-                    for (GalHack.Physics.Body b = s.Body.Body; b != null; b = b.Frame ?? b.ParkedOn)
+                    for (GalHack.Physics.Body b = s.Body.Body; b != null; b = b.Frame)
                         if (b == Body) return true;
             return false;
         }

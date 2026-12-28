@@ -83,8 +83,14 @@ public readonly struct Mask
     /// <summary>What stands outside a cabin, as those in it meet it (<see cref="Engine.Twins"/>).</summary>
     public static readonly Mask Twins = new(Layers.Twin, false);
 
+    /// <summary>What a cabin's space has on layers of its own: the structure's still copy, and what stands there for something outside it.</summary>
+    public static readonly Mask Held = new(Layers.CabinMask | Layers.Copy, false);
+
     /// <summary>What is fixed to the space it is in: the ground, trunks and crowns, a place and its furniture.</summary>
     public static readonly Mask Fixed = new(Layers.World | Layers.Flora | Layers.Canopy | Layers.Scenery, false);
+
+    /// <summary>What lies loose, and the bodies of those who aren't walkers of the engine's.</summary>
+    public static readonly Mask Loose = new(Layers.Props, false);
 
     /// <summary>The ground's own collision.</summary>
     public static readonly Mask Ground = new(Layers.World, false);
@@ -148,7 +154,8 @@ public interface ILookTargets
 /// <item><b>The look</b> (<see cref="Look"/>): the nearest thing along a line, a collider or a look target, whatever it is.</item>
 /// <item><b>The cabin</b>: a look from aboard a structure reads that structure's cabin world for it (structure-local), and the
 /// world beyond it, never the structure's own hull there; that world may be a cabin too, to any depth, and the cabins of the structures a
-/// look passes, where they hold others, are read for those.</item>
+/// look passes, where they hold others, are read for those. What a structure holds is in its cabin's space and not in the one it stands in, so every ray, shape and point asked of a
+/// world is asked of those too; only what moves bodies in one space asks that space alone (<c>...Here</c>).</item>
 /// <item><b>The ignore list</b>: bodies that only keep bodies apart (the creatures' and people's blockers); an aimed query passes them.</item>
 /// </list>
 /// Its rays are cast by two ray nodes of its own (aimed and not, each keeping its exceptions), set and cast in place: a ray here
@@ -176,6 +183,9 @@ public partial class WorldQuery : RefCounted
         v.SetMeta(Held, q);
         return q;
     }
+
+    /// <summary>A structure somewhere in it holds another: a look may have more than this world's own space to ask.</summary>
+    internal bool Nested => _world is OwnWorld { Holding.Count: > 0 };
 
     PhysicsDirectSpaceState3D Space => _world.FindWorld3D()?.DirectSpaceState;
 
@@ -288,11 +298,25 @@ public partial class WorldQuery : RefCounted
     // ---- Rays -------------------------------------------------------------------------------------
 
     /// <summary>The first thing between two points on a mask (<paramref name="backFaces"/>: false passes faces seen from behind).</summary>
-    public bool Ray(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip = default, bool backFaces = true) =>
-        Ray(from, to, mask, out hit, skip, default, backFaces);
+    public bool Ray(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip = default, bool backFaces = true)
+    {
+        bool found = Ray(from, to, mask, out hit, skip, default, backFaces);
+        if (!Nested) return found;
+        Transform3D stands = ((OwnWorld)_world).InWorld?.Invoke() ?? Transform3D.Identity;
+        Vector3 eye = stands * from, way = stands * to - eye;
+        float best = found ? hit.Distance : way.Length();
+        if (best < 1e-6f) return found;
+        if (!Within((OwnWorld)_world, eye, way.Normalized(), mask.Without(Mask.Held), null, skip, ref best, ref hit)) return found;
+        Transform3D back = stands.AffineInverse();
+        hit = new QueryHit(back * hit.Point, (back.Basis * hit.Normal).Normalized(), hit.Distance, hit.Cabin, null, hit.Collider, hit.Rid, hit.Shape);
+        return true;
+    }
+
+    /// <summary>The first thing between two points in this one's own space, whatever the structures in it hold.</summary>
+    internal bool RayHere(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip = default) => Ray(from, to, mask, out hit, skip, default, true);
 
     /// <summary>Nothing on a mask between two points.</summary>
-    public bool Clear(Vector3 from, Vector3 to, Mask mask, Rid skip = default) => !Ray(from, to, mask, out _, skip, default, true);
+    public bool Clear(Vector3 from, Vector3 to, Mask mask, Rid skip = default) => !Ray(from, to, mask, out _, skip);
 
     bool Ray(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip, Rid also, bool backFaces)
     {
@@ -320,9 +344,9 @@ public partial class WorldQuery : RefCounted
     /// The look: the nearest thing along a line from <paramref name="eye"/> (unit <paramref name="dir"/>) within reach, on a mask,
     /// a collider or a look target. From aboard a structure (<paramref name="aboard"/>: its cabin), its cabin answers for it (structure-local),
     /// and the space it stands in is asked past the structure's own hull, out through every cabin to this world;
-    /// <paramref name="skip"/> is passed too (the camera's own craft).
+    /// <paramref name="skip"/> is passed too (the camera's own craft), and so is a structure that looks out itself, hull and cabin (<paramref name="own"/>: its cabin).
     /// </summary>
-    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, OwnWorld aboard = null, Rid skip = default)
+    public bool Look(Vector3 eye, Vector3 dir, float reach, Mask mask, out QueryHit hit, OwnWorld aboard = null, Rid skip = default, OwnWorld own = null)
     {
         hit = default;
         float best = reach;
@@ -330,7 +354,7 @@ public partial class WorldQuery : RefCounted
         if (mask.Physics != 0)
         {
             // Out from where the look starts: each cabin it is in, itself on the cabin's one layer and whatever stands in it on the look's own.
-            OwnWorld from = null;
+            OwnWorld from = own;
             for (OwnWorld w = aboard; w != null && w.Query != this; w = w.Outer)
             {
                 found |= Nearest(w, eye, dir, mask.With(Mask.Cabin), from, skip, ref best, ref hit);
@@ -343,7 +367,7 @@ public partial class WorldQuery : RefCounted
                 hit = m;
                 found = true;
             }
-            if (_world is OwnWorld own) found |= Within(own, eye, dir, mask, from, skip, ref best, ref hit);
+            if (_world is OwnWorld world) found |= Within(world, eye, dir, mask, from, skip, ref best, ref hit);
         }
         foreach (ILookTargets t in _targets)
         {
@@ -380,21 +404,31 @@ public partial class WorldQuery : RefCounted
 
     // ---- Shapes and points ------------------------------------------------------------------------
 
-    void Shape(Shape3D shape, Transform3D at, Mask mask, Rid skip)
+    void Shape(Shape3D shape, Transform3D at, Mask mask, Rid skip, Rid also = default)
     {
         _shape.Shape = shape;
         _shape.Transform = at;
         if (_shapeMask != mask.Physics) _shape.CollisionMask = _shapeMask = mask.Physics;
-        Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, default);
+        Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, also);
         if (Stale(ref _shapeExcluding, excluding)) _shape.Exclude = excluding;
     }
 
-    /// <summary>Up to <paramref name="max"/> bodies a shape placed so overlaps (each: "rid", "collider", "shape").</summary>
+    /// <summary>Up to <paramref name="max"/> bodies a shape placed so overlaps in each space (each: "rid", "collider", "shape").</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Overlaps(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default)
+    {
+        var found = OverlapsHere(shape, at, mask, max, skip);
+        if (Nested)
+            foreach (OwnWorld w in ((OwnWorld)_world).Holding)
+                found.AddRange(w.Query.Overlaps(shape, w.In((OwnWorld)_world).AffineInverse() * at, mask.Without(Mask.Held), max, skip));
+        return found;
+    }
+
+    /// <summary>The same in this one's own space, whatever the structures in it hold.</summary>
+    internal Godot.Collections.Array<Godot.Collections.Dictionary> OverlapsHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, Rid also = default)
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        Shape(shape, at, mask, skip);
+        Shape(shape, at, mask, skip, also);
         return space.IntersectShape(_shape, max);
     }
 
@@ -406,7 +440,26 @@ public partial class WorldQuery : RefCounted
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Vector3>();
-        Shape(shape, at, mask, skip);
+        if (Nested)
+        {
+            Godot.Collections.Array<Vector3> all = CollideHere(space, shape, at, mask, max, skip, without);
+            foreach (OwnWorld w in ((OwnWorld)_world).Holding)
+            {
+                Transform3D its = w.In((OwnWorld)_world);
+                foreach (Vector3 p in w.Query.Collide(shape, its.AffineInverse() * at, mask.Without(Mask.Held), max, skip, without)) all.Add(its * p);
+            }
+            return all;
+        }
+        return CollideHere(space, shape, at, mask, max, skip, without);
+    }
+
+    /// <summary>The same in this one's own space, whatever the structures in it hold.</summary>
+    internal Godot.Collections.Array<Vector3> CollideHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without, Rid also = default) =>
+        Space is { } space ? CollideHere(space, shape, at, mask, max, skip, without, also) : new Godot.Collections.Array<Vector3>();
+
+    Godot.Collections.Array<Vector3> CollideHere(PhysicsDirectSpaceState3D space, Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without, Rid also = default)
+    {
+        Shape(shape, at, mask, skip, also);
         if (without is { Count: > 0 })
         {
             var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
@@ -419,6 +472,20 @@ public partial class WorldQuery : RefCounted
 
     /// <summary>The nearest contact of a shape placed so: the point on what it touches, and that face's normal.</summary>
     public bool Rest(Shape3D shape, Transform3D at, Mask mask, out Vector3 point, out Vector3 normal, Rid skip = default)
+    {
+        if (RestHere(shape, at, mask, out point, out normal, skip)) return true;
+        if (!Nested) return false;
+        foreach (OwnWorld w in ((OwnWorld)_world).Holding)
+        {
+            Transform3D its = w.In((OwnWorld)_world);
+            if (!w.Query.Rest(shape, its.AffineInverse() * at, mask.Without(Mask.Held), out point, out normal, skip)) continue;
+            (point, normal) = (its * point, (its.Basis * normal).Normalized());
+            return true;
+        }
+        return false;
+    }
+
+    bool RestHere(Shape3D shape, Transform3D at, Mask mask, out Vector3 point, out Vector3 normal, Rid skip)
     {
         point = normal = default;
         PhysicsDirectSpaceState3D space = Space;
@@ -440,7 +507,11 @@ public partial class WorldQuery : RefCounted
         if (_pointMask != mask.Physics) _point.CollisionMask = _pointMask = mask.Physics;
         Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, default);
         if (Stale(ref _pointExcluding, excluding)) _point.Exclude = excluding;
-        return space.IntersectPoint(_point, 1).Count > 0;
+        if (space.IntersectPoint(_point, 1).Count > 0) return true;
+        if (!Nested) return false;
+        foreach (OwnWorld w in ((OwnWorld)_world).Holding)
+            if (w.Query.Holds(w.In((OwnWorld)_world).AffineInverse() * at, mask.Without(Mask.Held), skip)) return true;
+        return false;
     }
 }
 

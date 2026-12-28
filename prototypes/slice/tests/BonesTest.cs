@@ -66,7 +66,8 @@ public partial class BonesTest : Node
     /// <summary>Every frame, once drawn: what is drawn of everyone and every swarm.</summary>
     public override void _Process(double delta)
     {
-        if (_game?.Zone?.Wildlife?.Sim == null) return;
+        // (none yet while a world is still being laid out: asked for its sim then, the wildlife throws)
+        if (_game?.Zone?.Wildlife is not { Zone: not null, Patches.Count: > 0 }) return;
         foreach (Town town in _game.Zone.Places.Towns)
             foreach (Town.Person p in town.People)
             {

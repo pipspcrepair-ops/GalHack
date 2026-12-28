@@ -240,10 +240,15 @@ public partial class BarTest : Node
         Check(s.GravityOn && v.Body.Core?.On == true, "gravity on again");
 
         Check(v.Powered && v.LifeSupportAir > 0 && v.LifeSupport, "life support runs on a powered structure with a unit");
+        double airing = -s.Working().Select(w => s.TypeOf(w.block)).Where(t => t.IsLifeSupport).Sum(t => t.Power), drawn = v.Power.DrawMW;
         foreach (int x in Press("life-support")) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
         Check(!v.SystemOn(StructureBar.LifeSupport) && !v.LifeSupport && !_game.Suit.HoldsAir(v), "life support off: the structure's air is no longer kept");
+        double without = v.Power.DrawMW;
         foreach (int x in Press("life-support")) yield return x;
+        foreach (int x in _drive.Wait(2)) yield return x;
+        Check(airing > 0 && Math.Abs(drawn - without - airing) < 1e-9 && Math.Abs(v.Power.DrawMW - drawn) < 1e-9,
+            $"life support switched off draws nothing, and its units' power again once it is on ({airing:0.######} MW: {drawn:0.######}, {without:0.######} off, {v.Power.DrawMW:0.######} on again)");
 
         // The fabricator: a job under way waits where it stands while they are off, and goes on when they are on.
         Constructor fab = v.Machines.TryGetValue(Fabricator, out Constructor c) ? c : null;
@@ -256,11 +261,14 @@ public partial class BarTest : Node
             OrderResult order = item == null ? default : fab.Order(item.Id, 2);
             Check(order.Ok, $"it takes an order for {item?.Name ?? "nothing it can make"} ({order.Message})");
             foreach (int x in play.WaitFor(() => fab.Current?.Progress > 0, 10)) yield return x;
+            double making = -s.TypeOf(s.Get(Fabricator)).Power, busy = v.Power.DrawMW;
             foreach (int x in Press("fabricators")) yield return x;
             foreach (int x in _drive.Wait(2)) yield return x;
             double held = fab.Current?.Progress ?? -1;
             foreach (int x in _drive.Wait(60)) yield return x;
             Check(held > 0 && fab.Current?.Progress == held && !v.SystemOn(StructureBar.Fabricators), $"fabricators off: the job waits where it stands ({held:F2})");
+            Check(making > 0 && Math.Abs(busy - v.Power.DrawMW - making) < 1e-9,
+                $"and a fabricator switched off with its job under way draws nothing ({making:0.######} MW: {busy:0.######}, {v.Power.DrawMW:0.######} off)");
             foreach (int x in Press("fabricators")) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
             Check((fab.Current?.Progress ?? 99) > held || fab.Orders.Count == 0 || fab.Orders[0].RunsDone > 0, $"on again: it goes on ({fab.Current?.Progress:F2})");

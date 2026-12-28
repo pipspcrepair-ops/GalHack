@@ -16,13 +16,27 @@ public sealed class GodotQuery : IWorldQuery
 
     public GodotQuery(PhysicsHost host) => _host = host;
 
-    public bool Ray(N.Vector3 from, N.Vector3 to, uint mask, Body exclude, out RayHit hit)
+    public bool Ray(N.Vector3 from, N.Vector3 to, uint mask, Body asker, out RayHit hit)
     {
         hit = default;
-        Rid skip = _host.BindingOf(exclude)?.Collider is CollisionObject3D o && GodotObject.IsInstanceValid(o) ? o.GetRid() : default;
-        if (World == null || !World.Ray(from.ToGodot(), to.ToGodot(), Mask.Rules(mask), out QueryHit q, skip)) return false;
+        if (World == null) return false;
+        Rid skip = _host.BindingOf(asker)?.Collider is CollisionObject3D o && GodotObject.IsInstanceValid(o) ? o.GetRid() : default;
+        Body space = asker?.Frame;
+        QueryHit q;
+        if (space == null && !World.Nested)
+        {
+            if (!World.Ray(from.ToGodot(), to.ToGodot(), Mask.Rules(mask), out q, skip)) return false;
+        }
+        else
+        {
+            // Something is in something here: what the asker is in answers first, then every space out from it, and what each structure on the way holds.
+            Vector3 a = (space == null ? from : space.WorldPoint(from)).ToGodot(), way = (space == null ? to : space.WorldPoint(to)).ToGodot() - a;
+            float reach = way.Length();
+            if (reach < 1e-6f || !World.Look(a, way / reach, reach, Mask.Rules(mask), out q, space == null ? null : OwnWorld.Of(_host.SpaceIn(space)), skip, _host.CabinOf(asker))) return false;
+        }
         GodotObject collider = q.Collider;
-        Body body = _host.BodyOf(collider);
+        // (A cabin's own walls are its structure's.)
+        Body body = q.Cabin is CabinWorld cabin && collider == cabin.Cabin ? _host.BodyOf(cabin.Hull) : _host.BodyOf(collider);
         Surface surface = body != null ? Surface.Body : SurfaceOf(collider);
         object part = null;
         if (collider == null)
@@ -32,7 +46,8 @@ public sealed class GodotQuery : IWorldQuery
             surface = SurfaceOf(rid);
             part = PartOf(surface, rid, q.Shape);
         }
-        hit = new RayHit(q.Point.ToNumerics(), q.Normal.ToNumerics(), body, surface, part);
+        N.Vector3 point = q.Point.ToNumerics(), normal = q.Normal.ToNumerics();
+        hit = space == null ? new RayHit(point, normal, body, surface, part) : new RayHit(space.FromWorld(point), Riding.DirectionToLocal(space, normal), body, surface, part);
         return true;
     }
 

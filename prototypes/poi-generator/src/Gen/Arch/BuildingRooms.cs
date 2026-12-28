@@ -568,7 +568,7 @@ public sealed partial class Building
             if (prop is "shelf" or "tank" && Rng.Chance(0.5f)) C.Set(p + Int3.Up, Prop(prop == "shelf" ? "crate" : "tank", p + Int3.Up, InwardOf(c)));
             if (prop == "planter") C.Set(p + Int3.Up, Prop("plant", p + Int3.Up, Dir.North));
         }
-        // Islands: rows of pods or beds with aisles, tables in the middle.
+        // Islands: rows of pods or beds with aisles, tables in the middle. (Two and two: pods look out on the aisles, beds stand heads together.)
         if (def.Island.Count > 0 && r.Width >= 6 && r.Depth >= 5)
         {
             string island = def.Island[Rng.Below(def.Island.Count)];
@@ -581,7 +581,7 @@ public sealed partial class Building
                 if (!deep || (c.z - r.Z0) % 3 == 0 || (c.x - r.X0) % 4 == 0) continue;
                 if (!Take(c)) continue;
                 Int3 p = L(c.x, y, c.z);
-                C.Set(p, Prop(island, p, R((c.z - r.Z0) % 3 == 1 ? Dir.North : Dir.South)));
+                C.Set(p, Prop(island, p, R((c.z - r.Z0) % 3 == 1 != (island == "bed") ? Dir.North : Dir.South)));
             }
         }
         var free = interior.Where(c => !blocked.Contains(c) && !keep.Contains(c)).ToList();

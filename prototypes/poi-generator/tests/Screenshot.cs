@@ -40,7 +40,7 @@ public partial class Screenshot : Node
             }
         }
         // Its own time limit: a shot that stalls ends itself and says so (the house shots take longer).
-        GalHack.Testing.Backstop.Limit(_view == "houses" ? 15 : 4);
+        GalHack.Testing.Backstop.Limit(_view == "houses" || _view.StartsWith("seats:") ? 15 : 4);
         ProcessPhysicsPriority = 100;
         // Debanding dithers every pixel, which PNG can't compress; screenshots don't need it.
         GetViewport().UseDebanding = false;
@@ -55,7 +55,8 @@ public partial class Screenshot : Node
         bool sheet = _view.StartsWith("gallery:") || _view == "interiors";
         if (_tick == SetupTick && _view == "houses") { HouseShots(_out); return; }
         if (_tick == SetupTick && _view.StartsWith("rooms:")) { RoomShots(_view, _out); return; }
-        if (_view == "houses" || _view.StartsWith("rooms:")) return;
+        if (_tick == SetupTick && _view.StartsWith("seats:")) { SeatShots(_view, _out); return; }
+        if (_view == "houses" || _view.StartsWith("rooms:") || _view.StartsWith("seats:")) return;
         if (_tick == SetupTick)
         {
             if (sheet) Gallery(_view);

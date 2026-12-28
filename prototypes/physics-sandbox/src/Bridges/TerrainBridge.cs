@@ -108,8 +108,6 @@ public sealed class TerrainField : IStuckField
 
     static bool BelowWorld(N.Vector3 p) => p.Y < ChunkStore.WorldCells.Min.Y;
 
-    static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Wreck;
-
     /// <summary>Off the edge, this body would fall forever: it isn't riding anything and it is under the atmosphere's top.</summary>
     bool Falls(Body body, N.Vector3 p) => body.Frame == null && p.Y < Ceiling;
 
@@ -135,7 +133,7 @@ public sealed class TerrainField : IStuckField
     public bool IsSolid(Body body, N.Vector3 point)
     {
         if (BelowWorld(point)) return true;
-        if (!InColumn(point)) return !IsStructure(body) && Falls(body, point);
+        if (!InColumn(point)) return !PhysicsWorld.IsStructure(body) && Falls(body, point);
         return _store.SampleDensity(point) > StuckResolver.InsideThreshold;
     }
 

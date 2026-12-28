@@ -116,7 +116,7 @@ public sealed class Skyship
     {
         Vessel v = Vessel;
         if (Phase == SkyPhase.Wrecked) return;
-        if (v.IsWreck || v.Flight == null || v.Body.Kind != BodyKind.Vessel || v.Structure.Core == null)
+        if (v.IsWreck || v.Flight == null || v.Structure.Core == null)
         {
             Phase = SkyPhase.Wrecked;
             v.Roles.Stood(SkyTraffic.PilotName);

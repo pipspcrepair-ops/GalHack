@@ -66,6 +66,7 @@ public sealed class Decor
         PoiInstance inst = memory.Inst;
         Layout layout = inst.Layout;
         var rooms = new Dictionary<int, PlaceRoom>();
+        RoomConsoles consoles = RoomConsoles.Lift(inst); // (a room is furnished as if it had none, and they are set round its furniture)
         var openings = GalHack.Testing.AllocMeter.Measure("    openings", () => RoomDecor.Openings(inst).ToList());
         var reserved = GalHack.Testing.AllocMeter.Measure("    reserved", () => RoomDecor.Reserved(inst, openings));
         NavGrid nav = GalHack.Testing.AllocMeter.Measure("    nav", () => inst.Nav());
@@ -76,7 +77,9 @@ public sealed class Decor
             DecoPlan plan = GalHack.Testing.AllocMeter.Measure("    planner", () => Poi.Dress(room, inst.Kit?.Id)); // a planner fault is the place's build's (PoiPlaces reports it)
             var placeRoom = new PlaceRoom { Module = m.Index, Corner = corner, Floor = floor, Room = room, Plan = plan };
             // Pieces on a reserved cell (or standing on one that is), or not standing as they're drawn, are left out.
-            var dropped = new HashSet<int>();
+            // The generator's generic props in this room go: the library's pieces stand there instead, so nothing is drawn one inside another.
+            RoomDecor.ClearProps(inst, dressable, memory.Cleared);
+            var dropped = GalHack.Testing.AllocMeter.Measure("    consoles", () => consoles.Settle(dressable, plan, Forge, reserved));
             var touched = new Dictionary<int, HashSet<Int3>>();
             for (int i = 0; i < plan.Placements.Count; i++)
             {
@@ -108,9 +111,7 @@ public sealed class Decor
             placeRoom.Solid.RemoveWhere(kept.Contains);
             foreach (int i in placeRoom.Solid) placeRoom.Cells.UnionWith(placeRoom.Blocking[i]);
             if (kept.Count > 0) memory.DecoTaken[m.Index] = kept;
-            // The generator's generic props in this room go, and its loose litter wherever a piece lies:
-            // the library's pieces stand there instead, so nothing is drawn one inside another.
-            RoomDecor.ClearProps(inst, dressable, memory.Cleared);
+            // Its loose litter goes wherever a piece lies.
             foreach (var (i, cells) in touched)
                 if (!kept.Contains(i))
                     foreach (Int3 c in cells)
@@ -121,6 +122,8 @@ public sealed class Decor
                         }
             rooms[m.Index] = placeRoom;
         }
+        consoles.Rest();
+        foreach (var (c, b) in consoles.Changed) memory.Set[c] = b;
         GalHack.Testing.AllocMeter.Measure("    ways kept open", () => KeepWaysOpen(memory, rooms, openings));
         return rooms;
     }
