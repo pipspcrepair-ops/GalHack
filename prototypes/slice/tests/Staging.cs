@@ -122,6 +122,7 @@ public sealed partial class Staging
             "windows" => WindowsView(),
             "thinpanes" => ThinPanesView(),
             "stencils" => StencilsView(),
+            "lasers" => LasersView(),
             "smallsigns" => SmallSignsView(),
             "paints" => PaintsView(),
             "spots" => SpotsView(),

@@ -2,7 +2,6 @@
 # A headless test scene is any prototypes/<name>/tests/*Test.tscn or *Probe.tscn. Sidecar files beside a scene:
 #   *.args    extra Godot arguments for that scene only (e.g. "--fixed-fps 60")
 #   *.manual  skips the scene (its first line says why)
-#   *.window  runs the scene in a window (its first line says why): a test that compares drawn pictures waits for ever without one
 #   *.passes  one extra pass per line, each with that line as the test's own arguments (after "--"), e.g. RulesTest's
 #             "--start=star" (the plain pass always runs)
 #   *.quiet   timing checks that fail under machine load: the scene runs in the pool like any other; gate.ps1 reruns it with -Quiet
@@ -55,7 +54,7 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
     $body = {
         param($queue, $lead, $i)
         $user = @($i.User); $extra = @($i.Extra)
-        $o = @(& $queue -Console -Headless:(-not $i.Window) -Wide -Lead:$lead -After $user @extra --path $i.Proto.FullName $i.Res 2>&1)
+        $o = @(& $queue -Console -Headless -Wide -Lead:$lead -After $user @extra --path $i.Proto.FullName $i.Res 2>&1)
         $o
         "EXIT:$(if ($null -eq $LASTEXITCODE) { 125 } else { $LASTEXITCODE })"   # 125: the queue never ran Godot
     }
@@ -140,7 +139,7 @@ foreach ($proto in Get-ChildItem -Path (Join-Path $root "prototypes") -Directory
         if (Test-Path $passesFile) { $passes += @(Get-Content $passesFile | Where-Object { $_.Trim() }) }
         foreach ($pass in $passes) {
             $user = @($pass -split '\s+' | Where-Object { $_ })
-            $item = [pscustomobject]@{ Proto = $proto; Res = $res; Extra = $extra; User = $user; Window = (Test-Path ([IO.Path]::ChangeExtension($scene.FullName, ".window"))); Label = "$($proto.Name) $res" + $(if ($user) { " -- $($user -join ' ')" } else { "" }) }
+            $item = [pscustomobject]@{ Proto = $proto; Res = $res; Extra = $extra; User = $user; Label = "$($proto.Name) $res" + $(if ($user) { " -- $($user -join ' ')" } else { "" }) }
             $work += $item
         }
     }
