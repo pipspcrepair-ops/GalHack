@@ -37,6 +37,10 @@ public partial class GunLooksTest : Node
     /// <summary>Those a shot leaves by a bore, and the lasers, which have none.</summary>
     static readonly string[] Bored = { "tack-pistol", "line-rifle", "pump-scattergun", "break-launcher", "stage-rifle", "bend-rounds", "pressure-thrower", "ball-musket" }, Lasers = { "beam-rifle", "beam-pistol" };
 
+    /// <summary>The living ones: a mouth, not a barrel. What they spit starts behind the fangs, and the fangs stand past it, m.</summary>
+    static readonly string[] Mouths = { "hornet-hive", "wormspitter" };
+    const float Fangs = 0.06f;
+
     /// <summary>The most triangles a gun may have: in the hand before the eye, and in anyone else's.</summary>
     const int MostNear = 7000, MostHung = 2400;
 
@@ -111,13 +115,15 @@ public partial class GunLooksTest : Node
                 var end = faces.Where(v => v.Z < was.Z + 0.03f && MathF.Abs(v.X) < 0.06f && MathF.Abs(v.Y - was.Y) < 0.06f).ToArray();
                 Vector2 middle = end.Length == 0 ? Vector2.Inf : new Vector2(end.Min(v => v.X) + end.Max(v => v.X), end.Min(v => v.Y) + end.Max(v => v.Y)) / 2f - new Vector2(was.X, was.Y);
                 float past = was.Z - (end.Length == 0 ? 0f : end.Min(v => v.Z));
-                Check(Open.Contains(def.Id) || middle.Length() < 0.012f && MathF.Abs(past) < 0.02f, Say($"{which} has its barrel on its sight line and ending at its muzzle ({middle.Length() * 1000f:F1} mm off the line, {past * 1000f:F1} mm past it)"));
+                Check(Open.Contains(def.Id) || middle.Length() < 0.012f && past > -0.02f && past < (Mouths.Contains(def.Id) ? Fangs : 0.02f), Say($"{which} has its barrel on its sight line and ending at its muzzle ({middle.Length() * 1000f:F1} mm off the line, {past * 1000f:F1} mm past it)"));
                 float deep = Meets(faces, new Vector3(was.X, was.Y, was.Z - 0.1f), Vector3.Back) - 0.1f;
                 Check(!Bored.Contains(def.Id) || deep > 0.015f, Say($"{which} has a hole down its barrel ({deep * 1000f:F0} mm)"));
                 Check(!Lasers.Contains(def.Id) || deep < 0.01f, Say($"{which} has a lens and no hole ({deep * 1000f:F0} mm)"));
                 // The grip: something to close a hand on from either side, a hand's half breadth under its top (a mine is held flat on the palm).
                 Vector3 grip = def.Id == "hunting-bow" ? new(0f, -0.01f, -0.012f) : def.Id == "prox-mine" ? Vector3.Zero : new(0f, -0.05f, 0.016f);
-                float left = 0.2f - Meets(faces, grip + Vector3.Left * 0.2f, Vector3.Right), right = 0.2f - Meets(faces, grip + Vector3.Right * 0.2f, Vector3.Left);
+                // (A closed hand is wider than one line: the thickest of three across its breadth, as a musket's wrist rakes back.)
+                float Side(Vector3 way) => new[] { 0f, 0.012f, 0.024f }.Max(back => 0.2f - Meets(faces, grip + Vector3.Back * back + way * 0.2f, -way));
+                float left = Side(Vector3.Left), right = Side(Vector3.Right);
                 Check(left > 0.008f && right > 0.008f && MathF.Max(left, right) < (def.Id == "prox-mine" ? 0.075f : 0.03f), Say($"{which} has its grip in the hand ({left * 1000f:F0} and {right * 1000f:F0} mm to its sides)"));
                 if (near) outlines[def.Id] = Outline(faces);
             }
@@ -165,9 +171,11 @@ public partial class GunLooksTest : Node
             foreach (var (what, at) in holds)
             {
                 // A place held has the gun in it (or a string a finger's breadth off), and hand on both sides of it and before or under it.
+                // (A mine lies on the open palm: hand right under it.)
                 float thing = Off(gun, at);
                 int sides = new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back, Vector3.Down }.Count(w => Meets(skin, at, w) < 0.075f);
-                if (thing > 0.03f || sides < 3) apart += Say($" the {what} ({thing * 1000f:F0} mm from the gun, hand on {sides} sides of it)");
+                bool held = def.Id == "prox-mine" ? Meets(skin, at, Vector3.Down) < 0.03f : sides >= 3;
+                if (thing > 0.03f || !held) apart += Say($" the {what} ({thing * 1000f:F0} mm from the gun, hand on {sides} sides of it)");
             }
             Check(holds.Count > 0 && apart == "", $"the sleeper's hands are on the {def.Id} at every place it is held ({string.Join(", ", holds.Select(h => h.What))}){(apart == "" ? "" : ": not at" + apart)}");
         }

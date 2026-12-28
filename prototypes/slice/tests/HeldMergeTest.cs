@@ -68,10 +68,15 @@ public partial class HeldMergeTest : Node
     async System.Threading.Tasks.Task Lighter(Node3D world, GalHack.Arms.WeaponDef def)
     {
         double least = 1, colours = 0;
+        // (Before a colour no gun has: a black one is lost against the grey.)
+        Godot.Environment sight = world.GetChildren().OfType<WorldEnvironment>().First().Environment;
+        Color grey = sight.BackgroundColor;
+        sight.BackgroundColor = Colors.Magenta;
+        var nothing = new Node3D();
         foreach (Vector3 eye in new[] { new Vector3(2f, 0.3f, -0.3f), new Vector3(-1.2f, 0.9f, -1.3f) })
         {
             GunModel.Built near = GunModel.Build(def), hung = GunModel.Build(def, false);
-            Image a = await Shot(world, near.Root, eye, Vector3.Zero), b = await Shot(world, hung.Root, eye, Vector3.Zero), none = await Shot(world, new Node3D(), eye, Vector3.Zero);
+            Image a = await Shot(world, near.Root, eye, Vector3.Zero), b = await Shot(world, hung.Root, eye, Vector3.Zero), none = await Shot(world, nothing, eye, Vector3.Zero);
             int both = 0, either = 0;
             double apart = 0;
             for (int y = 0; y < a.GetHeight(); y++)
@@ -89,6 +94,8 @@ public partial class HeldMergeTest : Node
             near.Root.Free();
             hung.Root.Free();
         }
+        nothing.Free();
+        sight.BackgroundColor = grey;
         // (A bow in anyone else's hands leaves its string and arrow to them.)
         Check(least > (Clip.IsBow(def) ? 0.6 : 0.86) && colours < 0.09, string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{def.Id}: the one others carry looks as the one in the hand does (its outline shares {least:P0}, its colours {colours:F3} apart)"));
