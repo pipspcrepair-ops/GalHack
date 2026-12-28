@@ -47,11 +47,13 @@ public sealed partial class Staging
         // soles come to rest a little differently each run, 1.6 to 1.7 mm over a deck's underside or clear of it.
         void Measure(string stop, Vector3? centre, float? within)
         {
+            // What the stop before drew and gathered (up to 3 GB by a big wreck) goes now: the collector doesn't come round in the few seconds between stops.
+            MemoryCensus.Collect();
             _game.Figure.Visible = false;
             Vector3 eye = centre ?? _game.GetViewport().GetCamera3D()?.GlobalPosition ?? _game.Survivor.WorldFeet;
             Vector3 at = eye;
             var scene = new CoplanarScene();
-            foreach (Vessel v in _game.Zone.Vessels) Harness.DrawnAfresh(v);
+            foreach (Vessel v in _game.Zone.Vessels) if (Reaches(v, at, within ?? radius)) Harness.DrawnAfresh(v);
             scene.Gather(_game, at, eye, within ?? radius);
             List<Coplanar.Pair> pairs = scene.Fighting(CoplanarScene.Live(_game.Camera));
             var by = Coplanar.BySource(scene.Faces, pairs, s => scene.Sources[s]);
@@ -185,6 +187,18 @@ public sealed partial class Staging
             yield return 0;
         }
         if (check) Check(quiet >= 60, $"what is drawn round the stop settles before it is counted{(quiet >= 60 ? "" : $" (still moving: {moving})")}");
+    }
+
+    /// <summary>
+    /// Whether any of a vessel's blocks can be within reach of a point (2 m over, for what a device's look holds out past its cells). One further
+    /// off has no face in the count, so it isn't drawn again for it: a wreck of 103,000 blocks drawn again makes 2.3 GB of objects, and one stood
+    /// in the world at every stop, however far off (the test held 19 GB).
+    /// </summary>
+    static bool Reaches(Vessel v, Vector3 at, float within)
+    {
+        var (lo, hi) = v.Structure.Bounds();
+        Vector3 own = v.View.GlobalTransform.AffineInverse() * at;
+        return (own - own.Clamp(new Vector3(lo.X, lo.Y, lo.Z), new Vector3(hi.X + 1, hi.Y + 1, hi.Z + 1))).Length() <= within + 2f;
     }
 
     /// <summary>What of the places within reach of a point is still moving: one not standing yet, or one dressing its rooms ("" if none).</summary>

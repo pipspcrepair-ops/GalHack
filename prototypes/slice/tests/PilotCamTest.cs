@@ -112,7 +112,8 @@ public partial class PilotCamTest : Node
             var (middle, radius) = Middle(_vessel, drawn);
             float out_ = cam.Origin.DistanceTo(middle);
             _inside.Add(radius - out_);
-            _underground.Add(_game.Zone.Grounds.Natural(cam.Origin.X, cam.Origin.Z) - cam.Origin.Y);
+            // Against the ground as it stands: where it was blown or dug out, the camera is rightly under the undug height.
+            _underground.Add(_game.Zone.Grounds.Top(cam.Origin.X, cam.Origin.Z, cam.Origin.Y) - cam.Origin.Y);
             // Brought in short of the ground or something in the way: rightly not where it would stand in the clear (the turn still counts).
             if (MathF.Abs(out_ - _game.Zoom(Game.Game.OrbitMode.Vessel) * radius * 2f) > 0.05f)
             {

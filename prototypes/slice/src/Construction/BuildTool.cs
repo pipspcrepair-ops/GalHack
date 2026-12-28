@@ -1009,7 +1009,7 @@ public sealed partial class BuildTool
         TakenDown++;
         Vector3 at = v.ToWorld(centre);
         foreach (Structure piece in r.Wrecks) v.Sever(piece);
-        Containers.Fit(s, v.Storage); // (what comes back goes in a container that still stands; what this one held is set down where it stood)
+        v.FitStores(); // (what comes back goes in a container that still stands; what this one held is set down where it stood)
         GiveBack(back, v, at);
         TakeDecos(v, at);
         Changed(v);

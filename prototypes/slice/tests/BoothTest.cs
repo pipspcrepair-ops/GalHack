@@ -122,9 +122,8 @@ public partial class BoothTest : FocusScene
     static int Column(int style) => (style - 1) * 3;
 
     /// <summary>A room open to the sky: the three looks along its back wall, an open door in its front, a core and a charged capacitor.</summary>
-    Vessel Base()
+    internal static Structure BaseOf(Catalogue cat)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
         var s = new Structure(cat) { Name = "Booth base", Mode = CoreMode.Base };
         for (int x = -5; x <= 5; x++)
         for (int z = -4; z <= 4; z++)
@@ -142,6 +141,13 @@ public partial class BoothTest : FocusScene
         Put("capacitor-t1", new Int3(5, 1, -1), Orientations.Identity);
         Put("door-plain-2x2x1", new Int3(0, 1, -3), Orientations.Identity, 0, BlockFlags.Open);
         s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>The booths' room (<see cref="BaseOf"/>) set down by the start.</summary>
+    Vessel Base()
+    {
+        Structure s = BaseOf(_game.Zone.Data.Catalogue);
         Vessel v = Vessel.SpawnBase(_game.Zone, TestRows.Ours(s), (new Playthrough(_game).FlatSpot(_game.Start + new Vector3(-45f, 0f, 0f), 0f, span: 8f) + Vector3.Up * 4f).ToNumerics(), 0f);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         GD.Print($"  (set-up: {v.Name} set down whole, its bank charged: {v.Power.CapacityMJ:F1} MJ)");

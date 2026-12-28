@@ -7,7 +7,7 @@ namespace GalHack.Items;
 
 /// <summary>
 /// One container's share of a <see cref="SharedStorage"/>: the stacks that lie in it, its room and where it stands. A structure's
-/// container keeps its part on its block's own record, so what is in it goes wherever the block goes; a pack, a bag, a locker and a
+/// container or fridge keeps its part on its block's own record, so what is in it goes wherever the block goes; a pack, a bag, a locker and a
 /// device's hopper are stores of one part, which stands nowhere.
 ///
 /// Its stacks have ages of their own (<see cref="IAged"/>) and its own <see cref="Rate"/>, as each container lies in its own warmth. Its
@@ -38,6 +38,9 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     /// <summary>The store it is a part of now, or null.</summary>
     public SharedStorage Store { get; private set; }
 
+    /// <summary>The store it was last a part of, while it is in none: which of its structure's a container taken down or replaced was in.</summary>
+    public SharedStorage LeftStore { get; private set; }
+
     public StoragePart(ItemCatalogue items, double roomSu, (int X, int Y, int Z) at = default)
     {
         _items = items;
@@ -67,6 +70,17 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     {
         Store?.CatchUp();
         return Spent(_items.Current(id), Now);
+    }
+
+    /// <summary>
+    /// How long its stack of an item still has, s, at the rate it ages here now: never up (infinite) for what doesn't spoil or lies frozen.
+    /// It is time left and not freshness: the fresher of two stacks spoils first if it lies in the warm and the other in the cold.
+    /// </summary>
+    public double SecondsLeft(string id)
+    {
+        double spent = SpentOf(id);
+        ItemDef item = _items.Item(id);
+        return item.Spoils && _rate > 0 ? (1 - spent) * item.ShelfSeconds / _rate : double.PositiveInfinity;
     }
 
     public IEnumerator<KeyValuePair<string, int>> GetEnumerator()
@@ -156,7 +170,7 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     /// <summary>In a store: its time runs on from now.</summary>
     internal void Enter(SharedStorage store)
     {
-        Store = store;
+        (Store, LeftStore) = (store, null);
         _at = Now;
         Foresee();
     }
@@ -165,7 +179,7 @@ public sealed class StoragePart : IAged, IEnumerable<KeyValuePair<string, int>>
     internal void Leave()
     {
         Fold(Now);
-        Store = null;
+        (Store, LeftStore) = (null, Store);
         Due = double.PositiveInfinity;
     }
 

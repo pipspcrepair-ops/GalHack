@@ -48,7 +48,7 @@ public partial class Game
     // ---- E: one ordered query ------------------------------------------------------------------
 
     /// <summary>What E does with what it is on.</summary>
-    public enum UseKind { None, Loot, Bike, Door, Device, Container, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth, Shower, Replicator }
+    public enum UseKind { None, Loot, Bike, Door, Device, Container, Fridge, Locker, Chair, LifeSupport, Light, Machine, Place, Sealed, Rob, Teleporter, Chart, Booth, Shower, Replicator }
 
     /// <summary>What E is on: what it does there, the thing, and the look that met it.</summary>
     public readonly record struct Aimed(UseKind Kind, object Thing, LookHit Look);
@@ -85,8 +85,8 @@ public partial class Game
         {
             BlockType type = v.Structure.TypeOf(b);
             if (type.IsDoor) return Door(v, look.Cell, look);
-            if (type.HoldsOwn) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look); // a locker, or a fridge (anyone's)
-            UseKind kind = type.IsContainer ? UseKind.Container : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsShower ? UseKind.Shower : type.IsReplicator ? UseKind.Replicator
+            if (type.HoldsOwn) return new Aimed(v.OpensTo(v.Structure.AnchorOf(look.Cell), who) ? UseKind.Locker : UseKind.Sealed, v, look);
+            UseKind kind = type.IsContainer ? UseKind.Container : type.IsFridge ? UseKind.Fridge : type.IsCommandChair ? UseKind.Chair : type.IsLifeSupport ? UseKind.LifeSupport : type.IsHealingBooth ? UseKind.Booth : type.IsShower ? UseKind.Shower : type.IsReplicator ? UseKind.Replicator
                 : type.IsLight ? UseKind.Light : type.IsTeleporter ? UseKind.Teleporter : type.Function == HoloTableFunction ? UseKind.Chart : world.Data.Items.Machines.ForBlock(type.Id) != null ? UseKind.Machine : UseKind.None;
             return kind == UseKind.None ? default : new Aimed(kind, v, look);
         }
@@ -133,6 +133,10 @@ public partial class Game
             case UseKind.Container:
                 var v = (Vessel)aim.Thing;
                 Open(new OpenContainer { Title = $"{v.Name} storage", Grid = v.StorageGrid, Vessel = v, Where = () => v.ToWorld(StructureBridge.CellCenter(v.Structure, look.Cell)) });
+                break;
+            case UseKind.Fridge:
+                var cooled = (Vessel)aim.Thing; // any fridge opens them all, the structure's one cold store
+                Open(new OpenContainer { Title = $"{cooled.Name} cold store", Grid = cooled.ColdGrid, Vessel = cooled, Where = () => cooled.ToWorld(StructureBridge.CellCenter(cooled.Structure, look.Cell)) });
                 break;
             case UseKind.Locker:
                 // Its contents only, beside the bag: its door stays shut (owner, 6 Dec: "it should remain closed when we use it").
@@ -191,7 +195,7 @@ public partial class Game
     static bool Broken(Aimed aim) =>
         aim is { Thing: Vessel v, Kind: UseKind.LifeSupport or UseKind.Machine or UseKind.Teleporter or UseKind.Booth or UseKind.Replicator } && v.Structure.TryGetBlock(aim.Look.Cell, out _, out Block b) && b.Broken;
 
-    /// <summary>The name of the block holding things of its own at a cell: a locker, a fridge.</summary>
+    /// <summary>The name of the block holding things of its own at a cell: a locker.</summary>
     static string HeldName(Vessel v, Int3 cell) => v.Structure.TryGetBlock(cell, out _, out Block b) ? v.Structure.TypeOf(b).Name : "Locker";
 
     /// <summary>What E (or F) would do with what <see cref="Aim"/> is on, for the prompt beside the crosshair; empty if nothing usable is in reach.</summary>
@@ -214,6 +218,7 @@ public partial class Game
                     : device.Replicator != null ? $"E  Eat  ·  FUEL {device.FuelLeft:F0}{Makes(device.Replicator.Tier)}"
                     : $"E  Fuel  ·  {(device.Running ? "ON" : "OFF")}  ·  {Slice.Ui.Alerts.Clock(device.SecondsLeft)}";
             case UseKind.Container: return "E  Open storage";
+            case UseKind.Fridge: return "E  Open cold store";
             case UseKind.Locker: return $"E  Open {HeldName((Vessel)aim.Thing, aim.Look.Cell).ToLowerInvariant()}";
             case UseKind.Chair: return "F  Command chair";
             case UseKind.LifeSupport: return $"E  Air  ·  {(((Vessel)aim.Thing).LifeSupport ? "ON" : "OFF")}";
@@ -224,7 +229,7 @@ public partial class Game
             case UseKind.Teleporter: return "E  Teleport";
             case UseKind.Booth: return "E  Heal";
             case UseKind.Shower: return "E  Shower";
-            case UseKind.Replicator: return $"E  Eat  ·  BIOMASS {((Vessel)aim.Thing).Storage.Count(Replicator.Biomass)}{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
+            case UseKind.Replicator: return $"E  Eat  ·  BIOMASS {LarderOf((Vessel)aim.Thing).Count(Replicator.Biomass)}{(ReplicatorAt((Vessel)aim.Thing, aim.Look.Cell) is { } tier ? Makes(tier) : "")}";
             case UseKind.Chart: return aim.Thing is Vessel ? Spaceflight.Jumping?.Now == Slice.Orbit.Jump.Stage.Spool ? "E  Cancel" : "E  Jump" : "E  Set course";
             case UseKind.Place: return PlacePrompt((PoiPlaces.Hit)aim.Thing);
             case UseKind.Sealed: return "LOCKER · SEALED";
@@ -242,32 +247,53 @@ public partial class Game
     }
 
     /// <summary>A sleeper fed to full at a survival replicator (the world's), from the biomass in their pack.</summary>
-    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, LarderOf(s, s.Pack.Grid));
+    public Outcome Feed(Sleeper s, Device replicator) => s.Suit.Sim.Feed(replicator.Replicator, LarderOf(s));
 
-    static Larder LarderOf(Sleeper s, ItemGrid from) => new(from, s.Body.Zone.Data.Items);
+    /// <summary>What the portable replicator draws from: its user's pack.</summary>
+    static Larder LarderOf(Sleeper s) => new(s.Body.Zone.Data.Items, s.Pack.Grid);
+
+    /// <summary>What a structure's own replicators draw from: its shared storage and its cold store.</summary>
+    static Larder LarderOf(Vessel v) => new(v.Zone.Data.Items, v.StorageGrid, v.ColdGrid);
 
     /// <summary>
     /// A sleeper fed to full at a replicator built into a structure, by the same rule as the portable one, its tier's figures: from the
-    /// biomass in the structure's shared storage (its cargo containers, never a locker) and the energy in its bank. Broken, switched off
+    /// biomass in the structure's shared storage and its cold store (its cargo containers and fridges, never a locker) and the energy in its bank. Broken, switched off
     /// or without power it says so, and takes nothing.
     /// </summary>
     public Outcome Feed(Sleeper s, Vessel v, Int3 cell) =>
-        Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, LarderOf(s, v.StorageGrid)) : no;
+        Installed(v, cell, out Outcome no) is { } replicator ? s.Suit.Sim.Feed(replicator, LarderOf(v)) : no;
 
     /// <summary>One of the food a survival replicator makes for carrying, into a sleeper's pack, out of what is in it.</summary>
-    public Outcome Make(Sleeper s, Device replicator) => Make(s, replicator.Replicator, s.Pack.Grid);
+    public Outcome Make(Sleeper s, Device replicator) =>
+        s.Pack.Storage.RoomFor(replicator.Replicator.Tier.Makes) < 1 ? Outcome.No("BAG FULL")
+            : Make(s, replicator.Replicator, LarderOf(s), s.Pack.Grid); // (more than its slots show is set down, as anything put in the pack is)
 
-    /// <summary>One of the food a built-in replicator makes for carrying, into a sleeper's pack, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>).</summary>
-    public Outcome Make(Sleeper s, Vessel v, Int3 cell) => Installed(v, cell, out Outcome no) is { } replicator ? Make(s, replicator, v.StorageGrid) : no;
-
-    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, for its bill and the energy of feeding what it is worth; a pack with no room for it, or too little to pay with, says so and takes nothing.</summary>
-    static Outcome Make(Sleeper s, Replicator replicator, ItemGrid from)
+    /// <summary>
+    /// One of the food a built-in replicator makes for carrying, paid for as feeding there is (<see cref="Feed(Sleeper, Vessel, Int3)"/>):
+    /// into the sleeper's pack, else the structure's cold store, else its shared storage (owner, 23 Dec), saying which when it isn't the
+    /// pack. A pack with no free slot for it is full. With no room in any it says so, and takes nothing.
+    /// </summary>
+    public Outcome Make(Sleeper s, Vessel v, Int3 cell)
     {
-        GameData data = s.Body.Zone.Data;
+        if (Installed(v, cell, out Outcome no) is not { } replicator) return no;
         string food = replicator.Tier.Makes;
-        if (s.Pack.Storage.RoomFor(food) < 1) return Outcome.No("BAG FULL");
-        Outcome made = replicator.Make(data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, LarderOf(s, from));
-        if (made.Ok) s.Pack.Add(food, 1); // (more than its slots show is set down, as anything put in the pack is)
+        foreach (var (to, where) in new[] { (s.Pack.Grid, ""), (v.ColdGrid, " · COLD STORE"), (v.StorageGrid, " · CARGO") })
+        {
+            if (!to.Takes(food)) continue;
+            Outcome made = Make(s, replicator, LarderOf(v), to);
+            return made.Ok ? made with { Message = made.Message + where } : made;
+        }
+        return Outcome.No("NO ROOM");
+    }
+
+    /// <summary>One of a replicator's food for carrying (food.json "makes"), fresh, into a store with room for it, for its bill and the energy of feeding what it is worth; with too little to pay it says so and takes nothing.</summary>
+    static Outcome Make(Sleeper s, Replicator replicator, Larder from, ItemGrid to)
+    {
+        string food = replicator.Tier.Makes;
+        Outcome made = replicator.Make(s.Body.Zone.Data.Consumables[food].Food * s.Suit.Sim.Data.Vitals.Food.Max, from);
+        if (!made.Ok) return made;
+        to.Storage.Add(food, 1);
+        to.Reconcile();
         return made;
     }
 
