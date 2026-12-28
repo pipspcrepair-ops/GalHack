@@ -551,20 +551,20 @@ public partial class OrbitTest : Node
         GD.Print($"  to the cargo box at {box}: {route.Count} cells from inside the door");
         foreach (int x in Along(ship, route)) yield return x;
 
-        // A block of the bulkhead, cut free with the Sleeper tool (its "steel" is iron plating on the 1 m grid), first: on the way to the box.
+        // A block of the bulkhead, cut free with the Sleeper tool (the hull's own plating: a warship's is hardened, most others' iron), first: on the way to the box.
         foreach (int x in _drive.Tap(Key.Key1)) yield return x;
         _game.Tool.Mode = Slice.Player.ToolMode.Gather;
         foreach (int x in _pilot.Stop()) yield return x;
         Vector3 eye = _game.Survivor.WorldEye();
         // The nearest the tool can be put on from here: the nearest of all may stand behind another, and the beam would work that one.
         bool Meets(Int3 p) => _game.Survivor.Zone.Look(eye, (CellAt(p.X, p.Y, p.Z) - eye).Normalized(), 7f, GalHack.Physics.Engine.Mask.Work, out LookHit on, _game.Survivor.Aboard) && on.Vessel == _wreck && on.Cell == p;
-        var plates = ship.Blocks().Where(b => ship.TypeOf(b.block).Id == "iron-plated").Select(b => b.pos).OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).Take(400).Where(Meets).Take(1).ToList();
+        var plates = ship.Blocks().Where(b => ship.TypeOf(b.block) is { IsPlated: true, Id: not "glass-plated" }).Select(b => b.pos).OrderBy(p => CellAt(p.X, p.Y, p.Z).DistanceTo(eye)).Take(400).Where(Meets).Take(1).ToList();
         if (plates.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no plated block of {_wreck.Name} within reach is in sight from {eye}");
         Int3 wall = plates[0];
         GD.Print($"  (the tool put on the plating at {wall}, {CellAt(wall.X, wall.Y, wall.Z).DistanceTo(eye):F1} m off, {ship.Get(wall).Hp:F0} health)");
         Bill bag = _game.Pack.Storage.Contents;
-        // Held for as long as the tool's pace takes with the health the block has left, and 3 s over.
-        float takes = ship.Get(wall).Hp / _game.Zone.Data.Rules.Tool.Lightning.BlockPerSecond + 3f;
+        // Held for half as long again as the tool's pace takes with the health the block has left (adrift the beam is off it part of the time), and 3 s over.
+        float takes = ship.Get(wall).Hp / _game.Zone.Data.Rules.Tool.Lightning.BlockPerSecond * 1.5f + 3f;
         // In bouts of 3 s, back to where they were between them: adrift at a hand's breadth a second they are metres off it before it gives.
         Vector3 off = eye - CellAt(wall.X, wall.Y, wall.Z);
         float drifted = 0f;
