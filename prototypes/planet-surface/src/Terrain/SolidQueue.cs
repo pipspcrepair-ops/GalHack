@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using Godot;
 
 namespace PlanetSurface.Terrain;
 
@@ -57,6 +58,9 @@ public sealed class SolidQueue
         /// <summary>Puts it live, on its tick (main thread): all of it, or its next part (false: more parts to come, on the next ticks).</summary>
         public abstract bool Apply();
 
+        /// <summary>The square of the map it is the ground of, or stands on (x and z, m), told once all of it is live (<see cref="Solid"/>); null for one nothing can stand on.</summary>
+        public virtual Rect2? Ground => null;
+
         /// <summary>
         /// Passed over on its tick, nothing of it put live (or what was, taken out again): its world is gone (<see cref="Of"/>) or its build
         /// faulted (<see cref="Error"/>). Its owner forgets it, so a point still in reach asks for it again, and reports a fault through the
@@ -64,6 +68,15 @@ public sealed class SolidQueue
         /// </summary>
         public abstract void Failed();
     }
+
+    /// <summary>
+    /// The ground of a square of the map (x and z, m) has just turned solid, or what stands on it has: all of a solid is live now, whichever of its
+    /// kinds, or has been moved there (<see cref="Moved"/>). What came to rest there before it did looks again at what is under it.
+    /// </summary>
+    public event Action<Rect2> Solid;
+
+    /// <summary>A live solid was moved to another copy of its square: that one's ground is solid now.</summary>
+    internal void Moved(Rect2 to) => Solid?.Invoke(to);
 
     /// <summary>
     /// Tests: makes the builds this picks fault as they are asked for (as a worker's build that threw), to prove a fault passes over one
@@ -219,6 +232,7 @@ public sealed class SolidQueue
         string kind = item.GetType().Name;
         var (worst, total, count) = Applied.GetValueOrDefault(kind);
         Applied[kind] = (Math.Max(worst, cost), total + cost, count + 1);
+        if (all && item.Ground is { } ground) Solid?.Invoke(ground);
         return all;
     }
 
