@@ -21,7 +21,7 @@ public partial class OcclusionTest
     {
         Random rand = Rolls.Of(nameof(Grooves));
         // Every still, glassless device that fills its box, crimped or kept as built, its recesses with it: what stands in one shows no back either.
-        var full = OcclusionCheck.EveryBlock(_cat).Select(b => b.block).Where(b => !_cat.Types[b.Type].IsArmor && !b.Open && _cat.Look(b) is { Transparent: false } t && t.Cells <= 27 && t.Cover.StopsLight
+        var full = OcclusionCheck.EveryBlock(_cat).Select(b => b.block).Where(b => !_cat.Types[b.Type].IsArmor && !b.Open && _cat.Look(b) is { Transparent: false } t && t.Cells <= 27 && t.Cover.Light.All(l => (l & CellMap.StopsLight) != 0)
             && t.Parts.Concat(t.Detail).All(p => p.Style != PartStyle.Glass && p.Motion == null)).ToList();
         int crimped = full.Count(b => _cat.Look(b).Crimped);
         int rays = 0, through = 0;
