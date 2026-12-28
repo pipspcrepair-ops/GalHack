@@ -539,6 +539,70 @@ public partial class DaylightTest : Node
         foreach (int x in Gone(v)) yield return x;
     }
 
+    /// <summary>
+    /// A craft that hovers and turns on the spot counts as standing (<see cref="SkyLight.Stands"/>) and has its light asked for again and again: a door or a gone block beside it has
+    /// its own asked for on the next tick all the same, however few ticks after the craft's that is, and the craft's next only once its last is seen by. In ticks, whatever the worker does.
+    /// </summary>
+    IEnumerable<int> Beside(Vector3 corner)
+    {
+        Vessel v = Stand(Room(_game.Zone.Data.Catalogue, door: true), corner + new Vector3(0.2f, 1.5f, 0.4f), (float)_rng.NextDouble() * MathF.Tau, craft: true);
+        foreach (int x in Settled(v)) yield return x;
+        object flood = ((System.Collections.IEnumerable)Of(Light, "_floods")).Cast<object>().First();
+        long Asked() => (long)Of(flood, "Started");
+        int Pending() => ((System.Collections.ICollection)Of(flood, "Asked")).Count;
+        System.Numerics.Vector3 at = v.Body.InParentPosition;
+        Quaternion stood = v.Body.InParentRotation.ToGodot();
+        const float Turns = 0.5f;
+        float turned = 0f;
+        void Turn()
+        {
+            turned += Turns / 60f;
+            v.Body.InParentRotation = (new Quaternion(Vector3.Up, turned) * stood).ToNumerics(); // STAGING: as a pilot would turn it
+            v.Body.InParentPosition = at;
+            v.Body.InParentAngularVelocity = new System.Numerics.Vector3(0f, Turns, 0f);
+            v.Body.InParentVelocity = default;
+            v.Binding.Teleport();
+        }
+        IEnumerable<int> Till(Func<bool> done, int most) { for (int t = 0; t < most && !done(); t++) { Turn(); yield return 0; } }
+        // Alone: how often it asks.
+        const int Watched = 360;
+        int asks = 0, behind = 0;
+        long last = Asked();
+        for (int t = 0; t < Watched; t++)
+        {
+            Turn();
+            yield return 0;
+            if (Asked() == last) continue;
+            last = Asked();
+            asks++;
+            behind = Math.Max(behind, Pending() - 1);
+        }
+        // A change so many ticks after an ask of the craft's own, as many as a change after another change waits.
+        const int Behind = SkyLight.SeenLead / 2;
+        long latest = 0;
+        int tried = 0;
+        string when = "";
+        for (int k = 0; k < Behind; k++)
+        {
+            foreach (int x in Till(() => Pending() == 0, 240)) yield return x;
+            long before = Asked();
+            foreach (int x in Till(() => Asked() != before, 240)) yield return x;
+            long own = Asked();
+            if (own == before) continue;
+            for (int t = 0; t < k; t++) { Turn(); yield return 0; }
+            if (Asked() != own) continue;
+            long now = _game.Zone.Tick;
+            if (k % 2 == 0) Light.DoorMoves(); else Light.Touch();
+            foreach (int x in Till(() => Asked() != own, 60)) yield return x;
+            long wait = Asked() == own ? 60 : Asked() - now;
+            tried++;
+            if (wait > latest) (latest, when) = (wait, $"{(k % 2 == 0 ? "a door" : "a block")}, {k} ticks after the craft's ask");
+        }
+        Check(tried == Behind && latest <= 1 && asks is > 0 and <= Watched / SkyLight.SeenLead && behind == 0,
+            $"a change beside a craft that turns on the spot is asked for on the next tick, not queued behind the craft's own ask ({latest} ticks after at the latest: {when}; {tried} of {Behind} tried), and the craft asks only once its last is seen by ({asks} asks in {Watched} ticks, {behind} still under way at one)");
+        foreach (int x in Gone(v)) yield return x;
+    }
+
     // ---- Once for each change --------------------------------------------------------------------------
 
     /// <summary>
@@ -666,6 +730,7 @@ public partial class DaylightTest : Node
         foreach (int x in FootAnyWay(corner)) yield return x;
         foreach (int x in LiftOff(corner)) yield return x;
         foreach (int x in Creep(corner)) yield return x;
+        foreach (int x in Beside(corner)) yield return x;
         foreach (int x in Thrown(corner)) yield return x;
         foreach (int x in Kept(corner)) yield return x;
         foreach (int x in Sunk(ground)) yield return x;
