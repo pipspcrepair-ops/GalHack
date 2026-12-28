@@ -46,23 +46,29 @@ public sealed class CellMap
             for (int i = 0; i < part.Cells.Length; i++) yield return (part.Origin + Chunk.At(part.Cells[i]), part.Is[i]);
     }
 
+    /// <summary>The cells light gets into but can't pass every side of, with the sides it can't (a bit a <see cref="Dir"/>).</summary>
+    public IEnumerable<(Int3 Cell, byte Shut)> ShutSides() => _parts.SelectMany(p => p.Sides);
+
     /// <summary>The cells of its open doors, with the faces each would seal shut, and the door's anchor.</summary>
     public IEnumerable<(Int3 Cell, byte Shut, Int3 Anchor)> OpenDoors() => _parts.SelectMany(p => p.Doors);
 
-    sealed record Part(Int3 Origin, ushort[] Cells, byte[] Is, (Int3 Cell, byte Shut, Int3 Anchor)[] Doors);
+    sealed record Part(Int3 Origin, ushort[] Cells, byte[] Is, (Int3 Cell, byte Shut)[] Sides, (Int3 Cell, byte Shut, Int3 Anchor)[] Doors);
 
     static Part Read(Chunk chunk, (Structure S, Int3 Key) from)
     {
         Structure s = from.S;
         Int3 origin = Structure.ChunkOrigin(from.Key);
         var is_ = new byte[chunk.Filled.Length];
+        var sides = new List<(Int3, byte)>();
         var doors = new List<(Int3, byte, Int3)>();
         for (int i = 0; i < is_.Length; i++)
         {
             Block b = chunk.Cells[chunk.Filled[i]];
             bool door = s.TypeOf(b).IsDoor;
             is_[i] = s.Catalogue.SealMask(b);
-            if (s.IsSolid(b) && (door || s.Catalogue.OpaqueAllRound(b))) is_[i] |= StopsLight;
+            byte light = s.Catalogue.LightMask(b);
+            if (s.IsSolid(b) && (door || (light & StopsLight) != 0)) is_[i] |= StopsLight;
+            else if ((light & Seals) != 0) sides.Add((origin + Chunk.At(chunk.Filled[i]), (byte)(light & Seals)));
             if (door) is_[i] |= Door;
             if (!door || !b.Open) continue;
             Int3 p = origin + Chunk.At(chunk.Filled[i]);
@@ -70,6 +76,6 @@ public sealed class CellMap
             b.Flags &= ~BlockFlags.Open;
             doors.Add((p, s.Catalogue.SealMask(b), anchor));
         }
-        return new Part(origin, chunk.Filled, is_, doors.ToArray());
+        return new Part(origin, chunk.Filled, is_, sides.ToArray(), doors.ToArray());
     }
 }
