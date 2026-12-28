@@ -983,3 +983,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (28 Dec), shown today's salvage and large mining lasers beside three new shapes, A blades, B rails and C jaws, and asked which for both sizes: "A default, others as alts"
 - To Planning (28 Dec), after reports on beds, consoles and lockers in generated places: "I seriously wouldn't put much effort into how the POIs look, since like I said before, they are all being redone"
 - To Planning (28 Dec), straight after: "Like, seasons about layouts should be moulding the procegen"
+- To Planning (28 Dec), shown the 17 hand guns as built: "Is the sleeper tool getting an update, too?"; then, offered one new design for all four tools of its body, told apart by their colours (Planning's pick), a shape for each, or none: "Yes, agreed."
