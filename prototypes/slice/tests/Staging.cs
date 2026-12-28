@@ -198,6 +198,7 @@ public sealed partial class Staging
             "own-inside" => OwnInside(),
             "wanderers" => WanderersView(),
             "clash" => ClashView(),
+            "archer" => ArcherView(),
             "fieldfight" => FieldFightView(),
             "husk-worms" => HuskWorms(),
             "husk-carrier" => HuskCarrier(),

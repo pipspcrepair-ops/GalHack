@@ -255,6 +255,7 @@ public sealed partial class HumanRig
                     Vector3 nock = bow * new Vector3(0f, 0f, HumanBody.BowTip(rig._f, 1).Z);
                     pose[rig._string0] = Geo.Segment(bow * HumanBody.BowTip(rig._f, 1), nock, x, 1f);
                     pose[rig._string1] = Geo.Segment(bow * HumanBody.BowTip(rig._f, -1), nock, x, 1f);
+                    if (rig._arrow >= 0) pose[rig._arrow] = Collapsed(nock); // (nothing on a string nobody draws)
                 }
             }
         }

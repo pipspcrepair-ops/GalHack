@@ -195,7 +195,7 @@ public partial class PersonView : Node3D
         _root = new Transform3D(new Basis(Vector3.Up, yaw), feet);
         float since = Gap = (float)(now - _synced), span = since > 1.5 * GetProcessDeltaTime() && since <= CarriedSpan ? since : 0f;
         _synced = now;
-        Write(_blend.Frame(_rig.Pose, _root, key, span, _rig.Species.Figure?.Height ?? 1.8f, now, since > StaleAfter));
+        Write(_blend.Frame(_rig.Pose, _root, key, span, _rig.Species.Figure?.Height ?? 1.8f, now, since > StaleAfter, _rig));
         Place(now);
     }
 

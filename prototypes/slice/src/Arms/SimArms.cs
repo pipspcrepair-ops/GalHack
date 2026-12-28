@@ -135,6 +135,7 @@ public sealed class SimArms
         {
             // Out: it reloads where it stands (the sound of it), or has nothing left.
             if (!k.Clip.Reload()) return 0.4f;
+            c.Loosed = false;
             _host.Sounds.Play(k.Clip.Def, VoiceKind.Reload, WorldOf(c, out _));
             return k.Clip.Def.Reload;
         }
@@ -197,6 +198,7 @@ public sealed class SimArms
             k.LastOff = off;
             k.Next = k.Clip.Def.SecondsPerShot;
             if (!k.Clip.Shot()) { k.Pending = 0; continue; }
+            c.Loosed = k.Clip.Loaded <= 0;
             k.Pending--;
             // A person's hands aren't a mount: a little less steady, and less again on the move.
             float unsteady = (k.Mounted ? 0.8f : 1.6f) + (c.Velocity.Length() > 0.8f ? 1.5f : 0f);
@@ -239,7 +241,7 @@ public sealed class SimArms
             // In the hand or at the end of the forearm, the barrel along the limb; on a walker, under its head facing ahead.
             Transform3D at = k.Mounted && c.Species.Figure == null
                 ? new Transform3D(Basis.Identity.Scaled(Vector3.One * size), new Vector3(0f, -c.Species.Body.HeadSize * 0.3f, -c.Species.Body.HeadSize * 0.4f))
-                : new Transform3D(Clip.GunInProp.Scaled(Vector3.One * size), k.Mounted ? Vector3.Up * c.Species.Figure.Forearm : Vector3.Zero);
+                : k.Mounted ? new Transform3D(Clip.GunInProp.Scaled(Vector3.One * size), Vector3.Up * c.Species.Figure.Forearm) : Clip.InProp(k.Clip.Def, c.Species.Figure);
             k.Model = GunModel.Hang(on, k.Clip.Def, at);
             k.On = on;
             Drawn++;

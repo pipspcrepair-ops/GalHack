@@ -13,7 +13,7 @@ namespace Slice.Player;
 /// green to repair), the handheld scanner; a block, a core or a device in hand shows the plain
 /// tool, amber; the plating gun's emitter is teal. It kicks back on each shot and sways a little as you walk. Shown when a
 /// held model, a block, a core or a device is in hand, hidden in a seat or in third person.
-/// Procedural boxes and cylinders, no assets.
+/// A gun has both hands really on it (<see cref="GunHands"/>). Procedural, no assets.
 /// </summary>
 public partial class Hands : Node3D
 {
@@ -21,6 +21,9 @@ public partial class Hands : Node3D
 
     Node3D _rig;
     readonly Dictionary<string, ItemModel> _models = new();
+    /// <summary>The bare rig's forearm and glove, and the pair of hands each gun has instead (<see cref="GunHands"/>).</summary>
+    readonly List<Node3D> _bare = new();
+    readonly Dictionary<ItemModel, Node3D> _onGun = new();
     ItemModel _shown;
     Color _tint;
     bool _shakeHeard;
@@ -144,7 +147,23 @@ public partial class Hands : Node3D
         _rig.AddChild(model.Root);
         foreach (Node n in Walk(model.Root))
             if (n is MeshInstance3D m) m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        if (Slice.Arms.GunModel.Of(model.Root) is { } gun && GunHands.Has(gun.Id))
+        {
+            MeshInstance3D hands = GunHands.Build(gun.Id);
+            hands.Transform = Slice.Arms.GunModel.InGlove;
+            hands.Visible = false;
+            _rig.AddChild(hands);
+            _onGun[model] = hands;
+        }
         return _models[key] = model;
+    }
+
+    /// <summary>Shows or hides a held model with the hands that hold it.</summary>
+    void Present(ItemModel model, bool on)
+    {
+        model.Root.Visible = on;
+        if (_onGun.TryGetValue(model, out Node3D hands)) hands.Visible = on;
+        else foreach (Node3D n in _bare) n.Visible = on;
     }
 
     static IEnumerable<Node> Walk(Node n)
@@ -154,8 +173,12 @@ public partial class Hands : Node3D
             foreach (Node d in Walk(c)) yield return d;
     }
 
-    void Add(Mesh mesh, Material material, Vector3 at, Vector3 degrees) =>
-        _rig.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees });
+    void Add(Mesh mesh, Material material, Vector3 at, Vector3 degrees)
+    {
+        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees };
+        _rig.AddChild(part);
+        _bare.Add(part);
+    }
 
     public override void _Process(double delta)
     {
@@ -193,11 +216,11 @@ public partial class Hands : Node3D
         ItemModel now = model ? Held(item.Id, item) : Held(PlainTool);
         if (now != _shown)
         {
-            _shown.Root.Visible = false;
+            Present(_shown, false);
             _shown = now;
             _tint = default;
         }
-        _shown.Root.Visible = true;
+        Present(_shown, true);
         Color tint = hand == HandKind.Scanner ? (g.ScanWait > 0 ? new Color("ffb703") : new Color("2ec4b6"))
             : hand == HandKind.Plater ? new Color("2ec4b6") : hand == HandKind.Painter ? GalHack.Structures.Presentation.ChunkMesher.Rgb(g.Builder.Coat.IsLamp ? g.Builder.Coat.Lamp.Value.Color : g.Builder.Coat.Base) : hand != HandKind.Tool ? new Color("ffb703")
             : g.Tool.Mode == ToolMode.Repair ? ShotFx.RepairGreen : ShotFx.LightningBlue;

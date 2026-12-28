@@ -10,7 +10,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// A held weapon's parts merged into one mesh (HeldFinish.Merge, as townsfolk carry them) draw as the parts did: every weapon
-/// in the table drawn both ways, side on and from above, in the same light, and the pictures compared pixel by pixel.
+/// in the table drawn both ways, side on and from above, in the same light, and the pictures compared pixel by pixel. A drawn gun
+/// (GunDrawings) is one mesh already: there the one others carry is held against the one in the hand, from two paces off.
 /// Run windowed (it draws): godot --path prototypes/slice res://tests/HeldMergeTest.tscn [-- --out=dir]
 /// </summary>
 public partial class HeldMergeTest : Node
@@ -37,6 +38,7 @@ public partial class HeldMergeTest : Node
         string outDir = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--out="))?[6..];
         foreach (var def in GunModel.Rows.All.Where(d => d.Look != null).Take(40))
         {
+            if (GunDrawings.Has(def.Id)) { await Lighter(world, def); continue; }
             GunModel.Built parts = GunModel.Build(def), merged = GunModel.Build(def);
             Player.HeldFinish.Merge(merged.Root);
             int before = parts.Root.GetChildren().OfType<MeshInstance3D>().Count(), after = merged.Root.GetChildren().OfType<MeshInstance3D>().Count();
@@ -61,6 +63,45 @@ public partial class HeldMergeTest : Node
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         Backstop.Quit(this, Checks.Failures == 0 ? 0 : 1);
     }
+
+    /// <summary>The gun others carry against the one in the hand: the same outline and the same colours, seen from two paces.</summary>
+    async System.Threading.Tasks.Task Lighter(Node3D world, GalHack.Arms.WeaponDef def)
+    {
+        double least = 1, colours = 0;
+        // (Before a colour no gun has: a black one is lost against the grey.)
+        Godot.Environment sight = world.GetChildren().OfType<WorldEnvironment>().First().Environment;
+        Color grey = sight.BackgroundColor;
+        sight.BackgroundColor = Colors.Magenta;
+        var nothing = new Node3D();
+        foreach (Vector3 eye in new[] { new Vector3(2f, 0.3f, -0.3f), new Vector3(-1.2f, 0.9f, -1.3f) })
+        {
+            GunModel.Built near = GunModel.Build(def), hung = GunModel.Build(def, false);
+            Image a = await Shot(world, near.Root, eye, Vector3.Zero), b = await Shot(world, hung.Root, eye, Vector3.Zero), none = await Shot(world, nothing, eye, Vector3.Zero);
+            int both = 0, either = 0;
+            double apart = 0;
+            for (int y = 0; y < a.GetHeight(); y++)
+                for (int x = 0; x < a.GetWidth(); x++)
+                {
+                    Color p = a.GetPixel(x, y), q = b.GetPixel(x, y), sky = none.GetPixel(x, y);
+                    bool inA = Far(p, sky) > 0.02f, inB = Far(q, sky) > 0.02f;
+                    if (inA || inB) either++;
+                    if (!inA || !inB) continue;
+                    both++;
+                    apart += Far(p, q);
+                }
+            least = Math.Min(least, both / (double)Math.Max(1, either));
+            colours = Math.Max(colours, apart / Math.Max(1, both));
+            near.Root.Free();
+            hung.Root.Free();
+        }
+        nothing.Free();
+        sight.BackgroundColor = grey;
+        // (A bow in anyone else's hands leaves its string and arrow to them.)
+        Check(least > (Clip.IsBow(def) ? 0.6 : 0.86) && colours < 0.09, string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{def.Id}: the one others carry looks as the one in the hand does (its outline shares {least:P0}, its colours {colours:F3} apart)"));
+    }
+
+    static float Far(Color p, Color q) => Math.Max(Math.Abs(p.R - q.R), Math.Max(Math.Abs(p.G - q.G), Math.Abs(p.B - q.B)));
 
     async System.Threading.Tasks.Task<Image> Shot(Node3D world, Node3D model, Vector3 eye, Vector3 look)
     {

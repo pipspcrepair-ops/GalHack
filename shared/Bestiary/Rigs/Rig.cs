@@ -128,6 +128,15 @@ public abstract class Rig
     /// <summary>Which way its chest faces as it is posed now, flat (a test of a blow squarely given).</summary>
     public virtual Vector3 Chest(Creature c) => c.Forward;
 
+    /// <summary>
+    /// Whether a piece only hangs between others (a bow's string, the arrow on it): it has no pose of its own to ease from one to
+    /// the next, and is set from theirs wherever the body is drawn (<see cref="Hang"/>).
+    /// </summary>
+    public virtual bool Hangs(int piece) => false;
+
+    /// <summary>Sets the pieces that hang between others from where this pose has those.</summary>
+    public virtual void Hang(Transform3D[] pose) { }
+
     /// <summary>How far ahead of its middle its striking part can reach, for a strike at this height: by default its jaws as it stands, thrown forward.</summary>
     public virtual float Reach(Creature c, float y) => Attacks.Jaws(c) + Attacks.Stretch(c);
 
