@@ -39,7 +39,7 @@ public partial class PoiTest : Node
             ("KitAuthored", KitAuthored, 1), ("ArchAuthored", ArchAuthored, 2), ("Thousands", Thousands, 3), ("Corridors", Corridors, 4),
             ("Sense", Sense, 4), ("Variety", Variety, 4), ("Depths", Depths, 4), ("DepthsSheet", DepthsSheet, 4), ("Underground", UndergroundNet, 4), ("Cores", Cores, 4), ("Lights", LightsApi, 4), ("StateTransforms", StateTransforms, 4),
             ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("HeldPays", HeldPays, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
-            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
+            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("ClosedOff", ClosedOff, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
             ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
             ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
@@ -1311,6 +1311,36 @@ public partial class PoiTest : Node
             }
         foreach (string n in notes) GD.PrintErr("      " + n);
         Check(odd == 0 && shut == 0, $"no locks: {doors} doors in {places} fresh places, every one an ordinary door ({odd} odd) and every room on foot from the way in ({shut} cut off)");
+    }
+
+    /// <summary>What the plan closed off stays closed, by its wall or a welded door, and the place is still walked: no door is welded behind a console or a locker.</summary>
+    void ClosedOff()
+    {
+        int places = 0, caps = 0, welded = 0, kept = 0, open = 0, behind = 0, broken = 0;
+        var notes = new List<string>();
+        Random rand = Rolls.Of(nameof(ClosedOff));
+        foreach (FamilyDef f in _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
+            for (int i = 0; i < 8; i++)
+            {
+                ulong seed = (ulong)rand.NextInt64();
+                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { Capped.Count: > 0 } layout) continue;
+                PoiInstance p = PoiFactory.Spawn(_lib, layout, i % 2 == 0 ? PoiState.Active : (PoiState)(i % 4), (ulong)rand.NextInt64());
+                places++;
+                foreach (CappedSocket cap in layout.Capped)
+                {
+                    caps++;
+                    bool door = cap.Cells.Any(c => p.Blocks.Get(c).Type == BlockType.SealedDoor), stood = Dressing.StoodTo(p.Blocks, cap);
+                    if (door) welded++;
+                    else if (stood) kept++;
+                    // (an old place's walls may have fallen; a place in use has every one)
+                    if (p.State == PoiState.Active && cap.Cells.Any(c => !BlockInfo.Collides(p.Blocks.Get(c).Type))) { open++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: {cap.Cells[0]} is open"); }
+                    if (p.State == PoiState.Active && door && stood) { behind++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: a welded door at {cap.Cells[0]} behind a console or a locker"); }
+                }
+                foreach (string s in Validator.Check(p).Take(1)) { broken++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: {s}"); }
+            }
+        foreach (string n in notes) GD.PrintErr("      " + n);
+        GD.Print($"      {caps} openings closed off in {places} places: {welded} with a welded door, {kept} left a wall for the console or locker that stands to it");
+        Check(caps > 0 && open == 0 && behind == 0 && broken == 0, $"what a plan closes off stays closed, no welded door is behind a console or a locker, and every place is still walked ({open} open, {behind} behind one, {broken} not walked)");
     }
 
     // ---- placement (the kit engine's per-planet rules) -------------------------------------

@@ -376,6 +376,10 @@ public static class Dressing
     static readonly Rgb Blood = new(0x4a, 0x18, 0x14);
     static readonly Rgb Soot = new(0x1a, 0x14, 0x12);
 
+    /// <summary>Whether a console or a locker has its back to a closed-off opening: it keeps its wall, for nobody welds a door behind one.</summary>
+    public static bool StoodTo(BlockGrid g, CappedSocket cap) =>
+        cap.Cells.Any(c => Dirs.Horizontal.Any(d => g.Get(c + d.Vec()) is { Type: BlockType.Terminal or BlockType.Locker } b && b.Facing == d));
+
     /// <summary>
     /// Frozen moments: things stopped suddenly (the meal left on the table, the barricade, the
     /// last stand) and time and the Bloom did the rest. Nothing here is written down.
@@ -410,8 +414,7 @@ public static class Dressing
         foreach (var cap in layout.Capped)
         {
             if (!rng.Chance(0.5f)) continue;
-            // (a console or a locker that stands to it keeps its wall: nobody welds a door they set a console before)
-            if (cap.Cells.Any(c => Dirs.Horizontal.Any(d => g.Get(c + d.Vec()) is { Type: BlockType.Terminal or BlockType.Locker } b && b.Facing == d))) continue;
+            if (cap.Cells.All(c => BlockInfo.Collides(g.Get(c).Type)) && StoodTo(g, cap)) continue; // (a wall that has fallen is closed by the door all the same)
             var color = (kit.BySymbol('k') ?? kit.Palette[0]).Colors[0].Scale(0.6f);
             foreach (Int3 c in cap.Cells)
                 g.Set(c, new Block(BlockType.SealedDoor, Material.Steel, color, Role.Story, cap.Facing.Opposite(), (byte)(quiet ? 1 : 0)));
