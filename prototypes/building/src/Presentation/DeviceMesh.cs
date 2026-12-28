@@ -265,7 +265,7 @@ public sealed class DeviceDraws
     sealed class Page
     {
         const int CornerLot = 128, TriangleLot = 192; // (three numbers a triangle: boxes, which most of it is, fill both alike)
-        const int Where = 12, Facing = 4, Plain = 20, Moves = 52; // bytes a corner: where it is; its normal; its colour and two UVs; those and its motion
+        const int Where = MeshBuffers.Where, Facing = MeshBuffers.Facing;
 
         public readonly Room Corners, Triangles;
         public readonly bool Moving;
@@ -278,9 +278,8 @@ public sealed class DeviceDraws
         readonly List<(int First, byte[] Wheres, byte[] Facings, byte[] Others)> _corners = new();
         readonly List<(int First, byte[] Triangles)> _drawn = new();
 
-        int Stride => Moving ? Moves : Plain;
-        /// <summary>Bytes a triangle's corner: two where the page's are few enough, as the engine has it.</summary>
-        int Step => Corners.Size <= 65536 ? 2 : 4;
+        int Stride => Moving ? MeshBuffers.Moved : MeshBuffers.Plain;
+        int Step => MeshBuffers.Step(Corners.Size);
 
         public Page(int corners, int triangles, bool moving, Aabb box)
         {
@@ -318,11 +317,11 @@ public sealed class DeviceDraws
             {
                 if (_wheres != null)
                 {
-                    Fill(faces, done, count, _wheres.AsSpan(first * Where), _wheres.AsSpan(Corners.Size * Where + first * Facing), _others.AsSpan(first * Stride));
+                    faces.Lay(done, count, _wheres.AsSpan(first * Where), _wheres.AsSpan(Corners.Size * Where + first * Facing), _others.AsSpan(first * Stride), Moving);
                     continue;
                 }
                 byte[] wheres = new byte[count * Where], facings = new byte[count * Facing], others = new byte[count * Stride];
-                Fill(faces, done, count, wheres, facings, others);
+                faces.Lay(done, count, wheres, facings, others, Moving);
                 _corners.Add((first, wheres, facings, others));
             }
             foreach (var (first, count, done) in Triangles.Runs(at.Triangles))
@@ -353,49 +352,12 @@ public sealed class DeviceDraws
             foreach (var (first, count, _) in Triangles.Runs(at.Triangles.Where(Triangles.Free.Contains).ToList())) _drawn.Add((first, new byte[count * Step]));
         }
 
-        /// <summary>Corners as the engine lays a surface's bytes out (RenderingServer's ArrayFormat: where they are, then their normals; and apart from them colour, UVs and the custom channels together).</summary>
-        void Fill(MeshBuffers m, int from, int count, Span<byte> wheres, Span<byte> facings, Span<byte> others)
-        {
-            Span<Vector3> where = MemoryMarshal.Cast<byte, Vector3>(wheres);
-            Span<ushort> facing = MemoryMarshal.Cast<byte, ushort>(facings);
-            Span<float> other = MemoryMarshal.Cast<byte, float>(others);
-            int step = Stride / 4;
-            bool moves = m.Move1.Count > 0;
-            ReadOnlySpan<Vector3> vertices = CollectionsMarshal.AsSpan(m.Vertices), normals = CollectionsMarshal.AsSpan(m.Normals);
-            ReadOnlySpan<Color> colours = CollectionsMarshal.AsSpan(m.Colors);
-            ReadOnlySpan<Vector2> uvs = CollectionsMarshal.AsSpan(m.UVs), uv2s = CollectionsMarshal.AsSpan(m.UV2s);
-            ReadOnlySpan<float> move1 = CollectionsMarshal.AsSpan(m.Move1), move2 = CollectionsMarshal.AsSpan(m.Move2);
-            count = Math.Min(count, m.VertexCount - from);
-            vertices.Slice(from, count).CopyTo(where);
-            for (int i = 0; i < count; i++)
-            {
-                int v = from + i;
-                Vector2 n = normals[v].OctahedronEncode();
-                facing[i * 2] = (ushort)Math.Clamp(n.X * 65535f, 0f, 65535f);
-                facing[i * 2 + 1] = (ushort)Math.Clamp(n.Y * 65535f, 0f, 65535f);
-                Span<float> o = other.Slice(i * step, step);
-                Color c = colours[v];
-                Span<byte> rgba = MemoryMarshal.AsBytes(o[..1]);
-                for (int k = 0; k < 4; k++) rgba[k] = (byte)Math.Clamp(c[k] * 255f, 0f, 255f);
-                (o[1], o[2], o[3], o[4]) = (uvs[v].X, uvs[v].Y, uv2s[v].X, uv2s[v].Y);
-                if (!moves) continue;
-                move1.Slice(v * 4, 4).CopyTo(o[5..]);
-                move2.Slice(v * 4, 4).CopyTo(o[9..]);
-            }
-        }
-
         /// <summary>Draws it, or what changed of it (main thread).</summary>
         public void Show(DeviceDraws under, string name, Material material)
         {
             if (Node == null)
             {
-                var surface = new Godot.Collections.Dictionary
-                {
-                    ["primitive"] = (int)Mesh.PrimitiveType.Triangles, ["format"] = (long)Format, ["vertex_data"] = _wheres, ["attribute_data"] = _others, ["vertex_count"] = Corners.Size,
-                    ["index_data"] = _triangles, ["index_count"] = Triangles.Size, ["aabb"] = _box, ["material"] = material,
-                };
-                _mesh = new ArrayMesh();
-                _mesh.Set("_surfaces", new Godot.Collections.Array { surface }); // (a whole surface as bytes, as a saved mesh is read in)
+                _mesh = ChunkMesher.Mesh(new Godot.Collections.Array { MeshBuffers.Surface(_wheres, _others, Corners.Size, _triangles, Triangles.Size, _box, Moving, material) });
                 Node = new MeshInstance3D { Name = name, Mesh = _mesh, ProcessMode = Godot.Node.ProcessModeEnum.Disabled }; // never processes: a zone's mode passes it by (StructureShapes)
                 under._under.AddChild(Node);
                 under._fresh?.Invoke(Node);
@@ -414,9 +376,6 @@ public sealed class DeviceDraws
             if (_grew) Node.CustomAabb = _box;
             _grew = false;
         }
-
-        Mesh.ArrayFormat Format => Mesh.ArrayFormat.FormatVertex | Mesh.ArrayFormat.FormatNormal | Mesh.ArrayFormat.FormatColor | Mesh.ArrayFormat.FormatTexUV | Mesh.ArrayFormat.FormatTexUV2 | Mesh.ArrayFormat.FormatIndex
-            | (Moving ? Mesh.ArrayFormat.FormatCustom1 | Mesh.ArrayFormat.FormatCustom2 | MeshBuffers.MoveFormat : 0) | (Mesh.ArrayFormat)(long)RenderingServer.ArrayFormat.FlagFormatCurrentVersion;
     }
 
     /// <summary>A chunk's drawings of one material, and where in them each device is. The first holds just what is there as the chunk is first drawn; one more comes with a device that finds no room, with room for the next.</summary>
