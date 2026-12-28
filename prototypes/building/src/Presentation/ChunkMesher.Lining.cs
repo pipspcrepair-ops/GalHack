@@ -1,7 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Godot;
 using GalHack.Structures;
+using NVec = System.Numerics.Vector3;
 
 namespace GalHack.Structures.Presentation;
 
@@ -46,9 +48,74 @@ public static partial class ChunkMesher
     static Lining Shown(Structure s, Int3 p, Dir d)
     {
         Lining l = s.LiningAt(p, d);
-        if (l.Kind == LiningKind.None || !s.TryGet(p, out Block b) || Damage.Bucket(b.Hp, s.Catalogue.MaxHp(b)) >= 2) return default;
+        if (l.Kind == LiningKind.None || !s.TryGet(p, out Block b) || Damage.Bucket(b.Hp, s.Catalogue.MaxHp(b)) >= 2 || Shaped(s, b)) return default; // (a post's is drawn with its own body: Covering)
         return s.TryGet(p + d.Vec(), out Block n) && (s.Catalogue.OccludeMask(n) & 1 << ((int)d ^ 1)) != 0 ? default : l;
     }
+
+    static bool Shaped(Structure s, in Block b) => s.Catalogue.Types[b.Type].IsArmor && !s.Catalogue.Shapes[b.Shape].IsCube;
+
+    /// <summary>
+    /// One face of a covered post, slope or beam: the shape's own smooth body, its joints where the sheets of the walls round it end (<see cref="SheetOf"/>),
+    /// but only where it goes on past them, never along its own edge. It lies in the face itself: a sheet standing out of a post half a metre thick would make another shape of it.
+    /// False where the face isn't covered.
+    /// </summary>
+    static bool Covering(Structure s, in Block b, int c, Vector3 centre, float size, ShapeDef.Turned poly, in FaceLook face, MeshBuffers target)
+    {
+        Int3 p = Int3.Round(ToN(centre));
+        Dir d = poly.Slot;
+        Lining l = s.LiningAt(p, d);
+        if (l.Kind == LiningKind.None || _damage[c] >= 2) return false;
+        SheetBuild build = BuildOf(l.Kind, d);
+        var (front, field, _) = Faces(face, build);
+        Span<NVec> body = stackalloc NVec[MaxCut], way = stackalloc NVec[MaxCut], inside = stackalloc NVec[MaxCut], insideWay = stackalloc NVec[MaxCut], strip = stackalloc NVec[MaxCut], stripWay = stackalloc NVec[MaxCut];
+        int n = poly.Points.Length;
+        bool curved = poly.Normals != null;
+        poly.Points.AsSpan().CopyTo(body);
+        if (curved) poly.Normals.AsSpan().CopyTo(way);
+        for (int e = 0; e < 6 && n <= MaxCut - 4; e++)
+        {
+            if (e >> 1 == (int)d >> 1) continue;
+            Int3 q = p + ((Dir)e).Vec();
+            Lining beside = s.LiningAt(q, d);
+            if (beside.Kind != l.Kind || SheetOf(l, p, d) == SheetOf(beside, q, d) || !s.TryGet(q, out Block next) || !Shaped(s, next)) continue;
+            NVec to = ((Dir)e).Normal();
+            int cut = Past(body[..n], way, to, 0.5f - build.Gap, 1, curved, strip, stripWay);
+            if (cut < 3) continue;
+            Draw(strip[..cut], stripWay, new FaceLook(Rgb(JointColor), Paint.DefaultAccent, Flags(Pattern.None, 0, FaceTexture.Smooth, 0, false, 0, 0, true, default, false)));
+            n = Past(body[..n], way, to, 0.5f - build.Gap, -1, curved, inside, insideWay);
+            inside[..n].CopyTo(body);
+            insideWay[..n].CopyTo(way);
+        }
+        if (n >= 3) Draw(body[..n], way, d == Dir.PosY ? field : front);
+        return true;
+
+        void Draw(ReadOnlySpan<NVec> points, ReadOnlySpan<NVec> normals, in FaceLook look)
+        {
+            for (int i = 0; i < points.Length; i++) _poly[i] = (centre + ToG(points[i])) * size;
+            target.AddPolygon(_poly.AsSpan(0, points.Length), ToG(poly.Normal), d, size, look, curved ? MemoryMarshal.Cast<NVec, Vector3>(normals[..points.Length]) : default);
+        }
+
+        // What of a convex face lies past the plane at `at` along `to` (way 1), or short of it (-1): how many corners.
+        static int Past(ReadOnlySpan<NVec> of, ReadOnlySpan<NVec> normals, NVec to, float at, int way, bool curved, Span<NVec> kept, Span<NVec> keptWay)
+        {
+            int n = 0;
+            for (int i = 0; i < of.Length; i++)
+            {
+                int j = (i + 1) % of.Length;
+                float a = (NVec.Dot(of[i], to) - at) * way, b = (NVec.Dot(of[j], to) - at) * way;
+                if (a >= 0) { if (curved) keptWay[n] = normals[i]; kept[n++] = of[i]; }
+                if (a > 0 != b > 0 && a != 0 && b != 0)
+                {
+                    float t = a / (a - b);
+                    if (curved) keptWay[n] = NVec.Normalize(NVec.Lerp(normals[i], normals[j], t));
+                    kept[n++] = NVec.Lerp(of[i], of[j], t);
+                }
+            }
+            return n;
+        }
+    }
+
+    const int MaxCut = 32;
 
     static int Floor(int a, int n) => (a >= 0 ? a : a - n + 1) / n;
 

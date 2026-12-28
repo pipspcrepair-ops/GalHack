@@ -116,11 +116,18 @@ public partial class DarkTest : Node
         Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
     }
 
+    /// <summary>No field is left on its way: one asked for before a change comes as soon as its worker is done, late on a busy machine, and is taken for the change's own.</summary>
+    IEnumerable<int> Rested(string before)
+    {
+        for (int i = 0; i < 600 && !Light.Rests; i++) yield return 0;
+        if (!Light.Rests) Fail($"set-up: the sky's light never rests before {before}");
+    }
+
     /// <summary>A door's field is held back from the picture for its leaves, however soon it is ready: the light doesn't run ahead of them.</summary>
     IEnumerable<int> DoorHeld()
     {
         foreach (int x in Refreshed()) yield return x;
-        foreach (int x in _drive.Wait(SkyLight.SeenLead * 2)) yield return x; // (none asked for is on its way)
+        foreach (int x in Rested("the door moves")) yield return x;
         SkyField was = Light.Field;
         Light.DoorMoves();
         int ticks = 0;
@@ -277,7 +284,15 @@ public partial class DarkTest : Node
         // A sealed room, at either hour, then with a lamp, then breached.
         Structure s = Blueprint.Load(SealedRoom(), zone.Data.Catalogue, out List<string> errors);
         Check(s != null, $"the sealed room's blueprint loads {string.Join("; ", errors)}");
-        Vector3 site = zone.Grounds.NaturalAt(outside.X + 30f, outside.Z);
+        // Thirty metres off, on the first side where the ground is near your own height (up or down a steep hill it would be out of the light's reach) and doesn't
+        // rise before its east wall, where its hole is made: against a hillside no day would come in by it. Never the north-west, where the shaft is dug further on, nor
+        // the west, where the walls of the last checks stand.
+        float Rise(Vector3 p) => new[] { 7f, 9f, 12f, 16f }.Max(d => zone.Grounds.NaturalAt(p.X + d, p.Z).Y) - p.Y;
+        var sides = new[] { 0, 1, 2, 5, 6, 7 }.Select(i => outside + Vector3.Right.Rotated(Vector3.Up, i * Mathf.Pi / 4f) * 30f).Select(p => zone.Grounds.NaturalAt(p.X, p.Z)).ToArray();
+        int side = Array.FindIndex(sides, p => MathF.Abs(p.Y - outside.Y) < 14f && Rise(p) < 4f);
+        GD.Print($"  (set-up: the ground 30 m off, from the east round by the north but for the north-west and the west, over your own, and its rise to the east: {string.Join(", ", sides.Select(p => $"{p.Y - outside.Y:F0} m {Rise(p):F0} m"))}; the room stands on the {side + 1}. of them)");
+        if (side < 0) { Fail("SET-UP MISS: no ground 30 m off is near enough your own height, and flat enough to its east, for the room"); yield break; }
+        Vector3 site = sides[side];
         Vessel room = Vessel.SpawnBase(zone, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         foreach (int x in Refreshed()) yield return x;
         Vector3 centre = room.ToWorld(new System.Numerics.Vector3(0f, 2f * 2f, 0f));
@@ -330,9 +345,12 @@ public partial class DarkTest : Node
         foreach (int x in StandAt(ground + Vector3.Up * 0.5f)) yield return x;
         bool wasSolid = Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z));
         Check(wasSolid || Light.Openness(bottom) < NearZero, "ten metres down starts as dark rock");
+        foreach (int x in Rested("the shaft is dug")) yield return x;
+        int late = Light.Late;
         for (int d = 0; d <= 12; d += 2)
             zone.Edits.Dig(new TInt3(Mathf.FloorToInt(ground.X), Mathf.FloorToInt(ground.Y) - d, Mathf.FloorToInt(ground.Z)), 2f);
         for (int i = 0; i < 40; i++) yield return 0;
+        for (int i = 0; i < 240 && Light.Late > late && !Light.Rests; i++) yield return 0; // (one its worker was late with is counted, and comes when it is done)
         Check(!Light.Field.IsSolid(Mathf.FloorToInt(bottom.X), Mathf.FloorToInt(bottom.Y), Mathf.FloorToInt(bottom.Z)), "a shaft dug down opens the field within 40 ticks");
         Check(Light.Openness(bottom) > 0.3f, $"and daylight falls down it ({Light.Openness(bottom):F2})");
 

@@ -486,12 +486,14 @@ public partial class CraftLegsTest : FocusScene
         const int Many = 20;
         Vector3 start = _game.Survivor.WorldFeet;
         float reach = RoughGroundSweep.Reach(plan);
+        List<Vector3> wayOut = _game.Bunker.WayOut(_game.PodOf(_game.Local)).ToList(); // (none stands on it: it is walked further on)
         var parked = new List<Vessel>();
         for (int i = 0; i < 400 && parked.Count < Many; i++)
         {
             float a = i * 2.4f, d = 14f + 7f * MathF.Sqrt(i);
             var at = new Vector3(start.X + MathF.Cos(a) * d, 0f, start.Z + MathF.Sin(a) * d);
-            if (Wet(at) || parked.Any(o => new Vector2(o.Body.WorldPosition.X - at.X, o.Body.WorldPosition.Z - at.Z).Length() < 2f * reach + 1f)) continue;
+            if (Wet(at) || parked.Any(o => new Vector2(o.Body.WorldPosition.X - at.X, o.Body.WorldPosition.Z - at.Z).Length() < 2f * reach + 1f)
+                || wayOut.Any(o => new Vector2(o.X - at.X, o.Z - at.Z).Length() < reach + 2f)) continue;
             parked.Add(Vessel.Spawn(Zone, Copy(plan), new N3(at.X, Stood(plan, at, a), at.Z), a, landed: true)); // STAGING: parked there
         }
         // Any that stirs is named: when, how it stood, and what the world told of on that tick.

@@ -333,12 +333,16 @@ public partial class SkyshipTest : Node
         float Daylight() => PlanetSurface.Skies.SkyRig.DaylightOf(z.ToSunAt(v.Body.InParentPosition.ToGodot()).Y);
         double noon = Hour(true), night = Hour(false);
         int Lit() => s.Blocks().Count(b => s.TypeOf(b.block).IsLight && !b.block.Off);
+        // What their own rule asks at its darkest hour and its brightest: near a pole the one can be light, or the other dim, the whole day through.
+        bool Asked() => Daylight() < SkyTraffic.LightsBelow || v.LightsOn && Daylight() <= SkyTraffic.LightsOver;
         Harness.TimeOfDay(z, night);
-        for (int i = 0; i < 240 && !v.LightsOn; i++) yield return 0;
-        Check(v.LightsOn && Lit() >= 4, $"its lights come on at night ({Lit()} lit, daylight {Daylight():F2} where it stands)");
+        bool on = Asked();
+        for (int i = 0; i < 240 && v.LightsOn != on; i++) yield return 0;
+        Check(v.LightsOn == on && (on ? Lit() >= 4 : Lit() == 0), $"at its darkest hour its lights are as the daylight there asks ({(on ? "on" : "off")}: {Lit()} lit, daylight {Daylight():F2} where it stands)");
         Harness.TimeOfDay(z, noon);
-        for (int i = 0; i < 240 && v.LightsOn; i++) yield return 0;
-        Check(!v.LightsOn && Lit() == 0, $"and go off by day (daylight {Daylight():F2} where it stands)");
+        on = Asked();
+        for (int i = 0; i < 240 && v.LightsOn != on; i++) yield return 0;
+        Check(v.LightsOn == on && (on ? Lit() >= 4 : Lit() == 0), $"and so they are at its brightest ({(on ? "on" : "off")}: {Lit()} lit, daylight {Daylight():F2} where it stands)");
 
         // Its business: under its own thrust between places, landing at them.
         var places = new HashSet<PlanetSurface.Poi.PoiSite>();

@@ -351,13 +351,16 @@ public partial class VehicleGroundTest : Node
         ReportFacing(mode, "through steady turns under throttle (A, D and the mouse, both ways, at low and full speed and on boost) and as each straightens out");
         _face = new Facing();
 
-        // Back on the open ground it started on for the rest (the turns roam).
+        // Back on the open ground it started on for the rest (the turns roam), stopped: still coasting, it would lean to one slope after another.
         bike.Position = _openGround + Vector3.Up * HoverBike.Hover;
+        bike.Velocity = Vector3.Zero;
         bike.Settle();
         foreach (int x in _drive.Wait(30)) yield return x;
 
         // Its cushion, the hover vessels' own spring: dropped from 1.5× its ride height and knocked up as off a bump, it
-        // gives, bobs once or twice and settles, and never pitches or rolls for it.
+        // gives, bobs once or twice and settles, and never pitches or rolls for it. In still air: a wind leans it up to 3.4° each way.
+        bool still = _game.Zone.Weather.Bridge.Calm;
+        _game.Zone.Weather.Bridge.Calm = true;
         foreach (var (what, knock) in new[] { ("dropped from 1.5× ride height", 0f), ("knocked up 2.5 m/s as off a bump", 2.5f) })
         {
             _segment = $"cushion, {what}";
@@ -382,6 +385,8 @@ public partial class VehicleGroundTest : Node
             Check(overshoot > 0.02f && bobs <= 3 && settle < 3f && MathF.Abs(dev) < 0.02f && worstTilt - rest < 2f,
                 $"{mode}, hover bike rides the cushion ({what}): gives {overshoot:F2} m past its ride height, bobs {bobs} times, settles in {settle:F2} s within {MathF.Abs(dev) * 100f:F1} cm, never tilted more than {worstTilt - rest:F1}° past its rest by it");
         }
+
+        _game.Zone.Weather.Bridge.Calm = still;
 
         // Hops standing: straight up and down, level all the way, never a flip.
         _segment = "hopping standing";

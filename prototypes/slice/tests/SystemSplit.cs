@@ -141,6 +141,12 @@ public sealed partial class SystemSplit
         _frames++;
     }
 
+    /// <summary>Its markers go: a scene that has more to play after what it measured.</summary>
+    public void Leave()
+    {
+        foreach (Mark m in _marks) if (GodotObject.IsInstanceValid(m)) m.QueueFree();
+    }
+
     /// <summary>Marks any children added since, keeping the sums.</summary>
     public void MarkNew() => Refresh();
 
@@ -153,6 +159,9 @@ public sealed partial class SystemSplit
         System.Array.Clear(_bytes);
         _frames = 0;
     }
+
+    /// <summary>What the last whole frame took, CPU ms: all of it, or one system's by its name.</summary>
+    public double LastOf(string name = null) => Enumerable.Range(1, _names.Count - 1).Where(i => name == null || _names[i] == name).Sum(i => _last[i]);
 
     /// <summary>The systems that took the most of the last whole frame, CPU ms.</summary>
     public string LastFrame(int most = 5) => string.Join(", ", Enumerable.Range(1, _names.Count - 1).Where(i => _last[i] > 0.5).OrderByDescending(i => _last[i]).Take(most).Select(i => $"{_names[i]} {_last[i]:F1}"));
