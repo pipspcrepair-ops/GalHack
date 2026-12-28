@@ -1094,7 +1094,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>
     /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
-    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it, or when what it lies on is dug away.
+    /// is set on the ground, held asleep and out of the weather, and let go when collision has reached all the ground under it, or when what it lies on is dug away.
     /// A craft nobody flies whose hull comes down there (its hover plates find no ground, or it is out of power, or its footing is gone) lies landed, as one parked there: its feet feel the land's own
     /// data (<see cref="UnsolidLand"/>), so nothing holds it. One on its legs, or held up by its thrusters (or its plates, over water), is left to them, and one with a living sleeper aboard flies on
     /// as its mode says. One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
@@ -1113,22 +1113,23 @@ public partial class SurfaceZone : Node3D
                 LetGo(b); // (what holds it now bears it: out of that again, it falls as anything does)
                 continue;
             }
-            Vector3 at = b.WorldPosition.ToGodot();
-            if (Streamer.CollidesAt(at))
+            GalHack.Physics.Region round = b.WorldRound;
+            if (Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot())) // (all of it: a long one let go while the ground is solid under one end would go through it with the other)
             {
                 LetGo(b);
                 v.ForgetLand();
                 continue;
             }
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead, unsolid: true) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
-                float middle = craft == null ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
+                Vector3 at = b.WorldPosition.ToGodot();
+                float middle = craft == null || Streamer.CollidesAt(at) ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
                 if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
-                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(step, ref ahead), middle); // its lowest corner on the ground as it stands, none below it
+                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(step, ref ahead, unsolid: true), middle); // its lowest corner on the ground as it stands, none below it
                 if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {

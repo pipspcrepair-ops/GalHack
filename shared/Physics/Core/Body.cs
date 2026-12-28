@@ -504,22 +504,35 @@ public sealed class Body
     /// <summary>A point in the body's own frame, in the world.</summary>
     public Vector3 WorldPoint(Vector3 local) => Frame == null ? InParentPoint(local) : World.Point(local);
 
+    /// <summary>The box in the world, along its axes, round the box round this body (<see cref="StuckShape.Round"/>) as it is turned.</summary>
+    public Region WorldRound
+    {
+        get
+        {
+            Region own = Shape.Round;
+            Vector3 middle = WorldPoint((own.Min + own.Max) * 0.5f), reach = Reach(own, WorldRotation);
+            return new(middle - reach, middle + reach);
+        }
+    }
+
     /// <summary>Whether a box in the world touches the box round this body (<see cref="StuckShape.Round"/>), however it is turned.</summary>
     public bool Touches(Region region)
     {
-        Region own = Shape.Round;
-        Quaternion turned = WorldRotation;
-        return Meet(region, WorldPoint((own.Min + own.Max) * 0.5f), Reach(own, turned)) && Meet(own, FromWorld((region.Min + region.Max) * 0.5f), Reach(region, Quaternion.Conjugate(turned)));
+        Region round = WorldRound;
+        if (!Meet(region, (round.Min + round.Max) * 0.5f, (round.Max - round.Min) * 0.5f)) return false;
+        return Meet(Shape.Round, FromWorld((region.Min + region.Max) * 0.5f), Reach(region, Quaternion.Conjugate(WorldRotation)));
 
-        // How far a turned box reaches from its middle along each axis, and whether a box so big round a middle meets one.
-        static Vector3 Reach(Region box, Quaternion by)
-        {
-            Vector3 half = (box.Max - box.Min) * 0.5f;
-            return Vector3.Abs(Vector3.Transform(Vector3.UnitX, by)) * half.X + Vector3.Abs(Vector3.Transform(Vector3.UnitY, by)) * half.Y + Vector3.Abs(Vector3.Transform(Vector3.UnitZ, by)) * half.Z;
-        }
+        // Whether a box so big round a middle meets one.
         static bool Meet(Region box, Vector3 middle, Vector3 reach) =>
             middle.X + reach.X >= box.Min.X && middle.X - reach.X <= box.Max.X && middle.Y + reach.Y >= box.Min.Y && middle.Y - reach.Y <= box.Max.Y
             && middle.Z + reach.Z >= box.Min.Z && middle.Z - reach.Z <= box.Max.Z;
+    }
+
+    /// <summary>How far a turned box reaches from its middle along each axis.</summary>
+    static Vector3 Reach(Region box, Quaternion by)
+    {
+        Vector3 half = (box.Max - box.Min) * 0.5f;
+        return Vector3.Abs(Vector3.Transform(Vector3.UnitX, by)) * half.X + Vector3.Abs(Vector3.Transform(Vector3.UnitY, by)) * half.Y + Vector3.Abs(Vector3.Transform(Vector3.UnitZ, by)) * half.Z;
     }
 
     /// <summary>A point of the space it is in (its position's), in the world, and back.</summary>

@@ -470,6 +470,18 @@ public partial class TerrainStreamer
     /// </summary>
     public bool CollidesAt(Vector3 p) => CollisionEnabled && _live.ContainsKey(ColumnOf(p));
 
+    /// <summary>Whether all the ground under a box has: every column it is over or under.</summary>
+    public bool CollidesUnder(Vector3 min, Vector3 max)
+    {
+        if (!CollisionEnabled) return false;
+        var (x0, z0) = ColumnOf(min);
+        var (x1, z1) = ColumnOf(max);
+        for (int cz = z0; cz <= z1; cz++)
+        for (int cx = x0; cx <= x1; cx++)
+            if (!_live.ContainsKey((cx, cz))) return false;
+        return true;
+    }
+
     /// <summary>Whether a chunk has live collision (tests).</summary>
     public bool Collides(Int3 key) => _live.TryGetValue((key.X, key.Z), out LiveColumn c) && c.Chunks.ContainsKey(key.Y);
 

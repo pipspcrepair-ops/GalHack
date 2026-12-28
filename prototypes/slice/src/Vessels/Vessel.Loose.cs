@@ -54,7 +54,8 @@ public sealed partial class Vessel
     /// How many squares of the map nobody has read (<see cref="Ground.Bound"/>) may be read before they are needed, one taken off for each that is. The answer never turns on how many were: near enough
     /// for any of them to matter, all that are missing are read there and then.
     /// </param>
-    public float DepthBelow(float within, ref int ahead)
+    /// <param name="unsolid">Only of its corners over land that has no collision (<see cref="PlanetSurface.Terrain.TerrainStreamer.CollidesAt"/>): the engine holds up the rest.</param>
+    public float DepthBelow(float within, ref int ahead, bool unsolid = false)
     {
         N.Vector3[] corners = Corners;
         if (corners.Length == 0 || Zone.Grounds.Of(Body.WorldPosition.ToGodot()) is not { } ground) return float.MinValue;
@@ -94,7 +95,7 @@ public sealed partial class Vessel
         _may.Clear();
         if (any)
             for (int i = 0; i < corners.Length; i++)
-                if (_at[i].Y <= lowest[_in[i]] && high.At(_at[i].X, _at[i].Z) - _at[i].Y is var may && may >= -within) _may.Add((may, i));
+                if (_at[i].Y <= lowest[_in[i]] && high.At(_at[i].X, _at[i].Z) - _at[i].Y is var may && may >= -within && !(unsolid && Zone.Streamer.CollidesAt(_at[i].ToGodot()))) _may.Add((may, i));
         _may.Sort(static (a, b) => b.Depth.CompareTo(a.Depth));
         float deepest = float.MinValue;
         foreach (var (may, i) in _may)

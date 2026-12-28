@@ -88,6 +88,7 @@ public partial class WreckFallTest
         if (pieces.Any(p => p.Body.WorldPosition.Y < pad.Y + 1.5f)) throw new InvalidOperationException($"SET-UP MISS: a piece rolled off the wreck ({lie})");
         Check(asleep >= 0, $"small pieces that come to rest on a wreck held where no ground is solid sleep there ({(asleep < 0 ? "never, in 15 s" : $"after {asleep / 60f:F1} s")}: {lie})");
         foreach (Vessel p in pieces) Zone.Remove(p);
+        foreach (int x in FromOneEnd(v)) yield return x;
         Zone.Remove(v);
         yield return 0;
 
@@ -109,6 +110,30 @@ public partial class WreckFallTest
         yield return 0;
 
         foreach (int x in OnARoof()) yield return x;
+    }
+
+    /// <summary>Somebody comes up to one end of a long wreck: the ground there turns solid, and under its other end it doesn't.</summary>
+    IEnumerable<int> FromOneEnd(Vessel v)
+    {
+        Vector3[] corners = v.ShapeCorners().ToArray();
+        Vector3 origin = v.Body.WorldPosition.ToGodot(), mid = v.Body.WorldCenterOfMass.ToGodot();
+        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+        Vector3 one = corners.MaxBy(c => Flat(c, mid)), other = corners.MaxBy(c => Flat(c, one));
+        if (Flat(other, origin) < Flat(one, origin)) (one, other) = (other, one); // (the end it is kept by)
+        N.Vector3[] ends = { v.Body.FromWorld(one.ToNumerics()), v.Body.FromWorld(other.ToNumerics()) }, lay = { one.ToNumerics(), other.ToNumerics() };
+        float harm = v.Body.Damage, went = 0f;
+        Vector3 off = ((one - mid) with { Y = 0f }).Normalized() * 4f;
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(one.X + off.X, one.Z + off.Z) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        for (int t = 0, solid = 0; t < 1800 && solid < 600; t++)
+        {
+            yield return 0;
+            if (Zone.Streamer.CollidesAt(one)) solid++;
+            for (int i = 0; i < 2; i++) went = MathF.Max(went, N.Vector3.Distance(v.Body.WorldPoint(ends[i]), lay[i]));
+        }
+        foreach (int x in Pictured(v, one, "from-one-end", (one + other) * 0.5f, ((one - other) with { Y = 0f }).Normalized().Cross(Vector3.Up) * 105f + Vector3.Up * 30f)) yield return x;
+        if (!Zone.Streamer.CollidesAt(one) || Zone.Streamer.CollidesAt(other)) throw new InvalidOperationException($"SET-UP MISS: the ground is {(Zone.Streamer.CollidesAt(one) ? "" : "not ")}solid under the end somebody is at, {(Zone.Streamer.CollidesAt(other) ? "" : "not ")}under the other");
+        Check(went < 0.1f && v.Body.Damage - harm < 1f, $"a wreck {Flat(one, other):F0} m long lies as it lay when somebody has come up to one end of it, the ground under the other not solid yet (an end went {went:F2} m at the most, {v.Body.Damage - harm:F1} hull points more)");
     }
 
     /// <summary>Two blocks by two.</summary>
@@ -206,12 +231,12 @@ public partial class WreckFallTest
     Vessel Loose(Structure s, Vector3 at, N.Quaternion turned) => (Vessel)_spawnLoose.Invoke(null, new object[] { Zone, s, at.ToNumerics(), turned, 0UL });
 
     /// <summary>--shots=folder: it and what it lies on, from over it, at noon.</summary>
-    IEnumerable<int> Pictured(Vessel v, Vector3 at, string name)
+    IEnumerable<int> Pictured(Vessel v, Vector3 at, string name, Vector3? middle = null, Vector3? off = null)
     {
         if (Asked("shots") is not { } dir || DisplayServer.GetName() == "headless") yield break;
         System.IO.Directory.CreateDirectory(dir);
         foreach (int x in Harness.Noon(Zone, at)) yield return x;
-        Vector3 look = v.Body.WorldPosition.ToGodot(), from = look + new Vector3(15f, 11f, 15f);
+        Vector3 look = middle ?? v.Body.WorldPosition.ToGodot(), from = look + (off ?? new Vector3(15f, 11f, 15f));
         _game.Visor.Visible = false;
         _game.FixedCamera = new Transform3D(Basis.LookingAt(look - from, Vector3.Up), from);
         for (int i = 0; i < 90; i++) yield return 0;
