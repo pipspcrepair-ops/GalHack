@@ -55,7 +55,7 @@ public static partial class ChunkMesher
     static bool Shaped(Structure s, in Block b) => s.Catalogue.Types[b.Type].IsArmor && !s.Catalogue.Shapes[b.Shape].IsCube;
 
     /// <summary>
-    /// One face of a covered post, slope or beam: the shape's own smooth body, its joints where the sheets of the walls round it end (<see cref="SheetOf"/>),
+    /// One face of a covered post, slope or beam: the shape's own smooth body, its joints where the sheets of the walls round it end (<see cref="Parted"/>),
     /// but only where it goes on past them, never along its own edge. It lies in the face itself: a sheet standing out of a post half a metre thick would make another shape of it.
     /// False where the face isn't covered.
     /// </summary>
@@ -77,7 +77,7 @@ public static partial class ChunkMesher
             if (e >> 1 == (int)d >> 1) continue;
             Int3 q = p + ((Dir)e).Vec();
             Lining beside = s.LiningAt(q, d);
-            if (beside.Kind != l.Kind || SheetOf(l, p, d) == SheetOf(beside, q, d) || !s.TryGet(q, out Block next) || !Shaped(s, next)) continue;
+            if (beside.Kind != l.Kind || !s.TryGet(q, out Block next) || !Shaped(s, next) || !Parted(s, p, b, l, q, next, beside, d, (Dir)e)) continue;
             NVec to = ((Dir)e).Normal();
             int cut = Past(body[..n], way, to, 0.5f - build.Gap, 1, curved, strip, stripWay);
             if (cut < 3) continue;
@@ -116,6 +116,75 @@ public static partial class ChunkMesher
     }
 
     const int MaxCut = 32;
+
+    /// <summary>
+    /// Whether a joint lies between two covered shaped blocks. Overhead, a slope goes on with the sheets of the wall it runs up from, a joint
+    /// along it wherever the wall has one, and so does the underside of a strip one block wide, where its ends bend down too if its edge is seen;
+    /// where no covered wall is, their own kind's on a wall. A slope has none across its lean, and a wider flat is a ceiling, with a ceiling's sheets.
+    /// It asks only about cells within two of both, so the two blocks always answer alike, and a change redraws all it can alter (Structure.MarkSheets).
+    /// </summary>
+    static bool Parted(Structure s, Int3 p, in Block a, in Lining own, Int3 q, in Block b, in Lining other, Dir d, Dir e)
+    {
+        if (d != Dir.NegY || own.Kind == LiningKind.Carpet) return SheetOf(own, p, d) != SheetOf(other, q, d);
+        Dir across = e.Axis() == 0 ? Dir.PosZ : Dir.PosX;
+        var (ax, az) = Leans(s, a, d);
+        var (bx, bz) = Leans(s, b, d);
+        bool over = across == Dir.PosX ? (ax | bx) != 0 : (az | bz) != 0, bends = across == Dir.PosX ? (az | bz) != 0 : (ax | bx) != 0;
+        if (!over)
+        {
+            bool edge = false;
+            for (int way = -1; way <= 1; way += 2)
+            {
+                Dir side = way > 0 ? across : (Dir)((int)across ^ 1);
+                if (GoesOn(s, p + side.Vec(), d, across, bends, own.Kind) && GoesOn(s, q + side.Vec(), d, across, bends, own.Kind)) return !bends && SheetOf(own, p, d) != SheetOf(other, q, d);
+                edge |= Edge(s, p, side) && Edge(s, q, side);
+            }
+            if (bends && !edge) return false;
+        }
+        Lining here = WallOf(s, p, across, across == Dir.PosX ? ax : az), there = WallOf(s, q, across, across == Dir.PosX ? bx : bz);
+        if (here.Kind == LiningKind.None) here = there.Kind == LiningKind.None ? own : there;
+        if (there.Kind == LiningKind.None) there = here;
+        return here.Kind != there.Kind || SheetOf(here, p, across).Item1 != SheetOf(there, q, across).Item1;
+    }
+
+    /// <summary>A covered side that nothing beside it hides whole (a lamp doesn't, nor a thinner slope): there the sheets on it are seen to end at the underside.</summary>
+    static bool Edge(Structure s, Int3 p, Dir side) => s.LiningAt(p, side).Kind != LiningKind.None
+        && !(s.TryGet(p + side.Vec(), out Block n) && (s.Catalogue.OccludeMask(n) & 1 << ((int)side ^ 1)) != 0);
+
+    /// <summary>The covering of the wall an underside runs up from: a slope's at its foot, the way it leans; a flat strip's own side, or the wall under it on either hand.</summary>
+    static Lining WallOf(Structure s, Int3 p, Dir across, int lean)
+    {
+        for (int k = 0; k <= 2; k++)
+            for (int way = -1; way <= 1; way += 2)
+            {
+                if (lean != 0 && way != lean) continue;
+                Dir faces = way > 0 ? across : (Dir)((int)across ^ 1);
+                Int3 at = lean == 0 && k == 0 ? p : p - faces.Vec() * k + Dir.NegY.Vec();
+                if (s.LiningAt(at, faces) is { Kind: not LiningKind.None } wall) return wall;
+            }
+        return default;
+    }
+
+    /// <summary>Which way a block's faces on a side look off the vertical, along x and along z: 0 for flat.</summary>
+    static (int X, int Z) Leans(Structure s, in Block b, Dir d)
+    {
+        float x = 0, z = 0;
+        foreach (ShapeDef.Turned f in s.Catalogue.Shapes[b.Shape].TurnedTo(b.Rot))
+        {
+            if (f.Slot != d) continue;
+            if (MathF.Abs(f.Normal.X) > MathF.Abs(x)) x = f.Normal.X;
+            if (MathF.Abs(f.Normal.Z) > MathF.Abs(z)) z = f.Normal.Z;
+        }
+        return (MathF.Abs(x) > 0.02f ? MathF.Sign(x) : 0, MathF.Abs(z) > 0.02f ? MathF.Sign(z) : 0);
+    }
+
+    /// <summary>Whether the next cell to the side carries the same underside on: covered alike, and not leaning that way.</summary>
+    static bool GoesOn(Structure s, Int3 p, Dir d, Dir across, bool bends, LiningKind kind)
+    {
+        if (s.LiningAt(p, d).Kind != kind || !s.TryGet(p, out Block b) || !Shaped(s, b)) return false;
+        var (x, z) = Leans(s, b, d);
+        return (across == Dir.PosX ? x : z) == 0 && (bends || (x, z) == (0, 0));
+    }
 
     static int Floor(int a, int n) => (a >= 0 ? a : a - n + 1) / n;
 
