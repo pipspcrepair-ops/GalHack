@@ -12,9 +12,8 @@
   // it moves: every terrain cell within `margin` metres of a block, swept straight up through the
   // first climb, is removed through terrain-digging's edit API (logged, deterministic, only
   // bedrock refuses). The sweep is at least `minClimb` metres and grows until each
-  // block's column is clear for `clearBand` metres above it, never past `maxClimb`. While the hull
-  // is tilted, each block's margin also grows by how far it could swing if the wings level on
-  // the way up (its distance from the core times the sine of the tilt).
+  // block's column is clear for `clearBand` metres above it, never past `maxClimb`. A tilted hull
+  // climbs at the angle it stood at.
   // The ship then climbs that far straight up at `climbSpeed` before the pilot has it.
   // More than `maxCells` cells to cut, or any cell that refuses, and lift-off refuses instead.
   "liftoff": {
