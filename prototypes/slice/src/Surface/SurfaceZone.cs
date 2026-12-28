@@ -1085,6 +1085,17 @@ public partial class SurfaceZone : Node3D
     /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
     public readonly HashSet<GalHack.Physics.Body> Held = new();
 
+    /// <summary>Whether a loose body lies where the ground has no collision, off the weather: held there, or asleep since before the ground went from under it.</summary>
+    public bool OffWeather(GalHack.Physics.Body b) =>
+        Held.Contains(b) || Streamer != null && b.Motion == GalHack.Physics.Motion.Free && b.Asleep && b.Frame == null && !SolidUnder(b);
+
+    /// <summary>Whether all the ground under a body has collision: one let go while the ground is solid under one end of it alone would go through it with the other.</summary>
+    bool SolidUnder(GalHack.Physics.Body b)
+    {
+        GalHack.Physics.Region round = b.WorldRound;
+        return Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot());
+    }
+
     /// <summary>Those of them something has changed by: whether they lie on the ground yet is asked again, once.</summary>
     readonly HashSet<GalHack.Physics.Body> _stirred = new();
 
@@ -1113,8 +1124,7 @@ public partial class SurfaceZone : Node3D
                 LetGo(b); // (what holds it now bears it: out of that again, it falls as anything does)
                 continue;
             }
-            GalHack.Physics.Region round = b.WorldRound;
-            if (Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot())) // (all of it: a long one let go while the ground is solid under one end would go through it with the other)
+            if (SolidUnder(b))
             {
                 LetGo(b);
                 v.ForgetLand();
