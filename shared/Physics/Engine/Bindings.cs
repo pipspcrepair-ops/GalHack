@@ -191,7 +191,7 @@ public sealed class HullBinding : BodyBinding
     const float RestProbe = 0.03f;
     KinematicCollision3D _rest;
 
-    /// <summary>The transform last checked for the trees it was put into while asleep.</summary>
+    /// <summary>Where in the world it was last checked for the trees it was put into while asleep.</summary>
     Transform3D _put;
 
     /// <summary>Its rotation after the last tick: where a turn this tick starts from.</summary>
@@ -221,8 +221,11 @@ public sealed class HullBinding : BodyBinding
             // At rest it isn't swept. What set it where it stands (settling onto its legs, a placement, a toss lying as it
             // landed) put it there without a sweep: the trees it was put into break, as a hull swept onto them breaks them.
             // Nothing else moves it (T1.16): an overlap is prevented, never fixed by moving the hull out of it.
-            if (Hull.GlobalTransform != _put && host.World.Flora is { } flora) BreakTrees(flora);
-            _put = Hull.GlobalTransform;
+            // One that a structure holds stands among them as soon as what holds it lies still: on a deck's edge, it reaches out over the ground.
+            Transform3D stands = GodotMath.WorldTransformOf(b);
+            if (stands == _put || !PhysicsWorld.AtRest(b)) return;
+            if (host.World.Flora is { } flora) BreakTrees(host, flora, stands);
+            _put = stands;
             return;
         }
 
@@ -301,6 +304,13 @@ public sealed class HullBinding : BodyBinding
     readonly Godot.Collections.Array<Rid> _holder = new();
 
     /// <summary>
+    /// Whether a move and a turn ask a node of it that waits what stands in their way there: one that something could stop, whole. Out from what holds it only while that lies still: a deck
+    /// flown low doesn't have the hills raked through what stands on it. (Nothing else keeps a held craft out of what its carrier flies it past, no more than what is parked on it: the carrier's own hull is swept, not what stands out over its edge.)
+    /// </summary>
+    bool Asked(HullCopy c) => c.Meets && c.Whole && c.As != Waits.Away
+        && (c.As != Waits.Outside || Body.Frame.InParentVelocity.LengthSquared() < PhysicsWorld.Still * PhysicsWorld.Still);
+
+    /// <summary>
     /// The way it came on its own sweep, swept again by each node of it that waits where something could stop it (<see cref="HullCopies"/>): what another structure holds, in that one's
     /// cabin, or, out from the cabin it is in, what is fixed there (the ground; in another cabin, its walls). Stopped, it is put where that let it come, and gives what stopped it, in its own space. In a cabin it is
     /// swept from where it was past it as the last tick ended, so one whose structure comes at it is met as well as one it flies at.
@@ -311,15 +321,14 @@ public sealed class HullBinding : BodyBinding
         bool stopped = false;
         foreach (HullCopy c in _shapes.Copies)
         {
-            if (!c.Meets || !c.Whole || c.As == Waits.Away) continue;
-            if (c.As == Waits.Outside && Body.Frame.InParentVelocity.LengthSquared() >= PhysicsWorld.Still * PhysicsWorld.Still) continue; // (a deck flown low doesn't have the hills raked through what stands on it)
+            if (!Asked(c)) continue;
             Transform3D to = HullCopies.Between(Body, c), back = to.AffineInverse();
             Vector3 start = first && c.As == Waits.Inside && c.Was is { } was ? was.Origin : to * from, end = to * Hull.GlobalPosition;
             _sweep.From = new Transform3D(to.Basis * Hull.GlobalBasis, start);
             _sweep.Motion = end - start;
             _sweep.Margin = Hull.SafeMargin;
             _holder.Clear();
-            if (c.As == Waits.Outside && host.BindingOf(Body.Frame)?.Collider is { } holder) _holder.Add(holder.GetRid());
+            if (c.Holder.IsValid) _holder.Add(c.Holder);
             _sweep.ExcludeBodies = _holder;
             if (!PhysicsServer3D.BodyTestMotion(c.Node.GetRid(), _sweep, _swept)) continue;
             GodotObject collider = _swept.GetCollider();
@@ -355,23 +364,23 @@ public sealed class HullBinding : BodyBinding
     /// <summary>
     /// Breaks the trees a hull at rest was put into (set down landed, settled or turned without a sweep): a structure coming
     /// down into a tree breaks it, as the shared rules break one it is swept onto. Rock and everything else it was put into
-    /// it is left in: the hold that keeps it from being put there is T4.8's.
+    /// it is left in: the hold that keeps it from being put there is T4.8's. The trees are the world's, whatever holds the craft: they are asked for there.
     /// </summary>
-    void BreakTrees(IFloraField flora)
+    void BreakTrees(PhysicsHost host, IFloraField flora, Transform3D stands)
     {
         if (!Hull.IsInsideTree() || _shapes.ShapeCount == 0) return;
         Aabb bounds = _shapes.Bounds;
-        WorldQuery world = WorldQuery.Of(Hull);
+        WorldQuery world = WorldQuery.Of(host.SpaceIn?.Invoke(null) ?? Hull);
         Rid self = Hull.GetRid();
         // Nothing near at all (in the air): one query of its bounds, and done.
         _near ??= new BoxShape3D();
         _near.Size = bounds.Size + Vector3.One * 0.02f;
-        if (!world.Touches(_near, Hull.GlobalTransform * new Transform3D(Basis.Identity, bounds.GetCenter()), Mask.Trees, self)) return;
-        Vector3 middle = Hull.GlobalTransform * bounds.GetCenter();
+        if (!world.Touches(_near, stands * new Transform3D(Basis.Identity, bounds.GetCenter()), Mask.Trees, self)) return;
+        Vector3 middle = stands * bounds.GetCenter();
         foreach (CollisionShape3D cs in _shapes.All)
         {
             if (cs.Disabled) continue;
-            foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, cs.GlobalTransform, Mask.Trees, 32, self))
+            foreach (Godot.Collections.Dictionary hit in world.Overlaps(cs.Shape, stands * cs.Transform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
@@ -387,27 +396,31 @@ public sealed class HullBinding : BodyBinding
     /// every shape clear (resting contact) or no deeper into any one solid thing than it already was in that thing (so what it is
     /// stuck in lets it into nothing else, and it can still turn its way out), else the largest share of it that does (half, a
     /// quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep holds a move. Nothing is
-    /// moved out of anything.
+    /// moved out of anything. Held by a structure, it is asked in the space outside that as well, by the node of it that waits there, as the sweep is (<see cref="Asked"/>).
+    /// (One in the world meets what a structure beside it holds by its own question: that goes into the cabins.)
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
     {
         if (!Hull.IsInsideTree() || _shapes.ShapeCount == 0) return to;
         Aabb bounds = _shapes.Bounds;
-        WorldQuery world = WorldQuery.Of(Hull);
-        Rid self = Hull.GetRid();
-        Mask solid = Mask.Of(Hull).Without(Mask.Trees); // trees break when a hull meets them: they never hold a turn
         Vector3 at = b.InParentPosition.ToGodot();
         Transform3D Pose(N.Quaternion q) => new(new Basis(q.ToGodot()), at);
-        // Nothing near the turned hull at all (in the air): one query of its bounds, and the turn stands.
+        // Nothing near the turned hull at all (in the air): one query of its bounds a space, and the turn stands.
         _near ??= new BoxShape3D();
         _near.Size = bounds.Size + Vector3.One * 0.02f;
-        if (!world.Touches(_near, Pose(to) * new Transform3D(Basis.Identity, bounds.GetCenter()), solid, self)) return to;
+        Transform3D box = Pose(to) * new Transform3D(Basis.Identity, bounds.GetCenter());
+        _spaces.Clear();
+        var own = new Space(Hull, Transform3D.Identity);
+        if (own.World.Touches(_near, box, own.Solid, own.Self)) _spaces.Add(own);
+        foreach (HullCopy c in _shapes.Copies)
+            if (c.As == Waits.Outside && Asked(c) && new Space(c.Node, HullCopies.Between(b, c), c) is var outside && outside.Overlaps(_near, box, 1).Count > 0) _spaces.Add(outside);
+        if (_spaces.Count == 0) return to;
         Dictionary<object, float> was = null;
         foreach (float share in TurnShares)
         {
             N.Quaternion q = share >= 1f ? to : N.Quaternion.Slerp(from, to, share);
-            Dictionary<object, float> deep = Depths(world, Pose(q), solid, self);
-            if (deep.Count > 0) was ??= Depths(world, Pose(from), solid, self);
+            Dictionary<object, float> deep = Depths(Pose(q));
+            if (deep.Count > 0) was ??= Depths(Pose(from));
             if (deep.All(d => d.Value <= was.GetValueOrDefault(d.Key))) return Stop(q, share); // no deeper than it was: never a little more each tick
         }
         return Stop(from, 0f);
@@ -424,12 +437,37 @@ public sealed class HullBinding : BodyBinding
     }
 
     /// <summary>
+    /// A space a turn is asked in, by a node of the hull there and what that meets (trees break when a hull meets them: they never hold a turn). Its own is asked cabins and all; where it only
+    /// waits, that space alone, past what holds it.
+    /// </summary>
+    readonly struct Space
+    {
+        public readonly WorldQuery World;
+        public readonly Mask Solid;
+        public readonly Rid Self;
+        readonly Transform3D _to;
+        readonly HullCopy _waits;
+
+        public Space(CollisionObject3D node, Transform3D to, HullCopy waits = null) =>
+            (World, Solid, Self, _to, _waits) = (WorldQuery.Of(node), Mask.Of(node).Without(Mask.Trees), node.GetRid(), to, waits);
+
+        public Godot.Collections.Array<Godot.Collections.Dictionary> Overlaps(Shape3D shape, Transform3D at, int max) =>
+            _waits == null ? World.Overlaps(shape, at, Solid, max, Self) : World.OverlapsHere(shape, _to * at, Solid, max, Self, _waits.Holder);
+
+        public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, int max, List<Rid> without) =>
+            _waits == null ? World.Collide(shape, at, Solid, max, Self, without) : World.CollideHere(shape, _to * at, Solid, max, Self, without, _waits.Holder);
+    }
+
+    readonly List<Space> _spaces = new();
+
+    /// <summary>
     /// How deep the hull lies, at a pose, in each solid thing it is more than touching (<see cref="TurnSlop"/>), m: its deepest shape in
     /// it. A thing is a body, or what several of them make up (<see cref="IOneSolid"/>).
     /// </summary>
-    Dictionary<object, float> Depths(WorldQuery world, Transform3D pose, Mask mask, Rid self)
+    Dictionary<object, float> Depths(Transform3D pose)
     {
         var deep = new Dictionary<object, float>();
+        foreach (Space space in _spaces)
         foreach (CollisionShape3D cs in _shapes.All)
         {
             if (cs.Disabled) continue;
@@ -437,7 +475,7 @@ public sealed class HullBinding : BodyBinding
             float most = Deepest(null);
             if (most <= TurnSlop) continue;
             // Asked of each thing it is in on its own, with the others left out: the contacts don't say whose they are.
-            var things = world.Overlaps(cs.Shape, at, mask, 32, self).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
+            var things = space.Overlaps(cs.Shape, at, 32).Select(h => (Rid: (Rid)h["rid"], Of: IOneSolid.Of(h["collider"].AsGodotObject(), (Rid)h["rid"]))).Distinct().ToList();
             foreach (object of in things.Select(t => t.Of).Distinct().ToList())
             {
                 var others = things.Where(t => !t.Of.Equals(of)).Select(t => t.Rid).ToList();
@@ -448,7 +486,7 @@ public sealed class HullBinding : BodyBinding
             float Deepest(List<Rid> without)
             {
                 float far = 0f;
-                Godot.Collections.Array<Vector3> points = world.Collide(cs.Shape, at, mask, 8, self, without);
+                Godot.Collections.Array<Vector3> points = space.Collide(cs.Shape, at, 8, without);
                 for (int i = 0; i + 1 < points.Count; i += 2) far = Mathf.Max(far, points[i].DistanceTo(points[i + 1]));
                 return far;
             }

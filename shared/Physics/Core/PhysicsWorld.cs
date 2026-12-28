@@ -678,7 +678,7 @@ public sealed class PhysicsWorld
             }
         }
         // Wedged in a tree's fork, no one limb is under it but together they hold it up: it rests there.
-        if (held.LengthSquared() > 1e-6f && Vector3.Normalize(held).Y > 0.6f) body.OnFloor = true;
+        if (held.LengthSquared() > 1e-6f && Vector3.Dot(Vector3.Normalize(held), up) > 0.6f) body.OnFloor = true;
         if (hardest >= 0) velocity = HitFixed(body, contacts[hardest], before, velocity);
         return velocity;
     }
@@ -707,12 +707,14 @@ public sealed class PhysicsWorld
         Vector3 held = Vector3.Zero, met = before;
         if (Flora == null || body.Kind != BodyKind.Vessel) return held;
         float mass = body.Mass + body.Carried;
+        Vector3 up = UpOf(body);
         for (int i = 0; i < contacts.Count; i++)
         {
             Contact c = contacts[i];
             if (c.Surface != Surface.Flora || !Flora.TreeAt(c.Part, out FloraTree tree)) continue;
             if (_broken.Contains(tree.Id)) { _gave.Add(i); continue; }
-            Vector3 blow = Blow(tree, c.Point, c.Normal, met);
+            Vector3 blow = Blow(body, tree, c.Point, c.Normal, met, up);
+            var (point, normal) = InWorld(body, c.Point, c.Normal);
             float into = MathF.Max(0f, -Vector3.Dot(met, blow));
             bool known = _trees.Exists(t => t.Tree.Id == tree.Id);
             if (!known && Breaks(body, tree, c.Point, blow, met, out float after))
@@ -721,15 +723,15 @@ public sealed class PhysicsWorld
                 if (tree.Mass <= 0f) continue; // felled already, or a shrub: nothing to meet
                 met += blow * (into - after);
                 float damage = Impacts.Damage(Impacts.ReducedMass(body.Mass, tree.Mass), into, Rules.Contacts, body.Kind);
-                Hurt(body, damage, c.Point, c.Normal);
-                if (into > Rules.Contacts.EventSpeed) Impact?.Invoke(new ImpactInfo(body, null, c.Point, c.Normal, into, damage, c.Surface, 0f));
+                Hurt(body, damage, point, normal);
+                if (into > Rules.Contacts.EventSpeed) Impact?.Invoke(new ImpactInfo(body, null, point, normal, into, damage, c.Surface, 0f));
                 continue;
             }
-            if (!known && into > Rules.Contacts.EventSpeed) Flora.Wear(tree.Id, Rules.Flora.Spent(mass, tree, into), c.Point, Away(i));
+            if (!known && into > Rules.Contacts.EventSpeed) Flora.Wear(tree.Id, Rules.Flora.Spent(mass, tree, into), point, Away(i));
             _trees.Add((i, tree));
             held += c.Normal;
         }
-        if (held.LengthSquared() > 1e-6f && Vector3.Normalize(held).Y > 0.3f && -Vector3.Dot(met, Vector3.Normalize(held)) <= Rules.Contacts.EventSpeed
+        if (held.LengthSquared() > 1e-6f && Vector3.Dot(Vector3.Normalize(held), up) > 0.3f && -Vector3.Dot(met, Vector3.Normalize(held)) <= Rules.Contacts.EventSpeed
             && body.Controller is VesselController { Gear: var gear, Hover: var hover } && (gear != null || hover != null))
         {
             bool stands = false;
@@ -751,13 +753,13 @@ public sealed class PhysicsWorld
         before = met;
         return held;
 
-        // It falls away from the craft's middle, the way the craft was going.
-        Vector3 Away(int i) => contacts[i].Point - body.InParentCenterOfMass + met;
+        // It falls away from the craft's middle, the way the craft was going. (Trees stand in the world, whatever the craft is in: they are told of it there.)
+        Vector3 Away(int i) => Riding.DirectionToWorld(body.Frame, contacts[i].Point - body.InParentCenterOfMass + met);
 
         void Give(int i, long tree)
         {
             _gave.Add(i);
-            if (_broken.Add(tree)) Flora.Fell(tree, contacts[i].Point, Away(i));
+            if (_broken.Add(tree)) Flora.Fell(tree, InWorld(body, contacts[i].Point, contacts[i].Normal).Point, Away(i));
         }
     }
 
@@ -765,10 +767,10 @@ public sealed class PhysicsWorld
     /// The way a craft's blow on a tree is met, out of the tree: where it was touched, or level from its stem, whichever it closes on
     /// faster. (A crown hands the blow to the stem it hangs on: a leaf's slant doesn't turn it aside.)
     /// </summary>
-    static Vector3 Blow(in FloraTree tree, Vector3 point, Vector3 normal, Vector3 velocity)
+    static Vector3 Blow(Body body, in FloraTree tree, Vector3 point, Vector3 normal, Vector3 velocity, Vector3 up)
     {
         if (tree.Stem is not { } stem) return normal;
-        Vector3 from = (point - stem) with { Y = 0f };
+        Vector3 from = MathX.Slide(point - (body.Frame == null ? stem : body.Frame.FromWorld(stem)), up);
         if (from.LengthSquared() < 1e-4f) return normal;
         from = Vector3.Normalize(from);
         return Vector3.Dot(velocity, from) < Vector3.Dot(velocity, normal) ? from : normal;
@@ -789,14 +791,14 @@ public sealed class PhysicsWorld
         if (tree.Mass <= 0f) return true;
         float swung = MathF.Max(into, -Vector3.Dot(velocity + Vector3.Cross(body.InParentAngularVelocity, point - body.InParentPosition), normal));
         // Pushing is level: what bears down on it is its weight's.
-        float push = MathF.Max(0f, -Vector3.Dot(body.PendingTotalForce with { Y = 0f }, normal));
+        float push = MathF.Max(0f, -Vector3.Dot(MathX.Slide(body.PendingTotalForce, UpOf(body)), normal));
         if (rules.Through(mass, tree, swung, into <= Rules.Contacts.EventSpeed ? push : 0f) is { } through)
         {
             after = MathF.Min(into, through);
             return true;
         }
         after = MathF.Min(into, Rules.Contacts.EventSpeed);
-        return WeightOf(body) * MathF.Max(0f, normal.Y) > rules.Takes(tree.Trunk) * tree.Left;
+        return WeightOf(body) * MathF.Max(0f, Vector3.Dot(normal, UpOf(body))) > rules.Takes(tree.Trunk) * tree.Left;
     }
 
     /// <summary>

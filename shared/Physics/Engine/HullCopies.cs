@@ -40,7 +40,7 @@ public sealed class HullCopies
         public Aabb Box;
         public Transform3D At;
         public Vector3 Middle, Velocity;
-        public float Radius;
+        public float Radius, Turning;
         public bool Moves, Craft, Seated;
         public readonly List<Thing> Held = new();
     }
@@ -165,7 +165,7 @@ public sealed class HullCopies
     {
         t.Binding.Near = true;
         Aabb box = t.At * t.Box;
-        bool leaves = t.Moves && !holder.Box.Encloses(Swept(box, t.Velocity * Ahead));
+        bool leaves = t.Moves && !holder.Box.Encloses(Swept(box, t.Velocity * Ahead).Grow(t.Turning * t.Radius * Ahead)); // (a long nose turned is out over the edge before its middle goes anywhere)
         float soon = LooseBy(t, holder);
         if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, holder.Body.Frame, leaves, now: leaves && !holder.Box.Encloses(box), soon);
     }
@@ -244,6 +244,7 @@ public sealed class HullCopies
             t.Radius = t.Box.Size.Length() * 0.5f;
             t.Moves = body.Motion != Motion.Fixed && !body.Asleep;
             t.Velocity = t.Moves ? body.InParentPointVelocity(t.Middle.ToNumerics()).ToGodot() : Vector3.Zero;
+            t.Turning = t.Moves ? body.InParentAngularVelocity.Length() : 0f;
             t.Craft = body.Controller is VesselController;
             t.Seated = body.Controller is VesselController { Flight.Seated: true };
             _things.Add(t);

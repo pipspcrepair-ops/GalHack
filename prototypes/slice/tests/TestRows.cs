@@ -76,6 +76,30 @@ public static class TestRows
         return design;
     }
 
+    /// <summary>
+    /// STAGING: a craft with a beam out of it along each way, so many cells from its middle, from the outermost plain block of the highest row with open air all the way out
+    /// (<paramref name="low"/>: the lowest); with <paramref name="posts"/>, one at each end down to the hull's own foot.
+    /// </summary>
+    public static S.Structure Boomed(S.Structure s, bool posts, bool low, params (S.Int3 Way, int Reach)[] booms)
+    {
+        s.Name += " with booms";
+        S.BlockType beam = s.Catalogue.Type("iron-plated");
+        int foot = s.Bounds().min.Y + 1;
+        foreach (var (way, reach) in booms)
+        {
+            int Along(S.Int3 p) => p.X * way.X + p.Z * way.Z;
+            bool Open(S.Int3 p) { for (S.Int3 q = p + way; Along(q) <= reach; q += way) if (s.Has(q)) return false; return true; }
+            S.Int3? root = s.Blocks().Where(b => s.TypeOf(b.block).Function == "" && Along(b.pos) > 0 && Open(b.pos) && S.Building.Check(s, b.pos + way, S.Building.Make(s, beam)) == S.PlaceError.None)
+                .OrderByDescending(b => low ? -b.pos.Y : b.pos.Y).ThenByDescending(b => Along(b.pos)).Select(b => (S.Int3?)b.pos).FirstOrDefault();
+            if (root is not { } r) throw new InvalidOperationException($"SET-UP MISS: no block of the {s.Name} takes a boom along {way}");
+            S.Int3 p = r;
+            void Add() { if (S.Building.Place(s, p, S.Building.Make(s, beam), Claim.None) is var e && e != S.PlaceError.None) throw new InvalidOperationException($"SET-UP MISS: no beam at {p}: {e}"); }
+            while (Along(p) < reach) { p += way; Add(); }
+            while (posts && p.Y > foot) { p += new S.Int3(0, -1, 0); Add(); }
+        }
+        return s;
+    }
+
     /// <summary>A freeholder's scout of the run's seed that flies on this world's gravity, or on <paramref name="least"/> where that is more (the bay of a ship with its gravity on), a sleeper's own.</summary>
     public static S.Structure Scout(Game.Game game, float least = 0f)
     {

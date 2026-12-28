@@ -404,12 +404,12 @@ public partial class WorldQuery : RefCounted
 
     // ---- Shapes and points ------------------------------------------------------------------------
 
-    void Shape(Shape3D shape, Transform3D at, Mask mask, Rid skip)
+    void Shape(Shape3D shape, Transform3D at, Mask mask, Rid skip, Rid also = default)
     {
         _shape.Shape = shape;
         _shape.Transform = at;
         if (_shapeMask != mask.Physics) _shape.CollisionMask = _shapeMask = mask.Physics;
-        Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, default);
+        Godot.Collections.Array<Rid> excluding = Excluding(mask.Aimed, skip, also);
         if (Stale(ref _shapeExcluding, excluding)) _shape.Exclude = excluding;
     }
 
@@ -424,11 +424,11 @@ public partial class WorldQuery : RefCounted
     }
 
     /// <summary>The same in this one's own space, whatever the structures in it hold.</summary>
-    internal Godot.Collections.Array<Godot.Collections.Dictionary> OverlapsHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default)
+    internal Godot.Collections.Array<Godot.Collections.Dictionary> OverlapsHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, Rid also = default)
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        Shape(shape, at, mask, skip);
+        Shape(shape, at, mask, skip, also);
         return space.IntersectShape(_shape, max);
     }
 
@@ -453,9 +453,13 @@ public partial class WorldQuery : RefCounted
         return CollideHere(space, shape, at, mask, max, skip, without);
     }
 
-    Godot.Collections.Array<Vector3> CollideHere(PhysicsDirectSpaceState3D space, Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without)
+    /// <summary>The same in this one's own space, whatever the structures in it hold.</summary>
+    internal Godot.Collections.Array<Vector3> CollideHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without, Rid also = default) =>
+        Space is { } space ? CollideHere(space, shape, at, mask, max, skip, without, also) : new Godot.Collections.Array<Vector3>();
+
+    Godot.Collections.Array<Vector3> CollideHere(PhysicsDirectSpaceState3D space, Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without, Rid also = default)
     {
-        Shape(shape, at, mask, skip);
+        Shape(shape, at, mask, skip, also);
         if (without is { Count: > 0 })
         {
             var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
