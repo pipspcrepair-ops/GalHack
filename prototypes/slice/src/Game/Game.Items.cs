@@ -591,6 +591,7 @@ public partial class Game
             old.Attached.Detach();
             from.Physics.Unregister(old.Body);
             old.Node.QueueFree();
+            old.Binding.Drawn.Leave();
             s.Rebody(NewBody(to, pod)); // (each world's creatures find them on their next tick: WildlifePatch.Gather)
         }
         if (s == Local && passed is { } over)

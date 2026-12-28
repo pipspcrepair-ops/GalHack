@@ -507,6 +507,10 @@ public sealed partial class Structure
 
     public IReadOnlyDictionary<Int3, Chunk> Chunks => _chunks;
 
+    /// <summary>What is inside it: the one answer, for whoever asks (<see cref="InsideSet"/>).</summary>
+    public InsideSet Inside => _inside ??= new(this);
+    InsideSet _inside;
+
     public static Int3 ChunkOf(Int3 p) => new(p.X >> Chunk.Bits, p.Y >> Chunk.Bits, p.Z >> Chunk.Bits);
     public static Int3 ChunkOrigin(Int3 chunk) => chunk * Chunk.Size;
 
@@ -626,7 +630,11 @@ public sealed partial class Structure
             Dropped.Add((p, gone));
         bool was = !cell.IsEmpty, now = !block.IsEmpty;
         if (was && Core == p) Core = null;
-        if (now) _shattered.Remove(p); // (filled: a hole no more)
+        if (now) // (filled: a hole no more)
+        {
+            _shattered.Remove(p);
+            _inside?.Fill(p);
+        }
         if (was && Catalogue.Types[cell.Type].Transparent) _panes--;
         if (now && Catalogue.Types[block.Type].Transparent) _panes++;
         if (was && cell.IsFiller) _fillers--;

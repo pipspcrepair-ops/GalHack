@@ -45,7 +45,7 @@ public sealed class Player
     public Ship Aboard => Body.Frame == null ? null : World.ShipOf(Body.Frame);
 
     /// <summary>The ship whose outer hull the player is on, or null.</summary>
-    public Ship OnHull => Body.Frame != null && Body.OnOuterHull ? Aboard : null;
+    public Ship OnHull => Body.Frame != null && !Body.Roofed ? Aboard : null;
 
     public float HealthShare => Health.Current / Health.Max;
 
@@ -58,10 +58,6 @@ public sealed class Player
     /// <summary>Raised when the player joins or lets go of a ship, or passes through its airlock.</summary>
     public event Action<string> Moved;
 
-    Body _letGoOf;
-    float _rejoinBlocked;
-    bool _wasOutside;
-
     Player(SandboxWorld world, Body body, CharacterBinding binding)
     {
         World = world;
@@ -70,6 +66,16 @@ public sealed class Player
         Health = new Health(body.Integrity) { RegenDelay = 8f, RegenPerSecond = body.Integrity * 0.02f };
         body.DamageSink = new HealthSink(Health);
         body.Controller = Legs;
+        world.Physics.Crossed += OnCrossed;
+    }
+
+    /// <summary>The body went into another space: the view goes on looking where it looked in the world.</summary>
+    void OnCrossed(Body body, Body was)
+    {
+        if (body != Body) return;
+        N.Quaternion view = was == null ? ViewFrame : was.WorldRotation * ViewFrame;
+        ViewFrame = N.Quaternion.Normalize(Body.Frame == null ? view : N.Quaternion.Conjugate(Body.Frame.WorldRotation) * view);
+        Moved?.Invoke(Aboard is Ship ship ? $"aboard {ship.Structure.Name}" : $"off {was?.Label}");
     }
 
     /// <summary>What other people (and third-person cameras) see, always drawn in the main world.</summary>
@@ -126,7 +132,6 @@ public sealed class Player
     {
         Health.Tick(dt);
         PhysicsRules.RidingData rules = World.Rules.Riding;
-        _rejoinBlocked -= dt;
 
         if (Seated != null)
         {
@@ -136,34 +141,10 @@ public sealed class Player
             return;
         }
 
-        if (Body.Frame == null)
-        {
-            if (Node.GetParent() != World) MoveNodeTo(World, inCabin: false); // a rescue took it out of a cabin
-            // Landing on a hull, or touching one in the air, puts you in that ship's world. Leaning
-            // on a parked ship from the ground doesn't: its cabin world has no ground to stand on.
-            if (Binding.TouchedHull is Body hull && (Binding.TouchedHullUnderfoot || !Body.OnFloor)
-                && !(hull == _letGoOf && _rejoinBlocked > 0f) && World.ShipOf(hull) is Ship ship)
-                Join(ship, Binding.TouchedHullNormal);
-        }
-        else
-        {
-            Ship ship = Aboard;
-            Body.OnOuterHull = !ship.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
-            float distance = ship.DistanceFromHull(Body.InParentPosition, rules.LetGoDistance + 0.5f);
-            if (Riding.LetGo(rules, Body, Legs.Jumped, Binding.Touching, distance, dt))
-            {
-                _letGoOf = ship.Body;
-                _rejoinBlocked = rules.RejoinAfter;
-                Leave();
-            }
-            else if (Body.OnOuterHull != _wasOutside)
-                Moved?.Invoke(Body.OnOuterHull ? $"out on {ship.Structure.Name}'s hull" : $"inside {ship.Structure.Name}");
-        }
-        _wasOutside = Body.Frame != null && Body.OnOuterHull;
-
+        // Whose it is, and what pulls on it, the world has said (PhysicsWorld.Belongs): here it only follows.
         // Mag boots (if physics.json switches them on) hold you to the face underfoot out on a hull;
         // anywhere without gravity you float, and in deep water you swim (no floor to snap to either way).
-        Binding.MagBoots = _wasOutside && rules.MagBoots;
+        Binding.MagBoots = rules.MagBoots && Body.Frame != null && !Body.Roofed;
         Legs.Floating = !Binding.MagBoots && World.Physics.GravityAt(Body).LengthSquared() < 1e-6f;
         Binding.Floating = Legs.Floating || Legs.Swimming;
         Legs.Yaw = Yaw;
@@ -175,44 +156,19 @@ public sealed class Player
 
     // ---- Changing frames ------------------------------------------------------------------
 
-    /// <summary>
-    /// Into a ship's cabin world (landing on its hull, or placed aboard): world position, velocity
-    /// and orientation are kept. On the outer hull in mag boots, down is at once the face touched.
-    /// </summary>
-    public void Join(Ship ship, N.Vector3? worldNormal = null)
+    /// <summary>The one way the body is put somewhere, in a ship's frame or (null) the world's: where it starts, from which the world says what holds it.</summary>
+    void Put(Ship ship, N.Vector3 at, N.Vector3 velocity, N.Vector3? up)
     {
-        N.Quaternion view = WorldView();
-        Riding.EnterCabin(Body, ship.Body);
-        ViewFrame = N.Quaternion.Normalize(N.Quaternion.Conjugate(ship.Body.InParentRotation) * view);
-        MoveNodeTo(ship.Cabin, inCabin: true);
-        Body.OnOuterHull = !ship.Interior.Contains(Body.InParentPosition + Body.InParentUp * 0.9f);
-        if (Body.OnOuterHull && World.Rules.Riding.MagBoots && worldNormal is N.Vector3 n)
-            Riding.SetUp(Body, Riding.DirectionToLocal(ship.Body, n));
-        _wasOutside = Body.OnOuterHull;
-        Binding.MagBoots = _wasOutside && World.Rules.Riding.MagBoots;
+        Riding.Move(Body, ship?.Body);
+        Body.InParentPosition = at;
+        Body.InParentVelocity = velocity;
+        Body.InParentRotation = N.Quaternion.Identity;
+        Body.InParentUp = N.Vector3.UnitY;
+        if (up is N.Vector3 face) Riding.SetUp(Body, face);
+        ViewFrame = Body.InParentRotation;
+        World.Physics.Placed(Body);
+        Binding.MagBoots = World.Rules.Riding.MagBoots && ship != null && !Body.Roofed;
         Binding.Teleport();
-        Moved?.Invoke(Body.OnOuterHull ? $"on {ship.Structure.Name}'s hull" : $"aboard {ship.Structure.Name}");
-    }
-
-    /// <summary>Lets go of the ship: back to the zone's world with the ship's velocity there plus your own.</summary>
-    public void Leave()
-    {
-        Ship ship = Aboard;
-        N.Quaternion view = WorldView();
-        Riding.LeaveCabin(Body);
-        ViewFrame = view;
-        MoveNodeTo(World, inCabin: false);
-        _wasOutside = false;
-        Binding.MagBoots = false;
-        Binding.Teleport();
-        Moved?.Invoke($"let go of {ship?.Structure.Name}");
-    }
-
-    void MoveNodeTo(Node parent, bool inCabin)
-    {
-        if (Node.GetParent() != parent) Node.Reparent(parent, false);
-        Node.CollisionLayer = inCabin ? Layers.Interior : Layers.Player;
-        Node.CollisionMask = inCabin ? Layers.CabinMask : Layers.PlayerMask;
     }
 
     /// <summary>The view frame in the world.</summary>
@@ -225,8 +181,7 @@ public sealed class Player
         if (Aboard != ship) PlaceAboard(ship, ship.Seat);
         Seated = ship;
         Body.Asleep = true;
-        Node.CollisionLayer = 0;
-        Node.CollisionMask = 0;
+        Binding.Carried = true;
         Yaw = 0f;
         Pitch = 0f;
         ship.Flight.Input = ShipHandling.Handling.PilotInput.LetGo;
@@ -240,7 +195,7 @@ public sealed class Player
         Seated = null;
         ship.Flight.Input = ShipHandling.Handling.PilotInput.Autopilot; // nobody at the controls: it holds course
         Body.Asleep = false;
-        MoveNodeTo(ship.Cabin, inCabin: true);
+        Binding.Carried = false;
         Body.InParentPosition = ship.Seat + new N.Vector3(0f, 0.1f, 1.2f);
         Binding.Teleport();
     }
@@ -252,38 +207,14 @@ public sealed class Player
     public void PlaceAboard(Ship ship, N.Vector3 local, N.Vector3? up = null)
     {
         if (Seated != null) StandUp();
-        if (Aboard != ship)
-        {
-            if (Body.Frame != null) Leave();
-            Body.InParentPosition = ship.Body.InParentPoint(local);
-            Body.InParentVelocity = ship.Body.InParentPointVelocity(Body.InParentPosition);
-            Join(ship);
-        }
-        Body.InParentPosition = local;
-        Body.InParentVelocity = N.Vector3.Zero;
-        Body.InParentRotation = N.Quaternion.Identity;
-        Body.InParentUp = N.Vector3.UnitY;
-        if (up is N.Vector3 face) Riding.SetUp(Body, face);
-        ViewFrame = Body.InParentRotation;
-        Body.OnOuterHull = !ship.Interior.Contains(local + Body.InParentUp * 0.9f);
-        _wasOutside = Body.OnOuterHull;
-        Binding.MagBoots = _wasOutside && World.Rules.Riding.MagBoots;
-        Binding.Teleport();
+        Put(ship, local, N.Vector3.Zero, up);
     }
 
     /// <summary>Puts the player in the zone's world (landing on a hull joins it), upright. Tests and screenshots.</summary>
     public void PlaceOutside(N.Vector3 feet, N.Vector3 velocity = default)
     {
         if (Seated != null) StandUp();
-        if (Body.Frame != null) Leave();
-        Body.InParentPosition = feet;
-        Body.InParentVelocity = velocity;
-        Body.InParentRotation = N.Quaternion.Identity;
-        Body.InParentUp = N.Vector3.UnitY;
-        ViewFrame = N.Quaternion.Identity;
-        Body.OnFloor = false;
-        _letGoOf = null;
-        Binding.Teleport();
+        Put(null, feet, velocity, null);
     }
 
     // ---- View --------------------------------------------------------------------------
