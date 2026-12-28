@@ -110,8 +110,9 @@ public sealed class MeshBuffers
             uv2s[i] = uv2;
         }
         // The winding from the whole outline (its area vector), not its first three points: those can lie on one line.
+        // From its own corner: far from the structure's origin the products round to more than a small face's whole area.
         Vector3 area = Vector3.Zero;
-        for (int i = 0; i < count; i++) area += points[i].Cross(points[(i + 1) % count]);
+        for (int i = 1; i < count - 1; i++) area += (points[i] - points[0]).Cross(points[i + 1] - points[0]);
         bool ccw = area.Dot(normal) > 0;
         if (Moving != null || Move1.Count > 0)
         {

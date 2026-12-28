@@ -200,7 +200,6 @@ public partial class LiningTest : Node
         }
     }
 
-    /// <summary>Carpet: where it goes, that it is one piece, and that a floor covered before there was any is steel still.</summary>
     /// <summary>
     /// Posts, slopes and beams: a run of any shape turned any way takes its covering by the sides its faces are painted by, keeps its own
     /// shape under it, and is parted where the sheets of a wall on the same side are, and nowhere else.
@@ -238,6 +237,10 @@ public partial class LiningTest : Node
             // Its joints: each strip lies at the end of its block, where the next one's sheet is another.
             Color dark = ChunkMesher.Rgb(0x16181b);
             var strips = covered.Where(t => t.Look.Item1.IsEqualApprox(dark)).Select(t => (Mid: (t.A + t.B + t.C) / 3f, t.Out)).ToList();
+            // (The side a strip belongs to is its face's own, not the one its slant is nearest: a curve's facets near 45 degrees lie on either.)
+            var faces = shape.TurnedTo(rot).ToList();
+            Dir SlotOf(Vector3 q, Vector3 out_) => faces.MinBy(f => 1f - f.Normal.X * out_.X - f.Normal.Y * out_.Y - f.Normal.Z * out_.Z
+                + MathF.Abs(N.Vector3.Dot(f.Normal, new N.Vector3(q.X, q.Y, q.Z) - f.Points[0]))).Slot;
             for (int i = 0; i < long_; i++)
                 foreach (Dir d in Dirs.All)
                     foreach (int end in new[] { -1, 1 })
@@ -248,7 +251,7 @@ public partial class LiningTest : Node
                         float half = l.Kind == LiningKind.Heavy && d != Dir.PosY ? 0.03f : d == Dir.PosY ? 0.01f : 0.015f;
                         bool reaches = shape.TurnedTo(rot).Any(f => f.Slot == d && f.Points.Any(v => N.Vector3.Dot(v, along.Normal()) * end > 0.5f - half + 1e-3f));
                         bool wanted = reaches && ChunkMesher.SheetOf(l, p, d) != ChunkMesher.SheetOf(l, p + along.Vec() * end, d);
-                        bool there = strips.Any(t => (t.Mid - Mid(p)).Dot(Mid(along.Vec())) * end is > 0.46f and < 0.5f && Dirs.Closest(new N.Vector3(t.Out.X, t.Out.Y, t.Out.Z)) == d);
+                        bool there = strips.Any(t => (t.Mid - Mid(p)).Dot(Mid(along.Vec())) * end is > 0.46f and < 0.5f && SlotOf(t.Mid - Mid(p), t.Out) == d);
                         sides++;
                         if (wanted) parted++;
                         if (wanted != there) joint ??= $"{what}, {d} of block {i}: {(wanted ? "none where the wall's sheets end" : "one where they go on")}";
