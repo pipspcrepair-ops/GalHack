@@ -331,10 +331,11 @@ public partial class EdgeTest : FocusScene
     /// <summary>A craft as long as a frigate parked on a deck, its nose 56 m out over the ground, the sleeper on foot by its tail: the ground is solid under all of it, as under one parked on the ground.</summary>
     IEnumerable<int> Ground()
     {
-        Vector3 at = Play.FlatSpot(_game.Start, 260f, Rolled.Next(6), span: 40f), way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble());
+        Vector3 at = Play.FlatSpot(_game.Start, 260f, Rolled.Next(6), span: 18f), way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble());
         foreach (int x in StandAt(_game, at - way * 16f)) yield return x;
-        float top = High(at, 58f) + 1f;
-        Vessel deck = Deck(at, top, Half, 8, HeadingOf(way) + 0.8f), v = null;
+        float top = High(at, 58f) + 1f, low = at.Y;
+        for (int j = 0; j < 12; j++) low = MathF.Min(low, Zone.Grounds.Natural(at.X + MathF.Cos(j * 0.52f) * Half * 1.4f, at.Z + MathF.Sin(j * 0.52f) * Half * 1.4f));
+        Vessel deck = Deck(at, top, Half, (int)MathF.Ceiling(top - low) + 2, HeadingOf(way) + 0.8f), v = null; // (as deep as it takes to stand on the ground there)
         Playthrough.Clearing(Zone, at, 62f);
         foreach (int x in OnDeck(Shuttle(56), at, top, way, s => v = s, seated: false)) yield return x;
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X - way.X * 16f, at.Z - way.Z * 16f) + Vector3.Up * 0.2f).ToNumerics());

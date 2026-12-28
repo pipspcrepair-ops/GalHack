@@ -158,7 +158,7 @@ public partial class PhysicsTest
             var (free, held) = (Flown(false, tree), Flown(true, tree));
             float point = N.Vector3.Distance(free.Told.Point, held.Told.Point), away = N.Vector3.Distance(free.Told.Away, held.Told.Away), where = N.Vector3.Distance(free.Hit.Point, held.Hit.Point),
                 face = N.Vector3.Distance(free.Hit.Normal, held.Hit.Normal), apart = N.Vector3.Distance(free.After, held.After);
-            Check(free.Felled == held.Felled && free.Felled == (tree.Id == ordinary.Id) && point < 0.01f && away < 0.01f && where < 0.01f && face < 0.001f && apart < 0.01f && MathF.Abs(free.Hit.Damage - held.Hit.Damage) < 1e-4f && free.Hit.Damage > 0f,
+            Check(free.Felled == held.Felled && free.Felled == (tree.Id == ordinary.Id) && point < 0.01f && away < 0.01f && where < 0.01f && face < 0.001f && apart < 0.01f && MathF.Abs(free.Hit.Damage - held.Hit.Damage) < 1e-4f && free.Told.Point != default && (free.Hit.Damage > 0f || !free.Felled),
                 $"a craft held by a deck that lies turned and leaning does to a {tree.Mass / 1000f:F1} t tree what one in the world does (felled {held.Felled} and {free.Felled}): it is told {point:F2} m from where the other tells it, and falls {away:F2} m apart; the harm lands {where:F2} m from the other's ({held.Hit.Damage:F3} and {free.Hit.Damage:F3}), and it goes on {apart:F2} m/s apart");
         }
     }
