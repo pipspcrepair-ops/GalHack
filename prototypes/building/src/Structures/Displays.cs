@@ -21,6 +21,8 @@ public enum DisplayFigure : byte
     RoomWarm, RoomAir, OutWarm, OutAir,
     /// <summary>1 while every force field that opens on its room is up.</summary>
     Field,
+    /// <summary>How freely one breathes aboard, all its rooms together; and the health of its blocks, those shot away counted.</summary>
+    Aboard, Hull,
 }
 
 /// <summary>A display's figures, by <see cref="DisplayFigure"/>.</summary>
@@ -51,6 +53,9 @@ public sealed class LivePart
 
 /// <summary>A symbol of the sign set in a display's art: its name, its corner and width there, its colour.</summary>
 public readonly record struct ArtSign(string Name, float X, float Y, float Size, uint Color);
+
+/// <summary>A picture of the structure's own on a display (its <see cref="Diagram"/>): where it goes, in the drawing's units, and what it shows, in shares of the structure's picture.</summary>
+public readonly record struct ArtView(Vector2 At, Vector2 Size, Vector2 From, Vector2 Of);
 
 /// <summary>Where a look has a display: which, and its pane's middle, right and top, in its block's own box (the look's <see cref="PartFinish.Live"/>).</summary>
 public sealed record LivePane(Display Shows, Vector3 Middle, Vector3 Right, Vector3 Top);
@@ -101,6 +106,8 @@ public sealed class Display
     public readonly string Art;
     public readonly IReadOnlyList<ArtSign> Signs;
     public readonly float ArtWidth, ArtHeight;
+    /// <summary>The structure's own pictures on it; none on most. Dark till the structure's are drawn, and as a picture of the piece: no ship is made up.</summary>
+    public readonly IReadOnlyList<ArtView> Views;
 
     public static readonly Display Flight = new("flight", 1660, 700, DrawFlight, (DisplayFigure.Speed, 0.62f), (DisplayFigure.Drift, 14 / 360f), (DisplayFigure.Height, 0.36f), (DisplayFigure.Charge, 0.74f),
         (DisplayFigure.Made, 0.66f), (DisplayFigure.Used, 0.44f), (DisplayFigure.Shield, 0.9f), (DisplayFigure.Fuel, 42 / 60f), (DisplayFigure.Low, 0));
@@ -108,7 +115,9 @@ public sealed class Display
     public static readonly Display Power = new("power", 790, 700, DrawPower, (DisplayFigure.Made, 0.74f), (DisplayFigure.Charge, 0.74f), (DisplayFigure.Used, 0.49f), (DisplayFigure.Low, 0));
     public static readonly Display Bay = new("bay", 790, 700, DrawBay, (DisplayFigure.Field, 1), (DisplayFigure.RoomAir, 0.98f));
 
-    public static readonly IReadOnlyList<Display> All = new[] { Flight, Air, Power, Bay };
+    public static readonly Display Ship = new("ship", 2540, 700, DrawShip, (DisplayFigure.Aboard, 0.93f), (DisplayFigure.Charge, 0.74f), (DisplayFigure.Hull, 0.82f), (DisplayFigure.Low, 0));
+
+    public static readonly IReadOnlyList<Display> All = new[] { Flight, Air, Power, Bay, Ship };
 
     Display(string name, float width, float height, Action<Pen> draw, params (DisplayFigure Of, float Is)[] drawn)
     {
@@ -117,6 +126,7 @@ public sealed class Display
         draw(pen);
         Parts = pen.Parts;
         Signs = pen.Signs;
+        Views = pen.Views;
         Reads = pen.Parts.SelectMany(p => new[] { p.Fills, p.Moves, p.While }).Where(f => f != null).Select(f => f.Value).Distinct().OrderBy(f => f).ToArray();
         Drawn = Figures.Blank();
         foreach (var (of, reads) in drawn) Drawn[(int)of] = reads;
@@ -195,6 +205,19 @@ public sealed class Display
         p.Cells(DisplayFigure.RoomAir, 160, 540, 370, 34, 1, 0, C);
     }
 
+    /// <summary>For the bridge and where the crew sits: the structure itself, cut through its decks and from above, what is hurt in red; and the air aboard, its charge and its hull.</summary>
+    static void DrawShip(Pen p)
+    {
+        p.View(Diagram.CutX, Diagram.CutY, Diagram.CutWide, Diagram.CutHigh, 0, (Diagram.TopHigh - Diagram.CutHigh) / 2f);
+        p.View(Diagram.TopX, Diagram.TopY, Diagram.TopWide, Diagram.TopHigh, Diagram.TopAt / Diagram.Fine, 0);
+        p.Sign("life_support", 1860, 120, 90, C);
+        p.Cells(DisplayFigure.Aboard, 2000, 142, 480, 46, 1, 0, C);
+        p.Battery(1864, 330, C);
+        p.Charge(2000, 328, 480, 46, 10, 8);
+        p.Sign("bulkhead", 1860, 510, 90, L);
+        p.Cells(DisplayFigure.Hull, 2000, 532, 480, 46, 1, 0, L);
+    }
+
     static string Hex(uint c) => "#" + c.ToString("x6", CultureInfo.InvariantCulture);
 
     /// <summary>A colour as thin as <paramref name="share"/> over the glass, as one plain colour.</summary>
@@ -210,6 +233,7 @@ public sealed class Display
         public readonly StringBuilder Drawing = new();
         public readonly List<LivePart> Parts = new();
         public readonly List<ArtSign> Signs = new();
+        public readonly List<ArtView> Views = new();
         /// <summary>How far along the strip is taken.</summary>
         public float Along { get; private set; } = Apart;
         readonly float _w, _down, _strip;
@@ -223,6 +247,13 @@ public sealed class Display
         public float Y(float y) => y + _by.Y;
 
         void Write(FormattableString svg) => Drawing.Append(svg.ToString(CultureInfo.InvariantCulture));
+
+        /// <summary>Room for a part of the structure's own picture, from this corner of it, in the drawing's units.</summary>
+        public void View(float x, float y, float w, float h, float fromX, float fromY)
+        {
+            Vector2 all = new Vector2(Diagram.Width, Diagram.Height) / Diagram.Fine;
+            Views.Add(new(new(X(x), Y(y)), new(w, h), new Vector2(fromX, fromY) / all, new Vector2(w, h) / all));
+        }
 
         /// <summary>What never changes.</summary>
         public void Both(FormattableString svg) => Write(svg);
