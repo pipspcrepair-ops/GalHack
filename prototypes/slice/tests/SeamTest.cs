@@ -155,19 +155,23 @@ public partial class SeamTest : BayTest
         // By play: through each door, and not when it is shut.
         foreach (var (what, door, way) in new[] { ("the door that was opened", front, 1f), ("the door that was forced", back, -1f) })
         {
-            float open = 0f, shut = 0f;
+            float open = 0f, shut = 0f, into = 0f, off = 0f;
             foreach (int x in Walk(v, way, p => open = p)) yield return x;
+            foreach (int x in Throw(v, way, p => into = p)) yield return x;
             bool isShut = false;
             foreach (int x in Walk(v, way, p => shut = p, before: () => Zone.Doors.Use(v, door), then: () => isShut = !BlockDoors.IsOpen(v, door))) yield return x;
-            Check(open > 1.5f && isShut && shut < 0f, $"a sleeper walks in by {what} while it was waiting, and is stopped by it shut ({open:F1} m in past the wall, and {shut:F1})");
+            foreach (int x in Throw(v, way, p => off = p)) yield return x;
+            Check(open > 1.5f && into > 0.6f && isShut && shut < 0f && off < 0f,
+                $"by {what} while it was waiting a sleeper walks in and a crate thrown at it flies in, and shut it stops them both ({open:F1} and {into:F1} m in past the wall, then {shut:F1} and {off:F1})");
         }
 
         // And from over it: the block that was set stops a crate, the hole lets one through.
         float half = v.Structure.Grid.CellSize * 0.5f;
-        float on = 0f, through = 0f;
+        (float High, float Speed) on = default, through = default;
         foreach (int x in Drop(v, set, p => on = p)) yield return x;
         foreach (int x in Drop(v, shot, p => through = p)) yield return x;
-        Check(on > 5f + half - 0.1f && through < 4f - half, $"a crate let fall on the block that was set lies on it, and one over the hole goes through the roof ({on:F1} and {through:F1} m up in it)");
+        Check(on.High > 5f + half - 0.1f && on.Speed < 0.2f && through.High < 4f - half,
+            $"a crate let fall on the block that was set lies still on it, and one over the hole goes through the roof ({on.High:F1} and {through.High:F1} m up in it, {on.Speed:F1} m/s at most in the last second)");
 
         me.StandUp();
         me.PlaceOutside((_site + new Vector3(0f, 0.5f, 26f)).ToNumerics());
@@ -208,15 +212,42 @@ public partial class SeamTest : BayTest
         got(most);
     }
 
-    /// <summary>A crate let fall a metre onto a cell from over it: how high it lies in the structure, m.</summary>
-    IEnumerable<int> Drop(Vessel v, Int3 cell, Action<float> got)
+    /// <summary>A crate let fall a metre onto a cell from over it: how high it lies in the structure, m, and how fast it went at most in the last second (one in a block that has no shape is lifted out of it again and again).</summary>
+    IEnumerable<int> Drop(Vessel v, Int3 cell, Action<(float, float)> got)
     {
         RigidBody3D node = Crate(v.Body.WorldPoint(StructureBridgeCell(v, cell) + N.Vector3.UnitY * 1.6f), out Body crate);
-        foreach (int x in For(2.5f)) yield return x;
-        got(v.Body.FromWorld(crate.WorldPosition).Y);
+        foreach (int x in For(1.5f)) yield return x;
+        float speed = 0f;
+        foreach (int x in For(1f))
+        {
+            yield return x;
+            speed = MathF.Max(speed, node.LinearVelocity.Length());
+        }
+        got((v.Body.FromWorld(crate.WorldPosition).Y, speed));
+        Gone(node, crate);
+        yield return 0;
+    }
+
+    /// <summary>A crate thrown at a door from in front of it, in the world outside: how far in past the wall its middle came, m.</summary>
+    IEnumerable<int> Throw(Vessel v, float way, Action<float> got)
+    {
+        float wall = 3.5f * v.Structure.Grid.CellSize, most = float.NegativeInfinity;
+        RigidBody3D node = Crate(v.Body.WorldPoint(new N.Vector3(0f, 2.2f, -way * (wall + 0.8f))), out Body crate);
+        node.LinearVelocity = N.Vector3.Transform(new N.Vector3(0f, 0f, way * 6f), v.Body.WorldRotation).ToGodot();
+        foreach (int x in For(0.5f))
+        {
+            yield return x;
+            most = MathF.Max(most, way * v.Body.FromWorld(crate.WorldPosition).Z + wall);
+        }
+        got(most);
+        Gone(node, crate);
+        yield return 0;
+    }
+
+    void Gone(RigidBody3D node, Body crate)
+    {
         Zone.Physics.Unregister(crate);
         node.QueueFree();
-        yield return 0;
     }
 
     RigidBody3D Crate(N.Vector3 at, out Body crate)

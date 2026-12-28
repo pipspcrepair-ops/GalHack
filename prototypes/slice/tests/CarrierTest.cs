@@ -337,7 +337,9 @@ public partial class CarrierTest : BayTest
         box.DirtyChunks.Clear();
         one.DirtyChunks.Clear();
         Vessel craft = Vessel.Spawn(Zone, box, (_site + Vector3.Up * 120f).ToNumerics(), 0f, landed: true);
-        PutIn(craft, _carrier, _lane * 0.5f, -_row * 0.5f);
+        Riding.Move(craft.Body, _carrier.Body); // (put in in the carrier's own axes: it has leaned over)
+        craft.Controller.PlaceLanded(craft.Body, new N.Vector3(_lane * 0.5f, 0.5f + Feet(craft) + 0.02f, -_row * 0.5f), 0f);
+        craft.Binding.Teleport();
         foreach (int x in Watch(1f)) yield return x;
         bool stood = craft.Body.DockedTo == _carrier.Body;
         Vessel piece = Vessel.PutBack(Zone, one, craft.Body.WorldPoint(new N.Vector3(2.2f, 2.5f, 0f)), craft.Body.WorldRotation, new ZoneLedger.Placing(0, null, null, null));
@@ -354,7 +356,7 @@ public partial class CarrierTest : BayTest
         Again();
     }
 
-    /// <summary>One that stands in the bay cut through the middle: both halves are the carrier's, where they stood.</summary>
+    /// <summary>One that stands in the bay cut through the middle: both halves are the carrier's, where they stood, or one lies on the other and is that one's.</summary>
     IEnumerable<int> Halved(Vessel v)
     {
         _stands.RemoveAll(s => s.V == v);
@@ -381,10 +383,11 @@ public partial class CarrierTest : BayTest
         foreach (int x in Watch(4f)) yield return x;
         var all = pieces.Append(v).Where(w => Zone.Vessels.Contains(w)).ToList();
         float far = all.Max(w => N.Vector3.Distance(Middle(w), from));
-        bool inside = all.All(w => w.Body.Frame == _carrier.Body && Middle(w) is var m && MathF.Abs(m.X) < reach && MathF.Abs(m.Z) < reach && m.Y > 0f);
-        Check(pieces.Count > 0 && atOnce && inside && far < s.Bounds().max.Z - min.Z + 6f && !_crossed.Any(c => all.Any(w => w.Body == c.Body)),
-            $"a craft cut in half where it stands in the bay: both halves are the carrier's from that tick and lie where it stood ({pieces.Count} piece(s) off it, {pieces.Sum(w => w.Body.Mass) / 1000f:F1} of {mass / 1000f:F1} t, {gone / 1000f:F1} t cut out; {far:F1} m off at most; {(atOnce ? "at once" : "NOT AT ONCE")}, {string.Join(", ", _crossed.Where(c => all.Any(w => w.Body == c.Body)).Select(c => $"{c.Body.Label} went to {c.Into?.Label ?? "the world"}"))})");
-        Theirs("one of them cut in half", all.ToArray());
+        bool OnTheOther(Body frame) => all.Any(w => w.Body == frame);
+        bool inside = all.All(w => (w.Body.Frame == _carrier.Body || OnTheOther(w.Body.Frame)) && Middle(w) is var m && MathF.Abs(m.X) < reach && MathF.Abs(m.Z) < reach && m.Y > 0f);
+        Check(pieces.Count > 0 && atOnce && inside && far < s.Bounds().max.Z - min.Z + 6f && _crossed.All(c => all.All(w => w.Body != c.Body) || OnTheOther(c.Into) || c.Into == _carrier.Body),
+            $"a craft cut in half where it stands in the bay: both halves are the carrier's from that tick and lie where it stood, on its floor or on one another ({pieces.Count} piece(s) off it, {pieces.Sum(w => w.Body.Mass) / 1000f:F1} of {mass / 1000f:F1} t, {gone / 1000f:F1} t cut out; {far:F1} m off at most; {(atOnce ? "at once" : "NOT AT ONCE")}, {string.Join(", ", _crossed.Where(c => all.Any(w => w.Body == c.Body)).Select(c => $"{c.Body.Label} went to {c.Into?.Label ?? "the world"}"))})");
+        Theirs("one of them cut in half", all.Where(w => w.Body.Frame == _carrier.Body).ToArray());
     }
 
     // ---- Right through ---------------------------------------------------------------------------
