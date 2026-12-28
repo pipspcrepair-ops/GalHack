@@ -34,8 +34,25 @@ public sealed class StructureDiagram : IDisposable
 
     sealed record Made(Diagram Drawn, Image Picture, double Ms);
 
-    /// <summary>What every board of the structure is drawn with.</summary>
-    public ShaderMaterial Material { get; } = DisplayArt.Own(Display.Ship);
+    /// <summary>What the structure's boards are drawn with, by kind: each kind's own drawing, and the one picture in all of them.</summary>
+    readonly Dictionary<Display, ShaderMaterial> _materials = new();
+
+    /// <summary>What every board of a kind is drawn with, made with the first of the kind.</summary>
+    public ShaderMaterial Material(Display kind)
+    {
+        if (_materials.TryGetValue(kind, out ShaderMaterial own)) return own;
+        own = _materials[kind] = DisplayArt.Own(kind);
+        if (_picture != null) Dress(own);
+        return own;
+    }
+
+    /// <summary>Hands a kind's material the picture as it is now, and where in it the view from above lies.</summary>
+    void Dress(ShaderMaterial of)
+    {
+        of.SetShaderParameter("views", _picture);
+        var (x, y, w, h) = Shown?.AboveAt ?? default;
+        of.SetShaderParameter("above", new Vector4(x, y, w, h));
+    }
 
     /// <summary>What its boards show now; null while the first is being drawn.</summary>
     public Diagram Shown { get; private set; }
@@ -89,10 +106,10 @@ public sealed class StructureDiagram : IDisposable
         if (done.IsFaulted) { _fault?.Invoke("the diagram of its boards", done.Exception); return; } // (they show it as it was till it next changes)
         long started = Stopwatch.GetTimestamp();
         var (drawn, picture, workMs) = done.Result;
-        if (_picture == null) Material.SetShaderParameter("views", _picture = ImageTexture.CreateFromImage(picture));
-        else _picture.Update(picture);
+        if (_picture == null) _picture = ImageTexture.CreateFromImage(picture); else _picture.Update(picture);
         picture.Dispose();
         Shown = drawn;
+        foreach (ShaderMaterial of in _materials.Values) Dress(of);
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         Work = Work with { Pictures = Work.Pictures + 1, WorkMs = Work.WorkMs + workMs, WorstWorkMs = Math.Max(Work.WorstWorkMs, workMs), ShowMs = Work.ShowMs + ms, WorstShowMs = Math.Max(Work.WorstShowMs, ms) };
     }
@@ -142,7 +159,7 @@ public sealed class StructureDiagram : IDisposable
     /// <summary>Its last board is gone: what its picture held is let go.</summary>
     public void Dispose()
     {
-        Material.Dispose();
+        foreach (ShaderMaterial of in _materials.Values) of.Dispose();
         _picture?.Dispose();
     }
 }

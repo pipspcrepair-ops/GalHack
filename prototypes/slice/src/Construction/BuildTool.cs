@@ -795,14 +795,14 @@ public sealed partial class BuildTool
         Structure ghost = Like(Plan);
         foreach (var (cell, block) in _remaining) ghost.Set(cell, block);
         var data = new ChunkMeshData();
-        var meshes = new ArrayMesh();
+        var surfaces = new Godot.Collections.Array();
         foreach (Int3 chunk in ghost.Chunks.Keys)
         {
             ChunkMesher.Build(ghost, chunk, data);
             foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
-                if (b.VertexCount > 0) meshes.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, b.ToArrays(), null, null, b.Format);
+                if (b.VertexCount > 0) surfaces.Add(b.Surface(null));
         }
-        _planGhost.Mesh = meshes.GetSurfaceCount() > 0 ? meshes : null;
+        _planGhost.Mesh = surfaces.Count > 0 ? ChunkMesher.Mesh(surfaces) : null;
     }
 
     /// <summary>The plan's blocks not yet built, ordered outward from the core through shared faces.</summary>

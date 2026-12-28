@@ -579,7 +579,7 @@ public partial class MoonTest : Node
 
     /// <summary>
     /// A stride let go: a second and a half's walk away from the Skiff, the key let go with the feet on the ground, and
-    /// how far it carries on (m), with the speed it was let go at (m/s).
+    /// how far it carries on over it (m), with the speed it was let go at (m/s). (What it flies over a dip counts for nothing: a moon's pull is slow to bring it down.)
     /// </summary>
     IEnumerable<int> Stride(Action<float, float> done)
     {
@@ -594,16 +594,20 @@ public partial class MoonTest : Node
             yield return 0;
         }
         _game.Controls.Hold(Key.W, false);
-        Vector3 letGo = s.WorldFeet;
+        Vector3 was = s.WorldFeet;
+        float slid = 0f, flown = 0f;
         float speed = new Vector2(s.Body.InParentVelocity.X, s.Body.InParentVelocity.Z).Length();
         var trace = new System.Text.StringBuilder();
         for (int i = 0; i < 120; i++)
         {
             yield return 0;
+            float step = new Vector2(s.WorldFeet.X - was.X, s.WorldFeet.Z - was.Z).Length();
+            was = s.WorldFeet;
+            if (s.Body.OnFloor) slid += step;
+            else flown += step;
             if (i % 6 == 0) trace.Append($"{(s.Body.OnFloor ? "" : "^")}{new Vector2(s.Body.InParentVelocity.X, s.Body.InParentVelocity.Z).Length():F1} ");
         }
-        float slid = new Vector2(s.WorldFeet.X - letGo.X, s.WorldFeet.Z - letGo.Z).Length();
-        GD.Print($"  (a stride let go at {speed:F1} m/s carried on {slid:F2} m; its speed every tenth of a second, ^ off the ground: {trace})");
+        GD.Print($"  (a stride let go at {speed:F1} m/s carried on {slid:F2} m, and {flown:F2} m through the air; its speed every tenth of a second, ^ off the ground: {trace})");
         done(slid, speed);
     }
 
