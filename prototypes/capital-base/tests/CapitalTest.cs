@@ -135,14 +135,22 @@ public partial class CapitalTest : Node
         var buried = new BlockBox(new N.Vector3(0.5f, 10f, 0.5f), N.Quaternion.Identity, new N.Vector3(1f)); // 1 m into the ground
         CutPlan a = CutFree.Plan(new[] { buried }, rules, Flat);
         CutPlan b = CutFree.Plan(new[] { buried }, rules, Flat);
-        bool within = a.Cells.All(c => MathF.Abs(c.Center.X - 0.5f) <= 1.75f && MathF.Abs(c.Center.Z - 0.5f) <= 1.75f && c.Center.Y >= 9f - 0.75f);
+        bool Aside(TInt3 c, float most) => MathF.Abs(c.Center.X - 0.5f) <= most && MathF.Abs(c.Center.Z - 0.5f) <= most && c.Center.Y >= 9f;
+        bool within = a.Cells.All(c => Aside(c, 2.5f)) && a.Cells.Count(c => Aside(c, 1.75f)) == a.InWay && a.InWay < a.Cells.Count;
         Check(a.Ok && a.Cells.Count > 0 && within && a.Cells.SequenceEqual(b.Cells) && a.Cells.SequenceEqual(a.Cells.OrderBy(c => c)),
-            $"a block 1 m into the ground: {a.Cells.Count} cells cut, all within the margin of its sweep, sorted, the same twice; climb {a.Climb:F1} m");
+            $"a block 1 m into the ground: {a.Cells.Count} cells cut, {a.InWay} within the margin of its sweep and the rest the foot of the wall round its bed, none under it, sorted, the same twice; climb {a.Climb:F1} m");
         var above = new BlockBox(new N.Vector3(0.5f, 14f, 0.5f), N.Quaternion.Identity, new N.Vector3(1f));
         Check(CutFree.Plan(new[] { above }, rules, Flat).Cells.Count == 0, "a hull standing clear of the ground cuts nothing");
         Verdict Rock(TInt3 c) => c.Y < 10 ? Verdict.Bedrock : Verdict.AlreadyAir;
         CutPlan refused = CutFree.Plan(new[] { buried }, rules, Rock);
         Check(!refused.Ok && refused.Refusal.Contains("BEDROCK"), $"keyed into bedrock: refused ({refused.Refusal})");
+        var sunk = buried with { Center = new N.Vector3(0.5f, 9.7f, 0.5f) }; // (its underside 0.3 m into a cell)
+        CutPlan onRock = CutFree.Plan(new[] { sunk }, rules, c => c.Y < 9 ? Verdict.Bedrock : Flat(c));
+        Check(onRock.Ok && onRock.Cells.Count > 0, $"bedrock right under a hull in the ground stops no lift-off: it climbs away from it ({onRock.Refusal ?? "cut"}, {onRock.Cells.Count} cells)");
+        CutPlan low = Limited(int.MaxValue);
+        CutPlan Limited(int most) => CutFree.Plan(new[] { sunk }, new CapitalRules.LiftoffData { MaxCells = most }, Flat);
+        Check(low.InWay > 0 && low.InWay < low.Cells.Count && Limited(low.InWay).Ok && !Limited(low.InWay - 1).Ok,
+            $"the limit on a cut is on what stands in the climb's way ({low.InWay} of its {low.Cells.Count} cells), not on what lies right under the hull");
         var deep = new BlockBox(new N.Vector3(0.5f, -60f, 0.5f), N.Quaternion.Identity, new N.Vector3(1f));
         CutPlan tooDeep = CutFree.Plan(new[] { deep }, rules, Flat);
         Check(!tooDeep.Ok && tooDeep.Refusal.Contains("BURIED"), "buried 70 m deep: refused, nothing cut");

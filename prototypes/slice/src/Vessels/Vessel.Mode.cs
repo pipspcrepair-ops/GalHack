@@ -93,7 +93,7 @@ public sealed partial class Vessel
     /// <summary>In Base Mode but not anchored yet: still falling or coming to rest.</summary>
     public bool Unanchored => Structure.Mode == CoreMode.Base && !IsBase;
 
-    /// <summary>Base Mode's cells of ground are still held off its faces: let go once it has lifted away.</summary>
+    /// <summary>Where it stood when it took flight: the ground there is still held off its faces, flush, and let go once it has left its bed.</summary>
     N.Vector3? _liftedFrom;
 
     /// <summary>The metres a hull rises off its footings before the ground it held is let go.</summary>
@@ -129,7 +129,6 @@ public sealed partial class Vessel
         {
             if (_refused > 0) _refused--;
             if (Lifting == null) TickHeld(1f / 60f);
-            else if (Lifting.Phase != CapitalBase.World.LiftOffPhase.Cutting) (Controller.Held, _held, _moved) = (false, false, true); // cut free: it climbs
         }
         TickLift(1f / 60f);
         if (_liftedFrom is N.Vector3 from && N.Vector3.DistanceSquared(Body.WorldPosition, from) > LetGoAfter * LetGoAfter)
