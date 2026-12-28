@@ -471,7 +471,7 @@ public partial class DisplayTest : Node
     // ---- what they cost -------------------------------------------------------------------------------------
 
     /// <summary>Twelve hulls the game rolls at the largest size, whole, one at a time.</summary>
-    static IEnumerable<Structure> Hulls(Catalogue cat, Random rng)
+    internal static IEnumerable<Structure> Hulls(Catalogue cat, Random rng)
     {
         var lib = WorldChoice.Library;
         var site = lib.Sites.Values.First(x => x.Parts.Count > 0 && x.Parts[0].Arg("what") == "capital");
@@ -484,7 +484,7 @@ public partial class DisplayTest : Node
     }
 
     /// <summary>Sets a small room on a structure's roof, over the plating that stands highest, a capacitor in it; that room's low corner.</summary>
-    static Int3 Roof(Structure s)
+    internal static Int3 Roof(Structure s)
     {
         Catalogue cat = s.Catalogue;
         Int3 top = s.Blocks().Where(b => s.TypeOf(b.block).Id.EndsWith("-plated")).MaxBy(b => b.pos.Y).pos, low = top + Int3.UnitY;

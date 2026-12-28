@@ -27,7 +27,7 @@ public partial class DisplayTest
     }
 
     /// <summary>Stands the cupboard with the ship on its glass by the building rules, its foot at <paramref name="at"/>.</summary>
-    static void StandCupboard(Structure s, Int3 at, Dir front)
+    internal static void StandCupboard(Structure s, Int3 at, Dir front)
     {
         var (cell, b) = LivingTest.At(s, s.Catalogue.Type("shelf"), at, LivingTest.Facing(front), Array.FindIndex(s.Catalogue.Type("shelf").Styles, t => t.StyleId == "e"));
         PlaceError why = Building.Place(s, cell, b, GalHack.Claims.Claim.Sleepers);
