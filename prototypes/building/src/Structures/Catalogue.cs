@@ -409,6 +409,12 @@ public sealed class BlockType
     public bool IsSpotlight => Function == "spotlight";
     /// <summary>Where a spotlight's beam leaves it (its lens's middle, box units) and the way it goes, as its look draws them.</summary>
     public Looks.LampBeam Beam;
+    /// <summary>
+    /// The middle of the lens a fixed laser's beam leaves (box units), as its look draws it (<see cref="Looks.Sheet.Lens"/>); null for a look that names none.
+    /// </summary>
+    public Vector3? Lens;
+    /// <summary>Where the beam of a look that names its lens crosses the look's front face: from there it works, as far as its reach.</summary>
+    public Vector3? BeamFace => Lens is Vector3 lens && (Front ?? Dir.NegZ).Normal() is var front ? lens + front * (0.5f - Vector3.Dot(lens, front)) : null;
     /// <summary>A lamp: a light or a spotlight.</summary>
     public bool IsLamp => IsLight || IsSpotlight;
     public bool IsTurret => Function == "turret";
@@ -973,7 +979,7 @@ public sealed partial class Catalogue
         Dir front = f.ValueKind == JsonValueKind.String && !none
             ? Dirs.TryParse(f.GetString(), out Dir d) ? d : throw new InvalidDataException($"{s.Id}: bad front '{f.GetString()}'")
             : typeFront ?? Dir.NegZ;
-        (s.Parts, s.Detail, s.Sides, s.Beam) = Looks.Make(look, s, front, form);
+        (s.Parts, s.Detail, s.Sides, s.Beam, s.Lens) = Looks.Make(look, s, front, form);
         s.Look = look;
         s.Front = none ? null : front;
         s.Redrawn();

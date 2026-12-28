@@ -98,7 +98,25 @@ public sealed class DayFlood
     int[] _layerRows = Array.Empty<int>();
     (int From, int To)[] _walk = Array.Empty<(int, int)>();
     int _sx, _sy, _sz, _layer, _count;
-    byte[] _solid, _open;
+    byte[] _solid, _open, _shut;
+    /// <summary>Whether light can't go from a cell to its neighbour that way, though neither is solid (a bit a way).</summary>
+    bool Shut(int c, int way) => _shut != null && (_shut[c] >> way & 1) != 0;
+
+    /// <summary>The light another flood has at a cell: how many steps from the open sky it is there, and what travels each way through it, of the open sky's.</summary>
+    public readonly record struct Inlet(int Cell, int Steps, Vector256<float> Light);
+    /// <summary>Inlets by their steps, as a run wants them.</summary>
+    public static int Order(Inlet a, Inlet b) => a.Steps != b.Steps ? a.Steps.CompareTo(b.Steps) : a.Cell.CompareTo(b.Cell);
+    /// <summary>This run's inlets, and each slot's place in them, or -1 (only with any).</summary>
+    List<Inlet> _inlets;
+    int[] _from = Array.Empty<int>();
+
+    /// <summary>The light in cell <paramref name="c"/> after a run, for another flood to carry on (before it is made what is shown); false where none came, or it is open sky.</summary>
+    public bool Lit(int c, out Inlet light)
+    {
+        int s = _open[c] != 0 ? -1 : _slot[c];
+        light = s < 0 ? default : new Inlet(c, _steps[s], Vector256.LoadUnsafe(ref _light[s * Ways]));
+        return s >= 0;
+    }
 
     /// <summary>How many cells daylight reached last run, open sky left out.</summary>
     public int Reached => _slots;
@@ -107,16 +125,25 @@ public sealed class DayFlood
     /// Works out the daylight in a grid of <paramref name="sx"/> by <paramref name="sy"/> by <paramref name="sz"/> cells of
     /// <paramref name="cell"/> metres: <paramref name="solid"/> (0 or 1) stops light, <paramref name="open"/> (0 or 1) is open
     /// sky, lit from every way. Light leaving the grid is gone. Read it with <see cref="Most"/> and <see cref="Shown"/>.
+    /// <paramref name="inlets"/>: empty cells lit from outside the grid by another flood, which this one carries on
+    /// (<see cref="Lit"/>); in <see cref="Order"/>.
     /// </summary>
-    public void Run(int sx, int sy, int sz, float cell, byte[] solid, byte[] open)
+    public void Run(int sx, int sy, int sz, float cell, byte[] solid, byte[] open, List<Inlet> inlets = null, byte[] shut = null)
     {
+        _shut = shut;
+        _inlets = inlets is { Count: > 0 } ? inlets : null;
         for (int s = 0; s < _slots; s++) _slot[_cellOf[s]] = -1;
         (_sx, _sy, _sz, _layer, _count, _solid, _open) = (sx, sy, sz, sx * sz, sx * sy * sz, solid, open);
-        if (_slot.Length != _count) { _slot = new int[_count]; Array.Fill(_slot, -1); }
+        if (_slot.Length < _count) { _slot = new int[_count]; Array.Fill(_slot, -1); }
         _slots = 0;
         int far = Math.Clamp((int)MathF.Round(Reach / cell), 1, 250);
         Find(far);
-        if (_slots == 0) return;
+        if (_slots > 0) Light(far, cell);
+    }
+
+    /// <summary>The light in the cells found.</summary>
+    void Light(int far, float cell)
+    {
         Order();
         int n = _slots * Ways;
         Array.Clear(_light, 0, n);
@@ -151,8 +178,8 @@ public sealed class DayFlood
             // Eight cells at a time where all of them are rock or sky, as most are.
             if (x + 8 <= _sx && (MemoryMarshal.Read<ulong>(solid[c..]) | MemoryMarshal.Read<ulong>(open[c..])) == 0x0101010101010101ul) { x += 7; continue; }
             if (solid[c] != 0 || open[c] != 0) continue;
-            if ((x < _sx - 1 && open[c + 1] != 0) || (x > 0 && open[c - 1] != 0) || (y < _sy - 1 && open[c + _layer] != 0) || (y > 0 && open[c - _layer] != 0)
-                || (z < _sz - 1 && open[c + _sx] != 0) || (z > 0 && open[c - _sx] != 0))
+            if ((x < _sx - 1 && open[c + 1] != 0 && !Shut(c, 0)) || (x > 0 && open[c - 1] != 0 && !Shut(c, 1)) || (y < _sy - 1 && open[c + _layer] != 0 && !Shut(c, 2)) || (y > 0 && open[c - _layer] != 0 && !Shut(c, 3))
+                || (z < _sz - 1 && open[c + _sx] != 0 && !Shut(c, 4)) || (z > 0 && open[c - _sx] != 0 && !Shut(c, 5)))
                 Add(c);
         }
         void Add(int c)
@@ -165,8 +192,10 @@ public sealed class DayFlood
         if (_rowAt.Length < rows + 1) _rowAt = new int[rows + 1];
         Array.Clear(_rowAt, 0, rows + 1);
         // Step by step outward: a step's cells lie together in _found, and _slot holds their step till they are ordered.
-        for (int step = 1, from = 0; from < found && step < far; step++)
+        int inlet = 0, inlets = _inlets?.Count ?? 0;
+        for (int step = 1, from = 0; (from < found || inlet < inlets) && step < far; step++)
         {
+            for (; inlet < inlets && _inlets[inlet].Steps <= step; inlet++) if (_slot[_inlets[inlet].Cell] < 0) Add(_inlets[inlet].Cell);
             int to = found;
             for (; from < to; from++)
             {
@@ -175,7 +204,7 @@ public sealed class DayFlood
                 for (int k = 0; k < Ways; k++)
                 {
                     int m = Next(c, k);
-                    if (m >= 0 && _slot[m] < 0 && _solid[m] == 0 && _open[m] == 0) Add(m);
+                    if (m >= 0 && _slot[m] < 0 && _solid[m] == 0 && _open[m] == 0 && !Shut(c, k)) Add(m);
                 }
             }
         }
@@ -213,13 +242,19 @@ public sealed class DayFlood
         }
         _layerRows[_sy] = _rows.Count;
         for (int s = 0; s < _slots; s++) { int c = _cellOf[s]; _steps[s] = (byte)_slot[c]; _slot[c] = s; }
+        if (_inlets != null)
+        {
+            if (_from.Length < _slots) _from = new int[_slots];
+            Array.Fill(_from, -1, 0, _slots);
+            for (int i = 0; i < _inlets.Count; i++) if (_slot[_inlets[i].Cell] is var s && s >= 0) _from[s] = i;
+        }
         for (int s = 0; s < _slots; s++)
         {
             int c = _cellOf[s];
             for (int k = 0; k < Ways; k++)
             {
                 int m = Next(c, k);
-                _next[s * Ways + k] = m < 0 ? Nothing : _solid[m] != 0 ? Wall : _open[m] != 0 ? Sky : _slot[m] is var n && n >= 0 ? n : Nothing;
+                _next[s * Ways + k] = m < 0 ? Nothing : _solid[m] != 0 || Shut(c, k) ? Wall : _open[m] != 0 ? Sky : _slot[m] is var n && n >= 0 ? n : Nothing;
             }
         }
     }
@@ -228,6 +263,7 @@ public sealed class DayFlood
     void Sweep()
     {
         Vector256<float>[] ray = _ray;
+        int[] inlets = _inlets != null ? _from : null;
         for (int eighth = 0; eighth < 8; eighth++)
         {
             // Which way this eighth goes along each axis, and which neighbour its light comes from.
@@ -242,6 +278,11 @@ public sealed class DayFlood
                     int at = s * Ways, x = _next[at + bx], y = _next[at + by], z = _next[at + bz];
                     Vector256<float> r = (x >= 0 ? ray[x] : x == Sky ? sky : none) * fx + (y >= 0 ? ray[y] : y == Sky ? sky : none) * fy
                         + (z >= 0 ? ray[z] : z == Sky ? sky : none) * fz;
+                    if (inlets != null && inlets[s] is var i && i >= 0) // lit from outside: what travels each way there, by each direction's share of it
+                    {
+                        Vector256<float> l = _inlets[i].Light;
+                        r = Vector256.Create(l[kx]) * fx + Vector256.Create(l[ky]) * fy + Vector256.Create(l[kz]) * fz;
+                    }
                     ray[s] = r;
                     _light[at + kx] += Vector256.Dot(r, gx);
                     _light[at + ky] += Vector256.Dot(r, gy);
