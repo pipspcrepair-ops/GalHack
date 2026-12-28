@@ -15,7 +15,8 @@
   // block's column is clear for `clearBand` metres above it, never past `maxClimb`. A tilted hull
   // climbs at the angle it stood at.
   // The ship then climbs that far straight up at `climbSpeed` before the pilot has it.
-  // More than `maxCells` cells to cut, or any cell that refuses, and lift-off refuses instead.
+  // More than `maxCells` cells to cut in the climb's way, or any cell there that refuses, and lift-off refuses instead
+  // (what lies right under the hull is cut too, but stops nothing).
   "liftoff": {
     "margin": 0.75,
     "minClimb": 3.0,

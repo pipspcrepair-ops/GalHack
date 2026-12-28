@@ -27,9 +27,8 @@ public sealed partial class Vessel : ILiftHull
 {
     /// <summary>
     /// The design's reference limits for a lift-off: up to 100 m of climb and 20,000 cells of ground cut, never bedrock.
-    /// The clearance is a metre to each block's sides and over it, and none under it (it climbs away from what is under it):
-    /// the ground's smooth faces stand up to a cell off the cells left whole, and at half a metre they met a hull's sides on
-    /// the way up and wedged it (T1.16: canyon and barren starts).
+    /// The clearance is a metre to each block's sides and over it (under it, only the bed that would stand in it): the ground's smooth faces stand up to a cell off
+    /// the cells left whole, and at half a metre they met a hull's sides on the way up and wedged it (T1.16: canyon and barren starts).
     /// </summary>
     public static readonly CapitalRules.LiftoffData LiftRules = new() { MaxClimb = 100f, MaxCells = 20000, Margin = 1f, MinClimb = 3f, ClearBand = 3f, ClimbSpeed = 3f };
 
@@ -63,7 +62,11 @@ public sealed partial class Vessel : ILiftHull
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
-    void ILiftHull.LetGoOfGround() => LetGoOfGround();
+
+    /// <summary>
+    /// Cut free, the ground's new collision there: it is held no longer, and climbs.
+    /// </summary>
+    void ILiftHull.Unpin() => (Controller.Held, _held, _moved) = (false, false, true);
 
     /// <summary>Came down on a planet as a wreck (<see cref="SpawnGroundWreck"/>): a wreck until a core claims it.</summary>
     public bool GroundWreck { get; private set; }
@@ -196,6 +199,10 @@ public sealed partial class Vessel : ILiftHull
             Crumble(_cutLast);
         }
         if (_spool < SpoolTicks) return;
+        // Its bed is cut: the ground held flush off its faces goes with it, before the wait for the new collision. Drawn as if the cells its blocks stand in were
+        // still solid, what of them stands out past a tilted hull's faces clung to it, and held it down.
+        LetGoOfGround();
+        _liftedFrom = null;
         Lifting = new LiftOff(this, _cut, _cutLast, _planMs);
         Body.Asleep = false;
         (_cut, _cutLast, _cutDone) = (null, null, 0);
@@ -240,8 +247,8 @@ public sealed partial class Vessel : ILiftHull
         {
             (_rules, _blocks, _version, _origin, _turn) = (rules, new CellMap(v.Structure), v.Structure.Version, v.Body.WorldPoint(N.Vector3.Zero), v.Body.WorldRotation);
             if (_blocks.Count == 0) return;
-            // The box it could climb through: its own, grown by the clearance, up as far as a climb is looked for.
-            float cell = _blocks.CellSize, room = MathF.Max(0f, rules.Margin) + 1f;
+            // The box it could climb through: its own, grown by the clearance (and by the foot of the wall round its bed), up as far as a climb is looked for.
+            float cell = _blocks.CellSize, room = rules.Margin > 0f ? rules.Margin + 2f : 1f;
             N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
             for (int k = 0; k < 8; k++)
             {
@@ -258,15 +265,15 @@ public sealed partial class Vessel : ILiftHull
         public bool Still(Vessel v) => v.Structure.Version == _version && v.Body.WorldPoint(N.Vector3.Zero) == _origin && v.Body.WorldRotation == _turn && _ground?.Still != false;
 
         /// <summary>
-        /// The cut. The rules' clearance is to each block's sides and over it, never under it: each box handed to CutFree (which grows it the same all round) is
-        /// raised by half the clearance and shortened by as much, so grown, its underside stays the block's own. Any thread.
+        /// The cut, each of its blocks a box. Any thread.
         /// </summary>
         public CutPlan Plan()
         {
-            float cell = _blocks.CellSize, lift = _rules.Margin * 0.5f;
+            float cell = _blocks.CellSize;
             var boxes = new List<BlockBox>(_blocks.Count);
-            N.Vector3 up = N.Vector3.Transform(N.Vector3.UnitY, _turn) * lift, half = new(cell * 0.5f, cell * 0.5f - lift, cell * 0.5f);
-            foreach (var (p, _) in _blocks.Cells()) boxes.Add(new BlockBox(At(p.ToVector3() * cell) + up, _turn, half));
+            var cells = new HashSet<Int3>(_blocks.Count);
+            foreach (var (p, _) in _blocks.Cells()) cells.Add(p);
+            foreach (Int3 p in cells) boxes.Add(new BlockBox(At(p.ToVector3() * cell), _turn, new N.Vector3(cell * 0.5f), cells.Contains(new Int3(p.X, p.Y - 1, p.Z))));
             return CutFree.Plan(boxes, _rules, c => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir);
         }
     }

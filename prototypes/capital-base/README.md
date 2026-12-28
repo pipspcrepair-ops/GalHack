@@ -32,7 +32,7 @@ Lift-off is a console command, refused (with the reason, and nothing touched) in
 3. **Wait** until the voxel patch has rebuilt the cut chunks' colliders, so the hull can't meet ground that no longer exists.
 4. **Climb** straight up at `climbSpeed` (3 m/s), flown by the handling model like any other flight (the stick held at "up" in the world's frame), through exactly the volume the cut was made for. Then the pilot has it.
 
-Nothing is cut from under the hull's path, so nothing pushes it; nothing is left in its path, so nothing snags it. The tests watch the climb tick by tick for both.
+The bed it lies in is cut too (the cells that would stand in its lowest blocks, and the foot of the wall round them), so nothing pushes it; nothing is left in its path, so nothing snags it. Bedrock right under it stops no lift-off. The tests watch the climb tick by tick for both.
 
 The cut ground isn't owned by anyone: like a crater, it is gone (logged). Everything the player built, dug and stored is kept.
 
