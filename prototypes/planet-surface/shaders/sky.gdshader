@@ -540,6 +540,16 @@ float far_cover(vec3 ro, vec3 rd) {
 	return cover;
 }
 
+// How far along a ray, in the clouds' own frame. The world is round: far clouds follow the land over the horizon (the same slow curve from the
+// same distance as the far land, round_sink in noise.gdshaderinc: 1 / 300 km past 2,000 m), so distant bases sink out of sight and only the
+// upper bulk shows. Overhead it is flat.
+vec3 on_ray(vec3 ro, vec3 rd, float t) {
+	vec3 p = ro + rd * t;
+	float away = max(length(p.xz - ro.xz) - 2000.0, 0.0);
+	p.y += away * away * 1.667e-6;
+	return p;
+}
+
 // The clouds along a view ray: their light over the given sky colour, and their opacity as laid over
 // that colour (faded into the haze far off). `hide` is how much of what is behind them they hide: the
 // march's own transmittance, all of it, and the deck past its reach. With lit false only the opacity is
@@ -603,19 +613,17 @@ vec4 march_clouds(vec3 ro, vec3 rd, vec3 sun, vec3 sky, bool lit, float jitter, 
 	// so the far side of the ray is never cut off (a cut along the band's edges drew square masses).
 	int most = fronted ? steps + 64 : steps;
 	float short_left = 64.0;
+	bool faced = !fronted; // whether it has met the front's face yet
+	float open_to = -1.0; // how far along it the last step still found open air, or under 0 in cloud
+	float skin = 1e6; // the step through that face, m
 	for (int i = 0; i < most && t < t1; i++) {
-		vec3 p = ro + rd * t;
-		// The world is round: far clouds follow the land over the horizon (the same slow curve from the
-		// same distance as the far land, round_sink in noise.gdshaderinc: 1 / 300 km past 2,000 m), so
-		// distant bases sink out of sight and only the upper bulk shows. Overhead it is flat.
-		float away = max(length(p.xz - ro.xz) - 2000.0, 0.0);
-		p.y += away * away * 1.667e-6;
-		float step_t = dt;
+		vec3 p = on_ray(ro, rd, t);
+		float step_t = dt, band = 0.0;
 		vec3 fr = vec3(0.0);
 		if (fronted) {
 			fr = front_at(p.xz);
 			// Eased in and out across the band's edges, so no seam follows them.
-			float band = front_kind.x * smoothstep(500.0, 300.0, fr.y) * smoothstep(-3200.0, -2800.0, fr.y)
+			band = front_kind.x * smoothstep(500.0, 300.0, fr.y) * smoothstep(-3200.0, -2800.0, fr.y)
 				* smoothstep(cloud_base + cloud_thick * 1.9, cloud_base + cloud_thick * 1.6, p.y);
 			if (band > 0.0 && short_left > 0.0) {
 				step_t = mix(dt, min(dt, 22.0 + t * 0.004), band);
@@ -623,6 +631,26 @@ vec4 march_clouds(vec3 ro, vec3 rd, vec3 sun, vec3 sky, bool lit, float jitter, 
 			}
 		}
 		float d = cloud_density(p, false);
+		if (!faced && band > 0.0 && open_to >= 0.0 && d > 0.01) {
+			// The shelf's lit face is no thicker than a step, so a ray that landed anywhere in it took another share of its light than the
+			// one beside it: stripes. Met out of open air, it is gone back to, and marched from where it begins, in small steps that grow.
+			// (The first it meets: those behind it show little, and cost as much again.)
+			faced = true;
+			float open_at = open_to;
+			for (int k = 0; k < 5; k++) {
+				float mid = (open_at + t) * 0.5, there = cloud_density(on_ray(ro, rd, mid), false);
+				if (there > 0.01) { t = mid; d = there; } else open_at = mid;
+			}
+			p = on_ray(ro, rd, t);
+			fr = front_at(p.xz);
+			skin = 4.0;
+			most += 5; // (its own, so the far side of the ray is never cut off for them)
+		}
+		open_to = d > 0.01 ? -1.0 : t;
+		if (skin < step_t) {
+			step_t = skin;
+			skin *= 1.6;
+		}
 		if (d > 0.01) {
 			// A thinner slab packs the same cloud into less path: as solid, seen through.
 			float ext = d * step_t * 0.016 * clamp(700.0 / cloud_thick, 1.0, 2.0);
