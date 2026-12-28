@@ -67,6 +67,24 @@ sealed class GroundFaces
         return heights;
     }
 
+    /// <summary>How deep the ground reaches into a craft that stands somewhere, m: the peak of it that is furthest over the underside of the column it is in, wherever in that it lies; how far under all of them, under 0.</summary>
+    public float Into(GalHack.Structures.Structure s, Transform3D at)
+    {
+        var (min, max) = s.Bounds();
+        int wide = max.X - min.X + 1, deep = max.Z - min.Z + 1;
+        int[] floor = s.Undersides();
+        float cell = s.Grid.CellSize, most = float.NegativeInfinity;
+        Transform3D own = at.AffineInverse();
+        foreach (N.Vector3 peak in _by.Values.SelectMany(l => l).SelectMany(f => new[] { f.A, f.B, f.C }).Distinct())
+        {
+            Vector3 p = own * peak.ToGodot();
+            int x = Mathf.RoundToInt(p.X / cell) - min.X, z = Mathf.RoundToInt(p.Z / cell) - min.Z;
+            if (x < 0 || z < 0 || x >= wide || z >= deep || floor[x + z * wide] is int.MaxValue) continue;
+            most = MathF.Max(most, p.Y - (floor[x + z * wide] - 0.5f) * cell);
+        }
+        return most;
+    }
+
     /// <summary>Whether the ground has a face between two points a few metres apart.</summary>
     public bool Meets(Vector3 from, Vector3 to)
     {
