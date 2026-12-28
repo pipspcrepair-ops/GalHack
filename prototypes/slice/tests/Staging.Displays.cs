@@ -124,4 +124,100 @@ public partial class Staging
         foreach (int x in _drive.Wait(60)) yield return x;
         foreach (int x in Look("mended", near)) yield return x;
     }
+
+    /// <summary>
+    /// "cupboard": the cupboard with the craft it stands in on its glass (--file=FILE.gbp --dir=DIR), whole, with its port edge shot, and with its bank nearly empty: the nearest the file has, or, where it has none, one stood in
+    /// the first room with a wall for its back; --file=thinnest: the thinnest of twelve hulls the game rolls, one in a room on its roof. From three metres, near, and from each eye in --eyes=name:x,y,z>x,y,z_... (the file's cells); --only=whole leaves the shot out. Pictures only.
+    /// </summary>
+    IEnumerable<int> CupboardView()
+    {
+        string dir = _args["dir"];
+        System.IO.Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1920, 1080));
+        var zone = _game.Zone;
+        zone.Weather.Sim.Snap(WeatherKind.Clear);
+        zone.Wildlife.Frozen = true;
+        Structure s;
+        Int3 roof = default;
+        if (_args["file"] == "thinnest")
+        {
+            static float Thin(Structure q) { var (a, z) = q.Bounds(); return (z.Z - a.Z + 1f) / (z.X - a.X + 1f); }
+            s = DisplayTest.Hulls(zone.Data.Catalogue, GalHack.Testing.Rolls.Of(nameof(CupboardView))).MaxBy(Thin);
+            roof = DisplayTest.Roof(s);
+            DisplayTest.StandCupboard(s, roof + new Int3(3, 1, 4), Dir.NegZ);
+        }
+        else
+        {
+            s = GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(_args["file"]), zone.Data.Catalogue, out List<string> errors);
+            if (s == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: {string.Join("; ", errors.Take(5))}");
+            s.Mode = CoreMode.Base;
+        }
+        bool Has() => s.Blocks().Any(b => s.LookOf(b.block) is { Id: "shelf", StyleId: "e" });
+        if (!Has())
+        {
+            BlockType t = s.Catalogue.Type("shelf");
+            foreach (Int3 c in GalHack.Structures.Rooms.Detect(new CellMap(s)).Rooms.Where(r => r.Sealed).OrderByDescending(r => r.Cells.Count).SelectMany(r => r.Cells.OrderBy(c => (c.Y, c.Z, c.X)))
+                .Concat(s.Cells().Select(c => c.pos + Int3.UnitY).Where(c => !s.Has(c)).OrderBy(c => (c.Y, c.Z, c.X))).ToList()) // (a craft with no such room: in the open, on its deck)
+            {
+                foreach (Dir front in new[] { Dir.PosZ, Dir.NegZ, Dir.PosX, Dir.NegX })
+                {
+                    if (Enumerable.Range(1, 2).Any(k => s.Has(c + front.Vec() * k) || s.Has(c + front.Vec() * k + Int3.UnitY))) continue;
+                    var (at, b) = LivingTest.At(s, t, c, LivingTest.Facing(front), 4);
+                    if (Building.Place(s, at, b, GalHack.Claims.Claim.None) != PlaceError.None) continue;
+                    if (!Backs.Of(s).Any(o => o.Type.Id == "shelf")) break;
+                    s.Clear(at);
+                }
+                if (Has()) break;
+            }
+        }
+        if (!Has()) throw new InvalidOperationException("SET-UP MISS: no room of it takes the cupboard");
+        Vector3 spot = Play.FlatSpot(_game.Start, 120f, span: 40f);
+        Playthrough.Clearing(zone, spot, 70f);
+        N.Vector3 stands = (spot + Vector3.Up * (1f - s.Bounds().min.Y * s.Grid.CellSize)).ToNumerics();
+        Vessel v = s.Core != null ? Vessel.SpawnBase(zone, s, stands, 0f) : Vessel.SpawnGroundWreck(zone, s, stands, N.Quaternion.Identity);
+        if (s.Core == null && v.ClaimWith(roof + new Int3(4, 1, 3)) is { } why) throw new InvalidOperationException($"SET-UP MISS: it won't be claimed: {why}");
+        v.Power.ChargeMJ = v.Power.CapacityMJ * 0.74;
+        Vector3 At(Vector3 p) => v.ToWorld(p.ToNumerics());
+        for (int i = 0; i < 1800 && (v.PendingShapes > 0 || v.View.Waiting > 0); i++) yield return 0;
+        Harness.TimeOfDay(zone, HighSun(_game));
+        _game.Visor.Visible = false;
+        _game.Camera.Fov = _game.Settings.Fov = 75f;
+        double bank = 0;
+        IEnumerable<int> From(string name, Vector3 eye, Vector3 to)
+        {
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((At(to) - At(eye)).Normalized(), Vector3.Up), At(eye));
+            foreach (int x in _drive.Wait(90)) { if (bank > 0) v.Power.ChargeMJ = v.Power.CapacityMJ * bank; yield return x; }
+            foreach (int x in Shot($"{dir}/{name}.png")) yield return x;
+        }
+        List<DisplayPane> panes = v.View.Displays.Where(d => d.Display.Pane.Shows == Display.Craft).Select(d => d.Display.Pane).ToList();
+        _game.FixedCamera = new Transform3D(Basis.Identity, At(panes[0].Middle));
+        foreach (int x in _drive.Wait(900)) yield return x; // (its rooms fill with air)
+        DisplayPane first = panes.MaxBy(p => (p.Middle.Z, p.Middle.X));
+        Vector3 out_ = first.Frame.Basis.Z;
+        static Vector3 P(string t) { float[] n = t.Split(',').Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new(n[0], n[1], n[2]); }
+        var eyes = new List<(string Name, Vector3 Eye, Vector3 To)> { ("3m", first.Middle + out_ * 3f + Vector3.Up * 0.3f, first.Middle), ("near", first.Middle + out_ * 1.1f + Vector3.Up * 0.25f, first.Middle) };
+        if (_args.TryGetValue("eyes", out string more)) eyes.AddRange(more.Split('_').Select(e => (e.Split(':')[0], P(e.Split(':')[1].Split('>')[0]), P(e.Split('>')[1]))));
+        IEnumerable<int> Look(string state)
+        {
+            foreach (var (name, eye, to) in eyes) foreach (int x in From($"{name}-{state}", eye, to)) yield return x;
+            var d = v.View.Displays.First(d => d.Display.Pane.Shows == Display.Craft).Display;
+            GD.Print($"  {state}: {string.Join(", ", d.Pane.Shows.Reads.Select(f => $"{f} {d.Shown[(int)f]:F3}"))}; {panes.Count} cupboards, {v.View.Diagram.Shown.Above.Across} by {v.View.Diagram.Shown.Above.Down} cells, at {v.View.Diagram.Shown.AboveAt} of the picture");
+        }
+        foreach (int x in Look("whole")) yield return x;
+        if (_args.GetValueOrDefault("only") == "whole") { _game.FixedCamera = null; zone.Remove(v); yield break; }
+        // Its port edge, two thirds of the way back: hurt over a few metres, its middle gone.
+        var hull = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor).Select(b => b.pos).ToList();
+        var (min, max) = s.Bounds();
+        float reach = MathF.Max(2f, (max.X - min.X) / 9f);
+        Int3 hit = hull.MinBy(p => p.X * 2 + Math.Abs(p.Z - (min.Z + (max.Z - min.Z) * 2 / 3)));
+        foreach (Int3 p in hull.Where(p => (p - hit).ToVector3().Length() <= reach))
+            v.Hits.Shot(p, v.ToWorld(StructureBridge.CellCenter(s, p)).ToNumerics(), N.Vector3.UnitY, s.MaxHp(s.Get(p)) * ((p - hit).ToVector3().Length() < reach / 3 ? 3f : 0.6f), DamageType.Kinetic, wear: true);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        GD.Print($"  hit at {hit} (port, its x from {min.X} to {max.X}): {v.Hits.Fallen.Count} blocks gone");
+        foreach (int x in Look("hit")) yield return x;
+        bank = 0.03;
+        foreach (int x in Look("low")) yield return x;
+        _game.FixedCamera = null;
+        zone.Remove(v);
+    }
 }
