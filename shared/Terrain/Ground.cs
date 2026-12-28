@@ -109,6 +109,20 @@ public sealed class Ground
     /// <summary>The undug surface at a column: the generator's ground with its places' pads and roads, as it was before any digging. x and z wrap; any thread.</summary>
     public float Natural(double x, double z) => Source.SurfaceHeight(Wrap(x, Width), Wrap(z, Height));
 
+    /// <summary>
+    /// Whether the undug surface at a column is only its height, with no ground under it: a shaft, a stairwell or a cave's mouth opens there. (Ground a tunnel or a
+    /// room lies deeper under is ground.) Any thread.
+    /// </summary>
+    public bool Hole(double x, double z)
+    {
+        x = Wrap(x, Width);
+        z = Wrap(z, Height);
+        return Source.CellDensity((int)Math.Floor(x), (int)MathF.Floor(Source.SurfaceHeight(x, z) - UnderSkin), (int)Math.Floor(z)) < 0f;
+    }
+
+    /// <summary>The cell asked for under a surface is this far down it, m: its middle is under the surface, and never as deep as a tunnel's roof is thick.</summary>
+    const float UnderSkin = 0.7f;
+
     /// <summary>How far over the undug surface a column's face can stand (between cell centres, beside a cliff's wall), m: a column is walked down from there.</summary>
     const float OverNatural = 2f;
 

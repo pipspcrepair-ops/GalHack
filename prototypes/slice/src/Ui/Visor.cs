@@ -486,7 +486,12 @@ public partial class Visor : CanvasLayer
             _ => "",
         };
         if (!string.IsNullOrEmpty(label))
-            _hud.TextIn(UiTheme.Label, (int)(18 * s), new Rect2(0, PromptBox(_hud.Size, UiScale, label).Position.Y, _hud.Size.X, 24 * s), label, C.Text, HorizontalAlignment.Center);
+        {
+            Rect2 box = PromptBox(_hud.Size, UiScale, label);
+            // (What is being placed or painted may stand before anything, or be any colour itself, so its label has a ground of its own.)
+            if (NamedBox(_hud.Size) != null) _hud.Block(box.GrowIndividual(6 * s, 2 * s, 6 * s, 2 * s), new Color(C.Glass, 0.8f));
+            _hud.TextIn(UiTheme.Label, (int)(18 * s), new Rect2(0, box.Position.Y, _hud.Size.X, 24 * s), label, C.Text, HorizontalAlignment.Center);
+        }
         if (BlockHealth() is string hp)
             _hud.TextIn(UiTheme.Label, (int)(16 * s), new Rect2(0, c.Y - 34 * s, _hud.Size.X, 20 * s), hp, C.Text, HorizontalAlignment.Center);
     }

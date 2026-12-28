@@ -121,7 +121,7 @@
     "harvester-t2": {"bill": {"servo": 8, "iron-plate": 27, "hardened-plate": 8}, "unlock": {"level": 8, "cost": 1, "parent": "harvester-t1", "tab": "structures"}},
     "harvester-t3": {"bill": {"iron-plate": 83, "servo": 19, "hardened-plate": 11, "starsilver-bar": 3}, "unlock": {"level": 14, "cost": 2, "parent": "harvester-t2", "tab": "structures"}},
     "gear-standard": {"bill": {"iron-plate": 2, "servo": 1}, "unlock": {"level": 5, "cost": 0, "parent": "thruster-t1", "tab": "structures"}, "was": ["gear@small", "gear@large", "pad-t1", "pad-t2", "pad-t3", "pad-t4"], "item": {"name": "Landing gear", "short": "GEAR", "uses": "Any gear style · gear, heavy, long"}},
-    "door-plain-1x2x1": {"bill": {"iron-plate": 2, "servo": 1}, "unlock": {"level": 1, "cost": 0, "parent": "iron-plated", "tab": "structures"}, "was": ["door@large", "door@small", "door-1x2x1"], "item": {"name": "Door", "short": "DOOR", "uses": "Any door style and size · 1×2 up to 5×5"}},
+    "door-plain-1x2x1": {"bill": {"iron-plate": 2, "servo": 1}, "unlock": {"level": 1, "cost": 0, "parent": "iron-plated", "tab": "structures"}, "was": ["door@large", "door@small", "door-1x2x1"], "item": {"name": "Door", "short": "DOOR", "uses": "Any door style · 1×2 to 5×5"}},
     "light": {"bill": {"glass": 1, "copper-wire": 2}, "unlock": {"level": 1, "cost": 0, "parent": "generator-t1", "tab": "structures"}, "was": ["light@large", "light@small"]},
     "spotlight": {"bill": {"glass": 2, "copper-wire": 2, "iron-plate": 1}, "unlock": {"level": 3, "cost": 0, "parent": "light", "tab": "structures"}},
     "ladder": {"bill": {"iron-bar": 1}, "unlock": {"level": 1, "cost": 0, "parent": "iron-plated", "tab": "structures"}, "stack": 50, "was": ["ladder@large", "ladder@small"]},

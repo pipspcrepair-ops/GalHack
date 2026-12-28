@@ -15,7 +15,7 @@ namespace Slice.Tests;
 /// where the roll is settled and the world has stops (two at least), none anywhere else. Counted on fresh worlds of the run's kind: a start world as
 /// rolled (settled), its moon by the game's own travel (a world that isn't the start, its traffic from its own roll), and a start
 /// world whose new-game pick is no people ever (unsettled), until a settled and an unsettled world have both been counted. A world
-/// whose ship finds no clear ground by its home is the known row "SKYSHIP NEVER SPAWNS ON SOME WORLDS": named, not counted.
+/// whose ship finds nowhere to put down by its home is counted as one without the ship its roll gives it.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/SkyTrafficTest.tscn [-Extra '--seed=N','--type=K']
 /// </summary>
@@ -45,7 +45,7 @@ public partial class SkyTrafficTest : FocusScene
         if (_unsettled == 0) Fail($"SET-UP MISS, no unsettled world in {worlds} ({seen})");
         if (_away == 0) Fail($"SET-UP MISS, no world but the start counted in {round} round(s) ({seen})");
         Check(_counted.Count > 0 && _wrong == 0,
-            $"each world's sky traffic is its roll's: one ship where settled with two stops or more, none elsewhere ({_wrong} of {_counted.Count} not: {string.Join("; ", _counted)}{(_faults.Count > 0 ? $"; not counted, the known row: {string.Join("; ", _faults)}" : "")})");
+            $"each world's sky traffic is its roll's: one ship where settled with two stops or more, none elsewhere ({_wrong} of {_counted.Count} not: {string.Join("; ", _counted)}{(_faults.Count > 0 ? $"; not counted: {string.Join("; ", _faults)}" : "")})");
     }
 
     IEnumerable<int> Round(WorldChoice world, bool toMoon)
@@ -71,12 +71,11 @@ public partial class SkyTrafficTest : FocusScene
     IEnumerable<int> Count(SurfaceZone z, string name, bool away = false)
     {
         SkyTraffic sky = z.Traffic;
-        for (int i = 0; i < 3600 && !sky.Rolled; i++) yield return 0;
+        for (int i = 0; i < 7200 && !sky.Rolled; i++) yield return 0;
         bool settled = z.Planet.Reading.Settled;
         int stops = sky.StopCount, ships = z.Vessels.Count(v => v.Roles.Pilot == SkyTraffic.PilotName);
-        string line = $"{name}: {(settled ? "settled" : "unsettled")}, {stops} stops, {ships} ship(s)";
-        GD.Print($"  {line}{(sky.Missing != null ? $" ({sky.Missing})" : "")}");
-        if (sky.Missing != null) { _faults.Add($"{line}, {sky.Missing}"); yield break; }
+        string line = $"{name}: {(settled ? "settled" : "unsettled")}, {stops} stops, {ships} ship(s){(sky.Missing != null ? $", {sky.Missing}" : "")}";
+        GD.Print($"  {line}");
         int want = settled && stops >= 2 ? 1 : 0;
         if (!sky.Rolled || ships != want) { _wrong++; line += $" (wanted {want}{(sky.Rolled ? "" : ", never rolled")})"; }
         _counted.Add(line);

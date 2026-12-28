@@ -386,7 +386,7 @@ public partial class DisplayTest : Node
         double Speed()
         {
             N.Vector3 now = v.Body.WorldPosition;
-            step = v.Zone == zone && (now - last).Length() < 100f ? (now - last) * (float)Engine.PhysicsTicksPerSecond : v.Body.InParentVelocity;
+            step = v.Zone == zone && (now - last).Length() < 100f ? (now - last) * (float)Engine.PhysicsTicksPerSecond : v.Body.WorldVelocity;
             (last, zone) = (now, v.Zone);
             return Math.Min(1, step.Length() / v.Flight.Stats.TopSpeed);
         }
@@ -404,7 +404,7 @@ public partial class DisplayTest : Node
         Watch("flight", () => On("flight"), DisplayFigure.Height, () =>
         {
             if (!v.Zone.HasGround) return -1;
-            Vector3 at = v.Body.InParentPosition.ToGodot();
+            Vector3 at = v.Body.WorldPosition.ToGodot();
             double up = Math.Clamp((v.AboveGround - v.Body.Shape.FeetBelowOrigin) / 100.0, 0, 1);
             highest = Math.Max(highest, up);
             return up;
@@ -435,7 +435,7 @@ public partial class DisplayTest : Node
             looks++;
             off.AddRange(Off().Select(o => $"{n / 60} s: {o}"));
             // The way it really moves, against its own nose: from the last tick's step, turned into its frame.
-            N.Vector3 way = N.Vector3.Transform(step, N.Quaternion.Conjugate(v.Body.InParentRotation));
+            N.Vector3 way = N.Vector3.Transform(step, N.Quaternion.Conjugate(v.Body.WorldRotation));
             float drift = Of(On("flight"), DisplayFigure.Drift);
             if (new N.Vector2(way.X, way.Z).Length() < 8f || drift < 0) continue;
             double apart = Math.Abs(Math.IEEERemainder(drift - Math.Atan2(way.X, -way.Z) / Math.Tau, 1));

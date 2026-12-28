@@ -47,8 +47,8 @@ public sealed partial class Vessel
             };
     }
 
-    /// <summary>How fast it goes, of its top speed; none for what doesn't fly.</summary>
-    float SpeedShare() => Flight?.Stats is not { TopSpeed: > 0 } stats ? Figures.None : Math.Clamp(Body.InParentVelocity.Length() / stats.TopSpeed, 0f, 1f);
+    /// <summary>How fast it goes over the world, as its pilot's own gauge has it, of its top speed; none for what doesn't fly.</summary>
+    float SpeedShare() => Flight?.Stats is not { TopSpeed: > 0 } stats ? Figures.None : Math.Clamp(Body.WorldVelocity.Length() / stats.TopSpeed, 0f, 1f);
 
     /// <summary>The least it must move along its own floor for the way it moves to show, m/s.</summary>
     const float Drifts = 0.5f;
@@ -57,7 +57,7 @@ public sealed partial class Vessel
     float DriftTurn()
     {
         if (Flight == null) return Figures.None;
-        N.Vector3 v = N.Vector3.Transform(Body.InParentVelocity, N.Quaternion.Conjugate(Body.InParentRotation));
+        N.Vector3 v = N.Vector3.Transform(Body.WorldVelocity, N.Quaternion.Conjugate(Body.WorldRotation));
         if (v.X * v.X + v.Z * v.Z < Drifts * Drifts) return Figures.None;
         float turn = MathF.Atan2(v.X, -v.Z) / MathF.Tau;
         return turn < 0 ? turn + 1 : turn;

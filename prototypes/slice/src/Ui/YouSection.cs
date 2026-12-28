@@ -17,13 +17,14 @@ namespace Slice.Ui;
 /// YOU: your bag (8 x 6) and toolbar (1 to 9), with a filter bar (text, categories, sort); the
 /// linked structure's toolbar under yours when you are in a structure's area; equipment round a
 /// paperdoll of you with your vitals, armour and level beside it; and on the right either the
-/// container you opened (E) with take-all and store-all, or the suit fabricator and the blocks list.
+/// container you opened (E) with take-all and store-all, a replicator's foods (Shift+E), or the suit fabricator and the blocks list.
 /// </summary>
 public sealed class YouSection : IMenuSection
 {
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
     readonly ConstructorSection _fabricator;
+    readonly ReplicatorSection _foods;
     public bool ShowBlocks;
     int _bagScroll, _containerScroll, _paletteScroll;
     Paperdoll _doll;
@@ -32,6 +33,7 @@ public sealed class YouSection : IMenuSection
     {
         _game = game;
         _fabricator = new ConstructorSection(game, () => game.Fabricator, "SUIT FABRICATOR", "fab");
+        _foods = new ReplicatorSection(game);
     }
 
     public Vector2 PreferredSize => new(1560, 790);
@@ -138,6 +140,7 @@ public sealed class YouSection : IMenuSection
         }
         var inner = new Rect2(c + new Vector2(0, 50), new Vector2(right.Size.X, right.Size.Y - 50));
         if (_tab == "blocks") Palette(g, inner);
+        else if (active?.Open.Foods != null) _foods.Build(g, inner);
         else if (active != null) Container(g, inner, active, bagView);
         else _fabricator.Build(g, inner);
         // Released outside every panel: set down too.
@@ -182,7 +185,8 @@ public sealed class YouSection : IMenuSection
                 new OpenContainer { Title = d.Label, Grid = d.Grid, Device = d, Where = () => kit.GlobalPosition }, null));
         }
         OpenContainer open = _game.Opened;
-        if (open != null && tabs.All(t => t.Grid != open.Grid))
+        if (open?.Foods != null) tabs.Add(new StorageTab("foods", "REPLICATOR", open.Grid, open, null)); // its own tab: the grid is its structure's storage, whose tab may be there too
+        else if (open != null && tabs.All(t => t.Grid != open.Grid))
             tabs.Add(new StorageTab("open", open.Title.ToUpperInvariant(), open.Grid, open, null));
         return tabs;
     }
@@ -193,7 +197,7 @@ public sealed class YouSection : IMenuSection
         if (open != _seenOpen)
         {
             _seenOpen = open;
-            StorageTab t = open == null ? null : tabs.FirstOrDefault(x => x.Grid == open.Grid);
+            StorageTab t = open == null ? null : tabs.FirstOrDefault(x => x.Open == open) ?? tabs.FirstOrDefault(x => x.Grid == open.Grid);
             if (t != null) _tab = t.Key;
         }
         if (_tab is not ("fab" or "blocks") && tabs.All(t => t.Key != _tab)) _tab = ShowBlocks ? "blocks" : "fab";
@@ -363,7 +367,7 @@ public sealed class YouSection : IMenuSection
         }
         if (g.Button("box:close", new Rect2(r.Position.X, y + 56, 120, 34), "CLOSE", C.Danger))
         {
-            if (_game.Opened != null && _game.Opened.Grid == open.Grid) _game.CloseContainer();
+            if (_game.Opened is { Foods: null } up && up.Grid == open.Grid) _game.CloseContainer();
             _tab = ShowBlocks ? "blocks" : "fab";
         }
     }
@@ -392,7 +396,7 @@ public sealed class YouSection : IMenuSection
         float top = r.Position.Y + FilterBar.Height + 24;
         // A row: the block's icon and name, its lock, what one is made of (icons and counts, in columns), how many you and the linked structure hold.
         const float RowH = 34, NameW = 250, LockW = 64, CountW = 110;
-        float slot = Ingredients.Slot(RowH, entries);
+        float slot = Ingredients.Slot(RowH, entries.Select(i => i.Ordered?.Inputs));
         for (int i = 0; i < perPage; i++)
         {
             int k = _paletteScroll * perPage + i;

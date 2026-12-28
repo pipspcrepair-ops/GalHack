@@ -209,6 +209,7 @@ public partial class VehicleGroundTest
             Vessel v = null;
             foreach (int x in SetDown(e, r => v = r)) yield return x;
             if (!Check(v != null && v.Flight != null, $"{mode}: the {e.Name} set down whole{(v == null ? $" ({_game.Builder.Verdict})" : "")}")) continue;
+            GD.Print($"  (tested at {v.Body.WorldPosition.X:F1}, {v.Body.WorldPosition.Z:F1}, heading {Mathf.RadToDeg(MathX.Heading(v.Body.WorldRotation)):F0}°)"); // (what it meets is the spot's: two runs are alike only on one)
             Check(_game.Survivor.Sit(v), $"{mode}, {v.Name}: in its seat");
             foreach (int x in _drive.Wait(10)) yield return x;
             Vector3 fwd = new Basis(Vector3.Up, MathX.Heading(v.Body.InParentRotation)) * Vector3.Forward;

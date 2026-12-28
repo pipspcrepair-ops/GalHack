@@ -83,6 +83,12 @@ public sealed partial class Vessel
     /// <summary>Who sits where, and who flies.</summary>
     public readonly VesselRoles Roles = new();
 
+    /// <summary>
+    /// One of theirs with an NPC flying it: its generators run without using its fuel (owner, 1 Dec: "one less thing to track"). Ours once we claim its
+    /// core, taken over by a player, or its pilot gone, it burns fuel as any craft does.
+    /// </summary>
+    public bool FlownByNpc => !Structure.Claim.Ours && Roles.Pilot is string pilot && pilot != Player;
+
     /// <summary>Every chair aboard (the one place that asks what a chair is: command chairs are coming to the catalogue).</summary>
     public IEnumerable<Int3> Chairs => Structure.Devices().Where(b => IsChair(Structure.TypeOf(b.block))).Select(b => b.pos);
 

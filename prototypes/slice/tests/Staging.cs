@@ -212,6 +212,7 @@ public sealed partial class Staging
             "hulk" => HulkView(),
             "skyship" => SkyshipView(),
             "skyship-in" => SkyshipIn(),
+            "rough" => RoughView(),
             "derelict-hull" => DerelictHullView(),
             "visor" => VisorView(),
             "feet" => FeetView(),
@@ -226,6 +227,7 @@ public sealed partial class Staging
             "furniture" => FurnitureView(),
             "washroom" => WashroomView(),
             "carpet" => CarpetView(),
+            "boardhand" => BoardByHandView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

@@ -810,6 +810,7 @@ public partial class SurfaceZone : Node3D
         if (!Vessels.Contains(vessel)) return;
         Removing?.Invoke(vessel);
         HolderGone?.Invoke(vessel.Id);
+        if (vessel.IsBase) vessel.LetGoOfGround(); // (its blocks let go of theirs one by one as they went; its rooms go with it)
         foreach (Vessel v in Vessels)
             if (v.Body.Frame == vessel.Body) v.Leave();
         vessel.Attached.Detach();
@@ -909,7 +910,8 @@ public partial class SurfaceZone : Node3D
         foreach (Vessel v in Vessels)
         {
             v.TickWeight();
-            v.TickPower(clock, (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers); // Creative's free power is the player's own: others burn theirs
+            // Creative's free power is the player's own; an NPC flying its own ship is free of fuel in any game; every other burns its own.
+            v.TickPower(clock, v.FlownByNpc || (Settings.Rules.Mode == GalHack.Items.GameMode.Creative || Game.FreePower) && v.IsPlayers);
             v.TickAir(clock);
             v.TickDock();
         }
