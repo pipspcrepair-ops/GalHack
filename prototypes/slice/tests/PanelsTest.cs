@@ -20,7 +20,7 @@ namespace Slice.Tests;
 /// Wall panels and the floor on a player's own blocks (T7.39; owner, 24 Dec: "Your picks on all counts."), by hand in the real game: the paint gun
 /// set to panels on its table covers the walls, the ceiling and the floor of a room the player stands in, a side at a time with the button held, using
 /// nothing up and leaving the paint; one set of sheets runs on over each wall whichever side was done first; the other button bares
-/// a side; a window, a slope and a device take none; and what was laid is there in the structure's blueprint and once it is loaded again. Carpet, picked by
+/// a side; a window and a device take none, a slope does; and what was laid is there in the structure's blueprint and once it is loaded again. Carpet, picked by
 /// itself, goes on floors alone, comes off again and keeps the paint (owner, 24 Dec: "Carpet texture on floors in living areas").
 /// With a window, pictures of the room (--dir=).
 ///
@@ -77,16 +77,16 @@ public partial class PanelsTest : FocusScene
         Check(Held() == bag && far.Concat(side).Concat(over).Concat(floor).All(c => Building.PaintOf(S, c.At, c.Side) == Coat(c.At)),
             $"it uses nothing up and leaves the paint as it was (the bag holds {Held()} things, {bag} before)");
 
-        // What takes none: glass, a slope, a device, and a set-in lamp's glass; its closed sides take them.
+        // What takes none: glass, a device, and a set-in lamp's glass; its closed sides take them, and so does a slope (its ramp is its top's side).
         var refused = new List<string>();
-        foreach (var (what, at, on, takes) in new[] { ("a window", new Int3(0, 2, 4), Dir.NegZ, false), ("a slope", new Int3(-3, 1, 3), Dir.NegZ, false), ("a device", new Int3(3, 1, 3), Dir.NegZ, false),
+        foreach (var (what, at, on, takes) in new[] { ("a window", new Int3(0, 2, 4), Dir.NegZ, false), ("a slope", new Int3(-3, 1, 3), Dir.PosY, true), ("a device", new Int3(3, 1, 3), Dir.NegZ, false),
             ("a set-in lamp's glass", Lamp, Dir.PosX, false), ("its closed side", Lamp, Dir.NegZ, true) })
         {
-            foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(at, on)), 6)) yield return x;
+            foreach (int x in _drive.HoldPrimary(_v.ToWorld(Mid(at, what == "a slope" ? Dir.NegZ : on)), 6)) yield return x;
             string said = gun.Verdict;
             refused.Add($"{what}: {said}{(said.EndsWith("TAKES NO PANELS") == !takes && S.LiningAt(at, on).Kind != LiningKind.None == takes && (takes || S.RecordAt(at).Lined.None) ? "" : " <-- WRONG")}");
         }
-        Check(!refused.Any(r => r.Contains("WRONG")), $"glass, a slope and a device take none, and the gun says so ({string.Join("; ", refused)})");
+        Check(!refused.Any(r => r.Contains("WRONG")), $"glass and a device take none, a slope does, and the gun says so ({string.Join("; ", refused)})");
         foreach (int x in Pictures("laid")) yield return x;
 
         // Kept: in the blueprint, read back the same; the plain room's own text says nothing of panels.
