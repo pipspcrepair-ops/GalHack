@@ -99,7 +99,7 @@ public sealed class TerrainField : IStuckField
 
     public Body Owner => null;
 
-    public bool Applies(Body body) => body.Frame == null || body.OnOuterHull;
+    public bool Applies(Body body) => PhysicsWorld.Outdoors(body);
 
     static BodyShape Of(StuckShape s) => new(s.Height, s.Radius);
 

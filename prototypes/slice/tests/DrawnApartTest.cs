@@ -104,9 +104,7 @@ public partial class DrawnApartTest : FocusScene
             Fail($"set-up: not all on screen (the craft covers {craftOn.Count} pixels within {craftIn}, the bag {bagOn.Count} within {bagIn}, the constructor {fabOn.Count} within {fabIn})");
 
         // Into the deck's cabin space, as the sleeper goes into one (Survivor.Join): the same true place, in the deck's frame.
-        Node craftFrom = _craft.Node.GetParent();
-        Riding.EnterCabin(_craft.Body, _deck.Body);
-        _craft.Node.Reparent(_deck.Cabin, false);
+        Riding.Move(_craft.Body, _deck.Body);
         _craft.Binding.Teleport();
         zone.Hold(_bag, _deck);
         zone.Hold(_fab, _deck);
@@ -134,8 +132,7 @@ public partial class DrawnApartTest : FocusScene
         }
 
         // Back out: the control. The same things, back in the world's own space, are on screen again.
-        Riding.LeaveCabin(_craft.Body);
-        _craft.Node.Reparent(craftFrom, false);
+        Riding.Move(_craft.Body, null);
         _craft.Binding.Teleport();
         zone.Hold(_bag, null);
         zone.Hold(_fab, null);
@@ -145,13 +142,10 @@ public partial class DrawnApartTest : FocusScene
             Fail($"the control: put back in the world's space, not all on screen where they were (the craft on {Still(back, noCraft, craftOn):P0} of its pixels, the bag on {Still(back, noBag, bagOn):P0}, the constructor on {Still(back, noFab, fabOn):P0})");
 
         // The deck taken away as the craft in its cabin space comes out into the world: the craft stands, with all it draws, and the deck is gone with its own.
-        Riding.EnterCabin(_craft.Body, _deck.Body);
-        _craft.Node.Reparent(_deck.Cabin, false);
+        Riding.Move(_craft.Body, _deck.Body);
         _craft.Binding.Teleport();
         foreach (int x in Play.Drive.Wait(5)) yield return x;
-        Riding.LeaveCabin(_craft.Body);
-        _craft.Node.Reparent(craftFrom, false);
-        _craft.Node.GlobalTransform = GodotMath.TransformOf(_craft.Body); // (its body set out by hand: what it draws still hangs by the deck)
+        Riding.Move(_craft.Body, null); // (by itself: what it draws still hangs by the deck)
         zone.Remove(_deck);
         foreach (int x in Play.Drive.Wait(5)) yield return x;
         Harness.Gathered(_game);

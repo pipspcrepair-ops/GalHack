@@ -406,83 +406,12 @@ public sealed class StructureVessel : IVesselStructure
 }
 
 /// <summary>
-/// Which air cells are inside a structure: covered above and floored below in the same column,
-/// and walled on at least three of the four sides. A doorway counts as inside (it has a wall
-/// either side and the cabin behind it), the deck outside does not. Inside, a rider's down is the
-/// core's; outside it is on the outer hull.
-/// </summary>
-public sealed class InteriorMap
-{
-    readonly Structure _s;
-
-    public InteriorMap(Structure structure) => _s = structure;
-
-    /// <summary>Is a cell inside? Looked along its own rays when asked: whoever is aboard asks for the cell they stand in, never for the whole structure.</summary>
-    public bool IsInterior(Int3 p)
-    {
-        if (_s.Count == 0 || _s.Has(p)) return false;
-        var (min, max) = _s.Bounds();
-        if (!Hits(p, Dir.PosY, min, max) || !Hits(p, Dir.NegY, min, max)) return false;
-        return (Hits(p, Dir.PosX, min, max) ? 1 : 0) + (Hits(p, Dir.NegX, min, max) ? 1 : 0)
-            + (Hits(p, Dir.PosZ, min, max) ? 1 : 0) + (Hits(p, Dir.NegZ, min, max) ? 1 : 0) >= 3;
-    }
-
-    /// <summary>How many there are.</summary>
-    public int Count => Cells().Count();
-
-    /// <summary>Every inside cell.</summary>
-    public IEnumerable<Int3> Cells()
-    {
-        if (_s.Count == 0) yield break;
-        var (min, max) = _s.Bounds();
-        for (int y = min.Y; y <= max.Y; y++)
-            for (int z = min.Z; z <= max.Z; z++)
-                for (int x = min.X; x <= max.X; x++)
-                    if (IsInterior(new Int3(x, y, z))) yield return new Int3(x, y, z);
-    }
-
-    /// <summary>A structure-frame point is in an interior cell (solid blocks count as inside, so walls don't break it).</summary>
-    public bool Contains(N.Vector3 local)
-    {
-        Int3 c = StructureBridge.CellAt(_s, local);
-        return IsInterior(c) || _s.TryGet(c, out Block b) && _s.IsSolid(b);
-    }
-
-
-    /// <summary>
-    /// Whether a structure-frame point is in the structure by what is under it: over one of its blocks, no higher than its top. A bay whose
-    /// mouths stand open is in it to the end of its floor, and so is a deck with no roof, a ledge or a walled yard, where
-    /// <see cref="Contains"/>, which is about whose gravity and air there is, wants three walls. What a vessel holds up (<c>PhysicsWorld.IsWithin</c>).
-    /// </summary>
-    public static bool Over(Structure s, N.Vector3 local)
-    {
-        if (s.Count == 0) return false;
-        Int3 c = StructureBridge.CellAt(s, local);
-        var (min, max) = s.Bounds();
-        if (c.X < min.X || c.X > max.X || c.Z < min.Z || c.Z > max.Z || c.Y > max.Y) return false;
-        for (Int3 q = c - Int3.UnitY; q.Y >= min.Y; q -= Int3.UnitY)
-            if (s.Has(q)) return true;
-        return false;
-    }
-
-    /// <summary>Is there a block somewhere along this axis ray within the structure's bounds?</summary>
-    bool Hits(Int3 p, Dir d, Int3 lo, Int3 hi)
-    {
-        Int3 step = d.Vec();
-        for (Int3 q = p + step; q.X >= lo.X && q.X <= hi.X && q.Y >= lo.Y && q.Y <= hi.Y && q.Z >= lo.Z && q.Z <= hi.Z; q += step)
-            if (_s.Has(q)) return true;
-        return false;
-    }
-}
-
-/// <summary>
 /// Keeps bodies out of a structure's blocks (stuck-safety after structure edits): a point is
 /// inside if it is inside a block's real shape, exactly as it collides (<see cref="Structure.SolidAt"/>):
 /// the air over a half block, a slope or a stair's step is open, so standing on one is never being
-/// inside it. It keeps out everything in the zone's world and its own riders (inside or on its hull:
-/// a block placed where someone stands); a rider rescued from its own ship's blocks stays aboard. In the cabin of a structure that holds
-/// others, the same of whatever is in that cabin with it. A structure never rescues itself, and riders of other ships are their ships'
-/// business.
+/// inside it. It keeps out whatever is in the space it stands in, its own riders (inside or on its hull:
+/// a block placed where someone stands), and riders of others near it who are out in the open or in something as good as still
+/// (<see cref="PhysicsWorld.Outdoors"/>). A rider rescued from its own ship's blocks stays aboard. A structure never rescues itself.
 /// </summary>
 public sealed class StructureField : IStuckField
 {
@@ -500,17 +429,20 @@ public sealed class StructureField : IStuckField
     public Body Owner => Body;
 
     public bool Applies(Body body) =>
-        body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && (body.Frame == Body.Frame ? body != Body : body.IsIn(Body));
+        body.Kind is not (BodyKind.Vessel or BodyKind.Wreck) && body != Body
+        && (body.Frame == Body.Frame || body.IsIn(Body) || (Body.Frame == null || body.IsIn(Body.Frame)) && PhysicsWorld.Outdoors(body));
 
-    public bool Holds(N.Vector3 point) => InteriorMap.Over(Structure, Body.FromWorld(point));
+    public bool Holds(N.Vector3 point, float margin) => margin > 0f ? Structure.Inside.Near(Body.FromWorld(point), margin) : Structure.Inside.Has(Body.FromWorld(point));
 
-    /// <summary>To the farthest corner of its blocks, and a block over.</summary>
+    public bool Roofed(N.Vector3 point) => Structure.Inside.Roofed(Body.FromWorld(point));
+
+    /// <summary>To the farthest corner of what is inside it, and a block over.</summary>
     public float Reach
     {
         get
         {
             if (_reachOf == Structure.Version) return _reach;
-            var (min, max) = Structure.Count == 0 ? default : Structure.Bounds();
+            var (min, max) = Structure.Count == 0 ? default : Structure.Inside.Box;
             _reach = (N.Vector3.Max(N.Vector3.Abs(min.ToVector3()), N.Vector3.Abs(max.ToVector3())) + new N.Vector3(1.5f)).Length() * Structure.Grid.CellSize;
             _reachOf = Structure.Version;
             return _reach;

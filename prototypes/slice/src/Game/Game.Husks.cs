@@ -116,7 +116,7 @@ public partial class Game
             ? patch.WorldOf(h) + new Vector3(h.Rig.Hits[1].X, h.Rig.Hits[1].Y, h.Rig.Hits[1].Z) - h.Position
             : patch.WorldOf(h) + Vector3.Up * h.Species.Figure.Height * 0.9f;
         Vector3 to = face - body.WorldEye();
-        float yawTo = MathF.Atan2(-to.X, -to.Z);
+        float yawTo = body.YawTo(to);
         float pitchTo = MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length());
         double max = s.Suit.Sim.Data.Vitals.Health.Max;
         if (s.OpenHelmet)

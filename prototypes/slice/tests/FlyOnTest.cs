@@ -216,8 +216,8 @@ public partial class FlyOnTest : Node
                 N.Vector3 top = HullTop(v);
                 _game.Survivor.PlaceAboard(v, top);
                 foreach (int x in _drive.Wait(120)) yield return x;
-                Check(_game.Survivor.OnOuterHull && _game.Survivor.Aboard == v && N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.5f,
-                    $"{where}: its sleeper out on its hull counts as aboard, it cruises on (on the hull {_game.Survivor.OnOuterHull}, {N.Vector3.Distance(_game.Survivor.Body.InParentPosition, top):F2} m from where they were set; {State(v)})");
+                Check(_game.Survivor.Aboard == v && !_game.Survivor.Body.Roofed && N.Vector3.Distance(v.Body.InParentVelocity, was) < 0.5f,
+                    $"{where}: its sleeper out on its hull counts as aboard, it cruises on (roofed {_game.Survivor.Body.Roofed}, {N.Vector3.Distance(_game.Survivor.Body.InParentPosition, top):F2} m from where they were set; {State(v)})");
             }
             else
             {
@@ -239,7 +239,7 @@ public partial class FlyOnTest : Node
         {
             if (Enumerable.Range(1, 4).Any(n => s.Has(p + new Int3(0, n, 0)))) continue;
             N.Vector3 feet = PhysicsSandbox.Bridges.StructureBridge.CellCenter(s, p) + N.Vector3.UnitY * (s.Grid.CellSize * 0.5f + 0.05f);
-            if (!v.Interior.Contains(feet + N.Vector3.UnitY * 0.9f)) return feet;
+            if (!s.Inside.Roofed(feet + N.Vector3.UnitY * 0.9f)) return feet;
         }
         throw new InvalidOperationException($"SET-UP MISS: nowhere to stand on the {s.Name}'s hull");
     }

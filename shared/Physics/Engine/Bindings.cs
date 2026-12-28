@@ -54,6 +54,13 @@ public abstract class BodyBinding
     /// <summary>Puts the node where the body is, at rest.</summary>
     protected abstract void Put();
 
+    /// <summary>Its body changed hands: its node into the space it is in now, where it is there. What it draws follows as the tick ends (<see cref="PhysicsHost"/>'s Draw).</summary>
+    internal virtual void Cross(Node space)
+    {
+        if (Node.GetParent() != space) Node.Reparent(space, false);
+        Put();
+    }
+
     /// <summary>
     /// The body was carried this tick (a landed vessel riding its host): put the node there,
     /// smoothly, without resetting its interpolation. Where it already stands it isn't set again: that would wake it in the

@@ -41,6 +41,8 @@ public sealed partial class Vessel
                 DisplayFigure.OutWarm => Display.Warm(AirOut(place).Celsius),
                 DisplayFigure.OutAir => AirOut(place).Breath,
                 DisplayFigure.Field => FieldsUp(cell),
+                DisplayFigure.Aboard => AirAboard(place),
+                DisplayFigure.Hull => HullShare(),
                 _ => Figures.None,
             };
     }
@@ -86,6 +88,28 @@ public sealed partial class Vessel
     /// <summary>How freely air is breathed, 0 to 1, by the one rule for it: how little there is, whether it is toxic, how hot or cold.</summary>
     static float Breath(double celsius, double oxygen, bool toxic) =>
         (float)(1 - GameData.Shared.Breathing.Oxygen.Shortness(oxygen, toxic, GameData.Shared.Breathing.Temperature.HardToBreathe(celsius)));
+
+    /// <summary>How freely one breathes aboard, 0 to 1, every one of its rooms by its size: a sealed one's own air, any other's the world's there; none where it has no room.</summary>
+    float AirAboard(N.Vector3 at)
+    {
+        double all = 0, air = 0;
+        float? open = null;
+        foreach (Room room in Rooms.Rooms)
+        {
+            all += room.Cells.Count;
+            air += room.Cells.Count * (AirOf(room) is { } own ? Breath(own.Temperature, own.Oxygen, own.Toxic) : open ??= AirOut(at).Breath);
+        }
+        return all > 0 ? (float)(air / all) : Figures.None;
+    }
+
+    /// <summary>The health its blocks have of what they had whole, those harm destroyed and nobody has set back up (<see cref="VesselDamage.Fallen"/>) counted; none till it is first read.</summary>
+    float HullShare()
+    {
+        if (View.Diagram is not { Health: { MaxHp: > 0 } now }) return Figures.None;
+        double gone = 0;
+        foreach (var (cell, block) in Hits.Fallen) if (!Structure.Has(cell)) gone += Structure.MaxHp(block);
+        return (float)(now.Hp / (now.MaxHp + gone));
+    }
 
     /// <summary>
     /// 1 while the room a cell is in is held by force fields that all hold, else 0: with one down the bay is open to the outside, by the game's own rooms, and its air is the outside's.
