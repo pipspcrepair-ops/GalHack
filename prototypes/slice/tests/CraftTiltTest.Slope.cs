@@ -194,19 +194,8 @@ public partial class CraftTiltTest
             Structure plan = TestRows.Ours(Starter(name));
             var stands = StandsOf(plan);
             Underfoot ground = Underfoot.Ground(Zone);
-            var random = Rolls.Of($"limit {name}");
             (Standing.Stance Stance, Vector3 At, Basis Level)? best = null;
-            for (int i = 0; i < 6000 && !(best?.Stance.Lean >= Mathf.DegToRad(MostTurn - 1.5f)); i++)
-            {
-                if (i % 5 == 0) yield return 0;
-                float a = random.NextSingle() * MathF.Tau, d = 60f + random.NextSingle() * (i < 2000 ? 1500f : 7000f);
-                Vector3 at = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
-                if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Play.RuinAt(at, 80f)) continue;
-                var heading = new Basis(Vector3.Up, random.Next(4) * MathF.PI * 0.5f);
-                if (stands.Turned(ground, heading, at.X, at.Z, stands.MostTurn) is not { Gap: < 0.02f } s || s.Lean <= (best?.Stance.Lean ?? 0f)) continue;
-                at.Y = s.Y;
-                if (RoughGroundSweep.Free(Zone, plan, s.Turned, at) && (WayOut.Of(plan).FirstOrDefault() is not { } door || Doorstep(door, new Transform3D(s.Turned, at)))) best = (s, at, heading);
-            }
+            foreach (int x in Steepest(name, plan, stands, s => best = s)) yield return x;
             if (best is not var (stance, spot, level)) { GD.Print($"  ({name}: no ground found that turns it)"); continue; }
             float turn = Mathf.RadToDeg(stance.Lean);
             Vector3 stand = Zone.Grounds.NaturalAt(spot.X + RoughGroundSweep.Reach(plan) + 8f, spot.Z);
@@ -235,6 +224,26 @@ public partial class CraftTiltTest
             foreach (int x in Play.Drive.Wait(5)) yield return x;
         }
         Check(seen.Count > 0 && wrong.Count == 0, $"on the steepest ground of a world a craft stands as that ground calls for, every foot down and its hull clear, turned no further than the least that does it ({string.Join(", ", seen)}{All(wrong)})");
+    }
+
+    /// <summary>Where on this world a craft stands turned the most, as far as PLACE turns any, every foot of it down and room for it there: how, where, and its heading with it level.</summary>
+    IEnumerable<int> Steepest(string name, Structure plan, Standing stands, Action<(Standing.Stance Stance, Vector3 At, Basis Level)?> found)
+    {
+        Underfoot ground = Underfoot.Ground(Zone);
+        var random = Rolls.Of($"limit {name}");
+        (Standing.Stance Stance, Vector3 At, Basis Level)? best = null;
+        for (int i = 0; i < 6000 && !(best?.Stance.Lean >= Mathf.DegToRad(MostTurn - 1.5f)); i++)
+        {
+            if (i % 5 == 0) yield return 0;
+            float a = random.NextSingle() * MathF.Tau, d = 60f + random.NextSingle() * (i < 2000 ? 1500f : 7000f);
+            Vector3 at = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
+            if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Play.RuinAt(at, 80f)) continue;
+            var heading = new Basis(Vector3.Up, random.Next(4) * MathF.PI * 0.5f);
+            if (stands.Turned(ground, heading, at.X, at.Z, stands.MostTurn) is not { Gap: < 0.02f } s || s.Lean <= (best?.Stance.Lean ?? 0f)) continue;
+            at.Y = s.Y;
+            if (RoughGroundSweep.Free(Zone, plan, s.Turned, at) && (WayOut.Of(plan).FirstOrDefault() is not { } door || Doorstep(door, new Transform3D(s.Turned, at)))) best = (s, at, heading);
+        }
+        found(best);
     }
 
     Standing StandsOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);

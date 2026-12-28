@@ -21,6 +21,7 @@ namespace Slice.Tests;
 /// A craft that stands turned to its slope (T4.5; the owner, 27 Dec: "allow the ship to tilt so it can rest on the slope."). --part=against: the turn PLACE has for a spot, against every turn within the
 /// limit. --part=slope: every stock craft on legs set down by PLACE where its legs take up no ground ahead with it level, and the Frigate and the Shuttle turned as far as any may be: every foot on the
 /// ground, and it stands so whatever wakes it, with somebody and a crate about its deck, saved and loaded, with its ground gone and back; then it lifts off.
+/// --part=afar: shot at, a craft shot down beside it and the ground blown out from under it, with nobody within 100 m, where nothing is solid under it.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftTiltTest.tscn [-Extra '--seed=N','--type=K','--part=slope','--craft=Shuttle','--shots=folder'] [-Window]
 /// </summary>
@@ -41,6 +42,7 @@ public partial class CraftTiltTest : FocusScene
         foreach (int x in Harness.Noon(Zone)) yield return x;
         if (Arg("part") is null or "against") foreach (int x in Against()) yield return x;
         if (Arg("part") is null or "slope") foreach (int x in OnSlopes()) yield return x;
+        if (Arg("part") is null or "afar") foreach (int x in FromAfar()) yield return x;
         if (Arg("part") is "steepest") foreach (int x in AtTheLimit(new(), new(), new(), _ => { })) yield return x;
     }
 
