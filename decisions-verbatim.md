@@ -982,3 +982,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (28 Dec), on the frigate's bridge, shown in pictures and in Planning's words: the ship's diagram alone, between the door and the window (A), or with the flight screen too (B): "A is fine"
 - To Planning (28 Dec), shown today's salvage and large mining lasers beside three new shapes, A blades, B rails and C jaws, and asked which for both sizes: "A default, others as alts"
 - To Planning (28 Dec), after reports on beds, consoles and lockers in generated places: "I seriously wouldn't put much effort into how the POIs look, since like I said before, they are all being redone"
+- To Planning (28 Dec), straight after: "Like, seasons about layouts should be moulding the procegen"

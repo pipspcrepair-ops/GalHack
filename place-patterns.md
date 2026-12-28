@@ -605,7 +605,7 @@ A place type is redone from `data/place-types.txt` (what it has, its size ranges
 | R7 | Holds the frame budget (16.7 ms) and doesn't pop in: its layout's share of new-world load is zero (a sketch only), its buildings stand up off the main thread | PoiTest TypeSizes (sketch cost), StartTest load line, PlacePerf |
 | R8 | Rooms read as their purpose: a programme first, the role read from contents, sizes in band (L1 to L7) | G23, G24, G30, measured in the redo's proof (lessons-check.md) |
 | R9 | Circulation a person would build: a tree with few loops, short walks, two ways out, depth by role, stacked cores, every level on foot (L8 to L21) | G25 to G29, G31, G32 |
-| R10 | Dressed and lit by purpose, with clear paths (L22 to L27). Ceiling lights symmetrical about each room's centre and evenly spaced (owner, 16 Dec: "yes, same rule for lights everywhere"; craft-design-rules.md section 4) | G33, G34; the symmetry check of F10 "One rule lights every room" |
+| R10 | Dressed and lit by purpose, with clear paths (L22 to L27), and laid out by the lessons from rooms we built (L70 to L76; their checks are written with the redo). Ceiling lights symmetrical about each room's centre and evenly spaced (owner, 16 Dec: "yes, same rule for lights everywhere"; craft-design-rules.md section 4) | G33, G34; the symmetry check of F10 "One rule lights every room" |
 | R11 | Settlements laid out and sited by kind (settlement kinds only; L28 to L44) | G35, G36 |
 | R12 | Depth pays: loot and toughness rise with depth, nothing cut off (L45 to L62) | G37 to G39 |
 | R13 | Section 9's picks followed, nothing section 10 drops, space places by L65 to L69 | G40 and a read of the place against sections 9 and 10 |
@@ -761,6 +761,18 @@ Craft follow craft-design-rules.md: rooms, corridors and devices in its section 
 - Capital-vessel interiors run corridor-like, with 4 m corridors and 6 m wide rooms; small craft are cramped at 1.5 m (09). Our 2 m door is the floor.
 - Crew cabins 2.5 × 3 to 3 × 4 m (04 §5); two-bunk cabins 3 × 3.5 m (04 §1); quarters 15 to 36 m² (16 r7). Bunk rooms for crews, single rooms for leaders (19 r8). The mess within 20 m of the bunks (19 r11).
 - Engines and generators stay out of foot traffic (decisions.md, "Drives and generators give off radiation"; craft-design-rules.md §5).
+
+### 8.13 Layout lessons from rooms we built
+
+Added 28 Dec 2026 on the owner's word (decisions.md, "How today's places look isn't worth much effort"): what mending today's places and building the wide frigate's rooms taught goes into the generator. The frigate's rulings were given on a ship; that they hold for places too is Planning's reading.
+
+- **L70. Each piece says which of its sides stand to a wall.** The side is stored with the piece, and one placing rule turns and sets every piece by it, whichever step places it. Glass, a railing or a door isn't a wall; a window behind something low is fine. Seen: sleepers planned out of their beds, showers and lockers the wrong way round, where each step had its own rule.
+- **L71. Furnish round the room's main piece, then add what every room of the kind needs.** The main piece goes first and never gives way. A console or the like takes a free spot by a wall, else a lesser piece's (shelf, cabinet, locker, crate, bin, plant). Seen: a console put where a control desk stood.
+- **L72. The furniture set follows the room's purpose** (refines L1). A theatre gets its tables, a locker hall its lockers, in numbers that suit the room. Seen: a hall planned with rows of lockers, furnished with tables and cots.
+- **L73. Beds in the open lie two rows together, heads touching, with an aisle between pairs.** Rows all facing one way leave every head bare and fit fewer.
+- **L74. Seats, tables, windows and lamps share one centre line.** No column stands in the middle of a view, and no seat faces a column. Owner, on the frigate's lounge (decisions.md, "The wide frigate's dressed rooms are turned down, all of them").
+- **L75. A room is sized from what stands in it, with its paths** (L23). If it comes out bigger, shape it with blocks or shrink it, never fill it with clutter. Owner, on the frigate (decisions.md, "The wide frigate's outside is good; its inside is too big and empty"; "An empty room gets its interest from blocks, not from more furniture").
+- **L76. No room for a trope.** A room that has nothing to do in it isn't made; what it held joins a room that has. Owner, on the frigate's comms room (decisions.md, "No room is given to a trope that serves no purpose").
 
 ## 9. Disagreements side by side
 
