@@ -54,8 +54,11 @@ public sealed class LivePart
 /// <summary>A symbol of the sign set in a display's art: its name, its corner and width there, its colour.</summary>
 public readonly record struct ArtSign(string Name, float X, float Y, float Size, uint Color);
 
-/// <summary>A picture of the structure's own on a display (its <see cref="Diagram"/>): where it goes, in the drawing's units, and what it shows, in shares of the structure's picture.</summary>
-public readonly record struct ArtView(Vector2 At, Vector2 Size, Vector2 From, Vector2 Of);
+/// <summary>
+/// A picture of the structure's own on a display (its <see cref="Diagram"/>): where it goes, in the drawing's units, and what it shows, in shares of the structure's picture. Or, with
+/// <paramref name="BowUp"/>, the view from above alone with the bow up, as large as the whole of this structure fits there (<see cref="Diagram.AboveAt"/>, handed over with the picture).
+/// </summary>
+public readonly record struct ArtView(Vector2 At, Vector2 Size, Vector2 From, Vector2 Of, bool BowUp = false);
 
 /// <summary>Where a look has a display: which, and its pane's middle, right and top, in its block's own box (the look's <see cref="PartFinish.Live"/>).</summary>
 public sealed record LivePane(Display Shows, Vector3 Middle, Vector3 Right, Vector3 Top);
@@ -117,7 +120,9 @@ public sealed class Display
 
     public static readonly Display Ship = new("ship", 2540, 700, DrawShip, (DisplayFigure.Aboard, 0.93f), (DisplayFigure.Charge, 0.74f), (DisplayFigure.Hull, 0.82f), (DisplayFigure.Low, 0));
 
-    public static readonly IReadOnlyList<Display> All = new[] { Flight, Air, Power, Bay, Ship };
+    public static readonly Display Craft = new("craft", 800, 740, DrawCraft, (DisplayFigure.Aboard, 0.93f), (DisplayFigure.Charge, 0.74f), (DisplayFigure.Hull, 0.82f), (DisplayFigure.Low, 0));
+
+    public static readonly IReadOnlyList<Display> All = new[] { Flight, Air, Power, Bay, Ship, Craft };
 
     Display(string name, float width, float height, Action<Pen> draw, params (DisplayFigure Of, float Is)[] drawn)
     {
@@ -218,6 +223,18 @@ public sealed class Display
         p.Cells(DisplayFigure.Hull, 2000, 532, 480, 46, 1, 0, L);
     }
 
+    /// <summary>For a cabin's cupboard (owner, 29 Dec, on the drawing of it: "This with a correct ship display"): the structure from above, bow up; under it the air aboard, its charge and its hull.</summary>
+    static void DrawCraft(Pen p)
+    {
+        p.Above(40, 34, 720, 474);
+        p.Sign("life_support", 43, 520, 78, C);
+        p.Cells(DisplayFigure.Aboard, 146, 542, 606, 34, 1, 0, C);
+        p.Battery(44, 603, Y);
+        p.Charge(146, 608, 606, 34, 1, 0, Y);
+        p.Sign("bulkhead", 43, 652, 78, G);
+        p.Cells(DisplayFigure.Hull, 146, 674, 606, 34, 1, 0, G);
+    }
+
     static string Hex(uint c) => "#" + c.ToString("x6", CultureInfo.InvariantCulture);
 
     /// <summary>A colour as thin as <paramref name="share"/> over the glass, as one plain colour.</summary>
@@ -254,6 +271,9 @@ public sealed class Display
             Vector2 all = new Vector2(Diagram.Width, Diagram.Height) / Diagram.Fine;
             Views.Add(new(new(X(x), Y(y)), new(w, h), new Vector2(fromX, fromY) / all, new Vector2(w, h) / all));
         }
+
+        /// <summary>Room for the structure from above, its bow up.</summary>
+        public void Above(float x, float y, float w, float h) => Views.Add(new(new(X(x), Y(y)), new(w, h), default, default, BowUp: true));
 
         /// <summary>What never changes.</summary>
         public void Both(FormattableString svg) => Write(svg);
@@ -294,10 +314,10 @@ public sealed class Display
         }
 
         /// <summary>The bank's charge in cells: red all along while it is nearly empty, as on every other bar of it.</summary>
-        public void Charge(float x, float y, float w, float h, int n, float gap)
+        public void Charge(float x, float y, float w, float h, int n, float gap, uint col = C)
         {
             int first = Parts.Count;
-            Cells(DisplayFigure.Charge, x, y, w, h, n, gap, C);
+            Cells(DisplayFigure.Charge, x, y, w, h, n, gap, col);
             foreach (LivePart lit in Parts.Skip(first).ToList())
             {
                 (lit.While, lit.Most) = (DisplayFigure.Low, 0.5f);
