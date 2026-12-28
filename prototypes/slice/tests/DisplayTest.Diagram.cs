@@ -26,17 +26,28 @@ public partial class DisplayTest
         Set(why == PlaceError.None, $"a ship display won't hang at {at}: {why}");
     }
 
-    /// <summary>Two of them side by side in the room on a roof (<see cref="Roof"/>): their lower left cells.</summary>
+    /// <summary>Stands the cupboard with the ship on its glass by the building rules, its foot at <paramref name="at"/>.</summary>
+    internal static void StandCupboard(Structure s, Int3 at, Dir front)
+    {
+        var (cell, b) = LivingTest.At(s, s.Catalogue.Type("shelf"), at, LivingTest.Facing(front), Array.FindIndex(s.Catalogue.Type("shelf").Styles, t => t.StyleId == "e"));
+        PlaceError why = Building.Place(s, cell, b, GalHack.Claims.Claim.Sleepers);
+        Set(why == PlaceError.None, $"the cupboard won't stand at {at}: {why}");
+    }
+
+    /// <summary>Two ship displays side by side in the room on a roof (<see cref="Roof"/>), and across from them the cupboard: their lower left cells, the cupboard's last.</summary>
     static Int3[] HangShips(Structure s, Int3 low)
     {
         Int3[] at = { low + new Int3(1, 2, 4), low + new Int3(4, 2, 4) };
         foreach (Int3 p in at) HangShip(s, p, Dir.NegZ);
-        return at;
+        Int3 cupboard = low + new Int3(1, 1, 1);
+        StandCupboard(s, cupboard, Dir.PosZ);
+        return at.Append(cupboard).ToArray();
     }
 
     /// <summary>
     /// What the diagram costs (--part=diagram-cost --file=FILE.gbp): on that ship, and on the largest hull of twelve the game rolls at the largest size, four boards up in
-    /// a room on the roof. The first drawing; one block hurt; one gone; and a fight all over it, beside the same fight with no board told. Told, and no check.
+    /// a room on the roof (--boards=cupboards: one, and four cupboards with it on their glass). The first drawing; one block hurt; one gone; and all still, then a fight all over it, each beside the
+    /// same with no board told. Told, and no check.
     /// </summary>
     IEnumerable<int> DiagramCost(Playthrough play)
     {
@@ -55,7 +66,12 @@ public partial class DisplayTest
         foreach (Structure s in new[] { ship, largest, GalHack.Structures.Blueprint.Load(System.IO.File.ReadAllText(file), cat, out _) })
         {
             (Vessel v, Int3 low) = Roofed(play, s);
-            foreach (int x in new[] { 1, 4 }) foreach (int y in new[] { 2, 3 }) HangShip(s, low + new Int3(x, y, 4), Dir.NegZ);
+            if (OS.GetCmdlineUserArgs().Contains("--boards=cupboards"))
+            {
+                HangShip(s, low + new Int3(2, 4, 4), Dir.NegZ);
+                for (int x = 2; x <= 5; x++) StandCupboard(s, low + new Int3(x, 1, 4), Dir.NegZ);
+            }
+            else foreach (int x in new[] { 1, 4 }) foreach (int y in new[] { 2, 3 }) HangShip(s, low + new Int3(x, y, 4), Dir.NegZ);
             var source = v.View.DisplaySource;
             v.View.DisplaySource = null;
             v.ApplyEdits();
@@ -103,12 +119,12 @@ public partial class DisplayTest
                 s.Set(one, b); v.ApplyEdits();
                 foreach (int x in Until("and set back")) yield return x;
             }
-            // A fight: four hits a tick anywhere on it, the frames' own time beside the same with no board told.
+            // All still, and then a fight: four hits a tick anywhere on it, the frames' own time beside the same with no board told.
             Rid view = _game.GetViewport().GetViewportRid();
             RenderingServer.ViewportSetMeasureRenderTime(view, true);
-            for (int turn = 0; turn < 6; turn++)
+            for (int turn = 0; turn < 12; turn++)
             {
-                bool up = turn % 2 == 0;
+                bool up = turn % 2 == 0, fight = turn >= 6;
                 v.View.DisplaySource = up ? source : null;
                 foreach (var (_, d) in v.View.Displays) d.Node.Visible = up;
                 for (int i = 0; i < 30; i++) { Charge(); yield return 0; }
@@ -120,7 +136,7 @@ public partial class DisplayTest
                 for (int i = 0; i < 300; i++)
                 {
                     Charge();
-                    for (int k = 0; k < 4; k++)
+                    for (int k = 0; fight && k < 4; k++)
                     {
                         Int3 p = plates[rng.Next(plates.Count)];
                         if (s.TryGetBlock(p, out _, out Block b)) v.Hits.Shot(p, StructureBridge.CellCenter(s, p), N.Vector3.UnitY, s.MaxHp(b) * 0.25f, DamageType.Kinetic);
@@ -145,8 +161,8 @@ public partial class DisplayTest
                     gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view) / 300;
                 }
                 foreach (var l in new[] { frames, reading, showing, sums }) l.Sort();
-                static string Of(List<double> l) => $"{l.Count} frames, {l[l.Count / 2]:F2} ms the usual one, {l[^1]:F2} the worst";
-                GD.Print($"  (a fight, {(up ? "boards up" : "none     ")}: a tick and its frame {frames[150]:F2} ms the middle one, {frames[285]:F2} the 95th, {frames[^1]:F2} the worst; frames {process:F2}, ticks {physics:F2}, drawing {cpu:F2} and {gpu:F2} on the card; a sum beside it {Of(sums)}, {sums.Count(t => t > sums[sums.Count / 2] + 1)} of them over a millisecond late{(up ? $"; reading {Of(reading)}; showing {Of(showing)}; {Since()}" : "")}; {Others()})");
+                static string Of(List<double> l) => l.Count == 0 ? "none" : $"{l.Count} frames, {l[l.Count / 2]:F2} ms the usual one, {l[^1]:F2} the worst";
+                GD.Print($"  ({(fight ? "a fight" : "still")}, {(up ? "boards up" : "none     ")}: a tick and its frame {frames[150]:F2} ms the middle one, {frames[285]:F2} the 95th, {frames[^1]:F2} the worst; frames {process:F2}, ticks {physics:F2}, drawing {cpu:F2} and {gpu:F2} on the card; a sum beside it {Of(sums)}, {sums.Count(t => t > sums[sums.Count / 2] + 1)} of them over a millisecond late{(up ? $"; reading {Of(reading)}; showing {Of(showing)}; {Since()}" : "")}; {Others()})");
             }
             v.View.DisplaySource = source;
             _game.FixedCamera = null;
@@ -239,6 +255,29 @@ public partial class DisplayTest
         Check(wrong.Count == 0, $"{when} every cell of both views: {right} right, {wrong.Count} wrong, {red} red (cut at {d.Shown.Cut}){(wrong.Count > 0 ? ": " + string.Join("; ", wrong.Take(5)) : "")}");
     }
 
+    /// <summary>
+    /// The cupboard is handed the one picture the ship's boards have, and where in it the view from above lies: the least box round all that is drawn of it there, so on its glass the whole craft shows
+    /// and as large as it goes.
+    /// </summary>
+    static void OnGlass(Vessel v, string when)
+    {
+        StructureDiagram d = v.View.Diagram;
+        ShaderMaterial glass = d.Material(Display.Craft);
+        int on = v.View.Displays.Count(x => x.Display.Pane.Shows == Display.Craft && x.Display.Node.MaterialOverride == glass);
+        int x0 = int.MaxValue, y0 = int.MaxValue, x1 = -1, y1 = -1;
+        for (int y = 0; y < Diagram.Height; y++)
+            for (int x = (int)(900 * 0.75f) + 16; x < Diagram.Width; x++)
+            {
+                uint c = d.Painted[y * Diagram.Width + x];
+                if (((int)(c & 255), (int)(c >> 8 & 255), (int)(c >> 16 & 255)) == Glass) continue;
+                (x0, y0, x1, y1) = (Math.Min(x0, x), Math.Min(y0, y), Math.Max(x1, x), Math.Max(y1, y));
+            }
+        var told = (Vector4)glass.GetShaderParameter("above");
+        Check(on == 1 && glass.GetShaderParameter("views").AsGodotObject() is Texture2D one && one == d.Material(Display.Ship).GetShaderParameter("views").AsGodotObject(),
+            $"{when} the cupboard's glass and the ship's boards have one picture between them ({on} cupboard)");
+        Check(told == new Vector4(x0, y0, x1 - x0 + 1, y1 - y0 + 1), $"{when} the cupboard shows all of it from above and nothing round it (told {told}, drawn {x0},{y0} to {x1},{y1})");
+    }
+
     IEnumerable<int> Diagrams(Playthrough play)
     {
         GD.Print("-- the ship's own diagram --");
@@ -262,21 +301,24 @@ public partial class DisplayTest
             int dark = 0, early = 0;
             for (int i = 0; i < 3600 && v.View.Diagram?.Shown == null; i++)
             {
-                if (v.View.Diagram is { } making && making.Shown == null) { dark++; if (making.Material.GetShaderParameter("views").VariantType != Variant.Type.Nil) early++; }
+                if (v.View.Diagram is { } making && making.Shown == null) { dark++; if (making.Material(Display.Ship).GetShaderParameter("views").VariantType != Variant.Type.Nil) early++; }
                 foreach (int x in Ticks(1)) yield return x;
             }
             foreach (int x in Drawn()) yield return x;
             Set(v.View.Powered && v.View.Diagram is { UpToDate: true }, $"the {file}'s diagram isn't drawn");
             for (int i = 0; i < 1200 && v.PendingShapes > 0; i++) yield return 0;
             foreach (int x in Ticks(60)) yield return x;
-            Check(dark > 0 && early == 0 && v.View.Diagram.Material.GetShaderParameter("views").VariantType != Variant.Type.Nil, $"its boards show no picture till its own is drawn ({file}: {dark} ticks without one, {early} with another)");
+            Check(dark > 0 && early == 0 && v.View.Diagram.Material(Display.Ship).GetShaderParameter("views").VariantType != Variant.Type.Nil, $"its boards show no picture till its own is drawn ({file}: {dark} ticks without one, {early} with another)");
             Itself(v, $"the {file}'s boards show the {file},");
             bool bow = s.Blocks().Any(b => s.TypeOf(b.block).IsThruster);
             var (min, max) = s.Bounds();
             DiagramCut cut = v.View.Diagram.Shown.Cut;
             Check(cut.Bow == bow && cut.AlongX == (!bow && max.X - min.X > max.Z - min.Z), $"what has thrusters is cut fore and aft, what has none along its longer side ({file}: {cut}, {max.X - min.X + 1} by {max.Z - min.Z + 1})");
             var panes = v.View.Displays.Where(d => d.Display.Pane.Shows == Display.Ship).ToList();
-            Check(panes.Count == 2 && panes.All(d => d.Display.Node.MaterialOverride == v.View.Diagram.Material), $"two boards of one structure share one picture ({panes.Count})");
+            Check(panes.Count == 2 && panes.All(d => d.Display.Node.MaterialOverride == v.View.Diagram.Material(Display.Ship)), $"two boards of one structure share one picture ({panes.Count})");
+
+            OnGlass(v, $"whole ({file}),");
+            Kept(s, file);
 
             // PLANNING's three hits: in the cut, off to the side of it, and low under whatever stands over it.
             int A(Int3 p) => cut.AlongX ? p.Z : p.X;
@@ -301,6 +343,7 @@ public partial class DisplayTest
             v.ApplyEdits();
             foreach (int x in Drawn()) yield return x;
             Itself(v, "a block added shows,");
+            OnGlass(v, $"a block longer ({file}),");
             s.Clear(add);
             v.ApplyEdits();
             for (int i = 0; i < 40 && s.Has(inCut); i++) foreach (int x in Shot(inCut, 0.5f)) yield return x;
@@ -323,6 +366,22 @@ public partial class DisplayTest
             Set(v.Hits.Fallen.Count > 0 && volume > 0, "nothing has fallen, or it has no room");
             Check(Math.Abs(shown[(int)DisplayFigure.Hull] - hp / whole) < 1e-3 && hp < whole, $"its hull bar is the health of its blocks, those shot away counted ({file}: shows {shown[(int)DisplayFigure.Hull]:P2}, {hp / whole:P2})");
             Check(Math.Abs(shown[(int)DisplayFigure.Aboard] - air / volume) < 0.01, $"its air bar is how freely one breathes in its rooms, by their size ({file}: shows {shown[(int)DisplayFigure.Aboard]:F3}, {air / volume:F3})");
+
+            // The cupboard's three, beside the same; its bank then half, and nearly empty.
+            DeviceDraws.Showing cupboard = v.View.Displays.Select(d => d.Display).Single(d => d.Pane.Shows == Display.Craft);
+            Check(Math.Abs(Of(cupboard, DisplayFigure.Hull) - hp / whole) < 1e-3 && Math.Abs(Of(cupboard, DisplayFigure.Aboard) - air / volume) < 0.01,
+                $"the cupboard's bars are the same hull and air ({file}: hull {Of(cupboard, DisplayFigure.Hull):P2}, {hp / whole:P2}; air {Of(cupboard, DisplayFigure.Aboard):F3}, {air / volume:F3})");
+            var bank = new List<string>();
+            int right = 0;
+            foreach (double share in new[] { 0.5, 0.03 })
+            {
+                for (int i = 0; i < 30; i++) { v.Power.ChargeMJ = v.Power.CapacityMJ * share; yield return 0; }
+                bool ok = Math.Abs(Of(cupboard, DisplayFigure.Charge) - share) < 0.02 && Of(cupboard, DisplayFigure.Low) == (share < 0.1 ? 1 : 0);
+                if (ok) right++;
+                bank.Add($"at {share:P0} it shows {Of(cupboard, DisplayFigure.Charge):P0}, nearly empty {Of(cupboard, DisplayFigure.Low)}");
+            }
+            Check(right == 2, $"the cupboard's power bar is its bank's charge, and red when that is nearly gone ({file}: {string.Join("; ", bank)})");
+            foreach (int x in Ticks(30)) yield return x;
 
             // Under fire without a pause, a block shot away most seconds (none that holds a piece on: the boards would go with it): drawn no oftener than the readings, and cut where it was.
             int pictures = v.View.Diagram.Work.Pictures, moved = 0, fallen = v.Hits.Fallen.Count;
@@ -354,14 +413,22 @@ public partial class DisplayTest
             Itself(v, "near again, its boards show it as it stands,");
 
             // Without power dark; its boards gone, the picture is let go; hung again, it is drawn anew.
-            bool Lit() => v.View.Displays.Where(d => d.Display.Pane.Shows == Display.Ship).Any(d => d.Display.Node.GetInstanceShaderParameter("powered") is var on && (on.VariantType == Variant.Type.Nil || (float)on > 0));
+            bool Lit() => v.View.Displays.Where(d => d.Display.Pane.Shows.Views.Count > 0).Any(d => d.Display.Node.GetInstanceShaderParameter("powered") is var on && (on.VariantType == Variant.Type.Nil || (float)on > 0));
             Set(Lit(), "with power no board is lit");
             v.PowerOn = false;
             foreach (int x in _drive.Wait(30)) yield return x;
-            Check(!Lit(), $"without power the ship's boards are dark ({file})");
+            Check(!Lit(), $"without power the ship's boards and the cupboard's are dark ({file})");
             v.PowerOn = true;
             foreach (int x in Ticks(30)) yield return x;
-            foreach (Int3 at in boards) if (s.TryGetBlock(at, out Int3 anchor, out _)) s.Clear(anchor);
+            // The cupboard alone: it is drawn for it too.
+            foreach (Int3 at in boards.Take(2)) if (s.TryGetBlock(at, out Int3 anchor, out _)) s.Clear(anchor);
+            v.ApplyEdits();
+            foreach (int x in Ticks(40)) yield return x;
+            foreach (int x in Shot(hull.First(s.Has), 0.3f)) yield return x;
+            foreach (int x in Drawn()) yield return x;
+            Set(v.View.Displays.Count(d => d.Display.Pane.Shows.Views.Count > 0) == 1, "the cupboard isn't the one display left with the ship on it");
+            Itself(v, "the cupboard the last with it on, its glass shows it as it stands,");
+            if (s.TryGetBlock(boards[2], out Int3 stood, out _)) s.Clear(stood);
             v.ApplyEdits();
             foreach (int x in Ticks(40)) yield return x;
             Check(v.View.Diagram == null, $"its last board gone, its picture is let go ({file})");

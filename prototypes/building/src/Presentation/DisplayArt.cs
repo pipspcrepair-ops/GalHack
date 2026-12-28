@@ -199,10 +199,14 @@ public static class DisplayArt
         {
             foreach (NVec c in new NVec[] { new(0, 0), new(1, 0), new(1, 1), new(0, 1) })
             {
-                Corner(On(view.At + view.Size * c), default, -1, null);
+                Vector2 corner = On(view.At + view.Size * c);
+                Corner(corner, default, -1, null);
                 NVec from = view.From + view.Of * c;
                 uvs[^1] = new Vector2(from.X, from.Y);
-                when[^1] = 1;
+                when[^1] = view.BowUp ? 2 : 1;
+                if (!view.BowUp) continue;
+                Vector2 arm = corner - On(view.At + view.Size / 2); // (from its place's middle: the shader draws the corner in to the structure's own shape)
+                (moves[^4], moves[^3]) = (arm.X, arm.Y);
             }
             Close(4);
         }
@@ -232,7 +236,8 @@ public static class DisplayArt
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, fog_disabled, shadows_disabled;
 uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
-uniform sampler2D views : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // the structure's own pictures (CUSTOM2.w)
+uniform sampler2D views : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // the structure's own pictures (CUSTOM2.w: 1 a share of them, 2 the view from above, bow up)
+uniform vec4 above = vec4(0.0); // where that view lies in them, points: its corner and its size, the bow at its left
 uniform vec4 drawn[{Shows.Length}];
 // In a picture a display's pane is one mesh with its piece, and what is set on it goes by number: the power is the blocks' own, first, and the rest are past the last of theirs.
 {string.Concat(Shows.Select((s, i) => $"instance uniform vec4 {s} : instance_index({12 + i}) = vec4(-1.0);\n"))}
@@ -259,6 +264,13 @@ void vertex() {{
         vec2 arm = CUSTOM1.xy;
         vec2 by = vec2(arm.x * c + arm.y * s, arm.y * c - arm.x * s) - arm + CUSTOM1.zw * v; // (clockwise as seen)
         VERTEX += TANGENT * by.x + cross(NORMAL, TANGENT) * by.y;
+    }}
+    if (own > 1.5) {{ // (as large as the whole structure fits its place, a quarter turn clockwise)
+        there = there && above.z > 0.5;
+        vec2 arm = CUSTOM1.xy, side = sign(arm), size = max(above.wz, vec2(1.0));
+        vec2 by = side * size * min(abs(arm.x) / size.x, abs(arm.y) / size.y) - arm;
+        VERTEX += TANGENT * by.x + cross(NORMAL, TANGENT) * by.y;
+        UV = (above.xy + above.zw * (0.5 - 0.5 * side.yx)) / vec2(textureSize(views, 0));
     }}
     if (!there) VERTEX = vec3(0.0); // (all its corners at one point: nothing is drawn)
     lit = powered * (1.0 - smoothstep({FormattableString.Invariant($"{Seen - 6:F1}, {Seen - 1:F1}")}, length(NODE_POSITION_VIEW)));

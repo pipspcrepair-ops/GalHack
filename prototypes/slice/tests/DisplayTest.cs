@@ -139,8 +139,8 @@ public partial class DisplayTest : Node
         Check(kinds.All(k => offered.Contains("block:display-" + k)), $"each kind of display is a piece of its own in the gallery from the start: {string.Join(", ", kinds.Where(k => !offered.Contains("block:display-" + k)).DefaultIfEmpty("all five"))}");
         var live = cat.Types.Skip(1).SelectMany(t => t.Styles ?? new[] { t }).SelectMany(t => (t.Forms ?? new[] { t }).Take(1)).SelectMany(t => t.Parts.Concat(t.Detail).Where(p => p.Finish?.Live != null).Select(p => (t, p.Finish.Live.Shows.Name)))
             .Select(x => $"{x.t.Id}/{x.t.StyleId} {x.Name}").Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
-        Check(live.SequenceEqual(new[] { "display-air/a air", "display-bay/a bay", "display-flight/a flight", "display-power/a power", "display-ship/a ship", "screen/b air", "shelf/c air" }),
-            $"the five pieces, the ship's board and its tall screen show their figures, and no other look does: {string.Join(", ", live)}");
+        Check(live.SequenceEqual(new[] { "display-air/a air", "display-bay/a bay", "display-flight/a flight", "display-power/a power", "display-ship/a ship", "screen/b air", "shelf/c air", "shelf/e craft" }),
+            $"the five pieces, the ship's two boards and its tall screen show their figures, and no other look does: {string.Join(", ", live)}");
         var comfort = GameData.Shared.Breathing.Temperature.AmbientComfort;
         Check(Math.Abs(Warm(comfort.Low) - Display.WarmFrom) < 0.001 && Math.Abs(Warm(comfort.High) - Display.WarmTo) < 0.001,
             $"a thermometer's green band is what a sleeper stands bare, {comfort.Low} to {comfort.High} °C ({Display.WarmFrom} to {Display.WarmTo} of it)");
@@ -156,6 +156,16 @@ public partial class DisplayTest : Node
                 if (p.Share.Min() >= 1) wrong.Add($"{d.Name}: a {p.Fills} part is never lit");
             }
         Check(wrong.Count == 0, $"at nothing no bar is lit, and at its most each is: {string.Join("; ", wrong.Distinct().Take(6).DefaultIfEmpty("all"))}");
+    }
+
+    /// <summary>A structure saved and loaded again has its cupboard as it stood: its style, the way it faces, and the ship on its glass.</summary>
+    static void Kept(Structure s, string file)
+    {
+        static (Int3 At, int Rot, string Shows)[] Cupboards(Structure of) => of.Blocks().Where(b => of.LookOf(b.block) is { Id: "shelf", StyleId: "e" })
+            .Select(b => (b.pos, (int)b.block.Rot, of.LookOf(b.block).Parts.Concat(of.LookOf(b.block).Detail).Select(p => p.Finish?.Live?.Shows.Name).FirstOrDefault(n => n != null))).ToArray();
+        var stood = Cupboards(s);
+        var loaded = Cupboards(GalHack.Structures.Blueprint.Load(GalHack.Structures.Blueprint.Save(s), s.Catalogue, out _));
+        Check(stood.Length == 1 && loaded.SequenceEqual(stood) && loaded[0].Shows == "craft", $"a blueprint keeps the cupboard with the ship on it ({file}: {string.Join(", ", stood)}; loaded {string.Join(", ", loaded)})");
     }
 
     // ---- a room on a base ------------------------------------------------------------------------------
@@ -461,7 +471,7 @@ public partial class DisplayTest : Node
     // ---- what they cost -------------------------------------------------------------------------------------
 
     /// <summary>Twelve hulls the game rolls at the largest size, whole, one at a time.</summary>
-    static IEnumerable<Structure> Hulls(Catalogue cat, Random rng)
+    internal static IEnumerable<Structure> Hulls(Catalogue cat, Random rng)
     {
         var lib = WorldChoice.Library;
         var site = lib.Sites.Values.First(x => x.Parts.Count > 0 && x.Parts[0].Arg("what") == "capital");
@@ -474,7 +484,7 @@ public partial class DisplayTest : Node
     }
 
     /// <summary>Sets a small room on a structure's roof, over the plating that stands highest, a capacitor in it; that room's low corner.</summary>
-    static Int3 Roof(Structure s)
+    internal static Int3 Roof(Structure s)
     {
         Catalogue cat = s.Catalogue;
         Int3 top = s.Blocks().Where(b => s.TypeOf(b.block).Id.EndsWith("-plated")).MaxBy(b => b.pos.Y).pos, low = top + Int3.UnitY;
