@@ -451,6 +451,7 @@ public sealed partial class Structure
                 chunk.Changed(); // (what its cells seal)
             }
         _swings++;
+        if (!_shutting.Contains(p)) DoorWays++; // (one on its way shut let no light through already)
         Touched++; // (a wreck whose door was forced is not as its plan made it)
         Swung.Add(p);
         return true;
@@ -474,15 +475,20 @@ public sealed partial class Structure
     /// <summary>The open doors whose leaves are on their way shut, by anchor: light reads them as shut already, so it has gone by the time they meet.</summary>
     public IReadOnlyCollection<Int3> Shutting => _shutting;
 
-    /// <summary>Moves on whenever a door opens, shuts or starts to shut: what light gets through them is worked out again by this.</summary>
-    public int Headings => _swings + _turns;
-    int _turns;
-
     /// <summary>Says whether a door's leaves are on their way shut.</summary>
     public void SetShutting(Int3 anchor, bool on)
     {
-        if (on ? _shutting.Add(anchor) : _shutting.Remove(anchor)) _turns++;
+        if (!(on ? _shutting.Add(anchor) : _shutting.Remove(anchor))) return;
+        if (TryGet(anchor, out Block b) && b.Open) DoorWays++;
     }
+
+    /// <summary>
+    /// Moves on with every edit, and once for each door that begins or ends letting light through (<see cref="Shutting"/>): as it opens, and as
+    /// it starts to shut, not again as its leaves meet. What the light in and round it is worked out from stands as long as this does.
+    /// </summary>
+    public int LightWays => Version + DoorWays;
+    /// <summary>The doors' share of <see cref="LightWays"/>.</summary>
+    public int DoorWays { get; private set; }
 
     /// <summary>Occupied cells. A block that spans several cells counts each of them (<see cref="BlockCount"/> counts it once).</summary>
     public int Count { get; private set; }
