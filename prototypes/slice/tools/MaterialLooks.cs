@@ -20,7 +20,7 @@ public sealed record Matter(string Base, string Dark)
 /// worn edges, in one surface that takes grain, veins, layers and sheen. An ore and its bar share a colour. For their pictures only
 /// (<see cref="PictureStudio"/>): nothing of this is drawn in play.
 /// </summary>
-public static class MaterialLooks
+public static partial class MaterialLooks
 {
     const string Surface = """
         shader_type spatial;

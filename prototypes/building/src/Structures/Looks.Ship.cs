@@ -42,7 +42,7 @@ public static partial class Looks
     {
         Painted(s, () => Mould(s, x0, 0.70f, z0, x1, 0.75f, z1, 0.014f, MOULD, low: true));
         s.Plane(x0, 0.70f, z0, x1, 0.75f, z1);
-        s.Rect("+y", 0.045f, 0.045f, x1 - x0 - 0.045f, z1 - z0 - 0.045f, INLAY);
+        Painted(s, () => s.Rect("+y", 0.045f, 0.045f, x1 - x0 - 0.045f, z1 - z0 - 0.045f, INLAY)); // (a coat on its top covers it, as on its body)
         foreach (float u in Enumerable.Range(1, (int)MathF.Round(x1 - x0) - 1)) s.Rect("+y", u - 0.004f, 0.045f, u + 0.004f, z1 - z0 - 0.045f, KICK);
     }
 

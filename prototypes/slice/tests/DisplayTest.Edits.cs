@@ -49,8 +49,8 @@ public partial class DisplayTest
         double often = (v.View.DisplayWork.Read - read) / (double)seconds;
         Check(off.Count == 0 && often is >= 3 and <= 4, $"its blocks changing every tick, its display follows its bank, told no oftener than four times a second ({often:F2}): {string.Join("; ", off.DefaultIfEmpty("all"))}");
         _game.Zone.Remove(v);
-        // Out of the hollow its rooms were dug into, which a sleeper can't walk out of to the ship the next part boards (587146207319706425).
-        _game.Survivor.PlaceOutside((_game.Start + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.Wait(10)) yield return x;
+        // Well away from the hollows its rooms were dug into, which a sleeper can't walk out of (587146207319706425), nor across to the ship a later part boards (9097669434622052427).
+        _game.Survivor.PlaceOutside((play.FlatSpot(_game.Start, 110f, span: 6f) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(60)) yield return x;
     }
 }
