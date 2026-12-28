@@ -94,9 +94,9 @@ public partial class WreckFallTest
         foreach (int x in _drive.UntilSettled(30)) yield return x;
         for (int t = 0; t < 1800 && parts.Any(p => Zone.Held.Contains(p.Body)); t++) yield return 0;
         foreach (int x in _drive.Wait(600)) yield return x;
-        string after = string.Join("; ", parts.Select((p, i) => $"{N.Vector3.Distance(p.Body.WorldPosition, lay[i].WorldPosition):F2} m from where it lay, {p.Body.Damage - lay[i].Damage:F1} hull points more, {(p.Body.Asleep ? "asleep" : "AWAKE")}"));
+        string after = string.Join("; ", parts.Select((p, i) => $"{N.Vector3.Distance(p.Body.WorldPosition, lay[i].WorldPosition):F2} m from where it lay, {p.Body.Damage - lay[i].Damage:F1} hull points more, {(p.Body.Asleep ? "asleep" : "AWAKE")}{(p.Binding is GalHack.Physics.Engine.FreeBinding { Rigid.Freeze: true } ? ", FIXED" : "")}"));
         GD.Print($"  (somebody come, the ground solid: {after})");
-        Check(parts.All(p => !Zone.Held.Contains(p.Body) && p.Body.Asleep) && parts.Select((p, i) => N.Vector3.Distance(p.Body.WorldPosition, lay[i].WorldPosition)).All(d => d < 2f) && parts.Select((p, i) => p.Body.Damage - lay[i].Damage).All(d => d < 1f),
+        Check(parts.All(p => !Zone.Held.Contains(p.Body) && p.Body.Asleep && p.Binding is GalHack.Physics.Engine.FreeBinding { Rigid.Freeze: false }) && parts.Select((p, i) => N.Vector3.Distance(p.Body.WorldPosition, lay[i].WorldPosition)).All(d => d < 2f) && parts.Select((p, i) => p.Body.Damage - lay[i].Damage).All(d => d < 1f),
             $"once its ground is solid a held wreck is let go, and lies where it lay, unharmed ({after})");
         foreach (Vessel p in parts) Zone.Remove(p);
         yield return 0;

@@ -24,7 +24,10 @@ namespace Slice.Tests;
 /// <summary>What a ship shot down far off costs and does: a derelict's biggest piece, loose, let go high over ground nobody is near.</summary>
 public partial class WreckFallTest
 {
-    /// <summary>The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms.</summary>
+    /// <summary>
+    /// The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms. (Not the tick it strikes in: what a crash breaks off a hull that big takes a
+    /// tenth of a second, on ground that collides too.)
+    /// </summary>
     const double MostTick = 5;
 
     static string Asked(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}="))?[(name.Length + 3)..];
@@ -36,6 +39,10 @@ public partial class WreckFallTest
         foreach (int x in Off(pad, 600f)) yield return x;
         GD.Print($"  (set-up: {Playthrough.Clearing(Zone, pad, 70f)} trees and boulders felled round {pad})");
         Structure plan = Hulk();
+        // (A small piece first: the code of a fall has run before one is timed.)
+        Vessel small = Loose(Plate(), pad + Vector3.Up * 20f, N.Quaternion.Identity);
+        for (int t = 0; t < 60 * 20 && !Zone.Held.Contains(small.Body); t++) yield return 0;
+        Zone.Remove(small);
         ticks.Clear();
         foreach (int x in _drive.Wait(120)) yield return x;
         string quiet = ticks.Told(MostTick);
@@ -44,13 +51,19 @@ public partial class WreckFallTest
         Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(0.7f)); // (its decks level: something is set down on them after)
         int blocks = v.Structure.Count;
         ticks.Clear();
+        var crash = new HashSet<int>();
+        void Crash(ImpactInfo i) { if (i.Body == v.Body && i.Other == null) crash.Add(ticks.Count); }
+        Zone.Physics.Impact += Crash;
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
-        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}";
+        yield return 0;
+        Zone.Physics.Impact -= Crash;
+        double crashed = ticks.Take(crash);
+        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}; the crash itself {crashed:F1}";
         double worst = ticks.Worst;
         bool held = Zone.Held.Contains(v.Body);
         float clear = -v.DepthBelow();
         GD.Print($"  (the world's own tick, nothing falling: {quiet}; while it fell: {fell})");
-        Check(held && MathF.Abs(clear) < 0.1f && worst < MostTick, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
+        Check(held && crash.Count > 0 && MathF.Abs(clear) < 0.1f && worst < MostTick, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
 
         // Small pieces come to rest on it as it lies held.
         var pieces = new List<Vessel>();
@@ -62,9 +75,7 @@ public partial class WreckFallTest
             var over = new Vector3(Mathf.Lerp(lo.X, hi.X, rng.NextSingle()), hi.Y + 1f, Mathf.Lerp(lo.Z, hi.Z, rng.NextSingle()));
             if (pieces.Any(p => p.Body.WorldPosition.ToGodot().DistanceTo(over with { Y = p.Body.WorldPosition.Y }) < 5f)) continue;
             if (LevelRoof.Under(Zone, over, 1.2f, 0.05f, Layers.Hull) is not { } on || on.Y < pad.Y + 2f) continue;
-            var s = new Structure(Zone.Data.Catalogue) { Name = "Plate" };
-            for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
-            pieces.Add(Loose(s, on + new Vector3(-0.5f, 1f, -0.5f), N.Quaternion.Identity));
+            pieces.Add(Loose(Plate(), on + new Vector3(-0.5f, 1f, -0.5f), N.Quaternion.Identity));
         }
         if (pieces.Count < 3) throw new InvalidOperationException($"SET-UP MISS: {pieces.Count} of 3 level places on the wreck to set a piece down on");
         int asleep = -1;
@@ -98,6 +109,14 @@ public partial class WreckFallTest
         yield return 0;
 
         foreach (int x in OnARoof()) yield return x;
+    }
+
+    /// <summary>Two blocks by two.</summary>
+    Structure Plate()
+    {
+        var s = new Structure(Zone.Data.Catalogue) { Name = "Plate" };
+        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
+        return s;
     }
 
     /// <summary>A small piece of a hull comes down on a place's roof with nobody near: it meets the roof, at the speed of a fall that far, not the ground under it.</summary>

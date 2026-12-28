@@ -3,10 +3,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Godot;
+using PlanetSurface;
 
 namespace Slice.Tests;
 
-/// <summary>The world's own tick by the clock (<see cref="Slice.Surface.SurfaceZone"/>'s, at priority 50): from just before it to just after, every tick from here on.</summary>
+/// <summary>
+/// The world's own tick (<see cref="Slice.Surface.SurfaceZone"/>'s, at priority 50), from just before it to just after, every tick from here on: the main thread's own time (<see cref="FrameProbe.Cycles"/>),
+/// what it sat waiting for a core left out, so other runs beside this one don't make a slow tick.
+/// </summary>
 sealed partial class WorldTick
 {
     sealed partial class At : Node
@@ -16,15 +20,28 @@ sealed partial class WorldTick
     }
 
     readonly List<double> _ms = new();
+    ulong _cycles;
     long _started;
 
     public WorldTick(Node under)
     {
-        under.AddChild(new At { Name = "BeforeTheWorld", ProcessPhysicsPriority = 49, Tick = () => _started = Stopwatch.GetTimestamp() });
-        under.AddChild(new At { Name = "AfterTheWorld", ProcessPhysicsPriority = 51, Tick = () => _ms.Add(Stopwatch.GetElapsedTime(_started).TotalMilliseconds) });
+        under.AddChild(new At { Name = "BeforeTheWorld", ProcessPhysicsPriority = 49, Tick = () => (_started, _cycles) = (Stopwatch.GetTimestamp(), FrameProbe.Cycles()) });
+        under.AddChild(new At { Name = "AfterTheWorld", ProcessPhysicsPriority = 51, Tick = () => _ms.Add(FrameProbe.CyclesPerMs > 0 ? (FrameProbe.Cycles() - _cycles) / FrameProbe.CyclesPerMs : Stopwatch.GetElapsedTime(_started).TotalMilliseconds) });
     }
 
     public void Clear() => _ms.Clear();
+
+    /// <summary>How many there have been: within one, which it is.</summary>
+    public int Count => _ms.Count;
+
+    /// <summary>What some of them took together, ms, taken out of the rest.</summary>
+    public double Take(IReadOnlyCollection<int> ticks)
+    {
+        double took = ticks.Sum(t => _ms[t]);
+        foreach (int t in ticks.OrderDescending()) _ms.RemoveAt(t);
+        return took;
+    }
+
     public double Worst => _ms.DefaultIfEmpty(0).Max();
     public double Middle => _ms.Count == 0 ? 0 : _ms.OrderBy(m => m).ElementAt(_ms.Count / 2);
 
