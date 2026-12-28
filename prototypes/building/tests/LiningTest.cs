@@ -295,14 +295,15 @@ public partial class LiningTest : Node
                         Int3 p = at + along.Vec() * i;
                         float half = l.Kind == LiningKind.Heavy && d != Dir.PosY ? 0.03f : d == Dir.PosY ? 0.01f : 0.015f;
                         bool reaches = shape.TurnedTo(rot).Any(f => f.Slot == d && f.Points.Any(v => N.Vector3.Dot(v, along.Normal()) * end > 0.5f - half + 1e-3f));
-                        // Overhead a run one block wide wears a wall's sheets (1 m, heavy 2): its own side's where it is flat and that is covered, else its own kind's. One that leans along the run has none across its lean.
+                        // Overhead a run one block wide wears a wall's sheets (1 m, heavy 2): its own side's where it is flat and that is covered, else its own kind's. One that leans along the run has none across its lean, but where its side's sheets are seen to end at it.
                         int run = On(at + along.Vec() * i, along);
                         var leans = faces.Where(f => f.Slot == d).ToList();
                         bool leansAcross = leans.Any(f => MathF.Abs(along.Axis() == 0 ? f.Normal.Z : f.Normal.X) > 0.02f), leansAlong = leans.Any(f => MathF.Abs(N.Vector3.Dot(f.Normal, along.Normal())) > 0.02f);
                         Lining side = l;
+                        bool seen = false;
                         if (!leansAcross)
-                            foreach (Dir hand in along.Axis() == 0 ? new[] { Dir.PosZ, Dir.NegZ } : new[] { Dir.PosX, Dir.NegX }) if (faces.Any(f => f.Slot == hand)) side = linings[(int)hand];
-                        bool walls = (leansAcross || !leansAlong) && (side.Kind != LiningKind.Heavy || Math.Floor((run + side.Across) / 2.0) != Math.Floor((run + end + side.Across) / 2.0));
+                            foreach (Dir hand in along.Axis() == 0 ? new[] { Dir.PosZ, Dir.NegZ } : new[] { Dir.PosX, Dir.NegX }) if (faces.Any(f => f.Slot == hand)) (side, seen) = (linings[(int)hand], true);
+                        bool walls = (leansAcross || !leansAlong || seen) && (side.Kind != LiningKind.Heavy || Math.Floor((run + side.Across) / 2.0) != Math.Floor((run + end + side.Across) / 2.0));
                         bool wanted = reaches && (d == Dir.NegY ? walls : ChunkMesher.SheetOf(l, p, d) != ChunkMesher.SheetOf(l, p + along.Vec() * end, d));
                         bool there = strips.Any(t => (t.Mid - Mid(p)).Dot(Mid(along.Vec())) * end is > 0.46f and < 0.5f && SlotOf(t.Mid - Mid(p), t.Out) == d);
                         sides++;
@@ -357,6 +358,46 @@ public partial class LiningTest : Node
                         if (wall != there) off ??= $"{id} in {own} sheets on a {kind} wall facing {room} at {at}, block {i}: {(wall ? "none where the wall has one" : "one where the wall has none")}";
                     }
                 }
+        // Over a window the wall comes down one block deep, its underside bent down at both ends; and a slope two blocks deep has no joint across its lean.
+        string bent = null, across_ = null;
+        int ends = 0;
+        foreach (Dir room in new[] { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ })
+            foreach (LiningKind kind in new[] { LiningKind.Smooth, LiningKind.Heavy })
+            {
+                Dir run = room.Axis() == 0 ? Dir.PosZ : Dir.PosX, back = (Dir)((int)run ^ 1);
+                var at = new Int3(rand.Next(-30, 30), rand.Next(-30, 30), rand.Next(-30, 30));
+                int long_ = rand.Next(4, 9), across = rand.Next(2);
+                ShapeDef half = _cat.Shapes.First(h => h.Id == "half"), high = _cat.Shapes.First(h => h.Id == "slope-2-high"), low = _cat.Shapes.First(h => h.Id == "slope-2-low");
+                int Turn(ShapeDef shape, Dir looks) => Enumerable.Range(0, Orientations.Count).First(r => shape.TurnedTo(r).Any(f => f.Slot == Dir.NegY && N.Vector3.Dot(f.Normal, looks.Normal()) > 0.2f) && shape.TurnedTo(r).Any(f => f.Slot == Dir.PosY && f.Normal.Y > 0.99f));
+                int level = Enumerable.Range(0, Orientations.Count).First(r => half.TurnedTo(r).Any(f => f.Slot == Dir.NegY && f.Normal.Y < -0.99f && f.Points.All(v => MathF.Abs(v.Y) < 0.01f)));
+                var s = new Structure(_cat);
+                for (int i = 0; i < long_; i++)
+                {
+                    Int3 p = at + run.Vec() * i;
+                    Dir? end = i == 0 ? run : i == long_ - 1 ? back : null;
+                    s.Set(p, Building.Make(s, _cat.Type("iron-plated"), shape: end is null ? half : high, rot: end is Dir e ? Turn(high, e) : level));
+                    if (!s.SetLining(p, room, new Lining(kind, across, 2)) || !s.SetLining(p, Dir.NegY, new Lining(LiningKind.Smooth, rand.Next(2), rand.Next(4)))) throw new InvalidOperationException($"SET-UP MISS: block {i} of the overhang takes no covering");
+                }
+                List<Vector3> strips = Strips(s);
+                for (int i = 0; i + 1 < long_; i++)
+                {
+                    int c = On(at + run.Vec() * i, run);
+                    bool wall = kind == LiningKind.Smooth || Math.Floor((c + across) / 2.0) != Math.Floor((c + 1 + across) / 2.0), there = strips.Any(v => MathF.Abs(v.Dot(Mid(run.Vec())) - c - 0.5f) < 0.04f);
+                    if (wall && (i == 0 || i == long_ - 2)) ends++;
+                    if (wall != there) bent ??= $"{kind}, facing {room} at {at}, {long_} long, block {i}: {(wall ? "none where its side has one" : "one where its side has none")}";
+                }
+
+                var deep = new Structure(_cat);
+                for (int i = 0; i < long_; i++)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        Int3 p = at + run.Vec() * i + room.Vec() * k;
+                        deep.Set(p, Building.Make(deep, _cat.Type("iron-plated"), shape: k == 0 ? low : high, rot: Turn(k == 0 ? low : high, room)));
+                        foreach (Dir d in Dirs.All) deep.SetLining(p, d, new Lining(kind, across, 2));
+                    }
+                float fold = On(at, room) * 1f + (room is Dir.PosX or Dir.PosZ ? 0.5f : -0.5f);
+                if (Strips(deep).Any(v => MathF.Abs(v[room.Axis()] - fold) < 0.04f && MathF.Abs(MathF.Abs((v - Mid(at)).Dot(Mid(run.Vec()))) % 1f - 0.5f) > 0.05f)) across_ ??= $"{kind}, facing {room} at {at}";
+            }
         // Half blocks two or more wide are a ceiling: 2 m by 4.
         for (int n = 0; n < 12; n++)
         {
@@ -385,8 +426,10 @@ public partial class LiningTest : Node
                         if (wanted != there) broad ??= $"{w} by {h} at {at}, {p} to {q}: {(wanted ? "none" : "one")}";
                     }
         }
-        if (joints < 60 || wide < 40) throw new InvalidOperationException($"SET-UP MISS: {joints} joints along walls, {wide} in ceilings");
+        if (joints < 60 || wide < 40 || ends < 8) throw new InvalidOperationException($"SET-UP MISS: {joints} joints along walls, {wide} in ceilings, {ends} at an overhang's ends");
         Check(off == null, $"a slope at a wall's head, and an overhang one block wide, have their joints where the wall's are ({joints} joints; {off ?? "-"})");
+        Check(bent == null, $"over a window, an overhang's underside has its side's joints from end to end, where it bends down too ({ends} at the bends; {bent ?? "-"})");
+        Check(across_ == null, $"and a slope two blocks deep has none across its lean ({across_ ?? "-"})");
         Check(broad == null, $"and a lowered ceiling of half blocks has a ceiling's, 2 m by 4 ({wide} joints; {broad ?? "-"})");
     }
 

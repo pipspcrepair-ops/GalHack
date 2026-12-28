@@ -119,8 +119,8 @@ public static partial class ChunkMesher
 
     /// <summary>
     /// Whether a joint lies between two covered shaped blocks. Overhead, a slope goes on with the sheets of the wall it runs up from, a joint
-    /// along it wherever the wall has one and none across its lean, and so does the underside of a strip one block wide; where no covered wall
-    /// is, their own kind's on a wall. A wider underside is a ceiling, with a ceiling's sheets.
+    /// along it wherever the wall has one, and so does the underside of a strip one block wide, where its ends bend down too if its edge is seen;
+    /// where no covered wall is, their own kind's on a wall. A slope has none across its lean, and a wider flat is a ceiling, with a ceiling's sheets.
     /// It asks only about cells within two of both, so the two blocks always answer alike, and a change redraws all it can alter (Structure.MarkSheets).
     /// </summary>
     static bool Parted(Structure s, Int3 p, in Block a, in Lining own, Int3 q, in Block b, in Lining other, Dir d, Dir e)
@@ -129,16 +129,26 @@ public static partial class ChunkMesher
         Dir across = e.Axis() == 0 ? Dir.PosZ : Dir.PosX;
         var (ax, az) = Leans(s, a, d);
         var (bx, bz) = Leans(s, b, d);
-        bool over = across == Dir.PosX ? (ax | bx) != 0 : (az | bz) != 0, on = across == Dir.PosX ? (az | bz) != 0 : (ax | bx) != 0;
-        if (on && !over) return false;
+        bool over = across == Dir.PosX ? (ax | bx) != 0 : (az | bz) != 0, bends = across == Dir.PosX ? (az | bz) != 0 : (ax | bx) != 0;
         if (!over)
+        {
+            bool edge = false;
             for (int way = -1; way <= 1; way += 2)
-                if (Flat(s, p + across.Vec() * way, d, own.Kind) && Flat(s, q + across.Vec() * way, d, own.Kind)) return SheetOf(own, p, d) != SheetOf(other, q, d);
+            {
+                Dir side = way > 0 ? across : (Dir)((int)across ^ 1);
+                if (GoesOn(s, p + side.Vec(), d, across, bends, own.Kind) && GoesOn(s, q + side.Vec(), d, across, bends, own.Kind)) return !bends && SheetOf(own, p, d) != SheetOf(other, q, d);
+                edge |= Edge(s, p, side) && Edge(s, q, side);
+            }
+            if (bends && !edge) return false;
+        }
         Lining here = WallOf(s, p, across, across == Dir.PosX ? ax : az), there = WallOf(s, q, across, across == Dir.PosX ? bx : bz);
         if (here.Kind == LiningKind.None) here = there.Kind == LiningKind.None ? own : there;
         if (there.Kind == LiningKind.None) there = here;
         return here.Kind != there.Kind || SheetOf(here, p, across).Item1 != SheetOf(there, q, across).Item1;
     }
+
+    /// <summary>A covered side with nothing beside it: there the sheets on it are seen to end at the underside.</summary>
+    static bool Edge(Structure s, Int3 p, Dir side) => s.LiningAt(p, side).Kind != LiningKind.None && !s.TryGet(p + side.Vec(), out _);
 
     /// <summary>The covering of the wall an underside runs up from: a slope's at its foot, the way it leans; a flat strip's own side, or the wall under it on either hand.</summary>
     static Lining WallOf(Structure s, Int3 p, Dir across, int lean)
@@ -167,7 +177,13 @@ public static partial class ChunkMesher
         return (MathF.Abs(x) > 0.02f ? MathF.Sign(x) : 0, MathF.Abs(z) > 0.02f ? MathF.Sign(z) : 0);
     }
 
-    static bool Flat(Structure s, Int3 p, Dir d, LiningKind kind) => s.LiningAt(p, d).Kind == kind && s.TryGet(p, out Block b) && Shaped(s, b) && Leans(s, b, d) == (0, 0);
+    /// <summary>Whether the next cell to the side carries the same underside on: covered alike, and not leaning that way.</summary>
+    static bool GoesOn(Structure s, Int3 p, Dir d, Dir across, bool bends, LiningKind kind)
+    {
+        if (s.LiningAt(p, d).Kind != kind || !s.TryGet(p, out Block b) || !Shaped(s, b)) return false;
+        var (x, z) = Leans(s, b, d);
+        return (across == Dir.PosX ? x : z) == 0 && (bends || (x, z) == (0, 0));
+    }
 
     static int Floor(int a, int n) => (a >= 0 ? a : a - n + 1) / n;
 
