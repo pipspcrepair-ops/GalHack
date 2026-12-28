@@ -12,6 +12,37 @@ namespace BlockBuilding;
 public partial class BuildTest
 {
     /// <summary>
+    /// A hull from an outline that bends inwards, or with points set down inside its faces, has whole faces: each takes the area its corners
+    /// span, none folded in to a point that lies inside it (a sofa's arm had a notch in its side one saw the wall through).
+    /// </summary>
+    void TestHulls()
+    {
+        Random rng = GalHack.Testing.Rolls.Of("hulls");
+        float Between(float low, float high) => low + (high - low) * rng.NextSingle();
+        const int Of = 200;
+        int faces = 0, notched = 0;
+        float worst = 0f;
+        for (int i = 0; i < Of; i++)
+        {
+            float w = Between(0.3f, 1f), h = Between(0.3f, 1f), d = Between(0.1f, 1f);
+            var outline = new List<(float Y, float Z)> { (0, 0), (h, 0), (h, w), (0, w) };
+            for (int n = rng.Next(1, 4); n > 0; n--) outline.Add((Between(0.05f, 0.95f) * h, Between(0.05f, 0.95f) * w)); // inside the two ends
+            var hull = Geometry.ConvexHull(outline.SelectMany(p => new[] { new V(0, p.Y, p.Z), new V(d, p.Y, p.Z) }).ToList());
+            foreach (Polygon q in hull)
+            {
+                faces++;
+                V sum = V.Zero;
+                for (int k = 1; k + 1 < q.Points.Length; k++) sum += V.Cross(q.Points[k] - q.Points[0], q.Points[k + 1] - q.Points[0]);
+                float area = V.Dot(sum, q.Normal) / 2f, whole = MathF.Abs(q.Normal.X) > 0.9f ? w * h : MathF.Abs(q.Normal.Y) > 0.9f ? w * d : h * d;
+                if (whole - area < 1e-4f) continue;
+                notched++;
+                worst = MathF.Max(worst, whole - area);
+            }
+        }
+        Check(faces == 6 * Of && notched == 0, $"a hull with points inside its faces has whole faces ({faces} of {Of} boxes, {notched} notched, the worst by {worst * 1e4f:F0} cm2)");
+    }
+
+    /// <summary>
     /// Every shape: its volume is what sampling its parts finds, its cell faces are full, partial or open as sampled,
     /// its plates and hit points follow its volume, it meshes and collides (a hull a part, inside its own cell, so it
     /// never overlaps a neighbour), no two of its faces lie on one another (no z-fighting), and a shape marked a way up

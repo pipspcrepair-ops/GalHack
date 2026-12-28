@@ -251,11 +251,15 @@ public sealed class ChunkMeshData
     /// <summary>Devices in this chunk so badly damaged they smoke and spark.</summary>
     public readonly List<Int3> Smoking = new();
 
+    /// <summary>The displays its devices show their structure's figures on.</summary>
+    public readonly List<DisplayPane> Displays = new();
+
     /// <summary>A device's faces (<see cref="DeviceMesh"/>), where it stands.</summary>
     public void Add(DeviceMesh.Faces made, Int3 at, float cellSize, double? warmFrom = null)
     {
         Opaque.AddStanding(made.Still, at, cellSize, warmFrom);
         Glass.AddStanding(made.Glass, at, cellSize);
+        foreach (DisplayPane pane in made.Displays) Displays.Add(pane.Moved(MeshBuffers.ToGodot(at.ToVector3()) * cellSize));
         if (made.Own != null) (Own[at] = new MeshBuffers()).AddStanding(made.Own, at, cellSize);
     }
 
@@ -269,6 +273,7 @@ public sealed class ChunkMeshData
         Boxes.Clear();
         Hulls.Clear();
         Smoking.Clear();
+        Displays.Clear();
     }
 }
 
@@ -708,6 +713,7 @@ public static partial class ChunkMesher
     internal static DeviceMesh.Faces Draw(in DeviceLook d)
     {
         MeshBuffers still = new(), glass = new(), own = null;
+        var displays = new List<DisplayPane>();
         Polygon[][] drawn = Drawn(d.Type, d.Shown);
         for (int k = 0; k < drawn.Length; k++)
         {
@@ -720,8 +726,20 @@ public static partial class ChunkMesher
             target.Stays |= part.Motion is { Kind: MotionKind.Lid };
             if (leaf && part.Style == PartStyle.Glass) target = target.Panes ??= new MeshBuffers();
             foreach (Polygon poly in drawn[k]) AddPart(d, poly, part, target);
+            if (part.Finish?.Live is LivePane live && !d.Dark) displays.Add(PaneOf(d, live)); // (dark, the glass is all there is)
         }
-        return new DeviceMesh.Faces(still, glass, own);
+        return new DeviceMesh.Faces(still, glass, own, displays);
+    }
+
+    /// <summary>A look's display round its device's anchor cell.</summary>
+    static DisplayPane PaneOf(in DeviceLook d, LivePane live)
+    {
+        BlockType t = d.Type;
+        Basis basis = Bases[d.Rot];
+        float size = d.Size;
+        Vector3 At(NVec p) => basis * ToG(t.Multi ? Footprint.PartPoint(t, p) : p) * size;
+        Vector3 middle = At(live.Middle);
+        return new DisplayPane(live.Shows, middle, At(live.Right) - middle, At(live.Top) - middle);
     }
 
     /// <summary>
@@ -1171,12 +1189,14 @@ public static partial class ChunkMesher
     /// leaf is in its frame: not drawn). Null when empty.
     /// </summary>
     /// <param name="opaque">What its solid faces are drawn with, if not <see cref="BlockMaterials.Opaque"/>: a structure's own.</param>
-    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null)
+    /// <param name="displays">Its displays with it, showing what they were drawn with. No for a mesh drawn all over in one material.</param>
+    public static ArrayMesh ToMesh(ChunkMeshData data, Material opaque = null, bool displays = true)
     {
         var mesh = new ArrayMesh();
         Add(mesh, data.Opaque, opaque ?? BlockMaterials.Opaque);
         Add(mesh, data.Glass, BlockMaterials.Glass);
         foreach (var (anchor, b) in data.Own) if (!(b.Leaf && data.Ajar.Contains(anchor))) AddOwn(mesh, b);
+        if (displays) foreach (DisplayPane pane in data.Displays) DisplayArt.AddTo(mesh, pane);
         return mesh.GetSurfaceCount() > 0 ? mesh : null;
     }
 

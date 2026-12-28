@@ -109,6 +109,20 @@ public sealed class Ground
     /// <summary>The undug surface at a column: the generator's ground with its places' pads and roads, as it was before any digging. x and z wrap; any thread.</summary>
     public float Natural(double x, double z) => Source.SurfaceHeight(Wrap(x, Width), Wrap(z, Height));
 
+    /// <summary>
+    /// Whether the undug surface at a column is only its height, with no ground under it: a shaft, a stairwell or a cave's mouth opens there. (Ground a tunnel or a
+    /// room lies deeper under is ground.) Any thread.
+    /// </summary>
+    public bool Hole(double x, double z)
+    {
+        x = Wrap(x, Width);
+        z = Wrap(z, Height);
+        return Source.CellDensity((int)Math.Floor(x), (int)MathF.Floor(Source.SurfaceHeight(x, z) - UnderSkin), (int)Math.Floor(z)) < 0f;
+    }
+
+    /// <summary>The cell asked for under a surface is this far down it, m: its middle is under the surface, and never as deep as a tunnel's roof is thick.</summary>
+    const float UnderSkin = 0.7f;
+
     /// <summary>How far over the undug surface a column's face can stand (between cell centres, beside a cliff's wall), m: a column is walked down from there.</summary>
     const float OverNatural = 2f;
 
@@ -151,6 +165,16 @@ public sealed class Ground
             return (inside + outside) * 0.5f;
         }
         return float.NegativeInfinity;
+    }
+
+    /// <summary>
+    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 15 cm
+    /// off them on steep broken ground). Negative infinity with no ground under it. x and z wrap.
+    /// </summary>
+    public float Face(double x, double z)
+    {
+        float cx = Wrap(x, Width), cz = Wrap(z, Height);
+        return SurfaceColumn.Highest(Store, cx, cz, Natural(cx, cz) + OverNatural, MinChunkY * S, (int)MostClimb) ?? float.NegativeInfinity;
     }
 
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>

@@ -23,15 +23,15 @@ public partial class BuildTest
     /// their bolts and plates allow; the fabricators', booths' and capacitors' weight is in round hoses and cables, drawn in very many flats.
     /// </summary>
     const string Heavy = @"
-        command-chair/c 7600   thruster-t3/a 6200   thruster-t3/b 11000   thruster-t3/c 5300   thruster-t4/a 10000   thruster-t4/b 16100   thruster-t4/c 6200
+        command-chair/c 6500   thruster-t3/a 6200   thruster-t3/b 11000   thruster-t3/c 5300   thruster-t4/a 10000   thruster-t4/b 16100   thruster-t4/c 6200
         thruster-t5/a 10500   thruster-t5/b 17100   thruster-t5/c 6800   generator-t3/a 12000   generator-t4/a 19100   capacitor-t1/a 8000   capacitor-t2/a 5800
         capacitor-t4/a 28500   container-t2/a 8800   container-t4/a 7400   door-plain-1x2x1/c 6300   door-plain-2x2x1/a 5400   door-plain-2x2x1/c 5400
         door-plain-3x3x1/a 9100   door-plain-3x3x1/b 9300   door-plain-3x3x1/c 7000   door-plain-4x4x1/a 17600   door-plain-4x4x1/b 12000   door-plain-4x4x1/c 10100
         door-plain-4x4x1/d 6700   door-plain-5x5x1/a 25000   door-plain-5x5x1/b 23100   door-plain-5x5x1/c 12100   door-plain-5x5x1/d 9300   gyro-t2/a 9400
         gyro-t3/a 11500   gear-long/a 5400   drill-t1/a 5500   mining-laser-t2/a 5400   mining-laser-t3/a 5500   harvester-t1/a 8100   harvester-t2/a 9900
-        harvester-t3/a 30900   warp-drive-t1/a 14500   scanner-t3/a 7500   comms-t3/a 7000   shield-t1/a 6600   shield-t2/a 16400   shield-t3/a 9600
-        life-support-t3/a 5500   healing-booth/a 24600   healing-booth/b 12900   healing-booth/c 27800   teleporter/a 7000   portable-fabricator/a 38400
-        fabricator-t1/a 41300   fabricator-t2/a 20200   fabricator-t3/a 34900   decon/a 6100   gun-gatling/a 7100   gun-salvage/a 5900   turret-minigun/a 9100
+        harvester-t3/a 30900   warp-drive-t1/a 13600   scanner-t3/a 7500   comms-t3/a 6400   shield-t1/a 6600   shield-t2/a 16400   shield-t3/a 9600
+        life-support-t3/a 5500   healing-booth/a 18400   healing-booth/b 12500   healing-booth/c 13300   teleporter/a 7000   portable-fabricator/a 17900
+        fabricator-t1/a 23300   fabricator-t2/a 19900   fabricator-t3/a 34900   decon/a 6100   gun-gatling/a 7100   gun-salvage/a 5900   turret-minigun/a 9100
         turret-flak/a 11000   turret-rocket/a 7100   turret-salvage/a 5300   turret-plasma/a 10600   turret-artillery/a 9300
         gyro-t1/a 3700   spotlight/a 3200   spotlight/b 3000   scanner-t1/a 3000   light/b 2600";
 

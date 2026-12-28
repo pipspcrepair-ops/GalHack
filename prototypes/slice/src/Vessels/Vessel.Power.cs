@@ -29,7 +29,7 @@ public sealed partial class Vessel
     /// <summary>
     /// One tick of its power at <paramref name="clock"/> (the galaxy clock), by its holder's tick: what its devices draw and its generators
     /// burn over the clock's step since the last, in one step, as though they stood as they do now (T3.2 orders a long gap's events)
-    /// (<paramref name="free"/>: Creative's rule, its generators burn nothing). What holds it up gets the share met of what is paid
+    /// (<paramref name="free"/>: its generators burn nothing, in Creative and with an NPC flying it). What holds it up gets the share met of what is paid
     /// first, its push and its turn the share met of the rest; its core's gravity holds while it has power (<see cref="GravityHolds"/>).
     /// </summary>
     public void TickPower(double clock, bool free)

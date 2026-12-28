@@ -107,6 +107,7 @@ public sealed partial class Staging
             "holdfire" => HoldFireView(),
             "shield" => ShieldView(),
             "bubbles" => BubblesView(),
+            "displays" => DisplaysView(),
             "decogallery" => DecoGalleryView(),
             "faces" => FacesView(),
             "cores" => CoresView(),
@@ -212,6 +213,7 @@ public sealed partial class Staging
             "hulk" => HulkView(),
             "skyship" => SkyshipView(),
             "skyship-in" => SkyshipIn(),
+            "rough" => RoughView(),
             "derelict-hull" => DerelictHullView(),
             "visor" => VisorView(),
             "feet" => FeetView(),
@@ -223,7 +225,10 @@ public sealed partial class Staging
             "farbloom" => FarBloomView(),
             "flash" => FlashView(),
             "lined" => LinedView(),
+            "furniture" => FurnitureView(),
+            "washroom" => WashroomView(),
             "carpet" => CarpetView(),
+            "boardhand" => BoardByHandView(),
             _ => DoorViews(view),
         };
         foreach (int x in script) yield return x;

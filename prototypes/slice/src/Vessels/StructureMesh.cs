@@ -41,6 +41,11 @@ public partial class StructureMesh : Node3D
 
     /// <summary>What its devices' displays read, asked with the power. Null: all full.</summary>
     public System.Func<Readouts> ReadoutSource;
+    /// <summary>
+    /// What the display on the device anchored at a cell, its pane's middle at a point of the structure's metres, shows: each figure
+    /// its kind reads, written in its place. Asked a few times a second for those near enough to be seen. Null: all dark.
+    /// </summary>
+    public System.Action<Int3, Vector3, Display, float[]> DisplaySource;
     /// <summary>Where a worker of its that threw is reported (its world's <see cref="Slice.Surface.SurfaceZone.Fault"/>).</summary>
     public System.Action<string, System.Exception> Fault;
 
@@ -74,7 +79,7 @@ public partial class StructureMesh : Node3D
     int _lampWays = -1, _dayWays = -1;
     /// <summary>Its <see cref="Structure.DoorWays"/> then.</summary>
     int _doorWays = -1;
-    double _sinceLit;
+    double _sinceLit, _sinceTold;
     /// <summary>How far its light has turned to what it is from what it was before it last changed (<c>dark_turn</c>).</summary>
     float _turned = 1f;
     /// <summary>The same for which cells its lamps are seen from (<c>lamp_turn</c>).</summary>
@@ -101,6 +106,7 @@ public partial class StructureMesh : Node3D
         _lampOwn = Slice.Surface.LampSight.NumberFor(this);
         _opaque.SetShaderParameter("lamp_own", (float)_lampOwn);
         (_flood, _unlit) = (null, false);
+        (_looking, _lookedBy, _inSight) = (null, null, null);
         _lampWays = _dayWays = structure.LightWays;
         _doorWays = structure.DoorWays;
         (_turned, _lampsTurned) = (1f, 1f);
@@ -128,6 +134,7 @@ public partial class StructureMesh : Node3D
     public override void _Process(double delta)
     {
         DrawEdited();
+        _clock += delta;
         AnimateLights();
         if (_warming.Count > 0) Settle();
         Spin((float)delta);
@@ -151,6 +158,12 @@ public partial class StructureMesh : Node3D
         if ((_sinceLit += delta) > 0.25)
         {
             Relight();
+            UpdateLights();
+        }
+        // What it shows of its state, on a clock of its own: an edit starts the light's again, and one that is shot at or built on without a pause would show nothing new.
+        if ((_sinceTold += delta) > 0.25)
+        {
+            _sinceTold = 0;
             if (PowerSource != null && PowerSource() != Powered) ShowAll("powered", Powered = !Powered);
             if (ReadoutSource != null && ReadoutSource() is var now && now != Readouts)
             {
@@ -158,10 +171,39 @@ public partial class StructureMesh : Node3D
                 foreach (var (_, devices) in _chunks.Values)
                     foreach (GeometryInstance3D g in devices.Nodes) BlockMaterials.SetReadouts(g, now);
             }
-            UpdateLights();
+            TellDisplays();
         }
         if (_waiting.Count > 0) DrainShared();
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+    }
+
+    /// <summary>Its displays, each by its device's anchor, and what each was last told (tests).</summary>
+    public IEnumerable<(Int3 Anchor, DeviceDraws.Showing Display)> Displays => _chunks.Values.SelectMany(c => c.Devices.Displays).SelectMany(d => d.Value.Select(s => (d.Key, s)));
+
+    /// <summary>Displays read, values handed to them, and the ms it took, since the start (tests).</summary>
+    public (int Read, int Told, double Ms) DisplayWork { get; private set; }
+
+    /// <summary>Reads what each display near enough to the eye shows, and hands it what changed: no mesh is touched.</summary>
+    void TellDisplays()
+    {
+        if (DisplaySource == null || !Powered || GalHack.View.Viewer.Of(this) is not { } eye) return;
+        long started = Stopwatch.GetTimestamp();
+        Vector3 from = default;
+        bool any = false;
+        var (read, told, ms) = DisplayWork;
+        foreach (var (_, devices) in _chunks.Values)
+            foreach (var (anchor, displays) in devices.Displays)
+                foreach (DeviceDraws.Showing d in displays)
+                {
+                    if (!any) (any, from) = (true, GlobalTransform.AffineInverse() * eye.GlobalPosition);
+                    if (from.DistanceTo(d.Pane.Middle) > DisplayArt.Seen) continue;
+                    float[] now = Figures.Blank();
+                    DisplaySource(anchor, d.Pane.Middle, d.Pane.Shows, now);
+                    read++;
+                    told += DisplayArt.Show(d.Node, now, d.Shown);
+                    d.Shown = now;
+                }
+        DisplayWork = (read, told, ms + Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
     /// <summary>The world's light in it, as of this frame.</summary>

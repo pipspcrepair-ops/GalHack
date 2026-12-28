@@ -47,18 +47,18 @@ public sealed class Replicator
         new(nourishment / Tier.NourishmentPerBiomass, nourishment * Tier.EnergyPerNourishment);
 
     /// <summary>
-    /// Pays for one of the food it makes for carrying: its bill, and the energy of feeding this much nourishment. All of it, or
+    /// Pays for one of a food it makes for carrying: its bill, and the energy of feeding this much nourishment. All of it, or
     /// nothing taken and what it is short of said. The caller hands the food over.
     /// </summary>
-    public Outcome Make(double nourishment, ILarder larder)
+    public Outcome Make(ReplicatorFood food, double nourishment, ILarder larder)
     {
         double energy = Quote(nourishment).Energy;
-        foreach (var (item, n) in Tier.From)
+        foreach (var (item, n) in food.From)
             if (larder.Count(item) < n) return Outcome.No($"{Tier.Name.ToUpperInvariant()} · {larder.Name(item).ToUpperInvariant()} · {larder.Count(item)} / {n}");
         if (Energy.Available < energy - 1e-9) return Outcome.No($"{Tier.Name.ToUpperInvariant()} · {(Tier.Portable ? "FUEL" : "POWER")} · LOW");
-        foreach (var (item, n) in Tier.From) larder.Take(item, n);
+        foreach (var (item, n) in food.From) larder.Take(item, n);
         Energy.Draw(energy);
-        return Outcome.Done($"MADE · {string.Join(" · ", Tier.From.Select(i => $"-{i.Value} {larder.Name(i.Key).ToUpperInvariant()}"))}");
+        return Outcome.Done($"MADE · {string.Join(" · ", food.From.Select(i => $"-{i.Value} {larder.Name(i.Key).ToUpperInvariant()}"))}");
     }
 
     /// <summary>

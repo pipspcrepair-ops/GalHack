@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DiegeticUi.Theme;
 using Godot;
+using Slice.Items;
 
 namespace Slice.Ui;
 
@@ -147,8 +148,6 @@ public partial class Visor
         var boxes = new List<Rect2>();
         Camera3D cam = Game.Camera;
         if (!HoldScreensClear || cam == null || Game.MachineScreens == null || size.X < 10 || size.Y < 10) return boxes;
-        Transform3D view = cam.GlobalTransform.AffineInverse();
-        float focal = size.Y / 2f / MathF.Tan(Mathf.DegToRad(cam.Fov) / 2f);
         var window = new Rect2(Vector2.Zero, size);
         foreach (var m in Game.MachineScreens.Screens.Values)
         {
@@ -157,26 +156,40 @@ public partial class Visor
             Vector3 to = cam.GlobalPosition - sc.GlobalPosition;
             if (to.Length() > ScreenRange || to.Dot(sc.GlobalBasis.Z) <= 0f) continue;
             float hx = sc.SizeMeters.X / 2f + sc.Bezel, hy = sc.SizeMeters.Y / 2f + sc.Bezel;
-            Rect2 r = default;
-            bool first = true, close = false;
-            foreach (var (cx, cy) in new[] { (-hx, hy), (hx, hy), (hx, -hy), (-hx, -hy) })
-            {
-                Vector3 l = view * (sc.GlobalTransform * new Vector3(cx, cy, 0f));
-                if (l.Z > -0.05f) { close = true; break; }
-                Vector2 p = size / 2f + new Vector2(l.X, -l.Y) * focal / -l.Z;
-                r = first ? new Rect2(p, Vector2.Zero) : r.Expand(p);
-                first = false;
-            }
-            if (close) r = window;
-            r = r.Grow(6f * s);
+            Rect2 r = OnScreen(cam, size, new[] { (-hx, hy), (hx, hy), (hx, -hy), (-hx, -hy) }.Select(c => sc.GlobalTransform * new Vector3(c.Item1, c.Item2, 0f))).Grow(6f * s);
             if (r.Intersects(window)) boxes.Add(r);
         }
         return boxes;
     }
 
+    /// <summary>The box these places in the world cover in a window of this size; the whole window where one is too close to project, or behind.</summary>
+    static Rect2 OnScreen(Camera3D cam, Vector2 size, IEnumerable<Vector3> places)
+    {
+        Transform3D view = cam.GlobalTransform.AffineInverse();
+        float focal = size.Y / 2f / MathF.Tan(Mathf.DegToRad(cam.Fov) / 2f);
+        Rect2? r = null;
+        foreach (Vector3 place in places)
+        {
+            Vector3 l = view * place;
+            if (l.Z > -0.05f) return new Rect2(Vector2.Zero, size);
+            Vector2 p = size / 2f + new Vector2(l.X, -l.Y) * focal / -l.Z;
+            r = r?.Expand(p) ?? new Rect2(p, Vector2.Zero);
+        }
+        return r ?? default;
+    }
+
+    /// <summary>The box that what the build tool's verdict is about covers in a window of this size: the ghost of what is about to be placed, or what the paint gun is on; none where there is neither.</summary>
+    public Rect2? NamedBox(Vector2 size)
+    {
+        if (Game.Camera == null) return null;
+        Vector3[] corners = Game.Builder.NamedCorners(Game.Pack.Hand == HandKind.Painter).ToArray();
+        return corners.Length == 0 ? null : OnScreen(Game.Camera, size, corners);
+    }
+
     /// <summary>
     /// Where the use prompt goes: under the crosshair, or, with that on a machine's screen, below the screen's box (above it
-    /// where the visor's key hints are in the way), so it never covers the glass.
+    /// where the visor's key hints are in the way), so it never covers the glass. The build tool's verdict keeps off the ghost to be placed, or
+    /// off what is painted, in the same way; where that fills the view, the label stands at its foot, over the key hints.
     /// </summary>
     public Rect2 PromptBox(Vector2 size, float uiScale, string label)
     {
@@ -189,6 +202,11 @@ public partial class Visor
             if (!b.Intersects(r)) continue;
             r.Position = new Vector2(r.Position.X, b.End.Y + 2f * s);
             if (r.End.Y > layout.Hints.Position.Y) r.Position = new Vector2(r.Position.X, b.Position.Y - 2f * s - h);
+        }
+        if (NamedBox(size) is Rect2 named && named.Intersects(r))
+        {
+            float under = named.End.Y + 8f * s, over = named.Position.Y - 8f * s - h, foot = layout.Hints.Position.Y - 4f * s - h;
+            r.Position = new Vector2(r.Position.X, under <= foot ? under : over >= layout.Compass.End.Y + 4f * s ? over : foot);
         }
         return r;
     }
