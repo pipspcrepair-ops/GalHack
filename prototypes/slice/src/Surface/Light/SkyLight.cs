@@ -69,6 +69,8 @@ public partial class SkyLight : Node
         public (int X, int Y, int Z)? Corner;
         public long Key;
         public bool Dirty = true, Door;
+        /// <summary>The structures standing in the field last asked for, and where each stood as that was asked: its light was worked out for there (<see cref="Moved"/>).</summary>
+        public readonly List<(Vessel Of, Transform3D At)> Stood = new();
         /// <summary>The ticks the last was asked for on, and the last taken by the picture.</summary>
         public long Started = long.MinValue / 2, DrawnOn = long.MinValue / 2;
     }
@@ -189,7 +191,7 @@ public partial class SkyLight : Node
         if (_floods.Count == 0) return;
         if (tick % Poll == 0)
             foreach (Flood f in _floods)
-                if (f.Corner is var (kx, ky, kz) && ChangeKey(kx, ky, kz) != f.Key) f.Dirty = true;
+                if (f.Corner is var (kx, ky, kz) && (ChangeKey(kx, ky, kz) != f.Key || Moved(f))) f.Dirty = true;
         foreach (Flood f in _floods)
         {
             Collect(f);
@@ -313,6 +315,30 @@ public partial class SkyLight : Node
         return key;
     }
 
+    /// <summary>
+    /// Has one that still stands gone from where its light was worked out for? A craft's legs let it down and lift it slower than what counts as flying
+    /// (<see cref="Stands"/>), or tip it about its middle. By how far any end of it has gone: at rest, more than a place is ever out by; on its way, half a cell, so that a slow one
+    /// asks now and then and not at every look.
+    /// </summary>
+    static bool Moved(Flood f)
+    {
+        foreach (var (v, was) in f.Stood)
+        {
+            if (!GodotObject.IsInstanceValid(v.Node) || !Stands(v) || v.Structure.Count == 0) continue; // (gone, or flying: ChangeKey tells)
+            Transform3D at = v.Node.GlobalTransform;
+            if (at == was) continue;
+            bool going = v.Body.WorldVelocity.LengthSquared() > 1e-4f || v.Body.WorldAngularVelocity.LengthSquared() > 1e-6f;
+            float most = going ? 0.5f : StructureSky.Lean, cell = v.Structure.Grid.CellSize;
+            (GalHack.Structures.Int3 lo, GalHack.Structures.Int3 hi) = v.Structure.Bounds();
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 end = new Vector3((i & 1) == 0 ? lo.X : hi.X, (i & 2) == 0 ? lo.Y : hi.Y, (i & 4) == 0 ? lo.Z : hi.Z) * cell; // (turned about its middle, its ends go the furthest)
+                if ((at * end).DistanceSquaredTo(was * end) > most * most) return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Does a structure stand with any of its box, a cell or two over, in the field with this corner?</summary>
     static bool Meets(Vessel v, Vector3 corner)
     {
@@ -383,10 +409,12 @@ public partial class SkyLight : Node
                     foreach (PInt3 c in d.Cells) snap.OpenDoors.Add((c.X + Mathf.RoundToInt(o.X), c.Y + Mathf.RoundToInt(o.Y), c.Z + Mathf.RoundToInt(o.Z)));
         }
         var corner = new Vector3(x, y, z);
+        f.Stood.Clear();
         foreach (Vessel v in Zone.Vessels)
         {
             if (!Meets(v, corner)) continue;
             Transform3D at = v.Node.GlobalTransform;
+            f.Stood.Add((v, at));
             at.Origin -= corner;
             snap.Structures.Add((v, new GalHack.Structures.CellMap(v.Structure), at));
         }
