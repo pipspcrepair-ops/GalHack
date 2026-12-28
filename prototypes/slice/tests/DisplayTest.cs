@@ -162,7 +162,7 @@ public partial class DisplayTest : Node
     static void Kept(Structure s, string file)
     {
         static (Int3 At, int Rot, string Shows)[] Cupboards(Structure of) => of.Blocks().Where(b => of.LookOf(b.block) is { Id: "shelf", StyleId: "e" })
-            .Select(b => (b.pos, (int)b.block.Rot, of.LookOf(b.block).Parts.Select(p => p.Finish?.Live?.Shows.Name).FirstOrDefault(n => n != null))).ToArray();
+            .Select(b => (b.pos, (int)b.block.Rot, of.LookOf(b.block).Parts.Concat(of.LookOf(b.block).Detail).Select(p => p.Finish?.Live?.Shows.Name).FirstOrDefault(n => n != null))).ToArray();
         var stood = Cupboards(s);
         var loaded = Cupboards(GalHack.Structures.Blueprint.Load(GalHack.Structures.Blueprint.Save(s), s.Catalogue, out _));
         Check(stood.Length == 1 && loaded.SequenceEqual(stood) && loaded[0].Shows == "craft", $"a blueprint keeps the cupboard with the ship on it ({file}: {string.Join(", ", stood)}; loaded {string.Join(", ", loaded)})");
