@@ -338,14 +338,13 @@ public partial class FrigateTest : FocusScene
     {
         string[] cases = Arg("case")?.Split(',') ?? new[] { "placed", "legs", "hover", "orbit" };
         N.Vector3 placed = _v.Body.InParentPosition;
-        float heading = MathX.Heading(_v.Body.InParentRotation), gap = 0f;
+        float heading = MathX.Heading(_v.Body.InParentRotation);
         if (cases.Contains("placed") || cases.Contains("legs"))
-            foreach (int x in Knock("the ship as PLACE left it", false, g => gap = g)) yield return x;
+            foreach (int x in Knock("the ship as PLACE left it", false)) yield return x;
         if (cases.Contains("legs"))
         {
-            _v.Controller.PlaceLanded(_v.Body, placed - N.Vector3.UnitY * gap, heading); // STAGING: put back where it stood and let down till its nearest foot is on the ground, which is all the game asks of a landed ship
-            foreach (int x in _drive.Wait(60)) yield return x;
-            foreach (int x in Knock("the ship on its legs", true, _ => { })) yield return x;
+            foreach (int x in Settled(placed, heading)) yield return x;
+            foreach (int x in Knock("the ship on its legs", true)) yield return x;
         }
         if (!cases.Contains("hover") && !cases.Contains("orbit")) yield break;
 
@@ -361,7 +360,7 @@ public partial class FrigateTest : FocusScene
             foreach (int x in _drive.Wait(60)) yield return x;
             Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Powered && _v.Body.InParentPosition.Y - placed.Y > 490f && _v.Body.InParentVelocity.Length() < 0.1f,
                 $"staged: the ship hovers with nobody at its controls and a second sleeper aboard ({_v.Body.InParentPosition.Y - placed.Y:F1} m up, {_v.Body.InParentVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
-            foreach (int x in Knock("the ship hovering", false, _ => { }, second)) yield return x;
+            foreach (int x in Knock("the ship hovering", false, second)) yield return x;
         }
         if (!cases.Contains("orbit")) yield break;
 
@@ -376,14 +375,14 @@ public partial class FrigateTest : FocusScene
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Powered && _game.InOrbit && _v.Body.InParentVelocity.Length() < 0.1f,
             $"staged: the ship is still in orbit, as she came, her up {MathF.Acos(Math.Clamp(MathX.Up(_v.Body.InParentRotation).Y, -1f, 1f)) * 57.3f:F0}° from the zone's, with nobody at its controls and a second sleeper aboard ({_v.Body.InParentVelocity.Length():F2} m/s, powered {_v.Powered}, aboard {second.Body.Aboard == _v})");
-        foreach (int x in Knock("the ship in orbit, as she came", false, _ => { }, second)) yield return x;
+        foreach (int x in Knock("the ship in orbit, as she came", false, second)) yield return x;
         _v.Controller.Place(_v.Body, _v.Body.InParentPosition, 0f); // STAGING: still again, and turned so her up is the zone's: a pilot may point her any way
         foreach (int x in _drive.Wait(60)) yield return x;
         Check(second.Body.Aboard == _v && _v.Body.ParkedOn == null && !_v.Controller.Frozen && _v.Body.InParentVelocity.Length() < 0.1f && MathX.Up(_v.Body.InParentRotation).Y > 0.99f, "staged: the ship is still in orbit, turned so her up is the zone's");
-        foreach (int x in Knock("the ship in orbit, her up the zone's", false, _ => { }, second)) yield return x;
+        foreach (int x in Knock("the ship in orbit, her up the zone's", false, second)) yield return x;
     }
 
-    IEnumerable<int> Knock(string how, bool legs, Action<float> nearest, Slice.Player.Sleeper second = null)
+    IEnumerable<int> Knock(string how, bool legs, Slice.Player.Sleeper second = null)
     {
         Vessel c = null;
         foreach (int x in Parked("Shuttle", "shuttle", v => c = v)) yield return x;
@@ -392,9 +391,8 @@ public partial class FrigateTest : FocusScene
         LandingGear gear = _v.Controller.Gear;
         bool Ground() { gear.Probe(_game.Zone.Physics, _v.Body); return gear.FootFound.All(f => f); }
         for (int i = 0; i < 60 * 20 && second == null && !Ground(); i++) yield return 0; // (the ground under its far legs is there to stand on once somebody is near)
-        nearest(gear.FootAltitude);
         if (second == null) GD.Print($"  (measured: {how}, ground found under {gear.FootFound.Count(f => f)} of its {gear.Count} feet, the nearest {gear.FootAltitude:F2} m over it, its gear holding {gear.Attached})");
-        if (legs) Check(gear.Attached && MathF.Abs(gear.FootAltitude) < LandingGear.Touch, $"staged: the ship stands on its legs (its nearest foot {gear.FootAltitude:F2} m over the ground)");
+        if (legs) Check(gear.Attached && _v.Controller.Frozen, $"staged: the ship stands on its legs, at rest as the game settled it (holding {gear.Attached}, at rest {_v.Controller.Frozen})");
         N.Vector3 from = c.Body.InParentPosition, ship = _v.Body.InParentPosition;
         string Who(GalHack.Physics.Body b) => b == null ? "nothing" : b == c.Body ? "the Shuttle" : b == _v.Body ? "the frigate" : b.Kind.ToString();
         string Legs(Vessel v) => v.Controller.Gear is not LandingGear g ? "no gear" : $"gear holding {g.Attached} (out {g.Extension:F1}): " + string.Join(", ", Enumerable.Range(0, g.Count).Select(i => $"leg {i} {(g.Touching(i) ? "on" : "off")} {(g.FootFound[i] ? g.FootBody[i] == null ? "the ground" : Who(g.FootBody[i]) : "nothing")}{(g.FootFound[i] ? $" {v.Body.InParentPoint(g.Leg(i).Hip).Y - g.FootGround[i].Y - g.Leg(i).Length:F2} m under its foot" : "")}"));
@@ -480,6 +478,20 @@ public partial class FrigateTest : FocusScene
     Vector3 Plan(float x, float y, float z) => At(x - 0.5f, y - 0.5f, 13.5f - z);
 
     /// <summary>
+    /// STAGING: the ship put back where PLACE left it, knocked awake as any touch wakes it, and left to come to rest by the game's own rule
+    /// (VesselController.Settle), as it lies when a player has landed it: what moves it after that is what is done to it. (Set down by its nearest foot
+    /// instead, it stood 0.66 m too high where PLACE had left its legs folded, and the first touch brought it down.)
+    /// </summary>
+    IEnumerable<int> Settled(N.Vector3 placed, float heading)
+    {
+        _v.Controller.PlaceLanded(_v.Body, placed, heading);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        _v.Controller.Wake(_v.Body);
+        for (int i = 0; i < 60 * 20 && !_v.Controller.Frozen; i++) yield return 0;
+        GD.Print($"  (measured: woken where PLACE left it, the ship came to rest {placed.Y - _v.Body.InParentPosition.Y:F2} m lower, at rest {_v.Controller.Frozen})");
+    }
+
+    /// <summary>
     /// The bay with its side walls dressed (PLANNING, 23 Dec): the doors beside the posts open and a sleeper walks past what stands along the walls and through
     /// each; then the Skiff, the Rover and the Shuttle go out of the bay and back in under their own controls, nothing of them or the ship broken.
     /// </summary>
@@ -506,7 +518,7 @@ public partial class FrigateTest : FocusScene
         }
 
         N.Vector3 In(Vessel c) => MathX.Unrotate(_v.Body.InParentRotation, c.Body.InParentPosition - At(0f, 0f, 0f).ToNumerics());
-        // The ship on its legs, as a player lands it, and then as PLACE leaves it, its feet off the ground.
+        // The ship at rest on its legs as the game settles it, as a player lands it, and then as PLACE leaves it.
         LandingGear gear = _v.Controller.Gear;
         N.Vector3 placed = _v.Body.InParentPosition;
         float heading = MathX.Heading(_v.Body.InParentRotation);
@@ -528,7 +540,8 @@ public partial class FrigateTest : FocusScene
             {
             if (press != 0 && name == "Rover") continue; // (it rides its cushion)
             int ship = _v.Structure.BlockCount;
-            _v.Controller.PlaceLanded(_v.Body, placed - N.Vector3.UnitY * (onLegs ? gap : 0f), heading); // STAGING: let down till its nearest foot is on the ground, or put back where PLACE left it
+            if (onLegs) foreach (int x in Settled(placed, heading)) yield return x;
+            else _v.Controller.PlaceLanded(_v.Body, placed, heading); // STAGING: put back where PLACE left it
             foreach (int x in _drive.Wait(60)) yield return x;
             gear.Probe(_game.Zone.Physics, _v.Body);
             GD.Print($"  (measured: {how}, for the {name}: its nearest foot {gear.FootAltitude:F2} m over the ground, holding {gear.Attached})");
@@ -678,7 +691,7 @@ public partial class FrigateTest : FocusScene
                 foreach (int x in _drive.Wait(180)) yield return x;
             }
             float level = flies ? stood.Y : In(c).Y;
-            Vector3 mouth = At(stood.X, 0f, -58f), home = At(stood.X, 0f, stood.Z);
+            Vector3 mouth = At(stood.X, 0f, -58f);
             for (t = 0; t < 60 * 60 && In(c).Z > -52f; t++)
             {
                 Watch(t);
@@ -697,7 +710,7 @@ public partial class FrigateTest : FocusScene
             {
                 Watch(t);
                 if (full && !again && In(c).Z > MathF.Min(inside, stood.Z - 2f)) { again = true; _game.Controls.ReleaseAll(); foreach (int x in Lift("just inside the field")) yield return x; }
-                if (flies) { pilot.Creep(c, home, true); Level(); } else _game.Controls.Hold(Key.S, t % 20 < 10);
+                if (flies) { pilot.Creep(c, At(stood.X, 0f, stood.Z), true); Level(); } else _game.Controls.Hold(Key.S, t % 20 < 10);
                 yield return 0;
             }
             _game.Controls.ReleaseAll();
@@ -716,9 +729,22 @@ public partial class FrigateTest : FocusScene
             bool down = MathF.Abs(end.Y - level) < 0.3f;
             if (press != 0)
             {
-                float touched = press > 0 ? least.Over : least.Under, shoved = (_v.Body.InParentPosition - berth).Length();
-                Check(went && off < 2f && down && touched < 0.1f && shoved < 0.05f && c.Structure.BlockCount == blocks && _v.Structure.BlockCount == ship,
-                    $"{how}: the {name}, pressed against the bay's {(press > 0 ? "ceiling" : "floor")} by its pilot, slides along it out of the bay and back onto its own stand: it never sticks, no block is lost and the ship isn't shoved ({(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood, down {down}, within {touched:F2} m of it, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}, moved {shoved:F2} m)");
+                float touched = press > 0 ? least.Over : least.Under;
+                bool blocksWhole = c.Structure.BlockCount == blocks && _v.Structure.BlockCount == ship;
+                string flown = $"{(went ? "out" : "NOT out")} to {outside.Z:F0}, back {off:F1} m from where it stood, within {touched:F2} m of it, {c.Structure.BlockCount} of {blocks} blocks, hull {c.Body.Integrity:F0} of {hull:F0}, the ship {_v.Structure.BlockCount} of {ship}";
+                if (press > 0)
+                    Check(went && off < 2f && down && touched < 0.1f && moved < 0.05f && blocksWhole,
+                        $"{how}: the {name}, pressed against the bay's ceiling by its pilot, slides along it out of the bay and back onto its own stand: it never sticks, no block is lost and the ship isn't shoved ({flown}, down {down}, moved {moved:F2} m)");
+                else
+                {
+                    // How it ends is told, not asked: pressed down it comes to rest on its belly, and the game's own rule leaves it so on a deck that may
+                    // be moving (VesselController.GetsUp). The shove is a check of its own: it waits for T4.5's "a landed craft's legs hold nothing once it's awake".
+                    string rests = down ? "on its legs" : $"on its belly, {level - end.Y:F2} m lower";
+                    Check(went && off < 2f && touched < 0.1f && blocksWhole,
+                        $"{how}: the {name}, pressed against the bay's floor by its pilot, slides along it out of the bay and back to its own stand's place: it never sticks and no block is lost ({flown}, at rest {rests})");
+                    Check(touched < 0.1f && moved < 0.05f,
+                        $"{how}: the ship isn't shoved by a craft pressed against its bay's floor (the {name}, within {touched:F2} m of it: moved {moved:F2} m, the limit 0.05 m)");
+                }
             }
             else
             {
