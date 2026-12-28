@@ -275,21 +275,38 @@ public sealed class Ground
         return Remove(list, EditKind.Crater);
     }
 
+    /// <summary>Whether a cell may be removed: any ground in the world but bedrock (<see cref="ChunkStore.Check(Int3, EditKind)"/>), the same on every copy of it across a seam.</summary>
+    public Verdict Check(Int3 cell, EditKind kind) => InFrame(cell) ? Store.Check(cell, kind) : Verdict.OutsideWorld;
+
     /// <summary>
-    /// Whether a cell may be removed, judged on every copy of it: the canonical copy carries the
-    /// POI anchors, and a structure placed by a seam anchors all its own copies.
+    /// The ground of a box as it stands on this tick, for a worker to ask: what is dug in it is held as it is now, whatever is dug
+    /// after, and <see cref="Still"/> tells whether any of it has been since. Outside the box it reads as generated.
     /// </summary>
-    public Verdict Check(Int3 cell, EditKind kind)
+    public sealed class AsNow
     {
-        if (!InFrame(cell)) return Verdict.OutsideWorld;
-        Verdict v = Store.Check(cell, kind);
-        if (v != Verdict.Removable) return v;
-        var copies = new List<Int3>(4);
-        Copies(cell, copies);
-        foreach (Int3 copy in copies)
-            if (copy != cell && Store.Check(copy, kind) == Verdict.Anchored) return Verdict.Anchored;
-        return Verdict.Removable;
+        readonly Ground _ground;
+        readonly List<Int3> _chunks = new();
+        readonly Dictionary<Int3, ulong[]> _dug;
+
+        internal AsNow(Ground ground, Vector3 lo, Vector3 hi)
+        {
+            _ground = ground;
+            Int3 a = ChunkStore.ChunkOf(Int3.Floor(lo)), z = ChunkStore.ChunkOf(Int3.Floor(hi));
+            for (int y = a.Y; y <= z.Y; y++)
+                for (int zz = a.Z; zz <= z.Z; zz++)
+                    for (int x = a.X; x <= z.X; x++) _chunks.Add(new Int3(x, y, zz));
+            _dug = ground.Store.RemovedNow(_chunks);
+        }
+
+        /// <summary>Whether a cell of it may be removed, by the ground's own rule (<see cref="Ground.Check(Int3, EditKind)"/>). Any thread.</summary>
+        public Verdict Check(Int3 cell, EditKind kind) => _ground.InFrame(cell) ? _ground.Store.Check(cell, kind, _dug) : Verdict.OutsideWorld;
+
+        /// <summary>Whether nothing has been dug in the box, nor any of it put back, since it was taken (a chunk's dug cells are never changed once made: a dig makes them anew). The world's own thread.</summary>
+        public bool Still => _chunks.TrueForAll(c => ReferenceEquals(_ground.Store.RemovedMask(c), _dug.GetValueOrDefault(c)));
     }
+
+    /// <summary>The ground of a box as it stands now (<see cref="AsNow"/>).</summary>
+    public AsNow Now(Vector3 lo, Vector3 hi) => new(this, lo, hi);
 
     PlanetEdit Remove(IEnumerable<Int3> cells, EditKind kind)
     {

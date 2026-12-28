@@ -378,6 +378,14 @@ public partial class ShotFx : Node3D
         w.Mesh.Visible = true;
     }
 
+    /// <summary>A working beam as it is drawn now, end to end, world, and how thick it is; null while it is out (tests).</summary>
+    public (Vector3 From, Vector3 To, float Radius)? DrawnBeam(object key)
+    {
+        if (!_beams.TryGetValue(key, out WorkBeam w) || !w.Mesh.Visible) return null;
+        Transform3D at = w.Mesh.GlobalTransform; // (a cylinder a metre long down its own y, stretched to the beam's length)
+        return (at * (Vector3.Up * 0.5f), at * (Vector3.Down * 0.5f), _boltMesh.TopRadius * at.Basis.X.Length());
+    }
+
     /// <summary>Lays a beam from its start now to its end. False when they coincide.</summary>
     static bool PlaceBeam(WorkBeam w)
     {

@@ -60,6 +60,7 @@ public partial class BacksTest : Node
         ["RespawnTest.Lockers.cs"] = "a locker built in play on an open deck", ["RespawnTest.Settings.cs"] = "a pod and a locker built in play on an open deck",
         ["SeatedTest.cs"] = "a desk and its seat, no floor", ["Staging.Locker.cs"] = "two lockers built in play against a wall", ["Staging.Sides.cs"] = "pods pictured from every side on an open deck",
         ["Staging.Displays.cs"] = "a blueprint from outside the game, its displays' and screens' backs looked at there",
+        ["BoardingTest.cs"] = "a pod put in and taken away in play, in a cabin and on a ledge",
         ["GreySheetTest.Cryopod.cs"] = "a sheet of single pieces", ["GreySheetTest.Booth.cs"] = "a sheet of single pieces",
     };
 
@@ -95,6 +96,8 @@ public partial class BacksTest : Node
         var unstated = _cat.Types.Skip(1).Where(t => t.Living != null && !t.BacksStated).Select(t => t.Id).ToList();
         Check(unstated.Count == 0, $"every piece of furniture says which of its sides stand to a wall (\"backs\", [] for none): {string.Join(", ", unstated)}");
         GD.Print($"  (machines that say nothing of a back, so none is looked for: {string.Join(", ", _cat.Types.Skip(1).Where(t => !t.IsArmor && !t.BacksStated && t.Living == null).Select(t => t.Id))})");
+        var used = _cat.Types.Skip(1).Where(t => t.StandsToWall && t.UseFaces == 0).Select(t => t.Id).ToList();
+        Check(used.Count == 0, $"every piece that stands to a wall says which sides it is used from (\"use\"): {string.Join(", ", used.DefaultIfEmpty("-"))}");
         Itself();
 
         Random rng = Rolls.Of(nameof(BacksTest));
@@ -161,6 +164,27 @@ public partial class BacksTest : Node
         int like = Out("iron-plated", new(3, 1, 3), Dir.NegZ, s => Put(s, cabinet, new Int3(3, 1, 4), Dir.PosZ)), front = Out("iron-plated", new(3, 1, 4), Dir.NegZ, s => Put(s, cabinet, new Int3(3, 1, 5), Dir.NegZ));
         Check((wallHeld, glass, door, machine, floor, like, front) == (0, 1, 1, 1, 1, 0, 1),
             $"a wall holds a cabinet's back ({wallHeld} out) and so does another back to back ({like}); glass ({glass}), a shut door ({door}), a machine ({machine}), open floor ({floor}) and another's front ({front}) don't");
+
+        // The placing rule itself: a piece out on the floor goes to a wall, a turned one is turned back, one in a doorway is moved off it, and where there is no wall it isn't set.
+        var set = new List<string>();
+        foreach (BlockType t in _cat.Types.Skip(1).Where(t => (t.StandsToWall && t.UseFaces != 0) && t.Size.X <= 3 && t.Size.Z <= 3 && t.Size.Y <= 3))
+        {
+            var floor5 = Enumerable.Range(1, 5).SelectMany(x => Enumerable.Range(1, 5).Select(z => new Int3(x, 1, z))).ToList();
+            foreach (Int3 low in new[] { new Int3(2, 1, 2), new Int3(3, 1, 1) })
+                foreach (Dir way in new[] { Dir.PosX, Dir.NegZ })
+                {
+                    Structure s = Room();
+                    s.Clear(new Int3(3, 1, 0));
+                    s.Clear(new Int3(3, 2, 0));
+                    s.Set(new Int3(3, 1, 0), Building.Make(s, _cat.Type("door-plain-1x2x1")));
+                    bool down = Backs.Put(s, t, low, way, 0, floor5) != null;
+                    if (!down || Backs.Of(s).Any(o => o.Type == t) || s.Has(new Int3(3, 1, 1))) set.Add($"{t.Id} asked for at {low} looking {way}: {(down ? "stands wrong" : "not set")}");
+                }
+            var yard = new Structure(_cat) { Name = "Yard", Mode = CoreMode.Base };
+            foreach (Int3 c in floor5) yard.Set(c + Dir.NegY.Vec(), Building.Make(yard, _cat.Type("iron-plated")));
+            if (Backs.Put(yard, t, new Int3(2, 1, 2), Dir.NegZ, 0, floor5) != null) set.Add($"{t.Id} set where no wall is");
+        }
+        Check(set.Count == 0, $"the placing rule sets every piece with a back to a wall, clear of the door, and none where no wall is: {string.Join("; ", set.DefaultIfEmpty("-").Take(6))}");
 
         // Every bed there is: its head or either long side is enough, the whole length of it and to a wall; its foot, half a side, a pane or another bed isn't.
         var beds = _cat.Types.Skip(1).Where(t => t.BackAnyFaces != 0).ToList();
@@ -364,12 +388,17 @@ public partial class BacksTest : Node
             {
                 PDir back = b.Type == PType.Bed ? b.Facing : b.Facing.Opposite();
                 PInt3 past = p + back.Vec();
+                // (whoever sleeps in a ward's bed is its head half; two rows of them lie heads together)
+                bool slept = b.Type == PType.Bed && PoiGenerator.Gen.Seats.Slept(inst.Blocks, p);
+                if (slept) past += back.Vec();
+                if (slept && inst.Blocks.Get(past) is { Type: PType.Remains } mate && mate.Facing == back.Opposite()) { looked++; continue; }
                 if (b.Type == PType.Bed && inst.Blocks.Get(past).Type == PType.Bed) continue; // (its foot half: the head's is judged)
                 looked++;
                 // The sides that would do, in the piece's own frame (its back or head +z), each with the cells past the whole of it.
                 bool bed = b.Type == PType.Bed;
                 var cells = new List<PInt3> { p };
                 if (bed && inst.Blocks.Get(p - back.Vec()).Type == PType.Bed) cells.Add(p - back.Vec());
+                if (slept) cells.Add(p + back.Vec());
                 bool Side(PoiInstance at, Dir d) => d == Dir.PosZ ? Holds(at, past) : cells.All(c => Holds(at, c + back.RotateCw(d == Dir.PosX ? 1 : 3).Vec()));
                 bool Stands(PoiInstance at) => (bed ? bedSides : back1).Any(d => Side(at, d));
                 if (bed && !Holds(inst, past) && Stands(inst)) along++;
@@ -405,9 +434,17 @@ public partial class BacksTest : Node
 
     static string Called(PoiInstance inst, PInt3 c) => inst.Blocks.Get(c) is var b && !b.IsAir && BlockInfo.IsTransparent(b.Material) ? $"glass {b.Type}" : $"{b.Type}";
 
-    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door and any block of glass.</summary>
+    /// <summary>What the generator backs a piece onto (<see cref="PieceFacing.Wall"/>), less what isn't a wall to the eye: a pane, a lattice, a door, a post and glass somebody can be behind. (Rooms cut in ice are walled in glass with the ground behind it.)</summary>
     static bool Holds(PoiInstance inst, PInt3 c) => PieceFacing.Wall(inst.Blocks, inst.Layout.Occupied, c, inst.Layout.Extras.InSpace)
-        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor) && (b.IsAir || !BlockInfo.IsTransparent(b.Material));
+        && inst.Blocks.Get(c) is var b && b.Type is not (PType.Pane or PType.Lattice or PType.SealedDoor or PType.Pillar or PType.Rib) && (b.IsAir || !BlockInfo.IsTransparent(b.Material) || Buried(inst, c));
+
+    /// <summary>Whether glass ends in something solid, going on from the open side of it: at most eight metres of it.</summary>
+    static bool Buried(PoiInstance inst, PInt3 glass)
+    {
+        bool Clear(PInt3 c) => BlockInfo.IsTransparent(inst.Blocks.Get(c).Material) && !inst.Blocks.Get(c).IsAir;
+        bool Solid(PInt3 c) => inst.Blocks.Get(c) is var b && (b.IsAir ? c.Y <= PoiGenerator.Gen.Assembler.GroundY && !inst.Layout.Occupied[c] && !inst.Layout.Extras.InSpace : BlockInfo.IsFullCube(b.Type));
+        return PoiGenerator.Gen.Dirs.Horizontal.Any(d => !Solid(glass - d.Vec()) && Enumerable.Range(1, 8).Select(k => glass + d.Vec() * k).SkipWhile(Clear).Take(1).Any(Solid));
+    }
 
     // ---- decorations ---------------------------------------------------------------------------------------------------
 

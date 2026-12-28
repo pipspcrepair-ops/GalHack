@@ -24,18 +24,36 @@ public partial class PhysicsHost : Node
     /// <summary>Wall-clock cost of the last <see cref="Step"/> (the shared module's own work), ms.</summary>
     public double LastStepMs { get; private set; }
 
-    /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, by whatever holds each (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
+    /// <summary>The one root of the drawn world: what the bodies here draw hangs under it, a structure's by it and what lies in one by that one's (<see cref="Drawn"/>). Null where bodies draw on their own nodes.</summary>
     public Node3D DrawnRoot { get; init; }
 
-    /// <summary>The node a body's space is in (the zone's own, or the cabin of what holds the body): where its node goes as it changes hands. Null where nothing ever does.</summary>
-    public System.Func<Body, Node> SpaceOf { get; init; }
+    /// <summary>The node the space in a structure is in (its cabin), or the zone's own for none: where the nodes of what it holds go. Null where nothing is ever held.</summary>
+    public System.Func<Body, Node> SpaceIn
+    {
+        get => _spaceIn;
+        init
+        {
+            _spaceIn = value;
+            World.Nests = value != null;
+        }
+    }
+    readonly System.Func<Body, Node> _spaceIn;
+
+    /// <summary>The node the space a body is in is in.</summary>
+    public Node SpaceOf(Body body) => SpaceIn(body.Frame);
+
+    /// <summary>A structure's own cabin; null for whatever has none (a sleeper, a crate).</summary>
+    internal OwnWorld CabinOf(Body body) => SpaceIn != null && body != null && PhysicsWorld.IsStructure(body) ? OwnWorld.Of(SpaceIn(body)) : null;
 
     /// <summary>What the bodies here draw in the last <see cref="Step"/>: how many were written a new place, and how many handed to another holder.</summary>
     public int DrawnWrites { get; private set; }
     public int DrawnHanded { get; private set; }
 
-    /// <summary>What stands outside each cabin, near who is in it.</summary>
+    /// <summary>What stands in other spaces near whoever walks.</summary>
     public Twins Twins { get; private set; }
+
+    /// <summary>The structures' bodies in other spaces than their own.</summary>
+    public HullCopies Copies { get; private set; }
 
     readonly List<BodyBinding> _bindings = new();
     readonly List<BodyBinding> _moveOrder = new();
@@ -60,29 +78,16 @@ public partial class PhysicsHost : Node
         Query = new GodotQuery(this);
         world.Query = Query;
         Twins = new Twins(this);
+        Copies = new HullCopies(this); // (told that a body left before its binding goes)
         world.Rescued += r => BindingOf(r.Body)?.Teleport();
         world.RegionChanged += WakeIn;
         world.Unregistered += b => Unbind(b);
-        world.Crossed += (b, _) => { if (SpaceOf != null) BindingOf(b)?.Cross(SpaceOf(b)); };
-        // A parked vessel and its host move as one: the host's sweep never runs into what rides it.
-        world.Parked += (b, host) => Except(b, host, true);
-        world.Unparked += (b, host) => Except(b, host, false);
-    }
-
-    void Except(Body a, Body b, bool on)
-    {
-        if (BindingOf(a)?.Collider is not PhysicsBody3D x || BindingOf(b)?.Collider is not PhysicsBody3D y) return;
-        if (!GodotObject.IsInstanceValid(x) || !GodotObject.IsInstanceValid(y)) return;
-        if (on)
+        world.Crossed += (b, was) =>
         {
-            x.AddCollisionExceptionWith(y);
-            y.AddCollisionExceptionWith(x);
-        }
-        else
-        {
-            x.RemoveCollisionExceptionWith(y);
-            y.RemoveCollisionExceptionWith(x);
-        }
+            if (SpaceIn == null) return;
+            BindingOf(b)?.Cross(SpaceOf(b), was);
+            CabinOf(b)?.Find(); // (its own cabin is inside another space now, with all that is in it)
+        };
     }
 
     public override void _Ready() => ProcessPhysicsPriority = -10;
@@ -104,6 +109,7 @@ public partial class PhysicsHost : Node
         if (binding.Collider != null) _byCollider[binding.Collider.GetInstanceId()] = binding;
         _orderDirty = true;
         binding.Host = this;
+        binding.Collide(); // (one that takes the place of another may be in a cabin)
         if (binding.Drawn != null) Draws(body, binding.Drawn); // (come from another world, or its node swapped)
         return binding;
     }
@@ -123,6 +129,8 @@ public partial class PhysicsHost : Node
         _drawn.Remove(binding);
         binding.Host = null;
         if (binding.Collider != null) _byCollider.Remove(binding.Collider.GetInstanceId());
+        if (binding.Shapes != null)
+            foreach (HullCopy c in binding.Shapes.Copies) Answers(c.Node, null);
         _orderDirty = true;
     }
 
@@ -131,6 +139,16 @@ public partial class PhysicsHost : Node
     /// <summary>The registered body a collider belongs to, or null for terrain and anything unregistered.</summary>
     public Body BodyOf(GodotObject collider) =>
         collider != null && _byCollider.TryGetValue(collider.GetInstanceId(), out BodyBinding b) ? b.Body : null;
+
+    /// <summary>What a structure touched: a registered body, the structure whose cabin's walls they are, or null.</summary>
+    internal Body Touched(GodotObject collider) => BodyOf(collider) ?? (collider is StaticBody3D n && n.GetParent() is CabinWorld cabin && n == cabin.Cabin ? BodyOf(cabin.Hull) : null);
+
+    /// <summary>A node that waits for a structure in another space answers for it from now on, or no more (null).</summary>
+    internal void Answers(CollisionObject3D node, BodyBinding of)
+    {
+        if (of != null) _byCollider[node.GetInstanceId()] = of;
+        else if (GodotObject.IsInstanceValid(node)) _byCollider.Remove(node.GetInstanceId());
+    }
 
     /// <summary>
     /// The structure that holds up what stands on a thing that was met: itself, or the one in whose cabin it stands. Null: the world's own (its ground, a tree, a place).
@@ -141,7 +159,7 @@ public partial class PhysicsHost : Node
         loose = false;
         if (BodyOf(met) is Body b)
         {
-            if (b.Kind is BodyKind.Vessel or BodyKind.Base or BodyKind.Wreck) return b;
+            if (PhysicsWorld.IsStructure(b)) return b;
             loose = true;
             return b.Frame;
         }
@@ -155,46 +173,63 @@ public partial class PhysicsHost : Node
 
     // ---- What the bodies draw -------------------------------------------------------------
 
-    /// <summary>From now on this is what a bound body draws: hung in the drawn world by whatever holds the body, where it stands.</summary>
+    /// <summary>From now on this is what a bound body draws: hung in the drawn world, where the body stands.</summary>
     public void Draws(Body body, Drawn drawn)
     {
         BodyBinding of = BindingOf(body);
         of.Drawn = drawn;
         _drawn.Add(of);
-        if (drawn.GetParent() != HolderOf(body)) Put(of);
-        drawn.Holder = body.Frame;
-    }
-
-    /// <summary>Where what a body draws hangs: by its holder's, or by the world's root.</summary>
-    Node3D HolderOf(Body body) => body.Frame == null ? DrawnRoot
-        : BindingOf(body.Frame)?.Drawn ?? throw new System.InvalidOperationException($"{body.Label} is held by {body.Frame.Label}, which draws nothing here for it to hang by");
-
-    /// <summary>A body put somewhere by the rules: what it draws is there at once, by its holder now.</summary>
-    internal void Put(BodyBinding of)
-    {
-        if (of.Drawn == null) return;
-        of.Drawn.Hang(HolderOf(of.Body), GodotMath.TransformOf(of.Body));
-        of.Drawn.Holder = of.Body.Frame;
+        if (drawn.GetParent() != HolderOf(body)) Hang(of);
+        drawn.Holder = By(body);
     }
 
     /// <summary>
-    /// The one place what the bodies draw is written, as the tick ends: each where its body stands, by whatever holds that body now.
-    /// One that changed hands since the last tick is handed over from where it was drawn then, so all of those are read before any is written.
+    /// The body whose Drawn what a body draws hangs by, null for the world's root. A structure's hangs by the root whatever holds it: it is hundreds of nodes
+    /// (a wide Frigate's 548), and hung by its holder's each of them left the tree and came back as it changed hands, 6 ms on that one tick.
+    /// </summary>
+    static Body By(Body body) => PhysicsWorld.IsStructure(body) ? null : body.Frame;
+
+    /// <summary>Its place in the axes of what it hangs by.</summary>
+    static Transform3D PlaceOf(Body body) => PhysicsWorld.IsStructure(body) ? GodotMath.WorldTransformOf(body) : GodotMath.TransformOf(body);
+
+    /// <summary>The node it hangs by.</summary>
+    Node3D HolderOf(Body body) => By(body) == null ? DrawnRoot
+        : BindingOf(body.Frame)?.Drawn ?? throw new System.InvalidOperationException($"{body.Label} is held by {body.Frame.Label}, which draws nothing here for it to hang by");
+
+    /// <summary>A body put somewhere by the rules: what it draws is there at once, and what every structure in it draws.</summary>
+    internal void Put(BodyBinding of)
+    {
+        if (of.Drawn == null) return;
+        Hang(of);
+        if (!PhysicsWorld.IsStructure(of.Body)) return;
+        foreach (BodyBinding b in _drawn)
+            if (b != of && PhysicsWorld.IsStructure(b.Body) && b.Body.IsIn(of.Body)) Hang(b);
+    }
+
+    void Hang(BodyBinding of)
+    {
+        of.Drawn.Hang(HolderOf(of.Body), PlaceOf(of.Body));
+        of.Drawn.Holder = By(of.Body);
+    }
+
+    /// <summary>
+    /// The one place what the bodies draw is written, as the tick ends: each where its body stands, a structure in the world and what lies in one in its axes.
+    /// A small thing that changed hands since the last tick is handed over from where it was drawn then, so all of those are read before any is written.
     /// </summary>
     void Draw()
     {
         _handed.Clear();
         foreach (BodyBinding b in _drawn)
         {
-            if (b.Drawn.Holder == b.Body.Frame) continue;
+            if (b.Drawn.Holder == By(b.Body)) continue;
             Node3D to = HolderOf(b.Body);
             _handed.Add((b, to, to.GlobalTransform.AffineInverse() * b.Drawn.GlobalTransform));
         }
-        foreach (var (b, to, was) in _handed) b.Drawn.Cross(to, b.Body.Frame, was, GodotMath.TransformOf(b.Body));
+        foreach (var (b, to, was) in _handed) b.Drawn.Cross(to, By(b.Body), was, PlaceOf(b.Body));
         DrawnHanded = _handed.Count;
         DrawnWrites = 0;
         foreach (BodyBinding b in _drawn)
-            if (b.Drawn.Place(GodotMath.TransformOf(b.Body))) DrawnWrites++;
+            if (b.Drawn.Place(PlaceOf(b.Body))) DrawnWrites++;
     }
 
     // ---- One tick -------------------------------------------------------------------------
@@ -216,14 +251,11 @@ public partial class PhysicsHost : Node
         int next = 0;
         for (; next < _moveOrder.Count && _moveOrder[next].MoveOrder == 0; next++)
             if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
-        // Landed vessels parked on a host ride it: placed by the host's motion this tick, now that it has moved, and before whoever walks beside them does.
-        World.CarryParked();
-        for (int i = 0; i < _bindings.Count; i++)
-            if (_bindings[i].Body.ParkedOn != null && _bindings[i].Body.Asleep) _bindings[i].Follow();
         for (; next < _moveOrder.Count; next++)
             if (_moveOrder[next].Body.Motion == Motion.Kinematic) _moveOrder[next].Move(this, dt);
         World.EndTick(dt);
         for (int i = 0; i < _bindings.Count; i++) _bindings[i].Flush(this, dt);
+        if (SpaceIn != null) Copies.Tick(dt);
         World.FinishTick();
         Draw();
         LastStepMs = _watch.Elapsed.TotalMilliseconds;

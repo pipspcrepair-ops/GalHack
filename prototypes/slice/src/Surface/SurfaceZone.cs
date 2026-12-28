@@ -137,7 +137,7 @@ public partial class SurfaceZone : Node3D
     {
         var root = new Node3D { Name = "Drawn" };
         AddChild(root);
-        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceOf = SpaceOf };
+        Host = new PhysicsHost(Physics) { DrawnRoot = root, SpaceIn = SpaceIn };
         AddChild(Host);
         Physics.MotionChanged += body => VesselOf(body)?.BecomeWreck();
     }
@@ -155,7 +155,7 @@ public partial class SurfaceZone : Node3D
         // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
         Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
         AddChild(Dust);
-        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
+        Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Beyond | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);
     }
 
@@ -818,6 +818,7 @@ public partial class SurfaceZone : Node3D
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
         vessel.Node.QueueFree();
+        vessel.Cabin.QueueFree();
     }
 
     public Vessel VesselOf(Body body)
@@ -833,8 +834,8 @@ public partial class SurfaceZone : Node3D
         return null;
     }
 
-    /// <summary>The space a body is in, where its node hangs and collides: the world's own, or the cabin of the structure it is in.</summary>
-    public Node SpaceOf(Body body) => body.Frame == null ? this : VesselOf(body.Frame).Cabin;
+    /// <summary>The space in a structure, where the nodes of what it holds hang and collide: its cabin, or the world's own for none.</summary>
+    public Node SpaceIn(Body holder) => holder == null ? this : VesselOf(holder).Cabin;
 
     // ---- Every frame and tick --------------------------------------------------------------
 
@@ -935,20 +936,44 @@ public partial class SurfaceZone : Node3D
     public double ShapesWorstChunksMs { get; private set; }
 
     /// <summary>
-    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the first of its <see cref="Vessels"/> with any to build, so at
+    /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the one of its <see cref="Vessels"/> with any to build that is nearest a sleeper
+    /// (by where both are this tick, so on every machine; the first of them where nobody is): what somebody could touch never waits behind a crash site further off. At
     /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>); and the next deco
     /// piece one came with is stood up.
     /// </summary>
     public void BuildShapes()
     {
-        Vessels.Find(v => v.PendingDecos > 0)?.StandNextDeco();
-        Vessel next = Vessels.Find(v => v.PendingShapes > 0);
+        Nearest(static v => v.PendingDecos)?.StandNextDeco();
+        Vessel next = Nearest(static v => v.PendingShapes);
         if (next == null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         next.BuildPendingShapes(ShapesPerTick); // (all of it in, it tells what stands on it: TurnedSolid)
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
         if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
+    }
+
+    /// <summary>Of its <see cref="Vessels"/> with any to come, the one nearest a sleeper.</summary>
+    Vessel Nearest(Func<Vessel, int> toCome)
+    {
+        Vessel next = null;
+        float near = float.PositiveInfinity;
+        foreach (Vessel v in Vessels)
+        {
+            if (toCome(v) == 0) continue;
+            float off = OffSleepers(v);
+            if (next == null || off < near) (next, near) = (v, off);
+        }
+        return next;
+    }
+
+    /// <summary>How far a structure's outside is from the nearest sleeper in this world, m (under 0 where they stand within its reach), or no end where there is none.</summary>
+    float OffSleepers(Vessel v)
+    {
+        float off = float.PositiveInfinity;
+        for (int i = 0; i < Game.Sleepers.Count; i++) // (by index: no enumerator boxed a tick)
+            if (Game.Sleepers[i].Body is { } s && s.Zone == this) off = MathF.Min(off, System.Numerics.Vector3.Distance(s.Body.WorldPosition, v.Body.WorldPosition) - v.Body.Shape.Radius);
+        return off;
     }
 
     /// <summary>
@@ -1049,7 +1074,7 @@ public partial class SurfaceZone : Node3D
         Vector3 middle = new(where.GetCenter().X, 0f, where.GetCenter().Y);
         foreach (Vessel v in Vessels)
         {
-            if (v.Controller is not { Frozen: true } craft || v.Body.Frame != null) continue;
+            if (v.Controller is not { Frozen: true } craft) continue;
             Vector3 at = NearestCopy(v.Body.WorldPosition.ToGodot(), middle);
             if (where.Grow(2f * v.Body.Shape.Radius).HasPoint(new Vector2(at.X, at.Z))) craft.LookAgain();
         }
@@ -1074,7 +1099,11 @@ public partial class SurfaceZone : Node3D
             GalHack.Physics.Body b = v.Body;
             var free = b.Motion == GalHack.Physics.Motion.Free ? v.Binding as GalHack.Physics.Engine.FreeBinding : null;
             GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
-            if (free == null && craft == null || b.Frame != null) continue;
+            if (free == null && craft == null || b.Frame != null)
+            {
+                Held.Remove(b); // (what holds it now bears it: out of that again, it falls as anything does)
+                continue;
+            }
             Vector3 at = b.WorldPosition.ToGodot();
             if (Streamer.CollidesAt(at))
             {

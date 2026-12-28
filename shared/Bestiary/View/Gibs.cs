@@ -44,7 +44,7 @@ public partial class Gibs : Node3D
     /// <summary>
     /// Blows a body apart. <paramref name="pose"/> is each piece where it was (world), <paramref name="from"/>
     /// where the blast was, <paramref name="force"/> how hard (m/s at the body). Pieces that are mere
-    /// threads (a bow's string) are left out.
+    /// threads (a bow's string, and the arrow on it) are left out.
     /// </summary>
     public void Burst(Species s, RigLayout layout, IReadOnlyList<Transform3D> pose, Vector3 from, float force)
     {

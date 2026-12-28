@@ -50,6 +50,39 @@ public static class Backs
     public static bool Wall(Structure s, Int3 cell, Dir toward) =>
         s.TryGet(cell, out Block b) && s.TypeOf(b).IsArmor && s.Occludes(b, toward);
 
+    /// <summary>
+    /// Sets a piece down by the one placing rule (<see cref="Placing"/>): its lowest corner at <paramref name="low"/> and its front to <paramref name="front"/>
+    /// where that stands right, else turned, else at the nearest of <paramref name="others"/>; not set at all, and null, where nothing does.
+    /// </summary>
+    public static Int3? Put(Structure s, BlockType t, Int3 low, Dir front, int style = 0, IEnumerable<Int3> others = null)
+    {
+        if (Placing.Find(new Room(s), SidesOf(t), new PieceSpot(low.X, low.Y, low.Z, TurnOf(front)), (others ?? []).Select(c => (c.X, c.Y, c.Z))) is not { } at) return null;
+        Dir to = Dirs.All.First(d => d.Vec().Y == 0 && TurnOf(d) == at.Turn);
+        int rot = Enumerable.Range(0, Orientations.Count).First(o => Orientations.ToWorld(o, Dir.NegZ) == to && Orientations.ToWorld(o, Dir.PosY) == Dir.PosY);
+        Int3 anchor = new Int3(at.X, at.Y, at.Z) - Footprint.Box(t, rot).min;
+        s.Set(anchor, Building.Make(s, t, rot: rot, style: style));
+        return anchor;
+    }
+
+    /// <summary>A piece's sides as the placing rule knows them, standing on its own floor.</summary>
+    public static PieceSides SidesOf(BlockType t) => new(t.Size.X, t.Size.Y, t.Size.Z, Four(t.BackFaces), Four(t.BackAnyFaces), Four(t.UseFaces));
+
+    static int Four(int faces) => (BlockType.Has(faces, Dir.PosZ) ? Placing.Back : 0) | (BlockType.Has(faces, Dir.PosX) ? Placing.Left : 0)
+        | (BlockType.Has(faces, Dir.NegZ) ? Placing.Front : 0) | (BlockType.Has(faces, Dir.NegX) ? Placing.Right : 0);
+
+    /// <summary>The turn that has a piece's front face that way.</summary>
+    static int TurnOf(Dir front) => Enumerable.Range(0, 4).First(k => front.Vec() is var v && Placing.Way(2, k) == (v.X, v.Z));
+
+    /// <summary>A structure as the placing rule asks of it: its floors are its blocks' tops, and a door and the cells before it stay clear.</summary>
+    sealed class Room(Structure s) : IPlacingRoom
+    {
+        static readonly Dir[] Round = { Dir.PosX, Dir.NegX, Dir.PosZ, Dir.NegZ };
+        bool Door(Int3 c) => s.TryGetBlock(c, out _, out Block b) && s.TypeOf(b).IsDoor;
+        public bool Free(int x, int y, int z) => new Int3(x, y, z) is var c && !s.Has(c) && !Round.Any(d => Door(c + d.Vec()));
+        public bool Wall(int x, int y, int z, (int X, int Z) toward) => Backs.Wall(s, new Int3(x, y, z), Round.First(d => d.Vec() is var v && (v.X, v.Z) == toward));
+        public bool Walk(int x, int y, int z) => new Int3(x, y, z) is var c && !s.Has(c) && !s.Has(c + Dir.PosY.Vec()) && s.TryGet(c + Dir.NegY.Vec(), out Block f) && s.Occludes(f, Dir.PosY);
+    }
+
     /// <summary>Whether a piece stands there with a back of its own toward <paramref name="toward"/>: back to back, neither is seen.</summary>
     static bool Backed(Structure s, Int3 cell, Dir toward) =>
         s.TryGetBlock(cell, out _, out Block b) && BlockType.Has(s.TypeOf(b).BackFaces, Orientations.ToLocal(b.Rot, toward));

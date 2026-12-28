@@ -21,12 +21,18 @@ public partial class PhysicsTest
     {
         readonly Dictionary<string, FloraTree> _parts = new();
         public readonly List<long> Felled = new();
+        public (N.Vector3 Point, N.Vector3 Away) Told;
         public void Plant(FloraTree tree, params string[] parts) { foreach (string p in parts) _parts[p] = tree; }
         public bool TreeAt(object part, out FloraTree tree) => _parts.TryGetValue((string)part, out tree);
-        public void Fell(long tree, N.Vector3 point, N.Vector3 away) => Felled.Add(tree);
+        public void Fell(long tree, N.Vector3 point, N.Vector3 away)
+        {
+            Felled.Add(tree);
+            Told = (point, away);
+        }
         public void Uproot(IEnumerable<(long Plant, N.Vector3 Root)> plants) { }
         public void Wear(long tree, float share, N.Vector3 point, N.Vector3 away)
         {
+            Told = (point, away);
             foreach (var (k, t) in _parts.Where(p => p.Value.Id == tree).ToList()) _parts[k] = t with { Left = t.Left - share };
         }
     }
@@ -117,6 +123,16 @@ public partial class PhysicsTest
         Check(leaf.Felled && MathF.Abs(leaf.Lost - b.Lost) < 0.01f && MathF.Abs(leaf.Damage - b.Damage) < 1e-6f && aside.Damage < b.Damage,
             $"a crown's slant turns no blow aside: the same tree met by its leaves takes {leaf.Lost:F2} m/s ({b.Lost:F2} by its trunk), hurt {leaf.Damage:F3} ({b.Damage:F3}); one whose stem stands off to a side, hurt {aside.Damage:F3}");
 
+        // One it slides along, its stem right ahead: worn by the speed it was touched at, a third of the craft's, as the hull is hurt by it, and not by its way at the stem.
+        FloraTree stout = new(5, 1.2f, 28_000f, Stem: Ahead * 3.5f);
+        Grove slid = Of(stout), square = Of(stout);
+        Struck glance = Hit(31f, 24f, slid, new[] { "trunk 5" }, normal: new N.Vector3(MathF.Sqrt(8f) / 3f, 0f, 1f / 3f)), touch = Hit(31f, 8f, square, new[] { "trunk 5" });
+        slid.TreeAt("trunk 5", out FloraTree after);
+        square.TreeAt("trunk 5", out FloraTree same);
+        Struck next5 = Hit(31f, 19.6f, slid, new[] { "trunk 5" });
+        Check(!glance.Felled && !touch.Felled && after.Left < 1f && MathF.Abs(after.Left - same.Left) < 1e-4f && !next5.Felled,
+            $"a tree a craft slides along is worn as by the same touch met square, and stands up to the next blow: {after.Left:F3} of its strength left by a glance at 24 m/s that touches it at 8, {same.Left:F3} by 8 m/s straight at it; at 19.6 m/s next it {(next5.Felled ? "falls" : "stands")}");
+
         // Two it breaks, met at an angle to each other: the sweep slid it along both, and neither gives it any speed.
         var cross = new PhysicsWorld(Played) { Flora = Of(ordinary, ordinary with { Id = 9 }) };
         Body wide = cross.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Kinematic, Mass = 230_000f, Velocity = Ahead * 14f, Label = "craft" });
@@ -128,5 +144,32 @@ public partial class PhysicsTest
         // From rest, pushing: a heavy ship isn't held by a tree it outweighs a hundred times, a light one is.
         Struck Push(float tonnes) => Hit(tonnes, 0.16f, Of(ordinary), new[] { "trunk 2" }, push: Ahead * tonnes * 1000f * 10f);
         Check(Push(230f) is { Felled: true, Damage: 0f } && Push(20f) is { Felled: false, Damage: 0f }, $"pushing on a {ordinary.Mass / 1000f:F1} t tree from rest at 1 g, a 230 t craft has it over and a 20 t one is held, neither hurt");
+
+        // Held by a deck that lies turned and leaning, a craft does to a tree what it does flown at it in the world the same way: the trees, and whatever the harm lands on, are told of it in the world.
+        N.Quaternion lies = N.Quaternion.Normalize(N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 2.1f) * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitX, 0.15f));
+        N.Vector3 way = MathX.Rotate(N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.7f), Ahead), stem = new N.Vector3(140f, 3f, -60f) + way * 5f;
+        ((N.Vector3 Point, N.Vector3 Away) Told, ImpactInfo Hit, N.Vector3 After, bool Felled) Flown(bool held, FloraTree tree)
+        {
+            Grove grove = Of(tree with { Stem = stem });
+            var w = new PhysicsWorld(Played) { Flora = grove };
+            Body deck = held ? w.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Kinematic, Mass = 400_000f, Position = new N.Vector3(120f, 2f, -50f), Rotation = lies, Label = "deck" }) : null;
+            N.Vector3 In(N.Vector3 at) => deck?.FromWorld(at) ?? at;
+            N.Vector3 To(N.Vector3 dir) => Riding.DirectionToLocal(deck, dir);
+            Body craft = w.Register(new BodySpec { Kind = BodyKind.Vessel, Motion = Motion.Kinematic, Mass = 20_000f, Position = In(stem - way * 6f), Velocity = To(way * 12f), Frame = deck, Label = "craft" });
+            ImpactInfo hit = default;
+            w.Impact += i => hit = i;
+            // (met on the slant of its leaves, a metre to one side of its stem)
+            N.Vector3 off = N.Vector3.Normalize(new N.Vector3(0f, -1.7f, 0f) - way), touch = stem - way * 1.5f + N.Vector3.UnitY * 4f + N.Vector3.Cross(way, N.Vector3.UnitY);
+            N.Vector3 after = w.ResolveContacts(craft, new[] { new Contact(In(touch), To(off), null, Surface.Flora, $"crown {tree.Id}") }, To(way * 12f), To(MathX.Slide(way * 12f, off)));
+            return (grove.Told, hit, Riding.DirectionToWorld(deck, after), grove.Felled.Count > 0);
+        }
+        foreach (FloraTree tree in new[] { ordinary, giant })
+        {
+            var (free, held) = (Flown(false, tree), Flown(true, tree));
+            float point = N.Vector3.Distance(free.Told.Point, held.Told.Point), away = N.Vector3.Distance(free.Told.Away, held.Told.Away), where = N.Vector3.Distance(free.Hit.Point, held.Hit.Point),
+                face = N.Vector3.Distance(free.Hit.Normal, held.Hit.Normal), apart = N.Vector3.Distance(free.After, held.After);
+            Check(free.Felled == held.Felled && free.Felled == (tree.Id == ordinary.Id) && point < 0.01f && away < 0.01f && where < 0.01f && face < 0.001f && apart < 0.01f && MathF.Abs(free.Hit.Damage - held.Hit.Damage) < 1e-4f && free.Told.Point != default && (free.Hit.Damage > 0f || !free.Felled),
+                $"a craft held by a deck that lies turned and leaning does to a {tree.Mass / 1000f:F1} t tree what one in the world does (felled {held.Felled} and {free.Felled}): it is told {point:F2} m from where the other tells it, and falls {away:F2} m apart; the harm lands {where:F2} m from the other's ({held.Hit.Damage:F3} and {free.Hit.Damage:F3}), and it goes on {apart:F2} m/s apart");
+        }
     }
 }

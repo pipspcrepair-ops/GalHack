@@ -275,7 +275,7 @@ public partial class ArmTest : Node
                 (_poseMs, _poses) = (_poseMs + Stopwatch.GetElapsedTime(from).TotalMilliseconds, _poses + 1);
                 var root = new Transform3D(new Basis(Vector3.Up, yaw), at);
                 int key = (int)a.Act | (a.Speed > 0.05f ? 1 : 0) << 8 | (a.Sit > 0f ? 1 : 0) << 9 | (a.Act == BodyAct.Panic ? 1 : 0) << 12 | (a.Aim > 0f ? 1 : 0) << 15;
-                Transform3D[] drawn = blend.Frame(rig.Pose, root, key, 0f, s.Figure?.Height ?? 1.8f, clock);
+                Transform3D[] drawn = blend.Frame(rig.Pose, root, key, 0f, s.Figure?.Height ?? 1.8f, clock, rig: rig);
                 if (frame != null) { frame(tick, rig, drawn, root); continue; }
                 if (tick < 10) continue; // (the body first posed, settling: built out of sight)
                 if (Trace)

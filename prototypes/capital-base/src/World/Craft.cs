@@ -200,7 +200,7 @@ public sealed class Craft : ILiftHull
     {
         float size = Structure.Grid.CellSize;
         N.Vector3 local = StructureBridge.CellCenter(Structure, cell);
-        return new BlockBox(Body.InParentPoint(local), Body.InParentRotation, new N.Vector3(size * 0.5f), local.Length());
+        return new BlockBox(Body.InParentPoint(local), Body.InParentRotation, new N.Vector3(size * 0.5f));
     }
 
     /// <summary>Every block's box (components and slopes count as whole cells).</summary>

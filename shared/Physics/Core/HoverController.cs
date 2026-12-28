@@ -36,7 +36,7 @@ public sealed class HoverController
     /// </summary>
     const float NormalPrior = 0.5f;
 
-    /// <summary>Mean world height of the ground or water under the engines.</summary>
+    /// <summary>Mean height of the ground or water under the engines, in the axes it hovers in (<see cref="LevelAxes"/>), as all it says here is.</summary>
     public float GroundRef { get; private set; }
 
     /// <summary>Mean height of the engines above what is under them. Ride height when all is well.</summary>
@@ -87,15 +87,15 @@ public sealed class HoverController
 
     /// <summary>
     /// One tick: adjusts the vertical velocity and the tilt the flight model left. Falls freely
-    /// (adding gravity itself) when the engines are out of reach of the ground.
+    /// (adding gravity itself) when the engines are out of reach of the ground. Its velocity and orientation come and go in <paramref name="level"/>'s axes.
     /// </summary>
-    public void Step(PhysicsWorld world, Body body, ref Vector3 velocity, ref Quaternion orientation,
+    public void Step(PhysicsWorld world, Body body, in LevelAxes level, ref Vector3 velocity, ref Quaternion orientation,
         float ride, bool canHover, float g, bool jump, float dt)
     {
         PhysicsRules.HoverData h = world.Rules.Hover;
         float depth = ride * h.ProbeDepth;
         float maxSlopeCos = MathF.Cos(Units.Radians(h.MaxSlope)), maxGrade = MathF.Tan(Units.Radians(h.MaxSlope));
-        Vector3 pos = body.InParentPosition;
+        Vector3 pos = level.In(body.InParentPosition);
         Quaternion basis = orientation;
         var horizontal = MathX.Flat(velocity);
 
@@ -110,7 +110,7 @@ public sealed class HoverController
         foreach (Vector3 engine in _engines)
         {
             Vector3 p = pos + MathX.Rotate(basis, engine);
-            if (down.Y > -0.3f || !Probe(world, body, p + Vector3.UnitY * ride, p.Y - depth, out Vector3 point, out Vector3 normal) || normal.Y < 0.1f)
+            if (down.Y > -0.3f || !Probe(world, body, level, p + Vector3.UnitY * ride, p.Y - depth, out Vector3 point, out Vector3 normal) || normal.Y < 0.1f)
                 continue;
             _seen[hits++] = point;
             groundSum += point.Y;
@@ -164,7 +164,7 @@ public sealed class HoverController
                 foreach (float lateral in Sides)
                 {
                     Vector3 q = pos + dir * distance + side * halfWidth * lateral;
-                    if (!Probe(world, body, new Vector3(q.X, probeTop, q.Z), GroundRef - depth, out Vector3 point, out _)) continue;
+                    if (!Probe(world, body, level, new Vector3(q.X, probeTop, q.Z), GroundRef - depth, out Vector3 point, out _)) continue;
                     _seen[hits++] = point;
                     steepest = MathF.Max(steepest, (point.Y - GroundRef) / distance);
                 }
@@ -254,15 +254,19 @@ public sealed class HoverController
     /// whether or not it has a surface to hit). Water is level, so its up is straight up. A probe that starts under
     /// the surface reads it too: like the ground, water is ridden on, never driven under.
     /// </summary>
-    static bool Probe(PhysicsWorld world, Body body, Vector3 from, float bottom, out Vector3 point, out Vector3 normal)
+    static bool Probe(PhysicsWorld world, Body body, in LevelAxes level, Vector3 from, float bottom, out Vector3 point, out Vector3 normal)
     {
-        bool hit = world.Query.Ray(from, new Vector3(from.X, bottom, from.Z), Layers.ProbeMask, body, out RayHit ground);
-        point = ground.Point;
-        normal = ground.Normal;
-        if (world.Water != null && world.Water.SurfaceAt(from, out float surface) && surface >= bottom
-            && (!hit || surface > point.Y))
+        Vector3 start = level.Out(from);
+        bool hit = world.Query.Ray(start, level.Out(new Vector3(from.X, bottom, from.Z)), Layers.ProbeMask, body, out RayHit ground);
+        point = level.In(ground.Point);
+        normal = level.In(ground.Normal);
+        if (world.Water == null || body.Roofed) return hit;
+        if (body.Frame != null) start = body.Frame.WorldPoint(start);
+        if (!world.Water.SurfaceAt(start, out float surface)) return hit;
+        Vector3 over = start with { Y = surface };
+        if (level.In(body.Frame == null ? over : body.Frame.FromWorld(over)) is var lies && lies.Y >= bottom && (!hit || lies.Y > point.Y))
         {
-            point = new Vector3(from.X, surface, from.Z);
+            point = lies;
             normal = Vector3.UnitY;
             hit = true;
         }

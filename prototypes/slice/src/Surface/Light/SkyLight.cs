@@ -153,6 +153,9 @@ public partial class SkyLight : Node
     /// <summary>Something that stops light changed: the field is redone soon.</summary>
     public void Touch() { foreach (Flood f in _floods) f.Dirty = true; }
 
+    /// <summary>No sleeper's field is asked for, on its way, or done and not yet seen by (tests).</summary>
+    public bool Rests => _floods.TrueForAll(f => !f.Dirty && f.Asked.Count == 0);
+
     /// <summary>A door of a structure standing here began to open or shut: the field is redone at once, for the way it is going.</summary>
     public void DoorMoves() { foreach (Flood f in _floods) f.Dirty = f.Door = true; }
 
@@ -332,7 +335,7 @@ public partial class SkyLight : Node
         foreach (var (v, was) in f.Stood)
         {
             if (!GodotObject.IsInstanceValid(v.Node) || !Stands(v) || v.Structure.Count == 0) continue; // (gone, or flying: ChangeKey tells)
-            Transform3D at = v.Node.GlobalTransform;
+            Transform3D at = GodotMath.WorldTransformOf(v.Body);
             if (at == was) continue;
             going = v.Body.WorldVelocity.LengthSquared() > 1e-4f || v.Body.WorldAngularVelocity.LengthSquared() > 1e-6f;
             float most = going ? 0.5f : StructureSky.Lean, cell = v.Structure.Grid.CellSize;
@@ -352,7 +355,7 @@ public partial class SkyLight : Node
         if (!Stands(v) || v.Structure.Count == 0) return false;
         (GalHack.Structures.Int3 lo, GalHack.Structures.Int3 hi) = v.Structure.Bounds();
         float cell = v.Structure.Grid.CellSize;
-        Transform3D at = v.Node.GlobalTransform;
+        Transform3D at = GodotMath.WorldTransformOf(v.Body);
         at.Origin -= corner;
         Aabb box = at * new Aabb(new Vector3(lo.X - 2, lo.Y - 2, lo.Z - 2) * cell, new Vector3(hi.X - lo.X + 4, hi.Y - lo.Y + 4, hi.Z - lo.Z + 4) * cell);
         return box.Intersects(new Aabb(Vector3.Zero, new Vector3(SkyField.SizeX, SkyField.SizeY, SkyField.SizeZ)));
@@ -420,7 +423,7 @@ public partial class SkyLight : Node
         foreach (Vessel v in Zone.Vessels)
         {
             if (!Meets(v, corner)) continue;
-            Transform3D at = v.Node.GlobalTransform;
+            Transform3D at = GodotMath.WorldTransformOf(v.Body);
             f.Stood.Add((v, at));
             at.Origin -= corner;
             snap.Structures.Add((v, new GalHack.Structures.CellMap(v.Structure), at));

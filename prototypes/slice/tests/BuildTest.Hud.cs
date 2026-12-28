@@ -114,9 +114,16 @@ public partial class BuildTest
 
         // Near one of your cores, and not: a floor round a core with a chair on it, built away from everything else.
         Vector3 site = _play.FlatSpot(_game.Start, 260f, 2.2f, 0.4f, span: 14f);
-        _game.Survivor.PlaceOutside((site + new Vector3(0f, 3f, -40f)).ToNumerics());
+        // 40 m off, whichever way leaves the most room to the nearest of your cores: what this test has built before stands about.
+        Vector3[] cores = _game.Zone.Vessels.Where(v => v.IsPlayers && v.Structure.Core is not null).Select(v => _game.Zone.NearestCopy(v.ToWorld(PhysicsSandbox.Bridges.StructureBridge.CellCenter(v.Structure, v.Structure.Core.Value)), site)).ToArray();
+        float Room(Vector3 at) => cores.Length == 0 ? float.PositiveInfinity : cores.Min(c => new Vector2(c.X - at.X, c.Z - at.Z).Length());
+        Vector3 far = Enumerable.Range(0, 16).Select(k => site + new Vector3(MathF.Sin(k * MathF.Tau / 16f), 0f, -MathF.Cos(k * MathF.Tau / 16f)) * 40f).MaxBy(Room);
+        if (Room(far) < 40f) Fail($"SET-UP MISS: no spot 40 m from the floor's site and from every core of yours (the best is {Room(far):F0} m from one)");
+        _game.Survivor.PlaceOutside((far + new Vector3(0f, 3f, 0f)).ToNumerics());
         foreach (int x in _drive.Wait(20)) yield return x;
         bool farOff = _game.Visor.NearCore;
+        foreach (Vessel near in _game.CoresInReach)
+            GD.Print($"  (40 m from the floor's site {site}, before it stands, a core reaches: {near.Name}, its blocks {Construction.StructureArea.Distance(near, _game.Survivor.WorldFeet):F1} m off, its area {Construction.StructureArea.Margin(near, _game.Zone.Data.Rules.Build.Area):F1} m past them)");
         var chair = _game.Zone.Data.Catalogue.Types.First(t => t != null && Vessel.IsChair(t));
         Vessel floor = SeatedTest.Floor(_game, chair, site, 0);
         GalHack.Structures.Int3 core = floor.Structure.Core.Value;

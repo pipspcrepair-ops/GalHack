@@ -350,9 +350,10 @@ public static class Airfield
         int cab = p.Room(ModuleKind.Vault, "control cab", n, c0 + 1, jc, e0 + 1, c1 - 1, jc + H - 1, e1 - 1);
         c.Link(below, cab);
         p.Level(n, jc, "cab");
-        p.Machine(c0 + 2, jc, e0 + 1, c1 - 2, e0 + 1, 1, f.Steel);
-        p.Terminal(2 * mid, 2 * jc, 2 * (e0 + 2), cab);
-        p.Prop(2 * mid + 2, 2 * jc, 2 * (e0 + 2) + 1, BlockType.Bench, Material.Steel, f.Panel.C);
+        // (a low desk is built in under the front glass, and the console stands to it: whoever works there looks out over the field)
+        for (int x = 2 * (c0 + 2); x <= 2 * (c1 - 2) + 1; x++) p.Put(x, 2 * jc, 2 * (e0 + 1), Solid(f.Steel, Role.Decor));
+        p.Terminal(2 * mid, 2 * jc, 2 * (e0 + 1) + 1, cab);
+        p.Prop(2 * mid + 2, 2 * jc, 2 * (e0 + 2), BlockType.Bench, Material.Steel, f.Panel.C);
         p.Cache(2 * (c1 - 1), 2 * jc, 2 * (e1 - 1), cab);
         p.Lamp(2 * mid, 2 * jc + 3, 2 * midK, cab, 1f, 12f);
         c.VaultModule = c.CoreModule = cab;

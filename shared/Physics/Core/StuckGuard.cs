@@ -82,8 +82,6 @@ public sealed class StuckGuard
         Rescue(body, inside);
     }
 
-    static bool IsStructure(Body b) => b.Kind is BodyKind.Vessel or BodyKind.Wreck;
-
     public static Vector3 Feet(Body b) => b.InParentPosition - Vector3.UnitY * b.Shape.FeetBelowOrigin;
 
     /// <summary>The body's feet in the world, wherever it is simulated.</summary>
@@ -110,7 +108,7 @@ public sealed class StuckGuard
             if (!field.Applies(body)) continue;
             // A loose structure's centre of mass may sit in a thin fitting lying on the ground, a few centimetres off the density's
             // surface: it counts as buried only when a little above its centre is solid too.
-            bool stuck = IsStructure(body) ? field.IsSolid(body, body.WorldCenterOfMass)
+            bool stuck = PhysicsWorld.IsStructure(body) ? field.IsSolid(body, body.WorldCenterOfMass)
                     && (body.Motion != Motion.Free || field.IsSolid(body, body.WorldCenterOfMass + Vector3.UnitY * 0.15f))
                 : body.Frame == null && body.InParentUp.Y > 0.999f ? field.IsInside(body, Feet(body), body.Shape)
                 : InsideAlongUp(body, field);
@@ -144,8 +142,8 @@ public sealed class StuckGuard
     public void Rescue(Body body, IStuckField inside)
     {
         Vector3 from = body.WorldPosition;
-        float closing = IsStructure(body) ? -body.WorldVelocity.Y : 0f;
-        Vector3 feet = IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape, inside);
+        float closing = PhysicsWorld.IsStructure(body) ? -body.WorldVelocity.Y : 0f;
+        Vector3 feet = PhysicsWorld.IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape, inside);
         while (body.Frame != null && inside?.Owner != body.Frame) Riding.Move(body, body.Frame.Frame);
         body.InParentPosition = (body.Frame != null ? body.Frame.FromWorld(feet) : feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin;
         body.InParentVelocity = Vector3.Zero;

@@ -114,7 +114,7 @@ public sealed class Pilot
     public float Aim(Vessel v, Vector3 direction, Vector3? up = null)
     {
         _tick++;
-        N.Quaternion q = v.Body.InParentRotation;
+        N.Quaternion q = v.Body.WorldRotation;
         Vector3 d = MathX.Unrotate(q, direction.Normalized().ToNumerics()).ToGodot();
         float yaw = Mathf.RadToDeg(MathF.Atan2(d.X, -d.Z));
         float pitch = Mathf.RadToDeg(MathF.Atan2(d.Y, new Vector2(d.X, d.Z).Length()));
@@ -145,9 +145,9 @@ public sealed class Pilot
         float brake = MathF.Max(8f, v.Stats?.Accel(Direction.Back) ?? 8f);
         for (int i = 0; i < ticks; i++)
         {
-            Vector3 p = v.Body.InParentPosition.ToGodot(), to = target() - p;
+            Vector3 p = v.Body.WorldPosition.ToGodot(), to = target() - p;
             float d = to.Length(), speed = v.Body.InParentVelocity.Length();
-            float closing = v.Body.InParentVelocity.ToGodot().Dot(to.Normalized());
+            float closing = v.Body.WorldVelocity.ToGodot().Dot(to.Normalized());
             if (d < within && (through || speed < 0.6f)) break;
             float off = Aim(v, to);
             float stopping = through ? 0f : closing * closing / (2f * brake) + within * 0.5f + 4f;
@@ -178,16 +178,16 @@ public sealed class Pilot
     /// <summary>Down on the gear, as a pilot would: the height under it sets the sink rate, flown across to a point first if given. Returns once it has settled or after the time limit (the crossing's time on top).</summary>
     public IEnumerable<int> Land(Vessel v, Vector3? over = null, float seconds = 150f)
     {
-        float Off() => over is Vector3 p ? ((p - v.Body.InParentPosition.ToGodot()) with { Y = 0f }).Length() : 0f;
+        float Off() => over is Vector3 p ? ((p - v.Body.WorldPosition.ToGodot()) with { Y = 0f }).Length() : 0f;
         seconds += Off() / 25f;
         for (int i = 0; i < seconds * 60 && v.Controller is { Frozen: false }; i++) // no controller: wrecked
         {
             float agl = v.AboveGround, vy = v.Body.InParentVelocity.Y;
             float wanted = agl > 260f ? -50f : agl > 70f ? -16f : agl > 25f ? -6f : agl > 6f ? -2.5f : -1f;
             if (Off() > 60f && agl < 300f) wanted = agl > 150f ? 0f : 10f; // (high over the ground between till it is over the spot: sinking all the way, it came down short)
-            // Hands off once it stands on its gear (or rests just over the ground), and it settles: how high its middle
+            // Hands off once it stands on its gear or lies on its hull (or rests just over the ground), and it settles: how high its middle
             // stands then goes by the gear and the ground under it, so a height alone can leave a pilot nudging it down for ever.
-            bool onGear = v.Controller.Gear?.Attached == true || agl < 3f && MathF.Abs(vy) < 0.4f;
+            bool onGear = v.Controller.Gear?.Attached == true || v.Body.OnFloor || agl < 3f && MathF.Abs(vy) < 0.4f;
             C.Hold(Key.Ctrl, !onGear && vy > wanted + 0.5f);
             C.Hold(Key.Space, !onGear && vy < wanted - 0.5f);
             if (over is Vector3 p) Creep(v, p, agl > 3f && !onGear);
@@ -199,7 +199,7 @@ public sealed class Pilot
     /// <summary>Sideslips toward a point, on the thrusters, keeping the heading: briskly from far off, gently near it.</summary>
     public void Creep(Vessel v, Vector3 over, bool on)
     {
-        Vector3 to = MathX.Unrotate(v.Body.InParentRotation, (over - v.Body.InParentPosition.ToGodot()).ToNumerics()).ToGodot();
+        Vector3 to = MathX.Unrotate(v.Body.WorldRotation, (over - v.Body.WorldPosition.ToGodot()).ToNumerics()).ToGodot();
         Vector3 speed = MathX.Unrotate(v.Body.InParentRotation, v.Body.InParentVelocity).ToGodot();
         static float Pace(float off) => MathF.Min(off * 0.3f, Math.Clamp(off * 0.1f, 8f, 40f));
         C.Hold(Key.W, on && to.Z < -1.5f && speed.Z > -Pace(-to.Z));

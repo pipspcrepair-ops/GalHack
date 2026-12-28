@@ -1840,30 +1840,30 @@ public partial class PhysicsTest : Node
 
         // A base on the landing field, a Shuttle landed on it and another on the bare ground beside it.
         Ship pad = w.SpawnBase("pad.gbp", w.Ground(0f, 0f), 0f);
-        Ship onPad = w.SpawnLandedAt(SandboxWorld.Shuttle, pad.Body.InParentPoint(new N.Vector3(0f, 0.5f, 0f)), 0f);
+        Ship onPad = w.SpawnLandedAt(SandboxWorld.Shuttle, pad.Body.WorldPoint(new N.Vector3(0f, 0.5f, 0f)), 0f);
         Ship onGround = w.SpawnLanded(SandboxWorld.Shuttle, new N.Vector2(0f, -28f), 0f);
 
         // A capital ship flying on at 4 m/s with nobody at the controls (its autopilot holds course).
         Ship tender = w.SpawnVessel("tender.gbp", new N.Vector3(50f, 110f, 30f), 0f, landed: false);
-        tender.Body.InParentVelocity = MathX.Forward(tender.Body.InParentRotation) * 4f;
+        tender.Body.InParentVelocity = MathX.Forward(tender.Body.WorldRotation) * 4f;
         tender.Flight.Input = PilotInput.Autopilot;
         for (int i = 0; i < 3; i++) yield return 0;
         // A Shuttle landed on its deck, and a hover rover docked to it.
-        Ship onDeck = w.SpawnLandedAt(SandboxWorld.Shuttle, tender.Body.InParentPoint(new N.Vector3(0f, 0.5f, 6f)), 0f);
-        Ship docked = w.SpawnVessel(SandboxWorld.HoverRover, tender.Body.InParentPoint(new N.Vector3(-4f, 4f, -9f)), 0f, landed: false);
-        docked.Vessel.Place(docked.Body, tender.Body.InParentPoint(new N.Vector3(-4f, 0.55f + docked.Body.Shape.FeetBelowOrigin, -9f)), 0f);
+        Ship onDeck = w.SpawnLandedAt(SandboxWorld.Shuttle, tender.Body.WorldPoint(new N.Vector3(0f, 0.5f, 6f)), 0f);
+        Ship docked = w.SpawnVessel(SandboxWorld.HoverRover, tender.Body.WorldPoint(new N.Vector3(-4f, 4f, -9f)), 0f, landed: false);
+        docked.Vessel.Place(docked.Body, tender.Body.WorldPoint(new N.Vector3(-4f, 0.55f + docked.Body.Shape.FeetBelowOrigin, -9f)), 0f);
         docked.Vessel.Dock(w.Physics, docked.Body, tender.Body);
         docked.Binding.Teleport();
         for (int i = 0; i < 5; i++) yield return 0;
 
-        bool parked = onPad.Body.ParkedOn == pad.Body && onDeck.Body.ParkedOn == tender.Body && docked.Body.ParkedOn == tender.Body
-                      && onGround.Body.ParkedOn == null;
-        N.Vector3 padAt = pad.Body.InParentPosition;
-        N.Quaternion padRot = pad.Body.InParentRotation;
-        N.Vector3 onPadAt = onPad.Body.InParentPosition;
-        N.Vector3 deckLocal = tender.Body.InParentToLocal(onDeck.Body.InParentPosition), dockLocal = tender.Body.InParentToLocal(docked.Body.InParentPosition);
-        N.Quaternion deckTurn = N.Quaternion.Conjugate(tender.Body.InParentRotation) * onDeck.Body.InParentRotation;
-        N.Vector3 tenderV0 = tender.Body.InParentVelocity;
+        bool parked = onPad.Body.DockedTo == pad.Body && onDeck.Body.DockedTo == tender.Body && docked.Body.DockedTo == tender.Body
+                      && onGround.Body.DockedTo == null;
+        N.Vector3 padAt = pad.Body.WorldPosition;
+        N.Quaternion padRot = pad.Body.WorldRotation;
+        N.Vector3 onPadAt = onPad.Body.WorldPosition;
+        N.Vector3 deckLocal = tender.Body.FromWorld(onDeck.Body.WorldPosition), dockLocal = tender.Body.FromWorld(docked.Body.WorldPosition);
+        N.Quaternion deckTurn = N.Quaternion.Conjugate(tender.Body.WorldRotation) * onDeck.Body.WorldRotation;
+        N.Vector3 tenderV0 = tender.Body.WorldVelocity;
 
         w.Weather.Calm = false;
         w.Weather.Sim.Snap(WeatherKind.Hurricane);
@@ -1878,55 +1878,55 @@ public partial class PhysicsTest : Node
             foreach (Body b in new[] { pad.Body, onPad.Body, onDeck.Body, docked.Body })
                 sheltered = MathF.Max(sheltered, b.LastForce(ForceKind.Weather).Length());
             onGroundPush = MathF.Max(onGroundPush, onGround.Body.LastForce(ForceKind.Weather).Length());
-            padMoved = MathF.Max(padMoved, N.Vector3.Distance(pad.Body.InParentPosition, padAt) + (pad.Body.InParentRotation == padRot ? 0f : 1f));
-            onPadMoved = MathF.Max(onPadMoved, N.Vector3.Distance(onPad.Body.InParentPosition, onPadAt));
-            deckSlip = MathF.Max(deckSlip, N.Vector3.Distance(tender.Body.InParentToLocal(onDeck.Body.InParentPosition), deckLocal));
-            deckTurned = MathF.Max(deckTurned, AngleBetween(N.Quaternion.Conjugate(tender.Body.InParentRotation) * onDeck.Body.InParentRotation, deckTurn));
-            dockSlip = MathF.Max(dockSlip, N.Vector3.Distance(tender.Body.InParentToLocal(docked.Body.InParentPosition), dockLocal));
-            stayedParked &= onPad.Body.ParkedOn == pad.Body && onDeck.Body.ParkedOn == tender.Body && docked.Body.ParkedOn == tender.Body;
+            padMoved = MathF.Max(padMoved, N.Vector3.Distance(pad.Body.WorldPosition, padAt) + (pad.Body.WorldRotation == padRot ? 0f : 1f));
+            onPadMoved = MathF.Max(onPadMoved, N.Vector3.Distance(onPad.Body.WorldPosition, onPadAt));
+            deckSlip = MathF.Max(deckSlip, N.Vector3.Distance(tender.Body.FromWorld(onDeck.Body.WorldPosition), deckLocal));
+            deckTurned = MathF.Max(deckTurned, AngleBetween(N.Quaternion.Conjugate(tender.Body.WorldRotation) * onDeck.Body.WorldRotation, deckTurn));
+            dockSlip = MathF.Max(dockSlip, N.Vector3.Distance(tender.Body.FromWorld(docked.Body.WorldPosition), dockLocal));
+            stayedParked &= onPad.Body.DockedTo == pad.Body && onDeck.Body.DockedTo == tender.Body && docked.Body.DockedTo == tender.Body;
 
             // The capital ship's own push: wind drag on its drag area, ½ρ·CdA·|w|·w, and it alone changes its course.
             N.Vector3 push = tender.Body.LastForce(ForceKind.Weather);
-            N.Vector3 wind = w.Weather.Sim.WindAt(tender.Body.InParentPosition.ToGodot()).ToNumerics();
+            N.Vector3 wind = w.Weather.Sim.WindAt(tender.Body.WorldPosition.ToGodot()).ToNumerics();
             N.Vector3 drag = 0.5f * ForceModule.AirDensity * tender.Body.DragArea * wind.Length() * wind;
             worstFormula = MathF.Max(worstFormula, N.Vector3.Distance(push, drag) / MathF.Max(1f, drag.Length()));
             tenderPush = MathF.Max(tenderPush, push.Length());
             integrated += push / tender.Body.Mass * Dt;
         }
-        N.Vector3 gained = tender.Body.InParentVelocity - tenderV0;
+        N.Vector3 gained = tender.Body.WorldVelocity - tenderV0;
         float pushedError = N.Vector3.Distance(gained, integrated) / MathF.Max(1e-3f, integrated.Length());
         Check(parked && stayedParked && sheltered == 0f && padMoved == 0f && onPadMoved < 1e-4f && onGroundPush > 1000f,
-            $"a {w.Weather.Sim.WindAt(pad.Body.InParentPosition.ToGodot()).Length():F0} m/s hurricane never moves a base (0 N on it, not a hair in {ticks * Dt:F0} s), " +
+            $"a {w.Weather.Sim.WindAt(pad.Body.WorldPosition.ToGodot()).Length():F0} m/s hurricane never moves a base (0 N on it, not a hair in {ticks * Dt:F0} s), " +
             $"and a Corsair landed on it is parked there: no wind force at all, {onPadMoved * 1000f:F2} mm moved; the same Corsair landed on the bare ground beside it takes up to {onGroundPush / 1000f:F1} kN");
         Check(stayedParked && sheltered == 0f && deckSlip < 1e-3f && deckTurned < 0.01f && dockSlip < 1e-3f && gained.Length() > 0.5f,
             $"a Corsair landed on a capital ship's deck and a rover docked to it feel no wind of their own and ride along as the ship is pushed: " +
-            $"{deckSlip * 1000f:F2} mm and {deckTurned:F4}° off their spot on the deck (rover {dockSlip * 1000f:F2} mm) while the ship goes from {tenderV0.Length():F1} to {tender.Body.InParentVelocity.Length():F1} m/s");
+            $"{deckSlip * 1000f:F2} mm and {deckTurned:F4}° off their spot on the deck (rover {dockSlip * 1000f:F2} mm) while the ship goes from {tenderV0.Length():F1} to {tender.Body.WorldVelocity.Length():F1} m/s");
         Check(tenderPush > 10_000f && worstFormula < 0.02f && pushedError < 0.01f,
             $"the capital ship itself is pushed, at its mass: up to {tenderPush / 1000f:F0} kN of ½ρ·CdA·|w|·w on its {tender.Body.DragArea:F0} m² (formula off by at most {worstFormula:P1}) " +
             $"is {tenderPush / tender.Body.Mass:F2} m/s² on its {tender.Body.Mass / 1000f:F0} t; its course changed by {gained.Length():F2} m/s, exactly the push over its mass (off by {pushedError:P2})");
 
         // A chain: a rover parked on the Shuttle that is itself parked on the deck. It rides the ship
         // with the Shuttle, and the ship's thrust carries all three (one way only: nothing loops back).
-        Ship onShuttle = w.SpawnVessel(SandboxWorld.HoverRover, onDeck.Body.InParentPosition + N.Vector3.UnitY * 8f, 0f, landed: false);
+        Ship onShuttle = w.SpawnVessel(SandboxWorld.HoverRover, onDeck.Body.WorldPosition + N.Vector3.UnitY * 8f, 0f, landed: false);
         float shuttleTop = onDeck.Body.Shape.Height - onDeck.Body.Shape.FeetBelowOrigin;
-        onShuttle.Vessel.Place(onShuttle.Body, onDeck.Body.InParentPoint(new N.Vector3(0f, shuttleTop + onShuttle.Body.Shape.FeetBelowOrigin + 0.05f, 0f)), MathX.Heading(onDeck.Body.InParentRotation));
+        onShuttle.Vessel.Place(onShuttle.Body, onDeck.Body.WorldPoint(new N.Vector3(0f, shuttleTop + onShuttle.Body.Shape.FeetBelowOrigin + 0.05f, 0f)), MathX.Heading(onDeck.Body.WorldRotation));
         onShuttle.Vessel.Dock(w.Physics, onShuttle.Body, onDeck.Body);
         onShuttle.Binding.Teleport();
-        N.Vector3 chainLocal = onDeck.Body.InParentToLocal(onShuttle.Body.InParentPosition);
-        bool loops = w.Physics.Park(tender.Body, onShuttle.Body) || w.Physics.Park(onDeck.Body, onShuttle.Body) || tender.Body.ParkedOn != null;
+        N.Vector3 chainLocal = onDeck.Body.FromWorld(onShuttle.Body.WorldPosition);
+        bool loops = w.Physics.CanHold(onShuttle.Body, tender.Body) || w.Physics.CanHold(onShuttle.Body, onDeck.Body) || tender.Body.DockedTo != null;
         float chainSlip = 0f;
-        N.Vector3 tenderStart = tender.Body.InParentPosition;
+        N.Vector3 tenderStart = tender.Body.WorldPosition;
         for (int t = 0; t < 60; t++)
         {
             yield return 0;
-            chainSlip = MathF.Max(chainSlip, N.Vector3.Distance(onDeck.Body.InParentToLocal(onShuttle.Body.InParentPosition), chainLocal));
+            chainSlip = MathF.Max(chainSlip, N.Vector3.Distance(onDeck.Body.FromWorld(onShuttle.Body.WorldPosition), chainLocal));
         }
         float load = onDeck.Body.Mass + docked.Body.Mass + onShuttle.Body.Mass;
         float statsMass = tender.Flight.Stats.Mass, own = HandlingModel.Mass(tender.Spec);
-        Check(onShuttle.Body.ParkedOn == onDeck.Body && onDeck.Body.ParkedOn == tender.Body && chainSlip < 1e-3f && !loops
-              && N.Vector3.Distance(tender.Body.InParentPosition, tenderStart) > 0.5f,
+        Check(onShuttle.Body.DockedTo == onDeck.Body && onDeck.Body.DockedTo == tender.Body && chainSlip < 1e-3f && !loops
+              && N.Vector3.Distance(tender.Body.WorldPosition, tenderStart) > 0.5f,
             $"chains carry down: a rover parked on the Shuttle parked on the deck rides the ship with it ({chainSlip * 1000f:F2} mm off its spot as the ship goes " +
-            $"{N.Vector3.Distance(tender.Body.InParentPosition, tenderStart):F1} m), and parking is one way: the ship can't park on what it carries");
+            $"{N.Vector3.Distance(tender.Body.WorldPosition, tenderStart):F1} m), and parking is one way: the ship can't park on what it carries");
         Check(MathF.Abs(tender.Body.Carried - load) < 1f && MathF.Abs(onDeck.Body.Carried - onShuttle.Body.Mass) < 1f
               && MathF.Abs(statsMass - own - Units.Tonnes(load)) < 0.01f,
             $"a parked craft's mass is its host's to move: the ship carries {Units.Tonnes(tender.Body.Carried):F1} t (the Shuttle, the rover on it and the docked rover), " +
@@ -1941,12 +1941,12 @@ public partial class PhysicsTest : Node
             onDeck.Flight.Input = PilotInput.Hands(new Vector3(0f, 1f, 0f));
             yield return 0;
             liftedPush = onDeck.Body.LastForce(ForceKind.Weather).Length();
-            rose = tender.Body.InParentToLocal(onDeck.Body.InParentPosition).Y - deckLocal.Y;
+            rose = tender.Body.FromWorld(onDeck.Body.WorldPosition).Y - deckLocal.Y;
         }
-        Check(before == 0f && lifted.Contains(onDeck.Body) && onDeck.Body.ParkedOn == null && liftedPush > 500f && rose > 1f,
+        Check(before == 0f && lifted.Contains(onDeck.Body) && onDeck.Body.DockedTo == null && liftedPush > 500f && rose > 1f,
             $"once the Shuttle lifts off the deck ({rose:F1} m up off it) it is no longer parked, and the wind pushes it again: {liftedPush / 1000f:F1} kN");
-        float carriedSlip = N.Vector3.Distance(onDeck.Body.InParentToLocal(onShuttle.Body.InParentPosition), chainLocal);
-        Check(onShuttle.Body.ParkedOn == onDeck.Body && carriedSlip < 1e-3f && MathF.Abs(tender.Body.Carried - docked.Body.Mass) < 1f,
+        float carriedSlip = N.Vector3.Distance(onDeck.Body.FromWorld(onShuttle.Body.WorldPosition), chainLocal);
+        Check(onShuttle.Body.DockedTo == onDeck.Body && carriedSlip < 1e-3f && MathF.Abs(tender.Body.Carried - docked.Body.Mass) < 1f,
             $"moving under its own power unparked it from the ship, and it took the rover on it along ({carriedSlip * 1000f:F2} mm off its spot); the ship now carries {Units.Tonnes(tender.Body.Carried):F1} t");
 
         view.GetParent().RemoveChild(view);

@@ -49,6 +49,18 @@ public static class Layers
     /// </summary>
     public const uint Twin = 1u << 8;
 
+    /// <summary>A structure's body waiting in another space than its own (<see cref="Engine.HullCopies"/>), met by the structures there and by nothing else: no ray, nobody afoot.</summary>
+    public const uint Copy = 1u << 11;
+
+    /// <summary>On the hull of a structure nothing ever moves, besides <see cref="Hull"/>: it has no copy anywhere, so whoever comes near it from another space meets it itself.</summary>
+    public const uint Fixed = 1u << 12;
+
+    /// <summary>
+    /// The body a held structure has in the space outside its holder's (<see cref="Engine.HullCopies"/>), as what lies loose out there meets it: a barrel on a base's deck, in the
+    /// world's space yet, rests against the craft landed beside it, which is in the base's.
+    /// </summary>
+    public const uint Beyond = 1u << 13;
+
     /// <summary>In-world screens' glass: what the aim picks a screen by.</summary>
     public const uint Screens = 1u << 9;
 
@@ -92,7 +104,7 @@ public static class Layers
     public const uint WreckMask = World | Hull | Props | Flora | Canopy;
 
     public const uint PlayerMask = World | Hull | Props | Flora | Canopy;
-    public const uint PropMask = World | Hull | Player | Props | Flora | Canopy;
+    public const uint PropMask = World | Hull | Player | Props | Flora | Canopy | Beyond;
 
     /// <summary>Hover engines see ground, hulls and water: they ride on a water surface.</summary>
     public const uint ProbeMask = World | Hull | Water;
@@ -109,4 +121,10 @@ public static class Layers
 
     /// <summary>What a body meets in a cabin's space besides what it meets anywhere: the structure's still copy, and the twins of what stands outside.</summary>
     public const uint CabinMask = Interior | Twin;
+
+    /// <summary>What a structure in another's cabin meets there besides: its still copy, and the structures of the space outside.</summary>
+    public const uint HeldMask = Interior | Copy;
+
+    /// <summary>What a structure in another's cabin meets in the space outside, by its copy there: what nothing moves.</summary>
+    public const uint OutsideMask = World | Flora | Canopy | Fixed;
 }

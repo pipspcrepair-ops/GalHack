@@ -231,8 +231,11 @@
     "mining-laser-t2": [
       {"id": "a", "name": "A", "look": "mining-laser", "was": ["b"]}
     ],
+    // (B and C by name: "b" was this laser in the salvage laser's first look, and files that name it load as A)
     "mining-laser-t3": [
-      {"id": "a", "name": "A", "look": "mining-laser-b", "was": ["b"]}
+      {"id": "a", "name": "Blades", "look": "laser-blades", "was": ["b"]},
+      {"id": "rails", "name": "Rails", "look": "laser-rails"},
+      {"id": "jaws", "name": "Jaws", "look": "laser-jaws"}
     ],
     "harvester-t1": [
       {"id": "a", "name": "A", "look": "harvester-a", "was": ["b", "c"]}
@@ -243,12 +246,16 @@
     "harvester-t3": [
       {"id": "a", "name": "A", "look": "harvester-c", "was": ["b", "c"]}
     ],
-    // Weapons (T7.43): one style each, its drawn look; maker styles come with F13.
+    // Weapons (T7.43): one style each, its drawn look, but the salvage laser's three; maker styles come with F13.
     "gun-gatling": [{"id": "a", "name": "A", "look": "gun-gatling"}],
     "gun-cannon": [{"id": "a", "name": "A", "look": "gun-cannon"}],
     "gun-rocket": [{"id": "a", "name": "A", "look": "gun-rocket"}],
     "gun-laser": [{"id": "a", "name": "A", "look": "gun-laser"}],
-    "gun-salvage": [{"id": "a", "name": "A", "look": "gun-salvage"}],
+    "gun-salvage": [
+      {"id": "a", "name": "Blades", "look": "salvage-blades"},
+      {"id": "rails", "name": "Rails", "look": "salvage-rails"},
+      {"id": "jaws", "name": "Jaws", "look": "salvage-jaws"}
+    ],
     "turret-minigun": [{"id": "a", "name": "A", "look": "turret-minigun"}],
     "turret-flak": [{"id": "a", "name": "A", "look": "turret-flak"}],
     "turret-pd": [{"id": "a", "name": "A", "look": "turret-pd"}],

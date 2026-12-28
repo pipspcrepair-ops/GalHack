@@ -101,8 +101,8 @@ public sealed class WeatherBridge : IForceProvider
         public float Mass => _body.Mass;
 
         /// <summary>
-        /// No air reaches a sheltered body (the shared module's one rule: a base, a vessel parked on
-        /// a base or a capital ship, a rider inside an interior), and there is none above the atmosphere.
+        /// No air reaches a sheltered body (the shared module's one rule: a base, a vessel landed on
+        /// another structure, a rider inside an interior), and there is none above the atmosphere.
         /// </summary>
         public float DragArea => Sheltered || InSpace ? 0f : _body.WindArea();
 
@@ -130,11 +130,10 @@ public sealed class WeatherBridge : IForceProvider
         {
             get
             {
-                if (_body.Frame != null) return Riding.DirectionToWorld(_body.Frame, _body.InParentVelocity).ToGodot();
                 if (_body.Kind == BodyKind.Vessel && _body.Motion == GalHack.Physics.Motion.Kinematic
                     && _bridge.Forces.PhaseOf(this) != VortexPhase.Caught && _body.Tossed <= 0f)
                     return GVector3.Zero;
-                return _body.InParentVelocity.ToGodot();
+                return Riding.DirectionToWorld(_body.Frame, _body.InParentVelocity).ToGodot();
             }
         }
 
@@ -157,7 +156,7 @@ public sealed class WeatherBridge : IForceProvider
         /// </summary>
         bool HeldByFriction(GVector3 force)
         {
-            if (_body.Motion != GalHack.Physics.Motion.Free || _body.Frame != null || _body.Water.InWater) return false;
+            if (_body.Motion != GalHack.Physics.Motion.Free || _body.Water.InWater) return false;
             if (_bridge.Forces.PhaseOf(this) == VortexPhase.Caught) return false;
             bool still = _body.Asleep || (_body.InParentVelocity.Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f);
             if (!still) return false;

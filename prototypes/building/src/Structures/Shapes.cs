@@ -98,6 +98,13 @@ public sealed class ShapeDef
         return _turnedParts[rot] ??= Parts.Select(p => p.Points.Select(m.Apply).ToArray()).ToArray();
     }
 
+    /// <summary>Whether any of its faces takes the paint of this side, turned so.</summary>
+    public bool HasSide(int rot, Dir side)
+    {
+        foreach (Turned p in TurnedTo(rot)) if (p.Slot == side) return true;
+        return false;
+    }
+
     /// <summary>The polygons turned to an orientation, worked out once a turn: what the mesher draws a shaped block from.</summary>
     public Turned[] TurnedTo(int rot)
     {

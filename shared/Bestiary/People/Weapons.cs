@@ -3,7 +3,7 @@ using System;
 namespace Wildlife;
 
 /// <summary>How a carried thing is held: the rig's hold for each.</summary>
-public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade }
+public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade, Palm }
 
 /// <summary>
 /// What people fight with, by the world's tech era: low worlds have spears, bows, crossbows,
@@ -15,6 +15,8 @@ public static class Weapons
     public static HoldKind HoldOf(string prop) => prop switch
     {
         "rifle" or "shotgun" or "musket" or "crossbow" or "laser_rifle" => HoldKind.LongGun,
+        "break-launcher" or "shoulder-tube" or "stage-rifle" or "fork-gun" or "bend-rounds" or "pressure-thrower" or "wormspitter" or "hornet-hive" => HoldKind.LongGun, // (no townsperson is given one of these: a sleeper or a looter has it, by its item)
+        "prox-mine" => HoldKind.Palm,
         "pistol" or "energy_pistol" => HoldKind.Pistol,
         "spear" => HoldKind.Spear,
         "bow" => HoldKind.Bow,
@@ -46,8 +48,18 @@ public static class Weapons
         "club" => "spiked-club",
         "machete" => "machete",
         "spear" => "spear",
+        _ when HoldOf(prop) != HoldKind.None => prop, // (carried by its item's own name)
         _ => Fists,
     };
+
+    /// <summary>What someone carrying a weapon item is said to carry (<see cref="ItemOf"/> the other way).</summary>
+    public static string PropOf(string item)
+    {
+        foreach (var table in new[] { Low, Mid, High })
+            foreach (var (prop, _) in table)
+                if (ItemOf(prop) == item) return prop;
+        return item;
+    }
 
     /// <summary>The bare-hands row: what the unarmed hit with.</summary>
     public const string Fists = "fists";
@@ -55,12 +67,12 @@ public static class Weapons
     /// <summary>
     /// Carried weapons whose model the game draws itself (the player's own generated gun or hand
     /// weapon, set in the hand): the body leaves them out of its mesh. Null: the body draws them all
-    /// (the bestiary viewer). The bow stays the body's: its string is drawn by the rig.
+    /// (the bestiary viewer). A bow's string is the body's either way: the rig draws it.
     /// </summary>
     public static Func<string, bool> GameDraws;
 
     /// <summary>Whether the body leaves this carried thing to the game to draw.</summary>
-    public static bool DrawnByGame(string prop) => prop != "bow" && Armed(prop) && GameDraws?.Invoke(prop) == true;
+    public static bool DrawnByGame(string prop) => Armed(prop) && GameDraws?.Invoke(prop) == true;
 
     static readonly (string prop, float weight)[] Low = { ("spear", 0.3f), ("bow", 0.24f), ("crossbow", 0.14f), ("machete", 0.12f), ("club", 0.12f), ("musket", 0.08f) };
     static readonly (string prop, float weight)[] Mid = { ("rifle", 0.55f), ("shotgun", 0.25f), ("pistol", 0.2f) };

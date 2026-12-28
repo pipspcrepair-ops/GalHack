@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using GalHack.Claims;
+using GalHack.Deco;
 using GalHack.Terrain;
 using Godot;
 using PoiGenerator.Gen;
@@ -39,7 +40,7 @@ public partial class PoiTest : Node
             ("KitAuthored", KitAuthored, 1), ("ArchAuthored", ArchAuthored, 2), ("Thousands", Thousands, 3), ("Corridors", Corridors, 4),
             ("Sense", Sense, 4), ("Variety", Variety, 4), ("Depths", Depths, 4), ("DepthsSheet", DepthsSheet, 4), ("Underground", UndergroundNet, 4), ("Cores", Cores, 4), ("Lights", LightsApi, 4), ("StateTransforms", StateTransforms, 4),
             ("LootByRarity", LootByRarity, 5), ("LootByDepth", LootByDepth, 5), ("HeldPays", HeldPays, 5), ("Carved", Carved, 4), ("Hidden", Hidden, 4),
-            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
+            ("Breaches", Breaches, 4), ("NoLocks", NoLocks, 4), ("ClosedOff", ClosedOff, 4), ("Wards", Wards, 4), ("Furnished", Furnished, 4), ("Consoles", Consoles, 4), ("PlacementRules", PlacementRules, 5), ("NoRepeatsInSystem", NoRepeatsInSystem, 5),
             ("SeenWeighting", SeenWeighting, 5), ("RegrowthPolicy", RegrowthPolicy, 5), ("RevealDistances", RevealDistances, 5),
             ("WorldProfiles", WorldProfiles, 5), ("Ports", PortsAndPeople, 5), ("Tethers", Tethers, 5), ("Stamps", Stamps, 5), ("Geometry", Geometry, 6), ("RequiredRooms", RequiredRooms, 6), ("Ages", Ages, 6), ("FactionMix", FactionMix, 6), ("Townsfolk", TownsfolkCheck, 6), ("Blasts", Blasts, 6), ("PlainRuins", PlainRuins, 6), ("RuinLook", RuinLook, 6), ("Houses", Houses, 6), ("Doors", Doors, 6), ("DoorwaySolids", DoorwaySolids, 6), ("Surfaces", Surfaces, 6), ("Rails", Rails, 6), ("Decay", DecayPass, 6), ("Panes", Panes, 6), ("Landmarks", Landmarks, 6), ("ShooterTags", ShooterTags, 6), ("Hulks", Hulks, 6), ("Eras", Eras, 6), ("LaysOut", LaysOut, 7), ("Standard", Standard, 7), ("References", ReferenceRanges, 7), ("Patterns", PatternChecklist, 7), ("Coherent", Coherent, 7), ("Objects", Objects, 7), ("Interiors", Interiors, 7), ("Ornament", OrnamentCheck, 7), ("Round", RoundCheck, 7), ("Roads", Roads, 7), ("RoadCost", RoadCost, 8), ("PlaceCost", PlaceCost, 8), ("Fresh", Fresh, 8), ("Scale", Scale, 8), ("Airports", Airports, 8), ("Yards", Yards, 8), ("TypeSizes", TypeSizes, 8), ("TypesBuilt", TypesBuilt, 8), ("FenceRuns", FenceRuns, 8), ("PortTypes", PortTypes, 8), ("HeldPlaces", HeldPlaces, 8), ("Performance", Performance, 8),
         };
@@ -1311,6 +1312,233 @@ public partial class PoiTest : Node
             }
         foreach (string n in notes) GD.PrintErr("      " + n);
         Check(odd == 0 && shut == 0, $"no locks: {doors} doors in {places} fresh places, every one an ordinary door ({odd} odd) and every room on foot from the way in ({shut} cut off)");
+    }
+
+    /// <summary>What the plan closed off stays closed, by its wall or a welded door, and the place is still walked: no door is welded behind a console or a locker.</summary>
+    void ClosedOff()
+    {
+        const int Least = 40, Most = 300, Enough = 10;
+        int places = 0, caps = 0, welded = 0, kept = 0, stoodTo = 0, open = 0, behind = 0, broken = 0;
+        var notes = new List<string>();
+        Random rand = Rolls.Of(nameof(ClosedOff));
+        foreach (FamilyDef f in _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
+            for (int i = 0, none = 0; i < Most && none < 3 && (i < Least || stoodTo < Enough); i++) // (a family whose plans close nothing off is left after three)
+            {
+                ulong seed = (ulong)rand.NextInt64();
+                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { Capped.Count: > 0 } layout) { none++; continue; }
+                none = 0;
+                // Mostly places in use, where every wall stands; one in five in another state.
+                PoiInstance p = PoiFactory.Spawn(_lib, layout, i % 5 == 4 ? (PoiState)(1 + i / 5 % 3) : PoiState.Active, (ulong)rand.NextInt64());
+                places++;
+                foreach (CappedSocket cap in layout.Capped)
+                {
+                    caps++;
+                    bool door = cap.Cells.Any(c => p.Blocks.Get(c).Type == BlockType.SealedDoor), stood = Dressing.StoodTo(p.Blocks, cap);
+                    if (stood && p.State == PoiState.Active) stoodTo++;
+                    if (door) welded++;
+                    else if (stood) kept++;
+                    // (an old place's walls may have fallen; a place in use has every one)
+                    if (p.State == PoiState.Active && cap.Cells.Any(c => !BlockInfo.Collides(p.Blocks.Get(c).Type))) { open++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: {cap.Cells[0]} is open"); }
+                    if (p.State == PoiState.Active && door && stood) { behind++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: a welded door at {cap.Cells[0]} behind a console or a locker"); }
+                }
+                foreach (string s in Validator.Check(p).Take(1)) { broken++; if (notes.Count < 4) notes.Add($"{f.Id} seed {seed}: {s}"); }
+            }
+        foreach (string n in notes) GD.PrintErr("      " + n);
+        GD.Print($"      {caps} openings closed off in {places} places: {welded} with a welded door, {kept} left a wall for the console or locker that stands to it");
+        if (stoodTo < Enough) throw new InvalidOperationException($"SET-UP MISS: only {stoodTo} closed-off openings with a console or a locker to them in {places} places");
+        Check(open == 0 && behind == 0 && broken == 0, $"what a plan closes off stays closed, no welded door is behind a console or a locker, and every place is still walked ({open} open, {behind} behind one, {broken} not walked)");
+    }
+
+    /// <summary>A ward's sleepers lie in their beds after the beds are set to the walls, and no locker, bed or console is set down where somebody stands or a mark is.</summary>
+    void Wards()
+    {
+        const int Least = 60, Most = 400;
+        int places = 0, slept = 0, alone = 0, empty = 0, people = 0, marks = 0, on = 0;
+        var notes = new List<string>();
+        var stood = new List<string>();
+        void Note(string s) { if (notes.Count < 6) notes.Add(s); }
+        Random rand = Rolls.Of(nameof(Wards));
+        var families = _lib.Laid.Where(f => OccupancyLayer.Applies(f, PoiState.Abandoned)).OrderBy(f => f.Id, StringComparer.Ordinal).ToList();
+        for (int i = 0; i < Most && (i < Least || slept < 100 || people < 200); i++)
+        {
+            FamilyDef f = families[rand.Next(families.Count)];
+            ulong seed = (ulong)rand.NextInt64(), spawn = (ulong)rand.NextInt64();
+            if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { } layout) continue;
+            // Sleepers in a ward's beds one time in two, and somebody who lives there or holds the place the other.
+            Occupant who = i % 2 == 0 ? Occupant.Sleepers : new[] { Occupant.Squatters, Occupant.Gang, Occupant.Scavengers }[rand.Next(3)];
+            PoiInstance p = PoiFactory.Spawn(_lib, layout, PoiState.Abandoned, spawn, null, new OccupancyRoll(who) { Tags = i % 2 == 0 ? new[] { "sleep_wards" } : new[] { "shift_boards" } });
+            places++;
+            BlockGrid g = p.Blocks;
+            string At(Int3 c) => $"{f.Id} seed {seed} spawn {spawn}: {c}";
+            foreach (var (c, b) in g.Blocks().ToList())
+            {
+                if (b.Type == BlockType.Remains && b.Color == OccupancyLayer.SleepersBody)
+                {
+                    slept++;
+                    if (g.Get(c - b.Facing.Vec()) is not { Type: BlockType.Bed } bed || bed.Facing != b.Facing) { alone++; Note($"{At(c)} a sleeper out of bed"); }
+                }
+                else if (i % 2 == 0 && b.Type == BlockType.Bed && b.Role == Role.Story && !(g.Get(c + b.Facing.Vec()) is { Type: BlockType.Remains } lies && lies.Facing == b.Facing)) { empty++; Note($"{At(c)} a ward's bed with nobody in it"); }
+            }
+            bool Set(Int3 c) => g.Get(c).Type is BlockType.Locker or BlockType.Bed or BlockType.Terminal;
+            foreach (EnemySpawn e in p.Enemies) { people++; if (Set(e.Cell)) { on++; stood.Add($"{At(e.Cell)} a {g.Get(e.Cell).Type} where a {e.Name} stands"); } }
+            foreach (Marker m in p.Markers) { marks++; if (Set(m.Cell) && m.Kind != "sleepers") { on++; stood.Add($"{At(m.Cell)} a {g.Get(m.Cell).Type} on the mark {m.Kind}"); } }
+        }
+        foreach (string n in notes.Concat(stood.Take(6))) GD.PrintErr("      " + n);
+        if (slept < 30 || people < 60) throw new InvalidOperationException($"SET-UP MISS: only {slept} sleepers in wards and {people} people in {places} places");
+        Check(alone == 0 && empty == 0, $"every sleeper in a ward lies in a bed, and no ward's bed is left without its sleeper: {slept} sleepers in {places} places, {alone} out of bed, {empty} beds empty");
+        Check(on == 0, $"no locker, bed or console is set down where somebody stands or a mark is: {people} people and {marks} marks in {places} places, {on} set on");
+    }
+
+    /// <summary>Setting the furniture to the walls takes nothing from a room that it needs: one planned with lockers or beds keeps some of each, one with rows of beds nearly all of them, and a place planned with a console has one.</summary>
+    void Furnished()
+    {
+        const int Most = 300, Enough = 2, Row = 6;
+        static bool Within(PlacedModule m, Int3 c) => c.X >= m.Min.X && c.X <= m.Max.X && c.Y >= m.Min.Y && c.Y <= m.Max.Y && c.Z >= m.Min.Z && c.Z <= m.Max.Z;
+        int places = 0, rooms = 0, emptied = 0, planned = 0, kept = 0, consoles = 0, without = 0, wards = 0, thinned = 0;
+        var notes = new List<string>();
+        void Note(string s) { if (notes.Count < 8) notes.Add(s); }
+        Random rand = Rolls.Of(nameof(Furnished));
+        List<FamilyDef> families = _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal).ToList();
+        var bedded = new HashSet<string>(StringComparer.Ordinal);
+        // Two of every family; then more of the families that have planned beds, looking only at places with a room of rows of them, until enough such rooms are met.
+        for (int i = 0; i < Most && (i < 2 || wards < Enough); i++)
+            foreach (FamilyDef f in i < 2 ? families : families.Where(f => bedded.Contains(f.Id)).ToList())
+            {
+                ulong seed = (ulong)rand.NextInt64(), spawn = (ulong)rand.NextInt64();
+                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { } layout) continue;
+                List<Int3> beds = layout.Blocks.Blocks().Where(x => x.Block.Type == BlockType.Bed).Select(x => x.Cell).ToList();
+                if (beds.Count > 0) bedded.Add(f.Id);
+                if (i >= 2 && !layout.Modules.Any(m => beds.Count(c => Within(m, c)) >= Row)) continue;
+                PoiInstance p = PoiFactory.Spawn(_lib, layout, PoiState.Active, spawn); // (in use: its years take nothing)
+                places++;
+                if (layout.Slots.Any(s => s.Kind == SlotKind.Terminal))
+                {
+                    consoles++;
+                    if (p.Terminals.Count == 0) { without++; Note($"{f.Id} seed {seed} spawn {spawn}: a console planned and none there"); }
+                }
+                foreach (BlockType t in new[] { BlockType.Locker, BlockType.Bed })
+                {
+                    List<Int3> was = layout.Blocks.Blocks().Where(x => x.Block.Type == t).Select(x => x.Cell).ToList(), now = p.Blocks.Blocks().Where(x => x.Block.Type == t).Select(x => x.Cell).ToList();
+                    planned += was.Count;
+                    kept += now.Count;
+                    foreach (PlacedModule m in layout.Modules)
+                    {
+                        bool In(Int3 c) => Within(m, c);
+                        if (!was.Any(In)) continue;
+                        rooms++;
+                        if (!now.Any(In)) { emptied++; Note($"{f.Id} seed {seed} spawn {spawn}: {m.Purpose} lost every {t} of {was.Count(In)}"); }
+                        if (t != BlockType.Bed || was.Count(In) < Row) continue;
+                        wards++;
+                        if (now.Count(In) * 10 < was.Count(In) * 9) { thinned++; Note($"{f.Id} seed {seed} spawn {spawn}: {m.Purpose} keeps {now.Count(In)} of {was.Count(In)} beds"); }
+                    }
+                }
+            }
+        foreach (string n in notes) GD.PrintErr("      " + n);
+        GD.Print($"      {planned} lockers and beds planned, {kept} there");
+        if (rooms < 100 || consoles < 20 || wards < Enough) throw new InvalidOperationException($"SET-UP MISS: only {rooms} rooms with lockers or beds and {consoles} places with a console planned, {wards} rooms with rows of beds, in {places} places");
+        // (3 in 1,000 is Planning's, 28 Dec: a launch site's office has no wall for its lockers, and its rooms are redone under F10.)
+        Check(emptied * 1000 <= rooms * 3 && without == 0, $"a room keeps what it was planned with: {rooms} rooms with lockers or beds, {emptied} left without (3 in 1,000 at most); {consoles} places with a console planned, {without} without one");
+        Check(thinned == 0, $"a room with rows of beds keeps nine in ten of them: {wards} rooms with six beds or more, {thinned} thinned out");
+    }
+
+    /// <summary>
+    /// A furnished room keeps its furniture round its consoles (Planning, 28 Dec): each takes a free spot by a wall, or a lesser piece's (one that stores, or
+    /// fills a corner), never any other's and never what the room is arranged round; a room with neither goes without. Judged by what is drawn, against the same room furnished with no console in it.
+    /// </summary>
+    void Consoles()
+    {
+        DecoPoi decor = PoiView.Decor;
+        if (decor == null) { Fail("Consoles: the decorations library did not load"); return; }
+        int rooms = 0, set = 0, moved = 0, made = 0, took = 0, faced = 0, parted = 0, places = 0;
+        var none = new List<string>();
+        var without = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var notes = new List<string>();
+        Random rand = Rolls.Of(nameof(Consoles));
+        foreach (FamilyDef f in _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
+            for (int i = 0; i < 2; i++)
+            {
+                ulong seed = (ulong)rand.NextInt64(), spawn = (ulong)rand.NextInt64();
+                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { } layout) continue;
+                PoiInstance p = PoiFactory.Spawn(_lib, layout, (PoiState)rand.Next(4), spawn);
+                List<Int3> planned = p.Terminals.Select(t => t.Cell).ToList();
+                RoomConsoles consoles = RoomConsoles.Lift(p);
+                HashSet<Int3> reserved = RoomDecor.Reserved(p, RoomDecor.Openings(p).ToList());
+                foreach (RoomDecor.Dressable room in RoomDecor.Rooms(p))
+                {
+                    if (!planned.Any(room.Own.Contains)) continue;
+                    DecoPlan plan = decor.Dress(room.Room, p.Kit?.Id);
+                    RoomDecor.ClearProps(p, room);
+                    HashSet<int> gone = consoles.Settle(room, plan, decor.Forge, reserved);
+                    rooms++;
+                    string where = $"{f.Id} seed {seed} spawn {spawn}, {room.Module.Purpose}";
+                    foreach (int k in gone.Where(k => plan.Placements[k].Support < 0))
+                    {
+                        var piece = decor.Forge.Catalogue.Piece(plan.Placements[k].Piece);
+                        bool main = plan.FocalGroup >= 0 && plan.Placements[k].Group == plan.FocalGroup;
+                        if (!main && new[] { "shelf", "cabinet", "locker", "crate", "bin", "plant", "cooler", "coat-stand" }.Any(piece.Has)) made++;
+                        else { took++; if (notes.Count < 8) notes.Add($"{where}: a console takes the place of {piece.Id}"); }
+                    }
+                    // The room's floor as it is walked, before its consoles were set and since: a body's width clear of what stands there, with a body's height of air.
+                    var own = p.Terminals.Select(t => t.Cell).Where(room.Own.Contains).ToHashSet();
+                    var nav = p.Nav();
+                    var near = Enumerable.Range(0, plan.Placements.Count).Where(k => plan.Placements[k].Support < 0 && DecoLayout.Blocks(decor.Forge, plan.Placements[k]))
+                        .Select(k => (Gone: gone.Contains(k), On: DecoLayout.Footprint(decor.Forge, plan.Placements[k]).Shrink(-0.34f))).ToList();
+                    bool Clear(Int3 c, bool since) => !near.Any(r => !(since && r.Gone) && r.On.Contains(new System.Numerics.Vector2(c.X - room.Corner.X + 0.5f, c.Z - room.Corner.Z + 0.5f)));
+                    // (with the doorways and halls right outside it: one gets by there too)
+                    var floor = room.Own.SelectMany(c => Enumerable.Range(0, 9).Select(k => c + new Int3(k % 3 - 1, 0, k / 3 - 1))).ToHashSet();
+                    var walked = floor.Where(c => nav.StandsOn(c) && Clear(c, true)).ToHashSet();
+                    var before = floor.Where(c => (nav.StandsOn(c) || own.Contains(c)) && Clear(c, false)).ToHashSet();
+                    HashSet<Int3> Reach(Int3 from, HashSet<Int3> over)
+                    {
+                        var seen = new HashSet<Int3> { from };
+                        var next = new Queue<Int3>(seen);
+                        while (next.TryDequeue(out Int3 c))
+                            foreach (Dir d in Dirs.Horizontal)
+                                if (over.Contains(c + d.Vec()) && seen.Add(c + d.Vec())) next.Enqueue(c + d.Vec());
+                        return seen;
+                    }
+                    foreach (Int3 c in own)
+                    {
+                        var beside = Dirs.Horizontal.Select(d => c + d.Vec()).Where(n => walked.Contains(n) && before.Contains(n)).ToList();
+                        if (beside.All(n => Reach(n, before) is var then && Reach(n, walked) is var now && beside.All(m => !then.Contains(m) || now.Contains(m)))) continue;
+                        parted++;
+                        if (notes.Count < 8) notes.Add($"{where}: the console at {c} shuts one side of itself off from the other");
+                    }
+                    foreach (TerminalLog t in p.Terminals.Where(t => room.Own.Contains(t.Cell)))
+                    {
+                        set++;
+                        if (!planned.Contains(t.Cell)) moved++;
+                        Block b = p.Blocks.Get(t.Cell);
+                        var at = new Vector2(t.Cell.X - room.Corner.X, t.Cell.Z - room.Corner.Z);
+                        var step = new System.Numerics.Vector2(at.X + 0.5f + b.Facing.Vec().X, at.Y + 0.5f + b.Facing.Vec().Z);
+                        var on = new DecoRect(new System.Numerics.Vector2(at.X + 0.5f, at.Y + 0.5f), new System.Numerics.Vector2(0.42f, 0), new System.Numerics.Vector2(0, 0.42f));
+                        for (int k = 0; k < plan.Placements.Count; k++)
+                        {
+                            DecoPlacement pl = plan.Placements[k];
+                            if (gone.Contains(k) || pl.Support >= 0 || !DecoLayout.Blocks(decor.Forge, pl)) continue;
+                            DecoRect foot = DecoLayout.Footprint(decor.Forge, pl);
+                            if (!foot.Overlaps(on) && !foot.Contains(step)) continue;
+                            faced++;
+                            if (notes.Count < 8) notes.Add($"{where}: {pl.Piece} stands in a console or before it, at {t.Cell}");
+                        }
+                    }
+                }
+                consoles.Rest();
+                if (planned.Count > 0) places++;
+                if (planned.Count > 0 && p.Terminals.Count == 0) none.Add(f.Id);
+                foreach (PlacedModule m in consoles.Without) without[$"{f.Id}, {m.Purpose}"] = without.GetValueOrDefault($"{f.Id}, {m.Purpose}") + 1;
+            }
+        foreach (string n in notes) GD.PrintErr("      " + n);
+        foreach (var (name, n) in without) GD.Print($"      goes without: {name}{(n > 1 ? $" ({n})" : "")}");
+        GD.Print($"      {set} consoles set in {rooms} furnished rooms, {moved} at another spot than planned, {made} lesser pieces gone for them; {without.Values.Sum()} found no spot");
+        GD.Print($"      {none.Count} of {places} places are left with none at all{(none.Count > 0 ? ": " + string.Join(", ", none) : "")}");
+        if (rooms < 40) throw new InvalidOperationException($"SET-UP MISS: only {rooms} furnished rooms with a console");
+        Check(took == 0, $"a console never takes the place of a room's own piece, only of one that stores or fills a corner: {took} taken in {rooms} rooms");
+        // (rooms full of what people sit and work at go without, each named above: 9 and 10 in 100 on the two worlds measured)
+        int share = 100 * without.Values.Sum() / Math.Max(1, set + without.Values.Sum());
+        Check(share <= 15, $"few consoles find no spot in their furnished room: {share} in 100 (15 at most)");
+        Check(parted == 0, $"one still walks round a furnished room past its consoles: {parted} of {set} shut a way");
+        Check(faced == 0, $"nothing stands in a console or right before it: {faced} pieces do, by {set} consoles");
     }
 
     // ---- placement (the kit engine's per-planet rules) -------------------------------------
