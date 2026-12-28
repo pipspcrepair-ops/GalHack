@@ -218,6 +218,13 @@ public sealed partial class BuildTool
         return found != null;
     }
 
+    /// <summary>The first few spots of a search looked at and the plants in a plan's way asked for, whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.</summary>
+    internal void WarmUp(Structure plan)
+    {
+        foreach (bool _ in Site(plan, (_, _) => { }, budgetMs: 0).Take(4)) { }
+        Zone.InTheWay(plan, new Transform3D(Basis.Identity, Zone.Start), HeadRoom);
+    }
+
     /// <summary>The search, yielding whenever it has spent the tick's budget; it ends by reporting the spot, or why there is none.</summary>
     IEnumerable<bool> Site(Structure plan, Action<Transform3D?, string> result, double budgetMs = SiteBudgetMs)
     {

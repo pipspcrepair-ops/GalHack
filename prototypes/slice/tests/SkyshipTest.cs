@@ -11,6 +11,7 @@ using PhysicsSandbox.Bridges;
 using ShipHandling.Handling;
 using Slice.Game;
 using Slice.Places;
+using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -225,6 +226,16 @@ public partial class SkyshipTest : Node
     /// <summary>Fresh worlds rolled at most for one whose own roll gives it a ship (of the role asked for).</summary>
     const int Tries = 6;
 
+    /// <summary>The craft made once while loading (<see cref="Vessel.WarmUp"/>) has left nothing in its world: no vessel, no body, no node.</summary>
+    void MadeWhileLoading(SurfaceZone zone)
+    {
+        var known = zone.Vessels.SelectMany(v => new[] { v.Node, v.Drawn }).ToHashSet();
+        int bodies = zone.Physics.Bodies.Count(b => b.Kind == BodyKind.Vessel && zone.Vessels.All(v => v.Body != b));
+        var nodes = zone.FindChildren("*", nameof(CharacterBody3D), true, false).Where(n => n.FindChild("CabinWorld", false, false) != null && !known.Contains(n)).ToList();
+        Check(zone.Vessels.All(v => v.Id != Vessel.WarmUpId) && bodies == 0 && nodes.Count == 0,
+            $"the craft made once while loading left nothing in the world: {zone.Vessels.Count(v => v.Id == Vessel.WarmUpId)} vessels, {bodies} bodies and {nodes.Count} hulls that are nobody's");
+    }
+
     IEnumerable<int> InWorld()
     {
         Skyship.WaitScale = 0.12f;
@@ -242,6 +253,7 @@ public partial class SkyshipTest : Node
             foreach (int x in _drive.UntilPlaying()) yield return x;
             GD.Print($"-- world: {world} (the same again: --seed={world.Seed} --type={world.Kind}) --");
             sky = _game.Zone.Traffic;
+            MadeWhileLoading(_game.Zone);
             for (int i = 0; i < 7200 && !sky.Rolled; i++) yield return 0;
             if (sky.Missing != null || sky.Ship != null && (role == null || sky.Ship.Role == role)) break;
             lacked.Add($"{world}: {(sky.Ship != null ? $"a {sky.Ship.Role}" : $"none ({(_game.Zone.Planet.Reading.Settled ? "settled" : "unsettled")}, {sky.StopCount} stops)")}");
@@ -395,7 +407,7 @@ public partial class SkyshipTest : Node
         Check(landedClear == ship.Landings, $"every landing spot is clear of places, rocks and whatever stands by a road or on it: {landedClear} of {ship.Landings}");
         Check(illFelled.Count == 0, $"no tree falls where it had a clear spot that fits, and none stands at its hull where it came down among them ({stood} landings, {among} among trees, {felled} felled{string.Concat(illFelled.Select(i => "; " + i))})");
         Check(stood == ship.Landings && illStood.Count == 0, $"at every landing it stands as its search found it would, on its legs, its hull out of the ground ({stood} of {ship.Landings} landings{string.Concat(illStood.Select(i => "; " + i))})");
-        GD.Print($"  (its searches' worst tick {sky.SearchWorstMs:F2} ms)");
+        GD.Print($"  (its searches' worst tick {sky.SearchWorstMs:F2} ms; the longest single step {sky.SearchWorstStep.Ms:F2} ms: {sky.SearchWorstStep.Doing})");
         for (int t = window.Count; t < Window; t++)
         {
             yield return 0;
