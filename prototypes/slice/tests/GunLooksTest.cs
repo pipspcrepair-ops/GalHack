@@ -47,8 +47,9 @@ public partial class GunLooksTest : Node
     public override void _Ready()
     {
         Backstop.Limit(5);
+        Slice.Boot.ResourceMount.Mount();
         Weapons.GameDraws = _ => true;
-        try { Drawn(); Hands(); Others(); }
+        try { Lit(); Drawn(); Hands(); Others(); }
         catch (Exception e) { Fail($"the run threw: {e}"); }
         GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
         Backstop.Quit(this, Failures == 0 ? 0 : 1);
@@ -93,6 +94,16 @@ public partial class GunLooksTest : Node
             if ((b - a).Cross(q - a).Dot(n) >= 0f && (c - b).Cross(q - b).Dot(n) >= 0f && (a - c).Cross(q - c).Dot(n) >= 0f) return q;
         }
         return new[] { (a, b), (b, c), (c, a) }.Select(e => Geometry3D.GetClosestPointToSegment(p, e.Item1, e.Item2)).MinBy(q => q.DistanceSquaredTo(p));
+    }
+
+    /// <summary>In play every surface has the sky's and the lamps' light worked into its shader (SkyLit); one that then fails to compile draws nothing, and only the log says so.</summary>
+    static void Lit()
+    {
+        foreach (var (which, m) in new[] { ("in the hand", GunFinish.Held), ("as others carry them", GunFinish.Hung), ("whose lamps light in turn", GunFinish.Stage()) })
+        {
+            Slice.Surface.SkyLit.Patch(m);
+            Check(m.Shader.Code.Contains("sky_fresnel") && m.Shader.GetShaderUniformList().Any(u => u.AsGodotDictionary()["name"].AsString() == "glow"), $"the surface of the guns {which} still compiles with the world's light worked in");
+        }
     }
 
     void Drawn()

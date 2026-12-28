@@ -24,7 +24,9 @@ public partial class GunSheet : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(8);
+        Slice.Boot.ResourceMount.Mount();
         Weapons.GameDraws = _ => true;
+        foreach (ShaderMaterial m in new[] { GunFinish.Held, GunFinish.Hung }) Slice.Surface.SkyLit.Patch(m); // (lit as in play)
         Run();
     }
 

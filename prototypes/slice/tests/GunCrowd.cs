@@ -26,6 +26,7 @@ public partial class GunCrowd : Node
     public override void _Ready()
     {
         GalHack.Testing.Backstop.Limit(6);
+        Slice.Boot.ResourceMount.Mount();
         Weapons.GameDraws = _ => true;
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
@@ -41,6 +42,7 @@ public partial class GunCrowd : Node
 
     async System.Threading.Tasks.Task Measure(int count, int frames)
     {
+        Slice.Surface.SkyLit.Watch(GetTree()); // (lit as in play)
         AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() }, AmbientLightSource = Godot.Environment.AmbientSource.Sky } });
         AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50f, -35f, 0f), ShadowEnabled = true });
         AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 80f }, Position = Vector3.Down * 0.001f });
