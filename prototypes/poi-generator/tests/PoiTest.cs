@@ -1316,20 +1316,24 @@ public partial class PoiTest : Node
     /// <summary>What the plan closed off stays closed, by its wall or a welded door, and the place is still walked: no door is welded behind a console or a locker.</summary>
     void ClosedOff()
     {
-        int places = 0, caps = 0, welded = 0, kept = 0, open = 0, behind = 0, broken = 0;
+        const int Places = 80;
+        int places = 0, caps = 0, welded = 0, kept = 0, stoodTo = 0, open = 0, behind = 0, broken = 0;
         var notes = new List<string>();
         Random rand = Rolls.Of(nameof(ClosedOff));
         foreach (FamilyDef f in _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
-            for (int i = 0; i < 8; i++)
+            for (int i = 0, none = 0; i < Places && none < 3; i++) // (a family whose plans close nothing off is left after three)
             {
                 ulong seed = (ulong)rand.NextInt64();
-                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { Capped.Count: > 0 } layout) continue;
-                PoiInstance p = PoiFactory.Spawn(_lib, layout, i % 2 == 0 ? PoiState.Active : (PoiState)(i % 4), (ulong)rand.NextInt64());
+                if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { Capped.Count: > 0 } layout) { none++; continue; }
+                none = 0;
+                // Mostly places in use, where every wall stands; one in five in another state.
+                PoiInstance p = PoiFactory.Spawn(_lib, layout, i % 5 == 4 ? (PoiState)(1 + i / 5 % 3) : PoiState.Active, (ulong)rand.NextInt64());
                 places++;
                 foreach (CappedSocket cap in layout.Capped)
                 {
                     caps++;
                     bool door = cap.Cells.Any(c => p.Blocks.Get(c).Type == BlockType.SealedDoor), stood = Dressing.StoodTo(p.Blocks, cap);
+                    if (stood && p.State == PoiState.Active) stoodTo++;
                     if (door) welded++;
                     else if (stood) kept++;
                     // (an old place's walls may have fallen; a place in use has every one)
@@ -1340,7 +1344,8 @@ public partial class PoiTest : Node
             }
         foreach (string n in notes) GD.PrintErr("      " + n);
         GD.Print($"      {caps} openings closed off in {places} places: {welded} with a welded door, {kept} left a wall for the console or locker that stands to it");
-        Check(caps > 0 && open == 0 && behind == 0 && broken == 0, $"what a plan closes off stays closed, no welded door is behind a console or a locker, and every place is still walked ({open} open, {behind} behind one, {broken} not walked)");
+        if (stoodTo < 10) throw new InvalidOperationException($"SET-UP MISS: only {stoodTo} closed-off openings with a console or a locker to them in {places} places");
+        Check(open == 0 && behind == 0 && broken == 0, $"what a plan closes off stays closed, no welded door is behind a console or a locker, and every place is still walked ({open} open, {behind} behind one, {broken} not walked)");
     }
 
     // ---- placement (the kit engine's per-planet rules) -------------------------------------
