@@ -168,8 +168,10 @@ public partial class HulkTest : Node
         var (lay, pose) = (v.Body.InParentPosition, v.Body.InParentRotation);
         v = Kept(v, site);
         foreach (int x in _drive.Wait(30)) yield return x;
-        Check(v is { Held: true, IsBase: false, LiesAsItFell: true } && v.Structure.Mode == GalHack.Structures.CoreMode.Flight && N.Vector3.Distance(v.Body.InParentPosition, lay) < 0.05f && MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.InParentRotation), N.Vector3.Transform(N.Vector3.UnitY, pose)) < 0.002f,
-            $"claimed, switched to fly and left in its ground, it comes back from its record held there as it lay, ready to lift off (held {v.Held}, a base {v.IsBase}, {v.Structure.Mode}, {N.Vector3.Distance(v.Body.InParentPosition, lay):F3} m off)");
+        // Held where ground is in its blocks or over them, by a count of the test's own: the ground it lies on comes up to 10 cm into them and holds nothing.
+        int deep = GroundIn(v, -0.25f), some = GroundIn(v, -0.1f);
+        Check(v is { IsBase: false } && v.Held == v.LiesAsItFell && (v.Held ? some > 0 : deep == 0) && v.Structure.Mode == GalHack.Structures.CoreMode.Flight && N.Vector3.Distance(v.Body.InParentPosition, lay) < 0.05f && MathX.Angle(N.Vector3.Transform(N.Vector3.UnitY, v.Body.InParentRotation), N.Vector3.Transform(N.Vector3.UnitY, pose)) < 0.002f,
+            $"claimed, switched to fly and left where it fell, it comes back from its record as it lay, held only by ground in or over its blocks (held {v.Held}: {deep} cells of ground in or over them by 25 cm or more, {some} by 10 cm; a base {v.IsBase}, {v.Structure.Mode}, {N.Vector3.Distance(v.Body.InParentPosition, lay):F3} m off)");
         var missingFor = v.MissingFor(GalHack.Structures.CoreMode.Flight);
         stats = StructureStats.Compute(v.Structure);
         double weight = stats.Mass * StructureStats.G * _game.Zone.Physics.Zone.Strength / 9.81;
@@ -181,14 +183,16 @@ public partial class HulkTest : Node
         for (int i = 0; i < 1800 && _game.Zone.Places.PlaceOf(site) is not { Ready: true }; i++) yield return 0;
         GD.Print($"-- lifted off, the ground crumbling away (its place stood up: {_game.Zone.Places.PlaceOf(site)?.Ready ?? false}) --");
         N.Vector3 start = v.Body.InParentPosition;
-        // Its pilot throttles up: lifted by its engines, the ground it lies in crumbles through the spool-up and it climbs.
+        // Its pilot throttles up: lifted by its engines, the ground it lies in crumbles through the spool-up and it climbs; with none in or over it, it flies straight off.
+        bool keyed = v.Held;
+        int whole = v.Structure.Count;
         _game.Survivor.Sit(v);
         _game.Controls.Hold(Key.Space);
-        for (int i = 0; i < 60 * 10 && v.Lifting == null; i++) yield return 0;
+        for (int i = 0; i < 60 * 10 && v.Lifting == null && v.Body.InParentPosition.Y - start.Y < 10f; i++) yield return 0;
         _game.Controls.Hold(Key.Space, false);
         CapitalBase.Core.CutPlan cut = v.Lifting?.Plan ?? new CapitalBase.Core.CutPlan { Refusal = $"no lift-off: {v.Controller?.ConsoleMessage}" };
-        Check(cut.Ok && cut.Cells.Count > 0 && cut.Cells.Count <= Vessel.LiftRules.MaxCells,
-            $"the cut is planned: {cut.Cells.Count} cells of ground (the limit {Vessel.LiftRules.MaxCells}), a {cut.Climb:F1} m climb, buried {cut.DeepestBurial:F1} m deep{(cut.Ok ? "" : ": " + cut.Refusal)}");
+        Check(keyed ? cut.Ok && cut.Cells.Count > 0 && cut.Cells.Count <= Vessel.LiftRules.MaxCells : v.Lifting == null && v.Body.InParentPosition.Y - start.Y >= 10f && v.Structure.Count == whole,
+            $"throttled up, it leaves the ground it fell in, {(keyed ? "cut free of it" : $"with none in or over it: {v.Body.InParentPosition.Y - start.Y:F1} m up, {whole - v.Structure.Count} blocks lost")}; the cut: {cut.Cells.Count} cells of ground (the limit {Vessel.LiftRules.MaxCells}), a {cut.Climb:F1} m climb, buried {cut.DeepestBurial:F1} m deep{(cut.Ok || !keyed ? "" : ": " + cut.Refusal)}");
         if (!cut.Ok) yield break;
         int solid = cut.Cells.Count(c => _game.Zone.Planet.Terrain.Store.IsSolid(c));
         Check(solid == 0, $"every cell of the cut is gone ({solid} left)");
@@ -205,6 +209,35 @@ public partial class HulkTest : Node
         Check(v is { LiesAsItFell: false, IsBase: false, Held: false, Controller: not null } && N.Vector3.Distance(v.Body.InParentPosition, up2) < 0.05f,
             $"once it has flown it comes back from its record a craft like any other, where it was (held {v.Held}, a base {v.IsBase}, {N.Vector3.Distance(v.Body.InParentPosition, up2):F3} m off)");
         yield return 0;
+    }
+
+    /// <summary>
+    /// The cells of ground in a hull's blocks, or over them up to where there are 3 m of air, each block grown by so much: by points under a metre apart, not by the lift-off's own sweep.
+    /// </summary>
+    int GroundIn(Vessel v, float grown)
+    {
+        float half = v.Structure.Grid.CellSize * 0.5f + grown;
+        int n = (int)MathF.Ceiling(half * 2f / 0.9f);
+        var touched = new HashSet<(int X, int Y, int Z)>();
+        foreach (var (p, _) in v.Structure.Cells())
+            for (int i = 0; i <= n; i++)
+            for (int j = 0; j <= n; j++)
+            for (int k = 0; k <= n; k++)
+            {
+                Vector3 w = v.ToWorld(StructureBridge.CellCenter(v.Structure, p) + new N.Vector3(i, j, k) * (half * 2f / n) - new N.Vector3(half));
+                touched.Add((Mathf.FloorToInt(w.X), Mathf.FloorToInt(w.Y), Mathf.FloorToInt(w.Z)));
+            }
+        bool Ground(int x, int y, int z) => _game.Zone.Grounds.Material(new Vector3(x + 0.5f, y + 0.5f, z + 0.5f)) != TerrainDigging.Terrain.CellMaterial.Air;
+        var ground = new HashSet<(int, int, int)>();
+        foreach (var (x, y, z) in touched)
+        {
+            if (Ground(x, y, z)) ground.Add((x, y, z));
+            if (touched.Contains((x, y + 1, z))) continue;
+            for (int up = y + 1, clear = 0; clear < 3 && up < y + 100; up++)
+                if (Ground(x, up, z)) (clear, _) = (0, ground.Add((x, up, z)));
+                else clear++;
+        }
+        return ground.Count;
     }
 
     /// <summary>A hulk as its record brings it back: taken away and set down again from what the ledger would keep of it, as when its world is entered again.</summary>
