@@ -146,7 +146,7 @@ public partial class StructureMesh : Node3D
         }
         _worlds = SkySource?.Invoke();
         if (Structure != null && (Structure.DoorWays != _doorWays || _worlds == null && _dayWays != _lampWays)) Relight(); // a door moves, or it has set off: its light with it
-        TurnTo(_worlds ?? (_dayWays == _lampWays && _flood == null ? _sky : _lit)); // (one that set off keeps the world's till its own is there)
+        TurnTo(_worlds ?? (_dayWays == _lampWays && _flood == null ? _sky : _lit), delta); // (one that set off keeps the world's till its own is there)
         // Blocks shot away let daylight in: redone a few times a second, not once a hit.
         if ((_sinceLit += delta) > 0.25)
         {
@@ -169,15 +169,15 @@ public partial class StructureMesh : Node3D
 
     static float Turned(float turned, double delta) => MathF.Min(1f, turned + (float)delta / Slice.Surface.SkyLight.Turn);
 
-    /// <summary>Draws its blocks in another light, turned to from the one they are in, once that has turned from the last.</summary>
-    void TurnTo(Slice.Surface.StructureSky light)
+    /// <summary>Draws its blocks in another light, turned to from the one they are in, once that has turned from the last. It sets out this frame, as the world's field does (SkyLight), so the two turn in step.</summary>
+    void TurnTo(Slice.Surface.StructureSky light, double delta)
     {
         if (light == _lit || _turned < 1f) return;
         bool same = light.SameDay(_lit);
         if (!same && !light.Light(_opaque, _lit)) return;
         _lit = light;
         if (same) return;
-        _opaque.SetShaderParameter("dark_turn", _turned = 0f);
+        _opaque.SetShaderParameter("dark_turn", _turned = Turned(0f, delta));
     }
 
     static ulong _drawFrame;

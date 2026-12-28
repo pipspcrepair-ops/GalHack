@@ -49,7 +49,8 @@ float sky_inside(vec3 q) {
 // blended in they drew a black band along the foot of every wall and in every corner under the open sky.
 float sky_facing(vec4 cell, float air, vec3 n) { return air > 0.02 ? clamp((cell.r + dot(cell.gba - 0.5, n)) / air, 0.0, 1.0) : 0.0; }
 
-float sky_open(vec3 p, vec3 n) {
+// (turn: how far from the field before to the one now; 0 and 1 are the one or the other alone.)
+float sky_open_in(vec3 p, vec3 n, float turn) {
 	vec3 q = p + n;
 	vec3 u = (q - sky_field_min()) / sky_field_size;
 	float inside = sky_inside(q);
@@ -65,16 +66,17 @@ float sky_open(vec3 p, vec3 n) {
 	vec4 field = sky_new < 0.5 ? textureLod(sky_a, u.xzy, 0.0) : textureLod(sky_b, u.xzy, 0.0);
 	float near = sky_facing(field, sky_new < 0.5 ? textureLod(sky_air_a, u.xzy, 0.0).r : textureLod(sky_air_b, u.xzy, 0.0).r, n);
 	near *= near;
-	if (sky_turn < 1.0) {
+	if (turn < 1.0) {
 		vec3 w = (q - sky_was_min()) / sky_field_size;
 		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
 			vec4 was = sky_new < 0.5 ? textureLod(sky_b, w.xzy, 0.0) : textureLod(sky_a, w.xzy, 0.0);
 			float before = sky_facing(was, sky_new < 0.5 ? textureLod(sky_air_b, w.xzy, 0.0).r : textureLod(sky_air_a, w.xzy, 0.0).r, n);
-			near = mix(before * before, near, sky_turn);
+			near = mix(before * before, near, turn);
 		}
 	}
 	return mix(far_away, near, inside);
 }
+float sky_open(vec3 p, vec3 n) { return sky_open_in(p, n, sky_turn); }
 
 // The voxel ground stops streaming about 80 m out, so a long passage ends in a hole that looks out on
 // whatever far land lies behind it. A sight line still under the ground at that edge is really in
@@ -140,9 +142,11 @@ void light() {
 
     /// <summary>
     /// The same for a structure's blocks, which have a light of their own (<see cref="StructureSky"/>), turning from what it was: each of the two alone
-    /// where it was worked out from the world round it, else no lighter than the field has it.
+    /// where it was worked out from the world round it, else no lighter than the field has it. A craft that sets down or lifts off turns from the one kind
+    /// to the other as the field turns to one with it in it or without: its own light goes by the field without it, or its doorways would dim on the way.
     /// </summary>
-    const string Own = "AO = mix(min(day_was, max(dark_alone.x, open)), min(day_is, max(dark_alone.y, open)), dark_turn);";
+    const string Own = @"if (dark_turn < 1.0 && dark_alone.x != dark_alone.y) open = sky_open_in(sky_at, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), dark_alone.x);
+		AO = mix(min(day_was, max(dark_alone.x, open)), min(day_is, max(dark_alone.y, open)), dark_turn);";
 
     /// <summary>Where the field sits while there is none: everything then reads as open.</summary>
     public static readonly Vector3 Nowhere = new(1e7f, 1e7f, 1e7f);
