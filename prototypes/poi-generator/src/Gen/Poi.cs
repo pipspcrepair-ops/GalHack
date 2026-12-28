@@ -392,7 +392,8 @@ public static class PoiFactory
         using (Prof.Time("settle"))
         {
             Settle.Apply(inst);
-            PieceFacing.Apply(inst.Blocks, layout.Occupied, layout.Extras.InSpace);
+            Seats.Furniture(inst);
+            PieceFacing.Apply(inst.Blocks, layout.Occupied, layout.Extras.InSpace, layout.Blocks);
         }
         // Then its plain cubes take the shapes its builders used (rule P6), round what is set down, not under it.
         using (Prof.Time("shaping")) Shaping.Apply(inst);
@@ -481,11 +482,13 @@ public static class Fixtures
         var termSlots = layout.Slots.Where(s => s.Kind == SlotKind.Terminal).ToList();
         var chosen = termSlots.Where(s => s.Sure || rng.Chance(0.75f)).ToList();
         if (chosen.Count == 0 && termSlots.Count > 0) chosen.Add(termSlots[0]);
+        var seats = new Seats(inst);
         foreach (var s in chosen)
         {
             if (!g.Get(s.Cell).IsAir || Passage(g, s.Cell)) continue;
-            g.Set(s.Cell, new Block(BlockType.Terminal, Material.Alloy, accent, Role.Terminal, FaceOpen(inst, s.Cell)));
-            inst.Terminals.Add(new TerminalLog { Cell = s.Cell, Module = s.Module });
+            if (seats.ForConsole(s, FaceOpen(inst, s.Cell)) is not var (cell, facing)) continue; // (no wall in the room for its back: it isn't set)
+            g.Set(cell, new Block(BlockType.Terminal, Material.Alloy, accent, Role.Terminal, facing));
+            inst.Terminals.Add(new TerminalLog { Cell = cell, Module = s.Module });
         }
 
         // Doors in every doorway, and at the way in. They never block a path: every one opens by hand.
@@ -503,7 +506,6 @@ public static class Fixtures
             g.Set(c, new Block(BlockType.Door, Material.Steel, accent.Scale(0.85f), Role.Door, layout.EntranceFacing));
     }
 
-    /// <summary>Faces a terminal toward open floor, so its screen looks into the room.</summary>
     /// <summary>A cell that is a way through, walled either side across it (a gap in a wall): nothing is set down in one, or it shuts the way.</summary>
     static bool Passage(BlockGrid g, Int3 c)
     {
@@ -511,6 +513,7 @@ public static class Fixtures
         return S(Dir.East) && S(Dir.West) && !S(Dir.North) && !S(Dir.South) || S(Dir.North) && S(Dir.South) && !S(Dir.East) && !S(Dir.West);
     }
 
+    /// <summary>Faces a terminal toward open floor, so its screen looks into the room.</summary>
     static Dir FaceOpen(PoiInstance inst, Int3 c)
     {
         var nav = inst.Nav();
