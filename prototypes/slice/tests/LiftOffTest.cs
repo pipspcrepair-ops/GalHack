@@ -68,7 +68,7 @@ public partial class LiftOffTest : Node
         foreach (int x in _drive.UntilPlaying()) yield return x;
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
-        if (OS.GetCmdlineUserArgs().Contains("--cut")) // the big wreck's cut alone, on the piece it has in the whole scene (Tilted takes the first roll)
+        if (OS.GetCmdlineUserArgs().Contains("--cut")) // the big wreck's cut alone, on the piece it has in the whole scene (Leaning takes the first roll)
         {
             Rolls.Of(nameof(Hulk)).NextInt64();
             foreach (int x in BigCut()) yield return x;
@@ -79,8 +79,12 @@ public partial class LiftOffTest : Node
             foreach (int x in BigFlown()) yield return x;
             yield break;
         }
-        foreach (int x in Leaning()) yield return x;
-        foreach (int x in Tilted()) yield return x;
+        bool ships = OS.GetCmdlineUserArgs().Contains("--ships"); // the two long ships, and the one that only stands there, alone
+        if (!ships) foreach (int x in Leaning()) yield return x;
+        foreach (int x in LongShip(25f)) yield return x;
+        foreach (int x in LongShip(0f)) yield return x;
+        foreach (int x in Standing()) yield return x;
+        if (ships) yield break;
         foreach (int x in BigCut()) yield return x;
         foreach (int x in BigFlown()) yield return x;
         foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 40f), lean: 6f)) yield return x;
@@ -215,7 +219,25 @@ public partial class LiftOffTest : Node
             $"{what}: once the spool-up has crumbled the whole cut, before the hull moves, it lifts off ({lift?.Plan.Cells.Count ?? 0} cells planned, {left} left, a {lift?.Plan.Climb ?? 0:F1} m climb; moved {most:F2} m; said '{v.Controller?.ConsoleMessage}')");
         if (lift == null) yield break;
         GD.Print($"  (the cut: {lift.Plan.Cells.Count} cells, their sum {lift.Plan.Cells.Aggregate(17UL, (h, c) => h * 1000003UL + (ulong)(uint)(c.X * 73856093 ^ c.Y * 19349663 ^ c.Z * 83492791)):x}, a {lift.Plan.Climb:F2} m climb)");
-        foreach (int x in Shot($"{what.Replace(' ', '-')}-3-cut")) yield return x;
+        // How deep anything of the ground is in it on its way up, at the most: as it leaves the bed it lay in, up to half a metre up, and from there on; and the most its
+        // movement changes from one tick to the next as it leaves its bed (its engines change it by a cm or so; ground standing in it throws it).
+        float caught = 0f, freed = 0f, thrown = 0f;
+        string caughtIn = "nothing";
+        N.Vector3 last = was, moved = N.Vector3.Zero;
+        void Leaving()
+        {
+            N.Vector3 step = v.Body.InParentPosition - last;
+            float jump = N.Vector3.Distance(step, moved);
+            (last, moved) = (v.Body.InParentPosition, step);
+            if (last.Y - was.Y > 0.5f || lift.Phase == LiftOffPhase.Cutting) return;
+            thrown = MathF.Max(thrown, jump);
+            freed = MathF.Max(freed, Sunk(v, out _));
+        }
+        foreach (int x in Shot($"{what.Replace(' ', '-')}-3-cut"))
+        {
+            yield return x;
+            Leaving(); // (it may climb already while its picture is taken)
+        }
         // The world's dressing that stood on the ground the cut took (a banner, a table, a fence) went with it: nothing hangs on in the air.
         var world = _game.Zone.Planet;
         int over = 0, standing = 0;
@@ -238,22 +260,17 @@ public partial class LiftOffTest : Node
         }
         Check(standing == 0, $"{what}: nothing of the world's dressing is left standing on the ground the cut took ({over} pieces stood over it, {standing} left)");
         bool hover = s(v).Mode == CoreMode.Hover;
-        for (int i = 0; i < 60 * 60 && (lift.Phase == LiftOffPhase.Cutting || lift.Phase == LiftOffPhase.Climbing && !hover); i++) yield return 0;
-        // How deep anything of the ground is in it on its way up, at the most: from half a metre up, out of the bed it lay in (as it is cut free the ground takes its dug shape round its
-        // lowest blocks, and nudges it out in a tick or two, however it lay).
-        float caught = 0f, freed = 0f;
-        string caughtIn = "nothing";
+        for (int i = 0; i < 60 * 60 && (lift.Phase == LiftOffPhase.Cutting || lift.Phase == LiftOffPhase.Climbing && !hover); i++)
+        {
+            yield return 0;
+            Leaving();
+        }
         IEnumerable<int> Rising(int ticks)
         {
             for (int i = 0; i < ticks; i++)
             {
-                bool up = v.Body.InParentPosition.Y - was.Y > 0.5f;
-                if (!up || i % 5 == 0)
-                {
-                    float deep = Sunk(v, out string into);
-                    if (!up) freed = MathF.Max(freed, deep);
-                    else if (deep > caught) (caught, caughtIn) = (deep, into);
-                }
+                Leaving();
+                if (i % 5 == 0 && v.Body.InParentPosition.Y - was.Y > 0.5f && Sunk(v, out string into) is var deep && deep > caught) (caught, caughtIn) = (deep, into);
                 yield return 0;
             }
         }
@@ -262,8 +279,9 @@ public partial class LiftOffTest : Node
             _game.Controls.Hold(Key.Space);
             foreach (int x in Rising(300)) yield return x;
             _game.Controls.Hold(Key.Space, false);
-            GD.Print($"  (as it was cut free the ground was {freed * 100f:F0} cm in it at the most)");
         }
+        Check(freed < 0.05f && thrown < 0.05f,
+            $"{what}: as it leaves the bed it lay in, the ground doesn't push it: none of it stands in the hull (at most {freed * 100f:F0} cm) and no tick throws it (its movement changes by {thrown * 100f:F1} cm a tick at most)");
         float gained = v.Body.InParentPosition.Y - was.Y, clear = float.MaxValue;
         foreach (var (p, _) in s(v).Cells())
             if (surface.TryGetValue(p, out float top)) clear = MathF.Min(clear, v.ToWorld(StructureBridge.CellCenter(s(v), p)).Y - s(v).Grid.CellSize * 0.5f - top);
@@ -597,17 +615,54 @@ public partial class LiftOffTest : Node
     }
 
     /// <summary>
-    /// A long ship lying tilted, its low end in the ground, lifted off by its pilot: the ground cut is what its straight climb meets, and it
+    /// A long ship lying in the ground, level or tilted with its low end in it, lifted off by its pilot: the ground cut is what its straight climb meets, and it
     /// climbs out of it at the angle it lay at, its pilot levelling it once it is up (nothing levels a flying hull by itself).
     /// </summary>
-    IEnumerable<int> Tilted()
+    IEnumerable<int> LongShip(float lean)
     {
-        Catalogue cat = _game.Zone.Data.Catalogue;
-        const float lean = 25f;
-        float gravity = _game.Zone.Physics.Zone.Strength;
-        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 12f), from = _game.Survivor.WorldFeet;
+        string what = lean > 0f ? "a long ship lying tilted" : "a long ship lying level", shot = lean > 0f ? "tilted" : "level";
+        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, lean > 0f ? 30f : 75f, span: 12f), from = _game.Survivor.WorldFeet;
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
         for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        var (s, seat, fitted) = LongHull();
+        foreach (int x in Playthrough.ClearPad(_game.Zone, pad, s)) yield return x; // (its ends reach under the trees round the spot, and it came up into a crown)
+        N.Quaternion leant = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
+        float up = s.Cells().Max(c => { Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(s, c.Item1), leant).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
+        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, up - 2f, pad.Z), leant);
+        N.Vector3 lay = v.Body.WorldPosition;
+        string why = v.ClaimWith(seat);
+        int fuel = v.Storage.Add("biofuel", 40);
+        Dictionary<Int3, float> surface = Surface(v);
+        v.SwitchMode(CoreMode.Flight);
+        v.Power.ChargeMJ = v.Power.CapacityMJ;
+        float margin = float.NaN;
+        foreach (int x in Margin(v, m => margin = m)) yield return x;
+        if (why != null || !fitted || fuel == 0 || !v.Held || !(margin > 0f)) { Fail($"set-up: {what} isn't one that lies held in the ground and can lift ({why ?? "claimed"}, fitted {fitted}, {fuel} fuel, held {v.Held}, lift margin {margin:F0} kN)"); yield break; }
+        Vector3 mid = v.Body.WorldPosition.ToGodot(), eye = mid + new Vector3(4f, 9f, 24f);
+        _game.FixedCamera = new Transform3D(Basis.LookingAt((mid - eye).Normalized(), Vector3.Up), eye);
+        foreach (int x in Shot($"{shot}-1-lying")) yield return x;
+        _game.Survivor.Sit(v);
+        float Leans() => Mathf.RadToDeg(MathX.Angle(MathX.Up(v.Body.WorldRotation), N.Vector3.UnitY));
+        float was = Leans();
+        foreach (int x in Lift(v, what, surface, margin)) yield return x;
+        foreach (int x in Shot($"{shot}-4-out")) yield return x;
+        float now = Leans(), sunk = Sunk(v, out string into);
+        Check(v.Lifting is { Phase: LiftOffPhase.Done } lift && MathF.Abs(now - was) < 0.5f && lift.Sideways < 0.5f && sunk < 0.05f,
+            $"{what} comes out of the ground at the angle it lay at, straight up and touching nothing ({was:F1}° before, {now:F1}° after, {v.Lifting?.Sideways ?? -1f:F2} m aside, {sunk * 100f:F0} cm in {into}; {v.Lifting?.Plan.Cells.Count ?? 0} m³ cut)");
+        foreach (int x in LetDown(v, what, lay)) yield return x;
+        foreach (int x in Shot($"{shot}-5-down")) yield return x;
+        _game.Survivor.StandUp();
+        _game.FixedCamera = null;
+        _game.Zone.Remove(v);
+        yield return 0;
+        _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
+    /// <summary>A deck 25 m long with jets every way (twice its weight up, its weight every other way) and no core: the cell one goes in, and whether all of it went on.</summary>
+    (Structure Hull, Int3 Seat, bool Fitted) LongHull()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        float gravity = _game.Zone.Physics.Zone.Strength;
         // A deck 25 m long, its devices along the middle of it, and jets every way: twice its weight up, its weight every other way (it climbs across its own floor).
         var s = new Structure(cat) { Name = "Tilted Hull", Mode = CoreMode.Flight };
         for (int x = -12; x <= 12; x++)
@@ -628,30 +683,70 @@ public partial class LiftOffTest : Node
         Building.SetCoreMode(s, CoreMode.Base);
         s.Clear(seat); // a wreck has none: it is claimed below
         s.DirtyChunks.Clear();
-        N.Quaternion leant = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, Mathf.DegToRad(lean));
-        float up = s.Cells().Max(c => { Vector3 at = N.Vector3.Transform(StructureBridge.CellCenter(s, c.Item1), leant).ToGodot(); return _game.Zone.Grounds.Top(pad.X + at.X, pad.Z + at.Z) - at.Y; });
-        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, up - 2f, pad.Z), leant);
+        return (s, seat, fitted);
+    }
+
+    /// <summary>
+    /// Cut free and climbed clear, a hull is let down again on the spot it lay on by its pilot: it settles in the hole it left, thrown by nothing on the way and
+    /// unharmed, and no more ground goes for it.
+    /// </summary>
+    IEnumerable<int> LetDown(Vessel v, string what, N.Vector3 lay)
+    {
+        float harm = v.Body.Damage, thrown = 0f, most = 0f;
+        int blocks = v.Structure.Count, ground = _game.Zone.Edits.Terrain.Store.RemovedCount;
+        N.Vector3 last = v.Body.WorldPosition, moved = N.Vector3.Zero;
+        bool first = true;
+        for (int i = 0; i < 40 * 60 && v.Controller is { Frozen: false }; i++)
+        {
+            // Down a metre a second, hands off once it touches.
+            float sinks = v.Body.InParentVelocity.Y;
+            bool down = v.Body.OnFloor || v.Controller.Gear?.Attached == true;
+            _game.Controls.Hold(Key.Ctrl, !down && sinks > -0.8f);
+            _game.Controls.Hold(Key.Space, !down && sinks < -1.4f);
+            yield return 0;
+            N.Vector3 step = v.Body.WorldPosition - last;
+            // (Upward: what stands in it or bounces it; its jets and its touching down slow a sinking hull.)
+            if (!first && step.Y > MathF.Max(0f, moved.Y)) thrown = MathF.Max(thrown, step.Y - MathF.Max(0f, moved.Y));
+            (last, moved, first) = (v.Body.WorldPosition, step, false);
+        }
+        _game.Controls.ReleaseAll();
+        N.Vector3 rests = v.Body.WorldPosition;
+        for (int i = 0; i < 180; i++)
+        {
+            yield return 0;
+            most = MathF.Max(most, N.Vector3.Distance(v.Body.WorldPosition, rests));
+        }
+        float sunk = Sunk(v, out string into), aside = MathX.Flat(rests - lay).Length();
+        Check(v.Controller?.Frozen == true && thrown < 0.05f && most < 0.02f && sunk < 0.05f && v.Body.Damage - harm < 1e-5f && v.Structure.Count == blocks && _game.Zone.Edits.Terrain.Store.RemovedCount == ground,
+            $"{what}, let down again where it lay: it settles in its own hole, thrown by nothing and unharmed ({rests.Y - lay.Y:F2} m over where it lay, {aside:F1} m aside, at rest {v.Controller?.Frozen}, thrown up {thrown * 100f:F1} cm in a tick at most, {most * 100f:F1} cm moved in the 3 s after, {sunk * 100f:F0} cm in {into}, damage {v.Body.Damage - harm:F5}, {blocks - v.Structure.Count} blocks lost, {_game.Zone.Edits.Terrain.Store.RemovedCount - ground} cells dug)");
+    }
+
+    /// <summary>A hull that only stands on the ground, its belly on the highest of it, flies off with nothing cut: it isn't in the ground at all.</summary>
+    IEnumerable<int> Standing()
+    {
+        Vector3 pad = new Playthrough(_game).FlatSpot(_game.Start, 120f, span: 12f), from = _game.Survivor.WorldFeet;
+        _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 14f) + Vector3.Up * 0.2f).ToNumerics());
+        for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
+        var (s, seat, fitted) = LongHull();
+        foreach (int x in Playthrough.ClearPad(_game.Zone, pad, s)) yield return x; // (its ends reach under the trees round the spot, and it came up into a crown)
+        float high = s.Cells().Max(c => { Vector3 at = StructureBridge.CellCenter(s, c.Item1).ToGodot(); return Enumerable.Range(0, 9).Max(k => _game.Zone.Grounds.Top(pad.X + at.X + (k % 3 - 1) * 0.5f, pad.Z + at.Z + (k / 3 - 1) * 0.5f)); });
+        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, s, new N.Vector3(pad.X, high + 0.5f + 0.01f, pad.Z), N.Quaternion.Identity);
         string why = v.ClaimWith(seat);
-        int fuel = v.Storage.Add("biofuel", 40);
-        Dictionary<Int3, float> surface = Surface(v);
+        int fuel = v.Storage.Add("biofuel", 40), before = _game.Zone.Edits.Terrain.Store.RemovedCount;
         v.SwitchMode(CoreMode.Flight);
         v.Power.ChargeMJ = v.Power.CapacityMJ;
         float margin = float.NaN;
         foreach (int x in Margin(v, m => margin = m)) yield return x;
-        if (why != null || !fitted || fuel == 0 || !v.Held || !(margin > 0f)) { Fail($"set-up: the tilted hull isn't one that lies held in the ground and can lift ({why ?? "claimed"}, fitted {fitted}, {fuel} fuel, held {v.Held}, lift margin {margin:F0} kN)"); yield break; }
-        Vector3 mid = v.Body.WorldPosition.ToGodot(), eye = mid + new Vector3(4f, 9f, 24f);
-        _game.FixedCamera = new Transform3D(Basis.LookingAt((mid - eye).Normalized(), Vector3.Up), eye);
-        foreach (int x in Shot("tilted-1-lying")) yield return x;
+        if (why != null || !fitted || fuel == 0 || !(margin > 0f)) { Fail($"set-up: the ship standing on the ground can't fly ({why ?? "claimed"}, fitted {fitted}, {fuel} fuel, lift margin {margin:+0;-0} kN)"); yield break; }
+        bool held = v.Held;
         _game.Survivor.Sit(v);
-        float Leans() => Mathf.RadToDeg(MathX.Angle(MathX.Up(v.Body.WorldRotation), N.Vector3.UnitY));
-        float was = Leans();
-        foreach (int x in Lift(v, "a long ship lying tilted", surface, margin)) yield return x;
-        foreach (int x in Shot("tilted-4-out")) yield return x;
-        float now = Leans(), sunk = Sunk(v, out string what);
-        Check(v.Lifting is { Phase: LiftOffPhase.Done } lift && MathF.Abs(now - was) < 0.5f && lift.Sideways < 0.5f && sunk < 0.05f,
-            $"a long ship lying tilted comes out of the ground at the angle it lay at, straight up and touching nothing ({was:F1}° before, {now:F1}° after, {v.Lifting?.Sideways ?? -1f:F2} m aside, {sunk * 100f:F0} cm in {what}; {v.Lifting?.Plan.Cells.Count ?? 0} m³ cut)");
+        N.Vector3 was = v.Body.WorldPosition;
+        _game.Controls.Hold(Key.Space);
+        for (int i = 0; i < 300; i++) yield return 0;
+        _game.Controls.Hold(Key.Space, false);
+        int dug = _game.Zone.Edits.Terrain.Store.RemovedCount - before;
+        Check(!held && v.Lifting == null && dug == 0 && v.Body.WorldPosition.Y - was.Y > 1f, $"a long ship that only stands on the ground flies off with nothing cut (held {held}, {dug} cells dug, {v.Body.WorldPosition.Y - was.Y:F1} m up in 5 s)");
         _game.Survivor.StandUp();
-        _game.FixedCamera = null;
         _game.Zone.Remove(v);
         yield return 0;
         _game.Survivor.PlaceOutside(from.ToNumerics());

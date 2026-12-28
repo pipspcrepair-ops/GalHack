@@ -306,7 +306,7 @@ public static partial class Looks
             }
 
             /// <summary>A round bar, its radius r at t0 to <paramref name="r1"/> at t1.</summary>
-            public Rec Rod(bool alongU, float c, float w, float r, float t0, float t1, uint col = MID, float? r1 = null) => Turned(alongU, c, w, col, 0, (t0, r), (t1, r1 ?? r));
+            public Rec Rod(bool alongU, float c, float w, float r, float t0, float t1, uint col = MID, float? r1 = null, int n = 0) => Turned(alongU, c, w, col, n, (t0, r), (t1, r1 ?? r));
 
             /// <summary>A round bar with n rings round it, each <paramref name="wide"/> along it, spaced evenly from end to end: fins, sheds, collars.</summary>
             public Rec Finned(bool alongU, float c, float w, float r, float big, float t0, float t1, int n, float wide, uint col = MID, float? foot = null, int steps = 0)

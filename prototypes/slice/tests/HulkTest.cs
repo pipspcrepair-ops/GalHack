@@ -191,8 +191,8 @@ public partial class HulkTest : Node
         for (int i = 0; i < 60 * 10 && v.Lifting == null && v.Body.InParentPosition.Y - start.Y < 10f; i++) yield return 0;
         _game.Controls.Hold(Key.Space, false);
         CapitalBase.Core.CutPlan cut = v.Lifting?.Plan ?? new CapitalBase.Core.CutPlan { Refusal = $"no lift-off: {v.Controller?.ConsoleMessage}" };
-        Check(keyed ? cut.Ok && cut.Cells.Count > 0 && cut.Cells.Count <= Vessel.LiftRules.MaxCells : v.Lifting == null && v.Body.InParentPosition.Y - start.Y >= 10f && v.Structure.Count == whole,
-            $"throttled up, it leaves the ground it fell in, {(keyed ? "cut free of it" : $"with none in or over it: {v.Body.InParentPosition.Y - start.Y:F1} m up, {whole - v.Structure.Count} blocks lost")}; the cut: {cut.Cells.Count} cells of ground (the limit {Vessel.LiftRules.MaxCells}), a {cut.Climb:F1} m climb, buried {cut.DeepestBurial:F1} m deep{(cut.Ok || !keyed ? "" : ": " + cut.Refusal)}");
+        Check(keyed ? cut.Ok && cut.Cells.Count > 0 && cut.InWay <= Vessel.LiftRules.MaxCells : v.Lifting == null && v.Body.InParentPosition.Y - start.Y >= 10f && v.Structure.Count == whole,
+            $"throttled up, it leaves the ground it fell in, {(keyed ? "cut free of it" : $"with none in or over it: {v.Body.InParentPosition.Y - start.Y:F1} m up, {whole - v.Structure.Count} blocks lost")}; the cut: {cut.Cells.Count} cells of ground, {cut.InWay} in its way (the limit {Vessel.LiftRules.MaxCells}), a {cut.Climb:F1} m climb, buried {cut.DeepestBurial:F1} m deep{(cut.Ok || !keyed ? "" : ": " + cut.Refusal)}");
         if (!cut.Ok) yield break;
         int solid = cut.Cells.Count(c => _game.Zone.Planet.Terrain.Store.IsSolid(c));
         Check(solid == 0, $"every cell of the cut is gone ({solid} left)");
