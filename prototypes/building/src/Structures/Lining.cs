@@ -83,16 +83,22 @@ public sealed partial class Structure
     public bool TakesLining(Int3 p, Dir d) => TryGet(p, out Block b) && !b.IsFiller && TakesLining(b, d);
 
     /// <summary>
-    /// The one rule for what is covered, a side at a time: any side of a whole plated block that isn't glass, and a closed side of a device that
-    /// fills its cell and is held by more than its back (a lamp set into a ceiling, all but the side its light leaves by).
+    /// The one rule for what is covered, a side at a time: any side of a plated block that isn't glass (a post's, a slope's or a beam's by the side
+    /// each of its faces takes its paint by), and a closed side of a device that fills its cell and is held by more than its back (a lamp set
+    /// into a ceiling, all but the side its light leaves by).
     /// </summary>
     bool TakesLining(in Block b, Dir d)
     {
         BlockType t = Catalogue.Types[b.Type];
-        if (t.IsArmor) return !t.Transparent && Catalogue.Shapes[b.Shape].IsCube;
+        if (t.IsArmor) return !t.Transparent && (Catalogue.Shapes[b.Shape] is var shape && shape.IsCube || shape.HasSide(b.Rot, d));
         BlockType look = LookOf(b);
         return !look.Multi && look.MountFaces == 0 && look.AttachFaces != 0x3f && BlockType.Has(look.AttachFaces, Orientations.ToLocal(b.Rot, d)) && Occludes(b, d);
     }
+
+    /// <summary>Whether this side takes that kind: carpet goes on a flat floor alone, no slope.</summary>
+    public bool TakesLining(Int3 p, Dir d, LiningKind kind) => TryGet(p, out Block b) && !b.IsFiller && TakesLining(b, d, kind);
+
+    bool TakesLining(in Block b, Dir d, LiningKind kind) => TakesLining(b, d) && Lining.Suits(kind, d) && (kind != LiningKind.Carpet || !Catalogue.Types[b.Type].IsArmor || Catalogue.Shapes[b.Shape].IsCube);
 
     /// <summary>Covers a side, or bares it. False where the side takes none, or not that kind.</summary>
     public bool SetLining(Int3 p, Dir d, Lining lining)
