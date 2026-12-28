@@ -89,6 +89,7 @@ public partial class PoiTest
         GD.Print($"    room clear heights: {string.Join(", ", all.RoomHeights.OrderBy(k => k.Key).Select(k => $"{k.Key} m {k.Value}"))}");
         foreach (var kv in all.Faults.OrderByDescending(k => k.Value.Count))
             GD.Print($"      {kv.Value.Count,6}  {kv.Key} (e.g. {kv.Value.First}): {string.Join(", ", byKind[kv.Key].OrderByDescending(x => x.Value).Take(6).Select(x => $"{x.Key} {x.Value}"))}");
+        GD.Print($"    consoles and lockers as they were put: {all.WallGone} whose own wall has fallen since, {all.FrontBlocked} with the way before them blocked since");
         Check(all.FacingFaults == 0, $"every directional piece faces as what it sits in says: {all.FacingFaults} wrong-facing in {places} places");
         int doors = all.Count("door: 1x1") + all.Count("door: deeper than 1 m") + all.Count("door: off the 1x2 and 2x2 standard");
         Check(doors == 0, $"doors are 1x2x1 or 2x2x1, larger only for vehicles: {doors} of {all.Doors} off the standard");

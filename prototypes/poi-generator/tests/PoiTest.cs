@@ -1392,15 +1392,23 @@ public partial class PoiTest : Node
     /// <summary>Setting the furniture to the walls takes nothing from a room that it needs: one planned with lockers or beds keeps some of each, one with rows of beds nearly all of them, and a place planned with a console has one.</summary>
     void Furnished()
     {
+        const int Most = 300, Enough = 2, Row = 6;
+        static bool Within(PlacedModule m, Int3 c) => c.X >= m.Min.X && c.X <= m.Max.X && c.Y >= m.Min.Y && c.Y <= m.Max.Y && c.Z >= m.Min.Z && c.Z <= m.Max.Z;
         int places = 0, rooms = 0, emptied = 0, planned = 0, kept = 0, consoles = 0, without = 0, wards = 0, thinned = 0;
         var notes = new List<string>();
         void Note(string s) { if (notes.Count < 8) notes.Add(s); }
         Random rand = Rolls.Of(nameof(Furnished));
-        foreach (FamilyDef f in _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal))
-            for (int i = 0; i < 2; i++)
+        List<FamilyDef> families = _lib.Laid.OrderBy(f => f.Id, StringComparer.Ordinal).ToList();
+        var bedded = new HashSet<string>(StringComparer.Ordinal);
+        // Two of every family; then more of the families that have planned beds, looking only at places with a room of rows of them, until enough such rooms are met.
+        for (int i = 0; i < Most && (i < 2 || wards < Enough); i++)
+            foreach (FamilyDef f in i < 2 ? families : families.Where(f => bedded.Contains(f.Id)).ToList())
             {
                 ulong seed = (ulong)rand.NextInt64(), spawn = (ulong)rand.NextInt64();
                 if (PoiFactory.TryLayout(_lib, f, i, f.Rarity, seed, null, out _) is not { } layout) continue;
+                List<Int3> beds = layout.Blocks.Blocks().Where(x => x.Block.Type == BlockType.Bed).Select(x => x.Cell).ToList();
+                if (beds.Count > 0) bedded.Add(f.Id);
+                if (i >= 2 && !layout.Modules.Any(m => beds.Count(c => Within(m, c)) >= Row)) continue;
                 PoiInstance p = PoiFactory.Spawn(_lib, layout, PoiState.Active, spawn); // (in use: its years take nothing)
                 places++;
                 if (layout.Slots.Any(s => s.Kind == SlotKind.Terminal))
@@ -1415,11 +1423,11 @@ public partial class PoiTest : Node
                     kept += now.Count;
                     foreach (PlacedModule m in layout.Modules)
                     {
-                        bool In(Int3 c) => c.X >= m.Min.X && c.X <= m.Max.X && c.Y >= m.Min.Y && c.Y <= m.Max.Y && c.Z >= m.Min.Z && c.Z <= m.Max.Z;
+                        bool In(Int3 c) => Within(m, c);
                         if (!was.Any(In)) continue;
                         rooms++;
                         if (!now.Any(In)) { emptied++; Note($"{f.Id} seed {seed} spawn {spawn}: {m.Purpose} lost every {t} of {was.Count(In)}"); }
-                        if (t != BlockType.Bed || was.Count(In) < 6) continue;
+                        if (t != BlockType.Bed || was.Count(In) < Row) continue;
                         wards++;
                         if (now.Count(In) * 10 < was.Count(In) * 9) { thinned++; Note($"{f.Id} seed {seed} spawn {spawn}: {m.Purpose} keeps {now.Count(In)} of {was.Count(In)} beds"); }
                     }
@@ -1427,7 +1435,7 @@ public partial class PoiTest : Node
             }
         foreach (string n in notes) GD.PrintErr("      " + n);
         GD.Print($"      {planned} lockers and beds planned, {kept} there");
-        if (rooms < 100 || consoles < 20 || wards < 2) throw new InvalidOperationException($"SET-UP MISS: only {rooms} rooms with lockers or beds and {consoles} places with a console planned, {wards} rooms with rows of beds, in {places} places");
+        if (rooms < 100 || consoles < 20 || wards < Enough) throw new InvalidOperationException($"SET-UP MISS: only {rooms} rooms with lockers or beds and {consoles} places with a console planned, {wards} rooms with rows of beds, in {places} places");
         // (3 in 1,000 is Planning's, 28 Dec: a launch site's office has no wall for its lockers, and its rooms are redone under F10.)
         Check(emptied * 1000 <= rooms * 3 && without == 0, $"a room keeps what it was planned with: {rooms} rooms with lockers or beds, {emptied} left without (3 in 1,000 at most); {consoles} places with a console planned, {without} without one");
         Check(thinned == 0, $"a room with rows of beds keeps nine in ten of them: {wards} rooms with six beds or more, {thinned} thinned out");
