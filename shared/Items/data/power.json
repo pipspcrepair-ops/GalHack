@@ -20,8 +20,8 @@
 //               load, components.json): what is asked of it, never what it got. The live measures: lifting (a thruster's
 //               share of the thrust in its direction that carries the ship's weight), throttle (the rest of the share
 //               asked of it), turning (the gyros' share of their turn), hovering (the share of the plates' lift in
-//               use), lit (a light or spotlight switched on), airing (Life Support, whenever the structure has power),
-//               working (a constructor with a run under way, a deconstructor or blueprint factory at work; a
+//               use), lit (a light or spotlight switched on), airing (Life Support switched on, while the structure has power),
+//               working (with the fabricators switched on: a constructor with a run under way, a deconstructor or blueprint factory at work; a
 //               replicator making food, F36's), seated (a chair someone sits in), on (whenever the structure has
 //               power), firing (a drill, mining laser or harvester while the chair bar's trigger runs it, and a pulse
 //               after), up and recharging (a shield holding, or filling), engaged (a drive spooling), gravity (a core's

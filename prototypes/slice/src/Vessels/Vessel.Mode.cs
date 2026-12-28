@@ -168,7 +168,8 @@ public sealed partial class Vessel
         Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
         Body.InParentRotation = rotation;
         // Switching mode never moves it (T1.16). Keyed into the ground, it stays held there until it lifts off.
-        (Lifting, _cut, _cutLast, _cutDone) = (null, null, null, 0);
+        Lifting = null;
+        ForgetCut();
         Controller.Held = _held = KeyedIn();
         _moved |= !_held;
         Binding.Teleport();

@@ -204,10 +204,13 @@ public sealed class ChunkStore
     /// Whether a cell may be removed (rules 2 and 3). Every kind of edit has the same rule: any
     /// ground in the world but bedrock, under and around structures and POIs included.
     /// </summary>
-    public Verdict Check(Int3 cell, EditKind kind)
+    public Verdict Check(Int3 cell, EditKind kind) => Check(cell, kind, _removed);
+
+    /// <param name="removed">What was dug, as <see cref="RemovedNow"/> took it (a worker reading the ground of one tick).</param>
+    public Verdict Check(Int3 cell, EditKind kind, IReadOnlyDictionary<Int3, ulong[]> removed)
     {
         if (!InWorld(cell)) return Verdict.OutsideWorld;
-        CellMaterial m = MaterialAt(cell);
+        CellMaterial m = MaterialAt(cell, removed);
         if (m == CellMaterial.Air) return Verdict.AlreadyAir;
         if (m == CellMaterial.Bedrock) return Verdict.Bedrock;
         return Verdict.Removable;
