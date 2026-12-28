@@ -284,7 +284,14 @@ public partial class DarkTest : Node
         // A sealed room, at either hour, then with a lamp, then breached.
         Structure s = Blueprint.Load(SealedRoom(), zone.Data.Catalogue, out List<string> errors);
         Check(s != null, $"the sealed room's blueprint loads {string.Join("; ", errors)}");
-        Vector3 site = zone.Grounds.NaturalAt(outside.X + 30f, outside.Z);
+        // Thirty metres off, on the first side where the ground is near your own height (up or down a steep hill it would be out of the light's reach) and doesn't
+        // rise before its east wall, where its hole is made: against a hillside no day would come in by it. Never the north-west, where the shaft is dug further on.
+        float Rise(Vector3 p) => new[] { 7f, 9f, 12f, 16f }.Max(d => zone.Grounds.NaturalAt(p.X + d, p.Z).Y) - p.Y;
+        var sides = new[] { 0, 1, 2, 4, 5, 6, 7 }.Select(i => outside + Vector3.Right.Rotated(Vector3.Up, i * Mathf.Pi / 4f) * 30f).Select(p => zone.Grounds.NaturalAt(p.X, p.Z)).ToArray();
+        int side = Array.FindIndex(sides, p => MathF.Abs(p.Y - outside.Y) < 14f && Rise(p) < 4f);
+        GD.Print($"  (set-up: the ground 30 m off, from the east round by the north but for the north-west, over your own, and its rise to the east: {string.Join(", ", sides.Select(p => $"{p.Y - outside.Y:F0} m {Rise(p):F0} m"))}; the room stands on the {side + 1}. of them)");
+        if (side < 0) { Fail("SET-UP MISS: no ground 30 m off is near enough your own height, and flat enough to its east, for the room"); yield break; }
+        Vector3 site = sides[side];
         Vessel room = Vessel.SpawnBase(zone, TestRows.Ours(s), (site + Vector3.Up * 4f).ToNumerics(), 0f);
         foreach (int x in Refreshed()) yield return x;
         Vector3 centre = room.ToWorld(new System.Numerics.Vector3(0f, 2f * 2f, 0f));

@@ -351,8 +351,9 @@ public partial class VehicleGroundTest : Node
         ReportFacing(mode, "through steady turns under throttle (A, D and the mouse, both ways, at low and full speed and on boost) and as each straightens out");
         _face = new Facing();
 
-        // Back on the open ground it started on for the rest (the turns roam).
+        // Back on the open ground it started on for the rest (the turns roam), stopped: still coasting, it would lean to one slope after another.
         bike.Position = _openGround + Vector3.Up * HoverBike.Hover;
+        bike.Velocity = Vector3.Zero;
         bike.Settle();
         foreach (int x in _drive.Wait(30)) yield return x;
 
