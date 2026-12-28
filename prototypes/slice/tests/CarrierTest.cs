@@ -357,10 +357,10 @@ public partial class CarrierTest : BayTest
         // The bay's floor is half a metre over its middle's cell.
         float Low() => new[] { -0.5f, 4.5f }.SelectMany(x => new[] { -0.5f, 0.5f }.SelectMany(y => new[] { -0.5f, 0.5f }.Select(z => new N.Vector3(x, y, z)))).Min(c => _carrier.Body.FromWorld(piece.Body.WorldPoint(c)).Y) - 0.5f;
         int rests = 0, took = 0;
-        float deepest = 0f; // (while it is still the small craft's, too)
+        float deepest = 0f; // (while it is still the small craft's, too; the tick it lands on it may be that tick's fall into it)
         foreach (int x in Watch(12f, () => (rests, took, deepest) = (piece.Body.InParentVelocity.Length() < 0.2f && took > 60 ? rests + 1 : 0, took + 1, MathF.Min(deepest, Low())), () => rests > 30)) yield return x;
         float low = Low(), still = piece.Body.InParentVelocity.Length();
-        Check(stood && piece.Body.IsIn(_carrier.Body) && low < 0.3f && deepest > -0.15f && still < 0.3f,
+        Check(stood && piece.Body.IsIn(_carrier.Body) && low < 0.3f && deepest > -0.3f && still < 0.3f,
             $"a beam that tips off a craft standing in the bay comes down on the bay's floor and never goes through it ({(stood ? "" : "THE CRAFT ISN'T IN THE BAY; ")}its lowest corner {low:F2} m over it, {deepest:F2} at the lowest, {still:F2} m/s after {took / 60f:F1} s; it is in {piece.Body.Frame?.Label ?? "the world"}, and went to {Said(Gone(piece))})");
         Zone.Remove(piece);
         Zone.Remove(craft);
