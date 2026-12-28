@@ -93,7 +93,7 @@ public sealed class HandlingFlight : IFlightRules
         Top = _live.TopAt(Conditions(zone));
         // Short of power, the console says so, not that it is too heavy.
         string warning = _live.CanLiftOff ? null : !Stats.CanLiftOff ? Stats.LiftWarning : Dead ? "NO POWER" : "LOW POWER";
-        return new VesselStats(_live.IsHover, _live.CanLiftOff, _live.RideHeight, warning);
+        return new VesselStats(_live.IsHover, _live.CanLiftOff, _live.RideHeight, warning, !Dead);
     }
 
     /// <summary>

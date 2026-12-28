@@ -37,6 +37,7 @@ public partial class InfraLayer
         public Queue<(long Id, int Vertices, Func<Node> Make, Action<StaticBody3D> Stood)> Parts;
         public override bool Apply() => Layer.Arrive(this);
         public override void Failed() => Layer.Lost(this);
+        public override Rect2? Ground => new Rect2(Ix * TileSize, Iz * TileSize, TileSize, TileSize); // (its own square of the map, whichever copy of it stands)
         public override string ToString() => $"infra tile {Ix},{Iz}";
 
         /// <summary>A tile's build takes seconds (a whole 256 m of ruins, under load on the stand-in up to 1.8 s past a column's lead): asked for well ahead, it has the time.</summary>
