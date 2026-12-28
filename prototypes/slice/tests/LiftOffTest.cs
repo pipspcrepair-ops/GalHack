@@ -887,9 +887,57 @@ public partial class LiftOffTest : Node
             string went = $"the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}";
             if (huge) GD.Print($"  (the biggest there is, taken away: {went})");
             else Check(clock.Worst < 33.4, $"and taken out of the world, it stops no tick either ({went}; {took})");
+            foreach (int x in Pressed(big, huge)) yield return x;
         }
         clock.QueueFree();
         _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
+    /// <summary>
+    /// The same hull hung in the air with its long side half a metre from a wall and turned at it, as the flight rules turn one, a little a tick: its end comes to the wall and is pressed
+    /// at it from then on, and where it would turn to is asked with no tick stopped for it (of each of its shapes, three times over, it took 60 ms and more).
+    /// </summary>
+    IEnumerable<int> Pressed(Structure big, bool huge)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var (lo, hi) = big.Bounds();
+        float cell = big.Grid.CellSize, side = (hi.X + 0.5f) * cell, half = MathF.Max(-lo.Z, hi.Z) * cell + 2f;
+        Vector3 at = _game.Start + new Vector3(0f, 0f, 30f);
+        at.Y = Enumerable.Range(-12, 25).SelectMany(x => Enumerable.Range(-12, 25).Select(z => _game.Zone.Grounds.Top(at.X + x * half / 12f, at.Z + z * half / 12f))).Max() + 20f - lo.Y * cell;
+        var wall = new Structure(cat) { Name = "Wall", Mode = CoreMode.Base };
+        for (int z = -(int)half - 4; z <= (int)half + 4; z++)
+            for (int y = lo.Y - 2; y <= hi.Y + 2; y++)
+                for (int x = 0; x <= 1; x++) wall.Set(new Int3(x, y, z), Building.Make(wall, cat.Type("iron-plated")));
+        wall.SetCore(new Int3(2, 0, 0), Building.Make(wall, cat.CoreType), Claim.Sleepers);
+        wall.DirtyChunks.Clear();
+        big.DirtyChunks.Clear();
+        Vessel stands = Vessel.SpawnBase(_game.Zone, wall, (at + Vector3.Right * (side + 0.5f + 0.5f * cell)).ToNumerics(), 0f);
+        Vessel v = Vessel.Spawn(_game.Zone, big, at.ToNumerics(), 0f, landed: true, stood: true); // (a wreck's blocks stand as they came down)
+        v.Controller.PlaceLanded(v.Body, at.ToNumerics(), 0f);
+        v.Binding.Teleport();
+        foreach (int x in _drive.Wait(60)) yield return x;
+        N.Quaternion was = v.Body.InParentRotation;
+        var steps = new List<double>();
+        for (int i = 0; i < 120; i++)
+        {
+            v.Body.InParentRotation = N.Quaternion.Normalize(v.Body.InParentRotation * N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, 0.01f));
+            yield return 0;
+            steps.Add(_game.Zone.Host.LastStepMs);
+        }
+        float turned = 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(N.Quaternion.Dot(was, v.Body.InParentRotation)))) * 180f / MathF.PI, deep = Sunk(v, out string what);
+        if (_shots != null)
+        {
+            Vector3 eye = at + new Vector3(-half * 0.6f, half * 0.7f, half * 1.2f);
+            _game.FixedCamera = new Transform3D(Basis.LookingAt((at - eye).Normalized(), Vector3.Up), eye);
+            foreach (int x in Shot("pressed-at-a-wall")) yield return x;
+            _game.FixedCamera = null;
+        }
+        string said = $"{big.Count} blocks, {v.HullShapes.ShapeCount} shapes; the physics' longest step {steps.Max():F1} ms, half of them under {steps.Order().ElementAt(60):F1}; turned {turned:F1} of 69 degrees, {deep * 100f:F1} cm in {what} at the end";
+        if (huge) GD.Print($"  (the biggest there is, pressed at a wall as it turns: {said})");
+        else Check(turned is > 0.1f and < 20f && deep < 0.05f && steps.Max() < 33.4, $"a big hull turned at a wall stops at it, and pressed on, no tick is stopped to ask where it would turn to ({said})");
+        _game.Zone.Remove(v);
+        _game.Zone.Remove(stands);
+        yield return 0;
     }
 
     /// <summary>The biggest piece of a crashed liner, as the game's own crash sites are made.</summary>

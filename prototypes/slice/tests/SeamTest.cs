@@ -21,7 +21,8 @@ namespace Slice.Tests;
 /// - a craft standing in a bay has one outside from when somebody sits at its controls till 5 s after they left it, and coming to a bay it has one in there before it goes in;
 /// - what is done to it meanwhile is done to that one too: a door swung and one forced, a block set and one shot off, cargo put in; then it goes over, and each is tried by play;
 /// - two that meet across the edge of a bay push each other once;
-/// - and where a craft stood the daylight comes back when it goes.
+/// - where a craft stood the daylight comes back when it goes;
+/// - and one taken out of the world leaves none of its shapes and none of its bodies in the engine.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/SeamTest.tscn
 /// </summary>
@@ -51,6 +52,7 @@ public partial class SeamTest : BayTest
         foreach (int x in Edits()) yield return x;
         foreach (int x in Cargo()) yield return x;
         foreach (int x in Push()) yield return x;
+        foreach (int x in LetGo()) yield return x;
         foreach (int x in Daylight()) yield return x;
     }
 
@@ -377,6 +379,56 @@ public partial class SeamTest : BayTest
             $"one outside flies into one that hangs half out of the bay, across its edge: what it loses the other has, once ({(posed && met && across ? "" : $"NOT SET UP: posed {posed}, met {met}, across {across}; ")}{lump.Body.Mass / 1000f:F1} t slowed by {slowed:F2} m/s, {beam.Body.Mass / 1000f:F1} t sent off at {given:F2}, {lost * 100f:F1}% of the push gone or too much; told {told.Count} time(s), at {string.Join(", ", told.Select(t => $"{t.Speed:F1}"))} m/s)");
         Zone.Remove(lump);
         Zone.Remove(beam);
+        foreach (int x in For(0.3f)) yield return x;
+    }
+
+    // ---- What it leaves behind ---------------------------------------------------------------------
+
+    /// <summary>
+    /// A craft made, given a second body, edited and taken out of the world: every shape and body made for it is gone from the engine. No node holds a shape, so nothing else frees one.
+    /// </summary>
+    IEnumerable<int> LetGo()
+    {
+        GD.Print("-- what a craft leaves behind --");
+        HashSet<ulong> shapes = new(), bodies = new();
+        foreach (int x in Made(shapes, bodies)) yield return x;
+        int Left(HashSet<ulong> of) => of.Count(GodotObject.IsInstanceIdValid);
+        int ticks = 0;
+        for (; ticks < 120 && Left(shapes) + Left(bodies) > 0; ticks++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            yield return 0;
+        }
+        Check(shapes.Count > 20 && bodies.Count == 2 && Left(shapes) + Left(bodies) == 0,
+            $"a craft taken out of the world leaves none of its shapes and bodies in the engine ({shapes.Count} shapes and {bodies.Count} bodies made for it, with a block set and one taken off; {Left(shapes)} and {Left(bodies)} left {ticks} ticks after)");
+    }
+
+    /// <summary>The craft's whole life, by itself so that nothing of it is held on to: what was made for it is told by its number alone.</summary>
+    IEnumerable<int> Made(HashSet<ulong> shapes, HashSet<ulong> bodies)
+    {
+        void Count(Vessel v)
+        {
+            foreach (HullShape s in Shapes(v).All) shapes.Add(s.Shape.GetInstanceId());
+            bodies.Add(v.Node.GetInstanceId());
+            foreach (HullCopy c in Shapes(v).Copies) bodies.Add(c.Node.GetInstanceId());
+        }
+        var me = Play.Game.Survivor;
+        Vessel v = Vessel.Spawn(Zone, Booth(out _, out _), (_site + Vector3.Up * 60f).ToNumerics(), 0f, landed: true);
+        PutIn(v, _bay);
+        foreach (int x in For(1f)) yield return x;
+        me.Sit(v);
+        for (int i = 0; i < 60 && CopyIn(v, null) is not { Whole: true }; i++) yield return 0;
+        Count(v);
+        Building.Place(v.Structure, new Int3(-2, 5, 0), Building.Make(v.Structure, Cat.Type("iron-plated")), Claim.None);
+        v.ApplyEdits();
+        Count(v);
+        v.Structure.Clear(new Int3(1, 4, 0));
+        v.ApplyEdits();
+        Count(v);
+        me.StandUp();
+        me.PlaceOutside((_site + new Vector3(0f, 0.5f, 26f)).ToNumerics());
+        Zone.Remove(v);
         foreach (int x in For(0.3f)) yield return x;
     }
 
