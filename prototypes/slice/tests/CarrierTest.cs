@@ -411,7 +411,8 @@ public partial class CarrierTest : BayTest
         v.ApplyEdits();
         var stood = pieces.Append(v).ToDictionary(w => w, Middle);
         var was = new Dictionary<Vessel, N.Vector3>(stood);
-        // How much faster a half goes in the bay than a fall from where it stood makes it: its middle by its places, whatever holds it.
+        // How much faster a half goes in the bay than a fall from where it stood makes it: its middle by its places, whatever holds it, and the
+        // pull it feels there (a ship under power has its own in it, in orbit too).
         float thrown = 0f;
         void Falls()
         {
@@ -419,7 +420,8 @@ public partial class CarrierTest : BayTest
             {
                 if (!Zone.Vessels.Contains(w)) continue;
                 N.Vector3 now = Middle(w);
-                thrown = MathF.Max(thrown, N.Vector3.Distance(now, was[w]) * Engine.PhysicsTicksPerSecond - MathF.Sqrt(2f * Gravity * MathF.Max(at.Y - now.Y, 0f)));
+                float fallen = MathF.Sqrt(2f * Zone.Physics.GravityAt(w.Body).Length() * MathF.Max(at.Y - now.Y, 0f));
+                thrown = MathF.Max(thrown, N.Vector3.Distance(now, was[w]) * Engine.PhysicsTicksPerSecond - fallen);
                 was[w] = now;
             }
         }
