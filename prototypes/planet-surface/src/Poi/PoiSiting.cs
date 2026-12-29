@@ -169,6 +169,7 @@ public sealed class PoiSite
             if (Whole != null && _layout != null) LaidUnasked = true;
             LayOut(); // wanted: built, so laid out first
             if (_layoutFault != null) throw new InvalidOperationException($"{Name} has no layout: it threw as it was laid out", _layoutFault);
+            if (!Laid) throw new InvalidOperationException($"{Name} is no place a generator makes: ask {nameof(Laid)} before building one");
             PoiInstance inst = Spawn();
             GridPrint = inst.Blocks.Print();
             _over = new StoodOver(inst.Blocks, inst.Layout);

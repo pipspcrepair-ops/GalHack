@@ -31,7 +31,9 @@ public partial class PlaceOnLegsTest
         foreach (Structure plan in plans)
         {
             Standing own = plan.Mode == CoreMode.Base ? null : new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
-            // (On a slope they can slide from where it was looked at, to where level ground lies ahead: another then.)
+            // A spot ahead that PLACE may take: a hair of a slide can lose the one there is, for a craft that may leave nothing under it.
+            bool Fits(Vector3 stand, float yaw) => own == null || LeastGap(Zone, plan, own, stand, yaw) <= MostOf(own) * 0.9f;
+            // (On a slope they can slide from where it was looked at, to where level ground lies ahead, or none that fits: another then.)
             (Vector3 At, float Yaw)? from = null;
             bool slid = true;
             for (int tries = 0; tries < 5 && slid; tries++)
@@ -42,17 +44,17 @@ public partial class PlaceOnLegsTest
                     float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * (i < 4000 ? 1500f : 7000f), yaw = random.NextSingle() * MathF.Tau;
                     Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
                     if (i % 40 == 0) yield return 0;
-                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f) && (own == null || LeastGap(Zone, plan, own, stand, yaw) <= MostOf(own) * 0.9f)) from = (stand, yaw);
+                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f) && Fits(stand, yaw)) from = (stand, yaw);
                 }
                 if (from is not { } at) break;
                 _game.Survivor.PlaceOutside((at.At + Vector3.Up * 0.2f).ToNumerics());
                 foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
                 (_game.Survivor.Yaw, _game.Survivor.Pitch) = (at.Yaw, 0f);
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
-                slid = LevelAhead(Zone, plan, _game.Survivor.WorldFeet, at.Yaw, out _);
+                slid = LevelAhead(Zone, plan, _game.Survivor.WorldFeet, at.Yaw, out _) || !Fits(_game.Survivor.WorldFeet, at.Yaw);
             }
             if (from is not { } press) { GD.Print($"  ({plan.Name}: level ground lies ahead of every stand looked at)"); continue; }
-            if (slid) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead)"); continue; }
+            if (slid) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead, or none that fits)"); continue; }
             _job = _game.Builder.PlaceWhole(plan);
             for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
             bool isBase = plan.Mode == CoreMode.Base;
@@ -123,6 +125,9 @@ public partial class PlaceOnLegsTest
         var (wrong, over, said) = (new List<string>(), new List<string>(), new List<string>());
         int refused = 0, took = 0;
         float most = 0f;
+        // (In a window the processor may take the tiniest numbers for nothing, and a limit as small as those lets no spot through. No hidden run has shown it, so the limit itself is asked.)
+        var tiny = plans.Select(p => (p.Name, Stands: new Standing(p, new StructureVessel(p, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap))).Where(p => !float.IsNormal(p.Stands.Past) || p.Stands.Past <= MostOf(p.Stands)).Select(p => p.Name).ToList();
+        Check(tiny.Count == 0, $"what PLACE may leave under a craft is a length any processor counts, legs or none{All(tiny)}");
         foreach (Structure plan in plans)
         {
             var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
