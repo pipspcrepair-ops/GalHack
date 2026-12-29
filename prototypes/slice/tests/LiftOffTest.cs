@@ -966,12 +966,15 @@ public partial class LiftOffTest : Node
             }).ToList();
             List<float> was = Tops();
             foreach (int x in _drive.Wait(20)) yield return x; // (ticks before one frame count as one: the lines down on it aren't the switch's)
+            PlanetSurface.Terrain.SolidQueue arrivals = _game.Zone.Streamer.Arrivals;
+            arrivals.ResetStats();
+            TickJobs.Reset();
             clock.From();
             hulk.SwitchMode(CoreMode.Flight);
             foreach (int x in _drive.Wait(60)) yield return x;
             List<float> now = Tops();
             int met = was.Count(y => !float.IsNaN(y)), off = Enumerable.Range(0, was.Count).Count(i => float.IsNaN(was[i]) != float.IsNaN(now[i]) || MathF.Abs(was[i] - now[i]) > 0.01f);
-            string flown = $"the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}; its shapes {clock.WorstShare:F1}";
+            string flown = $"the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}; its shapes {clock.WorstShare:F1}; ticks that waited for a worker's solids {arrivals.Waits}{(arrivals.Waits > 0 ? $", {arrivals.WaitWorstMs:F1} ms at most, for {arrivals.WorstWaitFor}" : "")}, for another answer {TickJobs.Waits}{(TickJobs.Waits > 0 ? $": {TickJobs.ByName}" : "")}";
             if (huge) GD.Print($"  (the biggest there is, switched to fly: {flown})");
             else Check(hulk.Held && hulk.Binding is HullBinding && clock.Worst < 33.4, $"claimed, it is switched to fly, and no tick is stopped for it ({flown}; {took})");
             Check(met > 20 && off == 0 && HullSolids.Amiss(hulk.HullShapes, hulk.Binding.Collider) == "",
