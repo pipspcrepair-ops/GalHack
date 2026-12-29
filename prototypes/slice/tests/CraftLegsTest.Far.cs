@@ -112,16 +112,24 @@ public partial class CraftLegsTest
             if (off > 4.5f) Zone.Edits.Blast(ground, 3f);
             else Zone.Edits.Dig(Cell.Floor(ground - N3.UnitY * 0.3f), MathF.Min(2f, off - 0.5f));
         }
-        // A corner a metre or two from its middle may still stand on the knoll left there: it is moved off it, a hand's breadth at a time.
+        // A corner a metre from its middle may still stand on the knoll left there: the nearest place where only its middle does, the knoll's edge taken off where there is none.
         Vector3 Bears() => v.ShapeCorners().MaxBy(c => Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f) - c.Y);
         float Off(Vector3 c) => new Vector2(c.X - mid.X, c.Z - mid.Z).Length();
-        for (int nudge = 0; nudge < 10 && v.DepthBelow() >= 0f && Off(Bears()) is > 0.1f and < 4f; nudge++)
+        bool Alone(Vector3 at)
         {
-            mid += ((Bears() - mid) with { Y = 0f }).Normalized() * 0.15f;
-            mid.Y = Zone.Grounds.Top(mid.X, mid.Z);
+            mid = at with { Y = Zone.Grounds.Top(at.X, at.Z) };
             v.Body.InParentPosition = (mid + Vector3.Up * (v.Body.Shape.FeetBelowOrigin - 0.01f)).ToNumerics();
             v.Binding.Teleport();
+            return v.DepthBelow() < 0f;
         }
+        Vector3 knoll = mid;
+        var near = (from x in Enumerable.Range(-10, 21) from z in Enumerable.Range(-10, 21) select new Vector3(x, 0f, z) * 0.1f).OrderBy(o => o.LengthSquared()).ToList();
+        for (int trim = 0; trim < 6 && !near.Any(o => Alone(knoll + o)) && !Alone(knoll); trim++)
+            foreach (Vector3 c in v.ShapeCorners().Where(c => Off(c) is > 0.1f and < 4f && Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f) > c.Y).ToList())
+            {
+                Vector3 p = c + ((c - mid) with { Y = 0f }).Normalized() * 0.3f;
+                Zone.Edits.Dig(Cell.Floor(new N3(p.X, Zone.Grounds.Top(p.X, p.Z) - 0.3f, p.Z)), 0.6f);
+            }
         float under = v.DepthBelow(), stands = v.Body.WorldPosition.Y - Zone.Grounds.Top(mid.X, mid.Z) - v.Body.Shape.FeetBelowOrigin;
         if (under >= 0f || stands > 0f) throw new InvalidOperationException($"SET-UP MISS: it doesn't lie on its middle alone (its nearest corner {-under:F2} m over the ground, {Off(Bears()):F1} m from its middle, which is {stands:F2} m over it)");
         float from = v.Body.WorldPosition.Y;

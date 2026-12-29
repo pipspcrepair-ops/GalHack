@@ -129,7 +129,7 @@ public partial class CraftTiltTest
         foreach (int x in Play.Drive.Wait(60)) yield return x;
         Told(v, before, "saved and loaded", stirs);
         foreach (int x in Holds(v, "woken after a load", () => v.Controller.Wake(v.Body), stirs)) yield return x;
-        foreach (int x in GoneAndBack(v, beside, before, stirs)) yield return x;
+        foreach (int x in GoneAndBack(v, beside, before, stirs, l => v = l)) yield return x;
         if (stirs.Count > 0) held.Add($"{plan.Name}, turned {lean:F1} degrees: {string.Join(", ", stirs)}");
 
         // Off again: straight up its own way, nothing of it struck, and no turn but the pilot's.
@@ -139,8 +139,8 @@ public partial class CraftTiltTest
         last(v);
     }
 
-    /// <summary>Everybody gone from about it till its ground isn't solid, woken there with its power on, off and on again; and somebody back.</summary>
-    IEnumerable<int> GoneAndBack(Vessel v, Vector3 beside, (N3 At, System.Numerics.Quaternion Turned) before, List<string> stirs)
+    /// <summary>Everybody gone from about it till its ground isn't solid, woken there with its power on, off and on again, and loaded there from a save, its feet with nothing to find; and somebody back.</summary>
+    IEnumerable<int> GoneAndBack(Vessel v, Vector3 beside, (N3 At, System.Numerics.Quaternion Turned) before, List<string> stirs, Action<Vessel> last)
     {
         Vector3 spot = v.Body.WorldPosition.ToGodot();
         Vector3 away = Zone.Grounds.NaturalAt(spot.X + 700f, spot.Z);
@@ -154,6 +154,13 @@ public partial class CraftTiltTest
         v.PowerOn = true;
         v.ApplyEdits();
         foreach (int x in Holds(v, "woken again with its ground gone", () => v.Controller.Wake(v.Body), stirs, gone: true)) yield return x;
+        ZoneLedger.Placing kept = WorldManager.PlacingOf(v, Zone);
+        Zone.Remove(v);
+        foreach (int x in Play.Drive.Wait(5)) yield return x;
+        last(v = WorldManager.PutBack(Zone, Seeds.Record(kept.Id), kept, new Bill()));
+        foreach (int x in Play.Drive.Wait(60)) yield return x;
+        Told(v, before, "loaded with its ground gone", stirs);
+        foreach (int x in Holds(v, "loaded and woken with its ground gone", () => v.Controller.Wake(v.Body), stirs, gone: true)) yield return x;
         _game.Survivor.PlaceOutside(beside.ToNumerics());
         for (int t = 0; t < 1800 && !Zone.Streamer.CollidesAt(spot); t++) yield return 0;
         foreach (int x in Play.Drive.Wait(180)) yield return x;
@@ -175,7 +182,7 @@ public partial class CraftTiltTest
         Vessel v = Stand(plan, heading, at);
         foreach (int x in Play.Drive.Wait(90)) yield return x;
         var stirs = new List<string>();
-        foreach (int x in GoneAndBack(v, beside, (v.Body.WorldPosition, v.Body.WorldRotation), stirs)) yield return x;
+        foreach (int x in GoneAndBack(v, beside, (v.Body.WorldPosition, v.Body.WorldRotation), stirs, l => v = l)) yield return x;
         if (stirs.Count > 0) held.Add($"{name}, standing level: {string.Join(", ", stirs)}");
         Zone.Remove(v);
         foreach (int x in Play.Drive.Wait(5)) yield return x;

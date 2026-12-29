@@ -1349,6 +1349,7 @@ public sealed class Playthrough
     /// A clearing: every tree and boulder rooted within this reach of a point is felled for good. Vessels collide with trunks
     /// and crowns, so a craft tested among them is held by them. Returns how many went.
     /// </summary>
+    /// <remarks>Only what is solid now: where nobody is near nothing is, and it fells none (<see cref="ClearLand"/>).</remarks>
     public static int Clearing(SurfaceZone zone, Vector3 at, float reach)
     {
         int n = 0;
@@ -1373,12 +1374,20 @@ public sealed class Playthrough
     public static IEnumerable<int> ClearPad(SurfaceZone zone, Vector3 pad, GalHack.Structures.Structure craft)
     {
         var (lo, hi) = craft.Bounds();
-        float reach = new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly;
+        return ClearLand(zone, pad, new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly);
+    }
+
+    /// <summary>
+    /// SETUP SHORTCUT (printed): every tree and boulder with a trunk, a limb or a crown over a round of land felled for good, whether or not anybody is near. Read from the terrain's own scatter:
+    /// what lies there with nobody near lies among plants that aren't solid, and they came up inside it when somebody came.
+    /// </summary>
+    public static IEnumerable<int> ClearLand(SurfaceZone zone, Vector3 pad, float reach)
+    {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<PlanetSurface.Terrain.FloraSolid> near;
         while ((near = zone.Scatter.Near(pad.ToNumerics(), reach + Overhang)) == null)
         {
-            if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no pad to fly off");
+            if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no clear land there");
             yield return 0;
         }
         var gone = new Dictionary<long, N.Vector3>();
@@ -1389,7 +1398,7 @@ public sealed class Playthrough
             if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
         }
         zone.Uproot(gone.Select(g => (g.Key, g.Value)));
-        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
+        GD.Print($"  (setup: the land at {pad} cleared: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
     }
 
     /// <summary>

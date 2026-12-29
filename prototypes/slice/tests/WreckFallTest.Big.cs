@@ -41,7 +41,7 @@ public partial class WreckFallTest
         var ticks = new WorldTick(this);
         Vector3 pad = _play.FlatSpot(_game.Start, 300f, 2f, 0.3f, span: 30f, dry: 40f);
         foreach (int x in Off(pad, 600f)) yield return x;
-        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, pad, 70f)} trees and boulders felled round {pad})");
+        foreach (int x in Playthrough.ClearLand(Zone, pad, HulkReach)) yield return x;
         Structure plan = Hulk();
         // (A small piece first: the code of a fall has run before one is timed.)
         Vessel small = Loose(Plate(), pad + Vector3.Up * 20f, N.Quaternion.Identity);
@@ -99,7 +99,7 @@ public partial class WreckFallTest
         // Over a cliff's edge: it strikes at the height and speed the land under its own corners gives it.
         (Vector3 edge, float drop) = Edge();
         foreach (int x in Off(edge, 300f)) yield return x;
-        Playthrough.Clearing(Zone, edge, 70f);
+        foreach (int x in Playthrough.ClearLand(Zone, edge, HulkReach)) yield return x;
         v = Loose(Hulk(), edge + Vector3.Up * 120f, N.Quaternion.Identity);
         float falls = -v.DepthBelow(), struck = 0f;
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
@@ -157,7 +157,7 @@ public partial class WreckFallTest
     {
         Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.3f, span: 52f, dry: 52f);
         foreach (int x in Off(pad, 160f)) yield return x;
-        Playthrough.Clearing(Zone, pad, 65f);
+        foreach (int x in Playthrough.ClearLand(Zone, pad, 65f)) yield return x;
         var s = new Structure(Zone.Data.Catalogue) { Name = "Long Beam" };
         for (int x = 0; x < 100; x++) for (int z = -1; z <= 1; z++) for (int y = x is < 6 or > 93 ? 0 : 3; y < 5; y++) s.Set(new Int3(x, y, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
         float cell = s.Grid.CellSize;
@@ -267,6 +267,9 @@ public partial class WreckFallTest
         }
         return best;
     }
+
+    /// <summary>How far a hulk may reach from its origin, which is at one end of it, m.</summary>
+    const float HulkReach = 170f;
 
     /// <summary>A derelict liner's biggest piece, 35,000 to 50,000 blocks.</summary>
     Structure Hulk()

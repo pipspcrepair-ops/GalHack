@@ -27,7 +27,7 @@ public partial class WreckFallTest
     {
         Vector3 pad = _play.FlatSpot(_game.Start, 300f, 1.1f, span: 14f, dry: 30f);
         foreach (int x in Off(pad, 110f)) yield return x;
-        Playthrough.Clearing(Zone, pad, 40f);
+        foreach (int x in Playthrough.ClearLand(Zone, pad, 40f)) yield return x;
         // Two heavy ends and a beam between them.
         var s = new Structure(Zone.Data.Catalogue) { Name = "Two Ends" };
         void Fill(int x0, int x1, int y0, int y1, int z0, int z1)

@@ -220,7 +220,7 @@ public partial class WreckFallTest : Node
         if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper {Away:F0} m off");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;
-        Playthrough.Clearing(Zone, up, 15f);
+        foreach (int x in Playthrough.ClearLand(Zone, up, 15f)) yield return x;
         BlockType plate = Zone.Data.Catalogue.Type("iron-plated");
         var own = new Structure(Zone.Data.Catalogue) { Name = "Slope" };
         for (int x = 0; x < 3; x++) own.Set(new Int3(x, 0, 0), Building.Make(own, plate, x < 2 ? null : Zone.Data.Catalogue.Shape("slope")));
@@ -265,7 +265,7 @@ public partial class WreckFallTest : Node
         if (Zone.Streamer.CollidesAt(at) != off < 100f) throw new InvalidOperationException($"SET-UP MISS: collision at {at} with the sleeper {off} m off: {Zone.Streamer.CollidesAt(at)}");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no lightning
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * High;
-        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, up, 60f)} trees and boulders felled round {at})");
+        foreach (int x in Playthrough.ClearLand(Zone, up, 60f)) yield return x;
         Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), Zone.Data.Catalogue, out _));
         Vessel v = Vessel.Spawn(Zone, plan, up.ToNumerics(), 0f, false);
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
