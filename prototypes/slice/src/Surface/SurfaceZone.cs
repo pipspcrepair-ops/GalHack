@@ -1092,14 +1092,10 @@ public partial class SurfaceZone : Node3D
 
     /// <summary>Whether a loose body lies where the ground has no collision, off the weather: held there, or asleep since before the ground went from under it.</summary>
     public bool OffWeather(GalHack.Physics.Body b) =>
-        Held.Contains(b) || Streamer != null && b.Motion == GalHack.Physics.Motion.Free && b.Asleep && b.Frame == null && !SolidUnder(b);
+        Held.Contains(b) || Streamer != null && b.Motion == GalHack.Physics.Motion.Free && b.Asleep && b.Frame == null && !SolidUnder(b.WorldRound);
 
     /// <summary>Whether all the ground under a body has collision: one let go while the ground is solid under one end of it alone would go through it with the other.</summary>
-    bool SolidUnder(GalHack.Physics.Body b)
-    {
-        GalHack.Physics.Region round = b.WorldRound;
-        return Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot());
-    }
+    bool SolidUnder(GalHack.Physics.Region round) => Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot());
 
     /// <summary>Those of them something has changed by: whether they lie on the ground yet is asked again, once.</summary>
     readonly HashSet<GalHack.Physics.Body> _stirred = new();
@@ -1129,22 +1125,28 @@ public partial class SurfaceZone : Node3D
                 LetGo(b); // (what holds it now bears it: out of that again, it falls as anything does)
                 continue;
             }
-            if (SolidUnder(b))
+            GalHack.Physics.Region round = b.WorldRound;
+            v.FellAmong(round);
+            if (SolidUnder(round))
             {
+                if (v.AmongPlants) continue; // (it isn't let go into any still standing in it)
                 LetGo(b);
+                v.Lies(round);
                 v.ForgetLand();
                 continue;
             }
+            if (craft?.Frozen ?? Held.Contains(b)) v.LiesAmong(round);
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (!v.AmongPlants && _stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
                 Vector3 at = b.WorldPosition.ToGodot();
                 float middle = craft == null || Streamer.CollidesAt(at) ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
-                if (craft == null ? b.Asleep : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
-                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = MathF.Max(v.DepthBelow(step, ref ahead, unsolid: true), middle); // its lowest corner on the ground as it stands, none below it
+                bool lies = craft == null && b.Asleep && !v.LayHere(round); // (come to rest on what is solid under a part of it: held as it lies, for what the rest of it came down among)
+                if (craft == null ? b.Asleep && !lies : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
+                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = lies ? 0f : MathF.Max(v.DepthBelow(step, ref ahead, unsolid: true), middle); // its lowest corner on the ground as it stands, none below it
                 if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {

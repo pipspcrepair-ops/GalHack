@@ -377,6 +377,7 @@ public sealed class HullBinding : BodyBinding
     /// Breaks the trees a hull at rest was put into (set down landed, settled or turned without a sweep): a structure coming
     /// down into a tree breaks it, as the shared rules break one it is swept onto. Rock and everything else it was put into
     /// it is left in: the hold that keeps it from being put there is T4.8's. The trees are the world's, whatever holds the craft: they are asked for there.
+    /// Only those on solid ground have a body to ask for: what a vessel at rest is in where the ground isn't solid, the slice's Vessel.LiesAmong looks up and fells.
     /// A big hull's parts are gone through over a few ticks (<paramref name="most"/> of them asked about in this one): all in one, a wreck of 40,000 blocks claimed in a wood stopped it 48 ms.
     /// </summary>
     void BreakTrees(PhysicsHost host, IFloraField flora, Transform3D stands, int most)

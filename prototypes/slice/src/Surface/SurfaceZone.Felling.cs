@@ -121,6 +121,9 @@ public partial class SurfaceZone : IFloraField
         Streamer.Fell(); // (its own copy of that list)
     }
 
+    /// <summary>A plant's far chunk's trees are read now, as its felling would (<see cref="TakeBroken"/>): whether they weren't yet, which takes several ms in a dense wood.</summary>
+    internal bool ReadTrees(Vector3 root) => Read(ChunkAt(Planet.Canonical(root)));
+
     readonly List<long> _goneIds = new();
     readonly List<Vector3> _goneAt = new();
 

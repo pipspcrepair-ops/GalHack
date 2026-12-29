@@ -80,10 +80,14 @@ public partial class WreckFallTest : Node
         Harness.Spare(_game, "the subject is the wreck, not the body");
         if (Part("one")) foreach (int x in One()) yield return x;
         if (Part("big")) foreach (int x in Big()) yield return x;
+        if (Part("wood")) foreach (int x in InAWood()) yield return x;
+        if (Part("wood") || Asked("part")?.Split('+').Contains("across") == true) foreach (int x in AcrossTheEdge()) yield return x;
         if (Part("held")) foreach (int x in Held()) yield return x;
         if (Part("held") || Asked("part")?.Split('+').Contains("end") == true) foreach (int x in DugAtOneEnd()) yield return x;
         if (Part("walk")) foreach (int x in Walk()) yield return x;
         if (Asked("part")?.Split('+').Contains("roof") == true) foreach (int x in OnARoof()) yield return x;
+        if (Asked("part")?.Split('+').Contains("trunk") == true) foreach (int x in RoundATrunk()) yield return x; // (red till T4.8)
+        foreach (string what in _notHere) GD.Print($"NOT LOOKED AT ON THIS WORLD: {what}");
     }
 
     /// <summary>A Skiff's wreck far off and beside its sleeper, level and tipped, one on another, and wrecks of one block.</summary>
