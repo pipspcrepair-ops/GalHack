@@ -59,6 +59,9 @@ public sealed class SkyField
         Insides.Clear();
     }
 
+    /// <summary>What <see cref="Shown"/> holds where light comes no way more than another, a wall's cell too: 128 of 255. Taken for a half, a wall beside next to no air would shine.</summary>
+    const float NoWay = 128f / 255f;
+
     /// <summary>
     /// How lit the sky leaves a surface at <paramref name="p"/> facing <paramref name="n"/>, 0 to 1: the shaders' own sum for a spot well
     /// inside the field (<see cref="SkyLit"/>, sky_open), worked here for whoever has no picture to read it from.
@@ -75,7 +78,7 @@ public sealed class SkyField
             float part = (1f - MathF.Abs(q.X - x)) * (1f - MathF.Abs(q.Y - y)) * (1f - MathF.Abs(q.Z - z));
             int c = (y * SizeZ + z) * SizeX + x, b = c * 4;
             if (Solid[c] == 0) air += part;
-            light += part * (Shown[b] / 255f + (Shown[b + 1] / 255f - 0.5f) * n.X + (Shown[b + 2] / 255f - 0.5f) * n.Y + (Shown[b + 3] / 255f - 0.5f) * n.Z);
+            light += part * (Shown[b] / 255f + (Shown[b + 1] / 255f - NoWay) * n.X + (Shown[b + 2] / 255f - NoWay) * n.Y + (Shown[b + 3] / 255f - NoWay) * n.Z);
         }
         float open = air > 0.02f ? Math.Clamp(light / air, 0f, 1f) : 0f;
         return open * open;

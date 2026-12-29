@@ -47,7 +47,7 @@ float sky_inside(vec3 q) {
 
 // By the cells of air round the spot alone (air: how much of what is blended there is air), solid ones left out: they hold no light, and
 // blended in they drew a black band along the foot of every wall and in every corner under the open sky.
-float sky_facing(vec4 cell, float air, vec3 n) { return air > 0.02 ? clamp((cell.r + dot(cell.gba - 0.5, n)) / air, 0.0, 1.0) : 0.0; }
+float sky_facing(vec4 cell, float air, vec3 n) { return air > 0.02 ? clamp((cell.r + dot(cell.gba - 128.0 / 255.0, n)) / air, 0.0, 1.0) : 0.0; }
 
 // (turn: how far from the field before to the one now; 0 and 1 are the one or the other alone.)
 float sky_open_in(vec3 p, vec3 n, float turn) {
