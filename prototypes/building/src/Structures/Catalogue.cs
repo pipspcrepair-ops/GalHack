@@ -101,16 +101,29 @@ public sealed class Part
     /// <summary>The convex pieces a drawn look merged into it (each drawn, hidden and moved alike), or null: it is one.</summary>
     public List<Part> Pieces;
 
+    /// <summary>A foot at this place of its look, there only where hull carries it (<see cref="Feet"/>), or null. Detail always: it is never solid, covers nothing and seals nothing.</summary>
+    public Foot? Foot;
+
+    /// <summary>It with other faces, or other pieces, and all else its own.</summary>
+    internal Part Redrawn(List<Polygon> polygons, List<Part> pieces)
+    {
+        var p = (Part)MemberwiseClone();
+        (p.Polygons, p.Pieces) = (polygons, pieces);
+        var points = polygons.SelectMany(q => q.Points).ToList();
+        if (points.Count > 0) (p.Min, p.Max) = (points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max));
+        return p;
+    }
+
     /// <summary>
     /// Detail that is drawn, hidden and moved alike (one style, one finish, one face) as one part, its pieces kept: a type draws at
     /// most 64 parts.
     /// </summary>
     public static List<Part> Merge(IEnumerable<Part> detail) =>
-        detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Display, p.Motion))
+        detail.GroupBy(p => (p.Style, p.Finish, p.Mount, p.ClosedOnly, p.OpenOnly, p.MainOnly, p.AltOnly, p.Window, p.Display, p.Motion, p.Foot))
             .Select(g => g.Count() == 1 ? g.First() : new Part
             {
                 Style = g.Key.Style, Finish = g.Key.Finish, Mount = g.Key.Mount, ClosedOnly = g.Key.ClosedOnly, OpenOnly = g.Key.OpenOnly, MainOnly = g.Key.MainOnly, AltOnly = g.Key.AltOnly,
-                Window = g.Key.Window, Display = g.Key.Display, Motion = g.Key.Motion,
+                Window = g.Key.Window, Display = g.Key.Display, Motion = g.Key.Motion, Foot = g.Key.Foot,
                 Pieces = g.ToList(), Polygons = g.SelectMany(p => p.Polygons).ToList(), Min = g.Select(p => p.Min).Aggregate(Vector3.Min), Max = g.Select(p => p.Max).Aggregate(Vector3.Max),
             }).ToList();
 }
@@ -353,6 +366,24 @@ public sealed class BlockType
     /// <summary>A living fitting's style: whose places it furnishes (styles.json "makers": old-low, old-mid, old-high, or a faction's id).</summary>
     public string[] Makers = Array.Empty<string>();
     public int StyleCount => Styles?.Length ?? 1;
+    /// <summary>Its styles in the order the tile table shows them (A's row may put A after others): the first is the one a new block is built in.</summary>
+    public IReadOnlyList<int> StyleOrder => _order ??= Enumerable.Range(0, StyleCount).ToArray();
+    internal int[] _order;
+    /// <summary>The style a block of it is built in when none is picked or named. A blueprint or a save that names none has A.</summary>
+    public int FirstStyle => StyleOrder[0];
+
+    /// <summary>The places this look stands feet at (<see cref="Structures.Feet"/>); none for one that fills or seals the side it is held by.</summary>
+    public Foot[] Feet { get; private set; } = Array.Empty<Foot>();
+    /// <summary>This look with feet of it trimmed, by which and by what (<see cref="Structures.Feet.Stand"/>; lock it to use it), and what one of those was trimmed by.</summary>
+    internal Dictionary<string, BlockType> Trims { get; private set; } = new();
+    public string Trim { get; private set; } = "";
+
+    internal BlockType Trimmed(string by, List<Part> detail)
+    {
+        BlockType t = Restyled(StyleId, StyleName, Parts);
+        (t.Detail, t.Look, t.Sides, t.Trim) = (detail, Look, Sides, by);
+        return t;
+    }
 
     /// <summary>A living fitting's rules (T7.40): the room roles it fills, its use faces, how it joins like neighbours; null for any other block.</summary>
     public Living Living;
@@ -372,13 +403,14 @@ public sealed class BlockType
     {
         var s = (BlockType)MemberwiseClone();
         (s.StyleId, s.StyleName, s.Parts, s.Detail, s.Drawn) = (id, name, parts, new List<Part>(), new Dictionary<ulong, Polygon[][]>());
-        (s._sided, s.Solid) = (-1, new SolidBox[8][]);
+        (s._sided, s.Solid, s.Trims) = (-1, new SolidBox[8][], new Dictionary<string, BlockType>());
         (s.Look, s.Sides) = (null, new Dictionary<Dir, string>());
         return s;
     }
 
     /// <summary>Its parts were drawn anew: forget their cut polygons.</summary>
-    internal void Redrawn() => (Drawn, _sided, Crimped, Solid) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null), new SolidBox[8][]);
+    internal void Redrawn() => (Drawn, _sided, Crimped, Solid, Feet) = (new Dictionary<ulong, Polygon[][]>(), -1, Parts.Any(p => p.Shown != null && p.Motion == null), new SolidBox[8][],
+        Detail.Where(p => p.Foot != null).Select(p => p.Foot.Value).Distinct().ToArray());
 
     /// <summary>The boxes it collides by where it doesn't fill its cells, a list for each way it stands, worked out when first asked for (<see cref="Solids.Of"/>).</summary>
     internal SolidBox[][] Solid = new SolidBox[8][];
@@ -649,7 +681,8 @@ public sealed partial class Catalogue
     // is open, so it is worked out once for every combination. The mesher, the room flood fill
     // and connectivity then read one byte per block instead of re-deriving faces.
 
-    byte[] _touch, _full, _occlude, _seal; // one bit per world Dir
+    byte[] _touch, _full, _occlude, _seal, _carry; // one bit per world Dir
+    bool[] _footed; // by type: some style of it stands on feet
 
     int FaceIndex(in Block b) => (((b.Type * _shapes.Count + b.Shape) * Orientations.Count + b.Rot) << 1) | (b.Open ? 1 : 0);
 
@@ -661,6 +694,21 @@ public sealed partial class Catalogue
     public byte TouchMask(in Block b) => KeptClear(b) ? (byte)0 : Outer(b, _touch[FaceIndex(b)]);
     /// <summary>World faces the block covers completely.</summary>
     public byte FullMask(in Block b) => KeptClear(b) ? (byte)0 : Outer(b, _full[FaceIndex(b)]);
+
+    /// <summary>World faces of the cell a foot can stand on (<see cref="Feet"/>): a shape's that bears enough of its pad, a component's that closes the cell's side whole while it is shut.</summary>
+    public byte CarryMask(in Block b) => !_types[b.Type].Multi ? _carry[FaceIndex(b)]
+        : (byte)(TouchMask(b) & ToWorld(b.Rot, Look(b).Cover.Hides[Footprint.CellIndex(_types[b.Type], Footprint.LocalCell(b))]));
+
+    /// <summary>
+    /// Whether two neighbours, the second next to the first that way, hold to each other through the face between them: both touch it, and
+    /// where one of them stands on feet the other carries one there. The one answer, for placing a block and for what holds a structure together.
+    /// </summary>
+    public bool Joins(in Block a, in Block b, Dir d)
+    {
+        int there = 1 << (int)d, back = 1 << (int)d.Opposite();
+        return (TouchMask(a) & there) != 0 && (TouchMask(b) & back) != 0
+            && (!_footed[a.Type] || Look(a).Feet.Length == 0 || (CarryMask(b) & back) != 0) && (!_footed[b.Type] || Look(b).Feet.Length == 0 || (CarryMask(a) & there) != 0);
+    }
 
     /// <summary>
     /// This cell of a block is its own but empty (before a cryopod, where its lid swings and a sleeper steps out): nothing else goes there,
@@ -729,6 +777,9 @@ public sealed partial class Catalogue
         _full = new byte[n];
         _occlude = new byte[n];
         _seal = new byte[n];
+        _carry = new byte[n];
+        _footed = _types.Select(t => t != null && (t.Styles ?? new[] { t }).Any(s => s.Feet.Length > 0)).ToArray();
+        var carried = _shapes.Select(s => Dirs.All.Aggregate(0, (m, d) => Feet.Carried(s, d) >= Feet.Least - 1e-4f ? m | 1 << (int)d : m)).ToArray();
         for (int type = 1; type < _types.Count; type++)
         {
             BlockType t = _types[type];
@@ -759,6 +810,7 @@ public sealed partial class Catalogue
                                 ? !t.Transparent && cover == Coverage.Full
                                 : !t.Multi && BlockType.Has((open == 1 ? look.CoverOpen : look.Cover).Hides[0], local); // several cells: each its own (OccludeMask)
                             if (occludes) _occlude[i] |= bit;
+                            if (t.IsArmor ? BlockType.Has(carried[shape], local) : !t.Multi && cover != Coverage.None && BlockType.Has(look.Cover.Hides[0], local)) _carry[i] |= bit;
                             bool seals = t.IsArmor
                                 ? t.Airtight && cover == Coverage.Full
                                 : BlockType.Has(open == 1 ? look.AirtightFacesOpen : look.AirtightFaces, local);
@@ -969,6 +1021,9 @@ public sealed partial class Catalogue
         }
         if (looks.Count * t.FormCount > _shapes.Count) throw new InvalidDataException($"{t.Function}: more styles and forms than the block's shape index holds");
         BlockType[] all = looks.ToArray();
+        var order = Enumerable.Range(1, all.Length - 1).ToList();
+        order.Insert(rows.Where(r => Str(r, "id") == t.StyleId).Select(r => Int(r, "tile", 0)).FirstOrDefault(), 0);
+        t._order = order.ToArray();
         foreach (BlockType l in all.SelectMany(l => l.Forms ?? new[] { l })) l.Styles = all;
         return drawn;
     }

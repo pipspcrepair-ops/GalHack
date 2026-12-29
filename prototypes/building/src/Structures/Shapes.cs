@@ -242,7 +242,7 @@ public static class Geometry
     }
 
     /// <summary>Orders coplanar points counter-clockwise around the plane normal.</summary>
-    static List<Vector3> SortAround(List<Vector3> points, Vector3 n)
+    internal static List<Vector3> SortAround(List<Vector3> points, Vector3 n)
     {
         Vector3 c = Vector3.Zero;
         foreach (Vector3 p in points) c += p;

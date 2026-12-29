@@ -184,7 +184,7 @@ block -8 5 3 concrete-plated paint=wall,wall,roof,wall,wall,wall
 block -7..6 5 3 concrete-plated paint=wall,wall,roof,inner,wall,wall
 block 7 5 3 concrete-plated paint=wall,wall,roof,wall,wall,wall
 block -8..7 5 4 concrete-plated paint=wall,wall,roof,wall,wall,wall
-block -2 6 -5 gun-gatling
-block 1 6 -5 gun-rocket
+block -2 6 -5 gun-gatling bare
+block 1 6 -5 gun-rocket bare
 block -6 6 -1 turret-minigun
 block 3 6 -1 turret-minigun

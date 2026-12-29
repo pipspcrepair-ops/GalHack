@@ -987,7 +987,7 @@ public sealed partial class Structure
         return false;
     }
 
-    /// <summary>Two neighbouring blocks are joined if both touch their shared face (structural connection).</summary>
+    /// <summary>Two neighbouring blocks are joined if both hold there through their shared face (structural connection: <see cref="Structures.Catalogue.Joins"/>).</summary>
     public bool Joined(Int3 a, Dir d)
     {
         return TryGet(a, out Block ba) && TryGet(a + d.Vec(), out Block bb) && Joined(ba, bb, d);
@@ -998,6 +998,6 @@ public sealed partial class Structure
     {
         // The cells of one block always hold together.
         if ((ba.IsFiller || bb.IsFiller) && ba.Type == bb.Type && ba.ToAnchor - bb.ToAnchor == d.Vec()) return true;
-        return (Catalogue.TouchMask(ba) & (1 << (int)d)) != 0 && (Catalogue.TouchMask(bb) & (1 << (int)d.Opposite())) != 0;
+        return Catalogue.Joins(ba, bb, d);
     }
 }

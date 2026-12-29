@@ -421,8 +421,8 @@ public sealed class PictureStudio
         _ => _blocks.TryGetStyled(model.Id, out BlockType styled, out int style) ? BlockModel(styled, null, style) : throw new KeyNotFoundException($"no block '{model.Id}'"),
     };
 
-    /// <summary>A block's own mesh: a type in a shape (armour), a window in a frame, or a component in a style.</summary>
-    Node3D BlockModel(BlockType type, ShapeDef shape, int style = 0, WindowFrame frame = default)
+    /// <summary>A block's own mesh: a type in a shape (armour), a window in a frame, or a component in a style (the one it is built in when none is said).</summary>
+    Node3D BlockModel(BlockType type, ShapeDef shape, int style = -1, WindowFrame frame = default)
     {
         var s = new Structure(_blocks);
         Block b = Building.Make(s, type, shape, 0, style);

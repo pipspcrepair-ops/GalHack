@@ -11,6 +11,8 @@
 //   parts      instead of a look, its whole form in the components files' part format (box units, -0.5..0.5 over the whole
 //              size), with "airtight" required as a component's
 //   collide    optional: cell, parts or none in place of the type's (a look that doesn't fill its box collides by its parts)
+//   tile       A's row only, optional: how many of the other styles the tile table shows before A (none: A first). The style it shows
+//              first is the one a new block is built in; a blueprint that names no style is still A
 //   was        optional: ids of styles that are no more, which old saves and blueprints name: they load as this one
 //   makers     a living fitting's: whose places it furnishes (old-low, old-mid, old-high: the old civilisation's tech; or a
 //              faction's id). Furnishing picks only a style of the place's maker (Catalogue.StyleFor); players build every style
@@ -246,15 +248,36 @@
     "harvester-t3": [
       {"id": "a", "name": "A", "look": "harvester-c", "was": ["b", "c"]}
     ],
-    // Weapons (T7.43): one style each, its drawn look, but the salvage laser's three; maker styles come with F13.
-    "gun-gatling": [{"id": "a", "name": "A", "look": "gun-gatling"}],
-    "gun-cannon": [{"id": "a", "name": "A", "look": "gun-cannon"}],
-    "gun-rocket": [{"id": "a", "name": "A", "look": "gun-rocket"}],
-    "gun-laser": [{"id": "a", "name": "A", "look": "gun-laser"}],
+    // Weapons (T7.43; the looks, 29 Dec: the bare gun and its drum). A fixed gun has three: on feet (bare), held from any side but its
+    // muzzle's and sealing nothing; sealed on the plate under it, which is A, so a blueprint made before the feet still seals; and sealed on a plate at its
+    // back. The names ball and shell (turrets) and pod and prow (fixed guns, each with its two sealed ones) are kept for the other two families drawn.
+    "gun-gatling": [
+      {"id": "a", "name": "Sealed", "look": "gun-gatling", "tile": 1},
+      {"id": "bare", "name": "On feet", "look": "gun-gatling-bare", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "bare-sealed-back", "name": "Sealed, back", "look": "gun-gatling-back", "attach": ["+z"]}
+    ],
+    "gun-cannon": [
+      {"id": "a", "name": "Sealed", "look": "gun-cannon", "tile": 1},
+      {"id": "bare", "name": "On feet", "look": "gun-cannon-bare", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "bare-sealed-back", "name": "Sealed, back", "look": "gun-cannon-back", "attach": ["+z"]}
+    ],
+    "gun-rocket": [
+      {"id": "a", "name": "Sealed", "look": "gun-rocket", "tile": 1},
+      {"id": "bare", "name": "On feet", "look": "gun-rocket-bare", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "bare-sealed-back", "name": "Sealed, back", "look": "gun-rocket-back", "attach": ["+z"]}
+    ],
+    "gun-laser": [
+      {"id": "a", "name": "Sealed", "look": "gun-laser", "tile": 1},
+      {"id": "bare", "name": "On feet", "look": "gun-laser-bare", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "bare-sealed-back", "name": "Sealed, back", "look": "gun-laser-back", "attach": ["+z"]}
+    ],
+    // Its three looks on feet, then the first of them sealed.
     "gun-salvage": [
-      {"id": "a", "name": "Blades", "look": "salvage-blades"},
-      {"id": "rails", "name": "Rails", "look": "salvage-rails"},
-      {"id": "jaws", "name": "Jaws", "look": "salvage-jaws"}
+      {"id": "a", "name": "Sealed", "look": "salvage-sealed", "tile": 3},
+      {"id": "blades", "name": "Blades", "look": "salvage-blades", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "rails", "name": "Rails", "look": "salvage-rails", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "jaws", "name": "Jaws", "look": "salvage-jaws", "airtight": "none", "attach": ["+z", "+x", "-x", "+y", "-y"]},
+      {"id": "blades-sealed-back", "name": "Sealed, back", "look": "salvage-back", "attach": ["+z"]}
     ],
     "turret-minigun": [{"id": "a", "name": "A", "look": "turret-minigun"}],
     "turret-flak": [{"id": "a", "name": "A", "look": "turret-flak"}],
