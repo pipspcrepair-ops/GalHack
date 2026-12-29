@@ -29,8 +29,11 @@ namespace Slice.Tests;
 /// creature at the bottom of a one-cell pit is hit and the same one 3 m off in the open isn't; a tunnel dug by it is walked through upright; the plasma drill
 /// digs ground 7 m off and none past 7.5; no lightning from either on ground, plant, block, person or creature; and a second sleeper's stream, grit and sound are there for the first.
 ///
-/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrillsTest.tscn [-Extra '--seed=N','--part=reach|living|plasma|quiet|others|rock|slopes|colour|frames|look']
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrillsTest.tscn [-Extra '--seed=N','--part=reach|living|plasma|quiet|others|rock|slopes|times|colour|frames|press|look']
 /// --part=look --shots=FOLDER (run windowed): the pictures.
+/// --part=press (run windowed, by itself or before the other parts, '--part=press,frames'; [--order=sleeper-tool,mining-drill,plasma-drill]): what the first press of each tool costs,
+/// the longest frame with its work and its drawing apart, a second press after a switch away and back, and the idle frames before each to judge it by.
+/// press and frames print figures and check nothing, so a run of them alone ends with "no check ran".
 /// </summary>
 public partial class DrillsTest : FocusScene
 {
@@ -60,13 +63,20 @@ public partial class DrillsTest : FocusScene
         Harness.Spare(_game, "the subject is the drills, not the body");
         Harness.TimeOfDay(_game.Zone, 0.42);
         Tool.Said += (line, _) => _said.Add(line);
-        foreach (string part in Arg("part")?.Split(',') ?? Usual) foreach (int x in Part(part)) yield return x;
+        foreach (string part in Arg("part")?.Split(',') ?? Usual)
+        {
+            _parts++;
+            foreach (int x in Part(part)) yield return x;
+        }
         _game.QueueFree();
         yield return 0;
     }
 
-    /// <summary>The parts of a run that names none. (The pictures, the chips' drawn colour and the frame figures are of a window's: only when asked for.)</summary>
+    /// <summary>The parts of a run that names none. (The pictures, the chips' drawn colour, the frame figures and the first presses' are of a window's: only when asked for.)</summary>
     static readonly string[] Usual = { "reach", "living", "plasma", "quiet", "rock", "others", "slopes", "times" };
+
+    /// <summary>How many parts this run has begun.</summary>
+    int _parts;
 
     /// <summary>A part by its name, most in a cutting of their own, whole again for it.</summary>
     IEnumerable<int> Part(string name) => name switch
@@ -81,6 +91,7 @@ public partial class DrillsTest : FocusScene
         "times" => Hold(Sleeper).Concat(new OreTimes(Play).Hand()),
         "colour" => Cutting().Concat(Colour()),
         "frames" => Cutting().Concat(Frames()),
+        "press" => FirstPress(),
         "look" => Cutting().Concat(Look()),
         _ => throw new ArgumentException($"no part called {name}"),
     };
@@ -548,14 +559,20 @@ public partial class DrillsTest : FocusScene
     static bool Crystal(TerrainStreamer.PlantSighting p) => p.Kind is Flora.Crystal or Flora.IceShard && p.Scale is > 0.7f and < 3f;
     static bool Tree(TerrainStreamer.PlantSighting p) => TreeFx.IsTree(p.Kind) && p.Scale > 0.8f;
 
-    /// <summary>One of a sort standing on the land and not yet mined, the nearest that is large enough to work at; null with none near.</summary>
-    TerrainStreamer.PlantSighting? Standing(Func<TerrainStreamer.PlantSighting, bool> which)
+    /// <summary>How many pulses <see cref="OffMiddle"/> gives what it is at.</summary>
+    const int Worked = 2;
+
+    /// <summary>Whether nothing has worn it, and it has more points than either drill's pulses will take off it: it is there to the end, and all that goes from it is the drill's doing.</summary>
+    bool Whole(TerrainStreamer.PlantSighting p)
     {
-        foreach (TerrainStreamer.PlantSighting p in AllStanding(which)) return p;
-        return null;
+        var (hp, max) = _game.Zone.PlantHealth(p);
+        return hp == max && max > 1.1f * Worked * MathF.Max(Due(Mining), Due(Plasma));
     }
 
-    /// <summary>All of a sort that stand near and are not yet mined, the nearest first.</summary>
+    /// <summary>What a pulse of a drill takes off a plant, by its tier.</summary>
+    float Due(string id) => Rules.Lightning.BlockPerSecond * Rules.ShotInterval * Rules.TierOf(id).Shot;
+
+    /// <summary>All of a sort that stand near and are not yet mined, whole and large enough to work at or not, the nearest first.</summary>
     List<TerrainStreamer.PlantSighting> AllStanding(Func<TerrainStreamer.PlantSighting, bool> which)
     {
         Vector3 from = _game.Survivor.WorldFeet;
@@ -579,22 +596,29 @@ public partial class DrillsTest : FocusScene
         var none = new List<string>();
         foreach (var (what, which) in new (string, Func<TerrainStreamer.PlantSighting, bool>)[] { ("rock", Stone), ("crystal", Crystal), ("tree", Tree) })
         {
-            TerrainStreamer.PlantSighting? found = Standing(which);
-            for (int hop = 1; found == null && hop < 5; hop++)
+            bool any = false;
+            IEnumerable<int> Near() // (set-up: on over the land till whole ones of the sort stand near)
             {
-                foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 500f * hop, Rolled.Next(6)))) yield return x;
-                for (int t = 0; t < 1200 && (t < 120 || !_game.Zone.Streamer.Settled); t++) yield return 0;
-                found = Standing(which);
+                any |= AllStanding(which).Count > 0;
+                for (int hop = 1; !AllStanding(which).Any(Whole) && hop < 5; hop++)
+                {
+                    foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 500f * hop, Rolled.Next(6)))) yield return x;
+                    for (int t = 0; t < 1200 && (t < 120 || !_game.Zone.Streamer.Settled); t++) yield return 0;
+                    any |= AllStanding(which).Count > 0;
+                }
+                if (any && !AllStanding(which).Any(Whole)) throw new InvalidOperationException($"SET-UP MISS: no {what} near that nothing has worn, with more than the {Worked * Due(Plasma):F1} points the drills take");
             }
-            if (found == null) { none.Add(what); continue; }
+            foreach (int x in Near()) yield return x;
+            if (!any) { none.Add(what); continue; }
             float rate = Rules.GatherRate;
             Rules.GatherRate = 1e-6f; // (set-up: the ground holds, or what stands on it would go with it)
             if (what == "rock") foreach (int x in Boulder(none)) yield return x;
             foreach (string id in new[] { Mining, Plasma })
             {
-                // (The nearest a sleeper can stand beside: one low in the ground, or on ice, may have no side for it.)
+                // (The nearest whole one a sleeper can stand beside: one low in the ground, or on ice, may have no side for it.)
+                foreach (int x in Near()) yield return x;
                 _beside = false;
-                foreach (TerrainStreamer.PlantSighting one in AllStanding(which).Take(6))
+                foreach (TerrainStreamer.PlantSighting one in AllStanding(which).Where(Whole).Take(6))
                 {
                     foreach (int x in OffMiddle(what, one, id)) yield return x;
                     if (_beside) break;
@@ -613,7 +637,7 @@ public partial class DrillsTest : FocusScene
     IEnumerable<int> Boulder(List<string> none)
     {
         foreach (int x in Hold(Mining)) yield return x;
-        foreach (TerrainStreamer.PlantSighting big in AllStanding(Stone).Where(p => Across(p) > Drill.Reach).Take(6))
+        foreach (TerrainStreamer.PlantSighting big in AllStanding(Stone).Where(p => Whole(p) && Across(p) > Drill.Reach).Take(6))
         {
             foreach (int x in Beside("boulder", big)) yield return x;
             if (!_beside) continue;
@@ -704,10 +728,10 @@ public partial class DrillsTest : FocusScene
         foreach (int x in _drive.LookAt(at, 10)) yield return x;
         float meets = Tool.Met?.Distance ?? float.NaN;
         int pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays;
-        for (int i = 0; i < 120 && Tool.Shots < pulses + 2 && Hp() > 0f; i++) foreach (int x in Press(at, 1)) yield return x;
+        for (int i = 0; i < 120 && Tool.Shots < pulses + Worked && Hp() > 0f; i++) foreach (int x in Press(at, 1)) yield return x;
         _game.Controls.ReleaseAll();
         int landed = Tool.Shots - pulses;
-        float due = Rules.Lightning.BlockPerSecond * Rules.ShotInterval * Rules.TierOf(id).Shot, took = had - Hp();
+        float due = Due(id), took = had - Hp();
         Check(landed > 0 && MathF.Abs(took - MathF.Min(had, due * landed)) < 0.01f * max + 0.01f && (id == Plasma || _game.Zone.Dust.Sprays == sprays + landed),
             $"the {id} on the side of a {what}, {aside:F2} m off its middle, mines it: {took:F2} of its {max:F1} points in {landed} pulses, {due:F2} a pulse due, met at {meets:F2} m, {_game.Zone.Dust.Sprays - sprays} sprays of chips");
         if (id == Plasma) yield break;
@@ -938,7 +962,7 @@ public partial class DrillsTest : FocusScene
         }
         Rules.GatherRate = rate;
         // At work on a boulder out on the land, on its sunny side.
-        TerrainStreamer.PlantSighting rock = Standing(Stone) ?? throw new InvalidOperationException("SET-UP MISS: no rock standing within 700 m");
+        TerrainStreamer.PlantSighting rock = AllStanding(Stone).Cast<TerrainStreamer.PlantSighting?>().FirstOrDefault() ?? throw new InvalidOperationException("SET-UP MISS: no rock standing within 700 m");
         DirectionalLight3D sun = GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false).OfType<DirectionalLight3D>().Where(l => l.IsVisibleInTree()).OrderByDescending(l => l.LightEnergy).First();
         Vector3 to = sun.GlobalBasis.Z;
         to = new Vector3(to.X, 0f, to.Z).Normalized();
