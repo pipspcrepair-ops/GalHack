@@ -165,9 +165,8 @@ public partial class WindTest : Node
             if (g.Forest < 0.05f && Regions.High(Sim.Data.Regions, g) < 0.05f) return p;
             if (g.Forest < leastWood) (leastWood, best) = (g.Forest, p); // the least wooded there is, on a world of woods
         }
-        if (best is { } wooded) return wooded;
-        Fail($"SET-UP MISS: no flat dry ground within 670 m of {near}");
-        return near;
+        // (None within 670 m, on islands all of canyons say: the nearest anywhere on the world.)
+        return best ?? new Playthrough(_game).FlatSpot(near, clear is { } off ? Apart + near.DistanceTo(off) : 0f);
     }
 
     /// <summary>How far the survivor stands from what a part throws about, m: out of the tornado's own reach.</summary>

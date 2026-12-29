@@ -303,7 +303,7 @@ public partial class CraftLegsTest
             {
                 Structure plan = Stock("Shuttle");
                 float reach = RoughGroundSweep.Reach(plan);
-                Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * reach);
+                Vector3 flat = FlatFor(plan, off);
                 off += 60f;
                 foreach (int x in Beside(flat + Vector3.Right * (reach + 14f), flat)) yield return x;
                 Playthrough.Clearing(Zone, flat, reach + 14f);
@@ -353,7 +353,7 @@ public partial class CraftLegsTest
         {
             Structure plan = Stock("Shuttle");
             float reach = RoughGroundSweep.Reach(plan);
-            Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * reach);
+            Vector3 flat = FlatFor(plan, off);
             off += 60f;
             foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
             Playthrough.Clearing(Zone, flat, reach + 8f);

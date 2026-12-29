@@ -300,6 +300,24 @@ public partial class CraftLegsTest : FocusScene
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }
 
+    /// <summary>
+    /// STAGING: a flat spot so far out for a craft to stand on, level: of a dozen, the first where its legs take up the ground, else the one that leaves
+    /// least under a foot. (A flat spot may step 1.4 m within a craft's reach, a mesa's edge say, and a long craft's feet reach past what is looked at.)
+    /// </summary>
+    Vector3 FlatFor(Structure plan, float off)
+    {
+        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
+        float span = 1.2f * RoughGroundSweep.Reach(plan);
+        (Vector3 At, float Gap)? best = null;
+        for (int k = 0; k < 12 && best is not { Gap: < Standing.Any }; k++)
+        {
+            Vector3 at = Play.FlatSpot(_game.Start, off + 20f * k, 0f, 0.35f, span: span); // (its own ground: a cratered world has none flat for twice that)
+            float gap = stands.Legs.Count == 0 ? 0f : stands.On(Underfoot.Ground(Zone), Basis.Identity, at.X, at.Z)?.Gap ?? float.MaxValue;
+            if (best is not { } b || gap < b.Gap) best = (at, gap);
+        }
+        return best.Value.At;
+    }
+
     /// <summary>Where a craft stands parked on a spot: its origin's height.</summary>
     float Stood(Structure s, Vector3 spot, float heading)
     {
