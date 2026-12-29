@@ -135,8 +135,12 @@ public partial class NestTest : FocusScene
         foreach (int x in Cut()) yield return x;
         foreach (int x in OutAndBack("a base with a craft in it with two sleepers in it", _deck, _craft)) yield return x;
         Harness.Gathered(_game);
+        Twins twins = _zone.Host.Twins;
+        int stood = twins.Standing;
+        if (stood == 0) Fail("set-up: nothing stands by the sleepers in the craft for what is outside it");
         _game.QueueFree();
         yield return 0;
+        Check(twins.Standing == 0, $"what stood by the sleepers for what is outside their cabin goes with the game, before the spaces it stood in ({stood} before, {twins.Standing} after)");
     }
 
     // ---- What is so: from the engine's own nodes, each in the space of what holds it ----------------------------------------------
