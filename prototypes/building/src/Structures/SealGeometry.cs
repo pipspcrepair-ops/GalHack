@@ -68,7 +68,7 @@ public static class SealGeometry
     }
 
     /// <summary>A 2D convex hull, counter-clockwise (monotone chain).</summary>
-    static Vector2[] Hull2(IEnumerable<Vector2> points)
+    internal static Vector2[] Hull2(IEnumerable<Vector2> points)
     {
         var p = points.Distinct().OrderBy(q => q.X).ThenBy(q => q.Y).ToList();
         if (p.Count < 3) return p.ToArray();

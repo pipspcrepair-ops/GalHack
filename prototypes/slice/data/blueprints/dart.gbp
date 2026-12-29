@@ -79,9 +79,9 @@ block -2 0 -4 thruster-t1 rot=+y+z
 block -1 0 -4 command-chair
 block 2 0 -4 thruster-t1 rot=+y+z
 block 0 0 -2 thruster-t1 rot=+z+y
-block -4..-3 0 0 gun-gatling
+block -4..-3 0 0 gun-gatling bare
 block -1..1 0 0 iron-plated paint=hull
-block 3..4 0 0 gun-gatling
+block 3..4 0 0 gun-gatling bare
 block -1 0 1 generator-t1
 block 0 0 1 gyro-t1
 block 1 0 1 generator-t1
