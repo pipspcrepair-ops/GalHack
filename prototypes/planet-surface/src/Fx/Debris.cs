@@ -312,12 +312,12 @@ public partial class Debris : Node3D
             if (p.Mote)
             {
                 p.Velocity.Y -= 0.5f * dt;
-                c.A = 0.4f * (1f - t);
+                c.A = 0.3f * (1f - t);
                 Write(_dustBuffer, i, Basis.Identity.Scaled(Vector3.One * p.Size), p.Position, c);
                 continue;
             }
             // In quickly, then a long thinning out as it spreads.
-            c.A = 0.3f * Mathf.Min(1f, t * 7f) * (1f - t) * (1f - t);
+            c.A = 0.2f * Mathf.Min(1f, t * 7f) * (1f - t) * (1f - t);
             Write(_dustBuffer, i, Basis.Identity.Scaled(Vector3.One * p.Size * (0.8f + t * 2.6f)), p.Position, c);
         }
 

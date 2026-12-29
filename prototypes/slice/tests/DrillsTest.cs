@@ -460,8 +460,20 @@ public partial class DrillsTest : FocusScene
                     foreach (int x in _drive.Wait(20)) yield return x;
                     row.Structure.TryGetBlock(cell, out _, out S.Block plate);
                     painted = S.Presentation.ChunkMesher.Rgb(row.Structure.Palette[plate.Paint[S.Dir.PosY]].Base);
-                    // Up to it, within a drill's touch.
                     Vector3 mid = TestRows.Centre(row, cell);
+                    if (tool == Mining)
+                    {
+                        // Its hull a hand's breadth out of touch first: nothing.
+                        foreach (int x in Stand(new Vector3(mid.X, _at.Y, mid.Z + 0.5f + Drill.Reach.Value + 0.1f))) yield return x;
+                        foreach (int x in _drive.LookAt(mid, 6)) yield return x;
+                        bool faced = _game.Zone.Look(Eye, (mid - Eye).Normalized(), 6f, Mask.ShotStop, out LookHit hull) && hull.Vessel == row;
+                        float whole = row.Structure.Blocks().Sum(b => b.block.Hp), away = faced ? hull.Point.DistanceTo(_game.Survivor.WorldHips()) : float.NaN;
+                        foreach (int x in Press(mid, 60)) yield return x;
+                        _game.Controls.ReleaseAll();
+                        float still = row.Structure.Blocks().Sum(b => b.block.Hp);
+                        Check(away > Drill.Reach + 0.05f && away < Drill.Reach + 0.6f && still == whole, $"out of touch of a hull, {away:F2} m from the hips, the mining drill takes nothing off it ({whole:F0} points before, {still:F0} after)");
+                    }
+                    // Up to it, within a drill's touch.
                     foreach (int x in Stand(new Vector3(mid.X, _at.Y, mid.Z + 1.2f))) yield return x;
                     at = () => TestRows.Centre(row, cell);
                     left = () => row.Structure.Blocks().Sum(b => b.block.Hp);
@@ -565,36 +577,52 @@ public partial class DrillsTest : FocusScene
         // (How far a look meets it from the hips, which is how the drill's touch goes; none: not at all.)
         float FromHips(Vector3 dir) => Solid(plant, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : float.MaxValue;
         bool Near(float within) => Enumerable.Range(-6, 13).Any(k => FromHips((aim - Eye).Normalized().Rotated(Vector3.Up, k * 0.05f)) < within);
-        // From a side nothing else stands on.
-        for (int side = 0; side == 0 || side < 8 && !Near(6f); side++)
-            foreach (int x in StandAt(_game, plant.Root + Vector3.Back.Rotated(Vector3.Up, side * MathF.PI / 4f) * (plant.Scale + 2.5f))) yield return x;
-        // Walked up to it until it is well within touch, as a player goes.
-        for (int i = 0; i < 300 && !Near(Drill.Reach.Value - 0.4f); i++)
+        // From a side nothing else stands on, on the ground beside it and not up on it: one with a side of it within touch, and an edge to look past.
+        Vector3 on = default, past = default;
+        bool set = false;
+        for (int side = 0; side < 8 && !set; side++)
         {
-            _drive.Face(aim);
-            _game.Controls.Hold(Key.W, true);
-            yield return 0;
+            foreach (int x in StandAt(_game, plant.Root + Vector3.Back.Rotated(Vector3.Up, side * MathF.PI / 4f) * (plant.Scale + 2.5f))) yield return x;
+            if (!Near(6f)) continue;
+            // Walked up to it until it is within touch, as a player goes.
+            for (int i = 0; i < 300 && !Near(Drill.Reach.Value - 0.2f); i++)
+            {
+                _drive.Face(aim);
+                _game.Controls.Hold(Key.W, true);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            Vector3 was = Vector3.Zero;
+            for (int i = 0, still = 0; i < 240 && still < 15; i++) { still = was.DistanceTo(Eye) < 0.002f ? still + 1 : 0; was = Eye; yield return 0; } // (till they stand still: ice slides)
+            if (_game.Zone.Look(_game.Survivor.WorldFeet + Vector3.Up * 0.3f, Vector3.Down, 0.8f, Mask.ShotStop, out LookHit under) && _game.Arms.PlantMet(under.Rid, under.Shape, under.Point, out _)) continue;
+            Vector3 straight = (aim - Eye).Normalized();
+            // (A crystal is several shards, with gaps between: each way the look can go, by hundredths of a radian, that meets it within touch.)
+            var meet = Enumerable.Range(-80, 161).Where(k => FromHips(straight.Rotated(Vector3.Up, k * 0.01f)) < Drill.Reach - 0.05f).ToList();
+            var firm = meet.Where(k => Enumerable.Range(k - 3, 7).All(meet.Contains)).ToList();
+            if (firm.Count == 0) firm = meet.Where(k => meet.Contains(k - 1) && meet.Contains(k + 1)).ToList();
+            if (firm.Count == 0) continue;
+            on = straight.Rotated(Vector3.Up, firm[^1] * 0.01f);
+            int last = Enumerable.Range(-80, 240).Last(k => Solid(plant, straight.Rotated(Vector3.Up, k * 0.01f)) != null);
+            past = straight.Rotated(Vector3.Up, last * 0.01f + 0.08f);
+            set = last < 150;
         }
-        _game.Controls.ReleaseAll();
-        Vector3 was = Vector3.Zero;
-        for (int i = 0, still = 0; i < 240 && still < 15; i++) { still = was.DistanceTo(Eye) < 0.002f ? still + 1 : 0; was = Eye; yield return 0; } // (till they stand still: ice slides)
-        // Its edge at that height, to the side of its middle, and a look just inside it and one just past it.
-        Vector3 straight = (aim - Eye).Normalized();
-        // (A crystal is several shards, with gaps between: each way the look can go, by hundredths of a radian, that meets it within touch.)
-        var meet = Enumerable.Range(-80, 161).Where(k => FromHips(straight.Rotated(Vector3.Up, k * 0.01f)) < Drill.Reach - 0.05f).ToList();
-        var firm = meet.Where(k => Enumerable.Range(k - 3, 7).All(meet.Contains)).ToList();
-        if (firm.Count == 0) firm = meet.Where(k => meet.Contains(k - 1) && meet.Contains(k + 1)).ToList();
-        if (firm.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no side of the {what} met by the look ({plant.Kind}, {plant.Scale:F1} big, from {Eye.DistanceTo(aim):F2} m)");
-        Vector3 on = straight.Rotated(Vector3.Up, firm[^1] * 0.01f);
-        int last = Enumerable.Range(-80, 240).Last(k => Solid(plant, straight.Rotated(Vector3.Up, k * 0.01f)) != null);
-        Vector3 past = straight.Rotated(Vector3.Up, last * 0.01f + 0.08f);
+        if (!set) throw new InvalidOperationException($"SET-UP MISS: no side of the {what} to stand beside, within touch and with an edge to look past ({plant.Kind}, {plant.Scale:F1} big, from {Eye.DistanceTo(aim):F2} m)");
         float off = Solid(plant, on).Value;
         Vector3 at = Eye + on * off, beyond = Eye + past * 4f;
         Vector3 axis = plant.Root - at;
         float aside = new Vector2(axis.X, axis.Z).Length();
         foreach (int x in _drive.LookAt(beyond, 10)) yield return x;
         float had = Hp(), max = _game.Zone.PlantMax(plant);
-        foreach (int x in Press(beyond, 60)) yield return x;
+        // (Past it from wherever the eye is that tick: on ice a sleeper slides, and a look at a point that stands still would come onto it.)
+        Vector3 eye = Eye;
+        int swung = 0, on0 = Tool.Shots;
+        bool Clear() => Enumerable.Range(-4, 9).All(k => Solid(plant, past.Rotated(Vector3.Up, k * 0.01f)) == null);
+        for (int i = 0; i < 60; i++)
+        {
+            for (int k = 0; k < 60 && !Clear(); k++, swung++) past = past.Rotated(Vector3.Up, 0.02f);
+            foreach (int x in Press(Eye + past * 4f, 1)) yield return x;
+        }
+        GD.Print($"  (the eye moved {eye.DistanceTo(Eye):F2} m meanwhile, the look was turned on {swung} times, {Tool.Shots - on0} pulses, met last {(Tool.Met is { } m ? m.Ground ? "ground" : m.Plant is { } p ? $"{p.Plant} ({(p.Id == plant.Id ? "it" : "another")})" : "else" : "nothing")})");
         _game.Controls.ReleaseAll();
         Check(Hp() == had && !_game.Zone.Planet.Felled.Contains(plant.Id), $"the {id} past the edge of a {what} takes nothing off it ({plant.Kind}, {plant.Scale:F1} big: {had:F1} points before, {Hp():F1} after a second of it)");
         foreach (int x in _drive.LookAt(at, 10)) yield return x;
