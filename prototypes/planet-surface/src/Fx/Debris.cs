@@ -84,7 +84,8 @@ public partial class Debris : Node3D
         {
             VertexColorUseAsAlbedo = true,
             VertexColorIsSrgb = true,
-            AlbedoTexture = Haze,
+            // (A soft round one: the haze's torn edge, so small, reads as holes.)
+            AlbedoTexture = new GradientTexture2D { Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f), Gradient = new Gradient { Offsets = new[] { 0f, 0.5f, 1f }, Colors = new[] { Colors.White, new Color(1f, 1f, 1f, 0.4f), new Color(1f, 1f, 1f, 0f) } } },
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             Roughness = 1f, // (lit as the ground it is off: it doesn't glow in a tunnel or by night)
             MetallicSpecular = 0f,
@@ -198,7 +199,7 @@ public partial class Debris : Node3D
                 Position = at + new Vector3(_rng.RandfRange(-0.5f, 0.5f), _rng.RandfRange(-0.1f, 0.4f), _rng.RandfRange(-0.5f, 0.5f)) * size,
                 Velocity = new Vector3(_rng.RandfRange(-0.9f, 0.9f), _rng.RandfRange(0.1f, 1.1f), _rng.RandfRange(-0.9f, 0.9f)),
                 Life = _rng.RandfRange(1.2f, 2.4f),
-                Size = _rng.RandfRange(0.05f, 0.09f),
+                Size = _rng.RandfRange(0.08f, 0.14f),
                 Color = color,
             };
         }
@@ -311,7 +312,7 @@ public partial class Debris : Node3D
             if (p.Mote)
             {
                 p.Velocity.Y -= 0.5f * dt;
-                c.A = 0.7f * (1f - t);
+                c.A = 0.4f * (1f - t);
                 Write(_dustBuffer, i, Basis.Identity.Scaled(Vector3.One * p.Size), p.Position, c);
                 continue;
             }
