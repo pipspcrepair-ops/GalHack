@@ -1346,15 +1346,26 @@ public sealed class Playthrough
 
     /// <summary>Takes a test's vessel out of the world, as one whose last block is gone goes: nothing it leaves falls on what comes next.</summary>
     /// <summary>
-    /// A clearing: every tree and boulder rooted within this reach of a point is felled for good. Vessels collide with trunks
-    /// and crowns, so a craft tested among them is held by them. Returns how many went.
+    /// A clearing: every tree and boulder with a trunk, a limb or a crown within this reach of a point is felled for good, those that aren't solid yet too:
+    /// read from the terrain's own scatter as <see cref="ClearPad"/> does, waited for here. (Read from what was solid, ground nobody had been near was
+    /// called clear, and its trees came up later among what was tested there.) Vessels collide with trunks and crowns, so a craft tested among them is
+    /// held by them. Returns how many went.
     /// </summary>
-    public static int Clearing(SurfaceZone zone, Vector3 at, float reach)
+    public static int Clearing(SurfaceZone zone, Vector3 at, float reach) =>
+        Cleared(zone, at, reach, zone.Scatter.Later(at.ToNumerics(), reach + Overhang).GetAwaiter().GetResult());
+
+    /// <summary>Those of the scatter's solids still standing with any part over the round about a point go, each plant once. Returns how many went.</summary>
+    static int Cleared(SurfaceZone zone, Vector3 middle, float reach, List<PlanetSurface.Terrain.FloraSolid> near)
     {
-        int n = 0;
-        foreach (var (solid, offset) in zone.Streamer.SolidsNear(at, reach, canopies: true).ToList())
-            if (zone.Fell(solid.Id, solid.Center + offset)) n++;
-        return n;
+        var gone = new Dictionary<long, N.Vector3>();
+        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
+        {
+            Vector3 at = zone.Planet.NearestCopy(s.Center, middle), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
+            float off = new Vector2(at.X - middle.X, at.Z - middle.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
+            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
+        }
+        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
+        return gone.Count;
     }
 
     /// <summary>How much farther than a craft's own reach its pad is cleared, m: it sways as it goes up, is set down a little off, and is built on.</summary>
@@ -1377,7 +1388,7 @@ public sealed class Playthrough
     }
 
     /// <summary>SETUP SHORTCUT (printed): the round about a point cleared the same way, as far as <paramref name="reach"/> (m).</summary>
-    public static IEnumerable<int> ClearRound(SurfaceZone zone, Vector3 pad, float reach)
+    static IEnumerable<int> ClearRound(SurfaceZone zone, Vector3 pad, float reach)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<PlanetSurface.Terrain.FloraSolid> near;
@@ -1386,15 +1397,7 @@ public sealed class Playthrough
             if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no pad to fly off");
             yield return 0;
         }
-        var gone = new Dictionary<long, N.Vector3>();
-        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
-        {
-            Vector3 at = zone.Planet.NearestCopy(s.Center, pad), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
-            float off = new Vector2(at.X - pad.X, at.Z - pad.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
-            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
-        }
-        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
-        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
+        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {Cleared(zone, pad, reach, near)} trees and boulders within {reach:F0} m or over it felled)");
     }
 
     /// <summary>
