@@ -94,7 +94,7 @@ public sealed class OreTimes
                 if (!Bare(cell))
                 {
                     bool met = _game.Zone.Look(_game.Survivor, 7.5f, Mask.Work, out LookHit hit);
-                    GD.Print($"  (the {kind} at {cell} never went: feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, {(met ? hit.ToString() : "nothing")} ahead of it, the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "nothing")})");
+                    GD.Print($"  (the {kind} at {cell} never went: feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, {(met ? hit.ToString() : "nothing")} ahead of it, the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "nothing")}; it met {(_game.Tool.Met is { } on0 ? on0.ToString() : "nothing")}; what is ahead is {((hit.Collider as Node)?.GetPath().ToString() ?? "no node")}, {(_game.Zone.Streamer.IsGround(hit.Collider as GodotObject) ? "the ground's own" : "not the ground's")})");
                 }
                 _game.Controls.ReleaseAll();
                 foreach (int x in Play.Drive.Wait(20)) yield return x;

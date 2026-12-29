@@ -409,6 +409,7 @@ public partial class DrillsTest : FocusScene
             float health = c.Health;
             for (int i = 0; i < 60; i++) { c.Position = w.PatchLocal(at); foreach (int x in Press(Body(), 1)) yield return x; }
             float gap = Eye.DistanceTo(Body());
+            if (c.Health < health != hit) GD.Print($"  (the drill met {(Tool.Met is { } m ? m.ToString() : "nothing")}; eye {Eye}, body {Body()}, pit {pit})");
             Check(c.Health < health == hit, $"a {small.Name} ({small.Body.Size:F1} m) {where}, {gap:F2} m from the eye, is {(hit ? "hit" : "not hit")} by the mining drill ({health:F0} to {c.Health:F0}{(alone ? "" : "; the pit was not dug by hand")})");
             c.Removed = true;
             _game.Controls.ReleaseAll();
@@ -657,7 +658,7 @@ public partial class DrillsTest : FocusScene
             _game.Controls.ReleaseAll();
             Vector3 was = Vector3.Zero;
             for (int i = 0, still = 0; i < 240 && still < 15; i++) { still = was.DistanceTo(Eye) < 0.002f ? still + 1 : 0; was = Eye; yield return 0; } // (till they stand still: ice slides)
-            if (_game.Zone.Look(_game.Survivor.WorldFeet + Vector3.Up * 0.3f, Vector3.Down, 0.8f, Mask.ShotStop, out LookHit under) && _game.Arms.PlantMet(under.Rid, under.Shape, under.Point, out _)) continue;
+            if (_game.Zone.Look(_game.Survivor.WorldFeet + Vector3.Up * 0.3f, Vector3.Down, 0.8f, Mask.ShotStop, out LookHit under) && under.Collider == null && _game.Arms.PlantMet(under.Rid, under.Shape, under.Point, out _)) continue;
             Vector3 straight = (aim - Eye).Normalized();
             // (A crystal is several shards, with gaps between: each way the look can go, by hundredths of a radian, that meets it within touch.)
             var meet = Enumerable.Range(-80, 161).Where(k => FromHips(straight.Rotated(Vector3.Up, k * 0.01f)) < Drill.Reach - 0.05f).ToList();

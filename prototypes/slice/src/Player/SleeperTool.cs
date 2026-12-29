@@ -250,7 +250,8 @@ public sealed class SleeperTool
         if (Meets(eye, dir, out ShotHit hit))
         {
             far = hit.Distance;
-            bool ground = hit.Kind == HitKind.Ground && Zone.HasGround && (hit.Thing == null || Zone.Streamer.IsGround(hit.Thing as GodotObject));
+            // (A stone or a slab of the world's dressing is the ground it lies on, as every other tool has it: they dig under it. A deposit's marker is broken first, Aim's to say.)
+            bool ground = hit.Kind == HitKind.Ground && Zone.HasGround && (hit.Thing == null || Zone.Streamer.IsGround(hit.Thing as GodotObject) || hit.Thing is Node stone && Zone.Infra.IsAncestorOf(stone));
             // (A tree or a rock it met by its solid: that plant, wherever on it the look is. Its stem alone is thinner than a boulder is.)
             TerrainStreamer.PlantSighting? plant = hit.Thing is Rid solid && Arms.PlantMet(solid, hit.CellX, hit.Point.ToGodot(), out TerrainStreamer.PlantSighting found) ? found : null;
             met = new(hit.Point.ToGodot(), hit.Normal.ToGodot(), far, hit.Thing as Slice.Vessels.Vessel, ground, hit.Kind is HitKind.Person or HitKind.Creature or HitKind.Player, plant, new SInt3(hit.CellX, hit.CellY, hit.CellZ));
