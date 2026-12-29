@@ -14,7 +14,7 @@ namespace Slice.Tests;
 public static class TestRows
 {
     /// <summary>A few iron blocks off a core (or none), set down on the ground a few metres off; where there is no ground (space), at the sleeper's chest. <paramref name="turn"/>: the row turned from pointing away (radians), so its blocks stand side by side to the eye rather than behind its core.</summary>
-    public static Vessel Row(Game.Game game, Claim claim, bool core, float bearing, out S.Int3[] cells, float off = 3.5f, float turn = 0f)
+    public static Vessel Row(Game.Game game, Claim claim, bool core, float bearing, out S.Int3[] cells, float off = 3.5f, float turn = 0f, Vector3? exact = null)
     {
         S.Catalogue cat = game.Zone.Data.Catalogue;
         var s = new S.Structure(cat) { Name = $"Sleeper tool test {claim}" };
@@ -30,10 +30,11 @@ public static class TestRows
         // Clear of the ground all along it, however the land lies (a few blocks may stand a little off it).
         float top = Rise(game, spot).Top;
         N.Vector3 at = new(spot.X, float.IsNegativeInfinity(top) ? feet.Y + 1f : top + s.Grid.CellSize * 0.5f + 0.3f, spot.Z);
+        if (exact is { } place) at = place.ToNumerics();
         float heading = -(bearing + turn); // (a heading turns left, a bearing right)
         Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, heading) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, heading));
         float near = s.Blocks().Min(b => (Centre(v, b.pos) - feet) is var d ? new Vector2(d.X, d.Z).Length() : 0f);
-        if (near < off - 0.1f) throw new InvalidOperationException($"SET-UP MISS: a row set {off} m off on a bearing of {bearing:F2} rad, turned {turn:F2}, has a block {near:F2} m from the sleeper");
+        if (exact == null && near < off - 0.1f) throw new InvalidOperationException($"SET-UP MISS: a row set {off} m off on a bearing of {bearing:F2} rad, turned {turn:F2}, has a block {near:F2} m from the sleeper");
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         return v;
     }

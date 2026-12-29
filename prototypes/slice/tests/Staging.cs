@@ -124,6 +124,7 @@ public sealed partial class Staging
             "thinpanes" => ThinPanesView(),
             "stencils" => StencilsView(),
             "lasers" => LasersView(),
+            "guns" => GunsView(),
             "smallsigns" => SmallSignsView(),
             "paints" => PaintsView(),
             "spots" => SpotsView(),

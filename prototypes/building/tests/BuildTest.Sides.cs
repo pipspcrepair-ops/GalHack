@@ -25,8 +25,8 @@ public partial class BuildTest
     /// <summary>A unit whose body stands in from its box's faces, seen round and past: it is no wall, and seals only where its shape does.</summary>
     static bool StandsClear(BlockType t) => t.IsHealingBooth || t.Page != null || t.Function is "constructor" or "shield" or "drill" or "mining-laser" or "solar" or "hover" or "light" or "spotlight" or "ladder" or "cryopod";
 
-    /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal, owner, 16 Dec; an aerial on its mast, as on the approved comms sheet): its open sides are alike, and only its closed ones seal.</summary>
-    static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b" or "teleporter-b" or "teleporter-c" || t.Function is "scanner" or "comms" or "harvester";
+    /// <summary>Open on more than one side to the same works, seen from all round (the fold drive's crystal, owner, 16 Dec; an aerial on its mast, as on the approved comms sheet; a fixed gun, the same from every side so that it stands any way round, 29 Dec): its open sides are alike, and only its closed ones seal.</summary>
+    static bool OpenRound(BlockType t) => t.Look is "fold-a" or "fold-b" or "teleporter-b" or "teleporter-c" || t.Function is "scanner" or "comms" or "harvester" || t.Page == "FIXED GUNS";
 
     /// <summary>
     /// A side that shows only its edge (a panel, a flat lamp, a ladder's rail), under a quarter of its face: what it is shows on its others, and

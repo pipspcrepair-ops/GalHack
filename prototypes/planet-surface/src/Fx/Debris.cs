@@ -17,7 +17,7 @@ public partial class Debris : Node3D
     struct Piece
     {
         public Vector3 Position, Velocity, Axis;
-        public float Angle, Spin, Age, Life, Size;
+        public float Angle, Spin, Age, Life, Size, Shown;
         public Color Color;
         public bool Homing, Alive, Mote;
     }
@@ -55,6 +55,9 @@ public partial class Debris : Node3D
     /// <summary>Where homing ore flies to (the player's chest).</summary>
     public Func<Vector3> Collector;
 
+    /// <summary>Where the picture is seen from, so that none is drawn large right before it; unset, or null: nowhere.</summary>
+    public Func<Vector3?> Eye;
+
     /// <summary>An ore chunk reached the player. Purely visual: ore is counted when it's dug.</summary>
     public event Action OreArrived;
 
@@ -73,16 +76,19 @@ public partial class Debris : Node3D
         _chunkMesh = MakeMultiMesh(MaxChunks, new BoxMesh { Size = Vector3.One }, new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true, // (the ground's own colours, read as the ground reads them)
             Roughness = 0.9f,
         }, shadows: true);
 
         _dustMesh = MakeMultiMesh(MaxDust, new QuadMesh { Size = Vector2.One }, new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
-            AlbedoTexture = Haze,
+            VertexColorIsSrgb = true,
+            // (A soft round one: the haze's torn edge, so small, reads as holes.)
+            AlbedoTexture = new GradientTexture2D { Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f), Gradient = new Gradient { Offsets = new[] { 0f, 0.5f, 1f }, Colors = new[] { Colors.White, new Color(1f, 1f, 1f, 0.4f), new Color(1f, 1f, 1f, 0f) } } },
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DisableReceiveShadows = true,
+            Roughness = 1f, // (lit as the ground it is off: it doesn't glow in a tunnel or by night)
+            MetallicSpecular = 0f,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
             BillboardKeepScale = true,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
@@ -137,6 +143,26 @@ public partial class Debris : Node3D
         }
     }
 
+    /// <summary>How many sprays of chips there have been, and the last one's place and colour (tests).</summary>
+    public int Sprays { get; private set; }
+    public (Vector3 At, Color Of) LastSpray { get; private set; }
+
+    /// <summary>Small chips off what a tool's teeth bite, thrown out along its face more than back at whoever holds the tool.</summary>
+    public void Chips(Vector3 at, Vector3 normal, Color color)
+    {
+        Sprays++;
+        LastSpray = (at, color);
+        Vector3 x = (Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(normal).Normalized(), y = normal.Cross(x);
+        for (int k = 0; k < 12; k++)
+        {
+            float round = _rng.RandfRange(0f, Mathf.Tau), fast = _rng.RandfRange(1f, 2.6f);
+            Color shade = color * _rng.RandfRange(0.78f, 1.1f);
+            shade.A = 1f;
+            Vector3 way = x * Mathf.Cos(round) + y * Mathf.Sin(round);
+            Spawn(at + normal * 0.03f + way * 0.06f, way * fast + normal * _rng.RandfRange(0.2f, 0.9f) + Vector3.Up * _rng.RandfRange(0.3f, 1.4f), shade, _rng.RandfRange(0.014f, 0.034f), false, life: _rng.RandfRange(0.4f, 0.8f));
+        }
+    }
+
     /// <summary>Sparks off something the tool can't cut.</summary>
     public void Sparks(Vector3 at, Vector3 normal, Color color)
     {
@@ -173,7 +199,7 @@ public partial class Debris : Node3D
                 Position = at + new Vector3(_rng.RandfRange(-0.5f, 0.5f), _rng.RandfRange(-0.1f, 0.4f), _rng.RandfRange(-0.5f, 0.5f)) * size,
                 Velocity = new Vector3(_rng.RandfRange(-0.9f, 0.9f), _rng.RandfRange(0.1f, 1.1f), _rng.RandfRange(-0.9f, 0.9f)),
                 Life = _rng.RandfRange(1.2f, 2.4f),
-                Size = _rng.RandfRange(0.05f, 0.09f),
+                Size = _rng.RandfRange(0.08f, 0.14f),
                 Color = color,
             };
         }
@@ -198,9 +224,20 @@ public partial class Debris : Node3D
         if (p.Axis == Vector3.Zero) p.Axis = Vector3.Up;
     }
 
+    /// <summary>A piece's size as it is drawn: none comes at the eye large. Within a couple of metres it is drawn no larger than this, m, times the square of how far off it is.</summary>
+    static float Seen(float size, Vector3 at, Vector3? eye) => eye is { } from ? MathF.Min(size, AtEye * at.DistanceSquaredTo(from)) : size;
+    const float AtEye = 0.06f;
+
+    /// <summary>Where the pieces in the air are, and how large each is drawn, m (tests).</summary>
+    public System.Collections.Generic.IEnumerable<(Vector3 At, float Size)> Flying()
+    {
+        for (int i = 0; i < MaxChunks; i++) if (_chunks[i].Alive) yield return (_chunks[i].Position, _chunks[i].Shown);
+    }
+
     public override void _Process(double delta)
     {
         float dt = Mathf.Min((float)delta, 0.05f);
+        Vector3? eye = Eye == null ? null : Eye();
         Vector3? collector = null; // (asked for only while something homes in on it)
 
         for (int i = 0; i < MaxChunks; i++)
@@ -250,7 +287,7 @@ public partial class Debris : Node3D
             float fade = Mathf.Clamp((p.Life - p.Age) / 0.35f, 0f, 1f);
             Color c = p.Color;
             if (p.Homing) c = new Color(c.R * 1.1f, c.G * 1.1f, c.B * 1.1f);
-            Write(_chunkBuffer, i, new Basis(p.Axis, p.Angle).Scaled(Vector3.One * p.Size * fade), p.Position, c);
+            Write(_chunkBuffer, i, new Basis(p.Axis, p.Angle).Scaled(Vector3.One * (p.Shown = Seen(p.Size * fade, p.Position, eye))), p.Position, c);
         }
 
         for (int i = 0; i < MaxDust; i++)
@@ -275,12 +312,12 @@ public partial class Debris : Node3D
             if (p.Mote)
             {
                 p.Velocity.Y -= 0.5f * dt;
-                c.A = 0.7f * (1f - t);
+                c.A = 0.3f * (1f - t);
                 Write(_dustBuffer, i, Basis.Identity.Scaled(Vector3.One * p.Size), p.Position, c);
                 continue;
             }
             // In quickly, then a long thinning out as it spreads.
-            c.A = 0.3f * Mathf.Min(1f, t * 7f) * (1f - t) * (1f - t);
+            c.A = 0.2f * Mathf.Min(1f, t * 7f) * (1f - t) * (1f - t);
             Write(_dustBuffer, i, Basis.Identity.Scaled(Vector3.One * p.Size * (0.8f + t * 2.6f)), p.Position, c);
         }
 

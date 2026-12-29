@@ -163,15 +163,19 @@ public partial class WreckTest : FocusScene
         {
             Hands.Face(at());
             _game.Controls.Primary = true;
+            UpToIt();
             yield return 0;
             ticks++;
             if (first < 0 && _game.Tool.Shots > shots) first = ticks;
         }
-        _game.Controls.Primary = false;
+        _game.Controls.ReleaseAll();
         int blasts = _game.Tool.Shots - shots;
         foreach (int x in Hands.Wait(25)) yield return x;
         done(new Work((ticks - Math.Max(first, 0)) / 60.0, blasts, Have().Minus(had), said));
     }
+
+    /// <summary>A tool that works by touch is walked up to what it is to work, and on after it as that goes.</summary>
+    void UpToIt() => _game.Controls.Hold(Key.W, _game.Zone.Data.Rules.Tool.TierOf(_game.Tool.ItemId).Work == Slice.Game.SliceRules.ToolWork.Touch && _game.Tool.Met == null);
 
     /// <summary>STAGING: what is worked off a wreck's block so far, so that three blasts more bring it away (its pace is <see cref="Plate"/>'s to show).</summary>
     void Nearly(Vessel v, S.Int3 cell)
@@ -423,13 +427,14 @@ public partial class WreckTest : FocusScene
                 if (target is not Vector3 p) break;
                 Hands.Face(p);
                 _game.Controls.Primary = true;
+                UpToIt();
                 yield return 0;
                 int now = _game.Tool.Gathered.GetValueOrDefault(ore) - had;
                 if (now == got) continue;
                 if (first == 0) (first, before) = (t, now);
                 (got, last) = (now, t);
             }
-            _game.Controls.Primary = false;
+            _game.Controls.ReleaseAll();
             yield return 0;
             foreach (string id in new[] { ore, "stone" }) if (_game.Pack[id] > 0) _game.Pack.Remove(id, _game.Pack[id]);
             GD.Print($"  (mining with {tool} at {at}, {_game.Zone.Grounds.Natural(at.X, at.Z) - at.Y:F1} m down: {got} ore in {last / 60.0:F1} s, the first at {first / 60.0:F1} s)");
