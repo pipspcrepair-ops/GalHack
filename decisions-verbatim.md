@@ -997,3 +997,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (29 Dec), on the ship guns' three shapes drawn again, asked to pick with Planning's pick given as B, the bare gun and its drum: "Yes, agreed", then "But keep the others as alts!"
 - To Planning (29 Dec), on the rocket turret and the cannon drawn in shape B, then on the drills' pictures: "Looks good, big improvement. on the handheld mining tools, they need to be more big and heavy duty. They're industrial machinery!"
 - To Planning (30 Dec), on the ship guns and turrets built into the game in shape B, two pages of pictures: "They look good."
+- To Planning (30 Dec), on the bigger mining and plasma drills, asked which build for both, 0.95 m, a stouter 0.95 m (Planning's and the designer's pick) or 1.2 m: "Yeah the 0.95 stout"
