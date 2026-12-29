@@ -590,8 +590,19 @@ public partial class WindTest : Node
         {
             Calm();
             float off = taken.Count == 0 ? 25f : 180f;
-            Vector3 at = OpenSpot(-120f + 160f * taken.Count, 420f);
-            foreach (int x in Stand(at + new Vector3(0f, 0f, 25f), at)) yield return x;
+            // (Between lava and water the open ground nearest a point may be a long way from it: the spot with some about as far from it as the case asks, beside it and well off.)
+            Vector3? Round(Vector3 p, float d) => Enumerable.Range(0, 12).Select(k => OpenNear(p + new Vector3(MathF.Cos(k * MathF.Tau / 12f), 0f, MathF.Sin(k * MathF.Tau / 12f)) * d))
+                .Where(q => MathF.Abs(new Vector2(q.X - p.X, q.Z - p.Z).Length() - d) < 0.4f * d).Select(q => (Vector3?)q).FirstOrDefault();
+            Vector3 at = default, stands = default;
+            bool there = false;
+            for (int k = 0; k < 6 && !there; k++)
+            {
+                at = OpenSpot(-120f + 160f * taken.Count + 640f * k, 420f);
+                if (Round(at, 25f) is not { } beside || Round(at, off) is not { } where) continue;
+                (stands, there) = (where, true);
+                Me.PlaceOutside((beside + Vector3.Up * 0.1f).ToNumerics());
+            }
+            if (!there) throw new InvalidOperationException($"SET-UP MISS: no open spot with more of it 25 and {off:F0} m off");
             foreach (int x in _drive.UntilSettled()) yield return x;
             Vessel v;
             if (what == "a loose piece")
@@ -608,10 +619,11 @@ public partial class WindTest : Node
                 v.PowerOn = !what.Contains("without power");
             }
             foreach (int x in _drive.Wait(240)) yield return x;
-            foreach (int x in Stand(at + new Vector3(0f, 0f, off), at)) yield return x;
+            Me.PlaceOutside((stands + Vector3.Up * 0.1f).ToNumerics());
             foreach (int x in _drive.UntilSettled()) yield return x;
-            for (int t = 0; off > 100f && t < 1800 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
-            if (off > 100f && Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground is still solid with the sleeper {off:F0} m off");
+            bool Solid() => Zone.Streamer.CollidesUnder(v.Body.WorldRound.Min.ToGodot(), v.Body.WorldRound.Max.ToGodot());
+            for (int t = 0; t < 1800 && Solid() != off < 100f; t++) yield return 0;
+            if (Solid() != off < 100f) throw new InvalidOperationException($"SET-UP MISS: the ground under it is {(Solid() ? "still" : "not")} solid with the sleeper {(Me.WorldFeet - v.Body.WorldPosition.ToGodot()).Length():F0} m off");
             if (what.Contains("changed")) Zone.Physics.NotifyChanged(Region.Around(v.Body.WorldPosition, 0.5f));
             foreach (int x in _drive.Wait(180)) yield return x;
             N.Vector3 was = v.Body.WorldPosition;
