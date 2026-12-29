@@ -989,3 +989,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (29 Dec), with a picture of a cabin's bare wall between the desk and the foot of the bed: "You used to have a deco here, originally a bookshelf. Can you place one of the sci fi decos here?"
 - To Planning (29 Dec), shown the stowage wall for the cabins: "The cupboard is good. I'd take the cupboard with the display if a ship display wasn't integrated into it"; then, with a picture of the slopes over a cabin's window: "The underside of blocks don't carry the style"
 - To Planning (29 Dec), with sheet 1's picture "Set 2, with B: the ship's board, the display you liked": "This with a correct ship display"
+- To Planning (29 Dec), told a tall crystal stood right in front of a test's ship guns, lit up by the shots: "an invincible crystal that doesn't take damage from weapons fire?"
