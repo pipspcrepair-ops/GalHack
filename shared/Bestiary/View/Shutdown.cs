@@ -47,12 +47,14 @@ public static class Shutdown
         bool WorkDone { get; }
     }
 
-    /// <summary>Whether anything runs on another thread, or waits its turn to.</summary>
-    static bool Working()
+    /// <summary>What runs on another thread or waits its turn to, said for a log; null with nothing.</summary>
+    static string Working()
     {
         ThreadPool.GetMaxThreads(out int threads, out _);
         ThreadPool.GetAvailableThreads(out int free, out _);
-        return free < threads || ThreadPool.PendingWorkItemCount > 0 || !GalHack.WorkLine.AllIdle;
+        long waiting = ThreadPool.PendingWorkItemCount;
+        string lines = GalHack.WorkLine.Busy;
+        return free < threads || waiting > 0 || lines != null ? $"{threads - free} jobs on the pool and {waiting} waiting; lines: {lines ?? "none"}" : null;
     }
 
     /// <summary>Stops all sound and every world's worker jobs, waits for the mixer and the jobs to let go, and releases shared resources: a game making way for another.</summary>
@@ -93,9 +95,9 @@ public static class Shutdown
         // out below): the tree is held while they go and the runtime collects, as it was after.
         bool paused = tree.Paused;
         tree.Paused = true;
-        while (closing && Working() && Stopwatch.GetElapsedTime(workFrom).TotalSeconds < WorkSeconds)
+        while (closing && Working() != null && Stopwatch.GetElapsedTime(workFrom).TotalSeconds < WorkSeconds)
             await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-        if (closing && Working()) GD.Print($"closing with work still running on other threads, {WorkSeconds:F0} s after it was told to stop");
+        if (closing && Working() is { } still) GD.Print($"closing with work still running on other threads, {WorkSeconds:F0} s after it was told to stop ({still})");
         Backstop.Stage("nothing on other threads");
 
         MeshBuilder.ReleaseCache();

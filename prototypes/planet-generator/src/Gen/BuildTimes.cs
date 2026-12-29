@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 
 namespace Planets.Gen;
 
@@ -13,6 +14,13 @@ public sealed class BuildTimes
 {
     readonly List<(string Part, double Ms)> _parts = new();
 
+    /// <summary>
+    /// What tells the build to stop, set by whoever runs it on a worker and only while it runs: a build told to ends with the part it is on
+    /// (an <see cref="OperationCanceledException"/>), as its world is going and nobody waits for the rest. It went on to its end, some seconds
+    /// or more, and held up a game that was closing.
+    /// </summary>
+    public CancellationToken Stop { get; set; }
+
     public void Add(string part, double ms)
     {
         lock (_parts)
@@ -21,6 +29,7 @@ public sealed class BuildTimes
             if (i >= 0) _parts[i] = (part, _parts[i].Ms + ms);
             else _parts.Add((part, ms));
         }
+        Stop.ThrowIfCancellationRequested();
     }
 
     public T Time<T>(string part, Func<T> work)

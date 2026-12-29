@@ -135,9 +135,17 @@ public partial class NestTest : FocusScene
         foreach (int x in Cut()) yield return x;
         foreach (int x in OutAndBack("a base with a craft in it with two sleepers in it", _deck, _craft)) yield return x;
         Harness.Gathered(_game);
+
+        // A bag an arm's length off the craft's open side, and a sleeper aboard at that edge: it stands in the craft's cabin for them.
+        Lootable outside = _zone.Loot.Kept(Bill.Of(("stone", 5)), Of(_craft) * new Vector3(0f, floor, -4f), Claim.Sleepers, _a, _game.Worlds.Made(_zone));
+        outside.HeldBy = _deck;
+        outside.At = Of(_deck).AffineInverse() * new Transform3D(Basis.Identity, Of(_craft) * new Vector3(0f, floor, -4f));
+        _zone.Put(outside);
+        _a.Body.PlaceAboard(_craft, new N.Vector3(0f, floor + 0.05f, -3f));
+        foreach (int x in Play.Drive.Wait(5)) yield return x;
         Twins twins = _zone.Host.Twins;
         int stood = twins.Standing;
-        if (stood == 0) Fail("set-up: nothing stands by the sleepers in the craft for what is outside it");
+        if (stood == 0) Fail($"set-up: nothing stands by the sleepers in the craft for the bag outside it ({Far(_a.Body.WorldFeet.DistanceTo(Of(_craft) * new Vector3(0f, floor, -4f)))} from them)");
         _game.QueueFree();
         yield return 0;
         Check(twins.Standing == 0, $"what stood by the sleepers for what is outside their cabin goes with the game, before the spaces it stood in ({stood} before, {twins.Standing} after)");
