@@ -134,15 +134,15 @@ public sealed class Craft : ILiftHull
 
     // ---- Stats -----------------------------------------------------------------------------
 
-    /// <summary>Building's stats (mass, power, storage, life support), recomputed when the blocks or cargo change.</summary>
+    /// <summary>Building's stats (mass, power, storage, life support, whether it flies), recomputed when the blocks, the core's mode or cargo change.</summary>
     public StructureStats Stats
     {
         get
         {
-            if (_stats == null || _statsVersion != Structure.Version)
+            if (_stats == null || _statsVersion != Structure.Handling)
             {
                 _stats = StructureStats.Compute(Structure);
-                _statsVersion = Structure.Version;
+                _statsVersion = Structure.Handling;
             }
             return _stats;
         }

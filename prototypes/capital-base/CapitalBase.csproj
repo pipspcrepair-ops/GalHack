@@ -23,6 +23,7 @@
     <Compile Include="..\..\shared\Testing\Checks.cs" />
     <Compile Include="..\..\shared\Testing\Thrown.cs" />
     <Compile Include="..\..\shared\Testing\Backstop.cs" />
+    <Compile Include="..\..\shared\Testing\Rolls.cs" />
     <!-- Other prototypes' pure cores, used in place and never changed here. -->
     <Compile Include="..\building\src\Structures\**\*.cs" />
     <Compile Include="..\ship-handling\src\Handling\**\*.cs" />

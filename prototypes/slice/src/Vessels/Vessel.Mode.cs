@@ -110,11 +110,7 @@ public sealed partial class Vessel
     public void SwitchMode(CoreMode mode)
     {
         if (Structure.Core == null || Structure.Mode == mode) return;
-        // The look doesn't change, so nothing is remeshed and nothing nearby is woken.
-        var dirty = new HashSet<Int3>(Structure.DirtyChunks);
-        Building.SetCoreMode(Structure, mode);
-        Structure.DirtyChunks.Clear();
-        Structure.DirtyChunks.UnionWith(dirty);
+        Building.SetCoreMode(Structure, mode); // (no block changes: nothing is remeshed, nothing nearby is woken, and what its blocks make of it stands)
         if (IsBase && mode != CoreMode.Base) TakeFlight();
         RefreshLegs();
         TickMode();

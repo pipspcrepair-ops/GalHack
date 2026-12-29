@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using CapitalBase.Core;
 using CapitalBase.World;
 using GalHack.Claims;
@@ -58,7 +59,7 @@ public sealed partial class Vessel : ILiftHull
     /// over any part of a block counts, though the cell's middle lies past its edge). A structure so set is held where it
     /// stands in Flight or Hover until lift-off cuts it free. Where a world has no ground nothing holds it.
     /// </summary>
-    bool KeyedIn() => Zone.HasGround && new CutAsk(this, Bare).Plan() is { } plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+    public bool KeyedIn() => Zone.HasGround && new CutAsk(this, Bare).Held();
 
     Body ILiftHull.Body => Body;
     HandlingFlight ILiftHull.Flight => Flight;
@@ -248,18 +249,25 @@ public sealed partial class Vessel : ILiftHull
             (_rules, _blocks, _version, _origin, _turn) = (rules, new CellMap(v.Structure), v.Structure.Version, v.Body.WorldPoint(N.Vector3.Zero), v.Body.WorldRotation);
             if (_blocks.Count == 0) return;
             // The box it could climb through: its own, grown by the clearance (and by the foot of the wall round its bed), up as far as a climb is looked for.
-            float cell = _blocks.CellSize, room = rules.Margin > 0f ? rules.Margin + 2f : 1f;
-            N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
-            for (int k = 0; k < 8; k++)
-            {
-                N.Vector3 corner = At(new N.Vector3((k & 1) == 0 ? _blocks.Min.X - 0.5f : _blocks.Max.X + 0.5f, (k & 2) == 0 ? _blocks.Min.Y - 0.5f : _blocks.Max.Y + 0.5f, (k & 4) == 0 ? _blocks.Min.Z - 0.5f : _blocks.Max.Z + 0.5f) * cell);
-                (lo, hi) = (N.Vector3.Min(lo, corner), N.Vector3.Max(hi, corner));
-            }
+            float room = rules.Margin > 0f ? rules.Margin + 2f : 1f;
+            (N.Vector3 lo, N.Vector3 hi) = BoxOf(_blocks.Min, _blocks.Max);
             // The ground it stands in, through the world's Ground service (none there: nothing to cut).
             _ground = v.Zone.Grounds.Of(((lo + hi) * 0.5f).ToGodot())?.Now(lo - new N.Vector3(room), hi + new N.Vector3(room, room + rules.MaxClimb + rules.ClearBand + 2f, room));
         }
 
         N.Vector3 At(N.Vector3 local) => _origin + N.Vector3.Transform(local, _turn);
+
+        /// <summary>The world's box round its cells from one to another, as it lies.</summary>
+        (N.Vector3 Lo, N.Vector3 Hi) BoxOf(Int3 min, Int3 max)
+        {
+            N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
+            for (int k = 0; k < 8; k++)
+            {
+                N.Vector3 corner = At(new N.Vector3((k & 1) == 0 ? min.X - 0.5f : max.X + 0.5f, (k & 2) == 0 ? min.Y - 0.5f : max.Y + 0.5f, (k & 4) == 0 ? min.Z - 0.5f : max.Z + 0.5f) * _blocks.CellSize);
+                (lo, hi) = (N.Vector3.Min(lo, corner), N.Vector3.Max(hi, corner));
+            }
+            return (lo, hi);
+        }
 
         /// <summary>Whether the hull and the ground are as they were asked about: built on, moved or dug at, it must be asked anew.</summary>
         public bool Still(Vessel v) => v.Structure.Version == _version && v.Body.WorldPoint(N.Vector3.Zero) == _origin && v.Body.WorldRotation == _turn && _ground?.Still != false;
@@ -274,8 +282,27 @@ public sealed partial class Vessel : ILiftHull
             var cells = new HashSet<Int3>(_blocks.Count);
             foreach (var (p, _) in _blocks.Cells()) cells.Add(p);
             foreach (Int3 p in cells) boxes.Add(new BlockBox(At(p.ToVector3() * cell), _turn, new N.Vector3(cell * 0.5f), cells.Contains(new Int3(p.X, p.Y - 1, p.Z))));
-            return CutFree.Plan(boxes, _rules, c => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir);
+            return CutFree.Plan(boxes, _rules, Ground);
         }
+
+        /// <summary>
+        /// Whether any ground holds it, told at the first cell found: what its whole cut would say. Its lowest parts are asked first, and what stands over the ground not at all: a
+        /// wreck of 40,000 blocks held by a corner asked after up to 73,000 cells of air before it came to the ground, 47 ms.
+        /// </summary>
+        public bool Held() => _ground != null && CutFree.Meets(LowestFirst(), _rules, Ground, _ground.Open);
+
+        IEnumerable<BlockBox> LowestFirst()
+        {
+            float cell = _blocks.CellSize, round = MathF.Max(0f, _rules.Margin), over = round + _rules.MinClimb + MathF.Ceiling(MathF.Max(1f, _rules.ClearBand));
+            var last = new Int3(Chunk.Size - 1, Chunk.Size - 1, Chunk.Size - 1);
+            foreach (var (box, cells) in _blocks.ByChunk().Select(c => (Box: BoxOf(c.Origin, c.Origin + last), c.Cells)).OrderBy(c => c.Box.Lo.Y))
+            {
+                if (_ground.Open(TInt3.Floor(box.Lo - new N.Vector3(round)), TInt3.Floor(box.Hi + new N.Vector3(round, over, round)))) continue;
+                foreach (Int3 p in cells) yield return new BlockBox(At(p.ToVector3() * cell), _turn, new N.Vector3(cell * 0.5f));
+            }
+        }
+
+        TerrainDigging.Terrain.Verdict Ground(TInt3 c) => _ground?.Check(c, TerrainDigging.Terrain.EditKind.Tool) ?? TerrainDigging.Terrain.Verdict.AlreadyAir;
     }
 
     /// <summary>The ground falls away from the hull in grit and dust as it is cut.</summary>

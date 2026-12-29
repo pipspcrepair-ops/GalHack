@@ -4,6 +4,7 @@ using System.Linq;
 using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using GalHack.Structures.Presentation;
 using Godot;
 using PlanetSurface;
@@ -125,7 +126,11 @@ public partial class ForceFieldTest
         Dictionary<ulong, ulong> Stands()
         {
             var all = v.Drawn.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => !m.IsQueuedForDeletion()).ToDictionary(m => m.GetInstanceId(), m => m.Mesh?.GetInstanceId() ?? 0);
-            foreach (Node c in v.Node.FindChildren("*", "CollisionShape3D", true, false)) if (!c.IsQueuedForDeletion()) all[c.GetInstanceId()] = ((CollisionShape3D)c).Shape.GetInstanceId();
+            foreach (StructureShapes on in new[] { v.HullShapes, v.Cabin.Shapes })
+            {
+                if (HullSolids.Amiss(on, on.Owner) is { Length: > 0 } wrong) throw new InvalidOperationException($"{on.Owner.Name}: {wrong}");
+                foreach (HullShape c in on.All) all[unchecked(on.Owner.GetInstanceId() * 100003 + (ulong)c.Index)] = (ulong)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c); // (the very one, not one like it)
+            }
             return all;
         }
         // A doorway stood open: how high it is over its sill as drawn, and as it stops a body (up, down and to each side of its middle).
