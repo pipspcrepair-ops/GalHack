@@ -92,6 +92,9 @@ public partial class PhysicsHost : Node
 
     public override void _Ready() => ProcessPhysicsPriority = -10;
 
+    /// <summary>The twins go first: they are the server's own bodies, no node's, so none would go with the tree, and one left in a space that has gone breaks the engine as its shape goes.</summary>
+    public override void _ExitTree() => Twins?.All();
+
     public override void _PhysicsProcess(double delta)
     {
         if (AutoStep) Step((float)delta);

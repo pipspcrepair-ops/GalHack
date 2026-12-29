@@ -169,6 +169,9 @@ public sealed partial class Vessel
     /// <summary>Pieces still to be stood up.</summary>
     public int PendingDecos => _toStand.Count + (_dressOnTick ? _toDress.Count : 0);
 
+    /// <summary>A piece a record says fits where it goes, as its blocks and pieces are now.</summary>
+    public bool Takes(DecoRecord r) => Decor.Shared.Catalogue.TryGet(r.Piece, out DecoPiece piece) && PlanDeco(piece, r.At - r.On.Vec(), r.At, r.Turns).Why == null;
+
     /// <summary>
     /// Stands up the next piece its structure came with, where its record says (its world's tick's, one a tick: a big piece's first model takes
     /// milliseconds). One the game no longer has, or that no longer fits there, is said and dropped.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GalHack.Items;
+using System.Linq;
 using Godot;
 using Slice.Items;
 
@@ -11,13 +12,16 @@ namespace Slice.Player;
 /// holds is the item's own model from <see cref="ItemModels"/> (the same one its inventory icon is
 /// rendered from): the Sleeper tool or a drill, its emitter lit by mode (blue to gather,
 /// green to repair), the handheld scanner; a block, a core or a device in hand shows the plain
-/// tool, amber; the plating gun's emitter is teal. It kicks back on each shot and sways a little as you walk. Shown when a
+/// tool, amber; the plating gun's emitter is teal. The mining drill reaches out to lay its head on what it drills (<see cref="Drill"/>). It kicks back on each shot and sways a little as you walk. Shown when a
 /// held model, a block, a core or a device is in hand, hidden in a seat or in third person.
 /// A gun has both hands really on it, a drawn tool one (<see cref="GunHands"/>). Procedural, no assets.
 /// </summary>
 public partial class Hands : Node3D
 {
     public Game.Game Game;
+
+    /// <summary>The held things' size in the view beside their own.</summary>
+    const float RigScale = 0.75f;
 
     Node3D _rig;
     readonly Dictionary<string, ItemModel> _models = new();
@@ -123,7 +127,7 @@ public partial class Hands : Node3D
 
     public override void _Ready()
     {
-        _rig = new Node3D { Name = "Rig", Scale = Vector3.One * 0.75f, Position = new Vector3(0.05f, -0.03f, 0f) };
+        _rig = new Node3D { Name = "Rig", Scale = Vector3.One * RigScale, Position = new Vector3(0.05f, -0.03f, 0f) };
         AddChild(_rig);
         var suit = new StandardMaterial3D { AlbedoColor = new Color("e85d04"), Roughness = 0.7f };
         var glove = new StandardMaterial3D { AlbedoColor = new Color("2b2d42"), Roughness = 0.8f };
@@ -216,6 +220,7 @@ public partial class Hands : Node3D
         ItemModel now = model ? Held(item.Id, item) : Held(PlainTool);
         if (now != _shown)
         {
+            _out = _turnRate = 0f;
             Present(_shown, false);
             _shown = now;
             _tint = default;
@@ -241,13 +246,93 @@ public partial class Hands : Node3D
         _rig.Position = new Vector3(0.05f + MathF.Sin(_bob) * 0.008f * sway, -0.03f + MathF.Abs(MathF.Cos(_bob)) * 0.01f * sway + k * 0.012f, k * 0.06f);
         _rig.Position += Vector3.Down * Lowered;
         _rig.RotationDegrees = new Vector3(k * 7f, 0f, 0f);
+        Drill(g.Tool, firing && now.Turning.Count > 0, dt);
         // The Sleeper tool's shake: a tight vibration on three axes at once, dying away.
         if (Buzz > 0f && buzz != null)
         {
             float w = MathF.Tau * buzz.ShakeHz * _buzzTime, a = buzz.ShakeAmplitude * Buzz;
             _rig.Position += new Vector3(MathF.Sin(w), MathF.Sin(w * 1.37f + 1f), 0.5f * MathF.Sin(w * 0.83f + 2f)) * a;
         }
+        DrawArm(_out * _out * (3f - 2f * _out), _shoulder);
     }
+
+    // ---- The drills at work ------------------------------------------------------------------------
+
+    /// <summary>How long the mining drill takes out to what it drills and back, s, and how fast its head goes on after rock that has gone from before it, a second; how fast each drill's head turns, radians a second, and how long it takes to come up to that and to stop.</summary>
+    const float OutSeconds = 0.12f, FollowRate = 22f, DrillTurns = 15f, WheelTurns = 11f, TurnSeconds = 0.2f;
+
+    /// <summary>
+    /// Held things are drawn small and close to the eye. As the drill goes out to its work it takes on its own size, and the arm with it, which is what they have there; at work nearer
+    /// than this, m off the eye, something between, so that it doesn't fill the view.
+    /// </summary>
+    const float SmallAt = 0.4f, OwnAt = 0.9f;
+
+    float _out, _ahead, _turnRate, _turned;
+    Vector3 _shoulder;
+    bool _shoulderSet;
+
+    /// <summary>How far out to its work the drill is, 0 to 1, and how fast the head of the tool in hand turns, radians a second (tests).</summary>
+    public float ReachedOut => _out;
+    public float HeadTurning => _turnRate;
+
+    /// <summary>
+    /// The mining drill's head laid on what the tool says it touches (<see cref="SleeperTool.Met"/>), and any drill's head turning while it
+    /// works. The point is taken on the view's own middle line, on the surface met there: so it holds as you walk and turn between two ticks.
+    /// </summary>
+    void Drill(SleeperTool tool, bool works, float dt)
+    {
+        bool plasma = tool?.ItemId == ToolDrawings.PlasmaDrill;
+        _turnRate = Mathf.MoveToward(_turnRate, works ? plasma ? WheelTurns : DrillTurns : 0f, dt * DrillTurns / TurnSeconds);
+        if (_turnRate > 0f) _shown.Spin(_turned = (_turned + _turnRate * dt) % (MathF.Tau * 10f)); // (ten turns: the cones' 1.7 to one come round whole)
+        Vector3 contact = default, normal = default;
+        bool on = works && !plasma && tool.Met is not null && HeldTool.RimReady; // (till its rim is worked out it drills from the hand: never laid on the rock by a guess)
+        if (on)
+        {
+            SleeperTool.Meeting met = tool.Met.Value;
+            Camera3D cam = Game.Camera;
+            Transform3D view = cam.GlobalTransform.AffineInverse();
+            contact = view * met.Drawn()();
+            normal = (view.Basis * met.Normal).Normalized();
+            // Where the view's middle line meets the plane it touches, if that is near the point itself (at a glancing look it runs off along the ground).
+            float far = normal.Z < -0.2f || normal.Z > 0.2f ? contact.Dot(normal) / -normal.Z : met.Distance;
+            if (MathF.Abs(far - met.Distance) > 0.25f) far = met.Distance;
+            _ahead = _out <= 0f || far < _ahead ? far : Mathf.Lerp(_ahead, far, 1f - MathF.Exp(-FollowRate * dt)); // back at once, never into it; on after it quickly
+            _face = _out <= 0f ? normal : _face.Lerp(normal, 1f - MathF.Exp(-FollowRate * dt)).Normalized();
+        }
+        _out = Mathf.MoveToward(_out, on ? 1f : 0f, dt / OutSeconds);
+        _rig.Scale = Vector3.One * RigScale;
+        if (_out <= 0f)
+        {
+            _shoulderSet = false;
+            return;
+        }
+        contact = new Vector3(0f, 0f, -_ahead);
+        float t = _out * _out * (3f - 2f * _out), own = 1f / (HeldTool.InGlove.Basis.Scale.X * RigScale), size = Mathf.Lerp(1f, own, Mathf.SmoothStep(SmallAt, OwnAt, _ahead));
+        Vector3 shoulder = ShoulderFor(contact, size / own);
+        _shoulder = _shoulderSet ? _shoulder.Lerp(shoulder, 1f - MathF.Exp(-FollowRate * dt)) : shoulder;
+        _shoulderSet = true;
+        // The head points from the shoulder to the rock, and the first of it to meet the surface lies on the contact.
+        (float Off, float Back)[] rim = HeldTool.Rim;
+        Vector3 tip = contact, way = Vector3.Forward;
+        for (int k = 0; k < 3; k++) // (where the tip lies turns the head a little, and the head's turn moves the tip)
+        {
+            way = (tip - _shoulder).Normalized();
+            float cos = Mathf.Clamp(-way.Dot(_face), 0f, 1f), sin = MathF.Sqrt(1f - cos * cos);
+            Vector3 side = sin < 1e-3f ? Vector3.Zero : (-_face - way * cos) / sin; // off the axis, toward the rock
+            (float off, float back) = rim[Mathf.RoundToInt(MathF.Acos(cos) / (MathF.PI * 0.5f) * (rim.Length - 1))];
+            Vector3 meets = side * off - way * back;
+            float deep = -meets.Dot(_face);
+            // Head on, all of its front lies on the rock and its middle is on the contact; leant, its edge is.
+            tip = contact + (_face * deep - (meets + _face * deep) * MathF.Min(1f, sin * 3f)) * (RigScale * size);
+        }
+        var aim = new Quaternion(Basis.LookingAt(way, MathF.Abs(way.Y) > 0.99f ? Vector3.Back : Vector3.Up));
+        Vector3 held = _rig.Transform * HeldTool.TipAt;
+        Quaternion turn = new Quaternion(_rig.Basis.Orthonormalized()).Slerp(aim, t);
+        float grown = RigScale * Mathf.Lerp(1f, size, t);
+        _rig.Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * grown), held.Lerp(tip, t) - turn * (HeldTool.TipAt * grown));
+    }
+
+    Vector3 _face = Vector3.Back;
 
     /// <summary>How far hand and gun are lowered now, m (0 up in view), for a reload (owner, 24 Dec: "the hand and gun should be lowered off screen for the reload").</summary>
     public float Lowered { get; private set; }

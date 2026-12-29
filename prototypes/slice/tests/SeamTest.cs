@@ -42,7 +42,7 @@ public partial class SeamTest : BayTest
         Play.Game.FreePower = true;
         GD.Print("  (setup: free power for the sleepers' craft, as in Creative)");
         _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 60f, span: 34f);
-        foreach (int x in Playthrough.ClearRound(Zone, _site, 45f)) yield return x; // (by the world's own scatter: trees nobody had been near stood in the way of what flies here)
+        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site})");
         GD.Print($"  (set-up: the site {_site}; gravity {Gravity:F1} m/s2)");
         foreach (int x in StandAt(Play.Game, _site + new Vector3(0f, 0f, 26f))) yield return x;
         if (FailShots != null) foreach (int x in Harness.Noon(Zone)) yield return x;

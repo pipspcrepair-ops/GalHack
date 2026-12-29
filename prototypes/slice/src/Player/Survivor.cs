@@ -30,6 +30,9 @@ public sealed class Survivor
 {
     public const float Mass = 100f, Radius = 0.35f, Height = 1.8f, EyeHeight = 1.6f;
 
+    /// <summary>How far the hips are below the eye, m: where the body bends (its own figure's leg length up, standing; the same crouched).</summary>
+    public const float HipsBelowEye = 0.66f;
+
     /// <summary>What the wind takes hold of, m²: standing tall, and crouched to brace.</summary>
     public const float StandDragArea = 0.9f, CrouchDragArea = 0.45f;
 
@@ -662,6 +665,9 @@ public sealed class Survivor
     public Vector3 WorldUp() => Body.WorldUp.ToGodot();
 
     /// <summary>The eye in the world (not interpolated: for aiming).</summary>
+    /// <summary>Where the body bends to lean to its work, world.</summary>
+    public Vector3 WorldHips() => WorldEye() - WorldUp() * HipsBelowEye;
+
     public Vector3 WorldEye()
     {
         if (Seated is Vessel seat) return seat.Body.WorldPoint(seat.Eye).ToGodot();

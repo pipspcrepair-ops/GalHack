@@ -46,10 +46,10 @@ public partial class ArmsHost
     }
 
     /// <summary>
-    /// The plant or rock a shot met, still standing, by the body and the shape it hit: a tree by any part of it, as a hull knows it
+    /// The plant or rock a shot or a drill met, still standing, by the body and the shape it hit: a tree by any part of it, as a hull knows it
     /// (<see cref="Surface.SurfaceZone.TreeAt"/>); what never gives way to a hull (a boulder, a crystal's shard) by its own number.
     /// </summary>
-    bool PlantMet(Rid body, int shape, Vector3 at, out TerrainStreamer.PlantSighting plant)
+    public bool PlantMet(Rid body, int shape, Vector3 at, out TerrainStreamer.PlantSighting plant)
     {
         plant = default;
         if (!Zone.HasGround) return false;

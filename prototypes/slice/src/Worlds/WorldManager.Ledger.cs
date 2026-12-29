@@ -6,6 +6,7 @@ using GalHack.Physics.Engine;
 using GalHack.Structures;
 using Godot;
 using Slice.Items;
+using Slice.Construction;
 using Slice.Orbit;
 using Slice.Surface;
 using Slice.Vessels;
@@ -74,7 +75,7 @@ public partial class WorldManager
             Survivor s = sleeper.Body;
             Vessel aboard = s.Seated ?? (s.Body.Frame != null ? s.Aboard : null);
             Slice.Game.WorldKey sleeperZone = aboard != null ? CabinKeyOf(aboard) : WorldKeyOf(s.Zone);
-            yield return new Holder(Slice.Game.Seeds.Record(sleeper.Id), "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", sleeper.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers, Build: Game.Builder is { } tool && tool.User == sleeper ? tool.Under : null);
+            yield return new Holder(Slice.Game.Seeds.Record(sleeper.Id), "sleeper", sleeperZone, aboard != null ? Slice.Game.Seeds.Record(aboard.Id) : null, "Sleeper", sleeper.Pack.Storage.Contents, 0, GalHack.Claims.Claim.Sleepers);
         }
         foreach (SurfaceZone zone in AllZones())
         {
@@ -88,7 +89,7 @@ public partial class WorldManager
                     foreach (var c in v.Machines.Values) Add(rest, c.InWork);
                 Bill items = v.Cargo();
                 Add(items, rest);
-                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed && !v.AsPlanned(items) ? PlacingOf(v, zone) : null, rest);
+                yield return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", name, null, v.Name, items, v.Structure.Count, v.Structure.Claim, freed && !v.AsPlanned(items) ? PlacingOf(v, zone) : null, rest, v.Build?.Kept());
             }
             foreach (Lootable l in zone.Loot.All)
                 yield return new Holder(Slice.Game.Seeds.Record(l.Id), "container", name, null, l.Name, l.Storage.Contents, 0, l.Claim, freed ? PlacingOf(l, zone) : null);
@@ -167,7 +168,7 @@ public partial class WorldManager
     {
         if (Ledger == null) yield break;
         var bases = new List<Vessel>();
-        foreach (var (record, type, claim, kept, items) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
+        foreach (var (record, type, claim, kept, items, build) in Ledger.KeptIn(WorldKeyOf(zone)).ToList())
         {
             if (zone.Vessels.Exists(v => v.Id == kept.Id) || zone.Loot.All.Exists(l => l.Id == kept.Id) || zone.Devices.Exists(d => d.Id == kept.Id)
                 || zone.Bikes.All.Any(b => b.Id == kept.Id)) continue; // there already
@@ -175,13 +176,14 @@ public partial class WorldManager
             {
                 if (!steps)
                 {
-                    if (PutBack(zone, record, kept, items, clear: false) is { } at && kept.Base && !kept.Grounded) bases.Add(at);
+                    if (PutBack(zone, record, kept, items, build, clear: false) is { } at && kept.Base && !kept.Grounded) bases.Add(at);
                     continue;
                 }
-                var reading = zone.Generation.Run(_ => Read(zone, record, kept));
+                var reading = zone.Generation.Run(_ => (Craft: Read(zone, record, kept), Build: HalfBuilt.From(build, zone.Data)));
                 while (!reading.IsCompleted) yield return "a structure left here read";
-                if (reading.Result is not { } s) continue;
+                if (reading.Result.Craft is not { } s) continue;
                 Vessel w = SetDown(zone, s, kept, items, drawLater: true);
+                w.Build = reading.Result.Build;
                 yield return "a structure left here set down";
                 if (kept.Base && !kept.Grounded) bases.Add(w);
             }
@@ -211,7 +213,7 @@ public partial class WorldManager
         if (Ledger == null || !Ledger.Knows(record, out var kept)) return false;
         if (kept.Destroyed || kept.Zone != WorldKeyOf(zone)) return true;
         if (kept.Place?.Blueprint == null) return false;
-        back = PutBack(zone, record, kept.Place, kept.Items);
+        back = PutBack(zone, record, kept.Place, kept.Items, kept.Build);
         return true;
     }
 
@@ -230,11 +232,13 @@ public partial class WorldManager
     }
 
     /// <summary>A structure the ledger kept put back in its zone at once (<see cref="SetDown"/>), or null (<see cref="Read"/>).</summary>
+    /// <param name="build">The blueprint it was half built from, or null.</param>
     /// <param name="clear">Whether a base clears its ground now: not where more is still to be put back round it.</param>
-    internal static Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items, bool clear = true)
+    internal static Vessel PutBack(SurfaceZone zone, string record, ZoneLedger.Placing kept, Bill items, ZoneLedger.Building build = null, bool clear = true)
     {
         if (Read(zone, record, kept) is not { } s) return null;
         Vessel w = SetDown(zone, s, kept, items, drawLater: false);
+        w.Build = HalfBuilt.From(build, zone.Data);
         if (clear && kept.Base && !kept.Grounded) w.ClearGround(rooms: true);
         return w;
     }
