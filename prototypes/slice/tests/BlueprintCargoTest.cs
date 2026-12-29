@@ -87,7 +87,7 @@ public partial class BlueprintCargoTest : FocusScene
         {
             ("tab", () => Switch(mine, settings)), ("built", () => BothWays(mine)), ("creative", () => Creative(mine)), ("stopped", () => Stopped(mine)),
             ("disk", () => OnDisk(mine)), ("full", FullBag), ("wait", Short), ("starter", Starter), ("folded", () => Folded(mine)),
-            ("short", PutDownShort), ("saved", SavedHalf), ("others", Others), ("alike", Alike), ("dead", Dead), ("look", Look),
+            ("short", PutDownShort), ("saved", SavedHalf), ("others", Others), ("alike", Alike), ("dead", Dead), ("ghost", GhostKept), ("look", Look),
         };
         string[] asked = (Arg("part") ?? Default).Split(',');
         foreach (var part in parts.Where(p => asked.Contains(p.Name)))
