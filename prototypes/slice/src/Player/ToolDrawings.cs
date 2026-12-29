@@ -21,7 +21,15 @@ public static class ToolDrawings
     public const string MiningDrill = "mining-drill", PlasmaDrill = "plasma-drill";
 
     /// <summary>What turns while a tool works: a mesh of its own in the near drawing (the stages after the lamps', in this order), about its frame's y, this many times as fast as the head and on the head or not.</summary>
-    public readonly record struct Turning(Transform3D About, float Rate, bool OnHead);
+    public readonly record struct Turning(Transform3D About, float Rate, bool OnHead)
+    {
+        /// <summary>How the part stands once the head has turned this far, radians; <paramref name="head"/>: how the head stands, set by the head itself, which comes first.</summary>
+        public Transform3D Turned(float turned, ref Transform3D head)
+        {
+            Transform3D own = About * new Transform3D(new Basis(Vector3.Up, turned * Rate), Vector3.Zero) * About.AffineInverse();
+            return OnHead ? head * own : head = own;
+        }
+    }
 
     /// <summary>A tool's turning parts, the head first, in the tool's own frame, m.</summary>
     public static Turning[] Turns(string id)

@@ -28,7 +28,6 @@ public partial class ShotFx
 
     readonly Dictionary<object, Stream> _streams = new();
     readonly List<(Decal Mark, float Age)> _embers = new();
-    Shader _plasmaShader;
     CylinderMesh _plasmaMesh;
     ImageTexture _emberTexture;
 
@@ -44,6 +43,9 @@ public partial class ShotFx
 
     /// <summary>A drill's stream as it is drawn now, end to end, and how far up it is; null while it is out (tests).</summary>
     public (Vector3 From, Vector3 To, float Up, bool Lands)? DrawnPlasma(object key) => _streams.TryGetValue(key, out Stream s) && s.Flow.Visible ? (s.From(), s.To(), s.Up, s.Lands) : null;
+
+    /// <summary>The stream's shader, one for every world's effects: its first drawing is waited for once a run (<see cref="Warm"/>).</summary>
+    static readonly Lazy<Shader> PlasmaLook = new(() => new Shader { Code = PlasmaShader });
 
     const string PlasmaShader = @"shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
@@ -88,13 +90,27 @@ void fragment() {
     ALPHA = up * thin * mix(smoothstep(0.0, 0.4, middle) * mix(0.55 + 0.4 * streaks, 1.0, core), 0.2 * middle * middle, haze);
 }";
 
+    /// <summary>A stream lit once where nothing sees it, with the glow it leaves (<see cref="Warm"/>): the shader, the lights and the glow's picture are then made and compiled, and the first drill to fire takes the stream itself.</summary>
+    void WarmPlasma(Vector3 at)
+    {
+        Plasma(this, () => at, () => at + Vector3.Down, Vector3.Up);
+        Plasmas = 0;
+    }
+
+    /// <summary>A stream for a drill new to it: the one lit in the warm-up, else a new one.</summary>
+    Stream Ready()
+    {
+        if (!_streams.Remove(this, out Stream s)) return MakeStream();
+        s.Flow.Visible = false;
+        return s;
+    }
+
     Stream MakeStream()
     {
-        _plasmaShader ??= new Shader { Code = PlasmaShader };
         _plasmaMesh ??= new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 1f, RadialSegments = 12, Rings = 40, CapTop = false, CapBottom = false };
         ShaderMaterial Look(float haze)
         {
-            var m = new ShaderMaterial { Shader = _plasmaShader, RenderPriority = haze > 0f ? 1 : 2 };
+            var m = new ShaderMaterial { Shader = PlasmaLook.Value, RenderPriority = haze > 0f ? 1 : 2 };
             m.SetShaderParameter("fire", PlasmaTeal);
             m.SetShaderParameter("hot", PlasmaWhite);
             m.SetShaderParameter("haze", haze);
@@ -132,7 +148,7 @@ void fragment() {
     public void Plasma(object key, Func<Vector3> from, Func<Vector3> to, Vector3? normal, Node3D onto = null)
     {
         ProcessPriority = 100; // after the camera and the hands
-        if (!_streams.TryGetValue(key, out Stream s)) s = _streams[key] = MakeStream();
+        if (!_streams.TryGetValue(key, out Stream s)) s = _streams[key] = Ready();
         if (!s.Flow.Visible) { Plasmas++; s.Up = 0f; s.SinceSpot = EmberGap; }
         (s.From, s.To, s.Lands, s.Normal, s.Onto, s.Age) = (from, to, normal != null, normal ?? Vector3.Zero, onto, 0f);
         s.Flow.Visible = s.Haze.Visible = s.Mouth.Visible = true;

@@ -32,12 +32,7 @@ public sealed class ItemModel
     public void Spin(float turned)
     {
         Transform3D head = Transform3D.Identity;
-        foreach (var (part, how) in Turning)
-        {
-            Transform3D own = how.About * new Transform3D(new Basis(Vector3.Up, turned * how.Rate), Vector3.Zero) * how.About.AffineInverse();
-            if (!how.OnHead) head = own;
-            part.Transform = how.OnHead ? head * own : own;
-        }
+        foreach (var (part, how) in Turning) part.Transform = how.Turned(turned, ref head);
     }
 }
 

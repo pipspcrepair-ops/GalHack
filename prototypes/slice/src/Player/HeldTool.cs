@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using GalHack.Items;
 using Godot;
 using Slice.Arms;
@@ -42,6 +45,48 @@ public static class HeldTool
         var tip = new Node3D { Name = "BarrelTip", Position = InGlove.AffineInverse() * TipAt };
         root.AddChild(tip);
         return new ItemModel { Root = root, Tip = tip, Lenses = new[] { lens }, Drawing = id, Turning = turning };
+    }
+
+    /// <summary>
+    /// The outside of the mining drill's head as it turns, from the very points drawn: for each lean of the surface to it (none, head on, to a quarter turn) the
+    /// point that meets that surface first, as how far off the head's axis it is and how far back from the tip, m in the hand. The head is laid on the rock by it.
+    /// The kind's own, not a model's: worked out once on a worker while the world is loading (<see cref="WarmUp"/>), as it takes longer than a frame.
+    /// </summary>
+    public static (float Off, float Back)[] Rim => Rimmed.Value.GetAwaiter().GetResult();
+
+    /// <summary>Whether <see cref="Rim"/> is there without a wait.</summary>
+    public static bool RimReady => Rimmed.Value.IsCompleted;
+
+    /// <summary>Starts the mining drill's rim on a worker, while the world is loading.</summary>
+    public static void WarmUp() => _ = Rimmed.Value;
+
+    static readonly Lazy<Task<(float Off, float Back)[]>> Rimmed = new(() => Task.Run(() => RimOf(ToolDrawings.MiningDrill)));
+
+    static (float Off, float Back)[] RimOf(string id)
+    {
+        const int leans = 32, rolls = 12;
+        var drawn = ToolDrawings.Draw(id, near: true);
+        ToolDrawings.Turning[] turns = ToolDrawings.Turns(id);
+        Vector3[][] faces = turns.Select((_, i) => drawn.Points(1 + i)).ToArray(); // (the first stage is its lamps)
+        var points = new List<(float Off, float Back)>();
+        for (int k = 0; k < rolls; k++)
+        {
+            Transform3D head = Transform3D.Identity;
+            for (int i = 0; i < turns.Length; i++)
+            {
+                Transform3D way = InGlove * turns[i].Turned(k * MathF.Tau / rolls, ref head);
+                foreach (Vector3 v in faces[i])
+                {
+                    Vector3 p = way * v - TipAt;
+                    points.Add((new Vector2(p.X, p.Y).Length(), p.Z));
+                }
+            }
+        }
+        return Enumerable.Range(0, leans + 1).Select(i =>
+        {
+            (float sin, float cos) = MathF.SinCos(i * MathF.PI * 0.5f / leans);
+            return points.MaxBy(p => p.Off * sin - p.Back * cos);
+        }).ToArray();
     }
 
     /// <summary>A drawn tool as others carry it or as it hangs: one mesh, one draw, lighter, in its own frame (the grip's top the origin, the front along -Z), to be set where a gun would be.</summary>

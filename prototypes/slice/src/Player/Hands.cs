@@ -262,42 +262,6 @@ public partial class Hands : Node3D
     const float OutSeconds = 0.12f, FollowRate = 22f, DrillTurns = 15f, WheelTurns = 11f, TurnSeconds = 0.2f;
 
     /// <summary>
-    /// The outside of the drill's head as it turns, from the very mesh drawn: for each lean of the surface to it (none, head on, to a quarter turn) the
-    /// point that meets that surface first, as how far off the head's axis it is and how far back from the tip, m in the hand. The head is laid on the rock by it.
-    /// </summary>
-    (float Off, float Back)[] _rim;
-    ItemModel _rimOf;
-    const int Leans = 32, Rolls = 12;
-
-    (float Off, float Back)[] RimOf(ItemModel drill)
-    {
-        if (_rimOf == drill) return _rim;
-        var points = new List<(float Off, float Back)>();
-        Transform3D rig = _rig.GlobalTransform.AffineInverse();
-        var parts = drill.Turning.Select(t => (t.Part, Faces: t.Part.Mesh.GetFaces().Distinct().ToArray())).ToArray();
-        for (int k = 0; k < Rolls; k++)
-        {
-            drill.Spin(k * MathF.Tau / Rolls);
-            foreach (var (part, faces) in parts)
-            {
-                Transform3D way = rig * part.GlobalTransform;
-                foreach (Vector3 v in faces)
-                {
-                    Vector3 p = way * v - HeldTool.TipAt;
-                    points.Add((new Vector2(p.X, p.Y).Length(), p.Z));
-                }
-            }
-        }
-        drill.Spin(_turned);
-        _rimOf = drill;
-        return _rim = Enumerable.Range(0, Leans + 1).Select(i =>
-        {
-            (float sin, float cos) = MathF.SinCos(i * MathF.PI * 0.5f / Leans);
-            return points.MaxBy(p => p.Off * sin - p.Back * cos);
-        }).ToArray();
-    }
-
-    /// <summary>
     /// Held things are drawn small and close to the eye. As the drill goes out to its work it takes on its own size, and the arm with it, which is what they have there; at work nearer
     /// than this, m off the eye, something between, so that it doesn't fill the view.
     /// </summary>
@@ -321,7 +285,7 @@ public partial class Hands : Node3D
         _turnRate = Mathf.MoveToward(_turnRate, works ? plasma ? WheelTurns : DrillTurns : 0f, dt * DrillTurns / TurnSeconds);
         if (_turnRate > 0f) _shown.Spin(_turned = (_turned + _turnRate * dt) % (MathF.Tau * 10f)); // (ten turns: the cones' 1.7 to one come round whole)
         Vector3 contact = default, normal = default;
-        bool on = works && !plasma && tool.Met is not null;
+        bool on = works && !plasma && tool.Met is not null && HeldTool.RimReady; // (till its rim is worked out it drills from the hand: never laid on the rock by a guess)
         if (on)
         {
             SleeperTool.Meeting met = tool.Met.Value;
@@ -348,14 +312,14 @@ public partial class Hands : Node3D
         _shoulder = _shoulderSet ? _shoulder.Lerp(shoulder, 1f - MathF.Exp(-FollowRate * dt)) : shoulder;
         _shoulderSet = true;
         // The head points from the shoulder to the rock, and the first of it to meet the surface lies on the contact.
-        (float Off, float Back)[] rim = RimOf(_shown);
+        (float Off, float Back)[] rim = HeldTool.Rim;
         Vector3 tip = contact, way = Vector3.Forward;
         for (int k = 0; k < 3; k++) // (where the tip lies turns the head a little, and the head's turn moves the tip)
         {
             way = (tip - _shoulder).Normalized();
             float cos = Mathf.Clamp(-way.Dot(_face), 0f, 1f), sin = MathF.Sqrt(1f - cos * cos);
             Vector3 side = sin < 1e-3f ? Vector3.Zero : (-_face - way * cos) / sin; // off the axis, toward the rock
-            (float off, float back) = rim[Mathf.RoundToInt(MathF.Acos(cos) / (MathF.PI * 0.5f) * Leans)];
+            (float off, float back) = rim[Mathf.RoundToInt(MathF.Acos(cos) / (MathF.PI * 0.5f) * (rim.Length - 1))];
             Vector3 meets = side * off - way * back;
             float deep = -meets.Dot(_face);
             // Head on, all of its front lies on the rock and its middle is on the contact; leant, its edge is.
