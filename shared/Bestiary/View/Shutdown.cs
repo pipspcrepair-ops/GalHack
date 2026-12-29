@@ -47,6 +47,9 @@ public static class Shutdown
         bool WorkDone { get; }
     }
 
+    /// <summary>The engine goes: the tree is held from then on, whatever else was quieting it (a game making way for another).</summary>
+    static bool _closing;
+
     /// <summary>What runs on another thread or waits its turn to, said for a log; null with nothing.</summary>
     static string Working()
     {
@@ -114,7 +117,7 @@ public static class Shutdown
             await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         Backstop.Stage(finalizing.IsCompleted ? "finalized" : "finalizer thread still busy");
         if (finalizing.IsCompleted) GC.Collect();
-        tree.Paused = paused;
+        tree.Paused = paused || _closing;
     }
 
     /// <summary>Quiets everything, then quits with the given exit code (1 in place of 0 where something threw, up to now: <see cref="Thrown"/>). The process ends itself if the engine does not get out.</summary>
@@ -122,6 +125,8 @@ public static class Shutdown
     {
         SceneTree tree = anyNode.GetTree();
         Backstop.Arm(exitCode);
+        // Held first of all, so nothing new begins: a start found on a worker would still land, and its whole world be made and waited for.
+        _closing = tree.Paused = true;
         await Quiet(anyNode, true);
         tree.Paused = true; // (the frame the engine quits in runs nothing more on what was released)
         Backstop.Stage("quit asked of the engine");
