@@ -233,8 +233,9 @@ public partial class SkyshipTest : Node
         var known = zone.Vessels.SelectMany(v => new[] { v.Node, v.Drawn }).ToHashSet();
         int bodies = zone.Physics.Bodies.Count(b => b.Kind == BodyKind.Vessel && zone.Vessels.All(v => v.Body != b));
         var nodes = zone.FindChildren("*", nameof(CharacterBody3D), true, false).Where(n => n.FindChild("CabinWorld", false, false) != null && !known.Contains(n)).ToList();
-        Check(zone.Vessels.All(v => v.Id != Vessel.WarmUpId) && bodies == 0 && nodes.Count == 0,
-            $"the craft made once while loading left nothing in the world: {zone.Vessels.Count(v => v.Id == Vessel.WarmUpId)} vessels, {bodies} bodies and {nodes.Count} hulls that are nobody's");
+        int felled = zone.Planet.Felled.Count(id => id < 0);
+        Check(zone.Vessels.All(v => v.Id != Vessel.WarmUpId) && bodies == 0 && nodes.Count == 0 && felled == 0 && zone.Toppling == 0,
+            $"the craft made once while loading left nothing in the world: {zone.Vessels.Count(v => v.Id == Vessel.WarmUpId)} vessels, {bodies} bodies and {nodes.Count} hulls that are nobody's; {felled} trees that never stood, {zone.Toppling} falling");
     }
 
     IEnumerable<int> InWorld()
