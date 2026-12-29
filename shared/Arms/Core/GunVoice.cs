@@ -12,6 +12,9 @@ public enum VoiceKind { Report, Mechanism, Reload, Impact, Stage, Hold }
 /// </summary>
 public enum CombatSound { Flesh, Blow, Whoosh, Crack, Whiz, Confirm, Kill, Crackle, Thunder, Mend, Shatter }
 
+/// <summary>The drills' running sounds, each a loop: the mining drill's motor turning free, the same biting, and the plasma drill's stream.</summary>
+public enum ToolLoop { Drill, Bite, Plasma }
+
 /// <summary>
 /// Every gun's sounds, synthesised from its parts at load: no files. What a gun is sets how it
 /// sounds: its calibre (a small round cracks high and short, a big one booms low and long), its
@@ -51,6 +54,33 @@ public static class GunVoice
             VoiceKind.Stage => d.Lead > 0f ? Build(d.Lead, rng) : Stage(t, rng),
             _ => Hold(t, rng),
         };
+    }
+
+    /// <summary>A drill's running sound: its end runs into its start, so it loops without a seam.</summary>
+    public static float[] Make(ToolLoop kind)
+    {
+        const float seconds = 1.6f, seam = 0.1f;
+        var n = new Noise(0x5eed0000u + (uint)kind * 977u);
+        // (Every tone goes round a whole number of times in the loop, so only the noise has a seam to cross.)
+        static float Tone(float hz, float time) => MathF.Sin(MathF.Tau * MathF.Round(hz * seconds) / seconds * time);
+        static float Edge(float hz, float time) => Frac(MathF.Round(hz * seconds) / seconds * time) * 2f - 1f;
+        float[] s = Render(seconds + seam, (time, i) => kind switch
+        {
+            // A geared motor, whining a little.
+            ToolLoop.Drill => Edge(95f, time) * 0.25f + Tone(190f, time) * 0.3f + Tone(760f, time) * 0.16f + n.Band(i, 1500f, 0.3f) * 0.12f,
+            // Loaded, lower and rougher, with teeth going over rock.
+            ToolLoop.Bite => (Edge(70f, time) * 0.3f + Tone(140f, time) * 0.25f + Tone(560f, time) * 0.1f) * (0.85f + 0.15f * Tone(11f, time))
+                + n.Low(i, 0.22f) * (0.45f + 0.35f * MathF.Max(0f, Tone(23f, time))) + n.High(i, 0.5f) * 0.12f * MathF.Max(0f, Tone(47f, time)),
+            // A torch's steady roar over a low hum.
+            _ => n.Band(i, 620f, 0.5f) * 0.55f + n.High(i, 0.35f) * 0.22f + Tone(110f, time) * 0.28f + Tone(221f, time) * 0.14f * (0.8f + 0.2f * Tone(5f, time)),
+        });
+        int count = (int)(seconds * Rate), over = s.Length - count;
+        for (int i = 0; i < over; i++)
+        {
+            float t = i / (float)over;
+            s[i] = s[i] * t + s[count + i] * (1f - t);
+        }
+        return s[..count];
     }
 
     // ---- The shot itself ---------------------------------------------------------------------

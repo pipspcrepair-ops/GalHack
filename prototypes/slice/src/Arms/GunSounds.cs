@@ -11,7 +11,7 @@ namespace Slice.Arms;
 /// as a clip, and so are the fight's own sounds (<see cref="CombatSound"/>). Gunshots have their
 /// own pool of 3D players that carries them far and loud; everything else a nearer one. The
 /// player's own hits are confirmed on a flat player, so they're heard at any distance. One looping
-/// player follows the muzzle while a flame is held. No files.
+/// player follows the muzzle while a flame is held, and each drill at work has its own (<see cref="Run"/>). No files.
 /// </summary>
 public partial class GunSounds : Node3D
 {
@@ -19,6 +19,17 @@ public partial class GunSounds : Node3D
     readonly AudioStreamWav[] _shared = new AudioStreamWav[Enum.GetValues<CombatSound>().Length];
     readonly List<AudioStreamPlayer3D> _pool = new(), _loud = new();
     AudioStreamPlayer3D _loop;
+    readonly AudioStreamWav[] _loops = new AudioStreamWav[Enum.GetValues<ToolLoop>().Length];
+
+    /// <summary>One drill's running sound: its player, how far up it is (0 to 1), and how long since its drill last asked for it.</summary>
+    sealed class Running
+    {
+        public AudioStreamPlayer3D Player;
+        public float Up, Age;
+    }
+
+    readonly Dictionary<(object Tool, ToolLoop Kind), Running> _running = new();
+    readonly List<(object, ToolLoop)> _over = new();
     AudioStreamPlayer _confirm;
     int _next, _nextLoud;
     float _loopLeft;
@@ -46,6 +57,7 @@ public partial class GunSounds : Node3D
                 _clips[(d.Id, k)] = Wav(GunVoice.Make(d, k), k == VoiceKind.Hold);
             }
         foreach (CombatSound k in Enum.GetValues<CombatSound>()) _shared[(int)k] = Wav(GunVoice.Make(k), false);
+        foreach (ToolLoop k in Enum.GetValues<ToolLoop>()) _loops[(int)k] = Wav(GunVoice.Make(k), true);
     }
 
     public override void _Ready()
@@ -139,9 +151,46 @@ public partial class GunSounds : Node3D
         }
     }
 
+    /// <summary>How long a drill's sound takes to come up and to die away, s, how long it lasts unasked for, and how loud it is.</summary>
+    const float RunsUp = 0.06f, RunsDown = 0.14f, RunsOn = 0.05f, RunDb = -5f;
+
+    /// <summary>Keeps a drill's running sound going at a point for a moment longer (call each tick it runs): it comes up and dies away smoothly, one kind into another.</summary>
+    public void Run(object tool, ToolLoop kind, Vector3 at)
+    {
+        if (!_running.TryGetValue((tool, kind), out Running r))
+        {
+            r = _running[(tool, kind)] = new Running { Player = Player(6f, 90f) };
+            r.Player.Stream = _loops[(int)kind];
+            r.Player.VolumeDb = -80f;
+            r.Player.GlobalPosition = at;
+            r.Player.Play();
+        }
+        r.Age = 0f;
+        r.Player.GlobalPosition = at;
+    }
+
+    /// <summary>A drill's running sound of a kind as it plays now: where from, and how far up it is; null when it is silent (tests).</summary>
+    public (Vector3 At, float Up)? Hears(object tool, ToolLoop kind) => _running.TryGetValue((tool, kind), out Running r) ? (r.Player.GlobalPosition, r.Up) : null;
+
     public override void _Process(double delta)
     {
-        if (_loopLeft > 0f && (_loopLeft -= (float)delta) <= 0f) _loop.Stop();
+        float dt = (float)delta;
+        if (_loopLeft > 0f && (_loopLeft -= dt) <= 0f) _loop.Stop();
+        if (_running.Count == 0) return;
+        foreach (var (key, r) in _running)
+        {
+            r.Age += dt;
+            bool on = r.Age <= RunsOn;
+            r.Up = Mathf.MoveToward(r.Up, on ? 1f : 0f, dt / (on ? RunsUp : RunsDown));
+            r.Player.VolumeDb = RunDb + Mathf.LinearToDb(MathF.Max(r.Up, 1e-4f));
+            if (!on && r.Up <= 0f) _over.Add(key);
+        }
+        foreach (var key in _over)
+        {
+            _running[key].Player.QueueFree();
+            _running.Remove(key);
+        }
+        _over.Clear();
     }
 
     static AudioStreamWav Wav(float[] samples, bool loop)

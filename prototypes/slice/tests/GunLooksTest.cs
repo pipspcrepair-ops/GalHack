@@ -214,7 +214,6 @@ public partial class GunLooksTest : Node
             float past = line.Length == 0 ? float.PositiveInfinity : ToolMuzzle.Z - line.Min(v => v.Z);
             Check(tip.DistanceTo(ToolMuzzle) < 0.0005f && MathF.Abs(past) < ToolEnds && left is > 0.17f and < 0.195f && right is > 0.17f and < 0.195f,
                 Say($"the {id} has its grip and its muzzle where they were (muzzle {tip.DistanceTo(ToolMuzzle) * 1000f:F2} mm off, its front {past * 1000f:F0} mm past it, the grip {(0.2f - left) * 1000f:F0} and {(0.2f - right) * 1000f:F0} mm to its sides)"));
-            if (!ToolDrawings.Has(id)) continue; // (a drill: today's body until its own is picked)
             MeshInstance3D hung = HeldTool.Hung(id), hand = GunHands.Build(id);
             int near = faces.Length / 3, far = hung.Mesh.GetFaces().Length / 3;
             hung.Free();

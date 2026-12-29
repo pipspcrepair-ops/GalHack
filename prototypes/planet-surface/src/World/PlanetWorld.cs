@@ -141,6 +141,15 @@ public sealed partial class PlanetWorld
         return Palette.Chip(material, x, z, at.Y, material == CellMaterial.Ore ? Source.OreKindAt(cell) : DepositKind.Iron);
     }
 
+    /// <summary>The colour the ground is drawn at a point of its surface (frame coordinates), what lies there being of this material: the undug land's own, or a cut's.</summary>
+    public Color GroundColor(CellMaterial material, Vector3 at)
+    {
+        double x = Mathx.WrapX(at.X, Width), z = Mathx.Wrap(at.Z, Height);
+        int cx = (int)Math.Floor(x / ChunkStore.Size), cz = (int)Math.Floor(z / ChunkStore.Size);
+        if (material is CellMaterial.Soil or CellMaterial.Rock && VoxelMeshing.Undug(Source, Palette, Source.ColumnAt(cx, cz), (float)(x - cx * ChunkStore.Size), (float)(z - cz * ChunkStore.Size), x, z, at.Y, out Color drawn, out _)) return drawn;
+        return Palette.Vertex(material, x, z, at.Y, out _, material == CellMaterial.Ore ? Source.OreKindAt(new TerrainDigging.Terrain.Int3((int)Math.Floor(x), (int)Math.Floor(at.Y), (int)Math.Floor(z))) : DepositKind.Iron);
+    }
+
     /// <summary>Grit off the land at a point: its rock, half clear.</summary>
     public Color Grit(Vector3 at)
     {

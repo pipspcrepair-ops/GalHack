@@ -59,6 +59,17 @@ public static class VoxelMeshing
         return mesh.IsEmpty ? null : Faces(Unsafe.As<Vector3[]>(mesh.Positions), mesh.Indices);
     }
 
+    /// <summary>The colour the undug surface is drawn at a height in a column (<paramref name="fx"/> and <paramref name="fz"/> from its corner), its soil, rock and made ground run together; false below it, where a cell's own material shows.</summary>
+    public static bool Undug(PlanetTerrainSource source, GroundPalette palette, PlanetTerrainSource.Column column, float fx, float fz, double x, double z, float y, out Color drawn, out Vector2 flags)
+    {
+        (drawn, flags) = (default, default);
+        if (y <= source.ColumnHeight(column, fx, fz, out _) - 1.2f) return false;
+        drawn = palette.Natural(x, z, y, source.SoilCover(x, z, PlanetTerrainSource.BroadSlope2(column, fx, fz)), out flags);
+        StampSurface made = source.MadeGround(x, z, out float madeWeight, out float wear, roads: false);
+        if (madeWeight > 0f) drawn = palette.Made(drawn, made, madeWeight, wear, x, z);
+        return true;
+    }
+
     public static void Build(VoxelJob job, PlanetTerrainSource source, GroundPalette palette, double width, double height)
     {
         try
@@ -92,15 +103,7 @@ public static class VoxelMeshing
                         // show as stair-stepped patches along the grid: colour it from the same rule,
                         // continuous. Below the surface (a dug wall or floor) the cell's own material shows.
                         float fx = p.X - cornerX, fz = p.Z - cornerZ;
-                        float natural = source.ColumnHeight(column, fx, fz, out _);
-                        if (p.Y > natural - 1.2f)
-                        {
-                            float slope2 = PlanetTerrainSource.BroadSlope2(column, fx, fz);
-                            job.Colors[i] = palette.Natural(x, z, p.Y, source.SoilCover(x, z, slope2), out job.Flags[i]);
-                            StampSurface made = source.MadeGround(x, z, out float madeWeight, out float wear, roads: false);
-                            if (madeWeight > 0f) job.Colors[i] = palette.Made(job.Colors[i], made, madeWeight, wear, x, z);
-                            continue;
-                        }
+                        if (Undug(source, palette, column, fx, fz, x, z, p.Y, out job.Colors[i], out job.Flags[i])) continue;
                     }
                     DepositKind ore = DepositKind.Iron;
                     if (m == CellMaterial.Ore) ore = NearestDeposit(palette.Map, x, z, ref deposits);
