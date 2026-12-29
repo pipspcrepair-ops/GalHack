@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using GalHack.Testing;
 using Godot;
@@ -18,6 +19,10 @@ namespace Wildlife;
 /// engine shut down, an intermittent crash on exit. Static caches of meshes and materials, and
 /// any C# wrappers waiting for the garbage collector, are released here on the main thread too,
 /// rather than by the finalizer thread while the engine is half gone.
+///
+/// The game's other work is on the runtime's thread pool and on lines of its own (<see cref="GalHack.WorkLine"/>), much of it using the engine
+/// (images, meshes' bytes, sounds), and asked for by many: closing, the game waits for all of it to end, whoever asked, once the
+/// tree is held and nothing new is asked for. A job still at it in the engine's own code as the engine went broke the process.
 ///
 /// The finalizer thread is waited for from a worker while the main loop goes on: it frees dropped
 /// engine objects, and some of those frees are handed back to the main thread (the renderer's),
@@ -42,8 +47,24 @@ public static class Shutdown
         bool WorkDone { get; }
     }
 
-    /// <summary>Stops all sound and every world's worker jobs, waits for the mixer and the jobs to let go, and releases shared resources.</summary>
-    public static async Task Quiet(Node anyNode)
+    /// <summary>The engine goes: the tree is held from then on, whatever else was quieting it (a game making way for another).</summary>
+    static bool _closing;
+
+    /// <summary>What runs on another thread or waits its turn to, said for a log; null with nothing.</summary>
+    static string Working()
+    {
+        ThreadPool.GetMaxThreads(out int threads, out _);
+        ThreadPool.GetAvailableThreads(out int free, out _);
+        long waiting = ThreadPool.PendingWorkItemCount;
+        string lines = GalHack.WorkLine.Busy;
+        return free < threads || waiting > 0 || lines != null ? $"{threads - free} jobs on the pool and {waiting} waiting; lines: {lines ?? "none"}" : null;
+    }
+
+    /// <summary>Stops all sound and every world's worker jobs, waits for the mixer and the jobs to let go, and releases shared resources: a game making way for another.</summary>
+    public static Task Quiet(Node anyNode) => Quiet(anyNode, false);
+
+    /// <param name="closing">the engine goes next: all work on other threads is waited for, not the worlds' own only</param>
+    static async Task Quiet(Node anyNode, bool closing)
     {
         SceneTree tree = anyNode.GetTree();
         var working = new System.Collections.Generic.List<IWorkers>();
@@ -77,6 +98,10 @@ public static class Shutdown
         // out below): the tree is held while they go and the runtime collects, as it was after.
         bool paused = tree.Paused;
         tree.Paused = true;
+        while (closing && Working() != null && Stopwatch.GetElapsedTime(workFrom).TotalSeconds < WorkSeconds)
+            await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        if (closing && Working() is { } still) GD.Print($"closing with work still running on other threads, {WorkSeconds:F0} s after it was told to stop ({still})");
+        Backstop.Stage("nothing on other threads");
 
         MeshBuilder.ReleaseCache();
         CreatureMaterials.Release();
@@ -92,7 +117,7 @@ public static class Shutdown
             await anyNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         Backstop.Stage(finalizing.IsCompleted ? "finalized" : "finalizer thread still busy");
         if (finalizing.IsCompleted) GC.Collect();
-        tree.Paused = paused;
+        tree.Paused = paused || _closing;
     }
 
     /// <summary>Quiets everything, then quits with the given exit code (1 in place of 0 where something threw, up to now: <see cref="Thrown"/>). The process ends itself if the engine does not get out.</summary>
@@ -100,7 +125,9 @@ public static class Shutdown
     {
         SceneTree tree = anyNode.GetTree();
         Backstop.Arm(exitCode);
-        await Quiet(anyNode);
+        // Held first of all, so nothing new begins: a start found on a worker would still land, and its whole world be made and waited for.
+        _closing = tree.Paused = true;
+        await Quiet(anyNode, true);
         tree.Paused = true; // (the frame the engine quits in runs nothing more on what was released)
         Backstop.Stage("quit asked of the engine");
         tree.Quit(Thrown.Code(exitCode));

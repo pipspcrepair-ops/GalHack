@@ -15,6 +15,7 @@ namespace Slice.Tests;
 /// the engine's own code, and which throws once more in the very frame it quits. One FAIL line for each place, not for each time.
 /// So does one in which the physics had no room for a body, a pair or a contact: a child run (--fills) drops a heap of boxes in worlds made
 /// with room for too few. The engine only warns, and things go through each other from there on.
+/// And one closed with work still using the engine on other threads waits for it (<see cref="Wildlife.Shutdown"/>): a child run (--works).
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/BackstopTest.tscn
 /// </summary>
 public partial class BackstopTest : Node
@@ -24,6 +25,7 @@ public partial class BackstopTest : Node
         if (OS.GetCmdlineUserArgs().Contains("--overrun")) { Overrun(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--throws")) { Backstop.Limit(1); SetProcess(true); return; }
         if (OS.GetCmdlineUserArgs().Contains("--fills")) { Backstop.Limit(1); Fill(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--works")) { Backstop.Limit(1); SetProcess(false); Works(); return; }
         SetProcess(false);
         Backstop.Limit(3);
         var (code, text) = Child("--overrun");
@@ -44,7 +46,25 @@ public partial class BackstopTest : Node
         bool Full(params string[] of) => fails.Any(f => f.StartsWith("a limit of the physics is full: ") && of.Any(f.Contains));
         Check(code == 1 && text.Contains("ALL PASSED") && Full("create underlying Jolt Physics body") && Full("body pair cache") && Full("manifold cache", "contact constraint buffer") && fails.Distinct().Count() == fails.Length,
             $"a run whose physics had no room for a body, a pair or a contact ends with 1, its own checks all passed and 0 asked for, each full limit one FAIL line (exit {code}; {string.Join(" | ", fails)})");
+
+        (code, text) = Child("--works");
+        Check(code == 0 && text.Contains("the job is over") && text.Contains("the line's piece is over"),
+            $"a run closed with work using the engine on other threads, asked for by nothing in its tree, waits for it to end and exits with 0 (exit {code}, 0x{code:X8}; {(text.Contains("the job is over") ? "the job over" : "the job cut off")}, {(text.Contains("the line's piece is over") ? "the line's piece over" : "the line's piece cut off")})");
         Wildlife.Shutdown.Quit(this, Failures == 0 ? 0 : 1);
+    }
+
+    /// <summary>The child that closes with a job on the pool and a piece on a line of its own at work with the engine's images, for longer than the rest of the way out takes.</summary>
+    void Works()
+    {
+        static void Paint(string done)
+        {
+            for (var at = System.Diagnostics.Stopwatch.StartNew(); at.Elapsed.TotalSeconds < 2;)
+                using (Image image = Image.CreateFromData(64, 64, false, Image.Format.Rgba8, new byte[64 * 64 * 4])) image.GenerateMipmaps();
+            Console.Out.WriteLine(done);
+        }
+        System.Threading.Tasks.Task.Run(() => Paint("the job is over"));
+        new GalHack.WorkLine("Test's line").Ask(() => Paint("the line's piece is over"));
+        Wildlife.Shutdown.Quit(this, 0);
     }
 
     static (int Code, string Text) Child(string arg)

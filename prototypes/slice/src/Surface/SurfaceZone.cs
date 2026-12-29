@@ -447,8 +447,9 @@ public partial class SurfaceZone : Node3D
         string name = Name;
         _buildingOf = Generation.Now;
         long asked = System.Diagnostics.Stopwatch.GetTimestamp();
-        _building = Generation.Run(_ =>
+        _building = Generation.Run(stop =>
         {
+            context.Times.Stop = stop;
             try
             {
                 context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
@@ -458,9 +459,11 @@ public partial class SurfaceZone : Node3D
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                if (stop.IsCancellationRequested) throw new OperationCanceledException(stop); // (told to stop inside work it had shared out)
                 GalHack.Testing.Checks.Fault(name, spec.Seed, "building its world", e);
                 throw;
             }
+            finally { context.Times.Stop = default; }
         });
     }
 

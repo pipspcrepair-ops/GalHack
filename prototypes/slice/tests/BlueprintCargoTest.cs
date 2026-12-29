@@ -29,10 +29,13 @@ namespace Slice.Tests;
 /// things drawn from the run's seed in its containers, its locker and its fridge is saved, and built through the BLUEPRINTS tab, both ways, in
 /// both modes; every item and material is counted each time against its whole bill, whatever stops the build on the way: let go of, a
 /// container taken down, written to the disk and read back, its world left for another star's, a bag with no room, materials that run out.
-/// <c>--part=tab,built,creative,stopped,disk,full,short,starter,folded</c> runs some of it.
+/// <c>--part=tab,built,creative,stopped,disk,full,wait,starter,folded</c> runs some of it.
 /// </summary>
 public partial class BlueprintCargoTest : FocusScene
 {
+    /// <summary>The parts run with none asked for.</summary>
+    protected virtual string Default => "tab,built,creative,stopped,disk,full,wait,starter,folded";
+
     Game.Game _game;
     Driver _drive;
     Vector3 _spot;
@@ -83,9 +86,11 @@ public partial class BlueprintCargoTest : FocusScene
         var parts = new (string Name, Func<IEnumerable<int>> Run)[]
         {
             ("tab", () => Switch(mine, settings)), ("built", () => BothWays(mine)), ("creative", () => Creative(mine)), ("stopped", () => Stopped(mine)),
-            ("disk", () => OnDisk(mine)), ("full", FullBag), ("short", Short), ("starter", Starter), ("folded", () => Folded(mine)),
+            ("disk", () => OnDisk(mine)), ("full", FullBag), ("wait", Short), ("starter", Starter), ("folded", () => Folded(mine)),
+            ("short", PutDownShort), ("saved", SavedHalf), ("others", Others), ("alike", Alike), ("dead", Dead), ("look", Look),
         };
-        foreach (var part in parts.Where(p => Arg("part") is not { } only || only.Split(',').Contains(p.Name)))
+        string[] asked = (Arg("part") ?? Default).Split(',');
+        foreach (var part in parts.Where(p => asked.Contains(p.Name)))
             foreach (int x in part.Run()) yield return x;
     }
 
@@ -223,7 +228,7 @@ public partial class BlueprintCargoTest : FocusScene
         Empty();
         Bag.Add(Food, 5);
         Bag.Add(_locked, 2);
-        List<BlueprintsSection.CargoRow> rows = Tab.CargoRows(mine, new Bill());
+        List<BlueprintsSection.BillRow> rows = Tab.CargoRows(mine, new Bill());
         Bill leaves = Whole(Everything).Leaves;
         string wrong = Differs(new Bill(rows.Where(r => !r.Found).ToDictionary(r => r.Item.Id, r => r.Count)), leaves)
             ?? Differs(new Bill(rows.Where(r => r.Found).ToDictionary(r => r.Item.Id, r => r.Count - r.Have)), Bill.Of((Food, Everything[Food] - 5), (_locked, Everything[_locked] - 2)));
@@ -440,16 +445,14 @@ public partial class BlueprintCargoTest : FocusScene
         Tool.Remove(v, B);
         foreach (int x in Ticks(5)) yield return x;
         bool gone = !v.Structure.Has(B) && left > 0 && !was.IsEmpty;
-        _game.Progress.AllOpen = true;
-        foreach (int x in On(() => Tool.AtCargo && v.Structure.Has(B))) yield return x;
-        _game.Progress.AllOpen = false;
         foreach (int x in On()) yield return x;
         // Everything there is: what was in the container taken down lies on the ground or in a hold, whichever; nothing twice.
         Expansion whole = Whole(cargo);
         Bill should = before.Minus(Hull(Items, mine.Plan)).Minus(whole.Leaves).Minus(Bill.Of((Food, 5), (_locked, 2))).Add(whole.Byproducts).Add(Due(5, 2).Values.Aggregate(new Bill(), (sum, b) => sum.Add(b)));
+        should.Add(BuildingBridge.ItemsOf(Items, mine.Plan, mine.Plan.Get(B))); // (the container itself, given back as it came down)
         string level = Differs(Bag.Contents.Clone().Add(Dropped()).Add(v.Cargo()), should);
-        Check(gone && !Tool.Projecting && v.Structure.Count == mine.Plan.Count && level == null,
-            $"stopped halfway, a container taken down with {was} in it, and gone on with: it is built whole, and nothing is free, doubled or lost ({left} still to make as it stopped; {v.Structure.Count} of {mine.Plan.Count} blocks; {level ?? "every item level"})");
+        Check(gone && !Tool.Projecting && !v.Structure.Has(B) && v.Structure.Count == mine.Plan.Count - mine.Plan.CellsOf(B, mine.Plan.Get(B)).Count() && level == null,
+            $"stopped halfway through its cargo, a container taken down with {was} in it, and gone on with: the container stays down, its cargo goes in another, and nothing is free, doubled or lost ({left} still to make as it stopped; {v.Structure.Count} of {mine.Plan.Count} blocks; {level ?? "every item level"})");
         Zone.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
     }
@@ -466,25 +469,24 @@ public partial class BlueprintCargoTest : FocusScene
         if (!Tool.Projecting) throw new InvalidOperationException("SET-UP MISS: it was over before it could be stopped halfway");
         int left = Tool.Loading.Left;
         Bill aboard = v.Cargo();
-        string folder = Path.Combine(OS.GetUserDataDir(), "blueprint-cargo-ledger"), id = Seeds.Record(v.Id), me = Seeds.Record(_game.Local.Id);
+        string folder = Path.Combine(OS.GetUserDataDir(), "blueprint-cargo-ledger"), id = Seeds.Record(v.Id);
         var ledger = new ZoneLedger(folder);
-        ledger.Snapshot(_game.Worlds.Holders().Where(h => h.Id == me || h.Id == id).Select(h => h.Id == id ? h with { Place = WorldManager.PlacingOf(v, Zone) } : h).ToList());
+        ledger.Snapshot(_game.Worlds.Holders().Where(h => h.Id == id).Select(h => h with { Place = WorldManager.PlacingOf(v, Zone) }).ToList());
         if (!ledger.Drain()) throw new InvalidOperationException($"SET-UP MISS: the ledger wrote nothing: {ledger.Trouble}");
         Tool.StopProjecting();
         Zone.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
 
         var read = new ZoneLedger(folder, fresh: false);
-        ZoneLedger.Building build = read.BuildOf(me);
         var kept = read.KeptIn(_game.Worlds.WorldKeyOf(Zone)).Single(k => k.Id == id);
-        v = WorldManager.PutBack(Zone, kept.Id, kept.Place, kept.Items) ?? throw new InvalidOperationException("SET-UP MISS: the craft didn't come back");
+        v = WorldManager.PutBack(Zone, kept.Id, kept.Place, kept.Items, kept.Build) ?? throw new InvalidOperationException("SET-UP MISS: the craft didn't come back");
         foreach (int x in Ticks(5)) yield return x;
         string back = Differs(v.Cargo(), aboard);
-        if (build != null) Tool.TakeUp(build, Tab.Library.Yours.First(e => e.File == build.File).Plan);
+        Tool.GoOn(v);
         int now = Tool.Loading?.Left ?? 0;
         foreach (int x in On()) yield return x;
         string apart = Apart(v, Due(5, 2)), level = Level(mine, before, cargo, 5, 2);
-        Check(build != null && back == null && now == left && !Tool.Projecting && apart == null && level == null,
+        Check(kept.Build != null && back == null && now == left && !Tool.Projecting && apart == null && level == null,
             $"written to the disk halfway, read back and gone on with, what is left to make is as it was, and nothing is free, doubled or lost ({now} of {left} to make; {back ?? apart ?? level ?? "every item level"})");
         Zone.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
@@ -617,11 +619,12 @@ public partial class BlueprintCargoTest : FocusScene
         Tool.Finished += Over;
         Bill bag = Bag.Contents, held = v.Cargo();
         held.Add(fuel, -held[fuel]);
-        foreach (int x in Show(e)) yield return x;
-        bool way = Tab.Selected?.File == e.File && Tab.Stocked(e);
+        foreach (int x in Play.OpenMenu(MenuTab.Blueprints)) yield return x;
+        foreach (int x in Ticks(3)) yield return x;
+        bool way = Tab.Picked == v && v.Build.Stocked; // (what is in hand is picked as the tab opens)
         foreach (int x in _drive.ClickWidget("bp:empty")) yield return x;
         _game.Menu.Close();
-        foreach (int x in On()) yield return x;
+        foreach (int x in Ticks(5)) yield return x;
         Tool.Finished -= Over;
         Bill now = v.Cargo();
         now.Add(fuel, -now[fuel]);
@@ -665,11 +668,12 @@ public partial class BlueprintCargoTest : FocusScene
         Bill air = Bag.Contents.Minus(bag);
         foreach (int x in _drive.Harness.FoldTo(start)) yield return x;
         // Away from it, nothing of it goes on, whatever is held.
-        bool idle = !Tool.PlaceNext() && Tool.Projecting && Tool.Loading?.Left == left;
+        bool idle = !Tool.PlaceNext() && !Tool.Projecting && v.Build.Loading.Left == left;
         foreach (int x in _drive.Harness.Travel(there)) yield return x;
         Vessel back = Zone.Vessels.Find(o => o.Id == id);
         if (back == null) throw new InvalidOperationException("SET-UP MISS: the craft isn't in the world come back to");
-        string same = Differs(back.Cargo(), aboard);
+        string same = Differs(back.Cargo(), aboard) ?? (back.Build?.Loading.Left == left ? null : $"{back.Build?.Loading.Left} left to make");
+        if (back.Build != null) foreach (int x in GoOn(back)) yield return x;
         foreach (int x in On()) yield return x;
         string apart = Apart(back, Due(5, 2));
         Expansion whole = Whole(cargo);

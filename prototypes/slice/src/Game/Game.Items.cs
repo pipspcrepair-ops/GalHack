@@ -465,6 +465,7 @@ public partial class Game
             // At the feet, a little ahead of them: the body goes down the other way.
             Lootable bag = all.IsEmpty ? null : world.Loot.Bag(all, feet + ahead * 0.5f, "Your bag", Lootables.YourColour, Claim.Sleepers, s);
             Close(s);
+            if (Builder?.User == s) Builder.StopProjecting(); // (what they were building stays on its craft)
             if (s == Local)
             {
                 Notices.ForgetItems(); // the lines are about a pack that's gone, the drop included

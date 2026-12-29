@@ -81,7 +81,8 @@ public partial class PoiLayer : Node3D
     /// <summary>A fault in making this world's places (a build, a far mesh, a room's dressing), from any thread: reported once through the one fault path, naming the world (the node the layer hangs in) and its seed.</summary>
     void Fault(string what, System.Exception e) => GalHack.Testing.Checks.Fault(_worldName, _worldSeed, what, e);
 
-    void StopBuilds()
+    /// <summary>No more places are built: the one being built is its last (<see cref="GalHack.WorkLine.Busy"/> tells when that is over).</summary>
+    public void StopBuilds()
     {
         Builds?.Dispose();
         Builds = null;
