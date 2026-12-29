@@ -56,6 +56,8 @@ public static partial class Looks
 
     static Look At(Builder fn, float w, float h, float d) => new(fn, new Vector3(w, h, d));
     static Look Own(Builder fn) => new(fn, Vector3.One, true);
+    /// <summary>A fixed gun, held so.</summary>
+    static Look Held(Action<Sheet, Hold> gun, Hold hold) => Own((s, _, _, _) => gun(s, hold));
 
     static readonly Dictionary<string, Look> All = new()
     {
@@ -82,8 +84,13 @@ public static partial class Looks
         ["laser-blades"] = Own(LaserBlades), ["laser-rails"] = Own(LaserRails), ["laser-jaws"] = Own(LaserJaws),
         ["harvester-a"] = Own((s, W, H, D) => Harv(s, W, H, D, 1)) with { Spool = Worked }, ["harvester-b"] = Own((s, W, H, D) => Harv(s, W, H, D, 2)) with { Spool = Worked },
         ["harvester-c"] = Own((s, W, H, D) => Harv(s, W, H, D, 3)) with { Spool = Worked },
-        ["gun-gatling"] = Own(GunGatling) with { Spool = Worked }, ["gun-cannon"] = Own(GunCannon), ["gun-rocket"] = Own(GunRocket), ["gun-laser"] = Own(GunLaser),
-        ["salvage-blades"] = Own(SalvageBlades), ["salvage-rails"] = Own(SalvageRails), ["salvage-jaws"] = Own(SalvageJaws), ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
+        ["gun-gatling"] = Held(GunGatling, Hold.Plate) with { Spool = Worked }, ["gun-gatling-bare"] = Held(GunGatling, Hold.Feet) with { Spool = Worked }, ["gun-gatling-back"] = Held(GunGatling, Hold.Back) with { Spool = Worked },
+        ["gun-cannon"] = Held(GunCannon, Hold.Plate), ["gun-cannon-bare"] = Held(GunCannon, Hold.Feet), ["gun-cannon-back"] = Held(GunCannon, Hold.Back),
+        ["gun-rocket"] = Held(GunRocket, Hold.Plate), ["gun-rocket-bare"] = Held(GunRocket, Hold.Feet), ["gun-rocket-back"] = Held(GunRocket, Hold.Back),
+        ["gun-laser"] = Held(GunLaser, Hold.Plate), ["gun-laser-bare"] = Held(GunLaser, Hold.Feet), ["gun-laser-back"] = Held(GunLaser, Hold.Back),
+        ["salvage-blades"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Feet), ["salvage-rails"] = Held((s, h) => Salvage(s, h, Prongs.Rails), Hold.Feet), ["salvage-jaws"] = Held((s, h) => Salvage(s, h, Prongs.Jaws), Hold.Feet),
+        ["salvage-sealed"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Plate), ["salvage-back"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Back),
+        ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["ladder"] = At(Ladder, 1, 1, 1),
         ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),
@@ -763,7 +770,8 @@ public static partial class Looks
                 AltOnly = Mode == true,
             };
             if (Moving is { Kind: MotionKind.Pulse } m && part.Style == PartStyle.Glow) part.Finish = FinishOf(col, true, m.Rate);
-            bool inside = detail || Layer < 0 || Fine;
+            part.Foot = Stands;
+            bool inside = detail || Layer < 0 || Fine || Stands != null;
             if (inside) part.Mount = mount ?? (Layer < 0 ? _hollow : null);
             (inside ? Detail : Parts).Add(part);
             return part;

@@ -146,9 +146,9 @@ public sealed partial class BuildTool
     /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
     public ShapeDef Shape { get; private set; }
 
-    /// <summary>The size picked on the tile table for each variant group (a door's), and the style for each device function (A to start).</summary>
+    /// <summary>The size picked on the tile table for each variant group (a door's), and the style, by its id, for each device function (none to start: the first its table shows).</summary>
     readonly Dictionary<string, BlockType> _variants = new();
-    readonly Dictionary<string, int> _styles = new();
+    readonly Dictionary<string, string> _styles = new();
 
     /// <summary>The block type of an item in hand, or null.</summary>
     public BlockType TypeOf(string itemId) =>
@@ -178,7 +178,7 @@ public sealed partial class BuildTool
         }
         if (t.Page != null)
             return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)
-                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => Enumerable.Range(0, v.StyleCount).Select(k => Tile(v, k, k == 0 ? v.Name : $"{v.Name} {v.Styles[k].StyleName}"))).ToList())).ToList();
+                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => v.StyleOrder.Select(k => Tile(v, k, k == v.FirstStyle ? v.Name : $"{v.Name}, {v.Styles[k].StyleName}"))).ToList())).ToList();
         IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
         var tiles = new List<Slice.Ui.Tile>();
         for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
@@ -215,15 +215,15 @@ public sealed partial class BuildTool
         else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
         {
             if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
-            _styles[v.Function] = style;
+            _styles[v.Function] = (v.Styles?[style] ?? v).StyleId;
         }
     }
 
     /// <summary>The size picked for a type's group (a door's), or the weapon picked on the weapons' table; any other type is itself.</summary>
     BlockType Variant(BlockType t) => (t.Group != null || t.Page != null) && _variants.TryGetValue(TableOf(t), out BlockType v) ? v : t;
 
-    /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
-    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
+    /// <summary>The style picked for a device's function, if this type has it (else the one its table shows first).</summary>
+    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out string id) && System.Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleId == id) is >= 0 and var style ? style : t.FirstStyle;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()
@@ -388,7 +388,7 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 || type.FirstStyle != 0 ? $", {s.LookOf(b).StyleName}" : "");
         Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
         if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
@@ -1028,6 +1028,7 @@ public sealed partial class BuildTool
         if (e != PlaceError.None) return e switch
         {
             PlaceError.Occupied => "OCCUPIED",
+            PlaceError.NoSharedFace when s.LookOf(block).Feet.Length > 0 => "NO HULL FOR A FOOT TO STAND ON",
             PlaceError.NotAttached or PlaceError.NoSharedFace => "NO SHARED FACE",
             PlaceError.OneCoreOnly => "ONE CORE PER STRUCTURE",
             _ => e.ToString(),
@@ -1217,28 +1218,29 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// Components that mount by one face turn it toward the face clicked (as building's tool does). A
+    /// Components that mount by one face (each look by its own: a gun sealed at its back) turn it toward the face clicked (as building's
+    /// tool does). A look on feet (<see cref="Feet"/>) stands as the tool is turned, on any side that has feet, and turns only from one that has none (its muzzle's). A
     /// ladder on a wall also stands upright, its rails up the wall and its rungs level, however the
     /// tool was turned.
     /// </summary>
     int AutoOrient(BlockType type, int preferred)
     {
         if (type.IsArmor) return preferred;
-        int mask = type.AttachFaces;
-        if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
-        var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
+        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
+        int mask = look.Feet.Length > 0 || look.MountFaces != 0 ? look.AttachFaces : type.AttachFaces;
+        if (mask == 0 || look.Feet.Length == 0 && (mask & (mask - 1)) != 0) return preferred;
+        bool Holds(int o, Dir to) => BlockType.Has(mask, Orientations.ToLocal(o, to));
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
         // One held by its sides as well (a lamp set into a ceiling) turns its light to whoever places it, whichever side of the gap they aim at.
-        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
         if (look.AttachFaces != mask && TargetVessel != null) wanted = (Dir)((int)OpenSide() ^ 1);
         bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
-        if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
+        if (Holds(preferred, wanted) && Stands(preferred)) return preferred;
         Mat3 pref = Orientations.Matrix(preferred);
         int best = preferred, bestScore = int.MinValue;
         for (int o = 0; o < Orientations.Count; o++)
         {
-            if (Orientations.ToWorld(o, mount) != wanted) continue;
+            if (!Holds(o, wanted)) continue;
             Mat3 m = Orientations.Matrix(o);
             int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }

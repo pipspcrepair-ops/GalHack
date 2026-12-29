@@ -70,10 +70,10 @@ public partial class GhostPreview : Node3D
                 continue;
             }
             var (cell, block, tint) = copies[i];
-            string key = $"{s.Grid.Id}:{block.Type}:{block.Shape}:{block.Rot}:{(int)block.Flags}";
+            string key = $"{s.Grid.Id}:{block.Type}:{block.Shape}:{block.Rot}:{(int)block.Flags}{FeetOf(s, block, cell)}";
             if (g.MeshKey != key)
             {
-                g.Node.Mesh = MeshFor(s, block, key);
+                g.Node.Mesh = MeshFor(s, block, key, cell);
                 g.Front.Mesh = FrontFor(s, block, key);
                 g.Seal.Mesh = SealFor(s, block, key);
                 g.MeshKey = key;
@@ -221,11 +221,19 @@ public partial class GhostPreview : Node3D
         }
     }
 
-    ArrayMesh MeshFor(Structure s, Block block, string key)
+    /// <summary>Which feet a look on feet would stand on there, for its mesh's key; empty for any other.</summary>
+    static string FeetOf(Structure s, Block block, Int3 at)
+    {
+        if (s.LookOf(block) is not { Feet.Length: > 0 } look) return "";
+        var (stood, shown) = Feet.Stand(s, block, at, look, ulong.MaxValue);
+        return $":{shown:x}:{stood.Trim}";
+    }
+
+    ArrayMesh MeshFor(Structure s, Block block, string key, Int3 at)
     {
         if (_meshes.TryGetValue(key, out ArrayMesh mesh)) return mesh;
         block.Hp = s.MaxHp(block);
-        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block), displays: false);
+        mesh = ChunkMesher.ToMesh(ChunkMesher.BuildSingle(s, block, at), displays: false);
         _meshes[key] = mesh;
         return mesh;
     }

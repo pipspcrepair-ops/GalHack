@@ -556,13 +556,23 @@ public static partial class ChunkMesher
     }
 
     /// <summary>One block on its own, with nothing culled: the ghost preview.</summary>
-    public static ChunkMeshData BuildSingle(Structure s, Block block)
+    /// <param name="at">Where it is held on that structure (the build preview): a look on feet has those it would stand on there. None: it has none.</param>
+    public static ChunkMeshData BuildSingle(Structure s, Block block, Int3? at = null)
     {
         var scratch = new Structure(s.Catalogue);
         foreach (Dir d in Dirs.All)
             if (block.Paint[d] != 0) block.Paint[d] = scratch.Palette.Intern(s.Palette[block.Paint[d]]);
         scratch.Set(Int3.Zero, block);
-        return Build(scratch, Int3.Zero);
+        ChunkMeshData data = Build(scratch, Int3.Zero);
+        if (at is Int3 anchor && data.Devices.Count == 1 && s.LookOf(block) is { Feet.Length: > 0 } look)
+        {
+            DeviceLook d = data.Devices[0].Look;
+            ulong feet = 0;
+            for (int k = 0; k < look.Detail.Count; k++) if (look.Detail[k].Foot != null) feet |= 1UL << (look.Parts.Count + k);
+            var (stood, shown) = Feet.Stand(s, block, anchor, look, d.Shown | feet);
+            data.Devices[0] = (d with { Type = stood, Shown = shown }, Int3.Zero);
+        }
+        return data;
     }
 
     /// <summary>True if the face of the block at pad index <paramref name="i"/> towards <paramref name="d"/> is hidden by its neighbour.</summary>
@@ -852,6 +862,7 @@ public static partial class ChunkMesher
         int all = Math.Min(64, t.Parts.Count + t.Detail.Count);
         ulong shown = 0;
         for (int k = 0; k < all; k++) if (PartOf(t, k).DrawnOn(b)) shown |= 1UL << k;
+        if (t.Feet.Length > 0) (t, shown) = Feet.Stand(s, b, at, t, shown); // (its feet by the hull round it: a cell beside any of its cells redraws its anchor's chunk)
         Paint? Coat(Dir d, in Block on) => on.Paint[d] is ushort p and not 0 ? s.Palette[p] : null;
         return new DeviceLook(t, b.Rot, shown, hidden, (byte)damage, GoesDark(t, b), t.IsLight ? s.LightAt(at) : null,
             new Coats(Coat(Dir.PosX, b), Coat(Dir.NegX, b), Coat(Dir.PosY, b), Coat(Dir.NegY, b), Coat(Dir.PosZ, b), Coat(Dir.NegZ, b)), s.Grid.CellSize);
@@ -1016,13 +1027,15 @@ public static partial class ChunkMesher
         Basis basis = Bases[d.Rot];
         BlockType bt = d.Type;
         float size = d.Size;
+        // Which way a face looks: its normal is its plane's in the block's box, which is stretched over its cells.
+        Vector3 Out(NVec n) => (basis * (bt.Multi ? ToG(n / bt.Size.ToVector3()) : ToG(n))).Normalized();
         Dir slot;
         if (poly.Boundary is Dir local)
         {
             if ((d.Hidden & 1 << (int)local) != 0) return;
             slot = Orientations.ToWorld(d.Rot, local);
         }
-        else slot = Dirs.Closest(ToN(basis * ToG(poly.Normal)));
+        else slot = Dirs.Closest(ToN(Out(poly.Normal)));
 
         // Shape points are System.Numerics vectors; the layout matches Godot's, so reinterpret instead of copying.
         ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
@@ -1031,7 +1044,7 @@ public static partial class ChunkMesher
             // A block spanning several cells stretches its parts over all of them (Footprint.PartPoint).
             Vector3 point = bt.Multi ? ToG(Footprint.PartPoint(bt, poly.Points[i])) : points[i];
             _poly[i] = basis * point * size;
-            if (poly.Normals != null) _normals[i] = (basis * ToG(poly.Normals[i])).Normalized();
+            if (poly.Normals != null) _normals[i] = Out(poly.Normals[i]);
         }
         FaceLook look;
         if (style != PartStyle.Glow) look = Look(bt, d.Paint[slot], style, d.Damage);
@@ -1052,7 +1065,7 @@ public static partial class ChunkMesher
         if (part.Motion is { AimedBy: > 0 } && target.Aim == null && Aiming.Of(bt) is Aiming aim)
             target.Aim = (basis * ToG(bt.Multi ? Footprint.PartPoint(bt, aim.Pitch.Pivot) : aim.Pitch.Pivot) * size,
                 (basis * ToG(aim.Yaw.Axis)).Normalized(), (basis * ToG(aim.Pitch.Axis)).Normalized());
-        target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
+        target.AddPolygon(_poly.AsSpan(0, points.Length), Out(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
         if (part.Finish?.Sign is Sign sign) Placed(poly, target, p => sign.On(p, bt.Size));
