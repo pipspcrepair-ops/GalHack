@@ -154,6 +154,61 @@ public partial class CapitalTest : Node
         var deep = new BlockBox(new N.Vector3(0.5f, -60f, 0.5f), N.Quaternion.Identity, new N.Vector3(1f));
         CutPlan tooDeep = CutFree.Plan(new[] { deep }, rules, Flat);
         Check(!tooDeep.Ok && tooDeep.Refusal.Contains("BURIED"), "buried 70 m deep: refused, nothing cut");
+        Held();
+    }
+
+    /// <summary>
+    /// Whether ground holds a hull is told at the first cell of it, and is what the whole plan says: rolled hulls on rolled ground (hills, a rock here and there over it, bedrock below),
+    /// deep in it, clear of it, level and tilted, and set down to touch it within a few cm.
+    /// </summary>
+    static void Held()
+    {
+        Random rng = GalHack.Testing.Rolls.Of("hulls held by ground");
+        // The rule a hull that isn't lifting is held by: its bare blocks, no clearance, no climb.
+        var bare = new CapitalRules.LiftoffData { MaxCells = int.MaxValue, Margin = -0.05f, MinClimb = 0f, ClearBand = 3f };
+        int held = 0, free = 0, tilted = 0, near = 0, nearHeld = 0, wrong = 0;
+        for (int i = 0; i < 600; i++)
+        {
+            float a = rng.NextSingle() * 6f, b = rng.NextSingle() * 6f, steep = rng.NextSingle() * 3f;
+            var rocks = new HashSet<TInt3>();
+            for (int k = rng.Next(4); k > 0; k--) rocks.Add(new TInt3(rng.Next(-6, 7), rng.Next(8, 22), rng.Next(-6, 7)));
+            float Ground(int x, int z) => 10f + steep * MathF.Sin(x * 0.4f + a) * MathF.Cos(z * 0.3f + b);
+            Verdict At(TInt3 c) => c.Y < 2 ? Verdict.Bedrock : c.Y + 0.5f < Ground(c.X, c.Z) || rocks.Contains(c) ? Verdict.Removable : Verdict.AlreadyAir;
+            bool level = i % 3 == 0, touching = i % 2 == 0;
+            N.Quaternion turn = level ? N.Quaternion.Identity : N.Quaternion.Normalize(N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * 6f, (rng.NextSingle() - 0.5f) * 1.2f, (rng.NextSingle() - 0.5f) * 1.2f));
+            // A hull of blocks 1 m across with gaps in it, about a middle.
+            var cells = new HashSet<TInt3>();
+            for (int k = rng.Next(20, 160); k > 0; k--) cells.Add(new TInt3(rng.Next(-4, 5), rng.Next(-1, 3), rng.Next(-5, 6)));
+            List<BlockBox> Boxes(float up) => cells.Select(c => new BlockBox(new N.Vector3(0.5f, up, 0.5f) + N.Vector3.Transform(new N.Vector3(c.X, c.Y, c.Z), turn), turn, new N.Vector3(0.5f))).ToList();
+            float high = rng.NextSingle() * 24f;
+            if (touching)
+            {
+                // Let down till the ground holds it, then put a few cm higher or lower.
+                high = 40f;
+                while (high > 0f && !Whole(Boxes(high))) high -= 0.5f;
+                for (high += 0.5f; high > 0f && !Whole(Boxes(high));) high -= 0.05f;
+                high += (rng.NextSingle() - 0.25f) * 0.1f;
+            }
+            List<BlockBox> hull = Boxes(high);
+            bool all = Whole(hull), one = CutFree.Meets(hull, bare, At), passing = CutFree.Meets(hull, bare, At, Open);
+            if (all) held++; else free++;
+            if (!level) tilted++;
+            if (touching) { near++; if (all) nearHeld++; }
+            if (all != one || all != passing) wrong++;
+
+            bool Open(TInt3 lo, TInt3 hi)
+            {
+                for (int y = lo.Y; y <= hi.Y; y++)
+                    for (int z = lo.Z; z <= hi.Z; z++)
+                        for (int x = lo.X; x <= hi.X; x++)
+                            if (At(new TInt3(x, y, z)) != Verdict.AlreadyAir) return false;
+                return true;
+            }
+
+            bool Whole(List<BlockBox> h) => CutFree.Plan(h, bare, At) is var plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+        }
+        Check(wrong == 0 && held > 100 && free > 100 && nearHeld > 30 && near - nearHeld > 30,
+            $"whether ground holds a hull is told at the first cell of it as its whole plan tells it ({wrong} of 600 rolled hulls told otherwise: {held} held and {free} not, {tilted} tilted, {near} just touching with {nearHeld} of them held; rolled from {GalHack.Testing.Rolls.Seed})");
     }
 
     // ==== The world ================================================================================

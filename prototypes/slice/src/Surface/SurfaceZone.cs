@@ -817,6 +817,8 @@ public partial class SurfaceZone : Node3D
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
+        vessel.Node.TreeExiting += vessel.HullShapes.Free; // (as its body goes, at the frame's end)
+        vessel.Cabin.TreeExiting += vessel.Cabin.Shapes.Free;
         vessel.Node.QueueFree();
         vessel.Cabin.QueueFree();
     }

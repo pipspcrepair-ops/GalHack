@@ -431,6 +431,20 @@ public sealed partial class Structure
     public int Openings => Version + _swings;
     int _swings;
 
+    /// <summary>
+    /// Moves on whenever how it flies may have changed: with every edit, and as its core's mode is switched (<see cref="Building.SetCoreMode"/>), which changes none of its blocks. All that
+    /// comes of its blocks alone (its rooms, its power, its lamps) goes by <see cref="Version"/>, which a switch leaves alone.
+    /// </summary>
+    public int Handling => Version + _switches;
+    int _switches;
+
+    /// <summary>Its core's mode was switched.</summary>
+    internal void Switched()
+    {
+        _switches++;
+        Touched++; // (a wreck set to fly is not as its plan made it)
+    }
+
     /// <summary>Doors swung since their collision last followed them, by anchor.</summary>
     public readonly HashSet<Int3> Swung = new();
 
