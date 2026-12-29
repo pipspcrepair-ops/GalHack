@@ -994,4 +994,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (29 Dec), on what P2, the stepped drill with glowing rings, is kept for: "I'd save the p2 hand drill for a later, higher tech drill."
 - To Planning (29 Dec), on the ship guns' page of three shapes: "With the fixed Minigun every design shown here assumes to will be mounted on one long side, which is a bad assumption since the played could potentially mount it any which way"
 - To Planning (29 Dec), asked whether fixed guns should stop sealing holes in the hull, now they mount any way round on small feet: "Yea, but we should keep a sealed alt"
-- To Planning (29 Dec), on the ship guns' three shapes drawn again, asked to pick with Planning's pick given as B, the bare gun and its drum: "Yes, agreed"
+- To Planning (29 Dec), on the ship guns' three shapes drawn again, asked to pick with Planning's pick given as B, the bare gun and its drum: "Yes, agreed", then "But keep the others as alts!"
