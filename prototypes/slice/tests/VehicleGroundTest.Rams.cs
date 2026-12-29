@@ -197,7 +197,7 @@ public partial class VehicleGroundTest
     /// <summary>
     /// Where to stand a craft so that, flown straight ahead at a tree that stands, the flat face of a whole block meets its stem first, the
     /// stem's middle well inside it: how far across from <paramref name="at"/> and how far lower, m. A stem leans and is as tall as it is, and a
-    /// nose has slopes, which throw a blow aside. The least shift that does it; whether there is one.
+    /// nose has slopes, which throw a blow aside. The least shift that does it; whether there is one (none: the least that has any block of it meet the stem at all; not a number where none does).
     /// </summary>
     bool Square(Structure s, Grove.Stood tree, Vector3 at, Vector3 way, Vector3 side, float room, out float across, out float lower)
     {
@@ -212,6 +212,7 @@ public partial class VehicleGroundTest
         float cell = s.Grid.CellSize, half = cell * 0.5f;
         var front = s.Blocks().Where(b => s.IsSolid(b.block)).GroupBy(b => (b.pos.X, b.pos.Y)).Select(g => g.MinBy(b => b.pos.Z))
             .Select(b => (X: b.pos.X * cell, Y: b.pos.Y * cell, Z: b.pos.Z * cell - half, Flat: s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube)).ToList();
+        (float Across, float Lower)? any = null;
         foreach (float down in new[] { 0f, 0.35f, 0.7f })
         {
             if (down > room) break;
@@ -228,11 +229,15 @@ public partial class VehicleGroundTest
                         if (gap < first.Gap - 0.001f) first = (gap, flat && dx < half * 0.7f && oy == 0f);
                     }
                 if (first.Square) { (across, lower) = (shift, down); return true; }
+                if (first.Gap < float.MaxValue) any ??= (shift, down);
             }
         }
-        (across, lower) = (0f, 0f);
+        (across, lower) = any ?? (float.NaN, 0f);
         return false;
     }
+
+    /// <summary>How many strips of ground a ram looks at for one where its tree reaches the craft.</summary>
+    const int Strips = 5;
 
     /// <summary>
     /// A craft set down whole, put level in front of a tree stood for it, its nose a few metres off, flying at it at a speed; its pilot's hands off.
@@ -246,20 +251,33 @@ public partial class VehicleGroundTest
         float tonnes = v.Body.Mass / 1000f, crown = kind.Species.CrownRadius * kind.Scale;
         var (lo, hi) = v.Structure.Bounds();
         float cell = v.Structure.Grid.CellSize, nose = -(lo.Z - 0.5f) * cell, tail = (hi.Z + 0.5f) * cell, half = MathF.Max(hi.X + 0.5f, 0.5f - lo.X) * cell;
-        var (from, way) = Grove.Strip(_game, nose + tail + 12f + crown, half + 2f, _site++);
-        Vector3 side = way.Cross(Vector3.Up), root = from + way * (tail + nose + 6f + crown);
-        List<Grove.Stood> tree = Grove.Plant(_game, new[] { (root, kind) });
-        // Its belly a metre over the highest ground under it.
-        float ground = float.MinValue;
-        for (float d = 0f; d <= nose + tail + 6f; d += 4f)
-            foreach (float s in new[] { -half, 0f, half }) { Vector3 p = from + way * d + side * s; ground = MathF.Max(ground, _game.Zone.Grounds.Natural(p.X, p.Z)); }
-        Vector3 at = from + way * tail - side * ((lo.X + hi.X) * 0.5f * cell);
-        at.Y = ground + v.Body.Shape.FeetBelowOrigin + 1f;
-        N.Quaternion facing = MathX.Yaw(MathF.Atan2(-way.X, -way.Z));
+        Vector3 at = default, way = default, side = default, root = default;
+        List<Grove.Stood> tree = null;
+        N.Quaternion facing = default;
         bool stands = false;
-        foreach (int x in Grove.Wait(_game, tree, nose + tail + half + 30f, () => Put(v, at.ToNumerics(), facing, N.Vector3.Zero), r => stands = r)) yield return x;
-        if (stands && Square(v.Structure, tree[0], at, way, side, 0.75f, out float across, out float lower)) at += side * across + Vector3.Down * lower;
-        else if (stands) GD.Print($"  (no flat of the {e.Name}'s nose meets a {kind} first: flown straight at it)");
+        // (over ground that rises under it, a long craft is too high for a low tree to reach any of it, and passes over: then other ground)
+        for (int go = 0; go < Strips; go++)
+        {
+            (var from, way) = Grove.Strip(_game, nose + tail + 12f + crown, half + 2f, _site++);
+            (side, root) = (way.Cross(Vector3.Up), from + way * (tail + nose + 6f + crown));
+            tree = Grove.Plant(_game, new[] { (root, kind) });
+            // Its belly a metre over the highest ground under it.
+            float ground = float.MinValue;
+            for (float d = 0f; d <= nose + tail + 6f; d += 4f)
+                foreach (float s in new[] { -half, 0f, half }) { Vector3 p = from + way * d + side * s; ground = MathF.Max(ground, _game.Zone.Grounds.Natural(p.X, p.Z)); }
+            at = from + way * tail - side * ((lo.X + hi.X) * 0.5f * cell);
+            at.Y = ground + v.Body.Shape.FeetBelowOrigin + 1f;
+            facing = MathX.Yaw(MathF.Atan2(-way.X, -way.Z));
+            foreach (int x in Grove.Wait(_game, tree, nose + tail + half + 30f, () => Put(v, at.ToNumerics(), facing, N.Vector3.Zero), r => stands = r)) yield return x;
+            if (!stands) break;
+            bool flat = Square(v.Structure, tree[0], at, way, side, 0.75f, out float across, out float lower), meets = !float.IsNaN(across);
+            if (!flat) GD.Print($"  (no flat of the {e.Name}'s nose meets a {kind} first: {(meets ? $"flown {across:F2} m aside and {lower:F2} m lower, where a slope of it does" : $"nothing of it does, {at.Y - v.Body.Shape.FeetBelowOrigin - tree[0].Root.Y:F1} m over its root: {(go < Strips - 1 ? "other ground" : "flown straight at it")}")})");
+            if (!meets) continue;
+            at += side * across + Vector3.Down * lower;
+            break;
+        }
+        // (put in the air, off its landing: knocked where it stands, it is its legs that hold it, for as long as they reach the ground, not its assists)
+        v.Controller.Place(v.Body, at.ToNumerics(), MathF.Atan2(-way.X, -way.Z));
         Put(v, at.ToNumerics(), facing, N.Vector3.Zero);
         Rammed? got = null;
         N.Vector3 ahead = way.ToNumerics();

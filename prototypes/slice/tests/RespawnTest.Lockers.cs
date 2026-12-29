@@ -99,7 +99,7 @@ public partial class RespawnTest
         Check(!v.OpensTo(cell, A) && v.OpensTo(cell, _b) && _game.Aim().Kind == Game.Game.UseKind.Sealed && CountedMarks.Read(Refreshed(v.FaceOf(cell)).Marks) == _b.Number && !v.FaceOf(cell).ShowsOpen,
             $"B's locker opens to B only: sealed to A, B's number in marks, its lamp red to A (aimed {_game.Aim().Kind})");
 
-        // Placed from a blueprint by A: the copy's locker is the placer's and empty (a blueprint carries no owner or contents).
+        // Placed from a blueprint by A: the copy's locker is the placer's and empty (a blueprint names no owner; it says what the locker held, and gives none of it unless it is asked for and paid).
         foreach (int x in StandAt(_game, _play.FlatSpot(_game.Start, 210f, Rolled.Next(6), span: 10f))) yield return x;
         string text = Slice.Construction.BlueprintLibrary.Text(v.Structure, "Locker base copy");
         S.Structure plan = S.Blueprint.Load(text, cat, out List<string> errors);
@@ -107,9 +107,9 @@ public partial class RespawnTest
         string whyCopy = plan == null ? string.Join("; ", errors) : null;
         if (plan != null) foreach (int x in _play.PlaceWhole(plan, (placed, refused) => (copy, whyCopy) = (placed, refused))) yield return x;
         foreach (int x in Ticks(5)) yield return x;
-        bool carries = text.Split('\n').Any(l => l.StartsWith("block ") && (l.Contains(" owner=") || l.Contains(" held=")));
-        Check(copy != null && !carries && copy.Hold(cell) is { } copied && copied.Storage.IsEmpty && copy.OwnerOf(cell) == A.Id,
-            $"placed from a blueprint of B's locker, holding things, the locker is A's (the placer's) and empty ({(copy == null ? $"not placed: {whyCopy}" : $"owner {Owner(copy.OwnerOf(cell))}, holding {Items(copy.Hold(cell)?.Storage.Contents)}")}; the blueprint {(carries ? "names an owner or contents" : "names no owner or contents")})");
+        bool carries = text.Split('\n').Any(l => l.StartsWith("block ") && l.Contains(" owner=")), told = plan != null && plan.RecordAt(cell).Held is { } said && new Bill(said).Equals(things);
+        Check(copy != null && !carries && told && copy.Hold(cell) is { } copied && copied.Storage.IsEmpty && copy.OwnerOf(cell) == A.Id,
+            $"placed from a blueprint of B's locker, holding things, the locker is A's (the placer's) and empty ({(copy == null ? $"not placed: {whyCopy}" : $"owner {Owner(copy.OwnerOf(cell))}, holding {Items(copy.Hold(cell)?.Storage.Contents)}")}; the blueprint {(carries ? "NAMES AN OWNER" : "names no owner")} and {(told ? "says what it held" : "DOESN'T SAY WHAT IT HELD")})");
         if (copy != null) world.Remove(copy);
         v.Own(cell, A.Id);
 

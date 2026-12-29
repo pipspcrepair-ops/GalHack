@@ -556,9 +556,10 @@ public partial class ColdStoreTest : FocusScene
         Check(replaced == null && bags == 0 && v.ColdStore.Parts.Count == 3 && v.ColdStore.CapacitySu == 3 * cat.Type("refrigeration").Storage, $"on a {on}, a fridge replaced where it stands by a bigger one keeps what was in it, and nothing is set down: {replaced ?? "every fridge its own"}, {bags} bags, {v.ColdStore.CapacitySu:F0} SU");
         Check(first == null && unedited && second == null && third == null,
             $"on a {on}, a save written again tells what each fridge holds then, its food changed with no edit, and a fridge replaced: {first ?? "right"}; {second ?? "right"}{(unedited ? "" : " (counted as an edit)")}; {third ?? "right"}");
-        string design = Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy");
-        SharedStorage copy = Containers.ColdStoreOf(Items, Blueprint.Load(design, cat, out List<string> odd));
-        Check(odd.Count == 0 && copy.IsEmpty && copy.Parts.Count == 3 && Wrong(c => In(v, c)) == null, $"on a {on}, one built from its blueprint has its fridges, empty, and the first keeps its own: {copy.Contents.Total} items in {copy.Parts.Count} fridges, {Wrong(c => In(v, c)) ?? "every fridge its own"}");
+        Structure design = Blueprint.Load(Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy"), cat, out List<string> odd);
+        string told = holds.Select(h => (h.Key, Why: Differs(design.RecordAt(h.Key).Held ?? Enumerable.Empty<KeyValuePair<string, int>>(), new Bill(h.Value.ToDictionary(kv => kv.Key, kv => kv.Value))))).Where(w => w.Why != null).Select(w => $"the one at {w.Key}: {w.Why}").FirstOrDefault();
+        SharedStorage copy = Containers.ColdStoreOf(Items, _game.Builder.Copy(design));
+        Check(odd.Count == 0 && told == null && copy.IsEmpty && copy.Parts.Count == 3 && Wrong(c => In(v, c)) == null, $"on a {on}, its blueprint says what each fridge held, one made from it has its fridges, empty of themselves, and the first keeps its own: {told ?? "every one told"}, {copy.Contents.Total} items in {copy.Parts.Count} fridges, {Wrong(c => In(v, c)) ?? "every fridge its own"}");
 
         ZoneLedger ledger = Written(v, on);
         ulong id = v.Id;

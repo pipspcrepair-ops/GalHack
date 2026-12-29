@@ -75,6 +75,31 @@ public sealed partial class Vessel
         SetDown(refused, anchor, owner);
     }
 
+    /// <summary>The store the container, fridge or locker anchored here is of, and its own part of it; null where none stands.</summary>
+    (SharedStorage Store, StoragePart Part)? HoldAt(Int3 anchor) =>
+        Hold(anchor) is { } own ? (own.Storage, own.Storage.Parts[0]) : Structure.RecordAt(anchor).Held is StoragePart { Store: { } store } part ? (store, part) : null;
+
+    /// <summary>How many units of an item go in the hold anchored here (<see cref="PutIn"/>), or, with none there or no room in it, in its shared storage.</summary>
+    public int RoomIn(Int3? anchor, string id)
+    {
+        if (anchor is Int3 at && HoldAt(at) is var (store, part) && Math.Min(store.RoomFor(id), part.Fits(Zone.Data.Items.Item(id))) is > 0 and int n) return n;
+        return Storage.RoomFor(id);
+    }
+
+    /// <summary>
+    /// Cargo a blueprint comes with put in the hold anchored here, a container, a fridge or a locker, and what it has no room for (or all of it, with
+    /// none there) in its shared storage; returns what no room was found for, with its ages.
+    /// </summary>
+    public Bill PutIn(Int3? anchor, Bill items)
+    {
+        if (anchor is Int3 at && HoldAt(at) is var (store, part))
+        {
+            items = store.AddAll(items, part);
+            if (store != Storage && store != ColdStore) Hold(at).Grid.Reconcile();
+        }
+        return items.IsEmpty ? items : Storage.AddAll(items);
+    }
+
     /// <summary>Everything its lockers hold, with its ages: their own, never its shared storage's or its cold store's.</summary>
     public Bill InLockers()
     {
