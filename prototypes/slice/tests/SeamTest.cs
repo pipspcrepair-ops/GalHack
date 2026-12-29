@@ -42,7 +42,8 @@ public partial class SeamTest : BayTest
         Play.Game.FreePower = true;
         GD.Print("  (setup: free power for the sleepers' craft, as in Creative)");
         _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 60f, span: 34f);
-        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site}; gravity {Gravity:F1} m/s2)");
+        foreach (int x in Playthrough.ClearRound(Zone, _site, 45f)) yield return x; // (by the world's own scatter: trees nobody had been near stood in the way of what flies here)
+        GD.Print($"  (set-up: the site {_site}; gravity {Gravity:F1} m/s2)");
         foreach (int x in StandAt(Play.Game, _site + new Vector3(0f, 0f, 26f))) yield return x;
         if (FailShots != null) foreach (int x in Harness.Noon(Zone)) yield return x;
 
@@ -351,7 +352,12 @@ public partial class SeamTest : BayTest
         foreach (int x in For(0.1f)) yield return x;
         bool posed = beam.Body.Frame == _bay.Body && lump.Body.Frame == null;
         var told = new List<ImpactInfo>();
-        void Met(ImpactInfo i) { if (i.Body == beam.Body && i.Other == lump.Body || i.Body == lump.Body && i.Other == beam.Body) told.Add(i); }
+        var others = new List<string>(); // (what else either of them met on the way: nothing should stand there)
+        void Met(ImpactInfo i)
+        {
+            if (i.Body == beam.Body && i.Other == lump.Body || i.Body == lump.Body && i.Other == beam.Body) told.Add(i);
+            else if (new[] { i.Body, i.Other }.Any(b => b == beam.Body || b == lump.Body)) others.Add($"{i.Body.Label} met {i.Other?.Label ?? "the world"} ({i.Surface}) at {i.Speed:F1} m/s, {i.Point - _site.ToNumerics():F1} from the site's middle");
+        }
         Zone.Physics.Impact += Met;
         static N.Vector3 Going(Vessel v) => v.Body.WorldPointVelocity(v.Body.WorldCenterOfMass);
         N.Vector3 Sum() => beam.Body.Mass * Going(beam) + lump.Body.Mass * Going(lump);
@@ -370,7 +376,7 @@ public partial class SeamTest : BayTest
         foreach (int x in For(3f / 60f)) yield return x;
         after = Sum();
         float lost = N.Vector3.Distance(after, before) / before.Length();
-        GD.Print($"  (m/s of the one outside and the one that hangs out, by the tick: {string.Join(" ", seen.TakeLast(8))})");
+        GD.Print($"  (m/s of the one outside and the one that hangs out, by the tick: {string.Join(" ", seen.TakeLast(8))}{(others.Count > 0 ? "; and " + string.Join("; ", others.Distinct().Take(4)) : "")})");
         float slowed = N.Vector3.Distance(Going(lump), swift), given = Going(beam).Length();
         foreach (int x in For(0.5f)) yield return x;
         Zone.Physics.Impact -= Met;
