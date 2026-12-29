@@ -255,6 +255,67 @@ public partial class DarkTest : Node
         return b.ToString();
     }
 
+    /// <summary>
+    /// By a wall that stands a little into the ground, over it or level with it, on a slope, no metre of air open to the sky is black in the world's light: where
+    /// a structure has none of its own air about a spot it has nothing to say of it (StructureSky.Knows; canyon 5356451215407175189 had one by such a wall).
+    /// </summary>
+    IEnumerable<int> GroundAtFoot(Vector3 outside)
+    {
+        SurfaceZone zone = _game.Zone;
+        Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -7..7 0..3 0 iron-plated\nblock 7 4 0 core\n", zone.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"SET-UP MISS: the wall's blueprint doesn't load: {string.Join("; ", errors)}");
+        int metres = 0, black = 0;
+        // The steepest ground near that a wall can stand on: along it the foot meets the light's metres at every height.
+        Vector3 slope = outside;
+        float steepest = 0f;
+        for (int dx = -36; dx <= 36; dx += 4)
+            for (int dz = -36; dz <= 36; dz += 4)
+            {
+                if (dx * dx + dz * dz < 18 * 18) continue;
+                float High(float x, float z) => zone.Grounds.NaturalAt(outside.X + dx + x, outside.Z + dz + z).Y;
+                float over = MathF.Abs(High(5f, 0f) - High(-5f, 0f)) + MathF.Abs(High(0f, 5f) - High(0f, -5f));
+                if (over > steepest && over < 5f) (steepest, slope) = (over, new Vector3(outside.X + dx + 34f, 0f, outside.Z + dz)); // (Set stands it 34 m west of what it is given)
+            }
+        if (steepest < 0.5f) throw new InvalidOperationException($"SET-UP MISS: no ground within 50 m slopes under a wall ({steepest:F2} m in ten at the most)");
+        foreach (var (turned, up) in new[] { (23f, 0.1f), (23f, 0.6f), (45f, 0.35f), (45f, 0.85f), (68f, 0.1f), (68f, 0.6f), (113f, 0.35f), (113f, 0.85f) })
+        {
+            foreach (int x in Set(s, slope, turned, up)) yield return x;
+            Vessel wall = _set;
+            // The field flooded again from its own cells, with no structure's light put in it: what is open to the sky there is not black as it is drawn.
+            SkyField drawn = Light.Field;
+            var bare = new SkyField();
+            bare.Clear(drawn.MinX, drawn.MinY, drawn.MinZ);
+            drawn.Solid.CopyTo(bare.Solid, 0);
+            drawn.Roofed.CopyTo(bare.Roofed, 0);
+            bare.Flood(new DayFlood());
+            Vector3 middle = wall.ToWorld(default);
+            for (int x = -9; x <= 9; x++) for (int y = -4; y <= 6; y++) for (int z = -9; z <= 9; z++)
+            {
+                int cx = Mathf.FloorToInt(middle.X) + x, cy = Mathf.FloorToInt(middle.Y) + y, cz = Mathf.FloorToInt(middle.Z) + z, i = SkyField.Index(cx - drawn.MinX, cy - drawn.MinY, cz - drawn.MinZ);
+                if (!drawn.Holds(cx, cy, cz) || drawn.Solid[i] != 0 || !bare.IsSky(i)) continue;
+                metres++;
+                if (drawn.Open[i] < 128) black++;
+            }
+            zone.Remove(wall);
+            foreach (int x in Refreshed()) yield return x;
+        }
+        Check(black == 0 && metres > 1000, $"no metre of air open to the sky by a wall is black in the light ({black} of {metres}): where a structure has none of its own air it leaves the world's light as it is");
+    }
+
+    /// <summary>Stands a structure west of the survivor, clear of the ground (<paramref name="up"/> 0) or so far over its middle's height, turned so many degrees and so far off the light's metres, and waits till the field has it.</summary>
+    IEnumerable<int> Set(Structure s, Vector3 outside, float turned, float up, float dx = 0f, float dz = 0f)
+    {
+        SurfaceZone zone = _game.Zone;
+        var at = new Vector3(outside.X - 34f, 0f, outside.Z);
+        float top = float.MinValue;
+        for (int x = -9; x <= 9; x += 3) for (int z = -9; z <= 9; z += 3) top = MathF.Max(top, zone.Grounds.NaturalAt(at.X + x, at.Z + z).Y);
+        var set = new Vector3(MathF.Floor(at.X) + 0.5f + dx, up == 0f ? MathF.Floor(top) + 2.5f : zone.Grounds.NaturalAt(at.X, at.Z).Y + up, MathF.Floor(at.Z) + 0.5f + dz);
+        _set = Vessel.SpawnBase(zone, TestRows.Ours(s), set.ToNumerics(), Mathf.DegToRad(turned));
+        foreach (int x in Refreshed()) yield return x;
+    }
+
+    Vessel _set;
+
     IEnumerable<int> Scenario()
     {
         string[] args = OS.GetCmdlineUserArgs();
@@ -336,6 +397,7 @@ public partial class DarkTest : Node
         foreach (int x in DoorHeld()) yield return x;
         foreach (int x in WallFoot(outside)) yield return x;
         foreach (int x in LitRoom(outside)) yield return x;
+        foreach (int x in GroundAtFoot(outside)) yield return x;
         foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
 
