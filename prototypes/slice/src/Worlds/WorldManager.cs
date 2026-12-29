@@ -131,6 +131,7 @@ public partial class WorldManager : Node, Wildlife.Shutdown.IWorkers
             z.Prepared = false;
             if (OwnWorld.Of(z) is { } world) world.Park();
             z.Generation.Stop();
+            z.Pois?.StopBuilds();
         }
         foreach (SystemInPlay s in _systems)
             if (s.Surfaces != null) s.Surfaces.Release();
