@@ -1131,7 +1131,7 @@ public partial class SurfaceZone : Node3D
                 continue;
             }
             if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
-            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead, unsolid: true) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
+            if (_stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
