@@ -13,9 +13,6 @@ public static partial class Looks
 {
     enum Prongs { Blades, Rails, Jaws }
 
-    static void SalvageBlades(Sheet s, float W, float H, float D) => Salvage(s, W, D, Prongs.Blades);
-    static void SalvageRails(Sheet s, float W, float H, float D) => Salvage(s, W, D, Prongs.Rails);
-    static void SalvageJaws(Sheet s, float W, float H, float D) => Salvage(s, W, D, Prongs.Jaws);
     static void LaserBlades(Sheet s, float W, float H, float D) => LargeLaser(s, W, H, D, Prongs.Blades);
     static void LaserRails(Sheet s, float W, float H, float D) => LargeLaser(s, W, H, D, Prongs.Rails);
     static void LaserJaws(Sheet s, float W, float H, float D) => LargeLaser(s, W, H, D, Prongs.Jaws);
@@ -72,19 +69,30 @@ public static partial class Looks
     // ---- the two sizes
 
     /// <summary>
-    /// The salvage laser, the mining laser on a fixed mount: a receiver two blocks long on a foot that ends with it on every side, then its prongs. Its foot
-    /// covers none of its cells' undersides whole, so it seals nothing: a gun built into a hull has plating behind it (ship-weapons-spec.md).
+    /// The salvage laser, the mining laser on a fixed mount: a receiver two blocks long, then its prongs. It is held as any fixed gun (<see cref="Hold"/>):
+    /// on feet from its receiver's ends, sealing nothing, or sealed on a plate.
     /// </summary>
-    static void Salvage(Sheet s, float W, float D, Prongs kind)
+    static void Salvage(Sheet s, Hold hold, Prongs kind)
     {
-        const float depth = 2f;
-        s.Box(Inset, 0, 0, W - Inset, Rail, depth, DP);
-        Belly(s, "salvage", depth);
-        s.Box(Inset, Rail, 0, W - Inset, 1 - Inset, depth, ST);
-        s.Rect("+y", 0.12f, 0.15f, 0.19f, depth - 0.15f, CYN, true);
-        Body(s, "salvage", depth);
+        const float back = 0.1f, depth = 2f, D = 4f, x = Mid1, low = 0.1f, y = 0.51f; // its receiver's back and front; its prongs' tips; its bore line
+        s.Box(0.08f, low, back, 0.92f, 0.92f, depth, ST);
+        s.Rect("+y", 0.12f, 0.15f, 0.19f, depth - back - 0.15f, CYN, true);
+        SalvageWorks(s, depth - back);
         ModeLights(s, "+x", 0.3f, 0.6f);
-        float x = W / 2, y = (Rail + 1 - Inset) / 2;
+        if (hold == Hold.Plate) s.Face("-y", "its sealing plate");
+        if (hold == Hold.Back) s.Face("-z", "its sealing plate behind");
+        for (int j = 0; j < 4; j++)
+        {
+            FootOn(s, hold, j, 0, false, 0.17f, 0.06f, 0.5f, new[] { (0.46f, 0.13f, 0.13f, 0.36f), (0.38f, 0.1f, 0.15f, 0.33f) });
+            FootOn(s, hold, j, 1, false, 0.17f, 1.6f, 1.97f, new[] { (0.46f, 0.13f, 1.77f, 1.94f), (0.38f, 0.1f, 1.79f, 1.92f) });
+            if (hold == Hold.Feet) foreach (int cell in new[] { 2, 3 }) Outrigger(s, j, cell);
+        }
+        // Behind, the crushers' mouth stays open: four stubs from its frame's corners to the foot, a collar round it to a plate that seals.
+        if (hold == Hold.Feet) s.Stands = s.Place("-z", -1, false);
+        if (hold != Hold.Plate) foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) s.Box(x + i * 0.375f - 0.03f, y + j * 0.375f - 0.025f, 0.03f, x + i * 0.375f + 0.03f, y + j * 0.375f + 0.025f, 0.11f, MID);
+        if (hold == Hold.Feet) s.Hull(MID, new[] { (0f, 0.44f), (0.04f, 0.41f) }.SelectMany(q => new[] { -1, 1 }.SelectMany(i => new[] { new Vector3(x + i * q.Item2, y - q.Item2, q.Item1), new(x + i * q.Item2, y + q.Item2, q.Item1) })).ToArray());
+        s.Stands = null;
+        Mounts(s, hold, D, 0.2f, false);
         Step(s, x, y, depth, (0.42f, 0.41f), depth + 0.1f, (0.35f, 0.35f), ST);
         switch (kind)
         {
@@ -123,6 +131,50 @@ public static partial class Looks
                 }
                 break;
         }
+    }
+
+    /// <summary>A salvage laser's foot beside its prongs: two arms from the receiver's front corners, outside them, to a bar across the pad.</summary>
+    static void Outrigger(Sheet s, int j, int cell)
+    {
+        s.Stands = s.Place(Round4[j], cell, true);
+        PadOn(s, j, 0.17f, cell + 0.3f, cell + 0.7f);
+        foreach (int k in new[] { -1, 1 })
+            s.Hull(MID, new[] { 1.99f, cell + 0.5f }.SelectMany(z => new[] { 0.36f, 0.41f }.SelectMany(a => new[] { Side(j, 0.355f, k * a, z), Side(j, 0.41f, k * a, z) })).ToArray());
+        s.Hull(MID, new[] { cell + 0.45f, cell + 0.55f }.SelectMany(z => new[] { -1, 1 }.SelectMany(k => new[] { Side(j, 0.325f, k * 0.415f, z), Side(j, 0.4f, k * 0.415f, z), Side(j, 0.46f, k * 0.13f, z) })).ToArray());
+        s.Stands = null;
+    }
+
+    /// <summary>What each side of the salvage laser's receiver shows, <paramref name="depth"/> long.</summary>
+    static void SalvageWorks(Sheet s, float depth)
+    {
+        s.Face("+z", "prongs, emitter");
+        s.Face("-y", "slag grate");
+        var c = s.On("-y").Cut(0.07f, 0.4f, 0.77f, depth - 0.45f, 0.038f);
+        for (int i = 0; i < 5; i++) c.Pad(0.11f + i * 0.14f, 0.4f, 0.17f + i * 0.14f, depth - 0.45f, 0.018f);
+        for (int i = 0; i < 4; i++) { float v = 0.5f + i * (depth - 1.11f) / 3; c.Pad(0.07f, v, 0.77f, v + 0.06f, 0.03f, MID); }
+        s.Face("+x", "mode lights, scrap screw");
+        s.On("+x").Cut(0.25f, 0.06f, depth - 0.42f, 0.53f, 0.24f).Finned(true, 0.29f, 0.24f, 0.07f, 0.215f, 0.25f, depth - 0.42f, 7, 0.1f, MID, foot: 0.08f, steps: 10);
+        s.Face("-x", "pump and its ribbed hose");
+        var l = s.On("-x").Cut(0.42f, 0.06f, depth - 0.25f, 0.68f, 0.24f);
+        l.Disc(0.8f, 0.36f, 0.26f, 0.1f, MID, 14).Disc(0.8f, 0.36f, 0.12f, 0.16f, n: 10).Disc(0.8f, 0.36f, 0.05f, 0.21f, LT, 8).Bolts(0.8f, 0.36f, 0.2f, 8, 0.03f, 0.135f).Finned(true, 0.2f, 0.16f, 0.09f, 0.125f, 1.0f, depth - 0.25f, 7, 0.05f, DK, steps: 10);
+        s.Face("-z", "crusher's toothed rollers");
+        var b = s.On("-z").Cut(0.08f, 0.06f, 0.76f, 0.76f, 0.26f);
+        b.Finned(true, 0.25f, 0.2f, 0.085f, 0.18f, 0.08f, 0.76f, 3, 0.1f, MID, foot: 0.12f, steps: 10).Finned(true, 0.57f, 0.2f, 0.085f, 0.18f, 0.19f, 0.65f, 2, 0.1f, MID, foot: 0.12f, steps: 10);
+        s.Face("+y", "its power cable, clipped");
+        var t = s.On("+y").Cut(0.36f, 0.25f, 0.66f, depth - 0.35f, 0.09f);
+        t.Rod(false, 0.51f, 0.075f, 0.055f, 0.25f, depth - 0.35f, DK);
+        for (int i = 0; i < 4; i++) { float v = 0.4f + i * (depth - 1.15f) / 3; t.Pad(0.4f, v, 0.62f, v + 0.08f, 0.078f, LT); }
+    }
+
+    /// <summary>A laser's beam, from its emitter to the prongs' tips: fine and lit, pulsing.</summary>
+    static void Beam(Sheet s, float x, float y, float z0, float z1)
+    {
+        var moving = s.Moving;
+        s.Moving = moving ?? PartMotion.Pulse(3f);
+        s.Fine = true;
+        s.Box(x - 0.03f, y - 0.03f, z0, x + 0.03f, y + 0.03f, z1, VIO, glow: true);
+        s.Fine = false;
+        s.Moving = moving;
     }
 
     /// <summary>The T3 mining laser: a mount plate over its back, a slim body on a sloped plinth, a stepped front, then its prongs.</summary>

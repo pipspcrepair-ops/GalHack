@@ -102,10 +102,10 @@ public sealed class ItemIcons
         }
     }
 
-    /// <summary>Where an item's picture is: a device shows the device itself and a decoration its piece, the picture its tile has too; anything else has its own.</summary>
+    /// <summary>Where an item's picture is: a device shows the device itself, in the style it is built in, and a decoration its piece, the picture its tile has too; anything else has its own.</summary>
     public static (string Folder, string Id) FileOf(ItemDef item) =>
         item.IsDecoPiece ? ("pieces", item.BlockId) :
-        item.IsBlock && GameData.Shared.Catalogue.TryGetType(item.BlockId, out BlockType type) && !type.IsArmor ? ("blocks", type.Id) : ("items", item.Id);
+        item.IsBlock && GameData.Shared.Catalogue.TryGetType(item.BlockId, out BlockType type) && !type.IsArmor ? ("blocks", Catalogue.StyledKey(type, type.FirstStyle)) : ("items", item.Id);
 
     /// <summary>Where a model's picture is: a hover bike in its default look shows the item's own.</summary>
     public static (string Folder, string Id) FileOf(IconModel model) => model.Kind switch
