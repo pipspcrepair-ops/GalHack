@@ -60,12 +60,8 @@ public sealed class OreTimes
             var hand = new List<(string Kind, float Took)>();
             foreach (var (kind, cell, _) in each.GroupBy(f => f.Kind).Select(g => g.Skip(nth).FirstOrDefault()).Where(f => f.Kind != null))
             {
-                Shaft(cell, 1, 1);
                 Vector3 mid = Mid(cell);
-                foreach (int x in StandAt(_game, new Vector3(mid.X + 1f, 0f, mid.Z))) yield return x; // (on the shaft's floor beside it)
-                _game.Survivor.PlaceOutside((mid + new Vector3(tool == ToolDrawings.MiningDrill ? 0.6f : 0.9f, 0.6f, 0f)).ToNumerics()); // (right by it for the drill that has to touch it)
-                foreach (int x in Play.Drive.Wait(20)) yield return x;
-                foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
+                foreach (int x in StandBy(kind, cell, tool)) yield return x;
                 // The rock that marks a deposit stands on it: the beam breaks that first, for ore of its own, so it is gone before the cell is timed.
                 int told = 0;
                 for (; told < 240 && _game.Tool.OnTell; told++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
@@ -80,16 +76,20 @@ public sealed class OreTimes
                     foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
                     GD.Print($"  (the {kind} at {cell}: a plant in the beam felled first{(PlantAhead() ? ", and one is still there" : "")})");
                 }
+                // (What stood in the beam is gone: the tool is on the cell itself now, or they are stood by it again.)
+                if (!On(cell)) foreach (int x in StandBy(kind, cell, tool)) yield return x;
+                if (!On(cell)) throw new InvalidOperationException($"SET-UP MISS: the {tool} isn't on the {kind} at {cell} from any side of it: {Where()}");
                 ulong began = Godot.Engine.GetPhysicsFrames(); // (the game's own ticks: a hold of one takes more than one)
-                int aside = 0, cut = _game.Tool.PlantsCut;
+                int aside = 0, looks = 0, cut = _game.Tool.PlantsCut;
                 string on = null;
                 while (Godot.Engine.GetPhysicsFrames() - began < 60 * 6 && !Bare(cell))
                 {
                     foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
+                    looks++;
                     if (!Bare(cell) && (!_game.Tool.HasTarget || _game.Tool.Target != cell || _game.Tool.OnTell || _game.Tool.OnBlock || _game.Tool.OnPlace)) { aside++; on ??= _game.Tool.HasTarget ? $"{_game.Tool.Target} {_game.Tool.TargetLabel}" : "nothing of the ground"; }
                 }
                 ulong t = Godot.Engine.GetPhysicsFrames() - began;
-                hand.Add((kind, Bare(cell) ? t / 60f : float.PositiveInfinity));
+                if (Bare(cell)) hand.Add((kind, t / 60f));
                 if (aside > 0 || _game.Tool.PlantsCut > cut) GD.Print($"  (the {kind} at {cell}: {aside} looks with the tool on {on}, {_game.Tool.PlantsCut - cut} plants cut; feet {_game.Survivor.WorldFeet})");
                 if (!Bare(cell))
                 {
@@ -97,12 +97,52 @@ public sealed class OreTimes
                     GD.Print($"  (the {kind} at {cell} never went: feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, {(met ? hit.ToString() : "nothing")} ahead of it, the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "nothing")}; it met {(_game.Tool.Met is { } on0 ? on0.ToString() : "nothing")}; what is ahead is {((hit.Collider as Node)?.GetPath().ToString() ?? "no node")}, {(_game.Zone.Streamer.IsGround(hit.Collider as GodotObject) ? "the ground's own" : "not the ground's")})");
                 }
                 _game.Controls.ReleaseAll();
+                // (Off it most of the while, they were stood wrong; on it, and it stands yet, the tool doesn't dig it.)
+                if (!Bare(cell) && aside * 2 > looks) throw new InvalidOperationException($"SET-UP MISS: the {tool} was off the {kind} at {cell} for {aside} of {looks} looks, on {on}: {Where()}");
+                if (!Bare(cell)) Check(false, $"the {tool} digs the {kind} at {cell} at all: on it for {looks - aside} of {looks} looks in 6 s, and it stands ({Where()})");
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
             }
             Judge($"the {tool}", hand, rate * _game.Zone.Data.Rules.Tool.TierOf(tool).Rate, pulse);
             slowest = MathF.Max(slowest, hand.Where(h => h.Kind == own).Select(h => h.Took).DefaultIfEmpty(0f).Max());
         }
         Check(slowest is > 0f and < 6f, $"the deposit this world is known for digs like any other: {known}, which gives {own} ({slowest:F2} s at the slowest of the three)");
+    }
+
+    /// <summary>The tool is on the cell itself, by its own reading: for a drill that works by touch, touching it.</summary>
+    bool On(TInt3 cell) => _game.Tool.HasTarget && _game.Tool.Target == cell && !_game.Tool.OnTell && !_game.Tool.OnBlock && !_game.Tool.OnPlace && !PlantAhead();
+
+    /// <summary>Where the sleeper stands and what the tool makes of it, for a miss.</summary>
+    string Where()
+    {
+        Vector3 feet = _game.Survivor.WorldFeet;
+        string under = _game.Zone.Look(feet + Vector3.Up * 0.3f, Vector3.Down, 3f, Mask.ShotStop, out LookHit hit) ? $"{hit.Distance - 0.3f:F2} m over {hit.Thing ?? (hit.Collider as Node)?.Name.ToString() ?? "ground"}" : "over nothing";
+        return $"feet {feet}, {under}; the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "no ground")}, it met {(_game.Tool.Met is { } met ? $"{(met.Plant is { } p ? p.Kind.ToString() : met.Ground ? "ground" : "something else")} at {met.Distance:F2} m" : "nothing")}";
+    }
+
+    /// <summary>
+    /// Set-up: a shaft down to the cell, and the sleeper stood on its floor beside it, from the first side the tool is on it from (or on what stands before it, a deposit's
+    /// marker rock or a plant, which is broken first). None of the four: the shaft is made wider and they are gone round again. Whoever calls asks <see cref="On"/>.
+    /// </summary>
+    IEnumerable<int> StandBy(string kind, TInt3 cell, string tool)
+    {
+        Vector3 mid = Mid(cell);
+        float off = tool == ToolDrawings.MiningDrill ? 0.6f : 0.9f; // (right by it for the drill that has to touch it)
+        for (int wide = 1; wide <= 2; wide++)
+        {
+            Shaft(cell, wide, wide);
+            foreach (int x in StandAt(_game, new Vector3(mid.X + 1f, 0f, mid.Z))) yield return x; // (the ground round it built first)
+            for (int side = 0; side < 4; side++)
+            {
+                Vector3 by = mid + Vector3.Right.Rotated(Vector3.Up, side * MathF.PI / 2f) * off;
+                // (On the floor as it is there, a little off its cells; or on what lies in the shaft, a slab of the world's dressing, say, from which the drill may not reach.)
+                float floor = _game.Zone.Look(by + Vector3.Up * 2f, Vector3.Down, 3f, Mask.ShotStop, out LookHit on) ? on.Point.Y : mid.Y + 0.9f;
+                _game.Survivor.PlaceOutside(new Vector3(by.X, floor + 0.05f, by.Z).ToNumerics());
+                foreach (int x in Play.Drive.Wait(20)) yield return x;
+                foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
+                if (On(cell) || _game.Tool.OnTell || PlantAhead()) yield break;
+                GD.Print($"  (the {kind} at {cell}: not on it from side {side + 1} of a shaft {2 * wide + 1} wide, its floor at {floor:F2}: {Where()})");
+            }
+        }
     }
 
     public void Judge(string tool, List<(string Kind, float Took)> took, float power, float pulse)

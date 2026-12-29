@@ -133,16 +133,42 @@ public partial class DrillsTest : FocusScene
         _game.Zone.Edits.DigCells(gone.Where(c => !Bare(c)).ToList());
     }
 
-    /// <summary>The sleeper put at a point, and left till they stand still on ground whose collision is built.</summary>
-    IEnumerable<int> Stand(Vector3 feet)
+    /// <summary>
+    /// The sleeper put at a point, and left till they stand still on ground whose collision is built. They must then really stand there, by where their feet are: put again
+    /// twice if not, and past that a set-up miss. <paramref name="drop"/>: how far under the point the ground may be, for one given over uneven land.
+    /// </summary>
+    IEnumerable<int> Stand(Vector3 feet, float drop = 0.6f)
     {
-        _game.Controls.ReleaseAll();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < 40 || clock.Elapsed.TotalSeconds < 30 && !_game.Zone.Streamer.ReadyAround(feet, 1, needCollision: true); i++)
+        for (int again = 0; again < 3; again++)
         {
-            if (i < 25) _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics());
-            yield return 0;
+            _game.Controls.ReleaseAll();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 40 || clock.Elapsed.TotalSeconds < 30 && !_game.Zone.Streamer.ReadyAround(feet, 1, needCollision: true); i++)
+            {
+                if (i < 25) _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics());
+                yield return 0;
+            }
+            if (Stands(_game.Survivor.WorldFeet, feet, drop)) yield break;
+            GD.Print($"  (put at {feet}, they stand at {_game.Survivor.WorldFeet}: put there again)");
         }
+        throw new InvalidOperationException($"SET-UP MISS: put at {feet} three times, they stand at {_game.Survivor.WorldFeet}");
+    }
+
+    /// <summary>Whether feet are where they were put: within half a metre across, and no more than the ground's drawn unevenness over it or <paramref name="drop"/> under.</summary>
+    static bool Stands(Vector3 are, Vector3 put, float drop = 0.6f) => new Vector2(are.X - put.X, are.Z - put.Z).Length() < 0.5f && are.Y - put.Y < 0.6f && put.Y - are.Y < drop;
+
+    /// <summary>
+    /// Asked before a drill's work is judged: it meets something ahead, by its own reading. If it doesn't, how far off that is from the hips says whose fault it is:
+    /// past the drill's reach they were stood wrong, a set-up miss; within it, the drill's own, a failed check. (<paramref name="at"/>: the middle of a thing a look may pass by, measured whatever is met.)
+    /// </summary>
+    void Touches(string what, SleeperTool tool = null, Survivor who = null, Vector3? at = null)
+    {
+        (tool, who) = (tool ?? Tool, who ?? _game.Survivor);
+        if (tool.Met != null && at == null) return;
+        float reach = Rules.TierOf(tool.ItemId).Reach ?? float.NaN;
+        float far = at is { } middle ? middle.DistanceTo(who.WorldHips()) : _game.Zone.Look(who, 12f, Mask.ShotStop, out LookHit hit) ? hit.Point.DistanceTo(who.WorldHips()) : float.NaN;
+        if (!(far <= reach)) throw new InvalidOperationException($"SET-UP MISS: the {tool.ItemId} is stood out of touch of {what}: {far:F2} m from the hips, {reach:F2} m its reach, feet {who.WorldFeet}");
+        if (tool.Met == null) Check(false, $"the {tool.ItemId} meets {what}, {far:F2} m from the hips and within its {reach:F2} m");
     }
 
     /// <summary>The trigger held on a point for so many ticks, and still held after.</summary>
@@ -184,7 +210,7 @@ public partial class DrillsTest : FocusScene
         foreach (int x in Hold(Mining)) yield return x;
         Clear(-4, -2, 0, 1, -4, -1); // (a tunnel two high off the wall)
         foreach (int x in Stand(In(0f, 0f, 6f))) yield return x;
-        Clear(-1, -1, -2, -1, 9, 9); // (a pit a cell across and two deep, to stand in)
+        Clear(-4, -2, -2, -1, 8, 10); // (a pit three across and two deep, to stand in: one a cell across is drawn narrower, and holds a sleeper up off its floor)
         (string Place, Vector3 Feet, Func<Vector3> At)[] places =
         {
             ("the ground at the feet", In(3f, 0f, 7f), () => _game.Survivor.WorldFeet + new Vector3(0.05f, 0f, 0f)),
@@ -193,8 +219,8 @@ public partial class DrillsTest : FocusScene
             ("the foot of that wall", In(2f, 0f, 0.6f), () => In(2f, 0.1f, -0.1f)),
             ("a tunnel's roof", In(-3f, 0f, -2.5f), () => Eye + new Vector3(0f, 1f, -0.05f)),
             ("a tunnel's end", In(-3f, 0f, -3.4f), () => Eye + new Vector3(0f, -0.6f, -1f)),
-            ("a pit's wall, from in it", In(-1f, -2f, 9.5f), () => Eye + new Vector3(0f, -0.5f, -1f)),
-            ("a pit's floor, from in it", In(-1f, -2f, 9.5f), () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.1f)),
+            ("a pit's wall, from in it", In(-3f, -2f, 8.9f), () => Eye + new Vector3(0f, -0.5f, -1f)),
+            ("a pit's floor, from in it", In(-3f, -2f, 10.2f), () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.1f)),
             (Crouched + "the ground", In(3f, 0f, 4f), () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.6f)),
             (Crouched + "a wall", In(3f, 0f, 0.9f), () => Eye + Vector3.Forward),
             (Crouched + "a tunnel's end", In(-3f, 0f, -3.4f), () => Eye + new Vector3(0f, -0.3f, -1f)),
@@ -216,6 +242,7 @@ public partial class DrillsTest : FocusScene
                 foreach (var (where, size) in _game.Zone.Dust.Flying()) (largest, thrown) = (MathF.Max(largest, size / where.DistanceTo(Eye)), thrown + 1);
                 yield return x;
             }
+            Touches(place);
             float gap = Gap(), off = Tool.Met?.Distance ?? float.NaN;
             var arm = _game.Hands.Arm;
             Rules.GatherRate = rate;
@@ -248,7 +275,7 @@ public partial class DrillsTest : FocusScene
         var need = new List<(float Need, string Where)>();
         foreach (var (where, feet) in new[] { ("the flat", In(-1f, 0f, 8f)), ("the wall", In(-0.5f, 0f, 0.6f)), ("the tunnel", In(-3f, 0f, -2f)), ("the slope", In(2.5f, 2.2f, -2.6f)), ("the slope's side", In(1.3f, 1.6f, -1.6f)), ("up on the land", In(-1f, Deep + 0.5f, -4f)) })
         {
-            foreach (int x in Stand(feet)) yield return x;
+            foreach (int x in Stand(feet, drop: 1.5f)) yield return x;
             int n = 0;
             float most = 0f, floor = 0f;
             foreach (float pitch in new[] { -88f, -72f, -58f, -45f, -30f, -10f, 15f, 45f, 80f })
@@ -290,12 +317,13 @@ public partial class DrillsTest : FocusScene
             foreach (int x in _drive.LookAt(Eye + ahead * 5f, 12)) yield return x;
         }
         float off = To();
+        if (!(MathF.Abs(off - reach - Spare) < 0.03f)) throw new InvalidOperationException($"SET-UP MISS: stood {off:F2} m off the wall, {reach + Spare:F2} wanted, feet {_game.Survivor.WorldFeet}");
         int before = Store.RemovedCount, bolts = Fx.LightningBolts, pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays;
         _said.Clear();
         bool still = _game.Hands.HeadTurning == 0f;
         foreach (int x in _drive.HoldPrimary(Eye + ahead * 5f, 120)) yield return x;
         float turning = _game.Hands.HeadTurning;
-        Check(MathF.Abs(off - reach - Spare) < 0.03f && Store.RemovedCount == before && Tool.Shots == pulses && Fx.LightningBolts == bolts && _game.Zone.Dust.Sprays == sprays && turning > 5f && still,
+        Check(Store.RemovedCount == before && Tool.Shots == pulses && Fx.LightningBolts == bolts && _game.Zone.Dust.Sprays == sprays && turning > 5f && still,
             $"a hand's breadth out of touch ({off:F2} m off the wall) its head turns ({turning:F0} rad/s, still before) and 2 s of it dig nothing ({Store.RemovedCount - before} cells, {Tool.Shots - pulses} pulses, {_game.Zone.Dust.Sprays - sprays} sprays of chips)");
         Check(_said.Count(l => l == "OUT OF RANGE") == 1, $"and it says why once ({string.Join(" / ", _said)})");
         foreach (int x in _drive.Wait(30)) yield return x;
@@ -304,6 +332,7 @@ public partial class DrillsTest : FocusScene
         foreach (int x in _drive.LookAt(Eye + ahead * 5f, 12)) yield return x;
         before = Store.RemovedCount;
         off = To();
+        Touches("the wall");
         int n = 0;
         foreach (int x in _drive.HoldPrimary(Eye + ahead * 5f, 60, () => { n++; return Store.RemovedCount > before; })) yield return x;
         Check(Store.RemovedCount > before, $"touching it ({off:F2} m) it digs ({n / 60f:F2} s to the first cell)");
@@ -449,13 +478,14 @@ public partial class DrillsTest : FocusScene
             }
             Vector3 at = Eye + Vector3.Forward * 5f;
             float far = _game.Arms.Sweep(Eye.ToNumerics(), (Eye + Vector3.Forward * 12f).ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit hit) ? hit.Distance : float.NaN;
+            if (!(MathF.Abs(far - off) < 0.05f)) throw new InvalidOperationException($"SET-UP MISS: stood {far:F2} m off the wall, {off:F2} wanted, feet {_game.Survivor.WorldFeet}");
             float to = Tool.HasTarget ? Mid(Tool.Target).DistanceTo(Eye) + 0.5f : float.NaN;
             int before = Store.RemovedCount, bolts = Fx.LightningBolts;
             int streams = Fx.Plasmas;
             float up = 0f;
             foreach (int x in _drive.HoldPrimary(at, 120, () => { up = MathF.Max(up, Fx.DrawnPlasma(Tool)?.Up ?? 0f); return digs && Store.RemovedCount > before && up > 0.99f; })) yield return x;
             var drawn = Fx.DrawnPlasma(Tool);
-            Check(MathF.Abs(far - off) < 0.05f && Store.RemovedCount > before == digs, $"the plasma drill {(digs ? "digs" : "digs nothing")} at a wall {far:F2} m off ({Store.RemovedCount - before} cells{(digs ? $", the first of them {to - 1f:F2} to {to:F2} m from the eye" : "")})");
+            Check(Store.RemovedCount > before == digs, $"the plasma drill {(digs ? "digs" : "digs nothing")} at a wall {far:F2} m off ({Store.RemovedCount - before} cells{(digs ? $", the first of them {to - 1f:F2} to {to:F2} m from the eye" : "")})");
             Check(Fx.Plasmas == streams + 1 && up > 0.99f && Fx.LightningBolts == bolts, $"by one steady stream, fully up ({up:F2}), and no bolt");
             _game.Controls.ReleaseAll();
             foreach (int x in _drive.Wait(20)) yield return x;
@@ -519,12 +549,24 @@ public partial class DrillsTest : FocusScene
                 else if (on == "plant")
                 {
                     if (Play.Lifeless($"the {tool} on a plant")) continue;
-                    if (!PlantBy(out Vector3 root)) throw new InvalidOperationException($"SET-UP MISS: no plant near for the {tool}");
-                    foreach (int x in StandAt(_game, root + new Vector3(0.9f, 0f, 0f))) yield return x;
-                    at = () => root + Vector3.Up * 0.35f;
+                    // (A lava rock is one too, and wide: they stand off its side, not on it. The first of the nearest with a side they are within the mining drill's touch of, by where they stand.)
+                    Vector3? by = null;
+                    foreach (TerrainStreamer.PlantSighting p in PlantsBy().Take(12))
+                        for (int side = 0; side < 4 && by == null; side++)
+                        {
+                            float wide = Across(p);
+                            foreach (int x in StandAt(_game, p.Root + Vector3.Right.Rotated(Vector3.Up, side * MathF.PI / 2f) * MathF.Max(0.9f, wide * 0.5f + 0.5f))) yield return x;
+                            Vector3 low = p.Root + Vector3.Up * 0.35f, dir = (low - Eye).Normalized();
+                            float far = wide <= 0f ? low.DistanceTo(_game.Survivor.WorldHips()) : Solid(p, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : float.NaN;
+                            if (far < Drill.Reach - 0.1f) by = low;
+                            else GD.Print($"  (a {p.Kind} {wide:F1} m wide, from side {side + 1}: {far:F2} m from the hips; the next)");
+                        }
+                    if (by is not { } stem) throw new InvalidOperationException($"SET-UP MISS: of the {PlantsBy().Count} plants within 700 m not yet cut, none of the nearest 12 has a side to stand by for the {tool}");
+                    at = () => stem;
                     left = () => Tool.BlockHealth?.Hp ?? 0f;
                 }
                 foreach (int x in _drive.LookAt(at(), 6)) yield return x;
+                if (tool != Sleeper) Touches($"the {on}", at: on is "creature" or "person" ? at() : null);
                 (int bolts, int arcs, int lit, int crackles, int thunder) Count() => (Fx.LightningBolts, Fx.LightningArcs, Fx.LightningFlashes, _game.Arms.Sounds.PlayedShared[(int)CombatSound.Crackle], _game.Arms.Sounds.PlayedShared[(int)CombatSound.Thunder]);
                 var was = Count();
                 int pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays;
@@ -752,19 +794,11 @@ public partial class DrillsTest : FocusScene
         Check(away > Drill.Reach + 0.05f && away < Drill.Reach + 0.6f && Hp() == had && !_game.Zone.Planet.Felled.Contains(plant.Id), $"and out of touch of the {what}, {away:F2} m from the hips, nothing ({had:F1} points before, {Hp():F1} after)");
     }
 
-    /// <summary>The nearest standing plant about the start, not yet cut.</summary>
-    bool PlantBy(out Vector3 root)
+    /// <summary>The plants about the start that are not yet cut, the nearest first.</summary>
+    List<TerrainStreamer.PlantSighting> PlantsBy()
     {
-        root = default;
-        float best = float.MaxValue;
         Vector3 from = In(0f, Deep, 0f);
-        foreach (TerrainStreamer.PlantSighting p in _game.Zone.Streamer.FloraNear(from, 90f))
-        {
-            float d = p.Root.DistanceTo(from);
-            if (d >= best || d < 18f || _game.Zone.Planet.Felled.Contains(p.Id) || p.Scale < 0.6f) continue;
-            (best, root) = (d, p.Root);
-        }
-        return best < float.MaxValue;
+        return _game.Zone.Streamer.FloraNear(from, 700f).Where(p => p.Root.DistanceTo(from) >= 18f && p.Scale >= 0.6f && !_game.Zone.Planet.Felled.Contains(p.Id)).OrderBy(p => p.Root.DistanceTo(from)).ToList();
     }
 
     // ---- What another sleeper sees and hears --------------------------------------------------------------
@@ -781,6 +815,8 @@ public partial class DrillsTest : FocusScene
             tool.ItemId = id;
             Vector3 feet = In(-1f, 0f, id == Mining ? 0.9f : 4f);
             for (int i = 0; i < 40; i++) { b.Body.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics()); yield return 0; }
+            foreach (int x in _drive.Wait(15)) yield return x;
+            if (!Stands(b.Body.WorldFeet, feet)) throw new InvalidOperationException($"SET-UP MISS: the other sleeper, put at {feet}, stands at {b.Body.WorldFeet}");
             (b.Body.Yaw, b.Body.Pitch) = (0f, -0.15f);
             foreach (int x in _drive.LookAt(In(-1f, 1.2f, 0f), 5)) yield return x;
             int before = Store.RemovedCount, bursts = _game.Zone.Dust.Bursts, sprays = _game.Zone.Dust.Sprays, bolts = Fx.LightningBolts;
@@ -791,6 +827,7 @@ public partial class DrillsTest : FocusScene
             for (int i = 0; i < 60; i++)
             {
                 tool.Tick(1f / 60f, true);
+                if (i == 0) Touches("the wall", tool, b.Body);
                 // (A mining drill is through soft ground in a tick or two, and runs on in the hole: biting or turning free, one drill is heard.)
                 foreach (ToolLoop one in new[] { loop, id == Mining ? ToolLoop.Drill : loop })
                 {
