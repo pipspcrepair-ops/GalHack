@@ -20,9 +20,37 @@ public sealed class WorkLine
             new Thread(() => { while (true) Next(); }) { Name = hands > 1 ? $"{name} {i}" : name, IsBackground = true, Priority = priority }.Start();
     }
 
-    public void Ask(Action piece) => _asked.Add(piece);
+    static int _working;
+
+    /// <summary>
+    /// No line has a piece asked for or being done, and no thread of <see cref="Counted"/>'s runs: what the game waits for as it closes
+    /// (Wildlife.Shutdown), whatever asked for the work and whether its world is still there.
+    /// </summary>
+    public static bool AllIdle => Volatile.Read(ref _working) == 0;
+
+    /// <summary>A thread with a loop of its own in place of a line, started, and counted with the lines till it ends.</summary>
+    public static void Counted(string name, Action run)
+    {
+        Interlocked.Increment(ref _working);
+        new Thread(() =>
+        {
+            try { run(); }
+            finally { Interlocked.Decrement(ref _working); }
+        }) { Name = name, IsBackground = true }.Start();
+    }
+
+    public void Ask(Action piece)
+    {
+        Interlocked.Increment(ref _working);
+        _asked.Add(piece);
+    }
 
     /// <summary>One piece waited for and done. A call of its own, never inlined: what it held goes as it returns (a foreach over the queue keeps the last piece while it waits).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    void Next() => _asked.Take()();
+    void Next()
+    {
+        Action piece = _asked.Take();
+        try { piece(); }
+        finally { Interlocked.Decrement(ref _working); }
+    }
 }
