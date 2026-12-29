@@ -223,7 +223,7 @@ public static class CharacterModel
         else if (m.Seated && b.Seat > 0.5f && foot0 >= 0 && foot1 >= 0)
         {
             Sitter.Legs(b.Rig, f, m.Sit.Tilt, m.Sit.Swing);
-            Sitter.Arms(b.Rig, m.SeatDrop, m.Sit);
+            Sitter.Arms(b.Rig, m.SeatDrop, m.Sit); // (the helmeted body's answers, helmet on or off: its pose was worked out for that one, on a worker)
         }
         else if (m.Ladder)
         {
