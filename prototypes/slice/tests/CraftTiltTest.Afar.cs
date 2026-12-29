@@ -39,7 +39,9 @@ public partial class CraftTiltTest
             if (Arg("craft") is { } only && only != name) continue;
             Structure plan = TestRows.Ours(Starter(name));
             Standing stands = StandsOf(plan);
-            foreach (Harm harm in Enum.GetValues<Harm>())
+            var harms = new Queue<Harm>(Enum.GetValues<Harm>());
+            int shotAt = 0;
+            while (harms.TryDequeue(out Harm harm))
             {
                 (Vector3 At, Basis Turned)? found = null;
                 if (level) foreach (int x in LevelAt(plan, WayOut.Of(plan).First(), 2.2f, s => found = s is var (a, h, _) ? (a, h) : null)) yield return x;
@@ -57,7 +59,14 @@ public partial class CraftTiltTest
                     GD.Print($"  (not: {what})");
                     (harm switch { Harm.Shot => shot, Harm.Crash => fell, _ => hung }).Add(what);
                 }
-                foreach (int x in Harmed(v, stands, harm, beside, Wrong, () => _ = harm switch { Harm.Shot => shots++, Harm.Crash => falls++, _ => holes++ })) yield return x;
+                // (One in sight from nowhere can't be shot at, and one whose core went with the blocks is a wreck then, which says nothing of a craft at rest: another one, four at the most.)
+                void OneMore(string why)
+                {
+                    GD.Print($"  ({why}: another one)");
+                    if (++shotAt < 4) harms.Enqueue(Harm.Shot);
+                    else Wrong($"SET-UP MISS: {why}, the last of {shotAt}");
+                }
+                foreach (int x in Harmed(v, stands, harm, beside, Wrong, OneMore, () => _ = harm switch { Harm.Shot => shots++, Harm.Crash => falls++, _ => holes++ })) yield return x;
                 _game.Survivor.PlaceOutside(beside.ToNumerics());
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(5)) yield return x;
@@ -71,21 +80,23 @@ public partial class CraftTiltTest
     enum Harm { Shot, Crash, Hole }
 
     /// <summary>It is harmed from afar, watched for seven seconds, and walked up to: how it stands then.</summary>
-    IEnumerable<int> Harmed(Vessel v, Standing stands, Harm by, Vector3 beside, Action<string> wrong, Action done)
+    IEnumerable<int> Harmed(Vessel v, Standing stands, Harm by, Vector3 beside, Action<string> wrong, Action<string> another, Action done)
     {
         string who = $"{v.Name}{(v.PowerOn ? "" : " without power")}, turned {Leans(v):F1} degrees";
         Vector3 middle = v.Body.WorldCenterOfMass.ToGodot();
         if (v.Controller is not { Frozen: true }) { wrong($"SET-UP MISS: {who}: not at rest"); yield break; }
         Vector3? off = null;
-        for (int way = 0; way < 72 && off == null; way++)
+        for (int way = 0; way < 3 * 72 && off == null; way++)
         {
             (float s, float c) = MathF.SinCos(way * 5 % 72 * MathF.Tau / 72f);
-            Vector3 p = Zone.Grounds.NaturalAt(middle.X + c * Afar, middle.Z + s * Afar);
+            float ring = Afar + way / 72 * 20f;
+            Vector3 p = Zone.Grounds.NaturalAt(middle.X + c * ring, middle.Z + s * ring);
             if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _)) continue;
             if (by != Harm.Shot || Clear(p + Vector3.Up * 1.7f, middle) && Sees(p + Vector3.Up * 1.7f, middle, v)) off = p; // (only one that is shot at has to be in sight)
             yield return 0;
         }
-        if (off is not { } from) { wrong($"SET-UP MISS: {who}: nowhere {Afar:F0} m off {(by == Harm.Shot ? "to shoot it from" : "to stand")}"); yield break; }
+        if (off == null && by == Harm.Shot) { another($"{who}: nowhere {Afar:F0} m off or more to shoot it from"); yield break; }
+        if (off is not { } from) { wrong($"SET-UP MISS: {who}: nowhere {Afar:F0} m off to stand"); yield break; }
         _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
         for (int t = 0; t < 900 && Zone.Streamer.CollidesAt(v.Body.WorldPosition.ToGodot()); t++) yield return 0;
@@ -155,13 +166,18 @@ public partial class CraftTiltTest
                 Vector3 eye = _game.Survivor.WorldFeet + Vector3.Up * 1.7f, to = middle - eye;
                 float flies = to.Length() / gun.Speed;
                 WorldFire.Fire(_game, gun, eye + to.Normalized() * 3f, middle + Vector3.Up * (gun == tube ? 0.5f * Zone.Physics.Zone.Strength * 0.08f * flies * flies : 0f));
-                for (int t = 0; t < 130 && v.Structure.BlockCount == blocks; t++) { yield return 0; Watched(); }
+                for (int t = 0; t < 60f * flies + 60f && v.Structure.BlockCount == blocks; t++) { yield return 0; Watched(); }
             }
             string shots = $"{Math.Min(fired, 4)} of a sleeper's rockets{(fired > 4 ? $" and {fired - 4} of a ship's turret" : "")}, {_game.Arms.BlockHits - hits} hits";
             if (v.Structure.BlockCount == blocks) { wrong($"SET-UP MISS: {who}: no block shot off it by {shots}"); yield break; }
             harm = shots;
         }
         for (int t = 0; t < 420; t++) { yield return 0; Watched(); }
+        if (by == Harm.Shot && v.IsWreck)
+        {
+            another($"{who}: {harm}, {blocks - v.Structure.BlockCount} blocks lost and its core with them");
+            yield break;
+        }
         done();
         int kept = feet.Where((f, i) => MathF.Abs(Zone.Grounds.Face(f.X, f.Z) - ground[i]) < 0.05f).Count(), left = Legs(v);
         harm += $", {blocks - v.Structure.BlockCount} blocks lost, {legs - left} legs with them, the ground as it was under {kept} of {feet.Count} feet";
