@@ -37,11 +37,7 @@ public partial class VehicleGroundTest
     /// <summary>How far any of the vessel's collision shapes are into anything solid (the ground's own collision, a place's blocks, another hull), m, by the engine's own contact query.</summary>
     float Sunk(Vessel v)
     {
-        CollisionObject3D self = v.Binding.Collider;
-        var shapes = new List<(Shape3D, Transform3D)>();
-        foreach (Node n in self.GetChildren())
-            if (n is CollisionShape3D cs && cs.Shape != null && !cs.Disabled) shapes.Add((cs.Shape, cs.GlobalTransform));
-        return Separation(shapes, self.GetRid());
+        return Separation(HullSolids.Standing(v.HullShapes), v.Binding.Collider.GetRid());
     }
 
     /// <summary>

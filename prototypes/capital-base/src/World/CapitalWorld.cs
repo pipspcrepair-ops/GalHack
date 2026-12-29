@@ -277,13 +277,13 @@ public partial class CapitalWorld : Node3D, ILiftGround
             if (c.State == CraftState.Flying)
                 return Reply($"BASE MODE REFUSED: {c.Name} is flying. Land first: a base can't hang in the air.");
             if (c.State == CraftState.Docked) return Reply($"BASE MODE REFUSED: {c.Name} is parked on another structure.");
-            SetMode(c, mode);
+            Building.SetCoreMode(c.Structure, mode);
             if (c.Pin == null) c.Anchor();
             UpdateWind(c);
             return Reply($"BASE MODE: {c.Name} is anchored where it stands. It can't fly and no wind moves it; storage, power and life support carry on.");
         }
 
-        SetMode(c, mode);
+        Building.SetCoreMode(c.Structure, mode);
         CutPlan plan = PlanCut(c);
         if (plan.Cells.Count > 0 || plan.Refused.Count > 0)
         {
@@ -294,15 +294,6 @@ public partial class CapitalWorld : Node3D, ILiftGround
         c.Release();
         UpdateWind(c);
         return Reply($"FLIGHT MODE: {c.Name} can fly. Ready to lift off.");
-    }
-
-    /// <summary>Sets the core's mode. Building marks the core's chunk dirty for it; its look doesn't change, so nothing is remeshed.</summary>
-    static void SetMode(Craft c, CoreMode mode)
-    {
-        var dirty = new HashSet<SInt3>(c.Structure.DirtyChunks);
-        Building.SetCoreMode(c.Structure, mode);
-        c.Structure.DirtyChunks.Clear();
-        c.Structure.DirtyChunks.UnionWith(dirty);
     }
 
     static string Label(CoreMode m) => m.ToString().ToLowerInvariant();

@@ -458,6 +458,7 @@ public partial class Game : Node3D
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
         Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
         Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
+        HeldTool.WarmUp(); // (and the outside of the mining drill's head)
         Vessels.Vessel.WarmUp(Zone, Builder); // (and a craft measured for a spot and made whole, as the first one placed and the first visiting ship are)
     }
 

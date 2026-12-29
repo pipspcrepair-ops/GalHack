@@ -459,7 +459,7 @@ public sealed partial class BuildTool
     /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
     internal Structure Copy(Structure plan)
     {
-        Structure s = Like(plan);
+        Structure s = HalfBuilt.Like(plan);
         foreach (var (p, b) in plan.Blocks())
         {
             if (p == plan.Core) s.SetCore(p, b, Claim.Sleepers);

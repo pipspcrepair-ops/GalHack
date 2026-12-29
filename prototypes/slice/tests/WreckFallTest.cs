@@ -146,7 +146,7 @@ public partial class WreckFallTest : Node
     {
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X, at.Z + 14f) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
-        foreach (int x in Playthrough.ClearLand(Zone, at, 30f)) yield return x;
+        Playthrough.Clearing(Zone, at, 30f);
         Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), Zone.Data.Catalogue, out _));
         Int3 seat = plan.Core ?? throw new InvalidOperationException("SET-UP MISS: the Skiff's blueprint has no core");
         plan.Clear(seat);
@@ -287,7 +287,7 @@ public partial class WreckFallTest : Node
         if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper {Away:F0} m off");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;
-        foreach (int x in Playthrough.ClearLand(Zone, up, 15f)) yield return x;
+        Playthrough.Clearing(Zone, up, 15f);
         BlockType plate = Zone.Data.Catalogue.Type("iron-plated");
         var own = new Structure(Zone.Data.Catalogue) { Name = "Slope" };
         for (int x = 0; x < 3; x++) own.Set(new Int3(x, 0, 0), Building.Make(own, plate, x < 2 ? null : Zone.Data.Catalogue.Shape("slope")));
@@ -332,7 +332,7 @@ public partial class WreckFallTest : Node
         if (Zone.Streamer.CollidesAt(at) != off < 100f) throw new InvalidOperationException($"SET-UP MISS: collision at {at} with the sleeper {off} m off: {Zone.Streamer.CollidesAt(at)}");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no lightning
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * High;
-        foreach (int x in Playthrough.ClearLand(Zone, up, 60f)) yield return x;
+        Playthrough.Clearing(Zone, up, 60f);
         Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), Zone.Data.Catalogue, out _));
         Vessel v = Vessel.Spawn(Zone, plan, up.ToNumerics(), 0f, false);
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
@@ -414,12 +414,11 @@ public partial class WreckFallTest : Node
     /// <summary>Every corner of the shapes the engine has a vessel collide with, in the world.</summary>
     static List<Vector3> Real(Vessel v)
     {
-        CollisionObject3D body = v.HullShapes.Owner;
-        return body.GetChildren().OfType<CollisionShape3D>().Where(c => !c.Disabled).SelectMany(c => (c.Shape switch
+        return HullSolids.Standing(v.HullShapes).SelectMany(c => (c.Shape switch
         {
             BoxShape3D box => Enumerable.Range(0, 8).Select(i => box.Size * new Vector3((i & 1) - 0.5f, (i >> 1 & 1) - 0.5f, (i >> 2) - 0.5f)),
             ConvexPolygonShape3D hull => hull.Points,
             _ => throw new InvalidOperationException($"a shape this test doesn't know: {c.Shape}"),
-        }).Select(p => body.GlobalTransform * (c.Transform * p))).ToList();
+        }).Select(p => c.At * p)).ToList();
     }
 }

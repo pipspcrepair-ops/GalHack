@@ -66,7 +66,7 @@ public partial class ShotFx : Node3D
     }
 
     /// <summary>
-    /// A muzzle flash of a kind and every kind of impact made once, at a point nothing sees, the scorch taken straight back
+    /// A muzzle flash of a kind, every kind of impact and a plasma drill's stream made once, at a point nothing sees, the scorch taken straight back
     /// and the counts put back: their first making happens here (<see cref="Slice.Arms.ArmsHost"/>'s warm-up), not in the first shot.
     /// </summary>
     public void Warm(string feel, Vector3 at)
@@ -74,6 +74,7 @@ public partial class ShotFx : Node3D
         Muzzle(feel, at, Vector3.Down);
         foreach (ImpactKind kind in new[] { ImpactKind.Ground, ImpactKind.Creature })
             Impact(at, Vector3.Up, kind);
+        WarmPlasma(at);
         foreach (var (decal, _) in _scorches) decal.QueueFree();
         _scorches.Clear();
         (Impacts, LastImpact, Flashes, LastFeel) = (0, default, 0, "");
@@ -480,6 +481,7 @@ public partial class ShotFx : Node3D
         }
         TickFlashes(dt);
         TickLightning(dt);
+        TickPlasma(dt);
         TickBuilds(dt);
         foreach (WorkBeam w in _beams.Values)
         {

@@ -352,7 +352,7 @@ public sealed class StructureVessel : IVesselStructure
     public IReadOnlyList<GearSpec> LandingGear { get { Refresh(); return _gear; } }
     public IReadOnlyList<HullBlock> Blocks => Array.Empty<HullBlock>();
     public GVector3 Cockpit { get { Refresh(); return _cockpit; } }
-    public int Revision => _s.Version;
+    public int Revision => _s.Handling;
 
     /// <summary>Hover plate positions for the shared hover controller: the bottom face of each plate (none outside Hover Mode).</summary>
     public N.Vector3[] HoverPoints => HoverEngines.Select(h => new N.Vector3(h.Position.X, h.Position.Y, h.Position.Z)).ToArray();

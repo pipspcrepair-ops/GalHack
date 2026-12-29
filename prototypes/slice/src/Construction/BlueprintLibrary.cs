@@ -26,6 +26,8 @@ public sealed class LibraryEntry
     public string File;
     public BlueprintSource Source;
     public Structure Plan;
+    /// <summary>A player's as its file had it when it was read, or null for one of the game's own.</summary>
+    public string Text;
     public string Name => Plan.Name;
 
     /// <summary>Its bounding box, metres (x across, y up, z long).</summary>
@@ -118,7 +120,7 @@ public sealed class BlueprintLibrary
             : HandlingModel.Compute(new StructureVessel(plan, _data.Handling), new FlightConditions(Gravity, true), _data.Handling);
         return new LibraryEntry
         {
-            File = file, Source = source, Plan = plan,
+            File = file, Source = source, Plan = plan, Text = source == BlueprintSource.Yours ? text : null,
             Size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell,
             MassT = st.Mass, Blocks = plan.Count, Handling = h,
             Families = BuildingBridge.BlocksOf(plan).Select(b => (b.BlockId, b.Count))

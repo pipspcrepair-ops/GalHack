@@ -14,7 +14,7 @@ public static class JoltCensus
             if (n is CollisionObject3D o)
             {
                 bodies++;
-                foreach (uint owner in o.GetShapeOwners()) shapes += o.ShapeOwnerGetShapeCount(owner);
+                shapes += o is Area3D ? PhysicsServer3D.AreaGetShapeCount(o.GetRid()) : PhysicsServer3D.BodyGetShapeCount(o.GetRid()); // (as the engine has them: a structure's have no node)
             }
             foreach (Node c in n.GetChildren()) Walk(c);
         }

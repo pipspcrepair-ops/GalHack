@@ -95,7 +95,7 @@ public partial class Spaceflight
             int body = Enumerable.Range(0, system.Bodies.Count).FirstOrDefault(i => system.Bodies[i].Anchor == zone.Anchor, -1);
             if (body < 0) continue;
             bool surface = zone.Layer == PlanetSurface.Skies.Layer.Surface;
-            foreach (var (id, type, claim, place, _) in Worlds.Ledger.KeptIn(zone))
+            foreach (var (id, type, claim, place, _, _) in Worlds.Ledger.KeptIn(zone))
             {
                 if (type != "structure" || !claim.Ours || place.Blueprint == null || Worlds.Find(id) != null) continue;
                 BlueprintData kept = KeptBlueprint(id, place.Blueprint);

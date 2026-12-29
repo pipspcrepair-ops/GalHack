@@ -24,6 +24,9 @@ public sealed partial class Standing
     /// <summary>The hull is kept this far off the ground, m: its sweep's own margin; and a foot this far off it reaches it.</summary>
     const float Clear = 0.02f, Short = 0.05f;
 
+    /// <summary>Less than this left is nothing left, m. A length a processor counts: a graphics driver may have ours take the tiniest numbers for nothing, and then nothing is less than they are.</summary>
+    public const float Any = 0.0001f;
+
     /// <summary>The underside of the hull at each corner and middle of its columns, lowest first, and its lowest layer's count of them.</summary>
     readonly Vector3[] _under;
     readonly int _lowest;
@@ -48,7 +51,7 @@ public sealed partial class Standing
     public readonly float MostTurn;
 
     /// <summary>What it leaves on a spot (<see cref="On"/>) has to be less than this for it to be set down there: just over <see cref="Most"/>, or without legs anything at all, as that has the most taken off.</summary>
-    public float Past => _legs.Length > 0 ? MathF.BitIncrement(Most) : float.Epsilon;
+    public float Past => _legs.Length > 0 ? MathF.BitIncrement(Most) : Any;
 
     readonly Structure _of;
     /// <summary>The top of each of its columns, at the middle and corners of it: worked out where a roof is first asked of.</summary>

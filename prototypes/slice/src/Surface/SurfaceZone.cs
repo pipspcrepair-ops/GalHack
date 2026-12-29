@@ -153,7 +153,7 @@ public partial class SurfaceZone : Node3D
         Blood = new BloodFx { Name = "Blood" };
         AddChild(Blood);
         // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
-        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Eye = () => Camera is { } seen ? seen.GlobalPosition : null, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
         AddChild(Dust);
         Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Beyond | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);
@@ -447,8 +447,9 @@ public partial class SurfaceZone : Node3D
         string name = Name;
         _buildingOf = Generation.Now;
         long asked = System.Diagnostics.Stopwatch.GetTimestamp();
-        _building = Generation.Run(_ =>
+        _building = Generation.Run(stop =>
         {
+            context.Times.Stop = stop;
             try
             {
                 context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
@@ -458,9 +459,11 @@ public partial class SurfaceZone : Node3D
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                if (stop.IsCancellationRequested) throw new OperationCanceledException(stop); // (told to stop inside work it had shared out)
                 GalHack.Testing.Checks.Fault(name, spec.Seed, "building its world", e);
                 throw;
             }
+            finally { context.Times.Stop = default; }
         });
     }
 
@@ -819,6 +822,8 @@ public partial class SurfaceZone : Node3D
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
+        vessel.Node.TreeExiting += vessel.HullShapes.Free; // (as its body goes, at the frame's end)
+        vessel.Cabin.TreeExiting += vessel.Cabin.Shapes.Free;
         vessel.Node.QueueFree();
         vessel.Cabin.QueueFree();
     }

@@ -459,9 +459,9 @@ public static class Building
     /// <summary>Sets the core's mode. One value changes; no block does. A wreck has no core to set.</summary>
     public static bool SetCoreMode(Structure s, CoreMode mode)
     {
-        if (s.Core is not Int3 core) return false;
+        if (s.Core == null) return false;
         s.Mode = mode;
-        s.MarkDirty(core);
+        s.Switched();
         return true;
     }
 

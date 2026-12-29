@@ -56,6 +56,9 @@ public sealed class Twins
     public int Count { get; private set; }
     public int Put { get; private set; }
 
+    /// <summary>How many there are in the engine, those switched off too.</summary>
+    public int Standing => _twins.Count;
+
     /// <summary>Before a walker in a cabin moves: everything outside that it could meet on its way this tick, in every space out from the cabin.</summary>
     /// <param name="mask">what it meets, wherever it is</param>
     /// <param name="reach">how far from its skin it could, m</param>
