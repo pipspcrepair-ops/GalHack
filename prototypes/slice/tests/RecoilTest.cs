@@ -162,7 +162,8 @@ public partial class RecoilTest : Node
             foreach (int x in Harness.Noon(_game.Zone)) yield return x;
         }
         _game.Zone.Weather.Bridge.Calm = true;
-        _game.Zone.Wildlife.Frozen = true;
+        _game.Zone.Wildlife.Frozen = true; // (nobody more comes)
+        Alone();
         Vector3 site = play.FlatSpot(_game.Start, 40f, span: 34f);
         float heading = BarTest.Clearest(_game, site, 24f);
         _game.Survivor.PlaceOutside((site + new Vector3(12f, 2f, 12f)).ToNumerics());
@@ -220,16 +221,27 @@ public partial class RecoilTest : Node
         foreach (int x in _drive.Wait(5)) yield return x;
     }
 
+    /// <summary>
+    /// Everybody out of every patch: a deck's turret fires by itself at a hostile band's people, and its shots would push the deck beside the
+    /// ones measured.
+    /// </summary>
+    void Alone()
+    {
+        var patch = _game.Zone.Wildlife;
+        for (int i = 0; i < patch.SimCount; i++)
+            foreach (var c in patch.SimAt(i, out _).Creatures.ToList()) patch.SimAt(i, out _).Remove(c);
+    }
+
     // ---- Aim ------------------------------------------------------------------------------------------------
 
     /// <summary>
     /// In the pilot's own view and in the chase camera (owner, 13 Dec): one cursor, where the guns' shots land, never the view's
-    /// centre. Each view gets a fresh deck and wall set alike (a volley's kick drives a landed deck back), its cursor is found on the
-    /// wall and on screen, the same point in both, and a volley fired at it hits it.
+    /// centre. Each view gets a fresh deck and wall (a volley's kick drives a landed deck back), its cursor is found on the wall and on
+    /// screen, and a volley fired at it hits it. That it is the same point in both is asked of one deck, before it fires, by changing the
+    /// view: two decks set down in turn needn't come to rest at one height.
     /// </summary>
     IEnumerable<int> Aim(Vector3 site, float heading)
     {
-        Vector3? first = null;
         foreach (bool third in new[] { false, true })
         {
             string view = third ? "the chase camera" : "first person";
@@ -241,15 +253,19 @@ public partial class RecoilTest : Node
             Check(v.Bar.AimPoint(_game.Arms) == null, $"in {view}, with no gun picked there is no aim cursor");
             foreach (int x in Pick(v, "gun-cannon")) yield return x;
             foreach (int x in _drive.Wait(30)) yield return x;
+            _game.ThirdPerson = !third;
+            foreach (int x in _drive.Wait(30)) yield return x;
+            Vector3? other = v.Bar.AimPoint(_game.Arms);
+            _game.ThirdPerson = third;
+            foreach (int x in _drive.Wait(30)) yield return x;
             Vector3? aim = v.Bar.AimPoint(_game.Arms);
-            first ??= aim;
             Camera3D cam = _game.Camera;
             Vector2 screen = aim is Vector3 p && !cam.IsPositionBehind(p) ? cam.UnprojectPosition(p) : new Vector2(-1, -1);
             Rect2 rect = GetViewport().GetVisibleRect();
             float off = aim is Vector3 a ? wall.DistanceFromHull(wall.Body.InParentToLocal(a.ToNumerics()), 2f) : float.NaN;
-            float apart = aim is Vector3 b && first is Vector3 f ? b.DistanceTo(f) : float.NaN;
+            float apart = aim is Vector3 b && other is Vector3 o ? b.DistanceTo(o) : float.NaN;
             Check(off < 0.3f && rect.HasPoint(screen) && apart < 0.3f,
-                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from first person's), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m; the cursor {(aim is Vector3 c ? $"{c.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m from the deck's middle, {c.Y - v.Body.InParentPosition.ToGodot().Y:+0.0;-0.0} m over it" : "none")}");
+                $"in {view} the picked cannons' aim cursor lies on the wall 24 m ahead ({off:F2} m off its face, {apart:F2} m from where it lies in the other view), drawn at {screen.X:F0}, {screen.Y:F0} on a {rect.Size.X:F0} x {rect.Size.Y:F0} view from {cam.GlobalPosition.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m; the cursor {(aim is Vector3 c ? $"{c.DistanceTo(v.Body.InParentPosition.ToGodot()):F1} m from the deck's middle, {c.Y - v.Body.InParentPosition.ToGodot().Y:+0.0;-0.0} m over it" : "none")}");
             int hits = 0, others = 0;
             void Dealt(HitKind kind, object thing, float amount)
             {
@@ -456,14 +472,14 @@ public partial class RecoilTest : Node
         Leave(v);
     }
 
-    /// <summary>A turret's fire input held so many shots' worth, straight into the one shot path.</summary>
-    IEnumerable<int> Turret(Vessel v, Int3 at, int shots)
+    /// <summary>A turret's fire input held so many shots' worth, straight into the one shot path; or the same time let pass with no shot asked of it.</summary>
+    IEnumerable<int> Turret(Vessel v, Int3 at, int shots, bool fire = true)
     {
         WeaponDef def = _game.Zone.Data.Mounts.OfItem(v.Structure.TypeOf(v.Structure.Get(at)).Id);
         int ticks = (int)(60f * def.SecondsPerShot * (shots - 1)) + 30;
         for (int t = 0; t < ticks; t++)
         {
-            v.Bar.Shoot(at, _game.Local, _game.Arms, 1f / 60f, true, t == 0);
+            if (fire) v.Bar.Shoot(at, _game.Local, _game.Arms, 1f / 60f, true, t == 0);
             yield return 0;
         }
     }
@@ -541,7 +557,10 @@ public partial class RecoilTest : Node
         Check(v.Structure.Aim(turret, MathF.PI / 2f, 0f), "the hover deck's turret aims out to its side");
         Transform3D eye = Frame(v, "hover-before.png", astern: true);
         foreach (int x in _drive.Wait(2)) yield return x;
-        Kick hover = default;
+        Kick still = default, hover = default;
+        foreach (int x in Measure(v, Turret(v, turret, 2, fire: false), k => still = k)) yield return x;
+        Check(still.Shots == 0 && still.Moved < 0.05f,
+            $"in Hover Mode, with no shot asked of its turret, it stays where it is: {still.Moved:F3} m in the time its shots are given, {still.Shots} fired by itself ({still})");
         foreach (int x in Measure(v, Turret(v, turret, 2), k => hover = k)) yield return x;
         if (_shots != null)
         {
