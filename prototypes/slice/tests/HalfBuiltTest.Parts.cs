@@ -8,6 +8,7 @@ using GalHack.Items.Bridge;
 using GalHack.Items.Production;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Construction;
@@ -168,8 +169,10 @@ public partial class BlueprintCargoTest
         if (why != null) throw new InvalidOperationException($"SET-UP MISS: a block set by hand: {why}");
         given.Add(plate, 1).Add(BuildingBridge.ItemsOf(Items, s, s.Get(free[1].Cell)));
         foreach (int x in Ticks(60)) yield return x;
-        float moved = v.Body.WorldPosition.ToGodot().DistanceTo(was);
-        Check(moved < 0.0005f && v.Controller is { Frozen: true }, $"put down and changed by hand, the half-built craft is held where it stood ({moved * 1000f:F1} mm moved{(v.Controller is { Frozen: true } ? "" : ", NOT HELD")})");
+        // (On rough ground it may come to stand higher or lower on the blocks it has now; never aside, and never let go of.)
+        Vector3 now = v.Body.WorldPosition.ToGodot(), moved = (now - was) * 1000f, adrift = (now - v.Build.StoodAt) * 1000f;
+        Check(new Vector2(moved.X, moved.Z).Length() < 0.5f && adrift.Length() < 0.5f && v.Controller is { Frozen: true },
+            $"put down and changed by hand, the half-built craft is held where it stood ({moved.Y:F1} mm up, {new Vector2(moved.X, moved.Z).Length():F1} mm aside, {adrift.Length():F1} mm off where it was last stood{(v.Controller is { Frozen: true } ? "" : ", NOT HELD")})");
 
         // The tab: what is left of it, apart from another of the same.
         foreach (int x in PickBuild(v)) yield return x;
@@ -253,6 +256,7 @@ public partial class BlueprintCargoTest
         int half = Rolled.Next(6, 14);
         foreach (int x in On(() => Tool.Remaining.Count <= plan.BlockCount - half)) yield return x;
         int left = Tool.Remaining.Count;
+        var stood = plan.Blocks().Select(b => b.pos).Where(v.Structure.Has).ToHashSet();
         string folder = Path.Combine(OS.GetUserDataDir(), "half-built-ledger"), id = Seeds.Record(v.Id);
         var ledger = new ZoneLedger(folder);
         ledger.Snapshot(_game.Worlds.Holders().Where(h => h.Id == id).Select(h => h with { Place = WorldManager.PlacingOf(v, Zone) }).ToList());
@@ -274,6 +278,28 @@ public partial class BlueprintCargoTest
         }
         foreach (int x in Ticks(10)) yield return x;
         string unlike = Unlike(v, plan), even = Even(v, given, cargo), apart = Apart(v, Due(5, 2));
+
+        // Its hull bears a sleeper where it stood before it was written, and where it was built since.
+        string amiss = HullSolids.Amiss(v.HullShapes, v.HullShapes.Owner), bears = "";
+        var soles = new List<string>();
+        bool Clear(Int3 p) => !plan.Has(p) && plan.Decos.All(d => d.At != p);
+        foreach (var (when, there) in new[] { ("before", true), ("since", false) })
+        {
+            List<Int3> decks = plan.Blocks().Where(b => plan.TypeOf(b.block).Id == Plates && stood.Contains(b.pos) == there && Clear(b.pos + Dir.PosY.Vec()) && Clear(b.pos + Dir.PosY.Vec() * 2)).Select(b => b.pos)
+                .OrderBy(p => Dirs.All.Count(d => !Clear(p + Dir.PosY.Vec() + d.Vec()))).ToList();
+            if (decks.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no plate {when} the save to stand on");
+            Vector3 Top(Int3 p) => v.ToWorld(StructureBridge.CellCenter(v.Structure, p) + new N.Vector3(0f, 0.5f, 0f));
+            // (Whoever stands aboard is borne by the cabin's shapes: the hull's own are met by lines down on it from outside.)
+            foreach (Int3 p in decks)
+                if (!Zone.Look(Top(p) + Vector3.Up * 0.5f, Vector3.Down, 2f, Mask.Solid, out LookHit hit) || hit.Vessel != v || MathF.Abs(hit.Point.Y - Top(p).Y) > 0.02f) bears += $"the hull isn't met on the plate {when} at {p}; ";
+            Vector3 top = Top(decks[0]);
+            _game.Survivor.PlaceOutside((top + Vector3.Up * 0.3f).ToNumerics());
+            foreach (int x in Ticks(60)) yield return x;
+            Vector3 feet = _game.Survivor.WorldFeet;
+            soles.Add($"{(feet.Y - top.Y) * 100f:F1} cm");
+            if (MathF.Abs(feet.Y - top.Y) > 0.1f || new Vector2(feet.X - top.X, feet.Z - top.Z).Length() > 0.3f) bears += $"the plate {when} at {decks[0]}: feet {feet - top} off its top; ";
+        }
+        Check(amiss == "" && bears == "", $"its hull is met on every plate put on before it was written and built since, a sleeper stands on one of each, and its shapes in the engine are those on its list ({(amiss + bears == "" ? $"both; soles {string.Join(" and ", soles)} over" : amiss + bears)})");
 
         // What a record grows by: a player's own carries its plan, packed; one of the game's own only its file's name.
         int Bytes(HalfBuilt b) => System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(b.Kept(), new System.Text.Json.JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }).Length;
