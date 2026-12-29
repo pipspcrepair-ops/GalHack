@@ -140,7 +140,8 @@ public static class CutFree
     /// Whether any ground holds a hull: a cell in one of its blocks, or ground over one within the clear band. The same answer as its whole plan's (something to cut, something that won't be,
     /// or a block buried), told at the first such cell; a plan goes on to every last one, 60 ms and more for a wreck of 40,000 blocks. (Of ground that lies only under it, the bed a lift-off cuts, nothing is told.)
     /// </summary>
-    public static bool Meets(IEnumerable<BlockBox> blocks, CapitalRules.LiftoffData rules, CellCheck check)
+    /// <param name="open">Whether every cell from one to another is air, where the ground can tell that at once: a block with nothing else about it is passed over.</param>
+    public static bool Meets(IEnumerable<BlockBox> blocks, CapitalRules.LiftoffData rules, CellCheck check, Func<TInt3, TInt3, bool> open = null)
     {
         var air = new HashSet<TInt3>(); // (cells asked already: blocks stand side by side)
         int band = Math.Max(1, (int)MathF.Ceiling(rules.ClearBand));
@@ -148,14 +149,16 @@ public static class CutFree
         {
             (Vector3 lo, Vector3 hi) = Bounds(b, rules.Margin);
             TInt3 a = TInt3.Floor(lo), z = TInt3.Floor(hi);
+            BlockBox grown = Over(b, rules.Margin);
+            (lo, hi) = Bounds(grown, 0f);
+            hi.Y += rules.MinClimb;
+            TInt3 from = TInt3.Floor(lo), to = TInt3.Floor(hi);
+            if (open != null && open(new TInt3(Math.Min(a.X, from.X), Math.Min(z.Y, from.Y), Math.Min(a.Z, from.Z)), new TInt3(Math.Max(z.X, to.X), Math.Max(z.Y + band - 1, to.Y), Math.Max(z.Z, to.Z)))) continue;
             for (int y = z.Y; y < z.Y + band; y++)
             for (int zz = a.Z; zz <= z.Z; zz++)
             for (int x = a.X; x <= z.X; x++)
                 if (Solid(new TInt3(x, y, zz))) return true;
-            BlockBox grown = Over(b, rules.Margin);
-            (lo, hi) = Bounds(grown, 0f);
-            hi.Y += rules.MinClimb;
-            (a, z) = (TInt3.Floor(lo), TInt3.Floor(hi));
+            (a, z) = (from, to);
             Quaternion inverse = Quaternion.Inverse(b.Rotation);
             Vector3 axisUp = Vector3.Transform(Vector3.UnitY, inverse);
             for (int y = a.Y; y <= z.Y; y++)

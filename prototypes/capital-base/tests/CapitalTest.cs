@@ -191,11 +191,20 @@ public partial class CapitalTest : Node
                 high += (rng.NextSingle() - 0.25f) * 0.1f;
             }
             List<BlockBox> hull = Boxes(high);
-            bool all = Whole(hull), one = CutFree.Meets(hull, bare, At);
+            bool all = Whole(hull), one = CutFree.Meets(hull, bare, At), passing = CutFree.Meets(hull, bare, At, Open);
             if (all) held++; else free++;
             if (!level) tilted++;
             if (touching) { near++; if (all) nearHeld++; }
-            if (all != one) wrong++;
+            if (all != one || all != passing) wrong++;
+
+            bool Open(TInt3 lo, TInt3 hi)
+            {
+                for (int y = lo.Y; y <= hi.Y; y++)
+                    for (int z = lo.Z; z <= hi.Z; z++)
+                        for (int x = lo.X; x <= hi.X; x++)
+                            if (At(new TInt3(x, y, z)) != Verdict.AlreadyAir) return false;
+                return true;
+            }
 
             bool Whole(List<BlockBox> h) => CutFree.Plan(h, bare, At) is var plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
         }
