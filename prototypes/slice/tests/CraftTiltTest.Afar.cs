@@ -19,7 +19,7 @@ namespace Slice.Tests;
 
 public partial class CraftTiltTest
 {
-    /// <summary>How far off somebody is as they harm it, m: nothing is solid under it then, but it is in sight.</summary>
+    /// <summary>How far off somebody is as they harm it, m: nothing is solid under it then, but one shot at is in sight.</summary>
     const float Afar = 100f;
 
     /// <summary>
@@ -82,10 +82,10 @@ public partial class CraftTiltTest
             (float s, float c) = MathF.SinCos(way * 5 % 72 * MathF.Tau / 72f);
             Vector3 p = Zone.Grounds.NaturalAt(middle.X + c * Afar, middle.Z + s * Afar);
             if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _)) continue;
-            if (Clear(p + Vector3.Up * 1.7f, middle) && Sees(p + Vector3.Up * 1.7f, middle, v)) off = p;
+            if (by != Harm.Shot || Clear(p + Vector3.Up * 1.7f, middle) && Sees(p + Vector3.Up * 1.7f, middle, v)) off = p; // (only one that is shot at has to be in sight)
             yield return 0;
         }
-        if (off is not { } from) { wrong($"SET-UP MISS: {who}: it is seen from nowhere {Afar:F0} m off"); yield break; }
+        if (off is not { } from) { wrong($"SET-UP MISS: {who}: nowhere {Afar:F0} m off {(by == Harm.Shot ? "to shoot it from" : "to stand")}"); yield break; }
         _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
         for (int t = 0; t < 900 && Zone.Streamer.CollidesAt(v.Body.WorldPosition.ToGodot()); t++) yield return 0;
