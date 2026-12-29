@@ -410,6 +410,7 @@ class Ship:
                 self.put(self.game(to), i, turn=turn, src='device', cell=to); continue
             turn = t.turn(d)
             if i == 'spotlight': form = {'A': '', 'B': 'b', 'C': 'c', 'D': 'd'}[t.beam[c][0]]
+            if i.startswith('gun-') and 'bare' in styles(i): form = 'bare'           # a fixed gun stands on feet; the plating behind it seals
             if c in nav and i == 'light': tail = f"light={nav[c].lstrip('#')}:steady:0.5:0"
             if d.get('style'):                                               # a look the game may not have yet: its first one till then
                 if d['style'] in styles(i): form = d['style']

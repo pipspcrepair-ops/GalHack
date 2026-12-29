@@ -1750,7 +1750,7 @@ block -27..-23 2 17 hardened-plated paint=-,-,black,-,white-black-hazard,-
 block -22 2 17 hardened-plated paint=black,-,black,-,white-black-hazard,-
 block -28 3 -38 hardened-plated slope rot=-x-z paint=black,-,black,slate,-,black
 block -24 3 -38 hardened-plated paint=black,black,-,-,-,white-black-hazard
-block -23..-22 3 -38 gun-cannon
+block -23..-22 3 -38 gun-cannon bare
 block -21 3 -38 hardened-plated paint=black,black,-,-,-,slate
 block -28 3 -37 hardened-plated paint=black,black,-,-,-,-
 block -24 3 -37 hardened-plated paint=black,black,-,-,-,-
@@ -1762,7 +1762,7 @@ block -28 3 -35 hardened-plated paint=black,black,-,-,-,-
 block -24 3 -35 hardened-plated paint=black,black,-,-,-,-
 block -21 3 -35 hardened-plated paint=black,black,-,-,-,-
 block 20 3 -35 hardened-plated paint=black,black,-,-,-,slate
-block 21..22 3 -35 gun-cannon
+block 21..22 3 -35 gun-cannon bare
 block 23 3 -35 hardened-plated paint=-,black,-,-,-,slate
 block 24..26 3 -35 hardened-plated paint=-,-,-,-,-,slate
 block 27 3 -35 hardened-plated slope rot=+x-z paint=-,-,yellow,slate,-,black
@@ -4069,8 +4069,8 @@ block -22 5 17 hardened-plated slope rot=+x+z paint=-,black,black,slate,white-bl
 block -28 6 -38 hardened-plated slope rot=-x-z paint=-,-,black,slate,-,black
 block -27..-25 6 -38 hardened-plated paint=-,-,-,slate,-,white-black-hazard
 block -24 6 -38 hardened-plated paint=black,-,-,-,-,white-black-hazard
-block -23 6 -38 gun-laser
-block -22 6 -38 gun-rocket
+block -23 6 -38 gun-laser bare
+block -22 6 -38 gun-rocket bare
 block -21 6 -38 hardened-plated paint=black,black,-,-,-,slate
 block -28 6 -37 hardened-plated paint=-,black,-,-,-,-
 block -27..-25 6 -37 hardened-plated paint=-,-,-,slate,-,-
@@ -4086,8 +4086,8 @@ block -24 6 -35 hardened-plated paint=black,-,-,-,-,-
 block -22 6 -35 hardened-plated paint=-,black,-,-,-,slate
 block -21 6 -35 hardened-plated paint=white,-,-,-,-,-
 block 20 6 -35 hardened-plated paint=yellow,white,-,-,-,slate
-block 21 6 -35 gun-laser
-block 22 6 -35 gun-rocket
+block 21 6 -35 gun-laser bare
+block 22 6 -35 gun-rocket bare
 block 23 6 -35 hardened-plated paint=-,yellow,yellow,-,-,white-black-hazard
 block 24..25 6 -35 hardened-plated paint=-,-,yellow,-,-,white-black-hazard
 block 26 6 -35 hardened-plated paint=-,-,-,-,-,white-black-hazard
