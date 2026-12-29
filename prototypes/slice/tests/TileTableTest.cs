@@ -160,9 +160,11 @@ public partial class TileTableTest : Node
         var weapons = cat.Types.Skip(1).Where(t => t.Page != null).ToList();
         string Listed() => string.Join("; ", Tiles.Pages.Select(p => $"{p.Name}: {string.Join(" ", p.Tiles.Select(t => t.Id))}"));
         Check(Tiles.Visible && Tiles.Pages.Select(p => p.Name).SequenceEqual(new[] { "FIXED GUNS", "TURRETS", "HEAVY TURRETS" })
-              && Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Id).OrderBy(i => i).SequenceEqual(weapons.Select(t => t.Id).OrderBy(i => i))
-              && Tiles.Pages.All(p => p.Tiles.All(t => cat.Type(t.Id).Page == p.Name)),
-            $"a weapon in hand: fixed guns, turrets and heavy turrets, one tile each ({Listed()})");
+              && Tiles.Pages.SelectMany(p => p.Tiles).Select(t => t.Id).OrderBy(i => i).SequenceEqual(weapons.SelectMany(t => t.StyleOrder.Select(k => Catalogue.StyledKey(t, k))).OrderBy(i => i))
+              && Tiles.Pages.All(p => p.Tiles.All(t => cat.Type(t.Id.Split('/')[0]).Page == p.Name)),
+            $"a weapon in hand: fixed guns, turrets and heavy turrets, a tile for each in each of its styles ({Listed()})");
+        Check(_game.Builder.Picked(gatling) == "gun-gatling/bare" && Tiles.Picked == "gun-gatling/bare" && Tiles.Pages[0].Tiles.GroupBy(t => t.Id.Split('/')[0]).All(g => g.First().Id.Split('/').Last() is "bare" or "blades" && g.Any(t => t.Id == g.Key)),
+            $"a fixed gun goes down on feet till another is picked, that tile the first of its own and lit ({_game.Builder.Picked(gatling)}, {Tiles.Picked} lit)");
         foreach (int x in _drive.ClickWidget("page:2")) yield return x;
         foreach (int x in _drive.ClickWidget("tile:turret-artillery")) yield return x;
         Check(!Tiles.Visible && _game.Builder.Picked(gatling) == "turret-artillery", $"and the weapon clicked on a page is the one that goes down ({_game.Builder.Picked(gatling)})");

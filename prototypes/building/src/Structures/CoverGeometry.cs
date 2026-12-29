@@ -81,7 +81,7 @@ public static class CoverGeometry
         bool Lies(Polygon q) => q.Boundary == d && q.Points.All(x => MathF.Abs(Vector3.Dot(x, d.Normal()) - 0.5f) < off);
         foreach (Part p in t.Parts.Concat(t.Detail))
         {
-            if (p.Style == PartStyle.Glass || (open ? p.ClosedOnly : p.OpenOnly)) continue;
+            if (p.Style == PartStyle.Glass || p.Foot != null || (open ? p.ClosedOnly : p.OpenOnly)) continue; // (a foot is there only where hull is)
             if (p.Window) mouths.AddRange(p.Polygons.Where(q => Lies(q) && q.Points.Any(x => Dirs.All.Any(e => e.Axis() != d.Axis() && Vector3.Dot(x, e.Normal()) > 0.5f - Hair))));
             else if (Still(p, open)) flush.AddRange(p.Polygons.Where(Lies));
         }

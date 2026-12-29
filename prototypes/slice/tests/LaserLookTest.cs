@@ -119,7 +119,7 @@ public partial class LaserLookTest : FocusScene
         Structure old = Blueprint.Load(Old, cat, out List<string> errors);
         string Worn(Structure s, int x) => s != null && s.TryGet(new Int3(x, 1, 0), out Block b) ? $"{s.TypeOf(b).Id} {s.LookOf(b).StyleId} ({s.LookOf(b).Look})" : "-";
         int[] places = { -8, -6, -2, 2, 6 };
-        string[] want = { "gun-salvage a (salvage-blades)", "mining-laser-t3 a (laser-blades)", "mining-laser-t3 a (laser-blades)", "mining-laser-t3 rails (laser-rails)", "gun-salvage jaws (salvage-jaws)" };
+        string[] want = { "gun-salvage a (salvage-sealed)", "mining-laser-t3 a (laser-blades)", "mining-laser-t3 a (laser-blades)", "mining-laser-t3 rails (laser-rails)", "gun-salvage jaws (salvage-jaws)" };
         string[] read = places.Select(x => Worn(old, x)).ToArray(), again = places.Select(x => Worn(old == null ? null : Blueprint.Load(Blueprint.Save(old), cat, out _), x)).ToArray();
         Check(errors.Count == 0 && read.SequenceEqual(want) && again.SequenceEqual(want),
             $"a laser in an old file, naming no style or the T3's old one, wears A, and the others go by their names, written and read back: {string.Join(", ", read)}{(again.SequenceEqual(read) ? "" : $"; read back {string.Join(", ", again)}")} ({string.Join("; ", errors)})");
