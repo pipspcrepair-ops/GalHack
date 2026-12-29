@@ -83,7 +83,15 @@ public partial class BlockFreezeTest : FocusScene
             ("a big ship", () => Ship(Hall(5, true)), 21f, true),
             ("a base packed with devices", () => Base(Packed(Cat, true)), 12f, false),
             ("the same in plain blocks", () => Base(Packed(Cat, false)), 12f, false),
+            ("a base of panelled rooms", () => Base(Panelled()), 12f, false),
         };
+        // (--plan=<file>: a craft of a plan's own, edited where its drawing is fullest.)
+        if (Arg("plan") is string file)
+        {
+            Structure Its() => Blueprint.Load(System.IO.File.ReadAllText(file), Cat, out _);
+            var (low, high) = Its().Bounds();
+            list.Add(("a craft of its own plan", () => Ship(Its()), Math.Max(Math.Max(high.X, -low.X), Math.Max(high.Z, -low.Z)) + 1f, false));
+        }
         // (--only=bunker, a quick look at one of them: the warm-up, it and the four at once, nothing else.)
         string only = Arg("only");
         if (only != null) list.RemoveAll(l => l.Name != "warm-up" && !l.Name.EndsWith(only));
@@ -94,6 +102,13 @@ public partial class BlockFreezeTest : FocusScene
             else foreach (int x in Come(_game.Bunker.Outside)) yield return x;
             Vessel v = make();
             _clicks = Rolls.Of($"edits on {name}");
+            _within = null;
+            if (name is "a base of panelled rooms" or "a craft of its own plan")
+            {
+                var full = v.Structure.Chunks.Keys.Select(c => (At: c, Corners: GalHack.Structures.Presentation.ChunkMesher.Blocks(v.Structure, c, colliders: false).Opaque.VertexCount)).MaxBy(c => c.Corners);
+                _within = full.At;
+                GD.Print($"  ({name}: {v.Structure.BlockCount} blocks in {v.Structure.Chunks.Count} chunks; edited in chunk {full.At}, {full.Corners} corners drawn)");
+            }
             foreach (int x in Still(30)) yield return x;
             int middle = half > 9f ? 0 : 4; // (of a room: Hall)
             if (rooms) _game.Survivor.PlaceAboard(v, StructureBridge.CellCenter(v.Structure, new Int3(middle, 0, middle)) - N.Vector3.UnitY * 0.5f);
@@ -376,12 +391,15 @@ public partial class BlockFreezeTest : FocusScene
         {
             if (ready != null) foreach (int x in ready()) yield return x;
             if (edit() is not Action go) { Fail($"set-up: nowhere to {what}"); yield break; }
+            foreach (int x in Still(1)) yield return x; // (finding a place goes through every block, and is no part of the click)
             _meter.Open();
             go();
             for (int i = 1; i < clicks; i++)
             {
-                foreach (int x in Still(Click)) yield return x;
-                then(i)?.Invoke();
+                foreach (int x in Still(Click - 1)) yield return x;
+                Action next = then(i);
+                foreach (int x in Still(1)) yield return x;
+                next?.Invoke();
             }
             foreach (int x in Still(Settled)) yield return x;
             double ms = _meter.Close();
@@ -419,13 +437,16 @@ public partial class BlockFreezeTest : FocusScene
     static readonly MethodInfo _tryPlace = typeof(BuildTool).GetMethod("TryPlace", BindingFlags.NonPublic | BindingFlags.Instance);
     static readonly MethodInfo _problem = typeof(BuildTool).GetMethod("Problem", BindingFlags.NonPublic | BindingFlags.Instance);
 
+    /// <summary>The chunk edits land in, where only one's are timed.</summary>
+    Int3? _within;
+
     /// <summary>One edit by the path play takes, its place rolled, ready to make: a steel block placed, taken or shot away, a device of several cells placed, or an arm of three blocks built out and shot off at its root. Null if there is nowhere.</summary>
     Action Do(Vessel v, string act)
     {
         Structure s = v.Structure;
         bool Place(Int3 at, Block b) => (bool)_tryPlace.Invoke(_game.Builder, new object[] { v, at, b, true, -1 });
         Action Shoot(Int3 at) => () => v.Hits.Shot(at, v.Body.InParentPoint(StructureBridge.CellCenter(s, at)), N.Vector3.UnitY, 1e6f, DamageType.Kinetic);
-        var armour = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube).Select(b => b.pos).ToList();
+        var armour = s.Blocks().Where(b => s.TypeOf(b.block).IsArmor && s.ShapeOf(b.block).IsCube && (_within == null || Structure.ChunkOf(b.pos) == _within)).Select(b => b.pos).ToList();
         if (armour.Count == 0 && act == "place") armour.Add(s.Core.Value); // (shot down to its core)
         for (int t = 0; t < 400 && armour.Count > 0; t++)
         {
@@ -510,6 +531,40 @@ public partial class BlockFreezeTest : FocusScene
         {
             s.Mode = CoreMode.Flight;
             for (int x = -half; x <= half; x += 4) s.Set(new Int3(x, 0, half + 1), Building.Make(s, Cat.Type("thruster-t1")));
+        }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>One chunk full of small rooms, doorways and windows between them, one room after another in the heavy wall panels until as much is drawn as in the wide frigate's fullest chunk.</summary>
+    Structure Panelled()
+    {
+        var s = new Structure(Cat) { Name = "Panelled", Mode = CoreMode.Base };
+        Block wall = Building.Make(s, Cat.Type("iron-plated")), pane = Building.Make(s, Cat.Type("glass-plated"));
+        const int Room = 5;
+        for (int x = 0; x < 16; x++)
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                {
+                    int sides = (x % Room == 0 ? 1 : 0) + (y % Room == 0 ? 1 : 0) + (z % Room == 0 ? 1 : 0);
+                    if (sides == 0) continue;
+                    bool upright = sides == 1 && y % Room != 0, middle = (x % Room == 0 ? z : x) % Room == 2;
+                    if (upright && middle && y % Room < 3) continue; // (a doorway)
+                    s.Set(new Int3(x, y, z), upright && y % Room == 3 && (x + z) % 3 == 0 ? pane : wall);
+                }
+        s.SetCore(new Int3(1, 1, 1), Building.Make(s, Cat.CoreType), GalHack.Claims.Claim.Sleepers);
+        const int Full = 60000;
+        for (int room = 0; room < 27 && GalHack.Structures.Presentation.ChunkMesher.Blocks(s, default, colliders: false).Opaque.VertexCount < Full; room++)
+        {
+            var from = new Int3(room % 3 * Room, room / 9 * Room, room / 3 % 3 * Room);
+            for (int x = 1; x < Room; x++)
+                for (int y = 1; y < Room; y++)
+                    for (int z = 1; z < Room; z++)
+                        foreach (Dir d in Dirs.All)
+                        {
+                            Int3 at = from + new Int3(x, y, z), wallAt = at + d.Vec();
+                            if (!s.Has(at) && s.Has(wallAt) && s.Get(wallAt).Type == wall.Type) s.SetLining(wallAt, d.Opposite(), new Lining(LiningKind.Heavy));
+                        }
         }
         s.DirtyChunks.Clear();
         return s;
