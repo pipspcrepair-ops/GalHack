@@ -329,7 +329,7 @@ public sealed partial class BuildTool
                 }
                 else if (slopes != null && !under)
                 {
-                    if (stands.On(ground, basis, origin.X, origin.Z, float.Epsilon) is not var (level, _))
+                    if (stands.On(ground, basis, origin.X, origin.Z, Standing.Any) is not var (level, _))
                     {
                         slopes.Add((origin, stands.LeastOn(ground, basis, origin.X, origin.Z)));
                         continue;

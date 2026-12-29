@@ -358,7 +358,7 @@ public partial class CraftTiltTest
             Vector3 at = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
             if (Zone.Water != null && Zone.Water.LiquidAt(at.X, at.Z, out _) || Play.RuinAt(at, 80f)) continue;
             var heading = new Basis(Vector3.Up, random.Next(4) * MathF.PI * 0.5f);
-            if (stands.On(ground, heading, at.X, at.Z, float.Epsilon) is not var (y, _)) continue;
+            if (stands.On(ground, heading, at.X, at.Z, Standing.Any) is not var (y, _)) continue;
             at.Y = y;
             var there = new Transform3D(heading, at);
             float has = Sill(way, there);
