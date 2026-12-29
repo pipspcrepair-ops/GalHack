@@ -17,7 +17,7 @@ public partial class Debris : Node3D
     struct Piece
     {
         public Vector3 Position, Velocity, Axis;
-        public float Angle, Spin, Age, Life, Size;
+        public float Angle, Spin, Age, Life, Size, Shown;
         public Color Color;
         public bool Homing, Alive, Mote;
     }
@@ -55,6 +55,9 @@ public partial class Debris : Node3D
     /// <summary>Where homing ore flies to (the player's chest).</summary>
     public Func<Vector3> Collector;
 
+    /// <summary>Where the picture is seen from, so that none is drawn large right before it; unset, or null: nowhere.</summary>
+    public Func<Vector3?> Eye;
+
     /// <summary>An ore chunk reached the player. Purely visual: ore is counted when it's dug.</summary>
     public event Action OreArrived;
 
@@ -73,16 +76,18 @@ public partial class Debris : Node3D
         _chunkMesh = MakeMultiMesh(MaxChunks, new BoxMesh { Size = Vector3.One }, new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true, // (the ground's own colours, read as the ground reads them)
             Roughness = 0.9f,
         }, shadows: true);
 
         _dustMesh = MakeMultiMesh(MaxDust, new QuadMesh { Size = Vector2.One }, new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             AlbedoTexture = Haze,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DisableReceiveShadows = true,
+            Roughness = 1f, // (lit as the ground it is off: it doesn't glow in a tunnel or by night)
+            MetallicSpecular = 0f,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
             BillboardKeepScale = true,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
@@ -147,7 +152,7 @@ public partial class Debris : Node3D
         Sprays++;
         LastSpray = (at, color);
         Vector3 x = (Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(normal).Normalized(), y = normal.Cross(x);
-        for (int k = 0; k < 9; k++)
+        for (int k = 0; k < 12; k++)
         {
             float round = _rng.RandfRange(0f, Mathf.Tau), fast = _rng.RandfRange(1f, 2.6f);
             Color shade = color * _rng.RandfRange(0.78f, 1.1f);
@@ -218,9 +223,20 @@ public partial class Debris : Node3D
         if (p.Axis == Vector3.Zero) p.Axis = Vector3.Up;
     }
 
+    /// <summary>A piece's size as it is drawn: none comes at the eye large. Within a couple of metres it is drawn no larger than this, m, times the square of how far off it is.</summary>
+    static float Seen(float size, Vector3 at, Vector3? eye) => eye is { } from ? MathF.Min(size, AtEye * at.DistanceSquaredTo(from)) : size;
+    const float AtEye = 0.06f;
+
+    /// <summary>Where the pieces in the air are, and how large each is drawn, m (tests).</summary>
+    public System.Collections.Generic.IEnumerable<(Vector3 At, float Size)> Flying()
+    {
+        for (int i = 0; i < MaxChunks; i++) if (_chunks[i].Alive) yield return (_chunks[i].Position, _chunks[i].Shown);
+    }
+
     public override void _Process(double delta)
     {
         float dt = Mathf.Min((float)delta, 0.05f);
+        Vector3? eye = Eye == null ? null : Eye();
         Vector3? collector = null; // (asked for only while something homes in on it)
 
         for (int i = 0; i < MaxChunks; i++)
@@ -270,7 +286,7 @@ public partial class Debris : Node3D
             float fade = Mathf.Clamp((p.Life - p.Age) / 0.35f, 0f, 1f);
             Color c = p.Color;
             if (p.Homing) c = new Color(c.R * 1.1f, c.G * 1.1f, c.B * 1.1f);
-            Write(_chunkBuffer, i, new Basis(p.Axis, p.Angle).Scaled(Vector3.One * p.Size * fade), p.Position, c);
+            Write(_chunkBuffer, i, new Basis(p.Axis, p.Angle).Scaled(Vector3.One * (p.Shown = Seen(p.Size * fade, p.Position, eye))), p.Position, c);
         }
 
         for (int i = 0; i < MaxDust; i++)

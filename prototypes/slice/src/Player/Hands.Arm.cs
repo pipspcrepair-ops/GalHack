@@ -6,8 +6,8 @@ namespace Slice.Player;
 
 /// <summary>
 /// The arm that holds the mining drill to its work (owner, 29 Dec: "you need to make contact with the rocks"): the sleeper's own forearm and upper arm, at their
-/// own lengths, bent at the elbow, and the shoulder and side of the body that leans in with them. The view stays where it is: the shoulder goes to
-/// the work under it, no further than an arm's length needs, and mostly out of the picture's lower edge.
+/// own lengths, bent at the elbow, and the shoulder and side of the body that leans in with them. The view stays where it is, and the shoulder comes in
+/// just under its lower edge, so the arm runs out of the picture there.
 /// </summary>
 public partial class Hands
 {
@@ -18,27 +18,32 @@ public partial class Hands
     static readonly float TipToWrist = ((HeldTool.TipAt - HeldTool.InGlove * GunHands.DrillWrist) / HeldTool.InGlove.Basis.Scale.X).Length();
 
     /// <summary>The share of its whole length the arm is out by when the body needn't lean, so the elbow stays bent; and the most it goes to.</summary>
-    const float Bent = 0.88f, Straight = 0.995f;
+    const float Bent = 0.93f, Straight = 0.995f;
 
-    /// <summary>Where the shoulder is with the body upright, and how it lies to the work when the body leans in: this far below the look and to its right, this far short of the point, m.</summary>
-    const float ShoulderBelowEye = 0.2f, Under = 0.45f, Aside = 0.2f, Short = 0.62f;
+    /// <summary>The share of an arm's reach within which the body stays upright; and how far past the view's edge the shoulder is kept, m.</summary>
+    const float Near = 0.8f, Clear = 0.05f;
+
+    /// <summary>Where the shoulder is with the body upright, m below the eye; and how far to the right of straight down it comes in to the work, rad.</summary>
+    const float ShoulderBelowEye = 0.2f, Aside = 0.2f, AsideNear = 0.9f;
 
     MeshInstance3D _fore, _upper, _side;
 
-    /// <summary>The drill's arm as it is drawn now (tests): its two lengths and the whole of the sleeper's own, at the size it is drawn; how far short of the shoulder the arm falls, m (none); and how far the shoulder has come from upright, m.</summary>
-    public (float Fore, float Upper, float Own, float Short, float Lean) Arm { get; private set; }
+    /// <summary>The drill's arm as it is drawn now (tests): its two lengths and the whole of the sleeper's own, at the size it is drawn; how far short of the shoulder the arm falls, m (none); and how far inside the view's edge the shoulder is, m (0: out of it).</summary>
+    public (float Fore, float Upper, float Own, float Short, float Seen) Arm { get; private set; }
 
-    /// <summary>The way the drill points and where the shoulder is, both in the view, to lay it on a point: with the body as near upright as reaches it. <paramref name="size"/>: how large the arm is drawn, 1 its own.</summary>
+    /// <summary>The way the drill points and where the shoulder is, both in the view, to lay it on a point: upright where that is near enough, else an arm's length from the point and under the view's lower edge (within it only as far as the arm falls short). <paramref name="size"/>: how large the arm is drawn, 1 its own.</summary>
     Vector3 ShoulderFor(Vector3 contact, float size)
     {
         Vector3 up = Game.Camera.GlobalBasis.Inverse() * Game.Survivor.WorldUp(), rest = up * -ShoulderBelowEye + Vector3.Right * Own.ShoulderW;
         float arm = (Own.UpperArm + Own.Forearm) * size, reach = TipToWrist * size + arm * Bent;
-        Vector3 off = rest - contact;
-        if (off.Length() <= reach) return rest;
-        // From upright toward its place at the work, only as far as brings the point within reach.
-        Vector3 at = contact + (Vector3.Back * Short + Vector3.Down * Under + Vector3.Right * Aside) * size, way = at - rest;
-        float a = way.LengthSquared(), b = off.Dot(way), c = off.LengthSquared() - reach * reach, d = b * b - a * c;
-        return rest + way * (d <= 0f ? 1f : Mathf.Clamp((-b - MathF.Sqrt(d)) / a, 0f, 1f));
+        float off = rest.DistanceTo(contact), ahead = -contact.Z, edge = Mathf.Tan(Mathf.DegToRad(Game.Camera.Fov) * 0.5f);
+        if (off <= reach * Near) return rest;
+        // Round the point at arm's length, from straight back toward the eye down to where the view's edge is: reach * down * sin a = edge * (ahead - reach * cos a).
+        // (Further to the side the nearer the work is, so the drill comes in across the view and its head is seen.)
+        float aside = Mathf.Lerp(AsideNear, Aside, Mathf.SmoothStep(0.9f, 1.5f, ahead)), down = MathF.Cos(aside), whole = MathF.Sqrt(down * down + edge * edge), under = MathF.Asin(MathF.Min(1f, (edge * ahead + Clear * size) / (reach * whole))) - MathF.Atan2(edge, down);
+        under = MathF.Max(under, 0.2f);
+        Vector3 at = contact + reach * new Vector3(MathF.Sin(under) * MathF.Sin(aside), -MathF.Sin(under) * down, MathF.Cos(under));
+        return rest.Lerp(at, Mathf.SmoothStep(reach * Near, reach, off));
     }
 
     /// <summary>The arm drawn from the drill's grip as it is now to the shoulder (<paramref name="t"/>: how far out it is), its elbow down and out.</summary>
@@ -68,11 +73,11 @@ public partial class Hands
         Vector3 elbow = wrist + line * along + pole * aside;
         Place(_fore, wrist, elbow, size);
         Place(_upper, elbow, to, size);
-        // The body behind the shoulder, to where the hips are.
-        Vector3 up = Game.Camera.GlobalBasis.Inverse() * Game.Survivor.WorldUp(), back = Vector3.Right.Cross(up).Normalized(), hips = up * -Survivor.HipsBelowEye + back * 0.35f + Vector3.Right * Own.ShoulderW * 0.5f;
-        if ((to - hips).Dot(up) < 0.3f) hips += up * ((to - hips).Dot(up) - 0.3f); // (the knees bend)
-        Place(_side, to, hips, size);
-        Arm = (wrist.DistanceTo(elbow), elbow.DistanceTo(to), whole, off - d, t > 0f ? to.DistanceTo(up * -ShoulderBelowEye + Vector3.Right * Own.ShoulderW) : 0f);
+        // The body from the shoulder on, down and back out of the view.
+        Place(_side, to, to + new Vector3(0f, -1f, 0.35f), size);
+        float edge = Mathf.Tan(Mathf.DegToRad(Game.Camera.Fov) * 0.5f) * MathF.Max(0f, -to.Z);
+        Vector2 screen = GetViewport().GetVisibleRect().Size;
+        Arm = (wrist.DistanceTo(elbow), elbow.DistanceTo(to), whole, off - d, t > 0f ? MathF.Max(0f, MathF.Min(edge + to.Y, edge * screen.X / screen.Y - to.X)) : 0f);
     }
 
     static void Place(MeshInstance3D part, Vector3 from, Vector3 to, float size) =>

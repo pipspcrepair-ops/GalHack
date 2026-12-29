@@ -72,6 +72,10 @@ void fragment() {
     c = mix(c, gun_edge, gun_worn * (0.3 + 0.4 * smoothstep(0.35, 0.6, m)));
     vec3 seen = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(facing, 0.0)).xyz);
     if (!FRONT_FACING) seen = -seen;
+    // (Edge on to the eye the weave lies flat: its far sides, tipped past the lamp, would speckle black in the dark.)
+    vec3 smooth_up = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(gun_up), 0.0)).xyz);
+    if (!FRONT_FACING) smooth_up = -smooth_up;
+    seen = normalize(mix(smooth_up, seen, smoothstep(0.15, 0.6, dot(smooth_up, VIEW))));
     NORMAL = seen;
     // A metal gives back what is round it: a bright band where it faces up and to the light, dark under it.
     float up = seen.y * 0.75 - seen.x * 0.35 + 0.1 * (m - 0.5);

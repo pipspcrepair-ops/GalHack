@@ -153,7 +153,7 @@ public partial class SurfaceZone : Node3D
         Blood = new BloodFx { Name = "Blood" };
         AddChild(Blood);
         // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
-        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Eye = () => Camera is { } seen ? seen.GlobalPosition : null, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
         AddChild(Dust);
         Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Beyond | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);

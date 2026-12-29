@@ -252,13 +252,13 @@ public sealed class SleeperTool
             far = hit.Distance;
             bool ground = hit.Kind == HitKind.Ground && Zone.HasGround && (hit.Thing == null || Zone.Streamer.IsGround(hit.Thing as GodotObject));
             // (A tree or a rock it met by its solid: that plant, wherever on it the look is. Its stem alone is thinner than a boulder is.)
-            TerrainStreamer.PlantSighting? plant = hit.Thing is Rid solid && Zone.HasGround && Zone.Streamer.SolidHit(solid, hit.CellX, out FloraSolid stands) && stands.Extents != Vector3.Zero
-                && Zone.Sighting(stands.Id, hit.Point.ToGodot(), out TerrainStreamer.PlantSighting found) ? found : null;
+            TerrainStreamer.PlantSighting? plant = hit.Thing is Rid solid && Arms.PlantMet(solid, hit.CellX, hit.Point.ToGodot(), out TerrainStreamer.PlantSighting found) ? found : null;
             met = new(hit.Point.ToGodot(), hit.Normal.ToGodot(), far, hit.Thing as Slice.Vessels.Vessel, ground, hit.Kind is HitKind.Person or HitKind.Creature or HitKind.Player, plant, new SInt3(hit.CellX, hit.CellY, hit.CellZ));
         }
         if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Work, out LookHit w) && w.Distance < far - 0.01f)
             met = new(w.Point, w.Normal, far = w.Distance, w.Vessel, false, Cell: w.Cell);
-        if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Plants, out LookHit stem) && stem.Thing is TerrainStreamer.PlantSighting s) met = new(stem.Point, stem.Normal, far = stem.Distance, null, false, Plant: s);
+        // (One with nothing solid to it, by its stem. A rock, a crystal or a tree is met where it stands, above, and not beside it.)
+        if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Plants, out LookHit stem) && stem.Thing is TerrainStreamer.PlantSighting s && !Zone.Streamer.SolidsNear(s.Root, 4f).Any(o => o.solid.Id == s.Id)) met = new(stem.Point, stem.Normal, far = stem.Distance, null, false, Plant: s);
         if (Body(eye, dir, far, out float at) != null) met = new(eye + dir * at, -dir, at, null, false, Flesh: true);
         return met;
     }
@@ -858,12 +858,12 @@ public sealed class SleeperTool
         if (Met is not { Flesh: false } on) return;
         Color of = ChipsOf(on);
         Debris.Chips(on.At, on.Normal, of);
-        Debris.Puff(on.At + on.Normal * 0.05f, of, 0.2f);
+        Debris.Puff(on.At + on.Normal * 0.05f, of.Lerp(Colors.White, 0.3f), 0.3f); // (dust is paler than what it is off)
     }
 
     Color ChipsOf(in Meeting on)
     {
-        if (on.Ground && HasTarget) return Zone.ChipColor(Zone.Planet.Terrain.Material(Target) is var m && m != CellMaterial.Air ? m : CellMaterial.Rock, on.At);
+        if (on.Ground && HasTarget) return Zone.Planet.GroundColor(Zone.Planet.Terrain.Material(Target) is var m && m != CellMaterial.Air ? m : CellMaterial.Rock, on.At);
         if (on.Plant is { } plant) return Zone.SpeciesOf(plant.Plant) is { } kind ? new Color(kind.Bark.R, kind.Bark.G, kind.Bark.B) : Zone.Grit(plant.Root);
         if (on.On is { } v)
         {

@@ -149,9 +149,9 @@
       // The two drills (owner, 29 Dec) are as fast as each other. The mining drill works by touch: whatever its head is on along the look, no
       // further than reach from the sleeper's hips, where a body bends. Their own trunk, arm and the drill come to 1.5 m of it: a wall 1.35 m from the
       // eye, its foot 1.15 m ahead, a roof 2.4 m up, the ground at their feet with half a metre to spare for rough ground. A pulse wears down to depth
-      // from the eye, as the middle of the cell under a surface lies up to a metre behind it, and a cell must be in reach whole. The plasma drill works all it
+      // from the eye: 2.16 m to the furthest point touched, a quarter in to the ground, 0.87 to the middle of the cell there and half a metre for the whole of it. The plasma drill works all it
       // meets out to its reach, by a stream of plasma (of the ground, as every tool, only what lies whole within it: a face up to 6.5 m off).
-      "mining-drill":  { "name": "Mining drill",  "rate": 5, "radius": 1.6, "shot": 1.4, "work": "touch", "reach": 1.5, "depth": 3.4 },
+      "mining-drill":  { "name": "Mining drill",  "rate": 5, "radius": 1.6, "shot": 1.4, "work": "touch", "reach": 1.5, "depth": 3.8 },
       "plasma-drill":  { "name": "Plasma drill",  "rate": 5, "radius": 1.9, "shot": 2, "work": "plasma", "reach": 7.5 }
     }
   },

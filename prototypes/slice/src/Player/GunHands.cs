@@ -51,14 +51,14 @@ public static class GunHands
         switch (part)
         {
             case "fore":
-                g.Turned(Glove, (0.36f, -0.25f), (0.44f, 0f), (0.46f, 0.8f));
+                g.Turned(Glove, (0.28f, -0.25f), (0.39f, 0f), (0.42f, 0.8f));
                 g.Turned(Sleeve, (0.44f, 0.62f), (0.54f, 0.64f), (0.58f, 0.72f), (0.58f, 0.92f), (0.53f, 1f), (0.62f, fore * 0.7f), (0.6f, fore), (0.42f, fore + 0.42f), (0f, fore + 0.58f));
                 break;
             case "upper":
-                g.Turned(Sleeve, (0f, -0.58f), (0.42f, -0.42f), (0.6f, 0f), (0.68f, upper * 0.45f), (0.76f, upper), (0.56f, upper + 0.55f), (0f, upper + 0.78f));
+                g.Turned(Sleeve, (0f, -0.35f), (0.4f, -0.2f), (0.54f, 0.2f), (0.68f, upper * 0.45f), (0.76f, upper), (0.56f, upper + 0.55f), (0f, upper + 0.78f));
                 break;
             default:
-                g.Group(Vector3.Zero, () => g.Turned(Sleeve, (0f, -1.05f), (0.7f, -0.8f), (1.15f, -0.1f), (1.3f, 1f), (1.2f, trunk * 0.7f), (1.15f, trunk), (0f, trunk + 0.1f)), new(-0.7f, 0f, 0f));
+                g.Turned(Sleeve, (0f, -0.5f), (0.45f, -0.35f), (0.7f, 0f), (0.95f, 1f), (1.15f, trunk * 0.7f), (1.15f, trunk), (0f, trunk + 0.1f));
                 break;
         }
         return new MeshInstance3D { Name = part, Mesh = g.Done().Body, MaterialOverride = GunFinish.Held, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
