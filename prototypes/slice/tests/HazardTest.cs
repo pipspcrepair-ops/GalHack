@@ -83,7 +83,7 @@ public partial class HazardTest : Node
             Vector3 start = game.Start;
             PoiSite site = null;
             (PlaceRoom Room, int First, int Next) pair = default;
-            foreach (PoiSite s in game.Zone.Planet.Pois.OrderBy(s => game.Zone.Places.DistanceTo(s, start)).Take(30))
+            foreach (PoiSite s in game.Zone.Planet.Pois.Where(s => s.Laid).OrderBy(s => game.Zone.Places.DistanceTo(s, start)).Take(30))
             {
                 var memory = new PlaceMemory(s);
                 memory.Rooms = Decor.Shared.Plan(memory);
@@ -136,6 +136,10 @@ public partial class HazardTest : Node
             double health = game.Suit.Vitals.Health;
             float off = (game.Survivor.WorldFeet + Vector3.Up * 0.9f).DistanceTo(a.Node.GlobalPosition + Vector3.Up * (a.Piece.Height * 0.5f));
             int blocks = place.Memory.BlockDamage.Count, explosions = game.Zone.Places.Explosions;
+            Vector3 middle = a.Node.GlobalPosition + Vector3.Up * (a.Piece.Height * 0.5f);
+            // On a painted floor, as in a hangar: the paint is in the very cell the blast begins in, and takes nothing off it.
+            if (place.Inst.Blocks.Get(place.CellAt(middle)).IsAir) place.Inst.Blocks.Set(place.CellAt(middle), new PoiGenerator.Gen.Block(PoiGenerator.Gen.BlockType.Plate, PoiGenerator.Gen.Material.Rock, default, PoiGenerator.Gen.Role.Floor));
+            GD.Print($"  the blast's middle is in {place.Inst.Blocks.Get(place.CellAt(middle))} at {place.CellAt(middle)} ({place.Stands(middle):F0} hit points in its way), the ground's density there {game.Zone.Grounds.Density(middle):F2}, the floor {pair.Room.Floor:F2} m up its cell, of a blast of {a.Piece.Blast.Damage:F0}");
             var bodyAt = a.Node.GlobalPosition + Vector3.Up * 0.3f;
             // The way the tool's ray meets it: down onto the piece from above, the body and shape that answer.
             var down = PhysicsRayQueryParameters3D.Create(bodyAt + Vector3.Up * (a.Piece.Height + 1f), bodyAt - Vector3.Up * 0.2f, Layers.World | Layers.Scenery);
