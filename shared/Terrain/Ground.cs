@@ -168,7 +168,7 @@ public sealed class Ground
     }
 
     /// <summary>
-    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 15 cm
+    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 20 cm
     /// off them on steep broken ground). Negative infinity with no ground under it. x and z wrap.
     /// </summary>
     public float Face(double x, double z)
