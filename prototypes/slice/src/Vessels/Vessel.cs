@@ -108,6 +108,20 @@ public sealed partial class Vessel
     /// <summary>Settings the Core tab changes: power to its devices, its lights, auto-transmit (to Home: <see cref="Slice.Game.Game.Home"/>).</summary>
     public bool PowerOn = true, AutoTransmit;
 
+    /// <summary>The blueprint it is half built from, or null: its own, never a piece's cut off it, and gone for good with its core.</summary>
+    public Slice.Construction.HalfBuilt Build;
+
+    /// <summary>Half built, it is still where it was last stood as it grew, not flown off or knocked away.</summary>
+    public bool StandsAsBuilt =>
+        Build is { Done: false } build && Zone.HasGround && Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+
+    /// <summary>Half built, it stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
+    public void StandAsBuilt()
+    {
+        Settle();
+        Build.StoodAt = Body.WorldPosition.ToGodot();
+    }
+
     bool _lightsOn = true;
 
     /// <summary>
@@ -625,6 +639,10 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
+        if (Structure.Core == null) Build = null;
+        // An edit wakes everything near it, the craft it is on too, and a half-built one would drop from under its finished legs' height and slide
+        // off its place: still where it was stood, it is stood there again, whoever or whatever changed it.
+        bool stands = StandsAsBuilt;
         FitStores();
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
@@ -652,6 +670,7 @@ public sealed partial class Vessel
         RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
+        if (stands) StandAsBuilt();
     }
 
     /// <summary>What it held as it was last weighed: its shared storage, its cold store and its lockers, by how often each has changed.</summary>
@@ -1036,6 +1055,7 @@ public sealed partial class Vessel
     /// </summary>
     public void BecomeWreck()
     {
+        Build = null;
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         SwapBody(new FreeBinding(rigid, Body, HullShapes));

@@ -148,6 +148,7 @@ public sealed partial class BuildTool
             return;
         }
         v.AddDeco(piece.Id, PlaceCell, DecoYaw, cells, local, on: Dirs.Closest((PlaceCell - TargetCell).ToVector3()));
+        Judge(v);
         Count(Bill.Of((item.Id, 1)));
         Placed++;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.CellCenter(v.Structure, PlaceCell)), 1.3f, -6f);

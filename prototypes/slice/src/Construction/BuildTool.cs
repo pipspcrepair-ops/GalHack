@@ -68,12 +68,15 @@ public sealed partial class BuildTool
     public int Rot = Orientations.Identity;
     public bool MirrorX;
 
-    /// <summary>The blueprint being followed and the vessel growing from it.</summary>
-    public Structure Plan { get; private set; }
+    /// <summary>The blueprint in hand: one whose ghost is still to be set down, or the half-built one its craft carries (<see cref="Vessel.Build"/>).</summary>
+    HalfBuilt _build;
+
+    /// <summary>The plan in hand (none once its hull has stood whole), and the craft growing from it, or null while its ghost follows you.</summary>
+    public Structure Plan => _build?.Plan;
     public Vessel Underway { get; private set; }
 
     /// <summary>Blocks of the plan still to place, nearest the core first.</summary>
-    public IReadOnlyList<(Int3 cell, Block block)> Remaining => _remaining;
+    public IReadOnlyList<(Int3 cell, Block block)> Remaining => _build?.Missing(Underway?.Structure) ?? Array.Empty<(Int3, Block)>();
 
     /// <summary>Blocks placed, taken down, and block items used since the start (tests, stats).</summary>
     public int Placed { get; private set; }
@@ -108,9 +111,7 @@ public sealed partial class BuildTool
     Vector3 _groundPoint;
     bool _onGround;
 
-    readonly List<(Int3 cell, Block block)> _remaining = new();
     float _placeTimer;
-    bool _planDirty = true;
     int _structures;
 
     public BuildTool(Sleeper user, Node3D view)
@@ -249,7 +250,7 @@ public sealed partial class BuildTool
             case HandKind.Device when FieldRules.TierOf(item) != null: TickField(Items.Item(item), slotIndex, held, pressed, removePressed); break;
             case HandKind.Device: TickNew(NewThing.Device, item, slotIndex, pressed); break;
             case HandKind.Blueprint:
-                if (Plan == null && Underway == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint));
+                if (_build == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint), stock: _rules.StarterBlueprint);
                 TickBlueprint(dt, held, pressed, removePressed);
                 break;
             default: Hide(); break;
@@ -319,27 +320,36 @@ public sealed partial class BuildTool
 
     /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
     /// <param name="cargo">The cargo it can come with, made last, once every block and deco piece is on; null for one with none.</param>
-    /// <param name="file">The library's file it is, by which it is taken up again (<see cref="TakeUp"/>).</param>
     /// <param name="stocked">It comes with that cargo, until it is told otherwise (<see cref="ComeEmpty"/>).</param>
-    public void Project(Structure blueprint = null, IReadOnlyList<CargoLot> cargo = null, string file = null, bool stocked = true)
+    public void Project(Structure blueprint = null, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null)
     {
-        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint));
-        Loading = cargo is { Count: > 0 } ? new CargoLoading(cargo) : null;
-        File = file;
-        Stocked = stocked;
+        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint), cargo, stocked, blueprint == null ? _rules.StarterBlueprint : stock, text);
         Projecting = true;
     }
 
-    /// <summary>Puts the projector away.</summary>
+    /// <summary>Takes a craft's half-built blueprint in hand and goes on with it, whoever began it, from this sleeper's own bag.</summary>
+    public void GoOn(Vessel v)
+    {
+        if (v.Build is not { Done: false } build) return;
+        StopProjecting();
+        (_build, Underway, Projecting) = (build, v, true);
+    }
+
+    /// <summary>Puts the projector away. What is half built stays its craft's (<see cref="Vessel.Build"/>), to be gone on with (<see cref="GoOn"/>).</summary>
     public void StopProjecting()
     {
         Projecting = false;
-        Plan = null;
-        Underway = null;
-        Loading = null;
-        File = null;
-        _ship = 0;
+        (_build, Underway, _drawn) = (null, null, null);
         _planGhost.Visible = false;
+    }
+
+    /// <summary>Ends a craft's half-built blueprint for good, or a finished one's list of what was left out: what stands stays, nothing is given back.</summary>
+    public void End(Vessel v)
+    {
+        if (v.Build == null) return;
+        if (!v.Build.Done) Said?.Invoke($"BLUEPRINT ENDED · {v.Name}", Tones.Text);
+        v.Build = null;
+        if (v == Underway) StopProjecting();
     }
 
     // ---- Blocks ----------------------------------------------------------------------------------
@@ -616,38 +626,24 @@ public sealed partial class BuildTool
     // ---- Blueprints (the projector) ---------------------------------------------------------------
 
     /// <summary>The blueprint's ghost is standing where you look: a click sets it down there.</summary>
-    public bool PlanShown => Plan != null && Underway == null && _ship == 0 && _planGhost.Visible;
+    public bool PlanShown => Plan != null && Underway == null && _planGhost.Visible;
 
     /// <summary>Starts following a blueprint: its ghost goes down where you look; the first click sets it there.</summary>
-    public void Follow(Structure blueprint)
-    {
-        Plan = blueprint;
-        Underway = null;
-        Loading = null;
-        File = null;
-        (_ship, _whole, Stocked) = (0, false, true);
-        _remaining.Clear();
-        _planDirty = true;
-    }
+    public void Follow(Structure blueprint, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null) =>
+        (_build, Underway, _drawn) = (new HalfBuilt(blueprint, cargo, stocked, stock, text), null, null);
 
     void TickBlueprint(float dt, bool held, bool pressed, bool cancel)
     {
         _ghosts.HideGhosts();
         _ghosts.HideOutline();
         _deviceGhost.Visible = false;
-        if (Plan == null)
-        {
-            _planGhost.Visible = false;
-            Verdict = "No blueprint chosen";
-            return;
-        }
         if (cancel)
         {
-            Said?.Invoke(Underway == null ? "BLUEPRINT PUT AWAY" : $"BLUEPRINT STOPPED · {Underway.Name}", Tones.Text);
+            Said?.Invoke(Underway == null ? "BLUEPRINT PUT AWAY" : $"BLUEPRINT PUT DOWN · {Underway.Name}", Tones.Text);
             StopProjecting();
             return;
         }
-        if (Underway == null && _ship == 0)
+        if (Underway == null)
         {
             Aim();
             if (!_onGround)
@@ -658,7 +654,7 @@ public sealed partial class BuildTool
                 return;
             }
             Transform3D frame = AnchorFrame(_groundPoint, out bool clears);
-            ShowPlan(frame, all: true);
+            ShowPlan(frame);
             if (!clears)
             {
                 Verdict = "BRIDGE · IN THE WAY";
@@ -669,21 +665,13 @@ public sealed partial class BuildTool
             if (pressed) StartFromPlan(frame);
             return;
         }
-        if (Underway != null && (Underway.IsWreck || Underway.Structure.Core == null))
+        if (!Still())
         {
-            Said?.Invoke("BLUEPRINT · CORE LOST", Tones.Warning);
-            StopProjecting();
-            return;
-        }
-        if (!Here())
-        {
-            _planGhost.Visible = false;
             Verdict = "";
             return;
         }
-        if (_planDirty) RefreshRemaining();
-        ShowPlan(Underway.DrawTransform, all: false);
-        Verdict = $"{Plan.Name} · {(AtCargo ? $"CARGO {Loading.Total - Loading.Left}/{Loading.Total}" : $"{Plan.BlockCount - _remaining.Count}/{Plan.BlockCount} BLOCKS")}   [LMB] HOLD";
+        ShowPlan(Underway.DrawTransform);
+        Verdict = $"{_build.Name} · {(AtCargo ? $"CARGO {Loading.Total - Loading.Left}/{Loading.Total}" : $"{_build.Blocks - Remaining.Count}/{_build.Blocks} BLOCKS")}   [LMB] HOLD";
         if (!held)
         {
             _placeTimer = 0f;
@@ -704,18 +692,17 @@ public sealed partial class BuildTool
     /// </summary>
     public bool PlaceNext()
     {
-        if (Plan == null || !Here()) return false;
-        // (A hold it still has cargo for that no longer stands is built again first.)
-        if (AtCargo && Loading.Missing(at => !Underway.Structure.Has(at)) != null) _planDirty = true;
-        if (_planDirty) RefreshRemaining();
+        if (!Still()) return false;
+        FinishIfDone(); // (its last block may have been set by hand)
+        if (Underway == null) return false;
         Structure s = Underway.Structure;
         string blocked = null;
-        for (int i = 0; i < _remaining.Count; i++)
+        foreach (var (cell, plans) in Remaining)
         {
-            var (cell, block) = _remaining[i];
+            Block block = _build.On(s, plans);
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
             ForceField field = Plan.FieldAt(cell);
-            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => Plan.Get(field.Corner(c))) ?? Short(field);
+            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => _build.On(s, Plan.Get(field.Corner(c)))) ?? Short(field);
             if (why != null)
             {
                 blocked ??= why;
@@ -727,54 +714,51 @@ public sealed partial class BuildTool
                 Bill takes = Creative ? new Bill() : BuildingBridge.FieldItems(Plan, field);
                 if (!_pack.Storage.TryTake(takes)) continue;
                 _pack.Grid.Reconcile();
-                PlaceField(Underway, field.Fresh(), c => Plan.Get(field.Corner(c)), takes);
-                _remaining.RemoveAll(r => Enumerable.Range(0, 4).Any(c => field.Corner(c) == r.cell));
+                PlaceField(Underway, field.Fresh(), c => _build.On(s, Plan.Get(field.Corner(c))), takes);
             }
-            else
+            else if (!TryPlace(Underway, cell, block, quiet: true, -1))
             {
-                if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
-                _remaining.RemoveAt(i);
+                blocked ??= Lacks(BuildingBridge.ItemOf(Items, s, block));
+                continue;
             }
-            ShowPlanMesh();
             FinishIfDone();
             return true;
         }
+        if (Remaining.Count > 0) blocked ??= "NO SHARED FACE"; // (what it went on is another's block now, with no face for it)
         // Every block on, its deco pieces go up, one deco block each.
-        if (_remaining.Count == 0 && _decosLeft.Count > 0)
+        else if (_build.MissingDecos(Underway) is { Count: > 0 } decos)
         {
-            string deco = DecoCatalogue.UniversalItem;
-            if (Creative || _pack.Storage.TryTake(Bill.Of((deco, 1))))
+            ItemDef deco = Items.Item(DecoCatalogue.UniversalItem);
+            if (Creative || _pack.Storage.TryTake(Bill.Of((deco.Id, 1))))
             {
-                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco, 1))); }
-                Underway.StandLater(_decosLeft.Dequeue().Copy());
+                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco.Id, 1))); }
+                Underway.StandLater(_build.On(s, decos[0]));
                 FinishIfDone();
                 return true;
             }
-            blocked = $"{Items.Item(deco).Name} · BAG 0";
+            blocked = Lacks(deco);
         }
         if (AtCargo)
         {
-            bool made = Loading.Next(Underway, _pack.Storage, Items, i => Progress == null || Progress.ItemAllowed(i), Creative, ToBag, out Bill paid, out blocked);
+            bool made = Loading.Next(Underway, _user.Id, _pack.Storage, Items, i => Progress == null || Progress.ItemAllowed(i), OthersMake, Creative, ToBag, out Bill paid, out blocked);
             if (made)
             {
                 _pack.Grid.Reconcile();
                 Count(paid);
             }
             else if (blocked != null) blocked = $"CARGO · {blocked} · [TAB] {EmptyLabel} TO FINISH";
-            if (!Loading.LeftOut.IsEmpty) Said?.Invoke($"LEFT OUT · {Items.Describe(Loading.LeftOut, 4)}", Tones.Caution);
-            if (Loading.Done)
-            {
-                FinishIfDone();
-                return made;
-            }
-            if (made) return true;
+            FinishIfDone();
+            if (made || Underway == null) return made;
         }
         if (blocked != null) Said?.Invoke(blocked, Tones.Caution);
         return false;
     }
 
-    /// <summary>The plan's deco pieces not yet set on what is being built.</summary>
-    readonly Queue<DecoRecord> _decosLeft = new();
+    /// <summary>What the bag is short of: how many it has, or that this sleeper can't make it either.</summary>
+    string Lacks(ItemDef item) => $"{item.Name} · {(Progress == null || Progress.ItemAllowed(item) ? $"BAG {_pack.Storage.Count(item.Id)}" : "LOCKED")}";
+
+    /// <summary>Another sleeper in the game can make it: it is left for them, not left out.</summary>
+    public bool OthersMake(ItemDef item) => Zone.Game.Sleepers.Any(s => s != _user && Cargo.Made(item, s.Progress.ItemAllowed));
 
     // ---- Its cargo ---------------------------------------------------------------------------------
 
@@ -782,32 +766,24 @@ public sealed partial class BuildTool
     public const string EmptyLabel = "EMPTY";
 
     /// <summary>The cargo of the blueprint in hand still to be made, or null for one that has none to come with.</summary>
-    public CargoLoading Loading { get; private set; }
+    public CargoLoading Loading => _build?.Loading;
 
-    /// <summary>The library's file the blueprint in hand is, or null.</summary>
-    public string File { get; private set; }
+    /// <summary>The blueprint in hand comes with its cargo.</summary>
+    public bool Stocked => _build?.Stocked ?? true;
 
-    /// <summary>The blueprint in hand comes with its cargo; turned off (<see cref="ComeEmpty"/>), it is finished as it stands once its last block is on.</summary>
-    public bool Stocked { get; private set; } = true;
-
-    /// <summary>The ship under way, by its ID: its world may be put away and come back to, and it is another object then.</summary>
-    ulong _ship;
-
-    /// <summary>Every block and deco piece of the plan has been on: only its cargo is left.</summary>
-    bool _whole;
-
-    /// <summary>Its blocks and pieces are all on, and it waits for cargo.</summary>
-    public bool AtCargo => Loading != null && Stocked && _whole && _remaining.Count == 0 && _decosLeft.Count == 0;
+    /// <summary>Its blocks and pieces have all been on, and it waits for cargo.</summary>
+    public bool AtCargo => Underway != null && _build is { Whole: true, Over: false };
 
     /// <summary>
-    /// The BLUEPRINTS tab's toggle on the blueprint in hand: empty, no more cargo is made or asked for, and one whose blocks are all on is finished as it
-    /// stands, what went in left in its holds. Stocked again before then, it goes on.
+    /// The BLUEPRINTS tab's toggle on a craft's half-built blueprint, or (null) on the ghost in hand: empty, no more cargo is made or asked for, and one whose
+    /// hull has stood whole is finished as it stands, what went in left in its holds. Stocked again before then, it goes on.
     /// </summary>
-    public void ComeEmpty(bool empty)
+    public void ComeEmpty(Vessel v, bool empty)
     {
-        if (Loading == null) return;
-        Stocked = !empty;
-        if (empty && _whole) Finish();
+        HalfBuilt build = v != null ? v.Build : Underway == null ? _build : null;
+        if (build is not { Loading: not null, Done: false }) return;
+        build.Stocked = !empty;
+        if (v != null && build.Over) Finish(v);
     }
 
     /// <summary>What a lot's runs left over, into the bag; what it has no room for is set down beside you, and returned.</summary>
@@ -818,55 +794,39 @@ public sealed partial class BuildTool
         return left;
     }
 
-    /// <summary>The ship under way is in the world you are in: found again there by its ID if it was put away and has come back.</summary>
-    bool Here()
+    /// <summary>
+    /// The craft in hand is still in the world you are in and its blueprint still to be gone on with. Else it is let go of: it stays its craft's, or was
+    /// finished or ended by another, or lost with its core.
+    /// </summary>
+    bool Still()
     {
-        if (Underway != null && Zone.Vessels.Contains(Underway)) return true;
-        if (_ship == 0 || Zone.Vessels.Find(v => v.Id == _ship) is not { } back) return false;
-        Underway = back;
-        _planDirty = true;
-        return true;
+        if (Underway == null) return false;
+        if (Underway.Build == _build && !_build.Done && Zone.Vessels.Contains(Underway)) return true;
+        if (Underway.IsWreck || Underway.Structure.Core == null) Said?.Invoke("BLUEPRINT · CORE LOST", Tones.Warning);
+        StopProjecting();
+        return false;
     }
 
     /// <summary>Whose tool it is.</summary>
     public Sleeper User => _user;
 
-    /// <summary>The blueprint under way as its sleeper's record keeps it, or null: with none, or one that is no file of the library's.</summary>
-    public ZoneLedger.Building Under
-    {
-        get
-        {
-            if (_ship == 0 || File == null) return null;
-            var (left, over) = Loading?.Kept() ?? (Array.Empty<ZoneLedger.CargoLeft>(), new Dictionary<string, int>());
-            return new ZoneLedger.Building(_ship, File, _decosLeft.Count, _whole, Stocked, left, Loading?.Total ?? 0, over);
-        }
-    }
-
-    /// <summary>A blueprint a sleeper's record says they were building taken up again, from its plan: it goes on once its ship is in the world they are in.</summary>
-    public void TakeUp(ZoneLedger.Building kept, Structure plan)
-    {
-        Follow(plan);
-        (_ship, File, _whole, Stocked) = (kept.Ship, kept.File, kept.Whole, kept.Stocked);
-        Loading = kept.Cargo > 0 ? new CargoLoading(kept) : null;
-        _decosLeft.Clear();
-        foreach (DecoRecord d in plan.Decos.TakeLast(kept.Decos)) _decosLeft.Enqueue(d);
-        Projecting = true;
-    }
-
-    /// <summary>The projector is put away once every block and deco piece of its plan is on, and its cargo, if it comes with it, is in.</summary>
+    /// <summary>The projector is put away once every block and deco piece of its plan has been on, and its cargo, if it comes with it, is in.</summary>
     void FinishIfDone()
     {
-        if (_remaining.Count > 0 || _decosLeft.Count > 0) return;
-        _whole = true;
-        if (Loading is { Done: false } && Stocked) return;
-        Finish();
+        _build.Judge(Underway);
+        if (_build.Over) Finish(Underway);
     }
 
-    void Finish()
+    /// <summary>A craft's blueprint is finished: nothing of it is kept but the list of what was left out, if anything was, till it is read (<see cref="End"/>).</summary>
+    void Finish(Vessel v)
     {
-        Vessel done = Underway;
-        StopProjecting();
-        Finished?.Invoke(done);
+        HalfBuilt build = v.Build;
+        Bill out_ = build.Loading?.LeftOut ?? new Bill();
+        build.Done = true;
+        if (out_.IsEmpty) v.Build = null;
+        else Said?.Invoke($"LEFT OUT · {Items.Describe(out_, 4)}", Tones.Caution);
+        if (v == Underway) StopProjecting();
+        Finished?.Invoke(v);
     }
 
     /// <summary>What the bag is short of for a blueprint's force field, or null.</summary>
@@ -898,15 +858,12 @@ public sealed partial class BuildTool
     /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
     Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, _rules.CraftGap);
 
-    void ShowPlan(Transform3D frame, bool all)
+    /// <summary>What of the plan the ghost's mesh shows (its list is another once that changes).</summary>
+    object _drawn;
+
+    void ShowPlan(Transform3D frame)
     {
-        if (all && _planDirty)
-        {
-            _remaining.Clear();
-            foreach (var (p, b) in Plan.Blocks()) _remaining.Add((p, b));
-            ShowPlanMesh();
-            _planDirty = false;
-        }
+        if (!ReferenceEquals(_drawn, Remaining)) ShowPlanMesh();
         _planGhost.GlobalTransform = frame;
         _planGhost.Visible = true;
     }
@@ -914,8 +871,10 @@ public sealed partial class BuildTool
     /// <summary>The remaining blocks as one translucent mesh (building's mesher on a scratch structure).</summary>
     void ShowPlanMesh()
     {
-        Structure ghost = Like(Plan);
-        foreach (var (cell, block) in _remaining) ghost.Set(cell, block);
+        _drawn = Remaining;
+        _planGhost.Mesh = null;
+        if (Remaining.Count == 0) return;
+        Structure ghost = _build.Rest(Underway?.Structure);
         var data = new ChunkMeshData();
         var surfaces = new Godot.Collections.Array();
         foreach (Int3 chunk in ghost.Chunks.Keys)
@@ -927,41 +886,10 @@ public sealed partial class BuildTool
         _planGhost.Mesh = surfaces.Count > 0 ? ChunkMesher.Mesh(surfaces) : null;
     }
 
-    /// <summary>The plan's blocks not yet built, ordered outward from the core through shared faces.</summary>
-    void RefreshRemaining()
-    {
-        _planDirty = false;
-        Structure s = Underway.Structure;
-        var order = new List<(Int3, Block)>();
-        var seen = new HashSet<Int3> { Plan.Core.Value };
-        var queue = new Queue<Int3>();
-        queue.Enqueue(Plan.Core.Value);
-        while (queue.Count > 0)
-        {
-            Int3 p = queue.Dequeue();
-            Block pb = Plan.Get(p);
-            // The walk goes through every cell, but a block spanning several goes on whole from its anchor: placed alone,
-            // its fillers were orphans in the way of it (the Skiff's chair never went on).
-            if (!s.Has(p) && !pb.IsFiller) order.Add((p, pb));
-            foreach (Dir d in Dirs.All)
-            {
-                Int3 q = p + d.Vec();
-                if (seen.Contains(q) || !Plan.TryGet(q, out _)) continue;
-                seen.Add(q);
-                queue.Enqueue(q);
-            }
-        }
-        foreach (var (p, b) in Plan.Blocks())
-            if (!seen.Contains(p) && !s.Has(p)) order.Add((p, b));
-        _remaining.Clear();
-        _remaining.AddRange(order);
-        ShowPlanMesh();
-    }
-
     /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill, and what grows where the whole of it will stand is felled, as PLACE fells it; the rest is built from there.</summary>
     void StartFromPlan(Transform3D frame)
     {
-        Structure s = Like(Plan);
+        Structure s = HalfBuilt.Like(Plan);
         Int3 coreCell = Plan.Core.Value;
         Block core = Plan.Get(coreCell);
         Bill bill = _placer.CostOf(s, core);
@@ -981,41 +909,23 @@ public sealed partial class BuildTool
         Placed++;
         Started?.Invoke(v);
         Underway = v;
-        _ship = v.Id;
-        _planDirty = true;
-        _decosLeft.Clear();
-        foreach (DecoRecord d in Plan.Decos) _decosLeft.Enqueue(d);
-        Stand(v);
+        v.Build = _build;
+        v.StandAsBuilt();
     }
 
-    /// <summary>Where the craft under way was last stood on the ground.</summary>
-    Vector3 _stoodAt;
-
-    /// <summary>The craft under way stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
-    void Stand(Vessel v)
-    {
-        v.Settle();
-        _stoodAt = v.Body.WorldPosition.ToGodot();
-    }
-
-    /// <summary>
-    /// Blocks went on or came off a structure. An edit wakes everything near it, the craft it is on too, and a blueprint's craft stands on
-    /// the ground as it grows: still where it was stood, it is stood there again, or it would drop from under its finished legs' height and
-    /// slide off its place. One moved since (flown off, knocked away) is left to itself.
-    /// </summary>
+    /// <summary>Blocks went on or came off a structure.</summary>
     void Changed(Vessel v)
     {
-        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.WorldPosition.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
         v.ApplyEdits();
-        if (stands) Stand(v);
+        Judge(v);
     }
 
-    /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
-    Structure Like(Structure plan)
+    /// <summary>A craft half built and put down may have had its last block or piece set by hand: its hull has stood whole then, and with no cargo to wait for it is finished.</summary>
+    void Judge(Vessel v)
     {
-        var s = new Structure(_catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn };
-        for (int i = 1; i < plan.Palette.Count; i++) s.Palette.Intern(plan.Palette[(ushort)i], plan.Palette.NameOf((ushort)i));
-        return s;
+        if (v == Underway || v.Build is not { Done: false } build) return;
+        build.Judge(v);
+        if (build.Over) Finish(v);
     }
 
     // ---- Placing and removing ------------------------------------------------------------------
@@ -1037,7 +947,7 @@ public sealed partial class BuildTool
         if (s.TypeOf(block).Page != null && Aiming.Of(s.LookOf(block)) == null && !Arcs.LineOfFire(s, cell, block)) return "LINE OF FIRE · BLOCKED";
         // A blueprint's craft rests on its lowest blocks (Vessel.Settle): one going on level with them or under all of it (its
         // gear, a lift jet under the deck) is in the ground only until the craft stands up onto it, as it does once it is on.
-        int lowest = v == Underway ? s.Bounds().min.Y : int.MinValue;
+        int lowest = v == Underway || v.StandsAsBuilt ? s.Bounds().min.Y : int.MinValue;
         foreach (Int3 c in s.CellsOf(cell, block))
         {
             if (InSurvivor(v, c)) return "YOU · IN THE WAY";
@@ -1096,7 +1006,6 @@ public sealed partial class BuildTool
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         Changed(v);
         Placed++;
-        _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
     }
 
@@ -1146,7 +1055,6 @@ public sealed partial class BuildTool
         GiveBack(back, v, at);
         TakeDecos(v, at);
         Changed(v);
-        _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }

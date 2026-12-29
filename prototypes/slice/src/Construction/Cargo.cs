@@ -65,11 +65,12 @@ public static class Cargo
     public static bool Found(ItemDef item, Func<ItemDef, bool> unlocked) => !Material(item) && !Made(item, unlocked);
 
     /// <summary>What a cargo takes from the bag: its materials, and the items of it that can only be found.</summary>
-    public static (Bill Materials, Bill Found) Price(ItemCatalogue items, Bill cargo, Func<ItemDef, bool> unlocked)
+    /// <param name="credit">What the bag has left over from its runs before, used first (<see cref="CargoLoading.Credit"/>); null for none.</param>
+    public static (Bill Materials, Bill Found) Price(ItemCatalogue items, Bill cargo, Func<ItemDef, bool> unlocked, Bill credit = null)
     {
         Bill made = new(), found = new();
         foreach (var (id, n) in cargo) (Found(items.Item(id), unlocked) ? found : made).Add(id, n);
-        return (items.Graph.Expand(made, BlueprintFactory.PaysIn).Leaves, found);
+        return (items.Graph.Expand(made, BlueprintFactory.PaysIn, credit).Leaves, found);
     }
 }
 
@@ -89,15 +90,18 @@ public sealed class CargoLoading
 
     readonly List<Line> _left = new();
 
-    /// <summary>What whole runs of its recipes left over, in the bag since: used by its next runs as far as it is still there, so in lots it costs what its bill says.</summary>
-    Bill _over = new();
+    /// <summary>
+    /// What whole runs of its recipes left over, by the sleeper whose bag it went in: used by that one's next runs as far as it is still there, so in
+    /// lots it costs what its bill says. Another's own things of the same kind are never taken for it, and it waits for them if they come back.
+    /// </summary>
+    readonly Dictionary<ulong, Bill> _over = new();
 
     /// <summary>Its units still to be made, and in all.</summary>
     public int Left => _left.Sum(l => l.Count);
     public int Total { get; }
     public bool Done => _left.Count == 0;
 
-    /// <summary>What could neither be made nor found in the bag, once all the rest was in.</summary>
+    /// <summary>What none of the sleepers in the game could make and wasn't in the bag, once all the rest was in.</summary>
     public Bill LeftOut { get; private set; } = new();
 
     public CargoLoading(IEnumerable<CargoLot> lots)
@@ -107,27 +111,43 @@ public sealed class CargoLoading
         Total = Left;
     }
 
-    /// <summary>Taken up again from a sleeper's record.</summary>
-    public CargoLoading(ZoneLedger.Building kept)
+    /// <summary>Taken up again from its craft's record, less any item the game no longer has.</summary>
+    public CargoLoading(ZoneLedger.CargoKept kept, ItemCatalogue items)
     {
-        foreach (var (at, item, n) in kept.Left) _left.Add(new Line { At = at == null ? null : new Int3(at[0], at[1], at[2]), Item = item, Count = n });
-        Total = kept.Cargo;
-        _over = new Bill(kept.Over);
+        foreach (var (at, item, n) in kept.Left)
+            if (items.Has(items.Current(item))) _left.Add(new Line { At = at == null ? null : new Int3(at[0], at[1], at[2]), Item = items.Current(item), Count = n });
+        Total = kept.Total;
+        foreach (var (sleeper, over) in kept.Over) _over[sleeper] = items.Still(new Bill(over));
+        LeftOut = items.Still(new Bill(kept.LeftOut));
     }
 
-    public (ZoneLedger.CargoLeft[] Left, Dictionary<string, int> Over) Kept() =>
-        (_left.Select(l => new ZoneLedger.CargoLeft(l.At is Int3 at ? new[] { at.X, at.Y, at.Z } : null, l.Item, l.Count)).ToArray(), _over.ToDictionary(kv => kv.Key, kv => kv.Value));
+    public ZoneLedger.CargoKept Kept() =>
+        new(_left.Select(l => new ZoneLedger.CargoLeft(l.At is Int3 at ? new[] { at.X, at.Y, at.Z } : null, l.Item, l.Count)).ToArray(), Total,
+            _over.ToDictionary(o => o.Key, o => Counts(o.Value)), Counts(LeftOut));
 
-    /// <summary>The first hold it still has something for that <paramref name="gone"/> says has no block standing at it.</summary>
-    public Int3? Missing(Func<Int3, bool> gone) => _left.Find(l => l.At is Int3 at && gone(at))?.At;
+    static Dictionary<string, int> Counts(Bill bill) => bill.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+    /// <summary>All of it still to be made.</summary>
+    public Bill Owed => _left.Aggregate(new Bill(), (sum, l) => sum.Add(l.Item, l.Count));
+
+    /// <summary>What its runs left over in a sleeper's bag that is still there.</summary>
+    public Bill Credit(ulong payer, SharedStorage bag)
+    {
+        var had = new Bill();
+        if (_over.TryGetValue(payer, out Bill over))
+            foreach (var (id, k) in over) had.Add(id, Math.Min(k, bag.Count(id)));
+        return had;
+    }
 
     /// <summary>
     /// The next lot of it, a stack at most, put in its hold: paid from the bag (nothing in Creative), its runs' leftovers put back by <paramref name="giveBack"/>,
-    /// which returns what the bag had no room for. False with why if it waits (the bag short, no room aboard); false with none once it is done, whatever is only
-    /// to be found and isn't in the bag then left out.
+    /// which returns what the bag had no room for. False with why if it waits (the bag short, no room aboard, only another sleeper can make the rest); false with
+    /// none once it is done, whatever nobody can make and isn't in the bag then left out.
     /// </summary>
+    /// <param name="payer">The sleeper whose bag it is.</param>
+    /// <param name="others">It can be made for another sleeper in the game.</param>
     /// <param name="paid">What the lot took from the bag.</param>
-    public bool Next(Vessel v, SharedStorage bag, ItemCatalogue items, Func<ItemDef, bool> unlocked, bool creative, Func<Bill, Bill> giveBack, out Bill paid, out string why)
+    public bool Next(Vessel v, ulong payer, SharedStorage bag, ItemCatalogue items, Func<ItemDef, bool> unlocked, Func<ItemDef, bool> others, bool creative, Func<Bill, Bill> giveBack, out Bill paid, out string why)
     {
         why = null;
         paid = new Bill();
@@ -158,12 +178,12 @@ public sealed class CargoLoading
             }
             else if (!creative)
             {
-                if (Most(item, most, bag, items, out string lacks) is not (> 0 and int n))
+                if (Most(item, most, payer, bag, items, out string lacks) is not (> 0 and int n))
                 {
                     why ??= lacks;
                     continue;
                 }
-                (paid, back, over) = Runs(item, n, bag, items);
+                (paid, back, over) = Runs(item, n, payer, bag, items);
                 bag.TryTake(paid);
                 lot = Bill.Of((item.Id, n));
             }
@@ -171,33 +191,40 @@ public sealed class CargoLoading
             if (!refused.IsEmpty) giveBack(refused); // (never: it was asked what goes in)
             l.Count -= lot[item.Id];
             if (l.Count == 0) _left.RemoveAt(i);
-            if (over != null) _over = over.Minus(back.IsEmpty ? back : giveBack(back));
+            if (over != null) _over[payer] = over.Minus(back.IsEmpty ? back : giveBack(back));
             return true;
         }
         if (why != null) return false;
-        foreach (Line l in _left) LeftOut.Add(l.Item, l.Count);
-        _left.Clear();
+        foreach (Line l in _left.ToList())
+        {
+            if (others(items.Item(l.Item)))
+            {
+                why ??= $"{items.Item(l.Item).Name} · LOCKED";
+                continue;
+            }
+            LeftOut.Add(l.Item, l.Count);
+            _left.Remove(l);
+        }
         return false;
     }
 
     /// <summary>What so many of an item take from the bag, its own leftovers still there used first; what they put back in it; and all of its leftovers in it then.</summary>
-    (Bill Takes, Bill Back, Bill Over) Runs(ItemDef item, int n, SharedStorage bag, ItemCatalogue items)
+    (Bill Takes, Bill Back, Bill Over) Runs(ItemDef item, int n, ulong payer, SharedStorage bag, ItemCatalogue items)
     {
-        var had = new Bill();
-        foreach (var (id, k) in _over) had.Add(id, Math.Min(k, bag.Count(id)));
+        Bill had = Credit(payer, bag);
         Expansion e = items.Graph.Expand(Bill.Of((item.Id, n)), BlueprintFactory.PaysIn, had);
         return (e.Leaves.Clone().Add(had.Minus(e.Byproducts)), e.Byproducts.Minus(had), e.Byproducts);
     }
 
     /// <summary>The most of an item, up to so many, the bag pays for; for none, what it is short of.</summary>
-    int Most(ItemDef item, int most, SharedStorage bag, ItemCatalogue items, out string lacks)
+    int Most(ItemDef item, int most, ulong payer, SharedStorage bag, ItemCatalogue items, out string lacks)
     {
-        bool Pays(int n) => bag.Has(Runs(item, n, bag, items).Takes);
+        bool Pays(int n) => bag.Has(Runs(item, n, payer, bag, items).Takes);
         lacks = null;
         if (Pays(most)) return most;
         if (!Pays(1))
         {
-            string short_ = bag.Missing(Runs(item, 1, bag, items).Takes).Ids.First();
+            string short_ = bag.Missing(Runs(item, 1, payer, bag, items).Takes).Ids.First();
             lacks = $"{items.Item(short_).Name} · BAG {bag.Count(short_)}";
             return 0;
         }
