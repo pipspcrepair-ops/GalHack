@@ -26,6 +26,10 @@ public sealed partial class TickClock : Node
     /// <summary>What part of a tick is asked about by itself, as a sum that only grows, ms.</summary>
     public Func<double> Share;
 
+    /// <summary>What the ticks have waited for a worker, as a sum that only grows, ms: told with the longest tick (a busy machine's, seldom the game's).</summary>
+    public Func<double> Waits;
+    double _waitsWas;
+
     /// <summary>The longest tick since <see cref="From"/>, by part, which it was (1: the one it was started in), and the most the share took in one.</summary>
     public double Worst { get; private set; }
     public double WorstShare { get; private set; }
@@ -61,6 +65,7 @@ public sealed partial class TickClock : Node
     {
         (Worst, WorstShare, At, What, _tick) = (0, 0, 0, "", 0);
         _shareWas = Share?.Invoke() ?? 0;
+        _waitsWas = Waits?.Invoke() ?? 0;
         _paused = GC.GetTotalPauseDuration().TotalMilliseconds;
         Each.Clear();
     }
@@ -75,7 +80,9 @@ public sealed partial class TickClock : Node
         WorstShare = Math.Max(WorstShare, _share);
         double paused = GC.GetTotalPauseDuration().TotalMilliseconds, swept = paused - _paused;
         _paused = paused;
-        if (_work > Worst) (Worst, At, What) = (_work, _tick, $"scripts {Ms(_began, _scripts):F1}, the engine's step {Ms(_scripts, _frame):F1}, the frame {_work - Ms(_began, _frame):F1}; memory swept {swept:F1} of it");
+        double waits = Waits?.Invoke() ?? 0, waited = waits - _waitsWas;
+        _waitsWas = waits;
+        if (_work > Worst) (Worst, At, What) = (_work, _tick, $"scripts {Ms(_began, _scripts):F1}, the engine's step {Ms(_scripts, _frame):F1}, the frame {_work - Ms(_began, _frame):F1}; memory swept {swept:F1} of it{(waited > 0.5 ? $", {waited:F1} a wait for a worker" : "")}");
         _work = 0;
     }
 }

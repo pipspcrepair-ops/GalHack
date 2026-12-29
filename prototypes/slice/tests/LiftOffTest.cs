@@ -76,6 +76,7 @@ public partial class LiftOffTest : Node
         }
         if (OS.GetCmdlineUserArgs().Contains("--flown")) // the big wreck claimed and flown, alone (with --huge, the biggest there is after it)
         {
+            Told();
             foreach (int x in BigFlown()) yield return x;
             yield break;
         }
@@ -86,6 +87,7 @@ public partial class LiftOffTest : Node
         foreach (int x in Standing()) yield return x;
         if (ships) yield break;
         foreach (int x in BigCut()) yield return x;
+        Told();
         foreach (int x in BigFlown()) yield return x;
         foreach (int x in Hovering(0.5f, new Vector3(-30f, 0f, 40f), lean: 6f)) yield return x;
         if (OS.GetCmdlineUserArgs().Contains("--leaning")) yield break; // those alone
@@ -927,7 +929,7 @@ public partial class LiftOffTest : Node
         Vector3 from = _game.Survivor.WorldFeet, pad = new Playthrough(_game).FlatSpot(_game.Start, 30f, span: 12f);
         _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(pad.X, pad.Z + 9f) + Vector3.Up * 0.2f).ToNumerics());
         for (int i = 0; i < 60 * 60 && !_game.Zone.Streamer.ReadyAround(pad, 1, needCollision: true); i++) yield return 0;
-        var clock = new TickClock { Name = "Whole ticks", Share = () => StructureShapes.SpentMs };
+        var clock = new TickClock { Name = "Whole ticks", Share = () => StructureShapes.SpentMs, Waits = () => _game.Zone.Streamer.Arrivals.WaitTotalMs + TickJobs.TotalMs };
         AddChild(clock);
         foreach (bool huge in OS.GetCmdlineUserArgs().Contains("--huge") ? new[] { false, true } : new[] { false })
         {
@@ -953,7 +955,7 @@ public partial class LiftOffTest : Node
             GD.Print($"  (claimed: the longest tick {clock.Worst:F1} ms, tick {clock.At}: {clock.What}; the first four {clock.First()}. What is left in it without the shapes is mostly its rooms, found the first time: T4.10's row)");
             string took = $"{big.Count} blocks, {shapes} shapes; {beside}";
             if (huge) GD.Print($"  (the biggest there is, {took}; claimed, its shapes took {clock.WorstShare:F1} ms of a tick at most)");
-            else Check(why == null && clock.WorstShare < 15, $"a big wreck in the ground, its shapes all in and somebody beside it, is claimed: its shapes take no more than 15 ms of any tick ({clock.WorstShare:F1} at most{(why == null ? "" : ", " + why)}; {took})");
+            else Check(why == null && clock.WorstShare < 6, $"a big wreck in the ground, its shapes all in and somebody beside it, is claimed: its shapes take no more than 6 ms of any tick ({clock.WorstShare:F1} at most{(why == null ? "" : ", " + why)}; {took})");
 
             // Where a line down on it meets it, before and after.
             var (lo, hi) = big.Bounds();
@@ -963,7 +965,7 @@ public partial class LiftOffTest : Node
                 return WorldQuery.Of(_game.Zone).Ray(at, at + Vector3.Down * (hi.Y - lo.Y + 6f) * big.Grid.CellSize, Mask.Hulls, out QueryHit hit) && _game.Zone.Host.BodyOf(hit.Collider) == hulk.Body ? hit.Point.Y : float.NaN;
             }).ToList();
             List<float> was = Tops();
-            yield return 0;
+            foreach (int x in _drive.Wait(20)) yield return x; // (ticks before one frame count as one: the lines down on it aren't the switch's)
             clock.From();
             hulk.SwitchMode(CoreMode.Flight);
             foreach (int x in _drive.Wait(60)) yield return x;
@@ -986,6 +988,58 @@ public partial class LiftOffTest : Node
         }
         clock.QueueFree();
         _game.Survivor.PlaceOutside(from.ToNumerics());
+    }
+
+    /// <summary>
+    /// Whether the ground holds a hull is told from how high the ground stands under it, and is what its whole cut says, asked of every cell of the ground: a hull of plates with gaps in it, set
+    /// down on this world's own ground at random, holes dug in it, deep in it, clear of it, level and tilted, and let down to touch it within a few cm.
+    /// </summary>
+    void Told()
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        var rng = Rolls.Of(nameof(Told));
+        var s = new Structure(cat) { Name = "Plates", Mode = CoreMode.Flight };
+        for (int k = 0; k < 420; k++) s.Set(new Int3(rng.Next(-11, 12), rng.Next(-2, 4), rng.Next(-20, 21)), Building.Make(s, cat.Type("iron-plated")));
+        s.SetCore(new Int3(0, 5, 0), Building.Make(s, cat.CoreType), Claim.Sleepers);
+        List<N.Vector3> cells = s.Cells().Select(c => StructureBridge.CellCenter(s, c.Item1)).ToList();
+        float cell = s.Grid.CellSize;
+        Vessel v = Vessel.Spawn(_game.Zone, s, (_game.Start + Vector3.Up * 60f).ToNumerics(), 0f, landed: true, stood: true); // (plates apart from each other: all that is asked of it is where they are)
+        var bare = new CapitalRules.LiftoffData { MaxClimb = Vessel.LiftRules.MaxClimb, MaxCells = int.MaxValue, Margin = -0.05f, MinClimb = 0f, ClearBand = Vessel.LiftRules.ClearBand };
+        N.Vector3 stood = v.Body.InParentPosition;
+        N.Quaternion level = v.Body.InParentRotation;
+        int held = 0, free = 0, touching = 0, touchingHeld = 0, wrong = 0;
+        for (int i = 0; i < 240; i++)
+        {
+            Vector3 at = _game.Start + new Vector3(rng.Next(-90, 91) + rng.NextSingle(), 0f, rng.Next(-90, 91) + rng.NextSingle());
+            at.Y = _game.Zone.Grounds.Top(at.X, at.Z);
+            if (i % 12 == 0) _game.Zone.Edits.Dig(TerrainDigging.Terrain.Int3.Floor(at.ToNumerics()), 3f);
+            N.Quaternion turn = i % 3 == 0 ? level
+                : N.Quaternion.Normalize(N.Quaternion.CreateFromYawPitchRoll(rng.NextSingle() * 6f, (rng.NextSingle() - 0.5f) * 1.2f, (rng.NextSingle() - 0.5f) * 1.2f));
+            float up = rng.NextSingle() * 34f - 6f;
+            bool touches = i % 2 == 0;
+            if (touches)
+            {
+                for (up = 40f; up > -6f && !Whole(up);) up -= 1f;
+                for (up += 1f; up > -6f && !Whole(up);) up -= 0.05f;
+                up += (rng.NextSingle() - 0.25f) * 0.1f;
+            }
+            bool all = Whole(up);
+            (v.Body.InParentPosition, v.Body.InParentRotation) = (at.ToNumerics() + new N.Vector3(0f, up, 0f), turn);
+            if (all) held++; else free++;
+            if (touches) touching++;
+            if (touches && all) touchingHeld++;
+            if (v.KeyedIn() != all) wrong++;
+
+            bool Whole(float over)
+            {
+                var boxes = cells.Select(c => new BlockBox(at.ToNumerics() + new N.Vector3(0f, over, 0f) + N.Vector3.Transform(c, turn), turn, new N.Vector3(cell * 0.5f))).ToList();
+                return CutFree.Plan(boxes, bare, c => _game.Zone.Grounds.Check(c, TerrainDigging.Terrain.EditKind.Tool)) is var plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
+            }
+        }
+        (v.Body.InParentPosition, v.Body.InParentRotation) = (stood, level);
+        _game.Zone.Remove(v);
+        Check(wrong == 0 && held > 40 && free > 40 && touchingHeld > 20 && touching - touchingHeld > 20,
+            $"whether the ground holds a hull is told as its whole cut tells it, wherever it is set ({wrong} of 240 told otherwise: {held} held and {free} not; {touching} just touching it, {touchingHeld} of them held)");
     }
 
     /// <summary>
@@ -1029,7 +1083,7 @@ public partial class LiftOffTest : Node
         }
         string said = $"{big.Count} blocks, {v.HullShapes.ShapeCount} shapes; the physics' longest step {steps.Max():F1} ms, the {steps.IndexOf(steps.Max()) + 1}th, half of them under {steps.Order().ElementAt(60):F1}; turned {turned:F1} of 69 degrees, {deep * 100f:F1} cm in {what} at the end";
         if (huge) GD.Print($"  (the biggest there is, pressed at a wall as it turns: {said})");
-        else Check(turned is > 0.1f and < 20f && deep < 0.05f && steps.Max() < 33.4, $"a big hull turned at a wall stops at it, and pressed on, no tick is stopped to ask where it would turn to ({said})");
+        else Check(turned is > 0.1f and < 20f && deep < 0.05f && steps.Max() < 30, $"a big hull turned at a wall stops at it, and pressed on, no tick is stopped to ask where it would turn to ({said})");
         _game.Zone.Remove(v);
         _game.Zone.Remove(stands);
         yield return 0;
