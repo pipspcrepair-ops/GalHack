@@ -104,12 +104,17 @@ public partial class BarTest : Node
     /// <summary>
     /// A target wall of iron plates eight deep on a base, <paramref name="wall"/> metres from a site along a heading, from under the
     /// ground at its foot to <paramref name="rise"/> m over the site's, wherever the ground between falls away.
+    /// SETUP SHORTCUT (printed): whatever grows or lies between the site and it, as wide as it is, is felled: a crystal there took every shot
+    /// meant for it. Read from the terrain's own scatter, so ground nobody is near is cleared the same.
     /// </summary>
     public static Vessel Wall(Game.Game game, Vector3 site, float heading, float wall, float rise = 6f)
     {
         Catalogue cat = game.Zone.Data.Catalogue;
         Vector3 at = site + Ahead(heading) * wall;
-        float siteY = game.Zone.Grounds.Natural(site.X, site.Z);
+        float siteY = game.Zone.Grounds.Natural(site.X, site.Z), half = 6.5f * cat.Grid.CellSize;
+        var between = game.Zone.Scatter.In(new Transform3D(new Basis(Vector3.Up, heading), site with { Y = siteY }), new Vector3(-half, -2f, -wall), new Vector3(half, rise, 0f));
+        game.Zone.Uproot(between.Select(p => (p.Plant, p.Root)));
+        if (between.Count > 0) GD.Print($"  (setup: {between.Count} trees and boulders between {site} and the wall {wall:F0} m from it felled)");
         at.Y = MathF.Min(game.Zone.Grounds.Natural(at.X, at.Z), siteY) - 2f;
         int top = (int)MathF.Ceiling((siteY + rise - at.Y) / cat.Grid.CellSize);
         var w = new Structure(cat) { Name = "Bar Target" };
