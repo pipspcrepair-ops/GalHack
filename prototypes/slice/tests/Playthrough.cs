@@ -1373,7 +1373,12 @@ public sealed class Playthrough
     public static IEnumerable<int> ClearPad(SurfaceZone zone, Vector3 pad, GalHack.Structures.Structure craft)
     {
         var (lo, hi) = craft.Bounds();
-        float reach = new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly;
+        return ClearRound(zone, pad, new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly);
+    }
+
+    /// <summary>SETUP SHORTCUT (printed): the round about a point cleared the same way, as far as <paramref name="reach"/> (m).</summary>
+    public static IEnumerable<int> ClearRound(SurfaceZone zone, Vector3 pad, float reach)
+    {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<PlanetSurface.Terrain.FloraSolid> near;
         while ((near = zone.Scatter.Near(pad.ToNumerics(), reach + Overhang)) == null)

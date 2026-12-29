@@ -351,8 +351,7 @@ public sealed class Ship
         rigid.GlobalTransform = hull.Hull.GlobalTransform;
         HullShapes.MoveTo(rigid);
         // Everything else rides along unchanged: the mesh, the legs, the lights. The cabin world (with anyone in it) stays as it is.
-        foreach (Node child in hull.Hull.GetChildren())
-            if (child is not CollisionShape3D) child.Reparent(rigid, false);
+        foreach (Node child in hull.Hull.GetChildren()) child.Reparent(rigid, false);
         var free = World.Host.Rebind(Body, new FreeBinding(rigid, Body, HullShapes));
         Binding = free;
         free.Teleport();

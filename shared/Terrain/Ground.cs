@@ -301,6 +301,45 @@ public sealed class Ground
         /// <summary>Whether a cell of it may be removed, by the ground's own rule (<see cref="Ground.Check(Int3, EditKind)"/>). Any thread.</summary>
         public Verdict Check(Int3 cell, EditKind kind) => _ground.InFrame(cell) ? _ground.Store.Check(cell, kind, _dug) : Verdict.OutsideWorld;
 
+        /// <summary>
+        /// Whether every cell from one to another is air as it was generated, told by how high the ground stands in each column of its chunks: none of them needs asking about. (Off the
+        /// frame it can't be told so.) Any thread, one at a time.
+        /// </summary>
+        public bool Open(Int3 lo, Int3 hi)
+        {
+            if (!_ground.InFrame(lo) || !_ground.InFrame(hi)) return false;
+            Int3 a = ChunkStore.ChunkOf(lo), z = ChunkStore.ChunkOf(hi);
+            for (int y = a.Y; y <= z.Y; y++)
+                for (int zz = a.Z; zz <= z.Z; zz++)
+                    for (int x = a.X; x <= z.X; x++)
+                    {
+                        var chunk = new Int3(x, y, zz);
+                        if (Tops(chunk) is not { } tops) continue;
+                        Int3 at = ChunkStore.ChunkOrigin(chunk), from = lo - at, to = hi - at;
+                        for (int k = Math.Max(from.Z, 0); k <= Math.Min(to.Z, ChunkStore.LocalMask); k++)
+                            for (int i = Math.Max(from.X, 0); i <= Math.Min(to.X, ChunkStore.LocalMask); i++)
+                                if (tops[k * ChunkStore.Size + i] > Math.Max(from.Y, 0)) return false;
+                    }
+            return true;
+        }
+
+        readonly Dictionary<Int3, byte[]> _tops = new();
+
+        /// <summary>How many cells up the highest ground in each column of a chunk stands (0: none in it), as generated. Null where the chunk is all air.</summary>
+        byte[] Tops(Int3 chunk)
+        {
+            if (_tops.TryGetValue(chunk, out byte[] tops)) return tops;
+            BaseChunk of = _ground.Store.Base.Get(chunk);
+            if (of.SolidCount > 0)
+            {
+                tops = new byte[ChunkStore.Size * ChunkStore.Size];
+                for (int i = 0; i < tops.Length; i++)
+                    for (int y = ChunkStore.Size; y > 0 && tops[i] == 0; y--)
+                        if (of.MaterialAt((y - 1) * tops.Length + i) != CellMaterial.Air) tops[i] = (byte)y;
+            }
+            return _tops[chunk] = tops;
+        }
+
         /// <summary>Whether nothing has been dug in the box, nor any of it put back, since it was taken (a chunk's dug cells are never changed once made: a dig makes them anew). The world's own thread.</summary>
         public bool Still => _chunks.TrueForAll(c => ReferenceEquals(_ground.Store.RemovedMask(c), _dug.GetValueOrDefault(c)));
     }

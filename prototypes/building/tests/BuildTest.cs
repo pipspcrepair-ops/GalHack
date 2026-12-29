@@ -729,7 +729,11 @@ public partial class BuildTest : Node
         Place(s, 0, 0, 1, _thruster);
         Place(s, 0, 1, 0, _generator);
         Check(s.Mode == CoreMode.Flight && StructureStats.Compute(s).Flies, "a core in Flight Mode flies");
+        s.DirtyChunks.Clear();
+        int version = s.Version, handling = s.Handling, touched = s.Touched;
         Check(Building.ToggleCoreMode(s) && s.Mode == CoreMode.Base, "B switches the core to base");
+        Check(s.Version == version && s.DirtyChunks.Count == 0 && s.Handling > handling && s.Touched > touched,
+            "switching it changes none of its blocks: what is worked out from them stands, how it flies is worked out again, and it is noted as changed");
         StructureStats st = StructureStats.Compute(s);
         Check(!st.Flies && st.Thrust.Sum() == 0 && st.Blocks == 3, "a base keeps every block but does not fly");
         Structure loaded = Blueprint.Load(Blueprint.Save(s), _cat, out _);

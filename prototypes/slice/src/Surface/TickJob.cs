@@ -63,6 +63,7 @@ public static class TickJobs
 {
     public static int Waits { get; private set; }
     public static double WorstMs { get; private set; }
+    public static double TotalMs { get; private set; }
     public static string WorstFor { get; private set; } = "";
 
     /// <summary>Each job's name with the ticks that waited for it and the longest of them, ms.</summary>
@@ -102,6 +103,7 @@ public static class TickJobs
         var (ticks, worst) = Named.GetValueOrDefault(what);
         Named[what] = (ticks + 1, Math.Max(worst, ms));
         Waits++;
+        TotalMs += ms;
         if (ms <= WorstMs) return;
         WorstMs = ms;
         WorstFor = what;
@@ -110,7 +112,7 @@ public static class TickJobs
     public static void Reset()
     {
         Waits = 0;
-        WorstMs = 0;
+        WorstMs = TotalMs = 0;
         WorstFor = "";
         Named.Clear();
         Behind.Clear();

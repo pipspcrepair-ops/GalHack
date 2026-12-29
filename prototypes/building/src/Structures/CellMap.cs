@@ -46,6 +46,9 @@ public sealed class CellMap
             for (int i = 0; i < part.Cells.Length; i++) yield return (part.Origin + Chunk.At(part.Cells[i]), part.Is[i]);
     }
 
+    /// <summary>Its occupied cells a chunk of them at a time, each with its chunk's first cell.</summary>
+    public IEnumerable<(Int3 Origin, IEnumerable<Int3> Cells)> ByChunk() => _parts.Select(p => (p.Origin, p.Cells.Select(i => p.Origin + Chunk.At(i))));
+
     /// <summary>The cells light gets into but can't pass every side of, with the sides it can't (a bit a <see cref="Dir"/>).</summary>
     public IEnumerable<(Int3 Cell, byte Shut)> ShutSides() => _parts.SelectMany(p => p.Sides);
 
