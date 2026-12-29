@@ -54,8 +54,9 @@ public partial class EdgeTest : FocusScene
         if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
         if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
         if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
-        if (parts.Contains("trees") || parts.Contains("strike")) foreach (int x in Wooded()) yield return x;
+        if (parts.Intersect(new[] { "trees", "wood", "strike" }).Any()) foreach (int x in Wooded()) yield return x;
         if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
+        if (parts.Contains("trees") || parts.Contains("wood")) foreach (int x in OffInAWood()) yield return x;
         if (parts.Contains("strike")) foreach (int x in Strikes()) yield return x;
     }
 

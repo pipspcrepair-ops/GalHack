@@ -398,8 +398,8 @@ public sealed class StructureShapes
         }
     }
 
-    /// <summary>A part of the hull: the box round its shapes, which of them (in <see cref="_sorted"/>), and its second half's place in <see cref="_parts"/> (its first half is next; 0: not halved).</summary>
-    readonly record struct Part(Aabb Box, int First, int Count, int Second);
+    /// <summary>A part of the hull: the box round its shapes, which of them (in <see cref="_sorted"/>), and its first half's place in <see cref="_parts"/> (its second is next; 0: not halved yet).</summary>
+    readonly record struct Part(Aabb Box, int First, int Count, int Halves);
 
     readonly List<Part> _parts = new();
     HullShape[] _sorted;
@@ -414,39 +414,51 @@ public sealed class StructureShapes
     /// </summary>
     public void Near(System.Func<Aabb, bool> by, List<HullShape> into)
     {
-        if (_list.Count == 0) return;
+        _all.Clear();
+        _all.Push(0);
+        Near(by, into, _all);
+    }
+
+    readonly Stack<int> _all = new();
+
+    /// <summary>
+    /// The same a piece at a time: the parts still to ask about are in <paramref name="left"/> (the whole hull is part 0) and are left there after <paramref name="most"/> asks. They are
+    /// those of this <see cref="Version"/>: its shapes changed, it is begun again.
+    /// </summary>
+    public void Near(System.Func<Aabb, bool> by, List<HullShape> into, Stack<int> left, int most = int.MaxValue)
+    {
+        if (_list.Count == 0)
+        {
+            left.Clear();
+            return;
+        }
         if (_partsOf != Version)
         {
             _partsOf = Version;
             _parts.Clear();
             _sorted = _list.ToArray();
-            Halve(0, _sorted.Length);
+            _parts.Add(new Part(Bounds, 0, _sorted.Length, 0));
         }
-        Ask(0);
-
-        void Ask(int at)
+        for (; most > 0 && left.TryPop(out int at); most--)
         {
             Part p = _parts[at];
-            if (!by(p.Box)) return;
-            if (p.Second == 0)
+            if (!by(p.Box)) continue;
+            if (p.Count > Few)
             {
-                for (int i = p.First; i < p.First + p.Count; i++)
-                    if (!_sorted[i].Off) into.Add(_sorted[i]);
-                return;
+                int halves = p.Halves > 0 ? p.Halves : Halve(at);
+                left.Push(halves + 1);
+                left.Push(halves);
+                continue;
             }
-            Ask(at + 1);
-            Ask(p.Second);
+            for (int i = p.First; i < p.First + p.Count; i++)
+                if (!_sorted[i].Off) into.Add(_sorted[i]);
         }
     }
 
-    void Halve(int first, int count)
+    /// <summary>Halves a part at the middle of its longest side, the shapes put on the side their own middle is (all on one side: by count), the first time something is by it: gives its first half's place.</summary>
+    int Halve(int at)
     {
-        Aabb box = _sorted[first].Box;
-        for (int i = first + 1; i < first + count; i++) box = box.Merge(_sorted[i].Box);
-        int at = _parts.Count;
-        _parts.Add(new Part(box, first, count, 0));
-        if (count <= Few) return;
-        // Halved at the middle of its longest side, the shapes put on the side their own middle is (all on one side: by count).
+        var (box, first, count, _) = _parts[at];
         int axis = (int)box.GetLongestAxisIndex(), split = first, last = first + count - 1;
         float middle = box.GetCenter()[axis];
         while (split <= last)
@@ -456,9 +468,18 @@ public sealed class StructureShapes
         }
         int half = split - first;
         if (half == 0 || half == count) half = count / 2;
-        Halve(first, half);
-        _parts[at] = new Part(box, first, count, _parts.Count);
-        Halve(first + half, count - half);
+        int halves = _parts.Count;
+        _parts.Add(PartOf(first, half));
+        _parts.Add(PartOf(first + half, count - half));
+        _parts[at] = new Part(box, first, count, halves);
+        return halves;
+    }
+
+    Part PartOf(int first, int count)
+    {
+        Aabb box = _sorted[first].Box;
+        for (int i = first + 1; i < first + count; i++) box = box.Merge(_sorted[i].Box);
+        return new Part(box, first, count, 0);
     }
 }
 

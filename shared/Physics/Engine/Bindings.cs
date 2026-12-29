@@ -191,8 +191,14 @@ public sealed class HullBinding : BodyBinding
     const float RestProbe = 0.03f;
     KinematicCollision3D _rest;
 
-    /// <summary>Where in the world it was last checked for the trees it was put into while asleep.</summary>
+    /// <summary>Where in the world it was last checked for the trees it was put into while asleep, and the parts of it still to be checked there (of the shapes it had then).</summary>
     Transform3D _put;
+    readonly Stack<int> _among = new();
+    int _amongOf;
+    readonly HashSet<(Rid Body, int Shape)> _met = new();
+
+    /// <summary>How many of its parts are asked about trees in a tick: a small craft's all at once, a wreck of thousands of shapes in a wood done in under half a second.</summary>
+    const int AskedATick = 96;
 
     /// <summary>Its rotation after the last tick: where a turn this tick starts from.</summary>
     N.Quaternion _turned;
@@ -223,10 +229,16 @@ public sealed class HullBinding : BodyBinding
             // Nothing else moves it (T1.16): an overlap is prevented, never fixed by moving the hull out of it.
             // One that a structure holds stands among them as soon as what holds it lies still: on a deck's edge, it reaches out over the ground.
             Transform3D stands = GodotMath.WorldTransformOf(b);
-            if (stands == _put || !PhysicsWorld.AtRest(b)) return;
-            if (host.World.Flora is { } flora) BreakTrees(host, flora, stands);
+            if (stands == _put && _among.Count == 0 || !PhysicsWorld.AtRest(b)) return;
+            if (host.World.Flora is { } flora) BreakTrees(host, flora, stands, AskedATick);
             _put = stands;
             return;
+        }
+        if (_among.Count > 0 && host.World.Flora is { } trees)
+        {
+            // Off before all it was put into had been looked for: the rest breaks now, and it goes from the next tick, when they are gone, as one that lay there longer does.
+            BreakTrees(host, trees, _put, int.MaxValue);
+            if (_met.Count > 0) return;
         }
 
         Vector3 before = b.InParentVelocity.ToGodot(), velocity = before;
@@ -365,30 +377,41 @@ public sealed class HullBinding : BodyBinding
     /// Breaks the trees a hull at rest was put into (set down landed, settled or turned without a sweep): a structure coming
     /// down into a tree breaks it, as the shared rules break one it is swept onto. Rock and everything else it was put into
     /// it is left in: the hold that keeps it from being put there is T4.8's. The trees are the world's, whatever holds the craft: they are asked for there.
+    /// A big hull's parts are gone through over a few ticks (<paramref name="most"/> of them asked about in this one): all in one, a wreck of 40,000 blocks claimed in a wood stopped it 48 ms.
     /// </summary>
-    void BreakTrees(PhysicsHost host, IFloraField flora, Transform3D stands)
+    void BreakTrees(PhysicsHost host, IFloraField flora, Transform3D stands, int most)
     {
-        if (!Hull.IsInsideTree() || _shapes.ShapeCount == 0) return;
-        Aabb bounds = _shapes.Bounds;
+        if (!Hull.IsInsideTree() || _shapes.ShapeCount == 0)
+        {
+            _among.Clear();
+            _met.Clear();
+            return;
+        }
+        if (_among.Count == 0 || stands != _put || _shapes.Version != _amongOf)
+        {
+            _among.Clear();
+            _among.Push(0);
+            _amongOf = _shapes.Version;
+        }
         WorldQuery world = WorldQuery.Of(host.SpaceIn?.Invoke(null) ?? Hull);
         Rid self = Hull.GetRid();
-        // Nothing near at all (in the air): one query of its bounds, and done.
         _near ??= new BoxShape3D();
-        _near.Size = bounds.Size + Vector3.One * 0.02f;
-        if (!world.Touches(_near, stands * new Transform3D(Basis.Identity, bounds.GetCenter()), Mask.Trees, self)) return;
-        Vector3 middle = stands * bounds.GetCenter();
+        Vector3 middle = stands * _shapes.Bounds.GetCenter();
         _by.Clear();
+        // (Nothing near at all, in the air: its first part is the whole of it, one query and done.)
         _shapes.Near(part =>
         {
             _near.Size = part.Size + Vector3.One * 0.02f;
             return world.Touches(_near, stands * new Transform3D(Basis.Identity, part.GetCenter()), Mask.Trees, self);
-        }, _by);
+        }, _by, _among, most);
+        _met.Clear();
         foreach (HullShape s in _by)
         {
             foreach (Godot.Collections.Dictionary hit in world.Overlaps(s.Shape, stands * s.Transform, Mask.Trees, 32, self))
             {
                 Rid body = (Rid)hit["rid"];
                 int shape = (int)hit["shape"];
+                if (!_met.Add((body, shape))) continue; // (another of its shapes was in it)
                 if (!flora.TreeAt(GodotQuery.PartOf(Surface.Flora, body, shape), out FloraTree tree)) continue;
                 Vector3 at = PhysicsServer3D.BodyGetShapeTransform(body, shape).Origin;
                 flora.Fell(tree.Id, at.ToNumerics(), (at - middle).ToNumerics());
