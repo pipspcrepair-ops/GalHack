@@ -31,6 +31,9 @@ public static class Feet
     /// <summary>How far in from a trimmed pad's edge its legs stay, m.</summary>
     const float LegIn = 0.02f;
 
+    /// <summary>A pad trimmed narrower than this is set to its cell's middle if it is left wider there, m.</summary>
+    const float Slim = 0.1f;
+
     /// <summary>The share of a pad a shape's own face bears.</summary>
     public static float Carried(ShapeDef shape, Dir local)
     {
@@ -40,9 +43,7 @@ public static class Feet
             if (p.Boundary != local) continue;
             var on = p.Points.Select(x => Flat(x, local.Axis())).ToList();
             foreach (var (n, d) in new[] { (Vector2.UnitX, Pad), (-Vector2.UnitX, Pad), (Vector2.UnitY, Pad), (-Vector2.UnitY, Pad) }) on = Within(on, n, d);
-            float twice = 0f;
-            for (int i = 0; i < on.Count; i++) { Vector2 a = on[i], b = on[(i + 1) % on.Count]; twice += a.X * b.Y - a.Y * b.X; }
-            all += MathF.Abs(twice) / 2;
+            all += Area(on);
         }
         return all / (4 * Pad * Pad);
     }
@@ -89,8 +90,15 @@ public static class Feet
             var detail = look.Detail.ToList();
             foreach (var (place, on) in over)
             {
-                var edges = Edges(s.Catalogue.Shapes[on.Shape], turn.Transposed().Mul(Orientations.Matrix(on.Rot)), places[place].Side);
-                if (edges.Count > 0) for (int k = 0; k < detail.Count; k++) if (detail[k].Foot == places[place]) detail[k] = Trim(look, detail[k], edges);
+                Foot f = places[place];
+                var pad = look.Detail.Where(p => p.Foot == f).SelectMany(p => PadOf(look, p)).ToList();
+                if (pad.Count < 3) continue;
+                List<(Vector2 N, float D)> Under(Vector2 moved) => Edges(s.Catalogue.Shapes[on.Shape], turn.Transposed().Mul(Orientations.Matrix(on.Rot)), f.Side, pad.ConvertAll(p => p + moved));
+                // A pad off its cell's middle, over the part of the cell that holds nothing: the foot is set to the middle, where what holds it bears.
+                Vector2 by = Vector2.Zero, middle = (pad.Aggregate(Vector2.Min) + pad.Aggregate(Vector2.Max)) / -2;
+                var edges = Under(by);
+                if (Narrow(pad, by, edges) is < Slim and var narrow && Under(middle) is var there && Narrow(pad, middle, there) > narrow) (by, edges) = (middle, there);
+                if (edges.Count > 0) for (int k = 0; k < detail.Count; k++) if (detail[k].Foot == places[place]) detail[k] = Trim(look, detail[k], edges, by);
             }
             return (look.Trims[key] = look.Trimmed(key, detail), shown);
         }
@@ -115,26 +123,80 @@ public static class Feet
         return kept;
     }
 
-    /// <summary>The edges of what a turned shape lays against a side's cell face, inside that face: n · p ≤ d there, p across the side from the face's middle.</summary>
-    static List<(Vector2 N, float D)> Edges(ShapeDef shape, Mat3 turn, Dir side)
+    static float Area(IReadOnlyList<Vector2> p)
     {
-        const float cell = 0.47f; // (an edge nearer the cell's own than this trims nothing: a foot's pad stays within)
-        var on = shape.Polygons.Where(p => p.Boundary is Dir d && turn.Apply(d.Vec()) == side.Opposite().Vec()).SelectMany(p => p.Points).Select(p => Flat(turn.Apply(p), side.Axis())).ToList();
-        var hull = SealGeometry.Hull2(on);
-        var edges = new List<(Vector2, float)>();
-        for (int i = 0; i < hull.Length; i++)
-        {
-            Vector2 a = hull[i], along = hull[(i + 1) % hull.Length] - a;
-            if (along.LengthSquared() < 1e-8f) continue;
-            Vector2 n = Vector2.Normalize(new Vector2(along.Y, -along.X)); // (the outline runs counter-clockwise)
-            float d = Vector2.Dot(n, a);
-            if (d < cell * (MathF.Abs(n.X) + MathF.Abs(n.Y))) edges.Add((n, d));
-        }
-        return edges;
+        float twice = 0f;
+        for (int i = 0; i < p.Count; i++) { Vector2 a = p[i], b = p[(i + 1) % p.Count]; twice += a.X * b.Y - a.Y * b.X; }
+        return MathF.Abs(twice) / 2;
     }
 
-    /// <summary>A foot cut off at these edges: its pad (what lies on the hull) cut square, its legs brought in to stand on what is left.</summary>
-    static Part Trim(BlockType t, Part foot, List<(Vector2 N, float D)> edges)
+    /// <summary>How wide a pad moved over by this much is left between these edges, the narrower way.</summary>
+    static float Narrow(List<Vector2> pad, Vector2 by, List<(Vector2 N, float D)> edges)
+    {
+        var left = SealGeometry.Hull2(pad.ConvertAll(p => p + by)).ToList();
+        foreach (var (n, d) in edges) left = Within(left, n, d);
+        if (left.Count < 3) return 0f;
+        Vector2 wide = left.Aggregate(Vector2.Max) - left.Aggregate(Vector2.Min);
+        return MathF.Min(wide.X, wide.Y);
+    }
+
+    /// <summary>What of a foot lies on the hull, its pad's corners across its side from the cell's middle.</summary>
+    static IEnumerable<Vector2> PadOf(BlockType t, Part foot)
+    {
+        Foot f = foot.Foot.Value;
+        return foot.Polygons.SelectMany(p => p.Points).Select(x => Footprint.PartPoint(t, x) - f.Cell.ToVector3()).Where(x => Vector3.Dot(x, f.Side.Normal()) > 0.499f).Select(x => Flat(x, f.Side.Axis()));
+    }
+
+    /// <summary>
+    /// The edges a pad is cut to on what a turned shape lays against a side's cell face, inside that face: n · p ≤ d there, p across the side from
+    /// the face's middle. A face with a corner out of it (a stair's side, three quarters of a block) carries the pad on one side of that corner,
+    /// the side that leaves the most of it.
+    /// </summary>
+    static List<(Vector2 N, float D)> Edges(ShapeDef shape, Mat3 turn, Dir side, List<Vector2> pad)
+    {
+        const float cell = 0.47f, hair = 1e-5f; // (an edge nearer the cell's own than this trims nothing: a foot's pad stays within)
+        var on = shape.Polygons.Where(p => p.Boundary is Dir d && turn.Apply(d.Vec()) == side.Opposite().Vec()).Select(p => SealGeometry.Hull2(p.Points.Select(x => Flat(turn.Apply(x), side.Axis())).ToList())).ToList();
+        var edges = Lines(SealGeometry.Hull2(on.SelectMany(p => p).ToList())).Where(e => e.D < cell * (MathF.Abs(e.N.X) + MathF.Abs(e.N.Y))).ToList();
+        if (on.Count < 2 || pad.Count < 3) return edges;
+
+        var left = SealGeometry.Hull2(pad).ToList();
+        foreach (var (n, d) in edges) left = Within(left, n, d);
+        // Each line of its pieces, kept to one side or the other, that crosses the pad.
+        var lines = on.SelectMany(Lines).SelectMany(e => new[] { e, (N: -e.N, D: -e.D) }).ToList();
+        var cuts = new List<(Vector2 N, float D)>();
+        foreach (var e in lines)
+            if (left.Any(p => Vector2.Dot(e.N, p) > e.D + 1e-4f) && !cuts.Any(c => Vector2.Dot(c.N, e.N) > 0.9999f && MathF.Abs(c.D - e.D) < 1e-4f)) cuts.Add(e);
+        List<(Vector2 N, float D)> best = null;
+        float most = 0f;
+        Try(left, new(), 0);
+        if (best != null) edges.AddRange(best);
+        return edges;
+
+        void Try(List<Vector2> kept, List<(Vector2 N, float D)> by, int from)
+        {
+            float area = kept.Count < 3 ? 0f : Area(kept);
+            if (area <= most + hair) return;
+            float borne = on.Sum(p => { var q = kept; foreach (var (n, d) in Lines(p)) q = Within(q, n, d); return q.Count < 3 ? 0f : Area(q); });
+            if (area - borne < hair) { (most, best) = (area, new(by)); return; }
+            if (by.Count == 3) return;
+            for (int i = from; i < cuts.Count; i++) { by.Add(cuts[i]); Try(Within(kept, cuts[i].N, cuts[i].D), by, i + 1); by.RemoveAt(by.Count - 1); }
+        }
+
+        // An outline's sides, run counter-clockwise: n · p ≤ d within.
+        static IEnumerable<(Vector2 N, float D)> Lines(IReadOnlyList<Vector2> hull)
+        {
+            for (int i = 0; i < hull.Count; i++)
+            {
+                Vector2 a = hull[i], along = hull[(i + 1) % hull.Count] - a;
+                if (along.LengthSquared() < 1e-8f) continue;
+                Vector2 n = Vector2.Normalize(new Vector2(along.Y, -along.X));
+                yield return (n, Vector2.Dot(n, a));
+            }
+        }
+    }
+
+    /// <summary>A foot cut off at these edges: its pad (what lies on the hull) cut square, its legs brought in to stand on what is left, both moved <paramref name="by"/> across first.</summary>
+    static Part Trim(BlockType t, Part foot, List<(Vector2 N, float D)> edges, Vector2 by)
     {
         Foot f = foot.Foot.Value;
         int axis = f.Side.Axis();
@@ -148,7 +210,10 @@ public static class Feet
         {
             var polys = piece.Polygons;
             if (polys.Any(p => p.Points.Any(x => Out(To(x)) > 0.499f)))
+            {
+                if (by != Vector2.Zero) polys = polys.ConvertAll(p => Relief.Facet(p.Points.Select(x => From(To(x) + Lift(by))).ToArray(), p.Normal));
                 foreach (var (n, d) in edges) polys = Cut(polys, x => Vector2.Dot(n, Flat(To(x), axis)) - d, Lift(n));
+            }
             else polys = Lean(polys);
             if (polys.Count == 0) continue;
             pieces.Add(piece.Redrawn(polys, null));
@@ -159,8 +224,9 @@ public static class Feet
         List<Polygon> Lean(List<Polygon> polys)
         {
             var ends = polys.SelectMany(p => p.Points).Select(To).Where(x => Out(x) >= LegOut).ToList();
+            if (ends.Count == 0) return polys;
             bool whole = ends.All(x => MathF.Abs(Flat(x, axis).X) <= 0.5f && MathF.Abs(Flat(x, axis).Y) <= 0.5f);
-            Vector2 over = Vector2.Zero;
+            Vector2 over = by;
             if (whole)
                 for (int pass = 0; pass < 4; pass++)
                     foreach (var (n, d) in edges)

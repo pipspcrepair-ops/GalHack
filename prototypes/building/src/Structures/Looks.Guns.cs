@@ -11,13 +11,15 @@ namespace GalHack.Structures;
 /// </summary>
 public static partial class Looks
 {
+    const uint COPPER = 0xb87333;
+
     // ---- the pieces they share
 
     /// <summary>A drum's end about an axis: a steel plate, its rim lit (a turret's by whether it holds its fire).</summary>
-    static void Hoop(Sheet s, int axis, float c0, float c1, float t0, float t1, float r, int n, bool ready = false)
+    static void Hoop(Sheet s, int axis, float c0, float c1, float t0, float t1, float r, int n, bool ready = false, bool lip = false)
     {
-        s.Turned(ST, axis, c0, c1, n, new[] { (t0, 0f), (t0, r - 0.04f), (t0 + 0.03f, r), (t1 - 0.03f, r), (t1, r - 0.04f), (t1, 0f) }, skip: (k, _) => k == 2);
-        s.Turned(CYN, axis, c0, c1, n, new[] { (t0 + 0.03f, r), (t1 - 0.03f, r) }, glow: true, crease: 24, finish: ready ? ReadyLamp : null);
+        s.Turned(ST, axis, c0, c1, n, new[] { (t0, 0f), (t0, r - 0.04f), (t0 + 0.03f, r), (t1 - 0.03f, r), (t1, r - 0.04f), (t1, 0f) }, skip: (k, _) => k == 2 || lip && k == 3);
+        s.Turned(CYN, axis, c0, c1, n, lip ? new[] { (t0 + 0.03f, r), (t1 - 0.03f, r), (t1, r - 0.04f) } : new[] { (t0 + 0.03f, r), (t1 - 0.03f, r) }, glow: true, crease: 24, finish: ready ? ReadyLamp : null);
     }
 
     /// <summary>A cartridge: its case, its nose, seen from any side but its foot.</summary>
@@ -57,7 +59,7 @@ public static partial class Looks
     {
         s.Turned(COPPER, 2, x, y, 8, new[] { (back, r), (front, r) }, crease: 60);
         s.Turned(COPPER, 2, x, y, 8, new[] { (front + 0.1f, 0.95f * r), (front + 0.4f * (nose - front) + 0.06f, 0.67f * r), (nose, 0f) }, crease: 50);
-        s.Turned(DK, 2, x, y, 6, new[] { (back - 0.1f, 0.67f * r), (back - 0.145f, 0.81f * r), (back - 0.145f, 0f) });
+        s.Turned(DK, 2, x, y, 6, new[] { (back - 0.1f, 0.67f * r), (back - 0.133f, 0.81f * r), (back - 0.133f, 0f) });
     }
 
     /// <summary>A round bar between two points.</summary>
@@ -304,6 +306,45 @@ public static partial class Looks
         foreach (var (f, shows) in new[] { ("-y", under), ("+z", front), ("-z", back), ("-x", left), ("+x", right), ("+y", top) }) s.Face(f, shows);
     }
 
+    /// <summary>Point defence, 2 × 2 × 3: one short barrel, a small drum of rounds slung under it, a radar dome behind.</summary>
+    static void TurDefence(Sheet s, float W, float H, float D)
+    {
+        const float pv = 0.8f, dy = pv - 0.2f, dz = -0.02f;
+        Named(s, "traverse ring, slip rings", "one short barrel, its drum under", "its radar dome", "a leg, the drum", "a leg, the drum", "its radar dome, the barrel");
+        float c = Stand(s, W, 0.15f, 0.36f, 0.8f, 24, c =>
+        {
+            var b = s.On("-y").Hole(c, c, 0.8f, 0.1f, n: 24);
+            b.Ring(c, c, 0.66f, 0.76f, 0.045f, MID, 18).Bolts(c, c, 0.71f, 12, 0.03f, 0.07f);
+            foreach (float r in new[] { 0.14f, 0.29f, 0.44f }) b.Ring(c, c, r, r + 0.07f, 0.06f, COPPER, 14);
+            b.Bar(c + 0.1f, c, c + 0.6f, c, 0.09f, 0.09f, 0.085f, LT);
+        });
+        Fork(s, c, 0.36f, pv, new[] { 0, 0.12f, 0.55f, 1f }, (0.29f, 0.27f, 0.2f), (0.54f, 0.47f, 0.36f), (-0.26f, -0.22f, -0.12f), (0.4f, 0.33f, 0.13f), 0.18f, 0.35f, 0.15f, 14);
+        // The radar on its mast, clear of the gun's back however high it points: a dome over a lit band.
+        s.Drape(ST, 4, 8, (k, i) =>
+        {
+            var q = new[] { (0.35f, 0.2f, 0.11f), (0.46f, 0.12f, 0.08f), (0.9f, 0.08f, 0.06f), (1.07f, 0.1f, 0.1f) }[k];
+            Vector2 v = Soft(0.03f, 1, (-q.Item2, -q.Item3), (q.Item2, -q.Item3), (q.Item2, q.Item3), (-q.Item2, q.Item3))[i];
+            return new(c + v.X, q.Item1, c - 0.52f + v.Y);
+        }, wrapI: true);
+        s.Turned(DK, 1, c, c - 0.46f, 20, new[] { (1.03f, 0f), (1.03f, 0.16f), (1.1f, 0.27f), (1.14f, 0.27f) });
+        s.Turned(CYN, 1, c, c - 0.46f, 20, new[] { (1.14f, 0.27f), (1.18f, 0.27f) }, glow: true, finish: ReadyLamp);
+        s.Turned(LT, 1, c, c - 0.46f, 20, new[] { (1.178f, 0.2f), (1.178f, 0.285f), (1.26f, 0.275f), (1.34f, 0.235f), (1.41f, 0.165f), (1.455f, 0.08f), (1.465f, 0f) }, crease: 45);
+
+        Pitch(s, c, pv, -5, 55, 0.18f, 0.07f);
+        Block(s, ST, c, pv, 0.06f, (c - 0.26f, 0.07f, 0.08f), (c - 0.19f, 0.13f, 0.12f), (c + 0.18f, 0.14f, 0.12f), (c + 0.27f, 0.1f, 0.1f));
+        // The drum: rounds between two lit plates, turning over with the gun; the front one lit round its lip too, seen under the barrel when it aims level.
+        foreach (var (z0, z1) in new[] { (-0.2f, -0.12f), (0.08f, 0.16f) }) Hoop(s, 2, c, dy, c + z0, c + z1, 0.16f, 16, true, lip: z0 > 0);
+        for (int i = 0; i < 8; i++) { float a = MathF.Tau * (i + 0.5f) / 8; s.Turned(COPPER, 2, c + 0.108f * MathF.Cos(a), dy + 0.108f * MathF.Sin(a), 6, new[] { (c - 0.13f, 0.034f), (c + 0.09f, 0.034f) }, crease: 65); }
+        s.Turned(DK, 2, c, dy, 8, new[] { (c - 0.13f, 0.08f), (c + 0.09f, 0.08f) });
+        // Its barrel, short, a sleeve over its root and a brake at its mouth.
+        s.Turned(DP, 2, c, pv, 14, new[] { (c + 0.25f, 0.09f), (c + 0.44f, 0.09f), (c + 0.48f, 0.065f) });
+        s.Frustum(2, c, pv, 0.065f, 0.065f, c + 0.46f, c + 0.8f, BORE, 12, runsOn: true);
+        Band(s, c, pv, 0.065f, c + 0.6f, 12);
+        s.Turned(DP, 2, c, pv, 14, new[] { (c + 0.74f, 0.065f), (c + 0.77f, 0.1f), (c + 0.82f, 0.1f), (c + 0.82f, 0.075f), (c + 0.86f, 0.075f), (c + 0.86f, 0.1f), (c + 0.93f, 0.1f) });
+        s.Bore(2, c, pv, 0.045f, 0.1f, DP, c + 0.93f, 0.3f, 14);
+        s.Moving = null;
+    }
+
     /// <summary>The minigun turret, 3 × 3 × 3: its rounds in a wide drum across the back, over a chute into the bearing, six barrels that spin up while it fires.</summary>
     static void TurMinigun(Sheet s, float W, float H, float D)
     {
@@ -340,13 +381,13 @@ public static partial class Looks
         Pitch(s, c, pv, -10, 80, 0.3f, 0.1f);
         Block(s, ST, c, pv, 0.14f, (c - 0.31f, 0.1f, 0.11f), (c - 0.22f, 0.2f, 0.19f), (c, 0.25f, 0.23f), (c + 0.3f, 0.23f, 0.21f), (c + 0.48f, 0.165f, 0.165f));
         s.Turned(DK, 2, c, pv - 0.3f, 8, new[] { (-0.1f, 0f), (-0.1f, 0.09f), (0.2f, 0.09f), (0.2f, 0.11f), (0.3f, 0.11f), (0.3f, 0f) }.Select(q => (q.Item1 + c, q.Item2)).ToArray());
-        s.Hull(DP, new[] { (-0.1f, 0.33f), (0.1f, 0.33f), (0.14f, 0.05f), (-0.14f, 0.05f) }.SelectMany(q => new[] { new Vector3(c + q.Item1, pv - q.Item2, c + 0.31f), new Vector3(c + q.Item1, pv - q.Item2, c + 0.4f) }).ToArray());
+        s.Hull(DP, new[] { (-0.1f, 0.33f), (0.1f, 0.33f), (0.14f, 0.05f), (-0.14f, 0.05f) }.SelectMany(q => new[] { new Vector3(c + q.Item1, pv - q.Item2, c + 0.28f), new Vector3(c + q.Item1, pv - q.Item2, c + 0.4f) }).ToArray());
         s.Moving = PartMotion.Spin(s.Point(c, pv, 0), s.Axis(2), 14f) with { Rides = MotionKind.Pitch };
-        s.Frustum(2, c, pv, 0.06f, 0.06f, c + 0.47f, c + 1.36f, DK, 6);
+        s.Frustum(2, c, pv, 0.06f, 0.06f, c + 0.48f, c + 1.36f, DK, 6);
         for (int i = 0; i < 6; i++)
         {
             float bx = c + 0.1f * MathF.Cos(MathF.Tau * i / 6), by = pv + 0.1f * MathF.Sin(MathF.Tau * i / 6);
-            s.Frustum(2, bx, by, 0.035f, 0.035f, c + 0.47f, c + 1.45f, BORE, 8, runsOn: true);
+            s.Frustum(2, bx, by, 0.035f, 0.035f, c + 0.48f, c + 1.45f, BORE, 8, runsOn: true);
             s.Bore(2, bx, by, 0.018f, 0.035f, BORE, c + 1.45f, 0.15f, 8);
         }
         s.Frustum(2, c, pv, 0.133f, 0.133f, c + 0.86f, c + 0.92f, CYN, 12, caps: false);
@@ -375,7 +416,7 @@ public static partial class Looks
         s.Turned(ST, 1, c, c + dz, 20, new[] { (0.88f, 0f), (0.88f, 0.42f), (0.93f, 0.42f), (0.96f, 0.38f), (0.96f, 0.16f), (1.04f, 0.13f), (1.04f, 0f) });
         Chute(s, new[] { new Vector3(c + 0.06f, 1.0f, c + dz), new(c + 0.1f, 1.62f, c - 0.92f), new(c + 0.51f, 1.92f, c - 0.1f), new(c + 0.51f, 1.36f, c) }, 0.2f, 0.12f, 7);
 
-        Pitch(s, c, pv, -10, 80, 0.36f, 0.11f);
+        Pitch(s, c, pv, -10, 80, 0.34f, 0.11f);
         Block(s, ST, c, pv, 0.1f, (c - 0.3f, 0.14f, 0.13f), (c - 0.22f, 0.24f, 0.22f), (c + 0.3f, 0.26f, 0.24f), (c + 0.44f, 0.21f, 0.21f));
         Block(s, DP, c, pv, 0.06f, (c + 0.76f, 0.19f, 0.19f), (c + 0.84f, 0.19f, 0.19f)); // (what holds the four apart)
         foreach (float x in new[] { -0.12f, 0.12f })
@@ -426,7 +467,7 @@ public static partial class Looks
         {
             foreach (int j in new[] { -1, 1 }) LaunchTube(s, c + k * 0.23f, pv + j * 0.17f, c - 0.14f, c + 1.08f, 0.9f);
             s.Box(c + k * 0.23f - 0.065f, pv - 0.018f, c - 0.1f, c + k * 0.23f + 0.065f, pv + 0.018f, c + 1.075f, DK);
-            s.Turned(DP, 0, pv, c, 12, new[] { (c + k * 0.42f, 0.15f), (c + k * 0.5f, 0.15f) });
+            s.Turned(DP, 0, pv, c, 12, new[] { (c + k * 0.42f, 0.15f), (c + k * 0.46f, 0.15f) });
         }
         Cradle(s, ST, c, pv, c - 0.16f, c + 0.16f, 0.435f, 0.375f);
         Cradle(s, DP, c, pv, c + 0.62f, c + 0.76f, 0.435f, 0.375f);
@@ -446,7 +487,7 @@ public static partial class Looks
         {
             const float R0 = 1.25f;
             var b = s.On("-y").Hole(c, c, R0, 0.15f, n: 24);
-            b.Ring(c, c, R0 - 0.16f, R0 - 0.04f, 0.1f, MID, 18);
+            b.Ring(c, c, R0 - 0.16f, R0 - 0.04f, 0.1f, MID, 14).Bolts(c, c, R0 - 0.1f, 6, 0.05f, 0.125f);
             foreach (float k in new[] { -0.75f, 0.67f }) b.Pad(c + k, c - 0.67f, c + k + 0.08f, c + 0.67f, 0.12f, MID).Pad(c - 0.67f, c + k, c + 0.67f, c + k + 0.08f, 0.12f, MID);
             for (int i = 0; i < 5; i++) b.Pad(c - 0.54f + i * 0.24f, c - 0.67f, c - 0.42f + i * 0.24f, c + 0.67f, 0.06f);
         });
@@ -466,7 +507,7 @@ public static partial class Looks
         s.Box(c + 0.47f, 0.48f, c - 0.89f, c + 0.6f, 0.78f, c - 0.45f, DK);
         ModeLights(s, "+x", 0.02f, 0.09f);
 
-        Pitch(s, c, pv, -10, 80, 0.32f, 0.1f);
+        Pitch(s, c, pv, -10, 80, 0.3f, 0.1f);
         Block(s, ST, c, pv, 0.12f, (c - 0.29f, 0.1f, 0.11f), (c - 0.2f, 0.2f, 0.2f), (c + 0.1f, 0.25f, 0.27f), (c + 0.32f, 0.23f, 0.27f), (c + 0.38f, 0.19f, 0.23f));
         Emitter(s, c, pv, 0.09f, c + 0.37f, c + 0.82f, 3, c + 1.43f);
         s.Lens = null; // (a turret's beam leaves by its aim, not by a fixed laser's lens)
@@ -505,7 +546,7 @@ public static partial class Looks
         // Two hoses from the outer flasks over to the bearings.
         foreach (int k in new[] { -1, 1 }) Cable(s, DK, 0.07f, 6, new(c + k * 0.78f, 1.76f, c - 0.98f), new(c + k * 0.79f, 1.92f, c - 0.86f), new(c + k * 0.8f, 1.97f, c - 0.6f), new(c + k * 0.8f, 1.88f, c - 0.3f), new(c + k * 0.8f, 1.6f, c - 0.08f));
 
-        Pitch(s, c, pv, -10, 80, 0.57f, 0.18f);
+        Pitch(s, c, pv, -10, 80, 0.55f, 0.18f);
         Block(s, ST, c, pv, 0.2f, (c - 0.55f, 0.2f, 0.18f), (c - 0.42f, 0.4f, 0.34f), (c + 0.24f, 0.46f, 0.4f), (c + 0.5f, 0.3f, 0.3f));
         s.Frustum(2, c, pv, 0.2f, 0.2f, c + 0.48f, c + 1.72f, BORE, 14, runsOn: true);
         foreach (float t in new[] { 0.66f, 0.96f, 1.26f })
@@ -543,7 +584,7 @@ public static partial class Looks
             s.Turned(LT, 1, x, z, 8, new[] { (1.52f, 0.145f), (1.7f, 0.115f), (1.88f, 0f) }, crease: 60);
         }
 
-        Pitch(s, c, pv, -5, 75, 0.64f, 0.24f);
+        Pitch(s, c, pv, -5, 75, 0.62f, 0.24f);
         Block(s, ST, c, pv, 0.18f, (c - 0.6f, 0.24f, 0.22f), (c - 0.48f, 0.5f, 0.34f), (c + 0.4f, 0.55f, 0.4f), (c + 0.62f, 0.38f, 0.36f));
         s.Turned(ST, 2, c, pv, 16, new[] { (c + 0.6f, 0.31f), (c + 1.36f, 0.31f), (c + 1.42f, 0.27f), (c + 1.56f, 0.19f) }, crease: 28);
         s.Turned(CYN, 2, c, pv, 16, new[] { (c + 1.1f, 0.31f), (c + 1.11f, 0.325f), (c + 1.18f, 0.325f), (c + 1.19f, 0.31f) }, glow: true);

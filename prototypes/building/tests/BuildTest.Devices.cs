@@ -35,6 +35,7 @@ public partial class BuildTest
         Run("Device sides: each names what it shows, none a copy of another, every recess in hull", TestDeviceSides);
         Run("Device signs: in the set, inside their faces, square and the right way round", TestDeviceSigns);
         Run("Ship weapons: own forms, the mount face their only seal, turrets aimed inside their box, clear arcs and lines of fire", TestWeapons);
+        Run("Guns on feet", TestGunFeet);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);
@@ -189,10 +190,83 @@ public partial class BuildTest
     }
 
     /// <summary>
-    /// Do two parts touch or overlap: no face of either has all of the other in front of it (a part is convex; one met only
+    /// Do two parts touch or overlap: no face of either has all of the other in front of it (both convex, else by their skins; one met only
     /// edge to edge counts as touching, a near miss the check lets by).
     /// </summary>
-    static bool Touch(Part a, Part b) => !Apart(a, b) && !Apart(b, a);
+    static bool Touch(Part a, Part b)
+    {
+        N.Vector3[][] fa = a.Polygons.Select(p => p.Points).ToArray(), fb = b.Polygons.Select(p => p.Points).ToArray();
+        return Convex(fa) && Convex(fb) ? !Apart(a, b) && !Apart(b, a) : SkinsMeet(fa, fb, -1e-3f);
+    }
+
+    /// <summary>Does a piece lie behind every one of its own faces? One turned with a waist, or bent, doesn't: what it meets goes by its skin (<see cref="SkinsMeet"/>).</summary>
+    static bool Convex(N.Vector3[][] faces) => faces.All(f =>
+    {
+        N.Vector3 n = Newell(f);
+        float lo = faces.Min(g => g.Min(v => N.Vector3.Dot(n, v - f[0]))), hi = faces.Max(g => g.Max(v => N.Vector3.Dot(n, v - f[0])));
+        return MathF.Min(-lo, hi) < 1e-3f;
+    });
+
+    /// <summary>
+    /// Do two pieces of any form meet, by their skins: an edge of one through a face of the other with both its ends over <paramref name="deep"/> off that
+    /// face, or a corner of one inside the other and that far from its skin; under 0, near enough counts too (that near, or nearer).
+    /// </summary>
+    static bool SkinsMeet(N.Vector3[][] a, N.Vector3[][] b, float deep)
+    {
+        float near = MathF.Max(0f, -deep), by = MathF.Max(0f, deep);
+        static (N.Vector3 Lo, N.Vector3 Hi) Box(IEnumerable<N.Vector3> v) => (v.Aggregate(N.Vector3.Min), v.Aggregate(N.Vector3.Max));
+        static bool Clear((N.Vector3 Lo, N.Vector3 Hi) p, (N.Vector3 Lo, N.Vector3 Hi) q, float gap) =>
+            p.Lo.X > q.Hi.X + gap || q.Lo.X > p.Hi.X + gap || p.Lo.Y > q.Hi.Y + gap || q.Lo.Y > p.Hi.Y + gap || p.Lo.Z > q.Hi.Z + gap || q.Lo.Z > p.Hi.Z + gap;
+        var (ba, bb) = (Box(a.SelectMany(f => f)), Box(b.SelectMany(f => f)));
+        if (Clear(ba, bb, near)) return false;
+        static List<N.Vector3[]> Cut(N.Vector3[][] of) => of.SelectMany(f => Enumerable.Range(1, f.Length - 2).Select(i => new[] { f[0], f[i], f[i + 1] })).ToList();
+        List<N.Vector3[]> wa = Cut(a), wb = Cut(b);
+        var ta = wa.Select(t => (T: t, Box: Box(t))).Where(t => !Clear(t.Box, bb, near)).ToList();
+        var tb = wb.Select(t => (T: t, Box: Box(t))).Where(t => !Clear(t.Box, ba, near)).ToList();
+        bool Through(N.Vector3 p, N.Vector3 q, N.Vector3[] t)
+        {
+            N.Vector3 n = Newell(t);
+            float u = N.Vector3.Dot(n, p - t[0]), v = N.Vector3.Dot(n, q - t[0]);
+            return u * v < 0 && MathF.Min(MathF.Abs(u), MathF.Abs(v)) > by && Over(p + (q - p) * (u / (u - v)), t, n, -by);
+        }
+        static bool Over(N.Vector3 x, N.Vector3[] t, N.Vector3 n, float past)
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int i = 0; i < 3; i++) { N.Vector3 e = t[(i + 1) % 3] - t[i]; if (e.LengthSquared() < 1e-14f) return false; float s = N.Vector3.Dot(N.Vector3.Cross(n, N.Vector3.Normalize(e)), x - t[i]); lo = MathF.Min(lo, s); hi = MathF.Max(hi, s); }
+            return lo >= -past || hi <= past; // (past under 0: that far inside its edges)
+        }
+        static float Off(N.Vector3 p, N.Vector3 q, N.Vector3 r, N.Vector3 s) // how far two edges pass each other by
+        {
+            N.Vector3 d = q - p, e = s - r, w = p - r;
+            float A = N.Vector3.Dot(d, d), B = N.Vector3.Dot(d, e), C = N.Vector3.Dot(e, e), D = N.Vector3.Dot(d, w), E = N.Vector3.Dot(e, w), k = A * C - B * B;
+            if (A < 1e-14f || C < 1e-14f) return float.MaxValue;
+            float i = k < 1e-12f ? 0f : Math.Clamp((B * E - C * D) / k, 0f, 1f), j = Math.Clamp((B * i + E) / C, 0f, 1f);
+            i = Math.Clamp((B * j - D) / A, 0f, 1f);
+            return N.Vector3.Distance(p + d * i, r + e * j);
+        }
+        foreach (var (t, x) in ta)
+            foreach (var (u, y) in tb)
+            {
+                if (Clear(x, y, near)) continue;
+                for (int i = 0; i < 3; i++) if (Through(t[i], t[(i + 1) % 3], u) || Through(u[i], u[(i + 1) % 3], t)) return true;
+                if (deep >= 0f) continue;
+                N.Vector3 nt = Newell(t), nu = Newell(u);
+                for (int i = 0; i < 3; i++)
+                {
+                    if (MathF.Abs(N.Vector3.Dot(nu, t[i] - u[0])) <= near && Over(t[i], u, nu, near) || MathF.Abs(N.Vector3.Dot(nt, u[i] - t[0])) <= near && Over(u[i], t, nt, near)) return true;
+                    for (int j = 0; j < 3; j++) if (Off(t[i], t[(i + 1) % 3], u[j], u[(j + 1) % 3]) <= near) return true;
+                }
+            }
+        // No skin through the other: one lies wholly inside the other, or they are apart.
+        static bool Inside(N.Vector3 p, List<N.Vector3[]> skin) => new[] { new N.Vector3(0.531f, 0.317f, 0.786f), new N.Vector3(-0.613f, 0.722f, 0.321f), new N.Vector3(0.219f, -0.911f, -0.35f) }.All(d => skin.Count(t =>
+        {
+            N.Vector3 n = Newell(t);
+            float k = N.Vector3.Dot(n, d);
+            return MathF.Abs(k) > 1e-7f && N.Vector3.Dot(n, t[0] - p) / k is > 0 and var far && Over(p + d * far, t, n, 0f);
+        }) % 2 == 1);
+        return Inside(a[0][0], wb) && Deep(a[0][0], wb) || Inside(b[0][0], wa) && Deep(b[0][0], wa);
+        bool Deep(N.Vector3 p, List<N.Vector3[]> skin) => by == 0f || skin.All(t => { N.Vector3 n = Newell(t); return MathF.Abs(N.Vector3.Dot(n, p - t[0])) > by || !Over(p, t, n, by); });
+    }
 
     /// <summary>Is some face of <paramref name="a"/> a plane with every corner of <paramref name="b"/> over a millimetre in front of it?</summary>
     static bool Apart(Part a, Part b) => a.Polygons.Any(pa =>
@@ -418,7 +492,7 @@ public partial class BuildTest
     /// The looks' pieces that move apart (a still piece and a moving one, a turret's head and its barrels, a rotary and its cradle)
     /// at every pose, every 22.5° of bearing, five turns of a spin and seven pitches from least to most: no pair passes into each other deeper than
     /// <paramref name="gap"/> metres (a piece may ride on its bearing: a turntable on its race, a trunnion's ends on the slot's walls).
-    /// A piece is a part's polygons that share corners (so convex); decals lie on their pieces and are left aside. Each look and pose where two meet.
+    /// A piece is a part's polygons that share corners, tried as a convex one or by its skin (<see cref="SkinsMeet"/>); decals lie on their pieces and are left aside. Each look and pose where two meet.
     /// </summary>
     static List<string> Meets(IEnumerable<BlockType> looks, float gap = 0.002f)
     {
@@ -430,6 +504,7 @@ public partial class BuildTest
             var pieces = t.Parts.Concat(t.Detail).SelectMany(p => Pieces(p).Select(g => (Motion: p.Motion is { Kind: not MotionKind.Pulse } m ? m : (PartMotion?)null, Faces: g))).ToList();
             if (pieces.Select(x => x.Motion).Distinct().Count() < 2) continue;
             bool spins = pieces.Any(x => x.Motion is { Kind: MotionKind.Spin or MotionKind.Slide });
+            bool[] convex = pieces.Select(x => Convex(x.Faces)).ToArray();
             // What turns in a recess is clear of the body the recess is cut in (a convex piece here, so whole): it is tried against what else stands in it, not its walls.
             var recesses = SideReading.Recesses(t, new List<string>());
             bool In(SideReading.Cut c, N.Vector3[][] piece) => piece.SelectMany(f => f).Select(q => (q + new N.Vector3(0.5f)) * size)
@@ -451,7 +526,7 @@ public partial class BuildTest
                         var (li, hi) = boxes[i];
                         var (lj, hj) = boxes[j];
                         if (li.X > hj.X + gap || lj.X > hi.X + gap || li.Y > hj.Y + gap || lj.Y > hi.Y + gap || li.Z > hj.Z + gap || lj.Z > hi.Z + gap) continue;
-                        if (Apart(posed[i], posed[j], gap)) continue;
+                        if (convex[i] && convex[j] ? Apart(posed[i], posed[j], gap) : !SkinsMeet(posed[i], posed[j], gap)) continue;
                         met.Add($"{Named(t)} at bearing {yaw * 180 / MathF.PI:F0}°, pitch {pitch * 180 / MathF.PI:F0}°, turn {a * 180 / MathF.PI:F0}°: " +
                                 $"{(pieces[i].Motion?.Kind.ToString() ?? "still")} piece round {(li + hi) / 2:F2} meets {(pieces[j].Motion?.Kind.ToString() ?? "still")} piece round {(lj + hj) / 2:F2}");
                         goto nextLook;
@@ -532,8 +607,8 @@ public partial class BuildTest
     }
 
     /// <summary>
-    /// The ship weapons (owner, 12 Dec, option A): each weapon is its own form with one style (the salvage laser three, 28 Dec), no tiers; it seals its mount face (its
-    /// underside) and nothing else (the salvage laser nothing: its foot ends with its receiver); it has no display and no bay; a turret's head yaws and its barrels pitch, inside its box at every
+    /// The ship weapons (owner, 12 Dec, option A; the bare gun and its drum, 29 Dec): each weapon is its own form, no tiers. A turret has one style, and seals its underside. A fixed gun has
+    /// three (the salvage laser five: its three looks on feet): sealed on the plate under it, on feet, sealed at its back; it seals the side its plate is on and, on feet, nothing. None has a display or a bay; a turret's head yaws and its barrels pitch, inside its box at every
     /// bearing and pitch (the air round its head is its own), its barrels' reach at most half its footprint from the pivot; a fixed
     /// gun's front is its muzzle end; the gatling's barrels spin up and down with use. They sit on the weapons' pages.
     /// </summary>
@@ -549,14 +624,14 @@ public partial class BuildTest
             ["turret-pd"] = new(2, 3, 2), ["turret-minigun"] = new(3, 3, 3), ["turret-flak"] = new(3, 3, 3), ["turret-rocket"] = new(3, 3, 3), ["turret-salvage"] = new(3, 3, 3),
             ["turret-plasma"] = new(4, 4, 4), ["turret-artillery"] = new(5, 5, 5),
         };
-        static int Styles(BlockType t) => t.Id == "gun-salvage" ? 3 : 1;
-        static Coverage Mounted(BlockType t) => t.Id == "gun-salvage" ? Coverage.None : Coverage.Full;
+        static int Styles(BlockType t) => t.Id == "gun-salvage" ? 5 : t.Page == "FIXED GUNS" ? 3 : 1;
+        static Coverage Seal(BlockType t, Dir d) => t.Feet.Length == 0 && d == (t.StyleId.EndsWith("sealed-back") ? Dir.PosZ : Dir.NegY) ? Coverage.Full : Coverage.None;
         var wrong = weapons.Where(t => !sizes.TryGetValue(t.Id, out Int3 z) || z != t.Size || t.StyleCount != Styles(t) || t.Front != Dir.NegZ || System.Text.RegularExpressions.Regex.IsMatch(t.Id, @"-t\d$"))
             .Select(t => $"{t.Id} {t.Size} {t.StyleCount} styles front {t.Front}").ToList();
-        Check(wrong.Count == 0, $"each at its own size, one style (the salvage laser three), no tier, its front its muzzle end or zero bearing ({string.Join(", ", wrong)})");
-        var seals = Looks(weapons).Where(t => Dirs.All.Any(d => t.SealOn(d) != (d == Dir.NegY ? Mounted(t) : Coverage.None)) || SealFaults(t).Any())
+        Check(wrong.Count == 0, $"each at its own size, a turret in one style, a fixed gun in three (the salvage laser five), no tier, its front its muzzle end or zero bearing ({string.Join(", ", wrong)})");
+        var seals = Looks(weapons).Where(t => Dirs.All.Any(d => t.SealOn(d) != Seal(t, d)) || SealFaults(t).Any())
             .Select(t => $"{Named(t)} {string.Join(" ", Dirs.All.Select(d => $"{Dirs.Names[(int)d]}:{t.SealOn(d)}"))}").ToList();
-        Check(seals.Count == 0, $"each seals its mount face (its underside), whole, and nothing else, but the salvage laser, whose foot stops short of its box: it seals nothing ({string.Join("; ", seals)})");
+        Check(seals.Count == 0, $"a turret and a sealed gun seal the side their plate is on, whole, and nothing else; a gun on feet seals nothing ({string.Join("; ", seals)})");
         var shown = weapons.Where(t => t.Parts.Concat(t.Detail).Any(p => p.Bay || p.Style == PartStyle.Glow && p.Finish is { Symbol: not DeviceSymbol.None })).Select(t => t.Id).ToList();
         Check(shown.Count == 0, $"no display or bay on any weapon ({string.Join(", ", shown)})");
 
@@ -574,7 +649,7 @@ public partial class BuildTest
         var (swept, outside) = Sweep(turrets);
         Check(swept >= turrets.Count * 2 && outside.Count == 0, $"every turret's head and barrels stay inside its box at every bearing and pitch: {swept} pieces ({string.Join(", ", outside.Distinct().Take(10))})");
         var met = Meets(weapons);
-        Check(met.Count == 0, $"no piece of a weapon meets another that moves apart from it, at any bearing, pitch or spin: barrels swing up through the head's slot ({string.Join("; ", met.Take(6))})");
+        Check(met.Count == 0, $"no piece of a weapon meets another that moves apart from it, at any bearing, pitch or spin: the gun tips between its fork's legs ({string.Join("; ", met.Take(6))})");
 
         BlockType gatling = _cat.Type("gun-gatling");
         var rotary = new[] { gatling, _cat.Type("turret-minigun") };

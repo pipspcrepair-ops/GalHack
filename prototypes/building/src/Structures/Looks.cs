@@ -90,7 +90,7 @@ public static partial class Looks
         ["gun-laser"] = Held(GunLaser, Hold.Plate), ["gun-laser-bare"] = Held(GunLaser, Hold.Feet), ["gun-laser-back"] = Held(GunLaser, Hold.Back),
         ["salvage-blades"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Feet), ["salvage-rails"] = Held((s, h) => Salvage(s, h, Prongs.Rails), Hold.Feet), ["salvage-jaws"] = Held((s, h) => Salvage(s, h, Prongs.Jaws), Hold.Feet),
         ["salvage-sealed"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Plate), ["salvage-back"] = Held((s, h) => Salvage(s, h, Prongs.Blades), Hold.Back),
-        ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurPd),
+        ["turret-minigun"] = Own(TurMinigun) with { Spool = Worked }, ["turret-flak"] = Own(TurFlak), ["turret-pd"] = Own(TurDefence),
         ["turret-rocket"] = Own(TurRocket), ["turret-salvage"] = Own(TurSalvage), ["turret-plasma"] = Own(TurPlasma), ["turret-artillery"] = Own(TurArtillery),
         ["ladder"] = At(Ladder, 1, 1, 1),
         ["spotlight-drum"] = Own((s, _, _, _) => s.SpotDrum()), ["spotlight-yoke"] = Own((s, _, _, _) => s.SpotYoke()), ["spotlight-pod"] = Own((s, _, _, _) => s.SpotPod()), ["spotlight-flood"] = Own((s, _, _, _) => s.SpotFlood()),

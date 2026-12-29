@@ -139,8 +139,8 @@ public static partial class Looks
         s.Stands = s.Place(Round4[j], cell, true);
         PadOn(s, j, 0.17f, cell + 0.3f, cell + 0.7f);
         foreach (int k in new[] { -1, 1 })
-            s.Hull(MID, new[] { 1.99f, cell + 0.5f }.SelectMany(z => new[] { 0.36f, 0.41f }.SelectMany(a => new[] { Side(j, 0.335f, k * a, z), Side(j, 0.39f, k * a, z) })).ToArray());
-        s.Hull(MID, new[] { cell + 0.45f, cell + 0.55f }.SelectMany(z => new[] { -1, 1 }.SelectMany(k => new[] { Side(j, 0.35f, k * 0.415f, z), Side(j, 0.395f, k * 0.415f, z), Side(j, 0.46f, k * 0.13f, z) })).ToArray());
+            s.Hull(MID, new[] { 1.99f, cell + 0.5f }.SelectMany(z => new[] { 0.36f, 0.41f }.SelectMany(a => new[] { Side(j, 0.355f, k * a, z), Side(j, 0.41f, k * a, z) })).ToArray());
+        s.Hull(MID, new[] { cell + 0.45f, cell + 0.55f }.SelectMany(z => new[] { -1, 1 }.SelectMany(k => new[] { Side(j, 0.325f, k * 0.415f, z), Side(j, 0.4f, k * 0.415f, z), Side(j, 0.46f, k * 0.13f, z) })).ToArray());
         s.Stands = null;
     }
 
@@ -149,11 +149,11 @@ public static partial class Looks
     {
         s.Face("+z", "prongs, emitter");
         s.Face("-y", "slag grate");
-        var c = s.On("-y").Cut(0.07f, 0.4f, 0.77f, depth - 0.45f, 0.078f);
-        for (int i = 0; i < 5; i++) c.Pad(0.11f + i * 0.14f, 0.4f, 0.17f + i * 0.14f, depth - 0.45f, 0.035f);
-        for (int i = 0; i < 4; i++) { float v = 0.5f + i * (depth - 1.11f) / 3; c.Pad(0.07f, v, 0.77f, v + 0.06f, 0.06f, MID); }
+        var c = s.On("-y").Cut(0.07f, 0.4f, 0.77f, depth - 0.45f, 0.038f);
+        for (int i = 0; i < 5; i++) c.Pad(0.11f + i * 0.14f, 0.4f, 0.17f + i * 0.14f, depth - 0.45f, 0.018f);
+        for (int i = 0; i < 4; i++) { float v = 0.5f + i * (depth - 1.11f) / 3; c.Pad(0.07f, v, 0.77f, v + 0.06f, 0.03f, MID); }
         s.Face("+x", "mode lights, scrap screw");
-        s.On("+x").Cut(0.25f, 0.05f, depth - 0.42f, 0.53f, 0.24f).Finned(true, 0.29f, 0.24f, 0.07f, 0.215f, 0.25f, depth - 0.42f, 7, 0.1f, MID, foot: 0.08f, steps: 10);
+        s.On("+x").Cut(0.25f, 0.06f, depth - 0.42f, 0.53f, 0.24f).Finned(true, 0.29f, 0.24f, 0.07f, 0.215f, 0.25f, depth - 0.42f, 7, 0.1f, MID, foot: 0.08f, steps: 10);
         s.Face("-x", "pump and its ribbed hose");
         var l = s.On("-x").Cut(0.42f, 0.06f, depth - 0.25f, 0.68f, 0.24f);
         l.Disc(0.8f, 0.36f, 0.26f, 0.1f, MID, 14).Disc(0.8f, 0.36f, 0.12f, 0.16f, n: 10).Disc(0.8f, 0.36f, 0.05f, 0.21f, LT, 8).Bolts(0.8f, 0.36f, 0.2f, 8, 0.03f, 0.135f).Finned(true, 0.2f, 0.16f, 0.09f, 0.125f, 1.0f, depth - 0.25f, 7, 0.05f, DK, steps: 10);
