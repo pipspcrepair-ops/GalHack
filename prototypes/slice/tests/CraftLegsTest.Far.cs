@@ -411,8 +411,8 @@ public partial class CraftLegsTest
             Fuel(v);
             v.PowerOn = power;
             foreach (int x in Play.Drive.Wait(120)) yield return x;
-            float from = v.Body.WorldPosition.Y;
-            if (v.Controller is not { Frozen: true } || Over(v) > Clear) { wrong.Add($"SET-UP MISS: the Skiff doesn't stand on {name} ({Lies(v, from)}, {Over(v):F2} m over it)"); Zone.Remove(v); continue; }
+            float from = y; // (where it was put: on the roof)
+            if (v.Controller is not { Frozen: true } || MathF.Abs(v.Body.WorldPosition.Y - from) > Clear) { wrong.Add($"the Skiff put on {name} doesn't stand there ({Lies(v, from)}, {Over(v):F2} m over what is under it)"); Zone.Remove(v); continue; }
             // The foot furthest out: the place's own blocks under it hurt, nothing of the craft, till they are gone.
             N3 foot = stands.Legs.Count > 0 ? v.Body.WorldPoint(stands.Legs.MaxBy(l => new Vector2(l.Hip.X, l.Hip.Z).Length()).Hip) : v.ShapeCorners().MinBy(c => c.Y).ToNumerics();
             foot.Y = roof.Y;
