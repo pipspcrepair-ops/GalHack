@@ -3,6 +3,7 @@ using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
 using Slice.Orbit;
+using Slice.Vessels;
 using static GalHack.Testing.Checks;
 
 namespace Slice.Tests;
@@ -19,10 +20,17 @@ public partial class MoonTest
         foreach (int x in _drive.Tap(Key.F)) yield return x;
         foreach (int x in _drive.Wait(30)) yield return x;
         if (!Check(_game.Survivor.Seated == null, "up out of the seat in orbit")) yield break;
-        _game.Controls.Hold(Key.Space); // off the deck and floating, clear of the Skiff's cabin
-        foreach (int x in _drive.Wait(8)) yield return x;
+        // Off the deck and floating, till they are well clear of all of the Skiff: what is set down beside them then has nothing of it between.
+        // (Space held for a set moment left them against its cabin on some worlds, and the pistol, the tool and the core all met that.)
+        float off = 0f;
+        for (int i = 0; i < 600 && off < 5f; i++)
+        {
+            _game.Controls.Hold(Key.Space, off < 2f);
+            yield return 0;
+            off = Off(_skiff, _game.Survivor.WorldEye());
+        }
         _game.Controls.ReleaseAll();
-        foreach (int x in _drive.Wait(40)) yield return x;
+        if (off < 5f) Fail($"set-up: never floated clear of the Skiff in orbit ({off:F1} m off its hull)");
         foreach (int x in _pilot.Stop()) yield return x; // (drifting on, the hull set beside you would soon be out of the tool's reach)
         foreach (int x in OffWorld.OnHull(_game, _drive, "in orbit")) yield return x;
         foreach (int x in OffWorld.Builds(_game, _drive, "in orbit")) yield return x;
@@ -37,6 +45,17 @@ public partial class MoonTest
         foreach (int x in _pilot.Stop()) yield return x;
         foreach (int x in _pilot.Board(_skiff)) yield return x;
         Check(_game.Survivor.Seated == _skiff, "floated back into the Skiff's seat in orbit");
+    }
+
+    /// <summary>How far a point is off the box a craft's blocks fill, m: 0 in it.</summary>
+    static float Off(Vessel v, Vector3 at)
+    {
+        var (lo, hi) = v.Structure.Bounds();
+        float cell = v.Structure.Grid.CellSize;
+        Vector3 its = GodotMath.WorldTransformOf(v.Body).AffineInverse() * at / cell;
+        var least = new Vector3(lo.X - 0.5f, lo.Y - 0.5f, lo.Z - 0.5f);
+        var most = new Vector3(hi.X + 0.5f, hi.Y + 0.5f, hi.Z + 0.5f);
+        return its.DistanceTo(its.Clamp(least, most)) * cell;
     }
 
     /// <summary>

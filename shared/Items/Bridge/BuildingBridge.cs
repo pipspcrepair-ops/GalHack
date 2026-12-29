@@ -104,7 +104,7 @@ public static partial class BuildingBridge
     /// <summary>Production machines on a structure, with where they sit.</summary>
     public static IEnumerable<(Int3 Cell, MachineDef Machine)> MachinesOn(ItemCatalogue items, Structure s)
     {
-        foreach (var (p, b) in s.Blocks())
+        foreach (var (p, b) in s.Devices())
         {
             MachineDef m = items.Machines.ForBlock(s.TypeOf(b).Id);
             if (m != null) yield return (p, m);

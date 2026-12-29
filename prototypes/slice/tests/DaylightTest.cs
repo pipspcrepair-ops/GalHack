@@ -463,6 +463,83 @@ public partial class DaylightTest : Node
         }
     }
 
+    // ---- What stands in its walls -------------------------------------------------------------------
+
+    static readonly string[] InWalls = { "thruster-t3", "thruster-t2", "turret-minigun", "door-plain-3x3x1", "slope" };
+
+    /// <summary>
+    /// A room whole but for what stands in its outer walls, each closed towards it: thrusters, their nozzles out, one with its body well inside; a turret on
+    /// its roof over a hole; a hangar door, shut; a slope let into the roof, its flat foot down. Plates in their places if <paramref name="plates"/>, and a
+    /// window in its doorway if asked.
+    /// </summary>
+    static Structure WithInWalls(Catalogue cat, IEnumerable<string> what, bool window, bool plates = false)
+    {
+        Structure s = Room(cat, door: window);
+        if (window) foreach (int y in new[] { 1, 2 }) s.Set(new Int3(0, y, 0), Building.Make(s, cat.Type("window-block")));
+        int Turned(Dir local, Dir world, Dir local2, Dir world2) => _rots.First(r => Orientations.ToWorld(r, local) == world && Orientations.ToWorld(r, local2) == world2);
+        void Put(string type, int rot, Int3 low)
+        {
+            Block b = Building.Make(s, cat.Type(type), rot: rot);
+            var cells = s.CellsOf(Int3.Zero, b).ToList();
+            var at = new Int3(low.X - cells.Min(c => c.X), low.Y - cells.Min(c => c.Y), low.Z - cells.Min(c => c.Z));
+            var wall = s.CellsOf(at, b).Where(c => s.TryGet(c, out _)).ToList();
+            if (plates) return;
+            foreach (Int3 c in wall) s.Clear(c);
+            if (Building.Place(s, at, b, Claim.Sleepers) is not PlaceError.None and var no) throw new InvalidOperationException($"set-up: {type} doesn't go in: {no}");
+        }
+        foreach (string k in what)
+            if (k == "thruster-t3") Put(k, Turned(Dir.PosZ, Dir.NegZ, Dir.PosY, Dir.PosY), new Int3(-4 + 1, 1, window ? -4 : -2));
+            else if (k == "thruster-t2") Put(k, Turned(Dir.PosZ, Dir.PosZ, Dir.PosY, Dir.PosY), new Int3(1, 1, 10));
+            else if (k.StartsWith("door")) Put(k, Turned(Dir.PosZ, Dir.PosX, Dir.PosY, Dir.PosY), new Int3(4, 1, 5));
+            else if (k == "slope")
+            {
+                Block slope = Building.Make(s, cat.Type("iron-plated"), cat.Shapes.First(d => d.Id == "slope"));
+                slope.Rot = (byte)_rots.First(r => { slope.Rot = (byte)r; return s.Occludes(slope, Dir.NegY) && !s.Occludes(slope, Dir.PosY); });
+                if (!plates) s.Set(new Int3(-2, 4, 8), slope);
+            }
+            else
+            {
+                if (!plates) for (int x = -1; x <= 1; x++) for (int z = 4; z <= 5; z++) s.Clear(new Int3(x, 4, z)); // (the third row holds the turret)
+                Put(k, 0, new Int3(-1, 5, 4));
+            }
+        s.DirtyChunks.Clear();
+        return s;
+    }
+
+    /// <summary>
+    /// Light passes no side of a block that is closed, whatever its others are: a room with no opening but what stands in its outer walls is black, to a
+    /// sleeper, its walls and what is in it, where it stands and by its own light on the move; and one with a window is as lit as with plates there.
+    /// </summary>
+    IEnumerable<int> Closed(Vector3 corner)
+    {
+        Catalogue cat = _game.Zone.Data.Catalogue;
+        float turn = (float)_rng.NextDouble() * MathF.Tau;
+        Vector3 at = corner + new Vector3(0.3f, 1f, 0.6f);
+        // (By its own light: with open sky all round it.)
+        static float[] Alone(Structure s) { var map = new CellMap(s); StructureSky sky = StructureSky.Of(map, standing: false).Flood(map); return Spots.Select(p => 1f - sky.DarkAt(p)).ToArray(); }
+        var dark = new List<(string What, float Most)>();
+        foreach (string what in InWalls)
+        {
+            Vessel v = Stand(WithInWalls(cat, new[] { what }, window: false), at, turn);
+            foreach (int x in Settled(v)) yield return x;
+            // (Not in the thruster's own body.)
+            float most = Spots.Where(p => !v.Structure.TryGet(new Int3((int)p.X, (int)p.Y, (int)p.Z), out _)).Max(p => Math.Max(Math.Max(At(v, p), Walls(v, p)), Things(v, p)));
+            dark.Add((what, Math.Max(most, Alone(v.Structure).Max())));
+            foreach (int x in Gone(v)) yield return x;
+        }
+        var lit = new List<float[]>();
+        foreach (bool plates in new[] { true, false })
+        {
+            Vessel v = Stand(WithInWalls(cat, InWalls, window: true, plates), at, turn);
+            foreach (int x in Settled(v)) yield return x;
+            lit.Add(Spots.Select(p => At(v, p)).Concat(Spots.Select(p => Walls(v, p))).Concat(Alone(v.Structure)).ToArray());
+            foreach (int x in Gone(v)) yield return x;
+        }
+        float apart = lit[0].Zip(lit[1], (a, b) => MathF.Abs(a - b)).Max();
+        Check(dark.TrueForAll(d => d.Most < Black), $"a room with no opening but what stands in its outer walls, closed towards it, is black by day, standing and on the move ({string.Join(", ", dark.Select(d => $"{d.What} {d.Most:F3}"))})");
+        Check(lit[0][Near] > 0.1f && apart < 0.02f, $"and one with a window is as lit with them all in its walls as with plates there ({lit[0][Near]:F2} two metres in, {lit[1][Near]:F2} with them, {apart:F3} out at the most)");
+    }
+
     /// <summary>
     /// A craft with a doorway lifts off, hangs over its place and sets down again: no spot in or on it is ever drawn darker or lighter than both what it was
     /// and what it comes to.
@@ -819,6 +896,7 @@ public partial class DaylightTest : Node
         var (loading, missed) = (Light.WorstFloodMs, Light.Late);
         foreach (int x in Anywhere(corner)) yield return x;
         foreach (int x in Touching(corner)) yield return x;
+        foreach (int x in Closed(corner)) yield return x;
         foreach (int x in Foot(corner)) yield return x;
         foreach (int x in FootAnyWay(corner)) yield return x;
         foreach (int x in LiftOff(corner)) yield return x;
