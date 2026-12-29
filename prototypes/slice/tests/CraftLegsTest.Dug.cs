@@ -99,7 +99,7 @@ public partial class CraftLegsTest
     IEnumerable<int> Set(Structure plan, float off, float high, Action<Vessel> set)
     {
         float reach = RoughGroundSweep.Reach(plan);
-        Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.2f, span: 2f * reach);
+        Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * reach); // (its own ground: a cratered world has none flat for twice that)
         foreach (int x in StandAt(_game, flat + Vector3.Right * (reach + Deep + 3f))) yield return x;
         Playthrough.Clearing(Zone, flat, reach + 8f);
         float y = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap).Legs.Count > 0 ? Stood(plan, flat, 0f) : flat.Y + 1.5f;

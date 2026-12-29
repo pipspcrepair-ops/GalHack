@@ -154,7 +154,7 @@ public partial class CraftLegsTest
             Structure plan = Stock("Skiff");
             Standing stands = new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
             float reach = RoughGroundSweep.Reach(plan), wide = reach + 3f;
-            Vector3 top = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * wide, dry: wide + 20f);
+            Vector3 top = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * wide, dry: wide + 20f);
             off += 60f;
             foreach (int x in StandAt(_game, top + Vector3.Right * (wide + 8f))) yield return x;
             // STAGING: the hollow, 7 m high, its roof 8 m of ground.
@@ -222,14 +222,17 @@ public partial class CraftLegsTest
             Structure plan = Stock("Shuttle");
             Standing stands = new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
             float reach = RoughGroundSweep.Reach(plan);
-            Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach);
-            off += 60f;
-            foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
-            Playthrough.Clearing(Zone, flat, reach + 8f);
-            // STAGING: a floor of plates under its half to one side, its top a hand's breadth over the highest ground there.
             var s = new Structure(Zone.Data.Catalogue) { Name = "Yard" };
             float cell = s.Grid.CellSize;
             int n = Mathf.CeilToInt((reach + 2f) / cell);
+            // (On rough land its feet beside the floor may have no ground within their reach: of a dozen spots the one with the least of a drop from the floor to them.)
+            float Drop(Vector3 p) => Enumerable.Range(0, (n + 1) * (2 * n + 1)).Max(i => Zone.Grounds.Face(p.X - i / (2 * n + 1) * cell, p.Z + (i % (2 * n + 1) - n) * cell))
+                - stands.Legs.Where(l => l.Hip.X > 0f).Min(l => Zone.Grounds.Face(p.X + l.Hip.X, p.Z + l.Hip.Z));
+            Vector3 flat = Enumerable.Range(0, 12).Select(k => Play.FlatSpot(_game.Start, off + 20f * k, 0f, 0.35f, span: 1.2f * reach)).MinBy(Drop);
+            off += 300f;
+            foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
+            Playthrough.Clearing(Zone, flat, reach + 8f);
+            // STAGING: a floor of plates under its half to one side, its top a hand's breadth over the highest ground there.
             for (int x = -n; x < 0; x++) for (int z = -n; z <= n; z++) s.Set(new Int3(x, 0, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
             s.Set(new Int3(-n, 1, 0), Building.Make(s, Zone.Data.Catalogue.CoreType));
             float high = float.MinValue;
@@ -300,7 +303,7 @@ public partial class CraftLegsTest
             {
                 Structure plan = Stock("Shuttle");
                 float reach = RoughGroundSweep.Reach(plan);
-                Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach + 6f);
+                Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * reach);
                 off += 60f;
                 foreach (int x in Beside(flat + Vector3.Right * (reach + 14f), flat)) yield return x;
                 Playthrough.Clearing(Zone, flat, reach + 14f);
@@ -350,7 +353,7 @@ public partial class CraftLegsTest
         {
             Structure plan = Stock("Shuttle");
             float reach = RoughGroundSweep.Reach(plan);
-            Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.3f, span: 2f * reach);
+            Vector3 flat = Play.FlatSpot(_game.Start, off, 0f, 0.35f, span: 1.2f * reach);
             off += 60f;
             foreach (int x in Beside(flat + Vector3.Right * (reach + 8f), flat)) yield return x;
             Playthrough.Clearing(Zone, flat, reach + 8f);

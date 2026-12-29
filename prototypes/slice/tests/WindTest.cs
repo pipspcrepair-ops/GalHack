@@ -585,6 +585,11 @@ public partial class WindTest : Node
     /// </summary>
     IEnumerable<int> WithNobodyNear()
     {
+        if (Sim.IsStill)
+        {
+            GD.Print("  (no air there: no tornado to take anything)");
+            yield break;
+        }
         var taken = new List<(float Went, string How)>();
         foreach (string what in new[] { "one beside a sleeper", "a craft parked", "a craft without power", "a craft something has changed beside", "a craft without power something has changed beside", "a loose piece" })
         {

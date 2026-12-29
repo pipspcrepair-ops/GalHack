@@ -155,7 +155,7 @@ public partial class WreckFallTest
     /// </summary>
     IEnumerable<int> DugAtOneEnd()
     {
-        Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.3f, span: 52f, dry: 52f);
+        Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.6f, span: 52f, dry: 52f); // (a cratered world has none that rises less than 2 m)
         foreach (int x in Off(pad, 160f)) yield return x;
         foreach (int x in Playthrough.ClearLand(Zone, pad, 65f)) yield return x;
         var s = new Structure(Zone.Data.Catalogue) { Name = "Long Beam" };
@@ -165,7 +165,7 @@ public partial class WreckFallTest
         for (int t = 0; t < 60 * 20 && !Zone.Held.Contains(v.Body); t++) yield return 0;
         if (!Zone.Held.Contains(v.Body)) throw new InvalidOperationException("SET-UP MISS: the beam is never held");
         Vector3 Foot() => v.Body.WorldPoint(new N.Vector3(2.5f, 0f, 0f) * cell).ToGodot();
-        float Under() => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < 5f * cell).Min(c => c.Y - Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f));
+        float Under(float round) => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < round * cell).Min(c => c.Y - Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f));
         Vector3 at = Foot();
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X - 9f, at.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
@@ -174,17 +174,19 @@ public partial class WreckFallTest
         string came = $"{(Zone.Held.Contains(v.Body) ? "held still" : "let go")}, {(v.Body.Asleep ? "asleep" : "AWAKE")}, {into:F2} m into the land at the deepest";
         at = Foot();
         for (int k = -1; k <= 1; k++) Zone.Edits.Blast(new N.Vector3(at.X + 3f * k, Zone.Grounds.Top(at.X + 3f * k, at.Z), at.Z), 3.5f); // STAGING: what they dig, at once
-        float air = Under();
+        float End() => v.Body.WorldPoint(new N.Vector3(2.5f, 2f, 0f) * cell).Y; // (its middle there: the beam, 3 blocks wide and 5 high, may turn over as it goes)
+        float air = Under(5f), stood = End();
         if (air < 1f) throw new InvalidOperationException($"SET-UP MISS: only {air:F2} m of air under the foot blown out");
         int down = -1;
         for (int t = 0; t < 600; t++)
         {
             yield return 0;
             into = MathF.Max(into, Into(v));
-            if (down < 0 && Under() < 0.1f) down = t;
+            // (Any of that half of it: on uneven land its middle may come to lie before its foot does.)
+            if (down < 0 && Under(45f) < 0.1f && stood - End() > 0.5f) down = t;
         }
         foreach (int x in Pictured(v, at, "dug-at-one-end", v.Body.WorldCenterOfMass.ToGodot(), new Vector3(0f, 22f, 75f))) yield return x;
-        Check(down is >= 0 and < 240 && into < 0.3f, $"the ground blown from under one end of a wreck 100 m long by somebody there, that end comes down onto what is left and the other never goes through the land ({came}; {air:F1} m of air under it; {(down < 0 ? $"NOT DOWN in 10 s, {Under():F2} m over it" : $"down after {down / 60f:F1} s")}, {into:F2} m into the land at the deepest, {(v.Body.Asleep ? "asleep" : "awake")})");
+        Check(down is >= 0 and < 240 && into < 0.3f, $"the ground blown from under one end of a wreck 100 m long by somebody there, that end comes down onto what is left and the other never goes through the land ({came}; {air:F1} m of air under it; {(down < 0 ? $"NOT DOWN in 10 s, {Under(5f):F2} m over it, that half of it {Under(45f):F2}, that end of it {stood - End():F1} m down" : $"down after {down / 60f:F1} s")}, {into:F2} m into the land at the deepest, {(v.Body.Asleep ? "asleep" : "awake")})");
         Zone.Remove(v);
         yield return 0;
     }
@@ -210,7 +212,7 @@ public partial class WreckFallTest
         void Struck(ImpactInfo i)
         {
             if (i.Body != v.Body || struck > 0f) return;
-            (struck, high) = (i.Speed, v.ShapeCorners().Min(c => c.Y) - at.Y);
+            (struck, high) = (i.Speed, i.Point.Y - at.Y); // (where the two met: its own corners are read somewhere in the half metre it falls in that tick)
         }
         Zone.Physics.Impact += Struck;
         int rest = -1;
@@ -272,9 +274,13 @@ public partial class WreckFallTest
     const float HulkReach = 170f;
 
     /// <summary>A derelict liner's biggest piece, 35,000 to 50,000 blocks.</summary>
-    Structure Hulk()
+    Structure Hulk() => Hulk(Rolled());
+
+    /// <summary>The roll of the next hulk: the same one twice is the same hulk.</summary>
+    static ulong Rolled() => (ulong)Rolls.Of(nameof(Hulk)).NextInt64();
+
+    Structure Hulk(ulong seed)
     {
-        ulong seed = (ulong)Rolls.Of(nameof(Hulk)).NextInt64();
         var lib = WorldChoice.Library;
         var part = lib.Sites.Values.First(q => q.Parts.Count > 0 && q.Parts[0].Arg("what") == "capital");
         var plan = CapitalHull.Plan(lib.Kits[part.Style], WorldProfile.Parse(part.Parts[0].Arg("tech", "mid")), new CapitalHull.Spec("liner", "small", "long"), seed);
