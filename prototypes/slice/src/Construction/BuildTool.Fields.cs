@@ -171,7 +171,6 @@ public sealed partial class BuildTool
         f.Strength = FieldRules.TierOf(f.Tier)?.Strength ?? 0f;
         s.Fields.Add(f);
         Changed(v);
-        _planDirty |= v == Underway;
         Count(took ?? Bill.Of((f.Tier, 1)));
         FieldsPlaced++;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(Middle(s, f)), 0.8f, -4f);
@@ -197,7 +196,7 @@ public sealed partial class BuildTool
         TakeDecos(v, v.ToWorld(Middle(s, f)));
         s.Fields.Remove(f);
         if (f.Holding) s.AirChanged();
-        v.ApplyEdits();
+        Changed(v);
         FieldsTakenDown++;
         TakenDown++;
         Vector3 at = v.ToWorld(Middle(s, f));

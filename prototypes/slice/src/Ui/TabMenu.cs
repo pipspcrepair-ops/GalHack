@@ -80,6 +80,7 @@ public partial class TabMenu : CanvasLayer
         Root.Tab = tab;
         Tiles.Visible = false;
         Root.Visible = true;
+        Root.Blueprints?.Opened();
         Sounded?.Invoke("open");
     }
 
