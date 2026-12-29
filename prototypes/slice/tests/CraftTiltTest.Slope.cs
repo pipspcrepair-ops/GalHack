@@ -335,11 +335,13 @@ public partial class CraftTiltTest
         v.SetGravity(true);
     }
 
-    /// <summary>How high the edge of its way in is over the ground under it, m.</summary>
+    /// <summary>How high the edge of its way in is over the ground one stands on before it, m.</summary>
     float Sill(WayOut way, Transform3D at)
     {
-        Vector3 sill = at * At(way, way.Level - MathF.Ceiling(WayOut.LevelOut / way.Cell) + 0.5f);
-        return sill.Y - Zone.Grounds.Natural(sill.X, sill.Z);
+        float edge = way.Level - MathF.Ceiling(WayOut.LevelOut / way.Cell) + 0.5f;
+        Vector3 sill = at * At(way, edge), stand = at * At(way, edge + 0.5f / way.Cell);
+        // (They stand before the hull, not under its edge: where the land falls away from the door that is lower.)
+        return sill.Y - MathF.Min(Zone.Grounds.Natural(sill.X, sill.Z), Zone.Grounds.Natural(stand.X, stand.Z));
     }
 
     /// <summary>Ground its legs take up with it level, its way in as near to so high over the ground as any found has it.</summary>
