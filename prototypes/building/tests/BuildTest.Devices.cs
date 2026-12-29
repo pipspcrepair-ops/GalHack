@@ -36,6 +36,7 @@ public partial class BuildTest
         Run("Device signs: in the set, inside their faces, square and the right way round", TestDeviceSigns);
         Run("Ship weapons: own forms, the mount face their only seal, turrets aimed inside their box, clear arcs and lines of fire", TestWeapons);
         Run("Guns on feet", TestGunFeet);
+        Run("Which way faces are lit", TestNormals);
     }
 
     IEnumerable<BlockType> Devices => _cat.Types.Skip(1).Where(t => !t.IsArmor);

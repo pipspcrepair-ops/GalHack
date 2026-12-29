@@ -1027,13 +1027,15 @@ public static partial class ChunkMesher
         Basis basis = Bases[d.Rot];
         BlockType bt = d.Type;
         float size = d.Size;
+        // Which way a face looks: its normal is its plane's in the block's box, which is stretched over its cells.
+        Vector3 Out(NVec n) => (basis * (bt.Multi ? ToG(n / bt.Size.ToVector3()) : ToG(n))).Normalized();
         Dir slot;
         if (poly.Boundary is Dir local)
         {
             if ((d.Hidden & 1 << (int)local) != 0) return;
             slot = Orientations.ToWorld(d.Rot, local);
         }
-        else slot = Dirs.Closest(ToN(basis * ToG(poly.Normal)));
+        else slot = Dirs.Closest(ToN(Out(poly.Normal)));
 
         // Shape points are System.Numerics vectors; the layout matches Godot's, so reinterpret instead of copying.
         ReadOnlySpan<Vector3> points = MemoryMarshal.Cast<NVec, Vector3>(poly.Points.AsSpan());
@@ -1042,7 +1044,7 @@ public static partial class ChunkMesher
             // A block spanning several cells stretches its parts over all of them (Footprint.PartPoint).
             Vector3 point = bt.Multi ? ToG(Footprint.PartPoint(bt, poly.Points[i])) : points[i];
             _poly[i] = basis * point * size;
-            if (poly.Normals != null) _normals[i] = (basis * ToG(poly.Normals[i])).Normalized();
+            if (poly.Normals != null) _normals[i] = Out(poly.Normals[i]);
         }
         FaceLook look;
         if (style != PartStyle.Glow) look = Look(bt, d.Paint[slot], style, d.Damage);
@@ -1063,7 +1065,7 @@ public static partial class ChunkMesher
         if (part.Motion is { AimedBy: > 0 } && target.Aim == null && Aiming.Of(bt) is Aiming aim)
             target.Aim = (basis * ToG(bt.Multi ? Footprint.PartPoint(bt, aim.Pitch.Pivot) : aim.Pitch.Pivot) * size,
                 (basis * ToG(aim.Yaw.Axis)).Normalized(), (basis * ToG(aim.Pitch.Axis)).Normalized());
-        target.AddPolygon(_poly.AsSpan(0, points.Length), basis * ToG(poly.Normal), slot, size, look,
+        target.AddPolygon(_poly.AsSpan(0, points.Length), Out(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
         if (part.Finish?.Sign is Sign sign) Placed(poly, target, p => sign.On(p, bt.Size));
