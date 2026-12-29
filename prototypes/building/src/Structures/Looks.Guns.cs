@@ -309,7 +309,7 @@ public static partial class Looks
     /// <summary>Point defence, 2 × 2 × 3: one short barrel, a small drum of rounds slung under it, a radar dome behind.</summary>
     static void TurDefence(Sheet s, float W, float H, float D)
     {
-        const float pv = 0.8f, dy = pv - 0.2f, dz = -0.02f;
+        const float pv = 0.8f, dy = pv - 0.2f;
         Named(s, "traverse ring, slip rings", "one short barrel, its drum under", "its radar dome", "a leg, the drum", "a leg, the drum", "its radar dome, the barrel");
         float c = Stand(s, W, 0.15f, 0.36f, 0.8f, 24, c =>
         {
