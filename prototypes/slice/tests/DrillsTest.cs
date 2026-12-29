@@ -826,6 +826,8 @@ public partial class DrillsTest : FocusScene
         foreach (int x in Hold(Mining)) yield return x;
         float rate = Rules.GatherRate;
         Rules.GatherRate = 1e-6f; // (set-up: the ground holds)
+        Harness.TimeOfDay(_game.Zone, Harness.SunHour(_game.Zone, highest: false));
+        foreach (int x in _drive.Wait(90)) yield return x; // (set-up: by night, so one white lamp lights the ground and the chips alike)
         foreach (var (what, feet, at) in new (string, Vector3, Func<Vector3>)[]
         {
             ("wall", In(1.5f, 0f, 1.1f), () => Eye + new Vector3(0f, -0.1f, -1f)),
@@ -836,7 +838,7 @@ public partial class DrillsTest : FocusScene
             foreach (int x in what == "land" ? StandAt(_game, feet) : Stand(feet)) yield return x;
             foreach (int x in _drive.LookAt(at(), 30)) yield return x;
             Camera3D camera = GetViewport().GetCamera3D();
-            var lamp = new OmniLight3D { OmniRange = 8f, LightEnergy = 0.6f }; // (set-up: a white lamp at the eye, for a wall in the shade)
+            var lamp = new OmniLight3D { OmniRange = 8f, LightEnergy = 0.6f }; // (set-up: a white lamp at the eye)
             _game.Zone.AddChild(lamp);
             lamp.GlobalPosition = Eye + Vector3.Up * 0.2f;
             foreach (int x in _drive.Wait(10)) yield return x;
@@ -845,6 +847,8 @@ public partial class DrillsTest : FocusScene
             Vector2 view = GetViewport().GetVisibleRect().Size, scale = new(bare.GetWidth() / view.X, bare.GetHeight() / view.Y);
             var ground = new List<Color>();
             for (int i = 0; i < 400; i++) ground.Add(bare.GetPixel((int)(bare.GetWidth() * (0.36f + 0.1f * (i % 20) / 20f)), (int)(bare.GetHeight() * (0.36f + 0.12f * (i / 20) / 20f))).SrgbToLinear());
+            if (!Tool.HasTarget || Tool.Met is not { } on) throw new InvalidOperationException($"SET-UP MISS: the drill touches no ground at the {what}");
+            Color paint = _game.Zone.Planet.GroundColor(_game.Zone.Planet.Terrain.Material(Tool.Target), on.At);
             var chips = new List<Color>();
             for (int shot = 0; shot < 12; shot++)
             {
@@ -859,14 +863,18 @@ public partial class DrillsTest : FocusScene
                     chips.Add(now.GetPixel((int)q.X, (int)q.Y).SrgbToLinear());
                 }
             }
-            _game.Controls.ReleaseAll();
             lamp.QueueFree();
             static Color Middle(List<Color> of) => new(of.Select(c => c.R).Order().ElementAt(of.Count / 2), of.Select(c => c.G).Order().ElementAt(of.Count / 2), of.Select(c => c.B).Order().ElementAt(of.Count / 2));
             static float Sum(Color c) => c.R + c.G + c.B;
             if (chips.Count < 20) throw new InvalidOperationException($"SET-UP MISS: {chips.Count} chips in clear view off the {what}");
             Color a = Middle(ground), b = Middle(chips);
-            float hue = MathF.Max(MathF.Abs(a.R / Sum(a) - b.R / Sum(b)), MathF.Max(MathF.Abs(a.G / Sum(a) - b.G / Sum(b)), MathF.Abs(a.B / Sum(a) - b.B / Sum(b)))), light = Sum(b) / Sum(a);
-            Check(hue < 0.06f && light is > 0.4f and < 2.2f, $"the chips off the {what} are of its colour as drawn: #{b.LinearToSrgb().ToHtml(false)} on #{a.LinearToSrgb().ToHtml(false)}, {hue:F3} apart in hue, {light:F2} times as light ({chips.Count} chips)");
+            _game.Controls.ReleaseAll();
+            if (Arg("shots") != null) Picture($"colour-{what}.png");
+            // (A chip is the rock broken fresh: a wall's beds and the varnish of its weathering, drawn over the rock's own colour, aren't on it. So by hue it is
+            // the ground as drawn there or the ground's own colour, whichever is nearer, and by light the ground as drawn.)
+            float Apart(Color of) => MathF.Max(MathF.Abs(of.R / Sum(of) - b.R / Sum(b)), MathF.Max(MathF.Abs(of.G / Sum(of) - b.G / Sum(b)), MathF.Abs(of.B / Sum(of) - b.B / Sum(b))));
+            float drawn = Apart(a), own = Apart(paint.SrgbToLinear()), light = Sum(b) / Sum(a);
+            Check(MathF.Min(drawn, own) < 0.06f && light is > 0.4f and < 2.2f, $"the chips off the {what} are of its colour as drawn: #{b.LinearToSrgb().ToHtml(false)} on #{a.LinearToSrgb().ToHtml(false)}, {drawn:F3} apart in hue ({own:F3} from its own colour, #{paint.ToHtml(false)}), {light:F2} times as light ({chips.Count} chips)");
         }
         Rules.GatherRate = rate;
     }
