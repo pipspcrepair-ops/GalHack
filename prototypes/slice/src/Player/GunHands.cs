@@ -88,7 +88,8 @@ public static class GunHands
             Arm(At(-w - 0.12f, y - 0.24f, h.F - 0.6f), elbow);
         }
 
-        Vector3 right = At(0.45f, -2.4f, -5.6f), left = At(-7.0f, -4.4f, -1.0f);
+        // (The mining drill is held out to what it drills, where it is drawn larger: its sleeve reaches back out of the view from there.)
+        Vector3 right = At(0.45f, -2.4f, -5.6f) * (id == ToolDrawings.MiningDrill ? 3f : 1f), left = At(-7.0f, -4.4f, -1.0f);
         GunHold hold = GunHolds.Of(id);
         if (hold.Right == HandWay.Palm)
         {

@@ -258,21 +258,21 @@ public sealed partial class BuildTool
     /// <summary>
     /// The Sleeper tool's aim at what it takes down (Empyrion's multi-tool pick-up): a block or a deco piece of a structure (wrecks
     /// too), outlined, or a survival kit device of ours (a climate pod, a replicator: DESIGN 699, "the tool's take-down mode packs it
-    /// up"), each saying what comes back. False when it is on none. <see cref="TakeDown"/> takes it.
+    /// up"), each saying what comes back, as far off as the tool <paramref name="reach"/>es (null: as far as one builds). False when it is on none. <see cref="TakeDown"/> takes it.
     /// </summary>
-    public bool AimTakeDown()
+    public bool AimTakeDown(float? reach = null)
     {
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
-        TargetDevice = Zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
+        TargetDevice = Zone.Look(_survivor, reach ?? _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
         if (TargetDevice != null)
         {
             _ghosts.HideOutline();
             Verdict = $"{TargetDevice.Label} · +1 {TargetDevice.Label}";
             return true;
         }
-        Aim(wrecks: true);
+        Aim(wrecks: true, reach);
         if (DecoToDeconstruct(out string decoVerdict))
         {
             _ghosts.HideOutline();
@@ -447,16 +447,17 @@ public sealed partial class BuildTool
     /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
     /// a base in space is.
     /// </summary>
-    void Aim(bool wrecks = false)
+    void Aim(bool wrecks = false, float? within = null)
     {
+        float reach = within ?? _rules.Reach;
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
-        _aimDistance = _rules.Reach;
-        if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
+        _aimDistance = reach;
+        if (!Zone.Look(_survivor, reach, Mask.Solid, out LookHit hit))
         {
             if (Zone.HasGround) return;
-            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * _rules.Reach;
+            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * reach;
             _onGround = HasTarget = true;
             return;
         }

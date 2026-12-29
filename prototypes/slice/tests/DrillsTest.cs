@@ -1,0 +1,609 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GalHack.Arms;
+using GalHack.Claims;
+using GalHack.Physics.Engine;
+using GalHack.Testing;
+using Godot;
+using PlanetSurface.Terrain;
+using Slice.Game;
+using Slice.Items;
+using Slice.Player;
+using Slice.Surface;
+using Slice.Vessels;
+using TerrainDigging.Terrain;
+using Wildlife;
+using static GalHack.Testing.Checks;
+using N = System.Numerics;
+using S = GalHack.Structures;
+using TInt3 = TerrainDigging.Terrain.Int3;
+
+namespace Slice.Tests;
+
+/// <summary>
+/// The two hand drills (owner, 29 Dec): the mining drill works by its head's touch, the plasma drill from a distance by a stream of plasma, neither by lightning.
+/// On a fresh world, in a cutting made for it (set-up, printed): the mining drill clears what a sleeper standing there can touch (the ground at their feet, a
+/// wall, its foot, a tunnel's roof, a slope), its head laid on the surface each time, and digs nothing a hand's breadth out of its reach, saying so once; a small
+/// creature at the bottom of a one-cell pit is hit and the same one 3 m off in the open isn't; a tunnel dug by it is walked through upright; the plasma drill
+/// digs ground 7 m off and none past 7.5; no lightning from either on ground, plant, block, person or creature; and a second sleeper's stream, grit and sound are there for the first.
+///
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrillsTest.tscn [-Extra '--seed=N','--part=reach|living|plasma|quiet|others|frames|look']
+/// --part=look --shots=FOLDER (run windowed): the pictures.
+/// </summary>
+public partial class DrillsTest : FocusScene
+{
+    protected override double WatchdogMinutes => 12;
+
+    const string Mining = ToolDrawings.MiningDrill, Plasma = ToolDrawings.PlasmaDrill, Sleeper = "sleeper-tool";
+
+    Game.Game _game;
+    Driver _drive;
+    readonly List<string> _said = new();
+
+    SleeperTool Tool => _game.Tool;
+    ShotFx Fx => _game.Shots;
+    SliceRules.ToolRules Rules => _game.Zone.Data.Rules.Tool;
+    SliceRules.ToolTier Drill => Rules.Tiers[Mining];
+    ChunkStore Store => _game.Zone.Planet.Terrain.Store;
+    Vector3 Eye => _game.Survivor.WorldEye();
+    static Vector3 Mid(TInt3 c) => new(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f);
+    bool Bare(TInt3 c) => _game.Zone.Planet.Terrain.Material(c) == CellMaterial.Air;
+
+    protected override IEnumerable<int> Scenario()
+    {
+        foreach (int x in Begin()) yield return x;
+        _game = Play.Game;
+        _drive = Play.Drive;
+        Quiet(_game);
+        Harness.Spare(_game, "the subject is the drills, not the body");
+        Harness.TimeOfDay(_game.Zone, 0.42);
+        Tool.Said += (line, _) => _said.Add(line);
+        string part = Arg("part");
+        // Each part in a cutting of its own, whole again for it. (The pictures and the frame figures are of a window's: only when asked for.)
+        bool Part(string name) => part == null ? name is not ("look" or "frames") : part == name;
+        if (Part("look")) foreach (int x in Cutting().Concat(Look())) yield return x;
+        if (Part("reach")) foreach (int x in Cutting().Concat(Reach())) yield return x;
+        if (Part("living")) foreach (int x in Cutting().Concat(Living())) yield return x;
+        if (Part("plasma")) foreach (int x in Cutting().Concat(Range())) yield return x;
+        if (Part("quiet")) foreach (int x in Cutting().Concat(NoLightning())) yield return x;
+        if (Part("others")) foreach (int x in Cutting().Concat(Others())) yield return x;
+        if (Part("frames")) foreach (int x in Cutting().Concat(Frames())) yield return x;
+        _game.QueueFree();
+        yield return 0;
+    }
+
+    // ---- The place ---------------------------------------------------------------------------------
+
+    /// <summary>The cutting's corner cell (its floor's, at the wall's middle): open 4 to each side and 12 out along +z, its wall on -z, sheer.</summary>
+    TInt3 _at;
+    const int Deep = 5, Wide = 4, Out = 12;
+
+    /// <summary>A point in the cutting: across, up from its floor and out from its wall, m.</summary>
+    Vector3 In(float across, float up, float off) => new(_at.X + 0.5f + across, _at.Y + up, _at.Z + off);
+
+    /// <summary>Set-up: solid ground laid open with a sheer wall 5 m high, on flat land with no cave in it.</summary>
+    IEnumerable<int> Cutting()
+    {
+        for (int k = 0; k < 24; k++)
+        {
+            Vector3 flat = Play.FlatSpot(_game.Start, 40f + 20f * k, Rolled.Next(6), span: 14f, dry: 3f);
+            float low = float.MaxValue;
+            for (int x = -Wide - 3; x <= Wide + 3; x++) for (int z = -8; z <= Out; z++) low = MathF.Min(low, _game.Zone.Grounds.Natural(flat.X + x, flat.Z + z));
+            _at = new TInt3((int)MathF.Floor(flat.X), (int)MathF.Floor(low) - Deep, (int)MathF.Floor(flat.Z));
+            bool firm = true;
+            for (int x = -Wide - 1; x <= Wide + 1; x++) for (int z = -8; z <= Out; z++) for (int y = -4; y < Deep - 1; y++) firm &= !Bare(new TInt3(_at.X + x, _at.Y + y, _at.Z + z));
+            if (firm) break;
+            if (k == 23) throw new InvalidOperationException("SET-UP MISS: no solid flat ground for the cutting");
+        }
+        foreach (int x in StandAt(_game, In(0f, 0f, 6f))) yield return x; // (its ground loaded round them first)
+        Clear(-Wide, Wide, 0, Deep + 6, 0, Out);
+        foreach (int x in Stand(In(0f, 0f, 6f))) yield return x;
+        GD.Print($"  (set-up: a cutting at {_at}, its wall {Deep} m high on -z)");
+    }
+
+    /// <summary>Set-up: the ground of a box of cells by the cutting's corner taken out.</summary>
+    void Clear(int x0, int x1, int y0, int y1, int z0, int z1)
+    {
+        var gone = new List<TInt3>();
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) gone.Add(new TInt3(_at.X + x, _at.Y + y, _at.Z + z));
+        _game.Zone.Edits.DigCells(gone.Where(c => !Bare(c)).ToList());
+    }
+
+    /// <summary>The sleeper put at a point, and left till they stand still on ground whose collision is built.</summary>
+    IEnumerable<int> Stand(Vector3 feet)
+    {
+        _game.Controls.ReleaseAll();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 40 || clock.Elapsed.TotalSeconds < 30 && !_game.Zone.Streamer.ReadyAround(feet, 1, needCollision: true); i++)
+        {
+            if (i < 25) _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics());
+            yield return 0;
+        }
+    }
+
+    /// <summary>The trigger held on a point for so many ticks, and still held after.</summary>
+    IEnumerable<int> Press(Vector3 at, int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            _drive.Face(at);
+            _game.Controls.Primary = true;
+            yield return 0;
+        }
+    }
+
+    IEnumerable<int> Hold(string tool)
+    {
+        if (_game.Pack[tool] == 0) _game.Pack.Add(tool, 1);
+        if (_game.Pack.HandItem != tool) foreach (int x in CoreScanStage.Hold(Play, tool, _ => { })) yield return x;
+        for (int i = 0; i < 3 && Tool.Mode != ToolMode.Gather; i++) foreach (int x in _drive.Tap(Key.Q)) yield return x;
+        foreach (int x in _drive.Wait(3)) yield return x;
+        if (_game.Pack.HandItem != tool) throw new InvalidOperationException($"SET-UP MISS: no {tool} in hand");
+    }
+
+    // ---- Where the mining drill reaches ----------------------------------------------------------------
+
+    /// <summary>How the drawn head lies to what the drill says it touches, m: how far its nearest point stands off the surface (less than none: into it).</summary>
+    float Gap()
+    {
+        if (Tool.Met is not { } met || _game.Hands.Shown is not { } shown) return float.NaN;
+        Vector3 at = met.Drawn()();
+        return shown.Turning.SelectMany(t => { Transform3D way = t.Part.GlobalTransform; return t.Part.Mesh.GetFaces().Select(v => (way * v - at).Dot(met.Normal)); }).Min();
+    }
+
+    IEnumerable<int> Reach()
+    {
+        GD.Print("-- the mining drill's reach, standing --");
+        foreach (int x in Hold(Mining)) yield return x;
+        Clear(-4, -2, 0, 2, -4, -1); // (a tunnel three wide and three high off the wall, as the drill's own cut leaves one)
+        foreach (int x in Stand(In(0f, 0f, 6f))) yield return x;
+        (string Place, Vector3 Feet, Func<Vector3> At)[] places =
+        {
+            ("the ground at the feet", In(3f, 0f, 7f), () => _game.Survivor.WorldFeet + new Vector3(0.05f, 0f, 0f)),
+            ("the ground a step ahead", In(0f, 0f, 9f), () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.9f)),
+            ("a wall before them", In(0f, 0f, 0.7f), () => Eye + Vector3.Forward),
+            ("the foot of that wall", In(2f, 0f, 0.6f), () => In(2f, 0.1f, -0.1f)),
+            ("a tunnel's roof", In(-3f, 0f, -2.5f), () => Eye + new Vector3(0f, 1f, -0.05f)),
+            ("a tunnel's end", In(-3f, 0f, -3.4f), () => Eye + new Vector3(0f, -0.6f, -1f)),
+        };
+        float rate = Rules.GatherRate;
+        foreach (var (place, feet, at) in places)
+        {
+            foreach (int x in Stand(feet)) yield return x;
+            foreach (int x in _drive.LookAt(at(), 10)) yield return x;
+            // The head first, held on ground that doesn't give (set-up: the pace turned to nothing).
+            Rules.GatherRate = 1e-6f;
+            foreach (int x in Press(at(), 30)) yield return x;
+            float gap = Gap(), off = Tool.Met?.Distance ?? float.NaN;
+            Rules.GatherRate = rate;
+            int before = Store.RemovedCount;
+            Vector3 eye = Eye;
+            float need = Tool.HasTarget ? Mid(Tool.Target).DistanceTo(eye) + 0.5f : float.NaN;
+            int t = 0;
+            foreach (int x in _drive.HoldPrimary(at(), 120, () => { t++; return Store.RemovedCount > before; })) yield return x;
+            _game.Controls.ReleaseAll();
+            Check(Store.RemovedCount > before, $"the mining drill digs {place}: {off:F2} m from the eye to its surface, the cell under it needs {need:F2} m, gone in {t / 60f:F2} s");
+            Check(gap is > -0.012f and < 0.03f, $"and its head lies on it ({gap * 1000f:F0} mm off)");
+            foreach (int x in _drive.Wait(20)) yield return x;
+        }
+        foreach (int x in Survey()) yield return x;
+        foreach (int x in HandsBreadth()) yield return x;
+        foreach (int x in Tunnel()) yield return x;
+    }
+
+    /// <summary>Figures: over looks all ways from the flat, by the wall, in the tunnel and on ground cut to a slope, the furthest a cell touched ever lies (the drill's depth let out to 6 m, printed).</summary>
+    IEnumerable<int> Survey()
+    {
+        float? depth = Drill.Depth;
+        // The slope: the wall's top cut back a metre in two.
+        for (int z = 1; z <= 7; z++) Clear(1, Wide, (z + 1) / 2, Deep + 4, -z, -z);
+        Drill.Depth = 6f;
+        var need = new List<(float Need, string Where)>();
+        foreach (var (where, feet) in new[] { ("the flat", In(-1f, 0f, 8f)), ("the wall", In(-0.5f, 0f, 0.6f)), ("the tunnel", In(-3f, 0f, -2f)), ("the slope", In(2.5f, 2.2f, -2.6f)), ("the slope's side", In(1.3f, 1.6f, -1.6f)), ("up on the land", In(-1f, Deep + 0.5f, -4f)) })
+        {
+            foreach (int x in Stand(feet)) yield return x;
+            int n = 0;
+            float most = 0f, floor = 0f;
+            foreach (float pitch in new[] { -88f, -72f, -58f, -45f, -30f, -10f, 15f, 45f, 80f })
+                for (int k = 0; k < (MathF.Abs(pitch) > 80f ? 1 : 8); k++)
+                {
+                    float yaw = (k * 45f + pitch) * MathF.PI / 180f, p = pitch * MathF.PI / 180f;
+                    Vector3 dir = new(MathF.Cos(p) * MathF.Cos(yaw), MathF.Sin(p), MathF.Cos(p) * MathF.Sin(yaw));
+                    foreach (int x in _drive.LookAt(Eye + dir * 5f, 3)) yield return x;
+                    if (Tool.Met is not { Ground: true } || !Tool.HasTarget) continue;
+                    n++;
+                    float far = Mid(Tool.Target).DistanceTo(Eye) + 0.5f;
+                    if (pitch < -80f) floor = far;
+                    most = MathF.Max(most, far);
+                    need.Add((far, where));
+                }
+            GD.Print($"  DEPTH {where}: {n} looks touch ground, the cell touched needs {most:F2} m at most, {floor:F2} m straight down");
+        }
+        Drill.Depth = depth;
+        var all = need.OrderBy(q => q.Need).ToList();
+        Check(all.Count > 40 && all[^1].Need <= Depth + 1e-3f, $"no ground a sleeper touches lies deeper than the drill's pulse wears: {all.Count} looks, {all[all.Count / 2].Need:F2} m in the middle, {all[^1].Need:F2} m at most ({all[^1].Where}), {Depth} m given");
+    }
+
+    float Depth => Drill.Depth ?? Drill.Reach.Value;
+
+    /// <summary>A hand's breadth out of touch it digs nothing and says so once; touching, it digs.</summary>
+    IEnumerable<int> HandsBreadth()
+    {
+        float reach = Drill.Reach.Value;
+        const float Spare = 0.1f;
+        foreach (int x in Stand(In(-1f, 0f, reach + 0.6f))) yield return x;
+        // (Set to the tenth by what it meets: the wall's drawn face lies a little off its cells'.)
+        Vector3 ahead = new(0f, 0f, -1f);
+        float To() => _game.Arms.Sweep(Eye.ToNumerics(), (Eye + ahead * 6f).ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit hit) ? hit.Distance : float.NaN;
+        for (int i = 0; i < 4; i++)
+        {
+            _game.Survivor.PlaceOutside((_game.Survivor.WorldFeet + ahead * (To() - reach - Spare)).ToNumerics());
+            foreach (int x in _drive.LookAt(Eye + ahead * 5f, 12)) yield return x;
+        }
+        float off = To();
+        int before = Store.RemovedCount, bolts = Fx.LightningBolts, pulses = Tool.Shots;
+        _said.Clear();
+        bool still = _game.Hands.HeadTurning == 0f;
+        foreach (int x in _drive.HoldPrimary(Eye + ahead * 5f, 120)) yield return x;
+        float turning = _game.Hands.HeadTurning;
+        Check(MathF.Abs(off - reach - Spare) < 0.03f && Store.RemovedCount == before && Tool.Shots == pulses && Fx.LightningBolts == bolts && turning > 5f && still,
+            $"a hand's breadth out of touch ({off:F2} m off the wall) its head turns ({turning:F0} rad/s, still before) and 2 s of it dig nothing ({Store.RemovedCount - before} cells, {Tool.Shots - pulses} pulses)");
+        Check(_said.Count(l => l == "OUT OF RANGE") == 1, $"and it says why once ({string.Join(" / ", _said)})");
+        foreach (int x in _drive.Wait(30)) yield return x;
+        Check(_game.Hands.HeadTurning == 0f && _game.Hands.ReachedOut == 0f && _game.Arms.Sounds.Hears(Tool, ToolLoop.Drill) == null, "let go, it is still, silent and back in the hand");
+        _game.Survivor.PlaceOutside((_game.Survivor.WorldFeet + ahead * Spare * 2f).ToNumerics());
+        foreach (int x in _drive.LookAt(Eye + ahead * 5f, 12)) yield return x;
+        before = Store.RemovedCount;
+        off = To();
+        int n = 0;
+        foreach (int x in _drive.HoldPrimary(Eye + ahead * 5f, 60, () => { n++; return Store.RemovedCount > before; })) yield return x;
+        Check(Store.RemovedCount > before, $"touching it ({off:F2} m) it digs ({n / 60f:F2} s to the first cell)");
+        _game.Controls.ReleaseAll();
+    }
+
+    /// <summary>A tunnel into the wall by the mining drill alone, end to end, that a sleeper then walks through upright.</summary>
+    IEnumerable<int> Tunnel()
+    {
+        const int Long = 7;
+        foreach (int x in Stand(In(-1f, 0f, 0.8f))) yield return x;
+        int ticks = 0;
+        for (; ticks < 60 * 60 && _game.Survivor.WorldFeet.Z > _at.Z - Long; )
+        {
+            // The face from the roof down to the floor, on forward when there is nothing left to touch: what a player does.
+            Vector3 eye = Eye;
+            bool dug = false;
+            foreach (float up in new[] { 2.3f, 1.5f, 0.7f })
+            {
+                var face = new Vector3(_at.X - 0.5f, _at.Y + up, eye.Z - 1.1f);
+                foreach (int x in _drive.LookAt(face, 3)) { ticks++; yield return x; }
+                for (int i = 0; i < 90 && Tool.Met is { Ground: true } && Mid(Tool.Target).Y > _at.Y && Mid(Tool.Target).Y < _at.Y + 3f; i++)
+                {
+                    dug = true;
+                    foreach (int x in Press(face, 1)) { ticks++; yield return x; }
+                }
+            }
+            if (dug) continue;
+            _drive.Face(new Vector3(_at.X - 0.5f, eye.Y, eye.Z - 5f));
+            _game.Controls.Hold(Key.W, true);
+            for (int i = 0; i < 8; i++) { ticks++; yield return 0; }
+            _game.Controls.Hold(Key.W, false);
+        }
+        _game.Controls.ReleaseAll();
+        float reached = _game.Survivor.WorldFeet.Z;
+        bool through = reached <= _at.Z - Long;
+        foreach (int x in Stand(In(-1f, 0f, 2f))) yield return x;
+        int walked = 0;
+        float least = float.MaxValue;
+        for (; walked < 60 * 8 && _game.Survivor.WorldFeet.Z > _at.Z - Long + 0.6f; walked++)
+        {
+            _drive.Face(new Vector3(_at.X - 0.5f, Eye.Y, Eye.Z - 5f));
+            _game.Controls.Hold(Key.W, true);
+            least = MathF.Min(least, Eye.DistanceTo(_game.Survivor.WorldFeet));
+            yield return 0;
+        }
+        _game.Controls.ReleaseAll();
+        Check(through && _game.Survivor.WorldFeet.Z <= _at.Z - Long + 0.6f && least > 1.5f, $"a tunnel {Long} m long dug by touch in {ticks / 60f:F0} s is walked through standing ({walked / 60f:F1} s, the eye never under {least:F2} m; dug to {_at.Z - reached:F1} m, walked to {_at.Z - _game.Survivor.WorldFeet.Z:F1})");
+    }
+
+    // ---- The living ----------------------------------------------------------------------------------
+
+    IEnumerable<int> Living()
+    {
+        GD.Print("-- a small creature, in a pit and in the open --");
+        foreach (int x in Hold(Mining)) yield return x;
+        WildlifePatch w = _game.Zone.Wildlife;
+        Species small = CreatureShotTest.FaunaOf(_game).Species.Where(s => !s.Flies && !s.Husk && s.Rig == RigKind.Legged).OrderBy(s => s.Body.Size).First();
+        // A pit a cell across, dug by the drill itself, straight down from beside it.
+        foreach (int x in Stand(In(0f, 0f, 9.5f))) yield return x;
+        TInt3 pit = new(_at.X + 1, _at.Y - 1, _at.Z + 9);
+        int before = Store.RemovedCount;
+        foreach (int x in _drive.HoldPrimary(Mid(pit) + Vector3.Up * 0.4f, 90, () => Bare(pit))) yield return x;
+        _game.Controls.ReleaseAll();
+        foreach (int x in _drive.Wait(40)) yield return x;
+        bool alone = Bare(pit);
+        // (Its floor taken on down, set-up, to the deepest a pulse from here wears: the most a pit it made can be.)
+        while (!Bare(pit) || GroundWork.Within(new TInt3(pit.X, pit.Y - 1, pit.Z), Eye, Depth)) { if (!Bare(pit)) _game.Zone.Edits.DigCells(new List<TInt3> { pit }); else pit = new TInt3(pit.X, pit.Y - 1, pit.Z); }
+        foreach (int x in Stand(In(0f, 0f, 9.5f))) yield return x;
+        foreach (var (where, at, hit) in new[] { ($"at the bottom of a pit a cell wide and {_at.Y - pit.Y} deep", Mid(pit) + Vector3.Down * 0.5f, true), ("3 m off on flat ground", In(0f, 0f, 6.5f), false), ("1.4 m off on flat ground", In(0f, 0f, 8.1f), true) })
+        {
+            Creature c = w.Sim.Spawn(small, w.PatchLocal(at));
+            for (int i = 0; i < 20; i++) { c.Position = w.PatchLocal(at); yield return 0; }
+            Vector3 Body() => w.WorldOf(c) + Vector3.Up * MathF.Max(0.1f, small.BodyHeight * 0.5f);
+            float health = c.Health;
+            for (int i = 0; i < 60; i++) { c.Position = w.PatchLocal(at); foreach (int x in Press(Body(), 1)) yield return x; }
+            float gap = Eye.DistanceTo(Body());
+            Check(c.Health < health == hit, $"a {small.Name} ({small.Body.Size:F1} m) {where}, {gap:F2} m from the eye, is {(hit ? "hit" : "not hit")} by the mining drill ({health:F0} to {c.Health:F0}{(alone ? "" : "; the pit was not dug by hand")})");
+            c.Removed = true;
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(20)) yield return x;
+        }
+    }
+
+    // ---- The plasma drill's range ---------------------------------------------------------------------
+
+    IEnumerable<int> Range()
+    {
+        GD.Print("-- the plasma drill's range --");
+        foreach (int x in Hold(Plasma)) yield return x;
+        foreach (var (off, digs) in new[] { (6.45f, true), (7.65f, false) })
+        {
+            // (Set to the tenth by what the look meets: a drawn wall lies a little off its cells.)
+            foreach (int x in Stand(In(digs ? 2.5f : -2.5f, 0f, off))) yield return x;
+            float To() => _game.Arms.Sweep(Eye.ToNumerics(), (Eye + Vector3.Forward * 12f).ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit met) ? met.Distance : float.NaN;
+            for (int i = 0; i < 4; i++)
+            {
+                _game.Survivor.PlaceOutside((_game.Survivor.WorldFeet + Vector3.Forward * (To() - off)).ToNumerics());
+                foreach (int x in _drive.LookAt(Eye + Vector3.Forward * 5f, 12)) yield return x;
+            }
+            Vector3 at = Eye + Vector3.Forward * 5f;
+            float far = _game.Arms.Sweep(Eye.ToNumerics(), (Eye + Vector3.Forward * 12f).ToNumerics(), _game.Local, _game.Local.Id, 0f, out ShotHit hit) ? hit.Distance : float.NaN;
+            float to = Tool.HasTarget ? Mid(Tool.Target).DistanceTo(Eye) + 0.5f : float.NaN;
+            int before = Store.RemovedCount, bolts = Fx.LightningBolts;
+            int streams = Fx.Plasmas;
+            float up = 0f;
+            foreach (int x in _drive.HoldPrimary(at, 120, () => { up = MathF.Max(up, Fx.DrawnPlasma(Tool)?.Up ?? 0f); return digs && Store.RemovedCount > before && up > 0.99f; })) yield return x;
+            var drawn = Fx.DrawnPlasma(Tool);
+            Check(MathF.Abs(far - off) < 0.05f && Store.RemovedCount > before == digs, $"the plasma drill {(digs ? "digs" : "digs nothing")} at a wall {far:F2} m off ({Store.RemovedCount - before} cells{(digs ? $", the first of them {to - 1f:F2} to {to:F2} m from the eye" : "")})");
+            Check(Fx.Plasmas == streams + 1 && up > 0.99f && Fx.LightningBolts == bolts, $"by one steady stream, fully up ({up:F2}), and no bolt");
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(20)) yield return x;
+            Check(Fx.DrawnPlasma(Tool) == null && _game.Arms.Sounds.Hears(Tool, ToolLoop.Plasma) == null, "let go, the stream and its sound are gone");
+        }
+    }
+
+    // ---- No lightning -----------------------------------------------------------------------------------
+
+    IEnumerable<int> NoLightning()
+    {
+        GD.Print("-- no lightning from either drill, whatever it is on --");
+        WildlifePatch w = _game.Zone.Wildlife;
+        Species small = CreatureShotTest.FaunaOf(_game).Species.Where(s => !s.Flies && !s.Husk && s.Rig == RigKind.Legged).OrderBy(s => MathF.Abs(s.Body.Size - 1f)).First();
+        foreach (string tool in new[] { Mining, Plasma, Sleeper })
+        {
+            foreach (int x in Hold(tool)) yield return x;
+            foreach (string on in new[] { "ground", "block", "creature", "person", "plant" })
+            {
+                // (Each tool on its own third of the floor, and its own hole in the ground well behind the rest.)
+                float across = tool == Mining ? -3f : tool == Plasma ? 0f : 3f;
+                foreach (int x in Stand(In(across, 0f, on == "ground" ? 10.8f : 5f))) yield return x;
+                Vector3 before = In(across, 0f, 3.6f);
+                Func<Vector3> at = () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.8f);
+                Func<float> left = () => -100f * Store.RemovedCount - Tool.ChippedCells;
+                Vessel row = null;
+                Creature c = null;
+                if (on == "block")
+                {
+                    row = TestRows.Row(_game, Claim.Of(Faction.Reavers), true, -MathF.PI / 2f, out S.Int3[] cells, turn: MathF.PI / 2f, exact: In(across - 1f, 1f, 3.4f));
+                    S.Int3 cell = cells[0];
+                    foreach (int x in _drive.Wait(20)) yield return x;
+                    // Up to it, within a drill's touch.
+                    Vector3 mid = TestRows.Centre(row, cell);
+                    foreach (int x in Stand(new Vector3(mid.X, _at.Y, mid.Z + 1.3f))) yield return x;
+                    at = () => TestRows.Centre(row, cell);
+                    left = () => row.Structure.Blocks().Sum(b => b.block.Hp);
+                }
+                else if (on is "creature" or "person")
+                {
+                    Species kind = on == "creature" ? small : w.Life.People.Person((ulong)Rolled.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
+                    c = w.Sim.Spawn(kind, w.PatchLocal(before));
+                    float up = on == "person" ? kind.Figure.Height * 0.62f : MathF.Max(0.15f, kind.BodyHeight * 0.5f);
+                    at = () => w.WorldOf(c) + Vector3.Up * up;
+                    left = () => c.Health;
+                }
+                else if (on == "plant")
+                {
+                    if (Play.Lifeless($"the {tool} on a plant")) continue;
+                    if (!PlantBy(out Vector3 root)) throw new InvalidOperationException($"SET-UP MISS: no plant near for the {tool}");
+                    foreach (int x in StandAt(_game, root + new Vector3(0.9f, 0f, 0f))) yield return x;
+                    at = () => root + Vector3.Up * 0.35f;
+                    left = () => Tool.BlockHealth?.Hp ?? 0f;
+                }
+                foreach (int x in _drive.LookAt(at(), 6)) yield return x;
+                (int bolts, int arcs, int lit, int crackles, int thunder) Count() => (Fx.LightningBolts, Fx.LightningArcs, Fx.LightningFlashes, _game.Arms.Sounds.PlayedShared[(int)CombatSound.Crackle], _game.Arms.Sounds.PlayedShared[(int)CombatSound.Thunder]);
+                var was = Count();
+                int pulses = Tool.Shots;
+                float had = left();
+                for (int i = 0; i < 60 && (c == null || c.Health > 0f); i++)
+                {
+                    if (c != null) c.Position = w.PatchLocal(before);
+                    foreach (int x in Press(at(), 1)) yield return x;
+                }
+                float has = left();
+                var now = Count();
+                bool worked = Tool.Shots > pulses && has < had;
+                if (!worked) GD.Print($"  ({tool} on a {on}: it met {(Tool.Met is { } m ? $"{m.On?.GetType().Name ?? "nothing"} at {m.At}, {m.Distance:F2} m" : "nothing")}; aimed at {at()}, eye {Eye})");
+                if (tool == Sleeper) Check(worked && now.bolts > was.bolts && now.crackles > was.crackles, $"the Sleeper tool on a {on}: lightning as ever ({now.bolts - was.bolts} bolts, {now.crackles - was.crackles} crackles)");
+                else Check(worked && now == was, $"the {tool} on a {on}: {Tool.Shots - pulses} pulses ({had:F1} to {has:F1}) and no lightning ({now.bolts - was.bolts} bolts, {now.arcs - was.arcs} arcs, {now.lit - was.lit} flashes, {now.crackles - was.crackles} crackles, {now.thunder - was.thunder} thunderclaps)");
+                _game.Controls.ReleaseAll();
+                if (row != null) _game.Zone.Remove(row);
+                if (c != null) c.Removed = true;
+                foreach (int x in _drive.Wait(15)) yield return x;
+            }
+        }
+    }
+
+    /// <summary>The nearest standing plant about the start, not yet cut.</summary>
+    bool PlantBy(out Vector3 root)
+    {
+        root = default;
+        float best = float.MaxValue;
+        Vector3 from = In(0f, Deep, 0f);
+        foreach (TerrainStreamer.PlantSighting p in _game.Zone.Streamer.FloraNear(from, 90f))
+        {
+            float d = p.Root.DistanceTo(from);
+            if (d >= best || d < 18f || _game.Zone.Planet.Felled.Contains(p.Id) || p.Scale < 0.6f) continue;
+            (best, root) = (d, p.Root);
+        }
+        return best < float.MaxValue;
+    }
+
+    // ---- What another sleeper sees and hears --------------------------------------------------------------
+
+    IEnumerable<int> Others()
+    {
+        GD.Print("-- another sleeper's drills, seen and heard by the first --");
+        foreach (int x in Stand(In(2.5f, 0f, 5f))) yield return x;
+        Slice.Player.Sleeper b = null;
+        foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), In(-1f, 0f, 1.2f), s => b = s)) yield return x;
+        var tool = new SleeperTool(b, new Slice.Construction.BuildTool(b, _game));
+        foreach (string id in new[] { Mining, Plasma })
+        {
+            tool.ItemId = id;
+            Vector3 feet = In(-1f, 0f, id == Mining ? 0.9f : 4f);
+            for (int i = 0; i < 40; i++) { b.Body.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics()); yield return 0; }
+            (b.Body.Yaw, b.Body.Pitch) = (0f, -0.15f);
+            foreach (int x in _drive.LookAt(In(-1f, 1.2f, 0f), 5)) yield return x;
+            int before = Store.RemovedCount, bursts = _game.Zone.Dust.Bursts, bolts = Fx.LightningBolts;
+            ToolLoop loop = id == Mining ? ToolLoop.Bite : ToolLoop.Plasma;
+            float heard = 0f, seen = 0f;
+            Vector3 from = default;
+            for (int i = 0; i < 60; i++)
+            {
+                tool.Tick(1f / 60f, true);
+                if (_game.Arms.Sounds.Hears(tool, loop) is { } sound) { heard = MathF.Max(heard, sound.Up); from = sound.At; }
+                if (Fx.DrawnPlasma(tool) is { } stream) seen = MathF.Max(seen, stream.Up);
+                yield return 0;
+            }
+            Check(Store.RemovedCount > before && _game.Zone.Dust.Bursts > bursts && heard > 0.99f && from.DistanceTo(_game.Survivor.WorldEye()) < 12f && Fx.LightningBolts == bolts && (id == Mining || seen > 0.99f),
+                $"another sleeper's {id}: {Store.RemovedCount - before} cells and {_game.Zone.Dust.Bursts - bursts} bursts of grit, its sound up to {heard:F2} from {from.DistanceTo(_game.Survivor.WorldEye()):F1} m off{(id == Plasma ? $", its stream up to {seen:F2}" : "")}, no bolt");
+            for (int i = 0; i < 30; i++) { tool.Tick(1f / 60f, false); yield return 0; }
+            Check(_game.Arms.Sounds.Hears(tool, loop) == null && Fx.DrawnPlasma(tool) == null, $"and gone when they let go of the {id}");
+        }
+    }
+
+    // ---- What it costs to draw ------------------------------------------------------------------------------
+
+    IEnumerable<int> Frames()
+    {
+        GD.Print("-- a frame's time with each tool at work on the wall (figures) --");
+        Rid view = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        float rate = Rules.GatherRate;
+        Rules.GatherRate = 1e-6f; // (set-up: the wall holds)
+        int turns = 0;
+        foreach (int turn in new[] { 0, 1 })
+            foreach (string tool in new[] { Sleeper, Mining, Plasma })
+            {
+                foreach (int x in Hold(tool)) yield return x;
+                foreach (int x in Stand(In(0f, 0f, 0.9f))) yield return x;
+                foreach (int x in _drive.HoldPrimary(Eye + Vector3.Forward, 60)) yield return x;
+                var cpu = new List<double>();
+                var gpu = new List<double>();
+                for (int i = 0; i < 240; i++)
+                {
+                    foreach (int x in Press(Eye + Vector3.Forward, 1)) yield return x;
+                    cpu.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000 + RenderingServer.ViewportGetMeasuredRenderTimeCpu(view));
+                    gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
+                }
+                cpu.Sort();
+                gpu.Sort();
+                GD.Print($"  FRAME {tool} (turn {turn + 1}): processor {cpu[120]:F2} ms in the middle, {cpu[228]:F2} at the 95th; graphics {gpu[120]:F2} and {gpu[228]:F2}");
+                turns++;
+            }
+        Rules.GatherRate = rate;
+        Check(turns == 6, $"frame times printed ({turns})");
+    }
+
+    // ---- Pictures ---------------------------------------------------------------------------------------------
+
+    readonly List<string> _pictures = new();
+
+    void Picture(string name)
+    {
+        string folder = Arg("shots") ?? throw new InvalidOperationException("--part=look wants --shots=FOLDER");
+        System.IO.Directory.CreateDirectory(folder);
+        string file = System.IO.Path.Combine(folder, name);
+        GetViewport().GetTexture().GetImage().SavePng(file);
+        _pictures.Add(file);
+        GD.Print($"  (picture: {name})");
+    }
+
+    IEnumerable<int> Look()
+    {
+        float rate = Rules.GatherRate;
+        // The models by themselves, large, before the cutting's far end in the light.
+        foreach (string id in new[] { Mining, Plasma })
+        {
+            ItemModel model = HeldTool.Build(_game.Zone.Data.Items.Item(id));
+            var stand = new Node3D();
+            _game.Zone.AddChild(stand);
+            stand.AddChild(model.Root);
+            model.Root.Transform = new Transform3D(Basis.FromScale(Vector3.One * 5f), Vector3.Zero);
+            stand.GlobalPosition = In(1.5f, 2.6f, 5f);
+            foreach (int x in Stand(In(-3f, 0f, 11f))) yield return x;
+            foreach (var (side, from) in new[] { ("front", new Vector3(1.55f, 0.75f, -1.75f)), ("back", new Vector3(1.5f, 0.8f, 1.45f)) })
+            {
+                Vector3 middle = stand.GlobalPosition + new Vector3(0f, 0.05f, -0.35f);
+                _game.FixedCamera = new Transform3D(Basis.Identity, middle + from).LookingAt(middle, Vector3.Up);
+                foreach (int x in _drive.Wait(12)) yield return x;
+                Picture($"model-{id}-{side}.png");
+            }
+            _game.FixedCamera = null;
+            stand.QueueFree();
+        }
+        // At work on a boulder out on the land, on its sunny side.
+        Vector3 from0 = In(0f, Deep, -20f);
+        var rocks = _game.Zone.Streamer.FloraNear(from0, 700f).Where(p => SurfaceZone.IsBoulder(p.Kind) && p.Scale is > 0.7f and < 3f).OrderBy(p => p.Root.DistanceTo(from0)).ToList();
+        if (rocks.Count == 0) throw new InvalidOperationException("SET-UP MISS: no boulder within 700 m for a picture");
+        TerrainStreamer.PlantSighting rock = rocks[0];
+        DirectionalLight3D sun = GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false).OfType<DirectionalLight3D>().Where(l => l.IsVisibleInTree()).OrderByDescending(l => l.LightEnergy).First();
+        Vector3 to = sun.GlobalBasis.Z;
+        to = new Vector3(to.X, 0f, to.Z).Normalized();
+        GD.Print($"  (a boulder {rock.Scale:F1} big at {rock.Root}, the sun toward {to})");
+        IEnumerable<int> Facing(Vector3 way, float off)
+        {
+            foreach (int x in StandAt(_game, rock.Root + way * (rock.Scale + off))) yield return x;
+            foreach (int x in _drive.LookAt(rock.Root + Vector3.Up * 0.5f * rock.Scale, 12)) yield return x;
+        }
+        Vector3 aim = rock.Root + Vector3.Up * 0.5f * rock.Scale;
+        Vector3 round = to.Rotated(Vector3.Up, 0.6f);
+        _game.Zone.Data.Rules.Plants.Boulder = 1e6f; // (set-up: the rock holds, for a steady picture)
+        foreach (int x in Hold(Mining)) yield return x;
+        foreach (int x in Facing(round, 0.9f)) yield return x;
+        Picture("mining-rest.png");
+        foreach (int x in Press(aim, 40)) yield return x;
+        GD.Print($"  (on {Tool.Met?.Distance:F2} m, a plant ahead {Tool.BlockHealth})");
+        Picture("mining-rock.png");
+        _game.Controls.ReleaseAll();
+        Rules.GatherRate = 1e-6f; // (set-up: the ground holds, for a steady picture)
+        foreach (int x in Stand(_game.Survivor.WorldFeet + round * 4f)) yield return x;
+        Vector3 ground = _game.Survivor.WorldFeet - round * 0.6f;
+        foreach (int x in Press(ground, 50)) yield return x;
+        Picture("mining-ground.png");
+        _game.Controls.ReleaseAll();
+        foreach (int x in Hold(Plasma)) yield return x;
+        foreach (int x in Facing(round, 4f)) yield return x;
+        aim = rock.Root + Vector3.Up * 0.35f * rock.Scale;
+        foreach (int x in Press(aim, 60)) yield return x;
+        Picture("plasma-eyes.png");
+        Vector3 me = _game.Survivor.WorldFeet, half = (me + aim) * 0.5f + Vector3.Up * 0.8f, across = (aim - me).Normalized().Cross(Vector3.Up).Normalized();
+        _game.FixedCamera = new Transform3D(Basis.Identity, half + across * 3.6f + Vector3.Up * 0.7f).LookingAt(half, Vector3.Up);
+        foreach (int x in Press(aim, 20)) yield return x;
+        Picture("plasma-side.png");
+        _game.FixedCamera = null;
+        _game.Controls.ReleaseAll();
+        Rules.GatherRate = rate;
+        Check(_pictures.Count == 9 && _pictures.All(f => new System.IO.FileInfo(f).Length > 20000), $"{_pictures.Count} pictures taken, none blank");
+    }
+}

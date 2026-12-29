@@ -9,6 +9,7 @@ using Godot;
 using Planets.Gen;
 using PlanetSurface.Terrain;
 using Slice.Game;
+using Slice.Player;
 using Slice.Vessels;
 using TerrainDigging.Terrain;
 using static GalHack.Testing.Checks;
@@ -20,7 +21,7 @@ namespace Slice.Tests;
 /// <summary>
 /// Soil digs fast, ore slower by its hardness (T7.55; owner, 23 Dec: "Soil should be fast to mine for a sleepe tool, but not so much for
 /// ore, depending on the hardness of ore."). On a fresh random world, one cell of every kind of ground and ore it has, laid bare at the
-/// foot of a shaft (set-up, printed), is dug by the Sleeper tool and by a ship's drill turned down to that tool's pace, each timed: soil soonest, the ores in the order of
+/// foot of a shaft (set-up, printed), is dug by the Sleeper tool, by each hand drill (five times as fast, owner, 29 Dec) and by a ship's drill turned down to the Sleeper tool's pace, each timed: soil soonest, the ores in the order of
 /// their hardness (shared/Items/data/deposits.json), each in its own time.
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/OreHardnessTest.tscn [-Extra '--seed=N']
@@ -51,7 +52,8 @@ public partial class OreHardnessTest : FocusScene
             foreach (int x in Rates()) yield return x;
             yield break;
         }
-        var cells = Find();
+        var each = Find(3);
+        var cells = each.DistinctBy(f => f.Kind).ToList();
         GD.Print($"  (this world's: {string.Join(", ", cells.Select(c => $"{c.Kind} {Deep(c.Cell):F0} m down"))})");
         if (cells.Count(c => c.Ore) < 3) throw new InvalidOperationException("SET-UP MISS: fewer than three kinds of ore on this world");
         DepositKind known = Archetypes.For(_game.Zone.Planet.Map.Spec).Signature;
@@ -59,51 +61,59 @@ public partial class OreHardnessTest : FocusScene
         if (cells.All(c => c.Kind != own)) throw new InvalidOperationException($"SET-UP MISS: no {known} deposit on this world a tool reaches, and it is the one it is known for");
         float pulse = _game.Zone.Data.Rules.Tool.DigInterval, rate = _game.Zone.Data.Rules.Tool.GatherRate;
 
-        // ---- The Sleeper tool, standing over it ----------------------------------------------------------------------------------
-        var hand = new List<(string Kind, float Took)>();
-        foreach (var (kind, cell, _) in cells)
+        // ---- The three hand tools, standing over it, each on cells of its own -----------------------------------------------------------
+        foreach (var (tool, nth) in new[] { ("sleeper-tool", 0), ("mining-drill", 1), ("plasma-drill", 2) })
         {
-            Shaft(cell, 1, 1);
-            Vector3 mid = Mid(cell);
-            foreach (int x in StandAt(_game, new Vector3(mid.X + 1f, 0f, mid.Z))) yield return x; // (on the shaft's floor beside it)
-            _game.Survivor.PlaceOutside((mid + new Vector3(0.9f, 0.6f, 0f)).ToNumerics());
-            foreach (int x in Play.Drive.Wait(20)) yield return x;
-            foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
-            // The rock that marks a deposit stands on it: the beam breaks that first, for ore of its own, so it is gone before the cell is timed.
-            int told = 0;
-            for (; told < 240 && _game.Tool.OnTell; told++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
-            if (told > 0) GD.Print($"  (the {kind} at {cell}: its deposit's marker rock broken first)");
-            // So does a plant standing in the beam: it is felled, and the tool let go, before the cell is timed.
-            int stems = 0;
-            for (; stems < 60 * 20 && PlantAhead(); stems++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
-            if (stems > 0)
+            if (nth > 0)
             {
-                _game.Controls.ReleaseAll();
-                foreach (int x in Play.Drive.Wait(30)) yield return x;
+                _game.Pack.Add(tool, 1);
+                foreach (int x in CoreScanStage.Hold(Play, tool, _ => { })) yield return x;
+            }
+            var hand = new List<(string Kind, float Took)>();
+            foreach (var (kind, cell, _) in each.GroupBy(f => f.Kind).Select(g => g.Skip(nth).FirstOrDefault()).Where(f => f.Kind != null))
+            {
+                Shaft(cell, 1, 1);
+                Vector3 mid = Mid(cell);
+                foreach (int x in StandAt(_game, new Vector3(mid.X + 1f, 0f, mid.Z))) yield return x; // (on the shaft's floor beside it)
+                _game.Survivor.PlaceOutside((mid + new Vector3(tool == ToolDrawings.MiningDrill ? 0.6f : 0.9f, 0.6f, 0f)).ToNumerics()); // (right by it for the drill that has to touch it)
+                foreach (int x in Play.Drive.Wait(20)) yield return x;
                 foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
-                GD.Print($"  (the {kind} at {cell}: a plant in the beam felled first{(PlantAhead() ? ", and one is still there" : "")})");
+                // The rock that marks a deposit stands on it: the beam breaks that first, for ore of its own, so it is gone before the cell is timed.
+                int told = 0;
+                for (; told < 240 && _game.Tool.OnTell; told++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
+                if (told > 0) GD.Print($"  (the {kind} at {cell}: its deposit's marker rock broken first)");
+                // So does a plant standing in the beam: it is felled, and the tool let go, before the cell is timed.
+                int stems = 0;
+                for (; stems < 60 * 20 && PlantAhead(); stems++) foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
+                if (stems > 0)
+                {
+                    _game.Controls.ReleaseAll();
+                    foreach (int x in Play.Drive.Wait(30)) yield return x;
+                    foreach (int x in Play.Drive.LookAt(mid, 12)) yield return x;
+                    GD.Print($"  (the {kind} at {cell}: a plant in the beam felled first{(PlantAhead() ? ", and one is still there" : "")})");
+                }
+                ulong began = Godot.Engine.GetPhysicsFrames(); // (the game's own ticks: a hold of one takes more than one)
+                int aside = 0, cut = _game.Tool.PlantsCut;
+                string on = null;
+                while (Godot.Engine.GetPhysicsFrames() - began < 60 * 6 && !Bare(cell))
+                {
+                    foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
+                    if (!Bare(cell) && (!_game.Tool.HasTarget || _game.Tool.Target != cell || _game.Tool.OnTell || _game.Tool.OnBlock || _game.Tool.OnPlace)) { aside++; on ??= _game.Tool.HasTarget ? $"{_game.Tool.Target} {_game.Tool.TargetLabel}" : "nothing of the ground"; }
+                }
+                ulong t = Godot.Engine.GetPhysicsFrames() - began;
+                hand.Add((kind, Bare(cell) ? t / 60f : float.PositiveInfinity));
+                if (aside > 0 || _game.Tool.PlantsCut > cut) GD.Print($"  (the {kind} at {cell}: {aside} looks with the tool on {on}, {_game.Tool.PlantsCut - cut} plants cut; feet {_game.Survivor.WorldFeet})");
+                if (!Bare(cell))
+                {
+                    bool met = _game.Zone.Look(_game.Survivor, 7.5f, Mask.Work, out LookHit hit);
+                    GD.Print($"  (the {kind} at {cell} never went: feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, {(met ? hit.ToString() : "nothing")} ahead of it, the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "nothing")})");
+                }
+                _game.Controls.ReleaseAll();
+                foreach (int x in Play.Drive.Wait(20)) yield return x;
             }
-            ulong began = Godot.Engine.GetPhysicsFrames(); // (the game's own ticks: a hold of one takes more than one)
-            int aside = 0, cut = _game.Tool.PlantsCut;
-            string on = null;
-            while (Godot.Engine.GetPhysicsFrames() - began < 60 * 6 && !Bare(cell))
-            {
-                foreach (int x in Play.Drive.HoldPrimary(mid, 1)) yield return x;
-                if (!Bare(cell) && (!_game.Tool.HasTarget || _game.Tool.Target != cell || _game.Tool.OnTell || _game.Tool.OnBlock || _game.Tool.OnPlace)) { aside++; on ??= _game.Tool.HasTarget ? $"{_game.Tool.Target} {_game.Tool.TargetLabel}" : "nothing of the ground"; }
-            }
-            ulong t = Godot.Engine.GetPhysicsFrames() - began;
-            hand.Add((kind, Bare(cell) ? t / 60f : float.PositiveInfinity));
-            if (aside > 0 || _game.Tool.PlantsCut > cut) GD.Print($"  (the {kind} at {cell}: {aside} looks with the tool on {on}, {_game.Tool.PlantsCut - cut} plants cut; feet {_game.Survivor.WorldFeet})");
-            if (!Bare(cell))
-            {
-                bool met = _game.Zone.Look(_game.Survivor, 7.5f, Mask.Work, out LookHit hit);
-                GD.Print($"  (the {kind} at {cell} never went: feet {_game.Survivor.WorldFeet}, eye {_game.Survivor.WorldEye()}, {(met ? hit.ToString() : "nothing")} ahead of it, the tool on {(_game.Tool.HasTarget ? _game.Tool.Target.ToString() : "nothing")})");
-            }
-            _game.Controls.ReleaseAll();
-            foreach (int x in Play.Drive.Wait(20)) yield return x;
+            Judge($"the {tool}", hand, rate * _game.Zone.Data.Rules.Tool.TierOf(tool).Rate, pulse);
+            if (nth == 0) Check(hand.Any(h => h.Kind == own && h.Took < 6f), $"the deposit this world is known for digs like any other: {known}, which gives {own}");
         }
-        Judge("the Sleeper tool", hand, rate, pulse);
-        Check(hand.Any(h => h.Kind == own && h.Took < 6f), $"the deposit this world is known for digs like any other: {known}, which gives {own}");
 
         // ---- A ship's drill, its bit at the foot of a cutting ---------------------------------------------------------------------
         var drill = new List<(string Kind, float Took)>();
@@ -174,7 +184,7 @@ public partial class OreHardnessTest : FocusScene
                     foreach (int x in Play.CloseMenu()) yield return x;
                     foreach (int x in Play.Select(slot)) yield return x;
                 }
-                _game.Survivor.PlaceOutside((mid + new Vector3(0.9f, 0.6f, 0f)).ToNumerics());
+                _game.Survivor.PlaceOutside((mid + new Vector3(tool == ToolDrawings.MiningDrill ? 0.6f : 0.9f, 0.6f, 0f)).ToNumerics());
                 foreach (int x in Play.Drive.Wait(30)) yield return x;
                 (removed, ore) = (store.RemovedCount, _game.Tool.OreCells);
                 foreach (int x in Play.Drive.HoldPrimary(mid + Vector3.Down, Held)) yield return x;
@@ -234,27 +244,33 @@ public partial class OreHardnessTest : FocusScene
         _ => null,
     };
 
-    /// <summary>A cell of every kind this world has: soil and rock under the start's flat, each ore's nearest the top in its nearest bodies.</summary>
-    List<(string Kind, TInt3 Cell, bool Ore)> Find()
+    /// <summary>So many cells of every kind this world has, well apart (fewer where it has no more): soil and rock under the start's flat, each ore's nearest the top in its nearest bodies.</summary>
+    List<(string Kind, TInt3 Cell, bool Ore)> Find(int each)
     {
         var found = new List<(string, TInt3, bool)>();
+        bool Wants(string kind) => found.Count(f => f.Item1 == kind) < each;
+        bool Apart(TInt3 c) => found.All(f => Mid(f.Item2).DistanceTo(Mid(c)) > 5f); // (clear of what a pulse at the next one wears)
         Vector3 flat = Play.FlatSpot(_game.Start, 40f, span: 12f);
         foreach (string kind in new[] { "soil", "rock", "deep rock" })
-            for (int k = 0; k < 400 && !found.Any(f => f.Item1 == kind); k++)
+            for (int k = 0; k < 900 && Wants(kind); k++)
             {
                 Vector3 p = _game.Zone.Grounds.NaturalAt(flat.X + (k % 20) * 3f, flat.Z + (k / 20) * 3f);
                 for (int d = 1; d < 9; d++)
                 {
                     var c = new TInt3((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y) - d, (int)MathF.Floor(p.Z));
-                    if (KindOf(c) == kind && Ordinary(c) && Firm(c)) { found.Add((kind, c, false)); break; }
+                    if (KindOf(c) == kind && Ordinary(c) && Firm(c) && Apart(c)) { found.Add((kind, c, false)); break; }
                 }
             }
         float world = (float)Math.Max(_game.Zone.Planet.Width, _game.Zone.Planet.Height);
         foreach (DepositKind kind in DepositField.Holds(_game.Zone.Planet.Map.Spec).Distinct())
         {
-            if (_game.Tool.OreOf(kind) is not ItemDef ore || found.Any(f => f.Item1 == ore.Id)) continue;
-            foreach (Vector3 at in Play.Deposits(kind, world).Take(8))
-                if (Play.NearestOre(at, at + Vector3.Up * 20f, kind) is { } top && Around(top, ore.Id, firm: true) is { } c) { found.Add((ore.Id, c, true)); break; }
+            if (_game.Tool.OreOf(kind) is not ItemDef ore || !Wants(ore.Id)) continue;
+            foreach (Vector3 at in Play.Deposits(kind, world).Take(30))
+            {
+                if (Play.NearestOre(at, at + Vector3.Up * 20f, kind) is not { } top) continue;
+                while (Wants(ore.Id) && Around(top, ore.Id, c => Firm(c) && Apart(c), wide: 8) is { } c) found.Add((ore.Id, c, true));
+                if (!Wants(ore.Id)) break;
+            }
         }
         return found;
     }
@@ -269,16 +285,16 @@ public partial class OreHardnessTest : FocusScene
         return true;
     }
 
-    /// <summary>The highest cell of a kind by a point a tool may take (one to stand beside, with <paramref name="firm"/>), or null.</summary>
-    TInt3? Around(Vector3 at, string kind, bool firm = false)
+    /// <summary>The highest cell of a kind by a point a tool may take (one that <paramref name="suits"/>, if that is asked), or null.</summary>
+    TInt3? Around(Vector3 at, string kind, Func<TInt3, bool> suits = null, int wide = 3)
     {
         TInt3? best = null;
         for (int y = 3; y >= -5 && best == null; y--)
-            for (int x = -3; x <= 3 && best == null; x++)
-                for (int z = -3; z <= 3 && best == null; z++)
+            for (int x = -wide; x <= wide && best == null; x++)
+                for (int z = -wide; z <= wide && best == null; z++)
                 {
                     var c = new TInt3((int)MathF.Floor(at.X) + x, (int)MathF.Floor(at.Y) + y, (int)MathF.Floor(at.Z) + z);
-                    if (KindOf(c) == kind && Ordinary(c) && (!firm || Firm(c))) best = c;
+                    if (KindOf(c) == kind && Ordinary(c) && (suits == null || suits(c))) best = c;
                 }
         return best;
     }

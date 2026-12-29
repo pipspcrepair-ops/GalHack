@@ -20,6 +20,7 @@ using Slice.Surface;
 using TerrainDigging.Terrain;
 using Wildlife;
 using Layers = GalHack.Physics.Layers;
+using ToolWork = Slice.Game.SliceRules.ToolWork;
 
 namespace Slice.Player;
 
@@ -38,7 +39,9 @@ public enum ToolMode { Gather, Repair }
 /// ground, plants and places are gathered as before (terrain-digging's rules: bedrock and anchored
 /// ground refuse), with the lightning arcing to what is worked. Repair is a luminous green cone,
 /// harmless to anyone and anything: it mends a damaged block, or restores a destroyed one, when the
-/// bag or the core's storage holds what it takes. Every ray is the zone's look (<see cref="SurfaceZone.Look(Slice.Player.Survivor, float, Mask, out LookHit)"/>)
+/// bag or the core's storage holds what it takes. The two drills are the same tool working another way (<see cref="ToolWork"/>): the
+/// mining drill does all of it by its head's touch (<see cref="Met"/>), the plasma drill by a steady stream of plasma, and neither
+/// throws lightning. Every ray is the zone's look (<see cref="SurfaceZone.Look(Slice.Player.Survivor, float, Mask, out LookHit)"/>)
 /// on the beam's mask, so inside a vessel the tool meets the vessel's own walls, and the nearest thing along it is what it works.
 /// </summary>
 public sealed class SleeperTool
@@ -67,7 +70,7 @@ public sealed class SleeperTool
     /// <summary>The build tool: blocks that come away go through its take-down, destroyed ones come back through its restore (passed in when it is made).</summary>
     public readonly Slice.Construction.BuildTool Builder;
 
-    /// <summary>Every bolt the tool throws, on the tick it is drawn: a sharper jolt on top of the tool's shake (a gathering pulse's lighter, by this share of a blast's).</summary>
+    /// <summary>Every pulse the tool lands, on the tick it is drawn: a sharper jolt on top of the tool's shake (a gathering pulse's lighter, by this share of a blast's).</summary>
     public event Action<float> Shook;
 
     /// <summary>Fire held in gather on the last tick: the tool shakes in the hand all the while.</summary>
@@ -103,7 +106,7 @@ public sealed class SleeperTool
 
     /// <summary>Ore broken off tell rocks so far (a few a pulse), apart from what the cells gave.</summary>
     public int TellOre { get; private set; }
-    /// <summary>Bolts of lightning thrown (each one shakes the tool).</summary>
+    /// <summary>Pulses landed: bolts of lightning, or a drill's (each one shakes the tool).</summary>
     public int Shots { get; private set; }
     /// <summary>People zapped and stunned, blocks taken whole, foreign blocks blasted, blocks repaired and restored (tests).</summary>
     public int Zapped { get; private set; }
@@ -170,14 +173,94 @@ public sealed class SleeperTool
         _cooldown -= dt;
         Aim();
         // On a block of ours or a wreck's: outlined, with what it gives. Someone else's isn't ours to take down.
-        OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown();
+        OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown(Tier.Reach);
         if (OnStructure && Builder.TargetDevice == null && Builder.TargetVessel.Structure.Claim is { Ours: false } c && c != Claim.None) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
-        BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Bolt.Range);
+        BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Tier.Reach ?? Bolt.Range);
         Firing = trigger && !_suit.Dead && Mode == ToolMode.Gather;
+        Run(dt);
         if (!trigger || _suit.Dead) return;
         if (Mode == ToolMode.Repair) Mend(dt);
         else if (_cooldown <= 0f) Blast();
+    }
+
+    // ---- The drills --------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What a drill's work is on, met along the look on this tick: the point and which way its surface faces, what structure it is part of,
+    /// and whether it is the ground itself. The digging, the drawn head or stream, the grit and the sound all go by this one point.
+    /// </summary>
+    public readonly record struct Meeting(Vector3 At, Vector3 Normal, float Distance, Slice.Vessels.Vessel On, bool Ground)
+    {
+        /// <summary>The point as it is drawn on a rendered frame: on a structure that moves, where it is drawn then.</summary>
+        public Func<Vector3> Drawn()
+        {
+            Vector3 at = At;
+            if (On is not { } v) return () => at;
+            Vector3 local = v.Body.FromWorld(at.ToNumerics()).ToGodot();
+            return () => GodotObject.IsInstanceValid(v.Drawn) ? v.DrawTransform * local : at;
+        }
+    }
+
+    /// <summary>What the mining drill's head touches or the plasma drill's stream lands on, or null (always, for the Sleeper tool).</summary>
+    public Meeting? Met { get; private set; }
+
+    /// <summary>How far off the eye the tool in hand works, m, and how far off a cell a pulse of it may wear.</summary>
+    float Reach => Tier.Reach ?? _rules.Reach;
+    float Depth => Tier.Depth ?? Reach;
+
+    /// <summary>
+    /// The mining drill's one rule of touch. What is solid must be within its reach of the eye. A body, living or dead, too, but measured as if none of it
+    /// were lower than the sleeper's own feet: so in the open it is hit no further off than the rock is, and down a hole at their
+    /// feet as deep as the drill digs one, so that nothing sits safe in a pit it made.
+    /// </summary>
+    bool Touches(Vector3 at, bool body) => (body ? at + _survivor.WorldUp() * MathF.Max(0f, (_survivor.WorldFeet - at).Dot(_survivor.WorldUp())) : at).DistanceTo(_eye) <= Reach;
+
+    /// <summary>What a pulse meets first along the look (the shots' own hit test, within what the tool in hand reaches).</summary>
+    bool Meets(Vector3 eye, Vector3 dir, out ShotHit hit) =>
+        Arms.Sweep(eye.ToNumerics(), (eye + dir * (Tier.Reach == null ? Bolt.Range : Depth)).ToNumerics(), _user, _user.Id, 0f, Slice.Vessels.ShieldsPassed.Ours, out hit) // (a tool works on ours through its own shield)
+        && (Tier.Work != ToolWork.Touch || Touches(hit.Point.ToGodot(), hit.Kind is HitKind.Person or HitKind.Creature or HitKind.Player));
+
+    /// <summary>The dead body a pulse takes, no further along the look than this; and how far off it is met.</summary>
+    object Body(Vector3 eye, Vector3 dir, float within, out float at) =>
+        Carcass.Along(Zone, eye, dir, within, out at) is { } body && (Tier.Work != ToolWork.Touch || Touches(eye + dir * at, true)) ? body : null;
+
+    /// <summary>The nearest thing a drill's head or stream meets: what stops a shot, and what doesn't (a loose thing, a place's furniture, a plant's stem, a body).</summary>
+    Meeting? Meet(Vector3 eye, Vector3 dir)
+    {
+        Meeting? met = null;
+        float far = Depth;
+        if (Meets(eye, dir, out ShotHit hit))
+        {
+            far = hit.Distance;
+            bool ground = hit.Kind == HitKind.Ground && Zone.HasGround && (hit.Thing == null || Zone.Streamer.IsGround(hit.Thing as GodotObject));
+            met = new(hit.Point.ToGodot(), hit.Normal.ToGodot(), far, hit.Thing as Slice.Vessels.Vessel, ground);
+        }
+        if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Work, out LookHit w) && w.Distance < far - 0.01f)
+            met = new(w.Point, w.Normal, far = w.Distance, w.Vessel, false);
+        if (PlantAimed(out _, out LookHit plant) && plant.Distance < far) met = new(plant.Point, plant.Normal, far = plant.Distance, null, false);
+        if (Body(eye, dir, far, out float at) != null) met = new(eye + dir * at, -dir, at, null, false);
+        return met;
+    }
+
+    /// <summary>How long a drill works at nothing before it says why nothing is dug, s: a moment, as it goes on to the next of the ground.</summary>
+    const float ApartSeconds = 0.4f;
+    float _apart;
+
+    /// <summary>A drill's running, each tick its trigger is held: the plasma's stream, its sound, and the word, once a hold, that nothing is dug: the mining drill touches nothing, or the plasma lands on ground that isn't whole within its reach.</summary>
+    void Run(float dt)
+    {
+        if (!Firing || Tier.Work == ToolWork.Lightning) { _apart = 0f; return; }
+        bool plasma = Tier.Work == ToolWork.Plasma, idle = plasma ? Met is { Ground: true } && !HasTarget : Met == null;
+        if (plasma)
+        {
+            Fx.Plasma(this, Muzzle, Met?.Drawn() ?? (() => _survivor.WorldEye() + _survivor.WorldLook() * Reach), Met?.Normal, Met?.On?.Drawn);
+            Arms.Sounds.Run(this, ToolLoop.Plasma, Muzzle());
+        }
+        else Arms.Sounds.Run(this, Met == null ? ToolLoop.Drill : ToolLoop.Bite, Met?.At ?? Muzzle());
+        if (_apart >= ApartSeconds) return; // (said: not again till the trigger is let go)
+        _apart = idle ? _apart + dt : 0f;
+        if (_apart >= ApartSeconds) Said?.Invoke("OUT OF RANGE", Tones.Warning);
     }
 
     /// <summary>The hit points and the most of the block the tool is on within its range (a structure's, a wreck's or a place's), or of the plant it would cut, or null: the visor shows them over the reticle.</summary>
@@ -204,10 +287,12 @@ public sealed class SleeperTool
         Mode == ToolMode.Gather && PlantAimed(out TerrainStreamer.PlantSighting s) && !Zone.Planet.Felled.Contains(s.Id) ? Zone.PlantHealth(s) : null;
 
     /// <summary>The plant the look meets within the cut's reach (a plant reaches half a metre past it).</summary>
-    bool PlantAimed(out TerrainStreamer.PlantSighting plant)
+    bool PlantAimed(out TerrainStreamer.PlantSighting plant) => PlantAimed(out plant, out _);
+
+    bool PlantAimed(out TerrainStreamer.PlantSighting plant, out LookHit look)
     {
         plant = default;
-        if (!Zone.Look(_survivor, _rules.CutReach + 0.5f, Mask.Plants, out LookHit look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
+        if (!Zone.Look(_survivor, Tier.Reach ?? _rules.CutReach + 0.5f, Mask.Plants, out look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
         plant = s;
         return true;
     }
@@ -222,12 +307,25 @@ public sealed class SleeperTool
         Vector3 eye = _eye = _survivor.WorldEye(), dir = _survivor.WorldLook();
         GalHack.Terrain.Ground terrain = Zone.HasGround ? Zone.Planet.Terrain : null; // (space has no ground to dig)
         GroundHit met = default;
-        HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), _rules.Reach, out met) && GroundWork.Within(met.Cell, eye, _rules.Reach); // (a cell it reaches the whole of: it digs nothing past its reach)
-        Int3 cell = met.Cell;
-        float ground = met.Distance;
+        Met = Tier.Work == ToolWork.Lightning ? null : Meet(eye, dir);
+        Int3 cell;
+        float ground;
+        if (Tier.Work == ToolWork.Touch)
+        {
+            // Whatever ground the head is on it wears: the drawn surface and the cells under it lie up to a metre apart, so the look's own line through the cells may miss it.
+            cell = default;
+            HasTarget = Met is { Ground: true } on && Touched(terrain, on.At + dir * 0.25f, eye, out cell);
+            ground = Met?.Distance ?? 0f;
+        }
+        else
+        {
+            HasTarget = terrain != null && terrain.Ray(eye.ToNumerics(), dir.ToNumerics(), Reach, out met) && GroundWork.Within(met.Cell, eye, Reach); // (a cell it reaches the whole of: it digs nothing past its reach)
+            cell = met.Cell;
+            ground = met.Distance;
+        }
         // The nearest thing the beam meets: a structure's block (the one you are in, from inside) or a device nearer than the
         // ground blocks the dig; a place's block or piece, a wreck or an ore rock is worked instead.
-        bool seen = Zone.Look(_survivor, _rules.Reach, Mask.Work, out LookHit p);
+        bool seen = Zone.Look(_survivor, Reach, Mask.Work, out LookHit p);
         OnBlock = seen && (p.OnBlock || Zone.Devices.Exists(d => d.Collider == p.Collider)) && (!HasTarget || p.Distance < ground);
         TargetLabel = "";
         _placeHit = null;
@@ -255,6 +353,24 @@ public sealed class SleeperTool
         CellMaterial m = terrain.Material(cell);
         // Only ore is named by the crosshair: something you can take (plain ground says nothing).
         TargetLabel = m == CellMaterial.Ore && TargetVerdict != Verdict.Bedrock ? (OreOf(Zone.Planet.Source.OreKindAt(cell))?.Name ?? "Ore").ToUpperInvariant() : "";
+    }
+
+    /// <summary>The solid cell whose middle is nearest a point of the ground's surface, of those a pulse may wear.</summary>
+    bool Touched(GalHack.Terrain.Ground terrain, Vector3 at, Vector3 eye, out Int3 cell)
+    {
+        cell = default;
+        float best = float.MaxValue;
+        Int3 on = Int3.Floor(at.ToNumerics());
+        for (int y = -1; y <= 1; y++)
+        for (int z = -1; z <= 1; z++)
+        for (int x = -1; x <= 1; x++)
+        {
+            Int3 c = new(on.X + x, on.Y + y, on.Z + z);
+            float d = new Vector3(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f).DistanceTo(at);
+            if (d >= best || terrain.Material(c) == CellMaterial.Air || !GroundWork.Within(c, eye, Depth)) continue;
+            (cell, best) = (c, d);
+        }
+        return best < float.MaxValue;
     }
 
     // ---- Gather --------------------------------------------------------------------------------
@@ -291,7 +407,7 @@ public sealed class SleeperTool
         if (!HasTarget) return null;
         _cooldown = _rules.DigInterval;
         GalHack.Terrain.Ground terrain = Zone.Planet.Terrain;
-        Vector3 at = new(Target.X + 0.5f, Target.Y + 0.5f, Target.Z + 0.5f);
+        Vector3 at = Met?.At ?? new(Target.X + 0.5f, Target.Y + 0.5f, Target.Z + 0.5f);
         Verdict verdict = terrain.Check(Target, EditKind.Tool);
         if (verdict != Verdict.Removable)
         {
@@ -305,7 +421,7 @@ public sealed class SleeperTool
         }
         _suit.Worked();
         var got = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        PlanetEdit edit = _ground.Wear(Target, Power, Tier.Radius, _eye, _rules.Reach, Give, got);
+        PlanetEdit edit = _ground.Wear(Target, Power, Tier.Radius, _eye, Depth, Give, got);
         int ore = 0;
         foreach (RemovedCell r in edit.Removed) if (r.Material == CellMaterial.Ore) ore++;
         if (edit.Removed.Count > 0)
@@ -420,7 +536,7 @@ public sealed class SleeperTool
         }
         Vector3 crown = plant + Vector3.Up * (tree ? Math.Min(6f, species == null ? 2.2f * size + 1f : species.Height * scale * 0.5f) : 0.6f * size);
         struck = boulder ? plant + Vector3.Up * 0.4f : plant.Lerp(crown, 0.5f);
-        if (boulder) Debris.Puff(plant + Vector3.Up * 0.4f, Zone.Grit(plant), 0.7f);
+        if (boulder) Debris.Puff(Met?.At ?? plant + Vector3.Up * 0.4f, Zone.Grit(plant), 0.7f); // (a drill's: where it is on the rock)
         else Trees.Leaves(crown, TreeFx.LeafOf(kind, species), tree ? 14 : 8, tree ? 1.2f : 0.4f);
         Sfx.Play(Sfx.Sound.Dig, plant, tree ? 0.8f : 1.4f, -9f);
         if (Zone.Planet.Felled.Contains(sighting.Id))
@@ -480,10 +596,15 @@ public sealed class SleeperTool
             Strike(face, Vector3.One * 0.2f, 3, attack: true);
             return;
         }
-        ShotHit hit = default;
-        bool met = Arms.Sweep(eye.ToNumerics(), (eye + dir * Bolt.Range).ToNumerics(), _user, _user.Id, 0f, Slice.Vessels.ShieldsPassed.Ours, out hit); // (a tool works on ours through its own shield)
-        Vector3 at = met ? hit.Point.ToGodot() : eye + dir * Bolt.Range;
-        if (Harvest(eye, dir, met ? hit.Distance : Bolt.Range)) return;
+        if (Tier.Work == ToolWork.Touch && Met == null)
+        {
+            _cooldown = 0f; // the head turns in the air: nothing is worked, and the first touch bites at once
+            return;
+        }
+        bool met = Meets(eye, dir, out ShotHit hit);
+        float far = met ? hit.Distance : Tier.Reach == null ? Bolt.Range : Depth;
+        Vector3 at = eye + dir * far;
+        if (Harvest(eye, dir, far)) return;
         switch (met ? hit.Kind : HitKind.Ground)
         {
             case HitKind.Person:
@@ -615,7 +736,7 @@ public sealed class SleeperTool
     /// </summary>
     bool Harvest(Vector3 eye, Vector3 dir, float reach)
     {
-        if (Carcass.Along(Zone, eye, dir, reach) is not { } owner) return false;
+        if (Body(eye, dir, reach, out _) is not { } owner) return false;
         Vector3 at = Carcass.At(Zone, owner);
         Carcass.Take(Zone, owner, (id, n, spent) => n - _pack.Add(id, n, spent)[id]);
         Strike(at + Vector3.Up * 0.3f, new Vector3(0.5f, 0.3f, 0.5f), 4, attack: true);
@@ -697,17 +818,25 @@ public sealed class SleeperTool
     }
 
     /// <summary>
-    /// The lightning for one pulse: a bolt from the barrel tip to the point, arcs crawling over a box
-    /// of this half-size about it, the flash, the crackle and the thunder. An attack is heard far
-    /// (wildlife turns to look); gathering is quieter.
+    /// One pulse landing, whatever it is on. The Sleeper tool's is a bolt from the barrel tip to the point, arcs crawling over a box
+    /// of this half-size about it, the flash, the crackle and the thunder; a drill throws none of it, its work drawn and heard all the while it
+    /// runs (<see cref="Run"/>). An attack is heard far (wildlife turns to look); gathering is quieter.
     /// </summary>
     void Strike(Vector3 to, Vector3 half, int arcs, bool attack = false)
     {
-        Color blue = ShotFx.LightningBlue;
-        // One event a bolt: drawn, counted and shaken together.
+        // One event a pulse: drawn, counted and shaken together.
         Shots++;
-        Fx.Lightning(Muzzle, to, blue, Bolt);
         Shook?.Invoke(attack ? 1f : Bolt.GatherShakeShare);
+        if (Tier.Work == ToolWork.Lightning) Flash(to, half, arcs, attack);
+        if (!attack) return; // (gathering works the suit itself)
+        _suit.Worked();
+        Zone.Wildlife.Noise(_survivor.WorldEye(), ShotHeard);
+    }
+
+    void Flash(Vector3 to, Vector3 half, int arcs, bool attack)
+    {
+        Color blue = ShotFx.LightningBlue;
+        Fx.Lightning(Muzzle, to, blue, Bolt);
         if (arcs > 0) Fx.ArcOver(to, half, blue, arcs, Bolt);
         float pitch = 0.9f + 0.2f * _pitch.Float();
         Arms.Sounds.Play(CombatSound.Crackle, to, pitch, attack ? 0f : -6f);
@@ -717,9 +846,6 @@ public sealed class SleeperTool
             _thunderAt = now;
             Arms.Sounds.Play(CombatSound.Thunder, Muzzle(), pitch, attack ? 0f : -8f, loud: attack);
         }
-        if (!attack) return; // (gathering works the suit itself)
-        _suit.Worked();
-        Zone.Wildlife.Noise(_survivor.WorldEye(), ShotHeard);
     }
 
     // ---- Repair: the green cone ------------------------------------------------------------------

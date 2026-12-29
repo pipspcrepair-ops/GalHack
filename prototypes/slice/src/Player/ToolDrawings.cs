@@ -8,14 +8,38 @@ namespace Slice.Player;
 /// <summary>
 /// The hand tools as drawn (the owner's picks of the drawings, 29 Dec), each a body of its own in its own colour: the Sleeper tool a
 /// copper reel lying across the hand with a flat, wide head whose two combs throw the lightning; the plating gun a lit cell in an
-/// open tray with two jaws round its emitter; the paint gun a round motor with a wound ring on three arms and a nozzle on each. In
-/// the guns' own frame and finish (<see cref="GunMesher"/>, <see cref="GunFinish"/>): the grip's top the origin, tenths of a metre.
+/// open tray with two jaws round its emitter; the paint gun a round motor with a wound ring on three arms and a nozzle on each; the
+/// mining drill a gear head with its motor standing on it and three toothed cones that roll over the rock; the plasma drill a flaring
+/// shroud with a cutting wheel burning across its mouth. In the guns' own frame and finish (<see cref="GunMesher"/>, <see cref="GunFinish"/>): the grip's top the origin, tenths of a metre.
 /// None has a bore, as none fires a shot. Its lamps are one mesh beside the body, lit by what the tool is set to (<see cref="GunFinish.Lens"/>).
 /// </summary>
 public static class ToolDrawings
 {
-    /// <summary>Whether a tool is drawn; the drills keep the body all the tools had (<see cref="HeldTool"/>).</summary>
-    public static bool Has(string id) => id is "sleeper-tool" or "plating-gun" or "paint-gun";
+    /// <summary>Whether this is one of the drawn tools.</summary>
+    public static bool Has(string id) => id is "sleeper-tool" or MiningDrill or PlasmaDrill or "plating-gun" or "paint-gun";
+
+    public const string MiningDrill = "mining-drill", PlasmaDrill = "plasma-drill";
+
+    /// <summary>What turns while a tool works: a mesh of its own in the near drawing (the stages after the lamps', in this order), about its frame's y, this many times as fast as the head and on the head or not.</summary>
+    public readonly record struct Turning(Transform3D About, float Rate, bool OnHead);
+
+    /// <summary>A tool's turning parts, the head first, in the tool's own frame, m.</summary>
+    public static Turning[] Turns(string id)
+    {
+        static Transform3D At(float x, float y, float f) => new(Basis.Identity, new Vector3(x, y, -f) * GunMesher.Tenth);
+        static Transform3D Turn(Vector3 axis, float degrees) => new(new Basis(axis, Mathf.DegToRad(degrees)), Vector3.Zero);
+        var head = new Turning(At(0f, Axis, 0f) * Turn(Vector3.Right, -90f), 1f, false);
+        return id switch
+        {
+            PlasmaDrill => new[] { head },
+            MiningDrill => Enumerable.Range(0, Cones).Select(k => new Turning(At(0f, Axis, Forward) * Turn(Vector3.Back, k * 360f / Cones) * At(0f, ConeOut, ConeAt) * Turn(Vector3.Right, ConeLean), -1.7f, true)).Prepend(head).ToArray(),
+            _ => Array.Empty<Turning>(),
+        };
+    }
+
+    /// <summary>The drills' axis over the handle's top, and the mining drill's cones: how many, how far off the axis, how far forward and how far over each leans in; tenths of a metre, degrees.</summary>
+    const float Axis = 0.5f, ConeOut = 0.42f, ConeAt = 2.85f, ConeLean = -138f;
+    const int Cones = 3;
 
     /// <summary>A tool's drawing by its item's id: near for the hand before the eye, or lighter, as others carry it and as it hangs.</summary>
     public static GunMesher Draw(string id, bool near)
@@ -54,6 +78,7 @@ public static class ToolDrawings
 
         // Everything but the handle stands this much further forward, so the grip and the working end are both where the tools have always had them.
         void Body(Action draw) => g.Group(Vector3.Zero, draw, new(0, 0, -Forward));
+        GunStuff steel = Metal("8b939d", "565e68", "e6ecf2"), hard = Metal("5a6069", "33383f", "c9d1da");
         switch (id)
         {
             case "sleeper-tool": // the reel
@@ -194,6 +219,94 @@ public static class ToolDrawings
                     Lathe(trim, y, (0.1f, 1.88f), (0.06f, 2.98f));
                     Lit(() => g.Ball(lamp, 0.11f, 0.22f, new(0, y, -3.07f)));
                 });
+                break;
+            }
+            case MiningDrill: // the gear head, its motor standing up on the back, and three toothed cones that roll as the head turns
+            {
+                const float y = Axis, on = ConeAt - 2.56f;
+                GunStuff main = Paint("5fae4c", "3f7d34"), round = Round("5fae4c", "3f7d34"), second = Paint("d8cfb6", "b5aa8c");
+                Handle(main);
+                Body(() =>
+                {
+                    // The gear head: a deep, square-shouldered casing with a bolted cover each side.
+                    Mid(main, 0.8f, 0.07f, g.Soft(0.12f, (-0.78f, 0.0f), (0.98f, 0.0f), (1.24f, 0.2f), (1.24f, 0.82f), (1.0f, 1.0f), (-0.5f, 0.92f), (-0.78f, 0.62f)));
+                    foreach (float s in new[] { -1f, 1f }) g.Group(new(0, 0, s * -90), () =>
+                    {
+                        g.Turned(core, (0.36f, 0.36f), (0.36f, 0.43f), (0.31f, 0.46f), (0f, 0.46f));
+                        g.Turned(trim, (0.13f, 0.45f), (0.12f, 0.52f), (0f, 0.53f));
+                        for (int k = 0; k < 4 && near; k++) { float a = (k * 90 + 45) * MathF.PI / 180f; g.Group(Vector3.Zero, () => g.Turned(black, (0.04f, 0.44f), (0.04f, 0.49f), (0f, 0.49f)), new(0.25f * MathF.Cos(a), 0, 0.25f * MathF.Sin(a))); }
+                    }, new(0, y, -0.62f));
+                    // The motor on it, leant back: a ribbed can under a domed cap.
+                    g.Group(new(28, 0, 0), () =>
+                    {
+                        g.Turned(second, (0.38f, -0.16f), (0.42f, 0.08f), (0.42f, 0.14f), (0.36f, 0.17f));
+                        if (near) g.Turned(core, (0.35f, 0.16f), (0.4f, 0.24f), (0.35f, 0.32f), (0.4f, 0.4f), (0.35f, 0.47f));
+                        else g.Turned(core, (0.38f, 0.16f), (0.38f, 0.47f));
+                        g.Turned(round, (0.35f, 0.46f), (0.43f, 0.6f), (0.34f, 0.7f), (0f, 0.74f));
+                    }, new(0, 0.9f, 0.02f));
+                    // A lamp in its back, to the eye, and a pipe down each side to the chuck.
+                    g.Group(new(47f, 0, 0), () => { g.Slab(black, Rect(-0.17f, 0.17f, -0.03f, 0.04f), -0.21f, 0.21f, 0.02f); Lit(() => g.Slab(lamp, Rect(-0.1f, 0.1f, 0.03f, 0.06f), -0.15f, 0.15f, 0f)); }, new(0, 0.775f, 0.66f));
+                    foreach (float s in new[] { -1f, 1f }) g.Tube(copper, 0.045f, (s * 0.24f, 0.98f, 0.1f), (s * 0.24f, 1.1f, 0.42f), (s * 0.22f, 1.06f, 0.95f), (s * 0.2f, 0.84f, 1.28f));
+                    // The chuck, and the neck the head turns on.
+                    Lathe(trim, y, (0.44f, 1.2f), (0.44f, 1.3f), (0.34f, 1.34f));
+                    Lathe(core, y, (0.34f, 1.33f), (0.34f, 1.62f));
+                    Lathe(trim, y, (0.32f, 1.58f), (0.5f, 1.61f), (0.44f, 1.8f));
+                });
+                g.Stage(1, () => Body(() =>
+                {
+                    // The turning head: a hub with three legs.
+                    Lathe(hard, y, (0.42f, 1.5f + on), (0.46f, 1.6f + on), (0.46f, 1.86f + on), (0.3f, 2.02f + on), (0f, 2.02f + on));
+                    for (int k = 0; k < Cones; k++) g.Group(new(0, 0, k * 360f / Cones), () =>
+                        g.Slab(hard, new[] { (1.7f + on, 0.18f), (2.3f + on, 0.24f), (2.62f + on, 0.36f), (2.56f + on, 0.56f), (2.2f + on, 0.58f), (1.7f + on, 0.5f) }, -0.17f, 0.17f, 0.04f), new(0, y, 0));
+                }));
+                for (int k = 0; k < Cones; k++) g.Stage(2 + k, () => Body(() => g.Group(new(0, 0, k * 360f / Cones), () =>
+                    // On each leg a cone, leaning in to the middle, two rows of teeth on it.
+                    g.Group(new(ConeLean, 0, 0), () =>
+                    {
+                        g.Turned(steel, (0.24f, -0.06f), (0.31f, 0.0f), (0.28f, 0.16f), (0f, 0.42f));
+                        foreach (var (r, h, n, tall) in near ? new[] { (0.3f, 0.06f, 8, 0.12f), (0.21f, 0.24f, 4, 0.1f) } : new[] { (0.3f, 0.06f, 6, 0.12f) })
+                            for (int t = 0; t < n; t++) g.Group(new(0, (t + k * 0.33f) * 360f / n, 0), () => g.Slab(trim, new[] { (r - 0.05f, h - 0.055f), (r + tall, h - 0.012f), (r + tall, h + 0.012f), (r - 0.05f, h + 0.055f) }, -0.035f, 0.035f, 0f));
+                    }, new(0, ConeOut, -ConeAt)), new(0, y, 0))));
+                break;
+            }
+            case PlasmaDrill: // the wheel: a cutting wheel as wide as its shroud's mouth, the fire showing between its cutters
+            {
+                const float y = Axis;
+                GunStuff main = Paint("3f7fdc", "2a57a0"), round = Round("3f7fdc", "2a57a0"), second = Paint("d8cfb6", "b5aa8c"), secondRound = second with { Edge = "e2dbc8" },
+                    glow = new("2ec4b6", "2ec4b6") { Edge = "ffffff", Lit = 1f, Bump = 0f };
+                Handle(main);
+                Body(() =>
+                {
+                    // The pack at its back: two cells side by side under a painted yoke.
+                    Mid(core, 0.5f, 0.05f, (-0.8f, 0.0f), (1.2f, 0.0f), (1.2f, 0.5f), (-0.8f, 0.5f));
+                    foreach (float s in new[] { -1f, 1f }) g.Group(new(-90, 0, 0), () =>
+                    {
+                        g.Turned(secondRound, (0f, -1.02f), (0.15f, -1.02f), (0.2f, -0.94f), (0.2f, 0.52f), (0.17f, 0.58f));
+                        g.Turned(black, (0.19f, -0.5f), (0.225f, -0.48f), (0.225f, -0.34f), (0.19f, -0.32f));
+                        Lit(() => g.Turned(lamp, (0f, -1.035f), (0.09f, -1.035f)));
+                    }, new(s * 0.21f, 0.62f, 0));
+                    Mid(main, 0.9f, 0.06f, g.Soft(0.1f, (0.3f, 0.02f), (1.2f, 0.02f), (1.2f, 0.98f), (0.6f, 1.0f), (0.3f, 0.86f)));
+                    Mid(main, 0.22f, 0.04f, (-0.7f, 0.74f), (0.4f, 0.74f), (0.5f, 0.96f), (-0.5f, 0.96f));
+                    // The shroud, opening forward, with windings round its throat and six ribs outside.
+                    Lathe(core, y, (0.36f, 1.18f), (0.36f, 1.66f));
+                    for (int i = 0; i < 3; i++) { float f = 1.26f + i * 0.13f; Lathe(wire, y, (0.35f, f - 0.06f), (0.43f, f), (0.35f, f + 0.06f)); }
+                    Lathe(round, y, (0.34f, 1.6f), (0.42f, 1.62f), (0.66f, 2.3f), (0.68f, 2.56f), (0.62f, 2.6f), (0.56f, 2.58f), (0.5f, 2.4f));
+                    for (int k = 0; k < 6; k++) g.Group(new(0, 0, k * 60 + 30), () => g.Slab(second, new[] { (1.68f, 0.38f), (2.3f, 0.6f), (2.52f, 0.62f), (2.52f, 0.74f), (2.28f, 0.74f), (1.7f, 0.5f) }, -0.05f, 0.05f, 0.015f), new(0, y, 0));
+                    Lathe(glow, y, (0.6f, 2.5f), (0f, 2.5f));
+                    Lathe(glow, y, (0f, 2.52f), (0.55f, 2.52f));
+                });
+                g.Stage(1, () => Body(() =>
+                {
+                    // The wheel: a rim, six raked cutters from it to the hub, and a point in its middle.
+                    Lathe(steel, y, (0.54f, 2.6f), (0.6f, 2.58f), (0.64f, 2.66f), (0.62f, 2.8f), (0.55f, 2.84f), (0.52f, 2.72f), (0.54f, 2.6f));
+                    Lathe(hard, y, (0.2f, 2.54f), (0.22f, 2.82f), (0.16f, 2.92f), (0.09f, 2.96f), (0f, 3.2f));
+                    for (int k = 0; k < 6; k++) g.Group(new(0, 0, k * 60), () =>
+                    {
+                        g.Group(new(0, 24, 0), () => g.Slab(hard, new[] { (-0.09f, 0.16f), (0.12f, 0.16f), (0.1f, 0.56f), (-0.09f, 0.56f) }, -0.07f, 0.07f, 0.02f), new(0, 0, -2.72f));
+                        for (int t = 0; t < 3 && near; t++) g.Slab(trim, new[] { (2.76f, 0.24f + t * 0.12f), (2.94f, 0.28f + t * 0.12f), (2.76f, 0.33f + t * 0.12f) }, -0.045f, 0.045f, 0f);
+                        g.Group(new(0, 0, 30), () => g.Slab(trim, new[] { (2.64f, 0.58f), (2.86f, 0.62f), (2.9f, 0.7f), (2.68f, 0.7f) }, -0.06f, 0.06f, 0f));
+                    }, new(0, y, 0));
+                }));
                 break;
             }
             default: throw new ArgumentException($"no drawing of a tool {id}");

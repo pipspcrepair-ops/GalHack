@@ -470,6 +470,9 @@ public partial class TerrainStreamer
     /// </summary>
     public bool CollidesAt(Vector3 p) => CollisionEnabled && _live.ContainsKey(ColumnOf(p));
 
+    /// <summary>Whether a collider is the ground's own, not something standing on it.</summary>
+    public bool IsGround(GodotObject collider) => collider is StaticBody3D body && body.GetParent() == this;
+
     /// <summary>Whether a chunk has live collision (tests).</summary>
     public bool Collides(Int3 key) => _live.TryGetValue((key.X, key.Z), out LiveColumn c) && c.Chunks.ContainsKey(key.Y);
 

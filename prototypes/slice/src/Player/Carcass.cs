@@ -21,12 +21,16 @@ public static class Carcass
     public const float Sunk = 0.5f;
 
     /// <summary>The first dead body along a line (a creature's or a person's, anyone's but a sleeper's), on past the living; null when none.</summary>
-    public static object Along(SurfaceZone zone, Vector3 from, Vector3 dir, float reach)
+    public static object Along(SurfaceZone zone, Vector3 from, Vector3 dir, float reach) => Along(zone, from, dir, reach, out _);
+
+    /// <summary>The same, and how far along the line it is met.</summary>
+    public static object Along(SurfaceZone zone, Vector3 from, Vector3 dir, float reach, out float met)
     {
-        float at = 0f;
+        float at = met = 0f;
         for (int k = 0; k < 4 && at < reach; k++)
         {
             if (!zone.Look(from + dir * at, dir, reach - at, Mask.Dead, out LookHit b)) return null;
+            met = at + b.Distance;
             if (b.Thing is Creature { Dead: true } c && c.Species.Id != CharacterModel.Sleeper.Id || b.Thing is Town.Person { Dead: true }) return b.Thing;
             at += b.Distance + 0.5f;
         }
