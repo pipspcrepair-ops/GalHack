@@ -28,7 +28,7 @@ public partial class ArmsHost
     /// <summary>Off, shots and blasts only mark the world (tests: a fight's cost without it).</summary>
     public static bool HarmsWorld = true;
 
-    /// <summary>A shot into something solid that is no structure: a place, a wreck or a tree takes <paramref name="amount"/>; the ground only its mark.</summary>
+    /// <summary>A shot into something solid that is no structure: a place, a wreck, a plant or a rock takes <paramref name="amount"/>; the ground only its mark.</summary>
     void HarmWorld(in ShotHit hit, Vector3 at, Vector3 n, Vector3 dir, float amount)
     {
         if (amount <= 0f || !HarmsWorld) return;
@@ -38,11 +38,26 @@ public partial class ArmsHost
             if (places.Resolve(collider, at, n, out PoiPlaces.Hit h, hit.CellX)) { places.Struck(h, amount); PlaceHits++; }
             else if (places.SalvageOf(collider) is { } wreck) { places.Work(wreck, amount); WreckHits++; }
         }
-        else if (hit.Thing is Rid body && Zone.TreeAt((body, hit.CellX), out FloraTree tree) && Zone.Sighting(tree.Id, at, out TerrainStreamer.PlantSighting plant))
+        else if (hit.Thing is Rid body && PlantMet(body, hit.CellX, at, out TerrainStreamer.PlantSighting plant))
         {
             Zone.WearPlant(plant, amount * Table.Rules.PlantRound, dir with { Y = 0f }, batch: true);
             PlantHits++;
         }
+    }
+
+    /// <summary>
+    /// The plant or rock a shot met, still standing, by the body and the shape it hit: a tree by any part of it, as a hull knows it
+    /// (<see cref="Surface.SurfaceZone.TreeAt"/>); what never gives way to a hull (a boulder, a crystal's shard) by its own number.
+    /// </summary>
+    bool PlantMet(Rid body, int shape, Vector3 at, out TerrainStreamer.PlantSighting plant)
+    {
+        plant = default;
+        if (!Zone.HasGround) return false;
+        long id;
+        if (Zone.TreeAt((body, shape), out FloraTree tree)) id = tree.Id;
+        else if (Zone.Streamer.SolidHit(body, shape, out FloraSolid solid) && solid.Extents != Vector3.Zero) id = solid.Id;
+        else return false;
+        return Zone.Sighting(id, at, out plant);
     }
 
     readonly HashSet<long> _blasted = new();
