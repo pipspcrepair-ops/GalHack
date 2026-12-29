@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// at rock, at a place's wall and at another structure stops at their faces; trees it was set down among break; one it flies into falls the way it went, and the blocks that struck it take the
 /// harm; the ground past the edge is kept solid under the whole of it; and lying half on the deck and half on the ground it comes to rest and stays there.
 ///
-/// <c>--part=turn,trees,strike,ground,lie</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
+/// <c>--part=turn,trees,wood,strike,ground,lie</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeTest.tscn [-Extra '--seed=N','--type=K','--part=turn'] [-Window]
 /// </summary>
@@ -54,8 +54,9 @@ public partial class EdgeTest : FocusScene
         if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
         if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
         if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
-        if (parts.Contains("trees") || parts.Contains("strike")) foreach (int x in Wooded()) yield return x;
+        if (parts.Intersect(new[] { "trees", "wood", "strike" }).Any()) foreach (int x in Wooded()) yield return x;
         if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
+        if (parts.Contains("trees") || parts.Contains("wood")) foreach (int x in OffInAWood()) yield return x;
         if (parts.Contains("strike")) foreach (int x in Strikes()) yield return x;
     }
 
@@ -130,7 +131,7 @@ public partial class EdgeTest : FocusScene
         v.Binding.Teleport();
         foreach (int x in Play.Drive.Wait(30)) yield return x;
         if (seated && !_game.Survivor.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: no sitting in the {v.Name}");
-        foreach (int x in Play.Drive.Wait(60)) yield return x; // (what waits outside for it is made a chunk a tick)
+        foreach (int x in Play.Drive.Wait(60)) yield return x; // (what waits outside for it is made some shapes a tick)
         stood(v);
     }
 
@@ -403,7 +404,7 @@ public partial class EdgeTest : FocusScene
                 if (deck == null)
                 {
                     float lowest = feet.Min(f => f.Y); // (its legless foot: only what comes that low meets the ground)
-                    float High() => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P)).Max(f => Met(f.P) - (f.F.Y - lowest));
+                    float High(bool past = true) => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P) == past).Max(f => Met(f.P) - (f.F.Y - lowest));
                     // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises)
                     var hole = new List<TInt3>();
                     for (int x = -half - 3; x <= half + 3; x++)
@@ -415,7 +416,7 @@ public partial class EdgeTest : FocusScene
                     top = High() - over;
                     deck = Deck(at, top, half, 6, HeadingOf(way));
                     foreach (int x in Play.Drive.Wait(90)) yield return x;
-                    float now = High() - top, inside = feet.Select(f => over_ + f).Where(p => !Past(p)).Max(Met) - top;
+                    float now = High() - top, inside = High(past: false) - top; // (as high as each part of it hangs: what would meet it there before the deck does)
                     GD.Print($"  (staging: the ground outside stands {now:F2} m over the deck where the craft is let down, and {inside:F2} m over it where the deck is; the deck's middle meets a ray {(WorldQuery.Of(Zone).Ray(at with { Y = top + 4f }, at with { Y = top - 4f }, Mask.Solid, out QueryHit d) ? $"{d.Point.Y - top:F2} m over its top, {(d.Collider as Node)?.Name}" : "nowhere")})");
                     if (now * over < 0.02f || inside > MathF.Max(0f, now) + 0.05f) lay.Add((false, $"SET-UP MISS: the ground {now:F2} m over the deck outside it, {inside:F2} m inside"));
                 }
@@ -488,7 +489,7 @@ public partial class EdgeTest : FocusScene
         (Vector3 from, Vector3 way) = Grove.Strip(_game, 30f, 10f);
         Vector3 across = way.Cross(Vector3.Up), middle = from + way * (Half + 2f), edge = middle + way * (Half + 0.5f);
         // Three stems, each up through a block of what is out over the edge: the craft's furthest to each side, and one in its middle.
-        List<Vector2> columns = Columns(TestRows.Scout(_game)).Where(c => c.Y > 1.3f && c.Y < 3f).ToList();
+        List<Vector2> ahead = Columns(TestRows.Scout(_game)).Where(c => c.Y > 1.3f).ToList(), columns = ahead.Where(c => c.Y < MathF.Max(3f, ahead.Min(a => a.Y) + 1f)).ToList(); // (one whose low blocks begin further ahead: by those)
         List<Grove.Stood> trees = Grove.Plant(_game, new[] { columns.MinBy(c => c.X), columns.MinBy(c => MathF.Abs(c.X)), columns.MaxBy(c => c.X) }.Select(c => (edge + way * c.Y + across * c.X, kinds[0])));
         foreach (int x in StandAt(_game, middle)) yield return x;
         bool stood = false;

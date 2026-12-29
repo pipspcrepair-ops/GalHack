@@ -67,7 +67,8 @@ public partial class CarrierTest : BayTest
         else
         {
             _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 70f, span: 24f);
-            GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site}; gravity {Gravity:F1} m/s2)");
+            foreach (int x in Playthrough.ClearRound(Zone, _site, 45f)) yield return x; // (by the world's own scatter: trees nobody had been near stood in the way of what flies here)
+            GD.Print($"  (set-up: the site {_site}; gravity {Gravity:F1} m/s2)");
             foreach (int x in StandAt(Play.Game, _site + new Vector3(34f, 0f, 0f))) yield return x;
             if (FailShots != null) foreach (int x in Harness.Noon(Zone)) yield return x;
         }
@@ -253,7 +254,10 @@ public partial class CarrierTest : BayTest
         _crossed.Clear();
         Again();
         foreach (Node n in v.Drawn.FindChildren("*", "", true, false).Prepend(v.Drawn)) _draws.Add(n.GetInstanceId());
+        int hits = _hits.Count;
         foreach (int x in FlyTo(v, mouth, 4f, 15f)) yield return x;
+        if (_hits.Skip(hits).Where(h => h.Body == v.Body || h.Other == v.Body).ToList() is { Count: > 0 } struck)
+            GD.Print($"  (on its way to the mouth it met {string.Join("; ", struck.Take(4).Select(h => $"{(h.Body == v.Body ? h.Other : h.Body)?.Label ?? "nobody's"} ({h.Surface}) at {h.Speed:F1} m/s, {h.Point - _site.ToNumerics():F1} from the site's middle"))})");
         float off = 0f;
         foreach (int x in Watch(10f, () => { Steer(v, mouth, 4f); off = MathF.Max(off, N.Vector3.Distance(Middle(v), mouth)); })) yield return x;
         List<Body> went = Gone(v);

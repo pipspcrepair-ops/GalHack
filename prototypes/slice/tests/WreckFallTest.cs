@@ -332,12 +332,11 @@ public partial class WreckFallTest : Node
     /// <summary>Every corner of the shapes the engine has a vessel collide with, in the world.</summary>
     static List<Vector3> Real(Vessel v)
     {
-        CollisionObject3D body = v.HullShapes.Owner;
-        return body.GetChildren().OfType<CollisionShape3D>().Where(c => !c.Disabled).SelectMany(c => (c.Shape switch
+        return HullSolids.Standing(v.HullShapes).SelectMany(c => (c.Shape switch
         {
             BoxShape3D box => Enumerable.Range(0, 8).Select(i => box.Size * new Vector3((i & 1) - 0.5f, (i >> 1 & 1) - 0.5f, (i >> 2) - 0.5f)),
             ConvexPolygonShape3D hull => hull.Points,
             _ => throw new InvalidOperationException($"a shape this test doesn't know: {c.Shape}"),
-        }).Select(p => body.GlobalTransform * (c.Transform * p))).ToList();
+        }).Select(p => c.At * p)).ToList();
     }
 }
