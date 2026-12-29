@@ -137,6 +137,26 @@ public partial class Debris : Node3D
         }
     }
 
+    /// <summary>How many sprays of chips there have been, and the last one's place and colour (tests).</summary>
+    public int Sprays { get; private set; }
+    public (Vector3 At, Color Of) LastSpray { get; private set; }
+
+    /// <summary>Small chips off what a tool's teeth bite, thrown out along its face more than back at whoever holds the tool.</summary>
+    public void Chips(Vector3 at, Vector3 normal, Color color)
+    {
+        Sprays++;
+        LastSpray = (at, color);
+        Vector3 x = (Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(normal).Normalized(), y = normal.Cross(x);
+        for (int k = 0; k < 9; k++)
+        {
+            float round = _rng.RandfRange(0f, Mathf.Tau), fast = _rng.RandfRange(1f, 2.6f);
+            Color shade = color * _rng.RandfRange(0.78f, 1.1f);
+            shade.A = 1f;
+            Vector3 way = x * Mathf.Cos(round) + y * Mathf.Sin(round);
+            Spawn(at + normal * 0.03f + way * 0.06f, way * fast + normal * _rng.RandfRange(0.2f, 0.9f) + Vector3.Up * _rng.RandfRange(0.3f, 1.4f), shade, _rng.RandfRange(0.014f, 0.034f), false, life: _rng.RandfRange(0.4f, 0.8f));
+        }
+    }
+
     /// <summary>Sparks off something the tool can't cut.</summary>
     public void Sparks(Vector3 at, Vector3 normal, Color color)
     {

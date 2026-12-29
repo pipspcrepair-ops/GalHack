@@ -6,6 +6,7 @@ using GalHack.Claims;
 using GalHack.Physics.Engine;
 using GalHack.Testing;
 using Godot;
+using Planets.Look;
 using PlanetSurface.Terrain;
 using Slice.Game;
 using Slice.Items;
@@ -28,7 +29,7 @@ namespace Slice.Tests;
 /// creature at the bottom of a one-cell pit is hit and the same one 3 m off in the open isn't; a tunnel dug by it is walked through upright; the plasma drill
 /// digs ground 7 m off and none past 7.5; no lightning from either on ground, plant, block, person or creature; and a second sleeper's stream, grit and sound are there for the first.
 ///
-/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrillsTest.tscn [-Extra '--seed=N','--part=reach|living|plasma|quiet|others|frames|look']
+/// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/DrillsTest.tscn [-Extra '--seed=N','--part=reach|living|plasma|quiet|others|rock|frames|look']
 /// --part=look --shots=FOLDER (run windowed): the pictures.
 /// </summary>
 public partial class DrillsTest : FocusScene
@@ -60,13 +61,14 @@ public partial class DrillsTest : FocusScene
         Harness.TimeOfDay(_game.Zone, 0.42);
         Tool.Said += (line, _) => _said.Add(line);
         string part = Arg("part");
-        // Each part in a cutting of its own, whole again for it. (The pictures and the frame figures are of a window's: only when asked for.)
-        bool Part(string name) => part == null ? name is not ("look" or "frames") : part == name;
+        // Each part in a cutting of its own, whole again for it. (The pictures and the frame figures are of a window's, and not every world has rocks standing on it: those only when asked for.)
+        bool Part(string name) => part == null ? name is not ("look" or "frames" or "rock") : part == name;
         if (Part("look")) foreach (int x in Cutting().Concat(Look())) yield return x;
         if (Part("reach")) foreach (int x in Cutting().Concat(Reach())) yield return x;
         if (Part("living")) foreach (int x in Cutting().Concat(Living())) yield return x;
         if (Part("plasma")) foreach (int x in Cutting().Concat(Range())) yield return x;
         if (Part("quiet")) foreach (int x in Cutting().Concat(NoLightning())) yield return x;
+        if (Part("rock")) foreach (int x in Rock()) yield return x;
         if (Part("others")) foreach (int x in Cutting().Concat(Others())) yield return x;
         if (Part("frames")) foreach (int x in Cutting().Concat(Frames())) yield return x;
         _game.QueueFree();
@@ -156,7 +158,7 @@ public partial class DrillsTest : FocusScene
     {
         GD.Print("-- the mining drill's reach, standing --");
         foreach (int x in Hold(Mining)) yield return x;
-        Clear(-4, -2, 0, 2, -4, -1); // (a tunnel three wide and three high off the wall, as the drill's own cut leaves one)
+        Clear(-4, -2, 0, 1, -4, -1); // (a tunnel two high off the wall)
         foreach (int x in Stand(In(0f, 0f, 6f))) yield return x;
         (string Place, Vector3 Feet, Func<Vector3> At)[] places =
         {
@@ -176,6 +178,7 @@ public partial class DrillsTest : FocusScene
             Rules.GatherRate = 1e-6f;
             foreach (int x in Press(at(), 30)) yield return x;
             float gap = Gap(), off = Tool.Met?.Distance ?? float.NaN;
+            var arm = _game.Hands.Arm;
             Rules.GatherRate = rate;
             int before = Store.RemovedCount;
             Vector3 eye = Eye;
@@ -185,6 +188,9 @@ public partial class DrillsTest : FocusScene
             _game.Controls.ReleaseAll();
             Check(Store.RemovedCount > before, $"the mining drill digs {place}: {off:F2} m from the eye to its surface, the cell under it needs {need:F2} m, gone in {t / 60f:F2} s");
             Check(gap is > -0.012f and < 0.03f, $"and its head lies on it ({gap * 1000f:F0} mm off)");
+            Figure own = CharacterModel.Sleeper.Figure;
+            Check(arm.Fore + arm.Upper <= own.Forearm + own.UpperArm + 0.001f && arm.Fore + arm.Upper > 0.2f && arm.Short < 0.01f && arm.Lean < 1f,
+                $"and the arm that holds it there is no longer than the sleeper's own ({arm.Fore + arm.Upper:F2} m of {own.Forearm + own.UpperArm:F2}, {arm.Short * 1000f:F0} mm short of the shoulder, which leans in {arm.Lean:F2} m)");
             foreach (int x in _drive.Wait(20)) yield return x;
         }
         foreach (int x in Survey()) yield return x;
@@ -230,7 +236,8 @@ public partial class DrillsTest : FocusScene
     /// <summary>A hand's breadth out of touch it digs nothing and says so once; touching, it digs.</summary>
     IEnumerable<int> HandsBreadth()
     {
-        float reach = Drill.Reach.Value;
+        // (The wall straight before the eye, a touch's length from the hips.)
+        float reach = MathF.Sqrt(Drill.Reach.Value * Drill.Reach.Value - Survivor.HipsBelowEye * Survivor.HipsBelowEye);
         const float Spare = 0.1f;
         foreach (int x in Stand(In(-1f, 0f, reach + 0.6f))) yield return x;
         // (Set to the tenth by what it meets: the wall's drawn face lies a little off its cells'.)
@@ -242,13 +249,13 @@ public partial class DrillsTest : FocusScene
             foreach (int x in _drive.LookAt(Eye + ahead * 5f, 12)) yield return x;
         }
         float off = To();
-        int before = Store.RemovedCount, bolts = Fx.LightningBolts, pulses = Tool.Shots;
+        int before = Store.RemovedCount, bolts = Fx.LightningBolts, pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays;
         _said.Clear();
         bool still = _game.Hands.HeadTurning == 0f;
         foreach (int x in _drive.HoldPrimary(Eye + ahead * 5f, 120)) yield return x;
         float turning = _game.Hands.HeadTurning;
-        Check(MathF.Abs(off - reach - Spare) < 0.03f && Store.RemovedCount == before && Tool.Shots == pulses && Fx.LightningBolts == bolts && turning > 5f && still,
-            $"a hand's breadth out of touch ({off:F2} m off the wall) its head turns ({turning:F0} rad/s, still before) and 2 s of it dig nothing ({Store.RemovedCount - before} cells, {Tool.Shots - pulses} pulses)");
+        Check(MathF.Abs(off - reach - Spare) < 0.03f && Store.RemovedCount == before && Tool.Shots == pulses && Fx.LightningBolts == bolts && _game.Zone.Dust.Sprays == sprays && turning > 5f && still,
+            $"a hand's breadth out of touch ({off:F2} m off the wall) its head turns ({turning:F0} rad/s, still before) and 2 s of it dig nothing ({Store.RemovedCount - before} cells, {Tool.Shots - pulses} pulses, {_game.Zone.Dust.Sprays - sprays} sprays of chips)");
         Check(_said.Count(l => l == "OUT OF RANGE") == 1, $"and it says why once ({string.Join(" / ", _said)})");
         foreach (int x in _drive.Wait(30)) yield return x;
         Check(_game.Hands.HeadTurning == 0f && _game.Hands.ReachedOut == 0f && _game.Arms.Sounds.Hears(Tool, ToolLoop.Drill) == null, "let go, it is still, silent and back in the hand");
@@ -273,11 +280,11 @@ public partial class DrillsTest : FocusScene
             // The face from the roof down to the floor, on forward when there is nothing left to touch: what a player does.
             Vector3 eye = Eye;
             bool dug = false;
-            foreach (float up in new[] { 2.3f, 1.5f, 0.7f })
+            foreach (float up in new[] { 1.8f, 1.2f, 0.5f })
             {
-                var face = new Vector3(_at.X - 0.5f, _at.Y + up, eye.Z - 1.1f);
+                var face = new Vector3(_at.X - 0.5f, _at.Y + up, eye.Z - 0.9f);
                 foreach (int x in _drive.LookAt(face, 3)) { ticks++; yield return x; }
-                for (int i = 0; i < 90 && Tool.Met is { Ground: true } && Mid(Tool.Target).Y > _at.Y && Mid(Tool.Target).Y < _at.Y + 3f; i++)
+                for (int i = 0; i < 90 && Tool.Met is { Ground: true } && Mid(Tool.Target).Y > _at.Y && Mid(Tool.Target).Y < _at.Y + 2f; i++)
                 {
                     dug = true;
                     foreach (int x in Press(face, 1)) { ticks++; yield return x; }
@@ -325,7 +332,7 @@ public partial class DrillsTest : FocusScene
         // (Its floor taken on down, set-up, to the deepest a pulse from here wears: the most a pit it made can be.)
         while (!Bare(pit) || GroundWork.Within(new TInt3(pit.X, pit.Y - 1, pit.Z), Eye, Depth)) { if (!Bare(pit)) _game.Zone.Edits.DigCells(new List<TInt3> { pit }); else pit = new TInt3(pit.X, pit.Y - 1, pit.Z); }
         foreach (int x in Stand(In(0f, 0f, 9.5f))) yield return x;
-        foreach (var (where, at, hit) in new[] { ($"at the bottom of a pit a cell wide and {_at.Y - pit.Y} deep", Mid(pit) + Vector3.Down * 0.5f, true), ("3 m off on flat ground", In(0f, 0f, 6.5f), false), ("1.4 m off on flat ground", In(0f, 0f, 8.1f), true) })
+        foreach (var (where, at, hit) in new[] { ($"at the bottom of a pit a cell wide and {_at.Y - pit.Y} deep", Mid(pit) + Vector3.Down * 0.5f, true), ("3 m off on flat ground", In(0f, 0f, 6.5f), false), ("1.1 m off on flat ground", In(0f, 0f, 8.4f), true) })
         {
             Creature c = w.Sim.Spawn(small, w.PatchLocal(at));
             for (int i = 0; i < 20; i++) { c.Position = w.PatchLocal(at); yield return 0; }
@@ -387,19 +394,22 @@ public partial class DrillsTest : FocusScene
                 // (Each tool on its own third of the floor, and its own hole in the ground well behind the rest.)
                 float across = tool == Mining ? -3f : tool == Plasma ? 0f : 3f;
                 foreach (int x in Stand(In(across, 0f, on == "ground" ? 10.8f : 5f))) yield return x;
-                Vector3 before = In(across, 0f, 3.6f);
+                Vector3 before = In(across, 0f, 3.9f);
                 Func<Vector3> at = () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.8f);
                 Func<float> left = () => -100f * Store.RemovedCount - Tool.ChippedCells;
                 Vessel row = null;
+                Color painted = default;
                 Creature c = null;
                 if (on == "block")
                 {
                     row = TestRows.Row(_game, Claim.Of(Faction.Reavers), true, -MathF.PI / 2f, out S.Int3[] cells, turn: MathF.PI / 2f, exact: In(across - 1f, 1f, 3.4f));
                     S.Int3 cell = cells[0];
                     foreach (int x in _drive.Wait(20)) yield return x;
+                    row.Structure.TryGetBlock(cell, out _, out S.Block plate);
+                    painted = S.Presentation.ChunkMesher.Rgb(row.Structure.Palette[plate.Paint[S.Dir.PosY]].Base);
                     // Up to it, within a drill's touch.
                     Vector3 mid = TestRows.Centre(row, cell);
-                    foreach (int x in Stand(new Vector3(mid.X, _at.Y, mid.Z + 1.3f))) yield return x;
+                    foreach (int x in Stand(new Vector3(mid.X, _at.Y, mid.Z + 1.2f))) yield return x;
                     at = () => TestRows.Centre(row, cell);
                     left = () => row.Structure.Blocks().Sum(b => b.block.Hp);
                 }
@@ -422,7 +432,7 @@ public partial class DrillsTest : FocusScene
                 foreach (int x in _drive.LookAt(at(), 6)) yield return x;
                 (int bolts, int arcs, int lit, int crackles, int thunder) Count() => (Fx.LightningBolts, Fx.LightningArcs, Fx.LightningFlashes, _game.Arms.Sounds.PlayedShared[(int)CombatSound.Crackle], _game.Arms.Sounds.PlayedShared[(int)CombatSound.Thunder]);
                 var was = Count();
-                int pulses = Tool.Shots;
+                int pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays;
                 float had = left();
                 for (int i = 0; i < 60 && (c == null || c.Health > 0f); i++)
                 {
@@ -432,6 +442,13 @@ public partial class DrillsTest : FocusScene
                 float has = left();
                 var now = Count();
                 bool worked = Tool.Shots > pulses && has < had;
+                var spray = _game.Zone.Dust.LastSpray;
+                int thrown = _game.Zone.Dust.Sprays - sprays;
+                Color[] wants = on == "ground" ? new[] { CellMaterial.Soil, CellMaterial.Rock, CellMaterial.DeepRock }.Select(m => _game.Zone.ChipColor(m, spray.At)).ToArray()
+                    : on == "block" ? new[] { painted } : new[] { spray.Of };
+                bool flesh = on is "creature" or "person";
+                if (tool == Mining) Check(flesh ? thrown == 0 : thrown > 0 && wants.Any(w0 => w0.ToHtml(false) == spray.Of.ToHtml(false)),
+                    $"the rollers throw {(flesh ? "no chips off" : "chips off")} a {on} ({thrown} sprays{(flesh ? "" : $" of #{spray.Of.ToHtml(false)}")})");
                 if (!worked) GD.Print($"  ({tool} on a {on}: it met {(Tool.Met is { } m ? $"{m.On?.GetType().Name ?? "nothing"} at {m.At}, {m.Distance:F2} m" : "nothing")}; aimed at {at()}, eye {Eye})");
                 if (tool == Sleeper) Check(worked && now.bolts > was.bolts && now.crackles > was.crackles, $"the Sleeper tool on a {on}: lightning as ever ({now.bolts - was.bolts} bolts, {now.crackles - was.crackles} crackles)");
                 else Check(worked && now == was, $"the {tool} on a {on}: {Tool.Shots - pulses} pulses ({had:F1} to {has:F1}) and no lightning ({now.bolts - was.bolts} bolts, {now.arcs - was.arcs} arcs, {now.lit - was.lit} flashes, {now.crackles - was.crackles} crackles, {now.thunder - was.thunder} thunderclaps)");
@@ -440,6 +457,49 @@ public partial class DrillsTest : FocusScene
                 if (c != null) c.Removed = true;
                 foreach (int x in _drive.Wait(15)) yield return x;
             }
+        }
+    }
+
+    /// <summary>A rock standing on the land (or a crystal or a shard of ice), not yet mined, the nearest of a size to work at.</summary>
+    TerrainStreamer.PlantSighting Boulder(bool crystal = false)
+    {
+        Vector3 from = _game.Survivor.WorldFeet;
+        var rocks = _game.Zone.Streamer.FloraNear(from, 700f).Where(p => SurfaceZone.IsBoulder(p.Kind) && (p.Kind is Flora.Crystal or Flora.IceShard) == crystal && p.Scale is > 0.7f and < 3f && !_game.Zone.Planet.Felled.Contains(p.Id)).OrderBy(p => p.Root.DistanceTo(from)).ToList();
+        return rocks.Count > 0 ? rocks[0] : throw new InvalidOperationException($"SET-UP MISS: no {(crystal ? "crystal" : "rock")} standing within 700 m");
+    }
+
+    /// <summary>Each drill at a rock that stands on the land, on its face, wherever its middle is: worn once a pulse, at the one figure its tier gives, chips off it, till it is gone.</summary>
+    IEnumerable<int> Rock()
+    {
+        GD.Print("-- a rock and a crystal standing on the land --");
+        foreach (var (id, crystal) in new[] { (Mining, false), (Mining, true), (Plasma, false), (Plasma, true) })
+        {
+            foreach (int x in Hold(id)) yield return x;
+            TerrainStreamer.PlantSighting rock = Boulder(crystal);
+            Vector3 aim = rock.Root + Vector3.Up * 0.5f * rock.Scale, way = Vector3.Back;
+            foreach (int x in StandAt(_game, rock.Root + way * (rock.Scale + 2.5f))) yield return x;
+            // Walked up to it until the drill meets it, as a player goes.
+            for (int i = 0; i < 300 && Tool.Met?.Plant?.Id != rock.Id; i++)
+            {
+                _drive.Face(aim);
+                _game.Controls.Hold(Key.W, true);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.LookAt(aim, 10)) yield return x;
+            float off = Tool.Met?.Distance ?? float.NaN, had = Tool.BlockHealth?.Hp ?? 0f, max = had, each = float.NaN;
+            int pulses = Tool.Shots, sprays = _game.Zone.Dust.Sprays, t = 0;
+            for (; t < 60 * 20 && !_game.Zone.Planet.Felled.Contains(rock.Id); t++)
+            {
+                foreach (int x in Press(aim, 1)) yield return x;
+                if (Tool.Shots == pulses + 2 && float.IsNaN(each)) each = (had - (Tool.BlockHealth?.Hp ?? 0f)) / 2f;
+            }
+            _game.Controls.ReleaseAll();
+            float due = Rules.Lightning.BlockPerSecond * Rules.ShotInterval * Rules.TierOf(id).Shot;
+            bool gone = _game.Zone.Planet.Felled.Contains(rock.Id);
+            Check(gone && MathF.Abs(each - due) < 0.02f * due + 0.01f && (id == Plasma || _game.Zone.Dust.Sprays > sprays && off < 2f),
+                $"the {id} mines a {rock.Kind} standing on the land from {off:F2} m: {each:F2} of its {max:F1} points a pulse, {due:F2} due once, {(gone ? $"gone in {t / 60f:F1} s" : "still there")}, {_game.Zone.Dust.Sprays - sprays} sprays of chips");
+            foreach (int x in _drive.Wait(20)) yield return x;
         }
     }
 
@@ -474,7 +534,7 @@ public partial class DrillsTest : FocusScene
             for (int i = 0; i < 40; i++) { b.Body.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics()); yield return 0; }
             (b.Body.Yaw, b.Body.Pitch) = (0f, -0.15f);
             foreach (int x in _drive.LookAt(In(-1f, 1.2f, 0f), 5)) yield return x;
-            int before = Store.RemovedCount, bursts = _game.Zone.Dust.Bursts, bolts = Fx.LightningBolts;
+            int before = Store.RemovedCount, bursts = _game.Zone.Dust.Bursts, sprays = _game.Zone.Dust.Sprays, bolts = Fx.LightningBolts;
             ToolLoop loop = id == Mining ? ToolLoop.Bite : ToolLoop.Plasma;
             float heard = 0f, seen = 0f;
             Vector3 from = default;
@@ -485,8 +545,8 @@ public partial class DrillsTest : FocusScene
                 if (Fx.DrawnPlasma(tool) is { } stream) seen = MathF.Max(seen, stream.Up);
                 yield return 0;
             }
-            Check(Store.RemovedCount > before && _game.Zone.Dust.Bursts > bursts && heard > 0.99f && from.DistanceTo(_game.Survivor.WorldEye()) < 12f && Fx.LightningBolts == bolts && (id == Mining || seen > 0.99f),
-                $"another sleeper's {id}: {Store.RemovedCount - before} cells and {_game.Zone.Dust.Bursts - bursts} bursts of grit, its sound up to {heard:F2} from {from.DistanceTo(_game.Survivor.WorldEye()):F1} m off{(id == Plasma ? $", its stream up to {seen:F2}" : "")}, no bolt");
+            Check(Store.RemovedCount > before && _game.Zone.Dust.Bursts > bursts && heard > 0.99f && from.DistanceTo(_game.Survivor.WorldEye()) < 12f && Fx.LightningBolts == bolts && (id == Mining ? _game.Zone.Dust.Sprays > sprays : seen > 0.99f),
+                $"another sleeper's {id}: {Store.RemovedCount - before} cells and {_game.Zone.Dust.Bursts - bursts} bursts of grit, {_game.Zone.Dust.Sprays - sprays} sprays of chips, its sound up to {heard:F2} from {from.DistanceTo(_game.Survivor.WorldEye()):F1} m off{(id == Plasma ? $", its stream up to {seen:F2}" : "")}, no bolt");
             for (int i = 0; i < 30; i++) { tool.Tick(1f / 60f, false); yield return 0; }
             Check(_game.Arms.Sounds.Hears(tool, loop) == null && Fx.DrawnPlasma(tool) == null, $"and gone when they let go of the {id}");
         }
@@ -562,11 +622,28 @@ public partial class DrillsTest : FocusScene
             _game.FixedCamera = null;
             stand.QueueFree();
         }
+        // The arm at a wall, at the ground, at the foot of the wall and at a tunnel's roof (the ground held, for a steady picture).
+        Clear(-4, -2, 0, 1, -4, -1);
+        foreach (int x in Hold(Mining)) yield return x;
+        Rules.GatherRate = 1e-6f;
+        foreach (var (name, feet, at) in new (string, Vector3, Func<Vector3>)[]
+        {
+            ("arm-wall", In(1.5f, 0f, 1.15f), () => Eye + new Vector3(0f, -0.1f, -1f)),
+            ("arm-ground", In(1.5f, 0f, 9f), () => _game.Survivor.WorldFeet + new Vector3(0f, 0f, -0.45f)),
+            ("arm-foot", In(1.5f, 0f, 0.8f), () => In(1.5f, 0.1f, -0.1f)),
+            ("arm-roof", In(-3f, 0f, -1.2f), () => Eye + new Vector3(0f, 1f, -0.7f)),
+        })
+        {
+            foreach (int x in Stand(feet)) yield return x;
+            foreach (int x in Press(at(), 45)) yield return x;
+            GD.Print($"  (arm: {_game.Hands.Arm})");
+            Picture($"{name}.png");
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(20)) yield return x;
+        }
+        Rules.GatherRate = rate;
         // At work on a boulder out on the land, on its sunny side.
-        Vector3 from0 = In(0f, Deep, -20f);
-        var rocks = _game.Zone.Streamer.FloraNear(from0, 700f).Where(p => SurfaceZone.IsBoulder(p.Kind) && p.Scale is > 0.7f and < 3f).OrderBy(p => p.Root.DistanceTo(from0)).ToList();
-        if (rocks.Count == 0) throw new InvalidOperationException("SET-UP MISS: no boulder within 700 m for a picture");
-        TerrainStreamer.PlantSighting rock = rocks[0];
+        TerrainStreamer.PlantSighting rock = Boulder();
         DirectionalLight3D sun = GetTree().Root.FindChildren("*", nameof(DirectionalLight3D), true, false).OfType<DirectionalLight3D>().Where(l => l.IsVisibleInTree()).OrderByDescending(l => l.LightEnergy).First();
         Vector3 to = sun.GlobalBasis.Z;
         to = new Vector3(to.X, 0f, to.Z).Normalized();
@@ -580,11 +657,17 @@ public partial class DrillsTest : FocusScene
         Vector3 round = to.Rotated(Vector3.Up, 0.6f);
         _game.Zone.Data.Rules.Plants.Boulder = 1e6f; // (set-up: the rock holds, for a steady picture)
         foreach (int x in Hold(Mining)) yield return x;
-        foreach (int x in Facing(round, 0.9f)) yield return x;
+        foreach (int x in Facing(round, 0.45f)) yield return x;
         Picture("mining-rest.png");
         foreach (int x in Press(aim, 40)) yield return x;
         GD.Print($"  (on {Tool.Met?.Distance:F2} m, a plant ahead {Tool.BlockHealth})");
         Picture("mining-rock.png");
+        // From the side: the chips as anyone else there sees them.
+        Vector3 bite = Tool.Met?.At ?? aim, across0 = round.Cross(Vector3.Up);
+        _game.FixedCamera = new Transform3D(Basis.Identity, bite + across0 * 2.2f + round * 0.6f + Vector3.Up * 0.5f).LookingAt(bite + round * 0.3f, Vector3.Up);
+        foreach (int x in Press(aim, 25)) yield return x;
+        Picture("mining-side.png");
+        _game.FixedCamera = null;
         _game.Controls.ReleaseAll();
         Rules.GatherRate = 1e-6f; // (set-up: the ground holds, for a steady picture)
         foreach (int x in Stand(_game.Survivor.WorldFeet + round * 4f)) yield return x;
@@ -604,6 +687,6 @@ public partial class DrillsTest : FocusScene
         _game.FixedCamera = null;
         _game.Controls.ReleaseAll();
         Rules.GatherRate = rate;
-        Check(_pictures.Count == 9 && _pictures.All(f => new System.IO.FileInfo(f).Length > 20000), $"{_pictures.Count} pictures taken, none blank");
+        Check(_pictures.Count == 14 && _pictures.All(f => new System.IO.FileInfo(f).Length > 20000), $"{_pictures.Count} pictures taken, none blank");
     }
 }

@@ -253,6 +253,7 @@ public partial class Hands : Node3D
             float w = MathF.Tau * buzz.ShakeHz * _buzzTime, a = buzz.ShakeAmplitude * Buzz;
             _rig.Position += new Vector3(MathF.Sin(w), MathF.Sin(w * 1.37f + 1f), 0.5f * MathF.Sin(w * 0.83f + 2f)) * a;
         }
+        DrawArm(_out * _out * (3f - 2f * _out), _shoulder);
     }
 
     // ---- The drills at work ------------------------------------------------------------------------
@@ -297,15 +298,14 @@ public partial class Hands : Node3D
     }
 
     /// <summary>
-    /// Held things are drawn small and close to the eye. As the drill goes out it takes on the size a thing there has, so that it doesn't dwindle to a
-    /// toy on a long arm: by how many times further off its head is, to this power (1 would leave it as large in the view as in the hand; the least here is a little smaller).
+    /// Held things are drawn small and close to the eye. As the drill goes out to its work it takes on its own size, and the arm with it, which is what they have there; at work nearer
+    /// than this, m off the eye, something between, so that it doesn't fill the view.
     /// </summary>
-    const float GrowsBy = 0.8f;
-
-    /// <summary>Where the arm reaches from, in the view: the shoulder's side, low to the right.</summary>
-    static readonly Vector3 Shoulder = new(0.2f, -0.2f, 0.02f);
+    const float SmallAt = 0.4f, OwnAt = 0.9f;
 
     float _out, _ahead, _turnRate, _turned;
+    Vector3 _shoulder;
+    bool _shoulderSet;
 
     /// <summary>How far out to its work the drill is, 0 to 1, and how fast the head of the tool in hand turns, radians a second (tests).</summary>
     public float ReachedOut => _out;
@@ -337,15 +337,22 @@ public partial class Hands : Node3D
         }
         _out = Mathf.MoveToward(_out, on ? 1f : 0f, dt / OutSeconds);
         _rig.Scale = Vector3.One * RigScale;
-        if (_out <= 0f) return;
+        if (_out <= 0f)
+        {
+            _shoulderSet = false;
+            return;
+        }
         contact = new Vector3(0f, 0f, -_ahead);
-        float t = _out * _out * (3f - 2f * _out), size = MathF.Max(1f, MathF.Pow(_ahead / -(HeldTool.TipAt.Z * RigScale), GrowsBy));
+        float t = _out * _out * (3f - 2f * _out), own = 1f / (HeldTool.InGlove.Basis.Scale.X * RigScale), size = Mathf.Lerp(1f, own, Mathf.SmoothStep(SmallAt, OwnAt, _ahead));
+        Vector3 shoulder = ShoulderFor(contact, size / own);
+        _shoulder = _shoulderSet ? _shoulder.Lerp(shoulder, 1f - MathF.Exp(-FollowRate * dt)) : shoulder;
+        _shoulderSet = true;
         // The head points from the shoulder to the rock, and the first of it to meet the surface lies on the contact.
         (float Off, float Back)[] rim = RimOf(_shown);
         Vector3 tip = contact, way = Vector3.Forward;
         for (int k = 0; k < 3; k++) // (where the tip lies turns the head a little, and the head's turn moves the tip)
         {
-            way = (tip - Shoulder * size).Normalized();
+            way = (tip - _shoulder).Normalized();
             float cos = Mathf.Clamp(-way.Dot(_face), 0f, 1f), sin = MathF.Sqrt(1f - cos * cos);
             Vector3 side = sin < 1e-3f ? Vector3.Zero : (-_face - way * cos) / sin; // off the axis, toward the rock
             (float off, float back) = rim[Mathf.RoundToInt(MathF.Acos(cos) / (MathF.PI * 0.5f) * Leans)];

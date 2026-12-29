@@ -15,7 +15,7 @@ namespace Slice.Player;
 public static class HeldTool
 {
     /// <summary>Where a drawn tool sits in the hands' rig: smaller than drawn, as the guns are, its grip and its muzzle where every tool has them.</summary>
-    static readonly Transform3D InGlove = new(Basis.FromScale(Vector3.One * 0.62f), new Vector3(0.17f, -0.1744f, -0.3461f));
+    public static readonly Transform3D InGlove = new(Basis.FromScale(Vector3.One * 0.62f), new Vector3(0.17f, -0.1744f, -0.3461f));
 
     /// <summary>The barrel's tip in the hands' rig: where flashes, bolts and beams begin.</summary>
     public static readonly Vector3 TipAt = new(0.17f, -0.145f, -0.56f);

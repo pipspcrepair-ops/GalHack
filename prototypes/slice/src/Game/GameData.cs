@@ -369,7 +369,7 @@ public sealed class SliceRules
         public float Shot { get; set; } = 1f;
         /// <summary>How it works: by lightning, by its head's touch, or by a stream of plasma.</summary>
         public ToolWork Work { get; set; } = ToolWork.Lightning;
-        /// <summary>How far off the eye it works anything, m; null: the Sleeper tool's reaches, one for the ground, one for plants, one for its blast.</summary>
+        /// <summary>How far it works anything, m: off the eye, or for one that works by touch off the hips of who holds it; null: the Sleeper tool's reaches, one for the ground, one for plants, one for its blast.</summary>
         public float? Reach { get; set; }
         /// <summary>How deep a pulse may wear, m from the eye, when that is further than it reaches to touch; null: as far as it reaches.</summary>
         public float? Depth { get; set; }

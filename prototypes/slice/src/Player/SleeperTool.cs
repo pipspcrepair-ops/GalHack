@@ -173,10 +173,10 @@ public sealed class SleeperTool
         _cooldown -= dt;
         Aim();
         // On a block of ours or a wreck's: outlined, with what it gives. Someone else's isn't ours to take down.
-        OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown(Tier.Reach);
+        OnStructure = Mode == ToolMode.Gather && Builder.AimTakeDown(Tier.Reach == null ? null : Reach);
         if (OnStructure && Builder.TargetDevice == null && Builder.TargetVessel.Structure.Claim is { Ours: false } c && c != Claim.None) { OnStructure = false; Builder.Hide(); }
         if (OnStructure) TargetLabel = Builder.Verdict;
-        BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Tier.Reach ?? Bolt.Range);
+        BlockHealth = HealthOn(Mode == ToolMode.Repair ? _rules.Repair.Range : Tier.Reach == null ? Bolt.Range : Reach);
         Firing = trigger && !_suit.Dead && Mode == ToolMode.Gather;
         Run(dt);
         if (!trigger || _suit.Dead) return;
@@ -188,9 +188,9 @@ public sealed class SleeperTool
 
     /// <summary>
     /// What a drill's work is on, met along the look on this tick: the point and which way its surface faces, what structure it is part of,
-    /// and whether it is the ground itself. The digging, the drawn head or stream, the grit and the sound all go by this one point.
+    /// whether it is the ground itself, a body, or a plant or rock that stands (that one). The digging, the drawn head or stream, the grit and the sound all go by this one point.
     /// </summary>
-    public readonly record struct Meeting(Vector3 At, Vector3 Normal, float Distance, Slice.Vessels.Vessel On, bool Ground)
+    public readonly record struct Meeting(Vector3 At, Vector3 Normal, float Distance, Slice.Vessels.Vessel On, bool Ground, bool Flesh = false, TerrainStreamer.PlantSighting? Plant = null, SInt3 Cell = default)
     {
         /// <summary>The point as it is drawn on a rendered frame: on a structure that moves, where it is drawn then.</summary>
         public Func<Vector3> Drawn()
@@ -205,20 +205,37 @@ public sealed class SleeperTool
     /// <summary>What the mining drill's head touches or the plasma drill's stream lands on, or null (always, for the Sleeper tool).</summary>
     public Meeting? Met { get; private set; }
 
-    /// <summary>How far off the eye the tool in hand works, m, and how far off a cell a pulse of it may wear.</summary>
-    float Reach => Tier.Reach ?? _rules.Reach;
+    /// <summary>
+    /// How far along the look the tool in hand works, m from the eye, and how far off a cell a pulse of it may wear. The mining drill's is
+    /// how far the look goes before it is out of the arms' reach of the hips (<see cref="Touches"/>): a wall, the ground, a roof, all by that one length.
+    /// </summary>
+    public float Reach
+    {
+        get
+        {
+            if (Tier.Work != ToolWork.Touch) return Tier.Reach ?? _rules.Reach;
+            Vector3 up = _survivor.WorldEye() - _survivor.WorldHips();
+            float along = up.Dot(_survivor.WorldLook());
+            return MathF.Sqrt(MathF.Max(0f, along * along - up.LengthSquared() + Tier.Reach.Value * Tier.Reach.Value)) - along;
+        }
+    }
     float Depth => Tier.Depth ?? Reach;
 
     /// <summary>
-    /// The mining drill's one rule of touch. What is solid must be within its reach of the eye. A body, living or dead, too, but measured as if none of it
-    /// were lower than the sleeper's own feet: so in the open it is hit no further off than the rock is, and down a hole at their
-    /// feet as deep as the drill digs one, so that nothing sits safe in a pit it made.
+    /// The mining drill's one rule of touch: what a sleeper's hips, trunk, arm and drill come to, m from the hips, which way it lies. A body, living
+    /// or dead, too, but measured as if none of it were lower than the sleeper's own feet: so in the open it is hit no further off than the rock is, and
+    /// down a hole at their feet as deep as the drill digs one, so that nothing sits safe in a pit it made.
     /// </summary>
-    bool Touches(Vector3 at, bool body) => (body ? at + _survivor.WorldUp() * MathF.Max(0f, (_survivor.WorldFeet - at).Dot(_survivor.WorldUp())) : at).DistanceTo(_eye) <= Reach;
+    bool Touches(Vector3 at, bool body)
+    {
+        Vector3 up = _survivor.WorldUp();
+        if (body) at += up * MathF.Max(0f, (_survivor.WorldFeet - at).Dot(up));
+        return at.DistanceTo(_survivor.WorldHips()) <= Tier.Reach + 1e-3f;
+    }
 
     /// <summary>What a pulse meets first along the look (the shots' own hit test, within what the tool in hand reaches).</summary>
     bool Meets(Vector3 eye, Vector3 dir, out ShotHit hit) =>
-        Arms.Sweep(eye.ToNumerics(), (eye + dir * (Tier.Reach == null ? Bolt.Range : Depth)).ToNumerics(), _user, _user.Id, 0f, Slice.Vessels.ShieldsPassed.Ours, out hit) // (a tool works on ours through its own shield)
+        Arms.Sweep(eye.ToNumerics(), (eye + dir * (Tier.Work == ToolWork.Lightning ? Bolt.Range : Depth)).ToNumerics(), _user, _user.Id, 0f, Slice.Vessels.ShieldsPassed.Ours, out hit) // (a tool works on ours through its own shield)
         && (Tier.Work != ToolWork.Touch || Touches(hit.Point.ToGodot(), hit.Kind is HitKind.Person or HitKind.Creature or HitKind.Player));
 
     /// <summary>The dead body a pulse takes, no further along the look than this; and how far off it is met.</summary>
@@ -234,12 +251,15 @@ public sealed class SleeperTool
         {
             far = hit.Distance;
             bool ground = hit.Kind == HitKind.Ground && Zone.HasGround && (hit.Thing == null || Zone.Streamer.IsGround(hit.Thing as GodotObject));
-            met = new(hit.Point.ToGodot(), hit.Normal.ToGodot(), far, hit.Thing as Slice.Vessels.Vessel, ground);
+            // (A tree or a rock it met by its solid: that plant, wherever on it the look is. Its stem alone is thinner than a boulder is.)
+            TerrainStreamer.PlantSighting? plant = hit.Thing is Rid solid && Zone.HasGround && Zone.Streamer.SolidHit(solid, hit.CellX, out FloraSolid stands) && stands.Extents != Vector3.Zero
+                && Zone.Sighting(stands.Id, hit.Point.ToGodot(), out TerrainStreamer.PlantSighting found) ? found : null;
+            met = new(hit.Point.ToGodot(), hit.Normal.ToGodot(), far, hit.Thing as Slice.Vessels.Vessel, ground, hit.Kind is HitKind.Person or HitKind.Creature or HitKind.Player, plant, new SInt3(hit.CellX, hit.CellY, hit.CellZ));
         }
         if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Work, out LookHit w) && w.Distance < far - 0.01f)
-            met = new(w.Point, w.Normal, far = w.Distance, w.Vessel, false);
-        if (PlantAimed(out _, out LookHit plant) && plant.Distance < far) met = new(plant.Point, plant.Normal, far = plant.Distance, null, false);
-        if (Body(eye, dir, far, out float at) != null) met = new(eye + dir * at, -dir, at, null, false);
+            met = new(w.Point, w.Normal, far = w.Distance, w.Vessel, false, Cell: w.Cell);
+        if (Zone.Look(_survivor, MathF.Min(far, Reach), Mask.Plants, out LookHit stem) && stem.Thing is TerrainStreamer.PlantSighting s) met = new(stem.Point, stem.Normal, far = stem.Distance, null, false, Plant: s);
+        if (Body(eye, dir, far, out float at) != null) met = new(eye + dir * at, -dir, at, null, false, Flesh: true);
         return met;
     }
 
@@ -286,15 +306,13 @@ public sealed class SleeperTool
     (float, float)? PlantOn() =>
         Mode == ToolMode.Gather && PlantAimed(out TerrainStreamer.PlantSighting s) && !Zone.Planet.Felled.Contains(s.Id) ? Zone.PlantHealth(s) : null;
 
-    /// <summary>The plant the look meets within the cut's reach (a plant reaches half a metre past it).</summary>
-    bool PlantAimed(out TerrainStreamer.PlantSighting plant) => PlantAimed(out plant, out _);
-
-    bool PlantAimed(out TerrainStreamer.PlantSighting plant, out LookHit look)
+    /// <summary>The plant the look meets within the cut's reach (a plant reaches half a metre past it); a drill's, the one its work is on.</summary>
+    bool PlantAimed(out TerrainStreamer.PlantSighting plant)
     {
-        plant = default;
-        if (!Zone.Look(_survivor, Tier.Reach ?? _rules.CutReach + 0.5f, Mask.Plants, out look) || look.Thing is not TerrainStreamer.PlantSighting s) return false;
-        plant = s;
-        return true;
+        TerrainStreamer.PlantSighting? on = Tier.Work != ToolWork.Lightning ? Met?.Plant
+            : Zone.Look(_survivor, _rules.CutReach + 0.5f, Mask.Plants, out LookHit look) && look.Thing is TerrainStreamer.PlantSighting s ? s : null;
+        plant = on ?? default;
+        return on != null;
     }
 
     // ---- Aim -----------------------------------------------------------------------------------
@@ -602,7 +620,7 @@ public sealed class SleeperTool
             return;
         }
         bool met = Meets(eye, dir, out ShotHit hit);
-        float far = met ? hit.Distance : Tier.Reach == null ? Bolt.Range : Depth;
+        float far = met ? hit.Distance : Tier.Work == ToolWork.Lightning ? Bolt.Range : Depth;
         Vector3 at = eye + dir * far;
         if (Harvest(eye, dir, far)) return;
         switch (met ? hit.Kind : HitKind.Ground)
@@ -828,9 +846,31 @@ public sealed class SleeperTool
         Shots++;
         Shook?.Invoke(attack ? 1f : Bolt.GatherShakeShare);
         if (Tier.Work == ToolWork.Lightning) Flash(to, half, arcs, attack);
+        else if (Tier.Work == ToolWork.Touch) Chip();
         if (!attack) return; // (gathering works the suit itself)
         _suit.Worked();
         Zone.Wildlife.Noise(_survivor.WorldEye(), ShotHeard);
+    }
+
+    /// <summary>What the rollers throw off where they bite, in the colour of what they are on, for all to see: chips, and a little dust with them. (A body bleeds.)</summary>
+    void Chip()
+    {
+        if (Met is not { Flesh: false } on) return;
+        Color of = ChipsOf(on);
+        Debris.Chips(on.At, on.Normal, of);
+        Debris.Puff(on.At + on.Normal * 0.05f, of, 0.2f);
+    }
+
+    Color ChipsOf(in Meeting on)
+    {
+        if (on.Ground && HasTarget) return Zone.ChipColor(Zone.Planet.Terrain.Material(Target) is var m && m != CellMaterial.Air ? m : CellMaterial.Rock, on.At);
+        if (on.Plant is { } plant) return Zone.SpeciesOf(plant.Plant) is { } kind ? new Color(kind.Bark.R, kind.Bark.G, kind.Bark.B) : Zone.Grit(plant.Root);
+        if (on.On is { } v)
+        {
+            GalHack.Structures.Structure s = v.Structure;
+            if (s.TryGetBlock(on.Cell, out _, out GalHack.Structures.Block b)) return GalHack.Structures.Presentation.ChunkMesher.Rgb(s.Palette[b.Paint[GalHack.Structures.Dir.PosY]].Base);
+        }
+        return new Color(0.55f, 0.52f, 0.48f);
     }
 
     void Flash(Vector3 to, Vector3 half, int arcs, bool attack)
