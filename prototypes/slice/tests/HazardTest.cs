@@ -140,12 +140,22 @@ public partial class HazardTest : Node
             // On a painted floor, as in a hangar: the paint is in the very cell the blast begins in, and takes nothing off it.
             if (place.Inst.Blocks.Get(place.CellAt(middle)).IsAir) place.Inst.Blocks.Set(place.CellAt(middle), new PoiGenerator.Gen.Block(PoiGenerator.Gen.BlockType.Plate, PoiGenerator.Gen.Material.Rock, default, PoiGenerator.Gen.Role.Floor));
             GD.Print($"  the blast's middle is in {place.Inst.Blocks.Get(place.CellAt(middle))} at {place.CellAt(middle)} ({place.Stands(middle):F0} hit points in its way), the ground's density there {game.Zone.Grounds.Density(middle):F2}, the floor {pair.Room.Floor:F2} m up its cell, of a blast of {a.Piece.Blast.Damage:F0}");
-            var bodyAt = a.Node.GlobalPosition + Vector3.Up * 0.3f;
-            // The way the tool's ray meets it: down onto the piece from above, the body and shape that answer.
-            var down = PhysicsRayQueryParameters3D.Create(bodyAt + Vector3.Up * (a.Piece.Height + 1f), bodyAt - Vector3.Up * 0.2f, Layers.World | Layers.Scenery);
-            var met = game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(down);
+            // A shot from where the survivor stands, or where something is between them, from over it or from a side of it.
             PoiPlaces.Hit hit = default;
-            Check(met.Count > 0 && game.Zone.Places.Resolve(met["collider"].AsGodotObject(), bodyAt, Vector3.Up, out hit, (int)met["shape"]) && hit.Piece?.Index == a.Index, $"a shot at the {a.Piece.Name} lands on it");
+            var between = new List<string>();
+            foreach (var (way, muzzle) in new[] { ("the survivor", game.Survivor.WorldEye()), ("over it", middle + Vector3.Up * (a.Piece.Height * 0.5f + 1f)), ("its east", middle + Vector3.Right * 1.5f), ("its west", middle + Vector3.Left * 1.5f), ("its south", middle + Vector3.Back * 1.5f), ("its north", middle + Vector3.Forward * 1.5f) })
+            {
+                PoiPlaces.Hit met = ShotAt(game, muzzle, a.Node.GlobalPosition + Vector3.Up * 0.3f, out string what);
+                if (met.Piece?.Node == a.Node)
+                {
+                    hit = met;
+                    GD.Print($"  shot at from {way}{string.Concat(between)}");
+                    break;
+                }
+                between.Add($"; from {way} it meets {what}");
+            }
+            Check(hit.Piece != null, $"a shot at the {a.Piece.Name} lands on it{(hit.Piece == null ? string.Concat(between) : "")}");
+            if (hit.Piece == null) { game.QueueFree(); yield break; }
             float shots = 0f;
             while (game.Zone.Places.Explosions == explosions && shots < 40)
             {
@@ -167,6 +177,19 @@ public partial class HazardTest : Node
             yield break;
         }
         Check(false, "no world of four had a place with two hazards side by side near its start");
+    }
+
+    /// <summary>What a shot from one point through another meets first in a place, and its name.</summary>
+    static PoiPlaces.Hit ShotAt(Game.Game game, Vector3 from, Vector3 at, out string what)
+    {
+        var met = game.Zone.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, at + from.DirectionTo(at) * 0.3f, Layers.World | Layers.Scenery));
+        what = "nothing";
+        if (met.Count == 0) return default;
+        GodotObject solid = met["collider"].AsGodotObject();
+        var where = (Vector3)met["position"];
+        game.Zone.Places.Resolve(solid, where, (Vector3)met["normal"], out PoiPlaces.Hit hit, (int)met["shape"]);
+        what = $"{hit.Piece?.Piece.Name ?? (hit.Place != null ? $"{hit.Place.Inst.Blocks.Get(hit.Cell)}" : $"{(solid as Node)?.Name}")} at {where:F2}";
+        return hit;
     }
 
     /// <summary>A free cell of the room near (but not on) a point in the place's grid: floor under it, room to stand.</summary>
