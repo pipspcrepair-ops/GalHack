@@ -29,7 +29,7 @@ namespace Slice.Tests;
 /// things drawn from the run's seed in its containers, its locker and its fridge is saved, and built through the BLUEPRINTS tab, both ways, in
 /// both modes; every item and material is counted each time against its whole bill, whatever stops the build on the way: let go of, a
 /// container taken down, written to the disk and read back, its world left for another star's, a bag with no room, materials that run out.
-/// <c>--part=tab,built,creative,stopped,disk,full,short,folded</c> runs some of it.
+/// <c>--part=tab,built,creative,stopped,disk,full,short,starter,folded</c> runs some of it.
 /// </summary>
 public partial class BlueprintCargoTest : FocusScene
 {
@@ -83,7 +83,7 @@ public partial class BlueprintCargoTest : FocusScene
         var parts = new (string Name, Func<IEnumerable<int>> Run)[]
         {
             ("tab", () => Switch(mine, settings)), ("built", () => BothWays(mine)), ("creative", () => Creative(mine)), ("stopped", () => Stopped(mine)),
-            ("disk", () => OnDisk(mine)), ("full", FullBag), ("short", Short), ("folded", () => Folded(mine)),
+            ("disk", () => OnDisk(mine)), ("full", FullBag), ("short", Short), ("starter", Starter), ("folded", () => Folded(mine)),
         };
         foreach (var part in parts.Where(p => Arg("part") is not { } only || only.Split(',').Contains(p.Name)))
             foreach (int x in part.Run()) yield return x;
@@ -275,8 +275,9 @@ public partial class BlueprintCargoTest : FocusScene
     {
         _lay = Lying();
         _game.Progress.AllOpen = true;
-        Vector3 pad = Play.FlatSpot(_from, 50f + 30f * (_spots % 5), _spots++ * 1.3f, span: 14f);
-        Playthrough.Clearing(Zone, pad, 16f);
+        float span = MathF.Max(14f, 0.5f * new Vector2(e.Size.X, e.Size.Z).Length() + 2f);
+        Vector3 pad = Play.FlatSpot(_from, 50f + 30f * (_spots % 5), _spots++ * 1.3f, span: span);
+        Playthrough.Clearing(Zone, pad, span + 2f);
         const float back = 5.5f; // (within the hand's reach of the pad)
         foreach (int x in StandAt(_game, pad - Vector3.Forward * back)) yield return x;
         foreach (int x in Show(e)) yield return x;
@@ -516,6 +517,50 @@ public partial class BlueprintCargoTest : FocusScene
         string level = Differs(Bag.Contents.Clone().Add(dropped), before.Minus(whole.Leaves).Add(whole.Byproducts)) ?? Differs(dropped, whole.Byproducts) ?? Differs(v.Cargo(), cargo);
         Check(!Tool.Projecting && level == null, $"with a full bag, what its runs leave over is set down beside you, none of it lost ({whole.Byproducts} left over, {dropped} on the ground; {level ?? "level"})");
         Bag.TakeOut(past);
+        Empty();
+        Zone.Remove(v);
+        foreach (int x in Ticks(5)) yield return x;
+    }
+
+    /// <summary>
+    /// One of the game's own blueprints, drawn from those a bag can pay for, pressed STOCKED in Survival: the bag pays the bill the tab shows for its
+    /// hull and its cargo, and its holds have the stores worked out for it.
+    /// </summary>
+    IEnumerable<int> Starter()
+    {
+        Empty();
+        _game.Progress.AllOpen = true;
+        (LibraryEntry Entry, Bill Hull, Bill Cargo, Bill Give) Bills(LibraryEntry e)
+        {
+            Bill hull = Hull(Items, e.Plan), cargo = new Bill(Tab.CargoRows(e, hull).ToDictionary(r => r.Item.Id, r => r.Count)), give = hull.Clone().Add(cargo);
+            foreach (string id in give.Ids.ToList()) give.Add(id, 2);
+            return (e, hull, cargo, give);
+        }
+        var payable = Tab.Library.Starters.Where(e => e.Cargo.Count > 0).Select(Bills).Where(b => Items.VolumeOf(b.Give) <= Bag.FreeSu).ToList();
+        if (payable.Count == 0) throw new InvalidOperationException("SET-UP MISS: a bag pays for none of the game's own blueprints");
+        var (e, hull, shown, give) = Pick(payable);
+        if (!Bag.AddAll(give).IsEmpty) throw new InvalidOperationException($"SET-UP MISS: the bag hasn't room for {give}");
+        _game.Pack.Grid.Reconcile();
+        Bill before = Bag.Contents, due = Stores.For(e.Plan, Data, Zone.Physics.Zone.Strength).Items;
+        GD.Print($"  (drawn: the {e.Name}, one of {string.Join(", ", payable.Select(b => b.Entry.Name))}; its stores {due})");
+        foreach (int x in Start(e, true)) yield return x;
+        Vessel v = Tool.Underway;
+        foreach (int x in On()) yield return x;
+        // What its recipes' whole runs leave over: of what is made of materials, never of a material itself.
+        Bill over = Items.Graph.Expand(due, BlueprintFactory.PaysIn).Byproducts;
+        string level = Differs(Bag.Contents.Clone().Add(Dropped()), before.Minus(hull).Minus(shown).Add(over));
+        // It runs as it is built: what its generators have lit from its holds since is gone from them, to the item.
+        int lit = v.Power.FuelTaken;
+        string Stock(Bill has)
+        {
+            Bill gone = due.Minus(has);
+            bool burnt = has.Minus(due).IsEmpty && gone.Total == lit && gone.Ids.All(id => Items.Item(id).FuelUnits > 0);
+            return burnt ? null : $"{Differs(has, due) ?? "all of it there"}, its generators having lit {lit}";
+        }
+        string stores = Stock(v.Storage.Contents) ?? Stock(v.Cargo());
+        Check(!Tool.Projecting && v.Structure.Count == e.Plan.Count && !due.IsEmpty && level == null && stores == null,
+            $"one of the game's own blueprints built in Survival STOCKED: the bag pays the bill the tab shows, its hull's and its cargo's, and its holds have the stores it should come with ({e.Name}, {v.Structure.Count} of {e.Plan.Count} blocks{(Tool.Projecting ? $", NOT OVER: \"{Tool.Verdict}\"" : "")}; {level ?? $"paid {hull.Total} for its hull and {shown} for its cargo"}; {stores ?? $"holds {due}{(lit > 0 ? $", less the {lit} its generators lit" : "")}"})");
+        if (Tool.Projecting) Tool.StopProjecting();
         Empty();
         Zone.Remove(v);
         foreach (int x in Ticks(5)) yield return x;
