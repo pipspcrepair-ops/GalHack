@@ -59,6 +59,40 @@ public partial class BuildTest
         return parts + root.GetChildren().Sum(Parts);
     }
 
+    /// <summary>What a model is and what colours it has: its parts, and each one's own colour or its corners'.</summary>
+    static string Mark(ItemModel m)
+    {
+        string mark = ItemModels.Signature(m.Root);
+        foreach (MeshInstance3D part in m.Root.GetChildren().OfType<MeshInstance3D>())
+            if (part.MaterialOverride is ShaderMaterial shader && shader.GetShaderParameter("base_color") is { VariantType: Variant.Type.Color } one) mark += $" {(Color)one}";
+            else if (part.Mesh is ArrayMesh { } mesh && mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Custom0] is { VariantType: Variant.Type.PackedByteArray } tones) mark += " " + System.HashCode.Combine(tones.AsByteArray().Length, tones.AsByteArray().Aggregate(17, (h, b) => unchecked(h * 31 + b)));
+        m.Root.Free();
+        return mark;
+    }
+
+    static Image PictureOf(string id)
+    {
+        Image picture = Image.LoadFromFile($"{Slice.Ui.ItemIcons.Folder}/items/{id}.png");
+        picture.Convert(Image.Format.Rgba8);
+        return picture;
+    }
+
+    /// <summary>How far two pictures differ, as a share: over every dot either has something on, the mean of what its colour and its cover differ by.</summary>
+    static float Apart(Image a, Image b)
+    {
+        float sum = 0f;
+        int shown = 0;
+        for (int y = 0; y < a.GetHeight(); y++)
+            for (int x = 0; x < a.GetWidth(); x++)
+            {
+                Color p = a.GetPixel(x, y), q = b.GetPixel(x, y);
+                if (p.A < 0.5f && q.A < 0.5f) continue;
+                shown++;
+                sum += p.A < 0.5f || q.A < 0.5f ? 1f : (MathF.Abs(p.R - q.R) + MathF.Abs(p.G - q.G) + MathF.Abs(p.B - q.B)) / 3f;
+            }
+        return shown == 0 ? 0f : sum / shown;
+    }
+
     /// <summary>The icon's source for every tool and weapon, and the models themselves (no game needed).</summary>
     void IconSourceChecks()
     {
@@ -96,15 +130,19 @@ public partial class BuildTest
         }
         Check(drawn.Distinct().Count() == BikeModel.Styles.Length, $"its {BikeModel.Styles.Length} looks are each their own");
 
-        // The three hand tools are one model in three liveries, told apart by colour.
-        static Color Hull(ItemModel m) => (Color)((m.Root.GetChild<MeshInstance3D>(0).MaterialOverride as ShaderMaterial).GetShaderParameter("base_color"));
-        ItemModel plain = ItemModels.Build(Items.Item("sleeper-tool")), drill = ItemModels.Build(Items.Item("mining-drill")), plasma = ItemModels.Build(Items.Item("plasma-drill"));
-        Check(ItemModels.Signature(plain.Root) == ItemModels.Signature(drill.Root) && ItemModels.Signature(drill.Root) == ItemModels.Signature(plasma.Root),
-            "the Sleeper tool, the mining drill and the plasma drill are one model (the one in the hands)");
-        Check(Hull(plain) != Hull(drill) && Hull(drill) != Hull(plasma) && Hull(plain) != Hull(plasma), "in three liveries, so their icons can be told apart");
-        plain.Root.Free();
-        drill.Root.Free();
-        plasma.Root.Free();
+        // Each hand tool is told from every other, in its model (another shape, or the same in other colours) and in its picture.
+        var tools = PlayerInventory.ToolItems.Append(PlayerInventory.PlatingGun).Append(PlayerInventory.PaintGun).ToDictionary(id => id, id => (Mark: Mark(ItemModels.Build(Items.Item(id))), Picture: PictureOf(id)));
+        string alike = "", closest = "";
+        float least = float.PositiveInfinity;
+        foreach (string a in tools.Keys)
+            foreach (string b in tools.Keys.Where(k => string.CompareOrdinal(k, a) > 0))
+            {
+                if (tools[a].Mark == tools[b].Mark) alike += $" {a} and {b}";
+                float apart = Apart(tools[a].Picture, tools[b].Picture);
+                if (apart < least) (least, closest) = (apart, $"{a} and {b}");
+            }
+        Check(tools.Count == 5 && alike == "", $"each of the {tools.Count} hand tools has a model told from every other's by its shape or its colours{(alike == "" ? "" : ": not" + alike)}");
+        Check(least > 0.04f, $"and a picture told from every other's (the two closest differ by {least:P0} of what they show: {closest})");
 
         // A new item with a model (a generated gun, say) is registered once, and its icon follows with no icon code.
         ItemModels.Register(i => i.Id == "check-gun", i => HeldTool.Build(i), ModelSource.Held);
@@ -124,11 +162,15 @@ public partial class BuildTest
         Pack.Add("mining-drill", 1);
         Pack.Add("plasma-drill", 1);
         Pack.Add(Item("steel"), 5);
+        Pack.Add(PlayerInventory.PlatingGun, 1);
+        Pack.Add(PlayerInventory.PaintGun, 1);
+        foreach (int x in _play.ToToolbar(PlayerInventory.PlatingGun, 4)) yield return x;
+        foreach (int x in _play.ToToolbar(PlayerInventory.PaintGun, 3)) yield return x;
         foreach (int x in _play.ToToolbar("mining-drill", 7)) yield return x;
         foreach (int x in _play.ToToolbar("plasma-drill", 6)) yield return x;
         foreach (int x in _play.BlockToToolbar("steel", 5)) yield return x;
         foreach (int x in _play.CloseMenu()) yield return x;
-        foreach (var (id, slot) in new[] { ("sleeper-tool", 0), ("mining-drill", 7), ("plasma-drill", 6), ("scanner", 8) })
+        foreach (var (id, slot) in new[] { ("sleeper-tool", 0), ("mining-drill", 7), ("plasma-drill", 6), (PlayerInventory.PlatingGun, 4), (PlayerInventory.PaintGun, 3), ("scanner", 8) })
         {
             foreach (int x in _play.Select(slot)) yield return x;
             foreach (int x in _drive.Wait(3)) yield return x;
@@ -136,12 +178,23 @@ public partial class BuildTest
             ItemModel icon = ItemModels.Build(Items.Item(id));
             Check(Pack.HandItem == id && shown != null && shown.Root.Visible && ItemModels.Signature(shown.Root) == Sig(icon),
                 $"{id} in hand: the glove holds the very model its icon is built from ({(shown == null ? "nothing shown" : ItemModels.Signature(shown.Root).Split('\n').Length + " parts")})");
+            OneHand(id, shown);
         }
         foreach (int x in _play.Select(5)) yield return x;
         foreach (int x in _drive.Wait(3)) yield return x;
         ItemModel plain = HeldTool.Build(null);
         Check(Pack.Hand == HandKind.Block && _game.Hands.Shown != null && ItemModels.Signature(_game.Hands.Shown.Root) == Sig(plain), "a block in hand shows the plain tool, as it always did");
+        OneHand("block", _game.Hands.Shown);
         foreach (int x in _play.Select(0)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
+    }
+
+    /// <summary>What is in hand is held by one hand and no other: the one drawn on it, or the bare forearm and glove where none is.</summary>
+    void OneHand(string id, ItemModel shown)
+    {
+        var skin = _game.Hands.GetNode<Node3D>("Rig").GetChildren().OfType<MeshInstance3D>().Where(m => m.Visible).ToList();
+        int bare = skin.Count(m => m.Mesh is PrimitiveMesh), drawn = skin.Count - bare;
+        bool own = shown?.Drawing != null;
+        Check(own ? bare == 0 && drawn == 1 : bare == 2 && drawn == 0, $"one hand holds the {id}: {(own ? "the one drawn on it, without the bare glove" : "the bare glove")} ({bare} bare parts, {drawn} drawn)");
     }
 }
