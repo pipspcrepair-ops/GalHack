@@ -562,12 +562,14 @@ public partial class DrillsTest : FocusScene
         float Hp() => _game.Zone.Planet.Felled.Contains(plant.Id) ? 0f : _game.Zone.PlantHealth(plant).Hp;
         float high = what == "tree" ? 1.2f : 0.5f * plant.Scale;
         Vector3 aim = plant.Root + Vector3.Up * high;
-        bool Near(float within) => Enumerable.Range(-6, 13).Any(k => Solid(plant, (aim - Eye).Normalized().Rotated(Vector3.Up, k * 0.05f)) < within);
+        // (How far a look meets it from the hips, which is how the drill's touch goes; none: not at all.)
+        float FromHips(Vector3 dir) => Solid(plant, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : float.MaxValue;
+        bool Near(float within) => Enumerable.Range(-6, 13).Any(k => FromHips((aim - Eye).Normalized().Rotated(Vector3.Up, k * 0.05f)) < within);
         // From a side nothing else stands on.
         for (int side = 0; side == 0 || side < 8 && !Near(6f); side++)
             foreach (int x in StandAt(_game, plant.Root + Vector3.Back.Rotated(Vector3.Up, side * MathF.PI / 4f) * (plant.Scale + 2.5f))) yield return x;
         // Walked up to it until it is well within touch, as a player goes.
-        for (int i = 0; i < 300 && !Near(1.1f); i++)
+        for (int i = 0; i < 300 && !Near(Drill.Reach.Value - 0.4f); i++)
         {
             _drive.Face(aim);
             _game.Controls.Hold(Key.W, true);
@@ -579,7 +581,7 @@ public partial class DrillsTest : FocusScene
         // Its edge at that height, to the side of its middle, and a look just inside it and one just past it.
         Vector3 straight = (aim - Eye).Normalized();
         // (A crystal is several shards, with gaps between: each way the look can go, by hundredths of a radian, that meets it within touch.)
-        var meet = Enumerable.Range(-80, 161).Where(k => Solid(plant, straight.Rotated(Vector3.Up, k * 0.01f)) < 1.45f).ToList();
+        var meet = Enumerable.Range(-80, 161).Where(k => FromHips(straight.Rotated(Vector3.Up, k * 0.01f)) < Drill.Reach - 0.05f).ToList();
         var firm = meet.Where(k => Enumerable.Range(k - 3, 7).All(meet.Contains)).ToList();
         if (firm.Count == 0) firm = meet.Where(k => meet.Contains(k - 1) && meet.Contains(k + 1)).ToList();
         if (firm.Count == 0) throw new InvalidOperationException($"SET-UP MISS: no side of the {what} met by the look ({plant.Kind}, {plant.Scale:F1} big, from {Eye.DistanceTo(aim):F2} m)");
@@ -606,7 +608,7 @@ public partial class DrillsTest : FocusScene
             $"the {id} on the side of a {what}, {aside:F2} m off its middle, mines it: {took:F2} of its {max:F1} points in {landed} pulses, {due:F2} a pulse due, met at {meets:F2} m, {_game.Zone.Dust.Sprays - sprays} sprays of chips");
         if (id == Plasma) yield break;
         // Stepped back a hand's breadth out of touch, by its own measure, from the hips: nothing.
-        float From() => Solid(plant, (at - Eye).Normalized()) is { } d ? (Eye + (at - Eye).Normalized() * d).DistanceTo(_game.Survivor.WorldHips()) : float.NaN;
+        float From() => FromHips((at - Eye).Normalized());
         for (int i = 0; i < 200 && !(From() > Drill.Reach + 0.1f); i++)
         {
             _drive.Face(at);
