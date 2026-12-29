@@ -25,7 +25,8 @@ namespace Slice.Tests;
 /// cells. Nothing of the chair floats: its parts, detail and console screen all reach the floor
 /// through what they touch. From outside (third person) the head is drawn too. The hands stay down: the figure's
 /// own arms rest on its lap. Nothing of the sitter passes into any chair or living seat: its triangles against the seat's
-/// part boxes, none overlapping (owner: nothing passes through shapes).
+/// part boxes, none overlapping (owner: nothing passes through shapes). In a ship's cockpit, helmet on or off, no frame that draws the sitter
+/// works out where its arms go (--part=arms: that alone).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/SeatedTest.tscn
 /// </summary>
@@ -75,8 +76,10 @@ public partial class SeatedTest : Node
         S.Catalogue cat = _game.Zone.Data.Catalogue;
         var chairs = cat.Types.Where(t => t != null && Vessel.IsChair(t)).ToList();
         Check(chairs.Count >= 1, $"chairs in the catalogue (a structure is flown from its command chair; no cockpits, owner 12 Dec): {string.Join(", ", chairs.Select(t => t.Id))}");
-        foreach (int x in AtOnce(cat, chairs)) yield return x;
         Vector3 site = new Playthrough(_game).FlatSpot(_game.Start, 40f, span: 14f);
+        foreach (int x in Cockpit(site)) yield return x;
+        if (OS.GetCmdlineUserArgs().Contains("--part=arms")) yield break;
+        foreach (int x in AtOnce(cat, chairs)) yield return x;
         var rng = new Random((int)(WorldChoice.Tested.Seed % int.MaxValue)); // (the same people for the same world)
         foreach (S.BlockType chair in chairs)
             for (int style = 0; style < chair.StyleCount; style++)
@@ -107,6 +110,48 @@ public partial class SeatedTest : Node
         GD.Print($"the sitter with a pack: {carrier.Id}, {carrier.Figure.Height:F2} m, build {carrier.Figure.Build:F2}, padding {carrier.Figure.Padding:F2}");
         Packed(cat, chairs.Concat(seats.Where(t => t.Id == "seat")).Distinct(), carrier);
         Tally();
+    }
+
+    /// <summary>
+    /// The sleeper sat down in craft of the game's own, its helmet on and then off: where its arms go among the chair's parts and all that stands round it is
+    /// worked out by a worker, never by the frame that draws them (a big wreck's cockpit on dune 377445316564764629, 29 Dec: 378 ms in one frame, helmet off).
+    /// </summary>
+    IEnumerable<int> Cockpit(Vector3 site)
+    {
+        int most = 0;
+        foreach (string file in new[] { "starter", "dart", "shuttle" })
+            foreach (bool helmet in new[] { true, false })
+            {
+                _game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, -16f)).ToNumerics());
+                S.Structure plan = TestRows.Ours(S.Blueprint.Load(System.IO.File.ReadAllText(GameData.Own($"data/blueprints/{file}.gbp")), _game.Zone.Data.Catalogue, out _));
+                Vessel v = Vessel.Spawn(_game.Zone, plan, site.ToNumerics() + N.Vector3.UnitY * 3f, 0f, landed: true);
+                v.Settle();
+                var gear = _game.Suit.Sim.Player.Gear;
+                if (gear.HelmetOn != helmet) _game.Suit.Sim.ToggleHelmet();
+                foreach (int x in _drive.Wait(60)) yield return x;
+                S.Int3 at = v.Structure.Devices().Select(d => d.Item1).First(a => Vessel.IsChair(v.Structure.TypeOf(v.Structure.Get(a))));
+                S.Block chair = v.Structure.Get(at);
+                var clock = Stopwatch.StartNew();
+                int own = Vessel.Sitting(v.Structure, chair).Pose.Seat.Length, all = Vessel.Sitting(v.Structure, chair, null, at).Pose.Seat.Length;
+                double ms = clock.Elapsed.TotalMilliseconds;
+                most = Math.Max(most, all - own);
+                int before = Sitter.Searched;
+                bool sat = _game.Survivor.Sit(v);
+                // (Till the answer drawn is the worker's, for all that stands round the chair, then a while more of it.)
+                int t = 0;
+                for (; t < 60 * 30 && v.Sitter.Seat?.Length != all; t++) yield return 0;
+                foreach (int x in _drive.Wait(90)) yield return x;
+                if (!sat || v.Sitter.Seat?.Length != all || gear.HelmetOn != helmet || _game.Survivor.Seated != v)
+                    Fail($"SET-UP MISS: the sleeper isn't sitting in the {v.Structure.Name} among its {all} parts, its helmet {(helmet ? "on" : "off")} (sat {sat}, {v.Sitter.Seat?.Length ?? 0} parts after {t / 60f:F1} s, helmet {(gear.HelmetOn ? "on" : "off")})");
+                int searched = Sitter.Searched - before;
+                Check(searched == 0, $"sat down in the {v.Structure.Name}, helmet {(helmet ? "on" : "off")}, {own} parts of its chair and {all - own} round it ({ms:F0} ms to work out): no frame that draws the sitter works out where its arms go ({searched} worked out by one)");
+                _game.Survivor.StandUp();
+                foreach (int x in _drive.Wait(5)) yield return x;
+                _game.Survivor.PlaceOutside((site + new Vector3(0f, 1f, -16f)).ToNumerics());
+                _game.Zone.Remove(v);
+                foreach (int x in _drive.Wait(10)) yield return x;
+            }
+        if (most == 0) Fail("SET-UP MISS: nothing stands round the chair of any of these craft");
     }
 
     /// <summary>
