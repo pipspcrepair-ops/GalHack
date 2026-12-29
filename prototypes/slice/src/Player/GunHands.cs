@@ -8,14 +8,14 @@ using Wildlife;
 namespace Slice.Player;
 
 /// <summary>
-/// The sleeper's own two hands on each drawn gun (<see cref="GunDrawings"/>), in the gun's frame: the right on its grip with a finger
+/// The sleeper's own two hands on each drawn gun (<see cref="GunDrawings"/>), and the right one on each drawn tool (<see cref="ToolDrawings"/>), in the gun's frame: the right on its grip with a finger
 /// on the trigger, the left on the fore-end, slide or foregrip of a gun that takes two; a bow has the left on its riser and the
 /// right on its string (how each is held: <see cref="GunHolds"/>). Gloves and sleeves as on the bare rig (<see cref="Hands"/>), at a hand's own size beside the gun's.
 /// </summary>
 public static class GunHands
 {
-    /// <summary>Does this gun have hands of its own?</summary>
-    public static bool Has(string id) => GunDrawings.Has(id);
+    /// <summary>Does this gun or tool have hands drawn on it?</summary>
+    public static bool Has(string id) => GunDrawings.Has(id) || ToolDrawings.Has(id);
 
     /// <summary>Every place a hand holds this gun, in the gun's frame, m: on the thing itself, where the hand closes.</summary>
     public static IReadOnlyList<(string What, Vector3 At)> HeldAt(string id)
