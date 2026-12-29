@@ -123,6 +123,9 @@ public partial class PlaceOnLegsTest
         var (wrong, over, said) = (new List<string>(), new List<string>(), new List<string>());
         int refused = 0, took = 0;
         float most = 0f;
+        // (In a window the processor may take the tiniest numbers for nothing, and a limit as small as those lets no spot through. No hidden run has shown it, so the limit itself is asked.)
+        var tiny = plans.Select(p => (p.Name, Stands: new Standing(p, new StructureVessel(p, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap))).Where(p => !float.IsNormal(p.Stands.Past) || p.Stands.Past <= MostOf(p.Stands)).Select(p => p.Name).ToList();
+        Check(tiny.Count == 0, $"what PLACE may leave under a craft is a length any processor counts, legs or none{All(tiny)}");
         foreach (Structure plan in plans)
         {
             var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
