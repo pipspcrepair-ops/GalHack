@@ -113,7 +113,7 @@ public partial class WreckFallTest : Node
         foreach (int x in LosesALeg(new[] { away, beside, tipped }.Select(f => f.Wreck))) yield return x;
         foreach (int x in Crates(aslant + Vector3.Back * 12f)) yield return x; // (the ground there is solid while the sleeper is by the tipped one)
         foreach (int x in Onto(beside.Wreck, away.Damage)) yield return x;
-        foreach (int x in Slope(_play.FlatSpot(aslant + Vector3.Back * 80f, 6f, span: 6f, dry: 10f))) yield return x;
+        foreach (int x in Slope(aslant + Vector3.Back * 80f)) yield return x;
         foreach (int x in ClaimedLegOff(Clear(far, MathF.PI * 0.75f, far, near, aslant))) yield return x;
     }
 
@@ -278,12 +278,20 @@ public partial class WreckFallTest : Node
     /// A sloped block knocked loose out where the ground has no collision, let down on its sloping face: it lies on that face, not on the
     /// corner of a whole cube round it.
     /// </summary>
-    IEnumerable<int> Slope(Vector3 at)
+    IEnumerable<int> Slope(Vector3 from)
     {
         const float Away = 80f; // (ground once solid stays so within three columns of 16 m each way, 64 m at the most: at 60 m one spot in four was solid still)
-        Vector3 stand = at + Vector3.Back * Away;
-        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        Vector3 at = from;
+        for (int k = 0; k < 8 && (k == 0 || Zone.Streamer.CollidesAt(at)); k++)
+        {
+            // (A wreck of the drops before that lies partly on the solid ground keeps what is under the rest of it, up to a column or two past itself: on past it.)
+            if (k > 0) GD.Print($"  (the ground at {at:F0} stays solid with the sleeper {Away:F0} m off: the nearest wreck lies {Zone.Vessels.Where(w => w.IsWreck).Min(w => (GodotMath.WorldTransformOf(w.Body).Origin - at).Length()):F0} m from it)");
+            at = _play.FlatSpot(from + Vector3.Back * 40f * k, 6f, span: 6f, dry: 10f);
+            Vector3 stand = at + Vector3.Back * Away;
+            _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
+            foreach (int x in _drive.UntilSettled(30)) yield return x;
+            for (int t = 0; t < 60 * 5 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
+        }
         if (Zone.Streamer.CollidesAt(at)) throw new InvalidOperationException($"SET-UP MISS: the ground collides at {at} with the sleeper {Away:F0} m off");
         if (Zone.Weather.Sim is { IsStill: false } sky) sky.Snap(Weather.Model.WeatherKind.Clear); // no wind to turn it
         Vector3 up = Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * 6f;

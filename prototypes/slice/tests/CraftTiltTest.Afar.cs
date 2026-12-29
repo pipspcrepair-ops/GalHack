@@ -34,7 +34,9 @@ public partial class CraftTiltTest
         var fell = new List<string>();
         var hung = new List<string>();
         int shots = 0, falls = 0, holes = 0;
-        foreach (var (name, level, power) in new[] { ("Frigate", false, true), ("Shuttle", false, true), ("Shuttle", false, false), ("Shuttle", true, true) })
+        var cases = new[] { ("Frigate", false, true), ("Shuttle", false, true), ("Shuttle", false, false), ("Shuttle", true, true) };
+        Rolls.Of("which cases from afar").Shuffle(cases);
+        foreach (var (name, level, power) in Arg("part") is null ? cases.Take(2) : cases)
         {
             if (Arg("craft") is { } only && only != name) continue;
             Structure plan = TestRows.Ours(Starter(name));

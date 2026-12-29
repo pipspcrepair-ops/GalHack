@@ -49,6 +49,7 @@ public partial class WreckFallTest
         N.Quaternion stood = v.Body.WorldRotation;
         float harm = v.Body.Damage, went = 0f;
         int blocks = v.Structure.BlockCount, hits = _game.Arms.BlockHits, others = Zone.Vessels.Count;
+        var before = Zone.Vessels.ToHashSet(); // (what the parts before this one left lying there is none of its own)
         void Fire(N.Vector3 at)
         {
             Vector3 aim = v.Body.WorldPoint(at).ToGodot(), from = aim + new Vector3(12f, 25f, 20f);
@@ -67,7 +68,7 @@ public partial class WreckFallTest
             foreach (int x in _drive.Wait(90)) yield return x;
         }
         foreach (int x in _drive.Wait(600)) yield return x;
-        List<Vessel> parts = Zone.Vessels.Where(q => q == v || q.Body.Motion == GalHack.Physics.Motion.Free && q.Body.WorldPosition.ToGodot().DistanceTo(pad) < 30f && q.Structure.Count > 20).ToList();
+        List<Vessel> parts = Zone.Vessels.Where(q => q == v || !before.Contains(q) && q.Body.Motion == GalHack.Physics.Motion.Free && q.Body.WorldPosition.ToGodot().DistanceTo(pad) < 30f && q.Structure.Count > 20).ToList();
         string Told(Vessel p) => $"{p.Structure.BlockCount} blocks, {p.Body.Damage:F1} hull points down, {Gap(p):F2} m over the land{(Zone.Held.Contains(p.Body) ? ", held" : "")}{(p.Body.Asleep ? "" : ", AWAKE")}";
         GD.Print($"  ({fired} rockets in its beam: {parts.Count} parts: {string.Join("; ", parts.Select(Told))})");
         Check(parts.Count == 2 && parts.All(p => Zone.Held.Contains(p.Body) && MathF.Abs(Gap(p)) < 0.1f),

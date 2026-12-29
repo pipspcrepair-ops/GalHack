@@ -45,9 +45,12 @@ public partial class CraftTiltTest
         var limits = new List<float>();
         int set = 0, lifts = 0;
         float steepest = 0f;
-        foreach (string name in Crafts)
+        string[] crafts = Crafts.ToArray();
+        Rolls.Of("which craft are set on a slope").Shuffle(crafts);
+        foreach (string name in crafts)
         {
             if (Arg("craft") is { } only && only != name) continue;
+            if (Arg("part") is null && set == 2) break;
             Structure plan = TestRows.Ours(Starter(name));
             var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
             (Vector3 At, float Yaw)? from = null;
@@ -296,7 +299,8 @@ public partial class CraftTiltTest
             bool on = by < Ways.Length;
             if (on)
             {
-                foreach (int x in Play.Drive.Wait(60)) yield return x;
+                // (Off the jetpack they come down some way in, still at 6 m/s a second later: from when they have come to a stand.)
+                for (int t = 0; t < 300 && (t < 60 || _game.Survivor.Body.InParentVelocity.Length() > 0.05f); t++) yield return 0;
                 N3 stood = _game.Survivor.Body.InParentPosition;
                 foreach (int x in Play.Drive.Wait(120)) yield return x;
                 slid = (_game.Survivor.Body.InParentPosition - stood).Length();

@@ -22,6 +22,8 @@ namespace Slice.Tests;
 /// limit. --part=slope: every stock craft on legs set down by PLACE where its legs take up no ground ahead with it level, and the Frigate and the Shuttle turned as far as any may be: every foot on the
 /// ground, and it stands so whatever wakes it, with somebody and a crate about its deck, saved and loaded, with its ground gone and back; then it lifts off.
 /// --part=afar: shot at, a craft shot down beside it and the ground blown out from under it, with nobody within 100 m, where nothing is solid under it.
+/// A run of the whole scene takes two of the five craft on slopes and two of the four cases from afar, by its own roll, so it stays inside a gate's 900 s (all of them take 1,000 and more); a part
+/// asked for by its name takes them all.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftTiltTest.tscn [-Extra '--seed=N','--type=K','--part=slope','--craft=Shuttle','--shots=folder'] [-Window]
 /// </summary>
