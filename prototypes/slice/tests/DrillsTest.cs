@@ -135,9 +135,9 @@ public partial class DrillsTest : FocusScene
 
     /// <summary>
     /// The sleeper put at a point, and left till they stand still on ground whose collision is built. They must then really stand there, by where their feet are: put again
-    /// twice if not, and past that a set-up miss. <paramref name="drop"/>: how far under the point the ground may be, for one given over uneven land.
+    /// twice if not, and past that a set-up miss. The point's height is worked out only where the test cut the ground flat; elsewhere it is the ground's own (<see cref="OnGround"/>).
     /// </summary>
-    IEnumerable<int> Stand(Vector3 feet, float drop = 0.6f)
+    IEnumerable<int> Stand(Vector3 feet)
     {
         for (int again = 0; again < 3; again++)
         {
@@ -148,14 +148,17 @@ public partial class DrillsTest : FocusScene
                 if (i < 25) _game.Survivor.PlaceOutside((feet + Vector3.Up * 0.05f).ToNumerics());
                 yield return 0;
             }
-            if (Stands(_game.Survivor.WorldFeet, feet, drop)) yield break;
+            if (Stands(_game.Survivor.WorldFeet, feet)) yield break;
             GD.Print($"  (put at {feet}, they stand at {_game.Survivor.WorldFeet}: put there again)");
         }
         throw new InvalidOperationException($"SET-UP MISS: put at {feet} three times, they stand at {_game.Survivor.WorldFeet}");
     }
 
-    /// <summary>Whether feet are where they were put: within half a metre across, and no more than the ground's drawn unevenness over it or <paramref name="drop"/> under.</summary>
-    static bool Stands(Vector3 are, Vector3 put, float drop = 0.6f) => new Vector2(are.X - put.X, are.Z - put.Z).Length() < 0.5f && are.Y - put.Y < 0.6f && put.Y - are.Y < drop;
+    /// <summary>Whether feet are where they were put: within half a metre across, and no more than the ground's drawn unevenness over it or under.</summary>
+    static bool Stands(Vector3 are, Vector3 put) => new Vector2(are.X - put.X, are.Z - put.Z).Length() < 0.5f && MathF.Abs(are.Y - put.Y) < 0.6f;
+
+    /// <summary>A point on the ground as it is there now, drawn and dug: for land the world grew, or a slope cut in it.</summary>
+    Vector3 OnGround(Vector3 over) => over with { Y = _game.Zone.Grounds.Face(over.X, over.Z) };
 
     /// <summary>
     /// Asked before a drill's work is judged: it meets something ahead, by its own reading. If it doesn't, how far off that is from the hips says whose fault it is:
@@ -273,9 +276,13 @@ public partial class DrillsTest : FocusScene
         for (int z = 1; z <= 7; z++) Clear(1, Wide, (z + 1) / 2, Deep + 4, -z, -z);
         Drill.Depth = 6f;
         var need = new List<(float Need, string Where)>();
-        foreach (var (where, feet) in new[] { ("the flat", In(-1f, 0f, 8f)), ("the wall", In(-0.5f, 0f, 0.6f)), ("the tunnel", In(-3f, 0f, -2f)), ("the slope", In(2.5f, 2.2f, -2.6f)), ("the slope's side", In(1.3f, 1.6f, -1.6f)), ("up on the land", In(-1f, Deep + 0.5f, -4f)) })
+        foreach (var (where, feet) in new[] { ("the flat", In(-1f, 0f, 8f)), ("the wall", In(-0.5f, 0f, 0.6f)), ("the tunnel", In(-3f, 0f, -2f)), ("the slope", OnGround(In(2.5f, 0f, -2.6f))), ("the slope's side", OnGround(In(1.3f, 0f, -1.6f))), ("up on the land", OnGround(In(-1f, 0f, -4f))) })
         {
-            foreach (int x in Stand(feet, drop: 1.5f)) yield return x;
+            // (On the slope they are part of the way up it: neither on the floor nor on the land over it.)
+            float up = feet.Y - _at.Y;
+            if (where.Contains("slope") && up is not (> 0.5f and < Deep - 1f)) throw new InvalidOperationException($"SET-UP MISS: {where} is no slope at {feet}, {up:F2} m over the cutting's floor");
+            foreach (int x in Stand(feet)) yield return x;
+            GD.Print($"  (stood on {where}: {_game.Survivor.WorldFeet.Y - _at.Y:F2} m over the floor, {_game.Survivor.WorldFeet.Y - feet.Y:F2} m off the height asked)");
             int n = 0;
             float most = 0f, floor = 0f;
             foreach (float pitch in new[] { -88f, -72f, -58f, -45f, -30f, -10f, 15f, 45f, 80f })
@@ -1026,7 +1033,7 @@ public partial class DrillsTest : FocusScene
         _game.FixedCamera = null;
         _game.Controls.ReleaseAll();
         Rules.GatherRate = 1e-6f; // (set-up: the ground holds, for a steady picture)
-        foreach (int x in Stand(_game.Survivor.WorldFeet + round * 4f)) yield return x;
+        foreach (int x in Stand(OnGround(_game.Survivor.WorldFeet + round * 4f))) yield return x;
         Vector3 ground = _game.Survivor.WorldFeet - round * 0.6f;
         foreach (int x in Press(ground, 50)) yield return x;
         Picture("mining-ground.png");
