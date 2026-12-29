@@ -253,5 +253,44 @@ public partial class BuildTest
                     if (sealedNow != want) wrong.Add($"{Named(t.Styles[style])} {(behind ? "behind" : "under")}: {(sealedNow ? "sealed" : "leaks")}");
                 }
         Check(wrong.Count == 0, $"over a hole in a room's roof a gun sealed below keeps its air in, over one in its wall a gun sealed behind does, and one on feet never does ({string.Join("; ", wrong)})");
+
+        // What the preview frames as sealing: each gun in each style one after another in one place, at every turn.
+        wrong.Clear();
+        var ghosts = new GhostPreview();
+        AddChild(ghosts);
+        var deck = new Structure(_cat);
+        for (int x = -2; x <= 2; x++) for (int z = -6; z <= 6; z++) deck.Set(new Int3(x, -1, z), Building.Make(deck, _steel));
+        foreach (BlockType t in guns)
+            for (int rot = 0; rot < Orientations.Count; rot++)
+                for (int style = 0; style < t.StyleCount; style++)
+                {
+                    string id = t.Styles[style].StyleId;
+                    ghosts.ShowGhosts(Godot.Transform3D.Identity, deck, new[] { (Int3.Zero, Building.Make(deck, t, rot: rot, style: style), GhostPreview.Valid) });
+                    Dir plate = Orientations.ToWorld(rot, id == "a" ? Dir.NegY : Dir.PosZ);
+                    var cells = Footprint.Cells(Int3.Zero, t, rot).ToHashSet();
+                    var want = id == "a" || id.EndsWith("sealed-back") ? cells.Where(c => !cells.Contains(c + plate.Vec())).Select(c => (c, plate)).ToHashSet() : new();
+                    var framed = ghosts.Seals().SelectMany(g => Framed(g.Frames, deck.Grid.CellSize).Select(f => (g.Cell + f.Cell, f.Side))).ToHashSet();
+                    if (!framed.SetEquals(want)) wrong.Add($"{Named(t.Styles[style])} turned {rot}: {framed.Count} faces framed ({string.Join(" ", framed.Select(f => f.Item2).Distinct())}), {want.Count} seal");
+                }
+        ghosts.Free();
+        Check(wrong.Count == 0, $"the build preview frames the whole of its plate's side for a sealed gun and nothing for one on feet, one after another in the same place at every turn ({wrong.Count} wrong: {string.Join("; ", wrong.Take(4))})");
+    }
+
+    /// <summary>The cell faces the preview's frames stand on: a square each, just off its face.</summary>
+    static IEnumerable<(Int3 Cell, Dir Side)> Framed(Godot.Mesh frames, float size)
+    {
+        if (frames == null) yield break;
+        var v = (Godot.Vector3[])frames.SurfaceGetArrays(0)[(int)Godot.Mesh.ArrayType.Vertex];
+        for (int i = 0; i + 3 < v.Length; i += 4)
+        {
+            Godot.Vector3 g = (v[i] + v[i + 1] + v[i + 2] + v[i + 3]) / 4 / size;
+            var middle = new N.Vector3(g.X, g.Y, g.Z);
+            foreach (Dir d in Dirs.All)
+            {
+                N.Vector3 c = middle - d.Normal() * 0.5f;
+                var cell = new Int3((int)MathF.Round(c.X), (int)MathF.Round(c.Y), (int)MathF.Round(c.Z));
+                if (N.Vector3.Distance(c, cell.ToVector3()) < 0.05f && N.Vector3.Dot(c - cell.ToVector3(), d.Normal()) > 0f) yield return (cell, d); // off its own cell, not into the next
+            }
+        }
     }
 }

@@ -95,6 +95,9 @@ public partial class GhostPreview : Node3D
     /// <summary>The box of each ghost shown, in the frame it comes to rest in.</summary>
     public IEnumerable<(Transform3D Frame, Aabb Box)> Shown() => _ghosts.Where(g => g.Node.Visible && g.Node.Mesh != null).Select(g => (g.Target, g.Node.Mesh.GetAabb()));
 
+    /// <summary>Each ghost shown: its cell, and the frames on what of it seals, about that cell's middle (null when nothing does).</summary>
+    public IEnumerable<(Int3 Cell, Mesh Frames)> Seals() => _ghosts.Where(g => g.Node.Visible).Select(g => (g.Cell, g.Seal.Mesh));
+
     public void HideGhosts()
     {
         foreach (Ghost g in _ghosts) g.Node.Visible = false;
