@@ -169,6 +169,18 @@ public sealed class HalfBuilt
         return s;
     }
 
+    /// <summary>A structure as it stands now, to be pictured while the one it is of goes on changing: its blocks as they look (their wear, lights and covering), nobody's and holding nothing.</summary>
+    public static Structure Copy(Structure of)
+    {
+        Structure s = Like(of);
+        foreach (var (p, b) in of.Blocks())
+        {
+            s.Set(p, b);
+            s.SetRecord(p, of.RecordAt(p).Settings);
+        }
+        return s;
+    }
+
     /// <summary>Its paint on a structure's own palette: one written down and read back has only the paints it wore then, in slots of its own.</summary>
     FacePaint On(Structure s, FacePaint paint)
     {

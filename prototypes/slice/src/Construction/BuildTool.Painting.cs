@@ -83,7 +83,8 @@ public sealed partial class BuildTool
     /// <summary>The corners, in the world, of what the verdict is about: the ghost of what is about to be placed, or, with the gun in hand, the piece or block it is on; none where there is neither.</summary>
     public IEnumerable<Vector3> NamedCorners(bool gun)
     {
-        foreach (var (at, ghost) in _ghosts.Shown().Concat(new[] { _decoGhost, _fieldGhost, _planGhost, _deviceGhost }.Where(g => g is { Visible: true, Mesh: not null }).Select(g => (g.GlobalTransform, g.Mesh.GetAabb()))))
+        foreach (var (at, ghost) in _ghosts.Shown().Concat(new[] { _decoGhost, _fieldGhost, _deviceGhost }.Where(g => g is { Visible: true, Mesh: not null }).Select(g => (g.GlobalTransform, g.Mesh.GetAabb())))
+                     .Concat(_planGhost.Visible ? _planGhost.Boxes.Select(b => (_planGhost.GlobalTransform, b)) : Array.Empty<(Transform3D, Aabb)>()))
             for (int i = 0; i < 8; i++) yield return at * ghost.GetEndpoint(i);
         if (!gun || _painting is not { } on || !GodotObject.IsInstanceValid(on.Vessel.Drawn)) yield break;
         Transform3D frame;

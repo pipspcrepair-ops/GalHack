@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using DiegeticUi.Theme;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Items.Production;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
@@ -505,6 +507,109 @@ public partial class BlueprintCargoTest
         string unlike = Unlike(v, e.Plan);
         Check(down && !needs.IsEmpty && v.Build == null && unlike == null && Bag.Contents.IsEmpty, $"dying puts it down, and woken again they go on with it to the end for what was left to pay ({(down ? "put down" : "NOT PUT DOWN")}; {needs}; {unlike ?? "as its plan"}; {(Bag.Contents.IsEmpty ? "the bag empty" : $"{Bag.Contents} over")})");
         Zone.Remove(v);
+        foreach (int x in Ticks(5)) yield return x;
+    }
+
+    // ---- Its ghost --------------------------------------------------------------------------------------------------
+
+    /// <summary>What a chunk is drawn with, as one number; 0 with nothing in it.</summary>
+    static int Print(ChunkMeshData made)
+    {
+        var all = new HashCode();
+        int corners = 0;
+        foreach (MeshBuffers b in made.Own.OrderBy(o => o.Key.X).ThenBy(o => o.Key.Y).ThenBy(o => o.Key.Z).Select(o => o.Value).Prepend(made.Glass).Prepend(made.Opaque))
+        {
+            corners += b.VertexCount;
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Vertices)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Normals)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.UVs)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Indices)));
+        }
+        return corners == 0 ? 0 : all.ToHashCode() | 1;
+    }
+
+    /// <summary>A stock craft half built, then built on and taken from in turns: its ghost, made again a few chunks at a time, against one drawn whole.</summary>
+    IEnumerable<int> GhostKept()
+    {
+        LibraryEntry e = Pick(Tab.Library.Starters.Where(l => l.Plan.Chunks.Count >= 8 && Math.Max(l.Size.X, l.Size.Z) >= 15).OrderBy(l => l.Name, StringComparer.Ordinal).ToList());
+        PlanMesh ghost = Tool.Ghost;
+        var drawn = new Dictionary<Int3, int>();
+        var made = new HashSet<Int3>();
+        Structure of = null;
+        void Note(Int3 chunk, ChunkMeshData with)
+        {
+            if (ghost.Shown != of) drawn.Clear();
+            of = ghost.Shown;
+            made.Add(chunk);
+            drawn[chunk] = Print(with);
+        }
+        ghost.Made += Note;
+        // Its core from the bag, as a blueprint is begun; the rest free, for a big one's parts don't fit a bag.
+        GameMode was = _game.Mode;
+        Empty();
+        Add(Bill.Of((Items.BlockItem(e.Plan.TypeOf(e.Plan.Get(e.Plan.Core.Value)).Id).Id, 1)));
+        foreach (int x in Start(e, null)) yield return x;
+        _game.Mode = GameMode.Creative;
+        Vessel v = Tool.Underway;
+        Structure s = v.Structure;
+        var on = new List<Int3>();
+        void Put(int blocks)
+        {
+            var had = Tool.Remaining.Select(b => b.cell).ToHashSet();
+            for (int i = 0; i < blocks && Tool.PlaceNext(); i++) { }
+            if (!Tool.Projecting) throw new InvalidOperationException("SET-UP MISS: the whole of it is built");
+            had.ExceptWith(Tool.Remaining.Select(b => b.cell));
+            on.AddRange(had);
+        }
+        Put(e.Plan.BlockCount / 2);
+        if (on.Count < 20) throw new InvalidOperationException($"SET-UP MISS: only {on.Count} blocks of {e.Name} went on: \"{Tool.Verdict}\"");
+        string wrong = null, far = null;
+        int most = 0, chunks = 0, edits = 0, back = 0, spared = 0;
+        for (int round = 0; round < 24; round++)
+        {
+            var touched = new HashSet<Int3>();
+            void Touch(Int3 at) // (a block shows in its neighbours' faces; and one of several cells is drawn from its anchor's chunk)
+            {
+                foreach (Int3 cell in e.Plan.CellsOf(at, e.Plan.Get(at)))
+                    for (int i = 0; i < 9 * 9 * 9; i++)
+                    {
+                        Int3 by = cell + new Int3(i % 9 - 4, i / 9 % 9 - 4, i / 81 - 4);
+                        touched.Add(Structure.ChunkOf(by));
+                        if (e.Plan.TryGetBlock(by, out Int3 anchor, out _)) touched.Add(Structure.ChunkOf(anchor));
+                    }
+            }
+            int from = on.Count;
+            if (round > 0 && round % 3 == 0)
+            {
+                // The last that went on, so nothing hangs loose by it.
+                Int3 at = on[^1];
+                on.RemoveAt(on.Count - 1);
+                Tool.Remove(v, at);
+                if (s.Has(at)) throw new InvalidOperationException($"SET-UP MISS: {e.Plan.TypeOf(e.Plan.Get(at)).Id} at {at} didn't come off");
+                Touch(at);
+                back++;
+            }
+            else if (round > 0) Put(1);
+            for (int i = from; i < on.Count; i++) Touch(on[i]);
+            made.Clear();
+            for (int i = 0; i < 300 && (i < 3 || ghost.Busy); i++) yield return 0;
+            Structure whole = v.Build.Rest(s);
+            foreach (Int3 c in whole.Chunks.Keys.Union(drawn.Keys))
+                if (drawn.GetValueOrDefault(c) != Print(ChunkMesher.Build(whole, c, colliders: false))) wrong ??= $"chunk {c} after edit {round}{(drawn.ContainsKey(c) ? "" : ", never drawn")}";
+            chunks = Math.Max(chunks, whole.Chunks.Count);
+            if (round == 0) continue;
+            edits++;
+            most = Math.Max(most, made.Count);
+            spared = Math.Max(spared, whole.Chunks.Keys.Count(c => !touched.Contains(c)));
+            if (made.Except(touched).Select(c => (Int3?)c).FirstOrDefault() is { } other) far ??= $"chunk {other} at edit {round}";
+        }
+        ghost.Made -= Note;
+        Check(wrong == null, $"the ghost of what is left, kept up as blocks go on and come off, is the one drawn whole, corner for corner ({e.Name}: {edits} edits, {back} of them off, {chunks} chunks; {wrong ?? "all alike"})");
+        Check(far == null && most > 0 && spared > 0, $"and an edit makes again only the chunks it reaches ({most} at the most of {chunks}, up to {spared} out of an edit's reach; {(most == 0 ? "NONE EVER MADE" : far ?? "none further off")})");
+        _game.Mode = was;
+        Tool.End(v);
+        Zone.Remove(v);
+        Empty();
         foreach (int x in Ticks(5)) yield return x;
     }
 

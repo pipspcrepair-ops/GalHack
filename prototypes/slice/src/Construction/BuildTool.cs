@@ -57,7 +57,8 @@ public sealed partial class BuildTool
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;
     readonly GhostPreview _ghosts;
-    readonly MeshInstance3D _planGhost, _deviceGhost;
+    readonly PlanMesh _planGhost;
+    readonly MeshInstance3D _deviceGhost;
     readonly Catalogue _catalogue;
     readonly BlockPlacer _placer;
     public Progress Progress;
@@ -127,11 +128,7 @@ public sealed partial class BuildTool
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
         view.AddChild(_ghosts);
-        _planGhost = new MeshInstance3D
-        {
-            Name = "BlueprintGhost", MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.18f), Visible = false,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
-        };
+        _planGhost = new PlanMesh(BlockMaterials.Ghost(GhostPreview.Valid, 0.18f)) { Name = "BlueprintGhost", Visible = false, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off };
         view.AddChild(_planGhost);
         _deviceGhost = new MeshInstance3D
         {
@@ -339,8 +336,9 @@ public sealed partial class BuildTool
     public void StopProjecting()
     {
         Projecting = false;
-        (_build, Underway, _drawn) = (null, null, null);
+        (_build, Underway) = (null, null);
         _planGhost.Visible = false;
+        LetGhostGo();
     }
 
     /// <summary>Ends a craft's half-built blueprint for good, or a finished one's list of what was left out: what stands stays, nothing is given back.</summary>
@@ -858,32 +856,39 @@ public sealed partial class BuildTool
     /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
     Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, _rules.CraftGap);
 
-    /// <summary>What of the plan the ghost's mesh shows (its list is another once that changes).</summary>
-    object _drawn;
+    /// <summary>What of the plan the ghost shows (its list is another once that changes); null: none is made.</summary>
+    IReadOnlyList<(Int3 Cell, Block Block)> _drawn;
 
     void ShowPlan(Transform3D frame)
     {
-        if (!ReferenceEquals(_drawn, Remaining)) ShowPlanMesh();
+        if (!ReferenceEquals(_drawn, Remaining)) DrawPlan();
         _planGhost.GlobalTransform = frame;
         _planGhost.Visible = true;
     }
 
-    /// <summary>The remaining blocks as one translucent mesh (building's mesher on a scratch structure).</summary>
-    void ShowPlanMesh()
+    /// <summary>
+    /// The ghost of what is left to build: made whole at first, and from then on what went on is taken out of it and what
+    /// came off put back, so a block costs the chunks it touches, however big the blueprint is.
+    /// </summary>
+    void DrawPlan()
     {
-        _drawn = Remaining;
-        _planGhost.Mesh = null;
-        if (Remaining.Count == 0) return;
-        Structure ghost = _build.Rest(Underway?.Structure);
-        var data = new ChunkMeshData();
-        var surfaces = new Godot.Collections.Array();
-        foreach (Int3 chunk in ghost.Chunks.Keys)
+        IReadOnlyList<(Int3 Cell, Block Block)> left = Remaining;
+        if (_drawn == null) _planGhost.Show(_build.Rest(Underway?.Structure));
+        else
         {
-            ChunkMesher.Build(ghost, chunk, data);
-            foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
-                if (b.VertexCount > 0) surfaces.Add(b.Surface(null));
+            HashSet<Int3> now = left.Select(b => b.Cell).ToHashSet(), was = _drawn.Select(b => b.Cell).ToHashSet();
+            _planGhost.Edit(_drawn.Where(b => !now.Contains(b.Cell)).Select(b => (b.Cell, default(Block))).Concat(left.Where(b => !was.Contains(b.Cell))));
         }
-        _planGhost.Mesh = surfaces.Count > 0 ? ChunkMesher.Mesh(surfaces) : null;
+        _drawn = left;
+    }
+
+    /// <summary>What draws it (tests).</summary>
+    public PlanMesh Ghost => _planGhost;
+
+    void LetGhostGo()
+    {
+        _drawn = null;
+        _planGhost.Show(null);
     }
 
     /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill, and what grows where the whole of it will stand is felled, as PLACE fells it; the rest is built from there.</summary>

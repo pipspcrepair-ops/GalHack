@@ -137,7 +137,7 @@ public sealed class BlueprintsSection : IMenuSection
         var right = new Rect2(area.Position + new Vector2(1160, 0), new Vector2(area.Size.X - 1160, area.Size.Y));
         if (Picked is { } craft)
         {
-            Preview(g, middle, craft.Name, craft.Build.Plan ?? craft.Structure);
+            Preview(g, middle, craft.Name, craft.Build.Plan ?? craft.Structure, live: craft.Build.Plan == null);
             Facts(g, right, craft);
         }
         else if (e != null)
@@ -222,7 +222,7 @@ public sealed class BlueprintsSection : IMenuSection
 
     // ---- The turntable ---------------------------------------------------------------------------
 
-    void Preview(Gui g, Rect2 r, string name, Structure plan)
+    void Preview(Gui g, Rect2 r, string name, Structure plan, bool live = false)
     {
         string mode = ModeLabel(plan.Mode);
         float w = DiegeticUi.Theme.Paint.TextWidth(UiTheme.Label, 15, mode) + 26;
@@ -236,7 +236,7 @@ public sealed class BlueprintsSection : IMenuSection
         g.Fill(view, g.Back(new Color(C.Panel, 0.55f)));
         g.Outline(view, new Color(C.Rule, 0.7f), 1.5f);
         if (!g.Drawing) Turn(g, view);
-        else if (Picture(plan, view) is Texture2D tex) g.Canvas.DrawTextureRect(tex, view, false);
+        else if (Picture(plan, view, live) is Texture2D tex) g.Canvas.DrawTextureRect(tex, view, false);
         else g.TextIn("[ ]", view, C.Dim, 40, HorizontalAlignment.Center, UiTheme.Mono);
     }
 
@@ -272,12 +272,12 @@ public sealed class BlueprintsSection : IMenuSection
         return p;
     }
 
-    Texture2D Picture(Structure plan, Rect2 view)
+    Texture2D Picture(Structure plan, Rect2 view, bool live)
     {
         _preview ??= NewPreview();
         if (_preview == null) return null;
         float scale = _game.Menu.Root.Fit.Scale.X;
-        return _preview.Picture(plan, new Vector2I((int)(view.Size.X * scale), (int)(view.Size.Y * scale)));
+        return _preview.Picture(plan, new Vector2I((int)(view.Size.X * scale), (int)(view.Size.Y * scale)), live);
     }
 
     // ---- Numbers, what it takes, PLACE -----------------------------------------------------------
