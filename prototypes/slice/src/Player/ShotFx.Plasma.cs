@@ -24,7 +24,6 @@ public partial class ShotFx
         public Node3D Onto;
         public bool Lands;
         public float Up, Age, SinceSpot;
-        public Vector3 LastSpot;
     }
 
     readonly Dictionary<object, Stream> _streams = new();

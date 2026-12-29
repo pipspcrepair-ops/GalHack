@@ -34,7 +34,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class DrillsTest : FocusScene
 {
-    protected override double WatchdogMinutes => 12;
+    protected override double WatchdogMinutes => 15;
 
     const string Mining = ToolDrawings.MiningDrill, Plasma = ToolDrawings.PlasmaDrill, Sleeper = "sleeper-tool";
 
@@ -60,22 +60,30 @@ public partial class DrillsTest : FocusScene
         Harness.Spare(_game, "the subject is the drills, not the body");
         Harness.TimeOfDay(_game.Zone, 0.42);
         Tool.Said += (line, _) => _said.Add(line);
-        string part = Arg("part");
-        // Each part in a cutting of its own, whole again for it. (The pictures, the chips' drawn colour and the frame figures are of a window's: only when asked for.)
-        bool Part(string name) => part == null ? name is not ("look" or "frames" or "colour") : part.Split(',').Contains(name);
-        if (Part("look")) foreach (int x in Cutting().Concat(Look())) yield return x;
-        if (Part("reach")) foreach (int x in Cutting().Concat(Reach())) yield return x;
-        if (Part("living")) foreach (int x in Cutting().Concat(Living())) yield return x;
-        if (Part("plasma")) foreach (int x in Cutting().Concat(Range())) yield return x;
-        if (Part("quiet")) foreach (int x in Cutting().Concat(NoLightning())) yield return x;
-        if (Part("rock")) foreach (int x in Rock()) yield return x;
-        if (Part("others")) foreach (int x in Cutting().Concat(Others())) yield return x;
-        if (Part("slopes")) foreach (int x in Cutting().Concat(Slopes())) yield return x;
-        if (Part("colour")) foreach (int x in Cutting().Concat(Colour())) yield return x;
-        if (Part("frames")) foreach (int x in Cutting().Concat(Frames())) yield return x;
+        foreach (string part in Arg("part")?.Split(',') ?? Usual) foreach (int x in Part(part)) yield return x;
         _game.QueueFree();
         yield return 0;
     }
+
+    /// <summary>The parts of a run that names none. (The pictures, the chips' drawn colour and the frame figures are of a window's: only when asked for.)</summary>
+    static readonly string[] Usual = { "reach", "living", "plasma", "quiet", "rock", "others", "slopes", "times" };
+
+    /// <summary>A part by its name, most in a cutting of their own, whole again for it.</summary>
+    IEnumerable<int> Part(string name) => name switch
+    {
+        "reach" => Cutting().Concat(Reach()),
+        "living" => Cutting().Concat(Living()),
+        "plasma" => Cutting().Concat(Range()),
+        "quiet" => Cutting().Concat(NoLightning()),
+        "rock" => Rock(),
+        "others" => Cutting().Concat(Others()),
+        "slopes" => Cutting().Concat(Slopes()),
+        "times" => Hold(Sleeper).Concat(new OreTimes(Play).Hand()),
+        "colour" => Cutting().Concat(Colour()),
+        "frames" => Cutting().Concat(Frames()),
+        "look" => Cutting().Concat(Look()),
+        _ => throw new ArgumentException($"no part called {name}"),
+    };
 
     // ---- The place ---------------------------------------------------------------------------------
 
@@ -190,7 +198,13 @@ public partial class DrillsTest : FocusScene
             foreach (int x in _drive.LookAt(at(), 10)) yield return x;
             // The head first, held on ground that doesn't give (set-up: the pace turned to nothing).
             Rules.GatherRate = 1e-6f;
-            foreach (int x in Press(at(), 30)) yield return x;
+            float largest = 0f;
+            int thrown = 0;
+            foreach (int x in Press(at(), 40))
+            {
+                foreach (var (where, size) in _game.Zone.Dust.Flying()) (largest, thrown) = (MathF.Max(largest, size / where.DistanceTo(Eye)), thrown + 1);
+                yield return x;
+            }
             float gap = Gap(), off = Tool.Met?.Distance ?? float.NaN;
             var arm = _game.Hands.Arm;
             Rules.GatherRate = rate;
@@ -205,7 +219,8 @@ public partial class DrillsTest : FocusScene
             Figure own = CharacterModel.Sleeper.Figure;
             Check(arm.Fore + arm.Upper <= own.Forearm + own.UpperArm + 0.001f && arm.Fore + arm.Upper > 0.2f && arm.Short < 0.01f && arm.Seen < 0.2f,
                 $"and the arm that holds it there is no longer than the sleeper's own ({arm.Fore + arm.Upper:F2} m of {own.Forearm + own.UpperArm:F2}, {arm.Short * 1000f:F0} mm short of the shoulder, which is {arm.Seen:F2} m inside the view's edge)");
-            foreach (int x in _drive.Wait(20)) yield return x;
+            Check(thrown > 0 && largest < 0.06f, $"and none of its chips is drawn large before the eye (the largest {largest:F3} m a metre off)");
+            foreach (int x in _drive.Wait(60)) yield return x;
         }
         foreach (int x in Survey()) yield return x;
         foreach (int x in HandsBreadth()) yield return x;
@@ -242,6 +257,7 @@ public partial class DrillsTest : FocusScene
         }
         Drill.Depth = depth;
         var all = need.OrderBy(q => q.Need).ToList();
+        if (all.Count == 0) all.Add((float.NaN, "nowhere"));
         Check(all.Count > 40 && all[^1].Need <= Depth + 1e-3f, $"no ground a sleeper touches lies deeper than the drill's pulse wears: {all.Count} looks, {all[all.Count / 2].Need:F2} m in the middle, {all[^1].Need:F2} m at most ({all[^1].Where}), {Depth} m given");
     }
 
@@ -532,10 +548,19 @@ public partial class DrillsTest : FocusScene
     /// <summary>One of a sort standing on the land and not yet mined, the nearest that is large enough to work at; null with none near.</summary>
     TerrainStreamer.PlantSighting? Standing(Func<TerrainStreamer.PlantSighting, bool> which)
     {
-        Vector3 from = _game.Survivor.WorldFeet;
-        foreach (TerrainStreamer.PlantSighting p in _game.Zone.Streamer.FloraNear(from, 700f).Where(p => which(p) && !_game.Zone.Planet.Felled.Contains(p.Id) && _game.Zone.Places.PlaceAt(p.Root) == null).OrderBy(p => p.Root.DistanceTo(from))) return p;
+        foreach (TerrainStreamer.PlantSighting p in AllStanding(which)) return p;
         return null;
     }
+
+    /// <summary>All of a sort that stand near and are not yet mined, the nearest first.</summary>
+    List<TerrainStreamer.PlantSighting> AllStanding(Func<TerrainStreamer.PlantSighting, bool> which)
+    {
+        Vector3 from = _game.Survivor.WorldFeet;
+        return _game.Zone.Streamer.FloraNear(from, 700f).Where(p => which(p) && !_game.Zone.Planet.Felled.Contains(p.Id) && _game.Zone.Places.PlaceAt(p.Root) == null).OrderBy(p => p.Root.DistanceTo(from)).ToList();
+    }
+
+    /// <summary>Whether <see cref="Beside"/> found a side of the last one to stand beside.</summary>
+    bool _beside;
 
     /// <summary>What a look from the eye meets of a plant's own solid: how far off, or null.</summary>
     float? Solid(TerrainStreamer.PlantSighting of, Vector3 dir) =>
@@ -558,29 +583,67 @@ public partial class DrillsTest : FocusScene
                 for (int t = 0; t < 1200 && (t < 120 || !_game.Zone.Streamer.Settled); t++) yield return 0;
                 found = Standing(which);
             }
-            if (found is not { } plant) { none.Add(what); continue; }
+            if (found == null) { none.Add(what); continue; }
             float rate = Rules.GatherRate;
             Rules.GatherRate = 1e-6f; // (set-up: the ground holds, or what stands on it would go with it)
+            if (what == "rock") foreach (int x in Boulder(none)) yield return x;
             foreach (string id in new[] { Mining, Plasma })
-                foreach (int x in OffMiddle(what, plant, id)) yield return x;
+            {
+                // (The nearest a sleeper can stand beside: one low in the ground, or on ice, may have no side for it.)
+                _beside = false;
+                foreach (TerrainStreamer.PlantSighting one in AllStanding(which).Take(6))
+                {
+                    foreach (int x in OffMiddle(what, one, id)) yield return x;
+                    if (_beside) break;
+                }
+                if (!_beside) throw new InvalidOperationException($"SET-UP MISS: none of the six nearest of the sort has a side to stand beside for the {id} ({what})");
+            }
             Rules.GatherRate = rate;
         }
         foreach (string what in none) GD.Print($"SKIPPED {what}: none stands near the start");
     }
 
-    IEnumerable<int> OffMiddle(string what, TerrainStreamer.PlantSighting plant, string id)
+    /// <summary>How wide a plant's solid is at its widest, m; 0 with none known.</summary>
+    float Across(TerrainStreamer.PlantSighting p) => _game.Zone.Streamer.SolidsNear(p.Root, 4f).Where(o => o.solid.Id == p.Id).Select(o => 2f * MathF.Max(o.solid.Extents.X, o.solid.Extents.Z)).DefaultIfEmpty(0f).Max();
+
+    /// <summary>A boulder wider than the drill's touch, stood beside at one side: its far side, in plain view and out of touch, isn't mined from there.</summary>
+    IEnumerable<int> Boulder(List<string> none)
     {
-        foreach (int x in Hold(id)) yield return x;
-        float Hp() => _game.Zone.Planet.Felled.Contains(plant.Id) ? 0f : _game.Zone.PlantHealth(plant).Hp;
-        float high = what == "tree" ? 1.2f : 0.5f * plant.Scale;
-        Vector3 aim = plant.Root + Vector3.Up * high;
+        foreach (int x in Hold(Mining)) yield return x;
+        foreach (TerrainStreamer.PlantSighting big in AllStanding(Stone).Where(p => Across(p) > Drill.Reach).Take(6))
+        {
+            foreach (int x in Beside("boulder", big)) yield return x;
+            if (!_beside) continue;
+            Vector3 straight = (big.Root + Vector3.Up * 0.5f * big.Scale - Eye).Normalized(), side = straight.Cross(Vector3.Up).Normalized();
+            float From(Vector3 dir) => Solid(big, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : 0f;
+            Vector3 far = Enumerable.Range(-20, 41).SelectMany(k => Enumerable.Range(-10, 31).Select(q => straight.Rotated(side, q * 0.03f).Rotated(Vector3.Up, k * 0.04f))).MaxBy(From);
+            float off = From(far);
+            if (off < Drill.Reach + 0.1f) continue; // (all of it that is in view from here is within touch)
+            Vector3 there = Eye + far * Solid(big, far).Value;
+            float had = _game.Zone.PlantHealth(big).Hp;
+            foreach (int x in _drive.LookAt(there, 10)) yield return x;
+            foreach (int x in Press(there, 60)) yield return x;
+            _game.Controls.ReleaseAll();
+            bool stands = !_game.Zone.Planet.Felled.Contains(big.Id);
+            Check(stands && _game.Zone.PlantHealth(big).Hp == had, $"a boulder {Across(big):F1} m wide isn't mined at its far side, {off:F2} m from the hips, from beside it ({had:F1} points before, {(stands ? _game.Zone.PlantHealth(big).Hp : 0f):F1} after)");
+            yield break;
+        }
+        none.Add("boulder wider than the touch");
+    }
+
+    /// <summary>The ways the look goes from where <see cref="Beside"/> has them stand: onto the plant's side, and just past its edge.</summary>
+    Vector3 _on, _past;
+
+    /// <summary>Set-up: the sleeper put on the ground beside a plant, within the mining drill's touch of it (<see cref="_beside"/>: whether it has such a side).</summary>
+    IEnumerable<int> Beside(string what, TerrainStreamer.PlantSighting plant)
+    {
+        Vector3 aim = plant.Root + Vector3.Up * (what == "tree" ? 1.2f : 0.5f * plant.Scale);
         // (How far a look meets it from the hips, which is how the drill's touch goes; none: not at all.)
         float FromHips(Vector3 dir) => Solid(plant, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : float.MaxValue;
         bool Near(float within) => Enumerable.Range(-6, 13).Any(k => FromHips((aim - Eye).Normalized().Rotated(Vector3.Up, k * 0.05f)) < within);
         // From a side nothing else stands on, on the ground beside it and not up on it: one with a side of it within touch, and an edge to look past.
-        Vector3 on = default, past = default;
-        bool set = false;
-        for (int side = 0; side < 8 && !set; side++)
+        _beside = false;
+        for (int side = 0; side < 8 && !_beside; side++)
         {
             foreach (int x in StandAt(_game, plant.Root + Vector3.Back.Rotated(Vector3.Up, side * MathF.PI / 4f) * (plant.Scale + 2.5f))) yield return x;
             if (!Near(6f)) continue;
@@ -601,12 +664,22 @@ public partial class DrillsTest : FocusScene
             var firm = meet.Where(k => Enumerable.Range(k - 3, 7).All(meet.Contains)).ToList();
             if (firm.Count == 0) firm = meet.Where(k => meet.Contains(k - 1) && meet.Contains(k + 1)).ToList();
             if (firm.Count == 0) continue;
-            on = straight.Rotated(Vector3.Up, firm[^1] * 0.01f);
+            _on = straight.Rotated(Vector3.Up, firm[^1] * 0.01f);
             int last = Enumerable.Range(-80, 240).Last(k => Solid(plant, straight.Rotated(Vector3.Up, k * 0.01f)) != null);
-            past = straight.Rotated(Vector3.Up, last * 0.01f + 0.08f);
-            set = last < 150;
+            _past = straight.Rotated(Vector3.Up, last * 0.01f + 0.08f);
+            _beside = last < 150;
         }
-        if (!set) throw new InvalidOperationException($"SET-UP MISS: no side of the {what} to stand beside, within touch and with an edge to look past ({plant.Kind}, {plant.Scale:F1} big, from {Eye.DistanceTo(aim):F2} m)");
+        if (!_beside) GD.Print($"  (no side of this {what} to stand beside, within touch and with an edge to look past: {plant.Kind}, {plant.Scale:F1} big; the next)");
+    }
+
+    IEnumerable<int> OffMiddle(string what, TerrainStreamer.PlantSighting plant, string id)
+    {
+        foreach (int x in Hold(id)) yield return x;
+        foreach (int x in Beside(what, plant)) yield return x;
+        if (!_beside) yield break;
+        float Hp() => _game.Zone.Planet.Felled.Contains(plant.Id) ? 0f : _game.Zone.PlantHealth(plant).Hp;
+        float FromHips(Vector3 dir) => Solid(plant, dir) is { } d ? (Eye + dir * d).DistanceTo(_game.Survivor.WorldHips()) : float.MaxValue;
+        Vector3 on = _on, past = _past;
         float off = Solid(plant, on).Value;
         Vector3 at = Eye + on * off, beyond = Eye + past * 4f;
         Vector3 axis = plant.Root - at;
@@ -731,7 +804,7 @@ public partial class DrillsTest : FocusScene
                 turns++;
             }
         Rules.GatherRate = rate;
-        Check(turns == 6, $"frame times printed ({turns})");
+        if (turns != 6) throw new InvalidOperationException($"SET-UP MISS: {turns} turns timed of 6");
     }
 
     // ---- The chips' colour ---------------------------------------------------------------------------------
@@ -842,8 +915,6 @@ public partial class DrillsTest : FocusScene
             foreach (int x in Press(at(), 45)) yield return x;
             GD.Print($"  (arm: {_game.Hands.Arm})");
             Picture($"{name}.png");
-            float largest = _game.Zone.Dust.Flying().Select(f => f.Size / f.At.DistanceTo(Eye)).DefaultIfEmpty(0f).Max();
-            Check(largest < 0.06f, $"no chip is drawn large before the eye, the drill at {name} (the largest {largest:F3} m a metre off)");
             _game.Controls.ReleaseAll();
             foreach (int x in _drive.Wait(20)) yield return x;
         }
@@ -893,6 +964,6 @@ public partial class DrillsTest : FocusScene
         _game.FixedCamera = null;
         _game.Controls.ReleaseAll();
         Rules.GatherRate = rate;
-        Check(_pictures.Count == 15 && _pictures.All(f => new System.IO.FileInfo(f).Length > 20000), $"{_pictures.Count} pictures taken, none blank");
+        if (_pictures.Count != 15 || _pictures.Any(f => new System.IO.FileInfo(f).Length < 20000)) throw new InvalidOperationException($"SET-UP MISS: {_pictures.Count} pictures taken, or one blank");
     }
 }
