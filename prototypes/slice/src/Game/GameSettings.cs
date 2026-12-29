@@ -33,8 +33,10 @@ public sealed class GameSettings
     public const float SpawnOld = 250f, SpawnDefault = 400f, SpawnMost = 1200f;
 
     // ---- Building ----
-    /// <summary>The BLUEPRINTS tab's last choice: a blueprint comes with its fuel and ammunition aboard, or empty.</summary>
+    /// <summary>The BLUEPRINTS tab's last choice in Creative, where it is free: a blueprint comes with its cargo aboard, or empty.</summary>
     public bool Stocked = true;
+    /// <summary>The same in Survival, where cargo is paid for: empty until it is chosen, so nobody pays for it by surprise.</summary>
+    public bool StockedSurvival;
 
     // ---- Sound ----
     /// <summary>The four volumes and the sound direction marker.</summary>
@@ -130,6 +132,7 @@ public sealed class GameSettings
         s.ShadowDistance = Math.Clamp(Float(file, "graphics", "shadow_distance", s.ShadowDistance), SunShadows.DefaultReach, SunShadows.MostReach);
         s.SpawnDistance = Math.Clamp(Float(file, "simulation", "spawn_distance", s.SpawnDistance), SpawnDefault, SpawnMost);
         s.Stocked = Bool(file, "building", "stocked", s.Stocked);
+        s.StockedSurvival = Bool(file, "building", "stocked_survival", s.StockedSurvival);
         foreach (string key in AudioSettings.Volumes) s.Audio.Set(key, Float(file, "audio", key, s.Audio.Get(key)));
         s.Audio.SoundDirection = Bool(file, "audio", AudioSettings.Direction, s.Audio.SoundDirection);
         s.Gamma = Math.Clamp(Float(file, "graphics", "gamma", s.Gamma), MinGamma, MaxGamma);
@@ -160,6 +163,7 @@ public sealed class GameSettings
         file.SetValue("graphics", "tree_distance", TreeDistance);
         file.SetValue("simulation", "spawn_distance", SpawnDistance);
         file.SetValue("building", "stocked", Stocked);
+        file.SetValue("building", "stocked_survival", StockedSurvival);
         foreach (string key in AudioSettings.Volumes) file.SetValue("audio", key, Audio.Get(key));
         file.SetValue("audio", AudioSettings.Direction, Audio.SoundDirection);
         file.SetValue("graphics", "shadow_distance", ShadowDistance);

@@ -87,6 +87,20 @@ public partial class RespawnTest : FocusScene
         }
     }
 
+    /// <summary>
+    /// What a sleeper's health does by itself a second since a moment (<paramref name="was"/>), and what the harm their suit counts (a storm,
+    /// cold, thin air) took from them a second meanwhile. The harm is put back, so a pod's healing reads the same wherever the pod
+    /// and the ground it is set against stand and whatever the weather does between the two; what no harm accounts for still shows.
+    /// </summary>
+    (double Own, double Harm) Since((double Health, double Lost, double Clock) was, Sleeper s)
+    {
+        double secs = _game.Clock - was.Clock, harm = (s.Suit.TotalLost - was.Lost) / secs;
+        return ((s.Suit.Vitals.Health - was.Health) / secs + harm, harm);
+    }
+
+    /// <summary>A sleeper's health, the harm their suit has counted and the clock, now (<see cref="Since"/>).</summary>
+    (double Health, double Lost, double Clock) Now(Sleeper s) => (s.Suit.Vitals.Health, s.Suit.TotalLost, _game.Clock);
+
     /// <summary>Opens a pod's lid and waits while it swings out and slides round (under 2 s), till the pod stands open.</summary>
     static IEnumerable<int> LidOpen(CryoPod pod)
     {
@@ -479,7 +493,7 @@ public partial class RespawnTest : FocusScene
         // Its steam: its jets blowing, on how many of the ticks stayed (past the first few, as it starts and stops).
         bool Steam(CryoPod p) => p.Steaming && p.GetChildren().OfType<CpuParticles3D>().Count(j => j.Emitting) == 2;
         int steamed = 0;
-        // Over n ticks with B's feet at a spot, hurt: health gained a second, energy spent a second (MW), seconds.
+        // Over n ticks with B's feet at a spot, hurt: health gained a second (any harm put back), energy spent a second (MW), seconds.
         (double Gained, double Spent, double Seconds) result = default;
         IEnumerable<int> Stay(Vector3 at, int n, bool full = false)
         {
@@ -487,7 +501,8 @@ public partial class RespawnTest : FocusScene
             _b.Body.PlaceOutside(at.ToNumerics());
             foreach (int x in Ticks(5)) yield return x;
             _b.Suit.Vitals.Health = full ? _b.Suit.Sim.Data.Vitals.Health.Max : hurt;
-            double h0 = _b.Suit.Vitals.Health, c0 = Stored(), t0 = _game.Clock;
+            var was = Now(_b);
+            double c0 = Stored();
             for (int i = 0; i < n; i++)
             {
                 _b.Suit.Vitals.Oxygen = _b.Suit.Sim.OxygenCapacity;
@@ -495,8 +510,8 @@ public partial class RespawnTest : FocusScene
                 yield return 0;
                 if (i >= 10 && _game.Bunker.Pods.Any(Steam)) steamed++;
             }
-            double secs = _game.Clock - t0;
-            result = ((_b.Suit.Vitals.Health - h0) / secs, (c0 - Stored()) / secs, secs);
+            double secs = _game.Clock - was.Clock;
+            result = (Since(was, _b).Own, (c0 - Stored()) / secs, secs);
         }
         foreach (int x in Stay(_game.Bunker.BeforeDoor, 120)) yield return x;
         var idle = result;
@@ -980,12 +995,13 @@ public partial class RespawnTest : FocusScene
             Check(sat && seated && seatLean < 0.5f && A.Body.Seated == null && A.Body.HeldIn == null && stoodOff < 0.5f && A.Body.Body.OnFloor,
                 $"A's seat {where} holds them leaning with it, then stands them up to their gravity's up ({(sat ? $"{seatLean:F1} degrees off the chair's up seated, {(seated ? "held" : "not held")}; stood, {stoodOff:F1} off their gravity's, {(A.Body.Body.OnFloor ? "on their feet" : "off their feet")} {A.Body.WorldFeet.DistanceTo(rose):F2} m from where they rose, at {A.Body.Body.InParentVelocity.Length():F2} m/s, {(A.Body.HeldIn == null ? "let go" : "still held")}" : "refused the seat")})");
 
-            // Out of it, hurt: what A heals a second with nothing holding them, to set what the pod adds against.
+            // Out of it, hurt: what A heals a second with nothing holding them, to set what the pod adds against. Out there a storm may have
+            // hold of them, as it hasn't in the pod's cabin, so on both sides the harm they take is put back; nothing else may touch their health.
             foreach (int x in StandAt(_game, aside)) yield return x;
             A.Suit.Vitals.Health = A.Suit.Sim.Data.Vitals.Health.Max * 0.4;
-            double hOut = A.Suit.Vitals.Health, tOut = _game.Clock;
+            var wasOut = Now(A);
             for (int i = 0; i < 60; i++) { A.Suit.Vitals.Oxygen = A.Suit.Sim.OxygenCapacity; yield return 0; }
-            double outPod = (A.Suit.Vitals.Health - hOut) / (_game.Clock - tOut);
+            var outPod = Since(wasOut, A);
             TopUp();
 
             bool homed = _game.SetHome(A, pod);
@@ -1009,7 +1025,7 @@ public partial class RespawnTest : FocusScene
                 pod.OpenLid();
                 double max = A.Suit.Sim.Data.Vitals.Health.Max;
                 A.Suit.Vitals.Health = max * 0.85;
-                double hIn = A.Suit.Vitals.Health, tIn = _game.Clock;
+                var wasIn = Now(A);
                 float drift = 0f;
                 bool heldThrough = true;
                 for (int i = 0; i < 30 * 60 && A.Suit.Vitals.Health < max; i++)
@@ -1020,9 +1036,10 @@ public partial class RespawnTest : FocusScene
                     heldThrough &= A.Body.HeldIn != null;
                 }
                 bool full = A.Suit.Vitals.Health >= max;
-                double inPod = (A.Suit.Vitals.Health - hIn) / (_game.Clock - tIn), gain = inPod - outPod, rate = t.Heal * v.Power.Supply;
-                Check(full && heldThrough && drift < 0.01f && gain > rate * 0.7 && gain < rate * 1.3,
-                    $"hurt, held in the pod {where} in a {size} body, its lid open, A heals to full at its rate, at its stand throughout ({(full ? "full" : "not full")} after {_game.Clock - tIn:F1} s, {gain:F2} health a second over {outPod:F2} out of it, {rate:F2} asked; {drift:F3} m off its stand at most, {(heldThrough ? "held throughout" : "let go")}; power {(v.Powered ? "on" : "off")})");
+                var inPod = Since(wasIn, A);
+                double gain = inPod.Own - outPod.Own, rate = t.Heal * v.Power.Supply;
+                Check(full && heldThrough && drift < 0.01f && gain > rate * 0.7 && gain < rate * 1.3 && Math.Abs(outPod.Own) < 0.1,
+                    $"hurt, held in the pod {where} in a {size} body, its lid open, A heals to full at its rate, at its stand throughout ({(full ? "full" : "not full")} after {_game.Clock - wasIn.Clock:F1} s, {gain:F2} health a second over {outPod.Own:F2} out of it, {rate:F2} asked, the harm put back: {inPod.Harm:F2} a second in it, {outPod.Harm:F2} out of it; {drift:F3} m off its stand at most, {(heldThrough ? "held throughout" : "let go")}; power {(v.Powered ? "on" : "off")})");
                 TopUp();
 
                 // A step out of its front (the keys, walking for its front): let go, set down out of it, never wedged; their up is their gravity's again.

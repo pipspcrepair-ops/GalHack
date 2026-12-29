@@ -144,7 +144,9 @@ public sealed class RecipeGraph
     /// needs of every consumer summed before an item is rounded up to whole runs (so ten blocks
     /// each wanting half a copper bar cost five bars, not ten).
     /// </summary>
-    public Expansion Expand(Bill need, Func<ItemDef, bool> isLeaf = null)
+    /// <param name="have">Left over from runs before these: used before more is run, and what is still over is among the by-products. So a
+    /// bill made a part at a time, each part given what the last left over, costs what it costs made at once.</param>
+    public Expansion Expand(Bill need, Func<ItemDef, bool> isLeaf = null, Bill have = null)
     {
         isLeaf ??= i => i.Recipe == null;
         var result = new Expansion();
@@ -156,12 +158,22 @@ public sealed class RecipeGraph
         for (int i = _buildOrder.Count - 1; i >= 0; i--)
         {
             ItemDef item = _buildOrder[i];
-            if (!wanted.TryGetValue(item.Id, out long n) || n <= 0) continue;
+            int spare = have?[item.Id] ?? 0;
+            if (!wanted.TryGetValue(item.Id, out long n) || n <= 0)
+            {
+                result.Byproducts.Add(item.Id, spare);
+                continue;
+            }
             if (item.Recipe == null || isLeaf(item))
             {
                 result.Leaves.Add(item.Id, checked((int)n));
+                result.Byproducts.Add(item.Id, spare);
                 continue;
             }
+            int used = (int)Math.Min(spare, n);
+            result.Byproducts.Add(item.Id, spare - used);
+            n -= used;
+            if (n == 0) continue;
             Recipe r = item.Recipe;
             int runs = r.RunsFor(checked((int)n));
             int surplus = runs * r.Count - (int)n;

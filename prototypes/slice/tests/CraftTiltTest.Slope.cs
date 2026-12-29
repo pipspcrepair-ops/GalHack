@@ -61,7 +61,7 @@ public partial class CraftTiltTest
                 _game.Survivor.PlaceOutside((s + Vector3.Up * 0.2f).ToNumerics());
                 (_game.Survivor.Yaw, _game.Survivor.Pitch) = (y, 0f);
                 yield return 0;
-                job = _game.Builder.PlaceWhole(plan, stocked: true);
+                job = _game.Builder.PlaceWhole(plan, Slice.Construction.Cargo.Stores(plan, Zone.Data, Zone.Physics.Zone.Strength));
                 for (int t = 0; t < 3600 && !job.Done; t++) yield return 0;
                 if (tries == 5 || job.Vessel is not { } put || WayOut.Of(plan).FirstOrDefault() is not { } door || Doorstep(door, new Transform3D(put.Body.WorldRotation.ToBasis(), put.Body.WorldPosition.ToGodot()))) break;
                 GD.Print($"  ({name} at {put.Body.WorldPosition.ToGodot():F0} has its way in over a cliff: another stand)");

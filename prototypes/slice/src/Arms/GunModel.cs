@@ -40,7 +40,7 @@ public static class GunModel
         var root = new Node3D { Name = "Gun", Transform = InGlove };
         root.AddChild(b.Root);
         _byRoot.AddOrUpdate(root, b);
-        return new ItemModel { Root = root, Tip = b.Muzzle };
+        return new ItemModel { Root = root, Tip = b.Muzzle, Drawing = b.Id };
     }
 
     /// <summary>The gun inside a held model's root, or null.</summary>

@@ -269,8 +269,15 @@ public partial class ContainersTest : FocusScene
         locked.Age(Food, 0.95); // (so many and so old that the containers' food read with them in it would be plainly older)
         if (!v.Hold(Locker).Storage.AddAll(locked).IsEmpty) throw new InvalidOperationException("SET-UP MISS: the locker didn't take its things");
 
-        string design = Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy");
-        Check(Blueprint.Save(v.Structure).Contains(" held=") && !design.Contains(" held=") && Blueprint.Load(design, Zone.Data.Catalogue, out _) != null, $"a blueprint made of a structure carries nothing its containers hold ({on}: {design.Length} characters)");
+        // (Its food comes fresh: what was spent of it is no part of a blueprint.)
+        Structure design = Blueprint.Load(Slice.Construction.BlueprintLibrary.Text(v.Structure, "Copy"), Zone.Data.Catalogue, out _);
+        Bill Unspent(Bill b) => new(b.ToDictionary(kv => kv.Key, kv => kv.Value));
+        string told = rule.Parts.Select(p => (p.At, Held: Unspent(p.Held))).Append((Locker, Held: Unspent(locked)))
+            .Select(h => (At: h.Item1, Why: Differs(design.RecordAt(h.Item1).Held is { } held ? held : new Bill(), h.Held))).Where(w => w.Why != null).Select(w => $"the one at {w.At}: {w.Why}").FirstOrDefault();
+        Structure made = _game.Builder.Copy(design);
+        int given = made.Blocks().Count(b => made.RecordAt(b.pos).Held != null);
+        Check(told == null && given == 0 && Differs(v.Storage.Contents, before) == null,
+            $"a blueprint made of a structure says what each of its containers and its locker held, and one made from it has nothing in them of itself ({on}: {told ?? "every one"}; {given} of its blocks hold something)");
 
         // To the disk and back, as a world put away and come back to.
         var ledger = new ZoneLedger(Folder(on));

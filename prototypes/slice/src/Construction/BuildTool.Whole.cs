@@ -20,8 +20,8 @@ public sealed class WholePlacement
 {
     public Structure Plan;
 
-    /// <summary>It comes with its stores aboard (<see cref="Stores"/>), or empty.</summary>
-    public bool Stocked;
+    /// <summary>The cargo it comes with (<see cref="Construction.Cargo"/>), or null, empty.</summary>
+    public IReadOnlyList<CargoLot> Cargo;
     public Vessel Vessel;
     public string Why;
     public bool Done;
@@ -66,9 +66,10 @@ public sealed partial class BuildTool
     WholePlacementRunner _runner;
 
     /// <summary>Starts setting a whole blueprint down (Creative): it runs over the next few ticks; <see cref="WholePlacement.Finished"/> says how it went.</summary>
-    public WholePlacement PlaceWhole(Structure plan, bool stocked = false)
+    /// <param name="cargo">What it comes with aboard, each lot in its own hold; null for an empty one, whatever its plan says its holds held.</param>
+    public WholePlacement PlaceWhole(Structure plan, IReadOnlyList<CargoLot> cargo = null)
     {
-        var job = new WholePlacement { Plan = plan, Stocked = stocked };
+        var job = new WholePlacement { Plan = plan, Cargo = cargo };
         job.Steps = Whole(job).GetEnumerator();
         Placing = job;
         if (_runner == null)
@@ -132,7 +133,7 @@ public sealed partial class BuildTool
             : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics());
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
-        if (job.Stocked) v.Storage.AddAll(Stores.For(s, Zone.Data, Zone.Physics.Zone.Strength).Items);
+        foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
         Placed += s.Count;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
@@ -456,7 +457,7 @@ public sealed partial class BuildTool
     }
 
     /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
-    Structure Copy(Structure plan)
+    internal Structure Copy(Structure plan)
     {
         Structure s = Like(plan);
         foreach (var (p, b) in plan.Blocks())
