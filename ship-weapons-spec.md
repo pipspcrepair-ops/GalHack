@@ -51,7 +51,7 @@ Fixed guns don't raise this: they're straight and fit inside their boxes.
 
 ## Faces, seals and arcs
 
-- **Mount face, the only face that seals:** a fixed gun's receiver underside (not the salvage laser's, whose foot stops flush with its body, 28 Dec); a turret's base-plate underside. A turret can stand on a hull opening and close it; a fixed gun built into a hull needs plating between it and any room.
+- **Mount face, the only face that seals:** a turret's base-plate underside, and a sealed fixed gun's plate. **A fixed gun mounts any way round** (owner, 29 Dec), by any long side or its back, never its muzzle: on small feet, drawn wherever hull is there to hold it, it seals nothing; its sealed form has a full plate on the side it is mounted by, or at its back, and seals that (T7.34's "The ship guns' and turrets' base shapes look boxy"). A turret or a sealed fixed gun can stand on a hull opening and close it; a fixed gun on feet needs plating between it and any room.
 - **Front:** the muzzle end, or the turret's zero bearing. No display or bay on any weapon.
 - **Arcs:** a turret never tracks or fires into its own structure. Its clear arc is worked out from the pivot against the structure's blocks and shaded in the build preview. A fixed gun's line of fire ahead is checked clear of its own blocks when placed.
 
@@ -61,4 +61,4 @@ Three pages, FIXED GUNS, TURRETS and HEAVY TURRETS. One tile per weapon (no tier
 
 ## Step 2, once approved (slice 2d)
 
-The approved forms in the data; today's turret, gatling and rocket pod (1×1×1 each) mapped once through `was`; mass, draw, rate and damage from Empyrion's figures by role; the data checks (inside the box or the approved sweep, mount face the only seal, arcs) extended to weapons.
+The approved forms in the data; today's turret, gatling and rocket pod (1×1×1 each) mapped once through `was`; mass, draw, rate and damage from Empyrion's figures by role; the data checks (inside the box or the approved sweep, mount face the only seal, and none for a fixed gun on feet, arcs) extended to weapons.
