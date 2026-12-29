@@ -874,7 +874,7 @@ public sealed partial class BuildTool
     void DrawPlan()
     {
         IReadOnlyList<(Int3 Cell, Block Block)> left = Remaining;
-        if (_drawn == null) _planGhost.Show(_build.Rest(Underway?.Structure));
+        if (_drawn == null) _planGhost.Show(_build.Whole ? null : _build.Rest(Underway?.Structure)); // (whole, only its cargo is left to go in)
         else
         {
             HashSet<Int3> now = left.Select(b => b.Cell).ToHashSet(), was = _drawn.Select(b => b.Cell).ToHashSet();
