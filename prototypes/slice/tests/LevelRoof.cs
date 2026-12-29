@@ -31,6 +31,7 @@ static class LevelRoof
             foreach (int x in off(Door(zone, site, game.Start))) yield return x;
             for (int t = 0; t < 3600 && zone.Places.PlaceOf(site) is not { Ready: true }; t++) yield return 0;
             if (zone.Places.PlaceOf(site) is not { Ready: true } place) { looked.Add($"{site.Name} never stood"); continue; }
+            if (CapitalHull.Of(site.Layout) != null) { looked.Add($"{site.Name}, under its wreck"); continue; }
             if (stood == null && Slab(zone, place) != null) stood = site;
             BlockGrid g = site.Instance.Blocks; // (kept while it stands)
             for (int cx = g.Min.X; cx <= g.Max.X; cx += 2)

@@ -723,18 +723,18 @@ public sealed partial class Vessel
     /// </summary>
     void RefreshLegs()
     {
-        if (Spec == null) return;
+        if (Spec == null || Controller == null) return; // (a wreck has none, whatever breaks off it: the engine moves it)
         string key = LegsKey();
         if (key == _legsKey) return;
         _legsKey = key;
         VesselController old = Controller;
         Body.Controller = NewController();
-        if (old?.Frozen ?? true)
+        if (old.Frozen)
         {
             N.Quaternion rotation = Body.InParentRotation;
             Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
             Body.InParentRotation = rotation;
-            if (old?.Gear?.Attached == true) Controller.LegsLost(Zone.Physics, Body);
+            if (old.Gear?.Attached == true) Controller.LegsLost(Zone.Physics, Body);
         }
         else Controller.CarryOn(old); // in flight, or knocked awake where it stood, it carries on as it was: speed, attitude and spin
     }

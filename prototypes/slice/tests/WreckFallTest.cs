@@ -110,9 +110,76 @@ public partial class WreckFallTest : Node
         // (A fifth, not a seventh: one that comes down steep rolls off with some of what it fell with, and what it keeps does it no harm.)
         Check(tipped.Damage > 0f && MathF.Abs(away.Damage - tipped.Damage) < 0.2f * away.Damage,
             $"and one that comes down tipped, a corner first, takes the same harm: {tipped.Damage:F1} damage at {tip:F0} degrees in {tipped.Strikes} strikes, judged at {tipped.Speed:F1} m/s, {away.Damage:F1} the level one");
+        foreach (int x in LosesALeg(new[] { away, beside, tipped }.Select(f => f.Wreck))) yield return x;
         foreach (int x in Crates(aslant + Vector3.Back * 12f)) yield return x; // (the ground there is solid while the sleeper is by the tipped one)
         foreach (int x in Onto(beside.Wreck, away.Damage)) yield return x;
         foreach (int x in Slope(_play.FlatSpot(aslant + Vector3.Back * 80f, 6f, span: 6f, dry: 10f))) yield return x;
+        foreach (int x in ClaimedLegOff(Clear(far, MathF.PI * 0.75f, far, near, aslant))) yield return x;
+    }
+
+    /// <summary>A leg shot off a wreck where it lies: it got a craft's controls for the ones it had left, which put it to sleep in the middle of a fall and lost it the rest of its strikes.</summary>
+    IEnumerable<int> LosesALeg(IEnumerable<Vessel> lying)
+    {
+        Vessel v = lying.FirstOrDefault(w => Legs(w).Count > 0) ?? throw new InvalidOperationException("SET-UP MISS: none of the wrecks has a leg left");
+        int had = Legs(v).Count;
+        foreach (int x in ShootALeg(v)) yield return x;
+        int left = Legs(v).Count;
+        Check(v.IsWreck && v.Controller == null, $"a wreck that loses a leg is a wreck still, with no controls of its own ({left} of {had} legs left{(v.Controller == null ? "" : "; it HAS CONTROLS")})");
+    }
+
+    static List<Int3> Legs(Vessel w) => w.Structure.Blocks().Where(b => w.Structure.TypeOf(b.block).Function == "gear").Select(b => b.pos).ToList();
+
+    IEnumerable<int> ShootALeg(Vessel v)
+    {
+        int had = Legs(v).Count;
+        Int3 leg = Legs(v)[0];
+        v.Hits.Shot(leg, v.Body.InParentPoint(StructureBridge.CellCenter(v.Structure, leg)), -N.Vector3.UnitY, 1e6f, DamageType.Kinetic);
+        foreach (int x in _drive.Wait(3)) yield return x;
+        if (Legs(v).Count >= had) throw new InvalidOperationException($"SET-UP MISS: the leg shot at still stands ({Legs(v).Count} of {had})");
+    }
+
+    /// <summary>
+    /// A Skiff's hull with no core, lying where it came down: a leg shot off it, then claimed with a core and made to fly, it has a craft's controls for the legs it has left, and goes up by them; one
+    /// more shot off as it flies leaves it the rest.
+    /// </summary>
+    IEnumerable<int> ClaimedLegOff(Vector3 at)
+    {
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X, at.Z + 14f) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        foreach (int x in Playthrough.ClearLand(Zone, at, 30f)) yield return x;
+        Structure plan = TestRows.Ours(Blueprint.Load(File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")), Zone.Data.Catalogue, out _));
+        Int3 seat = plan.Core ?? throw new InvalidOperationException("SET-UP MISS: the Skiff's blueprint has no core");
+        plan.Clear(seat);
+        plan.DirtyChunks.Clear();
+        float cell = plan.Grid.CellSize, low = plan.Bounds().min.Y * cell - 0.5f * cell;
+        Vessel v = Vessel.SpawnGroundWreck(Zone, plan, (Zone.Grounds.NaturalAt(at.X, at.Z) + Vector3.Up * (0.5f - low)).ToNumerics(), N.Quaternion.Identity);
+        for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
+        bool wreck = v.IsWreck && v.Controller == null;
+        int had = Legs(v).Count;
+        foreach (int x in ShootALeg(v)) yield return x;
+        bool still = v.IsWreck && v.Controller == null;
+        string why = v.ClaimWith(seat);
+        v.SwitchMode(CoreMode.Flight);
+        int claimed = v.Controller?.Gear?.Count ?? -1;
+        v.Storage.Add("biofuel", 40);
+        (v.PowerOn, v.Power.ChargeMJ) = (true, v.Power.CapacityMJ);
+        if (why != null || !_game.Survivor.Sit(v)) throw new InvalidOperationException($"SET-UP MISS: the wreck isn't claimed, or nobody can sit in it ({why})");
+        foreach (int x in _drive.Wait(5)) yield return x;
+        float from = v.Body.WorldPosition.Y;
+        float Up() => v.Body.WorldPosition.Y - from;
+        _game.Controls.Hold(Key.Space);
+        for (int t = 0; t < 60 * 20 && Up() < 15f; t++) yield return 0;
+        float first = Up();
+        foreach (int x in ShootALeg(v)) yield return x;
+        int after = v.Controller?.Gear?.Count ?? -1;
+        for (int t = 0; t < 60 * 20 && Up() < first + 15f; t++) yield return 0;
+        float second = Up();
+        _game.Controls.ReleaseAll();
+        Check(wreck && still && claimed == had - 1 && first >= 15f && after == had - 2 && second >= first + 15f && !v.IsWreck,
+            $"and one claimed with a core after a leg was shot off it flies: a wreck {wreck}, still one with the leg gone {still}; claimed, controls for {claimed} of the {had - 1} legs it had left, {first:F1} m up; another shot off as it flew, for {after}, and {second:F1} m up");
+        _game.Survivor.StandUp();
+        Zone.Remove(v);
+        yield return 0;
     }
 
     /// <summary>
