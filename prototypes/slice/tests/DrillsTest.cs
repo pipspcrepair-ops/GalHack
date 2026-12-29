@@ -62,7 +62,7 @@ public partial class DrillsTest : FocusScene
         Tool.Said += (line, _) => _said.Add(line);
         string part = Arg("part");
         // Each part in a cutting of its own, whole again for it. (The pictures, the chips' drawn colour and the frame figures are of a window's: only when asked for.)
-        bool Part(string name) => part == null ? name is not ("look" or "frames" or "colour") : part == name;
+        bool Part(string name) => part == null ? name is not ("look" or "frames" or "colour") : part.Split(',').Contains(name);
         if (Part("look")) foreach (int x in Cutting().Concat(Look())) yield return x;
         if (Part("reach")) foreach (int x in Cutting().Concat(Reach())) yield return x;
         if (Part("living")) foreach (int x in Cutting().Concat(Living())) yield return x;
