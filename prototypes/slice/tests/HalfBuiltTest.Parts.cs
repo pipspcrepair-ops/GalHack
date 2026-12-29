@@ -441,6 +441,22 @@ public partial class BlueprintCargoTest
         Bill bag = Bag.Contents;
         foreach (int x in PickBuild(two)) yield return x;
         foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+        bool Asks() => Tab.Ending == two && two.Build != null && _game.Menu.RectOf("bp:end-yes") != null;
+        bool asks = Asks();
+        if (asks) foreach (int x in _drive.ClickWidget("bp:goon")) yield return x; // (under the question: not clicked)
+        bool under = Asks() && _game.Menu.IsOpen && !Tool.Projecting;
+        if (under) foreach (int x in _drive.ClickWidget("bp:end-no")) yield return x;
+        bool kept = two.Build != null && Tab.Ending == null;
+        if (kept) foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+        _game.Menu.Close();
+        if (kept) foreach (int x in PickBuild(two)) yield return x;
+        bool shut = two.Build != null && Tab.Ending == null;
+        Check(asks && under && kept && shut, $"END asks before it ends a half-built craft's blueprint: nothing under the question is clicked, and KEEP or shutting the menu leaves it to go on with ({(asks ? "" : "NEVER ASKED; ")}{(under ? "" : "WHAT IS UNDER IT WAS CLICKED; ")}{(kept ? "" : "NOT KEPT; ")}{(shut ? "asked, and kept" : "GONE OR STILL ASKING AS IT OPENS")})");
+        if (shut)
+        {
+            foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+            foreach (int x in _drive.ClickWidget("bp:end-yes")) yield return x;
+        }
         _game.Menu.Close();
         bool ended = two.Build == null && two.Structure.Count == others && Differs(Bag.Contents, bag) == null && one.Build != null;
         Check(only && ended, $"of two half-built craft of one blueprint, the one picked goes on, and END ends the other alone, with nothing given back ({(only ? "" : $"{Tool.Underway?.Id} IN HAND, {one.Structure.Count - had} AND {two.Structure.Count - others} BLOCKS MORE; ")}{(ended ? "ended" : "NOT ENDED ALONE")})");
@@ -494,7 +510,7 @@ public partial class BlueprintCargoTest
 
     // ---- How it looks -----------------------------------------------------------------------------------------------
 
-    /// <summary>The tab with one half built and its blueprint's own row, its lines measured; and with <c>--shots</c>, pictured in the narrowest and the widest windows.</summary>
+    /// <summary>The tab with one half built, its blueprint's own row and END's question, its lines measured; and with <c>--shots</c>, pictured in the narrowest and the widest windows.</summary>
     IEnumerable<int> Look()
     {
         LibraryEntry e = Halfway("Widest Name WWW MMM For Tabs");
@@ -511,10 +527,11 @@ public partial class BlueprintCargoTest
         {
             GetWindow().Size = size;
             foreach (int x in Ticks(10)) yield return x;
-            foreach (string row in new[] { "build", "blueprint" })
+            foreach (string row in new[] { "build", "blueprint", "question" })
             {
                 foreach (int x in PickBuild(v)) yield return x;
                 if (row == "blueprint") Tab.Select(e);
+                if (row == "question") foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
                 foreach (int x in Ticks(dir == null ? 5 : 60)) yield return x;
                 Gui g = _game.Menu.Root.Gui;
                 wrong.AddRange(g.TextProblems().Concat(g.Texts.Where(t => t.Box.End.Y > Gui.Height).Select(t => $"\"{t.Text}\" below the menu")).Select(p => $"{size.X}x{size.Y} {row}: {p}"));
