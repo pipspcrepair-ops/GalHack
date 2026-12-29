@@ -148,7 +148,9 @@ public partial class BlueprintCargoTest
         foreach (int x in ToolInHand(Play, byDrag: false)) yield return x;
         var store = Zone.Planet.Terrain.Store;
         int dug = store.RemovedCount;
-        Vector3 before = _game.Survivor.WorldFeet, ground = before + Vector3.Back * 2f;
+        Vector3 before = _game.Survivor.WorldFeet;
+        // (2 m off whichever way the ground is most nearly level with them: one way may be a drop, out of the tool's reach)
+        Vector3 ground = Enumerable.Range(0, 8).Select(i => before + Vector3.Back.Rotated(Vector3.Up, i * MathF.Tau / 8f) * 2f).Select(p => Zone.Grounds.NaturalAt(p.X, p.Z)).MinBy(g => MathF.Abs(g.Y - before.Y));
         foreach (int x in _drive.HoldPrimary(ground, 900, () => store.RemovedCount > dug)) yield return x;
         foreach (int x in Ticks(30)) yield return x;
         dug = store.RemovedCount - dug;

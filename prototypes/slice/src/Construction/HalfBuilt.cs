@@ -83,6 +83,19 @@ public sealed class HalfBuilt
         return _missing.Left;
     }
 
+    /// <summary>A block of it that wasn't on when last looked: while that one is still missing, nothing else need be asked.</summary>
+    (Int3 Cell, Block Block)? _out;
+
+    /// <summary>Something of its hull is missing: asked at every edit to its craft, so a big plan is gone through again only once the block it last found missing is on.</summary>
+    bool Short(Structure s)
+    {
+        if (Whole) return false;
+        if (_out is { } b && Free(s, b.Cell, b.Block)) return true;
+        var left = Missing(s);
+        _out = left.Count > 0 ? left[^1] : null; // (the last to go on)
+        return left.Count > 0;
+    }
+
     bool Free(Structure s, Int3 at, in Block b) =>
         Plan.FieldAt(at) is { } field ? field.Cells().All(c => !s.Has(c) && s.FieldAt(c) == null) : Plan.CellsOf(at, b).All(c => !s.Has(c));
 
@@ -114,7 +127,7 @@ public sealed class HalfBuilt
         if (Whole || Plan.Decos.Count == 0) return new();
         static (string, Int3, Dir, int) Key(DecoRecord d) => (d.Piece, d.At, d.On, d.Turns);
         var there = v.Structure.Decos.Select(Key).ToHashSet();
-        bool blocks = Missing(v.Structure).Count > 0;
+        bool blocks = Short(v.Structure);
         return Plan.Decos.Where(d => !there.Contains(Key(d)) && (blocks || v.Takes(d))).ToList();
     }
 
@@ -142,8 +155,8 @@ public sealed class HalfBuilt
     /// <summary>With nothing of its hull missing now, it has stood whole: what is taken off or shot off after this is its owner's to see to.</summary>
     public void Judge(Vessel v)
     {
-        if (Whole || Missing(v.Structure).Count > 0 || MissingDecos(v).Count > 0) return;
-        (Plan, _order, _packed, _missing) = (null, null, null, default);
+        if (Whole || Short(v.Structure) || MissingDecos(v).Count > 0) return;
+        (Plan, _order, _packed, _missing, _out) = (null, null, null, default, null);
     }
 
     // ---- Its paints --------------------------------------------------------------------------------
