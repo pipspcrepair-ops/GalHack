@@ -1,0 +1,10 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading><LangVersion>latest</LangVersion><RootNamespace>Guns</RootNamespace><Optimize>true</Optimize><T>G:\GalHack-wt\coldstore\</T></PropertyGroup>
+  <ItemGroup>
+    <Using Include="GalHack" />
+    <Compile Include="$(T)prototypes\building\src\Structures\**\*.cs" />
+    <Compile Include="$(T)shared\Core\**\*.cs" />
+    <Compile Include="$(T)shared\Geometry\**\*.cs" />
+    <Compile Include="$(T)shared\Factions\**\*.cs" />
+  </ItemGroup>
+</Project>

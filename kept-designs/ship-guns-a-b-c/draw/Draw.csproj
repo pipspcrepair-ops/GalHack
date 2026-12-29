@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><Optimize>true</Optimize><AllowUnsafeBlocks>true</AllowUnsafeBlocks><ServerGarbageCollector>false</ServerGarbageCollector><T>G:\GalHack-wt\coldstore\</T></PropertyGroup>
+  <ItemGroup>
+    <Using Include="GalHack" />
+    <Compile Include="..\mini\Kit.cs" /><Compile Include="..\mini\Drafts.cs" /><Compile Include="..\mini\Fixed.cs" />
+    <Compile Include="$(T)prototypes\building\src\Structures\**\*.cs" />
+    <Compile Include="$(T)shared\Core\**\*.cs" />
+    <Compile Include="$(T)shared\Geometry\**\*.cs" />
+    <Compile Include="$(T)shared\Factions\**\*.cs" />
+  </ItemGroup>
+</Project>
