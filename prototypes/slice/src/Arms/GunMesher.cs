@@ -370,6 +370,9 @@ public sealed class GunMesher(bool near)
 
     public int Triangles => (_body.Tris.Count + _stages.Sum(s => s.Tris.Count)) / 3;
 
+    /// <summary>The points of a stage's own mesh, each once, m: for what is worked out from its shape on a worker, where no mesh is made.</summary>
+    public Vector3[] Points(int stage) => _stages[stage].At.Distinct().ToArray();
+
     /// <summary>The gun's mesh, and one for each stage of its charge.</summary>
     public (ArrayMesh Body, ArrayMesh[] Stages) Done() => (Made(_body), _stages.Select(Made).ToArray());
 
