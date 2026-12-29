@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// at rock, at a place's wall and at another structure stops at their faces; trees it was set down among break; one it flies into falls the way it went, and the blocks that struck it take the
 /// harm; the ground past the edge is kept solid under the whole of it; and lying half on the deck and half on the ground it comes to rest and stays there.
 ///
-/// <c>--part=turn,trees,strike,ground,lie</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
+/// <c>--part=turn,trees,wood,strike,ground,lie</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeTest.tscn [-Extra '--seed=N','--type=K','--part=turn'] [-Window]
 /// </summary>
