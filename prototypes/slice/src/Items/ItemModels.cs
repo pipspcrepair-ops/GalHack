@@ -22,6 +22,8 @@ public sealed class ItemModel
     public Node3D Root { get; init; }
     public Node3D Tip { get; init; }
     public IReadOnlyList<ShaderMaterial> Lenses { get; init; } = Array.Empty<ShaderMaterial>();
+    /// <summary>The drawing it is made from, when the sleeper's own hands are drawn closed on it (<see cref="GunHands.Has"/>), set where its root is; null: the bare hand holds it.</summary>
+    public string Drawing { get; init; }
     public ModelSource Source { get; internal set; }
 }
 
@@ -40,7 +42,7 @@ public static class ItemModels
 
     static ItemModels()
     {
-        // The hand tools are one model in three liveries (by rarity); the Sleeper tool is the plainest, the plating gun the same with teal plates, the paint gun with orange.
+        // The Sleeper tool, the plating gun and the paint gun are each a drawing of their own; the two drills one body in two liveries (by rarity).
         Register(i => Array.IndexOf(PlayerInventory.ToolItems, i.Id) >= 0 || i.Id is PlayerInventory.PlatingGun or PlayerInventory.PaintGun, HeldTool.Build, ModelSource.Held);
         Register("scanner", HeldScanner.Build, ModelSource.Held);
         Register(i => i.Category == ItemCategory.Weapon, Slice.Arms.GunModel.Held, ModelSource.Held);

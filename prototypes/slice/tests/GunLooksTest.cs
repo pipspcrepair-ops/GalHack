@@ -49,7 +49,7 @@ public partial class GunLooksTest : Node
         Backstop.Limit(5);
         Slice.Boot.ResourceMount.Mount();
         Weapons.GameDraws = _ => true;
-        try { Lit(); Drawn(); Hands(); Others(); }
+        try { Lit(); Drawn(); Hands(); Tools(); Others(); }
         catch (Exception e) { Fail($"the run threw: {e}"); }
         GD.Print(Failures == 0 ? $"ALL PASSED ({Passes} checks)" : $"{Failures} CHECK(S) FAILED ({Passes} passed)");
         Backstop.Quit(this, Failures == 0 ? 0 : 1);
@@ -99,7 +99,7 @@ public partial class GunLooksTest : Node
     /// <summary>In play every surface has the sky's and the lamps' light worked into its shader (SkyLit); one that then fails to compile draws nothing, and only the log says so.</summary>
     static void Lit()
     {
-        foreach (var (which, m) in new[] { ("in the hand", GunFinish.Held), ("as others carry them", GunFinish.Hung), ("whose lamps light in turn", GunFinish.Stage()) })
+        foreach (var (which, m) in new[] { ("in the hand", GunFinish.Held), ("as others carry them", GunFinish.Hung), ("whose lamps light in turn", GunFinish.Stage()), ("whose lamps take a tool's colour", GunFinish.Lens()) })
         {
             Slice.Surface.SkyLit.Patch(m);
             Check(m.Shader.Code.Contains("sky_fresnel") && m.Shader.GetShaderUniformList().Any(u => u.AsGodotDictionary()["name"].AsString() == "glow"), $"the surface of the guns {which} still compiles with the world's light worked in");
@@ -189,6 +189,42 @@ public partial class GunLooksTest : Node
                 if (thing > 0.03f || !held) apart += Say($" the {what} ({thing * 1000f:F0} mm from the gun, hand on {sides} sides of it)");
             }
             Check(holds.Count > 0 && apart == "", $"the sleeper's hands are on the {def.Id} at every place it is held ({string.Join(", ", holds.Select(h => h.What))}){(apart == "" ? "" : ": not at" + apart)}");
+        }
+    }
+
+    /// <summary>Where every hand tool has had its grip and its muzzle since before any was drawn, in the hands' rig, m; its front may end this far either side of that muzzle.</summary>
+    static readonly Vector3 ToolGrip = new(0.17f, -0.21f, -0.33f), ToolMuzzle = new(0.17f, -0.145f, -0.56f);
+    const float ToolEnds = 0.015f;
+
+    /// <summary>The most triangles a drawn tool may have: in the hand before the eye, and in anyone else's or hung up.</summary>
+    const int MostTool = 2900, MostToolHung = 1700;
+
+    /// <summary>The five hand tools as the hands hold them: grip and muzzle where they were; and the drawn ones light enough, the sleeper's hand closed on them, their lamps lit together.</summary>
+    void Tools()
+    {
+        foreach (string id in Slice.Items.PlayerInventory.ToolItems.Append(Slice.Items.PlayerInventory.PlatingGun).Append(Slice.Items.PlayerInventory.PaintGun))
+        {
+            Slice.Items.ItemModel m = HeldTool.Build(GameData.Shared.Items.Item(id));
+            Transform3D into = m.Root.Transform;
+            Vector3 tip = into * m.Tip.Position;
+            int lenses = m.Lenses.Count;
+            Vector3[] faces = Faces(m.Root).Select(v => into * v).ToArray();
+            float left = Meets(faces, ToolGrip + Vector3.Left * 0.2f, Vector3.Right), right = Meets(faces, ToolGrip + Vector3.Right * 0.2f, Vector3.Left);
+            var line = faces.Where(v => new Vector2(v.X - ToolMuzzle.X, v.Y - ToolMuzzle.Y).Length() < 0.05f).ToArray();
+            float past = line.Length == 0 ? float.PositiveInfinity : ToolMuzzle.Z - line.Min(v => v.Z);
+            Check(tip.DistanceTo(ToolMuzzle) < 0.0005f && MathF.Abs(past) < ToolEnds && left is > 0.17f and < 0.195f && right is > 0.17f and < 0.195f,
+                Say($"the {id} has its grip and its muzzle where they were (muzzle {tip.DistanceTo(ToolMuzzle) * 1000f:F2} mm off, its front {past * 1000f:F0} mm past it, the grip {(0.2f - left) * 1000f:F0} and {(0.2f - right) * 1000f:F0} mm to its sides)"));
+            if (!ToolDrawings.Has(id)) continue; // (a drill: today's body until its own is picked)
+            MeshInstance3D hung = HeldTool.Hung(id), hand = GunHands.Build(id);
+            int near = faces.Length / 3, far = hung.Mesh.GetFaces().Length / 3;
+            hung.Free();
+            Check(near <= MostTool && far <= MostToolHung && far < near, $"the {id} is light enough to draw ({near} triangles in the hand, {far} as others carry it)");
+            Vector3 grip = GunHands.HeldAt(id)[0].At;
+            Vector3[] skin = hand.Mesh.GetFaces(), own = faces.Select(v => into.AffineInverse() * v).ToArray();
+            hand.Free();
+            int sides = new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back, Vector3.Down }.Count(w => Meets(skin, grip, w) < 0.075f);
+            float off = Off(own, grip);
+            Check(m.Drawing == id && lenses == 1 && off < 0.03f && sides >= 3, Say($"the sleeper's hand is on the {id}'s grip ({off * 1000f:F0} mm from it, hand on {sides} sides), and its lamps light together"));
         }
     }
 

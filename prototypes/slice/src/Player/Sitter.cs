@@ -94,7 +94,7 @@ public sealed class Sitter
     public void Pose(float drop, SitPose pose)
     {
         Lap(drop, pose);
-        ArmsOn(Rig, drop, pose);
+        Arms(Rig, drop, pose);
         // (After the arms: working out their goals drives the rig afresh, and the tail takes what room they leave.)
         if (pose.Seat != null) Tail(pose.Seat);
     }
@@ -299,15 +299,11 @@ public sealed class Sitter
     /// <summary>
     /// The arms of a seated rig, one rule for every seat and body (owner, 13 Dec: "The elbows should go out, NOT in", "otherwise we
     /// have the clipping we are seeing"): each arm reaches its wrist to one place by two-bone IK, its elbow toward one pole, both
-    /// worked out once a seat pose (<see cref="Goal"/>). One pass, no search.
+    /// worked out once a seat pose (<see cref="Goal"/>). One pass, no search, for a pose this body's worker has worked out: so whoever draws one
+    /// asks the body the pose was worked out for, whatever the rig wears. Measured on this body's own rig: a worker's
+    /// (<see cref="Again"/>) never poses the one its species shares, which others pose at the same time.
     /// </summary>
-    public static void Arms(HumanRig rig, float drop, SitPose pose) => Of(rig.Species).ArmsOn(rig, drop, pose);
-
-    /// <summary>
-    /// <see cref="Arms"/> on a rig, measured on this body's own: a worker's (<see cref="Again"/>) never poses the one its species
-    /// shares, which others pose at the same time.
-    /// </summary>
-    void ArmsOn(HumanRig rig, float drop, SitPose pose)
+    public void Arms(HumanRig rig, float drop, SitPose pose)
     {
         // (Working out a goal poses the measuring rig, so both are worked out before either is laid on this one.)
         var goal = new[] { Goal(drop, pose, 0), Goal(drop, pose, 1) };
@@ -324,6 +320,7 @@ public sealed class Sitter
         Aabb? rest = side == 0 ? pose.Rest0 : pose.Rest1;
         var key = (drop, pose with { Rest0 = side == 0 ? rest : null, Rest1 = side == 1 ? rest : null }, side);
         if (_goals.TryGetValue(key, out var known)) { SetArmWhy(side, known.Blocked); return known.Goal; }
+        _searched++;
         Rig.Drive(new Gesture { Feet = Vector3.Up * Lift(F, drop, pose.Rise), Sit = 1f });
         Legs(Rig, F, pose.Tilt, pose.Swing);
         Aabb[] seat = pose.Seat ?? Array.Empty<Aabb>();
@@ -343,6 +340,9 @@ public sealed class Sitter
     }
     /// <summary>The goals worked out, each with what blocked the arm's poses before the one it took, in order (<see cref="Poses"/>; the last is the hanging one). One for a body and those on rigs of their own (<see cref="Again"/>).</summary>
     readonly ConcurrentDictionary<(float, SitPose, int), ((Vector3 Wrist, Vector3 Pole, Vector3 Palm, HandShape Shape) Goal, string Blocked)> _goals;
+    /// <summary>How many arms' goals the calling thread has worked out: the one that draws, none (100 to 300 ms each beside a cockpit's hundreds of parts).</summary>
+    public static int Searched => _searched;
+    [ThreadStatic] static int _searched;
     string _armWhy0 = "", _armWhy1 = "";
     /// <summary>What blocked each of a seated arm's poses before the one it took (<see cref="Goal"/>), as last posed; empty where the first cleared.</summary>
     public string ArmWhy(int side) => side == 0 ? _armWhy0 : _armWhy1;

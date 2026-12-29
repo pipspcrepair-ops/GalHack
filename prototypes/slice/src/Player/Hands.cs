@@ -13,7 +13,7 @@ namespace Slice.Player;
 /// green to repair), the handheld scanner; a block, a core or a device in hand shows the plain
 /// tool, amber; the plating gun's emitter is teal. It kicks back on each shot and sways a little as you walk. Shown when a
 /// held model, a block, a core or a device is in hand, hidden in a seat or in third person.
-/// A gun has both hands really on it (<see cref="GunHands"/>). Procedural, no assets.
+/// A gun has both hands really on it, a drawn tool one (<see cref="GunHands"/>). Procedural, no assets.
 /// </summary>
 public partial class Hands : Node3D
 {
@@ -21,7 +21,7 @@ public partial class Hands : Node3D
 
     Node3D _rig;
     readonly Dictionary<string, ItemModel> _models = new();
-    /// <summary>The bare rig's forearm and glove, and the pair of hands each gun has instead (<see cref="GunHands"/>).</summary>
+    /// <summary>The bare rig's forearm and glove, and the hands drawn on each gun and drawn tool instead (<see cref="GunHands"/>).</summary>
     readonly List<Node3D> _bare = new();
     readonly Dictionary<ItemModel, Node3D> _onGun = new();
     ItemModel _shown;
@@ -147,10 +147,10 @@ public partial class Hands : Node3D
         _rig.AddChild(model.Root);
         foreach (Node n in Walk(model.Root))
             if (n is MeshInstance3D m) m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        if (Slice.Arms.GunModel.Of(model.Root) is { } gun && GunHands.Has(gun.Id))
+        if (GunHands.Has(model.Drawing))
         {
-            MeshInstance3D hands = GunHands.Build(gun.Id);
-            hands.Transform = Slice.Arms.GunModel.InGlove;
+            MeshInstance3D hands = GunHands.Build(model.Drawing);
+            hands.Transform = model.Root.Transform;
             hands.Visible = false;
             _rig.AddChild(hands);
             _onGun[model] = hands;
@@ -175,7 +175,7 @@ public partial class Hands : Node3D
 
     void Add(Mesh mesh, Material material, Vector3 at, Vector3 degrees)
     {
-        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees };
+        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees, Visible = false }; // (shown with a model it holds: Present)
         _rig.AddChild(part);
         _bare.Add(part);
     }

@@ -85,6 +85,14 @@ void fragment() {
 }
 ";
 
+    /// <summary>The held surface's code for lamps that take a colour: what they are drawn in, times the colour given.</summary>
+    static readonly Shader LensShader = new()
+    {
+        Code = Code.Replace("shader_type spatial;", "shader_type spatial;\n#define NEAR").Replace("WIDE", "0.5")
+            .Replace("uniform float glow", "uniform vec3 tint : source_color = vec3(0.18, 0.77, 0.71);\nuniform float glow")
+            .Replace("gun_linear(CUSTOM0.rgb)", "gun_linear(CUSTOM0.rgb) * tint").Replace("gun_linear(CUSTOM1.rgb)", "gun_linear(CUSTOM1.rgb) * tint").Replace("gun_linear(CUSTOM2.rgb)", "gun_linear(CUSTOM2.rgb) * tint"),
+    };
+
     static readonly Shader HeldShader = new() { Code = Code.Replace("shader_type spatial;", "shader_type spatial;\n#define NEAR").Replace("WIDE", "0.5") }, HungShader = new() { Code = Code.Replace("WIDE", "0.6") };
 
     /// <summary>The surface of a gun in the sleeper's own hand, and of one in anyone else's.</summary>
@@ -92,4 +100,7 @@ void fragment() {
 
     /// <summary>The held surface with its lamps on their own: a charge's stage, lit by its "glow".</summary>
     public static ShaderMaterial Stage() => new() { Shader = HeldShader };
+
+    /// <summary>A held tool's lamps, lit in the colour of what it is set to, by their "tint" (<see cref="Slice.Items.ItemModel.Lenses"/>); teal until one is given.</summary>
+    public static ShaderMaterial Lens() => new() { Shader = LensShader };
 }
