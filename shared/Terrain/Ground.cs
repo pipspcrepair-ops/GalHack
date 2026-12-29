@@ -264,7 +264,7 @@ public sealed class Ground
         return most + BetweenPoints;
     }
 
-    /// <summary>How far the ground can stand over the highest of the points of that lattice round it, m: ten times what any world was found to have (WreckFallTest measures it).</summary>
+    /// <summary>How far the ground can stand over the highest of the points of that lattice round it, m: twice the most found on any of five worlds, 19 m on one of mesas (WreckFallTest measures it).</summary>
     public const float BetweenPoints = 40f;
 
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
