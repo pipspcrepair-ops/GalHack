@@ -384,6 +384,9 @@ public partial class DrillsTest : FocusScene
 
     // ---- The living ----------------------------------------------------------------------------------
 
+    /// <summary>The middle of an animal's body as a shot meets it: a long-legged one carries it over half its height.</summary>
+    Vector3 Heart(Creature c) => _game.Arms.Where(c, out System.Numerics.Vector3 mid) ? mid.ToGodot() : _game.Zone.Wildlife.WorldOf(c) + Vector3.Up * MathF.Max(0.1f, c.Species.BodyHeight * 0.5f);
+
     IEnumerable<int> Living()
     {
         GD.Print("-- a small creature, in a pit and in the open --");
@@ -405,7 +408,7 @@ public partial class DrillsTest : FocusScene
         {
             Creature c = w.Sim.Spawn(small, w.PatchLocal(at));
             for (int i = 0; i < 20; i++) { c.Position = w.PatchLocal(at); yield return 0; }
-            Vector3 Body() => w.WorldOf(c) + Vector3.Up * MathF.Max(0.1f, small.BodyHeight * 0.5f);
+            Vector3 Body() => Heart(c);
             float health = c.Health;
             for (int i = 0; i < 60; i++) { c.Position = w.PatchLocal(at); foreach (int x in Press(Body(), 1)) yield return x; }
             float gap = Eye.DistanceTo(Body());
@@ -499,8 +502,7 @@ public partial class DrillsTest : FocusScene
                 {
                     Species kind = on == "creature" ? small : w.Life.People.Person((ulong)Rolled.NextInt64(), PersonRole.Worker, Occupancy.Friendly);
                     c = w.Sim.Spawn(kind, w.PatchLocal(before));
-                    float up = on == "person" ? kind.Figure.Height * 0.62f : MathF.Max(0.15f, kind.BodyHeight * 0.5f);
-                    at = () => w.WorldOf(c) + Vector3.Up * up;
+                    at = () => on == "person" ? w.WorldOf(c) + Vector3.Up * kind.Figure.Height * 0.62f : Heart(c);
                     left = () => c.Health;
                 }
                 else if (on == "plant")
@@ -760,18 +762,25 @@ public partial class DrillsTest : FocusScene
             int before = Store.RemovedCount, bursts = _game.Zone.Dust.Bursts, sprays = _game.Zone.Dust.Sprays, bolts = Fx.LightningBolts;
             ToolLoop loop = id == Mining ? ToolLoop.Bite : ToolLoop.Plasma;
             float heard = 0f, seen = 0f;
+            bool bit = false;
             Vector3 from = default;
             for (int i = 0; i < 60; i++)
             {
                 tool.Tick(1f / 60f, true);
-                if (_game.Arms.Sounds.Hears(tool, loop) is { } sound) { heard = MathF.Max(heard, sound.Up); from = sound.At; }
+                // (A mining drill is through soft ground in a tick or two, and runs on in the hole: biting or turning free, one drill is heard.)
+                foreach (ToolLoop one in new[] { loop, id == Mining ? ToolLoop.Drill : loop })
+                {
+                    if (_game.Arms.Sounds.Hears(tool, one) is not { } sound) continue;
+                    bit |= one == loop;
+                    if (sound.Up >= heard) (heard, from) = (sound.Up, sound.At);
+                }
                 if (Fx.DrawnPlasma(tool) is { } stream) seen = MathF.Max(seen, stream.Up);
                 yield return 0;
             }
-            Check(Store.RemovedCount > before && _game.Zone.Dust.Bursts > bursts && heard > 0.99f && from.DistanceTo(_game.Survivor.WorldEye()) < 12f && Fx.LightningBolts == bolts && (id == Mining ? _game.Zone.Dust.Sprays > sprays : seen > 0.99f),
+            Check(Store.RemovedCount > before && _game.Zone.Dust.Bursts > bursts && bit && heard > 0.99f && from.DistanceTo(_game.Survivor.WorldEye()) < 12f && Fx.LightningBolts == bolts && (id == Mining ? _game.Zone.Dust.Sprays > sprays : seen > 0.99f),
                 $"another sleeper's {id}: {Store.RemovedCount - before} cells and {_game.Zone.Dust.Bursts - bursts} bursts of grit, {_game.Zone.Dust.Sprays - sprays} sprays of chips, its sound up to {heard:F2} from {from.DistanceTo(_game.Survivor.WorldEye()):F1} m off{(id == Plasma ? $", its stream up to {seen:F2}" : "")}, no bolt");
             for (int i = 0; i < 30; i++) { tool.Tick(1f / 60f, false); yield return 0; }
-            Check(_game.Arms.Sounds.Hears(tool, loop) == null && Fx.DrawnPlasma(tool) == null, $"and gone when they let go of the {id}");
+            Check(_game.Arms.Sounds.Hears(tool, loop) == null && _game.Arms.Sounds.Hears(tool, ToolLoop.Drill) == null && Fx.DrawnPlasma(tool) == null, $"and gone when they let go of the {id}");
         }
     }
 
