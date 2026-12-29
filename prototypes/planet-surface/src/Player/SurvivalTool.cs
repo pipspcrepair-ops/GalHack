@@ -99,6 +99,10 @@ public partial class SurvivalTool : Node
             && Main.Streamer.SolidHit(floraHit.Rid, floraHit.Shape, out FloraSolid solid))
         {
             HasTarget = false;
+            // (A thick trunk is several pieces, one over the other, and the lowest carries the wood: any of them is the tree.)
+            if (solid.IsTrunk && !solid.Fellable)
+                foreach (var (stem, _) in Main.Streamer.SolidsNear(floraHit.Point, Reach))
+                    if (stem.Id == solid.Id && stem.Fellable) { solid = stem; break; }
             AimingAtTree = solid.Fellable;
             TargetTree = solid;
         }
