@@ -163,8 +163,7 @@ public partial class CapitalTest : Node
     /// </summary>
     static void Held()
     {
-        int seed = System.Environment.TickCount;
-        var rng = new Random(seed);
+        Random rng = GalHack.Testing.Rolls.Of("hulls held by ground");
         // The rule a hull that isn't lifting is held by: its bare blocks, no clearance, no climb.
         var bare = new CapitalRules.LiftoffData { MaxCells = int.MaxValue, Margin = -0.05f, MinClimb = 0f, ClearBand = 3f };
         int held = 0, free = 0, tilted = 0, near = 0, nearHeld = 0, wrong = 0;
@@ -209,7 +208,7 @@ public partial class CapitalTest : Node
             bool Whole(List<BlockBox> h) => CutFree.Plan(h, bare, At) is var plan && (!plan.Ok || plan.Cells.Count > 0 || plan.DeepestBurial > 0f);
         }
         Check(wrong == 0 && held > 100 && free > 100 && nearHeld > 30 && near - nearHeld > 30,
-            $"whether ground holds a hull is told at the first cell of it as its whole plan tells it ({wrong} of 600 rolled hulls told otherwise: {held} held and {free} not, {tilted} tilted, {near} just touching with {nearHeld} of them held; rolled from {seed})");
+            $"whether ground holds a hull is told at the first cell of it as its whole plan tells it ({wrong} of 600 rolled hulls told otherwise: {held} held and {free} not, {tilted} tilted, {near} just touching with {nearHeld} of them held; rolled from {GalHack.Testing.Rolls.Seed})");
     }
 
     // ==== The world ================================================================================
