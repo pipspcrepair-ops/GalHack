@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Structures;
@@ -51,9 +52,15 @@ public sealed class HalfBuilt
     /// <summary>It was finished: kept only to say what was left out of its cargo.</summary>
     public bool Done;
 
-    public HalfBuilt(Structure plan, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null)
+    /// <param name="text">A player's blueprint as its file has it (written out here, for one that comes from no file).</param>
+    public HalfBuilt(Structure plan, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null)
     {
         (Name, Blocks, Plan, Stocked, Stock) = (plan.Name, plan.BlockCount, plan, stocked, stock);
+        if (stock == null)
+        {
+            text ??= Blueprint.Save(plan);
+            _packed = Task.Run(() => Pack(text));
+        }
         Loading = cargo is { Count: > 0 } ? new CargoLoading(cargo) : null;
     }
 
@@ -136,7 +143,7 @@ public sealed class HalfBuilt
     public void Judge(Vessel v)
     {
         if (Whole || Missing(v.Structure).Count > 0 || MissingDecos(v).Count > 0) return;
-        (Plan, _order, _text, _missing) = (null, null, null, default);
+        (Plan, _order, _packed, _missing) = (null, null, null, default);
     }
 
     // ---- Its paints --------------------------------------------------------------------------------
@@ -172,14 +179,15 @@ public sealed class HalfBuilt
 
     // ---- Its record --------------------------------------------------------------------------------
 
-    string _text;
+    /// <summary>A player's plan as its craft's record keeps it, packed on a worker as it is picked: a big ship's takes longer than a frame, and the first record may be of the tick it crosses to space.</summary>
+    Task<string> _packed;
 
     /// <summary>
     /// As its craft's record keeps it. While its hull isn't whole that says what it is built from: one of the game's own by its file, which goes on from
     /// that file as it is then (what stands stays, and is never billed again); a player's as its plan, packed, for their file may be changed or gone by then.
     /// </summary>
     public ZoneLedger.Building Kept() =>
-        new(Name, Blocks, Whole ? null : Stock, Whole || Stock != null ? null : _text ??= Pack(Blueprint.Save(Plan)), Stocked, new[] { StoodAt.X, StoodAt.Y, StoodAt.Z }, Loading?.Kept());
+        new(Name, Blocks, Whole ? null : Stock, Whole || Stock != null ? null : _packed.Result, Stocked, new[] { StoodAt.X, StoodAt.Y, StoodAt.Z }, Loading?.Kept());
 
     /// <summary>Taken up again from its craft's record (any thread). Null, said, if its plan won't load.</summary>
     public static HalfBuilt From(ZoneLedger.Building kept, GameData data)
@@ -216,6 +224,7 @@ public sealed class HalfBuilt
     HalfBuilt(ZoneLedger.Building kept, Structure plan, ItemCatalogue items)
     {
         (Name, Blocks, Stock, Plan, Stocked, StoodAt) = (kept.Name, kept.Blocks, kept.Stock, plan, kept.Stocked, new Vector3(kept.StoodAt[0], kept.StoodAt[1], kept.StoodAt[2]));
+        if (kept.Plan != null) _packed = Task.FromResult(kept.Plan);
         Loading = kept.Cargo == null ? null : new CargoLoading(kept.Cargo, items);
         Done = Over;
     }

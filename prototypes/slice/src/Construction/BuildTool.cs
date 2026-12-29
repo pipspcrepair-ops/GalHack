@@ -250,7 +250,7 @@ public sealed partial class BuildTool
             case HandKind.Device when FieldRules.TierOf(item) != null: TickField(Items.Item(item), slotIndex, held, pressed, removePressed); break;
             case HandKind.Device: TickNew(NewThing.Device, item, slotIndex, pressed); break;
             case HandKind.Blueprint:
-                if (_build == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint));
+                if (_build == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint), stock: _rules.StarterBlueprint);
                 TickBlueprint(dt, held, pressed, removePressed);
                 break;
             default: Hide(); break;
@@ -321,9 +321,9 @@ public sealed partial class BuildTool
     /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
     /// <param name="cargo">The cargo it can come with, made last, once every block and deco piece is on; null for one with none.</param>
     /// <param name="stocked">It comes with that cargo, until it is told otherwise (<see cref="ComeEmpty"/>).</param>
-    public void Project(Structure blueprint = null, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null)
+    public void Project(Structure blueprint = null, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null)
     {
-        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint), cargo, stocked, blueprint == null ? _rules.StarterBlueprint : stock);
+        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint), cargo, stocked, blueprint == null ? _rules.StarterBlueprint : stock, text);
         Projecting = true;
     }
 
@@ -629,8 +629,8 @@ public sealed partial class BuildTool
     public bool PlanShown => Plan != null && Underway == null && _planGhost.Visible;
 
     /// <summary>Starts following a blueprint: its ghost goes down where you look; the first click sets it there.</summary>
-    public void Follow(Structure blueprint, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null) =>
-        (_build, Underway, _drawn) = (new HalfBuilt(blueprint, cargo, stocked, stock), null, null);
+    public void Follow(Structure blueprint, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null) =>
+        (_build, Underway, _drawn) = (new HalfBuilt(blueprint, cargo, stocked, stock, text), null, null);
 
     void TickBlueprint(float dt, bool held, bool pressed, bool cancel)
     {

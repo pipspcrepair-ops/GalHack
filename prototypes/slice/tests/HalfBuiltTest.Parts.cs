@@ -252,6 +252,8 @@ public partial class BlueprintCargoTest
         Structure plan = e.Plan;
         Bill cargo = Everything, given = Give(e, cargo, 5, 2);
         foreach (int x in Start(e, true)) yield return x;
+        // (Its file holds another blueprint from the moment it is picked: what is kept is what was picked.)
+        File.WriteAllText(e.File, File.ReadAllText(GameData.Own("data/blueprints/starter.gbp")));
         Vessel v = Tool.Underway;
         int half = Rolled.Next(6, 14);
         foreach (int x in On(() => Tool.Remaining.Count <= plan.BlockCount - half)) yield return x;

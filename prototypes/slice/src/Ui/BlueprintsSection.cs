@@ -477,7 +477,7 @@ public sealed class BlueprintsSection : IMenuSection
             return;
         }
         if (Locked(e).Count > 0) return;
-        _game.Builder.Project(e.Plan, e.Cargo, Stocked(e), e.Source == BlueprintSource.Starter ? e.File : null);
+        _game.Builder.Project(e.Plan, e.Cargo, Stocked(e), e.Source == BlueprintSource.Starter ? e.File : null, e.Text);
         _game.Menu.Close();
     }
 
