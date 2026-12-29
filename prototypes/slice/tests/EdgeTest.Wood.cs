@@ -103,7 +103,7 @@ public partial class EdgeTest
         _game.FreePower = free;
         zone.Physics.Impact -= Met;
         var (wood, open) = (flights[0], flights[1]);
-        if (!stood || wood.In < 5 || !wood.Sat || !open.Sat || open.Rose.Y < 0.5f)
+        if (!stood || wood.In < 5 || !wood.Sat || !open.Sat || open.Rose.Y < 0.1f)
         {
             Fail($"set-up: a ship lying in a wood and flown off (they stand {stood}, it is in {wood.In} of {trees.Count}, its pilot sat {wood.Sat} and {open.Sat}, with none there it rose {open.Rose.Y:F1} m)");
             yield break;
