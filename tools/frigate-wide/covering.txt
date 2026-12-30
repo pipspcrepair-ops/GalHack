@@ -1,0 +1,51 @@
+# The covering of every room (covering.py says how to read this). The owner's rule: smooth sheets in the rooms people live in, the corridors and the bridge, heavy ones on the working rooms' walls
+# and between the bay's ribs, smooth overhead (decisions.md, 23 Dec); steel plates 2 by 4 m on the floors of rooms and corridors (24 Dec). Joints lie where each room's page has them, and where it
+# names none, so that the fewest sheets are cut narrow and the joints meet the lamps' edges.
+
+# people live here
+room "Medbay" wall=s@0,8,0 over=s@-18,-3 floor=c@-18,-3
+room "Observation lounge" wall=s@0,8,0 over=s@-28,-13          # (its floor has carpet, and so have the cabins': their rooms' files lay it)
+room "Bridge" wall=s@0,14,0 over=s@6,-37 floor=s@3,-36
+room "Bay gallery" wall=s@0,8,0 over=s@-20,-7 floor=c@0,-7
+room "Mess" wall=s@0,8,0 over=s@5,-3 floor=c@0,-3
+room "Galley" wall=s@0,8,0 over=s@-2,-3 floor=c@-5,-3
+room "Washroom" wall=s@0,8,0 over=s@13,-3 floor=c@11,-3
+room "Cabin passage" wall=s@0,8,0 over=s@21,-23 floor=s@21,-23
+room "Cabin 1" wall=s@0,8,0 over=s@25,-7
+room "Cabin 2" wall=s@0,8,0 over=s@25,-12
+room "Cabin 3" wall=s@0,8,0 over=s@25,-17
+room "Cabin 4" wall=s@0,8,0 over=s@25,-23
+room "Corridor" wall=s@0,14,0 over=s@7,-26 floor=s@7,-26
+room "Boarding hall" wall=s@0,3,0 over=s@12,-7 floor=c@13,-7
+
+# working rooms
+room "Core room" wall=h@1,8,1 over=s@-11,-3 floor=s@-11,-3
+room "Reactor room" wall=h@-14,6,2 over=c@-14,2 floor=c@-14,2
+room "Drive room" wall=h@0,6,2 over=s@0,2 floor=c@0,2
+room "Vehicle workshop" wall=h@-27,4,-22 over=s@-27,-22 floor=s@-27,-22
+room "Port hold" wall=h@-27,4,-22 over=c@-27,-12 floor=s@-27,-22
+room "Air plant" wall=h@-11,4,-7 over=c@-11,-7 floor=c@-11,-7
+room "Main hold" wall=h@-11,4,-7 over=c@-11,-7 floor=c@-11,-7
+room "Utility" wall=h@21,4,-22 over=s@21,-22 floor=c@24,-22
+room "Airlock" wall=h@22,4,-5 over=c@22,-5 floor=c@21,-5
+room "Fuel store" wall=h@0,3,0 over=s@0,-3 floor=s@0,-4
+room "Lift lobby" wall=h@1,3,0 over=s@1,-6 floor=s@0,-8
+room "Drive room passage" wall=h@0,3,0 over=s@8,-2 floor=s@7,-3
+room "Grav shaft 1" wall=h@7,3,-11 floor=c@6,-11
+room "Grav shaft 2" wall=h@7,3,-11
+room "Grav shaft 3" wall=h@7,3,-11 over=c@7,-10
+room "Roof airlock" wall=h@3,14,-22 over=s@3,-22 floor=s@3,-22
+
+# the bay, look A: a joint clear of every rib
+room "Open bay" wall=h@0,3,1 over=s@-18,-19                    # (its floor stays as it is)
+at "Open bay" -14..-11 2..11 -8 wall=h@-13,3,1
+
+# the crawlways (paper.md 23, step 4: "heavy sheets on the walls, smooth overhead"; PLANNING, 28 Dec: up to the ceiling, and the upper lane's floor): one sheet's width takes in the lane and the reach beside it
+crawlway "A armoury, forward" wall=h@0,3,0 over=s@21,-31 floor=s@21,-31
+crawlway "B workshop, forward" wall=h@0,3,0 over=s@-23,-31 floor=s@-23,-31
+crawlway "C airlock, aft" wall=h@0,3,0 over=s@21,0 floor=s@21,0
+crawlway "D port hold, aft" wall=h@0,3,0 over=s@-23,-3 floor=s@-23,-3
+crawlway "E air plant, aft" wall=h@0,3,0 over=s@-17,-1 floor=s@-17,-1          # (one lane, and so the next: a floor above it is the ledge its thin conduits lie on)
+crawlway "G boarding hall, aft" wall=h@0,3,0 over=s@14,-2 floor=s@14,-2
+
+# not here, so bare: the ready room, whose walls, floor and ceiling stay exactly as built (the owner, 24 Dec), and the crawlways' lower floors, whose plates are smooth themselves

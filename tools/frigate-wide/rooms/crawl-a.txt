@@ -1,0 +1,30 @@
+# Crawlway A: a pipe and a thin conduit over the lane, strip lamps at the lowest step.
+# shells\crawlways-2-strips.png; paper.md 23, page 2; crawlway.py settle(A)
+
+out 21 3 -28 light
+out 21 4 -28..-26 iron-plated
+out 21 5 -28..-26 base-block
+out 21 8 -27 light
+out 21 9 -32 base-block
+out 22 9 -31..-26 hardened-plated
+out 21 9 -31..-25 iron-plated
+
+block 21 3 -25 light d rot=+y+x light=ffe2b0:steady:0.5:0:-2
+block 21 4 -28..-26 base-block beam
+block 21 5 -28..-26 iron-plated
+block 22 6 -30 light d light=ffe2b0:steady:0.5:0:-2
+block 23 8 -27 light d light=ffe2b0:steady:0.5:0:-2
+block 21 8 -25 light d rot=+y+x light=ffe2b0:steady:0.5:0:-2
+block 21 9 -32 iron-plated
+block 21 9 -31 base-block pipe-flange rot=+x+z
+block 22 9 -31..-26 base-block beam
+block 21 9 -30..-26 base-block pipe rot=+z+x
+block 21 9 -25 base-block pipe-flange rot=+x-z
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the run overhead is power red
+face 21 9 -31..-25 all paint=8a2f20
+
+# one more slim strip where the floor was black, beside the thruster's repair face, not before it
+block 21 3 -28 light d rot=+y+z light=ffe2b0:steady:0.5:0:-2      # on the end wall: the lowest floor light from 0.00 to 0.18
+block 21 8 -31 light d rot=+y+z light=ffe2b0:steady:0.5:0:-2      # on the end wall, above: 0.00 to 0.12

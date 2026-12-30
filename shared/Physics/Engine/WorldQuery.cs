@@ -104,6 +104,9 @@ public readonly struct Mask
     /// <summary>What a whole blueprint set down clashes with: the ground, hulls, devices and loose things (plants are felled).</summary>
     public static readonly Mask Site = new(Layers.World | Layers.Hull | Layers.Props, false);
 
+    /// <summary>What is built or fixed, no loose thing: hulls, places, a road's works, and the ground unless it is left out.</summary>
+    public static readonly Mask Built = new(Layers.World | Layers.Hull, false);
+
     /// <summary>What a body collides with: its own mask.</summary>
     public static Mask Of(CollisionObject3D body) => new(body.CollisionMask, false);
 
@@ -413,22 +416,26 @@ public partial class WorldQuery : RefCounted
         if (Stale(ref _shapeExcluding, excluding)) _shape.Exclude = excluding;
     }
 
-    /// <summary>Up to <paramref name="max"/> bodies a shape placed so overlaps in each space (each: "rid", "collider", "shape").</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> Overlaps(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default)
+    /// <summary>
+    /// Up to <paramref name="max"/> bodies a shape placed so overlaps in each space (each: "rid", "collider", "shape"). A body whose shape is made of faces counts once for each face met, so
+    /// what the asker would pass over (the ground under a wide box) can be all it hears of: that goes in <paramref name="without"/>.
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Overlaps(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, IReadOnlyCollection<Rid> without = null)
     {
-        var found = OverlapsHere(shape, at, mask, max, skip);
+        var found = OverlapsHere(shape, at, mask, max, skip, without: without);
         if (Nested)
             foreach (OwnWorld w in ((OwnWorld)_world).Holding)
-                found.AddRange(w.Query.Overlaps(shape, w.In((OwnWorld)_world).AffineInverse() * at, mask.Without(Mask.Held), max, skip));
+                found.AddRange(w.Query.Overlaps(shape, w.In((OwnWorld)_world).AffineInverse() * at, mask.Without(Mask.Held), max, skip, without));
         return found;
     }
 
     /// <summary>The same in this one's own space, whatever the structures in it hold.</summary>
-    internal Godot.Collections.Array<Godot.Collections.Dictionary> OverlapsHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, Rid also = default)
+    internal Godot.Collections.Array<Godot.Collections.Dictionary> OverlapsHere(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, Rid also = default, IReadOnlyCollection<Rid> without = null)
     {
         PhysicsDirectSpaceState3D space = Space;
         if (space == null) return new Godot.Collections.Array<Godot.Collections.Dictionary>();
         Shape(shape, at, mask, skip, also);
+        LeaveOut(without);
         return space.IntersectShape(_shape, max);
     }
 
@@ -460,14 +467,18 @@ public partial class WorldQuery : RefCounted
     Godot.Collections.Array<Vector3> CollideHere(PhysicsDirectSpaceState3D space, Shape3D shape, Transform3D at, Mask mask, int max, Rid skip, IReadOnlyCollection<Rid> without, Rid also = default)
     {
         Shape(shape, at, mask, skip, also);
-        if (without is { Count: > 0 })
-        {
-            var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
-            foreach (Rid r in without) excluding.Add(r);
-            _shape.Exclude = excluding;
-            _shapeExcluding = default; // (set again for the next question)
-        }
+        LeaveOut(without);
         return space.CollideShape(_shape, max);
+    }
+
+    /// <summary>These left out as well of the next question asked with the shape.</summary>
+    void LeaveOut(IReadOnlyCollection<Rid> without)
+    {
+        if (without is not { Count: > 0 }) return;
+        var excluding = new Godot.Collections.Array<Rid>(_shapeExcluding.List);
+        foreach (Rid r in without) excluding.Add(r);
+        _shape.Exclude = excluding;
+        _shapeExcluding = default; // (set again for the next question)
     }
 
     /// <summary>The nearest contact of a shape placed so: the point on what it touches, and that face's normal.</summary>

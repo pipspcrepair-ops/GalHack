@@ -1,0 +1,73 @@
+# The lift lobby in the corridor's agreed shape (paper.md 21 and 24), 4 m high: low slopes along the ceiling's edges, over every door; one frame at x 5, on the bay's own pier, between the lift's
+# mouth and the fuel store's opening; the floor's slope along the stern wall, where no line runs. The lamps hang: the ceiling is the bay gallery's floor (paper.md 8, "Which rooms can take it").
+# The walls' upright joints lie on odd metres, so none falls on the edge of an opening: one that does stops the level joint over it in the middle of a sheet.
+# Colours and lamps: the ship as one set, step-a/colours-2.txt, 27 Dec.
+in "Lift lobby"
+view "Lift lobby" 0 2 -6 9 3.2 -6
+view "Lift lobby" 8 2 -6 0 3.3 -6.5
+
+block 0..4 5 -7 base-block slope-2-low rot=-y+z
+block 5 5 -7 base-block slope-2-high rot=-y+z
+block 6..9 5 -7 base-block slope-2-low rot=-y+z
+block 5 5 -6 base-block half rot=-y-z
+block 0..4 5 -5 base-block slope-2-low rot=-y-z
+block 5 5 -5 base-block slope-2-high rot=-y-z
+block 6 5 -5 base-block slope-2-low rot=-y-z
+block 2..6 2 -5 base-block slope-2-low
+block 8 5 -5..-4 base-block slope-2-low rot=-y+x      # the way on to the drive room, 2 m wide: its two slopes meet, as in the cabin passage
+block 9 5 -5..-4 base-block slope-2-low rot=-y-x
+block 9 2 -5..-4 base-block slope-2-low rot=+y-x
+
+# working grey under a steel ceiling; the lines on the floor are its colour
+# light on its floor, darkest / middle / brightest: today 0.21 / 0.36 / 0.50, here 0.18 / 0.32 / 0.43
+# whole blocks, by side
+face 2..3 1 -8 +y paint=5b6068 lined=+y:s00
+face 6 1 -8 +y paint=5b6068 lined=+y:s00
+face 0..1 1 -5 +y paint=5b6068 lined=+y:s00
+face 1 2..3 -8 +x paint=7e7a76 lined=+x:h00
+face 5 2..4 -8 +x paint=7e7a76 lined=+x:h00
+face -1 2..5 -5 +x paint=7e7a76 lined=+x:h00
+face 7 2..5 -5..-4 +x paint=7e7a76 lined=+x:h00
+face -1 4..5 -7..-6 +x paint=7e7a76 lined=+x:h00
+face 4 2..3 -8 -x paint=7e7a76 lined=-x:h00
+face 9 2..4 -8 -x paint=7e7a76 lined=-x:h00
+face 7 2..5 -5 -x paint=7e7a76 lined=-x:h00
+face 10 2..5 -5..-4 -x paint=7e7a76 lined=-x:h00
+face 10 4..5 -7..-6 -x paint=7e7a76 lined=-x:h00
+face 0..1 2..5 -8 +z paint=7e7a76 lined=+z:h10
+face 4 5 -8 +z paint=7e7a76 lined=+z:h10
+face 4..5 2..4 -8 +z paint=7e7a76 lined=+z:h10
+face 9 2..5 -8 +z paint=7e7a76 lined=+z:h10
+face 2..3 4..5 -8 +z paint=7e7a76 lined=+z:h10
+face 6..8 5 -8 +z paint=7e7a76 lined=+z:h10
+face 7 2..5 -5 -z paint=7e7a76 lined=-z:h10
+face 2..4 5 -4 -z paint=7e7a76 lined=-z:h10
+face 6 5 -4 -z paint=7e7a76 lined=-z:h10
+face 2..6 2..4 -4 -z paint=7e7a76 lined=-z:h10
+face 0..1 4..5 -4 -z paint=7e7a76 lined=-z:h10
+face 6..8 5 -8 -y paint=5b6068 lined=-y:s12
+face 0..4 6 -6 -y paint=5b6068 lined=-y:s12
+face 6..9 6 -6 -y paint=5b6068 lined=-y:s12
+face 2..3 4 -8 -y paint=7e7a76 lined=-y:s12
+# thin shapes
+face 0..9 5 -7 all paint=5b6068
+face 5 5 -6 all paint=5b6068
+face 0..6 5 -5 all paint=5b6068
+face 8..9 5 -5..-4 all paint=5b6068
+face 2..6 2 -5 all paint=5b6068
+face 9 2 -5..-4 all paint=5b6068
+# under the floor lines
+face 7..8 1 -8..-6 +y base=3a4150 lined=+y:s00
+face 0..6 1 -7..-6 +y base=3a4150 lined=+y:s00
+face 9 1 -7..-6 +y base=3a4150 lined=+y:s00
+face 8 1 -5..-4 +y base=3a4150 lined=+y:s00
+# doors, this side
+face -1 2 -7 +x paint=yellow
+face 2 2 -8 +z paint=yellow
+face 6 2 -8 +z paint=747a82
+face 10 2 -7 -x paint=747a82
+# lamps
+out 2 5 -6 light
+block 2 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+out 7 5 -6 light
+block 7 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0

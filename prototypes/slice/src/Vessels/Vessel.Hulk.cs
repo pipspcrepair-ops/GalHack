@@ -81,9 +81,9 @@ public sealed partial class Vessel : ILiftHull
 
     /// <summary>
     /// A wreck lying where it came down on a planet: one fixed body, as a base is (nothing moves it, it walks like a
-    /// base, the ground meets it), turned as it lies, with no core. Its colliders may come already worked out, off the main thread.
+    /// base, the ground meets it), turned as it lies, with no core. What it takes to stand it up may come worked out already, off the main thread.
     /// </summary>
-    public static Vessel SpawnGroundWreck(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, List<ChunkColliders> colliders = null, ulong id = 0)
+    public static Vessel SpawnGroundWreck(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Readied ready = null, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -104,7 +104,7 @@ public sealed partial class Vessel : ILiftHull
         zone.AddChild(node);
         vessel.HullShapes = new StructureShapes(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
-        vessel.Furnish(drawLater: true, colliders);
+        vessel.Furnish(drawLater: true, ready);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;

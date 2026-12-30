@@ -137,7 +137,7 @@ public partial class OrbitZone : SurfaceZone
             var watch = Stopwatch.StartNew();
             GlobePaint paint = GlobePaint.Make(below.Spec, below.Map, rules.Globe, cloudCoverage, (x, z) => below.Palette.FarGround(x, z, 64f), below.Pois);
             List<DerelictPlan> wrecks = Derelicts.Plan(library, Derelicts.Over(library, rules, share.System, share.Body), map, shell, rules, data.Catalogue, data.Items, decor);
-            foreach (DerelictPlan p in wrecks) p.Colliders = PhysicsSandbox.Bridges.StructureBridge.Colliders(p.Structure);
+            foreach (DerelictPlan p in wrecks) p.Ready = Slice.Vessels.Readied.Of(p.Structure);
             PrepareMs = watch.Elapsed.TotalMilliseconds;
             return (paint, wrecks);
         });
@@ -238,7 +238,8 @@ public partial class OrbitZone : SurfaceZone
                 foreach (int x in kept.DressSteps(null, Decor)) yield return x;
                 continue;
             }
-            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Colliders, DrawLater, id);
+            Vessel wreck = Vessel.SpawnDerelict(this, p.Structure, ToWorld(p.Position), N.Quaternion.Normalize(Turn * p.Rotation), p.Ready, DrawLater, id);
+            p.Ready = null; // (it is adrift, and its plan is kept by it)
             GalHack.Items.Bill left = p.Loot.IsEmpty ? p.Loot : wreck.Storage.AddAll(p.Loot);
             // The wreck's: no core, no one's. Once: a bag that lay here when the orbit was left has a record of its own.
             if (!left.IsEmpty && !Game.Worlds.Met(id)) Loot.Spill(left, ToWorld(p.Position).ToGodot(), wreck.Structure.Claim, null);

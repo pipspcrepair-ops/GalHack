@@ -91,7 +91,8 @@ public partial class StructureMesh : Node3D
     bool _unlit;
 
     /// <param name="deferred">Draw its chunks over the next frames, within the frame's budget (a whole structure set down at once), not all now.</param>
-    public void Setup(Structure structure, bool deferred = false)
+    /// <param name="day">The daylight in it, flooded on a worker as it stands now (<see cref="Readied"/>); flooded here if there is none.</param>
+    public void Setup(Structure structure, bool deferred = false, Slice.Surface.StructureSky day = null)
     {
         Structure = structure;
         LetGo();
@@ -121,7 +122,7 @@ public partial class StructureMesh : Node3D
         ListLamps();
         // The daylight in it is there from its first frame; which cells each lamp is seen from follows from the worker, and its lamps wait for that.
         var cells = new CellMap(structure);
-        _sky = new Slice.Surface.StructureSky().Flood(cells);
+        _sky = day ?? new Slice.Surface.StructureSky().Flood(cells);
         _lit = _sky;
         _lit.Light(_opaque);
         if (_lamps.Count + _out.Count > 0) Flood(cells, day: false);

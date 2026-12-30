@@ -169,7 +169,7 @@ public partial class DebugHud : CanvasLayer
             $"physics step {z.Host.LastStepMs:F2} ms, {z.Physics.Bodies.Count} bodies, creatures {z.Wildlife.Sim?.Creatures.Count}",
         };
         foreach (Vessel v in z.Vessels)
-            lines.Add($"{v.Name}: {v.Structure.Count} blocks, {v.Body.Mass:F0} kg, {(v.Controller?.Frozen == true ? "landed" : "flying")} at {v.Body.WorldPosition.Y:F0} m, storage {v.Storage.UsedSu:F0} SU");
+            lines.Add($"{v.Name}: {v.Structure.BlockCount} blocks, {v.Body.Mass:F0} kg, {(v.Controller?.Frozen == true ? "landed" : "flying")} at {v.Body.WorldPosition.Y:F0} m, storage {v.Storage.UsedSu:F0} SU");
         _label.Text = string.Join("\n", lines);
     }
 }

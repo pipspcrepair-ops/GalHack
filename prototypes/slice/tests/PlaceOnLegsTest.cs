@@ -23,7 +23,7 @@ namespace Slice.Tests;
 /// PLACE counts as level near the start; those with legs are then flown up and landed again on the same spot. And its legs hold a landed craft that is
 /// knocked awake (--part=hold runs only this): small knocks don't slide it, another craft pressing on its deck doesn't push it down. And one
 /// that comes down far from anyone, where the ground has no collision, stands on them too (--part=far; with what comes last, how it stands and lands: --part=stand). Where no ground ahead is level, PLACE
-/// takes the best there is (--part=steep), but none that leaves more under a foot than its size allows (--part=gap), and of the biggest craft on legs every foot reaches its ground where that can be had (--part=feet); and a road or a place's open yard is ground like any other (--part=open).
+/// takes the best there is (--part=steep), but none that leaves more under a foot than its size allows (--part=gap), and of the biggest craft on legs every foot reaches its ground where that can be had (--part=feet); and a road or a place's open yard is ground like any other (--part=open); but never does a craft stand in what is built (--part=built).
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/PlaceOnLegsTest.tscn [-Extra '--seed=N','--type=K','--plan=file.gbp'] [-Window]
 /// </summary>
@@ -39,7 +39,7 @@ public partial class PlaceOnLegsTest : FocusScene
 
     /// <param name="Gaps">How far each foot is over the ground's faces, what is drawn and collides, m.</param>
     /// <param name="Cells">The same over where its cells have it (<see cref="Grounds.Top"/>), up to 20 cm off the faces on steep broken ground: told, never judged.</param>
-    sealed record Stood(float Over, List<float> Gaps, List<float> Cells, float Belly, Vector3 Lowest);
+    internal sealed record Stood(float Over, List<float> Gaps, List<float> Cells, float Belly, Vector3 Lowest);
 
     protected override IEnumerable<int> Scenario()
     {
@@ -54,6 +54,7 @@ public partial class PlaceOnLegsTest : FocusScene
         if (Arg("part") is null or "steep") foreach (int x in OnSteepGround(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Outpost")))) yield return x;
         if (Arg("part") is null or "gap") foreach (int x in HungTooFar(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")), TestRows.Ours(Starter("Frigate")))) yield return x;
         if (Arg("part") is null or "faces") foreach (int x in OnTheFaces(TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Dart Fighter")), TestRows.Ours(Starter("Hauler")))) yield return x;
+        if (Arg("part") is null or "built") foreach (int x in BesideWhatIsBuilt((TestRows.Ours(Starter("Frigate")), 8), (TestRows.Ours(_game.StarterPlan), 4), (TestRows.Ours(Starter("Outpost")), 4))) yield return x;
         if (Arg("part") is "cost") foreach (int x in Costs(TestRows.Ours(Starter("Frigate")))) yield return x;
         if (Arg("part") is null or "open") foreach (int x in OnOpenGround(TestRows.Ours(_game.StarterPlan))) yield return x;
         Structure given = null;
@@ -64,7 +65,7 @@ public partial class PlaceOnLegsTest : FocusScene
             given = TestRows.Ours(given);
         }
         if (Arg("part") is null or "feet") foreach (int x in EveryFoot(given ?? TestRows.Ours(Starter("Frigate")), int.Parse(Arg("presses") ?? "2"))) yield return x;
-        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "faces" or "cost" or "open" or "feet") yield break;
+        if (Arg("part") is "hold" or "far" or "steep" or "gap" or "faces" or "cost" or "open" or "feet" or "built") yield break;
         var plans = new List<Structure> { TestRows.Ours(_game.StarterPlan), TestRows.Ours(Starter("Hover Rover")) };
         if (given != null) plans.Add(given);
         var hangs = new List<string>();
@@ -134,22 +135,24 @@ public partial class PlaceOnLegsTest : FocusScene
 
     static string All(List<string> l) => l.Count == 0 ? "" : $"; {l.Count} not: {string.Join("; ", l)}";
 
-    static string Said(Stood s) => $"its feet {(s.Gaps.Count == 0 ? "none" : string.Join(", ", s.Gaps.Select(g => g.ToString("F2"))))} m off the ground{(s.Gaps.Count == 0 ? "" : $" ({string.Join(", ", s.Cells.Select(g => g.ToString("F2")))} by its cells)")}, its hull's lowest {s.Belly:F2} m over it, its middle {s.Over:F2}";
+    internal static string Said(Stood s) => $"its feet {(s.Gaps.Count == 0 ? "none" : string.Join(", ", s.Gaps.Select(g => g.ToString("F2"))))} m off the ground{(s.Gaps.Count == 0 ? "" : $" ({string.Join(", ", s.Cells.Select(g => g.ToString("F2")))} by its cells)")}, its hull's lowest {s.Belly:F2} m over it, its middle {s.Over:F2}";
 
     /// <summary>A foot hangs though the craft could come lower, its hull and its first pad still over the ground; without legs, its hull does.</summary>
-    static bool Hangs(Stood s) => (s.Gaps.Count == 0 ? s.Belly : MathF.Min(s.Gaps.Max(), s.Belly)) > LandingGear.Touch;
+    internal static bool Hangs(Stood s) => (s.Gaps.Count == 0 ? s.Belly : MathF.Min(s.Gaps.Max(), s.Belly)) > LandingGear.Touch;
 
     Structure Starter(string name) => _game.Menu.Root.Blueprints.Library.Starters.FirstOrDefault(e => e.Name == name)?.Plan ?? throw new InvalidOperationException($"SET-UP MISS: no stock {name}");
 
     /// <summary>How it stands against the ground's own shape: each foot's gap with its leg full out, its hull's lowest underside over the ground, its origin over the mean ground under its feet (or middle).</summary>
-    Stood Look(Vessel v)
+    Stood Look(Vessel v) => Look(Zone, v);
+
+    internal static Stood Look(SurfaceZone zone, Vessel v)
     {
-        float Over(N3 local) { Vector3 p = v.Body.InParentPoint(local).ToGodot(); return p.Y - Zone.Grounds.Top(p.X, p.Z); }
+        float Over(N3 local) { Vector3 p = v.Body.InParentPoint(local).ToGodot(); return p.Y - zone.Grounds.Top(p.X, p.Z); }
         Vector3 lowest = default;
         GearLeg[] legs = v.Spec?.Legs ?? Array.Empty<GearLeg>();
         Vector3[] feet = Array.ConvertAll(legs, l => v.Body.InParentPoint(l.Hip - N3.UnitY * l.Length).ToGodot()); // (along its own down, as its legs reach)
-        var gaps = feet.Select(p => MathF.Max(0f, p.Y - Zone.Grounds.Face(p.X, p.Z))).ToList();
-        var cells = feet.Select(p => MathF.Max(0f, p.Y - Zone.Grounds.Top(p.X, p.Z))).ToList();
+        var gaps = feet.Select(p => MathF.Max(0f, p.Y - zone.Grounds.Face(p.X, p.Z))).ToList();
+        var cells = feet.Select(p => MathF.Max(0f, p.Y - zone.Grounds.Top(p.X, p.Z))).ToList();
         float cell = v.Structure.Grid.CellSize, belly = float.PositiveInfinity;
         foreach (var column in v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)))
         {
@@ -161,7 +164,7 @@ public partial class PlaceOnLegsTest : FocusScene
             }
         }
         N3 at = v.Body.InParentPosition;
-        float ground = legs.Length > 0 ? legs.Average(l => v.Body.InParentPoint(l.Hip).ToGodot() is var p ? Zone.Grounds.Top(p.X, p.Z) : 0f) : Zone.Grounds.Top(at.X, at.Z);
+        float ground = legs.Length > 0 ? legs.Average(l => v.Body.InParentPoint(l.Hip).ToGodot() is var p ? zone.Grounds.Top(p.X, p.Z) : 0f) : zone.Grounds.Top(at.X, at.Z);
         return new Stood(at.Y - ground, gaps, cells, belly, lowest);
     }
 

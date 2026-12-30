@@ -245,7 +245,7 @@ public partial class PoiPlaces : Node3D
     /// </summary>
     public override void _Process(double delta)
     {
-        TakeDown();
+        GoingDown.Step();
         WarmAhead();
     }
 
@@ -560,55 +560,23 @@ public partial class PoiPlaces : Node3D
         Standing.Remove(p);
         _placeOf.Remove(p.Site);
         p.GiveBack();
-        // Taken down a piece a frame (TakeDown): freed whole, a city block's thousands of nodes were one frame's 100 ms and more.
         // Its cubes go from sight now (the far drawing's are back), and nothing of it collides or runs from here.
         p.Ready = false;
         p.HideCubes();
         p.ProcessMode = ProcessModeEnum.Disabled;
-        _goingDown.Add((p, 0, 0, 0));
+        PoiSite site = p.Site;
+        GoingDown.Add(p, site.Name, () => Freed(site));
     }
 
-    readonly List<(Place Place, double Ms, int Pieces, double Worst)> _goingDown = new();
-    /// <summary>Places taken down: their main-thread ms in all, the pieces, the longest piece (checks read and clear it).</summary>
-    public static readonly List<(string Name, double Ms, int Pieces, double Worst)> TakenDown = new();
+    /// <summary>What went from this world's play and is still to be freed: places dropped, and wrecks nobody is near (<see cref="Hulks"/>).</summary>
+    public readonly GoingDown GoingDown = new();
 
-    /// <summary>
-    /// Frees dropped places within the frame's loading allowance, a node at a time from the last child down (one holding many
-    /// is opened up first), so no frame frees more than a small subtree. A place's far dressing shows again once it is gone.
-    /// </summary>
-    void TakeDown()
+    /// <summary>A dropped place is freed: its far dressing shows again, and its blocks go, made again from its plan if it stands again.</summary>
+    void Freed(PoiSite site)
     {
-        if (_goingDown.Count == 0) return;
-        var clock = Stopwatch.StartNew();
-        double budget = Math.Max(PlanetSurface.Fx.LoadBudget.Left(1.0), 0.001);
-        while (_goingDown.Count > 0 && clock.Elapsed.TotalMilliseconds < budget)
-        {
-            var (p, ms, pieces, worst) = _goingDown[0];
-            double began = clock.Elapsed.TotalMilliseconds;
-            Node n = p;
-            while (n.GetChildCount() > 0 && n.GetChild(n.GetChildCount() - 1) is Node last && last.GetChildCount() > 16) n = last;
-            bool done = n == p && p.GetChildCount() == 0;
-            Node next = done ? p : n.GetChild(n.GetChildCount() - 1);
-            // A body holding a room's worth of shapes (as shape owners, not nodes) gives them up 16 at a time first.
-            var owners = next is CollisionObject3D body ? body.GetShapeOwners() : null;
-            if (owners is { Length: > 16 })
-            {
-                done = false;
-                for (int i = 0; i < 16; i++) ((CollisionObject3D)next).RemoveShapeOwner((uint)owners[owners.Length - 1 - i]);
-            }
-            else next.Free();
-            double step = clock.Elapsed.TotalMilliseconds - began;
-            (ms, pieces, worst) = (ms + step, pieces + 1, Math.Max(worst, step));
-            if (!done) { _goingDown[0] = (p, ms, pieces, worst); continue; }
-            _goingDown.RemoveAt(0);
-            TakenDown.Add((p.Site.Name, ms, pieces, worst));
-            if (!_placeOf.ContainsKey(p.Site))
-            {
-                ShowFar(p.Site, true);
-                if (_ahead?.Site != p.Site && _job?.Site != p.Site) p.Site.DropGrid(); // taken down: its blocks go, made again from its plan if it stands again
-            }
-        }
-        PlanetSurface.Fx.LoadBudget.Spend(clock.Elapsed.TotalMilliseconds);
+        if (_placeOf.ContainsKey(site)) return;
+        ShowFar(site, true);
+        if (_ahead?.Site != site && _job?.Site != site) site.DropGrid();
     }
 
     /// <summary>The far drawing's own dressing shown or hidden (its blocks give way cube by cube; its lamps, glows and smoke always stay).</summary>
