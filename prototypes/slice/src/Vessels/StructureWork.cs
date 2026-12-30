@@ -6,6 +6,7 @@ using GalHack.Items;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using GalHack.Terrain;
 using Godot;
 using PlanetSurface.Fx;
@@ -82,13 +83,11 @@ public sealed class StructureWork
                 ShotHit hit = default;
                 bool met = arms.Sweep(from.ToNumerics(), (from + dir * part.Reach).ToNumerics(), past, pilot?.Id ?? 0, 0f, part.Beam ? ShieldsPassed.None : ShieldsPassed.All, out hit); // (a beam stops at a shield bubble; a drill's head goes in)
                 Vector3 end = met ? hit.Point.ToGodot() : from + dir * part.Reach;
-                if (part.Beam) arms.Flashes.Beam(() => Face(at, t), end, (_v, at), repair ? RepairBeam : MineBeam);
+                if (part.Beam) arms.Flashes.Beam(() => Face(at, t), end, (_v, at), ChunkMesher.Rgb(Looks.BeamColour(repair)));
                 if (pulse && share > 0f) Work(pilot, part, repair, from, dir, met ? hit : default, seconds);
             }
         }
     }
-
-    static readonly Color MineBeam = new(0.79f, 0.64f, 1f), RepairBeam = new(0.35f, 1f, 0.5f);
 
     /// <summary>
     /// Where a part works from, world, and which way: the middle of its working face (-z), or where the line of the lens its look names crosses that face; a harvester a grid over its front, a ray a

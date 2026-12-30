@@ -97,7 +97,7 @@ public static partial class Looks
         }
         s.Frustum(2, cx, cy, 0.58f * m, 0.58f * m, tip, D - 0.1f * m, DP, 24);                                   // focusing head
         s.Moving = PartMotion.Pulse(3f);                                                                              // the beam from the lens
-        s.Frustum(2, cx, cy, 0.3f * m, 0.3f * m, D - 0.1f * m, D, DK, 20, glowCap: 0xc9a2ff, keep: D - 0.1f * m);                    // lens
+        s.Frustum(2, cx, cy, 0.3f * m, 0.3f * m, D - 0.1f * m, D, DK, 20, lens: true, keep: D - 0.1f * m);                           // lens
         s.Moving = null;
     }
 
