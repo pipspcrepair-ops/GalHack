@@ -248,8 +248,8 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
 
     /// <summary>
     /// The world a word of <c>--start</c> names, from a start (T2.9): the one place the words become a key. The start world's
-    /// ground (starter, vacuum) or its orbit; its nearest moon's ground (<see cref="MoonOf"/>; <c>NoMoon</c> thrown when it has none); or, for star, a neighbour in the fold drive's first reach (thrown when it has none)
-    /// picked from the seed, on its lightest landable world nearest its star (a planet, else a moon).
+    /// ground (starter, vacuum) or its orbit; its nearest moon's ground (<see cref="MoonOf"/>; <c>NoMoon</c> thrown when it has none); or, for star, a neighbour in the fold drive's first reach with a landable world, picked from the seed
+    /// (thrown when none has one), on that world nearest its star (a planet, else a moon).
     /// </summary>
     public static WorldKey KeyOf(StartAt at, StartPlace start, ulong seed)
     {
@@ -259,12 +259,16 @@ public sealed record WorldChoice(ulong Seed, Archetype? Archetype, int Variant, 
         GalHack.Stars.Galaxy galaxy = start.Galaxy;
         List<int> near = galaxy.Neighbours(start.Star, GalHack.Stars.Galaxy.JumpT1);
         if (near.Count == 0) throw new InvalidOperationException($"star {start.Star} has no neighbour in the fold drive's first reach");
-        int star = near[GalHack.Testing.Rolls.From(seed).Next(near.Count)];
-        StarSystem there = StarSystem.Of(galaxy, star, Requirements.None);
+        int first = GalHack.Testing.Rolls.From(seed).Next(near.Count);
         bool Light(Orbiter o) => o.Spec is { HighGravity: false } && o.Spec.GravityScale <= start.Body.Spec.GravityScale * 1.05f;
-        Orbiter world = there.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).MinBy(o => o.Orbit)
-            ?? there.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).MinBy(o => o.Orbit)
-            ?? throw new InvalidOperationException($"{galaxy.Name(star)} has no world a ship can come down on");
+        Orbiter Lightest(int star)
+        {
+            StarSystem there = StarSystem.Of(galaxy, star, Requirements.None);
+            return there.Bodies.Where(o => o.Kind == OrbiterKind.Planet && Light(o)).MinBy(o => o.Orbit) ?? there.Bodies.Where(o => o.Kind == OrbiterKind.Moon && Light(o)).MinBy(o => o.Orbit);
+        }
+        // (The seed's pick, else the next of them with such a world: a star may have none.)
+        Orbiter world = Enumerable.Range(0, near.Count).Select(i => Lightest(near[(first + i) % near.Count])).FirstOrDefault(w => w != null)
+            ?? throw new InvalidOperationException($"none of the {near.Count} stars in the fold drive's first reach of star {start.Star} has a world a ship can come down on");
         return WorldKey.At(seed, world.Anchor, Layer.Surface);
     }
 
